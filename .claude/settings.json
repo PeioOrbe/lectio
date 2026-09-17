@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-engine.sh\"",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-migrations.sh\"",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/check-claims.sh\"",
+            "timeout": 30,
+            "statusMessage": "Comprobando afirmaciones prohibidas…"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/format-kotlin.sh\"",
+            "timeout": 60,
+            "statusMessage": "Formateando Kotlin…"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "grep -A3 '^## Estado' \"${CLAUDE_PROJECT_DIR}/CLAUDE.md\""
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git checkout *)",
+      "Bash(git branch *)",
+      "Bash(adb devices *)",
+      "Bash(adb logcat *)",
+      "Bash(adb shell dumpsys *)",
+      "Bash(ktlint *)",
+      "Read(docs/**)",
+      "Edit(engine/**)",
+      "Edit(core/**)",
+      "Edit(feature/**)",
+      "Edit(data/**)",
+      "Edit(docs/**)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(adb install *)",
+      "Bash(adb uninstall *)",
+      "Edit(**/*.versions.toml)",
+      "Edit(**/AndroidManifest.xml)"
+    ],
+    "deny": [
+      "Read(**/*.keystore)",
+      "Read(**/keystore.properties)",
+      "Read(**/local.properties)",
+      "Read(**/.env)",
+      "Edit(**/schemas/**)",
+      "Bash(rm -rf *)",
+      "Bash(git push --force *)"
+    ]
+  }
+}

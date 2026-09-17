@@ -570,23 +570,63 @@ En `.claude/settings.json` (versionado). Los hooks son lo que se cumple **siempr
 
 - **Cada script filtra la ruta él mismo** en lugar de depender del campo `if`. No hace falta comprobar si `if` acepta varias reglas unidas con `|`, y si no las aceptara, el hook dejaría de ejecutarse en silencio.
 - **Rutas de Windows.** Allí `file_path` llega con barras invertidas (`C:\…\engine\rsvp\…`). Un patrón `*/engine/*` no coincidiría nunca y el guardián no protegería nada. Los scripts normalizan `\` a `/` antes de comparar.
+- **jq se localiza, no se supone.** `winget install jqlang.jq` deja el binario en `WinGet\Links` y modifica el PATH del usuario, pero los procesos ya arrancados —Claude Code incluido— siguen con el PATH que tenían, así que `command -v jq` falla hasta reiniciar la app. `lib.sh` prueba el PATH y luego esa ruta.
 - **Nada de `printf | grep -q` con `pipefail`.** `grep -q` sale en cuanto encuentra la coincidencia y el `printf` recibe `SIGPIPE`; con `pipefail`, la tubería entera da fallo y la afirmación prohibida pasaría. Se usan *here-strings* (`<<<`).
 
 Requisito: **`jq`** (en Windows, `winget install jqlang.jq`). Si falta, los guardianes bloquean todas las ediciones con un mensaje claro. Es a propósito: un guardián que no puede leer su entrada y deja pasar todo es peor que ninguno, porque parece que protege.
+
+`.claude/hooks/lib.sh` — lo que comparten los cuatro:
+
+```bash
+#!/usr/bin/env bash
+# Utilidades comunes de los hooks de Lectio. No se ejecuta sola: los hooks la cargan con `source`.
+
+# Localiza jq sin depender del PATH del proceso que lanzó el hook. En Windows, winget instala jq
+# en WinGet\Links y modifica el PATH del usuario, pero los procesos ya arrancados —Claude Code
+# incluido— siguen con el PATH que tenían, así que `command -v jq` falla hasta reiniciar la app.
+find_jq() {
+  if command -v jq >/dev/null 2>&1; then
+    echo jq
+    return 0
+  fi
+  local candidato="${LOCALAPPDATA:-$HOME/AppData/Local}/Microsoft/WinGet/Links/jq.exe"
+  if [[ -x "$candidato" ]]; then
+    echo "$candidato"
+    return 0
+  fi
+  return 1
+}
+
+# Los guardianes fallan cerrado: sin jq no pueden leer su entrada, y un guardián que no puede
+# comprobar nada y deja pasar todo es peor que ninguno, porque parece que protege.
+jq_o_bloquea() {
+  local jq_bin
+  if ! jq_bin=$(find_jq); then
+    echo "❌ Falta jq: los hooks de Lectio no pueden comprobar nada (docs/11 §7)." >&2
+    echo "   Instálalo con: winget install jqlang.jq   (y reinicia Claude Code)" >&2
+    exit 2
+  fi
+  echo "$jq_bin"
+}
+```
 
 `.claude/hooks/guard-engine.sh` — el más valioso, porque protege el invariante que sostiene toda la arquitectura:
 
 ```bash
 #!/usr/bin/env bash
-# Bloquea dependencias de Android y temporización por delay en los motores.
+# Bloquea dependencias de Android y temporización por delay en los motores (CLAUDE.md, reglas 1 y 4).
+# Va en PreToolUse: ahí exit 2 impide la edición, así que se revisa el contenido PROPUESTO.
 set -euo pipefail
-command -v jq >/dev/null 2>&1 || { echo "❌ Falta jq: los hooks de Lectio no pueden comprobar nada (docs/11 §7)." >&2; exit 2; }
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+JQ=$(jq_o_bloquea)
+
 INPUT=$(cat)
-FILE=$(jq -r '.tool_input.file_path // empty' <<< "$INPUT")
+FILE=$("$JQ" -r '.tool_input.file_path // empty' <<< "$INPUT")
 FILE=${FILE//\\//}                                   # rutas de Windows → barras normales
 [[ "$FILE" == *.kt ]] || exit 0
 [[ "$FILE" == */engine/* || "$FILE" == */domain/* ]] || exit 0
-CONTENT=$(jq -r '.tool_input.content // .tool_input.new_string // empty' <<< "$INPUT")
+CONTENT=$("$JQ" -r '.tool_input.content // .tool_input.new_string // empty' <<< "$INPUT")
 
 if grep -qE '^[[:space:]]*import (android|androidx)\.' <<< "$CONTENT"; then
   echo "❌ $FILE importaría Android. engine/ y domain/ son módulos JVM puros (CLAUDE.md, regla 1)." >&2
@@ -607,13 +647,17 @@ exit 0
 
 ```bash
 #!/usr/bin/env bash
+# La regla dura 3 de CLAUDE.md como código: los datos del usuario son meses de entrenamiento.
 set -euo pipefail
-command -v jq >/dev/null 2>&1 || { echo "❌ Falta jq: los hooks de Lectio no pueden comprobar nada (docs/11 §7)." >&2; exit 2; }
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+JQ=$(jq_o_bloquea)
+
 INPUT=$(cat)
-FILE=$(jq -r '.tool_input.file_path // empty' <<< "$INPUT")
+FILE=$("$JQ" -r '.tool_input.file_path // empty' <<< "$INPUT")
 FILE=${FILE//\\//}
 [[ "$FILE" == *.kt || "$FILE" == *.kts ]] || exit 0
-CONTENT=$(jq -r '.tool_input.content // .tool_input.new_string // empty' <<< "$INPUT")
+CONTENT=$("$JQ" -r '.tool_input.content // .tool_input.new_string // empty' <<< "$INPUT")
 
 if grep -q 'fallbackToDestructiveMigration' <<< "$CONTENT"; then
   echo "❌ $FILE usaría fallbackToDestructiveMigration. Cada cambio de esquema lleva su Migration y su test (CLAUDE.md, regla 3)." >&2
@@ -626,13 +670,17 @@ exit 0
 
 ```bash
 #!/usr/bin/env bash
+# Afirmaciones prohibidas de docs/00 §4 en las cadenas de la app (CLAUDE.md, regla 5).
 set -euo pipefail
-command -v jq >/dev/null 2>&1 || { echo "❌ Falta jq: los hooks de Lectio no pueden comprobar nada (docs/11 §7)." >&2; exit 2; }
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+JQ=$(jq_o_bloquea)
+
 INPUT=$(cat)
-FILE=$(jq -r '.tool_input.file_path // empty' <<< "$INPUT")
+FILE=$("$JQ" -r '.tool_input.file_path // empty' <<< "$INPUT")
 FILE=${FILE//\\//}
 [[ "$(basename "$FILE")" == strings*.xml ]] || exit 0
-CONTENT=$(jq -r '.tool_input.content // .tool_input.new_string // empty' <<< "$INPUT")
+CONTENT=$("$JQ" -r '.tool_input.content // .tool_input.new_string // empty' <<< "$INPUT")
 
 # Alternancias (í|i) y no clases [íi]: con una configuración regional que no sea UTF-8,
 # grep trata [íi] byte a byte y el patrón deja de coincidir sin avisar.
@@ -643,13 +691,13 @@ PATRONES=(
   'como una foto(graf(í|i)a)? de la p(á|a)gina'
   '(^|[^0-9])[123][.,]?[0-9]{3} (palabras por minuto|wpm)'
 )
-# Excepciones: la cadena lleva tools:ignore="ForbiddenClaim" en su línea y su clave está en la lista
-# `allowed` de ForbiddenClaimsTest, con su motivo (docs/08 §6.2). Sin la clave en esa lista, el test falla.
+# Excepciones: la cadena lleva tools:ignore="ForbiddenClaim" en su línea y su clave está en la
+# lista `allowed` de ForbiddenClaimsTest, con su motivo (docs/08 §6.2). Sin la clave, el test falla.
 FALLO=0
 for p in "${PATRONES[@]}"; do
   HITS=$(grep -iE "$p" <<< "$CONTENT" | grep -v 'tools:ignore="[^"]*ForbiddenClaim' || true)
   # Se descartan las líneas que niegan la afirmación: «No amplían tu campo visual» es un aviso
-  # obligatorio (docs/07 §4). El filtro es por línea y tosco; el juez definitivo es ForbiddenClaimsTest.
+  # obligatorio (docs/07 §4). El filtro es por línea y tosco; el juez definitivo es el test.
   if [[ -n "$HITS" ]] && grep -viqE '(^|[^a-z])(no|nunca) ampl' <<< "$HITS"; then
     echo "⚠️  $FILE contendría una afirmación prohibida (docs/00 §4): $p" >&2
     FALLO=1
@@ -663,7 +711,13 @@ exit 0
 
 ```bash
 #!/usr/bin/env bash
-FILE=$(jq -r '.tool_input.file_path // empty' 2>/dev/null) || exit 0
+# PostToolUse: formatea el .kt recién escrito. Nunca bloquea, ni aunque falten jq o ktlint:
+# un problema de formato no justifica parar a Claude.
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh" 2>/dev/null || exit 0
+JQ=$(find_jq) || exit 0
+
+FILE=$("$JQ" -r '.tool_input.file_path // empty' 2>/dev/null) || exit 0
 FILE=${FILE//\\//}
 [[ "$FILE" == *.kt || "$FILE" == *.kts ]] || exit 0
 command -v ktlint >/dev/null 2>&1 && ktlint -F "$FILE" >/dev/null 2>&1

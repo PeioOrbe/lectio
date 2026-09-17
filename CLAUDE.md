@@ -97,7 +97,8 @@ personales. Los documentos asumen "medición rigurosa" y "un resultado negativo 
 
 ## Estado
 
-Fase actual: **0 — esqueleto, sin empezar.** Existen `docs/`, `CLAUDE.md` y `.claude/rules/`; no hay código.
+Fase actual: **0 — esqueleto, sin empezar.** Existen `docs/`, `CLAUDE.md` y la configuración
+completa de `.claude/` (rules, skills, agents, hooks, settings); no hay código todavía.
 Plan en `docs/08` §8. Decisiones: ver arriba y `docs/10`.
 Decisión sin responder (`docs/10` §180c): si es 🔴 o 🟠, o su recomendación es compuesta o no
 existe, **pregunta antes de implementar**; si no, aplica la recomendación `→` y dilo.
