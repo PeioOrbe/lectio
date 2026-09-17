@@ -97,8 +97,17 @@ personales. Los documentos asumen "medición rigurosa" y "un resultado negativo 
 
 ## Estado
 
-Fase actual: **0 — esqueleto, sin empezar.** Existen `docs/`, `CLAUDE.md` y la configuración
-completa de `.claude/` (rules, skills, agents, hooks, settings); no hay código todavía.
+Fase actual: **0 — esqueleto, en curso** en la rama `fase-0-esqueleto`. Hechas las tareas 1 y 2:
+wrapper de Gradle 9.7.1 con su `sha256`, `settings.gradle.kts`, `gradle.properties` y el catálogo
+`gradle/libs.versions.toml` con las 45 coordenadas comprobadas (AGP 9.4.0, Kotlin 2.4.20, KSP
+2.3.12, Hilt 2.60.1, Room 2.8.5, compose-bom 2026.09.00). Siguiente: `build-logic/` con los cinco
+convention plugins, después los 19 módulos, tema base, i18n, calidad y CI.
+Decisiones tomadas el 17-09-2026 al arrancar la fase: `docs/10` §154 **b** (Kover al 85 % sobre
+`:engine:*`, rompiendo el build) y §156 **b** (Roborazzi en todos los `:feature:*`). Se crean
+ahora 19 módulos —`app`, los ocho `core/*`, `domain` y los nueve `engine/*`—; `data/*`, `qgen/*`,
+`feature/*`, `tracking/*` y `tools/*` nacen en su fase. El árbol de `docs/02` §3 tiene 44 módulos,
+no los "~25" que dice `docs/10` §15a: conviene corregir esa cuenta cuando se toque `docs/02`.
+Para compilar hace falta `JAVA_HOME` en el JBR 21 de Android Studio; el `java` del PATH es 22.
 Plan en `docs/08` §8. Decisiones: ver arriba y `docs/10`.
 Decisión sin responder (`docs/10` §180c): si es 🔴 o 🟠, o su recomendación es compuesta o no
 existe, **pregunta antes de implementar**; si no, aplica la recomendación `→` y dilo.
