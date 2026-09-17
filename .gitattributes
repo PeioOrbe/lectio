@@ -1,0 +1,29 @@
+# Todo el texto se normaliza a LF, también en el árbol de trabajo. En Windows, Git
+# convertiría a CRLF por defecto, y un .sh con CRLF no arranca: bash busca el intérprete
+# "/usr/bin/env bash\r" y falla. Los hooks de .claude/hooks son .sh.
+* text=auto eol=lf
+
+*.sh text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binarios: que Git no los toque ni intente diferenciarlos
+*.jar binary
+*.apk binary
+*.aab binary
+*.keystore binary
+*.jks binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.epub binary
+*.zip binary
+*.db binary
+
+# Los esquemas exportados de Room son el registro histórico de las migraciones:
+# conviene ver el diff completo cuando cambian
+core/database/schemas/**/*.json text diff

@@ -1,0 +1,1725 @@
+# 10 — Cuestionario de decisiones
+
+> **Cómo responder.** No hace falta contestarlo entero ni de una vez. Responde en bloque con el formato `1a, 2c, 3b…`, o por secciones: `§5: 31b, 32a, 33d`. Lo que no respondas (§180, decidido: **c**): si la pregunta no está marcada y su recomendación `→` es una sola opción, se implementa esa recomendación y Claude lo dice. Si está marcada 🔴 o 🟠, o su recomendación es compuesta ("a/d", "b + d", "a y luego d") o no existe, Claude pregunta antes de implementar.
+>
+> **Prioridad.** Las preguntas marcadas 🔴 **bloquean la fase 1** y conviene decidirlas ya. Las 🟠 bloquean fases posteriores. El resto puede esperar.
+>
+> 180 preguntas en 26 secciones · 19 bloquean la fase 1 (🔴) y 15 las fases siguientes (🟠). Las 175–180 (§26) salen de la segunda revisión (doc. 09 §7).
+>
+> **Decisiones tomadas (17-09-2026):** respondidas de la 1 a la 32 y de la 35 a la 42, más §179a y §180c. Cada una lleva su línea ✅ debajo. **§33 y §34 sin decidir**: las respuestas recibidas (`b + d`) combinan opciones que se excluyen. El resto se implementa con su recomendación, y las que cambian algún documento llevan también su línea ✅.
+
+---
+
+## §1 · Identidad y alcance
+
+**1. 🔴 Nombre de la aplicación**
+- a) **Lectio** — el provisional. Latín, corto, internacional, no dice qué hace
+- b) **Fijación** — describe el concepto central, muy buscable en español, feo como marca
+- c) **Sácada** — técnico, memorable, casi nadie sabe qué significa
+- d) Otro que tú decidas
+
+→ *Recomiendo **a**. El nombre importa menos de lo que parece y se puede cambiar hasta la primera publicación; el identificador de paquete no.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**2. 🔴 Identificador de paquete** (esto sí es irreversible una vez publicado)
+- a) `app.lectio.trainer`
+- b) `eus.ehu.<tuusuario>.lectio` — te ata a la universidad
+- c) `com.<tudominio>.lectio` — si tienes dominio propio
+- d) `io.github.<tuusuario>.lectio` — gratis y estable si publicas en GitHub
+
+→ *Recomiendo **d** si no tienes dominio: es el convenio para proyectos abiertos y no depende de que renueves nada.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**3. 🔴 Licencia**
+- a) **GPL-3.0** — quien lo derive debe abrirlo también
+- b) **MIT** — cualquiera puede usarlo, incluso cerrarlo
+- c) **Apache-2.0** — como MIT más cláusula de patentes
+- d) Sin licencia por ahora, repositorio privado
+
+→ *Recomiendo **a** para un proyecto con vocación de método abierto. Si te importa más que se use que que se comparta, **c**.*
+
+✅ **Decidido: d, con una condición** (17-09-2026): mientras el repositorio siga privado y sin publicar, no hace falta licencia; **al publicar, el código sale con GPL-3.0**. Así se mantiene el requisito de código abierto del encargo sin bloquear nada ahora. Como eres el único titular de los derechos, puedes además distribuir tu propio binario en Google Play (§4d) aunque el código sea GPL: la licencia obliga a quien reciba el código, no a ti.
+
+✅ **Decidido: d** (17-09-2026).
+
+**4. ¿Para quién es la v1?**
+- a) Solo para ti — nadie más lo usará y eso simplifica mucho
+- b) Para ti y unos pocos que lo prueben
+- c) Publicación abierta en F-Droid / GitHub Releases
+- d) Google Play
+
+→ *Recomiendo **a** hasta la fase 5. Cada usuario adicional multiplica el trabajo de soporte y el proyecto ya es grande.*
+
+✅ **Decidido: d** (17-09-2026).
+
+**5. ¿Trabajo académico?** ¿Esto puede acabar siendo un TFG, TFM o un artículo?
+- a) No, proyecto personal
+- b) Quizá, y conviene dejarlo preparado
+- c) Sí, y hay que cuidar el registro metodológico desde el principio
+- d) Sí, y hará falta comité ético si participan otras personas
+
+→ *Si es **c** o **d**, cambian cosas: hay que añadir consentimiento informado, anonimización y un registro de versiones del protocolo. Dímelo y lo especifico.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**6. Idioma de los identificadores del código**
+- a) Inglés (`ReadingSession`, `computeAnchor`) — convención estándar
+- b) Español (`SesionLectura`, `calcularAncla`)
+- c) Inglés en el código, comentarios en español
+- d) Inglés en todo, incluidos los comentarios
+
+→ *Recomiendo **c**. Es lo que ya asume el diseño.*
+
+---
+
+## §2 · Plataforma y dispositivos
+
+✅ **Decidido: a** (17-09-2026).
+
+**7. 🔴 minSdk**
+- a) **26** (Android 8.0, 2017) — `java.time`, fuentes descargables, `PdfRenderer` estable
+- b) 24 (Android 7.0) — más cobertura, más trabajo de compatibilidad
+- c) 29 (Android 10) — acceso a archivos más limpio, menos dispositivos
+- d) 31 (Android 12) — tema dinámico, `PdfRenderer` moderno, bastante restrictivo
+
+→ *Recomiendo **a**. Salvo que tu móvil sea reciente y solo lo vayas a usar tú: entonces **c** te quita trabajo.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**8. 🔴 Orientación del lector** *(hueco H2 del doc. 09)*
+- a) **Solo vertical** — más simple, más ancho por palabra del que parece, se usa con una mano
+- b) Solo horizontal — más ancho para grupos y columnas, incómodo de sostener
+- c) Ambas, recalculando la maquetación al girar
+- d) Vertical para RSVP, horizontal para grupos, fijaciones y columnas
+
+→ *Recomiendo **a** para la fase 1 y **d** a partir de la fase 4. Girar a mitad de bloque es el caso desagradable: el ancho cambia, los grupos ya no valen y hay que decidir qué pasa con la medición (P9).*
+
+✅ **Decidido: a** (17-09-2026).
+
+**9. Si el usuario gira la pantalla a mitad de bloque**
+- a) Se bloquea la orientación mientras dura el bloque
+- b) Se pausa, se recalcula y se reanuda con cuenta atrás de 3
+- c) Se recalcula en caliente sin pausar
+- d) Se invalida el bloque para análisis pero sigue como entrenamiento
+
+→ *Recomiendo **a**: durante un bloque la orientación se fija. Es una línea de código y evita tres problemas.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**10. Tablets**
+- a) No se soportan en la v1
+- b) Misma interfaz escalada
+- c) Maquetación adaptada (dos paneles en el dashboard, más ancho en el lector)
+- d) Adaptada y además con soporte de teclado y ratón
+
+→ *Recomiendo **b** para la v1. La tablet es donde mejor funciona la lectura por grupos, pero no antes de la fase 4.*
+
+✅ **Decidido: b** (17-09-2026).
+
+**11. Plegables** *(hueco H3)*
+- a) No se tratan
+- b) Se trata el cambio de ancho como un giro de pantalla (P9)
+- c) Soporte específico: pantalla exterior para RSVP, interior para texto
+- d) Se bloquea el uso plegado
+
+→ *Recomiendo **b**. Es el mismo problema con otro nombre.*
+
+✅ **Decidido: b** (17-09-2026).
+
+**12. Modo escritorio / Chromebook**
+- a) No
+- b) Funciona porque Compose ya lo hace, sin cuidados especiales
+- c) Con atención al teclado y a ventanas redimensionables
+- d) Versión de escritorio aparte más adelante (obligaría a Compose Multiplatform, P17)
+
+→ *Recomiendo **b**.*
+
+✅ **Decidido: b** (17-09-2026).
+
+**13. ¿Wear OS?**
+- a) No, nunca
+- b) No en la v1
+- c) Sí, para registrar fatiga o frecuencia cardíaca durante la sesión
+- d) Sí, como mando a distancia
+
+→ *Recomiendo **a**. La opción **c** es intelectualmente atractiva —correlacionar fatiga objetiva con velocidad— y un agujero negro de trabajo.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**14. Dispositivo de referencia para experimentos**
+- a) Uno solo, y los experimentos solo valen en ese
+- b) Varios, con verificación de timing por dispositivo (doc. 08 §7)
+- c) Varios sin verificar, asumiendo el error
+- d) El que sea, marcando discontinuidad en las series al cambiar
+
+→ *Recomiendo **a** para la fase experimental y **d** como política general. Mezclar dispositivos sin verificar es la forma silenciosa de arruinar seis meses de datos.*
+
+---
+
+## §3 · Arquitectura y código
+
+✅ **Decidido: a** (17-09-2026).
+
+**15. 🔴 Número de módulos Gradle**
+- a) **Los ~25 del doc. 02** — límites duros, compilación incremental rápida, mucha ceremonia inicial
+- b) 6–8 módulos gruesos (`app`, `core`, `engine`, `data`, `feature`, `test`)
+- c) Módulo único
+- d) Empezar con **b** y dividir cuando duela
+
+→ *Recomiendo **d**. Con 25 módulos vacíos se pierde una semana antes de escribir la primera línea útil. Lo único innegociable es que `:engine` sea un módulo JVM puro desde el minuto uno.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**16. 🔴 Inyección de dependencias**
+- a) **Hilt** — estándar, verificación en compilación, algo de ceremonia
+- b) Koin — más simple, errores en ejecución
+- c) Manual (contenedor a mano) — cero dependencias, se complica al crecer
+- d) `metro` u otra alternativa moderna
+
+→ *Recomiendo **a** si vas a los 25 módulos, **c** si empiezas con 6. Con un solo desarrollador y un contenedor manual se llega bastante lejos.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**17. Compose Multiplatform**
+- a) No: Android puro, más simple
+- b) Sí desde el principio, para poder llevarlo a escritorio
+- c) Estructurar para poder migrar, sin migrar
+- d) Decidirlo en la fase 5
+
+→ *Recomiendo **c**: los motores ya son Kotlin puro, que es el 80 % del trabajo de migración. El coste añadido hoy es cero.*
+
+✅ **Decidido: c** (17-09-2026).
+
+**18. Base de datos**
+- a) **Room** — estándar, migraciones, tests
+- b) SQLDelight — SQL explícito, multiplataforma
+- c) Realm / ObjectBox
+- d) Ficheros JSON
+
+→ *Recomiendo **a**.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**19. Serialización de listas dentro de Room**
+- a) `TypeConverter` con kotlinx.serialization a JSON
+- b) Tablas relacionadas de verdad
+- c) Mixto: relacional para lo consultable, JSON para lo opaco
+
+→ *Recomiendo **c**: las opciones de una pregunta son JSON, las respuestas son filas.*
+
+✅ **Decidido: c** (17-09-2026).
+
+**20. Gestión de versiones de dependencias**
+- a) `libs.versions.toml` (catálogo de versiones)
+- b) `buildSrc`
+- c) Constantes sueltas
+- d) Catálogo + Renovate/Dependabot
+
+→ *Recomiendo **a**, y **d** si publicas en GitHub.*
+
+✅ **Decidido: d** (17-09-2026).
+
+**21. Estilo de estado en la UI**
+- a) Una `data class UiState` por pantalla en un `StateFlow`
+- b) `sealed interface` con estados (Loading, Content, Error)
+- c) Varios flujos combinados
+- d) Estado dentro del composable (`remember`)
+
+→ *Recomiendo **a**, salvo el lector, donde el estado de presentación vive fuera de la recomposición por rendimiento (doc. 02 §5).*
+
+✅ **Decidido: a** (17-09-2026).
+
+**22. Navegación**
+- a) Navigation Compose con rutas tipadas
+- b) Navegación propia con un `sealed class`
+- c) Voyager o Decompose
+- d) Una sola Activity con estado manual
+
+→ *Recomiendo **a**.*
+
+---
+
+## §4 · Datos, privacidad y respaldo
+
+✅ **Decidido: a** (17-09-2026).
+
+**23. 🔴 Copias de seguridad** *(hueco H1 — el riesgo más subestimado del proyecto)*
+- a) Solo exportación manual
+- b) **Exportación automática a una carpeta del dispositivo cada N sesiones**
+- c) Copia automática a la nube del usuario (Drive, Nextcloud) con su cuenta
+- d) Android Auto Backup (copia del sistema, transparente, con límite de 25 MB)
+
+→ *Recomiendo **b + d**: **d** cubre el cambio de móvil sin que hagas nada, **b** te da un fichero que puedes copiar a mano. Perder seis meses de sesiones por un móvil roto sería el peor final posible para este proyecto.*
+
+✅ **Decidido: b + d** (17-09-2026).
+
+**24. Frecuencia de la copia automática**
+- a) Cada sesión
+- b) Cada 5 sesiones
+- c) Diaria si hubo actividad
+- d) Semanal
+
+→ *Recomiendo **c**.*
+
+✅ **Decidido: c** (17-09-2026).
+
+**25. 🟠 Cambio de dispositivo** *(hueco H5)*
+- a) Importar el JSON y seguir como si nada
+- b) Importar y **marcar una discontinuidad** en las series temporales
+- c) Importar y volver a medir la línea base en el dispositivo nuevo
+- d) Importar, marcar discontinuidad y proponer remedir la línea base
+
+→ *Recomiendo **d**. El gráfico debe mostrar una línea vertical donde cambió el hardware; si no, un salto de 40 WPM parecerá progreso.*
+
+✅ **Decidido: d** (17-09-2026).
+
+**26. Cifrado de la base de datos**
+- a) Sin cifrar
+- b) SQLCipher con clave en Keystore
+- c) Solo la clave de API se cifra
+- d) Cifrado opcional activable
+
+→ *Recomiendo **c**. Los datos de lectura no son sensibles; la clave de API sí.*
+
+✅ **Decidido: c** (17-09-2026).
+
+**27. Bloqueo biométrico de la app**
+- a) No
+- b) Opcional
+- c) Obligatorio
+- d) Solo para la sección de datos y exportación
+
+→ *Recomiendo **a**.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**28. Textos importados: ¿se guarda el archivo original?**
+- a) No, solo el texto extraído
+- b) Sí, copia en la app
+- c) Solo la URI de referencia (se rompe si el usuario mueve el archivo)
+- d) Preguntar al importar
+
+→ *Recomiendo **a** más el `contentHash`. Guardar PDFs duplica el almacenamiento y no aporta nada al entrenamiento.*
+
+✅ **Decidido: a** (17-09-2026).
+
+**29. Retención de datos**
+- a) Todo para siempre
+- b) Las muestras de timing se podan a los 6 meses, los agregados se quedan
+- c) Poda configurable
+- d) Todo para siempre y aviso cuando la base pase de X MB
+
+→ *Recomiendo **b**: las muestras de timing son el 90 % del volumen y solo se usan para validar la sesión.*
+
+✅ **Decidido: b** (17-09-2026).
+
+**30. Telemetría**
+- a) Ninguna, nunca
+- b) Solo `crash reporting` local en fichero
+- c) Sentry autohospedado
+- d) Firebase Crashlytics
+
+→ *Recomiendo **a + b**: los fallos se escriben en un fichero local que puedes leer y adjuntar si quieres.*
+
+---
+
+## §5 · Motor RSVP y temporización
+
+✅ **Decidido: a + b** (17-09-2026).
+
+**31. 🔴 Temporización por defecto**
+- a) Constante
+- b) **Natural** (longitud + puntuación + posición)
+- c) Natural pero suave (la mitad de los factores)
+- d) Preguntar al usuario en la primera sesión
+
+→ *Recomiendo **b** como predeterminado y **a** siempre disponible como condición de control.*
+
+✅ **Decidido: a + b** (17-09-2026).
+
+**32. 🔴 ¿Se renormaliza el bloque para que el WPM real cuadre con el nominal?** (doc. 04 §2.3)
+- a) **Sí, siempre**
+- b) No: las pausas se suman y el WPM real queda por debajo
+- c) Sí, pero mostrando al usuario el WPM real resultante
+- d) Configurable
+
+→ *Recomiendo **a + c**. Sin renormalizar, "500 WPM" significa cosas distintas en cada texto y los experimentos no comparan nada.*
+
+✅ **Decidido: a + c** (17-09-2026).
+
+**33. Duración mínima de palabra**
+- a) 50 ms — permite hasta ~1200 WPM nominales
+- b) **60 ms**
+- c) 80 ms — tope realista en ~750 WPM
+- d) Sin mínimo
+
+→ *Recomiendo **b**. Por debajo de 60 ms un fotograma a 60 Hz ya no alcanza y la cuantización domina.*
+
+✅ **Decidido: b** (17-09-2026). 60 ms es el valor que ya usaban `NaturalParams` y los ajustes.
+
+**34. WPM máximo permitido**
+- a) 600 — más allá no hay comprensión y el diseño lo sabe
+- b) **900**
+- c) 1200
+- d) Sin límite, con aviso a partir de cierto punto
+
+→ *Recomiendo **b**: suficientemente alto para explorar el techo, suficientemente bajo para no fingir.*
+
+✅ **Decidido: b** (17-09-2026). Encaja con el mínimo de 60 ms de §33b, que por sí solo ya topa en 1.000 WPM.
+
+**35. Paso al subir/bajar velocidad con un gesto**
+- a) 10 WPM
+- b) **25 WPM**
+- c) 50 WPM
+- d) 5 % del actual (proporcional)
+
+→ *Recomiendo **d**: a 200 WPM, 25 es mucho; a 700, es nada.*
+
+✅ **Decidido: b** (17-09-2026).
+
+**36. Pausa extra al final de párrafo**
+- a) 200 ms como dice el encargo
+- b) 200 ms más un indicador visual (una línea que aparece)
+- c) 400 ms — un párrafo es un cambio de idea
+- d) Proporcional a la longitud del párrafo anterior
+
+→ *Recomiendo **b**. La señal visual hace más por la comprensión que los milisegundos.*
+
+✅ **Decidido: b** (17-09-2026).
+
+**37. ¿Qué se muestra en la pausa entre frases?**
+- a) Nada, pantalla en blanco
+- b) La palabra anterior se queda un poco más
+- c) Un punto de fijación tenue
+- d) Se atenúa la palabra en lugar de borrarla
+
+→ *Recomiendo **c**: un ancla visual estable durante la pausa evita que la mirada se vaya.*
+
+✅ **Decidido: c** (17-09-2026).
+
+**38. Cuenta atrás al empezar un bloque**
+- a) No
+- b) **3 · 2 · 1**
+- c) Un punto de fijación durante 1 s
+- d) Configurable
+
+→ *Recomiendo **b** al empezar y **c** al reanudar tras una pausa breve.*
+
+✅ **Decidido: b** (17-09-2026).
+
+**39. Al retroceder con ← ¿cuánto se retrocede?**
+- a) Una palabra
+- b) **Una frase**
+- c) Cinco palabras
+- d) Pulsación corta una frase, larga un párrafo
+
+→ *Recomiendo **d**. Una palabra atrás es inútil: cuando pierdes el hilo, lo pierdes en la frase.*
+
+---
+
+## §6 · ORP / OVP
+
+✅ **Decidido: d** (17-09-2026).
+
+**40. 🔴 Estrategia ORP por defecto**
+- a) Centro geométrico
+- b) Tramos clásicos (tipo Spritz)
+- c) **Proporcional con p = 0,35**
+- d) ORP desactivado por defecto
+
+→ *Recomiendo **c**: continua, sin escalones al cambiar de longitud, y con un parámetro que se puede barrer experimentalmente. Los tramos clásicos son una discretización arbitraria de lo mismo.*
+
+✅ **Decidido: c** (17-09-2026).
+
+**41. ¿ORP activado o desactivado al instalar?**
+- a) Activado
+- b) **Desactivado**, y se presenta como algo que probar
+- c) Activado con aviso de que es experimental
+- d) La primera sesión lo alterna y el usuario elige
+
+→ *Recomiendo **b**. Coherente con el doc. 01: no se vende como mejora, se ofrece como experimento. Y **d** es una idea excelente para la fase 8.*
+
+✅ **Decidido: b** (17-09-2026).
+
+**42. Marcador visual del ancla**
+- a) La letra en color
+- b) **Letra en color más guías verticales arriba y abajo**
+- c) Solo guías verticales, sin colorear la letra
+- d) Nada visible; solo el anclaje posicional
+
+→ *Recomiendo **b** como predeterminado, con **c** y **d** disponibles: colorear la letra puede distraer y conviene poder medirlo.*
+
+✅ **Decidido: b** (17-09-2026).
+
+**43. Color del ancla**
+- a) Rojo/naranja (el clásico)
+- b) El color de acento del tema
+- c) **Fijo en los tres temas** para que las sesiones sean comparables
+- d) Configurable
+
+→ *Recomiendo **c**, con **d** en ajustes avanzados y aviso de comparabilidad.*
+
+**44. Palabras que no caben en el ancho de pantalla**
+- a) Se reducen de tamaño
+- b) **Se parten por sílaba con guion visible**
+- c) Se desplaza el ancla y se acepta el salto
+- d) Se muestran sin anclar, centradas
+
+→ *Recomiendo **b**. Y la partición silábica del español es fiable, así que sale bien.*
+
+**45. Signos de apertura (`¿`, `¡`, `«`) al calcular el ancla**
+- a) Cuentan como caracteres
+- b) **Se ignoran**: el ancla se calcula sobre la palabra desnuda
+- c) Se ignoran y se dibujan fuera del bloque anclado
+- d) Se eliminan del todo en RSVP
+
+→ *Recomiendo **b**. Un `¿` desplazaría el ancla un carácter en todas las preguntas del texto.*
+
+**46. Números y cifras**
+- a) Mismo algoritmo que las palabras
+- b) Siempre centrados
+- c) Ancla en el primer dígito
+- d) Duración extra y centrado
+
+→ *Recomiendo **d**: una cifra de cuatro dígitos cuesta más de leer que una palabra de cuatro letras.*
+
+---
+
+## §7 · Agrupación y fijaciones
+
+**47. 🟠 Unidad del ancho objetivo de un grupo**
+- a) Número de palabras
+- b) Número de caracteres
+- c) **Ancho medido en píxeles**
+- d) Grados de ángulo visual (requiere distancia ojo-pantalla)
+
+→ *Recomiendo **c**. "Tres palabras" son 9 caracteres o 34 según cuáles; lo que limita de verdad es el ancho, que es lo que se corresponde con la amplitud perceptiva.*
+
+**48. Duración de un grupo**
+- a) Suma de las duraciones individuales
+- b) **Coste fijo más lineal en caracteres (`a + b·c`)**
+- c) Igual que una palabra sola
+- d) Configurable con **a** y **b** comparables
+
+→ *Recomiendo **b** con **d**: es lo que hace comparables el modo grupos y el modo palabra a palabra al mismo WPM.*
+
+**49. Coste fijo de aparición de un grupo (el `a` de la fórmula)**
+- a) 50 ms
+- b) **80 ms**
+- c) 120 ms
+- d) Estimado a partir de los propios datos del usuario
+
+→ *Recomiendo **b** de partida y **d** a partir de la fase 7: es exactamente el tipo de parámetro que los datos pueden estimar.*
+
+**50. ¿Se permite partir una frase entre dos grupos?**
+- a) Sí, sin penalización
+- b) **Sí, con penalización en el coste**
+- c) No: los grupos nunca cruzan el final de frase
+- d) No cruzan el final de párrafo, sí el de frase
+
+→ *Recomiendo **b + d**.*
+
+**51. Palabras funcionales al final de grupo** (`de`, `y`, `la`…)
+- a) Se penaliza fuerte: quedan feas colgando
+- b) Penalización media
+- c) No se penaliza
+- d) Se prohíbe
+
+→ *Recomiendo **b**. Prohibirlo fuerza cortes peores en otro sitio.*
+
+**52. Máximo de palabras por fijación**
+- a) 4
+- b) **6**
+- c) 8
+- d) Sin límite, solo el ancho
+
+→ *Recomiendo **b**. Pasar de ahí contradice lo que sabemos de la amplitud perceptiva (doc. 01 §1) y el propio encargo pide no asumir capacidades arbitrarias.*
+
+**53. Progresión de fijaciones por línea en el modo 5**
+- a) 3 → 2 → 1
+- b) **3 → 2, y 1 solo si la comprensión aguanta**
+- c) 4 → 3 → 2
+- d) Adaptativo, sin números fijos
+
+→ *Recomiendo **b**. Una fijación por línea en un móvil vertical es prácticamente lectura normal, y está bien que lo sea.*
+
+---
+
+## §8 · Lectura convencional y guías
+
+**54. 🟠 ¿Marcapasos en el modo convencional?** *(afecta a la condición de control)*
+- a) No, nunca: la condición de control debe ser lectura pura
+- b) Sí, opcional y desactivado por defecto
+- c) Sí, activado por defecto
+- d) **Dos modos separados: "convencional" y "convencional con marcapasos"**
+
+→ *Recomiendo **d**. Que sean dos condiciones distintas en el modelo de datos, no un ajuste, evita mezclarlas en el análisis.*
+
+**55. Aspecto del marcapasos**
+- a) Línea horizontal que desciende
+- b) Resalte que avanza por la línea
+- c) Atenuación progresiva de lo ya leído
+- d) Barra lateral de progreso de la página
+
+→ *Recomiendo **b**, que es el mismo mecanismo del modo 5 y ahorra código.*
+
+**56. Medida de línea en lectura convencional**
+- a) Todo el ancho disponible
+- b) **60–70 caracteres por línea**
+- c) 45–55 caracteres
+- d) Configurable
+
+→ *Recomiendo **b**, que es donde converge la tipografía de lectura.*
+
+**57. Paginación**
+- a) Desplazamiento continuo
+- b) **Páginas con transición instantánea**
+- c) Páginas con animación
+- d) Desplazamiento automático a velocidad constante
+
+→ *Recomiendo **b**. El desplazamiento continuo introduce una variable de control motor que no queremos medir.*
+
+**58. ¿Se registra dónde está mirando el usuario en el modo convencional?**
+- a) No se puede sin eye tracking
+- b) Se estima por la página visible
+- c) Toques en la pantalla como marcadores manuales de "aquí me perdí"
+- d) Nada: solo tiempo total y comprensión
+
+→ *Recomiendo **c**. Un toque para marcar "he releído esto" es la versión barata de una regresión, y es el dato que el doc. 01 §2.4 dice que más importa.*
+
+---
+
+## §9 · Ingesta de texto
+
+**59. 🟠 Librería de PDF**
+- a) **PdfBox-Android** — texto con coordenadas, ~8 MB, mantenimiento lento
+- b) pdfium vía ComposePdf — más moderna, verificar extracción posicional
+- c) `PdfRenderer` del sistema más OCR siempre — sin dependencias, mucho peor
+- d) Probar **a** y cambiar a **b** si pesa o falla
+
+→ *Recomiendo **d**. Sin coordenadas no hay detección de encabezados, y sin eso el PDF es inservible.*
+
+**60. Si el PDF viene escaneado**
+- a) Se rechaza con un mensaje
+- b) **Se ofrece OCR con ML Kit y se marca la calidad como reducida**
+- c) Se hace OCR sin avisar
+- d) Se rechaza y se sugiere buscar el EPUB
+
+→ *Recomiendo **b**.*
+
+**61. Sesiones con texto obtenido por OCR**
+- a) Cuentan como cualquier otra
+- b) **Cuentan como entrenamiento pero se excluyen del análisis experimental**
+- c) Se prohíben
+- d) Cuentan con un aviso visible
+
+→ *Recomiendo **b + d**.*
+
+**62. Palabras cortadas por guion: nivel de confianza para unir automáticamente**
+- a) Unir siempre
+- b) **Unir con confianza ≥ 0,7 y marcar el resto para revisión**
+- c) Preguntar siempre
+- d) No unir nunca; dejarlo al usuario
+
+→ *Recomiendo **b**.*
+
+**63. Notas al pie**
+- a) Se eliminan
+- b) **Se separan del flujo y quedan accesibles**
+- c) Se leen al final del capítulo
+- d) Se leen donde aparecen
+
+→ *Recomiendo **b**.*
+
+**64. Bibliografía y referencias**
+- a) Se eliminan automáticamente
+- b) **Se detectan y se ofrece excluirlas**
+- c) Se conservan
+- d) Se conservan pero no cuentan para el WPM
+
+→ *Recomiendo **b**.*
+
+**65. Títulos de sección**
+- a) Se eliminan
+- b) **Se conservan como segmentos y se excluyen del recuento del cuerpo**
+- c) Se leen a menor velocidad
+- d) Se leen normal
+
+→ *Recomiendo **b + c**.*
+
+**66. EPUB**
+- a) Parser propio mínimo (ZIP + Jsoup)
+- b) Readium kotlin-toolkit
+- c) Sin EPUB
+- d) **Parser propio, con Readium como plan B**
+
+→ *Recomiendo **d**. Solo necesitamos texto y capítulos; Readium es un lector completo.*
+
+**67. ¿Compartir texto desde otras apps?** (`ACTION_SEND` / `PROCESS_TEXT`)
+- a) No
+- b) **Sí, desde la fase 1**
+- c) A partir de la fase 2
+- d) Solo el portapapeles
+
+→ *Recomiendo **b**. Veinte líneas y es la vía de entrada que más se acaba usando.*
+
+---
+
+## §10 · Biblioteca y textos
+
+**68. Tamaño del trozo de entrenamiento**
+- a) 300–400 palabras (~60 s a 400 WPM)
+- b) **400–600 palabras (~90 s)**
+- c) 800–1000 palabras
+- d) Configurable, con **b** por defecto
+
+→ *Recomiendo **d**. La comparabilidad entre bloques es lo que permite comparar sesiones.*
+
+**69. ¿Los trozos respetan siempre el final de párrafo?**
+- a) Sí, aunque queden desiguales
+- b) Sí, salvo párrafos muy largos, que se parten por frase
+- c) No: tamaño fijo exacto
+- d) Se parte por frase siempre
+
+→ *Recomiendo **b**.*
+
+**70. Progreso dentro de un libro**
+- a) Se recuerda dónde te quedaste
+- b) Se recuerda y se propone seguir
+- c) Cada sesión empieza donde tú digas
+- d) **Se recuerda, y se propone seguir o repetir el trozo anterior**
+
+→ *Recomiendo **d**: releer lo de ayer es una prueba de retención gratis.*
+
+**71. Etiquetado de género**
+- a) Automático siempre
+- b) **Automático con confirmación del usuario al importar**
+- c) Manual siempre
+- d) Automático, corregible después
+
+→ *Recomiendo **b**. Un género puesto a mano vale más que uno adivinado a la hora de agrupar resultados.*
+
+**72. Búsqueda en la biblioteca**
+- a) Por título y autor
+- b) **Texto completo con FTS5**
+- c) Sin búsqueda
+- d) Texto completo y filtros combinados
+
+→ *Recomiendo **a** en la v1 y **d** cuando haya más de treinta textos.*
+
+---
+
+## §11 · Comprensión y corpus
+
+**73. 🔴 Tamaño del corpus curado inicial** *(el cuello de botella real)*
+- a) 6 textos × 2 variantes × 6 preguntas = 72 ítems
+- b) **12 textos × 2 variantes × 6 preguntas = 144 ítems**
+- c) 20 textos × 3 variantes = 360 ítems
+- d) Empezar con **a** y crecer
+
+→ *Recomiendo **b**. Con **a** no hay variedad de géneros para el test de transferencia; **c** es un mes de trabajo antes de poder entrenar.*
+
+✅ **Decidido: b** (17-09-2026, por recomendación).
+
+**74. ¿Quién escribe los ítems del corpus?**
+- a) Tú, a mano, desde cero
+- b) **Borrador con LLM, revisión tuya contra los tres filtros del doc. 06 §2.3**
+- c) LLM sin revisar
+- d) Reutilizar tests de comprensión publicados (verificar licencia)
+
+→ *Recomiendo **b**. Es lo que hace viable el corpus sin renunciar a la calidad A.*
+
+**75. Número de opciones por pregunta**
+- a) 3 — azar al 33 %
+- b) **4** — azar al 25 %
+- c) 5 — azar al 20 %, más difícil escribir distractores
+- d) Verdadero/falso — azar al 50 %, inservible
+
+→ *Recomiendo **b**.*
+
+**76. 🟠 ¿Se corrige la comprensión por azar?**
+- a) No: se usa la proporción bruta
+- b) **Sí internamente, mostrando la bruta al usuario**
+- c) Sí y se muestra la corregida
+- d) Se muestran ambas
+
+→ *Recomiendo **b**. Un 60 % bruto es un 47 % corregido, y la diferencia importa justo en el rango que nos interesa.*
+
+**77. Preguntas por bloque de entrenamiento**
+- a) 4
+- b) **6**
+- c) 8
+- d) 6 en entrenamiento, 10–12 en línea base y experimentos
+
+→ *Recomiendo **d**.*
+
+**78. Pregunta trampa (cuya respuesta no está en el texto)**
+- a) No usarla
+- b) **Una por conjunto, fuera del porcentaje, como detector de adivinanza**
+- c) Una por conjunto, contando en el porcentaje
+- d) Una de cada dos conjuntos
+
+→ *Recomiendo **b**.*
+
+**79. Valoración de confianza (1–4) tras cada respuesta**
+- a) No
+- b) **Sí, activable y activada por defecto**
+- c) Sí, obligatoria
+- d) Solo en sesiones experimentales
+
+→ *Recomiendo **b**. Alarga el test unos segundos y permite distinguir saber de acertar.*
+
+**80. Si el generador local no consigue ítems suficientes**
+- a) Se muestran los que haya
+- b) **Se marca "comprensión no medida" y no se puntúa**
+- c) Se rellena con preguntas de detalle
+- d) Se usa el LLM si está activado
+
+→ *Recomiendo **b**. Una medida falsa envenena el modelo adaptativo durante semanas.*
+
+**81. Peso de los tipos de pregunta**
+- a) Todos igual
+- b) **Idea principal e inferencia pesan más (1,5)**
+- c) Solo cuentan literal y detalle (más objetivas)
+- d) Configurable con **b** por defecto
+
+→ *Recomiendo **d**. Con pesos iguales se puede mantener el 90 % reconociendo vocabulario sin entender el argumento.*
+
+**82. ¿Se puede volver al texto tras ver las preguntas?**
+- a) No, nunca
+- b) Sí, pero la respuesta se marca como "consultada"
+- c) Solo tras responder, para ver la corrección
+- d) **No durante el test; sí después, con la respuesta correcta señalada en el texto**
+
+→ *Recomiendo **d**: ver dónde estaba la respuesta es la parte formativa del test.*
+
+---
+
+## §12 · Línea base, niveles y adaptativo
+
+**83. 🔴 Primera sesión** *(hueco H4 — el más urgente)*
+- a) Se entra directamente a entrenar
+- b) **Sesión de línea base obligatoria antes de poder entrenar**
+- c) Línea base recomendada, saltable
+- d) Línea base repartida en las tres primeras sesiones
+
+→ *Recomiendo **b**. La línea base solo se puede medir una vez, antes de entrenar. Si se improvisa, todo el edificio experimental se queda sin punto de referencia.*
+
+✅ **Decidido: b** (17-09-2026, por recomendación).
+
+**84. 🔴 Contenido de la sesión de línea base**
+- a) Un texto en modo convencional con 10 preguntas
+- b) **Dos textos convencionales de géneros distintos, 10 preguntas cada uno**
+- c) Un texto por cada uno de los cinco modos
+- d) **b** más un ejercicio de campo visual y uno de procesamiento
+
+→ *Recomiendo **d**: unos 20 minutos que te dan el punto de partida de todas las series del dashboard.*
+
+✅ **Decidido: d** (17-09-2026, por recomendación).
+
+**85. ¿Se repite la línea base antes de empezar, para estimar el efecto de práctica?** (doc. 08 §4.4)
+- a) No
+- b) **Sí: dos líneas base separadas por una semana, sin entrenar entre medias**
+- c) Sí, separadas por un día
+- d) Se recomienda pero no se obliga
+
+→ *Recomiendo **b** si vas a tomarte en serio la parte experimental. Cuesta dos sesiones y te dice cuánto de la "mejora" es simplemente práctica de hacer tests.*
+
+**86. Objetivo de comprensión por defecto**
+- a) 80 %
+- b) **85 %**
+- c) 90 %
+- d) 75 %
+
+→ *Recomiendo **b**.*
+
+**87. Observaciones mínimas antes de usar la curva psicométrica**
+- a) 5
+- b) **8**
+- c) 12
+- d) 15
+
+→ *Recomiendo **b**, con las reglas simples gobernando hasta entonces.*
+
+**88. Tope de variación entre sesiones consecutivas**
+- a) 10 %
+- b) **15 %**
+- c) 20 %
+- d) Sin tope
+
+→ *Recomiendo **b**. Si el modelo propone más, el modelo se ha equivocado.*
+
+**89. Sesiones de sondeo por encima del techo**
+- a) Nunca
+- b) **Una de cada cinco**
+- c) Una de cada tres
+- d) Solo cuando se detecta meseta
+
+→ *Recomiendo **b + d**.*
+
+**90. ¿Se puede saltar de nivel?**
+- a) No, nunca
+- b) **No en el programa estructurado, pero el modo libre siempre está disponible**
+- c) Sí, con aviso
+- d) Sí, tras superar una prueba de nivel
+
+→ *Recomiendo **b**, que es lo que ya asume el diseño. **d** es una buena adición para la fase 6.*
+
+**91. Si la comprensión cae por debajo del 70 % tres sesiones**
+- a) Se baja de nivel automáticamente
+- b) **Se propone bajar**
+- c) No pasa nada
+- d) Se baja la velocidad pero no el nivel
+
+→ *Recomiendo **b**.*
+
+**92. ¿Cuántos buckets (modo × género)?**
+- a) Uno por combinación: 10 modos × 10 géneros = 100, casi todos vacíos
+- b) **Agrupados: 4 familias de modo × 4 familias de género = 16**
+- c) Solo por modo
+- d) Solo uno global
+
+→ *Recomiendo **b**. Con 100 buckets ninguno llegaría nunca a las 8 observaciones que necesita la curva.*
+
+---
+
+## §13 · Retención
+
+**93. Ventanas de retención**
+- a) Solo inmediata
+- b) Inmediata + 24 h
+- c) **Inmediata + 10 min + 24 h + 7 días**
+- d) Inmediata + 10 min + 24 h
+
+→ *Recomiendo **c**, con la de 7 días opcional. Es la medida más valiosa del sistema y la que menos apps tienen.*
+
+✅ **Decidido: c** (17-09-2026, por recomendación).
+
+**94. Notificación de la prueba de 24 h**
+- a) Notificación a la misma hora del día siguiente
+- b) **Notificación a una hora que elija el usuario**
+- c) Sin notificación: aparece al abrir la app
+- d) Notificación y, si no responde, recordatorio único
+
+→ *Recomiendo **b**.*
+
+**95. Ventana de gracia de una prueba diferida**
+- a) Estricta: fuera de plazo, se descarta
+- b) **Se acepta y se registra el retraso real, agrupando aparte**
+- c) ±6 h
+- d) Se acepta hasta el doble del retraso nominal
+
+→ *Recomiendo **b**.*
+
+**96. Si el usuario ignora las pruebas de retención**
+- a) Se le insiste
+- b) **Nada: no cuentan como fallo y la app no vuelve a pedirlo**
+- c) Se penaliza el nivel
+- d) Se desactivan tras tres omisiones
+
+→ *Recomiendo **b + d**. Convertir la retención en una racha garantiza respuestas sin leer.*
+
+**97. Variantes de preguntas para las pruebas diferidas**
+- a) Las mismas preguntas
+- b) **Variante paralela nunca usada**
+- c) Preguntas generadas en el momento
+- d) Un subconjunto de las originales
+
+→ *Recomiendo **b**. Repetir las mismas mide memoria de la prueba, no del texto.*
+
+---
+
+## §14 · Interfaz, controles y casos límite
+
+**98. 🔴 Gesto principal de pausa**
+- a) **Toque en cualquier sitio**
+- b) Toque en el centro
+- c) Botón visible
+- d) Toque en cualquier sitio salvo en los bordes
+
+→ *Recomiendo **d**, con una zona muerta de 48 dp abajo para no chocar con el gesto del sistema.*
+
+✅ **Decidido: d** (17-09-2026, por recomendación).
+
+**99. Deslizar arriba/abajo**
+- a) Cambia el WPM
+- b) Cambia el tamaño de fuente
+- c) Sale del lector
+- d) Cambia el WPM; para salir, el botón atrás
+
+→ *Recomiendo **a/d**, que es lo mismo.*
+
+**100. Botones de volumen**
+- a) Sin usar
+- b) **± WPM, activable en ajustes**
+- c) Avanzar/retroceder
+- d) Pausa
+
+→ *Recomiendo **b**, desactivado por defecto. Con el móvil en un soporte cambia mucho la experiencia.*
+
+**101. Vibración al confirmar acciones**
+- a) No
+- b) **Sí, breve, desactivable**
+- c) Sí, siempre
+- d) Solo en errores
+
+→ *Recomiendo **b**.*
+
+**102. Sonido**
+- a) Nunca
+- b) Clic opcional de metrónomo
+- c) Sonido al terminar el bloque
+- d) Sonido opcional al terminar
+
+→ *Recomiendo **a**, con **d** opcional. El metrónomo sonoro es interesante pero introduce una variable sin controlar.*
+
+**103. 🟠 Sesión interrumpida** *(hueco H7)*
+- a) Se descarta
+- b) **Se guarda hasta donde llegó, marcada como incompleta, y no cuenta para estadísticas**
+- c) Se guarda y cuenta
+- d) Se ofrece retomarla donde se quedó
+
+→ *Recomiendo **b + d**: retomable durante 30 minutos, después se cierra como incompleta.*
+
+✅ **Decidido: b + d** (17-09-2026, por recomendación).
+
+**104. Si llega una llamada o la app pasa a segundo plano**
+- a) Pausa automática
+- b) **Pausa automática y, al volver, cuenta atrás de 3**
+- c) Sigue corriendo
+- d) Termina el bloque
+
+→ *Recomiendo **b**, con el tiempo en segundo plano descontado del tiempo activo.*
+
+**105. La pantalla durante la lectura**
+- a) Se mantiene encendida
+- b) **Encendida y en modo inmersivo (sin barras)**
+- c) Encendida, barras visibles
+- d) Encendida, inmersivo y brillo fijado
+
+→ *Recomiendo **b**. **d** es tentador pero cambiar el brillo del usuario es intrusivo.*
+
+**106. Si el ahorro de batería está activo**
+- a) Nada
+- b) **Aviso antes de una sesión experimental de que limita la tasa de refresco**
+- c) Se impide entrenar
+- d) Aviso y la sesión se marca como no válida para análisis
+
+→ *Recomiendo **d**.*
+
+**107. Panel de control**
+- a) Pulsación larga
+- b) Deslizar desde el borde
+- c) Botón que aparece al pausar
+- d) **Pulsación larga, y también al pausar**
+
+→ *Recomiendo **d**.*
+
+---
+
+## §15 · Diseño visual
+
+**108. 🔴 Tema por defecto**
+- a) Oscuro
+- b) Claro
+- c) **El del sistema**
+- d) Preguntar en la primera sesión
+
+→ *Recomiendo **c**, con oscuro como predeterminado dentro del lector aunque el sistema esté en claro (menos fatiga en sesiones largas). Se puede desacoplar.*
+
+✅ **Decidido: c** (17-09-2026, por recomendación).
+
+**109. Fuente por defecto**
+- a) **Atkinson Hyperlegible**
+- b) Inter
+- c) Literata
+- d) La del sistema
+
+→ *Recomiendo **a**: diseñada para legibilidad, licencia libre, buenos diacríticos.*
+
+**110. ¿Se incluye una monoespaciada?**
+- a) No
+- b) **Sí, como condición experimental** (anclaje ORP perfecto)
+- c) Sí, como opción normal
+- d) Sí y por defecto en RSVP
+
+→ *Recomiendo **b**. Permite preguntar: ¿el ORP mejora si la métrica es exacta?*
+
+**111. Tamaño de fuente en RSVP**
+- a) 28 sp
+- b) **34 sp**
+- c) 42 sp
+- d) Calculado para que la palabra más larga del texto quepa
+
+→ *Recomiendo **b**, con **d** como comprobación: si con 34 sp no cabe la palabra más larga, se baja automáticamente y se avisa.*
+
+**112. Colores**
+- a) Negro puro / blanco puro
+- b) **Casi negro / casi blanco** (#101014 / #E8E6E1)
+- c) Material You dinámico
+- d) **b** más opción sepia y alto contraste
+
+→ *Recomiendo **d**. El contraste máximo produce halación y acelera la fatiga, que es justo lo que queremos controlar.*
+
+**113. Material You (color dinámico del fondo de pantalla)**
+- a) Sí, en toda la app
+- b) **Sí fuera del lector, nunca dentro**
+- c) No
+- d) Opcional
+
+→ *Recomiendo **b**. Dentro del lector el color es una variable experimental, no una preferencia estética.*
+
+**114. Animaciones**
+- a) Ninguna en toda la app
+- b) **Ninguna en el lector, discretas fuera**
+- c) Las de Material por defecto
+- d) Configurables
+
+→ *Recomiendo **b**.*
+
+---
+
+## §16 · Ejercicios
+
+**115. 🟠 Distancia ojo-pantalla para los ejercicios de campo visual**
+- a) Se asume 35 cm
+- b) **El usuario la introduce una vez**
+- c) Se estima con la cámara frontal (distancia interpupilar)
+- d) **b** con **c** opcional, registrando cuál se usó
+
+→ *Recomiendo **d**. Las medidas obtenidas con métodos distintos no se comparan en el mismo gráfico.*
+
+✅ **Decidido: d** (17-09-2026, por recomendación).
+
+**116. ¿Máscara tras el estímulo en los ejercicios de flash?**
+- a) No
+- b) **Sí, 100 ms**
+- c) Sí, 50 ms
+- d) Configurable
+
+→ *Recomiendo **b**. Sin máscara el ejercicio mide memoria icónica, no percepción.*
+
+**117. Asimetría del entrenamiento de campo visual**
+- a) Simétrico izquierda/derecha
+- b) **Asimétrico: más hacia la derecha** (doc. 01 §1)
+- c) Solo hacia la derecha
+- d) Configurable
+
+→ *Recomiendo **b**. Un ejercicio simétrico gasta la mitad del esfuerzo donde no hay nada que ganar.*
+
+**118. ¿Los ejercicios cuentan para desbloquear niveles?**
+- a) Sí
+- b) **No: los niveles se desbloquean solo por comprensión lectora**
+- c) Sí, parcialmente
+- d) Son obligatorios pero no puntúan
+
+→ *Recomiendo **b**.*
+
+**119. Ejercicio de lectura en columnas: con palabras sueltas o texto continuo**
+- a) Solo palabras sueltas (como en el encargo)
+- b) Solo texto continuo en dos columnas
+- c) **Ambos: sueltas para entrenar el salto, continuo para comprobar transferencia**
+- d) Sueltas al principio, continuo después
+
+→ *Recomiendo **c/d**.*
+
+**120. Duración del calentamiento visual**
+- a) 1 min
+- b) **2 min**
+- c) 3 min
+- d) Saltable
+
+→ *Recomiendo **b + d**.*
+
+**121. ¿Qué incluye el calentamiento?**
+- a) Seguimiento suave de un punto
+- b) Cambios de foco cerca/lejos
+- c) Parpadeo consciente
+- d) **Los tres**
+
+→ *Recomiendo **d**, sin afirmar que mejora el rendimiento: es higiene visual antes de forzar la vista, y así se presenta.*
+
+---
+
+## §17 · Métricas y dashboard
+
+**122. 🟠 Fórmula de velocidad efectiva por defecto**
+- a) `WPM × comprensión` (la del encargo)
+- b) **`WPM × comprensión corregida por azar`**
+- c) Con umbral: penalización fuerte por debajo del 70 %
+- d) **b**, con **c** disponible
+
+→ *Recomiendo **d**. Con **a**, una sesión a 1000 WPM y 30 % da 300, un número presentable para no haber entendido nada.*
+
+**123. Qué se muestra grande en el resumen de sesión**
+- a) El WPM
+- b) La comprensión
+- c) **La velocidad efectiva**
+- d) Los tres del mismo tamaño
+
+→ *Recomiendo **c/d**: los tres juntos, con la efectiva destacada.*
+
+**124. Gráfico principal del dashboard**
+- a) WPM en el tiempo
+- b) **WPM × comprensión con curva ajustada**
+- c) Velocidad sostenible en el tiempo
+- d) **b** como principal, **c** como segunda tarjeta
+
+→ *Recomiendo **d**.*
+
+**125. Bandas de confianza**
+- a) No mostrarlas: confunden
+- b) **Mostrarlas siempre**
+- c) Solo cuando son estrechas
+- d) Opcionales
+
+→ *Recomiendo **b**. "435 ±38" es más honesto y más informativo que "435".*
+
+**126. Mínimo de puntos para dibujar una tendencia**
+- a) 3
+- b) **5**
+- c) 8
+- d) Se dibuja siempre
+
+→ *Recomiendo **b**, diciendo explícitamente "aún no hay datos suficientes" por debajo.*
+
+**127. Racha de días**
+- a) Sí, bien visible
+- b) **Sí, en último lugar y sin penalizar perderla**
+- c) No
+- d) Solo tiempo total entrenado
+
+→ *Recomiendo **b/d**. La racha empuja a sesiones vacías solo por mantenerla, y una sesión vacía es un dato malo en tu serie.*
+
+**128. Comparación con otros usuarios**
+- a) No, nunca
+- b) Percentiles anónimos
+- c) Comparación con los valores de la literatura (238 WPM de media)
+- d) **a**, pero con la referencia de la literatura mostrada una vez en la línea base
+
+→ *Recomiendo **d**.*
+
+---
+
+## §18 · Experimentos y transferencia
+
+**129. 🟠 Preregistro obligatorio antes de un experimento**
+- a) Sí, bloqueado tras empezar
+- b) Sí, editable
+- c) Opcional
+- d) No
+
+→ *Recomiendo **a**. Es la única defensa real contra el "ya me lo imaginaba".*
+
+**130. Sesiones por condición en un experimento**
+- a) 6
+- b) **12**
+- c) 20
+- d) Hasta que la diferencia supere la dispersión
+
+→ *Recomiendo **b**, con **d** como criterio de parada anticipada bien definido (y preregistrado).*
+
+✅ **Decidido: b** (17-09-2026, por recomendación).
+
+**131. ¿Se muestra un valor p?**
+- a) Sí
+- b) **No: se compara la diferencia con la dispersión propia entre sesiones**
+- c) Sí, con advertencias
+- d) Intervalo de confianza sin p
+
+→ *Recomiendo **b/d**. Con N=1 y 12 sesiones, un contraste formal da una falsa sensación de rigor.*
+
+**132. ¿La app declara un ganador?**
+- a) Sí
+- b) **No: presenta los números y el usuario escribe la conclusión**
+- c) Sí, cuando la diferencia es grande
+- d) Sugiere una interpretación sin afirmarla
+
+→ *Recomiendo **b**.*
+
+**133. Frecuencia de las pruebas de transferencia**
+- a) Cada 5 sesiones
+- b) **Cada 10**
+- c) Cada 20
+- d) Cada 10 la principal, cada 20 las demás
+
+→ *Recomiendo **d**.*
+
+✅ **Decidido: d** (17-09-2026, por recomendación).
+
+**134. ¿Se avisa al usuario de que la prueba de transferencia es la importante?**
+- a) Sí
+- b) **No, para no provocar un esfuerzo extra solo en esa**
+- c) Se avisa de que es una prueba, sin decir cuál
+- d) Se avisa después
+
+→ *Recomiendo **c**.*
+
+---
+
+## §19 · Fatiga y bienestar
+
+**135. Escalas de fatiga tras cada sesión**
+- a) Las cuatro (visual, mental, dificultad, concentración)
+- b) Las cuatro en sesión larga, dos en la corta
+- c) Solo visual y mental
+- d) **b**, más la de subvocalización en sesiones RSVP
+
+→ *Recomiendo **d**.*
+
+**136. Valor inicial de los deslizadores**
+- a) En 5
+- b) **Vacíos: hay que tocarlos**
+- c) En el valor de la sesión anterior
+- d) En 0
+
+→ *Recomiendo **b**. Un valor por defecto en 5 hace que la mitad de los registros sean 5 sin que nadie lo piense.*
+
+**137. Si la fatiga visual supera 7 tres sesiones seguidas**
+- a) Nada
+- b) Se baja la velocidad
+- c) **Se propone acortar la sesión antes que bajar la velocidad**
+- d) Se propone descansar dos días
+
+→ *Recomiendo **c**, escalando a **d** si continúa.*
+
+**138. Límite diario de entrenamiento**
+- a) Ninguno
+- b) **Aviso a los 45 min acumulados**
+- c) Bloqueo a los 60 min
+- d) Aviso a los 45 y bloqueo a los 90
+
+→ *Recomiendo **b**. Bloquear a un adulto es paternalista; no avisar, descuidado.*
+
+**139. Recordatorio de parpadeo en RSVP**
+- a) No
+- b) **Sí, en la pausa de final de párrafo, discreto**
+- c) Cada 2 minutos
+- d) Solo si la sesión pasa de 10 min
+
+→ *Recomiendo **b/d**. Benedetto et al. (2015) midieron la caída de parpadeo de 8,5 a 4,67 por minuto con RSVP; es un dato concreto que justifica la función.*
+
+---
+
+## §20 · Notificaciones y hábito
+
+**140. Recordatorio diario de entrenamiento**
+- a) No
+- b) **Opcional, desactivado por defecto**
+- c) Opcional, activado
+- d) A una hora que aprenda del uso
+
+→ *Recomiendo **b**.*
+
+**141. Notificación de prueba de retención**
+- a) Siempre
+- b) **Solo si el usuario activó las pruebas diferidas**
+- c) Nunca
+- d) Solo la de 24 h
+
+→ *Recomiendo **b**.*
+
+**142. Widget en la pantalla de inicio**
+- a) No
+- b) Velocidad sostenible actual
+- c) Botón de sesión rápida
+- d) Más adelante
+
+→ *Recomiendo **d**.*
+
+**143. Quick Settings tile**
+- a) No
+- b) Sí, para empezar una sesión corta
+- c) Más adelante
+
+→ *Recomiendo **a**.*
+
+**144. Resumen semanal**
+- a) No
+- b) **Notificación con dos o tres datos y enlace al dashboard**
+- c) Informe completo en la app
+- d) Ambos
+
+→ *Recomiendo **b**, opcional.*
+
+---
+
+## §21 · IA opcional
+
+**145. 🟠 ¿Se implementa el generador LLM remoto?**
+- a) Sí, en la fase 9
+- b) Sí, antes
+- c) **Sí en la fase 9, desactivado por defecto y aislado en su módulo**
+- d) No
+
+→ *Recomiendo **c**.*
+
+**146. Proveedor**
+- a) Solo uno, fijo
+- b) **Interfaz genérica compatible con OpenAI, para que valga cualquiera**
+- c) Varios integrados
+- d) Que el usuario ponga la URL base y el modelo
+
+→ *Recomiendo **b + d**.*
+
+**147. Aviso antes de la primera llamada**
+- a) Aviso breve
+- b) **Diálogo explícito con confirmación: "el texto se enviará a…"**
+- c) Solo en ajustes
+- d) Sin aviso: ya lo activó él
+
+→ *Recomiendo **b**.*
+
+**148. ¿Qué se envía?**
+- a) El documento entero
+- b) **Solo el segmento**
+- c) Un resumen
+- d) El segmento, con opción de revisarlo antes de enviar
+
+→ *Recomiendo **b/d**.*
+
+**149. LLM en el dispositivo**
+- a) Se implementa en la fase 9
+- b) **Se evalúa en 20 textos y se decide con los resultados**
+- c) No se implementa
+- d) Se implementa más adelante, si el generador local se queda corto
+
+→ *Recomiendo **b**. Son cientos de megabytes y calidad irregular en español: conviene medir la mejora real antes de pagarla.*
+
+---
+
+## §22 · Eye tracking
+
+**150. ¿Se define la interfaz `GazeSource` en la fase 1?**
+- a) **Sí** (media hora, evita reescribir el lector después)
+- b) No, cuando haga falta
+- c) Solo si se decide implementarlo
+
+→ *Recomiendo **a**.*
+
+**151. Eye tracking con webcam**
+- a) Se implementa en la fase 10
+- b) **Se implementa solo si la fase 8 deja preguntas que solo él pueda responder**
+- c) No se implementa
+- d) Se implementa por curiosidad, sin usarlo para nada serio
+
+→ *Recomiendo **b**. Con 1–2° de error no se puede localizar la fijación dentro de una palabra, que es justo lo que haría falta para validar el ORP.*
+
+**152. Si se implementa, ¿sus datos alimentan el adaptativo?**
+- a) Sí
+- b) **No: base de datos aparte, etiqueta experimental**
+- c) Solo las métricas gruesas
+- d) Configurable
+
+→ *Recomiendo **b**.*
+
+**153. Fotogramas de la cámara**
+- a) Se procesan y se descartan en memoria, nunca se guardan
+- b) Se guardan para depurar
+- c) Se guardan durante la calibración
+- d) **a**, sin excepción
+
+→ *Recomiendo **d**.*
+
+---
+
+## §23 · Tests y CI
+
+**154. 🟠 Cobertura mínima exigida en `:engine`**
+- a) 70 %
+- b) **85 %**
+- c) 95 %
+- d) Sin umbral, criterio propio
+
+→ *Recomiendo **b**, con umbral que rompe el build.*
+
+**155. Framework de test**
+- a) JUnit4
+- b) JUnit5
+- c) **Kotest** (incluye tests de propiedad)
+- d) JUnit5 + kotest-property
+
+→ *Recomiendo **d**.*
+
+**156. Tests de captura de pantalla**
+- a) Paparazzi
+- b) **Roborazzi**
+- c) Ninguno
+- d) Roborazzi solo para el anclaje ORP
+
+→ *Recomiendo **b/d**. El test de anclaje es la prueba objetiva de que el modo ORP hace lo que dice.*
+
+**157. CI**
+- a) GitHub Actions
+- b) Ninguna: se compila en local
+- c) GitHub Actions solo en las etiquetas de versión
+- d) **a**, con todo en JVM y sin emulador
+
+→ *Recomiendo **d**.*
+
+**158. `ForbiddenClaimsTest` (el test que vigila el copy)**
+- a) Sí, rompiendo el build
+- b) Sí, como aviso
+- c) No
+- d) Sí, rompiendo el build, con lista de excepciones explícita
+
+→ *Recomiendo **d**.*
+
+**159. Simulador del algoritmo adaptativo**
+- a) Se implementa en la fase 5, con criterios de aceptación que bloquean
+- b) Se implementa como herramienta informativa
+- c) No se implementa
+- d) Más adelante
+
+→ *Recomiendo **a**. Un adaptativo que oscila es peor que uno fijo, y sin simulador no se detecta hasta llevar veinte sesiones perdidas.*
+
+---
+
+## §24 · Publicación y mantenimiento
+
+**160. Repositorio**
+- a) GitHub público desde el principio
+- b) **GitHub privado hasta la fase 5**
+- c) GitLab
+- d) Local, sin remoto
+
+→ *Recomiendo **b**. Y remoto desde el primer día, sea cual sea: es tu única copia de seguridad del código.*
+
+**161. Estrategia de ramas**
+- a) Solo `main`
+- b) **`main` + ramas de función**
+- c) GitFlow
+- d) `main` + una rama por fase
+
+→ *Recomiendo **b/d**: una rama por fase encaja bien con el plan y con el flujo de Claude Code.*
+
+**162. Convención de commits**
+- a) Libre
+- b) **Conventional Commits** (`feat:`, `fix:`, `docs:`)
+- c) Con prefijo de fase (`[F3] …`)
+- d) **b** con ámbito de módulo: `feat(engine/orp): …`
+
+→ *Recomiendo **d**: facilita generar el changelog y que Claude Code entienda el historial.*
+
+**163. Distribución**
+- a) APK en GitHub Releases
+- b) F-Droid
+- c) Google Play
+- d) **a** ahora, **b** si se publica
+
+→ *Recomiendo **d**. F-Droid encaja con "código abierto, local, sin cuentas"; Play exige política de privacidad, ficha y cuota.*
+
+✅ **Decidido: a ahora, d al publicar** (17-09-2026). Durante el desarrollo, APK en GitHub Releases. Al publicar, Google Play (§4d), que obliga a cuenta de desarrollador, ficha, formulario de datos y política de privacidad —trivial de escribir aquí: la app no recoge nada—. Con la GPL-3.0 de §3, F-Droid queda disponible como añadido, no como alternativa.
+
+**164. Documentación del repositorio**
+- a) Solo README
+- b) **README + los documentos de diseño dentro de `docs/`**
+- c) Wiki
+- d) Sitio con MkDocs
+
+→ *Recomiendo **b**. Que los documentos 00–11 vivan en el repo es lo que hace que Claude Code pueda leerlos.*
+
+**165. Changelog**
+- a) No
+- b) **`CHANGELOG.md` generado de los commits**
+- c) Manual
+- d) Solo en las versiones publicadas
+
+→ *Recomiendo **b**.*
+
+---
+
+## §25 · Preguntas de cierre
+
+**166. 🔴 Alcance de la v1**
+- a) Fases 0–3 (lectura + PDF + comprensión)
+- b) **Fases 0–5 (además grupos, fijaciones, adaptativo, niveles)**
+- c) Fases 0–8 (todo lo experimental)
+- d) Camino corto: 0 → 1 → 2 → 3 → 5
+
+→ *Recomiendo **d**: el camino corto del doc. 08 §8.1, unas diez semanas a tiempo parcial, y ya es un entrenador honesto.*
+
+✅ **Decidido: d** (17-09-2026, por recomendación).
+
+**167. Ritmo de trabajo**
+- a) Full time durante un mes
+- b) **Unas horas por semana, sin plazo**
+- c) Sprints de fin de semana
+- d) Sin plan
+
+→ *Esto cambia cómo trocear las fases. Si es **b**, conviene que cada sesión de trabajo cierre algo compilable.*
+
+**168. ¿Vas a entrenar mientras desarrollas?**
+- a) No, hasta que esté terminado
+- b) **Sí, desde la fase 1, aunque los datos iniciales no valgan**
+- c) Sí, desde la fase 3, cuando ya se mide
+- d) Sí, y esos datos cuentan
+
+→ *Recomiendo **c** para los datos que cuenten, **b** para probar la app. Y marca esas primeras sesiones como `plannedBy = FREE` para no contaminar las series.*
+
+**169. ¿Qué te importa más si hay que sacrificar algo?**
+- a) Que el entrenamiento funcione bien
+- b) Que la medición sea rigurosa
+- c) Que la app sea agradable de usar
+- d) Que esté terminada
+
+→ *No hay recomendación: es tu proyecto. Pero la respuesta cambia el orden de las fases, así que dila.*
+
+⏳ **Sin responder** (17-09-2026). Estos documentos están escritos sobre la opción **b**, que la medición sea rigurosa: los principios P1–P5, el corpus curado, la verificación de timing y las pruebas de transferencia solo se justifican con esa prioridad. No es algo que pueda decidir nadie más que tú; si tu respuesta fuera otra, cambiaría el orden de las fases.
+
+**170. Si los experimentos concluyen que nada de esto te sirve**
+- a) Sería una decepción y un fracaso
+- b) **Sería un resultado válido y el proyecto habría cumplido**
+- c) Lo revisaría buscando el fallo
+- d) Cambiaría de enfoque
+
+→ *La respuesta honesta a esta pregunta determina si el diseño experimental del doc. 08 tiene sentido o es decorado.*
+
+⏳ **Sin responder** (17-09-2026). El doc. 08 entero asume la opción **b**, que un resultado negativo es válido, y el doc. 01 §3 llega a predecirlo. Tampoco la puede contestar nadie más que tú.
+
+**171. ¿Incluimos el "modo exploración" (lectura en diagonal)?**
+- a) Sí, desde el principio
+- b) **Sí, a partir de la fase 6**
+- c) No
+- d) Sí, y además como habilidad con nivel propio
+
+→ *Recomiendo **b**. Rayner et al. (2016) admiten que estos programas pueden formar buenos lectores en diagonal; es la promesa más defendible del género.*
+
+**172. ¿Modo "solo lectura" sin entrenamiento?** (usar la app para leer, sin medir)
+- a) No: todo es entrenamiento
+- b) **Sí, sin registrar nada**
+- c) Sí, registrando aparte
+- d) Sí, preguntando si cuenta
+
+→ *Recomiendo **b/c**. Habrá días en que solo quieras leer, y esas sesiones no deben entrar en tus series.*
+
+**173. ¿Exportación a formato de análisis estadístico?**
+- a) Solo CSV
+- b) **CSV + JSON + paquete con diccionario de variables**
+- c) Además un script de R listo para usar
+- d) Además un cuaderno de Jupyter
+
+→ *Recomiendo **b**, con **d** si de verdad vas a analizarlo tú.*
+
+**174. ¿Algo que falte en estos doce documentos?**
+- Respuesta libre.
+
+---
+
+## §26 · Decisiones abiertas por la segunda revisión
+
+> Salen del doc. 09 §7. Cada una corresponde a un hueco (H8–H13) que los documentos afectados ya señalan en su sitio.
+
+**175. 🟠 Escala de los umbrales de comprensión** *(hueco H8; bloquea las fases 3 y 5)*
+
+Los umbrales (objetivo 85 %, subir con ≥ 90 %, bajar con < 80 %, desbloqueo de niveles) no dicen si se refieren a la comprensión bruta o a la corregida por azar. Con 4 opciones no es un matiz: un 85 % bruto es un 80 % corregido. El resumen muestra la bruta junto a «Objetivo 85 %» (doc. 07 §7.4), mientras el ajuste psicométrico trabaja con la corregida (doc. 03 §6, doc. 06 §6).
+- a) **Umbrales en escala bruta (la que ve el usuario), convertidos a corregida solo donde el cálculo lo exige**
+- b) Todo en escala corregida, y la interfaz muestra la corregida junto a la bruta
+- c) Todo en escala bruta, incluido el ajuste psicométrico
+- d) Umbrales en corregida mostrando solo la bruta, que es lo que queda si no se decide: el usuario verá «88 %» y «objetivo no alcanzado» (88 % bruto = 84 % corregido)
+
+→ *Recomiendo **a**. El número que se ve se compara con el objetivo que se ve. La escalera usa el objetivo tal cual, porque ya es una tasa bruta por pregunta (doc. 04 §6.1). El ajuste psicométrico lo convierte con `corrected(objetivo, k)` (doc. 04 §7.1). La **c** sesga el ajuste: la curva logística tiende a 0 y la comprensión bruta tiende a 0,25.*
+
+✅ **Decidido: a** (17-09-2026, por recomendación).
+
+**176. 🟠 Presupuesto del corpus** *(hueco H9; bloquea la fase 3, y sin ella la fase 8 no se completa)*
+
+Con las recomendaciones actuales, la línea base y 60 sesiones de pruebas de transferencia consumen 22 textos y 62 conjuntos nunca usados. Cada experimento consume otros 24 textos y 48 conjuntos. El MVP tiene 12 textos y 24 conjuntos; el corpus completo, 60 y 180: alcanza para **un** experimento de los cuatro (doc. 06 §2.5).
+- a) Ampliar la oferta: 100 textos o más antes de la fase 8
+- b) Reducir la demanda: 6 ítems por medida comparable en lugar de 10–12, y experimentos de 8 sesiones por condición en lugar de 12 (§130)
+- c) Reutilizar textos entre experimentos distintos, con variante nueva, al menos 8 semanas de separación y la reutilización marcada en los datos
+- d) **Priorizar dos de los cuatro experimentos y crecer más allá de 60 textos con la promoción de conjuntos del LLM remoto revisados a calidad A (doc. 06 §4)**
+
+→ *Recomiendo **d**: línea base, transferencia y dos experimentos piden unos 70 textos, alcanzables sin escribir todo desde cero. La **b** abarata, pero con 6 ítems cada pregunta vale un 16,7 % y la señal ya es escasa (doc. 06 §9). La **c** mete el recuerdo del texto como variable sin controlar. Revisa el presupuesto al cerrar la fase 5, cuando sepas qué experimentos te interesan de verdad.*
+
+✅ **Decidido: d** (17-09-2026, por recomendación). Los dos experimentos son **B** (RSVP frente a convencional) y **D** (grupos frente a palabra a palabra): el primero pone a prueba la afirmación central del método y el segundo es la única condición cuyo resultado el doc. 01 no se atreve a predecir. **C** (ORP) sigue acumulando observaciones pareadas gratis en cada sesión de entrenamiento con texto curado (doc. 07 §7.1), así que se podrá analizar sin gastar corpus, como análisis exploratorio y no como experimento preregistrado. **E** queda preconfigurado para más adelante.
+
+**177. 🟠 Variantes para las pruebas de retención** *(hueco H10; bloquea la fase 7)*
+
+Cuatro ventanas (inmediata, 10 min, 24 h y 7 días), con una variante paralela cada una, piden cuatro conjuntos por texto. El corpus prevé tres, y dos en el MVP (doc. 06 §2.1 y §7).
+- a) Cuatro variantes por texto: un tercio más de ítems que escribir
+- b) **Tres variantes: la B se reparte entre 10 min y 24 h (3 ítems cada una) y la C cubre los 7 días**; las pruebas diferidas pasan de 4 a 3 ítems
+- c) La prueba de 10 min solo en sesiones de entrenamiento con texto propio, donde valen preguntas generadas
+- d) Sin prueba de 7 días en los textos curados; la C se reparte entre 10 min y 24 h
+
+→ *Recomiendo **b** si en §176 las medidas comparables usan 6 ítems. Si mantienen 10–12, la prueba inmediata ya gasta dos variantes, solo queda una para todas las diferidas y la opción realista es **d**.*
+
+✅ **Decidido: d** (17-09-2026, por recomendación).
+
+**178. 🟠 Niveles: una sola palanca por nivel** *(hueco H11; bloquea la fase 5)*
+
+La tabla del doc. 07 §6 mueve dos o tres palancas a la vez en los niveles 2, 5 y 7, contra su propia regla. Además fija el WPM en los niveles 2 y 5, cuando el WPM ya lo gobierna el adaptativo (doc. 04 §6).
+- a) **Adoptar la tabla propuesta en doc. 07 §6.1**: una palanca por nivel y el WPM solo en manos del adaptativo
+- b) Mantener la tabla y relajar la regla a "una palanca de presentación, más el WPM"
+- c) Pasar a 12 niveles para mover una palanca cada vez sin perder ninguno de los pasos originales
+- d) Mantener la tabla, con el WPM de cada nivel solo como punto de partida del adaptativo
+
+→ *Recomiendo **a**. La regla es la que permite saber qué produjo una caída de comprensión, y dos sistemas decidiendo el WPM acaban peleándose.*
+
+✅ **Decidido: a** (17-09-2026, por recomendación).
+
+**179. 🔴 Alcance de "ningún WPM sin su comprensión"** *(hueco H12; P1 del doc. 00 y regla 2 de `CLAUDE.md`)*
+
+Leído al pie de la letra, P1 prohíbe cosas que el propio diseño muestra: el WPM en curso dentro del lector (doc. 07 §2.1), el selector de velocidad del panel de control (§2.7) y la velocidad sugerida de la pantalla de revisión (doc. 05 §4).
+- a) **La regla vale para resultados**: resúmenes, estadísticas, gráficos, informes y notificaciones. Los WPM objetivo o en curso del lector, los controles y los ajustes están permitidos
+- b) Al pie de la letra: tampoco en el lector, así que se quita el WPM de la pantalla de lectura
+- c) **a**, y además el WPM del lector se oculta durante los bloques experimentales
+- d) **a**, y el resumen semanal (§144) cuenta como resultado
+
+→ *Recomiendo **a** para la fase 1 y **c** a partir de la fase 8: ver la velocidad durante un experimento es una fuente de expectativa (doc. 08 §1).*
+
+✅ **Decidido: a** (17-09-2026).
+
+**180. 🔴 Qué pasa con las preguntas que no respondas** *(hueco H13)*
+
+La cabecera de este documento dice que lo no respondido se implementa con la recomendación. El doc. 11 §3, y con él `CLAUDE.md`, dice que Claude pregunte antes de elegir. Además, varias recomendaciones son compuestas ("a/d", "b + d") y §169 y §170 no tienen ninguna.
+- a) Se aplica la recomendación; si es compuesta, la primera opción
+- b) Claude pregunta siempre antes de implementar algo que dependa de una decisión sin responder
+- c) **Se aplica la recomendación a lo no marcado; se pregunta por las 🔴 y 🟠 y por las recomendaciones compuestas o ausentes**
+- d) Se responden todas antes de empezar la fase 1
+
+→ *Recomiendo **c**: las preguntas sin marcar tienen valores por defecto razonables, y las que bloquean fases son justo las que no conviene que decida nadie más que tú.*
+
+✅ **Decidido: c** (17-09-2026).
+
+---
+
+## Plantilla de respuesta rápida
+
+Copia esto, rellena lo que tengas claro y borra el resto. Lo que dejes vacío va con la recomendación.
+
+```
+§1  1_  2_  3_  4_  5_  6_
+§2  7_  8_  9_  10_ 11_ 12_ 13_ 14_
+§3  15_ 16_ 17_ 18_ 19_ 20_ 21_ 22_
+§4  23_ 24_ 25_ 26_ 27_ 28_ 29_ 30_
+§5  31_ 32_ 33_ 34_ 35_ 36_ 37_ 38_ 39_
+§6  40_ 41_ 42_ 43_ 44_ 45_ 46_
+§7  47_ 48_ 49_ 50_ 51_ 52_ 53_
+§8  54_ 55_ 56_ 57_ 58_
+§9  59_ 60_ 61_ 62_ 63_ 64_ 65_ 66_ 67_
+§10 68_ 69_ 70_ 71_ 72_
+§11 73_ 74_ 75_ 76_ 77_ 78_ 79_ 80_ 81_ 82_
+§12 83_ 84_ 85_ 86_ 87_ 88_ 89_ 90_ 91_ 92_
+§13 93_ 94_ 95_ 96_ 97_
+§14 98_ 99_ 100_ 101_ 102_ 103_ 104_ 105_ 106_ 107_
+§15 108_ 109_ 110_ 111_ 112_ 113_ 114_
+§16 115_ 116_ 117_ 118_ 119_ 120_ 121_
+§17 122_ 123_ 124_ 125_ 126_ 127_ 128_
+§18 129_ 130_ 131_ 132_ 133_ 134_
+§19 135_ 136_ 137_ 138_ 139_
+§20 140_ 141_ 142_ 143_ 144_
+§21 145_ 146_ 147_ 148_ 149_
+§22 150_ 151_ 152_ 153_
+§23 154_ 155_ 156_ 157_ 158_ 159_
+§24 160_ 161_ 162_ 163_ 164_ 165_
+§25 166_ 167_ 168_ 169_ 170_ 171_ 172_ 173_
+174: ______________________________
+§26 175_ 176_ 177_ 178_ 179_ 180_
+```
+
+### Las 19 marcadas 🔴 — si solo respondes unas pocas, que sean estas
+
+**1** nombre · **2** paquete · **3** licencia · **7** minSdk · **8** orientación · **15** módulos · **16** inyección de dependencias · **23** copias de seguridad · **31** temporización · **32** renormalización · **40** estrategia ORP · **73** tamaño del corpus · **83** primera sesión · **84** contenido de la línea base · **98** gesto de pausa · **108** tema · **166** alcance de la v1 · **179** alcance de la regla del WPM · **180** qué pasa con lo que no respondas

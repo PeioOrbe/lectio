@@ -1,0 +1,204 @@
+# 09 — Informe de revisión de los documentos 00–08
+
+> Revisión realizada el 17 de septiembre de 2026 sobre los nueve documentos de diseño.
+> **Segunda revisión**, el mismo día, sobre los doce documentos (00–11): §7.
+> Método: lectura completa más comprobación automática de firmas de función, símbolos referenciados, campos del modelo de datos, sumas aritméticas, referencias cruzadas entre documentos y coherencia del bloque de referencias bibliográficas.
+
+---
+
+## 1. Resumen
+
+| | |
+|---|---|
+| Documentos revisados | 9 (~26.000 palabras) |
+| **Errores encontrados y corregidos** | **13** |
+| **Huecos abiertos que conviene cerrar** | **7** |
+| Referencias cruzadas entre documentos | 100 % válidas |
+| Referencias bibliográficas | 16, todas localizadas en fuentes públicas |
+| Cobertura de los 20 entregables del encargo | completa |
+
+El diseño se sostiene. Lo que falló fue sobre todo **coherencia entre documentos**: cosas prometidas en un documento que el modelo de datos de otro no soportaba. Es el fallo típico cuando se escribe una especificación por partes, y es exactamente lo que habría reventado en la fase 3 del desarrollo, cuando ya hubiera código escrito encima.
+
+---
+
+## 2. Errores corregidos
+
+### 2.1 El motor usaba campos que no existían
+
+| | |
+|---|---|
+| **Dónde** | doc. 04 §1 y §2.2 |
+| **Qué pasaba** | `durationMillis()` leía `token.isSentenceStart` y `token.isRare`, pero la clase `Token` declaraba ni uno ni otro. |
+| **Por qué importaba** | Son los dos factores que distinguen el modo natural del constante: sin el primero no hay factor de posición en la frase, sin el segundo no hay tiempo extra para palabras raras. El modo natural habría quedado a medias sin que nadie se diera cuenta hasta escribir el código. |
+| **Corregido** | Ambos campos añadidos a `Token`, con `isRare` apuntando a la lista de frecuencias del §5.2. |
+
+### 2.2 `chunk()` tenía dos firmas incompatibles
+
+| | |
+|---|---|
+| **Dónde** | doc. 04 §4.2 (5 parámetros) frente a doc. 08 §6.2 (2 parámetros) |
+| **Qué pasaba** | El test de propiedad llamaba a una función que no era la que estaba especificada. |
+| **Por qué importaba** | Un test que no compila contra la API real no prueba nada, y esa invariante —que ningún grupo parta una palabra— es la más importante del agrupador. |
+| **Corregido** | La función suelta pasa a ser la clase `Chunker(config, widthOf)` con `ChunkConfig`. El test se reescribió contra esa API. De paso se añadió `reconstruct()`, que se invocaba y no estaba definida. |
+
+### 2.3 Cuatro métricas prometidas que el modelo de datos no podía guardar
+
+| Prometido en | Qué prometía | Faltaba en |
+|---|---|---|
+| doc. 04 §7.3 | Sílabas por minuto como métrica estable entre lenguas | `SessionEntity` |
+| doc. 05 §7 y doc. 06 §9 | Marcar las sesiones de texto mal extraído para excluirlas del análisis | `SessionEntity` |
+| doc. 04 §3.2 | Registrar cuándo el ancla ORP se desplazó porque la palabra no cabía | `PresentationSampleEntity` |
+| doc. 05 §2.1 | Marcar el texto obtenido por OCR como de calidad reducida | `TextEntity` |
+
+**Por qué importaba:** las cuatro son metadatos de validez. Una app que promete excluir del análisis las sesiones dudosas y luego no guarda el campo que las identifica no está excluyendo nada. Este era el grupo de errores más serio.
+
+**Corregido:** añadidos `syllablesPresented`, `extractionQualityLow` y `excludedFromAnalysis` a `SessionEntity`; `anchorRelaxed` a `PresentationSampleEntity`; `ocrUsed` y `extractionQuality` a `TextEntity`.
+
+### 2.4 El marcapasos de la lectura convencional no quedaba registrado
+
+| | |
+|---|---|
+| **Dónde** | doc. 07 §2.4 lo describe, `SessionConfigSnapshot` no lo recogía |
+| **Por qué importaba** | El marcapasos cambia la naturaleza de la condición de control. Una sesión de lectura convencional **con** marcapasos y otra **sin** él no son la misma condición, y todos los experimentos del doc. 08 comparan contra esa condición. Sin el campo, el histórico mezclaría dos cosas distintas para siempre. |
+| **Corregido** | `pacerEnabled` y `pacerWpm` añadidos al snapshot, más `timingSampleRate`, que determina qué se puede auditar después de la sesión. |
+
+### 2.5 `QuestionResolver` no podía compilar
+
+| | |
+|---|---|
+| **Dónde** | doc. 06 §1 |
+| **Qué pasaba** | El constructor recibía `List<QuestionGenerator>` y el cuerpo usaba `curated`, `cache`, `local`, `remote` y `onDevice`, que no existían. `Purpose` tampoco estaba definido. |
+| **Por qué importaba** | Esta clase implementa la regla de oro del proyecto —que las medidas comparables solo usen corpus curado—. Es la pieza que más importa que esté bien especificada. |
+| **Corregido** | Constructor con los cinco generadores tipados (remoto y on-device anulables), `Purpose` definido como enum, y llamadas con argumentos reales. |
+
+### 2.6 Errores menores
+
+| Qué | Dónde | Corregido |
+|---|---|---|
+| La sesión "de 25 min" sumaba 27 | doc. 07 §7.1 | Título cambiado a 27 min (dentro del rango 20–30 pedido) |
+| El modo de exploración se llamaba "modo 10" en el texto y "+" en la tabla | doc. 07 §3 | Numerado como 10 en ambos sitios |
+| Un libro no puede cambiar de género entre capítulos | doc. 03 §2.1 | `genreOverride` y `syllableCount` añadidos a `TextSegmentEntity` |
+| `SpanishSyllables.isPlausible` se invoca en doc. 05 §3.4 sin definirse | doc. 04/05 | **Abierto**: es una función real que hay que escribir (validar que una cadena produce una secuencia silábica legal en español). Queda anotada como tarea de la fase 2 |
+
+### 2.7 Una afirmación que estaba de más
+
+| | |
+|---|---|
+| **Dónde** | doc. 01 §1, punto 3 |
+| **Qué decía** | "El español necesita **más** palabras que el inglés para el mismo contenido" — enunciado como hecho, sin referencia. |
+| **Por qué importaba** | En el documento cuya razón de ser es distinguir hecho de hipótesis, una afirmación sin respaldo es peor que en cualquier otro sitio. La expansión del español respecto al inglés es real y conocida en localización, pero las cifras que circulan se refieren sobre todo a **caracteres**, no a palabras, y el factor exacto depende del tipo de texto. |
+| **Corregido** | Reetiquetada como 🟦 hipótesis operativa, con el matiz sobre caracteres frente a palabras y la indicación de que el propio usuario podrá estimar su factor si algún día entrena en dos lenguas. |
+
+---
+
+## 3. Un hueco temático que había que tapar: la subvocalización
+
+No es un error de coherencia, es una ausencia. **No se mencionaba en ningún sitio**, y es el argumento más repetido de toda la tradición de la lectura rápida: "la voz interior te limita a 250 palabras por minuto, elimínala y volarás".
+
+Un documento que se propone separar lo demostrado de lo prometido y **no dice nada** sobre la afirmación estrella del género tiene un agujero justo donde más se nota. Peor aún: la ausencia se leería como despiste, no como decisión.
+
+Añadido como **doc. 01 §2.8**, con la posición del proyecto por escrito: la app **no incluirá ejercicios para eliminar la subvocalización**, porque la codificación fonológica participa en el reconocimiento de palabras y en el mantenimiento en memoria de trabajo, y no hay base para prometer que suprimirla salga gratis. Lo que sí se hará es medirla de forma barata —una pregunta de 0 a 10 al final de las sesiones RSVP— y ver si correlaciona con la comprensión. Campo `subvocalization` añadido a `FatigueReportEntity`.
+
+Es la clase de decisión que conviene dejar escrita: dentro de seis meses, alguien (tú mismo) se preguntará por qué no hay un módulo antisubvocalización, y la respuesta estará ahí.
+
+---
+
+## 4. Huecos abiertos (no corregidos, requieren decisión)
+
+Estos no los he cerrado porque implican elegir, y la elección es tuya. Todos aparecen en el cuestionario del documento 10.
+
+> **Estado al 17-09-2026:** H1–H5 y H7 están cerrados con las respuestas del doc. 10. Solo sigue abierto H6.
+
+| # | Hueco | Por qué importa | Cómo se cerró |
+|---|---|---|---|
+| ~~H1~~ | **Copias de seguridad automáticas.** Solo hay exportación manual. | Los datos son meses de entrenamiento y son irreemplazables. Un móvil perdido borra el proyecto entero. | §23b+d y §24c: Auto Backup más exportación diaria. Especificado en doc. 03 §5.1 |
+| ~~H2~~ | **Orientación de pantalla.** No se decide si el lector es vertical, horizontal o ambas. | Afecta al ancho disponible, y el ancho determina cuántas palabras caben por grupo y si el modo columnas es viable. Es una decisión estructural, no cosmética. | §8a y §9a: solo vertical, bloqueada durante el bloque. Doc. 07 §2 y §4.1 |
+| ~~H3~~ | **Tablets y plegables.** Sin tratamiento. | Un plegable cambia de ancho a mitad de sesión. ¿Se pausa? ¿Se recalcula la maquetación? ¿Se invalida el bloque? | §10b (interfaz escalada) y §11b (el cambio de ancho se trata como un giro) |
+| ~~H4~~ | **Onboarding y primera sesión.** No especificado. | Medir la línea base tiene que ser lo primero que ocurra, antes de cualquier entrenamiento. Si el usuario entrena tres días y luego mide su basal, ha perdido la referencia para siempre. Es el hueco más urgente de los siete. | §83b (línea base obligatoria antes de entrenar) y §84d (dos textos de géneros distintos con 10 preguntas, más un ejercicio de campo visual y uno de procesamiento) |
+| ~~H5~~ | **Cambio de dispositivo.** Se guarda `deviceModel` y se advierte de que los experimentos entre dispositivos no son comparables, pero no hay procedimiento. | ¿Se recalibra? ¿Se marca una discontinuidad en las series? ¿Se empieza de cero ese bucket? | §25d: discontinuidad marcada y propuesta de remedir la línea base. Doc. 03 §5.1 |
+| **H6** | **Función `SpanishSyllables.isPlausible`.** Invocada, no especificada. | Es la que decide si unir `concen-` + `tración`. Hay que definir qué es una secuencia silábica legal en español. | **Abierto.** Tarea de la fase 2 |
+| ~~H7~~ | **Qué pasa con una sesión interrumpida.** `completed = false`, pero nada más. | Una llamada a mitad de bloque, la pantalla que se apaga, la app en segundo plano. Es lo que más ocurre en un móvil y no está tratado. | §103b+d (retomable 30 min, después incompleta y fuera de las estadísticas) y §104b (pausa automática con cuenta atrás al volver) |
+
+---
+
+## 5. Lo que se verificó y está bien
+
+- **Referencias cruzadas**: las 40 y pico referencias del tipo "doc. 04 §6.2" apuntan a secciones que existen. Comprobado automáticamente.
+- **Referencias bibliográficas**: las 16 entradas se corresponden con trabajos localizados en fuentes públicas, y todas las citadas en el cuerpo están en la lista. Sigue en pie la recomendación del propio doc. 01: contrastar cada una contra el artículo original antes de publicar la app, porque los datos numéricos proceden de resúmenes y páginas de editorial.
+- **Etiquetado de Campayo**: todas las menciones van acompañadas de 🟨, "propone", "según el método" o contexto explicativo equivalente. Ninguna se presenta como hallazgo científico.
+- **Aritmética**: los pesos de `difficultyScore` suman 1,00; la sesión corta suma 8 minutos exactos; el ajuste psicométrico del doc. 04 §6.2 se recalculó numéricamente y ahora es el correcto (`A = 0,946`, `w50 = 477`, `s = 26,4`, sostenible 420 WPM).
+- **Cobertura**: los 20 entregables de la PARTE 37 y los 15 puntos del MVP están asignados a documento y a fase.
+- **Bloques de código**: todos cerrados, sin markdown roto.
+
+---
+
+## 6. Veredicto
+
+El diseño es implementable. Los trece errores eran del tipo que no se ve leyendo —firmas que no cuadran, campos que faltan— y que aparecen en cuanto alguien escribe la primera línea de Kotlin. Encontrarlos ahora cuesta una tarde; encontrarlos en la fase 3 cuesta reescribir el modelo de datos con sesiones ya guardadas dentro.
+
+Lo que más me preocupa del conjunto no es ningún error concreto, sino **H4**: no hay especificación de la primera sesión. Todo el edificio experimental descansa sobre una línea base bien medida, y la línea base solo se puede medir una vez, antes de entrenar. Si eso se improvisa, el resto del proyecto pierde su punto de referencia.
+
+---
+
+## 7. Segunda revisión (documentos 00–11)
+
+> Método: lectura completa; simulación numérica del planificador del doc. 02 §2.3 y de los algoritmos del doc. 04 (normalización, cuantización a 60/90/120 Hz, escalera); prueba del patrón de `ForbiddenClaimsTest` con `java.util.regex`; prueba de los hooks del doc. 11 con entradas como las de Claude Code y rutas de Windows; contraste con la documentación oficial de Claude Code (hooks) y de AndroidX (security-crypto).
+
+La primera revisión encontró sobre todo incoherencias entre documentos. Esta encontró además errores que **harían medir mal a la app sin que fallara ningún test**, que es el peor fallo posible en un instrumento.
+
+### 7.1 Errores de medida (corregidos)
+
+| # | Dónde | Qué pasaba | Corregido |
+|---|---|---|---|
+| S1 | doc. 02 §2.3 | Se redondeaba **cada duración** a fotogramas y luego se sumaban, así que el error se acumulaba. A 60 Hz, 500 y 550 WPM se presentaban ambos a 514 reales, y 800 a 720 (−10 %). El jitter, medido palabra a palabra, no lo detectaba: 7,6 ms por palabra frente a un umbral de 25 ms. El esbozo de `RsvpSurface` además reiniciaba el bloque al reanudar una pausa y no registraba el primer ítem | Se redondean **instantes absolutos**: el error queda por debajo de ½ fotograma y el WPM del bloque se desvía menos de un 0,1 % (simulado a 60, 90 y 120 Hz). El jitter se mide sobre instantes y contra el nominal sin cuantizar |
+| S2 | doc. 04 §2.2–2.4 | Con el tope absoluto `maxMs = 400`, cualquier velocidad por debajo de 150 WPM era imposible, y el test de propiedad (100–900 WPM) no podía pasar. Tres pasadas de reescalado no garantizaban converger, y redondear a milisegundos enteros añadía hasta un 0,7 % por palabra | Tope relativo (`maxFactor = 3 × base`), duraciones en `Double`, factor de escala por bisección. El test de propiedad se aplica también a la línea temporal cuantizada |
+| S3 | doc. 04 §6.1 | La escalera trataba el bloque como un ensayo binario ("comprensión ≥ 0,85"). Con 6 preguntas eso es 6 de 6, y convergía al 97 % de acierto por pregunta; con 3, al 95 % | Cada pregunta es un ensayo. Converge a 0,85 con 3 y con 6 preguntas (simulado) |
+| S4 | docs 00 y 06 §2 | El corpus v1 se anunciaba como 360 ítems; con tres variantes por texto son 1.080. Y la demanda de variantes nunca usadas lo agota antes de llegar a los experimentos | Aritmética corregida; presupuesto explícito en doc. 06 §2.5. La decisión queda abierta (H9, H10) |
+| S5 | doc. 08 §6.2, doc. 11 §7 | El patrón de `ForbiddenClaimsTest` coincidía con el aviso obligatorio «No amplían tu campo visual» (doc. 07 §4): el build habría fallado precisamente con el copy honesto | Exclusión de negaciones (probada con `java.util.regex`) y lista explícita de excepciones con motivo |
+
+### 7.2 Modelo de datos y código (corregidos)
+
+| Dónde | Qué pasaba | Corregido |
+|---|---|---|
+| doc. 03 §2.4–2.5, doc. 07 §7.1 | Las respuestas iban por sesión, no por bloque, así que no se podía separar la comprensión de RSVP con y sin ORP que muestra el resumen, ni alimentar la escalera. La sesión tampoco tenía preguntas después de esos dos bloques, y el par se anunciaba como observación del experimento C aunque use preguntas no curadas | `blockId` en `AnswerEntity`, comprensión por bloque y 3 ítems al final de los bloques 4 y 5. El par solo entra en el experimento C con textos curados |
+| doc. 03 §2.3 y §3 | `SessionConfigSnapshot` no guardaba lo que el propio doc. 03 dice que viaja congelado: umbrales del adaptativo, pesos de las preguntas, `ChunkTiming` y su coste fijo, semilla del ORP A/B, fijaciones por línea y la mayoría de `NaturalParams`. `long_word_factor` se describía como "ms por carácter" cuando es un peso adimensional | Campos añadidos al snapshot y a `UserSettings`, con los parámetros naturales en un mensaje `NaturalTiming` |
+| doc. 04 §6.3 | `fallbackAdjust` leía `state.lastComprehension`, que no existía | Campo añadido a `AdaptiveStateEntity`; los umbrales se leen del snapshot de la sesión |
+| doc. 04 §6.4 | En `fatigueCap`, la rama "no subir" devolvía lo mismo que "vía libre", "frenar" dejaba pasar subidas y una lista vacía daba NaN | Recibe `currentWpm` y limita contra ella |
+| doc. 06 §1 | `QuestionResolver` seguía sin compilar, aunque §2.5 lo daba por corregido: llamaba a `generate` con 1 argumento de 3, usaba `?:` sobre un `Result` (un fallo nunca pasaba al siguiente generador) y probaba la calidad D antes que la B. La caché usaba el hash del texto entero, que devolvería preguntas de otro capítulo | Reescrito con `firstSuccess`, orden por calidad y hash de segmento (`TextSegment.contentHash`) |
+| docs 03, 06 §2.4 y §4, 11 §11 | Las calidades tenían dos definiciones: B = "LLM revisado" (doc. 03) y B = LLM remoto sin revisar (doc. 06 §4), y "generado y no revisado es D" contradecía lo segundo | A = revisado por una persona; B = LLM remoto; C = heurístico; D = LLM en dispositivo. Lo no revisado nunca es A |
+| doc. 06 §3.1 | La pregunta de ordenar acontecimientos no cabía en `options` + `correctIndex`, y su azar (1/24) no encaja en la corrección por azar | Se elige entre cuatro órdenes candidatos |
+| doc. 04 §3.1 y §4.2 | `Proportional` lanzaba una excepción con la cadena vacía. En `Chunker`, una palabra más ancha que `maxPx` dejaba el final inalcanzable y devolvía rangos basura; `overflowPenalty` estaba declarado y no se usaba; `maxSpan = 12` frente a las 2–6 palabras del modo 4 | Corregidos. `maxSpan = 6` en el modo 4 y nº de palabras de la línea en §4.4 |
+| doc. 02 §1.2, doc. 06 §4 | `EncryptedSharedPreferences`: toda `androidx.security:security-crypto` está obsoleta desde la 1.1.0 (julio de 2025) | Clave AES no exportable del Android Keystore y DataStore |
+| doc. 03 §2.8 | Las medidas de campo visual obtenidas con distinto método de distancia "no se comparan" (doc. 04 §8), pero no se guardaba qué método se usó | `eyeDistanceMethod` en `DrillResultEntity` |
+
+### 7.3 Configuración de Claude Code (doc. 11, corregida)
+
+- **No bloqueaban.** Los guardianes estaban en `PostToolUse`, donde `exit 2` no bloquea porque el fichero ya está escrito. Pasan a `PreToolUse` y revisan el contenido propuesto.
+- **No coincidían en Windows.** Allí `file_path` llega con barras invertidas, así que `*/engine/*` no coincidía nunca. Los scripts normalizan la ruta.
+- **Falsos negativos.** `printf | grep -q` con `pipefail` podía dejar pasar coincidencias, y `[íi]` deja de funcionar con configuraciones regionales que no son UTF-8. Ahora se usan here-strings y alternancias.
+- **Fallaban sin avisar sin `jq`.** Ahora bloquean con un mensaje claro, y los requisitos previos están en §12.
+- **Scripts inconsistentes.** El árbol del §2 listaba `guard-migrations.sh`, que nunca se definía, y omitía `guard-engine.sh`, que `settings.json` sí usaba. `rules/tests.md` estaba listado sin contenido. Ahora los dos scripts y `tests.md` están definidos.
+- **Pruebas.** Los cuatro scripts pasan 13 de 13 casos: rutas de Windows, `Write` y `Edit`, afirmaciones negadas y excepciones. Sin `jq`, bloquean.
+
+### 7.4 Menores (corregidos)
+
+- "25 min" en doc. 03 §2.4 y doc. 08 fase 6: la primera revisión solo lo cambió en doc. 07.
+- "Nueve modos" con diez filas (doc. 00 §5, doc. 07 §3).
+- doc. 10 §8 citaba el hueco H4; la orientación es H2.
+- `roborazziVerify` → `verifyRoborazziDebug` (doc. 02 §6).
+- `cui-dad` en doc. 04 §1.1 frente a `cuidado` en doc. 08; faltaba `ahí` en el test.
+- Recuento de documentos: "00–10", "00–09" y "once" donde son doce (docs 10 y 11).
+- `MetricsProperties`: "efectiva = 0 en el nivel de azar" no vale para `linear_v1`.
+
+### 7.5 Huecos abiertos nuevos (requieren decisión)
+
+| # | Hueco | Dónde se decide |
+|---|---|---|
+| ~~H8~~ | Escala, bruta o corregida, de los umbrales de comprensión | **Cerrado**: §175a. Umbrales en bruta; la curva se ajusta sobre corregida y convierte el objetivo (doc. 04 §6.2) |
+| ~~H9~~ | Presupuesto del corpus frente a la demanda de variantes nunca usadas | **Cerrado**: §176d. Dos experimentos (B y D), promoción a calidad A, ampliación concentrada en divulgación y narrativa sencilla y un género reservado sin entrenar (doc. 06 §2.5) |
+| ~~H10~~ | Variantes para las cuatro ventanas de retención | **Cerrado**: §177d. A inmediata, C partida entre 10 min y 24 h, B reservada, 7 días solo en textos propios (doc. 06 §7) |
+| ~~H11~~ | Niveles que mueven varias palancas a la vez | **Cerrado**: §178a. Tabla nueva en doc. 07 §6, una palanca por nivel y WPM en manos del adaptativo |
+| ~~H12~~ | Alcance de P1: ¿cuentan el WPM del lector y el de los controles? | **Cerrado** (17-09-2026): doc. 10 §179a. P1 vale para resultados; el WPM de lector, controles y ajustes puede verse solo |
+| ~~H13~~ | Contradicción entre doc. 10 (aplicar la recomendación) y doc. 11 (preguntar) | **Cerrado** (17-09-2026): doc. 10 §180c. Se aplica la recomendación a lo no marcado y se pregunta por 🔴, 🟠 y recomendaciones compuestas o ausentes |
+
+Con las respuestas del 17-09-2026 el único hueco abierto es **H6** (`SpanishSyllables.isPlausible`, tarea de la fase 2). Fuera de los huecos siguen sin responder las dos preguntas personales del doc. 10 §169 y §170, que nadie más puede contestar.

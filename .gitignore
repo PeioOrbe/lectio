@@ -1,0 +1,57 @@
+# --- Gradle y build ---
+.gradle/
+build/
+local.properties
+.kotlin/
+
+# --- Android ---
+*.apk
+*.aab
+*.ap_
+*.dex
+bin/
+gen/
+out/
+release/
+captures/
+.cxx/
+.externalNativeBuild/
+lint/intermediates/
+lint/generated/
+lint/outputs/
+lint/tmp/
+
+# --- Firmas y secretos: nunca al repositorio ---
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+*.p8
+*.p12
+.env
+
+# --- IDE ---
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# --- Claude Code ---
+# La configuración del proyecto SÍ se versiona (docs/11 §2): rules, skills, agents,
+# hooks y settings.json. Solo queda fuera lo personal de cada máquina.
+.claude/settings.local.json
+
+# --- Datos que la app exporta al probarla ---
+lectio-sessions.csv
+lectio-full.json
+lectio-research-bundle.zip
+
+# NO se ignoran: gradle/wrapper/gradle-wrapper.jar, core/database/schemas/ (registro
+# histórico contra el que se prueban las migraciones) ni los .db de fixtures de
+# MigrationTest en src/*/assets (docs/03 §4).
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+desktop.ini

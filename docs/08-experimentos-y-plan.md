@@ -1,0 +1,421 @@
+# 08 — Experimentos, transferencia, eye tracking, tests y plan por fases
+
+---
+
+## 1. Por qué esta parte no es opcional
+
+El punto 35 del encargo pide que la app responda a preguntas como *"¿RSVP me funciona mejor que la lectura normal?"*. Eso no se contesta mirando un gráfico: se contesta con un diseño experimental. Con N=1 no hay estadística de grupo, pero sí hay un buen diseño intra-sujeto, y la diferencia entre "tengo una impresión" y "tengo un resultado" está entera ahí.
+
+Los tres enemigos de un experimento N=1, y lo que hace la app contra cada uno:
+
+| Enemigo | Cómo se cuela | Defensa |
+|---|---|---|
+| **Aprendizaje** | Mejoras en la condición B porque va después de A, no porque B sea mejor | Contrapeso ABBA; alternancia; orden aleatorizado con semilla guardada |
+| **Diferencias de material** | La condición B tocó textos más fáciles | Asignación aleatoria de textos equiparados por `difficultyScore`; ítems de calidad A |
+| **Expectativa** | El usuario cree en el ORP y se esfuerza más | Preregistro de la predicción; modo ciego cuando es posible; medir también las sesiones "que no cuentan" |
+
+---
+
+## 2. Preregistro
+
+Antes de la primera sesión de cualquier experimento hay que rellenar, y queda bloqueado:
+
+```
+┌───────────────────────────────────────┐
+│  Nuevo experimento                    │
+├───────────────────────────────────────┤
+│  Nombre     ¿Me sirve el ORP?         │
+│                                       │
+│  Hipótesis                            │
+│  ┌───────────────────────────────────┐│
+│  │ Con ORP activo obtendré una       ││
+│  │ velocidad efectiva mayor que sin  ││
+│  │ ORP, al mismo WPM nominal.        ││
+│  └───────────────────────────────────┘│
+│                                       │
+│  Predicción concreta                  │
+│  ┌───────────────────────────────────┐│
+│  │ Diferencia ≥ 20 WPM efectivos a   ││
+│  │ favor de ORP ON.                  ││
+│  └───────────────────────────────────┘│
+│                                       │
+│  Diseño      ABBA contrapesado        │
+│  Sesiones    12 por condición         │
+│  Género      Divulgación              │
+│                                       │
+│  ⚠ Una vez empieces no podrás cambiar │
+│    la hipótesis ni la predicción.     │
+│                       [ Empezar ]     │
+└───────────────────────────────────────┘
+```
+
+Esto es un preregistro casero y es la única defensa realista contra el "ya me lo imaginaba" retrospectivo, que es la forma más eficaz de que un experimento N=1 no sirva para nada.
+
+---
+
+## 3. Los cinco experimentos base
+
+Vienen preconfigurados, con su hipótesis sugerida y la predicción que se deriva del documento 01.
+
+| | Experimento | Condiciones | Predicción a partir de la literatura |
+|---|---|---|---|
+| **A** | Lectura convencional (línea base) | Solo modo 1 | Referencia. 200–260 WPM con 85–90 % |
+| **B** | RSVP vs. convencional | Modo 2 vs. modo 1, mismo WPM objetivo | **Sin ventaja de RSVP, o desventaja en comprensión literal** (Benedetto et al., 2015) |
+| **C** | ORP ON vs. OFF dentro de RSVP | Modo 3 vs. modo 2 | **Sin diferencia clara**; posible ventaja pequeña en palabras largas |
+| **D** | Grupos vs. palabra a palabra | Modo 4 vs. modo 2, mismo WPM nominal | Abierta. Es la apuesta más interesante del proyecto |
+| **E** | Fijaciones guiadas vs. convencional | Modo 5 vs. modo 1 | Abierta. Es la condición más parecida a la lectura real |
+
+**En la v1 se ejecutan B y D** (doc. 10 §176d). **A** es la línea base y se hace siempre. **C** no se ejecuta como experimento preregistrado, pero se analiza igualmente: cada sesión de entrenamiento con texto curado deja una observación pareada con y sin ORP (doc. 07 §7.1), así que sale gratis, como análisis exploratorio. **E** queda preconfigurado para cuando el corpus dé de sí. El motivo del recorte es el presupuesto de corpus del doc. 06 §2.5, y el de elegir B y D es que B pone a prueba la afirmación central del método y D es la única condición cuyo resultado el doc. 01 no se atreve a predecir.
+
+**Que las predicciones de B y C sean negativas es intencionado.** Si el experimento las confirma, el usuario habrá aprendido algo verdadero sobre su propia lectura. Y si las refuta, habrá aprendido algo más interesante todavía. En ambos casos gana. Una app que predijera "el ORP te hará leer más rápido" estaría montando un experimento cuyo resultado ya ha decidido.
+
+### 3.1 Diseño de cada ejecución
+
+```kotlin
+class ExperimentRunner(private val seed: Long) {
+    fun plan(arms: List<String>, sessionsPerArm: Int, texts: List<TextSegment>): List<PlannedSession> {
+        val rng = Random(seed)                               // reproducible
+
+        // 1. Contrapeso ABBA por bloques de 4 → neutraliza tendencias lineales de aprendizaje
+        val order = buildList {
+            repeat(sessionsPerArm / 2) {
+                val (a, b) = if (rng.nextBoolean()) arms[0] to arms[1] else arms[1] to arms[0]
+                addAll(listOf(a, b, b, a))
+            }
+        }
+
+        // 2. Textos equiparados por dificultad, emparejados y repartidos.
+        //    Hacen falta 2 × sessionsPerArm segmentos curados nunca leídos: 24 con 12 por condición
+        //    (presupuesto en doc. 06 §2.5)
+        require(texts.size >= 2 * sessionsPerArm) { "corpus insuficiente para este experimento" }
+        val pool = texts.sortedBy { it.difficultyScore }.chunked(2)
+        //    de cada par, uno a cada condición: las dos ven la misma dificultad media
+
+        // 3. Variantes de preguntas rotadas: nunca la misma variante dos veces seguidas
+        return /* ... */
+    }
+}
+```
+
+### 3.2 El informe
+
+Al terminar, la app presenta los resultados y **no dice cuál es mejor**:
+
+```
+┌────────────────────────────────────────┐
+│  ¿Me sirve el ORP?          12 + 12 s. │
+├────────────────────────────────────────┤
+│                  ORP ON      ORP OFF   │
+│  WPM real         441          438     │
+│  Comprensión      84 %         86 %    │
+│  Vel. efectiva    371          377     │
+│  Retrocesos/100   1,2          1,0     │
+│  Fatiga visual    4,1          3,8     │
+│                                        │
+│  Diferencia en vel. efectiva: −6       │
+│  Dispersión entre sesiones:  ±34       │
+│                                        │
+│  ⚠ La diferencia observada (−6) es     │
+│    mucho menor que la variación normal │
+│    entre tus sesiones (±34). Estos     │
+│    datos no distinguen las dos         │
+│    condiciones.                        │
+│                                        │
+│  Tu predicción: diferencia ≥ +20 a     │
+│  favor de ORP ON. → No se cumple.      │
+│                                        │
+│  Tu conclusión ______________________  │
+│                        [ Guardar ]     │
+└────────────────────────────────────────┘
+```
+
+Dos decisiones deliberadas:
+
+1. **Se compara la diferencia con la dispersión propia**, no con un valor p. Con 12 sesiones por condición, un contraste formal daría una falsa sensación de rigor. "La diferencia es menor que tu variación normal" es informativo, honesto y comprensible.
+2. **La conclusión la escribe el usuario.** La app pone los números; interpretarlos es del que investiga.
+
+---
+
+## 4. Transferencia
+
+La parte más importante del encargo (punto 36) y la que casi ninguna app de lectura rápida tiene, porque es la que puede demostrar que no funciona.
+
+### 4.1 Las seis pruebas
+
+| # | Prueba | Cuándo | Qué demostraría |
+|---|---|---|---|
+| 1 | RSVP, texto nuevo | Cada 10 sesiones | Mejora dentro del formato entrenado |
+| 2 | **Texto convencional** | Cada 10 sesiones | **Que la mejora sale del formato** |
+| 3 | Texto nuevo, género no entrenado | Cada 20 sesiones | Que no es específica del tema |
+| 4 | Texto difícil (dificultad > 0,7) | Cada 20 sesiones | Que aguanta bajo carga |
+| 5 | Comprensión a 10 min | Dentro de cada prueba | Que no es memoria inmediata |
+| 6 | Retención a 24 h | Al día siguiente | Que queda algo |
+
+**La prueba 2 es el juez del proyecto.** Si después de 40 sesiones la velocidad efectiva en texto convencional no se mueve, el entrenamiento ha mejorado el manejo de la app y nada más. La app debe ser capaz de decirlo y debe decirlo con estas palabras.
+
+### 4.2 Condiciones estrictas
+
+- **Siempre con corpus curado**, variante nunca usada antes por ese usuario (doc. 06 §1).
+- **Siempre en modo 1** para la prueba 2, sin marcapasos, sin guía, sin nada. Una página normal.
+- **Textos equiparados** con el de la prueba anterior por dificultad (±0,05) y longitud (±10 %).
+- **Misma hora del día ±3 h** cuando sea posible: la velocidad de lectura varía con la hora y el cansancio, y con N=1 esa variación es grande comparada con el efecto que se busca.
+- La app **no avisa de cuál es la prueba clave**, para no provocar un esfuerzo extra en la prueba 2.
+
+### 4.3 Presentación
+
+```
+Velocidad efectiva en texto convencional  (prueba de transferencia)
+
+420 ┤
+    │                                        ●
+390 ┤                            ●      ●
+    │                  ●
+360 ┤        ●   ●
+    │  ●
+330 ┤
+    └──┬─────┬─────┬─────┬─────┬─────┬─────┬──
+       0    10    20    30    40    50    60  sesiones de entrenamiento
+
+Línea base (sesión 0): 341     Última: 418     +23 %
+```
+
+Junto al gráfico, siempre, la misma nota: *«Un solo usuario, sin grupo de control. La mejora puede deberse al entrenamiento, a la práctica de hacer estos tests, o a las dos cosas. La comparación más informativa es con tu propia línea base, y aun así es una observación, no una demostración.»*
+
+### 4.4 Control de práctica de la prueba
+
+Hacer una prueba de comprensión 6 veces te hace mejor haciendo pruebas de comprensión. Una forma barata de estimar ese efecto: repetir la línea base **antes** de empezar el entrenamiento, dos veces separadas por una semana. La diferencia entre esas dos medidas, sin entrenamiento de por medio, es una estimación del efecto de práctica de la propia prueba. Cuesta dos sesiones y vale mucho.
+
+---
+
+## 5. Eye tracking (fase 10, experimental)
+
+### 5.1 La interfaz se define ya, en fase 1
+
+```kotlin
+interface GazeSource {
+    val id: String
+    val isExperimental: Boolean
+    val nominalHz: Float
+    suspend fun calibrate(points: List<Offset>): CalibrationResult
+    fun samples(): Flow<GazeSample>
+    fun stop()
+}
+```
+
+Definirla en la fase 1 cuesta media hora y evita reescribir el lector en la fase 10. La implementación `NoOpGazeSource` es la que se usa hasta entonces.
+
+### 5.2 Lo que se mediría
+
+Posición de mirada, fijaciones (detectadas por dispersión: umbral de ~1° durante ≥ 100 ms), duración de fijación, sacadas, **regresiones**, estabilidad respecto al ancla, y distancia entre la fijación y el OVP estimado.
+
+Esta última es la que cerraría el círculo del ORP: permitiría comprobar si el usuario **de verdad** está fijando donde el algoritmo coloca el ancla. Si no lo hace, el modo ORP no está haciendo lo que cree.
+
+### 5.3 Advertencia, con todas las letras
+
+Una webcam frontal de móvil da una precisión del orden de **1–2 grados en el mejor caso**, con buena iluminación, cabeza quieta y calibración reciente. Eso son varios caracteres a distancia de lectura. Es insuficiente para localizar la fijación **dentro de una palabra**, que es precisamente lo que haría falta para validar el ORP.
+
+Consecuencias, y no son negociables:
+
+- El eye tracking con webcam se etiqueta **EXPERIMENTAL** en toda la interfaz.
+- Sus datos van a una base de datos aparte y **no alimentan el algoritmo adaptativo**.
+- Las métricas derivadas se muestran con su error estimado y con la calidad de la calibración.
+- Sirve para lo grueso: ¿la mirada se queda en la zona del ancla o se va? ¿cuántas veces vuelve atrás en lectura convencional? Eso sí es medible con 1–2° de error.
+- Todo el procesamiento en el dispositivo. Ningún fotograma sale del móvil ni se guarda. El permiso de cámara se pide solo al activarlo y se puede revocar.
+- Hueco para hardware externo (`ExternalGazeSource`) si algún día hay acceso a un eye tracker de verdad, que es la única vía a precisión suficiente.
+
+---
+
+## 6. Tests
+
+### 6.1 Reparto
+
+| Tipo | Dónde | Qué cubre |
+|---|---|---|
+| **Unitarios JVM** | `:engine:*`, `:domain` | Toda la lógica. Meta: > 85 % en `:engine:*` |
+| **Basados en propiedades** | `:engine:*` con kotest-property | Invariantes (§6.2) |
+| **Golden / regresión** | `:data:ingest-*` | Fixtures de PDF y EPUB contra `.expected.txt` |
+| **Room** | `:core:database` | Migraciones con bases reales de versiones anteriores |
+| **Compose UI** | `:feature:*` | Estados, intents, navegación |
+| **Captura de pantalla (Roborazzi)** | `:feature:reader` | **Estabilidad del ancla ORP** |
+| **Instrumentados** | `:app` | Timing real en dispositivo (§7) |
+| **Simulación** | `tools/simulator` | Convergencia del adaptativo |
+
+### 6.2 Las invariantes que más valor tienen
+
+```kotlin
+class ChunkingProperties : StringSpec({
+    "ningún grupo parte una palabra" {
+        checkAll(textGen, chunkConfigGen) { text, config ->
+            val tokens = tokenize(text)
+            Chunker(config, monospaceWidth).chunk(tokens).forEach { r ->
+                tokens[r.first].start shouldBeGreaterThanOrEqual 0
+                text[tokens[r.first].start] shouldNotBe ' '
+            }
+        }
+    }
+    "la unión de todos los grupos reconstruye el texto" { /* ... */ }
+    "ningún grupo excede el ancho máximo" { /* ... */ }
+})
+
+class OrpProperties : StringSpec({
+    "el índice está siempre dentro de la palabra" {
+        checkAll(wordGen, strategyGen) { w, s -> s.anchorIndex(w) shouldBeInRange 0..w.lastIndex }
+    }
+    "palabras más largas nunca dan ancla más a la izquierda" { /* monotonía */ }
+})
+
+class TimingProperties : StringSpec({
+    "modo natural: el WPM efectivo se mantiene dentro del ±2 % del nominal" {
+        checkAll(textGen, Arb.int(100..900)) { text, wpm ->
+            val d = schedule(text, wpm, TimingMode.Natural(defaults))       // DoubleArray, ms
+            val effective = text.wordCount * 60_000.0 / d.sum()
+            effective shouldBe (wpm.toDouble() plusOrMinus wpm * 0.02)
+        }
+    }
+    "modo constante: dentro del ±0,5 %" { /* igual, con TimingMode.Constant */ }
+    "tras cuantizar a 60, 90 y 120 Hz el WPM del bloque sigue dentro del ±2 %" {
+        // el test que habría detectado el redondeo por duración de doc. 02 §2.3
+        checkAll(textGen, Arb.int(100..900), Arb.element(60, 90, 120)) { text, wpm, hz ->
+            val scheduler = PresentationScheduler(itemsFor(text, wpm), frameNanos = 1_000_000_000L / hz)
+            val effective = text.wordCount * 60e9 / scheduler.totalNanos
+            effective shouldBe (wpm.toDouble() plusOrMinus wpm * 0.02)
+        }
+    }
+    "ningún instante cuantizado se aleja más de medio fotograma del nominal" { /* ... */ }
+})
+
+class SyllableProperties : StringSpec({
+    "casos canónicos del español" {
+        forAll(
+            row("país", 2), row("aéreo", 4), row("cuidado", 3), row("día", 2),
+            row("ciudad", 2), row("pingüino", 3), row("concentración", 4), row("buitre", 2),
+            row("ahí", 2),
+        ) { w, n -> SpanishSyllables.count(w) shouldBe n }
+    }
+})
+
+class MetricsProperties : StringSpec({
+    "la comprensión corregida nunca supera la bruta" { /* ... */ }
+    // Solo para chance_corrected_v1 y thresholded_v1: linear_v1 (wpm × c) no descuenta el azar
+    // y da un número positivo en el nivel de azar, que es justo su defecto (doc. 04 §7.2)
+    "velocidad efectiva = 0 cuando la comprensión está en el nivel de azar" { /* ... */ }
+    "la escalera converge a la tasa de acierto objetivo con 3 y con 6 preguntas por bloque" { /* doc. 04 §6.1 */ }
+})
+```
+
+Y el test que vigila la honestidad del producto:
+
+```kotlin
+class ForbiddenClaimsTest : StringSpec({
+    val forbidden = listOf(
+        // (?<!…) excluye la negación: «No amplían tu campo visual» es un aviso obligatorio (doc. 07 §4),
+        // no una afirmación prohibida. Sin ella, el test rompería el build con el copy honesto
+        Regex("(?<!\\bno )(?<!\\bnunca )amplía?\\w* (tu |el )?campo visual", IGNORE_CASE),
+        Regex("garantiza\\w* (una )?(mejor|mayor)", IGNORE_CASE),
+        Regex("científicamente (demostrado|probado)", IGNORE_CASE),
+        Regex("\\b(1|2|3)\\.?\\d{3} (palabras por minuto|wpm)", IGNORE_CASE),
+        Regex("como una foto(grafía)? de la página", IGNORE_CASE),
+    )
+    /** Excepciones explícitas, cada una con su motivo (doc. 10 §158). Ejemplo legítimo: un texto
+     *  🟩 EVIDENCIA que cite a Brysbaert (2019) sobre la imposibilidad de pasar de 1.000 WPM. */
+    val allowed: Map<String, String> = mapOf(
+        // "help_evidence_speed_ceiling" to "cita de evidencia: niega la cifra, no la promete",
+    )
+    "ninguna cadena de la app hace afirmaciones prohibidas" {
+        allStringResources()
+            .filterKeys { it !in allowed }
+            .forEach { (key, value) ->
+                forbidden.forEach { rx -> withClue(key) { rx.containsMatchIn(value) shouldBe false } }
+            }
+    }
+    "el aviso de campo visual no dispara el test" {
+        forbidden.none { it.containsMatchIn("No amplían tu campo visual") } shouldBe true
+    }
+})
+```
+
+---
+
+## 7. Verificación del timing en dispositivo real
+
+No se puede automatizar en CI, y hay que hacerlo en **cada dispositivo** que se use para experimentos. Procedimiento, documentado en `docs/timing-verification.md`:
+
+1. Modo desarrollador → **Perfilar renderizado GPU** activado.
+2. Bloque de calibración: 200 palabras a 400 WPM con marca visual de alto contraste en cada cambio.
+3. Grabar la pantalla con otro móvil a 240 fps (cámara lenta) y contar los fotogramas entre cambios.
+4. Comparar con el registro interno de `TimingRecorder`.
+5. Criterio: error medio < 1 fotograma, jitter p95 < 1,5 fotogramas, ambos **sobre instantes absolutos** desde el inicio del bloque (doc. 02 §2.3), no sobre duraciones sueltas, que esconden la deriva acumulada.
+6. Repetir con la pantalla a 60, 90 y 120 Hz si el dispositivo lo permite, y con el ahorro de batería activado — **el ahorro de batería limita la tasa de refresco y arruina la medición**; si está activo, la app avisa antes de empezar una sesión experimental.
+
+Sin este procedimiento, cualquier afirmación sobre "leí a 600 WPM" es un acto de fe.
+
+---
+
+## 8. Plan por fases
+
+Cada fase termina con algo utilizable. Las estimaciones suponen trabajo a tiempo parcial y son orientativas.
+
+### Fase 0 — Esqueleto (1 semana)
+Proyecto Gradle multimódulo, convention plugins, catálogo de versiones, CI, tema base, navegación vacía, `:core:model`.
+**Entregable:** compila, pasa el CI, arranca.
+
+### Fase 1 — MVP de lectura ★ (2–3 semanas)
+Pegar texto · tokenizador español con sílabas · `PresentationScheduler` con `withFrameNanos` · RSVP constante y natural · ORP con las 5 estrategias y anclaje medido · controles completos (gestos + teclado) · progreso · guardado local de la sesión · panel de control.
+**Entregable:** se puede entrenar de verdad. Cubre 9 de los 15 puntos del MVP del encargo.
+**Criterio de aceptación:** `TimingProperties` en verde y verificación en dispositivo real superada.
+
+### Fase 2 — Ingesta (2 semanas)
+PDF con PdfBox + cadena de limpiadores · TXT/Markdown · pantalla de revisión · biblioteca · selección de páginas y capítulos · métrica de calidad de extracción.
+**Entregable:** entrenar con los propios libros. **MVP del encargo completo salvo comprensión.**
+
+### Fase 3 — Comprensión ★ (2–3 semanas)
+Corpus curado inicial (12 textos × 2 variantes × 6 preguntas = 144 ítems) · generador heurístico local con sus 6 tipos · puerta de calidad · pantalla de test · puntuación con corrección por azar · velocidad efectiva · resumen de sesión · estadísticas básicas.
+**Entregable:** **MVP del encargo completo.** A partir de aquí ya se mide, no solo se lee.
+**Nota:** el corpus es el trabajo dominante de esta fase. Conviene empezarlo durante la fase 2.
+
+### Fase 4 — Grupos y fijaciones (2 semanas)
+Agrupación por programación dinámica · modo grupos · modo fijaciones guiadas · 2 y 3 fijaciones por línea · niveles de guía · lectura convencional cronometrada.
+
+### Fase 5 — Adaptativo y niveles (2–3 semanas)
+Escalera micro · ajuste psicométrico meso · detección de meseta y sondeos · modulación por fatiga · 9 niveles con desbloqueo · pantalla de fatiga · perfil de usuario · `tools/simulator` con sus criterios de aceptación.
+**Entregable:** entrenador completo. **Fin de la v1 propuesta.**
+
+### Fase 6 — Ejercicios (2 semanas)
+Campo visual con escalera · lectura en columnas · los 6 ejercicios de procesamiento · calentamiento visual · sesiones completas de 27 min y cortas de 8 min.
+
+### Fase 7 — Retención y dashboard (2 semanas)
+Pruebas diferidas con WorkManager · variantes paralelas · dashboard completo con Vico · gráfico WPM×comprensión con curva ajustada · exportación CSV/JSON/paquete de investigación.
+
+### Fase 8 — Experimentos y transferencia (2 semanas)
+Preregistro · `ExperimentRunner` con contrapeso · los 5 experimentos base · las 6 pruebas de transferencia · informes.
+**Entregable:** el proyecto cumple su objetivo declarado. La app ya puede decirle al usuario si esto le sirve.
+**Requisito previo:** corpus suficiente. Cada experimento consume 24 textos curados nunca leídos, y el corpus completo de 60 textos solo alcanza para uno después de la línea base y 60 sesiones de pruebas de transferencia (doc. 06 §2.5). Decidido en doc. 10 §176d: se ejecutan **B y D**, y el corpus crece promoviendo conjuntos revisados a calidad A, concentrando la ampliación en divulgación y narrativa sencilla (doc. 06 §2.5).
+
+### Fase 9 — EPUB y LLM opcional (2 semanas)
+EPUB · generador remoto con clave del usuario · promoción de conjuntos a calidad A · evaluación del LLM en dispositivo y decisión de incluirlo o no.
+
+### Fase 10 — Eye tracking experimental (abierta)
+Implementación con webcam, calibración, métricas gruesas, todo marcado como experimental.
+
+### 8.1 Camino corto
+
+Si hay que recortar, el mínimo que sigue siendo un entrenador honesto es **0 → 1 → 2 → 3 → 5**. Unas diez semanas a tiempo parcial. Con eso hay: lectura RSVP y ORP con timing verificado, importación de PDF, medida de comprensión con corpus curado, y adaptación de velocidad basada en comprensión. Todo lo demás es ampliación.
+
+Lo que **no** se puede recortar sin que el proyecto deje de ser lo que dice ser: la fase 3 (sin medida de comprensión esto es un lector RSVP) y la verificación de timing de la fase 1 (sin ella, los números son decorativos).
+
+---
+
+## 9. Riesgos
+
+| Riesgo | Probabilidad | Impacto | Mitigación |
+|---|---|---|---|
+| El corpus curado no se llega a escribir | **Alta** | **Muy alto** | Empezar en fase 2. Usar LLM para borradores + revisión humana. Reducir a 12 textos para el MVP |
+| El corpus se escribe pero se agota: las medidas comparables consumen variantes nunca usadas más deprisa de lo que se escriben | Media (era alta) | **Muy alto** | Presupuesto explícito en doc. 06 §2.5, con dos experimentos (B y D), promoción a calidad A y reparto de variantes decidido (doc. 10 §176d y §177d) |
+| El timing no es fiable en algún dispositivo | Media | Alto | Verificación obligatoria; marcar sesiones inválidas; avisar del ahorro de batería |
+| Las preguntas heurísticas son demasiado ruidosas | **Alta** | Alto | No usarlas nunca en líneas base ni experimentos; ponderar por calidad; preferir "no medido" a medir mal |
+| La conclusión experimental es "nada de esto me sirve" | Media | **Bajo** | Es un resultado válido y el proyecto está diseñado para poder darlo. La alternativa —no poder saberlo— es peor |
+| Alcance excesivo, el proyecto se abandona | **Alta** | **Muy alto** | Cada fase entrega algo usable; camino corto definido; v1 propuesta en fase 5 |
+| PdfBox-Android engorda o se estanca | Media | Medio | Aislado en su módulo; ComposePdf/pdfium como alternativa evaluada |
+| Los ejercicios mejoran sin transferirse | **Alta** | Medio | Se mide y se dice. Es justamente lo que la app existe para detectar |
+
+El riesgo más serio no es técnico. Es el alcance: hay aquí trabajo para muchos meses y el entusiasmo inicial rara vez llega hasta la fase 8. Por eso la fase 3 está colocada donde está — es el punto en el que la app deja de ser un juguete y empieza a decir algo cierto — y por eso el camino corto existe.
