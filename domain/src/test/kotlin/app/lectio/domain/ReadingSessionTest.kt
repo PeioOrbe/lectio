@@ -1,0 +1,181 @@
+package app.lectio.domain
+
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.InteractionType
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.UserPreferences
+import app.lectio.engine.orp.OrpResolver
+import app.lectio.engine.orp.OrpStrategyId
+import app.lectio.engine.rsvp.RsvpItems
+import app.lectio.engine.rsvp.RsvpPlan
+import app.lectio.engine.scheduling.PresentationClock
+import app.lectio.engine.scheduling.PresentationScheduler
+import app.lectio.engine.scheduling.TimingRecorder
+import app.lectio.engine.tokenizer.SpanishProfile
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.longs.shouldBeLessThanOrEqual
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.test.runTest
+
+class ReadingSessionTest : StringSpec({
+    val text = "Uno dos tres. Cuatro cinco seis.\n\nSiete ocho nueve diez."
+    val device = DeviceContext("test", 1, 60f, powerSaveActive = false)
+    val frame = 10_000_000L
+
+    suspend fun material(prefs: UserPreferences = UserPreferences()): ReadingMaterial {
+        val texts = FakeTextRepository()
+        ImportPastedText(texts, SpanishProfile(), fixedClock(0), CountingIds("t"))("T", text, TextGenre.DIVULGACION)
+        return PrepareReading(texts, FakeSettingsRepository(prefs), SpanishProfile(), CountingSeeds())("t1")
+    }
+
+    /** Presenta el tramo [from]..fin con fotogramas perfectos y devuelve lo que deja. */
+    fun present(
+        m: ReadingMaterial,
+        items: RsvpItems,
+        wpm: Int,
+        from: Int = 0,
+        interactions: List<InteractionDraft> = emptyList(),
+    ): BlockOutcome {
+        val plan = RsvpPlan.build(m.tokens, items, wpm, from)
+        val scheduler = PresentationScheduler(plan.durationsNanos(), frame, from)
+        val recorder = TimingRecorder(items.size, frame)
+        val clock = PresentationClock(recorder)
+        clock.startTramo(scheduler)
+        var t = 0L
+        while (clock.onFrame(t) >= 0) t += frame
+        val resolver = OrpResolver(m.snapshot.orpConfig(), m.sentenceCount)
+        val anchors = IntArray(items.size) { i ->
+            val token = m.tokens[items.tokenIndex[i]]
+            val core = m.content.substring(items.charStart[i], items.charEnd[i])
+            resolver.anchorIndex(core, token.kind, m.sentenceIndices[items.tokenIndex[i]])
+        }
+        return BlockOutcome(
+            spec = BlockSpec(ReadingMode.RSVP_ORP, BlockKind.RSVP_ORP, wpm),
+            plan = plan,
+            recorder = recorder,
+            activeNanos = clock.elapsedNanos,
+            interactions = interactions,
+            anchors = AnchorTrace(anchors, BooleanArray(items.size)),
+        )
+    }
+
+    "preparar la lectura congela los ajustes y solo sortea semilla con A/B" {
+        val plain = material()
+        plain.tokens.size shouldBe 11 // 10 palabras y un salto de párrafo
+        plain.sentenceCount shouldBe 3
+        plain.snapshot.orpAbSeed.shouldBeNull()
+        plain.snapshot.lexiconId shouldBe "NONE"
+        val ab = material(UserPreferences(orpEnabled = true, orpStrategyId = OrpStrategyId.AB))
+        ab.snapshot.orpAbSeed shouldBe 1L
+    }
+
+    "una sesión guarda su bloque con agregados, muestras y eventos, y se cierra completa" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+            val m = material(UserPreferences(orpEnabled = true, timingSampleRate = 4))
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val session = lifecycle.start(m, ReadingMode.RSVP_ORP, device, initialWpm = 300)
+            session.isOpen.shouldBeTrue()
+            session.excludedFromAnalysis.shouldBeTrue()
+
+            val progress = SessionProgress(m.tokens, items)
+            val back = InteractionDraft(500_000_000L, InteractionType.BACK, wordIndex = 3)
+            val outcome = present(m, items, 300, interactions = listOf(back))
+            val updated = RecordBlock(sessions, CountingIds("b"))(session, progress, outcome)
+
+            val block = sessions.blocks.single()
+            block.id shouldBe "b1"
+            block.wordsPresented shouldBe 10
+            block.itemsPresented shouldBe items.size
+            block.startWordIndex shouldBe 0
+            block.endWordIndex shouldBe 9
+            block.backtrackCount shouldBe 1
+            block.nominalWpm shouldBe 300
+            // 10 palabras a 300 WPM son 2 s nominales; cuantizado a 10 ms, casi exacto
+            block.achievedWpm shouldBe (300.0 plusOrMinus 3.0)
+            // con fotogramas perfectos solo queda la cuantización: medio fotograma como mucho
+            block.timingJitterP95Nanos shouldBeLessThanOrEqual frame / 2
+            block.timingErrorMeanNanos shouldBeLessThanOrEqual frame / 2
+
+            updated.wordsPresented shouldBe 10
+            updated.charsPresented shouldBe text.count { it.isLetter() }
+            updated.syllablesPresented shouldBe 16 // u-no dos tres cua-tro cin-co seis sie-te o-cho nue-ve diez
+            updated.backtrackCount shouldBe 1
+            updated.nominalWpm shouldBe 300
+            updated.timingValid.shouldBeTrue()
+
+            // 1 de cada 4 ítems: los índices 0, 4, 8 y 12 (13 ítems: 10 palabras, 3 pausas)
+            sessions.samples.map { it.itemIndex } shouldContainExactly listOf(0, 4, 8, 12)
+            sessions.samples.first().orpIndex.shouldNotBeNull()
+            sessions.samples.map { it.wordIndex } shouldContainExactly listOf(0, 3, 6, 9)
+            sessions.events.single().type shouldBe InteractionType.BACK
+            sessions.events.single().blockId shouldBe "b1"
+
+            val closed = lifecycle.finish(updated, completed = true)
+            closed.endedAt shouldBe Instant.ofEpochMilli(60_000)
+            closed.excludedFromAnalysis.shouldBeFalse()
+            sessions.get("s1")!!.completed.shouldBeTrue()
+        }
+    }
+
+    "releer no suma palabras: dos bloques sobre el mismo tramo cuentan las mismas diez" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val m = material()
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
+            val progress = SessionProgress(m.tokens, items)
+            val record = RecordBlock(sessions, CountingIds("b"))
+            val after1 = record(session, progress, present(m, items, 300, from = items.firstItemOfWord(5)))
+            after1.wordsPresented shouldBe 5
+            val after2 = record(after1, progress, present(m, items, 400, from = 0))
+            after2.wordsPresented shouldBe 10
+            sessions.blocks.map { it.orderIndex } shouldContainExactly listOf(0, 1)
+            // el bloque cuenta todo lo que mostró (su WPM se calcula con ello); la sesión, solo distintas
+            sessions.blocks[0].wordsPresented shouldBe 5
+            sessions.blocks[1].wordsPresented shouldBe 10
+            after2.activeMillis shouldBe (sessions.blocks.sumOf { it.activeMillis })
+            progress.firstUnseenWord shouldBe -1
+        }
+    }
+
+    "una sesión abierta se retoma durante 30 minutos; después se cierra incompleta" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val m = material()
+            val t0 = Instant.ofEpochMilli(0)
+            SessionLifecycle(sessions, Clock.fixed(t0, ZoneOffset.UTC), CountingIds("s"))
+                .start(m, ReadingMode.RSVP, device, 300)
+
+            fun at(minutes: Long) =
+                SessionLifecycle(sessions, Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC), CountingIds("x"))
+            at(20).resumable()!!.id shouldBe "s1"
+            at(40).resumable().shouldBeNull()
+            val stale = sessions.get("s1")!!
+            stale.isOpen.shouldBeFalse()
+            stale.completed.shouldBeFalse()
+            stale.excludedFromAnalysis.shouldBeTrue()
+        }
+    }
+
+    "con el ahorro de batería activo la sesión queda fuera del análisis aunque termine bien" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val session = lifecycle.start(material(), ReadingMode.RSVP, device.copy(powerSaveActive = true), 300)
+            lifecycle.finish(session, completed = true).excludedFromAnalysis.shouldBeTrue()
+        }
+    }
+})

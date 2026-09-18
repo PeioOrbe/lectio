@@ -1,0 +1,53 @@
+package app.lectio.domain
+
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.TextRecord
+import app.lectio.core.model.UserPreferences
+import app.lectio.engine.orp.OrpResolver
+import app.lectio.engine.tokenizer.LanguageProfile
+import app.lectio.engine.tokenizer.Token
+import app.lectio.engine.tokenizer.Tokenizer
+import kotlinx.coroutines.flow.first
+
+/**
+ * Todo lo que el lector necesita para presentar un texto: el texto, sus tokens y la
+ * configuración ya congelada. La disposición de ítems y el plan se construyen en la pantalla,
+ * después de medir qué palabras caben (docs/04 §3.2): no dependen de nada más.
+ */
+class ReadingMaterial(
+    val text: TextRecord,
+    val content: String,
+    val tokens: List<Token>,
+    val snapshot: SessionConfigSnapshot,
+    /** Los ajustes vigentes al preparar, para lo que no se congela: WPM inicial, paso, límites. */
+    val preferences: UserPreferences,
+) {
+    val sentenceIndices: IntArray = OrpResolver.sentenceIndices(tokens)
+    val sentenceCount: Int = if (tokens.isEmpty()) 0 else sentenceIndices.last() + 1
+}
+
+/**
+ * Prepara la lectura de un texto: lo tokeniza con el perfil de lengua y congela los ajustes en
+ * un snapshot (docs/03 §2.3). Si la estrategia ORP es A/B, sortea la semilla de la alternancia
+ * y la deja en el snapshot: es lo que permite reconstruir el reparto dos años después.
+ */
+class PrepareReading(
+    private val texts: TextRepository,
+    private val settings: SettingsRepository,
+    private val profile: LanguageProfile,
+    private val seeds: SeedSource,
+) {
+    suspend operator fun invoke(textId: String): ReadingMaterial {
+        val text = requireNotNull(texts.get(textId)) { "no existe el texto $textId" }
+        val content = texts.content(textId)
+        val prefs = settings.preferences.first()
+        val seed = if (usesAbStrategy(prefs.orpEnabled, prefs.orpStrategyId)) seeds.nextSeed() else null
+        return ReadingMaterial(
+            text = text,
+            content = content,
+            tokens = Tokenizer(profile).tokenize(content),
+            snapshot = SessionConfigSnapshot.of(prefs, lexiconId = profile.lexicon.id, orpAbSeed = seed),
+            preferences = prefs,
+        )
+    }
+}
