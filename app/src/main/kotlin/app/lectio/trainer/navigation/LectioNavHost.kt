@@ -16,9 +16,12 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.PasteTextRoute
+import app.lectio.feature.reader.ReaderRoute
+import app.lectio.feature.settings.SettingsRoute
 
 @Composable
 fun LectioNavHost(navController: NavHostController = rememberNavController()) {
@@ -40,8 +43,16 @@ fun LectioNavHost(navController: NavHostController = rememberNavController()) {
                 onBack = { navController.popBackStack() },
             )
         }
-        composable<Reader> { PendingScreen(I18nR.string.nav_train) }
-        composable<Settings> { PendingScreen(I18nR.string.nav_settings) }
+        composable<Reader> { entry ->
+            val route = entry.toRoute<Reader>()
+            ReaderRoute(
+                textId = route.textId,
+                sessionId = route.sessionId,
+                onExit = { navController.popBackStack() },
+                onOpenSettings = { navController.navigate(Settings) },
+            )
+        }
+        composable<Settings> { SettingsRoute(onBack = { navController.popBackStack() }) }
         composable<Library> { PendingScreen(I18nR.string.nav_library) }
         composable<Train> { PendingScreen(I18nR.string.nav_train) }
         composable<Drills> { PendingScreen(I18nR.string.nav_drills) }

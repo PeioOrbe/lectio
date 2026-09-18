@@ -38,6 +38,8 @@ dependencies {
     implementation(project(":tracking:api"))
     implementation(project(":feature:home"))
     implementation(project(":feature:import"))
+    implementation(project(":feature:reader"))
+    implementation(project(":feature:settings"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
