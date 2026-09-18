@@ -72,11 +72,11 @@
 
 → *Recomiendo **c**. Es lo que ya asume el diseño.*
 
+✅ **Decidido: a** (17-09-2026).
+
 ---
 
 ## §2 · Plataforma y dispositivos
-
-✅ **Decidido: a** (17-09-2026).
 
 **7. 🔴 minSdk**
 - a) **26** (Android 8.0, 2017) — `java.time`, fuentes descargables, `PdfRenderer` estable
@@ -156,11 +156,11 @@
 
 → *Recomiendo **a** para la fase experimental y **d** como política general. Mezclar dispositivos sin verificar es la forma silenciosa de arruinar seis meses de datos.*
 
+✅ **Decidido: a** (17-09-2026).
+
 ---
 
 ## §3 · Arquitectura y código
-
-✅ **Decidido: a** (17-09-2026).
 
 **15. 🔴 Número de módulos Gradle**
 - a) **Los ~25 del doc. 02** — límites duros, compilación incremental rápida, mucha ceremonia inicial
@@ -239,11 +239,11 @@
 
 → *Recomiendo **a**.*
 
+✅ **Decidido: a** (17-09-2026).
+
 ---
 
 ## §4 · Datos, privacidad y respaldo
-
-✅ **Decidido: a** (17-09-2026).
 
 **23. 🔴 Copias de seguridad** *(hueco H1 — el riesgo más subestimado del proyecto)*
 - a) Solo exportación manual
@@ -323,11 +323,11 @@
 
 → *Recomiendo **a + b**: los fallos se escriben en un fichero local que puedes leer y adjuntar si quieres.*
 
+✅ **Decidido: a + b** (17-09-2026).
+
 ---
 
 ## §5 · Motor RSVP y temporización
-
-✅ **Decidido: a + b** (17-09-2026).
 
 **31. 🔴 Temporización por defecto**
 - a) Constante
@@ -417,11 +417,11 @@
 
 → *Recomiendo **d**. Una palabra atrás es inútil: cuando pierdes el hilo, lo pierdes en la frase.*
 
+✅ **Decidido: d** (17-09-2026).
+
 ---
 
 ## §6 · ORP / OVP
-
-✅ **Decidido: d** (17-09-2026).
 
 **40. 🔴 Estrategia ORP por defecto**
 - a) Centro geométrico
