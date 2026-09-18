@@ -51,8 +51,9 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 
 ## Comandos
 
-Necesitan `JAVA_HOME` en el JBR 21 de Android Studio (el `java` del PATH es 22) y el SDK
-localizado por `ANDROID_HOME` o por el `local.properties` que crea Android Studio.
+El daemon de Gradle corre sobre Java 21, fijado en `gradle/gradle-daemon-jvm.properties` (lo
+provisiona Gradle si falta). El wrapper arranca con cualquier Java 17+ del `JAVA_HOME` o del PATH,
+pero un `JAVA_HOME` que apunte a una ruta rota lo impide. El SDK lo localiza `local.properties`.
 
 ```bash
 ./gradlew :engine:rsvp:test              # tests de un motor (JVM, segundos)
@@ -119,10 +120,13 @@ ocho frases de `docs/00` §4 en español e inglés; mismas claves en los dos idi
 `check-claims.sh` solo lleva patrones en español: el juez es el test. La regla 7 (sin `INTERNET`)
 se comprueba a mano sobre el manifiesto fusionado; no hay guarda automática.
 
+Decidido el 18-09-2026, tras el cierre: **un ancla ORP por tema**, ajustada a su fondo (todas
+≥ 4,5:1; un color único no pasa de ~3,8:1), y `SessionConfigSnapshot` congela también
+`anchorColorArgb` y `guideColorArgb` (`docs/07` §1.1, `docs/03` §2.3). `ReaderColorsTest` vigila
+los contrastes. La fase 1 crea el snapshot con esos dos campos desde la primera versión.
+
 Pendiente de decidir, antes o durante la fase 1:
 - **Fuente**: Atkinson Hyperlegible (§109a). Hoy va la del sistema; se cambia en `Type.kt`.
-- **Color del ancla ORP**: `docs/07` §1.1 da tres colores en la tabla y dice en el texto que el
-  ancla es idéntica en todos los temas. Está implementada la tabla. Afecta al experimento C.
 - **`targetSdk` 36 o 37** (`compileSdk` ya es 37). Con 36, Android 16 ignora la orientación fija en
   pantallas de 600 dp o más: afecta a §9a en tablets y plegables.
 
