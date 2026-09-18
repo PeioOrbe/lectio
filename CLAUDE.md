@@ -102,13 +102,15 @@ personales. Los documentos asumen "medición rigurosa" y "un resultado negativo 
 
 ## Estado
 
-Fase actual: **0 — esqueleto, en curso** en la rama `fase-0-esqueleto`. Hechas las tareas 1–9:
+Fase actual: **0 — esqueleto, en curso** en la rama `fase-0-esqueleto`. Hechas las tareas 1–10:
 wrapper de Gradle 9.7.1, catálogo, `build-logic/` con los convention plugins y las guardas de
 `docs/02` §6 (probadas en negativo), los 19 módulos, tema base, cadenas ES/EN con
-`ForbiddenClaimsTest`, navegación vacía, detekt, ktlint, Kover y el workflow de CI. En local pasan
-`assembleDebug testDebugUnitTest koverVerify detekt ktlintCheck`.
-Falta: README y CHANGELOG (tarea 10), el CI en GitHub cuando exista el repositorio privado y
-arrancar el APK en un dispositivo (tarea 11), y el cierre (tarea 12).
+`ForbiddenClaimsTest`, navegación vacía, detekt, ktlint, Kover, el workflow de CI, README y
+CHANGELOG (se regenera con `scripts/changelog.sh` al cerrar cada fase). En local pasan los seis
+pasos del CI.
+Falta: el CI en GitHub cuando exista el repositorio privado y arrancar el APK en un dispositivo
+(tarea 11), y el cierre (tarea 12). La regla 7 (sin `INTERNET`) se comprueba a mano sobre el
+manifiesto fusionado; no hay guarda automática.
 Pendiente de decidir: descargar Atkinson Hyperlegible (§109a; hoy va la fuente del sistema), la
 contradicción del color de ancla en `docs/07` §1.1 (la tabla da tres colores, el texto dice que es
 idéntico en todos los temas) y si `targetSdk` sube a 37 como `compileSdk`.
