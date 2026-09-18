@@ -1,0 +1,59 @@
+# CI de Lectio Trainer (docs/02 §6, docs/10 §157d): todo en JVM, sin emulador. La suite
+# instrumentada de timing no corre aquí; su verificación es manual y en dispositivo real
+# (docs/08 §7).
+
+name: CI
+
+on:
+  push:
+    branches: [main, 'fase-*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Incluye la validación del gradle-wrapper.jar contra las sumas publicadas por Gradle.
+      - uses: gradle/actions/setup-gradle@v6
+
+      # testDebugUnitTest también ejecuta los tests de los módulos JVM puros: el plugin
+      # lectio.jvm.engine lo registra como alias de `test`.
+      #
+      # verifyRoborazziDebug entra con el primer :feature:* (fase 1). Hasta entonces ningún
+      # módulo tiene esa tarea y Gradle fallaría al no encontrarla.
+      - name: Compilar, probar y analizar
+        run: >
+          ./gradlew
+          assembleDebug
+          testDebugUnitTest
+          koverVerify
+          detekt
+          ktlintCheck
+          --continue
+
+      - name: Informes
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: informes
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          retention-days: 14
