@@ -30,6 +30,12 @@ dependencies {
     implementation(project(":core:i18n"))
     implementation(project(":core:model"))
     implementation(project(":core:ui"))
+    implementation(project(":core:database"))
+    implementation(project(":core:datastore"))
+    implementation(project(":domain"))
+    implementation(project(":data:library"))
+    implementation(project(":data:sessions"))
+    implementation(project(":tracking:api"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -43,9 +49,11 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.datastore)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
+    implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 }

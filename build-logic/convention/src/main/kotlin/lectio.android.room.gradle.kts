@@ -17,7 +17,8 @@ room {
 dependencies {
     // Por nombre y no por accesor: este plugin se aplica junto a lectio.android.library,
     // que es quien crea esas configuraciones, y aquí todavía no existen.
-    add("implementation", lib("androidx-room-runtime"))
+    // api: quien recibe la base de datos ve RoomDatabase, que es su supertipo.
+    add("api", lib("androidx-room-runtime"))
     add("implementation", lib("androidx-room-ktx"))
     add("ksp", lib("androidx-room-compiler"))
     add("testImplementation", lib("androidx-room-testing"))

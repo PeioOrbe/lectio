@@ -53,3 +53,8 @@ include(":engine:difficulty")
 include(":engine:adaptive")
 include(":engine:metrics")
 include(":engine:drills")
+
+include(":tracking:api")
+
+include(":data:library")
+include(":data:sessions")
