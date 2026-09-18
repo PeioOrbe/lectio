@@ -14,10 +14,16 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Correcciones
 
+- **core/i18n:** ForbiddenClaimsTest cubre las ocho frases de docs/00 §4, en ES y EN (198118f)
 - **ci:** ejecutar checkPresentationTiming, que no cuelga de nada que el CI lance (b51313d)
 
 ### Documentación
 
+- cierre de la fase 0; siguiente, la fase 1 (lector) (9ddf14c)
+- la app arranca en el emulador; Android Studio Quail 4 para AGP 9.4 (1d5c7f9)
+- remoto configurado y CI en verde en GitHub (295ed94)
+- estado de la fase 0 tras la tarea 10 (842260a)
+- CHANGELOG generado hasta la tarea 10 de la fase 0 (2a249c5)
 - README y generador del CHANGELOG (docs/10 §164b y §165b) (94bebb0)
 - estado de la fase 0 tras las tareas 1-9 y comandos reales (cf42f4c)
 - estado de la fase 0 y decisiones §154b y §156b (88e25c4)
