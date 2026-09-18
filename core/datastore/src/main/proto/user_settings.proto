@@ -1,0 +1,119 @@
+// Ajustes del usuario (docs/03 §3). Los números de campo no se reutilizan nunca: un número
+// retirado se reserva.
+//
+// Todos los campos son `optional`: así «no está» se distingue de «vale 0», y un campo ausente
+// toma el valor por defecto de app.lectio.core.model.UserPreferences, que es la única fuente de
+// valores por defecto. Un ajuste nuevo no exige migrar este fichero.
+//
+// Añadidos de la fase 1 respecto a docs/03 §3: number_extra_millis (docs/10 §46d), la estrategia
+// ORP configurable y el par A/B (hueco G4), reader_theme (G4), column_count, el marcapasos, las
+// teclas de volumen (§100b) y la vibración (§101b).
+
+syntax = "proto3";
+
+package lectio;
+
+option java_package = "app.lectio.core.datastore";
+option java_multiple_files = true;
+
+enum TimingMode {
+  TIMING_MODE_UNSPECIFIED = 0;
+  CONSTANT = 1;
+  NATURAL = 2;
+}
+
+enum ThemeMode {
+  THEME_MODE_UNSPECIFIED = 0;
+  SYSTEM = 1;
+  LIGHT = 2;
+  DARK = 3;
+  HIGH_CONTRAST = 4;
+}
+
+enum ReaderThemeProto {
+  READER_THEME_UNSPECIFIED = 0;
+  READER_DARK = 1;
+  READER_LIGHT = 2;
+  READER_SEPIA = 3;
+  READER_HIGH_CONTRAST = 4;
+}
+
+message NaturalTiming {
+  optional double length_weight = 1;          // 0.35
+  optional double reference_chars = 2;        // 5.0
+  optional double syllable_weight = 3;        // 0.15
+  optional int32 comma_extra_millis = 4;      // 30
+  optional int32 semicolon_extra_millis = 5;  // 60
+  optional int32 period_extra_millis = 6;     // 100
+  optional int32 paragraph_extra_millis = 7;  // 200
+  optional int32 rare_word_extra_millis = 8;  // 25
+  optional double sentence_initial_factor = 9; // 1.05
+  optional int32 number_extra_millis = 10;    // 50 (docs/10 §46d)
+}
+
+message UserSettings {
+  // velocidad
+  optional int32 min_wpm = 1;
+  optional int32 max_wpm = 2;
+  optional int32 wpm_step = 3;
+  optional int32 default_wpm = 4;
+
+  // temporización
+  optional TimingMode timing_mode = 10;
+  optional int32 min_word_millis = 11;
+  optional double max_word_factor = 12;
+  optional NaturalTiming natural = 13;
+
+  // ORP
+  optional bool orp_enabled = 20;
+  optional string orp_strategy_id = 21;
+  optional double orp_proportion = 22;
+  optional bool center_guide_visible = 23;
+  optional int32 orp_custom_offset = 24;
+  optional int32 orp_custom_max_index = 25;
+  optional string orp_ab_strategy_a = 26;
+  optional string orp_ab_strategy_b = 27;
+
+  // agrupación
+  optional int32 words_per_fixation = 30;
+  optional string chunking_strategy_id = 31;
+  optional int32 fixations_per_line = 32;
+  optional int32 guide_level = 33;
+  optional string chunk_timing_id = 34;
+  optional int32 chunk_fixed_cost_millis = 35;
+
+  // apariencia
+  optional string font_family = 40;
+  optional float font_size_sp = 41;
+  optional float letter_spacing_em = 42;
+  // 43 y 44 (text_color, background_color) reservados: los colores salen del tema del lector
+  reserved 43, 44;
+  optional int32 horizontal_margin_dp = 45;
+  optional ThemeMode theme_mode = 46;
+  optional ReaderThemeProto reader_theme = 47;
+  optional int32 column_count = 48;
+  optional bool pacer_enabled = 49;
+
+  // entrenamiento
+  optional int32 session_minutes = 50;
+  optional double comprehension_target = 51;
+  optional double comprehension_increase_threshold = 52;
+  optional double comprehension_decrease_threshold = 53;
+  optional double increase_percent = 54;
+  optional double decrease_percent = 55;
+  optional int32 sessions_before_increase = 56;
+  optional string score_formula_id = 57;
+  map<string, double> question_type_weights = 58;
+
+  // privacidad / avanzado
+  optional bool remote_llm_enabled = 60;
+  optional bool ondevice_llm_enabled = 61;
+  optional bool gaze_tracking_enabled = 62;
+  optional int32 timing_sample_rate = 63;
+  optional bool confidence_rating_enabled = 64;
+
+  // controles
+  optional bool volume_keys_adjust_wpm = 70;
+  optional bool haptics_enabled = 71;
+  optional int32 pacer_wpm = 72;
+}
