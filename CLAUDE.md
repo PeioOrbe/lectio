@@ -62,11 +62,12 @@ pero un `JAVA_HOME` que apunte a una ruta rota lo impide. El SDK lo localiza `lo
 ./gradlew koverVerify                    # 85 % de líneas en cada :engine:* (docs/10 §154b)
 ./gradlew :app:assembleDebug             # APK
 ./gradlew :core:database:testDebugUnitTest --tests '*Migration*'   # desde la primera entidad
-./gradlew verifyRoborazziDebug           # desde el primer :feature:* (fase 1)
+./gradlew verifyRoborazziDebug           # capturas de cada :feature:* contra su src/test/screenshots
+./gradlew recordRoborazziDebug           # regrabarlas tras un cambio visual deliberado; el PNG va al commit
 ```
 
 El CI (`.github/workflows/ci.yml`) ejecuta `assembleDebug testDebugUnitTest koverVerify
-checkPresentationTiming detekt ktlintCheck`. `checkPresentationTiming` es la guarda de la regla 4
+checkPresentationTiming detekt ktlintCheck verifyRoborazziDebug`. `checkPresentationTiming` es la guarda de la regla 4
 en cada `:engine:*`; va explícita porque el CI no ejecuta `check`.
 
 ## Convenciones
@@ -141,13 +142,18 @@ partición silábica (§111 → b, §44b), cifras centradas con `numberExtraMill
   cinco conectores frente a un máximo de 6 por cada 100 palabras); WPM por defecto sin especificar
   (250 provisional).
 
-Hecho en la fase 1 (sin commits todavía): los cinco motores (`tokenizer`, `rsvp`, `orp`,
-`scheduling`, `difficulty`) con Kover ≥ 98 %; `:core:model` (`SessionConfigSnapshot`,
-`UserPreferences`, la paleta del lector); `:core:datastore` (Proto con campos `optional`);
-`:core:database` v1 con `MigrationTest`; `:domain` (traducción snapshot → motores). El conjunto del
-CI pasa entero. `TimingProperties` en verde y probada con mutación. Siguen los puertos y casos de
-uso, `:data:*`, `:tracking:api` y las pantallas. `MigrationTestHelper` va con `AndroidSQLiteDriver`:
-el de `SupportSQLiteDriver` falla en Windows.
+Hecho en la fase 1, en commits de `fase-1-lector` (18-09-2026): los cinco motores (`tokenizer`,
+`rsvp`, `orp`, `scheduling`, `difficulty`) con Kover ≥ 98 %; `:core:model`, `:core:datastore` (Proto
+con campos `optional`), `:core:database` v1 con `block_segment` y `MigrationTest`; `:domain`
+(puertos, `SessionLifecycle`, `RecordBlock`, `ResumeProgress`, `ImportPastedText`); `:data:library`
+(textos en ficheros) y `:data:sessions` (Room); `:tracking:api`; `:feature:home`, `:feature:import`
+(pegar texto), `:feature:reader` (RSVP con ORP, panel, resumen, retomar) y `:feature:settings`; Hilt y
+navegación cableados en `app`. El conjunto del CI pasa entero con `verifyRoborazziDebug` (27 suites,
+162 tests). `TimingProperties` probada con mutación. `MigrationTestHelper` va con
+`AndroidSQLiteDriver`: el de `SupportSQLiteDriver` falla en Windows. Quedan: revisión adversarial
+del lector y del modelo de datos, `auditor-datos`, bloque de calibración y
+`docs/timing-verification.md`, `/timing` en móvil real, la fuente Atkinson, y pasar G1–G14 y las
+correcciones a `docs/` al cerrar.
 
 Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto con G1–G8):
 - **G1 revisado.** El bloque sigue siendo la unidad del plan (`docs/02` §2.2, `docs/07` §7.1) y
@@ -172,7 +178,21 @@ Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto
 - Sesiones de la fase 1: `plannedBy = FREE`, `levelId = null` (§168); no cuentan para niveles ni series.
 - §111 se lee "34 sp **sin reducción automática**": el tamaño sigue siendo ajustable (`docs/07` §9, sección 5).
 - Pendiente de ti: qué móvil graba a 240 fps para `/timing`; comprobar la OFL de Atkinson Hyperlegible
-  Next al descargarla. Pendiente de la sesión: commit de tokenizer y rsvp, y `revisor-motor` sobre ambos.
+  Next al descargarla (la descarga necesita tu visto bueno; hasta entonces `FontFamilyId.SYSTEM`).
+- **Aplicado el 18-09-2026**, todo lo de esta lista: segmentos (`block_segment`, `TimingRecorder` por
+  segmento), `orpStrategyId` por muestra, modo constante con pausa de párrafo de una base y sin pausa
+  de frase, dificultad sin léxico (`rareWordRatio` nulo, pesos renormalizados, `lexiconId` en el
+  texto), fijación de 1 s al reanudar (`Phase.FIXATION`), `Home` con retomar, `plannedBy = FREE`.
+- **Partir por sílaba se decide con la palabra anclada** (18-09-2026): docs/10 §44b descartó
+  desplazar el ancla (su opción c), así que una palabra que cabe en pantalla pero no con su letra
+  ancla sobre el ancla se parte, y cada trozo se ancla por su propia letra; el ancla solo se relaja
+  si ni el trozo más corto cabe (la fila «se relaja» de `docs/04` §3.2 queda para ese caso). Con
+  los valores por defecto (34 sp, margen 24 dp, ancla al 42 %) en 411 dp, «extraordinariamente» se
+  parte en «extraordinariamen-» / «-te»; `AnchorStabilityTest` lo fija. A `docs/04` §3.2 al cerrar.
+- Cada `:feature:*` lleva una captura de Roborazzi en `src/test/screenshots/` (la de `reader` es el
+  test de anclaje de `docs/04` §3.3). Un módulo de pantalla sin ningún test hace fallar
+  `testDebugUnitTest` (Gradle 9). `ui-test-manifest` va en `debugImplementation` del plugin de
+  feature para que `createComposeRule` arranque bajo Robolectric.
 La fase 0 se cerró el 18-09-2026 y está fusionada en `main` con un commit de merge; la rama
 `fase-0-esqueleto` se conserva. Plan en `docs/08` §8.
 
