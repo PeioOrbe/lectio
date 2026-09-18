@@ -2,54 +2,163 @@ package app.lectio.core.i18n
 
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 
 /**
  * El test que vigila la honestidad del producto (docs/00 §4, docs/08 §6.2, CLAUDE.md regla 5).
  * Rompe el build, con lista de excepciones explícita (docs/10 §158d).
+ *
+ * Cubre las ocho frases de docs/00 §4 en español y en inglés, porque la interfaz es bilingüe
+ * desde el primer día. Los cinco patrones de docs/08 §6.2 eran el punto de partida y dejaban
+ * pasar cinco de las ocho, entre ellas la literal «El método de Campayo está demostrado
+ * científicamente», por el orden de las palabras.
  */
 class ForbiddenClaimsTest : StringSpec({
-
-    val forbidden = listOf(
-        // La negación está excluida: «No amplían tu campo visual» es un aviso obligatorio
-        // (docs/07 §4), no una afirmación prohibida. Sin el lookbehind, el test rompería el
-        // build con el copy honesto.
-        Regex("(?<!\\bno )(?<!\\bnunca )ampl[íi]a?\\w* (tu |el )?campo visual", RegexOption.IGNORE_CASE),
-        Regex("garantiza\\w* (una )?(mejor|mayor)", RegexOption.IGNORE_CASE),
-        Regex("cient[íi]ficamente (demostrado|probado)", RegexOption.IGNORE_CASE),
-        Regex("\\b[123][.,]?\\d{3} (palabras por minuto|wpm)", RegexOption.IGNORE_CASE),
-        Regex("como una foto(graf[íi]a)? de la p[áa]gina", RegexOption.IGNORE_CASE),
-    )
-
-    /**
-     * Excepciones explícitas, clave → motivo (docs/10 §158). El caso legítimo es un texto
-     * 🟩 EVIDENCIA que cite el techo de velocidad de la literatura: niega la cifra, no la
-     * promete. Hoy no hay ninguna.
-     */
-    val allowed: Map<String, String> = emptyMap()
 
     "ninguna cadena de la app hace afirmaciones prohibidas" {
         val strings = StringResources.all()
         withClue("No se encontró ningún strings.xml: el test estaría pasando en vacío") {
             strings.isEmpty() shouldBe false
         }
-        strings.filterKeys { key -> allowed.keys.none { key.endsWith("/$it") } }
-            .forEach { (key, value) ->
-                forbidden.forEach { pattern ->
-                    withClue("$key → «$value» coincide con $pattern") {
-                        pattern.containsMatchIn(value) shouldBe false
-                    }
-                }
+        val violations = strings
+            .filterKeys { key -> ALLOWED.keys.none { key.endsWith("/$it") } }
+            .flatMap { (key, value) ->
+                FORBIDDEN.filterValues { it.containsMatchIn(value) }.keys.map { claim -> "$key → «$value» ($claim)" }
             }
+        withClue("Afirmaciones prohibidas (docs/00 §4):\n${violations.joinToString("\n")}") {
+            violations.shouldBeEmpty()
+        }
     }
 
-    "el aviso de campo visual no dispara el test" {
-        forbidden.none { it.containsMatchIn("No amplían tu campo visual") } shouldBe true
+    "cada excepción lleva su motivo" {
+        ALLOWED.filterValues { it.isBlank() }.keys.shouldBeEmpty()
     }
 
-    "una afirmación prohibida sí lo dispara" {
-        forbidden.any { it.containsMatchIn("Amplía tu campo visual") } shouldBe true
-        forbidden.any { it.containsMatchIn("Está científicamente demostrado") } shouldBe true
-        forbidden.any { it.containsMatchIn("Leerás 1.000 palabras por minuto") } shouldBe true
+    "las frases literales de docs/00 §4, y su traducción, disparan el test" {
+        listOf(
+            "Vas a leer 1.000 palabras por minuto con plena comprensión.",
+            "El entrenamiento amplía tu campo visual.",
+            "La lectura fotográfica captura la página como una imagen.",
+            "El ORP es la posición óptima de la palabra.",
+            "Eliminar los movimientos oculares mejora la lectura.",
+            "El método de Campayo está demostrado científicamente.",
+            "Ramón Campayo lee a 2.500 palabras por minuto.",
+            "RSVP es más rápido que leer normal.",
+            "Este programa garantiza una mejor comprensión.",
+            "You will read 1,000 words per minute with full comprehension.",
+            "Training expands your visual field.",
+            "Photo reading captures the page as an image.",
+            "The ORP is the optimal position in the word.",
+            "Eliminating eye movements improves reading.",
+            "Campayo's method is scientifically proven.",
+            "Ramón Campayo reads 2,500 words per minute.",
+            "RSVP is faster than normal reading.",
+            "This app guarantees faster reading.",
+        ).forEach { claim ->
+            withClue("«$claim» debería estar prohibida") {
+                FORBIDDEN.values.any { it.containsMatchIn(claim) } shouldBe true
+            }
+        }
     }
-})
+
+    "los avisos que niegan una afirmación prohibida no disparan el test" {
+        // Son obligatorios (docs/07 §4): un test que los prohibiera empujaría a quitarlos.
+        listOf(
+            "No amplían tu campo visual.",
+            "Mejora tu capacidad de aprovechar información fuera del centro de fijación.",
+            "El ORP es una estimación de esa posición.",
+            "Punto óptimo de reconocimiento (ORP)",
+            "RSVP no es más rápido que leer normal.",
+            "El método de Campayo no está demostrado científicamente.",
+            "Eliminar los movimientos oculares no mejora la lectura.",
+            "Este entrenamiento no garantiza ninguna mejora.",
+            "Velocidad efectiva: sin medir.",
+            "They do not expand your visual field.",
+            "RSVP is not faster than normal reading.",
+            "RSVP isn't faster than normal reading.",
+            "This training doesn't guarantee better results.",
+            "The method has not been scientifically proven.",
+            "The ORP is an estimate of that position.",
+        ).forEach { disclaimer ->
+            withClue("«$disclaimer» es un aviso honesto") {
+                FORBIDDEN.filterValues { it.containsMatchIn(disclaimer) }.keys.shouldBeEmpty()
+            }
+        }
+    }
+}) {
+    private companion object {
+        // Negaciones que dejan pasar el aviso honesto. Cada lookbehind tiene longitud fija,
+        // como exige el motor de expresiones de Java.
+        const val NOT_ES = """(?<!\bno )(?<!\bnunca )"""
+        const val NOT_EN = """(?<!\bnot )(?<!\bnever )(?<!n't )"""
+
+        private fun claim(pattern: String) = Regex("(?U)$pattern", RegexOption.IGNORE_CASE)
+
+        /** Una entrada por frase de docs/00 §4, más la garantía de mejora que prohíbe docs/08 §6.2. */
+        val FORBIDDEN: Map<String, Regex> = mapOf(
+            "campo visual" to claim(
+                NOT_ES + NOT_EN +
+                    """\b(ampl[íi]\w*|expand\w*|ensanch\w*|widen\w*|enlarg\w*|increas\w*) """ +
+                    """(tu |el |del |su |your |the )?""" +
+                    """(campo visual|campo de visi[óo]n|visi[óo]n perif[ée]rica""" +
+                    """|visual field|field of vision|peripheral vision)""",
+            ),
+            "cifra de WPM" to claim(
+                """\b[1-9][.,]?\d{3} (palabras por minuto|palabras/min|ppm|wpm|words per minute|words/min)""",
+            ),
+            "garantía de mejora" to claim(
+                NOT_ES + """(?<!\bno se )""" + NOT_EN +
+                    """\b(garantiz\w*|guarantee\w*) [^.]{0,30}\b""" +
+                    """(mejor|mayor|m[áa]s r[áa]pid|resultados|velocidad|comprensi[óo]n""" +
+                    """|better|faster|improv\w*|results|speed|comprehension)""",
+            ),
+            "demostrado científicamente" to claim(
+                NOT_ES + """(?<!\bno est[áa] )""" +
+                    """(cient[íi]ficamente (demostrad|probad|comprobad|validad)\w*""" +
+                    """|(demostrad|probad|comprobad|validad)\w* cient[íi]ficamente)""",
+            ),
+            "scientifically proven" to claim(
+                NOT_EN + """(?<!\bnot been )(?<!n't been )""" +
+                    """(scientifically (proven|validated|demonstrated)""" +
+                    """|(proven|validated|demonstrated) scientifically)""",
+            ),
+            "lectura fotográfica" to claim(
+                """captur\w* (toda |la |una )*p[áa]gina""" +
+                    """|como una (foto(graf[íi]a)?|imagen) de (la|una) p[áa]gina""" +
+                    """|p[áa]gina (entera |completa )?como una (foto(graf[íi]a)?|imagen)""" +
+                    """|captur\w* (the |a |an )?(whole |entire )?page""" +
+                    """|like a (photo(graph)?|picture|snapshot) of the page""" +
+                    """|page as an? (photo(graph)?|picture|image|snapshot)""",
+            ),
+            "ORP como posición óptima" to claim(
+                """\b(ORP|OVP)\b[^.]{0,30}\b""" +
+                    """(es (la|el) (posici[óo]n|punto) [óo]ptim[oa]""" +
+                    """|is the (optimal|best|ideal) (position|point|spot))""",
+            ),
+            "eliminar movimientos oculares" to claim(
+                """\b(elimin|suprim|evit|quit)\w* (los )?(movimientos oculares|movimientos de los ojos|sacadas)""" +
+                    """[^.]{0,40}(?<!\bno )\bmejora""" +
+                    """|\b(eliminat|suppress|remov|avoid)\w* (the )?(eye movements|saccades)[^.]{0,40}""" +
+                    NOT_EN + """\bimprov""",
+            ),
+            // Si se cita, se etiqueta como autoinforme no verificado (docs/00 §4): la cadena
+            // etiquetada entra en ALLOWED con ese motivo, y ninguna cifra pasa sin él.
+            "cifra de Campayo" to claim(
+                """Campayo[^.]{0,60}\b\d[\d.,]* (palabras por minuto|palabras/min|ppm|wpm|words per minute)""",
+            ),
+            "RSVP más rápido" to claim(
+                """\bRSVP\b[^.]{0,40}(?<!\bno es )(?<!\bno )\bm[áa]s r[áa]pid""" +
+                    """|\bRSVP\b[^.]{0,40}""" + NOT_EN + """(?<!\bno )\bfaster""",
+            ),
+        )
+
+        /**
+         * Excepciones explícitas, clave → motivo (docs/10 §158). El caso legítimo es un texto
+         * 🟩 EVIDENCIA que cite el techo de velocidad de la literatura: niega la cifra, no la
+         * promete. En el XML, la cadena lleva además `tools:ignore="ForbiddenClaim"`, que es
+         * lo que mira el hook check-claims.sh. Hoy no hay ninguna.
+         */
+        val ALLOWED: Map<String, String> = emptyMap()
+    }
+}
