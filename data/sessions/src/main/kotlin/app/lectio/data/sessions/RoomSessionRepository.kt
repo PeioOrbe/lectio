@@ -2,11 +2,13 @@ package app.lectio.data.sessions
 
 import app.lectio.core.database.dao.BlockDao
 import app.lectio.core.database.dao.SessionDao
+import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.PresentationSampleEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.model.BlockRecord
+import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SessionRecord
@@ -29,16 +31,22 @@ class RoomSessionRepository(
     override suspend fun saveBlock(
         session: SessionRecord,
         block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     ) = sessions.saveBlock(
         session.toEntity(),
         block.toEntity(),
+        segments.map { it.toEntity() },
         samples.map { it.toEntity() },
         events.map { it.toEntity() },
     )
 
     override suspend fun blocksOf(sessionId: String): List<BlockRecord> = blocks.blocksOf(sessionId).map {
+        it.toRecord()
+    }
+
+    override suspend fun segmentsOf(blockId: String): List<BlockSegmentRecord> = blocks.segmentsOf(blockId).map {
         it.toRecord()
     }
 
@@ -99,15 +107,36 @@ internal fun SessionBlockEntity.toRecord() = BlockRecord(
     endWordIndex = endWordIndex,
 )
 
+internal fun BlockSegmentRecord.toEntity() = BlockSegmentEntity(
+    blockId = blockId,
+    segmentIndex = segmentIndex,
+    nominalWpm = nominalWpm,
+    startItem = startItem,
+    activeMillis = activeMillis,
+    timingErrorMeanNanos = timingErrorMeanNanos,
+    timingJitterP95Nanos = timingJitterP95Nanos,
+)
+
+internal fun BlockSegmentEntity.toRecord() = BlockSegmentRecord(
+    blockId = blockId,
+    segmentIndex = segmentIndex,
+    nominalWpm = nominalWpm,
+    startItem = startItem,
+    activeMillis = activeMillis,
+    timingErrorMeanNanos = timingErrorMeanNanos,
+    timingJitterP95Nanos = timingJitterP95Nanos,
+)
+
 internal fun PresentationSampleRecord.toEntity() = PresentationSampleEntity(
-    blockId = blockId, itemIndex = itemIndex, wordIndex = wordIndex, itemChars = itemChars, itemWords = itemWords,
-    nominalDurationNanos = nominalDurationNanos, actualDurationNanos = actualDurationNanos,
+    blockId = blockId, segmentIndex = segmentIndex, itemIndex = itemIndex, wordIndex = wordIndex, itemChars = itemChars,
+    itemWords = itemWords, nominalDurationNanos = nominalDurationNanos, actualDurationNanos = actualDurationNanos,
     nominalOnsetNanos = nominalOnsetNanos, onsetOffsetNanos = onsetOffsetNanos, orpIndex = orpIndex,
-    anchorRelaxed = anchorRelaxed,
+    orpStrategyId = orpStrategyId, anchorRelaxed = anchorRelaxed,
 )
 
 internal fun InteractionRecord.toEntity() = InteractionEventEntity(
     blockId = blockId,
+    segmentIndex = segmentIndex,
     atOffsetNanos = atOffsetNanos,
     type = type,
     wordIndex = wordIndex,

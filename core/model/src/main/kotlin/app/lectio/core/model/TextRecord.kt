@@ -30,7 +30,10 @@ data class TextRecord(
     val fernandezHuerta: Double?,
     val meanWordLength: Double,
     val meanSentenceLength: Double,
-    val rareWordRatio: Double,
+    /** null sin lista de frecuencias (P7): no se sabe, que no es lo mismo que 0. */
+    val rareWordRatio: Double?,
+    /** Con qué lista se midió; `"NONE"` sin lista. */
+    val lexiconId: String,
     val difficultyScore: Double,
     val ocrUsed: Boolean,
     val extractionQuality: Double,

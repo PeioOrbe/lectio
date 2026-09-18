@@ -40,8 +40,10 @@ data class TextEntity(
     val fernandezHuerta: Double?,
     val meanWordLength: Double,
     val meanSentenceLength: Double,
-    /** Proporción fuera de las 5.000 más frecuentes; 0 mientras no haya léxico (P7). */
-    val rareWordRatio: Double,
+    /** Proporción fuera de las 5.000 más frecuentes; null mientras no haya léxico (P7). */
+    val rareWordRatio: Double?,
+    /** Con qué lista de frecuencias se midió; `"NONE"` sin lista. */
+    val lexiconId: String,
     /** 0..1 compuesto (docs/04 §5.3). */
     val difficultyScore: Double,
     /** Texto obtenido por OCR: calidad reducida (docs/05 §2.1). */

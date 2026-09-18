@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.PresentationSampleEntity
 import app.lectio.core.database.entity.SessionBlockEntity
@@ -36,6 +37,7 @@ interface TextDao {
     fun observeAll(): Flow<List<TextEntity>>
 }
 
+@Suppress("TooManyFunctions") // un DAO por agregado: la sesión y todo lo que cuelga de ella, en una transacción
 @Dao
 interface SessionDao {
     @Insert
@@ -65,36 +67,44 @@ interface SessionDao {
     suspend fun insertBlock(block: SessionBlockEntity)
 
     @Insert
+    suspend fun insertSegments(segments: List<BlockSegmentEntity>)
+
+    @Insert
     suspend fun insertSamples(samples: List<PresentationSampleEntity>)
 
     @Insert
     suspend fun insertEvents(events: List<InteractionEventEntity>)
 
-    /** Un bloque se guarda entero o no se guarda: con sus muestras y sus eventos, y la sesión al día. */
+    /** Un bloque se guarda entero o no se guarda: con sus segmentos, muestras y eventos, y la sesión al día. */
     @Transaction
     suspend fun saveBlock(
         session: SessionEntity,
         block: SessionBlockEntity,
+        segments: List<BlockSegmentEntity>,
         samples: List<PresentationSampleEntity>,
         events: List<InteractionEventEntity>,
     ) {
         update(session)
         insertBlock(block)
+        insertSegments(segments)
         insertSamples(samples)
         insertEvents(events)
     }
 }
 
-/** Lecturas de bloques, muestras y eventos, y la poda de las muestras. Se escriben con [SessionDao.saveBlock]. */
+/** Lecturas de bloques, segmentos, muestras y eventos, y la poda. Se escriben con [SessionDao.saveBlock]. */
 @Dao
 interface BlockDao {
     @Query("SELECT * FROM session_block WHERE sessionId = :sessionId ORDER BY orderIndex")
     suspend fun blocksOf(sessionId: String): List<SessionBlockEntity>
 
-    @Query("SELECT * FROM presentation_sample WHERE blockId = :blockId ORDER BY itemIndex")
+    @Query("SELECT * FROM block_segment WHERE blockId = :blockId ORDER BY segmentIndex")
+    suspend fun segmentsOf(blockId: String): List<BlockSegmentEntity>
+
+    @Query("SELECT * FROM presentation_sample WHERE blockId = :blockId ORDER BY segmentIndex, itemIndex")
     suspend fun samplesOf(blockId: String): List<PresentationSampleEntity>
 
-    @Query("SELECT * FROM interaction_event WHERE blockId = :blockId ORDER BY atOffsetNanos")
+    @Query("SELECT * FROM interaction_event WHERE blockId = :blockId ORDER BY segmentIndex, atOffsetNanos")
     suspend fun eventsOf(blockId: String): List<InteractionEventEntity>
 
     /** Poda de docs/10 §29b: las muestras de timing se borran a los 6 meses; los agregados se quedan. */

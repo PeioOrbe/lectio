@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.BlockRecord
+import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SessionRecord
@@ -44,13 +45,16 @@ interface SessionRepository {
 
     suspend fun get(id: String): SessionRecord?
 
-    /** Un bloque se guarda entero: sus muestras, sus eventos y la sesión al día, en una transacción. */
+    /** Un bloque se guarda entero: sus segmentos, muestras y eventos y la sesión al día, en una transacción. */
     suspend fun saveBlock(
         session: SessionRecord,
         block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     )
+
+    suspend fun segmentsOf(blockId: String): List<BlockSegmentRecord>
 
     suspend fun blocksOf(sessionId: String): List<BlockRecord>
 

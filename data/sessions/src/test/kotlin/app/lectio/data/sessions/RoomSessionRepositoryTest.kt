@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.BlockRecord
+import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.PresentationSampleRecord
@@ -48,12 +49,15 @@ class RoomSessionRepositoryTest {
     fun idaYVueltaDeLaSesionConSuSnapshotYSusBloques() = runTest {
         repository.create(session)
         repository.get("s1") shouldBe session
-        repository.saveBlock(session.copy(wordsPresented = 10), block, listOf(sample), listOf(event))
+        repository.saveBlock(session.copy(wordsPresented = 10), block, listOf(segment), listOf(sample), listOf(event))
         repository.get("s1")!!.wordsPresented shouldBe 10
         repository.blocksOf("s1") shouldContainExactly listOf(block)
+        repository.segmentsOf("b1") shouldContainExactly listOf(segment)
         db.blockDao().samplesOf("b1").single().let {
             it.itemIndex shouldBe 3
             it.orpIndex shouldBe 1
+            it.orpStrategyId shouldBe "PROPORTIONAL"
+            it.segmentIndex shouldBe 0
             it.actualDurationNanos shouldBe -1L
         }
         db.blockDao().eventsOf("b1").single().type shouldBe InteractionType.SPEED_UP
@@ -95,11 +99,22 @@ class RoomSessionRepositoryTest {
         comprehensionCorrected = null, accuracy = null, startWordIndex = 0, endWordIndex = 9,
     )
 
-    private val sample = PresentationSampleRecord(
-        blockId = "b1", itemIndex = 3, wordIndex = 2, itemChars = 4, itemWords = 1, nominalDurationNanos = 200_000_000,
-        actualDurationNanos = -1, nominalOnsetNanos = 600_000_000, onsetOffsetNanos = 600_000_000, orpIndex = 1,
-        anchorRelaxed = false,
+    private val segment = BlockSegmentRecord(
+        blockId = "b1",
+        segmentIndex = 0,
+        nominalWpm = 300,
+        startItem = 0,
+        activeMillis = 2_010,
+        timingErrorMeanNanos = 2_000_000,
+        timingJitterP95Nanos = 4_000_000,
     )
 
-    private val event = InteractionRecord("b1", 900_000_000, InteractionType.SPEED_UP, wordIndex = 4, valueAfter = 325)
+    private val sample = PresentationSampleRecord(
+        blockId = "b1", segmentIndex = 0, itemIndex = 3, wordIndex = 2, itemChars = 4, itemWords = 1,
+        nominalDurationNanos = 200_000_000, actualDurationNanos = -1, nominalOnsetNanos = 600_000_000,
+        onsetOffsetNanos = 600_000_000, orpIndex = 1, orpStrategyId = "PROPORTIONAL", anchorRelaxed = false,
+    )
+
+    private val event =
+        InteractionRecord("b1", 0, 900_000_000, InteractionType.SPEED_UP, wordIndex = 4, valueAfter = 325)
 }

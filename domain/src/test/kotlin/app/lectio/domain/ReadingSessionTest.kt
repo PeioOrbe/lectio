@@ -59,13 +59,18 @@ class ReadingSessionTest : StringSpec({
             val core = m.content.substring(items.charStart[i], items.charEnd[i])
             resolver.anchorIndex(core, token.kind, m.sentenceIndices[items.tokenIndex[i]])
         }
+        val strategies = Array(items.size) { i ->
+            val sentence = m.sentenceIndices[items.tokenIndex[i]]
+            if (anchors[i] == OrpResolver.CENTERED) null else resolver.strategyIdFor(sentence)
+        }
         return BlockOutcome(
-            spec = BlockSpec(ReadingMode.RSVP_ORP, BlockKind.RSVP_ORP, wpm),
-            plan = plan,
+            spec = BlockSpec(ReadingMode.RSVP_ORP, BlockKind.RSVP_ORP),
+            items = items,
             recorder = recorder,
             activeNanos = clock.elapsedNanos,
+            segments = listOf(SegmentDraft(0, wpm, from, 0L)),
             interactions = interactions,
-            anchors = AnchorTrace(anchors, BooleanArray(items.size)),
+            anchors = AnchorTrace(anchors, strategies, BooleanArray(items.size)),
         )
     }
 
@@ -90,7 +95,7 @@ class ReadingSessionTest : StringSpec({
             session.excludedFromAnalysis.shouldBeTrue()
 
             val progress = SessionProgress(m.tokens, items)
-            val back = InteractionDraft(500_000_000L, InteractionType.BACK, wordIndex = 3)
+            val back = InteractionDraft(0, 500_000_000L, InteractionType.BACK, wordIndex = 3)
             val outcome = present(m, items, 300, interactions = listOf(back))
             val updated = RecordBlock(sessions, CountingIds("b"))(session, progress, outcome)
 
@@ -118,6 +123,14 @@ class ReadingSessionTest : StringSpec({
             // 1 de cada 4 ítems: los índices 0, 4, 8 y 12 (13 ítems: 10 palabras, 3 pausas)
             sessions.samples.map { it.itemIndex } shouldContainExactly listOf(0, 4, 8, 12)
             sessions.samples.first().orpIndex.shouldNotBeNull()
+            sessions.samples.first().orpStrategyId shouldBe OrpStrategyId.PROPORTIONAL
+            sessions.samples.map { it.segmentIndex }.toSet() shouldBe setOf(0)
+            sessions.segments.single().let {
+                it.blockId shouldBe "b1"
+                it.nominalWpm shouldBe 300
+                it.startItem shouldBe 0
+                it.activeMillis shouldBe block.activeMillis
+            }
             sessions.samples.map { it.wordIndex } shouldContainExactly listOf(0, 3, 6, 9)
             sessions.events.single().type shouldBe InteractionType.BACK
             sessions.events.single().blockId shouldBe "b1"
@@ -148,6 +161,56 @@ class ReadingSessionTest : StringSpec({
             sessions.blocks[1].wordsPresented shouldBe 10
             after2.activeMillis shouldBe (sessions.blocks.sumOf { it.activeMillis })
             progress.firstUnseenWord shouldBe -1
+        }
+    }
+
+    "cambiar la velocidad abre un segmento en el bloque, con sus propios instantes" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            // con todas las apariciones muestreadas se ve el segundo segmento
+            val m = material(UserPreferences(timingSampleRate = 1))
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
+            val progress = SessionProgress(m.tokens, items)
+
+            // primer segmento a 300 WPM hasta la palabra 5; el segundo, a 400, desde ahí
+            val recorder = TimingRecorder(items.size, frame)
+            val clock = PresentationClock(recorder)
+            var plan = RsvpPlan.build(m.tokens, items, 300)
+            clock.startTramo(PresentationScheduler(plan.durationsNanos(), frame))
+            var t = 0L
+            while (clock.onFrame(t) < items.firstItemOf(5)) t += frame
+            val switchItem = clock.shownItem
+            val switchAt = clock.elapsedNanos
+            recorder.beginSegment(switchAt)
+            plan = RsvpPlan.build(m.tokens, items, 400, switchItem)
+            clock.startTramo(PresentationScheduler(plan.durationsNanos(), frame, switchItem))
+            while (clock.onFrame(t) >= 0) t += frame
+
+            val outcome = BlockOutcome(
+                spec = BlockSpec(ReadingMode.RSVP, BlockKind.RSVP),
+                items = items,
+                recorder = recorder,
+                activeNanos = clock.elapsedNanos,
+                segments = listOf(SegmentDraft(0, 300, 0, 0L), SegmentDraft(1, 400, switchItem, switchAt)),
+                interactions = listOf(InteractionDraft(0, switchAt, InteractionType.SPEED_UP, 4, valueAfter = 400)),
+                anchors = AnchorTrace(IntArray(items.size) { -1 }, arrayOfNulls(items.size), BooleanArray(items.size)),
+            )
+            val updated = RecordBlock(sessions, CountingIds("b"))(session, progress, outcome)
+
+            sessions.blocks.single().let {
+                it.wordsPresented shouldBe 10
+                (it.nominalWpm in 301..399).shouldBeTrue() // media ponderada de los dos segmentos
+            }
+            sessions.segments.map { it.nominalWpm } shouldContainExactly listOf(300, 400)
+            sessions.segments[1].startItem shouldBe switchItem
+            sessions.segments.sumOf { it.activeMillis } shouldBe sessions.blocks.single().activeMillis
+            // las muestras del segundo segmento cuentan desde su comienzo, no desde el del bloque
+            val second = sessions.samples.filter { it.segmentIndex == 1 }
+            second.isNotEmpty().shouldBeTrue()
+            second.minOf { it.onsetOffsetNanos } shouldBeLessThanOrEqual (clock.elapsedNanos - switchAt)
+            updated.speedAdjustCount shouldBe 1
         }
     }
 

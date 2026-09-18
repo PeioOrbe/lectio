@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "c0149b58ff0ea795912ee31bce6101ee",
+    "identityHash": "d4e6e690ee344712220d1baabf91ecb1",
     "entities": [
       {
         "tableName": "text",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT, `source` TEXT NOT NULL, `originalUri` TEXT, `contentPath` TEXT NOT NULL, `contentHash` TEXT NOT NULL, `language` TEXT NOT NULL, `genre` TEXT NOT NULL, `genreAssignedBy` TEXT NOT NULL, `wordCount` INTEGER NOT NULL, `charCount` INTEGER NOT NULL, `syllableCount` INTEGER NOT NULL, `sentenceCount` INTEGER NOT NULL, `paragraphCount` INTEGER NOT NULL, `inflesz` REAL, `fernandezHuerta` REAL, `meanWordLength` REAL NOT NULL, `meanSentenceLength` REAL NOT NULL, `rareWordRatio` REAL NOT NULL, `difficultyScore` REAL NOT NULL, `ocrUsed` INTEGER NOT NULL, `extractionQuality` REAL NOT NULL, `importedAt` INTEGER NOT NULL, `lastOpenedAt` INTEGER, `isCurated` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT, `source` TEXT NOT NULL, `originalUri` TEXT, `contentPath` TEXT NOT NULL, `contentHash` TEXT NOT NULL, `language` TEXT NOT NULL, `genre` TEXT NOT NULL, `genreAssignedBy` TEXT NOT NULL, `wordCount` INTEGER NOT NULL, `charCount` INTEGER NOT NULL, `syllableCount` INTEGER NOT NULL, `sentenceCount` INTEGER NOT NULL, `paragraphCount` INTEGER NOT NULL, `inflesz` REAL, `fernandezHuerta` REAL, `meanWordLength` REAL NOT NULL, `meanSentenceLength` REAL NOT NULL, `rareWordRatio` REAL, `lexiconId` TEXT NOT NULL, `difficultyScore` REAL NOT NULL, `ocrUsed` INTEGER NOT NULL, `extractionQuality` REAL NOT NULL, `importedAt` INTEGER NOT NULL, `lastOpenedAt` INTEGER, `isCurated` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -121,7 +121,12 @@
           {
             "fieldPath": "rareWordRatio",
             "columnName": "rareWordRatio",
-            "affinity": "REAL",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "lexiconId",
+            "columnName": "lexiconId",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -842,8 +847,87 @@
         ]
       },
       {
+        "tableName": "block_segment",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockId` TEXT NOT NULL, `segmentIndex` INTEGER NOT NULL, `nominalWpm` INTEGER NOT NULL, `startItem` INTEGER NOT NULL, `activeMillis` INTEGER NOT NULL, `timingErrorMeanNanos` INTEGER NOT NULL, `timingJitterP95Nanos` INTEGER NOT NULL, PRIMARY KEY(`blockId`, `segmentIndex`), FOREIGN KEY(`blockId`) REFERENCES `session_block`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "blockId",
+            "columnName": "blockId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segmentIndex",
+            "columnName": "segmentIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nominalWpm",
+            "columnName": "nominalWpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startItem",
+            "columnName": "startItem",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeMillis",
+            "columnName": "activeMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingErrorMeanNanos",
+            "columnName": "timingErrorMeanNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingJitterP95Nanos",
+            "columnName": "timingJitterP95Nanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockId",
+            "segmentIndex"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_block_segment_blockId",
+            "unique": false,
+            "columnNames": [
+              "blockId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_block_segment_blockId` ON `${TABLE_NAME}` (`blockId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "session_block",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "blockId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
         "tableName": "presentation_sample",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `blockId` TEXT NOT NULL, `itemIndex` INTEGER NOT NULL, `wordIndex` INTEGER NOT NULL, `itemChars` INTEGER NOT NULL, `itemWords` INTEGER NOT NULL, `nominalDurationNanos` INTEGER NOT NULL, `actualDurationNanos` INTEGER NOT NULL, `nominalOnsetNanos` INTEGER NOT NULL, `onsetOffsetNanos` INTEGER NOT NULL, `orpIndex` INTEGER, `anchorRelaxed` INTEGER NOT NULL, FOREIGN KEY(`blockId`) REFERENCES `session_block`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `blockId` TEXT NOT NULL, `segmentIndex` INTEGER NOT NULL, `itemIndex` INTEGER NOT NULL, `wordIndex` INTEGER NOT NULL, `itemChars` INTEGER NOT NULL, `itemWords` INTEGER NOT NULL, `nominalDurationNanos` INTEGER NOT NULL, `actualDurationNanos` INTEGER NOT NULL, `nominalOnsetNanos` INTEGER NOT NULL, `onsetOffsetNanos` INTEGER NOT NULL, `orpIndex` INTEGER, `orpStrategyId` TEXT, `anchorRelaxed` INTEGER NOT NULL, FOREIGN KEY(`blockId`) REFERENCES `session_block`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "rowId",
@@ -855,6 +939,12 @@
             "fieldPath": "blockId",
             "columnName": "blockId",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segmentIndex",
+            "columnName": "segmentIndex",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -911,6 +1001,11 @@
             "affinity": "INTEGER"
           },
           {
+            "fieldPath": "orpStrategyId",
+            "columnName": "orpStrategyId",
+            "affinity": "TEXT"
+          },
+          {
             "fieldPath": "anchorRelaxed",
             "columnName": "anchorRelaxed",
             "affinity": "INTEGER",
@@ -950,7 +1045,7 @@
       },
       {
         "tableName": "interaction_event",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `blockId` TEXT NOT NULL, `atOffsetNanos` INTEGER NOT NULL, `type` TEXT NOT NULL, `wordIndex` INTEGER NOT NULL, `valueAfter` INTEGER, FOREIGN KEY(`blockId`) REFERENCES `session_block`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `blockId` TEXT NOT NULL, `segmentIndex` INTEGER NOT NULL, `atOffsetNanos` INTEGER NOT NULL, `type` TEXT NOT NULL, `wordIndex` INTEGER NOT NULL, `valueAfter` INTEGER, FOREIGN KEY(`blockId`) REFERENCES `session_block`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "rowId",
@@ -962,6 +1057,12 @@
             "fieldPath": "blockId",
             "columnName": "blockId",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segmentIndex",
+            "columnName": "segmentIndex",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -1022,7 +1123,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c0149b58ff0ea795912ee31bce6101ee')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd4e6e690ee344712220d1baabf91ecb1')"
     ]
   }
 }

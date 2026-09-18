@@ -38,6 +38,8 @@ class ImportPastedTextTest : StringSpec({
             contentPath shouldBe "texts/t1.txt"
             contentHash shouldHaveLength 64
             extractionQuality shouldBe 1.0
+            rareWordRatio shouldBe null
+            lexiconId shouldBe "NONE"
             importedAt shouldBe Instant.ofEpochMilli(1_000)
             (difficultyScore in 0.0..1.0).shouldBeTrue()
         }

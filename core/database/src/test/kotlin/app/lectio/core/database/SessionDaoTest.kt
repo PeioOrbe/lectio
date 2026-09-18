@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.PresentationSampleEntity
 import app.lectio.core.database.entity.SessionBlockEntity
@@ -67,9 +68,10 @@ class SessionDaoTest {
     fun unBloqueSeGuardaConSusMuestrasYEventosYSeBorraConLaSesion() = runTest {
         val dao = db.sessionDao()
         dao.insert(session())
-        dao.saveBlock(session().copy(wordsPresented = 10), block, listOf(sample), listOf(event))
+        dao.saveBlock(session().copy(wordsPresented = 10), block, listOf(segment), listOf(sample), listOf(event))
         dao.get("s1")!!.wordsPresented shouldBe 10
         db.blockDao().blocksOf("s1") shouldContainExactly listOf(block)
+        db.blockDao().segmentsOf("b1") shouldContainExactly listOf(segment)
         db.blockDao().samplesOf("b1").map { it.copy(rowId = 0) } shouldContainExactly listOf(sample)
         db.blockDao().eventsOf("b1").map { it.copy(rowId = 0) } shouldContainExactly listOf(event)
     }
@@ -78,7 +80,7 @@ class SessionDaoTest {
     fun laPodaBorraLasMuestrasViejasYConservaLosAgregados() = runTest {
         val dao = db.sessionDao()
         dao.insert(session())
-        dao.saveBlock(session(), block, listOf(sample), listOf(event))
+        dao.saveBlock(session(), block, listOf(segment), listOf(sample), listOf(event))
         db.blockDao().pruneSamplesBefore(Instant.ofEpochMilli(500)) shouldBe 0
         db.blockDao().pruneSamplesBefore(Instant.ofEpochMilli(2_000)) shouldBe 1
         db.blockDao().samplesOf("b1").shouldBeEmpty()
@@ -112,7 +114,7 @@ class SessionDaoTest {
         contentPath = "texts/t1.txt", contentHash = "hash", language = "es", genre = TextGenre.DIVULGACION,
         genreAssignedBy = AssignedBy.USER, wordCount = 100, charCount = 480, syllableCount = 200,
         sentenceCount = 6, paragraphCount = 2, inflesz = 62.0, fernandezHuerta = 70.0, meanWordLength = 4.8,
-        meanSentenceLength = 16.7, rareWordRatio = 0.0, difficultyScore = 0.4, ocrUsed = false,
+        meanSentenceLength = 16.7, rareWordRatio = null, lexiconId = "NONE", difficultyScore = 0.4, ocrUsed = false,
         extractionQuality = 1.0, importedAt = Instant.ofEpochMilli(500), lastOpenedAt = null, isCurated = false,
     )
 
@@ -136,14 +138,25 @@ class SessionDaoTest {
         comprehension = null, comprehensionCorrected = null, accuracy = null, startWordIndex = 0, endWordIndex = 9,
     )
 
+    private val segment = BlockSegmentEntity(
+        blockId = "b1",
+        segmentIndex = 0,
+        nominalWpm = 300,
+        startItem = 0,
+        activeMillis = 2_016,
+        timingErrorMeanNanos = 4_000_000,
+        timingJitterP95Nanos = 8_000_000,
+    )
+
     private val sample = PresentationSampleEntity(
-        blockId = "b1", itemIndex = 0, wordIndex = 0, itemChars = 5, itemWords = 1,
+        blockId = "b1", segmentIndex = 0, itemIndex = 0, wordIndex = 0, itemChars = 5, itemWords = 1,
         nominalDurationNanos = 200_000_000, actualDurationNanos = 200_000_000, nominalOnsetNanos = 0,
-        onsetOffsetNanos = 0, orpIndex = 1, anchorRelaxed = false,
+        onsetOffsetNanos = 0, orpIndex = 1, orpStrategyId = "PROPORTIONAL", anchorRelaxed = false,
     )
 
     private val event = InteractionEventEntity(
         blockId = "b1",
+        segmentIndex = 0,
         atOffsetNanos = 1_000_000_000,
         type = InteractionType.BACK,
         wordIndex = 4,

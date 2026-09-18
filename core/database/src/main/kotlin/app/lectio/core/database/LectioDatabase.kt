@@ -9,6 +9,7 @@ import androidx.room.migration.Migration
 import app.lectio.core.database.dao.BlockDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
+import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.PresentationSampleEntity
 import app.lectio.core.database.entity.SessionBlockEntity
@@ -23,13 +24,15 @@ import app.lectio.core.database.entity.TextEntity
  * irreemplazables. Cada salto de versión lleva su [Migration] en [MIGRATIONS] y su caso en
  * `MigrationTest`; si falta una, Room falla al abrir en lugar de borrar.
  *
- * Versión 1 (fase 1): textos, sesiones, bloques, muestras de timing y eventos.
+ * Versión 1 (fase 1): textos, sesiones, bloques, segmentos, muestras de timing y eventos. La v1
+ * cambió durante la fase 1 antes de publicarse; no hay migración porque no había datos.
  */
 @Database(
     entities = [
         TextEntity::class,
         SessionEntity::class,
         SessionBlockEntity::class,
+        BlockSegmentEntity::class,
         PresentationSampleEntity::class,
         InteractionEventEntity::class,
     ],

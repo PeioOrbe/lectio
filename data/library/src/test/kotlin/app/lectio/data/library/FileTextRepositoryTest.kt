@@ -70,7 +70,7 @@ class FileTextRepositoryTest {
         contentPath = "texts/t1.txt", contentHash = "hash", language = "es", genre = TextGenre.DIVULGACION,
         genreAssignedBy = AssignedBy.USER, wordCount = 4, charCount = 25, syllableCount = 9, sentenceCount = 2,
         paragraphCount = 2, inflesz = 80.0, fernandezHuerta = 85.0, meanWordLength = 6.25, meanSentenceLength = 2.0,
-        rareWordRatio = 0.0, difficultyScore = 0.2, ocrUsed = false, extractionQuality = 1.0,
+        rareWordRatio = null, lexiconId = "NONE", difficultyScore = 0.2, ocrUsed = false, extractionQuality = 1.0,
         importedAt = Instant.ofEpochMilli(500), lastOpenedAt = null, isCurated = false,
     )
 }

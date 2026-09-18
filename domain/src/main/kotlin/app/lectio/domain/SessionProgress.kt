@@ -50,6 +50,26 @@ class SessionProgress(
     /** Índice de la última palabra que se ha visto, o -1. */
     val lastSeenWord: Int get() = shown.indexOfLast { it }
 
+    /** Marca como vistas las palabras [from]..[to], ambas incluidas: para retomar una sesión. */
+    fun markSeen(
+        from: Int,
+        to: Int,
+    ) {
+        for (w in from.coerceAtLeast(0)..to.coerceAtMost(words.size - 1)) shown[w] = true
+    }
+
+    /** Repone los agregados guardados de una sesión que se retoma. */
+    fun restoreAggregates(a: ProgressAggregates) {
+        activeNanos = a.activeNanos
+        nominalNanos = a.nominalNanos
+        backtrackCount = a.backtracks
+        pauseCount = a.pauses
+        speedAdjustCount = a.speedAdjusts
+        blockCount = a.blocks
+        timingValid = a.timingValid
+        timingJitterP95Nanos = a.jitterP95Nanos
+    }
+
     fun count(type: InteractionType) {
         when (type) {
             InteractionType.BACK -> backtrackCount++
@@ -85,3 +105,15 @@ class SessionProgress(
         return newInBlock
     }
 }
+
+/** Lo acumulado por una sesión, tal como se guardó (docs/03 §2.3). */
+data class ProgressAggregates(
+    val activeNanos: Long,
+    val nominalNanos: Long,
+    val backtracks: Int,
+    val pauses: Int,
+    val speedAdjusts: Int,
+    val blocks: Int,
+    val timingValid: Boolean,
+    val jitterP95Nanos: Long,
+)

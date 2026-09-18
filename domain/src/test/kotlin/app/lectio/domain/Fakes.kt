@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.BlockRecord
+import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SessionRecord
@@ -47,6 +48,7 @@ class FakeTextRepository : TextRepository {
 class FakeSessionRepository : SessionRepository {
     private val sessions = MutableStateFlow<Map<String, SessionRecord>>(emptyMap())
     val blocks = mutableListOf<BlockRecord>()
+    val segments = mutableListOf<BlockSegmentRecord>()
     val samples = mutableListOf<PresentationSampleRecord>()
     val events = mutableListOf<InteractionRecord>()
 
@@ -63,16 +65,21 @@ class FakeSessionRepository : SessionRepository {
     override suspend fun saveBlock(
         session: SessionRecord,
         block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     ) {
         update(session)
         blocks += block
+        this.segments += segments
         this.samples += samples
         this.events += events
     }
 
     override suspend fun blocksOf(sessionId: String): List<BlockRecord> = blocks.filter { it.sessionId == sessionId }
+
+    override suspend fun segmentsOf(blockId: String): List<BlockSegmentRecord> =
+        segments.filter { it.blockId == blockId }
 
     override suspend fun latestOpenSince(since: Instant): SessionRecord? =
         sessions.value.values.filter { it.isOpen && !it.startedAt.isBefore(since) }.maxByOrNull { it.startedAt }

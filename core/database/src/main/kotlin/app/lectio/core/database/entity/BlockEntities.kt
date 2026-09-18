@@ -9,13 +9,14 @@ import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
 
 /**
- * Un bloque de una sesión (docs/03 §2.4), con su propia velocidad, modo y resultado. En la fase
- * 1 una sesión libre tiene un bloque por cada WPM que se usó: cambiar la velocidad abre bloque
- * nuevo, así cada uno tiene un solo [nominalWpm] (hueco G1).
+ * Un bloque de una sesión (docs/03 §2.4), con su propio modo y resultado. Es la unidad del plan
+ * (docs/02 §2.2, docs/07 §7.1); cambiar la velocidad no abre otro bloque sino un segmento dentro
+ * de él ([BlockSegmentEntity], G1 revisado). [nominalWpm] es entonces palabras entre tiempo
+ * nominal de todo lo mostrado: la media ponderada de sus segmentos.
  *
  * Añadido de la fase 1 (hueco G13): [startWordIndex] y [endWordIndex], el tramo de texto que
- * cubrió el bloque. Dicen qué pasaje se leyó a qué velocidad y permiten retomar una sesión
- * interrumpida donde se quedó (docs/10 §103d).
+ * cubrió el bloque. Dicen qué pasaje se leyó y permiten retomar una sesión interrumpida donde se
+ * quedó (docs/10 §103d).
  */
 @Entity(
     tableName = "session_block",
@@ -39,7 +40,7 @@ data class SessionBlockEntity(
     val backtrackCount: Int,
     /** Sobre instantes absolutos, no duraciones (docs/02 §2.3): la media del error absoluto. */
     val timingErrorMeanNanos: Long,
-    /** p95 de |instante real − instante nominal|. */
+    /** p95 de |instante real − instante nominal|, sobre todos los segmentos. */
     val timingJitterP95Nanos: Long,
     val comprehension: Double?,
     val comprehensionCorrected: Double?,
@@ -48,6 +49,30 @@ data class SessionBlockEntity(
     val startWordIndex: Int,
     /** Última palabra a la que llegó el bloque. */
     val endWordIndex: Int,
+)
+
+/**
+ * Un segmento de un bloque: un tramo a una velocidad (G1 revisado). Cada cambio de WPM abre uno
+ * nuevo desde el ítem en curso; los instantes de sus muestras y eventos son relativos a su
+ * comienzo, y el bloque agrega el jitter de todos.
+ */
+@Entity(
+    tableName = "block_segment",
+    primaryKeys = ["blockId", "segmentIndex"],
+    foreignKeys = [
+        ForeignKey(SessionBlockEntity::class, ["id"], ["blockId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("blockId")],
+)
+data class BlockSegmentEntity(
+    val blockId: String,
+    val segmentIndex: Int,
+    val nominalWpm: Int,
+    /** Ítem del texto con el que empezó. */
+    val startItem: Int,
+    val activeMillis: Long,
+    val timingErrorMeanNanos: Long,
+    val timingJitterP95Nanos: Long,
 )
 
 /**
@@ -65,6 +90,8 @@ data class SessionBlockEntity(
 data class PresentationSampleEntity(
     @PrimaryKey(autoGenerate = true) val rowId: Long = 0,
     val blockId: String,
+    /** Segmento (velocidad) al que pertenece; los instantes son relativos a su comienzo. */
+    val segmentIndex: Int,
     val itemIndex: Int,
     val wordIndex: Int,
     val itemChars: Int,
@@ -72,12 +99,14 @@ data class PresentationSampleEntity(
     val nominalDurationNanos: Long,
     /** -1 si no se conoce: la aparición la cortó un salto. */
     val actualDurationNanos: Long,
-    /** Instante nominal sin cuantizar, desde el inicio del tramo. */
+    /** Instante nominal sin cuantizar, desde el inicio del segmento. */
     val nominalOnsetNanos: Long,
-    /** Instante real, desde el inicio del bloque y sin pausas. */
+    /** Instante real, desde el inicio del segmento y sin pausas. */
     val onsetOffsetNanos: Long,
     /** Qué letra se ancló, para auditar el algoritmo; null si la unidad se centró. */
     val orpIndex: Int?,
+    /** Con qué estrategia (docs/04 §3.1); con A/B, la de la frase. null si se centró. */
+    val orpStrategyId: String?,
     /** El ancla se desplazó porque la palabra no cabía (docs/04 §3.2). */
     val anchorRelaxed: Boolean,
 )
@@ -96,6 +125,8 @@ data class PresentationSampleEntity(
 data class InteractionEventEntity(
     @PrimaryKey(autoGenerate = true) val rowId: Long = 0,
     val blockId: String,
+    val segmentIndex: Int,
+    /** Desde el inicio del segmento. */
     val atOffsetNanos: Long,
     val type: InteractionType,
     val wordIndex: Int,

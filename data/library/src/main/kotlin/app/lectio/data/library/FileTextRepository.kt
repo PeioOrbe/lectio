@@ -61,9 +61,9 @@ internal fun TextRecord.toEntity() = TextEntity(
     genreAssignedBy = genreAssignedBy, wordCount = wordCount, charCount = charCount,
     syllableCount = syllableCount, sentenceCount = sentenceCount, paragraphCount = paragraphCount,
     inflesz = inflesz, fernandezHuerta = fernandezHuerta, meanWordLength = meanWordLength,
-    meanSentenceLength = meanSentenceLength, rareWordRatio = rareWordRatio, difficultyScore = difficultyScore,
-    ocrUsed = ocrUsed, extractionQuality = extractionQuality, importedAt = importedAt,
-    lastOpenedAt = lastOpenedAt, isCurated = isCurated,
+    meanSentenceLength = meanSentenceLength, rareWordRatio = rareWordRatio, lexiconId = lexiconId,
+    difficultyScore = difficultyScore, ocrUsed = ocrUsed, extractionQuality = extractionQuality,
+    importedAt = importedAt, lastOpenedAt = lastOpenedAt, isCurated = isCurated,
 )
 
 internal fun TextEntity.toRecord() = TextRecord(
@@ -72,7 +72,7 @@ internal fun TextEntity.toRecord() = TextRecord(
     genreAssignedBy = genreAssignedBy, wordCount = wordCount, charCount = charCount,
     syllableCount = syllableCount, sentenceCount = sentenceCount, paragraphCount = paragraphCount,
     inflesz = inflesz, fernandezHuerta = fernandezHuerta, meanWordLength = meanWordLength,
-    meanSentenceLength = meanSentenceLength, rareWordRatio = rareWordRatio, difficultyScore = difficultyScore,
-    ocrUsed = ocrUsed, extractionQuality = extractionQuality, importedAt = importedAt,
-    lastOpenedAt = lastOpenedAt, isCurated = isCurated,
+    meanSentenceLength = meanSentenceLength, rareWordRatio = rareWordRatio, lexiconId = lexiconId,
+    difficultyScore = difficultyScore, ocrUsed = ocrUsed, extractionQuality = extractionQuality,
+    importedAt = importedAt, lastOpenedAt = lastOpenedAt, isCurated = isCurated,
 )

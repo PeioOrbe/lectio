@@ -166,7 +166,8 @@ private fun sampleText(
     contentPath = "", contentHash = id, language = "es", genre = TextGenre.DIVULGACION,
     genreAssignedBy = AssignedBy.USER, wordCount = words, charCount = words * 5, syllableCount = words * 2,
     sentenceCount = words / 15, paragraphCount = words / 80, inflesz = 60.0, fernandezHuerta = null,
-    meanWordLength = 5.0, meanSentenceLength = 15.0, rareWordRatio = 0.0, difficultyScore = difficulty,
+    meanWordLength = 5.0, meanSentenceLength = 15.0, rareWordRatio = null, lexiconId = "NONE",
+    difficultyScore = difficulty,
     ocrUsed = false, extractionQuality = 1.0, importedAt = Instant.EPOCH, lastOpenedAt = null,
     isCurated = false,
 )

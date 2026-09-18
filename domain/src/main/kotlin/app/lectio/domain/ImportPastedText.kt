@@ -41,7 +41,7 @@ class ImportPastedText(
         texts.findByHash(hash)?.let { return ImportOutcome(it, alreadyExisted = true) }
 
         val tokens = Tokenizer(profile).tokenize(content)
-        val m = TextMetrics.of(content, tokens)
+        val m = TextMetrics.of(content, tokens, profile.lexicon)
         val id = ids.newId()
         val record = TextRecord(
             id = id,
@@ -64,6 +64,7 @@ class ImportPastedText(
             meanWordLength = m.meanWordLength,
             meanSentenceLength = m.meanSentenceLength,
             rareWordRatio = m.rareWordRatio,
+            lexiconId = profile.lexicon.id,
             difficultyScore = difficultyScore(m),
             ocrUsed = false,
             extractionQuality = 1.0, // no se extrajo de ningún formato: nada que estimar
