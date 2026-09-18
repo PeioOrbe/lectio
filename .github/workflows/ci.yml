@@ -36,6 +36,10 @@ jobs:
       # testDebugUnitTest también ejecuta los tests de los módulos JVM puros: el plugin
       # lectio.jvm.engine lo registra como alias de `test`.
       #
+      # checkPresentationTiming va aparte porque cuelga de `check`, que aquí no se ejecuta.
+      # Es la única guarda de la regla 4 que no depende de la resolución de tipos: sin ella,
+      # detekt solo cazaría el import de delay, no Thread.sleep ni currentTimeMillis.
+      #
       # verifyRoborazziDebug entra con el primer :feature:* (fase 1). Hasta entonces ningún
       # módulo tiene esa tarea y Gradle fallaría al no encontrarla.
       - name: Compilar, probar y analizar
@@ -44,6 +48,7 @@ jobs:
           assembleDebug
           testDebugUnitTest
           koverVerify
+          checkPresentationTiming
           detekt
           ktlintCheck
           --continue
