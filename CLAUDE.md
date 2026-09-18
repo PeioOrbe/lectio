@@ -103,7 +103,76 @@ personales. Los documentos asumen "medición rigurosa" y "un resultado negativo 
 
 ## Estado
 
-Fase actual: **1 — lector, sin empezar.** Arranca con `/fase 1` en una sesión nueva (`docs/11` §10).
+Fase actual: **1 — lector, en curso** en la rama `fase-1-lector` (abierta el 18-09-2026). Tareas
+aprobadas el 18-09-2026 con las recomendaciones de la propuesta: fuente Atkinson Hyperlegible Next
+(la Mono como condición de §110b), `targetSdk` 36 con la exclusión de orientación, 34 sp fijo y
+partición silábica (§111 → b, §44b), cifras centradas con `numberExtraMillis` (§46, 50 ms, conjetura),
+§99d, sin sonidos (§102a). Huecos resueltos por propuesta, a pasar a `docs/` al cerrar:
+- G1: la línea temporal se reconstruye en cada salto (tramos); cambiar el WPM abre bloque nuevo;
+  `wordsPresented` cuenta palabras distintas.
+- G2: en modo natural la pausa de fin de frase o párrafo es un ítem propio con punto de fijación
+  (§37c) y raya de párrafo (§36b); coma y punto y coma alargan la palabra.
+- G3: `SpanishSyllables` también parte en sílabas; la duración se reparte por caracteres.
+- G4: el snapshot añade la estrategia configurable, el par A/B (alterna por frase), `lexiconId` y
+  el tema del lector. G5: columna `powerSaveActive`. G6: texto pegado como `TextEntity(PASTED)` con
+  `:engine:difficulty` y género elegido al pegar. G7: `profileId = "local"`. G8: modo de pantalla
+  fijado durante el bloque.
+- **Sin decidir, P7**: lista de frecuencias para `isRare` (licencia de SUBTLEX-ESP sin comprobar).
+  Hasta entonces `NoLexicon`, `lexiconId = "NONE"`.
+- De la revisión de `engine/tokenizer` (`revisor-motor`, 18-09), también a `docs/` al cerrar:
+  G9, fin de frase: ningún signo cierra si sigue minúscula; el punto no cierra tras abreviatura de
+  la lista, símbolo de dos partes (`a. C.`, `EE. UU.`) o inicial de nombre; la raya pegada separa
+  palabras. G10, sílabas según la RAE: la h intercalada no rompe el diptongo (`prohi-bir`) y dos
+  débiles son diptongo aunque lleven tilde (`cuí-da-te`); el esbozo de `docs/04` §1.1 fallaba en
+  ambas. G11: `?`, `!` o `…` que no cierran frase pausan como coma. Límite de G2: a más de ~850 WPM
+  un texto de frases muy cortas no tiene renormalización exacta (todo al suelo de 60 ms) y se
+  muestra el WPM que resulta (§32c).
+
+- De la segunda revisión (`rsvp`, `orp`, `scheduling`, `difficulty`), corregido: p95 por rango más
+  cercano; `TimingProperties` y demás ya no se comparan consigo mismas (usan el recuento del
+  generador); `TimingRecorder` por índice del texto, sin duraciones negativas tras retroceder, sin
+  el primer ítem de cada tramo en las estadísticas y sin asignar en el fotograma; las cifras fuera
+  de INFLESZ (G14); sufijos de abstracción en plural. El tope de G2 es `1000·L/(L+1)` WPM con L
+  palabras por frase (500 en diálogo de una palabra, 857 con 6), no ~850: a pasar a `docs/`.
+- G12: cambiar en el panel un ajuste que congela el snapshot (ORP, temporización, fuente, tema…)
+  cierra la sesión y abre otra en el mismo punto; cambiar el WPM solo abre bloque (G1).
+  G13: `session_block` guarda `startWordIndex`/`endWordIndex` (qué pasaje, y retomar §103d).
+- Defectos de la especificación, sin tocar: la subordinación de `docs/04` §5.2 casi no pesa (solo
+  cinco conectores frente a un máximo de 6 por cada 100 palabras); WPM por defecto sin especificar
+  (250 provisional).
+
+Hecho en la fase 1 (sin commits todavía): los cinco motores (`tokenizer`, `rsvp`, `orp`,
+`scheduling`, `difficulty`) con Kover ≥ 98 %; `:core:model` (`SessionConfigSnapshot`,
+`UserPreferences`, la paleta del lector); `:core:datastore` (Proto con campos `optional`);
+`:core:database` v1 con `MigrationTest`; `:domain` (traducción snapshot → motores). El conjunto del
+CI pasa entero. `TimingProperties` en verde y probada con mutación. Siguen los puertos y casos de
+uso, `:data:*`, `:tracking:api` y las pantallas. `MigrationTestHelper` va con `AndroidSQLiteDriver`:
+el de `SupportSQLiteDriver` falla en Windows.
+
+Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto con G1–G8):
+- **G1 revisado.** El bloque sigue siendo la unidad del plan (`docs/02` §2.2, `docs/07` §7.1) y
+  cambiar el WPM **no** abre otro bloque: abre un *tramo* dentro de él. Entidad `block_segment`
+  (bloque, orden, `nominalWpm`, ítem inicial, `activeMillis`, error medio y jitter); muestras y
+  eventos llevan `segmentIndex` y sus instantes son relativos al tramo; el bloque agrega el jitter
+  de sus tramos. `speedAdjustCount` y `SPEED_UP/DOWN` quedan como en `docs/03`.
+- **G4 incluye `numberExtraMillis`** (regla 6): snapshot, Proto `NaturalTiming`, `docs/03` y `docs/04`.
+- **Dificultad sin léxico.** Con `NoLexicon`, `TextEntity.rareWordRatio` es nulo y `difficultyScore`
+  usa los pesos renormalizados sin ese término; `TextEntity` guarda también `lexiconId`. Sobre P7:
+  FrequencyWords (CC BY-SA 4.0) es compatible con GPLv3 de forma oficial desde 2015; SUBTLEX-ESP se
+  distribuye solo para investigación. Cerrar P7 antes de la fase 3, cuando las sesiones cuentan.
+- **A/B de ORP reproducible.** La estrategia de cada frase sale del **índice de frase** y de
+  `orpAbSeed`, no del orden de presentación, que un retroceso cambia; cada `presentation_sample`
+  guarda `orpStrategyId`.
+- **Modo constante.** Sin pausa de frase; la pausa de párrafo existe como ítem de **una** duración
+  base, con su raya (§36b), para que constante y natural se distingan por la modulación y no por la
+  señal de párrafo. `pauseMillis` cambia en consecuencia.
+- **Reanudar tras un toque:** punto de fijación de 1 s (§38c). El 3·2·1 solo al empezar, al cerrar
+  el panel y al volver de segundo plano.
+- La tarea 10 incluye `Home` con sus entradas: pegar texto, ajustes y retomar la sesión (§103d).
+- Sesiones de la fase 1: `plannedBy = FREE`, `levelId = null` (§168); no cuentan para niveles ni series.
+- §111 se lee "34 sp **sin reducción automática**": el tamaño sigue siendo ajustable (`docs/07` §9, sección 5).
+- Pendiente de ti: qué móvil graba a 240 fps para `/timing`; comprobar la OFL de Atkinson Hyperlegible
+  Next al descargarla. Pendiente de la sesión: commit de tokenizer y rsvp, y `revisor-motor` sobre ambos.
 La fase 0 se cerró el 18-09-2026 y está fusionada en `main` con un commit de merge; la rama
 `fase-0-esqueleto` se conserva. Plan en `docs/08` §8.
 
@@ -125,10 +194,10 @@ Decidido el 18-09-2026, tras el cierre: **un ancla ORP por tema**, ajustada a su
 `anchorColorArgb` y `guideColorArgb` (`docs/07` §1.1, `docs/03` §2.3). `ReaderColorsTest` vigila
 los contrastes. La fase 1 crea el snapshot con esos dos campos desde la primera versión.
 
-Pendiente de decidir, antes o durante la fase 1:
-- **Fuente**: Atkinson Hyperlegible (§109a). Hoy va la del sistema; se cambia en `Type.kt`.
-- **`targetSdk` 36 o 37** (`compileSdk` ya es 37). Con 36, Android 16 ignora la orientación fija en
-  pantallas de 600 dp o más: afecta a §9a en tablets y plegables.
+Sobre `targetSdk`: desde la 36, Android ignora la orientación fija en pantallas de 600 dp o más
+(§9a en tablets y plegables). Con 36 aún se puede excluir la app con
+`android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`; con 37 esa exclusión desaparece
+(comprobado en developer.android.com el 18-09-2026). Por eso se queda en 36.
 
 Entorno: AGP 9.4.0, que trae Kotlin incorporado —no se aplica `org.jetbrains.kotlin.android`—,
 Kotlin 2.4.20, KSP 2.3.12. Android Studio Quail 4 (2026.1.4) o posterior; Panda 3 solo admite AGP
