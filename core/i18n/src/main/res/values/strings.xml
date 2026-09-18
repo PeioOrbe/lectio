@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadenas en español: es el idioma por defecto del proyecto. Cada clave lleva prefijo de
+  módulo (docs/07 §10) y existe también en values-en; hay un test que lo comprueba.
+-->
+<resources>
+    <string name="app_name">Lectio</string>
+
+    <string name="nav_home">Inicio</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_import">Importar</string>
+    <string name="nav_train">Entrenar</string>
+    <string name="nav_drills">Ejercicios</string>
+    <string name="nav_stats">Estadísticas</string>
+    <string name="nav_experiments">Experimentos</string>
+    <string name="nav_profile">Perfil</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <string name="common_screen_pending">Esta pantalla llega en una fase posterior.</string>
+</resources>

@@ -51,17 +51,22 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 
 ## Comandos
 
-Todavía no existen: el proyecto Gradle se crea en la fase 0. Los nombres de
-módulo siguen `docs/02` §3 y dependen de la decisión `docs/10` §15.
+Necesitan `JAVA_HOME` en el JBR 21 de Android Studio (el `java` del PATH es 22) y el SDK
+localizado por `ANDROID_HOME` o por el `local.properties` que crea Android Studio.
 
 ```bash
 ./gradlew :engine:rsvp:test              # tests de un motor (JVM, segundos)
-./gradlew testDebugUnitTest              # todos los tests unitarios
-./gradlew detekt ktlintCheck             # estilo
+./gradlew testDebugUnitTest              # todos los tests unitarios; en los módulos JVM es alias de `test`
+./gradlew detekt ktlintCheck             # estilo; `ktlintFormat` corrige lo que puede
+./gradlew koverVerify                    # 85 % de líneas en cada :engine:* (docs/10 §154b)
 ./gradlew :app:assembleDebug             # APK
-./gradlew :core:database:testDebugUnitTest --tests '*Migration*'
-./gradlew verifyRoborazziDebug           # capturas, incluido el anclaje ORP
+./gradlew :core:database:testDebugUnitTest --tests '*Migration*'   # desde la primera entidad
+./gradlew verifyRoborazziDebug           # desde el primer :feature:* (fase 1)
 ```
+
+El CI (`.github/workflows/ci.yml`) ejecuta `assembleDebug testDebugUnitTest koverVerify
+checkPresentationTiming detekt ktlintCheck`. `checkPresentationTiming` es la guarda de la regla 4
+en cada `:engine:*`; va explícita porque el CI no ejecuta `check`.
 
 ## Convenciones
 
@@ -97,8 +102,35 @@ personales. Los documentos asumen "medición rigurosa" y "un resultado negativo 
 
 ## Estado
 
-Fase actual: **0 — esqueleto, sin empezar.** Existen `docs/`, `CLAUDE.md` y la configuración
-completa de `.claude/` (rules, skills, agents, hooks, settings); no hay código todavía.
-Plan en `docs/08` §8. Decisiones: ver arriba y `docs/10`.
+Fase actual: **1 — lector, sin empezar.** Arranca con `/fase 1` en una sesión nueva (`docs/11` §10).
+La fase 0 se cerró el 18-09-2026 y está fusionada en `main` con un commit de merge; la rama
+`fase-0-esqueleto` se conserva. Plan en `docs/08` §8.
+
+Qué dejó la fase 0: 19 módulos (`app`, los ocho `core/*`, `domain` y los nueve `engine/*`; `data/*`,
+`qgen/*`, `feature/*`, `tracking/*` y `tools/*` nacen en su fase) con sus convention plugins, tema
+base, cadenas ES/EN, navegación vacía con rutas tipadas, README, CHANGELOG (`scripts/changelog.sh`,
+al cerrar cada fase) y CI en verde en github.com/PeioOrbe/lectio (privado). El APK arranca en el
+emulador (API 36) en los dos idiomas.
+
+Guardas del build, todas probadas en negativo: `engine`, `domain` y `core:model` sin Android; ningún
+motor depende de persistencia ni de interfaz, ninguna pantalla de otra; `checkPresentationTiming`
+(regla 4) en cada `:engine:*`; Kover al 85 % en `:engine:*` (§154b); `ForbiddenClaimsTest` con las
+ocho frases de `docs/00` §4 en español e inglés; mismas claves en los dos idiomas. El hook
+`check-claims.sh` solo lleva patrones en español: el juez es el test. La regla 7 (sin `INTERNET`)
+se comprueba a mano sobre el manifiesto fusionado; no hay guarda automática.
+
+Pendiente de decidir, antes o durante la fase 1:
+- **Fuente**: Atkinson Hyperlegible (§109a). Hoy va la del sistema; se cambia en `Type.kt`.
+- **Color del ancla ORP**: `docs/07` §1.1 da tres colores en la tabla y dice en el texto que el
+  ancla es idéntica en todos los temas. Está implementada la tabla. Afecta al experimento C.
+- **`targetSdk` 36 o 37** (`compileSdk` ya es 37). Con 36, Android 16 ignora la orientación fija en
+  pantallas de 600 dp o más: afecta a §9a en tablets y plegables.
+
+Entorno: AGP 9.4.0, que trae Kotlin incorporado —no se aplica `org.jetbrains.kotlin.android`—,
+Kotlin 2.4.20, KSP 2.3.12. Android Studio Quail 4 (2026.1.4) o posterior; Panda 3 solo admite AGP
+hasta la 9.1. Roborazzi irá en todos los `:feature:*` (§156b) y `verifyRoborazziDebug` entra en el
+CI con el primero. `ForbiddenClaimsTest` lleva más patrones que los cinco de `docs/08` §6.2, que
+dejaban pasar cinco de las ocho frases de `docs/00` §4. El árbol de `docs/02` §3 tiene 44 módulos,
+no los "~25" de `docs/10` §15a.
 Decisión sin responder (`docs/10` §180c): si es 🔴 o 🟠, o su recomendación es compuesta o no
 existe, **pregunta antes de implementar**; si no, aplica la recomendación `→` y dilo.

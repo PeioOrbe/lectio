@@ -1,0 +1,53 @@
+import app.lectio.buildlogic.CheckPresentationTiming
+import app.lectio.buildlogic.forbidProjectDependencies
+import app.lectio.buildlogic.lib
+
+// Módulo de pantalla: Compose, Hilt y capturas de Roborazzi (docs/10 §156b). La estructura
+// interna —Route, Screen sin estado, ViewModel, UiState e Intents— está en docs/02 §3.1.
+
+plugins {
+    id("lectio.android.compose")
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
+    id("io.github.takahirom.roborazzi")
+}
+
+dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:ui"))
+    implementation(project(":core:i18n"))
+    implementation(project(":domain"))
+
+    implementation(lib("androidx-lifecycle-runtime-compose"))
+    implementation(lib("androidx-lifecycle-viewmodel-compose"))
+    implementation(lib("androidx-navigation-compose"))
+    implementation(lib("androidx-hilt-navigation-compose"))
+
+    implementation(lib("hilt-android"))
+    ksp(lib("hilt-compiler"))
+
+    testImplementation(lib("robolectric"))
+    testImplementation(lib("roborazzi"))
+    testImplementation(lib("roborazzi-compose"))
+    testImplementation(lib("roborazzi-junit-rule"))
+    testImplementation(lib("turbine"))
+    testImplementation(lib("kotlinx-coroutines-test"))
+}
+
+forbidProjectDependencies(
+    prefixes = listOf(":feature"),
+    reason = "ningún :feature:* depende de otro :feature:*; lo común sube a :core:ui o baja a :domain (docs/02 §6)",
+)
+
+// El lector es donde se presenta y se mide: la misma verificación que en los motores
+// (CLAUDE.md, regla 4). Hoy no existe; entra en la fase 1.
+if (path == ":feature:reader") {
+    val checkPresentationTiming = tasks.register<CheckPresentationTiming>("checkPresentationTiming") {
+        group = "verification"
+        description = "Prohíbe delay, Thread.sleep y currentTimeMillis en el código del lector."
+        sources.from(fileTree("src/main/kotlin") { include("**/*.kt") })
+        marker.set(layout.buildDirectory.file("checks/presentation-timing.ok"))
+    }
+    tasks.named("check") { dependsOn(checkPresentationTiming) }
+}

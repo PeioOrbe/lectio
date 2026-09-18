@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup hasta Android 11 (docs/10 §23b). Se respalda todo lo que guarda la app —la base
+  de datos con meses de sesiones y los ajustes—; solo queda fuera la caché, que se rehace sola.
+  La otra mitad de la decisión, la exportación diaria (§23d), llega con :data:export.
+-->
+<full-backup-content>
+    <exclude domain="root" path="cache/" />
+</full-backup-content>

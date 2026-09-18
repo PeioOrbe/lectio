@@ -1,0 +1,38 @@
+# Actualizaciones de dependencias (docs/10 §20d). Dependabot lee gradle/libs.versions.toml.
+# Una PR semanal agrupada por familia, no una por librería: el proyecto lo lleva una persona.
+
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      kotlin-y-build:
+        patterns:
+          - "org.jetbrains.kotlin*"
+          - "com.android.tools.build*"
+          - "com.google.devtools.ksp*"
+      androidx:
+        patterns:
+          - "androidx.*"
+      tests:
+        patterns:
+          - "io.kotest*"
+          - "org.junit*"
+          - "junit*"
+          - "org.robolectric*"
+          - "io.github.takahirom.roborazzi*"
+          - "app.cash.turbine*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: chore(ci)

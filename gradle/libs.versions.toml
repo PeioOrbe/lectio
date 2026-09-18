@@ -1,0 +1,152 @@
+#
+# Catálogo de versiones (docs/10 §20d). Todas las versiones se comprobaron contra sus
+# repositorios el 17-09-2026; ninguna está puesta de memoria.
+#
+# Regla: aquí solo entra lo que algún módulo usa ya o va a usar en la fase en curso. Lo
+# que necesiten fases posteriores —PdfBox (fase 2), Jsoup (fase 2), Vico (fase 7),
+# MediaPipe (fase 9)— entra en su fase, con la versión que sea estable ese día.
+#
+# Las versiones del SDK y del toolchain también viven aquí para que los convention
+# plugins de build-logic/ las lean del catálogo y no las repitan módulo a módulo.
+#
+
+[versions]
+
+# ── Build ────────────────────────────────────────────────────────────────────────────
+agp = "9.4.0"
+kotlin = "2.4.20"
+ksp = "2.3.12"
+hilt = "2.60.1"
+protobufPlugin = "0.10.0"
+androidJunit5 = "2.0.1"
+detekt = "1.23.8"
+ktlint = "14.2.0"
+kover = "0.9.9"
+roborazzi = "1.74.0"
+
+# ── Plataforma (docs/10 §7a: minSdk 26) ──────────────────────────────────────────────
+minSdk = "26"
+# compileSdk en la API estable más reciente (docs/02 §1.1): las AndroidX de este catálogo
+# exigen compilar contra la 37 (core 1.19, lifecycle 2.11, compose 1.12). Compilar contra una
+# API no cambia el comportamiento en ejecución; eso lo decide targetSdk, que se queda en 36
+# hasta revisar los cambios de comportamiento de Android 17.
+compileSdk = "37"
+targetSdk = "36"
+jvmToolchain = "21"
+
+# ── AndroidX ─────────────────────────────────────────────────────────────────────────
+androidxCore = "1.19.0"
+androidxActivity = "1.13.0"
+androidxLifecycle = "2.11.0"
+androidxNavigation = "2.10.1"
+androidxComposeBom = "2026.09.00"
+androidxRoom = "2.8.5"
+androidxDatastore = "1.2.1"
+androidxHiltNavigation = "1.4.0"
+
+# ── Kotlin y kotlinx ─────────────────────────────────────────────────────────────────
+coroutines = "1.11.0"
+serialization = "1.11.0"
+datetime = "0.8.0"
+protobuf = "4.36.1"
+
+# ── Tests ────────────────────────────────────────────────────────────────────────────
+kotest = "6.2.5"
+# JUnit 5, no 6: es la línea sobre la que está construido Kotest 6.2.5 (junit-platform
+# 1.13.4, jupiter 5.13.4). Mezclar la 6.x con el runner de Kotest rompe el descubrimiento
+# de tests. Se sube cuando Kotest suba.
+junitJupiter = "5.13.4"
+junitPlatform = "1.13.4"
+# Robolectric y Roborazzi siguen siendo JUnit 4: las pruebas de captura y las de Room
+# necesitan un runner, no un motor de plataforma.
+junit4 = "4.13.2"
+turbine = "1.2.1"
+robolectric = "4.17"
+androidxTestJunit = "1.3.0"
+
+[libraries]
+
+# ── AndroidX ─────────────────────────────────────────────────────────────────────────
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "androidxNavigation" }
+
+# Compose por BOM: las versiones de los artefactos las fija el BOM, no este catálogo.
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "androidxComposeBom" }
+androidx-compose-ui = { module = "androidx.compose.ui:ui" }
+androidx-compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "androidxRoom" }
+androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "androidxRoom" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "androidxRoom" }
+androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "androidxRoom" }
+
+androidx-datastore = { module = "androidx.datastore:datastore", version.ref = "androidxDatastore" }
+protobuf-kotlin-lite = { module = "com.google.protobuf:protobuf-kotlin-lite", version.ref = "protobuf" }
+protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
+
+# ── Inyección de dependencias (docs/10 §16a) ─────────────────────────────────────────
+hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
+androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "androidxHiltNavigation" }
+
+# ── Kotlin y kotlinx ─────────────────────────────────────────────────────────────────
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
+
+# ── Tests ────────────────────────────────────────────────────────────────────────────
+kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
+kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junitJupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }
+junit4 = { module = "junit:junit", version.ref = "junit4" }
+turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+roborazzi-junit-rule = { module = "io.github.takahirom.roborazzi:roborazzi-junit-rule", version.ref = "roborazzi" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestJunit" }
+
+# ── Artefactos que build-logic necesita como dependencias, no como plugins ───────────
+# Un convention plugin aplica otros plugins por su id, y para eso tiene que tenerlos en
+# su classpath de compilación. De ahí que estén también como librerías.
+android-gradlePlugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
+kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+compose-gradlePlugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
+ksp-gradlePlugin = { module = "com.google.devtools.ksp:symbol-processing-gradle-plugin", version.ref = "ksp" }
+hilt-gradlePlugin = { module = "com.google.dagger:hilt-android-gradle-plugin", version.ref = "hilt" }
+room-gradlePlugin = { module = "androidx.room:room-gradle-plugin", version.ref = "androidxRoom" }
+detekt-gradlePlugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
+ktlint-gradlePlugin = { module = "org.jlleitschuh.gradle:ktlint-gradle", version.ref = "ktlint" }
+kover-gradlePlugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
+roborazzi-gradlePlugin = { module = "io.github.takahirom.roborazzi:roborazzi-gradle-plugin", version.ref = "roborazzi" }
+androidJunit5-gradlePlugin = { module = "de.mannodermaus.gradle.plugins:android-junit5", version.ref = "androidJunit5" }
+
+[plugins]
+
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+room = { id = "androidx.room", version.ref = "androidxRoom" }
+protobuf = { id = "com.google.protobuf", version.ref = "protobufPlugin" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+android-junit5 = { id = "de.mannodermaus.android-junit5", version.ref = "androidJunit5" }
