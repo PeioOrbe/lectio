@@ -1,0 +1,41 @@
+# detekt sobre su configuración predeterminada (buildUponDefaultConfig = true): aquí solo
+# van las diferencias, cada una con su motivo.
+
+naming:
+  FunctionNaming:
+    # Los composables se nombran en PascalCase.
+    ignoreAnnotated: ['Composable']
+
+style:
+  MaxLineLength:
+    maxLineLength: 120
+  MagicNumber:
+    # Los colores de docs/07 §1.1 y los tamaños en sp y dp son valores de diseño con nombre
+    # propio, no números mágicos.
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreAnnotated: ['Composable', 'Preview']
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+
+  # CLAUDE.md, regla 4, y docs/02 §2.3 y §6: la presentación se temporiza con withFrameNanos
+  # sobre una línea temporal absoluta, y se mide con System.nanoTime o el frameTimeNanos del
+  # fotograma. Aplica a los motores y al lector, que es donde se presenta y se mide.
+  ForbiddenImport:
+    active: true
+    imports:
+      - value: 'kotlinx.coroutines.delay'
+        reason: 'delay() produce «al menos N ms» con deriva acumulada: se usa la línea temporal de PresentationScheduler.'
+    includes: ['**/engine/**', '**/feature/reader/**']
+  ForbiddenMethodCall:
+    # Necesita resolución de tipos: se aplica al ejecutar detektMain. La verificación que no
+    # depende de ella es la tarea checkPresentationTiming de los motores.
+    active: true
+    methods:
+      - value: 'java.lang.Thread.sleep'
+        reason: 'Nada de dormir hilos para temporizar la presentación (CLAUDE.md, regla 4).'
+      - value: 'kotlinx.coroutines.delay'
+        reason: 'delay() produce «al menos N ms» con deriva acumulada (docs/02 §2.3).'
+      - value: 'java.lang.System.currentTimeMillis'
+        reason: 'Se mide con System.nanoTime o con el frameTimeNanos del fotograma (CLAUDE.md, regla 4).'
+    includes: ['**/engine/**', '**/feature/reader/**']

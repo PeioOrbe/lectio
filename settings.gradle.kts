@@ -1,6 +1,8 @@
 @file:Suppress("UnstableApiUsage")
 
 pluginManagement {
+    // Los convention plugins se compilan antes que cualquier módulo.
+    includeBuild("build-logic")
     repositories {
         google()
         mavenCentral()
@@ -25,4 +27,29 @@ dependencyResolutionManagement {
 
 rootProject.name = "lectio-trainer"
 
-// Los módulos entran en la tarea 4 de la fase 0, con la estructura de docs/02 §3.
+// Estructura de docs/02 §3. En la fase 0 nacen los módulos con contenido y los nueve
+// motores, que fijan desde el primer día la frontera de Kotlin puro. Los de data/, qgen/,
+// feature/, tracking/ y tools/ entran en la fase que los estrena.
+
+include(":app")
+
+include(":core:model")
+include(":core:common")
+include(":core:database")
+include(":core:datastore")
+include(":core:designsystem")
+include(":core:ui")
+include(":core:i18n")
+include(":core:testing")
+
+include(":domain")
+
+include(":engine:tokenizer")
+include(":engine:scheduling")
+include(":engine:rsvp")
+include(":engine:orp")
+include(":engine:chunking")
+include(":engine:difficulty")
+include(":engine:adaptive")
+include(":engine:metrics")
+include(":engine:drills")

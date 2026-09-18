@@ -26,8 +26,12 @@ roborazzi = "1.74.0"
 
 # ── Plataforma (docs/10 §7a: minSdk 26) ──────────────────────────────────────────────
 minSdk = "26"
+# compileSdk en la API estable más reciente (docs/02 §1.1): las AndroidX de este catálogo
+# exigen compilar contra la 37 (core 1.19, lifecycle 2.11, compose 1.12). Compilar contra una
+# API no cambia el comportamiento en ejecución; eso lo decide targetSdk, que se queda en 36
+# hasta revisar los cambios de comportamiento de Android 17.
+compileSdk = "37"
 targetSdk = "36"
-compileSdk = "36"
 jvmToolchain = "21"
 
 # ── AndroidX ─────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,77 @@
+import app.lectio.buildlogic.CheckPresentationTiming
+import app.lectio.buildlogic.forbidAndroidDependencies
+import app.lectio.buildlogic.forbidProjectDependencies
+import app.lectio.buildlogic.intVersionOf
+import app.lectio.buildlogic.lib
+
+// Módulo de Kotlin puro: los nueve motores y también :domain y :core:model. Aquí no entra
+// Android, y no por convención de equipo sino por el tipo de plugin (docs/02 §2 y
+// CLAUDE.md, regla 1).
+
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlinx.kover")
+    id("lectio.quality")
+}
+
+kotlin {
+    jvmToolchain(intVersionOf("jvmToolchain"))
+}
+
+tasks.withType<Test>().configureEach {
+    // Kotest corre sobre la plataforma de JUnit (docs/10 §155d).
+    useJUnitPlatform()
+}
+
+// `./gradlew testDebugUnitTest` es el comando de "todos los tests unitarios" (CLAUDE.md), pero
+// esa tarea solo existe en los módulos de Android. Con este alias también recorre los de JVM.
+tasks.register("testDebugUnitTest") {
+    group = "verification"
+    description = "Alias de `test` en los módulos JVM, para que testDebugUnitTest los incluya."
+    dependsOn("test")
+}
+
+dependencies {
+    testImplementation(lib("kotest-runner-junit5"))
+    testImplementation(lib("kotest-assertions-core"))
+    testImplementation(lib("kotest-property"))
+}
+
+forbidAndroidDependencies()
+
+forbidProjectDependencies(
+    prefixes = listOf(
+        ":data",
+        ":feature",
+        ":qgen",
+        ":app",
+        ":core:database",
+        ":core:datastore",
+        ":core:designsystem",
+        ":core:ui",
+    ),
+    reason = "un motor no conoce ni la persistencia ni la interfaz (docs/02 §2 y §6)",
+)
+
+// Lo que sigue es solo de los motores, no de :domain ni de :core:model.
+if (path.startsWith(":engine:")) {
+    // docs/10 §154b: 85 % de cobertura en :engine:*, rompiendo el build.
+    kover {
+        reports {
+            verify {
+                rule {
+                    minBound(85)
+                }
+            }
+        }
+    }
+
+    // CLAUDE.md, regla 4, comprobada sin depender de la resolución de tipos de detekt.
+    val checkPresentationTiming = tasks.register<CheckPresentationTiming>("checkPresentationTiming") {
+        group = "verification"
+        description = "Prohíbe delay, Thread.sleep y currentTimeMillis en el código del motor."
+        sources.from(fileTree("src/main/kotlin") { include("**/*.kt") })
+        marker.set(layout.buildDirectory.file("checks/presentation-timing.ok"))
+    }
+    tasks.named("check") { dependsOn(checkPresentationTiming) }
+}
