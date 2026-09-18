@@ -109,8 +109,10 @@ wrapper de Gradle 9.7.1, catálogo, `build-logic/` con los convention plugins y 
 CHANGELOG (se regenera con `scripts/changelog.sh` al cerrar cada fase). En local pasan los seis
 pasos del CI.
 Remoto: `origin` = github.com/PeioOrbe/lectio (privado); el CI pasó en verde en GitHub el
-18-09-2026 sobre `fase-0-esqueleto`. Falta: ver el APK arrancar en un dispositivo o emulador
-(tarea 11; no hay ninguno creado ni conectado) y el cierre (tarea 12). La regla 7 (sin `INTERNET`) se comprueba a mano sobre el
+18-09-2026 sobre `fase-0-esqueleto`. Tarea 11 hecha: el APK arranca en el emulador (API 36) sin
+excepciones, navega de ida y vuelta y muestra las cadenas en español y en inglés. Falta el cierre
+(tarea 12). Android Studio necesita la versión Quail 4 (2026.1.4) o posterior para abrir el
+proyecto: Panda 3 solo admite AGP hasta la 9.1. La regla 7 (sin `INTERNET`) se comprueba a mano sobre el
 manifiesto fusionado; no hay guarda automática.
 Pendiente de decidir: descargar Atkinson Hyperlegible (§109a; hoy va la fuente del sistema), la
 contradicción del color de ancla en `docs/07` §1.1 (la tabla da tres colores, el texto dice que es
