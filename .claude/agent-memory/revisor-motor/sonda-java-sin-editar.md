@@ -1,0 +1,25 @@
+---
+name: sonda-java-sin-editar
+description: Cómo ejecutar casos concretos contra un motor compilado sin tocar el repo (revisión de solo lectura), y cómo buscar asignaciones en el bytecode
+metadata:
+  type: reference
+---
+
+Como revisor no se editan ficheros del repo, pero se pueden probar entradas concretas:
+compilar un `Probe.java` en el scratchpad contra
+`engine/<motor>/build/classes/kotlin/main` (varios motores separados por `;`, rutas con
+`cygpath -w`) más el `kotlin-stdlib-2.4.20.jar` de
+`~/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/`, con el `javac`/`java`
+de `/c/Program Files/Android/Android Studio1/jbr/bin` (`-encoding UTF-8`,
+`-Dstdout.encoding=UTF-8`). Los `object` de Kotlin se usan como `X.INSTANCE`, los companion como
+`X.Companion.f(...)`; un parámetro `(Int) -> T?` se pasa como lambda Java `x -> null`; las data
+class con todos los parámetros por defecto tienen constructor sin argumentos. Antes,
+`./gradlew :engine:<motor>:test` para que existan las clases.
+
+Asignaciones en el bucle de fotograma: `javap -c -p Clase.class` y buscar `new`/`valueOf` dentro
+del método (un `?.f() ?: -1` con Int no encajó en Kotlin 2.4.20).
+
+Los escapes `\uXXXX` se estropean al pasar por Write/sed: usar `(char) 0x2009` en el Java.
+
+**How to apply:** para construir el caso "entrada → salida errónea" de cada hallazgo.
+Relacionado: [[patrones-errores-motores]].

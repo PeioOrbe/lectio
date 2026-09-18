@@ -1,0 +1,41 @@
+---
+name: patrones-errores-motores
+description: Errores que se repiten al revisar los :engine:* de Lectio contra docs/04 y docs/08 §6.2; lista de comprobación para el siguiente motor
+metadata:
+  type: project
+---
+
+Patrones vistos en revisiones de motores. Primera: `engine/tokenizer` (18-09-2026). Segunda: `rsvp`,
+`orp`, `scheduling`, `difficulty` (18-09-2026, rama fase-1-lector). Las constantes de docs/04
+estaban bien copiadas en todos; los fallos estaban alrededor.
+
+1. **Heurísticas añadidas que no están en docs/04.** El código "mejora" la regla (tokenizador:
+   abreviaturas; ORP: el ancla se calcula sin los signos finales, no solo sin los de apertura de
+   §45b). Buscarlas siempre y pedir que pasen a `docs/` como los huecos G*.
+2. **Propiedades casi tautológicas (SE REPITE en los dos lotes).** El test mide contra el recuento
+   del propio motor: `TimingProperties` divide por `plan.items.wordCount()`, que es el mismo número
+   que usa la renormalización como objetivo, en vez de `SpanishText.sample().words`. Lo mismo en
+   `DifficultyTest` y en "instantes a ≤ ½ fotograma" (compara el planificador consigo mismo).
+   Preguntar siempre: ¿contra qué verdad del generador se compara?
+3. **Generador sin casos adversos (SE REPITE).** `SpanishText` (testFixtures del tokenizador,
+   compartido) hace frases de 4 a 28 palabras: nunca diálogo corto (`—Sí.`), así que el régimen
+   sin renormalización exacta de G2 (tope = 1000·palabras/ítems WPM) no aparece en las propiedades;
+   tampoco textos con muchas cifras.
+4. **La especificación también falla.** docs/04 §1.1 (ui/iu con tilde); docs/04 §5.2–5.3: con solo
+   cinco conectores la escala de subordinación (6 por 100) no se alcanza nunca; cifras con 0 sílabas
+   que cuentan como palabra en INFLESZ (docs/04 §1 dice `syllables` solo en WORD). Se reporta como
+   defecto del documento.
+5. **Estadística que no hace lo que dice su comentario.** p95 "por rango más cercano" calculado con
+   `floor(0,95·n) − 1` en vez de `ceil(0,95·n) − 1`: un rango por debajo, marca válidos bloques
+   que no lo son. Comprobar cada percentil/mediana con n no múltiplo de 20.
+6. **Estado que no se reinicia al abrir tramo (G1).** Objetos con estado por bloque (`TimingRecorder`)
+   dimensionados o cerrados pensando en un solo tramo desde el ítem 0: `endNanos` rancio tras
+   `finish` + retroceso → duraciones negativas; tamaño `itemCount` del tramo en vez del texto →
+   índice fuera de rango. Probar siempre: terminar, retroceder, cortar; y bloque con `firstItem > 0`.
+7. **Consecuencias de una decisión con números mal estimados.** "Sin solución exacta a más de ~850
+   WPM" era falso para diálogo (tope 500–667). Calcular el umbral con la fórmula, no aceptarlo.
+
+**Why:** el usuario pidió anotar lo que se repite entre motores; un parámetro o regla desviada
+no rompe tests y falsea medidas.
+**How to apply:** al revisar `chunking`, `adaptive`, `metrics`…, comprobar estos puntos además de
+fórmulas y constantes; en especial 2 y 3, que ya salieron dos veces. Ver [[sonda-java-sin-editar]].
