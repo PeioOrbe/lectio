@@ -38,14 +38,16 @@ La especificación está en [`docs/`](docs/), unas 35.000 palabras. No hace falt
 
 Hace falta:
 
-- **JDK 21.** En Windows sirve el que trae Android Studio:
-  `JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"`. El Android Gradle Plugin no
-  garantiza nada con un JDK más nuevo.
-- **Android SDK** con la plataforma 37 (AGP la descarga si falta) y su ruta en `ANDROID_HOME` o en
-  `local.properties`, que Android Studio crea al abrir el proyecto.
+- **Un Java 17 o posterior para arrancar el wrapper**, el que sea. Gradle corre después sobre
+  Java 21, fijado en `gradle/gradle-daemon-jvm.properties`, y lo descarga si la máquina no lo
+  tiene; por eso da igual qué JDK traiga Android Studio. Si defines `JAVA_HOME`, que apunte a un
+  JDK que exista: con una ruta rota no arranca ni el wrapper.
+- **Android Studio Quail 4 (2026.1.4) o posterior** para abrir el proyecto: las versiones
+  anteriores no admiten AGP 9.4.
+- **Android SDK** con la plataforma 37 (AGP la descarga si falta), localizado por
+  `local.properties` —Android Studio lo crea al abrir el proyecto— o por `ANDROID_HOME`.
 
-Nada más: Gradle llega con el wrapper (9.7.1, con su suma SHA-256 comprobada) y el JDK del
-toolchain lo provisiona foojay si la máquina no lo tiene.
+Nada más: Gradle llega con el wrapper (9.7.1, con su suma SHA-256 comprobada).
 
 Si un antivirus o un proxy intercepta el tráfico TLS, Gradle no resolverá ninguna dependencia
 hasta que la JVM confíe en su certificado raíz. Eso se configura en `~/.gradle/gradle.properties`
