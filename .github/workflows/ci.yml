@@ -40,8 +40,8 @@ jobs:
       # Es la única guarda de la regla 4 que no depende de la resolución de tipos: sin ella,
       # detekt solo cazaría el import de delay, no Thread.sleep ni currentTimeMillis.
       #
-      # verifyRoborazziDebug entra con el primer :feature:* (fase 1). Hasta entonces ningún
-      # módulo tiene esa tarea y Gradle fallaría al no encontrarla.
+      # verifyRoborazziDebug compara las capturas con las de src/test/screenshots de cada
+      # :feature:*; la del ancla del ORP (docs/04 §3.3) es la que importa.
       - name: Compilar, probar y analizar
         run: >
           ./gradlew
@@ -51,6 +51,7 @@ jobs:
           checkPresentationTiming
           detekt
           ktlintCheck
+          verifyRoborazziDebug
           --continue
 
       - name: Informes

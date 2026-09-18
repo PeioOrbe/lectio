@@ -38,7 +38,8 @@ internal fun Project.forbidProjectDependencies(prefixes: List<String>, reason: S
     configurations.configureEach {
         withDependencies {
             filterIsInstance<ProjectDependency>().forEach { dependency ->
-                if (prefixes.any { dependency.path.startsWith(it) }) {
+                // el classpath de los tests de un módulo lo incluye a él mismo: eso no es depender de otro
+                if (dependency.path != modulePath && prefixes.any { dependency.path.startsWith(it) }) {
                     throw GradleException("«$modulePath» no puede depender de «${dependency.path}»: $reason")
                 }
             }

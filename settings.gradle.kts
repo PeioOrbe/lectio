@@ -61,3 +61,5 @@ include(":data:sessions")
 
 include(":feature:home")
 include(":feature:import")
+include(":feature:reader")
+include(":feature:settings")
