@@ -8,10 +8,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
+    onOpenTimingCheck: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsScreen(state) { intent ->
-        if (intent == SettingsIntent.Back) onBack() else viewModel.onIntent(intent)
+        when (intent) {
+            SettingsIntent.Back -> onBack()
+            SettingsIntent.OpenTimingCheck -> onOpenTimingCheck()
+            else -> viewModel.onIntent(intent)
+        }
     }
 }

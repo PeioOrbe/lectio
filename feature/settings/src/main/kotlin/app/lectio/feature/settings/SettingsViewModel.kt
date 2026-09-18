@@ -22,7 +22,7 @@ class SettingsViewModel @Inject constructor(private val settings: SettingsReposi
         when (intent) {
             is SettingsIntent.Change -> viewModelScope.launch { settings.update(intent.transform) }
             is SettingsIntent.Reset -> viewModelScope.launch { settings.update { reset(it, intent.section) } }
-            SettingsIntent.Back -> Unit
+            SettingsIntent.Back, SettingsIntent.OpenTimingCheck -> Unit // los resuelve la navegación
         }
     }
 

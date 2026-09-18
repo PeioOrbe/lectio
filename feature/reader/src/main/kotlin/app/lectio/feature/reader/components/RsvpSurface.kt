@@ -10,9 +10,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.ReaderColors
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.CompiledBlock
@@ -24,7 +26,9 @@ import app.lectio.feature.reader.block.CompiledBlock
  * texto se dibuja con `drawText` sobre el `TextLayoutResult` cacheado en [CompiledBlock].
  *
  * [onFrame] recibe la marca de cada fotograma mientras se presenta, para el marcador de tiempo
- * y la atenuación; quien lo implemente no debe escribir estado en cada llamada.
+ * y la atenuación; quien lo implemente no debe escribir estado en cada llamada. Con [marker], el
+ * bloque de calibración (docs/08 §7) pinta en el mismo lienzo, y por tanto en el mismo fotograma
+ * que la palabra, una marca de alto contraste que alterna en cada ítem.
  */
 @Composable
 fun RsvpSurface(
@@ -38,6 +42,7 @@ fun RsvpSurface(
     onBlockEnded: () -> Unit,
     onFrame: (frameTimeNanos: Long) -> Unit,
     modifier: Modifier = Modifier,
+    marker: Boolean = false,
 ) {
     val index = remember(runner) { mutableIntStateOf(runner.currentItem) }
 
@@ -66,6 +71,7 @@ fun RsvpSurface(
             drawWord(compiled, i, colors, orpEnabled, geometry)
         }
         if (orpEnabled && guidesVisible) drawGuides(colors, geometry)
+        if (marker) drawMarker(i, geometry)
     }
 }
 
@@ -135,5 +141,18 @@ private fun DrawScope.drawProgressRail(
     )
 }
 
+/**
+ * La marca del bloque de calibración (docs/08 §7): un cuadrado arriba a la izquierda, blanco en
+ * los ítems pares y negro en los impares, para que la cámara a 240 fps vea cada cambio.
+ */
+private fun DrawScope.drawMarker(
+    i: Int,
+    g: ReaderGeometry,
+) {
+    val side = MARKER_SIDE_DP.dp.toPx()
+    drawRect(if (i % 2 == 0) Color.White else Color.Black, Offset(g.railLeft, side), Size(side, side))
+}
+
 private const val PAUSE_DOT_ALPHA = 0.45f
 private const val RAIL_ALPHA = 0.6f
+private const val MARKER_SIDE_DP = 48

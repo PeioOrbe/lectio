@@ -22,5 +22,8 @@ sealed interface SettingsIntent {
     /** «Restaurar valores por defecto» de una sección (docs/07 §9). */
     data class Reset(val section: SettingsSection) : SettingsIntent
 
+    /** Abre el bloque de calibración de docs/08 §7; no es un ajuste. */
+    data object OpenTimingCheck : SettingsIntent
+
     data object Back : SettingsIntent
 }

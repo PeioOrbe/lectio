@@ -105,6 +105,9 @@
     <string name="reader_summary_timing_invalid">Timing not valid: p95 jitter of %.2f frames, above 1.5. The session counts as training but not for analysis.</string>
     <string name="reader_summary_read_again">Read again</string>
     <string name="reader_summary_finish">Finish</string>
+    <string name="reader_calibration_title">Calibration block finished</string>
+    <string name="reader_calibration_mean_error">Mean onset error: %.2f frames (the criterion asks for under 1).</string>
+    <string name="reader_calibration_logcat">The full item-by-item report is in logcat under the LectioTiming tag. How to compare it with the 240 fps recording: docs/timing-verification.md.</string>
     <string name="reader_error_not_found">That text no longer exists.</string>
     <string name="reader_error_empty">The text has no words.</string>
     <!-- settings (docs/07 §9): sections 1, 2, 3 and 5 -->
@@ -154,5 +157,8 @@
     <string name="settings_letter_spacing">Letter spacing (em)</string>
     <string name="settings_margin">Side margin (dp)</string>
     <string name="settings_app_theme">Theme outside the reader</string>
+    <string name="settings_section_diagnostics">Diagnostics</string>
+    <string name="settings_timing_check">Timing verification</string>
+    <string name="settings_timing_check_hint">Calibration block: 200 words at 400 WPM with a marker that alternates on every word, to record the screen at 240 fps and compare against the internal log. It does not count as a session.</string>
     <string name="app_theme_system">System theme</string>
 </resources>

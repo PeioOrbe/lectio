@@ -48,10 +48,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Entrada de navegación del lector. Además del ViewModel, resuelve lo que solo la interfaz
- * sabe: el tamaño real de la pantalla para medir el texto, el dispositivo (modelo, refresco,
- * ahorro de batería), y las obligaciones de docs/02 §2.3: pantalla encendida, modo inmersivo y
- * el modo de pantalla más alto durante el bloque (hueco G8).
+ * Entrada de navegación del lector sobre un texto de la biblioteca; con [sessionId] retoma una
+ * sesión abierta (docs/10 §103d).
  */
 @Composable
 fun ReaderRoute(
@@ -61,11 +59,40 @@ fun ReaderRoute(
     onOpenSettings: () -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(textId, sessionId) { viewModel.start(textId, sessionId) }
+    ReaderHost(viewModel, onExit, onOpenSettings)
+}
+
+/**
+ * El bloque de calibración de docs/08 §7 por el mismo camino que una lectura: medir, compilar y
+ * presentar con `withFrameNanos`. No hay sesión; el informe va a logcat con la etiqueta
+ * `LectioTiming` (`docs/timing-verification.md`).
+ */
+@Composable
+fun CalibrationRoute(
+    onExit: () -> Unit,
+    viewModel: ReaderViewModel = hiltViewModel(),
+) {
+    LaunchedEffect(viewModel) { viewModel.startCalibration() }
+    ReaderHost(viewModel, onExit, onOpenSettings = onExit)
+}
+
+/**
+ * Además del ViewModel, resuelve lo que solo la interfaz sabe: el tamaño real de la pantalla
+ * para medir el texto, el dispositivo (modelo, refresco, ahorro de batería), y las obligaciones
+ * de docs/02 §2.3: pantalla encendida, modo inmersivo y el modo de pantalla más alto durante el
+ * bloque (hueco G8).
+ */
+@Composable
+private fun ReaderHost(
+    viewModel: ReaderViewModel,
+    onExit: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val material by viewModel.material.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    LaunchedEffect(textId, sessionId) { viewModel.start(textId, sessionId) }
     LaunchedEffect(viewModel) { viewModel.events.collect { if (it == ReaderEvent.EXIT) onExit() } }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onIntent(ReaderIntent.WentToBackground) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onIntent(ReaderIntent.CameToForeground) }

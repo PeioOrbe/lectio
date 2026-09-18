@@ -34,6 +34,8 @@ sealed interface ReaderUiState {
         val confirmExit: Boolean = false,
         /** El texto empieza en un bloque que no es el primero: ya se leyó parte (retomar). */
         val resumed: Boolean = false,
+        /** Bloque de calibración (docs/08 §7): marca de alto contraste en cada ítem y sin sesión. */
+        val calibration: Boolean = false,
     ) : ReaderUiState {
         val orpEnabled: Boolean get() = snapshot.orpEnabled
         val theme: ReaderTheme get() = snapshot.readerTheme
@@ -71,6 +73,10 @@ data class BlockSummary(
     val timingValid: Boolean,
     val timingJitterFrames: Double,
     val completed: Boolean,
+    /** Error medio de aparición en fotogramas; el criterio de docs/08 §7 pide menos de 1. */
+    val timingErrorMeanFrames: Double = 0.0,
+    /** Resumen del bloque de calibración: no hubo sesión y el informe entero está en logcat. */
+    val calibration: Boolean = false,
 )
 
 /** Lo que el panel puede cambiar. Lo que congela el snapshot abre sesión nueva en el mismo punto (hueco G12). */

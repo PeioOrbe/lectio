@@ -38,10 +38,10 @@ fun BlockSummaryScreen(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val title = if (summary.completed) {
-                I18nR.string.reader_summary_title
-            } else {
-                I18nR.string.reader_summary_title_partial
+            val title = when {
+                summary.calibration -> I18nR.string.reader_calibration_title
+                summary.completed -> I18nR.string.reader_summary_title
+                else -> I18nR.string.reader_summary_title_partial
             }
             Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
             SummaryRow(I18nR.string.reader_summary_wpm_real, summary.achievedWpm.roundToInt().toString())
@@ -59,6 +59,13 @@ fun BlockSummaryScreen(
                 I18nR.string.reader_summary_timing_invalid
             }
             Text(stringResource(timing, summary.timingJitterFrames), style = MaterialTheme.typography.bodySmall)
+            if (summary.calibration) {
+                Text(
+                    stringResource(I18nR.string.reader_calibration_mean_error, summary.timingErrorMeanFrames),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(stringResource(I18nR.string.reader_calibration_logcat), style = MaterialTheme.typography.bodySmall)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { onIntent(ReaderIntent.ReadAgain) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(I18nR.string.reader_summary_read_again))

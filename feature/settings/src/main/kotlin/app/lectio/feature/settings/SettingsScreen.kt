@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ fun SettingsScreen(
             TimingSection(p, change, onIntent)
             OrpSection(p, change, onIntent)
             AppearanceSection(p, change, onIntent)
+            DiagnosticsSection(onIntent)
         }
     }
 }
@@ -215,6 +217,17 @@ private fun AppearanceSection(
             AppThemeMode.entries.map { it to stringResource(appThemeLabel(it)) },
             p.appThemeMode,
         ) { v -> change { it.copy(appThemeMode = v) } }
+    }
+}
+
+/** Diagnóstico: el bloque de calibración de docs/08 §7, que no es un ajuste ni deja sesión. */
+@Composable
+private fun DiagnosticsSection(onIntent: (SettingsIntent) -> Unit) {
+    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    Text(stringResource(I18nR.string.settings_section_diagnostics), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(I18nR.string.settings_timing_check_hint), style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { onIntent(SettingsIntent.OpenTimingCheck) }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(I18nR.string.settings_timing_check))
     }
 }
 

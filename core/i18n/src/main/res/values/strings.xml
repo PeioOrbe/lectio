@@ -107,6 +107,9 @@
     <string name="reader_summary_timing_invalid">Timing no válido: jitter p95 de %.2f fotogramas, por encima de 1,5. La sesión cuenta como entrenamiento, pero no para análisis.</string>
     <string name="reader_summary_read_again">Leer otra vez</string>
     <string name="reader_summary_finish">Terminar</string>
+    <string name="reader_calibration_title">Bloque de calibración terminado</string>
+    <string name="reader_calibration_mean_error">Error medio de aparición: %.2f fotogramas (el criterio pide menos de 1).</string>
+    <string name="reader_calibration_logcat">El informe completo, ítem a ítem, está en logcat con la etiqueta LectioTiming. Cómo compararlo con la grabación a 240 fps: docs/timing-verification.md.</string>
     <string name="reader_error_not_found">Ese texto ya no existe.</string>
     <string name="reader_error_empty">El texto no tiene palabras.</string>
     <!-- ajustes (docs/07 §9): secciones 1, 2, 3 y 5 -->
@@ -156,5 +159,8 @@
     <string name="settings_letter_spacing">Espaciado entre letras (em)</string>
     <string name="settings_margin">Margen lateral (dp)</string>
     <string name="settings_app_theme">Tema fuera del lector</string>
+    <string name="settings_section_diagnostics">Diagnóstico</string>
+    <string name="settings_timing_check">Verificación de timing</string>
+    <string name="settings_timing_check_hint">Bloque de calibración: 200 palabras a 400 WPM con una marca que alterna en cada palabra, para grabar la pantalla a 240 fps y comparar con el registro interno. No cuenta como sesión.</string>
     <string name="app_theme_system">El del sistema</string>
 </resources>

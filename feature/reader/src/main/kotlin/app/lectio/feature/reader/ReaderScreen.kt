@@ -120,6 +120,7 @@ private fun ReadingSurface(
             geometry = geometry,
             onBlockEnded = { onIntent(ReaderIntent.BlockEnded) },
             onFrame = { frame -> feedback.onFrame(frame, state.runner.remainingNanos) },
+            marker = state.calibration,
         )
         Readout(state, feedback, colors.onBackground, Modifier.align(Alignment.BottomCenter))
         FeedbackFlash(feedback, colors.onBackground)

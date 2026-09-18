@@ -19,6 +19,10 @@ data class Reader(
     val sessionId: String? = null,
 )
 
+/** El bloque de calibración de docs/08 §7; también por el deep link `lectio://calibration`, que usa `/timing`. */
+@Serializable
+data object Calibration
+
 @Serializable
 data object Settings
 

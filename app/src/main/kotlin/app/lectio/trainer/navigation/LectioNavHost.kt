@@ -16,10 +16,12 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.PasteTextRoute
+import app.lectio.feature.reader.CalibrationRoute
 import app.lectio.feature.reader.ReaderRoute
 import app.lectio.feature.settings.SettingsRoute
 
@@ -52,7 +54,15 @@ fun LectioNavHost(navController: NavHostController = rememberNavController()) {
                 onOpenSettings = { navController.navigate(Settings) },
             )
         }
-        composable<Settings> { SettingsRoute(onBack = { navController.popBackStack() }) }
+        composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
+            CalibrationRoute(onExit = { navController.popBackStack() })
+        }
+        composable<Settings> {
+            SettingsRoute(
+                onBack = { navController.popBackStack() },
+                onOpenTimingCheck = { navController.navigate(Calibration) },
+            )
+        }
         composable<Library> { PendingScreen(I18nR.string.nav_library) }
         composable<Train> { PendingScreen(I18nR.string.nav_train) }
         composable<Drills> { PendingScreen(I18nR.string.nav_drills) }
@@ -78,3 +88,6 @@ private fun PendingScreen(@StringRes titleRes: Int) {
         }
     }
 }
+
+/** `adb shell am start -a android.intent.action.VIEW -d lectio://calibration` abre el bloque de calibración. */
+private const val CALIBRATION_DEEP_LINK = "lectio://calibration"

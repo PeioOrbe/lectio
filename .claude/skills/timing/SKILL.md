@@ -14,13 +14,22 @@ en `%LOCALAPPDATA%\Android\Sdk\platform-tools` (`docs/11` §12).
 
 ## Instrucciones
 
-Sigue `docs/08` §7:
-1. Avisa si el ahorro de batería está activo (limita la tasa de refresco).
-2. Lanza el bloque de calibración: 200 palabras a 400 WPM.
-3. Recoge el informe de `TimingRecorder` vía logcat.
-4. Compara error medio y jitter p95 con el umbral de 1,5 fotogramas, medidos
-   **sobre instantes absolutos** desde el inicio del bloque, no sobre duraciones
-   sueltas (`docs/02` §2.3).
-5. Repite a 60, 90 y 120 Hz si el dispositivo lo permite.
+Sigue `docs/timing-verification.md`, que es `docs/08` §7 con los mandos de la app:
+1. Avisa si el ahorro de batería está activo (limita la tasa de refresco) y no sigas hasta que
+   se desactive. Recuerda que hace falta un segundo móvil grabando a 240 fps.
+2. Instala el APK de debug si hace falta (`./gradlew :app:installDebug`), limpia el registro
+   (`adb logcat -c`) y lanza el bloque de calibración, 200 palabras a 400 WPM:
+   `adb shell am start -a android.intent.action.VIEW -d lectio://calibration -n app.lectio.trainer/.MainActivity`
+3. Cuando termine (unos 35 s con la cuenta atrás), recoge el informe de `TimingRecorder`:
+   `adb logcat -d -s LectioTiming`. La línea `summary` trae `meanAbsFrames`, `p95Frames` y
+   `valid`; las líneas `item=` traen los instantes nominal y real de cada ítem desde el inicio
+   del segmento.
+4. Compara error medio y jitter p95 con el criterio (< 1 y < 1,5 fotogramas), medidos
+   **sobre instantes absolutos** desde el inicio del bloque, no sobre duraciones sueltas
+   (`docs/02` §2.3). Si hay grabación, calcula además las medidas externas como dice el
+   documento y compáralas con las internas.
+5. Repite a 60, 90 y 120 Hz si el dispositivo lo permite, y una vez con el ahorro activado.
+6. Rellena la hoja de resultados de `docs/timing-verification.md` con una fila por
+   combinación y commitéala.
 
 Veredicto: ¿este dispositivo sirve para experimentos, sí o no? Sin rodeos.

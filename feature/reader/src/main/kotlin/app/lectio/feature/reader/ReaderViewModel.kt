@@ -10,6 +10,7 @@ import app.lectio.core.model.UserPreferences
 import app.lectio.domain.AnchorTrace
 import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
+import app.lectio.domain.CalibrationText
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.PrepareReading
 import app.lectio.domain.ReadingMaterial
@@ -45,6 +46,9 @@ enum class ReaderEvent {
  * Bloques, segmentos y sesiones: cambiar el WPM abre un segmento dentro del bloque (G1 revisado);
  * cambiar un ajuste que congela el snapshot cierra la sesión y abre otra en la misma palabra,
  * pasando otra vez por la medida del texto (hueco G12).
+ *
+ * El bloque de calibración (docs/08 §7) recorre el mismo camino sin sesión: lo que se mide es la
+ * presentación, y por eso no se presenta por otro sitio.
  */
 @Suppress("TooManyFunctions") // una función por transición del lector; repartirlas separaría un estado que es uno
 @HiltViewModel
@@ -74,6 +78,8 @@ class ReaderViewModel @Inject constructor(
     private var startedOnce = false
     private var pausedByBackground = false
     private var pendingReading: ReaderUiState.Reading? = null
+    private var calibration = false
+    private var device: DeviceContext? = null
 
     fun start(
         textId: String,
@@ -83,19 +89,28 @@ class ReaderViewModel @Inject constructor(
         startedOnce = true
         this.textId = textId
         this.resumeSessionId = sessionId
-        viewModelScope.launch { load(textId) }
+        viewModelScope.launch { load() }
     }
 
-    private suspend fun load(textId: String) {
-        val m = runCatching { prepareReading(textId) }.getOrElse {
-            _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
-            return
+    /** El bloque de calibración de docs/08 §7: texto fijo a 400 WPM, sin sesión; el informe va a logcat. */
+    fun startCalibration() {
+        if (startedOnce) return
+        startedOnce = true
+        calibration = true
+        viewModelScope.launch { load() }
+    }
+
+    private suspend fun load() {
+        val m = if (calibration) {
+            prepareReading.calibration()
+        } else {
+            textId?.let { id -> runCatching { prepareReading(id) }.getOrNull() }
         }
-        if (m.tokens.none { it.isWord }) {
-            _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
-            return
+        when {
+            m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
+            m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
+            else -> _material.value = m
         }
-        _material.value = m
     }
 
     /** La pantalla ya midió el texto con la geometría real; ahora sí hay sesión y bloque. */
@@ -105,21 +120,16 @@ class ReaderViewModel @Inject constructor(
         animationsDisabled: Boolean,
     ) {
         val m = _material.value ?: return
+        this.device = device
         viewModelScope.launch {
             val prefs = m.preferences
             val p = SessionProgress(m.tokens, compiled.items)
-            val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen }
-            val wpm: Int
-            if (resumed != null) {
-                val blocks = sessions.blocksOf(resumed.id)
-                startWord = p.restore(resumed, blocks)
-                wpm = (blocks.lastOrNull()?.nominalWpm ?: resumed.nominalWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
-                session = resumed
+            val wpm = if (calibration) {
+                session = null
+                CalibrationText.WPM.coerceIn(prefs.minWpm, prefs.maxWpm)
             } else {
-                wpm = prefs.defaultWpm.coerceIn(prefs.minWpm, prefs.maxWpm)
-                session = lifecycle.start(m, modeFor(m.snapshot.orpEnabled), device, wpm)
+                openSession(m, p, device)
             }
-            resumeSessionId = null
             progress = p
             val first = compiled.items.firstItemOfWord(startWord).coerceAtLeast(0)
             val reading = ReaderUiState.Reading(
@@ -134,11 +144,33 @@ class ReaderViewModel @Inject constructor(
                 volumeKeysAdjustWpm = prefs.volumeKeysAdjustWpm,
                 hapticsEnabled = prefs.hapticsEnabled,
                 resumed = startWord > 0,
+                calibration = calibration,
             )
             val warn = !warningsShown && (device.powerSaveActive || animationsDisabled)
             warningsShown = true
             pendingReading = reading
             _uiState.value = if (warn) ReaderUiState.Warnings(device.powerSaveActive, animationsDisabled) else reading
+        }
+    }
+
+    /** Retoma la sesión pedida si sigue abierta (docs/10 §103d); si no, abre una. Devuelve el WPM inicial. */
+    private suspend fun openSession(
+        m: ReadingMaterial,
+        p: SessionProgress,
+        device: DeviceContext,
+    ): Int {
+        val prefs = m.preferences
+        val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen }
+        resumeSessionId = null
+        return if (resumed != null) {
+            val blocks = sessions.blocksOf(resumed.id)
+            startWord = p.restore(resumed, blocks)
+            session = resumed
+            (blocks.lastOrNull()?.nominalWpm ?: resumed.nominalWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
+        } else {
+            val wpm = prefs.defaultWpm.coerceIn(prefs.minWpm, prefs.maxWpm)
+            session = lifecycle.start(m, modeFor(m.snapshot.orpEnabled), device, wpm)
+            wpm
         }
     }
 
@@ -278,11 +310,15 @@ class ReaderViewModel @Inject constructor(
             startWord = word
             _uiState.value = ReaderUiState.Loading
             _material.value = null
-            textId?.let { load(it) }
+            load()
         }
     }
 
     private suspend fun finishText(s: ReaderUiState.Reading) {
+        if (calibration) finishCalibration(s) else finishSession(s)
+    }
+
+    private suspend fun finishSession(s: ReaderUiState.Reading) {
         closeBlock(s)
         val closed = session?.let { lifecycle.finish(it, completed = true) } ?: return
         session = closed
@@ -301,12 +337,35 @@ class ReaderViewModel @Inject constructor(
         )
     }
 
+    /** Sin sesión que guardar: el informe entero va a logcat y el resumen enseña los dos números del criterio. */
+    private fun finishCalibration(s: ReaderUiState.Reading) {
+        val r = s.runner
+        val items = s.compiled.items
+        val report = r.recorder.report()
+        val words = (0 until items.size).count { r.recorder.wasShown(it) && items.startsWord(it) }
+        CalibrationReport.log(device, r.wpm, r.frameNanos, items, r.recorder)
+        _uiState.value = ReaderUiState.Finished(
+            BlockSummary(
+                wordsPresented = words,
+                activeMillis = r.clock.elapsedNanos / RecordBlock.NANOS_PER_MILLI,
+                nominalWpm = r.wpm,
+                achievedWpm = RecordBlock.wpm(words, r.clock.elapsedNanos),
+                backtrackCount = r.interactions.count { it.type == InteractionType.BACK },
+                timingValid = report.timingValid,
+                timingJitterFrames = report.p95Frames,
+                completed = true,
+                timingErrorMeanFrames = report.meanAbsFrames,
+                calibration = true,
+            ),
+        )
+    }
+
     private fun readAgain() {
         startWord = 0
         session = null
         _uiState.value = ReaderUiState.Loading
         _material.value = null
-        viewModelScope.launch { textId?.let { load(it) } }
+        viewModelScope.launch { load() }
     }
 
     /** Guarda el bloque en curso, si llegó a mostrar algo. */

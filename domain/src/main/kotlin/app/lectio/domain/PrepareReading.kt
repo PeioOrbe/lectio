@@ -1,7 +1,9 @@
 package app.lectio.domain
 
+import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
 import app.lectio.engine.orp.OrpResolver
 import app.lectio.engine.tokenizer.LanguageProfile
@@ -47,6 +49,29 @@ class PrepareReading(
             content = content,
             tokens = Tokenizer(profile).tokenize(content),
             snapshot = SessionConfigSnapshot.of(prefs, lexiconId = profile.lexicon.id, orpAbSeed = seed),
+            preferences = prefs,
+        )
+    }
+
+    /**
+     * El material del bloque de calibración (docs/08 §7): el texto fijo de [CalibrationText] con
+     * los ajustes vigentes forzados a lo que la medición necesita: modo constante, sin ORP, tema
+     * oscuro (donde la marca blanca contrasta) y 400 WPM. No hay sesión que congelar, pero el
+     * snapshot se construye igual porque el lector lo lee.
+     */
+    suspend fun calibration(): ReadingMaterial {
+        val prefs = settings.preferences.first().copy(
+            timingMode = TimingModeId.CONSTANT,
+            orpEnabled = false,
+            readerTheme = ReaderTheme.DARK,
+            defaultWpm = CalibrationText.WPM,
+        )
+        val content = CalibrationText.CONTENT
+        return ReadingMaterial(
+            text = CalibrationText.record(),
+            content = content,
+            tokens = Tokenizer(profile).tokenize(content),
+            snapshot = SessionConfigSnapshot.of(prefs, lexiconId = profile.lexicon.id, orpAbSeed = null),
             preferences = prefs,
         )
     }
