@@ -36,6 +36,18 @@ class RsvpItemsTest : StringSpec({
         items.charStart[2] shouldBe items.charEnd[2] // una pausa no tiene texto
     }
 
+    "cada ítem sabe a qué palabra pertenece; las pausas, a la anterior" {
+        val text = "Uno dos. Tres.\n***\nCuatro"
+        val tokens = tokenizer.tokenize(text)
+        val items = RsvpItems.layout(tokens, natural, p)
+        items.wordIndex.toList() shouldContainExactly listOf(0, 1, 1, 2, 2, 2, 2, 3, 3)
+        items.firstItemOfWord(2) shouldBe 3
+        items.firstItemOfWord(3) shouldBe 7
+        items.firstItemOfWord(9) shouldBe -1
+        val split = RsvpItems.layout(tokens, TimingMode.Constant, p, splits = splitAt(token = 3, cut = 2))
+        split.wordIndex.toList() shouldContainExactly listOf(0, 1, 2, 2, 3) // Tres partida en dos: una palabra
+    }
+
     "sin pausa si su duración es 0" {
         val tokens = tokenizer.tokenize("Uno. Dos.")
         val items = RsvpItems.layout(tokens, TimingMode.Natural(p), p.copy(periodExtraMs = 0, paragraphExtraMs = 0))

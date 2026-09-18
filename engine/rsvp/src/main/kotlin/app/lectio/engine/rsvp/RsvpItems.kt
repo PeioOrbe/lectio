@@ -47,6 +47,19 @@ class RsvpItems private constructor(b: Builder) {
     /** En un [ItemKind.WORD_PART], cuántas partes tiene la palabra; 1 en el resto. */
     val partCount: IntArray = b.parts.toIntArray()
 
+    /**
+     * Índice de palabra (0-based, entre las palabras del texto) al que pertenece cada ítem: el de
+     * la palabra que empieza en él o la última que empezó antes. -1 en un signo suelto anterior a
+     * la primera palabra. Es el `wordIndex` de `presentation_sample` e `interaction_event`.
+     */
+    val wordIndex: IntArray = IntArray(tokenIndex.size).also { w ->
+        var current = -1
+        for (i in w.indices) {
+            if (kinds[i] == ItemKind.WORD || (kinds[i] == ItemKind.WORD_PART && partIndex[i] == 0)) current++
+            w[i] = current
+        }
+    }
+
     val size: Int get() = tokenIndex.size
 
     /** Si con el ítem [i] aparece una palabra nueva: una palabra entera o la primera parte de una partida. */
@@ -57,6 +70,15 @@ class RsvpItems private constructor(b: Builder) {
         from: Int = 0,
         to: Int = size,
     ): Int = (from until to).count(::startsWord)
+
+    /** El primer ítem de la palabra [word] (índice de palabra), o -1 si no existe. */
+    fun firstItemOfWord(word: Int): Int {
+        val i = wordIndex.binarySearch(word)
+        if (i < 0) return -1
+        var first = i
+        while (first > 0 && wordIndex[first - 1] == word) first--
+        return first
+    }
 
     /** El primer ítem del token [token], o -1 si ese token no tiene ítems (un salto de párrafo). */
     fun firstItemOf(token: Int): Int {
