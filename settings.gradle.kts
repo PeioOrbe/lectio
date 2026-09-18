@@ -58,3 +58,6 @@ include(":tracking:api")
 
 include(":data:library")
 include(":data:sessions")
+
+include(":feature:home")
+include(":feature:import")

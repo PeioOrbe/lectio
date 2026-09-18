@@ -36,6 +36,8 @@ dependencies {
     implementation(project(":data:library"))
     implementation(project(":data:sessions"))
     implementation(project(":tracking:api"))
+    implementation(project(":feature:home"))
+    implementation(project(":feature:import"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

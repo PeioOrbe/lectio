@@ -2,6 +2,8 @@
 <!--
   Cadenas en español: es el idioma por defecto del proyecto. Cada clave lleva prefijo de
   módulo (docs/07 §10) y existe también en values-en; hay un test que lo comprueba.
+
+  Ninguna cadena hace las afirmaciones de docs/00 §4: ForbiddenClaimsTest lo vigila.
 -->
 <resources>
     <string name="app_name">Lectio</string>
@@ -17,4 +19,45 @@
     <string name="nav_settings">Ajustes</string>
 
     <string name="common_screen_pending">Esta pantalla llega en una fase posterior.</string>
+    <string name="common_back">Atrás</string>
+    <plurals name="common_words">
+        <item quantity="one">%d palabra</item>
+        <item quantity="other">%d palabras</item>
+    </plurals>
+
+    <!-- géneros (docs/03 §2.2) -->
+    <string name="genre_narrativa_sencilla">Narrativa sencilla</string>
+    <string name="genre_divulgacion">Divulgación</string>
+    <string name="genre_ensayo">Ensayo</string>
+    <string name="genre_academico">Académico</string>
+    <string name="genre_tecnico">Técnico</string>
+    <string name="genre_juridico">Jurídico</string>
+    <string name="genre_filosofia">Filosofía</string>
+    <string name="genre_literatura">Literatura</string>
+    <string name="genre_noticias">Noticias</string>
+    <string name="genre_cientifico">Científico</string>
+
+    <!-- dificultad compuesta (docs/04 §5.3): escala ordinal sin calibrar -->
+    <string name="difficulty_easy">Fácil</string>
+    <string name="difficulty_medium">Media</string>
+    <string name="difficulty_hard">Difícil</string>
+
+    <!-- inicio -->
+    <string name="home_paste_text">Pegar un texto</string>
+    <string name="home_empty">Todavía no hay textos. Pega uno para empezar a leer.</string>
+    <string name="home_resume_title">Sesión sin terminar</string>
+    <string name="home_resume_body">«%1$s», %2$d palabras leídas. Se puede retomar durante 30 minutos.</string>
+    <string name="home_resume_action">Retomar</string>
+    <string name="home_untitled">Sin título</string>
+
+    <!-- pegar texto -->
+    <string name="paste_title">Pegar texto</string>
+    <string name="paste_field_title">Título</string>
+    <string name="paste_field_genre">Género</string>
+    <string name="paste_field_text">Texto</string>
+    <string name="paste_error_empty">El texto está vacío.</string>
+    <string name="paste_error_failed">No se pudo guardar el texto.</string>
+    <string name="paste_saving">Guardando…</string>
+    <string name="paste_save_and_read">Guardar y leer</string>
+    <string name="paste_hint">Se guarda el texto limpio y sus medidas (palabras, sílabas, frases, legibilidad). El género lo eliges tú porque separa las estadísticas: leer divulgación no dice nada sobre leer texto jurídico.</string>
 </resources>

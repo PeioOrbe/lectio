@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   English strings. Every key here exists in values/strings.xml and the other way round;
-  TranslationsTest checks it.
+  TranslationsTest checks it. No string makes the claims of docs/00 §4: ForbiddenClaimsTest checks.
 -->
 <resources>
     <string name="app_name">Lectio</string>
@@ -17,4 +17,45 @@
     <string name="nav_settings">Settings</string>
 
     <string name="common_screen_pending">This screen arrives in a later phase.</string>
+    <string name="common_back">Back</string>
+    <plurals name="common_words">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
+
+    <!-- genres (docs/03 §2.2) -->
+    <string name="genre_narrativa_sencilla">Simple narrative</string>
+    <string name="genre_divulgacion">Popular science</string>
+    <string name="genre_ensayo">Essay</string>
+    <string name="genre_academico">Academic</string>
+    <string name="genre_tecnico">Technical</string>
+    <string name="genre_juridico">Legal</string>
+    <string name="genre_filosofia">Philosophy</string>
+    <string name="genre_literatura">Literature</string>
+    <string name="genre_noticias">News</string>
+    <string name="genre_cientifico">Scientific</string>
+
+    <!-- composite difficulty (docs/04 §5.3): an uncalibrated ordinal scale -->
+    <string name="difficulty_easy">Easy</string>
+    <string name="difficulty_medium">Medium</string>
+    <string name="difficulty_hard">Hard</string>
+
+    <!-- home -->
+    <string name="home_paste_text">Paste a text</string>
+    <string name="home_empty">No texts yet. Paste one to start reading.</string>
+    <string name="home_resume_title">Unfinished session</string>
+    <string name="home_resume_body">“%1$s”, %2$d words read. It can be resumed for 30 minutes.</string>
+    <string name="home_resume_action">Resume</string>
+    <string name="home_untitled">Untitled</string>
+
+    <!-- paste text -->
+    <string name="paste_title">Paste text</string>
+    <string name="paste_field_title">Title</string>
+    <string name="paste_field_genre">Genre</string>
+    <string name="paste_field_text">Text</string>
+    <string name="paste_error_empty">The text is empty.</string>
+    <string name="paste_error_failed">The text could not be saved.</string>
+    <string name="paste_saving">Saving…</string>
+    <string name="paste_save_and_read">Save and read</string>
+    <string name="paste_hint">The clean text and its measures (words, syllables, sentences, readability) are stored. You choose the genre because it keeps the statistics apart: reading popular science says nothing about reading legal text.</string>
 </resources>
