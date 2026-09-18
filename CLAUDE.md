@@ -51,17 +51,21 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 
 ## Comandos
 
-Todavía no existen: el proyecto Gradle se crea en la fase 0. Los nombres de
-módulo siguen `docs/02` §3 y dependen de la decisión `docs/10` §15.
+Necesitan `JAVA_HOME` en el JBR 21 de Android Studio (el `java` del PATH es 22) y el SDK
+localizado por `ANDROID_HOME` o por el `local.properties` que crea Android Studio.
 
 ```bash
 ./gradlew :engine:rsvp:test              # tests de un motor (JVM, segundos)
-./gradlew testDebugUnitTest              # todos los tests unitarios
-./gradlew detekt ktlintCheck             # estilo
+./gradlew testDebugUnitTest              # todos los tests unitarios; en los módulos JVM es alias de `test`
+./gradlew detekt ktlintCheck             # estilo; `ktlintFormat` corrige lo que puede
+./gradlew koverVerify                    # 85 % de líneas en cada :engine:* (docs/10 §154b)
 ./gradlew :app:assembleDebug             # APK
-./gradlew :core:database:testDebugUnitTest --tests '*Migration*'
-./gradlew verifyRoborazziDebug           # capturas, incluido el anclaje ORP
+./gradlew :core:database:testDebugUnitTest --tests '*Migration*'   # desde la primera entidad
+./gradlew verifyRoborazziDebug           # desde el primer :feature:* (fase 1)
 ```
+
+El CI (`.github/workflows/ci.yml`) ejecuta `assembleDebug testDebugUnitTest koverVerify detekt
+ktlintCheck`. `checkPresentationTiming` (regla 4) cuelga de `check` en cada `:engine:*`.
 
 ## Convenciones
 
@@ -97,17 +101,23 @@ personales. Los documentos asumen "medición rigurosa" y "un resultado negativo 
 
 ## Estado
 
-Fase actual: **0 — esqueleto, en curso** en la rama `fase-0-esqueleto`. Hechas las tareas 1 y 2:
-wrapper de Gradle 9.7.1 con su `sha256`, `settings.gradle.kts`, `gradle.properties` y el catálogo
-`gradle/libs.versions.toml` con las 45 coordenadas comprobadas (AGP 9.4.0, Kotlin 2.4.20, KSP
-2.3.12, Hilt 2.60.1, Room 2.8.5, compose-bom 2026.09.00). Siguiente: `build-logic/` con los cinco
-convention plugins, después los 19 módulos, tema base, i18n, calidad y CI.
+Fase actual: **0 — esqueleto, en curso** en la rama `fase-0-esqueleto`. Hechas las tareas 1–9:
+wrapper de Gradle 9.7.1, catálogo, `build-logic/` con los convention plugins y las guardas de
+`docs/02` §6 (probadas en negativo), los 19 módulos, tema base, cadenas ES/EN con
+`ForbiddenClaimsTest`, navegación vacía, detekt, ktlint, Kover y el workflow de CI. En local pasan
+`assembleDebug testDebugUnitTest koverVerify detekt ktlintCheck`.
+Falta: README y CHANGELOG (tarea 10), el CI en GitHub cuando exista el repositorio privado y
+arrancar el APK en un dispositivo (tarea 11), y el cierre (tarea 12).
+Pendiente de decidir: descargar Atkinson Hyperlegible (§109a; hoy va la fuente del sistema), la
+contradicción del color de ancla en `docs/07` §1.1 (la tabla da tres colores, el texto dice que es
+idéntico en todos los temas) y si `targetSdk` sube a 37 como `compileSdk`.
+Versiones: AGP 9.4.0, que trae Kotlin incorporado —no se aplica `org.jetbrains.kotlin.android`—,
+Kotlin 2.4.20, KSP 2.3.12, `compileSdk` 37 (lo exigen las AndroidX del catálogo), `targetSdk` 36.
 Decisiones tomadas el 17-09-2026 al arrancar la fase: `docs/10` §154 **b** (Kover al 85 % sobre
-`:engine:*`, rompiendo el build) y §156 **b** (Roborazzi en todos los `:feature:*`). Se crean
-ahora 19 módulos —`app`, los ocho `core/*`, `domain` y los nueve `engine/*`—; `data/*`, `qgen/*`,
+`:engine:*`, rompiendo el build) y §156 **b** (Roborazzi en todos los `:feature:*`). Hay 19
+módulos —`app`, los ocho `core/*`, `domain` y los nueve `engine/*`—; `data/*`, `qgen/*`,
 `feature/*`, `tracking/*` y `tools/*` nacen en su fase. El árbol de `docs/02` §3 tiene 44 módulos,
 no los "~25" que dice `docs/10` §15a: conviene corregir esa cuenta cuando se toque `docs/02`.
-Para compilar hace falta `JAVA_HOME` en el JBR 21 de Android Studio; el `java` del PATH es 22.
 Plan en `docs/08` §8. Decisiones: ver arriba y `docs/10`.
 Decisión sin responder (`docs/10` §180c): si es 🔴 o 🟠, o su recomendación es compuesta o no
 existe, **pregunta antes de implementar**; si no, aplica la recomendación `→` y dilo.
