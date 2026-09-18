@@ -20,6 +20,9 @@ enum class ReaderTheme {
  * es texto sobre fondo y nada más.
  *
  * [anchor] se usa **solo** para el marcador del ORP y [guide] para las guías de fijación.
+ * Cada tema tiene su ancla, ajustada a su fondo para superar el 4,5:1: un color único no
+ * pasa de unos 3,8:1 en el peor de los cuatro fondos. Los cuatro colores se congelan en
+ * `SessionConfigSnapshot` (docs/07 §1.1, docs/03 §2.3); ReaderColorsTest vigila los umbrales.
  */
 @Immutable
 data class ReaderColors(
