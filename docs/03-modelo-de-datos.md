@@ -204,6 +204,8 @@ data class SessionConfigSnapshot(
     val letterSpacingEm: Float,
     val textColorArgb: Int,
     val backgroundColorArgb: Int,
+    val anchorColorArgb: Int,               // marcador ORP: cada tema tiene el suyo (doc. 07 §1.1)
+    val guideColorArgb: Int,
     val horizontalMarginDp: Int,
     val centerGuideVisible: Boolean,
     val columnCount: Int,

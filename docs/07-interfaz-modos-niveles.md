@@ -14,17 +14,18 @@ Ni negro puro ni blanco puro. El contraste máximo produce *halación* (el texto
 
 Fuera del lector, el tema sigue al del sistema; dentro del lector, oscuro por defecto aunque el sistema esté en claro (doc. 10 §108c).
 
-```
-Oscuro (por defecto en el lector)   Claro                 Sepia
-fondo   #101014              fondo   #F4F2ED            fondo   #EDE4D3
-texto   #E8E6E1              texto   #1A1A1E            texto   #3A3226
-ancla   #E06C4A              ancla   #C0432A            ancla   #A8452C
-guía    #2A2A32              guía    #DDD9D0            guía    #D6C9B0
-```
+| | Oscuro (por defecto en el lector) | Claro | Sepia | Alto contraste |
+|---|---|---|---|---|
+| fondo | `#101014` | `#F4F2ED` | `#EDE4D3` | `#000000` |
+| texto | `#E8E6E1` | `#1A1A1E` | `#3A3226` | `#FFFFFF` |
+| ancla | `#E06C4A` | `#C0432A` | `#A8452C` | `#E06C4A` |
+| guía | `#2A2A32` | `#DDD9D0` | `#D6C9B0` | `#3A3A3A` |
+| contraste texto/fondo | 15,2:1 | 15,5:1 | 10,0:1 | 21:1 |
+| contraste ancla/fondo | 5,8:1 | 4,6:1 | 4,7:1 | 6,4:1 |
 
-Contraste texto/fondo ≈ 13:1, muy por encima del 7:1 de WCAG AAA, sin llegar al extremo. El color de ancla se usa **solo** para el marcador ORP y se mantiene idéntico en los tres temas para que la comparación entre sesiones con temas distintos siga siendo válida.
+Contraste texto/fondo entre 10:1 y 15,5:1: por encima del 7:1 de WCAG AAA, sin llegar al extremo. Solo el cuarto tema, el de alto contraste, llega a 21:1 (doc. 10 §112d); está para quien lo necesite y por eso mismo no es el predeterminado.
 
-Modo alto contraste disponible como cuarto tema para quien lo necesite.
+El color de ancla se usa **solo** para el marcador ORP. Cada tema tiene el suyo, ajustado a su fondo para que se vea bien: los cuatro superan el 4,5:1 de WCAG AA, y ningún color único para los cuatro fondos pasa de unos 3,8:1 en el peor de ellos. La comparación entre sesiones no depende de que el ancla sea idéntica en todos los temas: dentro de un tema no cambia nunca, y cada sesión congela sus colores —fondo, texto, ancla y guía— en `SessionConfigSnapshot` (doc. 03 §2.3), así que el tema queda registrado como una covariable más. *Decidido el 18-09-2026; resolvía una contradicción de la versión anterior, que daba tres anclas distintas y a la vez las declaraba idénticas. Un test de `:core:designsystem` comprueba los umbrales de contraste.*
 
 ### 1.2 Tipografía
 
