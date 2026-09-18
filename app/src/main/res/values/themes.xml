@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Tema de la ventana, solo para lo que se ve antes de que Compose dibuje. Sigue al del
+      sistema (docs/10 §108c): claro aquí, oscuro en values-night. El color de verdad lo
+      pone LectioTheme.
+    -->
+    <style name="Theme.Lectio" parent="@android:style/Theme.Material.Light.NoActionBar" />
+</resources>
