@@ -64,8 +64,9 @@ localizado por `ANDROID_HOME` o por el `local.properties` que crea Android Studi
 ./gradlew verifyRoborazziDebug           # desde el primer :feature:* (fase 1)
 ```
 
-El CI (`.github/workflows/ci.yml`) ejecuta `assembleDebug testDebugUnitTest koverVerify detekt
-ktlintCheck`. `checkPresentationTiming` (regla 4) cuelga de `check` en cada `:engine:*`.
+El CI (`.github/workflows/ci.yml`) ejecuta `assembleDebug testDebugUnitTest koverVerify
+checkPresentationTiming detekt ktlintCheck`. `checkPresentationTiming` es la guarda de la regla 4
+en cada `:engine:*`; va explícita porque el CI no ejecuta `check`.
 
 ## Convenciones
 
