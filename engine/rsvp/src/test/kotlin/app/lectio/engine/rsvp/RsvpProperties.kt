@@ -123,7 +123,7 @@ class RsvpProperties : StringSpec({
         }
     }
 
-    "cada final de frase deja una pausa en modo natural y ninguna en constante" {
+    "cada final de frase deja una pausa en modo natural; en constante, solo los de párrafo" {
         checkAll(SpanishText.config, SpanishText.text()) { text ->
             val tokens = tokenizer.tokenize(text)
             val ends = tokens.count { it.isSentenceEnd }
@@ -131,9 +131,9 @@ class RsvpProperties : StringSpec({
             val naturalItems = RsvpItems.layout(tokens, natural, p)
             naturalItems.kinds.count { it == ItemKind.SENTENCE_PAUSE } shouldBe ends - paragraphs
             naturalItems.kinds.count { it == ItemKind.PARAGRAPH_PAUSE } shouldBe paragraphs
-            RsvpItems.layout(tokens, TimingMode.Constant, p).kinds
-                .filter { it == ItemKind.SENTENCE_PAUSE || it == ItemKind.PARAGRAPH_PAUSE }
-                .shouldBeEmpty()
+            val constantItems = RsvpItems.layout(tokens, TimingMode.Constant, p)
+            constantItems.kinds.count { it == ItemKind.SENTENCE_PAUSE } shouldBe 0
+            constantItems.kinds.count { it == ItemKind.PARAGRAPH_PAUSE } shouldBe paragraphs
         }
     }
 

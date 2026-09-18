@@ -26,7 +26,7 @@ enum class ItemKind {
  * solo las duraciones de [RsvpPlan] cambian con ella.
  *
  * Un ítem es una palabra, un trozo de palabra, un signo suelto o una pausa. En modo natural hay
- * más ítems que palabras; en constante, solo si alguna palabra se parte.
+ * una pausa por frase y por párrafo; en constante, solo por párrafo.
  */
 class RsvpItems private constructor(b: Builder) {
     /** El modo con que se dispuso: las pausas solo existen en el natural, así que se mide con el mismo. */
@@ -91,8 +91,7 @@ class RsvpItems private constructor(b: Builder) {
         /**
          * Dispone los ítems de [tokens]. [splits] devuelve, para el índice de un token que no cabe
          * en pantalla, los puntos de corte dentro de su núcleo (de `SpanishSyllables.hyphenationPoints`,
-         * elegidos al medir); `null` si cabe entero. Las pausas solo existen en modo natural y
-         * solo si su duración es mayor que 0.
+         * elegidos al medir); `null` si cabe entero. Qué finales llevan pausa lo dice [hasPause].
          */
         fun layout(
             tokens: List<Token>,
@@ -113,7 +112,7 @@ class RsvpItems private constructor(b: Builder) {
                     token.isWord -> b.add(t, ItemKind.WORD, token.start, token.end)
                     else -> b.add(t, ItemKind.SYMBOL, token.start, token.end)
                 }
-                if (pauseMillis(token, mode, p) > 0.0) {
+                if (hasPause(token, mode, p)) {
                     val kind = if (token.isParagraphEnd) ItemKind.PARAGRAPH_PAUSE else ItemKind.SENTENCE_PAUSE
                     b.add(t, kind, token.end, token.end)
                 }

@@ -58,7 +58,7 @@ class RsvpPlan private constructor(
                     ItemKind.WORD, ItemKind.SYMBOL -> wordMillis(token, wpm, mode, p)
                     ItemKind.WORD_PART ->
                         wordMillis(token, wpm, mode, p) * (items.charEnd[i] - items.charStart[i]) / token.length
-                    ItemKind.SENTENCE_PAUSE, ItemKind.PARAGRAPH_PAUSE -> pauseMillis(token, mode, p)
+                    ItemKind.SENTENCE_PAUSE, ItemKind.PARAGRAPH_PAUSE -> pauseMillis(token, wpm, mode, p)
                 }
             }
             val words = items.wordCount(from)

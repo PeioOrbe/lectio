@@ -84,6 +84,11 @@ class OrpTest : StringSpec({
             resolver.anchorIndex("comprensión", Token.Kind.WORD, s) shouldBe expected.anchorIndex("comprensión")
         }
         OrpResolver(OrpConfig(enabled = true), sentenceCount = 1).arm(0) shouldBe -1
+        (0 until 6).map(resolver::strategyIdFor) shouldBe arms.map {
+            if (it == 1) OrpStrategyId.GEOMETRIC else OrpStrategyId.PROPORTIONAL
+        }
+        OrpResolver(OrpConfig(enabled = true), sentenceCount = 1).strategyIdFor(0) shouldBe OrpStrategyId.PROPORTIONAL
+        OrpResolver(OrpConfig(enabled = false), sentenceCount = 1).strategyIdFor(0) shouldBe null
     }
 
     "el índice en el texto mostrado suma los signos de apertura" {

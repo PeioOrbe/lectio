@@ -68,19 +68,36 @@ fun wordMillis(
 private fun hasInnerStop(punct: String): Boolean = '?' in punct || '!' in punct || '…' in punct || "..." in punct
 
 /**
- * La pausa que sigue a [token]: [NaturalParams.paragraphExtraMs] tras un final de párrafo,
- * [NaturalParams.periodExtraMs] tras un final de frase, 0 en el resto y siempre 0 en modo
- * constante, que es la condición de control y no hace pausas.
+ * Si tras [token] va un ítem de pausa. En modo natural, tras cada final de frase y de párrafo con
+ * duración mayor que 0 (docs/10 §37c y §36b). En modo constante, solo tras el párrafo: la señal de
+ * párrafo (la raya) existe en los dos modos para que se distingan por la modulación y no por ella;
+ * la pausa de frase no, porque el constante es la condición de control sin modulación.
  */
-fun pauseMillis(
+fun hasPause(
     token: Token,
     mode: TimingMode,
     p: NaturalParams,
+): Boolean = when {
+    token.isParagraphEnd -> mode is TimingMode.Constant || p.paragraphExtraMs > 0
+    token.isSentenceEnd -> mode is TimingMode.Natural && p.periodExtraMs > 0
+    else -> false
+}
+
+/**
+ * La pausa que sigue a [token]: en natural, [NaturalParams.paragraphExtraMs] tras un párrafo y
+ * [NaturalParams.periodExtraMs] tras una frase; en constante, una duración base tras el párrafo y
+ * nada tras la frase. 0 donde no hay pausa ([hasPause]).
+ */
+fun pauseMillis(
+    token: Token,
+    wpm: Int,
+    mode: TimingMode,
+    p: NaturalParams,
 ): Double = when {
-    mode is TimingMode.Constant -> 0.0
+    !hasPause(token, mode, p) -> 0.0
+    mode is TimingMode.Constant -> baseMillis(wpm)
     token.isParagraphEnd -> p.paragraphExtraMs.toDouble()
-    token.isSentenceEnd -> p.periodExtraMs.toDouble()
-    else -> 0.0
+    else -> p.periodExtraMs.toDouble()
 }
 
 /**

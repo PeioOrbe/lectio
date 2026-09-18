@@ -53,6 +53,17 @@ class OrpResolver(
         return strategy?.anchorIndex(word) ?: CENTERED
     }
 
+    /**
+     * El id de la estrategia con que se lee la frase [sentence] (para `presentation_sample`):
+     * con A/B, la del brazo que le tocó; null con el ORP apagado.
+     */
+    fun strategyIdFor(sentence: Int): String? = when {
+        !config.enabled -> null
+        !isAb -> config.strategyId
+        usesB[sentence] -> config.abStrategyB
+        else -> config.abStrategyA
+    }
+
     /** Con la estrategia A/B, el brazo de la frase [sentence]: 0 para A, 1 para B. Sin A/B, -1. */
     fun arm(sentence: Int): Int = when {
         armA == null -> -1

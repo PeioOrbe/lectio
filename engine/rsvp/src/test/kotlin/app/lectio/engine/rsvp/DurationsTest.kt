@@ -66,9 +66,9 @@ class DurationsTest : StringSpec({
 
     "el final de frase no alarga la palabra: su pausa es otro ítem (G2)" {
         wordMillis(token("Fin de la casa.", 3), 500, natural, p) shouldBe (120 * 0.93 plusOrMinus 1e-9)
-        pauseMillis(token("Fin de la casa. Otra", 3), natural, p) shouldBe 100.0
-        pauseMillis(token("Fin de la casa.\nOtra", 3), natural, p) shouldBe 200.0
-        pauseMillis(token("Fin de la casa, otra", 3), natural, p) shouldBe 0.0
+        pauseMillis(token("Fin de la casa. Otra", 3), 500, natural, p) shouldBe 100.0
+        pauseMillis(token("Fin de la casa.\nOtra", 3), 500, natural, p) shouldBe 200.0
+        pauseMillis(token("Fin de la casa, otra", 3), 500, natural, p) shouldBe 0.0
     }
 
     "los factores se acotan: longitud a [0,7; 1,9] y sílabas a [0,8; 1,5]" {
@@ -93,12 +93,22 @@ class DurationsTest : StringSpec({
         wordMillis(token("voy a casa", 1), 900, TimingMode.Constant, p) shouldBe (60_000.0 / 900)
     }
 
-    "modo constante: la duración base para todo, sin pausas" {
+    "modo constante: la duración base para toda palabra" {
         listOf("una casa grande", "extraordinariamente, dijo", "en 1984 hubo", "Fin.").forAll { text ->
             val t = token(text, if (text.startsWith("una") || text.startsWith("en")) 1 else 0)
             wordMillis(t, 500, TimingMode.Constant, p) shouldBe 120.0
-            pauseMillis(t, TimingMode.Constant, p) shouldBe 0.0
         }
+    }
+
+    "modo constante: sin pausa de frase; la de párrafo dura una base y lleva su raya" {
+        val constant = TimingMode.Constant
+        hasPause(token("Fin de la casa. Otra", 3), constant, p) shouldBe false
+        pauseMillis(token("Fin de la casa. Otra", 3), 500, constant, p) shouldBe 0.0
+        hasPause(token("Fin de la casa.\nOtra", 3), constant, p) shouldBe true
+        pauseMillis(token("Fin de la casa.\nOtra", 3), 500, constant, p) shouldBe 120.0
+        pauseMillis(token("Fin de la casa.\nOtra", 3), 300, constant, p) shouldBe 200.0
+        // en natural, sin duración no hay pausa
+        hasPause(token("Fin. Otra", 0), natural, p.copy(periodExtraMs = 0)) shouldBe false
     }
 
     "renormalizar busca el factor exacto con las duraciones ya acotadas" {

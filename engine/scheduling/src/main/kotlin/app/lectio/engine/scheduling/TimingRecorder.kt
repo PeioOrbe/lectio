@@ -11,8 +11,12 @@ import kotlin.math.abs
  * supera a la cuarta.
  *
  * Los instantes son de bloque: sin pausas, que el reloj no cuenta ([PresentationClock]). El
- * primer ítem de cada tramo define el origen del tramo y su error es 0 por construcción: no entra
- * en las estadísticas, porque con muchos retrocesos diluiría el jitter.
+ * primer ítem de cada tramo del planificador define el origen del tramo y su error es 0 por
+ * construcción: no entra en las estadísticas, porque con muchos retrocesos diluiría el jitter.
+ *
+ * Un bloque se divide en **segmentos**, uno por velocidad (G1 revisado): cambiar el WPM llama a
+ * [beginSegment]. Cada aparición recuerda su segmento, [report] puede calcularse por segmento y
+ * las muestras llevan sus instantes relativos al comienzo del suyo.
  *
  * [onShown] se llama desde el bucle de fotograma y no asigna memoria: [reserve] amplía la
  * capacidad al abrir cada tramo, fuera del fotograma.
@@ -20,6 +24,7 @@ import kotlin.math.abs
  * @param totalItems ítems del texto entero, no del tramo: los ítems se registran por su índice
  *   en el texto.
  */
+@Suppress("TooManyFunctions") // un registro con una lectura por dato de cada aparición; partirlo no lo aclararía
 class TimingRecorder(
     private val totalItems: Int,
     val frameNanos: Long,
@@ -34,6 +39,7 @@ class TimingRecorder(
     private var ends = LongArray(capacity)
     private var truncated = BooleanArray(capacity)
     private var tramoFirst = BooleanArray(capacity)
+    private var segmentOf = IntArray(capacity)
     private var size = 0
 
     private val shown = BooleanArray(totalItems)
@@ -41,17 +47,29 @@ class TimingRecorder(
     private var tramoStart = 0L
     private var pendingTramoFirst = false
 
+    /** Instante de bloque en que empezó cada segmento; el primero, en 0. Crece solo al cambiar el WPM. */
+    private val segmentStarts = ArrayList<Long>().apply { add(0L) }
+
     /** Número de apariciones registradas. */
     val eventCount: Int get() = size
+
+    val segmentCount: Int get() = segmentStarts.size
+
+    fun segmentStartNanos(segment: Int): Long = segmentStarts[segment]
 
     /** Asegura sitio para [extra] apariciones más. Se llama al abrir un tramo, nunca en un fotograma. */
     fun reserve(extra: Int) {
         if (size + extra > capacity) grow(size + extra + INITIAL_SLACK)
     }
 
+    /** Empieza un segmento (otra velocidad) en el instante de bloque [elapsedNanos]. */
+    fun beginSegment(elapsedNanos: Long) {
+        segmentStarts += elapsedNanos
+    }
+
     /**
-     * Empieza un tramo en el instante de bloque [tramoStartNanos]. Si había un ítem en pantalla,
-     * su duración real queda cortada por el salto y no se compara con la nominal.
+     * Empieza un tramo del planificador en el instante de bloque [tramoStartNanos]. Si había un
+     * ítem en pantalla, su duración real queda cortada por el salto y no se compara con la nominal.
      */
     fun beginTramo(
         scheduler: PresentationScheduler,
@@ -85,6 +103,7 @@ class TimingRecorder(
         ends[size] = -1
         truncated[size] = false
         tramoFirst[size] = pendingTramoFirst
+        segmentOf[size] = segmentStarts.size - 1
         pendingTramoFirst = false
         size++
         shown[item] = true
@@ -105,8 +124,18 @@ class TimingRecorder(
     fun actualDurationNanos(event: Int): Long =
         if (truncated[event] || ends[event] < 0) -1 else ends[event] - actual[event]
 
-    fun report(): TimingReport {
-        val measured = (0 until size).filter { !tramoFirst[it] }
+    /** Suma de las duraciones nominales de todo lo que apareció, repeticiones incluidas. */
+    fun nominalNanosShown(): Long {
+        var total = 0L
+        for (i in 0 until size) total += nominalDuration[i]
+        return total
+    }
+
+    /** Estadísticas del bloque entero, o del segmento [segment] si se pasa. */
+    fun report(segment: Int = ALL_SEGMENTS): TimingReport {
+        val measured = (0 until size).filter {
+            !tramoFirst[it] && (segment == ALL_SEGMENTS || segmentOf[it] == segment)
+        }
         if (measured.isEmpty()) return TimingReport(0, 0, 0, 0, 0, frameNanos)
         val n = measured.size
         val errors = LongArray(n) { onsetErrorNanos(measured[it]) }
@@ -126,18 +155,22 @@ class TimingRecorder(
     /**
      * Las apariciones que se guardan en `presentation_sample` (docs/03 §2.4): una de cada
      * [sampleRate] ítems, más todas las que se desviaron del instante nominal más de un fotograma.
+     * Los instantes van relativos al comienzo del segmento de cada una.
      */
     fun samples(sampleRate: Int): List<TimingSample> {
         require(sampleRate >= 1) { "tasa de muestreo no positiva: $sampleRate" }
         return (0 until size)
             .filter { items[it] % sampleRate == 0 || abs(onsetErrorNanos(it)) > frameNanos }
             .map {
+                val segment = segmentOf[it]
+                val origin = segmentStarts[segment]
                 TimingSample(
                     item = items[it],
+                    segmentIndex = segment,
                     nominalDurationNanos = nominalDuration[it],
                     actualDurationNanos = actualDurationNanos(it),
-                    nominalOnsetNanos = nominal[it],
-                    onsetOffsetNanos = actual[it],
+                    nominalOnsetNanos = nominal[it] - origin,
+                    onsetOffsetNanos = actual[it] - origin,
                 )
             }
     }
@@ -151,19 +184,22 @@ class TimingRecorder(
         ends = ends.copyOf(capacity)
         truncated = truncated.copyOf(capacity)
         tramoFirst = tramoFirst.copyOf(capacity)
+        segmentOf = segmentOf.copyOf(capacity)
     }
 
-    private companion object {
-        const val INITIAL_SLACK = 64
-        const val P95_PERCENT = 95
-        const val PERCENT = 100
+    companion object {
+        const val ALL_SEGMENTS = -1
+        private const val INITIAL_SLACK = 64
+        private const val P95_PERCENT = 95
+        private const val PERCENT = 100
     }
 }
 
 /**
- * Resumen del timing de un bloque (docs/03 §2.4: `timingErrorMeanNanos`, `timingJitterP95Nanos`).
- * El error medio que se guarda es el absoluto; el firmado dice si hay un sesgo constante.
- * [eventCount] cuenta las apariciones medidas: todas menos la primera de cada tramo.
+ * Resumen del timing de un bloque o de un segmento (docs/03 §2.4: `timingErrorMeanNanos`,
+ * `timingJitterP95Nanos`). El error medio que se guarda es el absoluto; el firmado dice si hay
+ * un sesgo constante. [eventCount] cuenta las apariciones medidas: todas menos la primera de cada
+ * tramo.
  */
 data class TimingReport(
     val eventCount: Int,
@@ -186,11 +222,13 @@ data class TimingReport(
 /** Una fila de `presentation_sample` en lo que toca al tiempo; la interfaz añade el resto. */
 data class TimingSample(
     val item: Int,
+    /** Segmento (velocidad) al que pertenece; los instantes son relativos a su comienzo. */
+    val segmentIndex: Int,
     val nominalDurationNanos: Long,
     /** -1 si no se conoce (la aparición la cortó un salto). */
     val actualDurationNanos: Long,
-    /** Instante nominal sin cuantizar, desde el inicio del bloque. */
+    /** Instante nominal sin cuantizar, desde el inicio del segmento. */
     val nominalOnsetNanos: Long,
-    /** Instante real, desde el inicio del bloque y sin pausas. */
+    /** Instante real, desde el inicio del segmento y sin pausas. */
     val onsetOffsetNanos: Long,
 )

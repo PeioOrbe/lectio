@@ -49,6 +49,8 @@ class DifficultyTest : StringSpec({
         // 0,30·0,4 + 0,20·0,5 + 0,25·0,5 + 0,10·0,5 + 0,15·0,5
         difficultyScore(m) shouldBe (0.47 plusOrMinus 1e-9)
         difficultyScore(m.copy(inflesz = null)) shouldBe (0.47 + 0.30 * 0.1 plusOrMinus 1e-9)
+        // sin léxico: los otros cuatro términos (0,345) sobre 0,75
+        difficultyScore(m.copy(rareWordRatio = null)) shouldBe (0.345 / 0.75 plusOrMinus 1e-9)
     }
 
     "los indicadores de un texto" {
@@ -63,7 +65,7 @@ class DifficultyTest : StringSpec({
         // mediante, aunque, dado que
         m.subordinationDensity shouldBe (300.0 / 13 plusOrMinus 1e-9)
         m.meanSentenceLength shouldBe (13.0 / 3 plusOrMinus 1e-9)
-        m.rareWordRatio shouldBe 0.0
+        m.rareWordRatio shouldBe null // sin léxico no se sabe
         m.inflesz!! shouldBe (206.835 - 62.3 * 29 / 13 - 13.0 / 3 plusOrMinus 1e-9)
     }
 
@@ -96,10 +98,11 @@ class DifficultyTest : StringSpec({
         val tokenizer = Tokenizer(SpanishProfile(lexicon))
         checkAll(SpanishText.config, SpanishText.sample()) { sample ->
             val tokens = tokenizer.tokenize(sample.text)
-            val m = TextMetrics.of(sample.text, tokens)
+            val m = TextMetrics.of(sample.text, tokens, lexicon)
             m.wordCount shouldBe sample.words
             m.sentenceCount shouldBe sample.sentences
             m.rareWordRatio shouldBe (tokens.count { it.kind == Token.Kind.WORD && it.isRare }.toDouble() / m.wordCount)
+            TextMetrics.of(sample.text, tokens).rareWordRatio shouldBe null
             difficultyScore(m).shouldBeBetween(0.0, 1.0, 0.0)
         }
     }

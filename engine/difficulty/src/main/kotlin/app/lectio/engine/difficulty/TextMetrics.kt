@@ -1,5 +1,7 @@
 package app.lectio.engine.difficulty
 
+import app.lectio.engine.tokenizer.Lexicon
+import app.lectio.engine.tokenizer.NoLexicon
 import app.lectio.engine.tokenizer.Token
 
 /**
@@ -24,8 +26,8 @@ data class TextMetrics(
     val meanWordLength: Double,
     /** Palabras por frase. */
     val meanSentenceLength: Double,
-    /** Proporción de palabras fuera de las N más frecuentes del léxico en uso; 0 sin léxico. */
-    val rareWordRatio: Double,
+    /** Proporción de palabras fuera de las N más frecuentes del léxico en uso; null sin léxico (P7). */
+    val rareWordRatio: Double?,
     /** Proporción de palabras con sufijo de abstracción: -ción, -sión, -idad, -ismo, -encia, -miento. */
     val abstractSuffixRatio: Double,
     /** Conectores de subordinación por cada 100 palabras (docs/04 §5.2). */
@@ -59,6 +61,7 @@ data class TextMetrics(
         fun of(
             text: String,
             tokens: List<Token>,
+            lexicon: Lexicon = NoLexicon,
         ): TextMetrics {
             val words = tokens.filter { it.isWord }
             val lower = words.map { text.substring(it.start, it.end).lowercase() }
@@ -76,7 +79,7 @@ data class TextMetrics(
                 paragraphCount = tokens.count { it.isParagraphEnd },
                 meanWordLength = ratio(charCount),
                 meanSentenceLength = if (sentences == 0) 0.0 else wordCount.toDouble() / sentences,
-                rareWordRatio = ratio(words.count { it.isRare }),
+                rareWordRatio = if (lexicon.id == NoLexicon.id) null else ratio(words.count { it.isRare }),
                 abstractSuffixRatio = ratio(lower.count(::hasAbstractSuffix)),
                 subordinationDensity = ratio(countSequences(lower, SUBORDINATORS)) * PER_HUNDRED,
                 inflesz = inflesz(syllables, readable, sentences),
