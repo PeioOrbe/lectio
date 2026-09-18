@@ -21,6 +21,9 @@ kotlin {
 tasks.withType<Test>().configureEach {
     // Kotest corre sobre la plataforma de JUnit (docs/10 §155d).
     useJUnitPlatform()
+    // Nada de aleatoriedad sin semilla (CLAUDE.md): todos los checkAll/forAll parten de la misma,
+    // así un fallo de un test de propiedad se reproduce igual en local y en el CI.
+    systemProperty("kotest.proptest.default.seed", "20260918")
 }
 
 // `./gradlew testDebugUnitTest` es el comando de "todos los tests unitarios" (CLAUDE.md), pero

@@ -34,4 +34,6 @@ dependencies {
     testImplementation(lib("kotest-assertions-core"))
     testImplementation(lib("kotest-property"))
     testImplementation(lib("junit4"))
+    // las pruebas de JUnit 4 (Room, Robolectric, Roborazzi) corren en la misma plataforma que kotest
+    testRuntimeOnly(lib("junit-vintage-engine"))
 }
