@@ -51,12 +51,10 @@ datetime = "0.8.0"
 protobuf = "4.36.1"
 
 # ── Tests ────────────────────────────────────────────────────────────────────────────
+# Kotest trae su propia plataforma de JUnit (1.13.4 en la 6.2.5). No se declara JUnit 5 ni 6
+# aparte: una versión suelta en este catálogo no la usaría nadie, y si alguien la usara,
+# mezclar líneas rompería el descubrimiento de tests.
 kotest = "6.2.5"
-# JUnit 5, no 6: es la línea sobre la que está construido Kotest 6.2.5 (junit-platform
-# 1.13.4, jupiter 5.13.4). Mezclar la 6.x con el runner de Kotest rompe el descubrimiento
-# de tests. Se sube cuando Kotest suba.
-junitJupiter = "5.13.4"
-junitPlatform = "1.13.4"
 # Robolectric y Roborazzi siguen siendo JUnit 4: las pruebas de captura y las de Room
 # necesitan un runner, no un motor de plataforma.
 junit4 = "4.13.2"
@@ -108,8 +106,6 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
-junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junitJupiter" }
-junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
