@@ -7,3 +7,8 @@ plugins {
 android {
     namespace = "app.lectio.core.designsystem"
 }
+
+dependencies {
+    // la paleta del lector: la congela cada sesión, así que vive en Kotlin puro
+    api(project(":core:model"))
+}
