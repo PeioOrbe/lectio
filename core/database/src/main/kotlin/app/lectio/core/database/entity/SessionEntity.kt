@@ -1,0 +1,79 @@
+package app.lectio.core.database.entity
+
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
+import java.time.Instant
+
+/**
+ * Una sesión (docs/03 §2.3). El principio rector del esquema: poder responder, dos años después,
+ * a "¿cómo estaba configurada exactamente aquella sesión?". Por eso lleva su configuración
+ * congelada en [config] y no una referencia a los ajustes actuales.
+ *
+ * Añadido de la fase 1 (hueco G5): [powerSaveActive].
+ */
+@Entity(tableName = "session", indices = [Index("startedAt"), Index("mode"), Index("textId")])
+data class SessionEntity(
+    @PrimaryKey val id: String,
+    /** "local" hasta que exista el perfil, en la fase 5 (hueco G7). */
+    val profileId: String,
+    val startedAt: Instant,
+    val endedAt: Instant?,
+    val mode: ReadingMode,
+    /** null en drills puros. */
+    val textId: String?,
+    val segmentId: String?,
+    val levelId: Int?,
+    val plannedBy: SessionOrigin,
+    val experimentRunId: String?,
+    val experimentArm: String?,
+
+    // --- resultados agregados (desnormalizados a propósito: el dashboard los lee mil veces) ---
+    /** Palabras distintas que llegaron a verse: releer cuesta tiempo, no suma palabras (hueco G1). */
+    val wordsPresented: Int,
+    val charsPresented: Int,
+    /** Métrica estable entre lenguas (docs/04 §7.3). */
+    val syllablesPresented: Int,
+    /** Sin contar pausas. */
+    val activeMillis: Long,
+    /** El que se pidió: palabras entre tiempo nominal, sobre todos los bloques (hueco G1). */
+    val nominalWpm: Int,
+    /** Palabras / tiempo activo real. */
+    val achievedWpm: Double,
+    /** 0..1 bruta; null = sin medir (CLAUDE.md, regla 2). */
+    val comprehension: Double?,
+    /** Corregida por azar (docs/04 §7). */
+    val comprehensionCorrected: Double?,
+    val effectiveWpm: Double?,
+    /** Qué fórmula se usó: permite recalcular el histórico. "NONE" sin comprensión medida. */
+    val scoreFormulaId: String,
+    val retentionImmediate: Double?,
+    /** Veces que se usó ←: proxy de regresión. */
+    val backtrackCount: Int,
+    val pauseCount: Int,
+    val speedAdjustCount: Int,
+    val completed: Boolean,
+    /** false si el jitter de algún bloque superó el umbral. */
+    val timingValid: Boolean,
+    /** Texto importado de calidad dudosa (docs/05 §7). */
+    val extractionQualityLow: Boolean,
+    /** El ahorro de batería estaba activo al empezar: limita el refresco (docs/10 §106d, hueco G5). */
+    val powerSaveActive: Boolean,
+    /**
+     * Derivado: timing inválido, extracción mala, respuestas sospechosas, abandono o ahorro de
+     * batería activo.
+     */
+    val excludedFromAnalysis: Boolean,
+    val timingJitterP95Nanos: Long,
+    val displayRefreshHz: Float,
+    /** Los experimentos entre dispositivos no son comparables. */
+    val deviceModel: String,
+    val appVersionCode: Int,
+
+    // --- configuración congelada ---
+    @Embedded(prefix = "cfg_") val config: SessionConfigSnapshot,
+)
