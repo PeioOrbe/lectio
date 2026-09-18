@@ -1,0 +1,26 @@
+package app.lectio.feature.settings
+
+import app.lectio.core.model.UserPreferences
+
+data class SettingsUiState(
+    val loading: Boolean = true,
+    val preferences: UserPreferences = UserPreferences(),
+)
+
+/** Las secciones de docs/07 §9 que existen en la fase 1. */
+enum class SettingsSection {
+    SPEED,
+    TIMING,
+    ORP,
+    APPEARANCE,
+}
+
+sealed interface SettingsIntent {
+    /** Un cambio cualquiera, como transformación de los ajustes vigentes. */
+    data class Change(val transform: (UserPreferences) -> UserPreferences) : SettingsIntent
+
+    /** «Restaurar valores por defecto» de una sección (docs/07 §9). */
+    data class Reset(val section: SettingsSection) : SettingsIntent
+
+    data object Back : SettingsIntent
+}

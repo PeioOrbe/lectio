@@ -1,0 +1,36 @@
+package app.lectio.feature.settings
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.designsystem.theme.LectioTheme
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Captura de los ajustes con los valores por defecto (docs/10 §156b, docs/07 §9). Roborazzi la
+ * compara con `src/test/screenshots/settings.png`; si un valor por defecto cambia, cambia la
+ * captura, y eso es lo que se quiere ver en la revisión.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SettingsScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun ajustesConLosValoresPorDefecto() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                SettingsScreen(SettingsUiState(loading = false), onIntent = {})
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/settings.png")
+    }
+}
