@@ -473,7 +473,7 @@ class ReaderViewModel @Inject constructor(
         val items = s.compiled.items
         val report = r.recorder.report()
         val words = (0 until items.size).count { r.recorder.wasShown(it) && items.startsWord(it) }
-        CalibrationReport.log(device, r.wpm, r.frameNanos, items, r.recorder)
+        CalibrationReport.log(device, r)
         _uiState.value = ReaderUiState.Finished(
             BlockSummary(
                 wordsPresented = words,

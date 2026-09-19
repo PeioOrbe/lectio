@@ -29,6 +29,10 @@ import app.lectio.feature.reader.block.CompiledBlock
  * y la atenuación; quien lo implemente no debe escribir estado en cada llamada. Con [marker], el
  * bloque de calibración (docs/08 §7) pinta en el mismo lienzo, y por tanto en el mismo fotograma
  * que la palabra, una marca de alto contraste que alterna en cada ítem.
+ *
+ * Con [showContent] a falso (cuenta atrás y punto de fijación) solo quedan el carril de progreso
+ * y las guías: la palabra no se ve antes de su turno (docs/10 §38) y la marca tampoco, así que
+ * en la grabación el primer cambio de la marca es la aparición del primer ítem.
  */
 @Composable
 fun RsvpSurface(
@@ -42,6 +46,7 @@ fun RsvpSurface(
     onBlockEnded: () -> Unit,
     onFrame: (frameTimeNanos: Long) -> Unit,
     modifier: Modifier = Modifier,
+    showContent: Boolean = true,
     marker: Boolean = false,
 ) {
     val index = remember(runner) { mutableIntStateOf(runner.currentItem) }
@@ -65,13 +70,15 @@ fun RsvpSurface(
     Canvas(modifier.fillMaxSize()) {
         val i = index.intValue.coerceIn(0, compiled.size - 1)
         drawProgressRail(compiled, i, colors, geometry)
-        if (compiled.isPause(i)) {
-            drawPause(compiled.isParagraphPause(i), colors, geometry)
-        } else {
-            drawWord(compiled, i, colors, orpEnabled, geometry)
-        }
         if (orpEnabled && guidesVisible) drawGuides(colors, geometry)
-        if (marker) drawMarker(i, geometry)
+        if (showContent) {
+            if (compiled.isPause(i)) {
+                drawPause(compiled.isParagraphPause(i), colors, geometry)
+            } else {
+                drawWord(compiled, i, colors, orpEnabled, geometry)
+            }
+            if (marker) drawMarker(i, geometry)
+        }
     }
 }
 

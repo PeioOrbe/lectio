@@ -19,11 +19,14 @@ Sigue `docs/timing-verification.md`, que es `docs/08` §7 con los mandos de la a
    se desactive. Recuerda que hace falta un segundo móvil grabando a 240 fps.
 2. Instala el APK de debug si hace falta (`./gradlew :app:installDebug`), limpia el registro
    (`adb logcat -c`) y lanza el bloque de calibración, 200 palabras a 400 WPM:
-   `adb shell am start -a android.intent.action.VIEW -d lectio://calibration -n app.lectio.trainer/.MainActivity`
+   `adb shell am start -a android.intent.action.VIEW -d lectio://calibration --activity-clear-task -n app.lectio.trainer/.MainActivity`
+   (sin `--activity-clear-task`, Navigation rearranca la actividad y el bloque empieza con un tirón;
+   la primera vez, descarta el aviso de pantalla completa del sistema con un bloque de prueba)
 3. Cuando termine (unos 35 s con la cuenta atrás), recoge el informe de `TimingRecorder`:
-   `adb logcat -d -s LectioTiming`. La línea `summary` trae `meanAbsFrames`, `p95Frames` y
-   `valid`; las líneas `item=` traen los instantes nominal y real de cada ítem desde el inicio
-   del segmento.
+   `adb logcat -d -s LectioTiming > timing.log` y `python scripts/timing/timing_check.py logcat timing.log`.
+   La línea `summary` trae `meanAbsFrames`, `p95Frames` y `valid`; las líneas `item=` traen los
+   instantes nominal y real de cada ítem desde el inicio del segmento; el script los recalcula,
+   lista los ítems saltados y da el veredicto.
 4. Compara error medio y jitter p95 con el criterio (< 1 y < 1,5 fotogramas), medidos
    **sobre instantes absolutos** desde el inicio del bloque, no sobre duraciones sueltas
    (`docs/02` §2.3). Si hay grabación, calcula además las medidas externas como dice el

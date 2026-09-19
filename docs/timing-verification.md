@@ -40,13 +40,24 @@ composición, modo de pantalla, ahorro de batería).
 - Por `adb`, que es lo que hace `/timing`:
 
 ```bash
-adb shell am start -a android.intent.action.VIEW -d lectio://calibration -n app.lectio.trainer/.MainActivity
+adb shell am start -a android.intent.action.VIEW -d lectio://calibration --activity-clear-task -n app.lectio.trainer/.MainActivity
 ```
 
-Qué pasa: cuenta atrás 3 · 2 · 1 y después **200 palabras a 400 WPM** en modo constante (150 ms
-por palabra, unos 30 s), sin ORP y con el tema oscuro. Arriba a la izquierda hay un cuadrado de
-48 dp que alterna **blanco** en los ítems pares y **negro** en los impares, dibujado en el mismo
-lienzo y en el mismo fotograma que la palabra: cada cambio de palabra es un cambio de la marca.
+`--activity-clear-task` no es opcional: sin él, Navigation recibe el enlace con `NEW_TASK` y sin
+`CLEAR_TASK`, cierra la actividad y la vuelve a abrir, y ese rearranque deja un tirón de varios
+cientos de milisegundos al principio del bloque (comprobado en el emulador el 19-09-2026).
+
+**La primera vez** que la app entra en pantalla completa, Android enseña encima un aviso («Viendo
+en pantalla completa… Entendido») que tapa la esquina de la marca y provoca otro tirón. Haz un
+bloque de prueba antes de grabar, pulsa «Entendido» y no vuelve a salir.
+
+Qué pasa: cuenta atrás 3 · 2 · 1 en el punto donde saldrá la palabra y después **200 palabras a
+400 WPM** en modo constante (150 ms por palabra, unos 30 s), sin ORP y con el tema oscuro. Arriba
+a la izquierda hay un cuadrado de 48 dp que alterna **blanco** en los ítems pares y **negro** en
+los impares, dibujado en el mismo lienzo y en el mismo fotograma que la palabra: cada cambio de
+palabra es un cambio de la marca. Durante la cuenta atrás no hay marca ni palabra, así que el
+primer cambio visible (fondo → blanco) es la aparición del ítem 0. Son 201 ítems: las 200
+palabras y la pausa de párrafo del final.
 Al terminar, el resumen enseña el error medio y el jitter p95 internos, en fotogramas.
 
 No toques la pantalla durante el bloque. Un toque pausa y reanuda con un punto de fijación de 1 s;
@@ -69,13 +80,18 @@ adb logcat -d -s LectioTiming
 Tres tipos de línea:
 
 ```
-calibration device=<modelo> refreshHz=<Hz> frameNanos=<ns por fotograma> wpm=400 items=<n>
+calibration device=<modelo> refreshHz=<Hz> frameNanos=<ns por fotograma> wpm=400 items=<n> interactions=<n>
 summary eventCount=<apariciones medidas> meanAbsErrorNanos=<ns> meanSignedErrorNanos=<ns> p95AbsErrorNanos=<ns> maxAbsErrorNanos=<ns> meanAbsFrames=<fot.> p95Frames=<fot.> valid=<true|false>
-item=<i> segment=<s> word=<palabra> nominalOnsetNanos=<ns> actualOnsetNanos=<ns> onsetOffsetNanos=<ns> nominalDurationNanos=<ns> actualDurationNanos=<ns>
+item=<i> segment=<s> word=<palabra> nominalOnsetNanos=<ns> actualOnsetNanos=<ns> onsetErrorNanos=<ns> nominalDurationNanos=<ns> actualDurationNanos=<ns>
 ```
 
+- `interactions` tiene que ser 0: una pausa hace que la grabación cuente un tiempo que el
+  registro no cuenta, y ya no se pueden comparar.
 - `nominalOnsetNanos` y `actualOnsetNanos` son **desde el inicio del segmento** (con la velocidad
-  sin tocar, hay un solo segmento, el 0). `onsetOffsetNanos` es su diferencia, con signo.
+  sin tocar, hay un solo segmento, el 0). `onsetErrorNanos` es su diferencia, con signo. En la
+  base de datos, el instante real se guarda en la columna `onsetOffsetNanos` (`docs/03` §2.4).
+- Un ítem que no aparece en el registro no llegó a verse: un tirón más largo que su duración lo
+  saltó. `actualDurationNanos = -1` es una aparición que cortó un salto.
 - `eventCount` no incluye el primer ítem de cada tramo: se muestra en el primer fotograma
   disponible y no tiene instante nominal que comparar.
 - `meanSignedErrorNanos` distinto de cero de forma sistemática es deriva, no jitter: el reloj de
@@ -84,9 +100,15 @@ item=<i> segment=<s> word=<palabra> nominalOnsetNanos=<ns> actualOnsetNanos=<ns>
 
 ## Comparar con la grabación
 
+`scripts/timing/timing_check.py` hace estas cuentas (instrucciones al principio del fichero). A
+mano:
+
 1. En el vídeo, anota el fotograma de cámara en que la marca cambia por k-ésima vez, `f_k`
    (k = 0 es el primer cambio: la primera palabra tras la cuenta atrás). A 240 fps,
-   `t_k = (f_k − f_0) / 240` segundos.
+   `t_k = (f_k − f_0) / 240` segundos. Muchos móviles guardan la cámara lenta reproducida a
+   30 fps: cuenta **fotogramas**, no el tiempo del reproductor, y usa la tasa de captura (240).
+   Si un ítem se saltó, su cambio no existe (dos ítems seguidos del mismo color no cambian la
+   marca): usa el registro para saber qué ítems se vieron.
 2. En el registro, toma `actualOnsetNanos` y `nominalOnsetNanos` del ítem k (`item=k`,
    `segment=0`), restándoles los del ítem 0 para alinear los dos relojes en el primer cambio.
 3. Error **del registro** en el ítem k: `t_k − actualOnset_k`. Si es pequeño y sin deriva, el reloj
@@ -108,7 +130,8 @@ resultado no pase.
 
 | Fecha | Dispositivo (`device=`) | Hz | Ahorro | Error medio interno (fot.) | p95 interno | Error medio vídeo | p95 vídeo | Veredicto |
 |---|---|---|---|---|---|---|---|---|
-| — | pendiente | — | — | — | — | — | — | Ningún dispositivo verificado (18-09-2026). Falta decidir con qué móvil se graba a 240 fps. |
+| 19-09-2026 | Google sdk_gphone64_x86_64 (emulador) | 60 | no | 0,30 | 0,49 | — | — | Solo prueba del procedimiento: el emulador no dibuja en una pantalla real y **no vale para experimentos**. 201 de 201 ítems vistos, sin interacciones. |
+| — | pendiente | — | — | — | — | — | — | Ningún móvil real verificado. Falta el móvil que graba a 240 fps. |
 
 ## Qué hacer con el veredicto
 

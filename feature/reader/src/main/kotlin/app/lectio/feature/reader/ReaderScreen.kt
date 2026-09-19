@@ -119,6 +119,7 @@ private fun ReadingSurface(
             geometry = geometry,
             onBlockEnded = { onIntent(ReaderIntent.BlockEnded) },
             onFrame = { frame -> feedback.onFrame(frame, state.runner.remainingNanos) },
+            showContent = state.phase != Phase.COUNTDOWN && state.phase != Phase.FIXATION,
             marker = state.calibration,
         )
         Readout(state, feedback, colors.onBackground, Modifier.align(Alignment.BottomCenter))
@@ -130,6 +131,7 @@ private fun ReadingSurface(
                     key = state.runner to state.phase,
                     style = readerTextStyle(state.snapshot),
                     color = colors.onBackground,
+                    geometry = geometry,
                     onFinished = { onIntent(ReaderIntent.CountdownFinished) },
                 )
                 Phase.FIXATION -> FixationHold(

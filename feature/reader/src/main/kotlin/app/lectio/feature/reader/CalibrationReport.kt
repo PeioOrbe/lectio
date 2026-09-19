@@ -2,8 +2,7 @@ package app.lectio.feature.reader
 
 import android.util.Log
 import app.lectio.domain.DeviceContext
-import app.lectio.engine.rsvp.RsvpItems
-import app.lectio.engine.scheduling.TimingRecorder
+import app.lectio.feature.reader.block.BlockRunner
 import java.util.Locale
 
 /**
@@ -15,18 +14,19 @@ import java.util.Locale
 internal object CalibrationReport {
     const val TAG = "LectioTiming"
 
+    /** Todo sale del [runner] del bloque: velocidad, fotograma, ítems, registro e interacciones. */
     fun log(
         device: DeviceContext?,
-        wpm: Int,
-        frameNanos: Long,
-        items: RsvpItems,
-        recorder: TimingRecorder,
+        runner: BlockRunner,
     ) {
+        val items = runner.compiled.items
+        val recorder = runner.recorder
         val r = recorder.report()
         Log.i(
             TAG,
             "calibration device=${device?.deviceModel ?: "?"} refreshHz=${device?.displayRefreshHz ?: 0f} " +
-                "frameNanos=$frameNanos wpm=$wpm items=${items.size}",
+                "frameNanos=${runner.frameNanos} wpm=${runner.wpm} items=${items.size} " +
+                "interactions=${runner.interactions.size}",
         )
         Log.i(
             TAG,
@@ -38,11 +38,11 @@ internal object CalibrationReport {
         recorder.samples(sampleRate = 1).forEach { s ->
             Log.i(
                 TAG,
+                // TimingSample.onsetOffsetNanos es el instante real desde el inicio del segmento, no una diferencia
                 "item=${s.item} segment=${s.segmentIndex} word=${items.wordIndex[s.item]} " +
-                    "nominalOnsetNanos=${s.nominalOnsetNanos} " +
-                    "actualOnsetNanos=${s.nominalOnsetNanos + s.onsetOffsetNanos} " +
-                    "onsetOffsetNanos=${s.onsetOffsetNanos} nominalDurationNanos=${s.nominalDurationNanos} " +
-                    "actualDurationNanos=${s.actualDurationNanos}",
+                    "nominalOnsetNanos=${s.nominalOnsetNanos} actualOnsetNanos=${s.onsetOffsetNanos} " +
+                    "onsetErrorNanos=${s.onsetOffsetNanos - s.nominalOnsetNanos} " +
+                    "nominalDurationNanos=${s.nominalDurationNanos} actualDurationNanos=${s.actualDurationNanos}",
             )
         }
     }
