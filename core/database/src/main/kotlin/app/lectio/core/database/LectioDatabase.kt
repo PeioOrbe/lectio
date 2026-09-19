@@ -11,7 +11,6 @@ import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
 import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
-import app.lectio.core.database.entity.PresentationSampleEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.TextEntity
@@ -24,8 +23,9 @@ import app.lectio.core.database.entity.TextEntity
  * irreemplazables. Cada salto de versión lleva su [Migration] en [MIGRATIONS] y su caso en
  * `MigrationTest`; si falta una, Room falla al abrir en lugar de borrar.
  *
- * Versión 1 (fase 1): textos, sesiones, bloques, segmentos, muestras de timing y eventos. La v1
- * cambió durante la fase 1 antes de publicarse; no hay migración porque no había datos.
+ * Versión 1 (fase 1): textos, sesiones, bloques, segmentos y eventos. Las muestras de timing
+ * están en otra base, [TimingDatabase], que queda fuera del respaldo en la nube (docs/03 §5.1).
+ * La v1 cambió durante la fase 1 antes de publicarse; no hay migración porque no había datos.
  */
 @Database(
     entities = [
@@ -33,7 +33,6 @@ import app.lectio.core.database.entity.TextEntity
         SessionEntity::class,
         SessionBlockEntity::class,
         BlockSegmentEntity::class,
-        PresentationSampleEntity::class,
         InteractionEventEntity::class,
     ],
     version = LectioDatabase.VERSION,

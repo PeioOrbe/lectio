@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.TimingDatabase
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
@@ -18,6 +19,7 @@ import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -34,17 +36,22 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class RoomSessionRepositoryTest {
     private lateinit var db: LectioDatabase
+    private lateinit var timingDb: TimingDatabase
     private lateinit var repository: RoomSessionRepository
 
     @Before
     fun open() {
         val context: Context = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java).allowMainThreadQueries().build()
-        repository = RoomSessionRepository(db.sessionDao(), db.blockDao())
+        timingDb = Room.inMemoryDatabaseBuilder(context, TimingDatabase::class.java).allowMainThreadQueries().build()
+        repository = RoomSessionRepository(db.sessionDao(), db.blockDao(), timingDb.timingDao())
     }
 
     @After
-    fun close() = db.close()
+    fun close() {
+        db.close()
+        timingDb.close()
+    }
 
     @Test
     fun idaYVueltaDeLaSesionConSuSnapshotYSusBloques() = runTest {
@@ -54,15 +61,35 @@ class RoomSessionRepositoryTest {
         repository.get("s1")!!.wordsPresented shouldBe 10
         repository.blocksOf("s1") shouldContainExactly listOf(block)
         repository.segmentsOf("b1") shouldContainExactly listOf(segment)
-        db.blockDao().samplesOf("b1").single().let {
+        db.blockDao().eventsOf("b1").single().type shouldBe InteractionType.SPEED_UP
+        repository.observeAll().first().map { it.id } shouldContainExactly listOf("s1")
+    }
+
+    @Test
+    fun lasMuestrasVanATimingDbConLaFechaDeCierreDelBloque() = runTest {
+        repository.create(session)
+        repository.saveBlock(session, block, listOf(segment), listOf(sample), listOf(event))
+        timingDb.timingDao().samplesOf("b1").single().let {
+            it.recordedAt shouldBe block.endedAt
             it.itemIndex shouldBe 3
             it.orpIndex shouldBe 1
             it.orpStrategyId shouldBe "PROPORTIONAL"
             it.segmentIndex shouldBe 0
             it.actualDurationNanos.shouldBeNull() // no se midió: la cortó un salto
         }
-        db.blockDao().eventsOf("b1").single().type shouldBe InteractionType.SPEED_UP
-        repository.observeAll().first().map { it.id } shouldContainExactly listOf("s1")
+        // La poda de timing.db no toca el histórico de lectio.db.
+        timingDb.timingDao().pruneRecordedBefore(block.endedAt.plusMillis(1)) shouldBe 1
+        repository.blocksOf("s1") shouldContainExactly listOf(block)
+    }
+
+    @Test
+    fun siElBloqueNoSeGuardaSusMuestrasTampoco() = runTest {
+        repository.create(session)
+        repository.saveBlock(session, block, listOf(segment), emptyList(), listOf(event))
+        // El mismo bloque otra vez: la clave repetida aborta la transacción de lectio.db antes de timing.db.
+        runCatching { repository.saveBlock(session, block, listOf(segment), listOf(sample), listOf(event)) }
+            .isFailure shouldBe true
+        timingDb.timingDao().samplesOf("b1").shouldBeEmpty()
     }
 
     @Test

@@ -1,9 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Auto Backup hasta Android 11 (docs/10 §23b). Se respalda todo lo que guarda la app —la base
-  de datos con meses de sesiones y los ajustes—; solo queda fuera la caché, que se rehace sola.
+  Auto Backup hasta Android 11 (docs/10 §23b). Se respalda lo que guarda la app —lectio.db con
+  meses de sesiones, los textos y los ajustes— salvo la caché, que se rehace sola, y timing.db.
   La otra mitad de la decisión, la exportación diaria (§23d), llega con :data:export.
+
+  timing.db guarda las muestras de timing (docs/03 §2.4): son el grueso del volumen y no son
+  irreemplazables, porque los agregados de timing de cada bloque están en lectio.db. Auto Backup
+  tiene un límite de 25 MB y, si se pasa, no respalda nada, ni siquiera el histórico; por eso
+  docs/03 §5.1 las deja fuera, como a gaze.db. Auto Backup excluye ficheros y no tablas: de ahí
+  que las muestras vivan en su propia base. Van también los ficheros auxiliares de SQLite.
+
+  En este formato una exclusión vale igual para la nube que para la transferencia entre
+  dispositivos (requireFlags solo existe en include), así que hasta Android 11 timing.db tampoco
+  pasa de un móvil a otro. Desde Android 12 manda data_extraction_rules.xml, que sí lo transfiere.
 -->
 <full-backup-content>
     <exclude domain="root" path="cache/" />
+    <exclude domain="database" path="timing.db" />
+    <exclude domain="database" path="timing.db-wal" />
+    <exclude domain="database" path="timing.db-shm" />
+    <exclude domain="database" path="timing.db-journal" />
 </full-backup-content>

@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
-import app.lectio.core.database.entity.PresentationSampleEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.TextEntity
@@ -21,7 +20,6 @@ import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -68,27 +66,14 @@ class SessionDaoTest {
     }
 
     @Test
-    fun unBloqueSeGuardaConSusMuestrasYEventosYSeBorraConLaSesion() = runTest {
+    fun unBloqueSeGuardaConSusSegmentosYEventosYLaSesionAlDia() = runTest {
         val dao = db.sessionDao()
         dao.insert(session())
-        dao.saveBlock(session().copy(wordsPresented = 10), block, listOf(segment), listOf(sample), listOf(event))
+        dao.saveBlock(session().copy(wordsPresented = 10), block, listOf(segment), listOf(event))
         dao.get("s1")!!.wordsPresented shouldBe 10
         db.blockDao().blocksOf("s1") shouldContainExactly listOf(block)
         db.blockDao().segmentsOf("b1") shouldContainExactly listOf(segment)
-        db.blockDao().samplesOf("b1").map { it.copy(rowId = 0) } shouldContainExactly listOf(sample)
         db.blockDao().eventsOf("b1").map { it.copy(rowId = 0) } shouldContainExactly listOf(event)
-    }
-
-    @Test
-    fun laPodaBorraLasMuestrasViejasYConservaLosAgregados() = runTest {
-        val dao = db.sessionDao()
-        dao.insert(session())
-        dao.saveBlock(session(), block, listOf(segment), listOf(sample), listOf(event))
-        db.blockDao().pruneSamplesBefore(Instant.ofEpochMilli(500)) shouldBe 0
-        db.blockDao().pruneSamplesBefore(Instant.ofEpochMilli(2_000)) shouldBe 1
-        db.blockDao().samplesOf("b1").shouldBeEmpty()
-        db.blockDao().blocksOf("s1") shouldContainExactly listOf(block)
-        db.blockDao().eventsOf("b1").size shouldBe 1
     }
 
     @Test
@@ -155,13 +140,6 @@ class SessionDaoTest {
         nominalMillis = 2_000,
         timingErrorMeanNanos = 4_000_000,
         timingJitterP95Nanos = 8_000_000,
-    )
-
-    /** Sin duración real: la aparición la cortó un salto. */
-    private val sample = PresentationSampleEntity(
-        blockId = "b1", segmentIndex = 0, itemIndex = 0, wordIndex = 0, itemChars = 5, itemWords = 1,
-        nominalDurationNanos = 200_000_000, actualDurationNanos = null, nominalOnsetNanos = 0,
-        onsetOffsetNanos = 0, orpIndex = 1, orpStrategyId = "PROPORTIONAL", anchorRelaxed = false,
     )
 
     private val event = InteractionEventEntity(

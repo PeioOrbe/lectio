@@ -68,7 +68,8 @@ class BlockOutcome(
 
 /**
  * Cierra un bloque (docs/03 §2.4): calcula sus agregados y los de cada segmento, muestrea el
- * timing, actualiza los de la sesión y lo guarda todo en una transacción. Devuelve la sesión
+ * timing, actualiza los de la sesión y lo guarda con [SessionRepository.saveBlock]: todo en una
+ * transacción salvo las muestras de timing, que van después y aparte. Devuelve la sesión
  * actualizada. El [clock] es el de pared, para `endedAt`: la presentación no lo toca (regla 4).
  */
 class RecordBlock(

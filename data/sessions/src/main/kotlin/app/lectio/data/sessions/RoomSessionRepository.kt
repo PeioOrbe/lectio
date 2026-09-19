@@ -2,6 +2,7 @@ package app.lectio.data.sessions
 
 import app.lectio.core.database.dao.BlockDao
 import app.lectio.core.database.dao.SessionDao
+import app.lectio.core.database.dao.TimingDao
 import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.PresentationSampleEntity
@@ -17,10 +18,15 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** [SessionRepository] sobre Room. La transacción de [saveBlock] la hace el DAO. */
+/**
+ * [SessionRepository] sobre Room, en dos bases: el histórico en `lectio.db` ([sessions],
+ * [blocks]) y las muestras de timing en `timing.db` ([timing]), que queda fuera del respaldo en
+ * la nube (docs/03 §5.1).
+ */
 class RoomSessionRepository(
     private val sessions: SessionDao,
     private val blocks: BlockDao,
+    private val timing: TimingDao,
 ) : SessionRepository {
     override suspend fun create(session: SessionRecord) = sessions.insert(session.toEntity())
 
@@ -28,19 +34,32 @@ class RoomSessionRepository(
 
     override suspend fun get(id: String): SessionRecord? = sessions.get(id)?.toRecord()
 
+    /**
+     * Primero la transacción de `lectio.db` (la sesión al día, el bloque, sus segmentos y
+     * eventos, que hace [SessionDao.saveBlock]); después las muestras en `timing.db`, fechadas con
+     * el `endedAt` del bloque para la poda.
+     *
+     * **No es atómico entre las dos bases**: son dos bases de Room con conexiones propias y no
+     * comparten transacción. Si la app muere entre las dos escrituras, el bloque queda guardado
+     * sin muestras; si falla la segunda, también, y la excepción sube. El orden garantiza que nunca
+     * queden muestras de un bloque que no existe. Perder las muestras de un bloque no pierde su
+     * timing: el error medio, el jitter y su validez van en el bloque.
+     */
     override suspend fun saveBlock(
         session: SessionRecord,
         block: BlockRecord,
         segments: List<BlockSegmentRecord>,
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
-    ) = sessions.saveBlock(
-        session.toEntity(),
-        block.toEntity(),
-        segments.map { it.toEntity() },
-        samples.map { it.toEntity() },
-        events.map { it.toEntity() },
-    )
+    ) {
+        sessions.saveBlock(
+            session.toEntity(),
+            block.toEntity(),
+            segments.map { it.toEntity() },
+            events.map { it.toEntity() },
+        )
+        if (samples.isNotEmpty()) timing.insertSamples(samples.map { it.toEntity(recordedAt = block.endedAt) })
+    }
 
     override suspend fun blocksOf(sessionId: String): List<BlockRecord> = blocks.blocksOf(sessionId).map {
         it.toRecord()
@@ -139,9 +158,10 @@ internal fun BlockSegmentEntity.toRecord() = BlockSegmentRecord(
     timingJitterP95Nanos = timingJitterP95Nanos,
 )
 
-internal fun PresentationSampleRecord.toEntity() = PresentationSampleEntity(
-    blockId = blockId, segmentIndex = segmentIndex, itemIndex = itemIndex, wordIndex = wordIndex, itemChars = itemChars,
-    itemWords = itemWords, nominalDurationNanos = nominalDurationNanos, actualDurationNanos = actualDurationNanos,
+internal fun PresentationSampleRecord.toEntity(recordedAt: Instant) = PresentationSampleEntity(
+    blockId = blockId, recordedAt = recordedAt, segmentIndex = segmentIndex, itemIndex = itemIndex,
+    wordIndex = wordIndex, itemChars = itemChars, itemWords = itemWords,
+    nominalDurationNanos = nominalDurationNanos, actualDurationNanos = actualDurationNanos,
     nominalOnsetNanos = nominalOnsetNanos, onsetOffsetNanos = onsetOffsetNanos, orpIndex = orpIndex,
     orpStrategyId = orpStrategyId, anchorRelaxed = anchorRelaxed,
 )

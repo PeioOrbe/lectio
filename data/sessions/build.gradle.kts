@@ -1,5 +1,5 @@
-// Sesiones, bloques, muestras de timing y eventos (docs/03 §2.3 y §2.4) sobre Room. Implementa el
-// puerto SessionRepository de :domain.
+// Sesiones, bloques, muestras de timing y eventos (docs/03 §2.3 y §2.4) sobre Room: las muestras
+// en timing.db, lo demás en lectio.db. Implementa el puerto SessionRepository de :domain.
 
 plugins {
     id("lectio.android.library")

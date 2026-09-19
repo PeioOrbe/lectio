@@ -5,9 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.dataStoreFile
 import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.TimingDatabase
 import app.lectio.core.database.dao.BlockDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
+import app.lectio.core.database.dao.TimingDao
 import app.lectio.core.datastore.DataStoreSettingsRepository
 import app.lectio.core.datastore.UserSettings
 import app.lectio.core.datastore.UserSettingsSerializer
@@ -19,7 +21,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-/** La raíz de la persistencia: una base de datos y un DataStore por proceso (docs/02 §1.2). */
+/**
+ * La raíz de la persistencia (docs/02 §1.2), una instancia de cada por proceso: `lectio.db` con el
+ * histórico, `timing.db` con las muestras de timing, fuera del respaldo en la nube (docs/03 §5.1),
+ * y el DataStore de ajustes.
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 object PersistenceModule {
@@ -35,6 +41,13 @@ object PersistenceModule {
 
     @Provides
     fun blockDao(db: LectioDatabase): BlockDao = db.blockDao()
+
+    @Provides
+    @Singleton
+    fun timingDatabase(@ApplicationContext context: Context): TimingDatabase = TimingDatabase.build(context)
+
+    @Provides
+    fun timingDao(db: TimingDatabase): TimingDao = db.timingDao()
 
     @Provides
     @Singleton

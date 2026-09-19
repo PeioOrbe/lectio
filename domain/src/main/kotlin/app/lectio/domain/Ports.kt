@@ -45,7 +45,11 @@ interface SessionRepository {
 
     suspend fun get(id: String): SessionRecord?
 
-    /** Un bloque se guarda entero: sus segmentos, muestras y eventos y la sesión al día, en una transacción. */
+    /**
+     * Un bloque se guarda entero: sus segmentos y eventos y la sesión al día, en una transacción. Las
+     * muestras de timing pueden ir aparte y después (docs/03 §5.1): un bloque guardado puede quedarse
+     * sin ellas, pero no hay muestras de un bloque que no se guardó.
+     */
     suspend fun saveBlock(
         session: SessionRecord,
         block: BlockRecord,

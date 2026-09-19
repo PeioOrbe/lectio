@@ -2,6 +2,7 @@ package app.lectio.data.sessions.di
 
 import app.lectio.core.database.dao.BlockDao
 import app.lectio.core.database.dao.SessionDao
+import app.lectio.core.database.dao.TimingDao
 import app.lectio.data.sessions.RoomSessionRepository
 import app.lectio.domain.SessionRepository
 import dagger.Module
@@ -18,5 +19,6 @@ object SessionsModule {
     fun sessionRepository(
         sessions: SessionDao,
         blocks: BlockDao,
-    ): SessionRepository = RoomSessionRepository(sessions, blocks)
+        timing: TimingDao,
+    ): SessionRepository = RoomSessionRepository(sessions, blocks, timing)
 }

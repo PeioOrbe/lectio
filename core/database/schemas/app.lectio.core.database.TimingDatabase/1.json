@@ -1,0 +1,123 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "40d94fd0ce443230c8c2da9e46499d88",
+    "entities": [
+      {
+        "tableName": "presentation_sample",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `blockId` TEXT NOT NULL, `recordedAt` INTEGER NOT NULL, `segmentIndex` INTEGER NOT NULL, `itemIndex` INTEGER NOT NULL, `wordIndex` INTEGER NOT NULL, `itemChars` INTEGER NOT NULL, `itemWords` INTEGER NOT NULL, `nominalDurationNanos` INTEGER NOT NULL, `actualDurationNanos` INTEGER, `nominalOnsetNanos` INTEGER NOT NULL, `onsetOffsetNanos` INTEGER NOT NULL, `orpIndex` INTEGER, `orpStrategyId` TEXT, `anchorRelaxed` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "rowId",
+            "columnName": "rowId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockId",
+            "columnName": "blockId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedAt",
+            "columnName": "recordedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segmentIndex",
+            "columnName": "segmentIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemIndex",
+            "columnName": "itemIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordIndex",
+            "columnName": "wordIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemChars",
+            "columnName": "itemChars",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemWords",
+            "columnName": "itemWords",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nominalDurationNanos",
+            "columnName": "nominalDurationNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actualDurationNanos",
+            "columnName": "actualDurationNanos",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "nominalOnsetNanos",
+            "columnName": "nominalOnsetNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "onsetOffsetNanos",
+            "columnName": "onsetOffsetNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orpIndex",
+            "columnName": "orpIndex",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "orpStrategyId",
+            "columnName": "orpStrategyId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "anchorRelaxed",
+            "columnName": "anchorRelaxed",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_presentation_sample_blockId",
+            "unique": false,
+            "columnNames": [
+              "blockId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_presentation_sample_blockId` ON `${TABLE_NAME}` (`blockId`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '40d94fd0ce443230c8c2da9e46499d88')"
+    ]
+  }
+}
