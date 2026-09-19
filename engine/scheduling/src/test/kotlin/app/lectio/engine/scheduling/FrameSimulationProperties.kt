@@ -120,7 +120,10 @@ class FrameSimulationProperties : StringSpec({
                 if (shown.lastOrNull() != item) shown += item
                 if (pauseEvery()) {
                     clock.pause()
+                    // Compose entrega un fotograma más antes de parar el bucle: no debe mover nada
+                    clock.onFrame(frameTime(k + 1) + pausedFor)
                     pausedFor += 2_000_000_000L
+                    clock.resume()
                 }
                 k++
             }

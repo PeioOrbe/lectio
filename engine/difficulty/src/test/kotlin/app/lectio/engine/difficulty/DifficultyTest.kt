@@ -76,6 +76,8 @@ class DifficultyTest : StringSpec({
         m.syllableCount shouldBe 20
         // 12 palabras sin las cifras: 206,835 − 62,3 · 20/12 − 12/1
         m.inflesz!! shouldBe (206.835 - 62.3 * 20 / 12 - 12.0 plusOrMinus 1e-9)
+        // «inflación», entre las 12 palabras sin cifras: una cifra no puede llevar sufijo
+        m.abstractSuffixRatio shouldBe (1.0 / 12 plusOrMinus 1e-9)
     }
 
     "los sufijos de abstracción cuentan en plural y no en mismo ni en edad" {
@@ -101,7 +103,8 @@ class DifficultyTest : StringSpec({
             val m = TextMetrics.of(sample.text, tokens, lexicon)
             m.wordCount shouldBe sample.words
             m.sentenceCount shouldBe sample.sentences
-            m.rareWordRatio shouldBe (tokens.count { it.kind == Token.Kind.WORD && it.isRare }.toDouble() / m.wordCount)
+            val readable = tokens.count { it.kind == Token.Kind.WORD }
+            m.rareWordRatio shouldBe (tokens.count { it.kind == Token.Kind.WORD && it.isRare }.toDouble() / readable)
             TextMetrics.of(sample.text, tokens).rareWordRatio shouldBe null
             difficultyScore(m).shouldBeBetween(0.0, 1.0, 0.0)
         }

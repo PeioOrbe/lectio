@@ -123,4 +123,13 @@ class OrpTest : StringSpec({
         // más ancha que la pantalla: no cabe, hay que partirla
         AnchorPlacement.place(100f, 500f, 150f, 16f, 384f).fits shouldBe false
     }
+
+    "el reparto A/B es el mismo para siempre: generador propio con vector fijo, no el de Kotlin" {
+        val config = OrpConfig(enabled = true, strategyId = OrpStrategyId.AB, abSeed = 42L)
+        val resolver = OrpResolver(config, sentenceCount = 8)
+        (0 until 8).map { resolver.arm(it) } shouldBe listOf(1, 0, 0, 1, 0, 1, 0, 1)
+        val random = SplitMix64Random(42L)
+        List(3) { random.nextBits(32).toUInt().toLong() } shouldBe listOf(3184996902L, 686809907L, 1196582743L)
+        SplitMix64Random(42L).nextBits(0) shouldBe 0
+    }
 })

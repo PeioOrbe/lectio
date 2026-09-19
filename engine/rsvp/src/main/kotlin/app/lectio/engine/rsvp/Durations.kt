@@ -117,8 +117,9 @@ fun normalize(
 
 /**
  * El factor `k` de [normalize] calculado solo sobre `durations[range]`, con [wordCount] palabras
- * en ese tramo. Es lo que usa un bloque que no empieza en el primer ítem del texto
- * (hueco G1: cambiar el WPM abre bloque nuevo en la palabra en curso).
+ * en ese tramo. Es lo que usa un tramo que no empieza en el primer ítem del texto: un bloque
+ * retomado (§103d) o el segmento que abre un cambio de WPM en el ítem en curso (G1 revisado:
+ * cambiar el WPM no abre bloque, abre un segmento dentro de él).
  *
  * Si ni con todas las duraciones en el suelo se llega por debajo del total pedido —más ítems
  * que palabras con mucho margen a 900 WPM—, no hay solución exacta: el factor tiende a 0, todo

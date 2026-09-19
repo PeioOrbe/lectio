@@ -14,7 +14,10 @@ import app.lectio.engine.tokenizer.Token
  *
  * Las cifras cuentan como palabras para el WPM ([wordCount]) pero no entran en las fórmulas de
  * legibilidad: no tienen sílabas (docs/04 §1), y con ellas en P y fuera de S, un texto con muchas
- * cifras daba un INFLESZ por encima de 100. Hallazgo de la revisión de la fase 1.
+ * cifras daba un INFLESZ por encima de 100. Hallazgo de la revisión de la fase 1. Por lo mismo,
+ * las proporciones de palabras raras y de sufijos de abstracción se calculan sobre las palabras
+ * sin cifras: una cifra no puede ser rara ni llevar sufijo, y contarla en el denominador rebajaba
+ * las dos.
  */
 data class TextMetrics(
     val wordCount: Int,
@@ -26,9 +29,15 @@ data class TextMetrics(
     val meanWordLength: Double,
     /** Palabras por frase. */
     val meanSentenceLength: Double,
-    /** Proporción de palabras fuera de las N más frecuentes del léxico en uso; null sin léxico (P7). */
+    /**
+     * Proporción, sobre las palabras sin cifras, de las que quedan fuera de las N más frecuentes
+     * del léxico en uso; null sin léxico (P7).
+     */
     val rareWordRatio: Double?,
-    /** Proporción de palabras con sufijo de abstracción: -ción, -sión, -idad, -ismo, -encia, -miento. */
+    /**
+     * Proporción, sobre las palabras sin cifras, de las que llevan sufijo de abstracción: -ción,
+     * -sión, -idad, -ismo, -encia, -miento.
+     */
     val abstractSuffixRatio: Double,
     /** Conectores de subordinación por cada 100 palabras (docs/04 §5.2). */
     val subordinationDensity: Double,
@@ -71,6 +80,7 @@ data class TextMetrics(
             val sentences = tokens.count { it.isSentenceEnd }
             val charCount = words.sumOf { t -> (t.start until t.end).count { text[it].isLetterOrDigit() } }
             fun ratio(n: Int) = if (wordCount == 0) 0.0 else n.toDouble() / wordCount
+            fun wordRatio(n: Int) = if (readable == 0) 0.0 else n.toDouble() / readable
             return TextMetrics(
                 wordCount = wordCount,
                 charCount = charCount,
@@ -79,8 +89,8 @@ data class TextMetrics(
                 paragraphCount = tokens.count { it.isParagraphEnd },
                 meanWordLength = ratio(charCount),
                 meanSentenceLength = if (sentences == 0) 0.0 else wordCount.toDouble() / sentences,
-                rareWordRatio = if (lexicon.id == NoLexicon.id) null else ratio(words.count { it.isRare }),
-                abstractSuffixRatio = ratio(lower.count(::hasAbstractSuffix)),
+                rareWordRatio = if (lexicon.id == NoLexicon.id) null else wordRatio(words.count { it.isRare }),
+                abstractSuffixRatio = wordRatio(lower.count(::hasAbstractSuffix)),
                 subordinationDensity = ratio(countSequences(lower, SUBORDINATORS)) * PER_HUNDRED,
                 inflesz = inflesz(syllables, readable, sentences),
                 fernandezHuerta = fernandezHuerta(syllables, readable, sentences),

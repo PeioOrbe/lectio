@@ -165,4 +165,35 @@ class SchedulingTest : StringSpec({
         recorder.eventCount shouldBe 200
         shouldThrow<IllegalStateException> { TimingRecorder(2, 10_000_000).onShown(0, 0) }
     }
+
+    "un tramo pendiente se sabe antes del fotograma que lo aplica" {
+        val s = PresentationScheduler(longArrayOf(100_000_000L, 100_000_000L, 100_000_000L), 10_000_000L)
+        val clock = PresentationClock(TimingRecorder(3, 10_000_000L))
+        clock.startTramo(s)
+        clock.pendingFirstItem shouldBe 0
+        clock.onFrame(0L) shouldBe 0
+        clock.pendingFirstItem shouldBe -1
+        clock.startTramo(s.from(2))
+        clock.pendingFirstItem shouldBe 2
+    }
+
+    "los fotogramas que llegan entre pausar y reanudar no mueven el reloj ni el ítem" {
+        val frame = 10_000_000L
+        val s = PresentationScheduler(longArrayOf(50_000_000L, 50_000_000L, 50_000_000L), frame)
+        val clock = PresentationClock(TimingRecorder(3, frame))
+        clock.startTramo(s)
+        var t = 0L
+        while (clock.onFrame(t) < 1) t += frame
+        val elapsed = clock.elapsedNanos
+        clock.pause()
+        clock.onFrame(t + frame) shouldBe 1 // el fotograma que Compose entrega después de pausar
+        clock.onFrame(t + 2_000_000_000L) shouldBe 1 // y cualquiera durante la pausa
+        clock.elapsedNanos shouldBe elapsed
+        clock.resume()
+        var u = t + 3_000_000_000L
+        clock.onFrame(u) shouldBe 1 // reanuda donde estaba
+        clock.elapsedNanos shouldBe elapsed
+        while (clock.onFrame(u) >= 0) u += frame
+        clock.elapsedNanos shouldBe s.totalNanos
+    }
 })

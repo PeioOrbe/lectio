@@ -6,8 +6,9 @@ package app.lectio.engine.scheduling
  * fotogramas simulados: la interfaz solo le pasa el `frameTimeNanos` de cada fotograma y dibuja
  * el ítem que devuelve.
  *
- * - El tiempo de bloque avanza con las marcas de fotograma y se detiene en las pausas: al
- *   reanudar, el primer fotograma vuelve a fijar el origen y el bloque sigue donde estaba.
+ * - El tiempo de bloque avanza con las marcas de fotograma y se detiene en las pausas: los
+ *   fotogramas que llegan entre [pause] y [resume] no lo mueven, y al reanudar el primero vuelve
+ *   a fijar el origen y el bloque sigue donde estaba.
  * - Cada salto abre un tramo nuevo que empieza en el fotograma siguiente (hueco G1).
  * - Objeto plano y sin asignaciones por fotograma: escribirlo no recompone.
  */
@@ -28,9 +29,13 @@ class PresentationClock(private val recorder: TimingRecorder) {
 
     /** El próximo fotograma fija el origen: al empezar y al reanudar. */
     private var rebase = true
+    private var paused = false
     private var scheduler: PresentationScheduler? = null
     private var pending: PresentationScheduler? = null
     private var tramoStart = 0L
+
+    /** El primer ítem del tramo que espera al próximo fotograma, o -1 si no hay tramo pendiente. */
+    val pendingFirstItem: Int get() = pending?.firstItem ?: -1
 
     /** Empieza o salta: el tramo [scheduler] arranca en el próximo fotograma. */
     fun startTramo(scheduler: PresentationScheduler) {
@@ -39,16 +44,29 @@ class PresentationClock(private val recorder: TimingRecorder) {
         finished = false
     }
 
-    /** Detiene el reloj. El próximo fotograma, al reanudar, fija de nuevo el origen. */
+    /**
+     * Detiene el reloj: los fotogramas que lleguen hasta [resume] no lo mueven ni cambian el
+     * ítem. Hay que ignorarlos porque la interfaz entrega al menos uno más después de pausar
+     * (Compose despacha los `withFrameNanos` pendientes antes de aplicar la recomposición que
+     * para el bucle); si ese fotograma fijara el origen, el siguiente sumaría la pausa entera.
+     */
     fun pause() {
+        paused = true
+    }
+
+    /** Reanuda: el próximo fotograma vuelve a fijar el origen y el bloque sigue donde estaba. */
+    fun resume() {
+        paused = false
         rebase = true
     }
 
     /**
      * Avanza al fotograma de marca [frameTimeNanos] (de `withFrameNanos`, en el reloj de
-     * `System.nanoTime`) y devuelve el ítem que debe verse, o -1 si el bloque terminó.
+     * `System.nanoTime`) y devuelve el ítem que debe verse, o -1 si el bloque terminó. En pausa
+     * no avanza: devuelve lo que se ve, o se vería, y nada más.
      */
     fun onFrame(frameTimeNanos: Long): Int {
+        if (paused) return currentItem()
         if (rebase) {
             origin = frameTimeNanos - elapsedNanos
             rebase = false
@@ -77,4 +95,7 @@ class PresentationClock(private val recorder: TimingRecorder) {
         }
         return item
     }
+
+    /** El ítem en pantalla o, si aún no hay ninguno, el primero del tramo que espera o del vigente. */
+    private fun currentItem(): Int = if (shownItem >= 0) shownItem else (pending ?: scheduler)?.firstItem ?: -1
 }

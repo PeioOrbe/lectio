@@ -1,7 +1,6 @@
 package app.lectio.engine.orp
 
 import app.lectio.engine.tokenizer.Token
-import kotlin.random.Random
 
 /**
  * Decide la letra ancla de cada unidad que se presenta (docs/04 §3.1):
@@ -11,8 +10,9 @@ import kotlin.random.Random
  * - Las cifras se centran siempre, sin letra marcada (docs/10 §46d), y los signos sueltos también.
  * - La estrategia A/B (5) alterna entre dos estrategias **por frase** (hueco G4): una frase entera
  *   se lee con la misma regla. Las frases van por pares y en cada par hay una de cada, en un
- *   orden que sortea `Random(abSeed)`: así las dos quedan equilibradas en cualquier tramo y el
- *   reparto se puede reconstruir con la semilla guardada.
+ *   orden que sortea [SplitMix64Random] con `abSeed`: así las dos quedan equilibradas en cualquier
+ *   tramo y el reparto se puede reconstruir con la semilla guardada, con un generador del motor
+ *   cuya secuencia no depende de la versión de Kotlin.
  */
 class OrpResolver(
     private val config: OrpConfig,
@@ -32,7 +32,7 @@ class OrpResolver(
     /** Por frase: `true` si se lee con la estrategia B del A/B. */
     private val usesB: BooleanArray = BooleanArray(sentenceCount).also { arms ->
         if (armA == null) return@also
-        val random = Random(config.abSeed)
+        val random = SplitMix64Random(config.abSeed)
         for (pair in 0 until (sentenceCount + 1) / 2) {
             val bFirst = random.nextBoolean()
             arms[2 * pair] = bFirst

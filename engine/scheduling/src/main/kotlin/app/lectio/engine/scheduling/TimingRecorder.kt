@@ -125,9 +125,10 @@ class TimingRecorder(
         if (truncated[event] || ends[event] < 0) -1 else ends[event] - actual[event]
 
     /** Suma de las duraciones nominales de todo lo que apareció, repeticiones incluidas. */
-    fun nominalNanosShown(): Long {
+    /** Tiempo nominal de todo lo mostrado, o solo de lo mostrado en un [segment] (repeticiones incluidas). */
+    fun nominalNanosShown(segment: Int = ALL_SEGMENTS): Long {
         var total = 0L
-        for (i in 0 until size) total += nominalDuration[i]
+        for (i in 0 until size) if (segment == ALL_SEGMENTS || segmentOf[i] == segment) total += nominalDuration[i]
         return total
     }
 

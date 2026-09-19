@@ -29,7 +29,10 @@ enum class ItemKind {
  * una pausa por frase y por párrafo; en constante, solo por párrafo.
  */
 class RsvpItems private constructor(b: Builder) {
-    /** El modo con que se dispuso: las pausas solo existen en el natural, así que se mide con el mismo. */
+    /**
+     * El modo con que se dispuso: de él depende qué pausas hay (frase y párrafo en natural; solo
+     * párrafo en constante), así que se mide con el mismo.
+     */
     val mode: TimingMode = b.mode
     val params: NaturalParams = b.params
 

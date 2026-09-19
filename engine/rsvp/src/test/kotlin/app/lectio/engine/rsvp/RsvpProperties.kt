@@ -109,8 +109,15 @@ class RsvpProperties : StringSpec({
             val tokens = tokenizer.tokenize(text)
             val items = RsvpItems.layout(tokens, natural, p)
             val from = (items.size * where).toInt()
-            RsvpPlan.build(tokens, items, wpm, from).nominalWpm(from) shouldBe
-                (wpm.toDouble() plusOrMinus wpm * 0.02)
+            // la referencia sale del tokenizador, no del plan: palabras que empiezan en [from, fin)
+            val t0 = items.tokenIndex[from]
+            val startedBefore = if (!items.startsWord(from) && tokens[t0].isWord) 1 else 0
+            val ref = (t0 until tokens.size).count { tokens[it].isWord } - startedBefore
+            items.wordCount(from) shouldBe ref
+            val plan = RsvpPlan.build(tokens, items, wpm, from)
+            var tail = 0.0
+            for (i in from until items.size) tail += plan.durationsMillis[i]
+            ref * 60_000.0 / tail shouldBe (wpm.toDouble() plusOrMinus wpm * 0.02)
         }
     }
 
