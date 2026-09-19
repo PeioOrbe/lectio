@@ -58,14 +58,16 @@ adb uninstall app.lectio.trainer
      primero edita la cámara lenta para que cubra el clip entero: el principio y el final van a
      velocidad normal y ahí se pierden fotogramas.
    - Android: por cable, copiando el archivo de la carpeta DCIM.
-6. Dime la ruta del vídeo y hago yo el análisis y relleno la hoja de resultados.
+6. Dime la ruta del vídeo y del registro, y hago yo el análisis y relleno la hoja de resultados.
+   Si prefieres hacerlo tú, los comandos están en `docs/timing-verification.md`.
 
 Repite con la pantalla a 60, 90 y 120 Hz si tu móvil lo permite, y una vez con el ahorro de
 batería activado, que es de esperar que no pase.
 
-## 2. Tres descargas que esperan tu «sí»
+## 2. Las tres descargas: hechas
 
-Las hago yo en cuanto me lo digas. Las fuentes de las tres están comprobadas.
+Hechas el 19-09-2026 con tu permiso. Los tamaños coincidieron byte a byte con los anunciados. La
+atribución y las licencias están en `THIRD_PARTY.md`.
 
 | Qué | Ficheros y tamaño | De dónde | Licencia | Para qué |
 |---|---|---|---|---|
@@ -77,12 +79,14 @@ La lista viene de subtítulos (OpenSubtitles 2018), como SUBTLEX-ESP: las frecue
 subtítulos predicen el tiempo de reconocimiento de una palabra mejor que las de textos escritos.
 SUBTLEX-ESP no sirve aquí porque solo se distribuye para investigación.
 
-**Qué cambia en la app**
+**Qué cambió en la app**
 
-- Con la fuente, las sesiones nuevas se leen en Atkinson Hyperlegible Next y en Ajustes vuelve a
-  salir la elección de fuente. Las sesiones anteriores guardan «la del sistema»: no se mezclan.
-- Con la lista, las palabras raras duran 25 ms más en modo natural y la dificultad de los textos
-  se recalcula con el término que falta. Cada sesión guarda con qué lista se leyó.
+- Toda la app y el lector usan Atkinson Hyperlegible Next. En Ajustes → Apariencia puedes elegir
+  la Mono o la del sistema. Las sesiones anteriores guardan «la del sistema»: no se mezclan.
+- Las palabras raras duran 25 ms más en modo natural, y la dificultad de los textos nuevos incluye
+  su término. Cada sesión y cada texto guardan con qué lista se midieron.
+- El análisis del vídeo funciona: lo probé con un vídeo sintético a 240 fps hecho a partir del
+  registro del emulador, y encontró la marca solo y dio los mismos números que el registro.
 
 ## 3. Lo que decidí por ti
 
@@ -96,7 +100,7 @@ Todo se puede deshacer; si no estás de acuerdo con algo, dímelo.
   cada sesión tiene una sola configuración, porque cambiar un ajuste abre sesión nueva (G12). Así
   que cuando haga falta, la configuración de cada bloque se rellena copiando la de su sesión, sin
   perder nada.
-- **P7, la lista de frecuencias: FrequencyWords**, pendiente de la descarga de arriba.
+- **P7, la lista de frecuencias: FrequencyWords**, ya empaquetada.
 
 ## 4. Lo que encontré al probarlo en el emulador
 

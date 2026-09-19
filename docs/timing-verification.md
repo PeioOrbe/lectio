@@ -104,8 +104,24 @@ item=<i> segment=<s> word=<palabra> nominalOnsetNanos=<ns> actualOnsetNanos=<ns>
 
 ## Comparar con la grabación
 
-`scripts/timing/timing_check.py` hace estas cuentas (instrucciones al principio del fichero). A
-mano:
+`scripts/timing/timing_check.py` hace estas cuentas. Usa el entorno con OpenCV de
+`scripts/timing/.venv` (cómo crearlo, en CLAUDE.md):
+
+```bash
+scripts/timing/.venv/Scripts/python scripts/timing/timing_check.py logcat timing.log
+```
+
+```bash
+scripts/timing/.venv/Scripts/python scripts/timing/timing_check.py video grabacion.mov --capture-fps 240 --out cambios.csv --preview marca.png
+```
+
+```bash
+scripts/timing/.venv/Scripts/python scripts/timing/timing_check.py compare timing.log cambios.csv
+```
+
+`video` busca sola la marca (la región que más alterna entre claro y oscuro) y deja en
+`marca.png` un fotograma con la región elegida en rojo: compruébalo, y si no cae dentro del
+cuadrado, pásale `--roi x,y,ancho,alto`. A mano, las mismas cuentas:
 
 1. En el vídeo, anota el fotograma de cámara en que la marca cambia por k-ésima vez, `f_k`
    (k = 0 es el primer cambio: la primera palabra tras la cuenta atrás). A 240 fps,

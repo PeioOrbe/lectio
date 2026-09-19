@@ -64,7 +64,12 @@ pero un `JAVA_HOME` que apunte a una ruta rota lo impide. El SDK lo localiza `lo
 ./gradlew :core:database:testDebugUnitTest --tests '*Migration*'   # desde la primera entidad
 ./gradlew verifyRoborazziDebug           # capturas de cada :feature:* contra su src/test/screenshots
 ./gradlew recordRoborazziDebug           # regrabarlas tras un cambio visual deliberado; el PNG va al commit
+scripts/timing/.venv/Scripts/python scripts/timing/timing_check.py selftest   # análisis de timing (docs/timing-verification.md)
 ```
+
+El entorno de Python con OpenCV y NumPy para `timing_check.py` está en `scripts/timing/.venv`
+(ignorado por git). Si falta: `py -3.13 -m venv scripts/timing/.venv` y
+`scripts/timing/.venv/Scripts/python -m pip install opencv-python numpy`.
 
 El CI (`.github/workflows/ci.yml`) ejecuta `assembleDebug testDebugUnitTest koverVerify
 checkPresentationTiming detekt ktlintCheck verifyRoborazziDebug`. `checkPresentationTiming` es la guarda de la regla 4
@@ -118,9 +123,12 @@ partición silábica (§111 → b, §44b), cifras centradas con `numberExtraMill
   el tema del lector. G5: columna `powerSaveActive`. G6: texto pegado como `TextEntity(PASTED)` con
   `:engine:difficulty` y género elegido al pegar. G7: `profileId = "local"`. G8: modo de pantalla
   fijado durante el bloque.
-- **P7, decidido el 19-09-2026**: FrequencyWords 2018 (OpenSubtitles, CC BY-SA 4.0), solo las 5.000
-  palabras más frecuentes, con atribución. **Pendiente de la descarga** (tu «sí»): hasta entonces
-  `NoLexicon`, `lexiconId = "NONE"`.
+- **P7, cerrado el 19-09-2026**: FrequencyWords 2018 (OpenSubtitles, CC BY-SA 4.0), solo las 5.000
+  formas más frecuentes (`SpanishFrequencyList`, `lexiconId = "FREQUENCYWORDS_ES_2018@5000"`), con
+  atribución en `NOTICE.txt` y `THIRD_PARTY.md`. La app la usa en el perfil del español;
+  `SpanishProfile()` sigue sin léxico por defecto para los tests. Es lista de lengua hablada: entre
+  las 5.000 hay nombres propios del cine y quedan fuera palabras corrientes por escrito («amplia»).
+  Las sesiones y textos anteriores guardan `"NONE"`.
 - De la revisión de `engine/tokenizer` (`revisor-motor`, 18-09), también a `docs/` al cerrar:
   G9, fin de frase: ningún signo cierra si sigue minúscula; el punto no cierra tras abreviatura de
   la lista, símbolo de dos partes (`a. C.`, `EE. UU.`) o inicial de nombre; la raya pegada separa
@@ -159,9 +167,11 @@ G15–G22 y «Modelo de datos v1» más abajo. El bloque de calibración se prob
 texto pegado se leyó de principio a fin con sesión, bloque, segmento y muestras guardados donde
 toca. Sin hacer: la poda de muestras a los 6 meses (`docs/10` §29b) no tiene tarea programada que
 llame a `TimingDao.pruneRecordedBefore`.
-Quedan: `/timing` en móvil real, tres descargas pendientes de tu «sí» (fuente Atkinson, lista de
-frecuencias, OpenCV y NumPy para el análisis del vídeo), y pasar G1–G24 y las correcciones a
-`docs/` al cerrar. Guía de lo tuyo: `docs/guia-pendientes-fase-1.md`. (G1–G25.)
+Descargas hechas el 19-09-2026 con tu permiso: Atkinson Hyperlegible Next y Mono, la lista de
+frecuencias y OpenCV con NumPy (en `scripts/timing/.venv`); `timing_check.py video` probado con un
+vídeo sintético a 240 fps. Quedan: los datos de tu verificación en el móvil real (el registro de
+`LectioTiming` y la grabación) para la hoja de resultados, y pasar G1–G25 y las correcciones a
+`docs/` al cerrar. Guía de lo tuyo: `docs/guia-pendientes-fase-1.md`.
 
 Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto con G1–G8):
 - **G1 revisado.** El bloque sigue siendo la unidad del plan (`docs/02` §2.2, `docs/07` §7.1) y
@@ -185,10 +195,11 @@ Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto
 - La tarea 10 incluye `Home` con sus entradas: pegar texto, ajustes y retomar la sesión (§103d).
 - Sesiones de la fase 1: `plannedBy = FREE`, `levelId = null` (§168); no cuentan para niveles ni series.
 - §111 se lee "34 sp **sin reducción automática**": el tamaño sigue siendo ajustable (`docs/07` §9, sección 5).
-- Pendiente de ti: el móvil que graba a 240 fps para `/timing`, y el «sí» a la descarga de Atkinson
-  Hyperlegible Next y Mono (OFL 1.1 comprobada el 19-09-2026 en github.com/google/fonts). Hasta
-  entonces `FontFamilyId.SYSTEM`, y Ajustes no ofrece elegir fuente: ofrecer la Mono sin el fichero
-  congelaba en la sesión una fuente que no se dibujaba.
+- Fuente: Atkinson Hyperlegible Next y Mono empaquetadas el 19-09-2026 (OFL 1.1, sin nombres
+  reservados). Next es la de toda la app y la del lector por defecto; la Mono, la condición de
+  §110b; la del sistema queda como opción y para las sesiones anteriores. `readerTextStyle` dibuja
+  exactamente la del snapshot, y Ajustes solo ofrece fuentes que estén en el APK (ofrecer una sin
+  fichero congelaba en la sesión una fuente que no se dibujaba).
 - **Aplicado el 18-09-2026**, todo lo de esta lista: segmentos (`block_segment`, `TimingRecorder` por
   segmento), `orpStrategyId` por muestra, modo constante con pausa de párrafo de una base y sin pausa
   de frase, dificultad sin léxico (`rareWordRatio` nulo, pesos renormalizados, `lexiconId` en el
