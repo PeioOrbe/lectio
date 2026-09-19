@@ -156,12 +156,13 @@ class ReaderViewModel @Inject constructor(
                 phase = Phase.COUNTDOWN,
                 wpm = wpm,
                 snapshot = m.snapshot,
-                minWpm = prefs.minWpm,
-                maxWpm = prefs.maxWpm,
-                wpmStep = prefs.wpmStep,
+                // tope, paso y vibración vienen congelados en el snapshot (regla 6); el mínimo y las teclas, vivos
+                minWpm = prefs.minWpm.coerceAtMost(m.snapshot.maxWpm - 1),
+                maxWpm = m.snapshot.maxWpm,
+                wpmStep = m.snapshot.wpmStep,
                 resultingWpm = runner.resultingWpm,
                 volumeKeysAdjustWpm = prefs.volumeKeysAdjustWpm,
-                hapticsEnabled = prefs.hapticsEnabled,
+                hapticsEnabled = m.snapshot.hapticsEnabled,
                 resumed = startWord > 0,
                 calibration = calibration,
             )
@@ -428,16 +429,10 @@ class ReaderViewModel @Inject constructor(
             if (SessionConfigSnapshot.of(prefs, lexicon, seed) != prepared) {
                 reconfigure(s) { it }
             } else {
-                updateReading {
-                    it.copy(
-                        minWpm = prefs.minWpm,
-                        maxWpm = prefs.maxWpm,
-                        wpmStep = prefs.wpmStep,
-                        volumeKeysAdjustWpm = prefs.volumeKeysAdjustWpm,
-                        hapticsEnabled = prefs.hapticsEnabled,
-                    )
-                }
-                val wpm = s.wpm.coerceIn(prefs.minWpm, prefs.maxWpm)
+                // tope, paso y vibración están en el snapshot: si cambiaron, ya se pasó por G12
+                val minWpm = prefs.minWpm.coerceAtMost(s.maxWpm - 1)
+                updateReading { it.copy(minWpm = minWpm, volumeKeysAdjustWpm = prefs.volumeKeysAdjustWpm) }
+                val wpm = s.wpm.coerceIn(minWpm, s.maxWpm)
                 if (wpm != s.wpm) {
                     val type = if (wpm > s.wpm) InteractionType.SPEED_UP else InteractionType.SPEED_DOWN
                     s.runner.changeSpeed(wpm, type)

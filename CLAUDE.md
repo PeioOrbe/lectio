@@ -148,12 +148,14 @@ con campos `optional`), `:core:database` v1 con `block_segment` y `MigrationTest
 (puertos, `SessionLifecycle`, `RecordBlock`, `ResumeProgress`, `ImportPastedText`); `:data:library`
 (textos en ficheros) y `:data:sessions` (Room); `:tracking:api`; `:feature:home`, `:feature:import`
 (pegar texto), `:feature:reader` (RSVP con ORP, panel, resumen, retomar) y `:feature:settings`; Hilt y
-navegación cableados en `app`. El conjunto del CI pasa entero con `verifyRoborazziDebug` (27 suites,
-162 tests). `TimingProperties` probada con mutación. `MigrationTestHelper` va con
-`AndroidSQLiteDriver`: el de `SupportSQLiteDriver` falla en Windows. Quedan: revisión adversarial
-del lector y del modelo de datos, `auditor-datos`, bloque de calibración y
-`docs/timing-verification.md`, `/timing` en móvil real, la fuente Atkinson, y pasar G1–G14 y las
-correcciones a `docs/` al cerrar.
+navegación cableados en `app`; el bloque de calibración de `docs/08` §7 (Ajustes → Diagnóstico, o
+`lectio://calibration`) con `docs/timing-verification.md` y la skill `/timing`. El conjunto del CI
+pasa entero con `verifyRoborazziDebug` (31 suites, 182 tests). `TimingProperties` probada con
+mutación. `MigrationTestHelper` va con `AndroidSQLiteDriver`: el de `SupportSQLiteDriver` falla en
+Windows. Revisión adversarial (40 agentes, 19-09-2026) y `auditor-datos` hechos y aplicados: ver
+G15–G22 y «Modelo de datos v1» más abajo. Quedan: `/timing` en móvil real (hoja de resultados
+vacía), la fuente Atkinson (descarga pendiente de tu visto bueno), las dos decisiones del modelo de
+datos y pasar G1–G22 y las correcciones a `docs/` al cerrar.
 
 Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto con G1–G8):
 - **G1 revisado.** El bloque sigue siendo la unidad del plan (`docs/02` §2.2, `docs/07` §7.1) y
@@ -193,6 +195,64 @@ Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto
   test de anclaje de `docs/04` §3.3). Un módulo de pantalla sin ningún test hace fallar
   `testDebugUnitTest` (Gradle 9). `ui-test-manifest` va en `debugImplementation` del plugin de
   feature para que `createComposeRule` arranque bajo Robolectric.
+
+De la revisión adversarial del lector, el dominio y los motores (19-09-2026; 31 hallazgos
+confirmados y aplicados, 3 refutados), decisiones que van a `docs/` al cerrar:
+- **G15, atajos por carácter**: `+`, `-` y `?` se resuelven por el carácter que produce la tecla, no
+  por su código; en la distribución española «?» es Shift+MINUS y decidir por código cambiaba el
+  tamaño de letra y, por G12, la sesión (`ReaderShortcuts`, con test).
+- **G16, la pausa para el reloj de verdad**: Compose entrega un fotograma más después de pausar y
+  ese fotograma consumía el rebase, así que al reanudar se sumaba la pausa entera al tiempo de
+  bloque. `PresentationClock` ignora los fotogramas entre `pause()` y `resume()`; la única entrada
+  a PRESENTING reanuda. Los diálogos (salir, atajos) y el panel paran el bucle (`Reading.presenting`).
+- **G17, punto de guardado**: pasar a segundo plano (también en la cuenta atrás o la fijación, que
+  al volver tienen su 3·2·1) cierra el bloque en curso con la sesión abierta y otro sigue en el mismo
+  ítem; así la sesión se retoma aunque el sistema mate la app (§103d, §104b). Un bloque nunca se
+  guarda dos veces (`closing`, `BlockRunner.closed`).
+- **G18, retomar**: la sesión retomada se presenta con **su** snapshot congelado (`PrepareReading`
+  con `frozen`), arranca a la velocidad del último segmento guardado, y `SessionLifecycle.resume`
+  la cierra si cambió la tasa de refresco (otra empieza en la misma palabra) o la marca si el
+  ahorro de batería está activo. G12 conserva la velocidad. `completed` solo si se vio todo el texto.
+- **G19, agregados**: el WPM nominal de bloque y sesión es la media de los WPM pedidos ponderada
+  por el tiempo nominal de cada segmento (releer cuenta en el tiempo, no rebaja el WPM); una palabra
+  cuenta cuando se ve el ítem que la empieza (no una pausa ni un trozo que la siguen); un bloque que
+  no empezó ninguna palabra guarda `-1` como pasaje; al retomar los recuentos se reponen y solo se
+  suma lo nuevo; BACK/FORWARD/RESTART guardan la palabra de destino en `valueAfter`.
+- **G20, motores**: el reparto A/B usa `SplitMix64Random` (la secuencia de `kotlin.random.Random`
+  no está garantizada entre versiones de Kotlin; `OrpTest` fija un vector); `rareWordRatio` y
+  `abstractSuffixRatio` se calculan sobre las palabras sin cifras; `currentItem` tiene en cuenta el
+  tramo pendiente (dos retrocesos seguidos en pausa retroceden dos frases).
+- **G21, WPM resultante**: marcador y panel enseñan el WPM que resulta junto al pedido cuando no
+  coinciden (§32c, límite de G2); el resumen sigue enseñando el pedido bajo esa etiqueta.
+- **G22, ajustes**: `UserPreferences.coherent()` (`minWpm < maxWpm`, WPM inicial dentro,
+  `minWordMillis < 60 000 / maxWpm`, que es la condición de la renormalización) se aplica al
+  guardar y al leer; los pasos decimales se cuantizan a dos decimales; la pantalla sigue `docs/07`
+  §9 (secciones plegadas, explicación por ajuste, aviso por ajuste congelado); el tema fuera del
+  lector se aplica (alto contraste = oscuro sin colores dinámicos); las etiquetas del panel llevan
+  el paso real; al volver de Ajustes al lector, lo congelado pasa por G12 y lo demás se aplica.
+  Como `maxWpm`, `wpmStep` y `hapticsEnabled` entraron en el snapshot (auditoría, regla 6), el
+  lector los lee del snapshot y cambiarlos en Ajustes también pasa por G12; solo `minWpm` y las
+  teclas de volumen se aplican en vivo.
+- Refutados y no aplicados: «el primer ítem del tramo se dibuja antes de su instante» (no
+  contradice la especificación), «el esquema v1 cambió sin subir la versión» (deliberado: v1 sin
+  publicar), «`difficultyScore` renormaliza mal» (los pesos suman 1 por construcción).
+
+**Modelo de datos v1** (`auditor-datos`, 19-09-2026). Añadido antes de publicar, sin migración
+porque la v1 no ha salido: `session_block` guarda caracteres y sílabas, `startedAt`/`endedAt`,
+`nominalMillis`, `timingValid`, error medio con signo y apariciones medidas; `block_segment`,
+palabras y `nominalMillis`; `session`, género y dificultad del texto congelados y `nominalMillis`;
+`presentation_sample.actualDurationNanos` nulable; el snapshot congela también `maxWpm`, `wpmStep`,
+`hapticsEnabled`, `sessionMinutes` y `confidenceRatingEnabled`; índices `session(plannedBy)`,
+`text(genre)`, `text(difficultyScore)`. **Pendiente de ti**: (1) `docs/03` §5.1 promete excluir las
+muestras de timing del respaldo, y Auto Backup excluye ficheros, no tablas: o `presentation_sample`
+se va a un `timing.db` propio antes de publicar, o se corrige `docs/03` §5.1 y se baja el
+muestreo; (2) `docs/07` §7.1 quiere bloques con distinta configuración y distinto texto dentro de
+una sesión, y hoy el snapshot y el texto cuelgan de la sesión; mientras valga G12 se puede rellenar
+después copiando el de la sesión, así que queda para la fase 5, pero hay que dejarlo escrito.
+Discrepancias con `docs/03` a corregir al cerrar: `rareWordRatio` nulable, los campos de G1–G22,
+`textColorArgb`/`backgroundColorArgb` ya no son ajustes (derivan del tema), el jitter de sesión es
+el máximo de los bloques, la definición de `SPEED_TEST`, y ninguna política de borrado de textos
+(recomendación: borrado lógico si tienen sesiones).
 La fase 0 se cerró el 18-09-2026 y está fusionada en `main` con un commit de merge; la rama
 `fase-0-esqueleto` se conserva. Plan en `docs/08` §8.
 
