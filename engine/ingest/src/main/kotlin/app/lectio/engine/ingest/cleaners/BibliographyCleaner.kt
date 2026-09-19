@@ -21,16 +21,26 @@ data class BibliographyConfig(
      */
     val minYearsPerWord: Double = 0.04,
     /**
-     * Signos de puntuación por palabra. «García, J. (1998). Título. Madrid: Cátedra.» tiene 8 en 7
-     * palabras, y una referencia con un título de ocho palabras no baja de 0,57; la prosa, entre 0,1
-     * y 0,2, y la de diálogo con incisos y comillas de los generadores de los tests, cerca de 0,4.
+     * Signos de puntuación por palabra. Una referencia APA («García, J. (1998). Título. Madrid:
+     * Cátedra.») no baja de 0,57 ni con un título de ocho palabras; una Chicago o MLA con el nombre
+     * completo y un título largo, sin paréntesis, baja a 0,33–0,45 («Ortega y Gasset, José. La
+     * rebelión de las masas. Madrid: Revista de Occidente, 1930.», 6 en 14 palabras). La prosa
+     * narrativa queda entre 0,1 y 0,2, pero la de diálogo, con rayas, incisos y comillas, se acerca a
+     * 0,4: este umbral solo descarta la prosa corriente, y lo que separa una bibliografía de un
+     * diálogo es la densidad de años.
      */
-    val minPunctuationPerWord: Double = 0.5,
+    val minPunctuationPerWord: Double = 0.3,
     /** Tolerancia, en puntos, para decir que dos líneas empiezan en la misma x. */
     val indentTolerancePt: Float = 1.5f,
+    /**
+     * Dos grupos de x de inicio en una página separados por más de esta fracción de su ancho son
+     * dos columnas, cada una con su margen: una sangría no llega ni de lejos.
+     */
+    val columnGapFraction: Float = 0.25f,
 ) {
     init {
         require(minYearsPerWord >= 0.0 && minPunctuationPerWord >= 0.0) { "densidades negativas" }
+        require(columnGapFraction > 0f) { "separación de columnas no positiva: $columnGapFraction" }
     }
 }
 
@@ -46,9 +56,12 @@ data class BibliographyConfig(
  * Está encendido por defecto; la revisión «ofrece excluirla» dejando apagarlo, y entonces la
  * sección vuelve al cuerpo y su título, a título.
  *
- * Las entradas se separan para que [DocumentComposer] dé una por elemento: por la sangría francesa
- * (o la de primera línea) si la sección tiene dos x de inicio, por las uniones que ya decidió el
- * extractor (TXT) y, si no, porque la línea anterior acaba en punto y esta empieza en mayúscula.
+ * Las entradas se separan para que [DocumentComposer] dé una por elemento: por las uniones que ya
+ * decidió el extractor (TXT); por la sangría francesa (o la de primera línea), comparando cada línea
+ * con el margen de su página y de su columna, que cambian en un libro con márgenes alternos o en
+ * unas referencias a dos columnas; y, donde no hay con qué comparar (todas las líneas de esa página
+ * y columna empiezan en la misma x), porque la línea anterior acaba en punto y esta empieza en
+ * mayúscula.
  * Un [RemovedSpan] por título y por entrada; [CleanResult.affected] son las líneas.
  */
 class BibliographyCleaner(private val config: BibliographyConfig = BibliographyConfig()) : TextCleaner {
@@ -57,6 +70,8 @@ class BibliographyCleaner(private val config: BibliographyConfig = BibliographyC
     override fun clean(doc: DocumentModel): CleanResult {
         val flat = doc.pages.flatMapIndexed { p, page -> page.lines.indices.map { i -> p to i } }
         fun lineAt(k: Int): TextLine = flat[k].let { (p, i) -> doc.pages[p].lines[i] }
+        fun pageOf(k: Int): Int = flat[k].first
+        fun widthOf(k: Int): Float = doc.pages[flat[k].first].widthPt
 
         val marked = HashMap<Pair<Int, Int>, LineBreak>()
         val removed = ArrayList<RemovedSpan>()
@@ -65,7 +80,7 @@ class BibliographyCleaner(private val config: BibliographyConfig = BibliographyC
             val end = sectionEnd(flat.size, k, ::lineAt)
             val section = (k + 1 until end).filter { lineAt(it).role != LineRole.FOOTNOTE }
             if (end > k && isDense(section.map(::lineAt).filter { it.role == LineRole.BODY })) {
-                val entries = entries(listOf(k) + section, ::lineAt)
+                val entries = entries(listOf(k) + section, ::lineAt, ::pageOf, ::widthOf)
                 for (entry in entries) {
                     entry.forEachIndexed { n, idx ->
                         marked[flat[idx]] = if (n < entry.lastIndex) continuing(lineAt(idx)) else LineBreak.PARAGRAPH
@@ -124,13 +139,15 @@ class BibliographyCleaner(private val config: BibliographyConfig = BibliographyC
     private fun entries(
         indices: List<Int>,
         lineAt: (Int) -> TextLine,
+        pageOf: (Int) -> Int,
+        widthOf: (Int) -> Float,
     ): List<List<Int>> {
         val out = ArrayList<List<Int>>()
         var run = ArrayList<Int>()
         fun flushRun() {
             if (run.isEmpty()) return
             val lines = run.map(lineAt)
-            val starts = startsEntry(lines)
+            val starts = startsEntry(lines, run.map(pageOf), run.map(widthOf))
             var current = ArrayList<Int>()
             run.forEachIndexed { n, idx ->
                 if (starts[n] && current.isNotEmpty()) {
@@ -155,32 +172,106 @@ class BibliographyCleaner(private val config: BibliographyConfig = BibliographyC
         return out
     }
 
-    /** Qué líneas de un tramo de cuerpo abren una entrada. La primera, siempre. */
-    private fun startsEntry(lines: List<TextLine>): BooleanArray {
-        val minX = lines.minOf { it.x }
-        val flush = lines.map { it.x <= minX + config.indentTolerancePt }
-        val twoIndents = flush.any { it } && !flush.all { it }
-        // La primera línea abre siempre una entrada: si está al margen, la sangría es francesa (las
-        // continuaciones van sangradas); si está sangrada, es de primera línea (vuelven al margen).
-        val startsFlush = flush.first()
+    /**
+     * Qué líneas de un tramo de cuerpo abren una entrada. La primera, siempre. [pages] y [widths]
+     * son, por línea, la posición de su página y el ancho de esta.
+     */
+    private fun startsEntry(
+        lines: List<TextLine>,
+        pages: List<Int>,
+        widths: List<Float>,
+    ): BooleanArray {
+        val flush = flushLevels(lines, pages, widths)
+        val startsFlush = startLevel(lines, flush)
         return BooleanArray(lines.size) { n ->
             val prev = lines.getOrNull(n - 1)
+            val level = flush[n]
             when {
                 prev == null -> true
                 prev.breakAfter == LineBreak.PARAGRAPH -> true
                 prev.breakAfter == LineBreak.SPACE || prev.breakAfter == LineBreak.NONE -> false
-                twoIndents -> flush[n] == startsFlush
-                else -> prev.text.trimEnd().endsWith('.') &&
-                    lines[n].text.trimStart().firstOrNull()?.isUpperCase() == true
+                level != null && startsFlush != null -> level == startsFlush
+                else -> endsEntry(prev) && startsCapital(lines[n])
             }
         }
     }
 
-    /** Dentro de una entrada: lo que ya decidió el extractor si era unir; si no, un espacio. */
-    private fun continuing(line: TextLine): LineBreak =
-        if (line.breakAfter == LineBreak.NONE) LineBreak.NONE else LineBreak.SPACE
+    /**
+     * Si cada línea está al margen (true) o sangrada (false) respecto a las demás de su página y su
+     * columna: el margen es la x menor de ese grupo, no la del tramo entero, que cruza páginas con
+     * márgenes alternos y columnas. null donde todo el grupo empieza en la misma x: sin dos niveles
+     * no se sabe si son entradas de una línea o continuaciones.
+     */
+    private fun flushLevels(
+        lines: List<TextLine>,
+        pages: List<Int>,
+        widths: List<Float>,
+    ): List<Boolean?> {
+        val levels = HashMap<Int, Boolean>()
+        for (onPage in lines.indices.groupBy { pages[it] }.values) {
+            val width = widths[onPage.first()]
+            val maxStep = if (width > 0f) width * config.columnGapFraction else Float.MAX_VALUE
+            columnGroups(onPage, lines, maxStep).forEach { levels += marginLevels(it, lines) }
+        }
+        return lines.indices.map { levels[it] }
+    }
+
+    /** Las líneas [group] de una columna, cada una al margen o no; nada si todas empiezan en la misma x. */
+    private fun marginLevels(
+        group: List<Int>,
+        lines: List<TextLine>,
+    ): Map<Int, Boolean> {
+        val minX = group.minOf { lines[it].x }
+        val atMargin = group.associateWith { lines[it].x <= minX + config.indentTolerancePt }
+        return if (atMargin.values.all { it }) emptyMap() else atMargin
+    }
 
     private companion object {
+        /**
+         * Las líneas [onPage] (índices de [lines], de una misma página) agrupadas por columna: en
+         * orden de x, un salto mayor que [maxStep] empieza otra.
+         */
+        fun columnGroups(
+            onPage: List<Int>,
+            lines: List<TextLine>,
+            maxStep: Float,
+        ): List<List<Int>> {
+            val byX = onPage.sortedBy { lines[it].x }
+            val groups = ArrayList<MutableList<Int>>()
+            byX.forEachIndexed { k, n ->
+                if (k == 0 || lines[n].x - lines[byX[k - 1]].x > maxStep) groups += ArrayList<Int>()
+                groups.last() += n
+            }
+            return groups
+        }
+
+        /**
+         * Si las entradas empiezan al margen (sangría francesa: las continuaciones van sangradas) o
+         * sangradas (de primera línea: vuelven al margen). Lo dice la primera línea, que siempre abre
+         * una; si ella no tiene nivel, lo que tienen la mayoría de las líneas que siguen a un punto.
+         */
+        fun startLevel(
+            lines: List<TextLine>,
+            flush: List<Boolean?>,
+        ): Boolean? {
+            val votes = (1 until lines.size).filter { endsEntry(lines[it - 1]) }.mapNotNull { flush[it] }
+            val atMargin = votes.count { it }
+            return when {
+                flush.first() != null -> flush.first()
+                atMargin * 2 > votes.size -> true
+                atMargin * 2 < votes.size -> false
+                else -> null
+            }
+        }
+
+        fun endsEntry(line: TextLine): Boolean = line.text.trimEnd().endsWith('.')
+
+        fun startsCapital(line: TextLine): Boolean = line.text.trimStart().firstOrNull()?.isUpperCase() == true
+
+        /** Dentro de una entrada: lo que ya decidió el extractor si era unir; si no, un espacio. */
+        fun continuing(line: TextLine): LineBreak =
+            if (line.breakAfter == LineBreak.NONE) LineBreak.NONE else LineBreak.SPACE
+
         val TITLE = Regex(
             "^(?:(?:\\d+|[IVXLC]+)(?:\\.\\d+)*\\.?\\s+)?" +
                 "(?:Bibliografía|Referencias(?: bibliográficas)?|Obras citadas|Bibliography|References|Works cited)" +

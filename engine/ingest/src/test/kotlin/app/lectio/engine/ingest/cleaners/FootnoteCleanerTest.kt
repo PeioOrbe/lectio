@@ -23,14 +23,12 @@ class FootnoteCleanerTest : StringSpec({
     val cleaner = FootnoteCleaner()
     val noteSize = 8f
 
+    val text = "La lectura rápida no consiste en mover los ojos más deprisa. El cerebro humano puede " +
+        "procesar información visual con enorme rapidez cuando la atención está dirigida, y la " +
+        "comprensión depende de la memoria de trabajo más que de la velocidad de los ojos."
+
     /** Prosa de cuerpo a 11 pt en la mitad superior de la página: da la fuente modal. */
-    val prose = ProsePages.column(
-        ProsePages.paragraphs(
-            "La lectura rápida no consiste en mover los ojos más deprisa. El cerebro humano puede " +
-                "procesar información visual con enorme rapidez cuando la atención está dirigida, y la " +
-                "comprensión depende de la memoria de trabajo más que de la velocidad de los ojos.",
-        ),
-    )
+    val prose = ProsePages.column(ProsePages.paragraphs(text))
 
     /** Una línea de cuerpo con una llamada volada de verdad: más pequeña y más alta. */
     fun withCall(
@@ -88,6 +86,90 @@ class FootnoteCleanerTest : StringSpec({
         composed.body.contains("12") shouldBe false
     }
 
+    "un renglón de nota que empieza por un año o una página sigue la nota; el número siguiente abre otra" {
+        listOf(
+            listOf(
+                "1 Ortega y Gasset, J., La rebelión de las masas, Madrid,",
+                "1930, p. 45.",
+                "2 Ibid., p. 50.",
+            ) to listOf("1 Ortega y Gasset, J., La rebelión de las masas, Madrid, 1930, p. 45.", "2 Ibid., p. 50."),
+            listOf(
+                "7 Véase el capítulo 3, pp.",
+                "23 y siguientes, y el 4, pp.",
+                "45, 51 y 60.",
+                "8. Sobre la atención.",
+                "9) Y sobre la memoria.",
+            ) to listOf(
+                "7 Véase el capítulo 3, pp. 23 y siguientes, y el 4, pp. 45, 51 y 60.",
+                "8. Sobre la atención.",
+                "9) Y sobre la memoria.",
+            ),
+        ).forAll { (texts, expected) ->
+            val notes = texts.mapIndexed { k, t -> line(t, y = 470f + 10f * k, fontSize = noteSize) }
+            val result = cleaner.clean(Docs.doc(ProsePages.page(0, prose + notes)))
+            result.doc.pages.single().lines.takeLast(notes.size).map { it.role }.distinct() shouldContainExactly
+                listOf(LineRole.FOOTNOTE)
+            DocumentComposer.compose(result.doc).footnotes shouldContainExactly expected
+            result.affected shouldBe expected.size
+        }
+    }
+
+    "una nota larga que empieza por encima del tercio inferior se aparta entera" {
+        val texts = listOf(
+            "1 Una nota muy larga, como las de los libros de humanidades, que",
+            "empieza a media página y sigue renglón tras renglón con la discusión",
+            "de las fuentes, las ediciones y las traducciones que el autor consultó",
+            "antes de escribir el capítulo, y que no cabe en el tercio de abajo",
+            "de ninguna manera, aunque el tercio inferior sea donde suelen ir",
+            "las notas de un libro corriente.",
+            "2 Otra nota.",
+        )
+        // veinte renglones de cuerpo, hasta y = 326: con menos, la letra de las notas sería la modal
+        val body = ProsePages.column(List(4) { ProsePages.paragraphs(text) }.flatten(), maxLines = 20)
+        val notes = texts.mapIndexed { k, t -> line(t, y = 360f + 10f * k, fontSize = noteSize) }
+        val result = cleaner.clean(Docs.doc(ProsePages.page(0, body + notes)))
+
+        result.doc.pages.single().lines.takeLast(notes.size).map { it.role }.distinct() shouldContainExactly
+            listOf(LineRole.FOOTNOTE)
+        DocumentComposer.compose(result.doc).footnotes shouldContainExactly
+            listOf(texts.dropLast(1).joinToString(" "), "2 Otra nota.")
+    }
+
+    "una página en letra pequeña de arriba abajo no es un bloque de notas" {
+        val full = ProsePages.page(0, ProsePages.column(List(8) { ProsePages.paragraphs(text) }.flatten()))
+        val small = List(30) { k ->
+            val t = if (k == 0) "1 Apéndice en letra pequeña, que ocupa la página" else "renglón $k del apéndice"
+            line(t, y = 150f + 13.5f * k, fontSize = 9f)
+        }
+        val result = cleaner.clean(Docs.doc(full, ProsePages.page(1, prose + small)))
+        result.doc.allLines().map { it.role }.distinct().toList() shouldContainExactly listOf(LineRole.BODY)
+        result.removed.shouldBeEmpty()
+    }
+
+    "un número de página debajo de las notas no las devuelve al cuerpo" {
+        val notes = listOf(
+            line("1 Una nota.", y = 500f, fontSize = noteSize),
+            line("45", x = 200f, y = 560f),
+        )
+        val result = cleaner.clean(Docs.doc(ProsePages.page(0, prose + notes)))
+        result.doc.pages.single().lines.map { it.role }.takeLast(2) shouldContainExactly
+            listOf(LineRole.FOOTNOTE, LineRole.BODY)
+    }
+
+    "una cita en letra menor en el tercio inferior, con cuerpo debajo, no es nota" {
+        val quote = listOf(
+            line("3 de cada 4 lectores no pasan de la primera página,", y = 420f, fontSize = 10f),
+            line("según el estudio que se cita a continuación.", y = 433f, fontSize = 10f),
+        )
+        val after = listOf(
+            line("Y la prosa del capítulo sigue después de la cita.", y = 450f),
+            line("Hasta el final de la página.", y = 464f),
+        )
+        val result = cleaner.clean(Docs.doc(ProsePages.page(0, prose + quote + after)))
+        result.doc.pages.single().lines.map { it.role }.distinct() shouldContainExactly listOf(LineRole.BODY)
+        result.removed.shouldBeEmpty()
+    }
+
     "lo que no es nota se queda en el cuerpo" {
         val lines = prose + listOf(
             // pequeña pero arriba
@@ -122,6 +204,46 @@ class FootnoteCleanerTest : StringSpec({
         result.removed.map { it.pageIndex } shouldContainExactly listOf(0, 1)
     }
 
+    "una nota sin punto final no se lleva a la página siguiente una cita con cuerpo debajo" {
+        val p0 = ProsePages.page(
+            0,
+            prose + line("1 Véase Ortega, La rebelión de las masas, p. 45", y = 500f, fontSize = noteSize),
+        )
+        val p1 = ProsePages.page(
+            1,
+            prose + listOf(
+                line("La lectura es una conversación con los mejores", y = 420f, fontSize = 10f),
+                line("hombres de los siglos pasados.", y = 433f, fontSize = 10f),
+                line("Así lo dijo Descartes, y así lo repite el autor en su", y = 450f),
+                line("prólogo, sin citar la fuente.", y = 464f),
+            ),
+        )
+        val result = cleaner.clean(Docs.doc(p0, p1))
+
+        result.doc.pages[1].lines.map { it.role }.distinct() shouldContainExactly listOf(LineRole.BODY)
+        result.doc.pages[0].lines.last().role shouldBe LineRole.FOOTNOTE
+        DocumentComposer.compose(result.doc).footnotes shouldContainExactly
+            listOf("1 Véase Ortega, La rebelión de las masas, p. 45")
+    }
+
+    "la continuación en la página siguiente puede empezar por un año" {
+        val p0 = ProsePages.page(
+            0,
+            prose + line("1 Ortega y Gasset, J., La rebelión de las masas, Madrid,", y = 500f, fontSize = noteSize),
+        )
+        val p1 = ProsePages.page(
+            1,
+            prose + listOf(
+                line("1930, p. 45.", y = 480f, fontSize = noteSize),
+                line("2 Ibid., p. 50.", y = 490f, fontSize = noteSize),
+            ),
+        )
+        DocumentComposer.compose(cleaner.clean(Docs.doc(p0, p1)).doc).footnotes shouldContainExactly listOf(
+            "1 Ortega y Gasset, J., La rebelión de las masas, Madrid, 1930, p. 45.",
+            "2 Ibid., p. 50.",
+        )
+    }
+
     "una nota que acaba en punto no se lleva las líneas pequeñas de la página siguiente" {
         val p0 = ProsePages.page(0, prose + line("1 Una nota corta.", y = 500f, fontSize = noteSize))
         val p1 = ProsePages.page(1, prose + line("Figura 2. Un pie de figura.", y = 480f, fontSize = noteSize))
@@ -135,11 +257,14 @@ class FootnoteCleanerTest : StringSpec({
             withCall("palabra", "3 ", "sigue") to "palabra sigue",
             withCall("la lectura.", "*", " Después") to "la lectura. Después",
             withCall("la memoria", "1,2", " sostiene") to "la memoria sostiene",
-            // exponente de una cifra, del tamaño del cuerpo, sin elevar, o una unidad: se quedan
-            withCall("10", "6", " neuronas") to "106 neuronas",
+            // del tamaño del cuerpo o sin elevar: no es una llamada, y se queda como está
             withCall("palabra", "12", " de", callSize = Docs.BODY_SIZE) to "palabra12 de",
             withCall("palabra", "12", " de", raise = 0f) to "palabra12 de",
-            withCall("5 km", "2", " de bosque") to "5 km2 de bosque",
+            // el exponente de una cifra o de una unidad se queda, en volados de Unicode
+            withCall("10", "6", " neuronas") to "10⁶ neuronas",
+            withCall("unas 10", "11", " neuronas") to "unas 10¹¹ neuronas",
+            withCall("10", "-3", " segundos") to "10⁻³ segundos",
+            withCall("5 km", "2", " de bosque") to "5 km² de bosque",
         ).forAll { (l, expected) ->
             cleaner.clean(Docs.doc(ProsePages.page(0, prose + l))).doc.pages.single().lines.last().text shouldBe
                 expected
@@ -178,6 +303,8 @@ class FootnoteCleanerTest : StringSpec({
     "la configuración rechaza valores sin sentido" {
         runCatching { FootnoteConfig(lowerFraction = 1.5f) }.isFailure shouldBe true
         runCatching { FootnoteConfig(maxSizeRatio = 0f) }.isFailure shouldBe true
+        runCatching { FootnoteConfig(maxNotesFraction = 0.2f) }.isFailure shouldBe true
+        runCatching { FootnoteConfig(maxNoteGapFactor = 0f) }.isFailure shouldBe true
     }
 
     "solo aparta notas y quita llamadas: ninguna línea se pierde ni se repite (propiedad)" {
@@ -240,8 +367,15 @@ private fun pagesWithNotes(): Arb<NoteSample> = arbitrary { rs ->
         val first = "${n + 1} " + List(random.nextInt(2, 7)) { SpanishText.words.random(random) }.joinToString(" ")
         val parts = mutableListOf(first)
         if (random.nextBoolean()) {
-            parts +=
-                List(random.nextInt(1, 6)) { SpanishText.words.random(random) }.joinToString(" ")
+            // a veces empieza por un año o por una página, que no son el número de la nota siguiente
+            val lead = when (random.nextInt(3)) {
+                0 -> "${random.nextInt(1500, 2027)}, p. ${random.nextInt(10, 400)},"
+                1 -> "${random.nextInt(10, 400)} y siguientes,"
+                else -> ""
+            }
+            parts += (listOf(lead) + List(random.nextInt(1, 6)) { SpanishText.words.random(random) })
+                .filter { it.isNotEmpty() }
+                .joinToString(" ")
         }
         parts[parts.lastIndex] = parts.last() + "."
         parts.forEach { t ->

@@ -14,7 +14,8 @@ import io.kotest.property.arbitrary.map
  * Páginas de prosa española compuestas como las de un libro, para los tests de propiedad de los
  * limpiadores: el texto de [SpanishText] partido en renglones de la página A5 de [Docs], con
  * sangría de 1 em al empezar cada párrafo, los renglones llenos justificados (todo el ancho de la
- * columna) y el último de cada párrafo con su ancho natural.
+ * columna) y el último de cada párrafo con su ancho natural. Sin justificar, cada renglón lleva su
+ * ancho natural: el borde derecho de la columna queda desigual, como en muchos artículos.
  */
 internal object ProsePages {
     /** Lo que cabe en la página de [Docs] entre la primera línea base y el pie. */
@@ -36,13 +37,14 @@ internal object ProsePages {
     /**
      * Compone [blocks] en una columna que empieza en [x] y mide [width]. Un título lleva dos
      * interlineados de hueco encima y debajo; los párrafos van seguidos, sin hueco. Para en
-     * [maxLines] renglones.
+     * [maxLines] renglones. Con [justified] a false, ningún renglón llega al borde por fuerza.
      */
     fun column(
         blocks: List<Block>,
         x: Float = Docs.LEFT,
         width: Float = Docs.COLUMN_WIDTH,
         maxLines: Int = MAX_LINES,
+        justified: Boolean = true,
     ): List<TextLine> {
         val out = ArrayList<TextLine>()
         var y = Docs.FIRST_BASELINE
@@ -54,7 +56,7 @@ internal object ProsePages {
                     y += 2 * Docs.LEADING
                 }
                 is Paragraph -> {
-                    out += paragraph(block.text, x, width, y)
+                    out += paragraph(block.text, x, width, y, justified)
                     y = out.last().y + Docs.LEADING
                 }
             }
@@ -69,9 +71,10 @@ internal object ProsePages {
         x: Float,
         width: Float,
         top: Float,
+        justified: Boolean,
     ): List<TextLine> = rows(text, width).mapIndexed { i, (row, full) ->
         val indent = if (i == 0) Docs.BODY_SIZE else 0f
-        val w = if (full) width - indent else row.length * Docs.CHAR_WIDTH
+        val w = if (full && justified) width - indent else row.length * Docs.CHAR_WIDTH
         line(row, x = x + indent, y = top + i * Docs.LEADING, width = w)
     }
 
@@ -113,17 +116,26 @@ internal object ProsePages {
     /** Las dos columnas de la página A5: 150 pt cada una, con 20 pt de hueco. */
     const val HALF_WIDTH = 150f
     const val RIGHT_X = 220f
+    const val GUTTER = RIGHT_X - Docs.LEFT - HALF_WIDTH
 
     /**
      * Una página a dos columnas en el orden en que la entrega un extractor que ordena por posición
-     * (renglón a renglón, de izquierda a derecha), con el orden de lectura esperado.
+     * (renglón a renglón, de izquierda a derecha), con el orden de lectura esperado. Las dos
+     * columnas llenan el ancho de la página de [Docs] con [gutter] puntos de hueco entre ellas.
      */
-    val twoColumns: Arb<Pair<Page, List<TextLine>>> = Arb.bind(
+    fun twoColumnPages(
+        justified: Boolean = true,
+        gutter: Float = GUTTER,
+    ): Arb<Pair<Page, List<TextLine>>> = Arb.bind(
         SpanishText.text(minWords = 60, maxWords = 220),
         SpanishText.text(minWords = 60, maxWords = 220),
     ) { a, b ->
-        val left = column(paragraphs(a), width = HALF_WIDTH)
-        val right = column(paragraphs(b), x = RIGHT_X, width = HALF_WIDTH)
+        val half = (Docs.COLUMN_WIDTH - gutter) / 2
+        val left = column(paragraphs(a), width = half, justified = justified)
+        val right = column(paragraphs(b), x = Docs.LEFT + half + gutter, width = half, justified = justified)
         page(0, (left + right).sortedWith(compareBy({ it.y }, { it.x }))) to left + right
     }
+
+    /** [twoColumnPages] justificadas, con el hueco de 20 pt. */
+    val twoColumns: Arb<Pair<Page, List<TextLine>>> = twoColumnPages()
 }

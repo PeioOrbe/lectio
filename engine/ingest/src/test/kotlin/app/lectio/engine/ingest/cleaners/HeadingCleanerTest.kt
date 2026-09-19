@@ -101,6 +101,61 @@ class HeadingCleanerTest : StringSpec({
             "La memoria de trabajo y la atención sostenida"
     }
 
+    "un título grande en dos renglones con su propio interlineado es uno, aunque el primero acabe en coma" {
+        val below = ProsePages.column(listOf(prose)).map { it.copy(runs = it.runs.map { r -> r.copy(y = r.y + 60f) }) }
+        val result = cleaner.clean(
+            Docs.doc(
+                ProsePages.page(
+                    0,
+                    listOf(
+                        line("La memoria de trabajo,", y = 60f, fontSize = 18f),
+                        line("la atención y la lectura", y = 81.6f, fontSize = 18f),
+                    ) + below,
+                ),
+            ),
+        )
+        headings(result.doc) shouldContainExactly
+            listOf("La memoria de trabajo," to 1, "la atención y la lectura" to 1)
+        result.removed.map { it.text } shouldContainExactly listOf("La memoria de trabajo, la atención y la lectura")
+        result.affected shouldBe 1
+        DocumentComposer.compose(result.doc).body.startsWith("La lectura rápida") shouldBe true
+    }
+
+    "un epígrafe en letra grande de más de doce palabras no es título, ni entero ni a trozos" {
+        val below = ProsePages.column(listOf(prose)).map { it.copy(runs = it.runs.map { r -> r.copy(y = r.y + 90f) }) }
+        val epigraph = listOf(
+            line("Leer es la única manera de vivir", y = 60f, fontSize = 16f),
+            line("muchas vidas sin salir de casa", y = 79.2f, fontSize = 16f),
+            line("y sin pedir permiso a nadie.", y = 98.4f, fontSize = 16f),
+        )
+        val result = cleaner.clean(Docs.doc(ProsePages.page(0, epigraph + below)))
+        headings(result.doc).shouldBeEmpty()
+        result.affected shouldBe 0
+    }
+
+    "el punto de los miles no es una numeración, y «CAPITULO» sin tilde sí" {
+        val body = ProsePages.column(listOf(prose))
+        val y0 = body.last().y
+        // un párrafo de una línea con hueco encima y debajo que empieza por una cifra con miles
+        val thousands = body + listOf(
+            line("20.000 personas se manifestaron ayer.", y = y0 + 40f),
+            line("La prosa sigue después de la noticia.", y = y0 + 70f),
+        )
+        headings(cleaner.clean(Docs.doc(ProsePages.page(0, thousands))).doc).shouldBeEmpty()
+
+        // un título numerado seguido de un párrafo que empieza por «1.500»
+        val numbered = body + listOf(
+            line("2.1 Participantes", y = y0 + 40f),
+            line("1.500 personas contestaron el cuestionario, y de ellas", y = y0 + 70f),
+            line("la mitad leyó el texto dos veces.", y = y0 + 84f),
+        )
+        headings(cleaner.clean(Docs.doc(ProsePages.page(0, numbered))).doc) shouldContainExactly
+            listOf("2.1 Participantes" to 2)
+
+        headings(cleaner.clean(doc(prose, Title("CAPITULO 4"), prose)).doc) shouldContainExactly
+            listOf("CAPITULO 4" to 1)
+    }
+
     "lo que parece título y no lo es" {
         listOf(
             // un párrafo en negrita de más de doce palabras
@@ -207,6 +262,9 @@ class HeadingCleanerTest : StringSpec({
     }
 })
 
+/** Cifras con punto de miles al principio de un párrafo: no son la numeración de un título. */
+private val THOUSANDS = listOf("1.000", "1.500", "20.000", "12.500")
+
 /** Párrafos de al menos treinta palabras (tres renglones o más) con títulos de los tres tipos entre ellos. */
 private fun pagesWithTitles(): Arb<Pair<List<ProsePages.Block>, List<String>>> = arbitrary { rs ->
     val random = rs.random
@@ -220,17 +278,22 @@ private fun pagesWithTitles(): Arb<Pair<List<ProsePages.Block>, List<String>>> =
         if (random.nextInt(3) == 0) {
             val name = List(random.nextInt(1, 6)) { SpanishText.words.random(random) }.joinToString(" ")
                 .replaceFirstChar { it.uppercaseChar() }
-            val title = when (random.nextInt(4)) {
+            val n = random.nextInt(1, 20)
+            val title = when (random.nextInt(5)) {
                 0 -> Title(name, fontSize = 16f)
                 1 -> Title(name, bold = true)
-                2 -> Title("CAPÍTULO ${random.nextInt(1, 20)}")
-                // los romanos no chocan con la prosa: un renglón puede empezar por «1.000», nunca por «IV.»
-                else -> Title(listOf("I", "II", "IV", "IX", "XII").random(random) + ". " + name)
+                2 -> Title("CAPÍTULO $n")
+                3 -> Title(listOf("I", "II", "IV", "IX", "XII").random(random) + ". " + name)
+                // numerados con una, dos o tres partes, junto a párrafos que empiezan por «1.000»
+                else -> {
+                    val number = listOf("$n.", "$n.${random.nextInt(1, 10)}", "$n.2.${random.nextInt(1, 10)}")
+                    Title(number.random(random) + " " + name)
+                }
             }
             blocks += title
             titles += title.text
         }
-        blocks += p
+        blocks += if (random.nextInt(4) == 0) Paragraph(THOUSANDS.random(random) + " " + p.text) else p
     }
     blocks to titles
 }

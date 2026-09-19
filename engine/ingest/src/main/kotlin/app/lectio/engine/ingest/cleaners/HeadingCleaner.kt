@@ -45,7 +45,10 @@ data class HeadingConfig(
  *
  * Un título con fuente o negrita propia puede ocupar varias líneas seguidas con el mismo estilo:
  * todas juntas son un título si no pasan de [HeadingConfig.maxWords] palabras, y si pasan son un
- * párrafo en negrita, no un título.
+ * párrafo en negrita o un epígrafe, no un título, y ninguna de sus líneas se vuelve a mirar sola.
+ * Las líneas de un título en letra grande llevan un interlineado a su medida: la siguiente sigue el
+ * título si el hueco no pasa del umbral de aislamiento escalado por su tamaño (el de un título de
+ * 18 pt sobre un cuerpo de 11 es 18/11 veces el del cuerpo), no por el del cuerpo, que lo partiría.
  *
  * El nivel sale del rango del tamaño (el mayor de los títulos del documento es el 1; los que tienen
  * el tamaño del cuerpo van detrás de todos) y del patrón (`CAPÍTULO` y los romanos, 1; `1.2`, 2, por
@@ -103,9 +106,9 @@ class HeadingCleaner(private val config: HeadingConfig = HeadingConfig()) : Text
             val ctx = PageContext(p, page.lines, body.leadingOn(page.index) * config.isolationFactor, body.size)
             var i = 0
             while (i < page.lines.size) {
-                val block = blockAt(ctx, i)
-                if (block != null) blocks += block
-                i = if (block != null) block.lines.last + 1 else i + 1
+                val end = extentAt(ctx, i)
+                titleAt(ctx, i, end)?.let { blocks += it }
+                i = end + 1
             }
         }
         return blocks
@@ -125,37 +128,66 @@ class HeadingCleaner(private val config: HeadingConfig = HeadingConfig()) : Text
             lines.getOrNull(i)?.let { it.role == LineRole.BODY && it.text.isNotBlank() } == true
     }
 
-    /** El título que empieza en la línea [i], o null. */
-    private fun blockAt(
+    private fun isLarger(
+        ctx: PageContext,
+        line: TextLine,
+    ): Boolean = ctx.bodySize > 0f && line.fontSize >= ctx.bodySize * config.minSizeRatio
+
+    /**
+     * La última línea de lo que empieza en la [i]: un bloque aislado con fuente o negrita propia
+     * llega hasta su última línea con el mismo estilo, sea o no un título; lo demás es una línea.
+     */
+    private fun extentAt(
         ctx: PageContext,
         i: Int,
+    ): Int {
+        val line = ctx.lines[i]
+        val styled = isLarger(ctx, line) || line.isBold
+        return if (styled && ctx.isBody(i) && ctx.isolated(i)) styledEnd(ctx, i) else i
+    }
+
+    /** El título que ocupa las líneas [i]..[end], o null. */
+    private fun titleAt(
+        ctx: PageContext,
+        i: Int,
+        end: Int,
     ): Block? {
         val line = ctx.lines[i]
-        val larger = ctx.bodySize > 0f && line.fontSize >= ctx.bodySize * config.minSizeRatio
-        val styled = larger || line.isBold
+        val larger = isLarger(ctx, line)
         val pattern = patternLevel(line.text)
-        val end = when {
-            !ctx.isBody(i) || !ctx.isolated(i) -> null
-            styled -> styledEnd(ctx, i)
-            pattern > 0 && isLonePatternLine(ctx, i) -> i
-            else -> null
+        val candidate = when {
+            !ctx.isBody(i) || !ctx.isolated(i) -> false
+            larger || line.isBold -> true
+            else -> pattern > 0 && isLonePatternLine(ctx, i)
         }
-        return end?.takeIf { isShortAndClosed(ctx.lines.subList(i, it + 1)) }
-            ?.let { Block(ctx.page, i..it, line.fontSize, larger, pattern) }
+        return if (candidate && isShortAndClosed(ctx.lines.subList(i, end + 1))) {
+            Block(ctx.page, i..end, line.fontSize, larger, pattern)
+        } else {
+            null
+        }
     }
 
     /** Corto contando todas sus líneas, y la última no acaba en coma ni en guion. */
     private fun isShortAndClosed(lines: List<TextLine>): Boolean =
         wordCount(lines.joinToString(" ") { it.text }) <= config.maxWords && !endsOpen(lines.last().text)
 
-    /** La última línea seguida con el mismo estilo que la [i], sin hueco entre ellas. */
+    /**
+     * La última línea seguida con el mismo estilo que la [i], sin hueco entre ellas. El hueco se
+     * mide con el umbral de aislamiento escalado por el tamaño de la línea: un título grande lleva
+     * un interlineado mayor que el del cuerpo.
+     */
     private fun styledEnd(
         ctx: PageContext,
         i: Int,
     ): Int {
         val first = ctx.lines[i]
+        val scale = if (ctx.bodySize > 0f) max(1f, first.fontSize / ctx.bodySize) else 1f
+        val maxGap = ctx.isolationGap * scale
+        fun follows(j: Int): Boolean = ctx.isBody(j) &&
+            sameStyle(first, ctx.lines[j]) &&
+            gapAbove(ctx.lines, j)?.let { it <= maxGap } == true
         var end = i
-        while (ctx.isBody(end + 1) && !ctx.isolated(end + 1) && sameStyle(first, ctx.lines[end + 1])) end++
+        while (follows(end + 1)) end++
         return end
     }
 
@@ -189,26 +221,29 @@ class HeadingCleaner(private val config: HeadingConfig = HeadingConfig()) : Text
         }
     }
 
-    private fun endsParagraph(line: TextLine): Boolean = line.role != LineRole.BODY ||
-        line.text.isBlank() ||
-        line.breakAfter == LineBreak.PARAGRAPH ||
-        line.breakAfter == LineBreak.UNDECIDED
-
-    private fun sameStyle(
-        a: TextLine,
-        b: TextLine,
-    ): Boolean = abs(a.fontSize - b.fontSize) <= SIZE_TOLERANCE_PT && a.isBold == b.isBold
-
-    private fun bucket(size: Float): Int = (size * BodyFont.BUCKETS_PER_PT).roundToInt()
-
     private companion object {
         private const val SIZE_TOLERANCE_PT = 0.5f
 
+        fun endsParagraph(line: TextLine): Boolean = line.role != LineRole.BODY ||
+            line.text.isBlank() ||
+            line.breakAfter == LineBreak.PARAGRAPH ||
+            line.breakAfter == LineBreak.UNDECIDED
+
+        fun sameStyle(
+            a: TextLine,
+            b: TextLine,
+        ): Boolean = abs(a.fontSize - b.fontSize) <= SIZE_TOLERANCE_PT && a.isBold == b.isBold
+
+        fun bucket(size: Float): Int = (size * BodyFont.BUCKETS_PER_PT).roundToInt()
+
         /**
-         * El patrón de docs/05 §3.7 con una ampliación: `\d+\.\d*` no reconoce «1.2. Método» ni
-         * «1.2.3 Método», así que la numeración admite varias partes y un punto final.
+         * El patrón de docs/05 §3.7 con dos cambios. `\d+\.\d*` no reconoce «1.2. Método» ni
+         * «1.2.3 Método», así que la numeración admite varias partes y un punto final. Y cada parte
+         * tiene una o dos cifras: con `\d+`, el punto de los miles («1.500 personas», «20.000»)
+         * pasaba por la numeración de un apartado. Además, `CAPITULO` sin tilde, como sale en
+         * muchos PDF antiguos en mayúsculas.
          */
-        private val PATTERN = Regex("^\\s*(CAPÍTULO|Capítulo|\\d+\\.(?:\\d+\\.?)*|[IVXLC]+\\.)\\s")
+        private val PATTERN = Regex("^\\s*(CAP[IÍ]TULO|Cap[ií]tulo|(?:\\d{1,2}\\.)+\\d{0,2}|[IVXLC]+\\.)\\s")
 
         /** Lo que no puede cerrar un título: sigue en la línea siguiente. */
         private const val OPEN_ENDINGS = ",-\u2010\u2011"

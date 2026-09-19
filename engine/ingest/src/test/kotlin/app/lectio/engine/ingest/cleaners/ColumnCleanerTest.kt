@@ -103,6 +103,17 @@ class ColumnCleanerTest : StringSpec({
         result.confidence shouldBeLessThan 1.0
     }
 
+    "un renglón de la izquierda que entra en el hueco se queda en su columna y baja la confianza" {
+        val (left, right) = columns(rows = 12, top = 100f)
+        // acaba en x = 225: pasa del inicio de la derecha (220) menos de un cuerpo de letra
+        val long = line("izquierda 5 de la memoria, más larga", x = Docs.LEFT, y = left[5].y, width = 175f)
+        val lefts = left.toMutableList().apply { this[5] = long }
+        val result = cleaner.clean(doc(interleaved(lefts, right)))
+
+        result.doc.pages.single().lines shouldContainExactly lefts + right
+        result.confidence shouldBeLessThan 1.0
+    }
+
     "columnas con pocas líneas o sin hueco claro se dejan como están" {
         val (left, right) = columns(rows = 3, top = 60f)
         val few = ProsePages.page(0, interleaved(left, right))
@@ -131,6 +142,19 @@ class ColumnCleanerTest : StringSpec({
         checkAll(SpanishText.config, ProsePages.twoColumns) { (page, expected) ->
             val result = cleaner.clean(Docs.doc(page))
             result.doc.pages.single().lines shouldContainExactly expected
+        }
+    }
+
+    "dos columnas de prosa sin justificar se leen enteras, con 20 o con 12 pt de hueco (propiedad)" {
+        listOf(20f, 12f).forEach { gutter ->
+            checkAll(
+                SpanishText.config,
+                ProsePages.twoColumnPages(justified = false, gutter = gutter),
+            ) { (page, expected) ->
+                val result = cleaner.clean(Docs.doc(page))
+                result.doc.pages.single().lines shouldContainExactly expected
+                result.confidence shouldBe 1.0
+            }
         }
     }
 

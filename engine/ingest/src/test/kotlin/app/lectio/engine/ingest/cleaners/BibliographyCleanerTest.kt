@@ -151,8 +151,49 @@ class BibliographyCleanerTest : StringSpec({
             listOf("Bibliografía") + entries
     }
 
-    "la configuración rechaza densidades negativas" {
+    "referencias al estilo Chicago, sin paréntesis y con títulos largos, también son bibliografía" {
+        val lines = hanging(CHICAGO, x = Docs.LEFT, top = 90f)
+        val result = cleaner.clean(page(prose + heading("Bibliografía", y = 60f) + lines))
+        result.doc.pages.single().lines.drop(prose.size).map { it.role }.distinct() shouldContainExactly
+            listOf(LineRole.BIBLIOGRAPHY)
+        DocumentComposer.compose(result.doc).bibliography shouldContainExactly listOf("Bibliografía") + CHICAGO
+    }
+
+    "con márgenes alternos, las entradas de la página impar se separan igual" {
+        val even = hanging(CHICAGO.take(3), x = Docs.LEFT, top = 90f)
+        val odd = hanging(CHICAGO.drop(3), x = Docs.LEFT + 20f, top = 60f)
+        val doc = Docs.doc(
+            ProsePages.page(0, prose + heading("Bibliografía", y = 60f) + even),
+            ProsePages.page(1, odd),
+        )
+        DocumentComposer.compose(cleaner.clean(doc).doc).bibliography shouldContainExactly
+            listOf("Bibliografía") + CHICAGO
+    }
+
+    "una entrada que salta de página sigue siendo una" {
+        val all = hanging(CHICAGO.take(4), x = Docs.LEFT, top = 90f)
+        // el último renglón de la cuarta entrada pasa a la página siguiente, con los márgenes de la impar
+        val tail = all.last().let { l -> l.copy(runs = l.runs.map { it.copy(x = it.x + 20f, y = 60f) }) }
+        val rest = hanging(CHICAGO.drop(4), x = Docs.LEFT + 20f, top = 74f)
+        val doc = Docs.doc(
+            ProsePages.page(0, listOf(heading("Bibliografía", y = 60f)) + all.dropLast(1)),
+            ProsePages.page(1, listOf(tail) + rest),
+        )
+        DocumentComposer.compose(cleaner.clean(doc).doc).bibliography shouldContainExactly
+            listOf("Bibliografía") + CHICAGO
+    }
+
+    "referencias a dos columnas: cada columna con su margen" {
+        val left = hanging(CHICAGO.take(3), x = Docs.LEFT, top = 90f, maxRow = 28)
+        val right = hanging(CHICAGO.drop(3), x = ProsePages.RIGHT_X, top = 90f, maxRow = 28)
+        val doc = page(listOf(heading("Bibliografía", y = 60f)) + left + right)
+        DocumentComposer.compose(cleaner.clean(doc).doc).bibliography shouldContainExactly
+            listOf("Bibliografía") + CHICAGO
+    }
+
+    "la configuración rechaza valores sin sentido" {
         runCatching { BibliographyConfig(minYearsPerWord = -1.0) }.isFailure shouldBe true
+        runCatching { BibliographyConfig(columnGapFraction = 0f) }.isFailure shouldBe true
     }
 
     "los cuatro limpiadores en su orden: columnas, notas, títulos y bibliografía" {
@@ -231,6 +272,47 @@ class BibliographyCleanerTest : StringSpec({
     }
 })
 
+/**
+ * Seis referencias al estilo Chicago, como las de un ensayo en español: nombre completo, sin
+ * paréntesis y con títulos largos. Tienen menos puntuación por palabra que las de APA.
+ */
+private val CHICAGO = listOf(
+    "Cassany, Daniel. Tras las líneas: sobre la lectura contemporánea. Barcelona: Anagrama, 2006.",
+    "Cuetos Vega, Fernando. Psicología de la lectura. Barcelona: Wolters Kluwer, 2008.",
+    "Dehaene, Stanislas. El cerebro lector: últimas noticias de las neurociencias sobre la lectura, " +
+        "la enseñanza, el aprendizaje y la dislexia. Buenos Aires: Siglo Veintiuno, 2014.",
+    "Manguel, Alberto. Una historia de la lectura. Madrid: Alianza Editorial, 1998.",
+    "Ortega y Gasset, José. La rebelión de las masas. Madrid: Revista de Occidente, 1930.",
+    "Cervantes Saavedra, Miguel de. El ingenioso hidalgo don Quijote de la Mancha. Madrid: Juan de la Cuesta, 1605.",
+)
+
+/**
+ * [refs] con sangría francesa desde [x] y la línea base [top]: la primera línea de cada una al
+ * margen, las demás a 1 em, en renglones de [maxRow] caracteres como mucho.
+ */
+private fun hanging(
+    refs: List<String>,
+    x: Float,
+    top: Float,
+    maxRow: Int = MAX_ROW,
+): List<TextLine> {
+    val lines = ArrayList<TextLine>()
+    var y = top
+    for (ref in refs) {
+        val rows = ArrayList<StringBuilder>()
+        for (word in ref.split(' ')) {
+            if (rows.isEmpty() || rows.last().length + 1 + word.length > maxRow) rows += StringBuilder()
+            if (rows.last().isNotEmpty()) rows.last().append(' ')
+            rows.last().append(word)
+        }
+        rows.forEachIndexed { i, row ->
+            lines += line(row.toString(), x = if (i == 0) x else x + Docs.BODY_SIZE, y = y)
+            y += Docs.LEADING
+        }
+    }
+    return lines
+}
+
 private val SURNAMES = listOf("García", "Martínez", "Ibáñez", "Olaizola", "Núñez", "Pérez", "Etxeberria")
 private val CITIES = listOf("Madrid", "Barcelona", "Bilbao", "Salamanca", "México")
 private val PUBLISHERS = listOf("Cátedra", "Ariel", "Siglo XXI", "Alianza Editorial", "Desclée")
@@ -244,21 +326,7 @@ private fun bibliographies(): Arb<Pair<List<String>, List<TextLine>>> = arbitrar
         "${SURNAMES.random(random)}, ${('A'..'Z').random(random)}. (${random.nextInt(1900, 2027)}). " +
             "$title. ${CITIES.random(random)}: ${PUBLISHERS.random(random)}."
     }
-    val lines = ArrayList<TextLine>()
-    var y = 70f
-    for (ref in refs) {
-        val rows = ArrayList<StringBuilder>()
-        for (word in ref.split(' ')) {
-            if (rows.isEmpty() || rows.last().length + 1 + word.length > MAX_ROW) rows += StringBuilder()
-            if (rows.last().isNotEmpty()) rows.last().append(' ')
-            rows.last().append(word)
-        }
-        rows.forEachIndexed { i, row ->
-            lines += line(row.toString(), x = if (i == 0) Docs.LEFT else Docs.LEFT + Docs.BODY_SIZE, y = y)
-            y += Docs.LEADING
-        }
-    }
-    refs to lines
+    refs to hanging(refs, x = Docs.LEFT, top = 70f)
 }
 
 private const val MAX_ROW = 50

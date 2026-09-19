@@ -62,10 +62,17 @@ data class ColumnConfig(
  * esto, un PDF a dos columnas da frases alternadas sin sentido.
  *
  * El extractor corta cada renglón donde hay un hueco grande ([TextLine]), así que en dos columnas
- * cada renglón llega como dos líneas, una por columna. Una línea que cruza el hueco entre columnas
- * (un título a todo el ancho) no es de ninguna: separa lo que tiene encima de lo que tiene debajo,
- * y cada tramo se lee columna a columna. Así un título arriba se queda arriba, un pie de figura
- * abajo se queda abajo, y un título a media página separa dos tramos de columnas.
+ * cada renglón llega como dos líneas, una por columna. El hueco entre columnas queda a mitad entre
+ * el borde derecho de la columna izquierda, que es el de su renglón más largo (con el texto sin
+ * justificar los bordes se reparten en decenas de puntos, y el más frecuente puede quedar muy
+ * dentro de la columna), y el inicio de la derecha.
+ *
+ * Una línea que empieza a la izquierda del hueco y entra en la columna derecha más de un cuerpo de
+ * letra (un título a todo el ancho) no es de ninguna: separa lo que tiene encima de lo que tiene
+ * debajo, y cada tramo se lee columna a columna. Así un título arriba se queda arriba, un pie de
+ * figura abajo se queda abajo, y un título a media página separa dos tramos de columnas. La que
+ * cruza el hueco sin llegar a entrar en la derecha no se sabe de qué columna es: se lee con la
+ * izquierda, donde empieza, y cuenta en el valle, así que baja la confianza.
  *
  * Para no dispararse en una página de una columna con sangrías, además de las dos modas exige que
  * la derecha esté pasado el centro, que las líneas de la izquierda quepan en su mitad, que cada
@@ -110,16 +117,21 @@ class ColumnCleaner(private val config: ColumnConfig = ColumnConfig()) : TextCle
         } else {
             null
         }
-        val gutter = modes?.let { findGutter(text, it, indent) }
-        if (modes == null || gutter == null || !columnsHold(text, gutter, page.widthPt)) return null
-        val ratio = valleyRatio(text, modes, indent, gutter)
-        return if (ratio > config.maxValleyRatio) null else Layout(gutter, (1.0 - ratio).coerceIn(0.0, 1.0))
+        val layout = modes?.let { m -> findGutter(text, m, indent)?.let { Layout(it, m.right.start + em) } }
+        if (modes == null || layout == null || !columnsHold(text, layout, page.widthPt)) return null
+        val ratio = valleyRatio(text, modes, indent, layout)
+        return if (ratio > config.maxValleyRatio) null else layout.copy(confidence = (1.0 - ratio).coerceIn(0.0, 1.0))
     }
 
-    /** El hueco entre columnas, a mitad entre el borde derecho de la izquierda y el inicio de la derecha. */
     private data class Layout(
+        /** El hueco entre columnas, a mitad entre el borde derecho de la izquierda y el inicio de la derecha. */
         val gutterX: Float,
-        val confidence: Double,
+        /**
+         * Una línea que empieza a la izquierda del hueco y acaba más allá de esto, un cuerpo de letra
+         * dentro de la columna derecha, está a todo el ancho.
+         */
+        val fullFrom: Float,
+        val confidence: Double = 1.0,
     )
 
     /** Las dos modas de las x de inicio: la de la mitad izquierda y la de pasado el centro, bien separadas. */
@@ -138,7 +150,9 @@ class ColumnCleaner(private val config: ColumnConfig = ColumnConfig()) : TextCle
 
     /**
      * Dónde está el hueco entre columnas, si las líneas que empiezan en la moda izquierda acaban,
-     * casi todas, antes de la derecha: a mitad entre el borde que comparten y el inicio de la derecha.
+     * casi todas, antes de la derecha: a mitad entre el borde derecho de la columna izquierda (el de
+     * su línea más larga) y el inicio de la derecha. Con el más largo, ningún renglón de la columna
+     * izquierda pasa del hueco, esté o no justificada.
      */
     private fun findGutter(
         text: List<TextLine>,
@@ -147,17 +161,17 @@ class ColumnCleaner(private val config: ColumnConfig = ColumnConfig()) : TextCle
     ): Float? {
         val cluster = text.filter { it.x >= modes.left.start && it.x <= modes.left.start + indent }
         val fitting = cluster.filter { it.right < modes.right.start }
-        val edge = if (fitting.size >= config.minFitFraction * cluster.size) densest(fitting.map { it.right }) else null
-        return edge?.let { (it.end + modes.right.start) / 2 }
+        val fits = fitting.isNotEmpty() && fitting.size >= config.minFitFraction * cluster.size
+        return if (fits) (fitting.maxOf { it.right } + modes.right.start) / 2 else null
     }
 
     /** Cada columna tiene líneas suficientes y son anchas: no son unos números alineados a la derecha. */
     private fun columnsHold(
         text: List<TextLine>,
-        gutter: Float,
+        layout: Layout,
         w: Float,
     ): Boolean {
-        val sides = text.groupBy { sideOf(it, gutter) }
+        val sides = text.groupBy { sideOf(it, layout) }
         val minWidth = w * config.minColumnWidthFraction
         return listOf(Side.LEFT, Side.RIGHT).all { side ->
             val lines = sides[side].orEmpty()
@@ -166,21 +180,22 @@ class ColumnCleaner(private val config: ColumnConfig = ColumnConfig()) : TextCle
     }
 
     /**
-     * La ventana más poblada entre las dos modas contra la moda menor: 0 es un valle vacío. No
-     * cuentan las sangrías de la columna izquierda ni las líneas que cruzan el hueco, como un título
-     * centrado: esas ya tienen explicación. Lo que queda en el valle son líneas que no se sabe de
-     * qué columna son.
+     * Las líneas que no se sabe de qué columna son contra la moda menor: 0 es un valle vacío. Son la
+     * ventana más poblada de las que empiezan entre las dos modas más las que cruzan el hueco sin
+     * entrar en la columna derecha. No cuentan las sangrías de la columna izquierda ni las líneas a
+     * todo el ancho, como un título centrado: esas ya tienen explicación.
      */
     private fun valleyRatio(
         text: List<TextLine>,
         modes: Modes,
         indent: Float,
-        gutter: Float,
+        layout: Layout,
     ): Double {
-        val inValley = text.filter { sideOf(it, gutter) != Side.FULL }.map { it.x }.filter {
+        val (crossing, rest) = text.filter { sideOf(it, layout) != Side.FULL }.partition { crosses(it, layout) }
+        val inValley = rest.map { it.x }.filter {
             it > modes.left.start + indent && it < modes.right.start - config.binWidthPt
         }
-        val valley = densest(inValley)?.count ?: 0
+        val valley = (densest(inValley)?.count ?: 0) + crossing.size
         return valley.toDouble() / minOf(modes.left.count, modes.right.count)
     }
 
@@ -191,10 +206,9 @@ class ColumnCleaner(private val config: ColumnConfig = ColumnConfig()) : TextCle
 
     private enum class Side { LEFT, RIGHT, FULL }
 
-    /** Una ventana del histograma: desde [start] hasta [end] (el último valor que cae en ella). */
+    /** Una ventana del histograma: empieza en [start] y tiene [count] valores. */
     private data class Window(
         val start: Float,
-        val end: Float,
         val count: Int,
     )
 
@@ -212,49 +226,55 @@ class ColumnCleaner(private val config: ColumnConfig = ColumnConfig()) : TextCle
             if (j < i) j = i
             while (j + 1 < sorted.size && sorted[j + 1] < sorted[i] + config.binWidthPt) j++
             val count = j - i + 1
-            if (best == null || count > best.count) best = Window(sorted[i], sorted[j], count)
+            if (best == null || count > best.count) best = Window(sorted[i], count)
         }
         return best
     }
 
-    private fun sideOf(
-        line: TextLine,
-        gutter: Float,
-    ): Side = when {
-        line.x >= gutter -> Side.RIGHT
-        line.right <= gutter -> Side.LEFT
-        else -> Side.FULL
-    }
-
-    /**
-     * Las líneas a todo el ancho, de arriba abajo, parten la página en tramos; cada tramo se lee
-     * columna a columna, y cada columna, de arriba abajo. Ninguna línea se pierde ni se repite.
-     */
-    private fun reorder(
-        lines: List<TextLine>,
-        layout: Layout,
-    ): List<TextLine> {
-        val full = lines.filter { sideOf(it, layout.gutterX) == Side.FULL }.sortedBy { it.y }
-        val bands = List(full.size + 1) { Pair(ArrayList<TextLine>(), ArrayList<TextLine>()) }
-        for (line in lines) {
-            val side = sideOf(line, layout.gutterX)
-            if (side == Side.FULL) continue
-            val band = bands[full.count { it.y < line.y }]
-            if (side == Side.LEFT) band.first += line else band.second += line
-        }
-        val out = ArrayList<TextLine>(lines.size)
-        bands.forEachIndexed { k, (left, right) ->
-            out += left.sortedBy { it.y }
-            out += right.sortedBy { it.y }
-            full.getOrNull(k)?.let { out += it }
-        }
-        return out
-    }
-
-    private fun median(values: List<Float>): Float = values.sorted()[values.size / 2]
-
     private companion object {
         /** El cuerpo habitual de un libro, si el documento no tiene líneas de cuerpo con tamaño. */
         const val FALLBACK_EM_PT = 11f
+
+        fun sideOf(
+            line: TextLine,
+            layout: Layout,
+        ): Side = when {
+            line.x >= layout.gutterX -> Side.RIGHT
+            line.right > layout.fullFrom -> Side.FULL
+            else -> Side.LEFT
+        }
+
+        /** Empieza a la izquierda del hueco y acaba pasado él, sin entrar en la columna derecha. */
+        fun crosses(
+            line: TextLine,
+            layout: Layout,
+        ): Boolean = line.x < layout.gutterX && line.right > layout.gutterX && line.right <= layout.fullFrom
+
+        /**
+         * Las líneas a todo el ancho, de arriba abajo, parten la página en tramos; cada tramo se lee
+         * columna a columna, y cada columna, de arriba abajo. Ninguna línea se pierde ni se repite.
+         */
+        fun reorder(
+            lines: List<TextLine>,
+            layout: Layout,
+        ): List<TextLine> {
+            val full = lines.filter { sideOf(it, layout) == Side.FULL }.sortedBy { it.y }
+            val bands = List(full.size + 1) { Pair(ArrayList<TextLine>(), ArrayList<TextLine>()) }
+            for (line in lines) {
+                val side = sideOf(line, layout)
+                if (side == Side.FULL) continue
+                val band = bands[full.count { it.y < line.y }]
+                if (side == Side.LEFT) band.first += line else band.second += line
+            }
+            val out = ArrayList<TextLine>(lines.size)
+            bands.forEachIndexed { k, (left, right) ->
+                out += left.sortedBy { it.y }
+                out += right.sortedBy { it.y }
+                full.getOrNull(k)?.let { out += it }
+            }
+            return out
+        }
+
+        fun median(values: List<Float>): Float = values.sorted()[values.size / 2]
     }
 }
