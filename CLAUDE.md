@@ -118,8 +118,9 @@ partición silábica (§111 → b, §44b), cifras centradas con `numberExtraMill
   el tema del lector. G5: columna `powerSaveActive`. G6: texto pegado como `TextEntity(PASTED)` con
   `:engine:difficulty` y género elegido al pegar. G7: `profileId = "local"`. G8: modo de pantalla
   fijado durante el bloque.
-- **Sin decidir, P7**: lista de frecuencias para `isRare` (licencia de SUBTLEX-ESP sin comprobar).
-  Hasta entonces `NoLexicon`, `lexiconId = "NONE"`.
+- **P7, decidido el 19-09-2026**: FrequencyWords 2018 (OpenSubtitles, CC BY-SA 4.0), solo las 5.000
+  palabras más frecuentes, con atribución. **Pendiente de la descarga** (tu «sí»): hasta entonces
+  `NoLexicon`, `lexiconId = "NONE"`.
 - De la revisión de `engine/tokenizer` (`revisor-motor`, 18-09), también a `docs/` al cerrar:
   G9, fin de frase: ningún signo cierra si sigue minúscula; el punto no cierra tras abreviatura de
   la lista, símbolo de dos partes (`a. C.`, `EE. UU.`) o inicial de nombre; la raya pegada separa
@@ -153,9 +154,14 @@ navegación cableados en `app`; el bloque de calibración de `docs/08` §7 (Ajus
 pasa entero con `verifyRoborazziDebug` (31 suites, 182 tests). `TimingProperties` probada con
 mutación. `MigrationTestHelper` va con `AndroidSQLiteDriver`: el de `SupportSQLiteDriver` falla en
 Windows. Revisión adversarial (40 agentes, 19-09-2026) y `auditor-datos` hechos y aplicados: ver
-G15–G22 y «Modelo de datos v1» más abajo. Quedan: `/timing` en móvil real (hoja de resultados
-vacía), la fuente Atkinson (descarga pendiente de tu visto bueno), las dos decisiones del modelo de
-datos y pasar G1–G22 y las correcciones a `docs/` al cerrar.
+G15–G22 y «Modelo de datos v1» más abajo. El bloque de calibración se probó en el emulador el
+19-09-2026 (dos pasadas; `scripts/timing/timing_check.py` analiza el registro y la grabación), y un
+texto pegado se leyó de principio a fin con sesión, bloque, segmento y muestras guardados donde
+toca. Sin hacer: la poda de muestras a los 6 meses (`docs/10` §29b) no tiene tarea programada que
+llame a `TimingDao.pruneRecordedBefore`.
+Quedan: `/timing` en móvil real, tres descargas pendientes de tu «sí» (fuente Atkinson, lista de
+frecuencias, OpenCV y NumPy para el análisis del vídeo), y pasar G1–G24 y las correcciones a
+`docs/` al cerrar. Guía de lo tuyo: `docs/guia-pendientes-fase-1.md`.
 
 Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto con G1–G8):
 - **G1 revisado.** El bloque sigue siendo la unidad del plan (`docs/02` §2.2, `docs/07` §7.1) y
@@ -179,8 +185,10 @@ Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto
 - La tarea 10 incluye `Home` con sus entradas: pegar texto, ajustes y retomar la sesión (§103d).
 - Sesiones de la fase 1: `plannedBy = FREE`, `levelId = null` (§168); no cuentan para niveles ni series.
 - §111 se lee "34 sp **sin reducción automática**": el tamaño sigue siendo ajustable (`docs/07` §9, sección 5).
-- Pendiente de ti: qué móvil graba a 240 fps para `/timing`; comprobar la OFL de Atkinson Hyperlegible
-  Next al descargarla (la descarga necesita tu visto bueno; hasta entonces `FontFamilyId.SYSTEM`).
+- Pendiente de ti: el móvil que graba a 240 fps para `/timing`, y el «sí» a la descarga de Atkinson
+  Hyperlegible Next y Mono (OFL 1.1 comprobada el 19-09-2026 en github.com/google/fonts). Hasta
+  entonces `FontFamilyId.SYSTEM`, y Ajustes no ofrece elegir fuente: ofrecer la Mono sin el fichero
+  congelaba en la sesión una fuente que no se dibujaba.
 - **Aplicado el 18-09-2026**, todo lo de esta lista: segmentos (`block_segment`, `TimingRecorder` por
   segmento), `orpStrategyId` por muestra, modo constante con pausa de párrafo de una base y sin pausa
   de frase, dificultad sin léxico (`rareWordRatio` nulo, pesos renormalizados, `lexiconId` en el
@@ -233,6 +241,13 @@ confirmados y aplicados, 3 refutados), decisiones que van a `docs/` al cerrar:
   Como `maxWpm`, `wpmStep` y `hapticsEnabled` entraron en el snapshot (auditoría, regla 6), el
   lector los lee del snapshot y cambiarlos en Ajustes también pasa por G12; solo `minWpm` y las
   teclas de volumen se aplican en vivo.
+- **G23, cuenta atrás**: durante el 3·2·1 y el punto de fijación no se dibujan la palabra ni la marca
+  de calibración (la primera palabra salía encima de la cuenta atrás), y la cifra sale en el ancla,
+  sobre la línea base de la palabra, que es donde tiene que estar la mirada (§38).
+- **G24, calibración**: por `adb` se lanza con `--activity-clear-task`; sin él, Navigation reabre la
+  actividad y el tirón salta una palabra. El registro por ítem lleva `actualOnsetNanos` y
+  `onsetErrorNanos` (`TimingSample.onsetOffsetNanos` es el instante real, como la columna de
+  `docs/03` §2.4) y la cabecera, las interacciones: con alguna, la grabación no se puede comparar.
 - Refutados y no aplicados: «el primer ítem del tramo se dibuja antes de su instante» (no
   contradice la especificación), «el esquema v1 cambió sin subir la versión» (deliberado: v1 sin
   publicar), «`difficultyScore` renormaliza mal» (los pesos suman 1 por construcción).
@@ -243,12 +258,14 @@ porque la v1 no ha salido: `session_block` guarda caracteres y sílabas, `starte
 palabras y `nominalMillis`; `session`, género y dificultad del texto congelados y `nominalMillis`;
 `presentation_sample.actualDurationNanos` nulable; el snapshot congela también `maxWpm`, `wpmStep`,
 `hapticsEnabled`, `sessionMinutes` y `confidenceRatingEnabled`; índices `session(plannedBy)`,
-`text(genre)`, `text(difficultyScore)`. **Pendiente de ti**: (1) `docs/03` §5.1 promete excluir las
-muestras de timing del respaldo, y Auto Backup excluye ficheros, no tablas: o `presentation_sample`
-se va a un `timing.db` propio antes de publicar, o se corrige `docs/03` §5.1 y se baja el
-muestreo; (2) `docs/07` §7.1 quiere bloques con distinta configuración y distinto texto dentro de
-una sesión, y hoy el snapshot y el texto cuelgan de la sesión; mientras valga G12 se puede rellenar
-después copiando el de la sesión, así que queda para la fase 5, pero hay que dejarlo escrito.
+`text(genre)`, `text(difficultyScore)`. **Decidido el 19-09-2026**: (1) `presentation_sample` vive
+en su propia base Room, `timing.db` (`TimingDatabase`, con `recordedAt` para podar sin cruzar
+bases), excluida del respaldo en la nube y no del paso por cable: es lo que promete `docs/03` §5.1,
+como `gaze.db`, y Auto Backup excluye ficheros, no tablas. `saveBlock` escribe primero `lectio.db` y
+después las muestras: si la app muere entre las dos, el bloque queda sin muestras, nunca al revés.
+(2) Bloques con distinta configuración o texto dentro de una sesión (`docs/07` §7.1): en la fase 5;
+mientras valga G12 cada sesión tiene una configuración y un texto, y se rellenan por bloque
+copiando los de la sesión.
 Discrepancias con `docs/03` a corregir al cerrar: `rareWordRatio` nulable, los campos de G1–G22,
 `textColorArgb`/`backgroundColorArgb` ya no son ajustes (derivan del tema), el jitter de sesión es
 el máximo de los bloques, la definición de `SPEED_TEST`, y ninguna política de borrado de textos
