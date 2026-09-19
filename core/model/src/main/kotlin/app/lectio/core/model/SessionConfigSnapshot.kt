@@ -9,7 +9,8 @@ package app.lectio.core.model
  * Añadidos de la fase 1 a docs/03 §2.3, todos desde la primera versión del esquema:
  * [numberExtraMillis] (docs/10 §46d); [orpCustomOffset], [orpCustomMaxIndex], [orpAbStrategyA],
  * [orpAbStrategyB], [readerTheme] y [lexiconId] (hueco G4); [anchorColorArgb] y [guideColorArgb]
- * (decisión del 18-09-2026).
+ * (decisión del 18-09-2026); [maxWpm], [wpmStep], [hapticsEnabled], [sessionMinutes] y
+ * [confidenceRatingEnabled] (auditor-datos, 19-09-2026).
  */
 data class SessionConfigSnapshot(
     // --- temporización (docs/04 §2.2, todos los campos de NaturalParams) ---
@@ -77,6 +78,12 @@ data class SessionConfigSnapshot(
     val pacerWpm: Int?,
     /** 1 de cada N: afecta a qué se puede auditar después. */
     val timingSampleRate: Int,
+    // --- controles y sesión (docs/07 §9): condicionan lo que el lector pudo hacer ---
+    val maxWpm: Int,
+    val wpmStep: Int,
+    val hapticsEnabled: Boolean,
+    val sessionMinutes: Int,
+    val confidenceRatingEnabled: Boolean,
 ) {
     companion object {
         /**
@@ -138,6 +145,11 @@ data class SessionConfigSnapshot(
             pacerEnabled = prefs.pacerEnabled,
             pacerWpm = prefs.pacerWpm,
             timingSampleRate = prefs.timingSampleRate,
+            maxWpm = prefs.maxWpm,
+            wpmStep = prefs.wpmStep,
+            hapticsEnabled = prefs.hapticsEnabled,
+            sessionMinutes = prefs.sessionMinutes,
+            confidenceRatingEnabled = prefs.confidenceRatingEnabled,
         )
     }
 }

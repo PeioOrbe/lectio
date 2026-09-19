@@ -16,6 +16,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -58,7 +59,7 @@ class RoomSessionRepositoryTest {
             it.orpIndex shouldBe 1
             it.orpStrategyId shouldBe "PROPORTIONAL"
             it.segmentIndex shouldBe 0
-            it.actualDurationNanos shouldBe -1L
+            it.actualDurationNanos.shouldBeNull() // no se midió: la cortó un salto
         }
         db.blockDao().eventsOf("b1").single().type shouldBe InteractionType.SPEED_UP
         repository.observeAll().first().map { it.id } shouldContainExactly listOf("s1")
@@ -84,8 +85,9 @@ class RoomSessionRepositoryTest {
     private val session = SessionRecord(
         id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_000), endedAt = null,
         mode = ReadingMode.RSVP_ORP, textId = null, segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE,
-        experimentRunId = null, experimentArm = null, wordsPresented = 0, charsPresented = 0, syllablesPresented = 0,
-        activeMillis = 0, nominalWpm = 300, achievedWpm = 0.0, comprehension = null, comprehensionCorrected = null,
+        experimentRunId = null, experimentArm = null, textGenre = TextGenre.NARRATIVA_SENCILLA,
+        textDifficultyScore = 0.35, wordsPresented = 0, charsPresented = 0, syllablesPresented = 0, activeMillis = 0,
+        nominalWpm = 300, nominalMillis = 0, achievedWpm = 0.0, comprehension = null, comprehensionCorrected = null,
         effectiveWpm = null, scoreFormulaId = "NONE", retentionImmediate = null, backtrackCount = 0, pauseCount = 0,
         speedAdjustCount = 0, completed = false, timingValid = true, extractionQualityLow = false,
         powerSaveActive = false, excludedFromAnalysis = true, timingJitterP95Nanos = 0, displayRefreshHz = 120f,
@@ -94,9 +96,12 @@ class RoomSessionRepositoryTest {
 
     private val block = BlockRecord(
         id = "b1", sessionId = "s1", orderIndex = 0, kind = BlockKind.RSVP_ORP, mode = ReadingMode.RSVP_ORP,
-        nominalWpm = 300, achievedWpm = 298.0, wordsPresented = 10, itemsPresented = 13, activeMillis = 2_010,
-        backtrackCount = 0, timingErrorMeanNanos = 2_000_000, timingJitterP95Nanos = 4_000_000, comprehension = null,
-        comprehensionCorrected = null, accuracy = null, startWordIndex = 0, endWordIndex = 9,
+        startedAt = Instant.ofEpochMilli(1_200), endedAt = Instant.ofEpochMilli(3_400), nominalWpm = 300,
+        achievedWpm = 298.0, wordsPresented = 10, charsPresented = 47, syllablesPresented = 16, itemsPresented = 13,
+        activeMillis = 2_010, nominalMillis = 2_000, backtrackCount = 0, timingErrorMeanNanos = 2_000_000,
+        timingJitterP95Nanos = 4_000_000, timingValid = true, timingErrorSignedNanos = 500_000,
+        timingEventCount = 12, comprehension = null, comprehensionCorrected = null, accuracy = null,
+        startWordIndex = 0, endWordIndex = 9,
     )
 
     private val segment = BlockSegmentRecord(
@@ -104,14 +109,16 @@ class RoomSessionRepositoryTest {
         segmentIndex = 0,
         nominalWpm = 300,
         startItem = 0,
+        wordsPresented = 10,
         activeMillis = 2_010,
+        nominalMillis = 2_000,
         timingErrorMeanNanos = 2_000_000,
         timingJitterP95Nanos = 4_000_000,
     )
 
     private val sample = PresentationSampleRecord(
         blockId = "b1", segmentIndex = 0, itemIndex = 3, wordIndex = 2, itemChars = 4, itemWords = 1,
-        nominalDurationNanos = 200_000_000, actualDurationNanos = -1, nominalOnsetNanos = 600_000_000,
+        nominalDurationNanos = 200_000_000, actualDurationNanos = null, nominalOnsetNanos = 600_000_000,
         onsetOffsetNanos = 600_000_000, orpIndex = 1, orpStrategyId = "PROPORTIONAL", anchorRelaxed = false,
     )
 

@@ -11,6 +11,8 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.engine.orp.OrpResolver
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.scheduling.TimingRecorder
+import java.time.Clock
+import java.time.Instant
 import kotlin.math.roundToInt
 
 /** Una interacción del lector durante un bloque, antes de saber el id del bloque. */
@@ -54,6 +56,8 @@ class BlockOutcome(
     val spec: BlockSpec,
     val items: RsvpItems,
     val recorder: TimingRecorder,
+    /** Reloj de pared al abrir el bloque. */
+    val startedAt: Instant,
     /** Tiempo de bloque, sin pausas. */
     val activeNanos: Long,
     /** En orden; el primero empieza en el ítem inicial del bloque y en 0. */
@@ -65,11 +69,12 @@ class BlockOutcome(
 /**
  * Cierra un bloque (docs/03 §2.4): calcula sus agregados y los de cada segmento, muestrea el
  * timing, actualiza los de la sesión y lo guarda todo en una transacción. Devuelve la sesión
- * actualizada.
+ * actualizada. El [clock] es el de pared, para `endedAt`: la presentación no lo toca (regla 4).
  */
 class RecordBlock(
     private val sessions: SessionRepository,
     private val ids: IdSource,
+    private val clock: Clock,
 ) {
     suspend operator fun invoke(
         session: SessionRecord,
@@ -78,7 +83,7 @@ class RecordBlock(
     ): SessionRecord {
         val report = outcome.recorder.report()
         val blockId = ids.newId()
-        val wordsInBlock = progress.addBlock(
+        val tally = progress.addBlock(
             recorder = outcome.recorder,
             segments = outcome.segments,
             activeNanos = outcome.activeNanos,
@@ -86,7 +91,7 @@ class RecordBlock(
             valid = report.timingValid,
         )
         outcome.interactions.forEach { progress.count(it.type) }
-        val block = blockRecord(blockId, session.id, progress.blockCount - 1, wordsInBlock, outcome)
+        val block = blockRecord(blockId, session.id, progress.blockCount - 1, tally, outcome)
         val events = outcome.interactions.map {
             InteractionRecord(blockId, it.segmentIndex, it.atOffsetNanos, it.type, it.wordIndex, it.valueAfter)
         }
@@ -105,7 +110,7 @@ class RecordBlock(
         blockId: String,
         sessionId: String,
         orderIndex: Int,
-        wordsInBlock: Int,
+        tally: BlockTally,
         outcome: BlockOutcome,
     ): BlockRecord {
         val report = outcome.recorder.report()
@@ -119,14 +124,22 @@ class RecordBlock(
             orderIndex = orderIndex,
             kind = outcome.spec.kind,
             mode = outcome.spec.mode,
+            startedAt = outcome.startedAt,
+            endedAt = clock.instant(),
             nominalWpm = nominalWpmOf(outcome.recorder, outcome.segments),
-            achievedWpm = wpm(wordsInBlock, outcome.activeNanos),
-            wordsPresented = wordsInBlock,
+            achievedWpm = wpm(tally.words, outcome.activeNanos),
+            wordsPresented = tally.words,
+            charsPresented = tally.chars,
+            syllablesPresented = tally.syllables,
             itemsPresented = shownItems.size,
             activeMillis = outcome.activeNanos / NANOS_PER_MILLI,
+            nominalMillis = roundedMillis(outcome.recorder.nominalNanosShown()),
             backtrackCount = outcome.interactions.count { it.type == InteractionType.BACK },
             timingErrorMeanNanos = report.meanAbsErrorNanos,
             timingJitterP95Nanos = report.p95AbsErrorNanos,
+            timingValid = report.timingValid,
+            timingErrorSignedNanos = report.meanSignedErrorNanos,
+            timingEventCount = report.eventCount,
             comprehension = null,
             comprehensionCorrected = null,
             accuracy = null,
@@ -135,22 +148,35 @@ class RecordBlock(
         )
     }
 
-    /** Cada segmento dura hasta que empieza el siguiente; el último, hasta el final del bloque. */
+    /**
+     * Cada segmento dura hasta que empieza el siguiente; el último, hasta el final del bloque. Sus
+     * palabras son las distintas cuyo ítem inicial apareció en él: se sacan de todas las
+     * apariciones (`samples(1)`), que ya llevan su segmento.
+     */
     private fun segmentRecords(
         blockId: String,
         outcome: BlockOutcome,
-    ): List<BlockSegmentRecord> = outcome.segments.mapIndexed { i, seg ->
-        val end = outcome.segments.getOrNull(i + 1)?.startNanos ?: outcome.activeNanos
-        val r = outcome.recorder.report(seg.index)
-        BlockSegmentRecord(
-            blockId = blockId,
-            segmentIndex = seg.index,
-            nominalWpm = seg.nominalWpm,
-            startItem = seg.startItem,
-            activeMillis = (end - seg.startNanos) / NANOS_PER_MILLI,
-            timingErrorMeanNanos = r.meanAbsErrorNanos,
-            timingJitterP95Nanos = r.p95AbsErrorNanos,
-        )
+    ): List<BlockSegmentRecord> {
+        val items = outcome.items
+        val wordsBySegment = outcome.recorder.samples(1)
+            .filter { items.startsWord(it.item) }
+            .groupBy({ it.segmentIndex }, { items.wordIndex[it.item] })
+            .mapValues { (_, words) -> words.distinct().size }
+        return outcome.segments.mapIndexed { i, seg ->
+            val end = outcome.segments.getOrNull(i + 1)?.startNanos ?: outcome.activeNanos
+            val r = outcome.recorder.report(seg.index)
+            BlockSegmentRecord(
+                blockId = blockId,
+                segmentIndex = seg.index,
+                nominalWpm = seg.nominalWpm,
+                startItem = seg.startItem,
+                wordsPresented = wordsBySegment[seg.index] ?: 0,
+                activeMillis = (end - seg.startNanos) / NANOS_PER_MILLI,
+                nominalMillis = roundedMillis(outcome.recorder.nominalNanosShown(seg.index)),
+                timingErrorMeanNanos = r.meanAbsErrorNanos,
+                timingJitterP95Nanos = r.p95AbsErrorNanos,
+            )
+        }
     }
 
     private fun sampleRecords(
@@ -168,7 +194,8 @@ class RecordBlock(
                 itemChars = items.charEnd[s.item] - items.charStart[s.item],
                 itemWords = if (items.startsWord(s.item)) 1 else 0,
                 nominalDurationNanos = s.nominalDurationNanos,
-                actualDurationNanos = s.actualDurationNanos,
+                // el motor marca con -1 lo que no midió; la fila lo guarda como null
+                actualDurationNanos = s.actualDurationNanos.takeIf { it >= 0 },
                 nominalOnsetNanos = s.nominalOnsetNanos,
                 onsetOffsetNanos = s.onsetOffsetNanos,
                 orpIndex = outcome.anchors.indexByItem[s.item].takeIf { it != OrpResolver.CENTERED },
@@ -189,6 +216,13 @@ class RecordBlock(
             words: Int,
             nanos: Long,
         ): Double = if (nanos <= 0L) 0.0 else words * NANOS_PER_MINUTE / nanos
+
+        /**
+         * Tiempo nominal en ms, al más cercano: las duraciones del plan se redondean ítem a ítem
+         * a nanos, y su suma queda a unos nanos de la cifra exacta (10 palabras a 300 WPM son
+         * 2 000 ms, no 1 999).
+         */
+        fun roundedMillis(nanos: Long): Long = (nanos + NANOS_PER_MILLI / 2) / NANOS_PER_MILLI
 
         /**
          * El WPM nominal de un bloque (docs/03 §2.3, «el que se pidió»): la media de los WPM de sus
@@ -216,6 +250,7 @@ class RecordBlock(
             syllablesPresented = progress.syllablesPresented,
             activeMillis = progress.activeNanos / NANOS_PER_MILLI,
             nominalWpm = progress.nominalWpm,
+            nominalMillis = roundedMillis(progress.nominalNanos),
             achievedWpm = wpm(progress.wordsPresented, progress.activeNanos),
             backtrackCount = progress.backtrackCount,
             pauseCount = progress.pauseCount,

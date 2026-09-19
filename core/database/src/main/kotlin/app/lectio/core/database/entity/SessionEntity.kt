@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.TextGenre
 import java.time.Instant
 
 /**
@@ -14,9 +15,14 @@ import java.time.Instant
  * a "¿cómo estaba configurada exactamente aquella sesión?". Por eso lleva su configuración
  * congelada en [config] y no una referencia a los ajustes actuales.
  *
- * Añadido de la fase 1 (hueco G5): [powerSaveActive].
+ * Añadido de la fase 1 (hueco G5): [powerSaveActive]. Del auditor de datos (19-09-2026):
+ * [textGenre] y [textDifficultyScore], congelados al empezar porque el texto puede cambiar
+ * después, y [nominalMillis], el peso de [nominalWpm] al retomar.
  */
-@Entity(tableName = "session", indices = [Index("startedAt"), Index("mode"), Index("textId")])
+@Entity(
+    tableName = "session",
+    indices = [Index("startedAt"), Index("mode"), Index("textId"), Index("plannedBy")],
+)
 data class SessionEntity(
     @PrimaryKey val id: String,
     /** "local" hasta que exista el perfil, en la fase 5 (hueco G7). */
@@ -31,6 +37,10 @@ data class SessionEntity(
     val plannedBy: SessionOrigin,
     val experimentRunId: String?,
     val experimentArm: String?,
+    /** El género del texto al empezar la sesión: el de `text` puede corregirse después. */
+    val textGenre: TextGenre,
+    /** La dificultad del texto al empezar (docs/04 §5.3): se recalcula si cambia el léxico (P7). */
+    val textDifficultyScore: Double,
 
     // --- resultados agregados (desnormalizados a propósito: el dashboard los lee mil veces) ---
     /** Palabras distintas que llegaron a verse: releer cuesta tiempo, no suma palabras (hueco G1). */
@@ -42,6 +52,8 @@ data class SessionEntity(
     val activeMillis: Long,
     /** El que se pidió: palabras entre tiempo nominal, sobre todos los bloques (hueco G1). */
     val nominalWpm: Int,
+    /** Tiempo nominal de todo lo mostrado: el peso con que [nominalWpm] sigue en la media al retomar. */
+    val nominalMillis: Long,
     /** Palabras / tiempo activo real. */
     val achievedWpm: Double,
     /** 0..1 bruta; null = sin medir (CLAUDE.md, regla 2). */

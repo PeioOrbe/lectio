@@ -33,6 +33,12 @@ class ReadingSessionTest : StringSpec({
     val device = DeviceContext("test", 1, 60f, powerSaveActive = false)
     val frame = 10_000_000L
 
+    // reloj de pared de los bloques: abiertos a los 30 s, cerrados a los 90 s
+    val blockStart = Instant.ofEpochMilli(30_000)
+    val blockClock = fixedClock(90_000)
+
+    fun recordBlock(sessions: SessionRepository) = RecordBlock(sessions, CountingIds("b"), blockClock)
+
     suspend fun material(prefs: UserPreferences = UserPreferences()): ReadingMaterial {
         val texts = FakeTextRepository()
         ImportPastedText(texts, SpanishProfile(), fixedClock(0), CountingIds("t"))("T", text, TextGenre.DIVULGACION)
@@ -68,6 +74,7 @@ class ReadingSessionTest : StringSpec({
             spec = BlockSpec(ReadingMode.RSVP_ORP, BlockKind.RSVP_ORP),
             items = items,
             recorder = recorder,
+            startedAt = blockStart,
             activeNanos = clock.elapsedNanos,
             segments = listOf(SegmentDraft(0, wpm, from, 0L)),
             interactions = interactions,
@@ -98,39 +105,55 @@ class ReadingSessionTest : StringSpec({
             val progress = SessionProgress(m.tokens, items)
             val back = InteractionDraft(0, 500_000_000L, InteractionType.BACK, wordIndex = 3)
             val outcome = present(m, items, 300, interactions = listOf(back))
-            val updated = RecordBlock(sessions, CountingIds("b"))(session, progress, outcome)
+            val updated = recordBlock(sessions)(session, progress, outcome)
 
             val block = sessions.blocks.single()
             block.id shouldBe "b1"
             block.wordsPresented shouldBe 10
+            block.charsPresented shouldBe text.count { it.isLetter() }
+            block.syllablesPresented shouldBe 16
             block.itemsPresented shouldBe items.size
             block.startWordIndex shouldBe 0
             block.endWordIndex shouldBe 9
             block.backtrackCount shouldBe 1
             block.nominalWpm shouldBe 300
             // 10 palabras a 300 WPM son 2 s nominales; cuantizado a 10 ms, casi exacto
+            block.nominalMillis shouldBe 2_000L
             block.achievedWpm shouldBe (300.0 plusOrMinus 3.0)
             // con fotogramas perfectos solo queda la cuantización: medio fotograma como mucho
             block.timingJitterP95Nanos shouldBeLessThanOrEqual frame / 2
             block.timingErrorMeanNanos shouldBeLessThanOrEqual frame / 2
+            block.timingValid.shouldBeTrue()
+            block.timingEventCount shouldBe items.size - 1 // todas las apariciones menos la primera del tramo
+            (block.timingErrorSignedNanos in -frame / 2..frame / 2).shouldBeTrue()
+            block.startedAt shouldBe blockStart
+            block.endedAt shouldBe Instant.ofEpochMilli(90_000)
 
             updated.wordsPresented shouldBe 10
             updated.charsPresented shouldBe text.count { it.isLetter() }
             updated.syllablesPresented shouldBe 16 // u-no dos tres cua-tro cin-co seis sie-te o-cho nue-ve diez
             updated.backtrackCount shouldBe 1
             updated.nominalWpm shouldBe 300
+            updated.nominalMillis shouldBe 2_000L
             updated.timingValid.shouldBeTrue()
+            // el texto tal como estaba al empezar
+            updated.textGenre shouldBe TextGenre.DIVULGACION
+            updated.textDifficultyScore shouldBe m.text.difficultyScore
 
             // 1 de cada 4 ítems: los índices 0, 4, 8 y 12 (13 ítems: 10 palabras, 3 pausas)
             sessions.samples.map { it.itemIndex } shouldContainExactly listOf(0, 4, 8, 12)
             sessions.samples.first().orpIndex.shouldNotBeNull()
             sessions.samples.first().orpStrategyId shouldBe OrpStrategyId.PROPORTIONAL
             sessions.samples.map { it.segmentIndex }.toSet() shouldBe setOf(0)
+            // el bloque terminó solo: todas las duraciones reales se midieron, la última incluida
+            sessions.samples.all { it.actualDurationNanos != null }.shouldBeTrue()
             sessions.segments.single().let {
                 it.blockId shouldBe "b1"
                 it.nominalWpm shouldBe 300
                 it.startItem shouldBe 0
+                it.wordsPresented shouldBe 10
                 it.activeMillis shouldBe block.activeMillis
+                it.nominalMillis shouldBe 2_000L
             }
             sessions.samples.map { it.wordIndex } shouldContainExactly listOf(0, 3, 6, 9)
             sessions.events.single().type shouldBe InteractionType.BACK
@@ -151,7 +174,7 @@ class ReadingSessionTest : StringSpec({
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
             val progress = SessionProgress(m.tokens, items)
-            val record = RecordBlock(sessions, CountingIds("b"))
+            val record = recordBlock(sessions)
             val after1 = record(session, progress, present(m, items, 300, from = items.firstItemOfWord(5)))
             after1.wordsPresented shouldBe 5
             val after2 = record(after1, progress, present(m, items, 400, from = 0))
@@ -159,8 +182,12 @@ class ReadingSessionTest : StringSpec({
             sessions.blocks.map { it.orderIndex } shouldContainExactly listOf(0, 1)
             // el bloque cuenta todo lo que mostró (su WPM se calcula con ello); la sesión, solo distintas
             sessions.blocks[0].wordsPresented shouldBe 5
+            sessions.blocks[0].syllablesPresented shouldBe 8 // seis sie-te o-cho nue-ve diez
             sessions.blocks[1].wordsPresented shouldBe 10
+            sessions.blocks[1].syllablesPresented shouldBe 16
+            after2.syllablesPresented shouldBe 16
             after2.activeMillis shouldBe (sessions.blocks.sumOf { it.activeMillis })
+            after2.nominalMillis shouldBe (sessions.blocks.sumOf { it.nominalMillis })
             progress.firstUnseenWord shouldBe -1
         }
     }
@@ -193,12 +220,13 @@ class ReadingSessionTest : StringSpec({
                 spec = BlockSpec(ReadingMode.RSVP, BlockKind.RSVP),
                 items = items,
                 recorder = recorder,
+                startedAt = blockStart,
                 activeNanos = clock.elapsedNanos,
                 segments = listOf(SegmentDraft(0, 300, 0, 0L), SegmentDraft(1, 400, switchItem, switchAt)),
                 interactions = listOf(InteractionDraft(0, switchAt, InteractionType.SPEED_UP, 4, valueAfter = 400)),
                 anchors = AnchorTrace(IntArray(items.size) { -1 }, arrayOfNulls(items.size), BooleanArray(items.size)),
             )
-            val updated = RecordBlock(sessions, CountingIds("b"))(session, progress, outcome)
+            val updated = recordBlock(sessions)(session, progress, outcome)
 
             sessions.blocks.single().let {
                 it.wordsPresented shouldBe 10
@@ -207,10 +235,23 @@ class ReadingSessionTest : StringSpec({
             sessions.segments.map { it.nominalWpm } shouldContainExactly listOf(300, 400)
             sessions.segments[1].startItem shouldBe switchItem
             sessions.segments.sumOf { it.activeMillis } shouldBe sessions.blocks.single().activeMillis
+            // «seis» se vio en los dos segmentos: cada uno la cuenta; el bloque, una vez
+            sessions.segments[0].wordsPresented shouldBe 6
+            sessions.segments[1].wordsPresented shouldBe 5
+            // el tiempo nominal del bloque es el de sus segmentos, y la media sale de ese peso
+            (sessions.segments.sumOf { it.nominalMillis } - sessions.blocks.single().nominalMillis in -1L..1L)
+                .shouldBeTrue()
             // las muestras del segundo segmento cuentan desde su comienzo, no desde el del bloque
             val second = sessions.samples.filter { it.segmentIndex == 1 }
             second.isNotEmpty().shouldBeTrue()
             second.minOf { it.onsetOffsetNanos } shouldBeLessThanOrEqual (clock.elapsedNanos - switchAt)
+            // la aparición que cortó el cambio de velocidad no tiene duración real; las demás sí
+            sessions.samples.single {
+                it.segmentIndex == 0 && it.itemIndex == switchItem
+            }.actualDurationNanos.shouldBeNull()
+            sessions.samples.filter { it.segmentIndex == 0 && it.itemIndex < switchItem }
+                .all { it.actualDurationNanos != null }
+                .shouldBeTrue()
             updated.speedAdjustCount shouldBe 1
         }
     }
@@ -236,18 +277,21 @@ class ReadingSessionTest : StringSpec({
                 spec = BlockSpec(ReadingMode.RSVP, BlockKind.RSVP),
                 items = items,
                 recorder = recorder,
+                startedAt = blockStart,
                 activeNanos = clock.elapsedNanos,
                 segments = listOf(SegmentDraft(0, 300, 0, 0L)),
                 interactions = listOf(InteractionDraft(0, backAt, InteractionType.BACK, wordIndex = 5, valueAfter = 3)),
                 anchors = AnchorTrace(IntArray(items.size) { -1 }, arrayOfNulls(items.size), BooleanArray(items.size)),
             )
-            val updated = RecordBlock(sessions, CountingIds("b"))(session, progress, outcome)
+            val updated = recordBlock(sessions)(session, progress, outcome)
             val block = sessions.blocks.single()
             block.wordsPresented shouldBe 10
+            block.syllablesPresented shouldBe 16 // releer no suma sílabas
             block.backtrackCount shouldBe 1
             // el pedido: releer cuenta en el tiempo y no rebaja el WPM nominal (docs/03 §2.3)
             block.nominalWpm shouldBe 300
             (block.activeMillis > 2_000L).shouldBeTrue() // releer «Cuatro cinco seis» cuesta tiempo
+            (block.nominalMillis > 2_000L).shouldBeTrue() // y también en tiempo nominal, que respalda el WPM
             (block.achievedWpm < 300.0).shouldBeTrue()
             updated.nominalWpm shouldBe 300
             updated.wordsPresented shouldBe 10
@@ -264,9 +308,11 @@ class ReadingSessionTest : StringSpec({
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
             val progress = SessionProgress(m.tokens, items)
             val outcome = present(m, items, 300, from = items.size - 1)
-            val updated = RecordBlock(sessions, CountingIds("b"))(session, progress, outcome)
+            val updated = recordBlock(sessions)(session, progress, outcome)
             sessions.blocks.single().wordsPresented shouldBe 0
+            sessions.blocks.single().charsPresented shouldBe 0
             sessions.blocks.single().startWordIndex shouldBe RecordBlock.NO_WORD
+            sessions.segments.single().wordsPresented shouldBe 0
             updated.wordsPresented shouldBe 0
             progress.firstUnseenWord shouldBe 0
             SessionProgress(m.tokens, items).restore(updated, sessions.blocks) shouldBe 0
@@ -280,7 +326,7 @@ class ReadingSessionTest : StringSpec({
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
-            val record = RecordBlock(sessions, CountingIds("b"))
+            val record = recordBlock(sessions)
             // un bloque que llega hasta la palabra 5 y se guarda con la sesión abierta (punto de guardado)
             val plan = RsvpPlan.build(m.tokens, items, 300)
             val recorder = TimingRecorder(items.size, frame)
@@ -292,6 +338,7 @@ class ReadingSessionTest : StringSpec({
                 spec = BlockSpec(ReadingMode.RSVP, BlockKind.RSVP),
                 items = items,
                 recorder = recorder,
+                startedAt = blockStart,
                 activeNanos = clock.elapsedNanos,
                 segments = listOf(SegmentDraft(0, 300, 0, 0L)),
                 interactions = emptyList(),
@@ -300,12 +347,15 @@ class ReadingSessionTest : StringSpec({
             val saved = record(session, SessionProgress(m.tokens, items), partial)
             saved.isOpen.shouldBeTrue()
             saved.wordsPresented shouldBe 6
+            (saved.nominalMillis > 0L).shouldBeTrue()
 
             // otro lector, otro SessionProgress: lo que se guardó se repone y no se vuelve a contar
             val again = SessionProgress(m.tokens, items)
             again.restore(sessions.get("s1")!!, sessions.blocksOf("s1")) shouldBe 6
             again.wordsPresented shouldBe 6
             again.nominalWpm shouldBe 300
+            // el peso con que sigue la media es el tiempo nominal guardado, no el activo
+            again.nominalNanos shouldBe saved.nominalMillis * RecordBlock.NANOS_PER_MILLI
             again.firstUnseenWord shouldBe 6
             val rest = record(saved, again, present(m, items, 300, from = items.firstItemOfWord(6)))
             rest.wordsPresented shouldBe 10
@@ -327,7 +377,7 @@ class ReadingSessionTest : StringSpec({
         val prepare = PrepareReading(texts, FakeSettingsRepository(live), SpanishProfile(), CountingSeeds())
         val resumed = prepare("t1", frozen = frozen)
         resumed.snapshot shouldBe frozen
-        resumed.preferences shouldBe live // lo que no se congela sigue vivo: WPM inicial, paso, límites
+        resumed.preferences shouldBe live // lo que no se congela sigue vivo: WPM inicial, mínimo, teclas de volumen
         prepare("t1").snapshot.orpAbSeed shouldBe 1L // la primera semilla: la retomada no consumió ninguna
     }
 

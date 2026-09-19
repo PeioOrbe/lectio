@@ -49,6 +49,26 @@ class EngineConfigTest : StringSpec({
         }
     }
 
+    "el snapshot congela los controles y la sesión que el lector pudo usar (auditor-datos)" {
+        val prefs = UserPreferences(
+            maxWpm = 700,
+            wpmStep = 10,
+            hapticsEnabled = false,
+            sessionMinutes = 20,
+            confidenceRatingEnabled = true,
+        )
+        with(SessionConfigSnapshot.of(prefs, "NONE", null)) {
+            maxWpm shouldBe 700
+            wpmStep shouldBe 10
+            hapticsEnabled.shouldBeFalse()
+            sessionMinutes shouldBe 20
+            confidenceRatingEnabled.shouldBeTrue()
+        }
+        defaults.maxWpm shouldBe 900
+        defaults.wpmStep shouldBe 25
+        defaults.sessionMinutes shouldBe 27
+    }
+
     "el snapshot congela los cuatro colores del tema del lector" {
         val sepia = SessionConfigSnapshot.of(UserPreferences(readerTheme = ReaderTheme.SEPIA), "NONE", null)
         sepia.backgroundColorArgb shouldBe ReaderTheme.SEPIA.backgroundArgb

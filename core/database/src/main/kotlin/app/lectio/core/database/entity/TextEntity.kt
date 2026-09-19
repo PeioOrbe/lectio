@@ -13,7 +13,10 @@ import java.time.Instant
  * la base de datos: un capítulo de 60.000 palabras son ~350 KB, y meterlo aquí haría que cada
  * consulta arrastrara BLOBs y que las migraciones fueran lentas. Aquí solo metadatos.
  */
-@Entity(tableName = "text", indices = [Index("contentHash", unique = true)])
+@Entity(
+    tableName = "text",
+    indices = [Index("contentHash", unique = true), Index("genre"), Index("difficultyScore")],
+)
 data class TextEntity(
     /** UUID. */
     @PrimaryKey val id: String,

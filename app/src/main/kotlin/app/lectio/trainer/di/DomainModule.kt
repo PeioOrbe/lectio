@@ -68,7 +68,8 @@ object DomainModule {
     fun recordBlock(
         sessions: SessionRepository,
         ids: IdSource,
-    ): RecordBlock = RecordBlock(sessions, ids)
+        clock: Clock,
+    ): RecordBlock = RecordBlock(sessions, ids, clock)
 
     @Provides
     fun sessionLifecycle(

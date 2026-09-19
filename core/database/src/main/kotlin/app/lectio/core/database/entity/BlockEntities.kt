@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
+import java.time.Instant
 
 /**
  * Un bloque de una sesión (docs/03 §2.4), con su propio modo y resultado. Es la unidad del plan
@@ -16,7 +17,10 @@ import app.lectio.core.model.ReadingMode
  *
  * Añadido de la fase 1 (hueco G13): [startWordIndex] y [endWordIndex], el tramo de texto que
  * cubrió el bloque. Dicen qué pasaje se leyó y permiten retomar una sesión interrumpida donde se
- * quedó (docs/10 §103d).
+ * quedó (docs/10 §103d). Del auditor de datos (19-09-2026): [charsPresented] y
+ * [syllablesPresented], [startedAt] y [endedAt], [nominalMillis], y el timing por bloque que
+ * docs/02 §2.3 pide y el agregado de sesión no conserva: [timingValid], [timingErrorSignedNanos]
+ * y [timingEventCount].
  */
 @Entity(
     tableName = "session_block",
@@ -31,17 +35,31 @@ data class SessionBlockEntity(
     val orderIndex: Int,
     val kind: BlockKind,
     val mode: ReadingMode,
+    /** Reloj de pared: cuándo empezó el bloque y cuándo se cerró. */
+    val startedAt: Instant,
+    val endedAt: Instant,
     val nominalWpm: Int,
     val achievedWpm: Double,
     val wordsPresented: Int,
+    /** De las palabras distintas del bloque (docs/04 §7.3). */
+    val charsPresented: Int,
+    val syllablesPresented: Int,
     /** Ítems = palabras en RSVP, grupos en modo agrupado; aquí también pausas y trozos de palabra. */
     val itemsPresented: Int,
     val activeMillis: Long,
+    /** Tiempo nominal de todo lo mostrado, repeticiones incluidas: lo que respalda [nominalWpm]. */
+    val nominalMillis: Long,
     val backtrackCount: Int,
     /** Sobre instantes absolutos, no duraciones (docs/02 §2.3): la media del error absoluto. */
     val timingErrorMeanNanos: Long,
     /** p95 de |instante real − instante nominal|, sobre todos los segmentos. */
     val timingJitterP95Nanos: Long,
+    /** El jitter p95 no pasó de 1,5 fotogramas (docs/02 §2.3, punto 4). */
+    val timingValid: Boolean,
+    /** Media de real − nominal, con signo: un sesgo constante que el absoluto esconde. */
+    val timingErrorSignedNanos: Long,
+    /** Apariciones medidas: todas menos la primera de cada tramo. */
+    val timingEventCount: Int,
     val comprehension: Double?,
     val comprehensionCorrected: Double?,
     val accuracy: Double?,
@@ -70,7 +88,11 @@ data class BlockSegmentEntity(
     val nominalWpm: Int,
     /** Ítem del texto con el que empezó. */
     val startItem: Int,
+    /** Palabras distintas cuyo ítem inicial se mostró en el segmento. */
+    val wordsPresented: Int,
     val activeMillis: Long,
+    /** Tiempo nominal de lo mostrado en el segmento: el peso de [nominalWpm] en la media del bloque. */
+    val nominalMillis: Long,
     val timingErrorMeanNanos: Long,
     val timingJitterP95Nanos: Long,
 )
@@ -97,8 +119,8 @@ data class PresentationSampleEntity(
     val itemChars: Int,
     val itemWords: Int,
     val nominalDurationNanos: Long,
-    /** -1 si no se conoce: la aparición la cortó un salto. */
-    val actualDurationNanos: Long,
+    /** null si no se midió: la aparición la cortó un salto o seguía en pantalla al cerrar. */
+    val actualDurationNanos: Long?,
     /** Instante nominal sin cuantizar, desde el inicio del segmento. */
     val nominalOnsetNanos: Long,
     /** Instante real, desde el inicio del segmento y sin pausas. */

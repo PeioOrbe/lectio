@@ -64,8 +64,10 @@ class RoomSessionRepository(
 internal fun SessionRecord.toEntity() = SessionEntity(
     id = id, profileId = profileId, startedAt = startedAt, endedAt = endedAt, mode = mode, textId = textId,
     segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, experimentRunId = experimentRunId,
-    experimentArm = experimentArm, wordsPresented = wordsPresented, charsPresented = charsPresented,
+    experimentArm = experimentArm, textGenre = textGenre, textDifficultyScore = textDifficultyScore,
+    wordsPresented = wordsPresented, charsPresented = charsPresented,
     syllablesPresented = syllablesPresented, activeMillis = activeMillis, nominalWpm = nominalWpm,
+    nominalMillis = nominalMillis,
     achievedWpm = achievedWpm, comprehension = comprehension, comprehensionCorrected = comprehensionCorrected,
     effectiveWpm = effectiveWpm, scoreFormulaId = scoreFormulaId, retentionImmediate = retentionImmediate,
     backtrackCount = backtrackCount, pauseCount = pauseCount, speedAdjustCount = speedAdjustCount,
@@ -78,8 +80,10 @@ internal fun SessionRecord.toEntity() = SessionEntity(
 internal fun SessionEntity.toRecord() = SessionRecord(
     id = id, profileId = profileId, startedAt = startedAt, endedAt = endedAt, mode = mode, textId = textId,
     segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, experimentRunId = experimentRunId,
-    experimentArm = experimentArm, wordsPresented = wordsPresented, charsPresented = charsPresented,
+    experimentArm = experimentArm, textGenre = textGenre, textDifficultyScore = textDifficultyScore,
+    wordsPresented = wordsPresented, charsPresented = charsPresented,
     syllablesPresented = syllablesPresented, activeMillis = activeMillis, nominalWpm = nominalWpm,
+    nominalMillis = nominalMillis,
     achievedWpm = achievedWpm, comprehension = comprehension, comprehensionCorrected = comprehensionCorrected,
     effectiveWpm = effectiveWpm, scoreFormulaId = scoreFormulaId, retentionImmediate = retentionImmediate,
     backtrackCount = backtrackCount, pauseCount = pauseCount, speedAdjustCount = speedAdjustCount,
@@ -90,21 +94,25 @@ internal fun SessionEntity.toRecord() = SessionRecord(
 )
 
 internal fun BlockRecord.toEntity() = SessionBlockEntity(
-    id = id, sessionId = sessionId, orderIndex = orderIndex, kind = kind, mode = mode, nominalWpm = nominalWpm,
-    achievedWpm = achievedWpm, wordsPresented = wordsPresented, itemsPresented = itemsPresented,
-    activeMillis = activeMillis, backtrackCount = backtrackCount, timingErrorMeanNanos = timingErrorMeanNanos,
-    timingJitterP95Nanos = timingJitterP95Nanos, comprehension = comprehension,
-    comprehensionCorrected = comprehensionCorrected, accuracy = accuracy, startWordIndex = startWordIndex,
-    endWordIndex = endWordIndex,
+    id = id, sessionId = sessionId, orderIndex = orderIndex, kind = kind, mode = mode, startedAt = startedAt,
+    endedAt = endedAt, nominalWpm = nominalWpm, achievedWpm = achievedWpm, wordsPresented = wordsPresented,
+    charsPresented = charsPresented, syllablesPresented = syllablesPresented, itemsPresented = itemsPresented,
+    activeMillis = activeMillis, nominalMillis = nominalMillis, backtrackCount = backtrackCount,
+    timingErrorMeanNanos = timingErrorMeanNanos, timingJitterP95Nanos = timingJitterP95Nanos,
+    timingValid = timingValid, timingErrorSignedNanos = timingErrorSignedNanos, timingEventCount = timingEventCount,
+    comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, accuracy = accuracy,
+    startWordIndex = startWordIndex, endWordIndex = endWordIndex,
 )
 
 internal fun SessionBlockEntity.toRecord() = BlockRecord(
-    id = id, sessionId = sessionId, orderIndex = orderIndex, kind = kind, mode = mode, nominalWpm = nominalWpm,
-    achievedWpm = achievedWpm, wordsPresented = wordsPresented, itemsPresented = itemsPresented,
-    activeMillis = activeMillis, backtrackCount = backtrackCount, timingErrorMeanNanos = timingErrorMeanNanos,
-    timingJitterP95Nanos = timingJitterP95Nanos, comprehension = comprehension,
-    comprehensionCorrected = comprehensionCorrected, accuracy = accuracy, startWordIndex = startWordIndex,
-    endWordIndex = endWordIndex,
+    id = id, sessionId = sessionId, orderIndex = orderIndex, kind = kind, mode = mode, startedAt = startedAt,
+    endedAt = endedAt, nominalWpm = nominalWpm, achievedWpm = achievedWpm, wordsPresented = wordsPresented,
+    charsPresented = charsPresented, syllablesPresented = syllablesPresented, itemsPresented = itemsPresented,
+    activeMillis = activeMillis, nominalMillis = nominalMillis, backtrackCount = backtrackCount,
+    timingErrorMeanNanos = timingErrorMeanNanos, timingJitterP95Nanos = timingJitterP95Nanos,
+    timingValid = timingValid, timingErrorSignedNanos = timingErrorSignedNanos, timingEventCount = timingEventCount,
+    comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, accuracy = accuracy,
+    startWordIndex = startWordIndex, endWordIndex = endWordIndex,
 )
 
 internal fun BlockSegmentRecord.toEntity() = BlockSegmentEntity(
@@ -112,7 +120,9 @@ internal fun BlockSegmentRecord.toEntity() = BlockSegmentEntity(
     segmentIndex = segmentIndex,
     nominalWpm = nominalWpm,
     startItem = startItem,
+    wordsPresented = wordsPresented,
     activeMillis = activeMillis,
+    nominalMillis = nominalMillis,
     timingErrorMeanNanos = timingErrorMeanNanos,
     timingJitterP95Nanos = timingJitterP95Nanos,
 )
@@ -122,7 +132,9 @@ internal fun BlockSegmentEntity.toRecord() = BlockSegmentRecord(
     segmentIndex = segmentIndex,
     nominalWpm = nominalWpm,
     startItem = startItem,
+    wordsPresented = wordsPresented,
     activeMillis = activeMillis,
+    nominalMillis = nominalMillis,
     timingErrorMeanNanos = timingErrorMeanNanos,
     timingJitterP95Nanos = timingJitterP95Nanos,
 )

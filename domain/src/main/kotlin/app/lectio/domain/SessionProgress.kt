@@ -56,6 +56,9 @@ class SessionProgress(
     /** La media de los WPM pedidos, ponderada por el tiempo nominal presentado con cada uno; 0 sin nada. */
     val nominalWpm: Int get() = if (weightNanos <= 0L) 0 else (weightedWpmNanos.toDouble() / weightNanos).roundToInt()
 
+    /** Tiempo nominal de todo lo mostrado en la sesión: el peso de [nominalWpm]. Se guarda para retomar. */
+    val nominalNanos: Long get() = weightNanos
+
     val wordCount: Int get() = words.size
     val wordsPresented: Int get() = restoredWords + newWords
     val charsPresented: Int get() = restoredChars + newChars
@@ -103,22 +106,26 @@ class SessionProgress(
         }
     }
 
-    /** Incorpora un bloque cerrado. Devuelve cuántas palabras distintas vio ese bloque. */
+    /** Incorpora un bloque cerrado. Devuelve lo que vio: palabras distintas, con sus caracteres y sílabas. */
     fun addBlock(
         recorder: TimingRecorder,
         segments: List<SegmentDraft>,
         activeNanos: Long,
         jitterP95Nanos: Long,
         valid: Boolean,
-    ): Int {
-        var newInBlock = 0
+    ): BlockTally {
+        var wordsInBlock = 0
+        var charsInBlock = 0
+        var syllablesInBlock = 0
         val seenInBlock = BooleanArray(words.size)
         for (i in 0 until items.size) {
             val w = items.wordIndex[i]
             if (w < 0 || !items.startsWord(i)) continue
             if (recorder.wasShown(i) && !seenInBlock[w]) {
                 seenInBlock[w] = true
-                newInBlock++
+                wordsInBlock++
+                charsInBlock += words[w].length
+                syllablesInBlock += words[w].syllables
                 if (!shown[w]) {
                     shown[w] = true
                     newWords++
@@ -136,9 +143,16 @@ class SessionProgress(
         blockCount++
         timingValid = timingValid && valid
         timingJitterP95Nanos = maxOf(timingJitterP95Nanos, jitterP95Nanos)
-        return newInBlock
+        return BlockTally(wordsInBlock, charsInBlock, syllablesInBlock)
     }
 }
+
+/** Lo que un bloque llegó a mostrar: palabras distintas y sus caracteres y sílabas (docs/04 §7.3). */
+data class BlockTally(
+    val words: Int,
+    val chars: Int,
+    val syllables: Int,
+)
 
 /** Lo acumulado por una sesión, tal como se guardó (docs/03 §2.3). */
 data class ProgressAggregates(

@@ -25,6 +25,7 @@ import app.lectio.domain.restore
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.CompiledBlock
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +64,8 @@ class ReaderViewModel @Inject constructor(
     private val recordBlock: RecordBlock,
     private val sessions: SessionRepository,
     private val settings: SettingsRepository,
+    /** Reloj de pared para `startedAt` de cada bloque; la presentación no lo usa (regla 4). */
+    private val clock: Clock,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
@@ -146,7 +149,7 @@ class ReaderViewModel @Inject constructor(
             }
             closing = false
             val first = compiled.items.firstItemOfWord(startWord).coerceAtLeast(0)
-            val runner = BlockRunner(compiled, m.tokens, wpm, frameNanosOf(device), first)
+            val runner = BlockRunner(compiled, m.tokens, wpm, frameNanosOf(device), first, clock.instant())
             val reading = ReaderUiState.Reading(
                 compiled = compiled,
                 runner = runner,
@@ -337,7 +340,7 @@ class ReaderViewModel @Inject constructor(
             val m = _material.value
             val d = device
             if (m != null && d != null) {
-                val fresh = BlockRunner(s.compiled, m.tokens, s.wpm, frameNanosOf(d), r.currentItem)
+                val fresh = BlockRunner(s.compiled, m.tokens, s.wpm, frameNanosOf(d), r.currentItem, clock.instant())
                 updateReading { it.copy(runner = fresh, resultingWpm = fresh.resultingWpm) }
             }
             closing = false
@@ -410,8 +413,8 @@ class ReaderViewModel @Inject constructor(
     /**
      * Al volver de Ajustes, o de segundo plano, los ajustes pueden haber cambiado respecto a los
      * que se prepararon. Lo que congela el snapshot pasa por G12 (sesión nueva en la misma
-     * palabra); lo demás —límites, paso, teclas de volumen, vibración— se aplica sin más, y la
-     * velocidad se recorta al rango nuevo.
+     * palabra), y desde el auditor de datos eso incluye el tope, el paso y la vibración; lo demás
+     * —el mínimo, las teclas de volumen— se aplica sin más, y la velocidad se recorta al rango nuevo.
      */
     private fun syncSettings() {
         if (calibration) return
@@ -513,6 +516,7 @@ class ReaderViewModel @Inject constructor(
             spec = BlockSpec(modeFor(s.snapshot.orpEnabled), kindFor(s.snapshot.orpEnabled)),
             items = s.compiled.items,
             recorder = r.recorder,
+            startedAt = r.startedAt,
             activeNanos = r.clock.elapsedNanos,
             segments = r.segments.toList(),
             interactions = r.interactions.toList(),

@@ -60,7 +60,10 @@ class SessionDaoTest {
         val read = db.sessionDao().get("s1")!!
         read.config shouldBe snapshot
         read.config.questionTypeWeights.getValue(QuestionType.MAIN_IDEA) shouldBe 1.5
+        read.config.maxWpm shouldBe 900
         read.startedAt shouldBe Instant.ofEpochMilli(1_000)
+        read.textGenre shouldBe TextGenre.DIVULGACION
+        read.textDifficultyScore shouldBe 0.4
         db.sessionDao().observeAll().first().map { it.id } shouldContainExactly listOf("s1")
     }
 
@@ -122,8 +125,9 @@ class SessionDaoTest {
         SessionEntity(
             id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_000), endedAt = null,
             mode = ReadingMode.RSVP, textId = "t1", segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE,
-            experimentRunId = null, experimentArm = null, wordsPresented = 0, charsPresented = 0,
-            syllablesPresented = 0, activeMillis = 0, nominalWpm = 300, achievedWpm = 0.0, comprehension = null,
+            experimentRunId = null, experimentArm = null, textGenre = TextGenre.DIVULGACION,
+            textDifficultyScore = 0.4, wordsPresented = 0, charsPresented = 0, syllablesPresented = 0,
+            activeMillis = 0, nominalWpm = 300, nominalMillis = 0, achievedWpm = 0.0, comprehension = null,
             comprehensionCorrected = null, effectiveWpm = null, scoreFormulaId = "NONE", retentionImmediate = null,
             backtrackCount = 0, pauseCount = 0, speedAdjustCount = 0, completed = false, timingValid = true,
             extractionQualityLow = false, powerSaveActive = false, excludedFromAnalysis = false,
@@ -133,9 +137,12 @@ class SessionDaoTest {
 
     private val block = SessionBlockEntity(
         id = "b1", sessionId = "s1", orderIndex = 0, kind = BlockKind.RSVP, mode = ReadingMode.RSVP,
-        nominalWpm = 300, achievedWpm = 297.5, wordsPresented = 10, itemsPresented = 11, activeMillis = 2_016,
-        backtrackCount = 1, timingErrorMeanNanos = 4_000_000, timingJitterP95Nanos = 8_000_000,
-        comprehension = null, comprehensionCorrected = null, accuracy = null, startWordIndex = 0, endWordIndex = 9,
+        startedAt = Instant.ofEpochMilli(1_200), endedAt = Instant.ofEpochMilli(3_300), nominalWpm = 300,
+        achievedWpm = 297.5, wordsPresented = 10, charsPresented = 48, syllablesPresented = 20, itemsPresented = 11,
+        activeMillis = 2_016, nominalMillis = 2_000, backtrackCount = 1, timingErrorMeanNanos = 4_000_000,
+        timingJitterP95Nanos = 8_000_000, timingValid = true, timingErrorSignedNanos = -1_500_000,
+        timingEventCount = 10, comprehension = null, comprehensionCorrected = null, accuracy = null,
+        startWordIndex = 0, endWordIndex = 9,
     )
 
     private val segment = BlockSegmentEntity(
@@ -143,14 +150,17 @@ class SessionDaoTest {
         segmentIndex = 0,
         nominalWpm = 300,
         startItem = 0,
+        wordsPresented = 10,
         activeMillis = 2_016,
+        nominalMillis = 2_000,
         timingErrorMeanNanos = 4_000_000,
         timingJitterP95Nanos = 8_000_000,
     )
 
+    /** Sin duración real: la aparición la cortó un salto. */
     private val sample = PresentationSampleEntity(
         blockId = "b1", segmentIndex = 0, itemIndex = 0, wordIndex = 0, itemChars = 5, itemWords = 1,
-        nominalDurationNanos = 200_000_000, actualDurationNanos = 200_000_000, nominalOnsetNanos = 0,
+        nominalDurationNanos = 200_000_000, actualDurationNanos = null, nominalOnsetNanos = 0,
         onsetOffsetNanos = 0, orpIndex = 1, orpStrategyId = "PROPORTIONAL", anchorRelaxed = false,
     )
 

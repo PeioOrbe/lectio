@@ -8,6 +8,7 @@ import app.lectio.engine.scheduling.PresentationClock
 import app.lectio.engine.scheduling.PresentationScheduler
 import app.lectio.engine.scheduling.TimingRecorder
 import app.lectio.engine.tokenizer.Token
+import java.time.Instant
 import kotlin.math.roundToInt
 
 /**
@@ -18,6 +19,8 @@ import kotlin.math.roundToInt
  *
  * Objeto plano, fuera del estado de Compose: el bucle de fotograma lo lee y escribe sin
  * recomponer nada.
+ *
+ * @param startedAt reloj de pared al abrir el bloque: va a `session_block.startedAt`.
  */
 class BlockRunner(
     val compiled: CompiledBlock,
@@ -25,6 +28,7 @@ class BlockRunner(
     initialWpm: Int,
     val frameNanos: Long,
     val firstItem: Int,
+    val startedAt: Instant,
 ) {
     var wpm: Int = initialWpm
         private set
