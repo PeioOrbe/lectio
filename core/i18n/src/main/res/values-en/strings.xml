@@ -84,7 +84,7 @@
     <string name="reader_panel_full_settings">All settings</string>
     <string name="reader_panel_finish">Finish</string>
     <string name="reader_exit_title">Leave the reading?</string>
-    <string name="reader_exit_body">The session is saved as far as it got and can be resumed for 30 minutes. After that it counts as incomplete and stays out of the statistics.</string>
+    <string name="reader_exit_body">The session is saved as far as it got and closed as incomplete: it stays out of the statistics. To continue later without closing it, leave the app without confirming.</string>
     <string name="reader_exit_confirm">Leave</string>
     <string name="reader_exit_cancel">Keep reading</string>
     <string name="reader_shortcuts_title">Keyboard shortcuts</string>
@@ -112,7 +112,7 @@
     <string name="reader_error_not_found">That text no longer exists.</string>
     <string name="reader_error_empty">The text has no words.</string>
     <!-- settings (docs/07 §9): sections 1, 2, 3 and 5 -->
-    <string name="settings_comparability_note">Timing, ORP and appearance settings are stored with each session. Changing them makes your previous sessions not directly comparable with the new ones.</string>
+    <string name="settings_comparability_note">Settings that carry the warning are stored with each session. Changing them makes your previous sessions not directly comparable with the new ones.</string>
     <string name="settings_reset_section">Reset</string>
     <string name="settings_minus">−</string>
     <string name="settings_plus">+</string>
@@ -161,7 +161,7 @@
     <string name="settings_app_theme">Theme outside the reader</string>
     <string name="settings_section_diagnostics">Diagnostics</string>
     <string name="settings_timing_check">Timing verification</string>
-    <string name="settings_timing_check_hint">Calibration block: 200 words at 400 WPM with a marker that alternates on every word, to record the screen at 240 fps and compare against the internal log. It does not count as a session.</string>
+    <string name="settings_timing_check_hint">Calibration block: 200 words at 400 WPM with a marker that alternates on every word, and a summary with the mean error and jitter of the internal log; the marker also lets you record the screen at 240 fps and compare. It does not count as a session.</string>
     <string name="settings_chevron_open">▾</string>
     <string name="settings_chevron_closed">▸</string>
     <string name="settings_expand">Expand</string>

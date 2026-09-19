@@ -86,7 +86,7 @@
     <string name="reader_panel_full_settings">Ajustes completos</string>
     <string name="reader_panel_finish">Terminar</string>
     <string name="reader_exit_title">¿Salir de la lectura?</string>
-    <string name="reader_exit_body">La sesión se guarda hasta donde llegó y se podrá retomar durante 30 minutos. Después queda como incompleta y fuera de las estadísticas.</string>
+    <string name="reader_exit_body">La sesión se guarda hasta donde llegó y se cierra como incompleta: queda fuera de las estadísticas. Para seguir más tarde sin cerrarla, sal de la app sin confirmar.</string>
     <string name="reader_exit_confirm">Salir</string>
     <string name="reader_exit_cancel">Seguir leyendo</string>
     <string name="reader_shortcuts_title">Atajos de teclado</string>
@@ -114,7 +114,7 @@
     <string name="reader_error_not_found">Ese texto ya no existe.</string>
     <string name="reader_error_empty">El texto no tiene palabras.</string>
     <!-- ajustes (docs/07 §9): secciones 1, 2, 3 y 5 -->
-    <string name="settings_comparability_note">Los ajustes de temporización, ORP y apariencia se guardan con cada sesión. Cambiarlos hace que tus sesiones anteriores no sean directamente comparables con las nuevas.</string>
+    <string name="settings_comparability_note">Los ajustes que llevan el aviso se guardan con cada sesión. Cambiarlos hace que tus sesiones anteriores no sean directamente comparables con las nuevas.</string>
     <string name="settings_reset_section">Restaurar</string>
     <string name="settings_minus">−</string>
     <string name="settings_plus">+</string>
@@ -163,7 +163,7 @@
     <string name="settings_app_theme">Tema fuera del lector</string>
     <string name="settings_section_diagnostics">Diagnóstico</string>
     <string name="settings_timing_check">Verificación de timing</string>
-    <string name="settings_timing_check_hint">Bloque de calibración: 200 palabras a 400 WPM con una marca que alterna en cada palabra, para grabar la pantalla a 240 fps y comparar con el registro interno. No cuenta como sesión.</string>
+    <string name="settings_timing_check_hint">Bloque de calibración: 200 palabras a 400 WPM con una marca que alterna en cada palabra, y un resumen con el error medio y el jitter del registro interno; la marca permite, además, grabar la pantalla a 240 fps y compararla. No cuenta como sesión.</string>
     <string name="settings_chevron_open">▾</string>
     <string name="settings_chevron_closed">▸</string>
     <string name="settings_expand">Desplegar</string>

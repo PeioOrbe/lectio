@@ -164,7 +164,7 @@ class BlockCompiler(
             last: Boolean,
         ): Boolean {
             val lead = if (from == 0) token.leadingPunct else HYPHEN
-            val trail = if (last) token.trailingPunct else HYPHEN
+            val trail = if (last) token.trailingPunct else hyphenAfter(core.substring(from, to))
             val part = core.substring(from, to)
             val anchor = anchorOf(part)
             val displayIndex = if (anchor == OrpResolver.CENTERED) -1 else lead.length + anchor
@@ -221,7 +221,8 @@ class BlockCompiler(
             ItemKind.WORD_PART -> {
                 val first = items.partIndex[i] == 0
                 val last = items.partIndex[i] == items.partCount[i] - 1
-                (if (first) token.leadingPunct else HYPHEN) + part + (if (last) token.trailingPunct else HYPHEN)
+                (if (first) token.leadingPunct else HYPHEN) + part +
+                    (if (last) token.trailingPunct else hyphenAfter(part))
             }
             ItemKind.SENTENCE_PAUSE, ItemKind.PARAGRAPH_PAUSE -> ""
         }
@@ -232,5 +233,8 @@ class BlockCompiler(
 
     private companion object {
         const val HYPHEN = "-"
+
+        /** El guion de corte, salvo si el trozo ya acaba en el guion de una palabra compuesta («teórico-»). */
+        fun hyphenAfter(part: String): String = if (part.endsWith(HYPHEN)) "" else HYPHEN
     }
 }

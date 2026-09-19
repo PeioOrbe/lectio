@@ -279,7 +279,10 @@ class ReaderViewModel @Inject constructor(
                 it.copy(centerGuideVisible = !s.snapshot.centerGuideVisible)
             }
             is ReaderIntent.SetTimingMode -> reconfigure(s) { it.copy(timingMode = intent.mode) }
-            is ReaderIntent.SetFontSize -> reconfigure(s) { it.copy(fontSizeSp = intent.sp.coerceIn(MIN_SP, MAX_SP)) }
+            // en el límite no cambia nada: reabrir la sesión por eso la cerraría como incompleta sin motivo
+            is ReaderIntent.SetFontSize -> intent.sp.coerceIn(MIN_SP, MAX_SP).let { sp ->
+                if (sp != s.snapshot.fontSizeSp) reconfigure(s) { it.copy(fontSizeSp = sp) }
+            }
             is ReaderIntent.SetTheme -> reconfigure(s) { it.copy(readerTheme = intent.theme) }
             // los diálogos paran el bucle (Reading.presenting); al cerrarse, cuenta atrás como tras el panel
             ReaderIntent.ToggleShortcuts -> {

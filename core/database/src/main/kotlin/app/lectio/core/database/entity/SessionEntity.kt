@@ -39,7 +39,7 @@ data class SessionEntity(
     val experimentArm: String?,
     /** El género del texto al empezar la sesión: el de `text` puede corregirse después. */
     val textGenre: TextGenre,
-    /** La dificultad del texto al empezar (docs/04 §5.3): se recalcula si cambia el léxico (P7). */
+    /** La dificultad del texto al empezar (docs/04 §5.3), medida con el léxico del texto (`text.lexiconId`). */
     val textDifficultyScore: Double,
 
     // --- resultados agregados (desnormalizados a propósito: el dashboard los lee mil veces) ---

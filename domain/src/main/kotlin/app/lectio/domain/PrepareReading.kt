@@ -5,6 +5,7 @@ import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.coherent
 import app.lectio.engine.orp.OrpResolver
 import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.engine.tokenizer.Token
@@ -47,7 +48,9 @@ class PrepareReading(
     ): ReadingMaterial {
         val text = requireNotNull(texts.get(textId)) { "no existe el texto $textId" }
         val content = texts.content(textId)
-        val prefs = settings.preferences.first()
+        // coherentes también aquí: el lector compara con lo coherente, y un fichero de ajustes viejo
+        // que no lo fuera haría reabrir la sesión (G12) cada vez que la app vuelve al primer plano
+        val prefs = settings.preferences.first().coherent()
         val snapshot = frozen ?: run {
             val seed = if (usesAbStrategy(prefs.orpEnabled, prefs.orpStrategyId)) seeds.nextSeed() else null
             SessionConfigSnapshot.of(prefs, lexiconId = profile.lexicon.id, orpAbSeed = seed)
@@ -68,7 +71,7 @@ class PrepareReading(
      * snapshot se construye igual porque el lector lo lee.
      */
     suspend fun calibration(): ReadingMaterial {
-        val prefs = settings.preferences.first().copy(
+        val prefs = settings.preferences.first().coherent().copy(
             timingMode = TimingModeId.CONSTANT,
             orpEnabled = false,
             readerTheme = ReaderTheme.DARK,

@@ -392,13 +392,13 @@ private const val WPM_FLOOR = 50
 private const val WPM_CEILING = 900
 private const val WPM_COARSE_STEP = 25
 
-// --- velocidad y controles: nada de esto se congela ---
+// --- velocidad y controles: tope, paso y vibración van al snapshot; mínimo, inicial y teclas, no ---
 private val MIN_WPM = Setting(I18nR.string.settings_min_wpm, I18nR.string.settings_min_wpm_desc)
-private val MAX_WPM = Setting(I18nR.string.settings_max_wpm, I18nR.string.settings_max_wpm_desc)
-private val WPM_STEP = Setting(I18nR.string.settings_wpm_step, I18nR.string.settings_wpm_step_desc)
+private val MAX_WPM = Setting(I18nR.string.settings_max_wpm, I18nR.string.settings_max_wpm_desc, frozen = true)
+private val WPM_STEP = Setting(I18nR.string.settings_wpm_step, I18nR.string.settings_wpm_step_desc, frozen = true)
 private val DEFAULT_WPM = Setting(I18nR.string.settings_default_wpm, I18nR.string.settings_default_wpm_desc)
 private val VOLUME_KEYS = Setting(I18nR.string.settings_volume_keys, I18nR.string.settings_volume_keys_desc)
-private val HAPTICS = Setting(I18nR.string.settings_haptics, I18nR.string.settings_haptics_desc)
+private val HAPTICS = Setting(I18nR.string.settings_haptics, I18nR.string.settings_haptics_desc, frozen = true)
 
 // --- temporización: todo va al snapshot ---
 private val TIMING_MODE =
