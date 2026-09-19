@@ -28,12 +28,12 @@ class HyphenationCleanerTest : StringSpec({
         it in setOf(
             "concentración", "memoria", "teórico", "práctico", "ex", "marido", "castilla", "la", "coche",
             "cama", "cochecama", "coche-cama", "de", "y", "es", "alta", "visual", "franco", "alemán", "rápida",
-            "él", "sostenida",
+            "él", "sostenida", "co", "pistas",
         )
     }
 
     /** Las uniones que no están en el léxico pero cuyas sílabas son posibles. */
-    val plausibility = SyllablePlausibility { it in setOf("desencadenar", "prey") }
+    val plausibility = SyllablePlausibility { it in setOf("desencadenar", "prey", "copistas") }
 
     fun cleaner(decisions: Map<String, Boolean> = emptyMap()) =
         HyphenationCleaner(lexicon, plausibility, decisions = decisions)
@@ -53,9 +53,15 @@ class HyphenationCleanerTest : StringSpec({
             Triple("coche-", "cama", Rejoin.Keep("coche-cama")),
             // 2) la segunda parte empieza en mayúscula
             Triple("Castilla-", "La", Rejoin.Keep("Castilla-La")),
-            // 3) las dos partes son palabras
+            // 3) las dos partes son palabras, y ninguna de menos de tres letras
             Triple("teórico-", "práctico", Rejoin.Keep("teórico-práctico")),
-            Triple("ex-", "marido", Rejoin.Keep("ex-marido")),
+            // «co» y «pistas» están las dos en la lista de 50.000 formas, y «co-pistas» no es un compuesto:
+            // con la parte corta, la 3 no decide y la 4 propone unir (fixture notas-al-pie, 20-09-2026)
+            Triple("co-", "pistas", Rejoin.Join("copistas", 0.6)),
+            // «ex-marido» es el ejemplo de docs/05 §3.4, pero con la lista de verdad lo une la regla 1,
+            // porque «exmarido» está en ella: la RAE lo escribe junto. Aquí, sin él en el léxico de
+            // prueba ni en la plausibilidad, cae en la 5 y se conserva con confianza baja
+            Triple("ex-", "marido", Rejoin.Keep("ex-marido", 0.4)),
             // 4) solo las sílabas: unir con confianza 0,6
             Triple("desen-", "cadenar", Rejoin.Join("desencadenar", 0.6)),
             // 5) nada la reconoce: conservar con confianza 0,4

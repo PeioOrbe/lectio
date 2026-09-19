@@ -59,12 +59,22 @@ sealed class Rejoin {
  * como están en el texto. El léxico y la plausibilidad se consultan en minúsculas, porque la lista
  * lo está y porque «Concen-» a principio de frase tiene que unirse igual que «concen-»; la regla 2
  * sí mira la mayúscula de [next], que es de lo que trata. Las partes unidas conservan su forma.
+ *
+ * Precisión de la fase 2, salida del fixture `notas-al-pie` (20-09-2026): la regla 3 pide que las dos
+ * partes tengan al menos [minCompoundPart] letras. Con la lista de 50.000 formas, `co` y `pistas`
+ * están las dos, y «co-
+pistas» se quedaba como compuesto con confianza 1. Una primera parte de una
+ * o dos letras casi nunca es un compuesto: es el final de un renglón. Con la guarda, esos cortes caen
+ * en la regla 4 y se proponen para confirmar (docs/10 §62b), sin aplicarse solos. La contrapartida es
+ * que un compuesto real de parte corta, como `ex-libris`, se propone unir y el usuario lo rechaza;
+ * `ex-marido` no se ve afectado, porque `exmarido` está en la lista y lo une la regla 1.
  */
 fun rejoinHyphenated(
     prev: String,
     next: String,
     lexicon: HyphenLexicon,
     plausibility: SyllablePlausibility,
+    minCompoundPart: Int = MIN_COMPOUND_PART,
 ): Rejoin {
     if (!prev.endsWith("-")) return Rejoin.NoChange
     val left = prev.dropLast(1)
@@ -77,8 +87,9 @@ fun rejoinHyphenated(
         known(joined) && !known(hyphenated) -> Rejoin.Join(joined)
         // 2) la segunda parte empieza por mayúscula → probable nombre compuesto, conservar
         next.firstOrNull()?.isUpperCase() == true -> Rejoin.Keep(hyphenated)
-        // 3) ambas partes son palabras completas del léxico → probable compuesto
-        known(left) && known(next) -> Rejoin.Keep(hyphenated)
+        // 3) ambas partes son palabras completas del léxico, y ninguna tan corta que sea un prefijo → compuesto
+        left.length >= minCompoundPart && next.length >= minCompoundPart && known(left) && known(next) ->
+            Rejoin.Keep(hyphenated)
         // 4) la unión no está en el léxico pero produce sílabas válidas → unir con baja confianza
         plausibility.isPlausible(joined.lowercase()) -> Rejoin.Join(joined, PLAUSIBLE_JOIN_CONFIDENCE)
         else -> Rejoin.Keep(hyphenated, UNKNOWN_KEEP_CONFIDENCE)
@@ -92,11 +103,17 @@ data class HyphenationConfig(
      * [CleanResult.LOW_CONFIDENCE].
      */
     val autoJoinThreshold: Double = CleanResult.LOW_CONFIDENCE,
+    /** Letras mínimas de cada parte para que la regla 3 vea un compuesto ([rejoinHyphenated]). */
+    val minCompoundPart: Int = MIN_COMPOUND_PART,
 ) {
     init {
         require(autoJoinThreshold in 0.0..1.0) { "umbral de unión fuera de [0, 1]: $autoJoinThreshold" }
+        require(minCompoundPart >= 1) { "partes de menos de una letra: $minCompoundPart" }
     }
 }
+
+/** Tres letras: `co-`, `re-` o `in-` son prefijos o finales de renglón, no la mitad de un compuesto. */
+const val MIN_COMPOUND_PART: Int = 3
 
 /**
  * Palabras cortadas por guion a final de línea (docs/05 §3.4, [CleanerIds.HYPHENATION]).
@@ -205,7 +222,7 @@ class HyphenationCleaner(
         return when {
             cut.range || cut.repeated -> Rejoin.Keep(cut.prev + cut.next)
             cut.soft -> Rejoin.Join(stem + cut.next)
-            inner < 0 -> rejoinHyphenated(cut.prev, cut.next, lexicon, plausibility)
+            inner < 0 -> rejoinHyphenated(cut.prev, cut.next, lexicon, plausibility, config.minCompoundPart)
             else -> compound(head = stem.substring(0, inner + 1), tail = stem.substring(inner + 1), next = cut.next)
         }
     }
@@ -215,7 +232,7 @@ class HyphenationCleaner(
         head: String,
         tail: String,
         next: String,
-    ): Rejoin = when (val last = rejoinHyphenated("$tail-", next, lexicon, plausibility)) {
+    ): Rejoin = when (val last = rejoinHyphenated("$tail-", next, lexicon, plausibility, config.minCompoundPart)) {
         is Rejoin.Join -> last.copy(joined = head + last.joined)
         is Rejoin.Keep -> last.copy(hyphenated = head + last.hyphenated)
         else -> last
