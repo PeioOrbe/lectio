@@ -155,7 +155,8 @@
     <string name="settings_reader_theme">Tema del lector</string>
     <string name="settings_font_family">Fuente</string>
     <string name="font_system">La del sistema</string>
-    <string name="font_mono">Monoespaciada</string>
+    <string name="font_atkinson_next">Atkinson Hyperlegible Next</string>
+    <string name="font_mono">Atkinson Hyperlegible Mono (monoespaciada)</string>
     <string name="settings_font_size">Tamaño (sp)</string>
     <string name="settings_letter_spacing">Espaciado entre letras (em)</string>
     <string name="settings_margin">Margen lateral (dp)</string>
@@ -194,7 +195,7 @@
     <string name="settings_orp_ab_b_desc">En A/B, la del grupo B; qué frase va a cada grupo lo decide una semilla guardada con la sesión.</string>
     <string name="settings_center_guide_desc">Dos marcas verticales sobre y bajo el ancla.</string>
     <string name="settings_reader_theme_desc">Colores dentro del lector; el ancla tiene su color en cada tema.</string>
-    <string name="settings_font_family_desc">La del sistema, o una monoespaciada como condición experimental.</string>
+    <string name="settings_font_family_desc">Atkinson Hyperlegible Next, diseñada para distinguir bien las letras; la Mono, monoespaciada, como condición experimental; o la del sistema.</string>
     <string name="settings_font_size_desc">Tamaño de la palabra; no se reduce solo: lo que no cabe se parte por sílaba.</string>
     <string name="settings_letter_spacing_desc">Espacio extra entre letras, en fracción del tamaño.</string>
     <string name="settings_margin_desc">Margen a cada lado del área de texto.</string>

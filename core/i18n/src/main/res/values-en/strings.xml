@@ -153,7 +153,8 @@
     <string name="settings_reader_theme">Reader theme</string>
     <string name="settings_font_family">Font</string>
     <string name="font_system">System font</string>
-    <string name="font_mono">Monospaced</string>
+    <string name="font_atkinson_next">Atkinson Hyperlegible Next</string>
+    <string name="font_mono">Atkinson Hyperlegible Mono (monospaced)</string>
     <string name="settings_font_size">Size (sp)</string>
     <string name="settings_letter_spacing">Letter spacing (em)</string>
     <string name="settings_margin">Side margin (dp)</string>
@@ -192,7 +193,7 @@
     <string name="settings_orp_ab_b_desc">In A/B, group B\'s; which sentence goes to which group is decided by a seed stored with the session.</string>
     <string name="settings_center_guide_desc">Two vertical marks above and below the anchor.</string>
     <string name="settings_reader_theme_desc">Colours inside the reader; the anchor has its own colour in each theme.</string>
-    <string name="settings_font_family_desc">The system font, or a monospaced one as an experimental condition.</string>
+    <string name="settings_font_family_desc">Atkinson Hyperlegible Next, designed to tell letters apart; the Mono, monospaced, as an experimental condition; or the system font.</string>
     <string name="settings_font_size_desc">Word size; it is never shrunk automatically: what does not fit is split by syllable.</string>
     <string name="settings_letter_spacing_desc">Extra space between letters, as a fraction of the size.</string>
     <string name="settings_margin_desc">Margin on each side of the text area.</string>

@@ -1,6 +1,7 @@
 package app.lectio.feature.reader.components
 
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -68,9 +69,11 @@ fun readerTextStyle(snapshot: SessionConfigSnapshot): TextStyle = RsvpTextStyle.
     fontSize = snapshot.fontSizeSp.sp,
     lineHeight = (snapshot.fontSizeSp * LINE_HEIGHT_FACTOR).sp,
     letterSpacing = snapshot.letterSpacingEm.em,
+    // la que dice el snapshot, y ninguna otra: una sesión antigua en la del sistema sigue en ella
     fontFamily = when (snapshot.fontFamily) {
+        FontFamilyId.ATKINSON_HYPERLEGIBLE_NEXT -> LectioFontFamily
         FontFamilyId.ATKINSON_HYPERLEGIBLE_MONO -> LectioMonospaceFamily
-        else -> LectioFontFamily
+        else -> FontFamily.Default
     },
 )
 

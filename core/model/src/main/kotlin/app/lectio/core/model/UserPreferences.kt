@@ -50,8 +50,8 @@ data class UserPreferences(
     val fixationsPerLine: Int = 3,
     val guideLevel: Int = 3,
     // --- apariencia (docs/07 §1.2) ---
-    /** Atkinson Hyperlegible Next (§109a) en cuanto se empaquete; hasta entonces, la que se usa de verdad. */
-    val fontFamily: String = FontFamilyId.SYSTEM,
+    /** Atkinson Hyperlegible Next (§109a), empaquetada el 19-09-2026. */
+    val fontFamily: String = FontFamilyId.ATKINSON_HYPERLEGIBLE_NEXT,
     val fontSizeSp: Float = 34f,
     val letterSpacingEm: Float = 0f,
     val horizontalMarginDp: Int = 24,
@@ -90,7 +90,7 @@ object FontFamilyId {
     /** Monoespaciada, como condición experimental: ¿mejora el ORP si la métrica es exacta? */
     const val ATKINSON_HYPERLEGIBLE_MONO = "ATKINSON_HYPERLEGIBLE_MONO"
 
-    /** La del sistema: lo que hay mientras la fuente no se empaquete. */
+    /** La del sistema: la de las sesiones anteriores al 19-09-2026, y una opción más en Ajustes. */
     const val SYSTEM = "SYSTEM"
 }
 
