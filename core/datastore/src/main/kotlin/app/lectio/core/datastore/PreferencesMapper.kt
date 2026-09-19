@@ -1,0 +1,180 @@
+package app.lectio.core.datastore
+
+import app.lectio.core.model.AppThemeMode
+import app.lectio.core.model.QuestionType
+import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.TimingModeId
+import app.lectio.core.model.UserPreferences
+
+/**
+ * Traducción entre el Proto y [UserPreferences]. Un campo ausente del Proto toma el valor por
+ * defecto de [UserPreferences]: los valores por defecto se escriben una sola vez, allí.
+ */
+internal object PreferencesMapper {
+    @Suppress("LongMethod", "CyclomaticComplexMethod") // un campo por línea, sin lógica
+    fun toPreferences(s: UserSettings): UserPreferences {
+        val d = UserPreferences()
+        val n = s.natural
+        return UserPreferences(
+            minWpm = if (s.hasMinWpm()) s.minWpm else d.minWpm,
+            maxWpm = if (s.hasMaxWpm()) s.maxWpm else d.maxWpm,
+            wpmStep = if (s.hasWpmStep()) s.wpmStep else d.wpmStep,
+            defaultWpm = if (s.hasDefaultWpm()) s.defaultWpm else d.defaultWpm,
+            timingMode = timingMode(s) ?: d.timingMode,
+            minWordMillis = if (s.hasMinWordMillis()) s.minWordMillis else d.minWordMillis,
+            maxWordFactor = if (s.hasMaxWordFactor()) s.maxWordFactor else d.maxWordFactor,
+            lengthWeight = if (n.hasLengthWeight()) n.lengthWeight else d.lengthWeight,
+            referenceChars = if (n.hasReferenceChars()) n.referenceChars else d.referenceChars,
+            syllableWeight = if (n.hasSyllableWeight()) n.syllableWeight else d.syllableWeight,
+            commaExtraMillis = if (n.hasCommaExtraMillis()) n.commaExtraMillis else d.commaExtraMillis,
+            semicolonExtraMillis = if (n.hasSemicolonExtraMillis()) n.semicolonExtraMillis else d.semicolonExtraMillis,
+            periodExtraMillis = if (n.hasPeriodExtraMillis()) n.periodExtraMillis else d.periodExtraMillis,
+            paragraphExtraMillis = if (n.hasParagraphExtraMillis()) n.paragraphExtraMillis else d.paragraphExtraMillis,
+            rareWordExtraMillis = if (n.hasRareWordExtraMillis()) n.rareWordExtraMillis else d.rareWordExtraMillis,
+            numberExtraMillis = if (n.hasNumberExtraMillis()) n.numberExtraMillis else d.numberExtraMillis,
+            sentenceInitialFactor = if (n.hasSentenceInitialFactor()) {
+                n.sentenceInitialFactor
+            } else {
+                d.sentenceInitialFactor
+            },
+            orpEnabled = if (s.hasOrpEnabled()) s.orpEnabled else d.orpEnabled,
+            orpStrategyId = if (s.hasOrpStrategyId()) s.orpStrategyId else d.orpStrategyId,
+            orpProportion = if (s.hasOrpProportion()) s.orpProportion else d.orpProportion,
+            orpCustomOffset = if (s.hasOrpCustomOffset()) s.orpCustomOffset else d.orpCustomOffset,
+            orpCustomMaxIndex = if (s.hasOrpCustomMaxIndex()) s.orpCustomMaxIndex else d.orpCustomMaxIndex,
+            orpAbStrategyA = if (s.hasOrpAbStrategyA()) s.orpAbStrategyA else d.orpAbStrategyA,
+            orpAbStrategyB = if (s.hasOrpAbStrategyB()) s.orpAbStrategyB else d.orpAbStrategyB,
+            centerGuideVisible = if (s.hasCenterGuideVisible()) s.centerGuideVisible else d.centerGuideVisible,
+            wordsPerFixation = if (s.hasWordsPerFixation()) s.wordsPerFixation else d.wordsPerFixation,
+            chunkingStrategyId = if (s.hasChunkingStrategyId()) s.chunkingStrategyId else d.chunkingStrategyId,
+            chunkTimingId = if (s.hasChunkTimingId()) s.chunkTimingId else d.chunkTimingId,
+            chunkFixedCostMillis = if (s.hasChunkFixedCostMillis()) s.chunkFixedCostMillis else d.chunkFixedCostMillis,
+            fixationsPerLine = if (s.hasFixationsPerLine()) s.fixationsPerLine else d.fixationsPerLine,
+            guideLevel = if (s.hasGuideLevel()) s.guideLevel else d.guideLevel,
+            fontFamily = if (s.hasFontFamily()) s.fontFamily else d.fontFamily,
+            fontSizeSp = if (s.hasFontSizeSp()) s.fontSizeSp else d.fontSizeSp,
+            letterSpacingEm = if (s.hasLetterSpacingEm()) s.letterSpacingEm else d.letterSpacingEm,
+            horizontalMarginDp = if (s.hasHorizontalMarginDp()) s.horizontalMarginDp else d.horizontalMarginDp,
+            readerTheme = readerTheme(s) ?: d.readerTheme,
+            appThemeMode = appThemeMode(s) ?: d.appThemeMode,
+            columnCount = if (s.hasColumnCount()) s.columnCount else d.columnCount,
+            pacerEnabled = if (s.hasPacerEnabled()) s.pacerEnabled else d.pacerEnabled,
+            pacerWpm = if (s.hasPacerWpm()) s.pacerWpm else d.pacerWpm,
+            volumeKeysAdjustWpm = if (s.hasVolumeKeysAdjustWpm()) s.volumeKeysAdjustWpm else d.volumeKeysAdjustWpm,
+            hapticsEnabled = if (s.hasHapticsEnabled()) s.hapticsEnabled else d.hapticsEnabled,
+            sessionMinutes = if (s.hasSessionMinutes()) s.sessionMinutes else d.sessionMinutes,
+            comprehensionTarget = if (s.hasComprehensionTarget()) s.comprehensionTarget else d.comprehensionTarget,
+            comprehensionIncreaseThreshold = if (s.hasComprehensionIncreaseThreshold()) {
+                s.comprehensionIncreaseThreshold
+            } else {
+                d.comprehensionIncreaseThreshold
+            },
+            comprehensionDecreaseThreshold = if (s.hasComprehensionDecreaseThreshold()) {
+                s.comprehensionDecreaseThreshold
+            } else {
+                d.comprehensionDecreaseThreshold
+            },
+            increasePercent = if (s.hasIncreasePercent()) s.increasePercent else d.increasePercent,
+            decreasePercent = if (s.hasDecreasePercent()) s.decreasePercent else d.decreasePercent,
+            sessionsBeforeIncrease = if (s.hasSessionsBeforeIncrease()) {
+                s.sessionsBeforeIncrease
+            } else {
+                d.sessionsBeforeIncrease
+            },
+            scoreFormulaId = if (s.hasScoreFormulaId()) s.scoreFormulaId else d.scoreFormulaId,
+            questionTypeWeights = questionTypeWeights(s, d),
+            remoteLlmEnabled = if (s.hasRemoteLlmEnabled()) s.remoteLlmEnabled else d.remoteLlmEnabled,
+            ondeviceLlmEnabled = if (s.hasOndeviceLlmEnabled()) s.ondeviceLlmEnabled else d.ondeviceLlmEnabled,
+            gazeTrackingEnabled = if (s.hasGazeTrackingEnabled()) s.gazeTrackingEnabled else d.gazeTrackingEnabled,
+            timingSampleRate = if (s.hasTimingSampleRate()) s.timingSampleRate else d.timingSampleRate,
+            confidenceRatingEnabled = if (s.hasConfidenceRatingEnabled()) {
+                s.confidenceRatingEnabled
+            } else {
+                d.confidenceRatingEnabled
+            },
+        )
+    }
+
+    @Suppress("LongMethod") // un campo por línea, sin lógica
+    fun toProto(p: UserPreferences): UserSettings = userSettings {
+        minWpm = p.minWpm
+        maxWpm = p.maxWpm
+        wpmStep = p.wpmStep
+        defaultWpm = p.defaultWpm
+        timingMode = if (p.timingMode == TimingModeId.CONSTANT) TimingMode.CONSTANT else TimingMode.NATURAL
+        minWordMillis = p.minWordMillis
+        maxWordFactor = p.maxWordFactor
+        natural = naturalTiming {
+            lengthWeight = p.lengthWeight
+            referenceChars = p.referenceChars
+            syllableWeight = p.syllableWeight
+            commaExtraMillis = p.commaExtraMillis
+            semicolonExtraMillis = p.semicolonExtraMillis
+            periodExtraMillis = p.periodExtraMillis
+            paragraphExtraMillis = p.paragraphExtraMillis
+            rareWordExtraMillis = p.rareWordExtraMillis
+            numberExtraMillis = p.numberExtraMillis
+            sentenceInitialFactor = p.sentenceInitialFactor
+        }
+        orpEnabled = p.orpEnabled
+        orpStrategyId = p.orpStrategyId
+        orpProportion = p.orpProportion
+        orpCustomOffset = p.orpCustomOffset
+        orpCustomMaxIndex = p.orpCustomMaxIndex
+        orpAbStrategyA = p.orpAbStrategyA
+        orpAbStrategyB = p.orpAbStrategyB
+        centerGuideVisible = p.centerGuideVisible
+        wordsPerFixation = p.wordsPerFixation
+        chunkingStrategyId = p.chunkingStrategyId
+        chunkTimingId = p.chunkTimingId
+        chunkFixedCostMillis = p.chunkFixedCostMillis
+        fixationsPerLine = p.fixationsPerLine
+        guideLevel = p.guideLevel
+        fontFamily = p.fontFamily
+        fontSizeSp = p.fontSizeSp
+        letterSpacingEm = p.letterSpacingEm
+        horizontalMarginDp = p.horizontalMarginDp
+        readerTheme = ReaderThemeProto.forNumber(p.readerTheme.ordinal + 1)
+        themeMode = ThemeMode.forNumber(p.appThemeMode.ordinal + 1)
+        columnCount = p.columnCount
+        pacerEnabled = p.pacerEnabled
+        p.pacerWpm?.let { pacerWpm = it }
+        volumeKeysAdjustWpm = p.volumeKeysAdjustWpm
+        hapticsEnabled = p.hapticsEnabled
+        sessionMinutes = p.sessionMinutes
+        comprehensionTarget = p.comprehensionTarget
+        comprehensionIncreaseThreshold = p.comprehensionIncreaseThreshold
+        comprehensionDecreaseThreshold = p.comprehensionDecreaseThreshold
+        increasePercent = p.increasePercent
+        decreasePercent = p.decreasePercent
+        sessionsBeforeIncrease = p.sessionsBeforeIncrease
+        scoreFormulaId = p.scoreFormulaId
+        questionTypeWeights.putAll(p.questionTypeWeights.mapKeys { it.key.name })
+        remoteLlmEnabled = p.remoteLlmEnabled
+        ondeviceLlmEnabled = p.ondeviceLlmEnabled
+        gazeTrackingEnabled = p.gazeTrackingEnabled
+        timingSampleRate = p.timingSampleRate
+        confidenceRatingEnabled = p.confidenceRatingEnabled
+    }
+
+    private fun timingMode(s: UserSettings): TimingModeId? = when (s.timingMode.takeIf { s.hasTimingMode() }) {
+        TimingMode.CONSTANT -> TimingModeId.CONSTANT
+        TimingMode.NATURAL -> TimingModeId.NATURAL
+        else -> null
+    }
+
+    /** El orden de los enums del Proto sigue al de :core:model, desplazado por el 0 sin especificar. */
+    private fun readerTheme(s: UserSettings): ReaderTheme? =
+        ReaderTheme.entries.getOrNull(s.readerThemeValue - 1).takeIf { s.hasReaderTheme() }
+
+    private fun appThemeMode(s: UserSettings): AppThemeMode? =
+        AppThemeMode.entries.getOrNull(s.themeModeValue - 1).takeIf { s.hasThemeMode() }
+
+    /** Pesos guardados por nombre; los tipos que falten, o que no se reconozcan, toman el por defecto. */
+    private fun questionTypeWeights(
+        s: UserSettings,
+        d: UserPreferences,
+    ): Map<QuestionType, Double> = QuestionType.entries.associateWith { type ->
+        s.questionTypeWeightsMap[type.name] ?: d.questionTypeWeights.getValue(type)
+    }
+}

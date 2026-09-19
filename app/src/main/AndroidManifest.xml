@@ -16,11 +16,19 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Lectio">
 
-        <!-- Solo vertical (docs/10 §8a); durante un bloque la orientación no cambia (§9a). -->
+        <!--
+          Solo vertical (docs/10 §8a); durante un bloque la orientación no cambia (§9a). Desde
+          targetSdk 36, Android ignora la orientación fija en pantallas de 600 dp o más, salvo
+          que la app se excluya con esta propiedad; con targetSdk 37 la exclusión desaparece.
+          Por eso targetSdk se queda en 36 (decidido el 18-09-2026).
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="portrait">
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

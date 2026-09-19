@@ -10,29 +10,36 @@ Base de todo lo demás. No es trivial y hacerla mal envenena las métricas.
 
 ```kotlin
 data class Token(
-    val start: Int, val end: Int,          // offsets en el texto original
+    val start: Int, val end: Int,          // offsets del núcleo en el texto original: la palabra sin signos
     val kind: Kind,                        // WORD, NUMBER, PUNCT, PARAGRAPH_BREAK
+    val leadingPunct: String,              // "¿", "¡", "«", "(", la raya de diálogo
     val trailingPunct: String,             // ",", ".", ";", "…", ")", "»"
-    val syllables: Int,                    // solo WORD
+    val syllables: Int,                    // solo WORD; 0 en las cifras
     val isSentenceStart: Boolean,
     val isSentenceEnd: Boolean,
     val isParagraphEnd: Boolean,
     val isFunctionWord: Boolean,           // artículos, preposiciones, conjunciones, pronombres átonos
-    val isRare: Boolean,                   // fuera de las N más frecuentes — ver §5.2
+    val isRare: Boolean,                   // fuera de las N más frecuentes del léxico en uso — ver §5.2
 )
 ```
+
+Los signos van aparte del núcleo porque el ancla del ORP se calcula sobre la palabra desnuda (§3.1, doc. 10 §45b) y la duración mira la puntuación final, no la inicial. Cuentan como palabra para el WPM las palabras y las cifras; un signo suelto (`* * *`), no.
 
 Reglas específicas del español que hay que resolver:
 
 | Caso | Tratamiento |
 |---|---|
 | `¿` `¡` | Se adjuntan a la palabra siguiente, no van sueltas |
-| `«…»` `—` (raya de diálogo) | La raya de diálogo abre unidad, no la cierra |
-| Abreviaturas (`Sr.`, `etc.`, `pág.`, `art.`) | Lista de excepciones: el punto **no** termina frase |
-| Números con decimales (`3,14`) y miles (`1.000`) | Un solo token, sin romper la frase |
+| `«…»` `—` (raya de diálogo) | La raya de diálogo abre unidad, no la cierra. Pegada entre dos palabras, las separa: `hablaba—dijo` y `¿Vienes?—preguntó` son dos palabras, la segunda con la raya delante (G9, fase 1) |
+| Abreviaturas (`Sr.`, `etc.`, `pág.`, `art.`) | Lista de excepciones del perfil de la lengua (`SpanishProfile`): el punto **no** termina frase. Las de una letra distinguen caja (`p.` es página; `A.`, una letra suelta) y `al.` solo lo es detrás de `et` |
+| Iniciales de nombre (`J. R. R. Tolkien`, `Juan R. Jiménez`) | El punto no cierra si a la inicial le sigue otra o si va entre dos palabras en mayúscula; `grupo A. Los demás` sí cierra (G9) |
+| Minúscula detrás (`¿Vienes? —preguntó`, `Pues... no sé`, `a las diez p. m. y luego`) | Ningún signo cierra frase si la palabra siguiente empieza en minúscula (G9). El `?`, `!` o `…` que no cierra pausa como una coma (§2.2, G11) |
+| Números con decimales (`3,14`), miles (`1.000`) y ordinales (`3.º`) | Un solo token, sin romper la frase |
 | Enclíticos (`dármelo`) | Un token |
 | Guion de unión (`teórico-práctico`) | Un token; distinto del guion de corte de línea (doc. 05) |
-| Siglas (`ONU`, `EE. UU.`) | `EE. UU.` con espacio fino: no rompe frase |
+| Siglas (`ONU`, `EE. UU.`) | `EE. UU.` con espacio fino es un solo token; con espacio normal, dos. En los símbolos de dos partes (`a. C.`, `EE. UU.`, `p. m.`) el punto de en medio nunca cierra frase, y el último, con espacio fino o sin él, cierra si la palabra siguiente va en mayúscula: `vive en EE. UU. Trabaja` cierra, `EE. UU. y trabaja` no. Si la segunda parte es abreviatura por sí sola (`ej.` en `p. ej.`), el último punto tampoco cierra (G9) |
+
+Una frase termina en `.`, `?`, `!` o `…`, mirando el último signo después de quitar comillas, paréntesis y rayas de cierre (`«¿Vienes?»` cierra), y siempre al final de un párrafo, que acaba en cualquier salto de línea.
 
 ### 1.1 Conteo de sílabas
 
@@ -42,34 +49,51 @@ Aquí el español juega a nuestro favor: **es silábicamente regular y contable 
 object SpanishSyllables {
     private const val STRONG = "aáeéoó"
     private const val WEAK   = "iíuúü"
-    private val VOWELS = (STRONG + WEAK).toSet()
+    private const val ACCENTED_WEAK = "íú"
 
     /** Cuenta núcleos silábicos resolviendo diptongos, triptongos e hiatos. */
     fun count(word: String): Int {
-        val w = word.lowercase()
+        // carácter a carácter: String.lowercase() puede cambiar la longitud y descuadrar los índices
+        val w = CharArray(word.length) { word[it].lowercaseChar() }
         var count = 0
         var i = 0
-        while (i < w.length) {
-            if (w[i] !in VOWELS) { i++; continue }
+        while (i < w.size) {
+            if (!isVowel(w[i])) { i++; continue }
             count++                                   // un núcleo nuevo
-            // absorber el grupo vocálico si forma diptongo/triptongo
-            var j = i + 1
-            while (j < w.length && w[j] in VOWELS) {
-                val prev = w[j - 1]; val cur = w[j]
-                val hiatus =
-                    (prev in STRONG && cur in STRONG) ||            // a-é-re-o
-                    (prev in "íúÍÚ") || (cur in "íúÍÚ")             // dí-a, ba-úl: tilde rompe diptongo
-                if (hiatus) break
-                j++                                                 // diptongo: mismo núcleo
-            }
-            i = j
+            i = nucleusEnd(w, i)
         }
         return count.coerceAtLeast(1)
     }
+
+    /** Fin del núcleo que empieza en start: absorbe el diptongo o triptongo, también a través de una h. */
+    private fun nucleusEnd(w: CharArray, start: Int): Int {
+        var j = start + 1
+        while (true) {
+            val next = if (j < w.size && w[j] == 'h') j + 1 else j        // prohi-bir: la h no separa
+            if (next >= w.size || !isVowel(w[next]) || isHiatus(w[j - 1], w[next])) return j
+            j = next + 1                                                 // diptongo: mismo núcleo
+        }
+    }
+
+    private fun isHiatus(prev: Char, cur: Char) =
+        (prev in STRONG && cur in STRONG) ||                  // a-é-re-o, co-he-te
+        (prev in ACCENTED_WEAK && cur in STRONG) ||           // dí-a, pro-hí-bo
+        (prev in STRONG && cur in ACCENTED_WEAK)              // pa-ís, a-hí; entre dos débiles no hay hiato
+
+    private fun isVowel(c: Char) = c in STRONG || c in WEAK
 }
 ```
 
-Casos de prueba obligatorios: `pa-ís` = 2, `a-é-re-o` = 4, `cui-da-do` = 3, `bui-tre` = 2, `con-cen-tra-ción` = 4, `dí-a` = 2, `ciu-dad` = 2, `pin-güi-no` = 3, `a-hí` = 2 (la *h* intercalada no impide el hiato marcado por tilde).
+El esbozo anterior de esta sección fallaba en dos casos, corregidos en la fase 1 según la *Ortografía* de la RAE (2010) (G10):
+
+- **La h intercalada no rompe el diptongo**: `prohi-bir`, `ahu-mar`, `rehu-sar`. Lo que separa es la tilde (`pro-hí-bo`, `re-hú-so`, `a-hí`) o el choque de dos fuertes (`co-he-te`). El esbozo trataba la h como consonante y contaba `prohibir` con 3 sílabas.
+- **Dos débiles seguidas son siempre diptongo**, lleven o no tilde: `cuí-da-te`, `des-truí`. La tilde solo marca hiato entre una débil y una fuerte. El esbozo separaba cualquier débil con tilde y contaba `cuídate` con 4.
+
+La palabra llega en NFC (doc. 05 §3.1): con la tilde como carácter combinante aparte, `í` se lee como `i` más un signo y la cuenta falla.
+
+Casos de prueba obligatorios: `pa-ís` = 2, `a-é-re-o` = 4, `cui-da-do` = 3, `bui-tre` = 2, `con-cen-tra-ción` = 4, `dí-a` = 2, `ciu-dad` = 2, `pin-güi-no` = 3, `a-hí` = 2 (la *h* intercalada no impide el hiato marcado por tilde), `prohi-bir` = 2, `re-hú-so` = 3, `co-he-te` = 3, `cuí-da-te` = 3, `des-truí` = 2.
+
+**Partición en sílabas** (G3, fase 1). `SpanishSyllables.syllabify` parte la palabra con la misma detección de núcleos que `count`, así que las dos cuentas no pueden discrepar. Entre dos núcleos corta según las consonantes que los separan: V-V (hiato), V-CV, VC-CV, V-CCV con grupo inseparable (`ha-blar`), VC-CCV (`com-pra`) y VCC-CV (`ins-tan-te`, `obs-tá-cu-lo`). `ch`, `ll` y `rr` son una sola consonante; `tl` y `dl` se separan (`at-le-ta`), como en la norma peninsular. Con un guion de unión en medio se corta justo detrás de él; con otro signo o una cifra, no se corta. `hyphenationPoints` da los cortes que usa la partición de palabras que no caben (§3.2) y descarta los que dejarían un trozo de menos de dos caracteres: una vocal sola al principio o al final de un trozo se lee peor que la palabra entera.
 
 ---
 
@@ -82,6 +106,8 @@ msPorPalabra = 60000 / WPM
 ```
 
 A 500 WPM son 120 ms. Pero esa fórmula, aplicada tal cual a todas las palabras, es el error que hace que RSVP se sienta entrecortado: «de» y «extraordinariamente» reciben el mismo tiempo, y ninguno de los dos es el adecuado.
+
+Una sesión nueva empieza al WPM inicial de los ajustes (`defaultWpm`), 250 por defecto, cerca de la media adulta. La especificación no daba valor: 250 es **provisional** (fase 1), hasta que haya línea base y la velocidad la fije el adaptativo (§6). Una sesión retomada sigue a la velocidad de su último segmento guardado (G18).
 
 ### 2.2 Dos modos, comparables por diseño
 
@@ -99,9 +125,10 @@ data class NaturalParams(
     val syllableWeight: Double = 0.15,
     val commaExtraMs: Int = 30,
     val semicolonExtraMs: Int = 60,
-    val periodExtraMs: Int = 100,
-    val paragraphExtraMs: Int = 200,
+    val periodExtraMs: Int = 100,         // pausa de fin de frase: un ítem propio (G2)
+    val paragraphExtraMs: Int = 200,      // pausa de fin de párrafo: un ítem propio, con raya (G2)
     val rareWordExtraMs: Int = 25,        // fuera de las 5.000 más frecuentes
+    val numberExtraMs: Int = 50,          // cifras (doc. 10 §46d): conjetura, a revisar con datos
     val sentenceInitialFactor: Double = 1.05,
     val minMs: Int = 60,                  // suelo absoluto: por debajo, un fotograma a 60 Hz ya no alcanza
     val maxFactor: Double = 3.0,          // tope RELATIVO: ninguna palabra dura más de 3 × la duración base
@@ -113,46 +140,70 @@ data class NaturalParams(
 Las duraciones se calculan en `Double` y solo se pasan a nanosegundos al construir la línea temporal (doc. 02 §2.3). Redondear a milisegundos enteros aquí mete un error de hasta el 0,7 % por palabra a 850 WPM, que en modo constante no se compensa.
 
 ```kotlin
-fun durationMillis(token: Token, wpm: Int, mode: TimingMode, p: NaturalParams): Double {
+/** Lo que dura la palabra en pantalla, sin la pausa que pueda seguirla. */
+fun wordMillis(token: Token, wpm: Int, mode: TimingMode, p: NaturalParams): Double {
     val base = 60_000.0 / wpm
     if (mode is TimingMode.Constant) return base.coerceAtLeast(p.minMs.toDouble())
 
-    val chars = token.end - token.start
+    val chars = token.end - token.start                   // el núcleo, sin signos
     val lengthFactor = 1.0 + p.lengthWeight * ((chars - p.referenceChars) / p.referenceChars)
-    val syllableFactor = 1.0 + p.syllableWeight * ((token.syllables - 2.0) / 2.0)
+    val syllableFactor =                                   // una cifra no tiene sílabas: factor neutro
+        if (token.kind == Token.Kind.WORD) 1.0 + p.syllableWeight * ((token.syllables - 2.0) / 2.0) else 1.0
     val positionFactor = if (token.isSentenceStart) p.sentenceInitialFactor else 1.0
 
     var ms = base * lengthFactor.coerceIn(0.7, 1.9) * syllableFactor.coerceIn(0.8, 1.5) * positionFactor
 
+    val punct = token.trailingPunct
     ms += when {
-        token.isParagraphEnd -> p.paragraphExtraMs
-        token.isSentenceEnd  -> p.periodExtraMs
-        ";" in token.trailingPunct || ":" in token.trailingPunct -> p.semicolonExtraMs
-        "," in token.trailingPunct -> p.commaExtraMs
+        token.isSentenceEnd -> 0                           // la pausa de frase o de párrafo es otro ítem (G2)
+        ";" in punct || ":" in punct -> p.semicolonExtraMs
+        "," in punct || hasInnerStop(punct) -> p.commaExtraMs   // ?, ! o … que no cierran frase (G11)
         else -> 0
     }
     if (token.isRare) ms += p.rareWordExtraMs
+    if (token.kind == Token.Kind.NUMBER) ms += p.numberExtraMs
 
     return ms.coerceIn(p.minMs.toDouble(), base * p.maxFactor)
 }
+
+/** La pausa que sigue a la palabra; 0 si no hay ítem de pausa. */
+fun pauseMillis(token: Token, wpm: Int, mode: TimingMode, p: NaturalParams): Double = when {
+    mode is TimingMode.Constant -> if (token.isParagraphEnd) 60_000.0 / wpm else 0.0   // una base; sin pausa de frase
+    token.isParagraphEnd -> p.paragraphExtraMs.toDouble()
+    token.isSentenceEnd  -> p.periodExtraMs.toDouble()
+    else -> 0.0
+}
 ```
+
+**Las pausas son ítems propios** (G2, fase 1). En modo natural, tras cada final de frase va un ítem que dura `periodExtraMs` y muestra un punto de fijación tenue en el ancla (doc. 10 §37c); tras cada final de párrafo, uno que dura `paragraphExtraMs` y muestra el punto y una raya (doc. 10 §36b). No se suman a la palabra: durante la pausa la palabra ya no está en pantalla. Solo hay ítem de pausa si su duración es mayor que 0. La coma, el punto y coma y los dos puntos sí alargan la palabra que los lleva, y un `?`, `!` o `…` que no cierra frase (§1: le sigue minúscula, `¿Vienes? —preguntó`) pausa como una coma (G11).
+
+**Modo constante** (corrección al plan, 18-09-2026). Todas las palabras (y los signos sueltos) duran lo mismo, la base, sin modulación y sin pausa de frase. La pausa de párrafo sí existe, como ítem de **una** duración base con su raya, para que constante y natural se distingan por la modulación y no por la señal de párrafo. Como esa pausa no es palabra, la renormalización (§2.3) acorta todos los ítems por igual para hacerle sitio: con W palabras, P pausas de párrafo y ningún signo suelto, cada uno dura `base · W / (W + P)`; con párrafos de 40 palabras, un 2,4 % menos que la base. El suelo y el tope de `NaturalParams` acotan también el constante.
+
+**Cifras** (doc. 10 §46d). Se centran, sin letra ancla (§3.1), y en modo natural, antes de renormalizar, duran `numberExtraMs` = 50 ms más que una palabra de su longitud con el factor de sílabas neutro: una cifra de cuatro dígitos cuesta más de leer que una palabra de cuatro letras. Los 50 ms son una **conjetura** aprobada el 18-09-2026, a revisar con datos. Se congela en el snapshot como `numberExtraMillis` (doc. 03 §2.3).
+
+**Palabras partidas** (§3.2). La palabra se mide entera y su duración se reparte entre los trozos por los caracteres del núcleo de cada uno (G3). Cuenta como una palabra, en el primer trozo.
+
+**Palabras raras.** `rareWordExtraMs` solo se suma con lista de frecuencias (§5.2); sin ella, ninguna palabra es rara.
+
+La secuencia de ítems (`RsvpItems`: palabra, trozo de palabra, signo suelto, pausa de frase y pausa de párrafo) no depende del WPM. Solo las duraciones (`RsvpPlan`) cambian con él. Sí depende del modo, que decide qué pausas hay, y de la medida en pantalla, que decide qué palabras se parten (§3.2).
 
 ### 2.3 La corrección que casi nadie hace
 
 Si se añaden pausas por puntuación y se recortan duraciones con `coerceIn`, **el WPM real deja de ser el pedido**. Una página con mucha puntuación se lee más despacio de lo anunciado. Cuando el usuario cree que ha leído a 500 WPM y ha leído a 430, todos los experimentos del documento 08 quedan contaminados.
 
-Solución: **renormalizar el bloque entero**, buscando el factor de escala `k` que hace que la suma de las duraciones **ya acotadas** cuadre con el total pedido. Reescalar y volver a acotar un número fijo de veces no basta: cada recorte en el suelo o en el tope deshace parte del ajuste y el bucle puede terminar lejos del objetivo. La suma acotada es monótona en `k`, así que una bisección encuentra el factor exacto.
+Solución: **renormalizar**, buscando el factor de escala `k` que hace que la suma de las duraciones **ya acotadas** —palabras, trozos, signos sueltos y pausas— cuadre con el total pedido, `palabras × base`. Reescalar y volver a acotar un número fijo de veces no basta: cada recorte en el suelo o en el tope deshace parte del ajuste y el bucle puede terminar lejos del objetivo. La suma acotada es monótona en `k`, así que una bisección encuentra el factor exacto.
 
 ```kotlin
-fun normalize(durations: DoubleArray, wordCount: Int, targetWpm: Int, p: NaturalParams): DoubleArray {
+/** El factor k sobre durations[range], con wordCount palabras que empiezan en ese rango. */
+fun scaleFactor(durations: DoubleArray, range: IntRange, wordCount: Int, targetWpm: Int, p: NaturalParams): Double {
     val base = 60_000.0 / targetWpm
     val lo = p.minMs.toDouble()
     val hi = base * p.maxFactor
     // hay solución si el suelo queda por debajo de la base y hay al menos un ítem por palabra
-    require(lo < base && p.maxFactor >= 1.0 && durations.size >= wordCount)
+    require(lo < base && p.maxFactor >= 1.0 && range.count() >= wordCount)
     val targetTotal = wordCount * base
 
-    fun total(k: Double) = durations.sumOf { (it * k).coerceIn(lo, hi) }   // creciente en k
+    fun total(k: Double) = range.sumOf { (durations[it] * k).coerceIn(lo, hi) }   // creciente en k
 
     var a = 0.0
     var b = 1.0
@@ -161,17 +212,23 @@ fun normalize(durations: DoubleArray, wordCount: Int, targetWpm: Int, p: Natural
         val m = (a + b) / 2
         if (total(m) < targetTotal) a = m else b = m
     }
-    return DoubleArray(durations.size) { (durations[it] * b).coerceIn(lo, hi) }
+    return b        // todas las duraciones del texto se escalan por b y se acotan a [lo, hi]
 }
 ```
 
-Y aun así el WPM **real** que se guarda en la sesión es `palabras / tiempo activo medido`, no el nominal. Los dos se guardan por separado (doc. 03 §2.3).
+**Desde dónde se renormaliza** (G1 revisado, fase 1). El plan (`RsvpPlan.build`) se renormaliza desde el ítem en que empieza el bloque hasta el final del texto, y de nuevo desde el ítem en curso cada vez que cambia el WPM: cambiar el WPM no abre otro bloque, abre un **segmento** dentro de él, con su plan. Cuentan las palabras que empiezan en ese rango; una palabra partida, una vez. Los ítems anteriores al comienzo llevan el mismo factor, para que al retroceder por delante de él duren lo mismo que los demás. Retroceder, avanzar o reiniciar no renormalizan: la línea temporal se reconstruye desde el ítem de destino (un **tramo** del planificador, doc. 02 §2.3) con las mismas duraciones.
+
+**Límite de la renormalización** (G2, fase 1). Las pausas son ítems que no son palabras, así que el tiempo de las palabras se reparte también entre ellas. Con todo en el suelo de 60 ms, una frase de L palabras más su pausa dura `(L + 1) · 60 ms`, y el WPM más alto que se puede alcanzar es `1000 · L / (L + 1)`: 500 en un diálogo de frases de una palabra, 857 con frases de 6. En modo constante pasa lo mismo con los párrafos de pocas palabras. Por encima no hay solución exacta: el factor tiende a 0, todo queda en el suelo y el WPM nominal que resulta es menor que el pedido. No se disimula: el marcador y el panel enseñan el WPM resultante junto al pedido cuando no coinciden (doc. 10 §32c; G21).
+
+Y aun así el WPM **real** que se guarda en la sesión es `palabras / tiempo activo medido`, no el nominal. Los dos se guardan por separado (doc. 03 §2.3); qué cuenta como palabra y cómo se pondera el nominal, en §7.4.
 
 ### 2.4 Test de propiedad obligatorio
 
 > Para cualquier texto de más de 200 palabras y cualquier WPM entre 100 y 900, el WPM efectivo del bloque debe estar dentro del ±2 % del nominal en modo natural, y del ±0,5 % en modo constante.
 
-La propiedad se comprueba dos veces: sobre las duraciones nominales que devuelve `normalize`, y sobre la línea temporal ya cuantizada de `PresentationScheduler` a 60, 90 y 120 Hz. La segunda es la que habría detectado el error de cuantización del doc. 02 §2.3. Con el tope relativo y la bisección, una simulación con prosa española entre 100 y 900 WPM da desviaciones por debajo del 0,1 % en los dos niveles: 1.320 bloques de 200–600 palabras para las duraciones nominales, y bloques de 400 palabras a 60, 90 y 120 Hz para la línea temporal cuantizada.
+Vale mientras haya solución exacta (§2.3); si no la hay, todo lo renormalizado queda en el suelo y el WPM es el máximo alcanzable, y hay otra propiedad que lo comprueba. El WPM se calcula con las palabras que escribió el generador del texto, no con las que cuenta el plan: el plan renormaliza hacia su propio recuento y dividir por él no probaría nada (fase 1).
+
+La propiedad se comprueba dos veces: sobre las duraciones nominales del plan renormalizado (`RsvpPlan`), y sobre la línea temporal ya cuantizada de `PresentationScheduler` a 60, 90 y 120 Hz. La segunda es la que habría detectado el error de cuantización del doc. 02 §2.3. Con el tope relativo y la bisección, una simulación con prosa española entre 100 y 900 WPM da desviaciones por debajo del 0,1 % en los dos niveles: 1.320 bloques de 200–600 palabras para las duraciones nominales, y bloques de 400 palabras a 60, 90 y 120 Hz para la línea temporal cuantizada.
 
 ---
 
@@ -187,6 +244,8 @@ fun interface OvpStrategy {
     companion object { /* registro por id, para poder guardarlo en la sesión */ }
 }
 ```
+
+La palabra llega **desnuda**: el índice se cuenta sobre el núcleo del token (§1), sin `¿`, `¡`, `«` ni raya delante y sin signos detrás (doc. 10 §45b). Al dibujar se le suma la longitud de lo que va delante en pantalla: los signos de apertura, o el guion en un trozo que no es el primero (§3.2). Lo hace `BlockCompiler` (`:feature:reader`); sin eso, el ancla se correría un glifo en cada pregunta o diálogo. Los ids que se guardan en la sesión son `GEOMETRIC`, `LEFT_OF_CENTER`, `PROPORTIONAL`, `CUSTOM` y `AB` (`OrpStrategyId`), y no se renombran.
 
 **1. Centro geométrico** — condición de control. `floor((n−1)/2)`.
 
@@ -214,11 +273,15 @@ class Proportional(private val p: Double = 0.35, private val maxIndex: Int = 5) 
 }
 ```
 
-**4. Configurable** — `p`, desplazamiento fijo, tope, y opción de ignorar signos iniciales (`¿`, `«`, comillas) para que no desplacen el ancla.
+**4. Configurable** — `p`, desplazamiento fijo en letras (puede ser negativo) y tope del índice. La opción de ignorar signos iniciales ya no hace falta: la palabra llega sin ellos en todas las estrategias.
 
-**5. A/B** — alterna entre dos estrategias con una semilla guardada, para comparación ciega dentro de la misma sesión.
+**5. A/B** — alterna entre dos estrategias (`orpAbStrategyA` y `orpAbStrategyB`; por defecto, la proporcional contra el centro geométrico) para comparación ciega dentro de la misma sesión. Alterna **por frase**: una frase entera se lee con la misma regla. Las frases van por pares y en cada par hay una de cada, en un orden que sortea `SplitMix64Random` con la semilla `orpAbSeed`, que se sortea al abrir la sesión y se congela en ella; así las dos quedan equilibradas en cualquier pasaje, con dos frases de diferencia como mucho (una por cada par cortado en los bordes). La estrategia sale del **índice de frase** en el texto, no del orden de presentación, que un retroceso cambia, y cada `presentation_sample` guarda su `orpStrategyId` (G4 y corrección al plan, 18-09-2026). El generador es SplitMix64 (Steele, Lea y Flood, 2014) y no `kotlin.random.Random`, cuya secuencia para una semilla solo está garantizada dentro de una misma versión de Kotlin: el reparto tiene que poder reconstruirse con la semilla guardada años después. `OrpTest` fija un vector de prueba (G20, fase 1).
 
 Y **6. OFF**: la palabra se centra por su centro óptico y no hay marcador.
+
+Con cualquier estrategia, **las cifras y los signos sueltos se centran** sobre el ancla, sin letra marcada (doc. 10 §46d).
+
+**Color del marcador** (decidido el 18-09-2026). Cada tema del lector tiene su color de ancla, ajustado a su fondo para superar el 4,5:1 (el oscuro y el de alto contraste comparten uno): un color único no pasa de ~3,8:1 en el peor de los cuatro fondos. Las guías (doc. 10 §42b) también llevan el color de su tema. La sesión congela los dos (`anchorColorArgb`, `guideColorArgb`, doc. 03 §2.3) y `ReaderColorsTest` vigila el contraste del ancla.
 
 ### 3.2 Lo que de verdad hace falta: anclar en píxeles, no en índices
 
@@ -248,13 +311,19 @@ Cuatro problemas prácticos y su solución:
 | Problema | Solución |
 |---|---|
 | Medir en cada fotograma provoca tirones | Se precalculan **todos** los offsets del bloque en `Dispatchers.Default` antes de empezar y se guardan en un `FloatArray` (doc. 02 §5) |
-| Palabras muy largas se salen por un lado | Si `offset + anchoTexto > anchoDisponible`, se reduce el desplazamiento y se marca el ítem como `anchorRelaxed = true`; queda registrado en `PresentationSample` para poder auditarlo |
-| Palabras más largas que la pantalla | Se parten por sílaba con guion visible (`extraordi-` / `-nariamente`) y cada parte recibe una fracción de la duración |
+| Palabras que no caben con su letra ancla sobre el ancla, quepan o no enteras en pantalla | Se parten por sílaba con guion visible (§1.1), con los menos cortes posibles: en cada paso, el más lejano cuyo trozo, con su guion y sus signos y anclado por **su propia** letra, cabe. Cada trozo recibe una parte de la duración proporcional a sus caracteres (§2.2). Desplazar el ancla es la opción que doc. 10 §44 descartó (su c) |
+| Ni el trozo más corto cabe | Solo entonces se relaja el ancla: se reduce el desplazamiento y el ítem se marca como `anchorRelaxed = true`; queda registrado en `PresentationSample` para poder auditarlo |
 | Acentos y `ñ` desplazan la métrica vertical | Se fija `includeFontPadding = false` y un `lineHeight` explícito para que la línea base no salte entre `casa` y `ñandú` |
+
+Partir se decide con la palabra anclada (corrección al plan, 18-09-2026). Con el ORP encendido en su estrategia por defecto (proporcional, `p = 0,35`; al instalar viene apagado) y los demás valores por defecto (Atkinson Hyperlegible Next a 34 sp, margen de 24 dp, ancla al 42 % del ancho) en un móvil de 411 dp, `extraordinariamente` cabe en pantalla, pero no con su `o` sobre el ancla: se parte en `extraordinariamen-` / `-te`, y cada trozo cae con su letra en el píxel del ancla. Con el ORP apagado la palabra se centra, y solo se parte si no cabe entera.
+
+La aritmética de la colocación (`AnchorPlacement`) vive en `:engine:orp` y se prueba en JVM; la medida con `TextMeasurer` y la elección de los cortes, en `BlockCompiler` (`:feature:reader`).
 
 ### 3.3 Test de anclaje (captura de pantalla)
 
 Roborazzi renderiza las palabras `a`, `de`, `casa`, `lectura`, `cerebro`, `comprensión`, `internacional`, `extraordinariamente` y comprueba que **el píxel del ancla es el mismo en las ocho**, con tolerancia de 1 px. Es la prueba objetiva de que el modo ORP hace lo que dice. Si falla, el modo ORP miente y hay que desactivarlo.
+
+Es `AnchorStabilityTest` (`:feature:reader`), con la configuración de §3.2: ORP proporcional encendido y, por lo demás, los valores por defecto (Atkinson Hyperlegible Next a 34 sp, margen de 24 dp, ancla al 42 %) en un móvil de 411 dp. Ahí `extraordinariamente` va en dos trozos (§3.2), así que se comprueban nueve ítems, y además que ninguno se relaja. Se comprueba dos veces: sobre los desplazamientos que calcula `BlockCompiler` con un `TextMeasurer` real, y con la captura de los ítems apilados, que Roborazzi compara con `src/test/screenshots/anchor_stability.png`.
 
 ---
 
@@ -374,6 +443,8 @@ I = 206,835 − 62,3 · (S / P) − (P / F)
 ```
 donde `S` = sílabas totales, `P` = palabras, `F` = frases.
 
+`P` y `S` cuentan solo las palabras, no las cifras: una cifra no tiene sílabas (§1), y con ella en `P` y fuera de `S` un texto con muchas cifras daba un índice por encima de 100 (G14, fase 1). Las cifras siguen contando para el WPM. Sin palabras o sin frases no hay índice.
+
 | I | Etiqueta INFLESZ |
 |---|---|
 | 0–40 | Muy difícil |
@@ -382,28 +453,33 @@ donde `S` = sílabas totales, `P` = palabras, `F` = frases.
 | 65–80 | Bastante fácil |
 | 80–100 | Muy fácil |
 
-**Fernández Huerta** se calcula también como segundo indicador, pero con una advertencia registrada en el código: existen versiones discrepantes de sus coeficientes en la bibliografía divulgativa, así que se usa solo como señal secundaria y nunca como única base de una decisión.
+**Fernández Huerta** se calcula también como segundo indicador, pero con una advertencia registrada en el código: existen versiones discrepantes de sus coeficientes en la bibliografía divulgativa, así que se usa solo como señal secundaria y nunca como única base de una decisión. La que se calcula es la corregida por Law (2011), `L = 206,84 − 60 · (S / P) − 1,02 · (P / F)`, que arregla el signo de la original de 1959, con las mismas `S` y `P` sin cifras.
 
 ### 5.2 Indicadores léxicos
 
 - Longitud media de palabra (caracteres y sílabas).
 - Longitud media de frase.
-- **Proporción de palabras raras**: fuera de las 5.000 más frecuentes según SUBTLEX-ESP (Cuetos et al., 2011), empaquetado como lista comprimida en `assets/` (~60 KB con las 20.000 primeras y su rango).
-- Densidad de sufijos de abstracción: `-ción`, `-sión`, `-idad`, `-ismo`, `-encia`, `-miento`. Indicador tosco pero sorprendentemente útil para separar divulgación de texto académico en español.
-- Densidad de subordinación: conectores (`aunque`, `mediante`, `en tanto que`, `por cuanto`, `dado que`) por cada 100 palabras.
+- **Proporción de palabras raras**, sobre las palabras sin cifras (G20): las que quedan fuera de las 5.000 formas más frecuentes de FrequencyWords 2018 (Hermit Dave, sacada de OpenSubtitles 2018; CC BY-SA 4.0, compatible con GPLv3). Va recortada a esas 5.000 (~65 KB de texto) como recurso de `:engine:tokenizer` (`SpanishFrequencyList`), con la atribución en `NOTICE.txt`, junto al fichero, y en `THIRD_PARTY.md`; `lexiconId = "FREQUENCYWORDS_ES_2018@5000"`, porque el umbral cambia qué palabras son raras tanto como la lista. SUBTLEX-ESP (Cuetos et al., 2011) se descartó porque solo se distribuye para investigación. Es una lista de lengua hablada: entre las 5.000 hay nombres propios frecuentes en el cine, y quedan fuera palabras corrientes por escrito (`amplia`) (P7, cerrado el 19-09-2026).
+  Sin lista (`NoLexicon`, `lexiconId = "NONE"`) ninguna palabra es rara y la proporción es nula, no cero (§5.3). Así quedan los textos y las sesiones anteriores al 19-09-2026, y así mide `SpanishProfile()` sin argumentos, que es el de los tests.
+- Densidad de sufijos de abstracción, sobre las palabras sin cifras (G20): `-ción`, `-sión`, `-idad`, `-ismo`, `-encia`, `-miento` y sus plurales (`-ciones`, `-idades`…), con al menos tres letras delante, para que `mismo` o `sismo` no cuenten; el precio es que tampoco cuentan `acción`, `nación` ni `visión`. Indicador tosco pero sorprendentemente útil para separar divulgación de texto académico en español.
+- Densidad de subordinación: conectores (`aunque`, `mediante`, `en tanto que`, `por cuanto`, `dado que`) por cada 100 palabras. **Defecto conocido, sin corregir**: con solo cinco conectores frente a un máximo de 6 por cada 100 palabras (§5.3), el término casi no pesa en el compuesto. Queda abierto, sin decidir cómo arreglarlo.
 
 ### 5.3 Puntuación compuesta
 
 ```kotlin
 fun difficultyScore(m: TextMetrics): Double {          // 0 = fácil, 1 = muy difícil
-    val inflesz   = (1.0 - (m.inflesz / 100.0)).coerceIn(0.0, 1.0)
+    val inflesz   = m.inflesz?.let { (1.0 - it / 100.0).coerceIn(0.0, 1.0) } ?: 0.5   // sin índice: media
     val sentence  = ((m.meanSentenceLength - 12) / 28.0).coerceIn(0.0, 1.0)
-    val rare      = (m.rareWordRatio / 0.25).coerceIn(0.0, 1.0)
     val abstract  = (m.abstractSuffixRatio / 0.08).coerceIn(0.0, 1.0)
     val subord    = (m.subordinationDensity / 6.0).coerceIn(0.0, 1.0)
-    return 0.30 * inflesz + 0.20 * sentence + 0.25 * rare + 0.10 * abstract + 0.15 * subord
+    val known = 0.30 * inflesz + 0.20 * sentence + 0.10 * abstract + 0.15 * subord
+    val rare  = m.rareWordRatio?.let { (it / 0.25).coerceIn(0.0, 1.0) }
+    return if (rare == null) known / (1.0 - 0.25)      // sin léxico: los otros cuatro pesos, renormalizados
+           else known + 0.25 * rare
 }
 ```
+
+**Sin lista de frecuencias** (corrección al plan, 18-09-2026) no hay proporción de palabras raras: el término se omite y los otros cuatro pesos se renormalizan para seguir sumando 1 (INFLESZ 0,40; frase 0,27; abstracción 0,13; subordinación 0,20), en lugar de contar las raras como cero, que abarataría todos los textos. `TextEntity` guarda `rareWordRatio` nulo y el `lexiconId` con que se midió, así que un texto medido sin lista se distingue de uno medido con ella.
 
 Los pesos son **una conjetura razonada, no una verdad**. Están en la configuración avanzada, y hay una pantalla de calibración en la que el usuario marca 20 textos como fáciles/medios/difíciles y el sistema reajusta los pesos por regresión. Sin esa calibración, el compuesto es una escala ordinal decente y nada más.
 
@@ -638,6 +714,15 @@ Por qué la fórmula lineal del encargo es tramposa aunque parezca sensata: `800
 ### 7.3 Métricas independientes de la lengua
 
 Junto al WPM se guardan **caracteres por minuto** y **sílabas por minuto**, derivados de `charsPresented` y `syllablesPresented` en `SessionEntity` (doc. 03 §2.3). El WPM no es comparable entre español e inglés (doc. 01 §1) ni entre textos con longitudes de palabra muy distintas. Las sílabas por minuto son el indicador más estable si algún día el usuario entrena en dos lenguas.
+
+### 7.4 Palabras, WPM y jitter de bloque y de sesión
+
+Cómo se calculan los agregados de `session`, `session_block` y `block_segment` (doc. 03 §2.3–2.4). Salieron de la fase 1 (G1 revisado, G19).
+
+- **Palabras presentadas** (`wordsPresented`): palabras **distintas** que llegaron a verse. Una palabra cuenta cuando se ve el ítem que la empieza —la palabra entera o el primer trozo de una partida—, no una pausa ni un trozo que la siguen. Releer cuesta tiempo pero no suma palabras. Los caracteres y las sílabas de §7.3 se cuentan con las mismas palabras. Al retomar una sesión, lo guardado se repone y solo se suma lo nuevo.
+- **WPM real** (`achievedWpm`): palabras presentadas entre tiempo activo medido, sin pausas; en el bloque, con las palabras distintas del bloque.
+- **WPM nominal** (`nominalWpm`): la media de los WPM pedidos, ponderada por el tiempo nominal que se presentó con cada uno, repeticiones incluidas. Cada cambio de WPM abre un segmento (§2.3), y cada segmento pesa lo que duran nominalmente sus ítems mostrados. Así releer no rebaja el WPM nominal, que no puede salir del rango de lo pedido. La sesión pondera igual y guarda el peso (`nominalMillis`) para seguir sumando al retomar.
+- **Error de timing y jitter** (doc. 02 §2.3): sobre instantes absolutos, `|instante real − instante nominal|` de cada aparición. El p95 es por **rango más cercano**: el valor en la posición `⌈0,95 · n⌉` de los errores ordenados, sin interpolar. El primer ítem de cada tramo no entra: define el origen del tramo, su error es 0 por construcción y, con muchos retrocesos, diluiría el jitter. Cada segmento guarda su error medio y su jitter; el bloque se calcula sobre todas sus apariciones, y la sesión guarda el máximo de sus bloques y es válida solo si lo son todos.
 
 ---
 

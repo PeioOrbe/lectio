@@ -1,0 +1,155 @@
+package app.lectio.core.model
+
+/**
+ * Copia inmutable de TODO lo que influye en la presentación (docs/03 §2.3). Si se añade un ajuste
+ * nuevo, se añade aquí y se migra con un **centinela explícito** para las filas antiguas (-1,
+ * `"UNKNOWN"`), nunca con el valor por defecto actual: hay que poder distinguir "estaba a 0,35"
+ * de "no lo sabemos" (CLAUDE.md, regla 6).
+ *
+ * Añadidos de la fase 1 a docs/03 §2.3, todos desde la primera versión del esquema:
+ * [numberExtraMillis] (docs/10 §46d); [orpCustomOffset], [orpCustomMaxIndex], [orpAbStrategyA],
+ * [orpAbStrategyB], [readerTheme] y [lexiconId] (hueco G4); [anchorColorArgb] y [guideColorArgb]
+ * (decisión del 18-09-2026); [maxWpm], [wpmStep], [hapticsEnabled], [sessionMinutes] y
+ * [confidenceRatingEnabled] (auditor-datos, 19-09-2026).
+ */
+data class SessionConfigSnapshot(
+    // --- temporización (docs/04 §2.2, todos los campos de NaturalParams) ---
+    val timingMode: TimingModeId,
+    val minWordMillis: Int,
+    /** Tope relativo: × duración base (docs/04 §2.2). */
+    val maxWordFactor: Double,
+    val lengthWeight: Double,
+    val referenceChars: Double,
+    val syllableWeight: Double,
+    val commaExtraMillis: Int,
+    val semicolonExtraMillis: Int,
+    val periodExtraMillis: Int,
+    val paragraphExtraMillis: Int,
+    val rareWordExtraMillis: Int,
+    val numberExtraMillis: Int,
+    val sentenceInitialFactor: Double,
+    /** Lista de frecuencias que decidió qué palabras eran raras: `"NONE"` sin lista (P7). */
+    val lexiconId: String,
+    // --- ORP ---
+    val orpEnabled: Boolean,
+    /** GEOMETRIC | LEFT_OF_CENTER | PROPORTIONAL | CUSTOM | AB. */
+    val orpStrategyId: String,
+    val orpProportion: Double?,
+    val orpCustomOffset: Int?,
+    val orpCustomMaxIndex: Int?,
+    val orpAbStrategyA: String?,
+    val orpAbStrategyB: String?,
+    /** Semilla de la alternancia de la estrategia AB (docs/04 §3.1). */
+    val orpAbSeed: Long?,
+    // --- agrupación ---
+    val wordsPerFixation: Int,
+    val chunkingStrategyId: String,
+    /** PROPORTIONAL | FIXED_PLUS_LINEAR (docs/04 §4.3). */
+    val chunkTimingId: String,
+    /** El `a` de msGrupo = a + b·caracteres. */
+    val chunkFixedCostMillis: Int,
+    /** Modo 5: 3 → 2 → 1 (docs/07 §2.3). */
+    val fixationsPerLine: Int,
+    /** 0 = sin guía … 3 = guía máxima. */
+    val guideLevel: Int,
+    // --- entrenamiento: umbrales del adaptativo y puntuación (docs/04 §6, docs/06 §6) ---
+    val comprehensionTarget: Double,
+    val comprehensionIncreaseThreshold: Double,
+    val comprehensionDecreaseThreshold: Double,
+    val increasePercent: Double,
+    val decreasePercent: Double,
+    val sessionsBeforeIncrease: Int,
+    val questionTypeWeights: Map<QuestionType, Double>,
+    // --- apariencia ---
+    val fontFamily: String,
+    val fontSizeSp: Float,
+    val letterSpacingEm: Float,
+    val readerTheme: ReaderTheme,
+    val textColorArgb: Int,
+    val backgroundColorArgb: Int,
+    /** Marcador ORP: cada tema tiene el suyo (docs/07 §1.1). */
+    val anchorColorArgb: Int,
+    val guideColorArgb: Int,
+    val horizontalMarginDp: Int,
+    val centerGuideVisible: Boolean,
+    val columnCount: Int,
+    /** Marcapasos en lectura convencional (docs/07 §2.4). */
+    val pacerEnabled: Boolean,
+    val pacerWpm: Int?,
+    /** 1 de cada N: afecta a qué se puede auditar después. */
+    val timingSampleRate: Int,
+    // --- controles y sesión (docs/07 §9): condicionan lo que el lector pudo hacer ---
+    val maxWpm: Int,
+    val wpmStep: Int,
+    val hapticsEnabled: Boolean,
+    val sessionMinutes: Int,
+    val confidenceRatingEnabled: Boolean,
+) {
+    companion object {
+        /**
+         * Congela [prefs] para una sesión que empieza. [lexiconId] sale del léxico en uso y
+         * [orpAbSeed] de quien sortea la alternancia; los parámetros de las estrategias que no
+         * están en uso se guardan igual, porque definen lo que la sesión *habría* hecho con ellas.
+         */
+        fun of(
+            prefs: UserPreferences,
+            lexiconId: String,
+            orpAbSeed: Long?,
+        ): SessionConfigSnapshot = SessionConfigSnapshot(
+            timingMode = prefs.timingMode,
+            minWordMillis = prefs.minWordMillis,
+            maxWordFactor = prefs.maxWordFactor,
+            lengthWeight = prefs.lengthWeight,
+            referenceChars = prefs.referenceChars,
+            syllableWeight = prefs.syllableWeight,
+            commaExtraMillis = prefs.commaExtraMillis,
+            semicolonExtraMillis = prefs.semicolonExtraMillis,
+            periodExtraMillis = prefs.periodExtraMillis,
+            paragraphExtraMillis = prefs.paragraphExtraMillis,
+            rareWordExtraMillis = prefs.rareWordExtraMillis,
+            numberExtraMillis = prefs.numberExtraMillis,
+            sentenceInitialFactor = prefs.sentenceInitialFactor,
+            lexiconId = lexiconId,
+            orpEnabled = prefs.orpEnabled,
+            orpStrategyId = prefs.orpStrategyId,
+            orpProportion = prefs.orpProportion,
+            orpCustomOffset = prefs.orpCustomOffset,
+            orpCustomMaxIndex = prefs.orpCustomMaxIndex,
+            orpAbStrategyA = prefs.orpAbStrategyA,
+            orpAbStrategyB = prefs.orpAbStrategyB,
+            orpAbSeed = orpAbSeed,
+            wordsPerFixation = prefs.wordsPerFixation,
+            chunkingStrategyId = prefs.chunkingStrategyId,
+            chunkTimingId = prefs.chunkTimingId,
+            chunkFixedCostMillis = prefs.chunkFixedCostMillis,
+            fixationsPerLine = prefs.fixationsPerLine,
+            guideLevel = prefs.guideLevel,
+            comprehensionTarget = prefs.comprehensionTarget,
+            comprehensionIncreaseThreshold = prefs.comprehensionIncreaseThreshold,
+            comprehensionDecreaseThreshold = prefs.comprehensionDecreaseThreshold,
+            increasePercent = prefs.increasePercent,
+            decreasePercent = prefs.decreasePercent,
+            sessionsBeforeIncrease = prefs.sessionsBeforeIncrease,
+            questionTypeWeights = prefs.questionTypeWeights,
+            fontFamily = prefs.fontFamily,
+            fontSizeSp = prefs.fontSizeSp,
+            letterSpacingEm = prefs.letterSpacingEm,
+            readerTheme = prefs.readerTheme,
+            textColorArgb = prefs.readerTheme.textArgb,
+            backgroundColorArgb = prefs.readerTheme.backgroundArgb,
+            anchorColorArgb = prefs.readerTheme.anchorArgb,
+            guideColorArgb = prefs.readerTheme.guideArgb,
+            horizontalMarginDp = prefs.horizontalMarginDp,
+            centerGuideVisible = prefs.centerGuideVisible,
+            columnCount = prefs.columnCount,
+            pacerEnabled = prefs.pacerEnabled,
+            pacerWpm = prefs.pacerWpm,
+            timingSampleRate = prefs.timingSampleRate,
+            maxWpm = prefs.maxWpm,
+            wpmStep = prefs.wpmStep,
+            hapticsEnabled = prefs.hapticsEnabled,
+            sessionMinutes = prefs.sessionMinutes,
+            confidenceRatingEnabled = prefs.confidenceRatingEnabled,
+        )
+    }
+}

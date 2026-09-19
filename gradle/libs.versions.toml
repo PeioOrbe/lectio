@@ -58,6 +58,10 @@ kotest = "6.2.5"
 # Robolectric y Roborazzi siguen siendo JUnit 4: las pruebas de captura y las de Room
 # necesitan un runner, no un motor de plataforma.
 junit4 = "4.13.2"
+# Motor de JUnit 4 sobre la plataforma de JUnit: sin él, la plataforma que usa kotest no descubre
+# las pruebas de JUnit 4 (Room, Robolectric, Roborazzi). Alineado con la plataforma 1.13.4 que trae
+# kotest 6.2.5; añadido en la fase 1 (18-09-2026).
+junitVintage = "5.13.4"
 turbine = "1.2.1"
 robolectric = "4.17"
 androidxTestJunit = "1.3.0"
@@ -107,6 +111,7 @@ kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref 
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
+junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junitVintage" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }

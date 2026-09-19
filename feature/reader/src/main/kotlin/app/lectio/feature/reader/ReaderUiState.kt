@@ -1,0 +1,145 @@
+package app.lectio.feature.reader
+
+import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.TimingModeId
+import app.lectio.feature.reader.block.BlockRunner
+import app.lectio.feature.reader.block.CompiledBlock
+
+/**
+ * Lo que cambia despacio. La presentación en sí —qué ítem se ve en cada fotograma— vive en
+ * [BlockRunner], fuera del estado de Compose (docs/10 §21a, docs/02 §5).
+ */
+sealed interface ReaderUiState {
+    data object Loading : ReaderUiState
+
+    /** Los avisos previos (docs/10 §106d, docs/02 §2.3), antes de la cuenta atrás del primer bloque. */
+    data class Warnings(
+        val powerSaveActive: Boolean,
+        val animationsDisabled: Boolean,
+    ) : ReaderUiState
+
+    data class Reading(
+        val compiled: CompiledBlock,
+        val runner: BlockRunner,
+        val phase: Phase,
+        /** El WPM pedido. */
+        val wpm: Int,
+        val snapshot: SessionConfigSnapshot,
+        val minWpm: Int,
+        val maxWpm: Int,
+        val wpmStep: Int,
+        /** El WPM que resulta de renormalizar (§32c); se enseña junto al pedido cuando no coinciden. */
+        val resultingWpm: Int = wpm,
+        val volumeKeysAdjustWpm: Boolean = false,
+        val hapticsEnabled: Boolean = true,
+        val showShortcuts: Boolean = false,
+        val confirmExit: Boolean = false,
+        /** El texto empieza en un bloque que no es el primero: ya se leyó parte (retomar). */
+        val resumed: Boolean = false,
+        /** Bloque de calibración (docs/08 §7): marca de alto contraste en cada ítem y sin sesión. */
+        val calibration: Boolean = false,
+    ) : ReaderUiState {
+        val orpEnabled: Boolean get() = snapshot.orpEnabled
+        val theme: ReaderTheme get() = snapshot.readerTheme
+
+        /** Hay un diálogo encima: ni la presentación ni la cuenta atrás corren debajo de él. */
+        val modal: Boolean get() = confirmExit || showShortcuts
+
+        /** El bucle de fotograma corre: solo presentando y sin nada encima. */
+        val presenting: Boolean get() = phase == Phase.PRESENTING && !modal
+    }
+
+    /** Fin del texto: resumen del bloque, con el WPM real y la comprensión sin medir (CLAUDE.md, regla 2). */
+    data class Finished(val summary: BlockSummary) : ReaderUiState
+
+    data class Error(val reason: ErrorReason) : ReaderUiState
+}
+
+enum class Phase {
+    /** 3 · 2 · 1 antes de empezar, al reanudar tras el panel y al volver de segundo plano (§38b). */
+    COUNTDOWN,
+
+    /** Punto de fijación de 1 s al reanudar tras un toque (§38c). */
+    FIXATION,
+    PRESENTING,
+    PAUSED,
+    PANEL,
+}
+
+enum class ErrorReason {
+    TEXT_NOT_FOUND,
+    EMPTY_TEXT,
+}
+
+/** Lo que se enseña al acabar. Ningún WPM de resultado sin su comprensión: aquí, «sin medir». */
+data class BlockSummary(
+    val wordsPresented: Int,
+    val activeMillis: Long,
+    val nominalWpm: Int,
+    val achievedWpm: Double,
+    val backtrackCount: Int,
+    val timingValid: Boolean,
+    val timingJitterFrames: Double,
+    val completed: Boolean,
+    /** Error medio de aparición en fotogramas; el criterio de docs/08 §7 pide menos de 1. */
+    val timingErrorMeanFrames: Double = 0.0,
+    /** Resumen del bloque de calibración: no hubo sesión y el informe entero está en logcat. */
+    val calibration: Boolean = false,
+)
+
+/** Lo que el panel puede cambiar. Lo que congela el snapshot abre sesión nueva en el mismo punto (hueco G12). */
+sealed interface ReaderIntent {
+    data object TogglePause : ReaderIntent
+
+    data object SpeedUp : ReaderIntent
+
+    data object SpeedDown : ReaderIntent
+
+    data object BackSentence : ReaderIntent
+
+    data object BackParagraph : ReaderIntent
+
+    data object ForwardSentence : ReaderIntent
+
+    data object RestartBlock : ReaderIntent
+
+    data object OpenPanel : ReaderIntent
+
+    data object ClosePanel : ReaderIntent
+
+    data object ToggleOrp : ReaderIntent
+
+    data object ToggleCenterGuide : ReaderIntent
+
+    data class SetTimingMode(val mode: TimingModeId) : ReaderIntent
+
+    data class SetFontSize(val sp: Float) : ReaderIntent
+
+    data class SetTheme(val theme: ReaderTheme) : ReaderIntent
+
+    data object ToggleShortcuts : ReaderIntent
+
+    data object RequestExit : ReaderIntent
+
+    data object CancelExit : ReaderIntent
+
+    data object ConfirmExit : ReaderIntent
+
+    data object DismissWarnings : ReaderIntent
+
+    /** La app pasó a segundo plano: pausa automática (docs/10 §104b). */
+    data object WentToBackground : ReaderIntent
+
+    /** La app volvió: si la pausa fue automática, cuenta atrás y sigue (docs/10 §104b). */
+    data object CameToForeground : ReaderIntent
+
+    data object CountdownFinished : ReaderIntent
+
+    /** El bucle de fotograma vio terminar el texto. */
+    data object BlockEnded : ReaderIntent
+
+    data object ReadAgain : ReaderIntent
+
+    data object Leave : ReaderIntent
+}

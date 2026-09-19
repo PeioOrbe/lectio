@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   English strings. Every key here exists in values/strings.xml and the other way round;
-  TranslationsTest checks it.
+  TranslationsTest checks it. No string makes the claims of docs/00 §4: ForbiddenClaimsTest checks.
 -->
 <resources>
     <string name="app_name">Lectio</string>
@@ -17,4 +17,186 @@
     <string name="nav_settings">Settings</string>
 
     <string name="common_screen_pending">This screen arrives in a later phase.</string>
+    <string name="common_back">Back</string>
+    <plurals name="common_words">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
+
+    <!-- genres (docs/03 §2.2) -->
+    <string name="genre_narrativa_sencilla">Simple narrative</string>
+    <string name="genre_divulgacion">Popular science</string>
+    <string name="genre_ensayo">Essay</string>
+    <string name="genre_academico">Academic</string>
+    <string name="genre_tecnico">Technical</string>
+    <string name="genre_juridico">Legal</string>
+    <string name="genre_filosofia">Philosophy</string>
+    <string name="genre_literatura">Literature</string>
+    <string name="genre_noticias">News</string>
+    <string name="genre_cientifico">Scientific</string>
+
+    <!-- composite difficulty (docs/04 §5.3): an uncalibrated ordinal scale -->
+    <string name="difficulty_easy">Easy</string>
+    <string name="difficulty_medium">Medium</string>
+    <string name="difficulty_hard">Hard</string>
+
+    <!-- home -->
+    <string name="home_paste_text">Paste a text</string>
+    <string name="home_empty">No texts yet. Paste one to start reading.</string>
+    <string name="home_resume_title">Unfinished session</string>
+    <string name="home_resume_body">“%1$s”, %2$d words read. It can be resumed for 30 minutes.</string>
+    <string name="home_resume_action">Resume</string>
+    <string name="home_untitled">Untitled</string>
+
+    <!-- paste text -->
+    <string name="paste_title">Paste text</string>
+    <string name="paste_field_title">Title</string>
+    <string name="paste_field_genre">Genre</string>
+    <string name="paste_field_text">Text</string>
+    <string name="paste_error_empty">The text is empty.</string>
+    <string name="paste_error_failed">The text could not be saved.</string>
+    <string name="paste_saving">Saving…</string>
+    <string name="paste_save_and_read">Save and read</string>
+    <string name="paste_hint">The clean text and its measures (words, syllables, sentences, readability) are stored. You choose the genre because it keeps the statistics apart: reading popular science says nothing about reading legal text.</string>
+
+    <!-- reader (docs/07 §2) -->
+    <string name="common_close">Close</string>
+    <string name="reader_wpm">%d WPM</string>
+    <string name="reader_wpm_resulting">%1$d WPM, actual %2$d</string>
+    <string name="reader_font_size_sp">%d sp</string>
+    <string name="reader_paused">Paused · tap to continue</string>
+    <string name="reader_panel_speed">Speed</string>
+    <string name="reader_panel_slower">−%d</string>
+    <string name="reader_panel_faster">+%d</string>
+    <string name="reader_panel_orp">ORP mode</string>
+    <string name="reader_panel_center_guide">Centre guide</string>
+    <string name="reader_panel_timing">Timing</string>
+    <string name="reader_timing_constant">Constant</string>
+    <string name="reader_timing_natural">Natural</string>
+    <string name="reader_panel_font_size">Size</string>
+    <string name="reader_panel_font_smaller">A−</string>
+    <string name="reader_panel_font_larger">A+</string>
+    <string name="reader_theme_dark">Dark</string>
+    <string name="reader_theme_light">Light</string>
+    <string name="reader_theme_sepia">Sepia</string>
+    <string name="reader_theme_high_contrast">High contrast</string>
+    <string name="reader_panel_snapshot_note">ORP, guide, timing, size and theme are stored with each session: changing them here closes the session and opens another at the same point.</string>
+    <string name="reader_panel_full_settings">All settings</string>
+    <string name="reader_panel_finish">Finish</string>
+    <string name="reader_exit_title">Leave the reading?</string>
+    <string name="reader_exit_body">The session is saved as far as it got and closed as incomplete: it stays out of the statistics. To continue later without closing it, leave the app without confirming.</string>
+    <string name="reader_exit_confirm">Leave</string>
+    <string name="reader_exit_cancel">Keep reading</string>
+    <string name="reader_shortcuts_title">Keyboard shortcuts</string>
+    <string name="reader_shortcuts_body">Space: pause and resume\n← →: previous and next sentence\n↑ ↓: speed\nR: restart the block\nO: toggle ORP\n+ −: font size\nEsc: leave\n?: this list</string>
+    <string name="reader_warning_title">Before you start</string>
+    <string name="reader_warning_power_save">Battery saver is on. It limits the screen refresh rate, so this session counts as training but not for analysis.</string>
+    <string name="reader_warning_animations">Animations are disabled in Developer options. This may affect the timing measurement of each word.</string>
+    <string name="reader_warning_ok">Got it</string>
+    <string name="reader_summary_title">Text finished</string>
+    <string name="reader_summary_title_partial">Reading interrupted</string>
+    <string name="reader_summary_wpm_real">Actual WPM</string>
+    <string name="reader_summary_wpm_nominal">Requested WPM</string>
+    <string name="reader_summary_comprehension">Comprehension</string>
+    <string name="reader_summary_comprehension_unmeasured">not measured</string>
+    <string name="reader_summary_words">Words</string>
+    <string name="reader_summary_time">Active time</string>
+    <string name="reader_summary_backtracks">Backtracks</string>
+    <string name="reader_summary_timing_valid">Timing valid: p95 jitter of %.2f frames.</string>
+    <string name="reader_summary_timing_invalid">Timing not valid: p95 jitter of %.2f frames, above 1.5. The session counts as training but not for analysis.</string>
+    <string name="reader_summary_read_again">Read again</string>
+    <string name="reader_summary_finish">Finish</string>
+    <string name="reader_calibration_title">Calibration block finished</string>
+    <string name="reader_calibration_mean_error">Mean onset error: %.2f frames (the criterion asks for under 1).</string>
+    <string name="reader_calibration_logcat">The full item-by-item report is in logcat under the LectioTiming tag. How to compare it with the 240 fps recording: docs/timing-verification.md.</string>
+    <string name="reader_error_not_found">That text no longer exists.</string>
+    <string name="reader_error_empty">The text has no words.</string>
+    <!-- settings (docs/07 §9): sections 1, 2, 3 and 5 -->
+    <string name="settings_comparability_note">Settings that carry the warning are stored with each session. Changing them makes your previous sessions not directly comparable with the new ones.</string>
+    <string name="settings_reset_section">Reset</string>
+    <string name="settings_minus">−</string>
+    <string name="settings_plus">+</string>
+    <string name="settings_section_speed">Speed and controls</string>
+    <string name="settings_min_wpm">Minimum WPM</string>
+    <string name="settings_max_wpm">Maximum WPM</string>
+    <string name="settings_wpm_step">Step when changing speed</string>
+    <string name="settings_default_wpm">Starting WPM</string>
+    <string name="settings_volume_keys">Volume keys change the speed</string>
+    <string name="settings_haptics">Vibrate to confirm a gesture</string>
+    <string name="settings_section_timing">Timing</string>
+    <string name="settings_timing_mode">Mode</string>
+    <string name="settings_min_word_millis">Minimum word duration (ms)</string>
+    <string name="settings_max_word_factor">Cap: times the base duration</string>
+    <string name="settings_length_weight">Length weight</string>
+    <string name="settings_syllable_weight">Syllable weight</string>
+    <string name="settings_comma_extra">Pause for a comma (ms)</string>
+    <string name="settings_semicolon_extra">Pause for a semicolon (ms)</string>
+    <string name="settings_period_extra">Pause for a full stop (ms)</string>
+    <string name="settings_paragraph_extra">Pause for a paragraph (ms)</string>
+    <string name="settings_rare_extra">Extra for a rare word (ms)</string>
+    <string name="settings_number_extra">Extra for a number (ms)</string>
+    <string name="settings_section_orp">ORP</string>
+    <string name="settings_orp_enabled">Enable ORP</string>
+    <string name="settings_orp_strategy">Strategy</string>
+    <string name="orp_strategy_geometric">Geometric centre</string>
+    <string name="orp_strategy_left_of_center">Left of centre</string>
+    <string name="orp_strategy_proportional">Proportional</string>
+    <string name="orp_strategy_custom">Custom</string>
+    <string name="orp_strategy_ab">A/B by sentence</string>
+    <string name="settings_orp_proportion">Proportion</string>
+    <string name="settings_orp_offset">Offset (custom)</string>
+    <string name="settings_orp_max_index">Maximum index (custom)</string>
+    <string name="settings_orp_ab_a">A/B: strategy A</string>
+    <string name="settings_orp_ab_b">A/B: strategy B</string>
+    <string name="settings_center_guide">Vertical guides at the anchor</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_reader_theme">Reader theme</string>
+    <string name="settings_font_family">Font</string>
+    <string name="font_system">System font</string>
+    <string name="font_atkinson_next">Atkinson Hyperlegible Next</string>
+    <string name="font_mono">Atkinson Hyperlegible Mono (monospaced)</string>
+    <string name="settings_font_size">Size (sp)</string>
+    <string name="settings_letter_spacing">Letter spacing (em)</string>
+    <string name="settings_margin">Side margin (dp)</string>
+    <string name="settings_app_theme">Theme outside the reader</string>
+    <string name="settings_section_diagnostics">Diagnostics</string>
+    <string name="settings_timing_check">Timing verification</string>
+    <string name="settings_timing_check_hint">Calibration block: 200 words at 400 WPM with a marker that alternates on every word, and a summary with the mean error and jitter of the internal log; the marker also lets you record the screen at 240 fps and compare. It does not count as a session.</string>
+    <string name="settings_chevron_open">▾</string>
+    <string name="settings_chevron_closed">▸</string>
+    <string name="settings_expand">Expand</string>
+    <string name="settings_collapse">Collapse</string>
+    <string name="settings_frozen_warning">Changing this makes your earlier sessions not directly comparable with new ones.</string>
+    <string name="settings_min_wpm_desc">The speed never goes below this: the lower bound for gestures and the panel.</string>
+    <string name="settings_max_wpm_desc">Speed ceiling. Never above what the minimum word duration allows.</string>
+    <string name="settings_wpm_step_desc">How much the speed changes with each gesture, key or button.</string>
+    <string name="settings_default_wpm_desc">The speed every new text starts at.</string>
+    <string name="settings_volume_keys_desc">Volume up and down raise and lower the speed during a block.</string>
+    <string name="settings_haptics_desc">A short vibration confirms each gesture in the reader.</string>
+    <string name="settings_timing_mode_desc">Natural: each word lasts according to its length, syllables and punctuation. Constant: all the same, as a control condition.</string>
+    <string name="settings_min_word_millis_desc">No word is shown for less than this, at any speed.</string>
+    <string name="settings_max_word_factor_desc">No word lasts more than this many times the base duration at the requested speed.</string>
+    <string name="settings_length_weight_desc">How much each letter above average lengthens a word.</string>
+    <string name="settings_syllable_weight_desc">How much each extra syllable lengthens a word.</string>
+    <string name="settings_comma_extra_desc">Extra time after a comma, added to the word.</string>
+    <string name="settings_semicolon_extra_desc">Extra time after a semicolon or a colon.</string>
+    <string name="settings_period_extra_desc">The end-of-sentence pause, as its own item with a fixation dot.</string>
+    <string name="settings_paragraph_extra_desc">The end-of-paragraph pause, with its rule.</string>
+    <string name="settings_rare_extra_desc">Extra time for words outside the 5,000 most frequent of a list built from subtitles.</string>
+    <string name="settings_number_extra_desc">Extra time for numbers, which are shown centred.</string>
+    <string name="settings_orp_enabled_desc">Each word is placed so its anchor letter lands on the same pixel, coloured and with guides. If a word does not fit even when split, the anchor shifts and this is recorded.</string>
+    <string name="settings_orp_strategy_desc">Which letter is the anchor: geometric, left of centre, proportional, custom, or A/B by sentence.</string>
+    <string name="settings_orp_proportion_desc">With the proportional strategy, at what fraction of the word the anchor falls.</string>
+    <string name="settings_orp_offset_desc">Custom strategy: anchor offset relative to the proportional one.</string>
+    <string name="settings_orp_max_index_desc">Custom strategy: the anchor never goes past this letter.</string>
+    <string name="settings_orp_ab_a_desc">In A/B, the strategy for group A sentences.</string>
+    <string name="settings_orp_ab_b_desc">In A/B, group B\'s; which sentence goes to which group is decided by a seed stored with the session.</string>
+    <string name="settings_center_guide_desc">Two vertical marks above and below the anchor.</string>
+    <string name="settings_reader_theme_desc">Colours inside the reader; the anchor has its own colour in each theme.</string>
+    <string name="settings_font_family_desc">Atkinson Hyperlegible Next, designed to tell letters apart; the Mono, monospaced, as an experimental condition; or the system font.</string>
+    <string name="settings_font_size_desc">Word size; it is never shrunk automatically: what does not fit is split by syllable.</string>
+    <string name="settings_letter_spacing_desc">Extra space between letters, as a fraction of the size.</string>
+    <string name="settings_margin_desc">Margin on each side of the text area.</string>
+    <string name="settings_app_theme_desc">Light, dark or system in the rest of the app; high contrast uses dark without dynamic colours.</string>
+    <string name="app_theme_system">System theme</string>
 </resources>

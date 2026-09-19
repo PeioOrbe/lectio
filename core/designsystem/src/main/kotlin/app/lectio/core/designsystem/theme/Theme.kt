@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import app.lectio.core.model.ReaderTheme
 
 private val DarkColorScheme = darkColorScheme(
     primary = ReaderTheme.DARK.colors().anchor,

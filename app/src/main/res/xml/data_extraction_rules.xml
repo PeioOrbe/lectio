@@ -1,8 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lo mismo que backup_rules.xml, en el formato de Android 12 en adelante (docs/10 §23b). -->
+<!--
+  Lo mismo que backup_rules.xml, en el formato de Android 12 en adelante (docs/10 §23b).
+
+  La nube deja fuera timing.db y sus ficheros auxiliares de SQLite: las muestras de timing son
+  el grueso del volumen, no son irreemplazables (los agregados están en lectio.db) y el respaldo
+  en la nube tiene un límite de 25 MB que, si se pasa, lo hace fallar entero, histórico incluido
+  (docs/03 §5.1, como gaze.db). Por eso las muestras viven en su propia base: Auto Backup
+  excluye ficheros, no tablas.
+
+  La transferencia entre dispositivos no tiene ese límite, así que ahí timing.db sí viaja.
+-->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="cache/" />
+        <exclude domain="database" path="timing.db" />
+        <exclude domain="database" path="timing.db-wal" />
+        <exclude domain="database" path="timing.db-shm" />
+        <exclude domain="database" path="timing.db-journal" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="cache/" />

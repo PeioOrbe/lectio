@@ -1,0 +1,459 @@
+package app.lectio.feature.settings
+
+import android.content.res.Configuration
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.AppThemeMode
+import app.lectio.core.model.FontFamilyId
+import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.TimingModeId
+import app.lectio.core.model.UserPreferences
+import app.lectio.engine.orp.OrpStrategyId
+import java.util.Locale
+
+private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
+
+/**
+ * Ajustes (docs/07 §9): secciones plegadas con valores por defecto sensatos, una línea de
+ * explicación por ajuste, el aviso de comparabilidad en cada ajuste que congela el snapshot y
+ * «Restaurar» por sección. Agrupación, entrenamiento, datos y avanzado llegan con su fase. Los
+ * límites de velocidad y el suelo de palabra se acotan entre sí, y el ViewModel guarda siempre
+ * ajustes coherentes.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    state: SettingsUiState,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(I18nR.string.nav_settings)) },
+                navigationIcon = {
+                    TextButton(onClick = {
+                        onIntent(SettingsIntent.Back)
+                    }) { Text(stringResource(I18nR.string.common_back)) }
+                },
+            )
+        },
+    ) { padding ->
+        val p = state.preferences
+        val change: Change = { onIntent(SettingsIntent.Change(it)) }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(stringResource(I18nR.string.settings_comparability_note), style = MaterialTheme.typography.bodySmall)
+            Section(SettingsSection.SPEED, I18nR.string.settings_section_speed, state, onIntent) {
+                SpeedSection(p, change)
+            }
+            Section(SettingsSection.TIMING, I18nR.string.settings_section_timing, state, onIntent) {
+                TimingSection(p, change)
+            }
+            Section(SettingsSection.ORP, I18nR.string.settings_section_orp, state, onIntent) {
+                OrpSection(p, change)
+            }
+            Section(SettingsSection.APPEARANCE, I18nR.string.settings_section_appearance, state, onIntent) {
+                AppearanceSection(p, change)
+            }
+            DiagnosticsSection(onIntent)
+        }
+    }
+}
+
+@Composable
+private fun SpeedSection(
+    p: UserPreferences,
+    change: Change,
+) {
+    // el tope no pasa de donde el suelo de palabra igualaría a la duración base (docs/04 §2.2)
+    val maxByFloor = (MILLIS_PER_MINUTE - 1) / p.minWordMillis
+    IntRow(MIN_WPM, p.minWpm, WPM_COARSE_STEP, WPM_FLOOR..p.maxWpm - WPM_COARSE_STEP) { v ->
+        change { it.copy(minWpm = v) }
+    }
+    IntRow(MAX_WPM, p.maxWpm, WPM_COARSE_STEP, p.minWpm + WPM_COARSE_STEP..minOf(WPM_CEILING, maxByFloor)) { v ->
+        change { it.copy(maxWpm = v) }
+    }
+    IntRow(WPM_STEP, p.wpmStep, 5, 5..100) { v -> change { it.copy(wpmStep = v) } }
+    IntRow(DEFAULT_WPM, p.defaultWpm, WPM_COARSE_STEP, p.minWpm..p.maxWpm) { v -> change { it.copy(defaultWpm = v) } }
+    SwitchRow(VOLUME_KEYS, p.volumeKeysAdjustWpm) { v -> change { it.copy(volumeKeysAdjustWpm = v) } }
+    SwitchRow(HAPTICS, p.hapticsEnabled) { v -> change { it.copy(hapticsEnabled = v) } }
+}
+
+@Composable
+private fun TimingSection(
+    p: UserPreferences,
+    change: Change,
+) {
+    ChoiceRow(TIMING_MODE, TimingModeId.entries.map { it to stringResource(timingLabel(it)) }, p.timingMode) { v ->
+        change { it.copy(timingMode = v) }
+    }
+    // el suelo no llega a la duración base del tope de velocidad (docs/04 §2.2)
+    IntRow(MIN_WORD_MILLIS, p.minWordMillis, 10, 30..minOf(200, (MILLIS_PER_MINUTE - 1) / p.maxWpm)) { v ->
+        change { it.copy(minWordMillis = v) }
+    }
+    DoubleRow(MAX_WORD_FACTOR, p.maxWordFactor, 0.5, 1.0..6.0) { v -> change { it.copy(maxWordFactor = v) } }
+    DoubleRow(LENGTH_WEIGHT, p.lengthWeight, 0.05, 0.0..1.0) { v -> change { it.copy(lengthWeight = v) } }
+    DoubleRow(SYLLABLE_WEIGHT, p.syllableWeight, 0.05, 0.0..1.0) { v -> change { it.copy(syllableWeight = v) } }
+    IntRow(COMMA_EXTRA, p.commaExtraMillis, 10, 0..300) { v -> change { it.copy(commaExtraMillis = v) } }
+    IntRow(SEMICOLON_EXTRA, p.semicolonExtraMillis, 10, 0..300) { v -> change { it.copy(semicolonExtraMillis = v) } }
+    IntRow(PERIOD_EXTRA, p.periodExtraMillis, 10, 0..600) { v -> change { it.copy(periodExtraMillis = v) } }
+    IntRow(PARAGRAPH_EXTRA, p.paragraphExtraMillis, 10, 0..1000) { v -> change { it.copy(paragraphExtraMillis = v) } }
+    IntRow(RARE_EXTRA, p.rareWordExtraMillis, 5, 0..200) { v -> change { it.copy(rareWordExtraMillis = v) } }
+    IntRow(NUMBER_EXTRA, p.numberExtraMillis, 10, 0..300) { v -> change { it.copy(numberExtraMillis = v) } }
+}
+
+@Composable
+private fun OrpSection(
+    p: UserPreferences,
+    change: Change,
+) {
+    val strategies = STRATEGIES.map { it to stringResource(strategyLabel(it)) }
+    SwitchRow(ORP_ENABLED, p.orpEnabled) { v -> change { it.copy(orpEnabled = v) } }
+    ChoiceRow(
+        ORP_STRATEGY,
+        strategies + (OrpStrategyId.AB to stringResource(I18nR.string.orp_strategy_ab)),
+        p.orpStrategyId,
+    ) { v -> change { it.copy(orpStrategyId = v) } }
+    DoubleRow(ORP_PROPORTION, p.orpProportion, 0.05, 0.0..1.0) { v -> change { it.copy(orpProportion = v) } }
+    IntRow(ORP_OFFSET, p.orpCustomOffset, 1, -3..3) { v -> change { it.copy(orpCustomOffset = v) } }
+    IntRow(ORP_MAX_INDEX, p.orpCustomMaxIndex, 1, 0..12) { v -> change { it.copy(orpCustomMaxIndex = v) } }
+    ChoiceRow(ORP_AB_A, strategies, p.orpAbStrategyA) { v -> change { it.copy(orpAbStrategyA = v) } }
+    ChoiceRow(ORP_AB_B, strategies, p.orpAbStrategyB) { v -> change { it.copy(orpAbStrategyB = v) } }
+    SwitchRow(CENTER_GUIDE, p.centerGuideVisible) { v -> change { it.copy(centerGuideVisible = v) } }
+}
+
+@Composable
+private fun AppearanceSection(
+    p: UserPreferences,
+    change: Change,
+) {
+    ChoiceRow(READER_THEME, ReaderTheme.entries.map { it to stringResource(themeLabel(it)) }, p.readerTheme) { v ->
+        change { it.copy(readerTheme = v) }
+    }
+    // Solo las fuentes que están empaquetadas: la sesión congela el id de la fuente, y ofrecer una
+    // sin su fichero guardaría una fuente que no se dibujó (regla 6). Con una sola, la fila no sale.
+    val fonts = PACKAGED_FONTS.map { (id, label) -> id to stringResource(label) }
+    if (fonts.size > 1) {
+        ChoiceRow(FONT_FAMILY, fonts, p.fontFamily) { v -> change { it.copy(fontFamily = v) } }
+    }
+    FloatRow(FONT_SIZE, p.fontSizeSp, 2f, 18f..64f) { v -> change { it.copy(fontSizeSp = v) } }
+    FloatRow(LETTER_SPACING, p.letterSpacingEm, 0.01f, -0.05f..0.2f) { v -> change { it.copy(letterSpacingEm = v) } }
+    IntRow(MARGIN, p.horizontalMarginDp, 4, 8..64) { v -> change { it.copy(horizontalMarginDp = v) } }
+    ChoiceRow(APP_THEME, AppThemeMode.entries.map { it to stringResource(appThemeLabel(it)) }, p.appThemeMode) { v ->
+        change { it.copy(appThemeMode = v) }
+    }
+}
+
+/** Diagnóstico: el bloque de calibración de docs/08 §7, que no es un ajuste ni deja sesión. */
+@Composable
+private fun DiagnosticsSection(onIntent: (SettingsIntent) -> Unit) {
+    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    Text(stringResource(I18nR.string.settings_section_diagnostics), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(I18nR.string.settings_timing_check_hint), style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { onIntent(SettingsIntent.OpenTimingCheck) }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(I18nR.string.settings_timing_check))
+    }
+}
+
+/** Una sección plegable con su «Restaurar» (docs/07 §9). */
+@Composable
+private fun Section(
+    section: SettingsSection,
+    title: Int,
+    state: SettingsUiState,
+    onIntent: (SettingsIntent) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val open = section in state.expanded
+    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onIntent(SettingsIntent.ToggleSection(section)) },
+    ) {
+        val action = stringResource(if (open) I18nR.string.settings_collapse else I18nR.string.settings_expand)
+        Text(
+            stringResource(if (open) I18nR.string.settings_chevron_open else I18nR.string.settings_chevron_closed),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { contentDescription = action },
+        )
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 8.dp),
+        )
+        TextButton(onClick = { onIntent(SettingsIntent.Reset(section)) }) {
+            Text(stringResource(I18nR.string.settings_reset_section))
+        }
+    }
+    if (open) content()
+}
+
+/** Un ajuste: su etiqueta, su línea de explicación y si lo congela el snapshot (docs/07 §9). */
+private class Setting(
+    val label: Int,
+    val description: Int,
+    val frozen: Boolean = false,
+)
+
+@Composable
+private fun SettingLabel(
+    setting: Setting,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.padding(vertical = 4.dp)) {
+        Text(stringResource(setting.label), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(setting.description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (setting.frozen) {
+            Text(
+                stringResource(I18nR.string.settings_frozen_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun IntRow(
+    setting: Setting,
+    value: Int,
+    step: Int,
+    range: IntRange,
+    onChange: (Int) -> Unit,
+) {
+    val r = range.orSingle()
+    StepperRow(
+        setting,
+        value.toString(),
+        onDown = { onChange((value - step).coerceIn(r)) },
+        onUp = { onChange((value + step).coerceIn(r)) },
+    )
+}
+
+@Composable
+private fun DoubleRow(
+    setting: Setting,
+    value: Double,
+    step: Double,
+    range: ClosedFloatingPointRange<Double>,
+    onChange: (Double) -> Unit,
+) {
+    StepperRow(
+        setting,
+        String.format(Locale.getDefault(), "%.2f", value),
+        onDown = { onChange(SettingsSteps.stepped(value, step, -1, range)) },
+        onUp = { onChange(SettingsSteps.stepped(value, step, +1, range)) },
+    )
+}
+
+@Composable
+private fun FloatRow(
+    setting: Setting,
+    value: Float,
+    step: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    StepperRow(
+        setting,
+        String.format(Locale.getDefault(), "%.2f", value),
+        onDown = { onChange(SettingsSteps.stepped(value, step, -1, range)) },
+        onUp = { onChange(SettingsSteps.stepped(value, step, +1, range)) },
+    )
+}
+
+@Composable
+private fun StepperRow(
+    setting: Setting,
+    value: String,
+    onDown: () -> Unit,
+    onUp: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        SettingLabel(setting, Modifier.weight(1f))
+        TextButton(onClick = onDown) { Text(stringResource(I18nR.string.settings_minus)) }
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = onUp) { Text(stringResource(I18nR.string.settings_plus)) }
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    setting: Setting,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        SettingLabel(setting, Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** Una fila con un botón que cicla las opciones: bastante para pocas opciones y sin menús. */
+@Composable
+private fun <T> ChoiceRow(
+    setting: Setting,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onChange: (T) -> Unit,
+) {
+    val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        SettingLabel(setting, Modifier.weight(1f))
+        TextButton(onClick = { onChange(options[(index + 1) % options.size].first) }) { Text(options[index].second) }
+    }
+}
+
+/** Un rango que los ajustes vecinos hayan dejado vacío se reduce a su primer valor, para no lanzar al recortar. */
+private fun IntRange.orSingle(): IntRange = if (isEmpty()) first..first else this
+
+private fun timingLabel(mode: TimingModeId): Int = when (mode) {
+    TimingModeId.CONSTANT -> I18nR.string.reader_timing_constant
+    TimingModeId.NATURAL -> I18nR.string.reader_timing_natural
+}
+
+private fun strategyLabel(id: String): Int = when (id) {
+    OrpStrategyId.GEOMETRIC -> I18nR.string.orp_strategy_geometric
+    OrpStrategyId.LEFT_OF_CENTER -> I18nR.string.orp_strategy_left_of_center
+    OrpStrategyId.PROPORTIONAL -> I18nR.string.orp_strategy_proportional
+    else -> I18nR.string.orp_strategy_custom
+}
+
+private fun themeLabel(theme: ReaderTheme): Int = when (theme) {
+    ReaderTheme.DARK -> I18nR.string.reader_theme_dark
+    ReaderTheme.LIGHT -> I18nR.string.reader_theme_light
+    ReaderTheme.SEPIA -> I18nR.string.reader_theme_sepia
+    ReaderTheme.HIGH_CONTRAST -> I18nR.string.reader_theme_high_contrast
+}
+
+private fun appThemeLabel(mode: AppThemeMode): Int = when (mode) {
+    AppThemeMode.SYSTEM -> I18nR.string.app_theme_system
+    AppThemeMode.LIGHT -> I18nR.string.reader_theme_light
+    AppThemeMode.DARK -> I18nR.string.reader_theme_dark
+    AppThemeMode.HIGH_CONTRAST -> I18nR.string.reader_theme_high_contrast
+}
+
+/** Las fuentes del lector que hay de verdad en el APK (`THIRD_PARTY.md`), y la del sistema. */
+private val PACKAGED_FONTS = listOf(
+    FontFamilyId.ATKINSON_HYPERLEGIBLE_NEXT to I18nR.string.font_atkinson_next,
+    FontFamilyId.ATKINSON_HYPERLEGIBLE_MONO to I18nR.string.font_mono,
+    FontFamilyId.SYSTEM to I18nR.string.font_system,
+)
+
+private val STRATEGIES = listOf(
+    OrpStrategyId.GEOMETRIC,
+    OrpStrategyId.LEFT_OF_CENTER,
+    OrpStrategyId.PROPORTIONAL,
+    OrpStrategyId.CUSTOM,
+)
+
+private const val MILLIS_PER_MINUTE = 60_000
+private const val WPM_FLOOR = 50
+private const val WPM_CEILING = 900
+private const val WPM_COARSE_STEP = 25
+
+// --- velocidad y controles: tope, paso y vibración van al snapshot; mínimo, inicial y teclas, no ---
+private val MIN_WPM = Setting(I18nR.string.settings_min_wpm, I18nR.string.settings_min_wpm_desc)
+private val MAX_WPM = Setting(I18nR.string.settings_max_wpm, I18nR.string.settings_max_wpm_desc, frozen = true)
+private val WPM_STEP = Setting(I18nR.string.settings_wpm_step, I18nR.string.settings_wpm_step_desc, frozen = true)
+private val DEFAULT_WPM = Setting(I18nR.string.settings_default_wpm, I18nR.string.settings_default_wpm_desc)
+private val VOLUME_KEYS = Setting(I18nR.string.settings_volume_keys, I18nR.string.settings_volume_keys_desc)
+private val HAPTICS = Setting(I18nR.string.settings_haptics, I18nR.string.settings_haptics_desc, frozen = true)
+
+// --- temporización: todo va al snapshot ---
+private val TIMING_MODE =
+    Setting(I18nR.string.settings_timing_mode, I18nR.string.settings_timing_mode_desc, frozen = true)
+private val MIN_WORD_MILLIS =
+    Setting(I18nR.string.settings_min_word_millis, I18nR.string.settings_min_word_millis_desc, frozen = true)
+private val MAX_WORD_FACTOR =
+    Setting(I18nR.string.settings_max_word_factor, I18nR.string.settings_max_word_factor_desc, frozen = true)
+private val LENGTH_WEIGHT =
+    Setting(I18nR.string.settings_length_weight, I18nR.string.settings_length_weight_desc, frozen = true)
+private val SYLLABLE_WEIGHT =
+    Setting(I18nR.string.settings_syllable_weight, I18nR.string.settings_syllable_weight_desc, frozen = true)
+private val COMMA_EXTRA =
+    Setting(I18nR.string.settings_comma_extra, I18nR.string.settings_comma_extra_desc, frozen = true)
+private val SEMICOLON_EXTRA =
+    Setting(I18nR.string.settings_semicolon_extra, I18nR.string.settings_semicolon_extra_desc, frozen = true)
+private val PERIOD_EXTRA =
+    Setting(I18nR.string.settings_period_extra, I18nR.string.settings_period_extra_desc, frozen = true)
+private val PARAGRAPH_EXTRA =
+    Setting(I18nR.string.settings_paragraph_extra, I18nR.string.settings_paragraph_extra_desc, frozen = true)
+private val RARE_EXTRA = Setting(I18nR.string.settings_rare_extra, I18nR.string.settings_rare_extra_desc, frozen = true)
+private val NUMBER_EXTRA =
+    Setting(I18nR.string.settings_number_extra, I18nR.string.settings_number_extra_desc, frozen = true)
+
+// --- ORP: todo va al snapshot ---
+private val ORP_ENABLED =
+    Setting(I18nR.string.settings_orp_enabled, I18nR.string.settings_orp_enabled_desc, frozen = true)
+private val ORP_STRATEGY =
+    Setting(I18nR.string.settings_orp_strategy, I18nR.string.settings_orp_strategy_desc, frozen = true)
+private val ORP_PROPORTION =
+    Setting(I18nR.string.settings_orp_proportion, I18nR.string.settings_orp_proportion_desc, frozen = true)
+private val ORP_OFFSET = Setting(I18nR.string.settings_orp_offset, I18nR.string.settings_orp_offset_desc, frozen = true)
+private val ORP_MAX_INDEX =
+    Setting(I18nR.string.settings_orp_max_index, I18nR.string.settings_orp_max_index_desc, frozen = true)
+private val ORP_AB_A = Setting(I18nR.string.settings_orp_ab_a, I18nR.string.settings_orp_ab_a_desc, frozen = true)
+private val ORP_AB_B = Setting(I18nR.string.settings_orp_ab_b, I18nR.string.settings_orp_ab_b_desc, frozen = true)
+private val CENTER_GUIDE =
+    Setting(I18nR.string.settings_center_guide, I18nR.string.settings_center_guide_desc, frozen = true)
+
+// --- apariencia: todo menos el tema fuera del lector va al snapshot ---
+private val READER_THEME =
+    Setting(I18nR.string.settings_reader_theme, I18nR.string.settings_reader_theme_desc, frozen = true)
+private val FONT_FAMILY =
+    Setting(I18nR.string.settings_font_family, I18nR.string.settings_font_family_desc, frozen = true)
+private val FONT_SIZE = Setting(I18nR.string.settings_font_size, I18nR.string.settings_font_size_desc, frozen = true)
+private val LETTER_SPACING =
+    Setting(I18nR.string.settings_letter_spacing, I18nR.string.settings_letter_spacing_desc, frozen = true)
+private val MARGIN = Setting(I18nR.string.settings_margin, I18nR.string.settings_margin_desc, frozen = true)
+private val APP_THEME = Setting(I18nR.string.settings_app_theme, I18nR.string.settings_app_theme_desc)
+
+@Preview(name = "es", locale = "es", showBackground = true)
+@Preview(name = "en, oscuro", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+private fun SettingsScreenPreview() {
+    LectioTheme(dynamicColor = false) {
+        SettingsScreen(SettingsUiState(loading = false, expanded = setOf(SettingsSection.SPEED)), onIntent = {})
+    }
+}

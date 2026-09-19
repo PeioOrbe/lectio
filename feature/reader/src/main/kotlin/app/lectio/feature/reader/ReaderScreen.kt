@@ -1,0 +1,427 @@
+package app.lectio.feature.reader
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.lectio.core.designsystem.theme.colors
+import app.lectio.core.i18n.R as I18nR
+import app.lectio.feature.reader.components.BlockSummaryScreen
+import app.lectio.feature.reader.components.ControlSheet
+import app.lectio.feature.reader.components.Countdown
+import app.lectio.feature.reader.components.FixationHold
+import app.lectio.feature.reader.components.RsvpSurface
+import app.lectio.feature.reader.components.readerGeometry
+import app.lectio.feature.reader.components.readerTextStyle
+import kotlin.math.abs
+
+/**
+ * La pantalla de lectura (docs/07 §2): texto sobre fondo y nada más. Sin estado propio salvo lo
+ * efímero de la interfaz (marcador atenuado, destello); recibe el estado y devuelve intents.
+ */
+@Composable
+fun ReaderScreen(
+    state: ReaderUiState,
+    onIntent: (ReaderIntent) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    when (state) {
+        ReaderUiState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        is ReaderUiState.Warnings -> WarningsDialog(state, onIntent)
+        is ReaderUiState.Reading -> ReadingSurface(state, onIntent, onOpenSettings)
+        is ReaderUiState.Finished -> BlockSummaryScreen(state.summary, onIntent)
+        is ReaderUiState.Error -> ErrorScreen(state.reason, onIntent)
+    }
+}
+
+@Composable
+private fun ReadingSurface(
+    state: ReaderUiState.Reading,
+    onIntent: (ReaderIntent) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val colors = state.theme.colors()
+    val haptics = LocalHapticFeedback.current
+    val feedback = remember { InteractionFeedback() }
+    val act: (ReaderIntent) -> Unit = { intent ->
+        feedback.touched()
+        if (state.hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        onIntent(intent)
+    }
+    BackHandler { onIntent(ReaderIntent.RequestExit) }
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .readerGestures(state, act)
+            .readerKeys(state, act),
+    ) {
+        val density = LocalDensity.current
+        val geometry = remember(maxWidth, maxHeight, state.orpEnabled, state.snapshot.horizontalMarginDp) {
+            with(density) {
+                readerGeometry(
+                    maxWidth.toPx(),
+                    maxHeight.toPx(),
+                    density,
+                    state.orpEnabled,
+                    state.snapshot.horizontalMarginDp,
+                )
+            }
+        }
+        RsvpSurface(
+            compiled = state.compiled,
+            runner = state.runner,
+            presenting = state.presenting,
+            colors = colors,
+            orpEnabled = state.orpEnabled,
+            guidesVisible = state.snapshot.centerGuideVisible,
+            geometry = geometry,
+            onBlockEnded = { onIntent(ReaderIntent.BlockEnded) },
+            onFrame = { frame -> feedback.onFrame(frame, state.runner.remainingNanos) },
+            showContent = state.phase != Phase.COUNTDOWN && state.phase != Phase.FIXATION,
+            marker = state.calibration,
+        )
+        Readout(state, feedback, colors.onBackground, Modifier.align(Alignment.BottomCenter))
+        FeedbackFlash(feedback, colors.onBackground)
+        // con un diálogo encima no corre ni la cuenta atrás ni la fijación: al cerrarlo, empiezan de cero
+        if (!state.modal) {
+            when (state.phase) {
+                Phase.COUNTDOWN -> Countdown(
+                    key = state.runner to state.phase,
+                    style = readerTextStyle(state.snapshot),
+                    color = colors.onBackground,
+                    geometry = geometry,
+                    onFinished = { onIntent(ReaderIntent.CountdownFinished) },
+                )
+                Phase.FIXATION -> FixationHold(
+                    key = state.runner to state.phase,
+                    color = colors.onBackground,
+                    geometry = geometry,
+                    onFinished = { onIntent(ReaderIntent.CountdownFinished) },
+                )
+                Phase.PAUSED -> PausedLabel(colors.onBackground)
+                Phase.PANEL -> ControlSheet(state, onIntent, onOpenSettings)
+                Phase.PRESENTING -> Unit
+            }
+        }
+        if (state.confirmExit) ExitDialog(onIntent)
+        if (state.showShortcuts) ShortcutsDialog(onIntent)
+    }
+}
+
+/**
+ * Estado efímero de la interfaz: cuándo fue la última interacción (para atenuar el marcador a
+ * los 4 s, docs/07 §2.1), los segundos que quedan y el destello de 120 ms (§2.5). Se escribe
+ * solo cuando cambia algo que se ve, no en cada fotograma.
+ */
+private class InteractionFeedback {
+    var dimmed by mutableStateOf(false)
+    var remainingSeconds by mutableIntStateOf(0)
+    var flashCount by mutableIntStateOf(0)
+    private var lastTouchNanos = 0L
+    private var lastFrameNanos = 0L
+
+    fun touched() {
+        lastTouchNanos = lastFrameNanos
+        dimmed = false
+        flashCount++
+    }
+
+    fun onFrame(
+        frameNanos: Long,
+        remainingNanos: Long,
+    ) {
+        lastFrameNanos = frameNanos
+        if (lastTouchNanos == 0L) lastTouchNanos = frameNanos
+        if (!dimmed && frameNanos - lastTouchNanos > DIM_AFTER_NANOS) dimmed = true
+        val seconds = (remainingNanos / NANOS_PER_SECOND).toInt()
+        if (seconds != remainingSeconds) remainingSeconds = seconds
+    }
+
+    companion object {
+        const val DIM_AFTER_NANOS = 4_000_000_000L
+        const val NANOS_PER_SECOND = 1_000_000_000L
+    }
+}
+
+/**
+ * WPM y tiempo que queda, al 30 % tras 4 s sin tocar. No desaparecen: saber a qué velocidad vas es
+ * parte del entrenamiento (docs/07 §2.1).
+ */
+@Composable
+private fun Readout(
+    state: ReaderUiState.Reading,
+    feedback: InteractionFeedback,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val seconds = feedback.remainingSeconds
+    Row(
+        modifier
+            .fillMaxWidth()
+            .systemBarsPadding()
+            .padding(horizontal = state.snapshot.horizontalMarginDp.dp, vertical = 20.dp)
+            .alpha(if (feedback.dimmed) DIMMED_ALPHA else 1f),
+    ) {
+        Text(
+            wpmLabel(state),
+            color = color,
+            style = MaterialTheme.typography.labelLarge,
+        )
+        Box(Modifier.weight(1f))
+        Text(
+            "%d:%02d".format(seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE),
+            color = color,
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+/** El WPM pedido y, si la renormalización no llega a él (§32c, límite de G2), también el que resulta. */
+@Composable
+internal fun wpmLabel(state: ReaderUiState.Reading): String = if (state.resultingWpm != state.wpm) {
+    stringResource(I18nR.string.reader_wpm_resulting, state.wpm, state.resultingWpm)
+} else {
+    stringResource(I18nR.string.reader_wpm, state.wpm)
+}
+
+/** Un borde tenue durante 120 ms tras cada gesto (docs/07 §2.5), por fotogramas. */
+@Composable
+private fun FeedbackFlash(
+    feedback: InteractionFeedback,
+    color: Color,
+) {
+    var visible by remember { mutableStateOf(false) }
+    val count = feedback.flashCount
+    LaunchedEffect(count) {
+        if (count == 0) return@LaunchedEffect
+        visible = true
+        val start = withFrameNanos { it }
+        while (withFrameNanos { it } - start < FLASH_NANOS) Unit
+        visible = false
+    }
+    if (visible) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind { drawRect(color.copy(alpha = FLASH_ALPHA), size = size) },
+        )
+    }
+}
+
+@Composable
+private fun PausedLabel(color: Color) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Text(
+            stringResource(I18nR.string.reader_paused),
+            color = color.copy(alpha = DIMMED_ALPHA),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(bottom = 100.dp),
+        )
+    }
+}
+
+/** Gestos de docs/07 §2.5, con zona muerta de 48 dp abajo (docs/10 §98d). */
+private fun Modifier.readerGestures(
+    state: ReaderUiState.Reading,
+    act: (ReaderIntent) -> Unit,
+): Modifier = this
+    .pointerInput(state.runner) {
+        val deadZone = size.height - DEAD_ZONE_DP.dp.toPx()
+        detectTapGestures(
+            onTap = { if (it.y < deadZone) act(ReaderIntent.TogglePause) },
+            onDoubleTap = { if (it.y < deadZone) act(ReaderIntent.RestartBlock) },
+            onLongPress = { if (it.y < deadZone) act(ReaderIntent.OpenPanel) },
+        )
+    }
+    .pointerInput(state.runner) {
+        val deadZone = size.height - DEAD_ZONE_DP.dp.toPx()
+        val threshold = SWIPE_THRESHOLD_DP.dp.toPx()
+        val paragraphSwipe = size.width * PARAGRAPH_SWIPE_FRACTION
+        var total = Offset.Zero
+        var inDeadZone = false
+        detectDragGestures(
+            onDragStart = { start ->
+                total = Offset.Zero
+                inDeadZone = start.y >= deadZone
+            },
+            onDrag = { _, delta -> total += delta },
+            onDragEnd = {
+                if (!inDeadZone) swipeIntent(total, threshold, paragraphSwipe)?.let(act)
+            },
+        )
+    }
+
+/** Qué gesto es un deslizamiento de [total]: manda el eje que domina; un tirón largo a la izquierda es un párrafo. */
+private fun swipeIntent(
+    total: Offset,
+    threshold: Float,
+    paragraphSwipe: Float,
+): ReaderIntent? {
+    val dx = total.x
+    val dy = total.y
+    val horizontal = abs(dx) >= abs(dy)
+    return when {
+        horizontal && dx <= -paragraphSwipe -> ReaderIntent.BackParagraph
+        horizontal && dx <= -threshold -> ReaderIntent.BackSentence
+        horizontal && dx >= threshold -> ReaderIntent.ForwardSentence
+        !horizontal && dy <= -threshold -> ReaderIntent.SpeedUp
+        !horizontal && dy >= threshold -> ReaderIntent.SpeedDown
+        else -> null
+    }
+}
+
+/** Atajos de docs/07 §2.6 con `onPreviewKeyEvent`; G y 1–9 son de la fase 4. */
+@Composable
+private fun Modifier.readerKeys(
+    state: ReaderUiState.Reading,
+    act: (ReaderIntent) -> Unit,
+): Modifier {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(requester) { requester.requestFocus() }
+    return this
+        .focusRequester(requester)
+        .focusable()
+        .onPreviewKeyEvent { event ->
+            event.type == KeyEventType.KeyDown && keyIntent(event, state)?.let(act) != null
+        }
+}
+
+/** Por carácter los imprimibles y por código el resto: [ReaderShortcuts]. */
+private fun keyIntent(
+    event: KeyEvent,
+    state: ReaderUiState.Reading,
+): ReaderIntent? = ReaderShortcuts.intentFor(
+    char = event.utf16CodePoint.toChar(),
+    key = event.key,
+    fontSizeSp = state.snapshot.fontSizeSp,
+    volumeKeysAdjustWpm = state.volumeKeysAdjustWpm,
+)
+
+@Composable
+private fun ExitDialog(onIntent: (ReaderIntent) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onIntent(ReaderIntent.CancelExit) },
+        title = { Text(stringResource(I18nR.string.reader_exit_title)) },
+        text = { Text(stringResource(I18nR.string.reader_exit_body)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onIntent(ReaderIntent.ConfirmExit)
+            }) { Text(stringResource(I18nR.string.reader_exit_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                onIntent(ReaderIntent.CancelExit)
+            }) { Text(stringResource(I18nR.string.reader_exit_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun ShortcutsDialog(onIntent: (ReaderIntent) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onIntent(ReaderIntent.ToggleShortcuts) },
+        title = { Text(stringResource(I18nR.string.reader_shortcuts_title)) },
+        text = { Text(stringResource(I18nR.string.reader_shortcuts_body)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onIntent(ReaderIntent.ToggleShortcuts)
+            }) { Text(stringResource(I18nR.string.common_close)) }
+        },
+    )
+}
+
+/** Avisos previos: ahorro de batería (docs/10 §106d) y animaciones desactivadas (docs/02 §2.3). */
+@Composable
+private fun WarningsDialog(
+    state: ReaderUiState.Warnings,
+    onIntent: (ReaderIntent) -> Unit,
+) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    AlertDialog(
+        onDismissRequest = { onIntent(ReaderIntent.DismissWarnings) },
+        title = { Text(stringResource(I18nR.string.reader_warning_title)) },
+        text = {
+            Text(
+                listOfNotNull(
+                    if (state.powerSaveActive) stringResource(I18nR.string.reader_warning_power_save) else null,
+                    if (state.animationsDisabled) stringResource(I18nR.string.reader_warning_animations) else null,
+                ).joinToString("\n\n"),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onIntent(ReaderIntent.DismissWarnings)
+            }) { Text(stringResource(I18nR.string.reader_warning_ok)) }
+        },
+    )
+}
+
+@Composable
+private fun ErrorScreen(
+    reason: ErrorReason,
+    onIntent: (ReaderIntent) -> Unit,
+) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(
+            stringResource(
+                when (reason) {
+                    ErrorReason.TEXT_NOT_FOUND -> I18nR.string.reader_error_not_found
+                    ErrorReason.EMPTY_TEXT -> I18nR.string.reader_error_empty
+                },
+            ),
+        )
+        TextButton(onClick = { onIntent(ReaderIntent.Leave) }, modifier = Modifier.align(Alignment.BottomCenter)) {
+            Text(stringResource(I18nR.string.common_back))
+        }
+    }
+}
+
+private const val DIMMED_ALPHA = 0.3f
+private const val FLASH_ALPHA = 0.08f
+private const val FLASH_NANOS = 120_000_000L
+private const val DEAD_ZONE_DP = 48
+private const val SWIPE_THRESHOLD_DP = 48
+private const val PARAGRAPH_SWIPE_FRACTION = 0.4f
+private const val SECONDS_PER_MINUTE = 60

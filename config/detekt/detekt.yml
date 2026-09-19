@@ -39,3 +39,13 @@ style:
       - value: 'java.lang.System.currentTimeMillis'
         reason: 'Se mide con System.nanoTime o con el frameTimeNanos del fotograma (CLAUDE.md, regla 4).'
     includes: ['**/engine/**', '**/feature/reader/**']
+
+# Compose: un composable recibe tantos parámetros como datos pinta y un fichero de pantalla tiene
+# tantos composables como partes tiene la pantalla. Estas reglas siguen valiendo para el resto.
+complexity:
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    ignoreAnnotatedFunctions: ['Composable', 'Preview']

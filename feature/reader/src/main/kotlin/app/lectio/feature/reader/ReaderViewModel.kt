@@ -1,0 +1,541 @@
+package app.lectio.feature.reader
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.InteractionType
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.coherent
+import app.lectio.domain.AnchorTrace
+import app.lectio.domain.BlockOutcome
+import app.lectio.domain.BlockSpec
+import app.lectio.domain.CalibrationText
+import app.lectio.domain.DeviceContext
+import app.lectio.domain.PrepareReading
+import app.lectio.domain.ReadingMaterial
+import app.lectio.domain.RecordBlock
+import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.SessionProgress
+import app.lectio.domain.SessionRepository
+import app.lectio.domain.SettingsRepository
+import app.lectio.domain.restore
+import app.lectio.feature.reader.block.BlockRunner
+import app.lectio.feature.reader.block.CompiledBlock
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Lo que el lector pide a la navegación. */
+enum class ReaderEvent {
+    EXIT,
+}
+
+/**
+ * La sesión de lectura (docs/02 §2.2): prepara el texto, abre la sesión, lleva el bloque y lo
+ * cierra en la base de datos. La presentación fotograma a fotograma no pasa por aquí: vive en
+ * [BlockRunner] y la mueve la pantalla con `withFrameNanos`.
+ *
+ * Bloques, segmentos y sesiones: cambiar el WPM abre un segmento dentro del bloque (G1 revisado);
+ * cambiar un ajuste que congela el snapshot cierra la sesión y abre otra en la misma palabra y a
+ * la misma velocidad, pasando otra vez por la medida del texto (hueco G12). Pasar a segundo plano
+ * cierra el bloque en curso y otro arranca en el mismo ítem al volver, para que la sesión se
+ * pueda retomar (§103d, §104b). Una sesión retomada se presenta con el snapshot que congeló.
+ *
+ * El bloque de calibración (docs/08 §7) recorre el mismo camino sin sesión: lo que se mide es la
+ * presentación, y por eso no se presenta por otro sitio.
+ */
+@Suppress("TooManyFunctions") // una función por transición del lector; repartirlas separaría un estado que es uno
+@HiltViewModel
+class ReaderViewModel @Inject constructor(
+    private val prepareReading: PrepareReading,
+    private val lifecycle: SessionLifecycle,
+    private val recordBlock: RecordBlock,
+    private val sessions: SessionRepository,
+    private val settings: SettingsRepository,
+    /** Reloj de pared para `startedAt` de cada bloque; la presentación no lo usa (regla 4). */
+    private val clock: Clock,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
+    val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
+
+    private val _events = MutableSharedFlow<ReaderEvent>()
+    val events: SharedFlow<ReaderEvent> = _events.asSharedFlow()
+
+    /** El texto tokenizado con el snapshot vigente; la pantalla lo mide y devuelve [CompiledBlock]. */
+    private val _material = MutableStateFlow<ReadingMaterial?>(null)
+    val material: StateFlow<ReadingMaterial?> = _material.asStateFlow()
+
+    private var textId: String? = null
+    private var session: SessionRecord? = null
+    private var progress: SessionProgress? = null
+    private var resumeSessionId: String? = null
+    private var resumedSession: SessionRecord? = null
+    private var startWord = 0
+    private var startWpm: Int? = null
+    private var warningsShown = false
+    private var startedOnce = false
+    private var pausedByBackground = false
+    private var pendingReading: ReaderUiState.Reading? = null
+    private var calibration = false
+    private var device: DeviceContext? = null
+
+    /** El bloque se está guardando: hasta que termine, ningún intent toca el mismo runner. */
+    private var closing = false
+
+    fun start(
+        textId: String,
+        sessionId: String?,
+    ) {
+        if (startedOnce) return
+        startedOnce = true
+        this.textId = textId
+        this.resumeSessionId = sessionId
+        viewModelScope.launch { load() }
+    }
+
+    /** El bloque de calibración de docs/08 §7: texto fijo a 400 WPM, sin sesión; el informe va a logcat. */
+    fun startCalibration() {
+        if (startedOnce) return
+        startedOnce = true
+        calibration = true
+        viewModelScope.launch { load() }
+    }
+
+    /** Una sesión que se retoma se prepara con el snapshot que congeló, no con los ajustes de ahora. */
+    private suspend fun load() {
+        val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen }
+        resumeSessionId = null
+        resumedSession = resumed
+        val m = if (calibration) {
+            prepareReading.calibration()
+        } else {
+            textId?.let { id -> runCatching { prepareReading(id, frozen = resumed?.config) }.getOrNull() }
+        }
+        when {
+            m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
+            m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
+            else -> _material.value = m
+        }
+    }
+
+    /** La pantalla ya midió el texto con la geometría real; ahora sí hay sesión y bloque. */
+    fun onCompiled(
+        compiled: CompiledBlock,
+        device: DeviceContext,
+        animationsDisabled: Boolean,
+    ) {
+        val m = _material.value ?: return
+        this.device = device
+        viewModelScope.launch {
+            val prefs = m.preferences.coherent()
+            val wpm = if (calibration) {
+                session = null
+                progress = SessionProgress(m.tokens, compiled.items)
+                CalibrationText.WPM.coerceIn(prefs.minWpm, prefs.maxWpm)
+            } else {
+                openSession(m, compiled, device)
+            }
+            closing = false
+            val first = compiled.items.firstItemOfWord(startWord).coerceAtLeast(0)
+            val runner = BlockRunner(compiled, m.tokens, wpm, frameNanosOf(device), first, clock.instant())
+            val reading = ReaderUiState.Reading(
+                compiled = compiled,
+                runner = runner,
+                phase = Phase.COUNTDOWN,
+                wpm = wpm,
+                snapshot = m.snapshot,
+                // tope, paso y vibración vienen congelados en el snapshot (regla 6); el mínimo y las teclas, vivos
+                minWpm = prefs.minWpm.coerceAtMost(m.snapshot.maxWpm - 1),
+                maxWpm = m.snapshot.maxWpm,
+                wpmStep = m.snapshot.wpmStep,
+                resultingWpm = runner.resultingWpm,
+                volumeKeysAdjustWpm = prefs.volumeKeysAdjustWpm,
+                hapticsEnabled = m.snapshot.hapticsEnabled,
+                resumed = startWord > 0,
+                calibration = calibration,
+            )
+            val warn = !warningsShown && (device.powerSaveActive || animationsDisabled)
+            warningsShown = true
+            pendingReading = reading
+            _uiState.value = if (warn) ReaderUiState.Warnings(device.powerSaveActive, animationsDisabled) else reading
+        }
+    }
+
+    /**
+     * Retoma la sesión pedida si sigue abierta y el dispositivo es el mismo (docs/10 §103d), con
+     * la velocidad del último segmento guardado; si no, abre una nueva en la misma palabra y a la
+     * velocidad que se llevaba (tras G12) o a la inicial. Deja [session] y [progress]; devuelve el WPM.
+     */
+    private suspend fun openSession(
+        m: ReadingMaterial,
+        compiled: CompiledBlock,
+        device: DeviceContext,
+    ): Int {
+        val prefs = m.preferences.coherent()
+        val resumed = resumedSession?.takeIf { it.textId == m.text.id }
+        resumedSession = null
+        var p = SessionProgress(m.tokens, compiled.items)
+        if (resumed != null) {
+            val blocks = sessions.blocksOf(resumed.id)
+            startWord = p.restore(resumed, blocks)
+            val lastSegment = blocks.lastOrNull()?.let { sessions.segmentsOf(it.id).lastOrNull() }
+            val wpm = (lastSegment?.nominalWpm ?: resumed.nominalWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
+            val kept = lifecycle.resume(resumed, device)
+            if (kept != null) {
+                session = kept
+                progress = p
+                return wpm
+            }
+            // la tasa de refresco cambió: aquella sesión se cerró; otra empieza aquí, con agregados a cero
+            startWpm = wpm
+            p = SessionProgress(m.tokens, compiled.items)
+        }
+        val wpm = (startWpm ?: prefs.defaultWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
+        startWpm = null
+        session = lifecycle.start(m, modeFor(m.snapshot.orpEnabled), device, wpm)
+        progress = p
+        return wpm
+    }
+
+    fun onIntent(intent: ReaderIntent) {
+        val state = _uiState.value
+        when (intent) {
+            ReaderIntent.DismissWarnings -> pendingReading?.let { _uiState.value = it }
+            ReaderIntent.Leave -> emit(ReaderEvent.EXIT)
+            ReaderIntent.ReadAgain -> readAgain()
+            else -> if (state is ReaderUiState.Reading && !closing) {
+                onPlaybackIntent(state, intent) || onConfigIntent(state, intent)
+            }
+        }
+    }
+
+    /** Lo que mueve la presentación: pausas, velocidad, saltos, panel y segundo plano. */
+    @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
+    private fun onPlaybackIntent(
+        s: ReaderUiState.Reading,
+        intent: ReaderIntent,
+    ): Boolean {
+        val r = s.runner
+        when (intent) {
+            // la única entrada a PRESENTING: el reloj se reanuda aquí, venga de donde venga
+            ReaderIntent.CountdownFinished -> if (s.phase == Phase.COUNTDOWN || s.phase == Phase.FIXATION) {
+                r.clock.resume()
+                setPhase(Phase.PRESENTING)
+            }
+            ReaderIntent.TogglePause -> when (s.phase) {
+                Phase.PRESENTING -> pause(r, byBackground = false)
+                // tras un toque, punto de fijación de 1 s (§38c); el 3·2·1 es para empezar, panel y segundo plano
+                Phase.PAUSED -> resume(r, if (pausedByBackground) Phase.COUNTDOWN else Phase.FIXATION)
+                Phase.COUNTDOWN, Phase.FIXATION, Phase.PANEL -> Unit
+            }
+            ReaderIntent.SpeedUp -> changeSpeed(s, +s.wpmStep, InteractionType.SPEED_UP)
+            ReaderIntent.SpeedDown -> changeSpeed(s, -s.wpmStep, InteractionType.SPEED_DOWN)
+            ReaderIntent.BackSentence -> r.jumpTo(r.sentenceStart(r.currentItem, back = 1), InteractionType.BACK)
+            ReaderIntent.BackParagraph -> r.jumpTo(r.paragraphStart(r.currentItem, back = 1), InteractionType.BACK)
+            ReaderIntent.ForwardSentence -> r.jumpTo(r.nextSentenceStart(r.currentItem), InteractionType.FORWARD)
+            ReaderIntent.RestartBlock -> r.jumpTo(r.firstItem, InteractionType.RESTART)
+            ReaderIntent.OpenPanel -> {
+                if (s.phase == Phase.PRESENTING) r.clock.pause()
+                setPhase(Phase.PANEL)
+            }
+            ReaderIntent.ClosePanel -> setPhase(Phase.COUNTDOWN)
+            ReaderIntent.WentToBackground -> wentToBackground(s)
+            ReaderIntent.CameToForeground -> {
+                if (s.phase == Phase.PAUSED && pausedByBackground) resume(r, Phase.COUNTDOWN)
+                syncSettings()
+            }
+            ReaderIntent.BlockEnded -> {
+                closing = true
+                viewModelScope.launch { finishText(s) }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    /** Lo que cambia la configuración o cierra la lectura. */
+    @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
+    private fun onConfigIntent(
+        s: ReaderUiState.Reading,
+        intent: ReaderIntent,
+    ): Boolean {
+        val r = s.runner
+        when (intent) {
+            // se niega lo que el panel enseña (el snapshot), no lo guardado, que puede haber cambiado en Ajustes
+            ReaderIntent.ToggleOrp -> reconfigure(s) { it.copy(orpEnabled = !s.snapshot.orpEnabled) }
+            ReaderIntent.ToggleCenterGuide -> reconfigure(s) {
+                it.copy(centerGuideVisible = !s.snapshot.centerGuideVisible)
+            }
+            is ReaderIntent.SetTimingMode -> reconfigure(s) { it.copy(timingMode = intent.mode) }
+            // en el límite no cambia nada: reabrir la sesión por eso la cerraría como incompleta sin motivo
+            is ReaderIntent.SetFontSize -> intent.sp.coerceIn(MIN_SP, MAX_SP).let { sp ->
+                if (sp != s.snapshot.fontSizeSp) reconfigure(s) { it.copy(fontSizeSp = sp) }
+            }
+            is ReaderIntent.SetTheme -> reconfigure(s) { it.copy(readerTheme = intent.theme) }
+            // los diálogos paran el bucle (Reading.presenting); al cerrarse, cuenta atrás como tras el panel
+            ReaderIntent.ToggleShortcuts -> {
+                val opening = !s.showShortcuts
+                if (opening && s.phase == Phase.PRESENTING) r.clock.pause()
+                updateReading { it.copy(showShortcuts = opening, phase = afterDialog(s.phase, opening)) }
+            }
+            ReaderIntent.RequestExit -> {
+                if (s.phase == Phase.PRESENTING) r.clock.pause()
+                updateReading { it.copy(confirmExit = true) }
+            }
+            ReaderIntent.CancelExit -> updateReading {
+                it.copy(confirmExit = false, phase = afterDialog(s.phase, opening = false))
+            }
+            ReaderIntent.ConfirmExit -> {
+                closing = true
+                viewModelScope.launch {
+                    closeBlock(s)
+                    session?.let { session = lifecycle.finish(it, completed = false) }
+                    emit(ReaderEvent.EXIT)
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun afterDialog(
+        phase: Phase,
+        opening: Boolean,
+    ): Phase = if (!opening && phase == Phase.PRESENTING) Phase.COUNTDOWN else phase
+
+    /**
+     * Segundo plano (docs/10 §104b): presentando, pausa automática; en la cuenta atrás o la
+     * fijación, también, para que al volver haya 3·2·1 y no arranque de golpe. Y en todo caso un
+     * punto de guardado: el bloque se cierra y otro sigue en el mismo ítem.
+     */
+    private fun wentToBackground(s: ReaderUiState.Reading) {
+        val r = s.runner
+        when (s.phase) {
+            Phase.PRESENTING -> pause(r, byBackground = true)
+            Phase.COUNTDOWN, Phase.FIXATION -> {
+                r.record(InteractionType.PAUSE, null)
+                pausedByBackground = true
+                setPhase(Phase.PAUSED)
+            }
+            Phase.PAUSED, Phase.PANEL -> Unit
+        }
+        checkpoint(s)
+    }
+
+    /** Cierra el bloque en curso con la sesión abierta y sigue con otro en el mismo ítem, si hay algo que guardar. */
+    private fun checkpoint(s: ReaderUiState.Reading) {
+        val r = s.runner
+        if (calibration || session == null || !r.hasUnsavedEvents) return
+        closing = true
+        viewModelScope.launch {
+            closeBlock(s)
+            val m = _material.value
+            val d = device
+            if (m != null && d != null) {
+                val fresh = BlockRunner(s.compiled, m.tokens, s.wpm, frameNanosOf(d), r.currentItem, clock.instant())
+                updateReading { it.copy(runner = fresh, resultingWpm = fresh.resultingWpm) }
+            }
+            closing = false
+        }
+    }
+
+    private fun pause(
+        r: BlockRunner,
+        byBackground: Boolean,
+    ) {
+        r.clock.pause()
+        r.record(InteractionType.PAUSE, null)
+        pausedByBackground = byBackground
+        setPhase(Phase.PAUSED)
+    }
+
+    private fun resume(
+        r: BlockRunner,
+        via: Phase,
+    ) {
+        pausedByBackground = false
+        r.record(InteractionType.RESUME, null)
+        setPhase(via)
+    }
+
+    private fun setPhase(phase: Phase) = updateReading { it.copy(phase = phase) }
+
+    private fun updateReading(transform: (ReaderUiState.Reading) -> ReaderUiState.Reading) {
+        _uiState.update { (it as? ReaderUiState.Reading)?.let(transform) ?: it }
+    }
+
+    /** Cambiar la velocidad abre un segmento en el mismo ítem (G1 revisado); el bloque sigue. */
+    private fun changeSpeed(
+        s: ReaderUiState.Reading,
+        delta: Int,
+        type: InteractionType,
+    ) {
+        val wpm = (s.wpm + delta).coerceIn(s.minWpm, s.maxWpm)
+        if (wpm == s.wpm) return
+        s.runner.changeSpeed(wpm, type)
+        updateReading { it.copy(wpm = wpm, resultingWpm = s.runner.resultingWpm) }
+    }
+
+    /**
+     * Un ajuste que congela el snapshot cambia de sesión (hueco G12): se cierra la actual como
+     * incompleta, se guarda el ajuste y se vuelve a preparar el texto, que la pantalla mide otra
+     * vez. La lectura sigue en la misma palabra y a la misma velocidad. La pantalla pasa a cargar
+     * en el acto, para que nada siga presentando mientras se guarda.
+     */
+    private fun reconfigure(
+        s: ReaderUiState.Reading,
+        change: (UserPreferences) -> UserPreferences,
+    ) {
+        val word = s.runner.currentWord
+        startWpm = s.wpm
+        if (s.phase == Phase.PRESENTING) s.runner.clock.pause()
+        closing = true
+        _material.value = null
+        _uiState.value = ReaderUiState.Loading
+        viewModelScope.launch {
+            closeBlock(s)
+            session?.let { session = lifecycle.finish(it, completed = false) }
+            session = null
+            settings.update(change)
+            startWord = word
+            load()
+        }
+    }
+
+    /**
+     * Al volver de Ajustes, o de segundo plano, los ajustes pueden haber cambiado respecto a los
+     * que se prepararon. Lo que congela el snapshot pasa por G12 (sesión nueva en la misma
+     * palabra), y desde el auditor de datos eso incluye el tope, el paso y la vibración; lo demás
+     * —el mínimo, las teclas de volumen— se aplica sin más, y la velocidad se recorta al rango nuevo.
+     */
+    private fun syncSettings() {
+        if (calibration) return
+        viewModelScope.launch {
+            val prefs = settings.preferences.first().coherent()
+            val s = _uiState.value as? ReaderUiState.Reading ?: return@launch
+            val m = _material.value ?: return@launch
+            val lexicon = s.snapshot.lexiconId
+            val seed = s.snapshot.orpAbSeed
+            val prepared = SessionConfigSnapshot.of(m.preferences, lexicon, seed)
+            if (SessionConfigSnapshot.of(prefs, lexicon, seed) != prepared) {
+                reconfigure(s) { it }
+            } else {
+                // tope, paso y vibración están en el snapshot: si cambiaron, ya se pasó por G12
+                val minWpm = prefs.minWpm.coerceAtMost(s.maxWpm - 1)
+                updateReading { it.copy(minWpm = minWpm, volumeKeysAdjustWpm = prefs.volumeKeysAdjustWpm) }
+                val wpm = s.wpm.coerceIn(minWpm, s.maxWpm)
+                if (wpm != s.wpm) {
+                    val type = if (wpm > s.wpm) InteractionType.SPEED_UP else InteractionType.SPEED_DOWN
+                    s.runner.changeSpeed(wpm, type)
+                    updateReading { it.copy(wpm = wpm, resultingWpm = s.runner.resultingWpm) }
+                }
+            }
+        }
+    }
+
+    private suspend fun finishText(s: ReaderUiState.Reading) {
+        if (calibration) finishCalibration(s) else finishSession(s)
+    }
+
+    /** Completa solo si se vio todo: un salto hacia delante deja palabras sin ver y la sesión fuera del análisis. */
+    private suspend fun finishSession(s: ReaderUiState.Reading) {
+        closeBlock(s)
+        val p = progress
+        val allSeen = p != null && p.firstUnseenWord < 0
+        val closed = session?.let { lifecycle.finish(it, completed = allSeen) } ?: return
+        session = closed
+        _uiState.value = ReaderUiState.Finished(
+            BlockSummary(
+                wordsPresented = closed.wordsPresented,
+                activeMillis = closed.activeMillis,
+                nominalWpm = closed.nominalWpm,
+                achievedWpm = closed.achievedWpm,
+                backtrackCount = closed.backtrackCount,
+                timingValid = closed.timingValid,
+                timingJitterFrames = closed.timingJitterP95Nanos.toDouble() / s.runner.frameNanos,
+                completed = allSeen,
+            ),
+        )
+    }
+
+    /** Sin sesión que guardar: el informe entero va a logcat y el resumen enseña los dos números del criterio. */
+    private fun finishCalibration(s: ReaderUiState.Reading) {
+        val r = s.runner
+        val items = s.compiled.items
+        val report = r.recorder.report()
+        val words = (0 until items.size).count { r.recorder.wasShown(it) && items.startsWord(it) }
+        CalibrationReport.log(device, r)
+        _uiState.value = ReaderUiState.Finished(
+            BlockSummary(
+                wordsPresented = words,
+                activeMillis = r.clock.elapsedNanos / RecordBlock.NANOS_PER_MILLI,
+                nominalWpm = r.wpm,
+                achievedWpm = RecordBlock.wpm(words, r.clock.elapsedNanos),
+                backtrackCount = r.interactions.count { it.type == InteractionType.BACK },
+                timingValid = report.timingValid,
+                timingJitterFrames = report.p95Frames,
+                completed = true,
+                timingErrorMeanFrames = report.meanAbsFrames,
+                calibration = true,
+            ),
+        )
+    }
+
+    private fun readAgain() {
+        startWord = 0
+        startWpm = null
+        session = null
+        closing = false
+        _uiState.value = ReaderUiState.Loading
+        _material.value = null
+        viewModelScope.launch { load() }
+    }
+
+    /** Guarda el bloque en curso una sola vez, si llegó a mostrar algo. */
+    private suspend fun closeBlock(s: ReaderUiState.Reading) {
+        val current = session
+        val p = progress
+        val r = s.runner
+        if (current == null || p == null || !r.hasUnsavedEvents) return
+        r.closed = true
+        val outcome = BlockOutcome(
+            spec = BlockSpec(modeFor(s.snapshot.orpEnabled), kindFor(s.snapshot.orpEnabled)),
+            items = s.compiled.items,
+            recorder = r.recorder,
+            startedAt = r.startedAt,
+            activeNanos = r.clock.elapsedNanos,
+            segments = r.segments.toList(),
+            interactions = r.interactions.toList(),
+            anchors = AnchorTrace(s.compiled.anchorCoreIndex, s.compiled.anchorStrategyId, s.compiled.anchorRelaxed),
+        )
+        session = recordBlock(current, p, outcome)
+    }
+
+    private fun emit(event: ReaderEvent) {
+        viewModelScope.launch { _events.emit(event) }
+    }
+
+    private companion object {
+        const val MIN_SP = 18f
+        const val MAX_SP = 64f
+        const val NANOS_PER_SECOND = 1_000_000_000.0
+
+        fun modeFor(orp: Boolean): ReadingMode = if (orp) ReadingMode.RSVP_ORP else ReadingMode.RSVP
+
+        fun kindFor(orp: Boolean): BlockKind = if (orp) BlockKind.RSVP_ORP else BlockKind.RSVP
+
+        fun frameNanosOf(device: DeviceContext): Long = (NANOS_PER_SECOND / device.displayRefreshHz).toLong()
+    }
+}

@@ -3,26 +3,47 @@ package app.lectio.core.designsystem.theme
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import app.lectio.core.designsystem.R
 
 // Tipografía de docs/07 §1.2.
 
-/**
- * Familia por defecto de toda la app.
- *
- * La decidida es Atkinson Hyperlegible (docs/10 §109a), diseñada para legibilidad y con buen
- * soporte de diacríticos españoles. Mientras su fichero no esté en `res/font`, aquí va la
- * del sistema: se cambia en esta línea y en ningún sitio más.
- */
-val LectioFontFamily: FontFamily = FontFamily.Default
+/** Una fuente variable en los pesos que usa la app: el mismo fichero con otro valor del eje `wght`. */
+private fun variableFamily(
+    resId: Int,
+    vararg weights: FontWeight,
+): FontFamily = FontFamily(
+    weights.map { w ->
+        Font(resId, weight = w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
+    },
+)
 
 /**
- * Monoespaciada, prevista como condición experimental (docs/10 §110b): hace trivial el
- * anclaje del ORP a costa de legibilidad, y permite preguntar si el anclaje mejora cuando la
- * métrica del texto es exacta. Igual que la anterior, hoy es la del sistema.
+ * Familia por defecto de toda la app: Atkinson Hyperlegible Next (docs/10 §109a), diseñada para
+ * legibilidad y con buen soporte de diacríticos españoles. Fuente variable (OFL 1.1, ver
+ * `THIRD_PARTY.md`), en los pesos que usan la palabra del lector y Material 3.
  */
-val LectioMonospaceFamily: FontFamily = FontFamily.Monospace
+val LectioFontFamily: FontFamily = variableFamily(
+    R.font.atkinson_hyperlegible_next,
+    FontWeight.Normal,
+    FontWeight.Medium,
+    FontWeight.SemiBold,
+    FontWeight.Bold,
+)
+
+/**
+ * Atkinson Hyperlegible Mono, la condición experimental de docs/10 §110b: con métrica exacta, el
+ * anclaje del ORP es trivial, y permite preguntar si el anclaje mejora cuando lo es.
+ */
+val LectioMonospaceFamily: FontFamily = variableFamily(
+    R.font.atkinson_hyperlegible_mono,
+    FontWeight.Normal,
+    FontWeight.Medium,
+)
 
 // Sin relleno de fuente: con él, la línea base salta entre «casa» y «ñandú» según los
 // ascendentes de cada palabra, y el ancla del ORP se movería con ella (docs/04 §3.2).

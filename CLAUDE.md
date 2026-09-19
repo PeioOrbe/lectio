@@ -62,11 +62,21 @@ pero un `JAVA_HOME` que apunte a una ruta rota lo impide. El SDK lo localiza `lo
 ./gradlew koverVerify                    # 85 % de líneas en cada :engine:* (docs/10 §154b)
 ./gradlew :app:assembleDebug             # APK
 ./gradlew :core:database:testDebugUnitTest --tests '*Migration*'   # desde la primera entidad
-./gradlew verifyRoborazziDebug           # desde el primer :feature:* (fase 1)
+./gradlew verifyRoborazziDebug           # capturas de cada :feature:* contra su src/test/screenshots
+./gradlew recordRoborazziDebug           # regrabarlas tras un cambio visual deliberado; el PNG va al commit
+scripts/timing/.venv/Scripts/python scripts/timing/timing_check.py selftest   # análisis de timing (docs/timing-verification.md)
 ```
 
+Las capturas se graban en Windows y el CI las compara en Linux: todas usan `LectioScreenshots.options`
+(`:core:testing`), con una tolerancia por píxel de 0,15 que ignora el suavizado distinto de cada sistema
+(medido: 0,027 como mucho) y detecta una línea de texto movida 1 px. No se sube: un cambio real la supera.
+
+El entorno de Python con OpenCV y NumPy para `timing_check.py` está en `scripts/timing/.venv`
+(ignorado por git). Si falta: `py -3.13 -m venv scripts/timing/.venv` y
+`scripts/timing/.venv/Scripts/python -m pip install opencv-python numpy`.
+
 El CI (`.github/workflows/ci.yml`) ejecuta `assembleDebug testDebugUnitTest koverVerify
-checkPresentationTiming detekt ktlintCheck`. `checkPresentationTiming` es la guarda de la regla 4
+checkPresentationTiming detekt ktlintCheck verifyRoborazziDebug`. `checkPresentationTiming` es la guarda de la regla 4
 en cada `:engine:*`; va explícita porque el CI no ejecuta `check`.
 
 ## Convenciones
@@ -98,12 +108,53 @@ en cada `:engine:*`; va explícita porque el CI no ejecuta `check`.
 - **Datos:** Auto Backup más exportación diaria · muestras de timing podadas a los 6 meses · sin
   telemetría, los fallos a un fichero local.
 
-Sin decidir: el hueco **H6** (`SpanishSyllables.isPlausible`, fase 2) y `docs/10` §169–170, que son
-personales. Los documentos asumen "medición rigurosa" y "un resultado negativo es válido".
+Sin decidir: el hueco **H6** (`SpanishSyllables.isPlausible`, fase 2) y `docs/10` §168–170; §169 y §170
+son personales. Los documentos asumen "medición rigurosa" y "un resultado negativo es válido".
 
 ## Estado
 
-Fase actual: **1 — lector, sin empezar.** Arranca con `/fase 1` en una sesión nueva (`docs/11` §10).
+Fase actual: **1 — lector, cerrada el 19-09-2026.** La rama `fase-1-lector` se fusiona en `main` con
+un pull request, como la fase 0, y se conserva. Siguiente: **fase 2 — ingesta** (`docs/08` §8), que
+arranca con `/fase 2`.
+
+Qué dejó la fase 1: los cinco motores (`tokenizer`, `rsvp`, `orp`, `scheduling`, `difficulty`, con
+Kover ≥ 98 %), `:core:model`, `:core:datastore`, `:core:database` (v1 sin publicar: `lectio.db` y
+`timing.db`), `:domain`, `:data:library`, `:data:sessions`, `:tracking:api` y las pantallas `home`,
+`import` (pegar texto), `reader` (RSVP con ORP, panel, resumen, retomar, bloque de calibración) y
+`settings`. Atkinson Hyperlegible Next y Mono empaquetadas y la lista de frecuencias de P7, con sus
+licencias en `THIRD_PARTY.md`. `scripts/timing/timing_check.py` para analizar el registro y una
+grabación. El CI pasa entero con `verifyRoborazziDebug`: 33 suites y 192 tests.
+
+Todas las decisiones de la fase están en `docs/`. El índice de los huecos G1–G25, con dónde quedó
+escrito cada uno, está en `docs/09` §8. Además:
+- **P7**: FrequencyWords 2018, 5.000 formas (`docs/04` §5.2).
+- **Muestras de timing** en `timing.db`, fuera del respaldo en la nube (`docs/03` §2.10 y §5.1).
+- **Fuente**: Atkinson Hyperlegible Next en toda la app (`docs/07` §1.2).
+- **Verificación de timing**: la interna, en el móvil del usuario, sin cámara lenta por decisión suya
+  del 19-09-2026 (`docs/08` §7, `docs/timing-verification.md`). Sin cámara no se mide la latencia
+  variable entre el reloj de fotogramas y la pantalla, y los valores de ese día no se registraron.
+
+Abierto al cerrar, por orden de urgencia:
+- `session.charsPresented` suma la longitud del núcleo de cada palabra (guiones y signos internos
+  incluidos) y `TextMetrics.charCount` solo letras y cifras: mismas palabras, otra unidad. Igualarlas
+  antes de la fase 3, cuando las sesiones cuentan.
+- La poda de muestras a los 6 meses (`docs/10` §29b) no tiene tarea programada que llame a
+  `TimingDao.pruneRecordedBefore`.
+- La ventana de 30 minutos para retomar (§103d) cuenta desde `startedAt`, no desde la última
+  lectura: una sesión leída 25 minutos solo se puede retomar 5. Revisar la decisión.
+- De `docs/07`, sin implementar: §39d (pulsación larga de ← para retroceder un párrafo), §107d (abrir
+  el panel también al pausar) y el aviso de TalkBack de §10.
+- `displayRefreshHz` se lee después de pedir el modo de más refresco; si el cambio de modo llega
+  tarde, el periodo de fotograma guardado sería el anterior.
+- Fase 2: 5.000 formas pueden quedarse cortas para reunir palabras cortadas a final de línea
+  (`docs/05` §3.4); `MIN_STEM = 3` deja fuera «acción» y «nación» de los sufijos de abstracción.
+- Fase 5: bloques con distinta configuración o texto dentro de una sesión (`docs/07` §7.1), que se
+  rellenan copiando los de la sesión mientras valga G12; la consulta de la curva de §6 filtra por
+  `timingValid` y no por `excludedFromAnalysis`.
+- Fase 8: el esbozo de `ExperimentRunner` en `docs/08` §3.1 usa `SplitMix64Random`, que vive en
+  `:engine:orp`; es una propuesta, no una decisión.
+- Sin decidir: H6, y `docs/10` §168–170.
+
 La fase 0 se cerró el 18-09-2026 y está fusionada en `main` con un commit de merge; la rama
 `fase-0-esqueleto` se conserva. Plan en `docs/08` §8.
 
@@ -125,10 +176,10 @@ Decidido el 18-09-2026, tras el cierre: **un ancla ORP por tema**, ajustada a su
 `anchorColorArgb` y `guideColorArgb` (`docs/07` §1.1, `docs/03` §2.3). `ReaderColorsTest` vigila
 los contrastes. La fase 1 crea el snapshot con esos dos campos desde la primera versión.
 
-Pendiente de decidir, antes o durante la fase 1:
-- **Fuente**: Atkinson Hyperlegible (§109a). Hoy va la del sistema; se cambia en `Type.kt`.
-- **`targetSdk` 36 o 37** (`compileSdk` ya es 37). Con 36, Android 16 ignora la orientación fija en
-  pantallas de 600 dp o más: afecta a §9a en tablets y plegables.
+Sobre `targetSdk`: desde la 36, Android ignora la orientación fija en pantallas de 600 dp o más
+(§9a en tablets y plegables). Con 36 aún se puede excluir la app con
+`android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`; con 37 esa exclusión desaparece
+(comprobado en developer.android.com el 18-09-2026). Por eso se queda en 36.
 
 Entorno: AGP 9.4.0, que trae Kotlin incorporado —no se aplica `org.jetbrains.kotlin.android`—,
 Kotlin 2.4.20, KSP 2.3.12. Android Studio Quail 4 (2026.1.4) o posterior; Panda 3 solo admite AGP

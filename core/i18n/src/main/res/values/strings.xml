@@ -2,6 +2,8 @@
 <!--
   Cadenas en español: es el idioma por defecto del proyecto. Cada clave lleva prefijo de
   módulo (docs/07 §10) y existe también en values-en; hay un test que lo comprueba.
+
+  Ninguna cadena hace las afirmaciones de docs/00 §4: ForbiddenClaimsTest lo vigila.
 -->
 <resources>
     <string name="app_name">Lectio</string>
@@ -17,4 +19,186 @@
     <string name="nav_settings">Ajustes</string>
 
     <string name="common_screen_pending">Esta pantalla llega en una fase posterior.</string>
+    <string name="common_back">Atrás</string>
+    <plurals name="common_words">
+        <item quantity="one">%d palabra</item>
+        <item quantity="other">%d palabras</item>
+    </plurals>
+
+    <!-- géneros (docs/03 §2.2) -->
+    <string name="genre_narrativa_sencilla">Narrativa sencilla</string>
+    <string name="genre_divulgacion">Divulgación</string>
+    <string name="genre_ensayo">Ensayo</string>
+    <string name="genre_academico">Académico</string>
+    <string name="genre_tecnico">Técnico</string>
+    <string name="genre_juridico">Jurídico</string>
+    <string name="genre_filosofia">Filosofía</string>
+    <string name="genre_literatura">Literatura</string>
+    <string name="genre_noticias">Noticias</string>
+    <string name="genre_cientifico">Científico</string>
+
+    <!-- dificultad compuesta (docs/04 §5.3): escala ordinal sin calibrar -->
+    <string name="difficulty_easy">Fácil</string>
+    <string name="difficulty_medium">Media</string>
+    <string name="difficulty_hard">Difícil</string>
+
+    <!-- inicio -->
+    <string name="home_paste_text">Pegar un texto</string>
+    <string name="home_empty">Todavía no hay textos. Pega uno para empezar a leer.</string>
+    <string name="home_resume_title">Sesión sin terminar</string>
+    <string name="home_resume_body">«%1$s», %2$d palabras leídas. Se puede retomar durante 30 minutos.</string>
+    <string name="home_resume_action">Retomar</string>
+    <string name="home_untitled">Sin título</string>
+
+    <!-- pegar texto -->
+    <string name="paste_title">Pegar texto</string>
+    <string name="paste_field_title">Título</string>
+    <string name="paste_field_genre">Género</string>
+    <string name="paste_field_text">Texto</string>
+    <string name="paste_error_empty">El texto está vacío.</string>
+    <string name="paste_error_failed">No se pudo guardar el texto.</string>
+    <string name="paste_saving">Guardando…</string>
+    <string name="paste_save_and_read">Guardar y leer</string>
+    <string name="paste_hint">Se guarda el texto limpio y sus medidas (palabras, sílabas, frases, legibilidad). El género lo eliges tú porque separa las estadísticas: leer divulgación no dice nada sobre leer texto jurídico.</string>
+
+    <!-- lector (docs/07 §2) -->
+    <string name="common_close">Cerrar</string>
+    <string name="reader_wpm">%d WPM</string>
+    <string name="reader_wpm_resulting">%1$d WPM, real %2$d</string>
+    <string name="reader_font_size_sp">%d sp</string>
+    <string name="reader_paused">En pausa · toca para seguir</string>
+    <string name="reader_panel_speed">Velocidad</string>
+    <string name="reader_panel_slower">−%d</string>
+    <string name="reader_panel_faster">+%d</string>
+    <string name="reader_panel_orp">Modo ORP</string>
+    <string name="reader_panel_center_guide">Guía central</string>
+    <string name="reader_panel_timing">Temporización</string>
+    <string name="reader_timing_constant">Constante</string>
+    <string name="reader_timing_natural">Natural</string>
+    <string name="reader_panel_font_size">Tamaño</string>
+    <string name="reader_panel_font_smaller">A−</string>
+    <string name="reader_panel_font_larger">A+</string>
+    <string name="reader_theme_dark">Oscuro</string>
+    <string name="reader_theme_light">Claro</string>
+    <string name="reader_theme_sepia">Sepia</string>
+    <string name="reader_theme_high_contrast">Alto contraste</string>
+    <string name="reader_panel_snapshot_note">ORP, guía, temporización, tamaño y tema se guardan con cada sesión: cambiarlos aquí cierra la sesión y abre otra en el mismo punto.</string>
+    <string name="reader_panel_full_settings">Ajustes completos</string>
+    <string name="reader_panel_finish">Terminar</string>
+    <string name="reader_exit_title">¿Salir de la lectura?</string>
+    <string name="reader_exit_body">La sesión se guarda hasta donde llegó y se cierra como incompleta: queda fuera de las estadísticas. Para seguir más tarde sin cerrarla, sal de la app sin confirmar.</string>
+    <string name="reader_exit_confirm">Salir</string>
+    <string name="reader_exit_cancel">Seguir leyendo</string>
+    <string name="reader_shortcuts_title">Atajos de teclado</string>
+    <string name="reader_shortcuts_body">Espacio: pausa y reanudar\n← →: frase anterior y siguiente\n↑ ↓: velocidad\nR: reiniciar el bloque\nO: alternar ORP\n+ −: tamaño de letra\nEsc: salir\n?: esta lista</string>
+    <string name="reader_warning_title">Antes de empezar</string>
+    <string name="reader_warning_power_save">El ahorro de batería está activo. Limita la tasa de refresco de la pantalla, así que esta sesión cuenta como entrenamiento pero no vale para análisis.</string>
+    <string name="reader_warning_animations">Las animaciones están desactivadas en Opciones de desarrollador. Puede afectar a la medición del tiempo de cada palabra.</string>
+    <string name="reader_warning_ok">Entendido</string>
+    <string name="reader_summary_title">Texto terminado</string>
+    <string name="reader_summary_title_partial">Lectura interrumpida</string>
+    <string name="reader_summary_wpm_real">WPM real</string>
+    <string name="reader_summary_wpm_nominal">WPM pedido</string>
+    <string name="reader_summary_comprehension">Comprensión</string>
+    <string name="reader_summary_comprehension_unmeasured">sin medir</string>
+    <string name="reader_summary_words">Palabras</string>
+    <string name="reader_summary_time">Tiempo activo</string>
+    <string name="reader_summary_backtracks">Retrocesos</string>
+    <string name="reader_summary_timing_valid">Timing válido: jitter p95 de %.2f fotogramas.</string>
+    <string name="reader_summary_timing_invalid">Timing no válido: jitter p95 de %.2f fotogramas, por encima de 1,5. La sesión cuenta como entrenamiento, pero no para análisis.</string>
+    <string name="reader_summary_read_again">Leer otra vez</string>
+    <string name="reader_summary_finish">Terminar</string>
+    <string name="reader_calibration_title">Bloque de calibración terminado</string>
+    <string name="reader_calibration_mean_error">Error medio de aparición: %.2f fotogramas (el criterio pide menos de 1).</string>
+    <string name="reader_calibration_logcat">El informe completo, ítem a ítem, está en logcat con la etiqueta LectioTiming. Cómo compararlo con la grabación a 240 fps: docs/timing-verification.md.</string>
+    <string name="reader_error_not_found">Ese texto ya no existe.</string>
+    <string name="reader_error_empty">El texto no tiene palabras.</string>
+    <!-- ajustes (docs/07 §9): secciones 1, 2, 3 y 5 -->
+    <string name="settings_comparability_note">Los ajustes que llevan el aviso se guardan con cada sesión. Cambiarlos hace que tus sesiones anteriores no sean directamente comparables con las nuevas.</string>
+    <string name="settings_reset_section">Restaurar</string>
+    <string name="settings_minus">−</string>
+    <string name="settings_plus">+</string>
+    <string name="settings_section_speed">Velocidad y controles</string>
+    <string name="settings_min_wpm">WPM mínimo</string>
+    <string name="settings_max_wpm">WPM máximo</string>
+    <string name="settings_wpm_step">Paso al cambiar la velocidad</string>
+    <string name="settings_default_wpm">WPM inicial</string>
+    <string name="settings_volume_keys">Botones de volumen cambian la velocidad</string>
+    <string name="settings_haptics">Vibración al confirmar un gesto</string>
+    <string name="settings_section_timing">Temporización</string>
+    <string name="settings_timing_mode">Modo</string>
+    <string name="settings_min_word_millis">Duración mínima de palabra (ms)</string>
+    <string name="settings_max_word_factor">Tope: veces la duración base</string>
+    <string name="settings_length_weight">Peso de la longitud</string>
+    <string name="settings_syllable_weight">Peso de las sílabas</string>
+    <string name="settings_comma_extra">Pausa por coma (ms)</string>
+    <string name="settings_semicolon_extra">Pausa por punto y coma (ms)</string>
+    <string name="settings_period_extra">Pausa por punto (ms)</string>
+    <string name="settings_paragraph_extra">Pausa por párrafo (ms)</string>
+    <string name="settings_rare_extra">Extra por palabra rara (ms)</string>
+    <string name="settings_number_extra">Extra por cifra (ms)</string>
+    <string name="settings_section_orp">ORP</string>
+    <string name="settings_orp_enabled">Activar el ORP</string>
+    <string name="settings_orp_strategy">Estrategia</string>
+    <string name="orp_strategy_geometric">Centro geométrico</string>
+    <string name="orp_strategy_left_of_center">Izquierda del centro</string>
+    <string name="orp_strategy_proportional">Proporcional</string>
+    <string name="orp_strategy_custom">Configurable</string>
+    <string name="orp_strategy_ab">A/B por frases</string>
+    <string name="settings_orp_proportion">Proporción</string>
+    <string name="settings_orp_offset">Desplazamiento (configurable)</string>
+    <string name="settings_orp_max_index">Índice máximo (configurable)</string>
+    <string name="settings_orp_ab_a">A/B: estrategia A</string>
+    <string name="settings_orp_ab_b">A/B: estrategia B</string>
+    <string name="settings_center_guide">Guías verticales en el ancla</string>
+    <string name="settings_section_appearance">Apariencia</string>
+    <string name="settings_reader_theme">Tema del lector</string>
+    <string name="settings_font_family">Fuente</string>
+    <string name="font_system">La del sistema</string>
+    <string name="font_atkinson_next">Atkinson Hyperlegible Next</string>
+    <string name="font_mono">Atkinson Hyperlegible Mono (monoespaciada)</string>
+    <string name="settings_font_size">Tamaño (sp)</string>
+    <string name="settings_letter_spacing">Espaciado entre letras (em)</string>
+    <string name="settings_margin">Margen lateral (dp)</string>
+    <string name="settings_app_theme">Tema fuera del lector</string>
+    <string name="settings_section_diagnostics">Diagnóstico</string>
+    <string name="settings_timing_check">Verificación de timing</string>
+    <string name="settings_timing_check_hint">Bloque de calibración: 200 palabras a 400 WPM con una marca que alterna en cada palabra, y un resumen con el error medio y el jitter del registro interno; la marca permite, además, grabar la pantalla a 240 fps y compararla. No cuenta como sesión.</string>
+    <string name="settings_chevron_open">▾</string>
+    <string name="settings_chevron_closed">▸</string>
+    <string name="settings_expand">Desplegar</string>
+    <string name="settings_collapse">Plegar</string>
+    <string name="settings_frozen_warning">Cambiar esto hace que tus sesiones anteriores no sean directamente comparables con las nuevas.</string>
+    <string name="settings_min_wpm_desc">Por debajo no baja la velocidad: el límite inferior de gestos y panel.</string>
+    <string name="settings_max_wpm_desc">Tope de velocidad. Nunca por encima de lo que deja la duración mínima de palabra.</string>
+    <string name="settings_wpm_step_desc">Cuánto cambia la velocidad con cada gesto, tecla o botón.</string>
+    <string name="settings_default_wpm_desc">Velocidad con la que empieza cada texto nuevo.</string>
+    <string name="settings_volume_keys_desc">Subir y bajar el volumen sube y baja la velocidad durante el bloque.</string>
+    <string name="settings_haptics_desc">Una vibración breve confirma cada gesto en el lector.</string>
+    <string name="settings_timing_mode_desc">Natural: cada palabra dura según su longitud, sílabas y signos. Constante: todas igual, como condición de control.</string>
+    <string name="settings_min_word_millis_desc">Ninguna palabra se muestra menos tiempo que esto, a cualquier velocidad.</string>
+    <string name="settings_max_word_factor_desc">Ninguna palabra dura más de tantas veces la duración base de la velocidad pedida.</string>
+    <string name="settings_length_weight_desc">Cuánto alarga a una palabra cada letra por encima de la media.</string>
+    <string name="settings_syllable_weight_desc">Cuánto alarga a una palabra cada sílaba de más.</string>
+    <string name="settings_comma_extra_desc">Tiempo extra tras una coma, sumado a la palabra.</string>
+    <string name="settings_semicolon_extra_desc">Tiempo extra tras un punto y coma o dos puntos.</string>
+    <string name="settings_period_extra_desc">La pausa de fin de frase, como ítem propio con punto de fijación.</string>
+    <string name="settings_paragraph_extra_desc">La pausa de fin de párrafo, con su raya.</string>
+    <string name="settings_rare_extra_desc">Tiempo extra para las palabras que quedan fuera de las 5.000 más frecuentes de una lista sacada de subtítulos.</string>
+    <string name="settings_number_extra_desc">Tiempo extra para cifras, que se muestran centradas.</string>
+    <string name="settings_orp_enabled_desc">Cada palabra se coloca para que su letra ancla caiga en el mismo píxel, en color y con guías. Si una palabra no cabe ni partida, el ancla se desplaza y queda registrado.</string>
+    <string name="settings_orp_strategy_desc">Qué letra es el ancla: geométrica, a la izquierda del centro, proporcional, personalizada o A/B por frases.</string>
+    <string name="settings_orp_proportion_desc">Con la estrategia proporcional, en qué fracción de la palabra cae el ancla.</string>
+    <string name="settings_orp_offset_desc">Estrategia personalizada: desplazamiento del ancla respecto a la proporcional.</string>
+    <string name="settings_orp_max_index_desc">Estrategia personalizada: el ancla nunca pasa de esta letra.</string>
+    <string name="settings_orp_ab_a_desc">En A/B, la estrategia de las frases del grupo A.</string>
+    <string name="settings_orp_ab_b_desc">En A/B, la del grupo B; qué frase va a cada grupo lo decide una semilla guardada con la sesión.</string>
+    <string name="settings_center_guide_desc">Dos marcas verticales sobre y bajo el ancla.</string>
+    <string name="settings_reader_theme_desc">Colores dentro del lector; el ancla tiene su color en cada tema.</string>
+    <string name="settings_font_family_desc">Atkinson Hyperlegible Next, diseñada para distinguir bien las letras; la Mono, monoespaciada, como condición experimental; o la del sistema.</string>
+    <string name="settings_font_size_desc">Tamaño de la palabra; no se reduce solo: lo que no cabe se parte por sílaba.</string>
+    <string name="settings_letter_spacing_desc">Espacio extra entre letras, en fracción del tamaño.</string>
+    <string name="settings_margin_desc">Margen a cada lado del área de texto.</string>
+    <string name="settings_app_theme_desc">Claro, oscuro o el del sistema en el resto de la app; alto contraste usa el oscuro sin colores dinámicos.</string>
+    <string name="app_theme_system">El del sistema</string>
 </resources>

@@ -27,6 +27,11 @@ dependencies {
     implementation(lib("hilt-android"))
     ksp(lib("hilt-compiler"))
 
+    // La actividad vacía que createComposeRule lanza bajo Robolectric; solo en debug, que es donde
+    // corren los tests.
+    debugImplementation(lib("androidx-compose-ui-test-manifest"))
+
+    testImplementation(project(":core:testing"))
     testImplementation(lib("robolectric"))
     testImplementation(lib("roborazzi"))
     testImplementation(lib("roborazzi-compose"))

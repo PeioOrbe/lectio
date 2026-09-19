@@ -1,0 +1,129 @@
+package app.lectio.domain
+
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionRecord
+import java.time.Clock
+import java.time.Duration
+
+/**
+ * Abrir, cerrar y retomar sesiones (docs/03 §2.3, docs/10 §103): una sesión interrumpida se
+ * puede retomar durante [RESUME_WINDOW]; pasado ese tiempo se cierra como incompleta y no cuenta
+ * para las estadísticas. Una sesión abandonada a propósito se cierra en el momento.
+ */
+class SessionLifecycle(
+    private val sessions: SessionRepository,
+    private val clock: Clock,
+    private val ids: IdSource,
+) {
+    /** Crea una sesión libre de RSVP sobre [material] y la guarda abierta, con los agregados a cero. */
+    suspend fun start(
+        material: ReadingMaterial,
+        mode: ReadingMode,
+        device: DeviceContext,
+        initialWpm: Int,
+    ): SessionRecord {
+        val session = SessionRecord(
+            id = ids.newId(),
+            profileId = LOCAL_PROFILE,
+            startedAt = clock.instant(),
+            endedAt = null,
+            mode = mode,
+            textId = material.text.id,
+            segmentId = null,
+            levelId = null,
+            plannedBy = SessionOrigin.FREE,
+            experimentRunId = null,
+            experimentArm = null,
+            // el texto puede cambiar de género o de dificultad después: la sesión recuerda los de ahora
+            textGenre = material.text.genre,
+            textDifficultyScore = material.text.difficultyScore,
+            wordsPresented = 0,
+            charsPresented = 0,
+            syllablesPresented = 0,
+            activeMillis = 0L,
+            nominalWpm = initialWpm,
+            nominalMillis = 0L,
+            achievedWpm = 0.0,
+            comprehension = null,
+            comprehensionCorrected = null,
+            effectiveWpm = null,
+            scoreFormulaId = NO_SCORE,
+            retentionImmediate = null,
+            backtrackCount = 0,
+            pauseCount = 0,
+            speedAdjustCount = 0,
+            completed = false,
+            timingValid = true,
+            extractionQualityLow = material.text.extractionQuality < LOW_EXTRACTION_QUALITY,
+            powerSaveActive = device.powerSaveActive,
+            excludedFromAnalysis = true, // hasta que se cierre completa y válida
+            timingJitterP95Nanos = 0L,
+            displayRefreshHz = device.displayRefreshHz,
+            deviceModel = device.deviceModel,
+            appVersionCode = device.appVersionCode,
+            config = material.snapshot,
+        )
+        sessions.create(session)
+        return session
+    }
+
+    /** Cierra la sesión. [completed] es que el texto se leyó entero; si no, es abandono o interrupción. */
+    suspend fun finish(
+        session: SessionRecord,
+        completed: Boolean,
+    ): SessionRecord {
+        val closed = session.copy(
+            endedAt = clock.instant(),
+            completed = completed,
+            excludedFromAnalysis = !completed ||
+                !session.timingValid ||
+                session.extractionQualityLow ||
+                session.powerSaveActive,
+        )
+        sessions.update(closed)
+        return closed
+    }
+
+    /**
+     * Retoma una sesión abierta con el dispositivo de ahora (docs/10 §103d). Si la tasa de refresco
+     * cambió, la fila de docs/03 §2.3 ya no la describe: se cierra como incompleta y devuelve null
+     * para que el lector abra otra en la misma palabra, como con G12. Si no, el ahorro de batería
+     * activo ahora la marca igual que la habría marcado al empezar.
+     */
+    suspend fun resume(
+        session: SessionRecord,
+        device: DeviceContext,
+    ): SessionRecord? {
+        if (device.displayRefreshHz != session.displayRefreshHz) {
+            finish(session, completed = false)
+            return null
+        }
+        val updated = session.copy(powerSaveActive = session.powerSaveActive || device.powerSaveActive)
+        if (updated != session) sessions.update(updated)
+        return updated
+    }
+
+    /**
+     * La sesión que se ofrece retomar, si la hay: abierta y empezada hace menos de
+     * [RESUME_WINDOW]. Las más antiguas se cierran aquí como incompletas (§103b+d).
+     */
+    suspend fun resumable(): SessionRecord? {
+        val limit = clock.instant().minus(RESUME_WINDOW)
+        sessions.openBefore(limit).forEach { finish(it, completed = false) }
+        return sessions.latestOpenSince(limit)
+    }
+
+    companion object {
+        /** Hasta la fase 5 no hay perfil de usuario (hueco G7). */
+        const val LOCAL_PROFILE = "local"
+
+        /** Sin comprensión medida no hay fórmula de puntuación (CLAUDE.md, regla 2). */
+        const val NO_SCORE = "NONE"
+
+        val RESUME_WINDOW: Duration = Duration.ofMinutes(30)
+
+        /** docs/05 §7: por debajo, el texto importado es de calidad dudosa. Un texto pegado vale 1. */
+        const val LOW_EXTRACTION_QUALITY = 0.8
+    }
+}
