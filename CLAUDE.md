@@ -67,6 +67,10 @@ pero un `JAVA_HOME` que apunte a una ruta rota lo impide. El SDK lo localiza `lo
 scripts/timing/.venv/Scripts/python scripts/timing/timing_check.py selftest   # análisis de timing (docs/timing-verification.md)
 ```
 
+Las capturas se graban en Windows y el CI las compara en Linux: todas usan `LectioScreenshots.options`
+(`:core:testing`), con una tolerancia por píxel de 0,15 que ignora el suavizado distinto de cada sistema
+(medido: 0,027 como mucho) y detecta una línea de texto movida 1 px. No se sube: un cambio real la supera.
+
 El entorno de Python con OpenCV y NumPy para `timing_check.py` está en `scripts/timing/.venv`
 (ignorado por git). Si falta: `py -3.13 -m venv scripts/timing/.venv` y
 `scripts/timing/.venv/Scripts/python -m pip install opencv-python numpy`.

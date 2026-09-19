@@ -31,6 +31,7 @@ dependencies {
     // corren los tests.
     debugImplementation(lib("androidx-compose-ui-test-manifest"))
 
+    testImplementation(project(":core:testing"))
     testImplementation(lib("robolectric"))
     testImplementation(lib("roborazzi"))
     testImplementation(lib("roborazzi-compose"))

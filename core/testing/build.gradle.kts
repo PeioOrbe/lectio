@@ -11,4 +11,6 @@ android {
 dependencies {
     implementation(project(":core:model"))
     implementation(libs.kotlinx.coroutines.test)
+    // las opciones de comparación de las capturas, comunes a todos los :feature:*
+    api(libs.roborazzi)
 }

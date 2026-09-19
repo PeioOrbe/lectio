@@ -22,6 +22,7 @@ import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.testing.LectioScreenshots
 import app.lectio.domain.ReadingMaterial
 import app.lectio.engine.rsvp.ItemKind
 import app.lectio.engine.tokenizer.Tokenizer
@@ -92,7 +93,10 @@ class AnchorStabilityTest {
         }
         centers.filter { abs(it - anchorX) > 1f }.shouldBeEmpty()
         shown.filter { block.anchorRelaxed[it] }.shouldBeEmpty()
-        compose.onRoot().captureRoboImage("src/test/screenshots/anchor_stability.png")
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/anchor_stability.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
     }
 
     private fun ItemKind.isText() = this == ItemKind.WORD || this == ItemKind.WORD_PART

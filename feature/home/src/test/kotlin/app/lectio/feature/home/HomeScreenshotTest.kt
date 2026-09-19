@@ -13,6 +13,7 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.testing.LectioScreenshots
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.time.Instant
 import org.junit.Rule
@@ -52,7 +53,7 @@ class HomeScreenshotTest {
             }
         }
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("src/test/screenshots/home.png")
+        compose.onRoot().captureRoboImage("src/test/screenshots/home.png", roborazziOptions = LectioScreenshots.options)
     }
 
     private fun text(
