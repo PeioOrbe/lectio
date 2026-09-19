@@ -11,19 +11,20 @@
 | Lenguaje | **Kotlin 2.x** | K2. Motores en Kotlin puro (`kotlin("jvm")`), sin dependencias de Android → tests en JVM, en milisegundos, sin emulador |
 | UI | **Jetpack Compose + Material 3** | `withFrameNanos`, `TextMeasurer`, `drawWithCache` |
 | minSdk | **26** (Android 8.0) | `java.time`, fuentes descargables, `PdfRenderer` estable |
-| targetSdk / compileSdk | La API estable más reciente | Verificar en el momento de arrancar el proyecto |
-| Build | **Gradle KTS + version catalogs** (`libs.versions.toml`) + **convention plugins** en `build-logic/` | Con 25+ módulos, los convention plugins dejan de ser lujo |
+| targetSdk / compileSdk | **targetSdk 36**; compileSdk, la API estable más reciente (37) | Desde la 36, Android ignora la orientación fija en pantallas de 600 dp o más; con 36 la app aún puede excluirse (`PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`, en el manifiesto) y con 37 no. Por eso se queda en 36 (decidido el 18-09-2026). Compilar contra la 37 lo piden las AndroidX del catálogo y no cambia el comportamiento en ejecución |
+| Build | **Gradle KTS + version catalogs** (`libs.versions.toml`) + **convention plugins** en `build-logic/` | Con 44 módulos en el árbol (§3), los convention plugins dejan de ser lujo. En la fase 1: AGP 9.4, Kotlin 2.4.20 y KSP 2.3.12. AGP 9 trae Kotlin incorporado, así que en los módulos de Android no se aplica `org.jetbrains.kotlin.android`; hace falta Android Studio Quail 4 (2026.1.4) o posterior |
 | KSP | Room, Hilt | Nada de KAPT |
 | DI | **Hilt** | Alternativa razonable: Koin, más simple, menos verificación en compilación |
 | Asincronía | **Coroutines + Flow** | `StateFlow` para estado de UI, `Channel` para eventos de una sola entrega |
 | Serialización | **kotlinx.serialization** | Corpus JSON, exportación, snapshots de configuración |
-| Fechas | **kotlinx-datetime** | |
+| Fechas | **`java.time`** (`Instant`, `Clock`, `Duration`) | Está en la plataforma desde la API 26 (minSdk), sin *desugaring*. El reloj de pared se inyecta como `java.time.Clock`: fecha las filas y decide la ventana de 30 minutos para retomar; la presentación no lo usa (regla 4). `kotlinx-datetime` sigue en el catálogo, pero ningún módulo lo usa (fase 1) |
 
 ### 1.2 Persistencia
 
 | Qué | Con qué |
 |---|---|
-| Sesiones, textos, preguntas, respuestas, métricas | **Room** (con KSP y esquemas exportados para tests de migración) |
+| Sesiones, textos, preguntas, respuestas, métricas | **Room** (con KSP y esquemas exportados para tests de migración), en `lectio.db` |
+| Muestras de timing (`presentation_sample`) | **Room**, en una base propia, `timing.db` (`TimingDatabase`): Auto Backup excluye ficheros, no tablas, y así las muestras quedan fuera del respaldo en la nube (doc. 03 §5.1). Desde Android 12 sí viajan en la transferencia entre dispositivos; en Android 8–11 manda `backup_rules.xml`, donde una exclusión vale para las dos. Cada muestra lleva `recordedAt`, para podarlas sin cruzar bases. El bloque se escribe primero en `lectio.db` y sus muestras después: si la app muere entre las dos escrituras, queda un bloque sin muestras, nunca muestras sin bloque (modelo de datos v1, fase 1) |
 | Ajustes de usuario | **DataStore Proto** (tipado; `Preferences` se queda corto con 30+ ajustes) |
 | Clave de API del usuario (opcional) | Cifrada con una clave AES no exportable del **Android Keystore** y guardada en DataStore. No se usa `EncryptedSharedPreferences`: toda `androidx.security:security-crypto` está obsoleta desde la 1.1.0 (julio de 2025), y Google remite al Keystore directamente |
 | Textos importados grandes | Ficheros en `filesDir`, indexados en Room (no BLOBs en SQLite) |
@@ -41,6 +42,8 @@
 | HTML → texto | **Jsoup** | MIT | También sirve para Markdown renderizado y para limpiar EPUB |
 | LLM en dispositivo (opcional) | **MediaPipe `tasks-genai`** | Apache-2.0 | En módulo de entrega diferida. Ver doc. 06 §5 |
 | Tests | JUnit5, **Kotest** (incluida `kotest-property`), **Turbine**, **Robolectric**, **Roborazzi** | | |
+
+**Material de terceros que no es biblioteca** (fase 1): las fuentes Atkinson Hyperlegible Next y Mono (SIL OFL 1.1) y la lista de frecuencias del español de FrequencyWords 2018, recortada a 5.000 formas. La lista no tiene licencia permisiva sino CC BY-SA 4.0: se distribuye con la misma licencia, que es compatible con la GPL-3.0 de la publicación. Autoría, licencias y origen, en `THIRD_PARTY.md`.
 
 **Lo que NO se añade:** ninguna biblioteca de analítica, *crash reporting* en la nube, publicidad ni red salvo la del generador remoto opcional. Los fallos se escriben en un fichero local que el usuario puede leer y adjuntar si quiere (doc. 10 §30a+b); no se envían a ninguna parte. El `AndroidManifest` de la app base **no declara `INTERNET`**; el permiso vive solo en el módulo opcional `:qgen:remote`.
 
@@ -107,6 +110,12 @@ SessionSummary ──► AdaptiveController.update(...)
 StatsScreen / Dashboard
 ```
 
+En la fase 1 el flujo llega hasta el resumen del lector: sesión libre (`plannedBy = FREE`), sin planificador ni preguntas.
+
+El bloque es la unidad del plan. Cambiar el WPM no abre otro bloque: abre un **segmento** dentro de él (G1 revisado, fase 1; §2.3). Los objetos de motor del bloque en curso —plan, planificador del tramo, `TimingRecorder` y `PresentationClock`— viven en `BlockRunner`, un objeto plano de `:feature:reader` que el bucle de fotograma lee y escribe sin recomponer.
+
+**Punto de guardado** (G17, fase 1). Pasar a segundo plano cierra el bloque en curso y lo guarda con la sesión abierta; en cuanto se ha guardado, queda preparado otro bloque en el mismo ítem y a la misma velocidad. Si se estaba presentando, en la cuenta atrás o en el punto de fijación, la lectura se pausa y al volver hay un 3·2·1, para que no arranque de golpe; si ya estaba en pausa o con el panel abierto, sigue así. Así la sesión se puede retomar aunque el sistema mate la app (doc. 10 §103d y §104b). Solo se guarda un bloque que llegó a mostrar algo, y nunca dos veces (`BlockRunner.closed`; mientras se guarda, el lector no atiende órdenes). El bloque de calibración (§2.3) no tiene sesión y no guarda nada.
+
 ### 2.3 El problema del tiempo (y por qué merece su propio subsistema)
 
 Este es el punto en el que casi todas las apps de RSVP mienten sin querer.
@@ -116,82 +125,118 @@ Un `delay(100)` en una corrutina **no** produce 100 ms. Produce "al menos 100 ms
 Solución, en `:engine:scheduling`:
 
 1. **Cuantización de instantes absolutos, no de duraciones.** Se calcula el instante nominal acumulado de cada ítem (`Σ duraciones anteriores`) y se redondea **ese instante** al fotograma más cercano, usando el periodo de refresco real del display (`Display.getMode().refreshRate`, no una constante de 60). Redondear cada duración por separado y sumarlas acumula el error: a 60 Hz, 500 y 550 WPM nominales se presentan ambos a 514 WPM reales, y 800 a 720 (−10 %). Redondeando instantes, el error de cualquier ítem queda por debajo de medio fotograma y no crece a lo largo del bloque (comprobado por simulación entre 100 y 900 WPM a 60, 90 y 120 Hz: error del WPM del bloque < 0,1 %). A 120 Hz el grano baja a 8,33 ms, lo que importa mucho por encima de 500 WPM.
-2. **Planificación en tiempo absoluto, no relativo.** Se calcula la línea temporal completa del bloque en nanosegundos desde `t0`. Cada fotograma se pregunta *"¿qué ítem toca en `now`?"*, en lugar de *"¿ha pasado ya la duración del ítem actual?"*. La deriva no se acumula. Las pausas no cuentan: el reloj del bloque se detiene y se reanuda donde estaba.
-3. **Registro de lo ocurrido, no de lo pedido.** `TimingRecorder` guarda, para cada ítem, el instante de bloque del fotograma en el que apareció realmente. Al cerrar el bloque se calcula el error medio y el *jitter* **sobre instantes absolutos**: percentil 95 de |instante real − instante nominal|. Medirlo sobre duraciones sueltas escondería la deriva: un error sistemático de 7,6 ms por palabra pasa el umbral de 1,5 fotogramas palabra a palabra, pero sobre instantes lo supera a la cuarta palabra.
-4. **Marca de validez.** Si el *jitter* p95 supera 1,5 fotogramas, el bloque se guarda con `timingValid = false` y **se excluye de los análisis experimentales**, aunque cuente como entrenamiento. Esto es lo que separa un instrumento de un juguete.
+2. **Planificación en tiempo absoluto, no relativo.** Se calcula la línea temporal en nanosegundos desde el comienzo de su tramo. Cada fotograma se pregunta *"¿qué ítem toca en `now`?"*, en lugar de *"¿ha pasado ya la duración del ítem actual?"*. La deriva no se acumula. Se pregunta por el centro del fotograma (`indexForFrame`: el instante más medio periodo): las marcas de vsync llegan con microsegundos de ruido, y una que llega 50 µs antes del instante de un ítem lo retrasaría un fotograma entero. Las pausas no cuentan: el reloj del bloque se detiene y se reanuda donde estaba (`PresentationClock`, más abajo).
+
+   **Tramos y segmentos** (G1 revisado, fase 1). Cada salto —retroceder, avanzar, reiniciar— reconstruye la línea temporal desde el ítem de destino, con las mismas duraciones: es un **tramo**, que empieza en el fotograma siguiente. Cambiar el WPM abre un **segmento** del bloque: plan renormalizado desde el ítem en curso y, con él, un tramo nuevo. El bloque no cambia.
+3. **Registro de lo ocurrido, no de lo pedido.** `TimingRecorder` guarda, para cada aparición, el ítem (por su índice en el texto, no en el tramo), el instante de bloque del fotograma en el que apareció realmente y su instante nominal. Hay uno por bloque, dividido en segmentos: cada aparición recuerda el suyo, las estadísticas salen del bloque entero o de un segmento (`report(segment)`), y las muestras que se guardan llevan `segmentIndex` y cuentan sus instantes desde el comienzo de su segmento (G1 revisado). Al cerrar el bloque se calcula el error medio y el *jitter* **sobre instantes absolutos**: percentil 95 de |instante real − instante nominal|, por rango más cercano (el valor en la posición ⌈0,95·n⌉ de los errores ordenados). Medirlo sobre duraciones sueltas escondería la deriva: un error sistemático de 7,6 ms por palabra pasa el umbral de 1,5 fotogramas palabra a palabra, pero sobre instantes lo supera a la cuarta palabra.
+
+   El primer ítem de cada tramo fija el origen del tramo: su error es 0 por construcción y **no entra en las estadísticas**, porque con muchos retrocesos diluiría el *jitter*. La duración real de una aparición no se conoce si la corta un tramo nuevo (un salto o un cambio de velocidad) o si sigue en pantalla cuando el bloque se cierra antes del final del texto (segundo plano, salir, un ajuste congelado): se guarda como desconocida (nula en la tabla), nunca negativa. `onShown` se llama en el fotograma y no asigna memoria: la capacidad se reserva al abrir cada tramo.
+4. **Marca de validez.** Si el *jitter* p95 supera 1,5 fotogramas, el bloque se guarda con `timingValid = false` y **se excluye de los análisis experimentales**, aunque cuente como entrenamiento. Esto es lo que separa un instrumento de un juguete. El p95 del bloque se calcula sobre todas sus apariciones medidas, de todos sus segmentos; cada segmento guarda también el suyo (`block_segment`). La sesión guarda el mayor de sus bloques y es válida solo si lo son todos.
 
 ```kotlin
 // :engine:scheduling — esbozo
 class PresentationScheduler(
-    private val items: List<TimedItem>,   // duración nominal en ns
-    private val frameNanos: Long,         // periodo real de refresco
+    private val durationsNanos: LongArray, // duración nominal de cada ítem del texto entero, ya renormalizada
+    val frameNanos: Long,                  // periodo real de refresco
+    val firstItem: Int = 0,                // el tramo empieza aquí y llega al final del texto
 ) {
     init {
         // con minWordMillis = 60 ms y refresco ≥ 60 Hz, cada ítem dura al menos 3 fotogramas
-        require(items.all { it.durationNanos >= frameNanos }) { "ítem más corto que un fotograma" }
+        for (i in firstItem until durationsNanos.size) require(durationsNanos[i] >= frameNanos)
     }
 
-    /** Instantes nominales sin cuantizar (Σ duraciones anteriores): la referencia del jitter. */
-    private val nominal: LongArray = LongArray(items.size + 1).also { a ->
-        for (i in items.indices) a[i + 1] = a[i] + items[i].durationNanos
+    val itemCount: Int = durationsNanos.size - firstItem
+
+    /** Instantes nominales sin cuantizar (Σ duraciones anteriores), desde el comienzo del tramo. */
+    private val nominal = LongArray(itemCount + 1).also { a ->
+        for (j in 0 until itemCount) a[j + 1] = a[j] + durationsNanos[firstItem + j]
     }
 
-    /** Instantes ya cuantizados que se presentan; la última posición es el final del bloque. */
-    private val timeline: LongArray = LongArray(items.size + 1) { i ->
+    /** Instantes ya cuantizados que se presentan; la última posición es el final del tramo. */
+    private val timeline = LongArray(itemCount + 1) { j ->
         // se redondea el instante acumulado, no cada duración: el error no se acumula
-        (nominal[i] + frameNanos / 2) / frameNanos * frameNanos
+        (nominal[j] + frameNanos / 2) / frameNanos * frameNanos
     }
 
-    /** Índice del ítem que debe verse en [elapsedNanos]; -1 si el bloque terminó. */
-    fun indexAt(elapsedNanos: Long): Int { /* búsqueda binaria sobre timeline[0 until items.size] */ }
+    /** Ítem (índice del texto) que debe verse en [elapsedNanos] del tramo; -1 si el tramo terminó. */
+    fun indexAt(elapsedNanos: Long): Int { /* búsqueda binaria sin asignaciones */ }
 
-    /** Instante nominal del ítem [i]. `TimingRecorder` compara el real con este, no con `timeline`:
+    /** Lo que toca en un fotograma: se pregunta por su centro, no por su marca. */
+    fun indexForFrame(elapsedNanos: Long): Int = indexAt(elapsedNanos + frameNanos / 2)
+
+    /** Instante nominal del ítem [item]. `TimingRecorder` compara el real con este, no con `timeline`:
      *  si la línea temporal estuviera mal construida, compararla consigo misma no lo detectaría. */
-    fun nominalOnsetOf(i: Int): Long = nominal[i]
+    fun nominalOnsetOf(item: Int): Long = nominal[item - firstItem]
 
-    val totalNanos: Long get() = timeline.last()
+    /** Un tramo nuevo de las mismas duraciones, desde [item]: lo que hace un salto. */
+    fun from(item: Int) = PresentationScheduler(durationsNanos, frameNanos, item)
+}
+```
+
+El reloj del bloque, también en `:engine:scheduling` para probarlo en JVM con fotogramas simulados:
+
+```kotlin
+class PresentationClock(private val recorder: TimingRecorder) {
+    var elapsedNanos = 0L; private set   // tiempo de bloque, sin pausas
+    var shownItem = -1; private set
+    var pauseCount = 0; private set      // cada parada del reloj, sea o no una interacción
+    private var origin = 0L
+    private var rebase = true            // el próximo fotograma fija el origen
+    private var paused = false
+
+    fun startTramo(scheduler: PresentationScheduler) { /* reserva en el registro; arranca en el próximo fotograma */ }
+    fun pause() { if (!paused) pauseCount++; paused = true }
+    fun resume() { paused = false; rebase = true }
+
+    fun onFrame(frameTimeNanos: Long): Int {
+        if (paused) return currentItem() // entre pause() y resume(): ni el reloj ni el ítem se mueven
+        if (rebase) { origin = frameTimeNanos - elapsedNanos; rebase = false }
+        elapsedNanos = frameTimeNanos - origin
+        // abre el tramo pendiente (recorder.beginTramo), pide indexForFrame(elapsed − inicio del tramo)
+        // y, si el ítem cambió, recorder.onShown(item, elapsedNanos); al terminar, recorder.finish y -1
+    }
 }
 ```
 
 Y en la UI:
 
 ```kotlin
-/** Reloj del bloque que sobrevive a las pausas. Objeto plano: escribirlo no recompone. */
-private class BlockClock { var elapsedNanos = 0L; var lastShown = -1 }
-
 @Composable
-fun RsvpSurface(
-    scheduler: PresentationScheduler,
-    recorder: TimingRecorder,
-    paused: Boolean,
-    /* ... */
-) {
-    var index by remember { mutableIntStateOf(0) }
-    val clock = remember(scheduler) { BlockClock() }
-    LaunchedEffect(scheduler, paused) {
-        if (paused) return@LaunchedEffect
-        var t0 = -1L
+fun RsvpSurface(runner: BlockRunner, presenting: Boolean, /* ... */) {
+    val index = remember(runner) { mutableIntStateOf(runner.currentItem) }
+    // al empezar a presentar no se dibuja nada hasta el primer fotograma del bucle
+    val started = remember(runner, presenting) { mutableStateOf(!presenting) }
+    LaunchedEffect(runner, presenting) {
+        if (!presenting) return@LaunchedEffect
         while (true) {
             val i = withFrameNanos { frameTime ->
-                // al reanudar, t0 se desplaza lo que duró la pausa: el bloque sigue donde estaba
-                if (t0 < 0) t0 = frameTime - clock.elapsedNanos
-                clock.elapsedNanos = frameTime - t0
-                val i = scheduler.indexAt(clock.elapsedNanos)
-                if (i >= 0 && i != clock.lastShown) {
-                    clock.lastShown = i                     // también registra el ítem 0
-                    index = i
-                    recorder.onShown(i, clock.elapsedNanos) // instante de bloque, sin pausas
-                }
-                i
+                val shown = runner.clock.onFrame(frameTime)
+                // dentro de la lambda: se dibuja en el mismo fotograma en que el reloj lo registra
+                if (shown >= 0 && shown != index.intValue) index.intValue = shown
+                if (!started.value) started.value = true
+                shown
             }
-            if (i < 0) break
+            if (i < 0) { onBlockEnded(); break }
         }
     }
-    // ... dibujar items[index]
+    Canvas(Modifier.fillMaxSize()) { if (started.value) { /* dibujar compiled[index] */ } }
 }
 ```
 
-Detalles complementarios que también son responsabilidad de este subsistema: `FLAG_KEEP_SCREEN_ON` durante la lectura; modo inmersivo (`WindowInsetsControllerCompat.hide`) para que una barra de navegación no desplace el ancla; y comprobar `Settings.Global.ANIMATOR_DURATION_SCALE` — si el usuario tiene las animaciones desactivadas en Opciones de desarrollador, hay que avisar de que puede afectar a la medición.
+Un primer esbozo guardaba el origen en un `var t0 = -1L` local del `LaunchedEffect` y paraba el reloj solo con la recomposición. La implementación saca el reloj a `PresentationClock`, para probarlo en JVM, y lo para de forma explícita, porque Compose entrega al menos un fotograma más después de pausar: despacha los `withFrameNanos` pendientes antes de aplicar la recomposición que corta el bucle. En el esbozo, ese fotograma de más movía el reloj y podía registrar un ítem ya en pausa. En la primera versión de `PresentationClock`, `pause()` solo pedía fijar otra vez el origen; ese fotograma lo fijaba, y al reanudar se sumaba la pausa entera al tiempo de bloque (G16, fase 1). De ahí las reglas:
+
+- Los fotogramas entre `pause()` y `resume()` no mueven el reloj ni cambian el ítem.
+- La única entrada a la presentación es el final de la cuenta atrás o del punto de fijación, y es la única que llama a `resume()`.
+- Todo lo que para la lectura llama a `pause()`: un toque, el panel, los diálogos de salir y de atajos, el segundo plano y un cambio de ajuste congelado. El bucle solo corre en la fase `PRESENTING` y sin diálogo encima (`Reading.presenting`).
+- `PresentationClock.pauseCount` cuenta cada parada del reloj, venga de donde venga. No es el `pauseCount` de la sesión, que cuenta las interacciones `PAUSE` (un toque, el segundo plano): abrir el panel o un diálogo para el reloj y no es una interacción. El bloque de calibración lo lleva como `pauses`, porque la verificación necesita saber si el reloj paró, no solo si alguien tocó.
+
+`RsvpSurface` escribe el índice **dentro** de la lambda de `withFrameNanos`, como `Animatable`: así el ítem se dibuja en el mismo fotograma en que el reloj lo registra. Escrito en la continuación, salía un fotograma tarde. Y al empezar a presentar no dibuja nada hasta el primer fotograma del bucle: si no, el primer ítem salía en el fotograma de la recomposición, antes del origen del reloj (G25, fase 1). Durante la cuenta atrás y el punto de fijación no se dibuja la palabra (G23).
+
+Detalles complementarios que también son responsabilidad de este subsistema, y que hace `ReaderWindowEffects` (en `ReaderRoute.kt`, también para la calibración) mientras el lector está en pantalla, no bloque a bloque: `FLAG_KEEP_SCREEN_ON`; modo inmersivo (`WindowInsetsControllerCompat.hide`) para que una barra de navegación no desplace el ancla; y el **modo de pantalla fijado** (G8, fase 1): se pide el de más refresco entre los de la misma resolución (`preferredDisplayModeId`) y se devuelve el anterior al salir. El periodo de fotograma sale de `Display.getMode().refreshRate` cuando termina de medirse el texto, con ese modo ya pedido, y se guarda en la sesión (`displayRefreshHz`); una sesión que se retoma con otra tasa de refresco se cierra y sigue otra en la misma palabra.
+
+**Avisos.** Antes del primer bloque, el lector avisa si el **ahorro de batería** está activo (`PowerManager.isPowerSaveMode`: limita la tasa de refresco; doc. 10 §106d) o si las **animaciones** están desactivadas en Opciones de desarrollador (`Settings.Global.ANIMATOR_DURATION_SCALE` a 0: puede afectar a la medición). El aviso sale una vez cada vez que se abre el lector y no impide leer. Con ahorro de batería, la sesión se guarda con `powerSaveActive = true` (G5, fase 1) y queda fuera de los análisis, aunque cuente como entrenamiento; si se retoma con el ahorro activo, se marca igual. Las animaciones solo se avisan: no dejan marca en la sesión.
+
+**Verificación en dispositivo real** (doc. 08 §7). El bloque de calibración se abre desde Ajustes → Diagnóstico → Verificación de timing, o con el enlace `lectio://calibration` (por `adb`, con `--activity-clear-task`: sin él, Navigation reabre la actividad y el tirón salta una palabra; G24, fase 1). Pasa por el mismo camino que una lectura: 200 palabras a 400 WPM, en modo constante, sin ORP y con el tema oscuro. Una marca de 48 dp arriba a la izquierda alterna blanco y negro en cada ítem, dibujada en el mismo lienzo y el mismo fotograma que la palabra; durante la cuenta atrás no se dibuja, así que su primer cambio es la aparición del primer ítem. No deja sesión. El informe va a logcat con la etiqueta `LectioTiming`: una cabecera con `interactions` y `pauses`, el resumen de `TimingRecorder` y una línea por aparición (sin saltos, una por ítem) con `actualOnsetNanos` y `onsetErrorNanos`, desde el inicio del segmento. El procedimiento y la hoja de resultados están en `docs/timing-verification.md`; `scripts/timing/timing_check.py` hace las cuentas. **Decidido por el usuario el 19-09-2026: sin grabación a cámara lenta.** La verificación de la fase 1 es la interna, con el registro de `TimingRecorder` en el móvil; la externa, con cámara a 240 fps, queda descrita para quien quiera hacerla. Límite: sin cámara no se mide la latencia variable entre el reloj de fotogramas y lo que enseña la pantalla.
 
 ---
 
@@ -203,9 +248,11 @@ lectio-trainer/
 │   └── convention/src/main/kotlin/
 │       ├── lectio.android.application.gradle.kts
 │       ├── lectio.android.library.gradle.kts
+│       ├── lectio.android.compose.gradle.kts
 │       ├── lectio.android.feature.gradle.kts
 │       ├── lectio.jvm.engine.gradle.kts      # ← prohíbe dependencias de Android
-│       └── lectio.android.room.gradle.kts
+│       ├── lectio.android.room.gradle.kts
+│       └── lectio.quality.gradle.kts         # detekt y ktlint en todos los módulos
 │
 ├── gradle/libs.versions.toml
 │
@@ -214,7 +261,7 @@ lectio-trainer/
 ├── core/
 │   ├── model/                        # tipos de dominio compartidos (Kotlin puro)
 │   ├── common/                       # utilidades, Result, dispatchers
-│   ├── database/                     # Room: entidades, DAOs, migraciones, esquemas
+│   ├── database/                     # Room: entidades, DAOs, migraciones, esquemas (lectio.db y timing.db)
 │   ├── datastore/                    # Proto DataStore de ajustes
 │   ├── designsystem/                 # tema, color, tipografía, componentes base
 │   ├── ui/                           # composables compartidos con estado
@@ -225,7 +272,7 @@ lectio-trainer/
 │
 ├── engine/                           # ★ TODO Kotlin puro, cero Android
 │   ├── tokenizer/                    # segmentación de palabras/frases/párrafos en español
-│   ├── scheduling/                   # PresentationScheduler, TimingRecorder
+│   ├── scheduling/                   # PresentationScheduler, PresentationClock, TimingRecorder
 │   ├── rsvp/                         # duración por ítem: modo constante y modo natural
 │   ├── orp/                          # estrategias de OVP/ORP
 │   ├── chunking/                     # agrupación por fijaciones (programación dinámica)
@@ -270,6 +317,8 @@ lectio-trainer/
     └── corpus-authoring/             # validador del JSON del corpus + informe de calidad de ítems
 ```
 
+El árbol tiene **44 módulos**, sin contar `build-logic` (`docs/10` §15a hablaba de «~25»). Cada uno nace en la fase que lo estrena, y `settings.gradle.kts` solo incluye los que existen. Tras la fase 1 son 26: `app`, los ocho de `core`, `domain`, los nueve de `engine` (desde la fase 0, para fijar la frontera de Kotlin puro), `tracking:api`, `data:library`, `data:sessions` y `feature:home`, `feature:import`, `feature:reader` y `feature:settings`.
+
 ### 3.1 Estructura interna de un módulo de feature
 
 ```
@@ -288,6 +337,8 @@ feature/reader/src/main/kotlin/app/lectio/feature/reader/
 │   └── ControlSheet.kt       # panel que se oculta
 └── di/ReaderModule.kt
 ```
+
+Es la estructura para todos los modos. Tras la fase 1, `:feature:reader` solo tiene el RSVP: en la raíz, `ReaderRoute.kt` (también `CalibrationRoute` y `ReaderWindowEffects`), `ReaderScreen.kt`, `ReaderViewModel.kt`, `ReaderUiState.kt`, `ReaderShortcuts.kt` (atajos de teclado, G15) y `CalibrationReport.kt`; en `block/`, `BlockCompiler`, `CompiledBlock` y `BlockRunner` (§2.2 y §5); y en `components/`, `RsvpSurface` (que dibuja también el carril de progreso), `ControlSheet`, `Countdown`, `ReaderGeometry` y `BlockSummaryScreen`. No hay `di/`: los casos de uso de `:domain` se proveen en `app` (`DomainModule`) y el ViewModel es `@HiltViewModel`.
 
 ---
 
@@ -316,26 +367,29 @@ Home
 | Riesgo | Mitigación |
 |---|---|
 | Recomposición innecesaria en cada fotograma | El texto de la palabra se dibuja en un `Canvas` con `drawText` sobre un `TextLayoutResult` cacheado, no con un `Text()` recompuesto. Estado en `mutableIntStateOf` (sin *boxing*) |
-| Medida de texto en el hilo de UI | `TextMeasurer` precalcula el `TextLayoutResult` y el desplazamiento del ancla de **todo el bloque** antes de empezar, en `Dispatchers.Default`. Durante la presentación no se mide nada |
+| Medida de texto en el hilo de UI | `TextMeasurer` precalcula el `TextLayoutResult` y el desplazamiento del ancla de **todo el texto** antes de empezar, en `Dispatchers.Default`; la misma medida sirve para todos los bloques de la sesión. Durante la presentación no se mide nada |
 | Recolector de basura en mitad de un bloque | Cero asignaciones en el bucle de fotograma: `LongArray`/`IntArray` precalculados, sin `List<Pair<...>>`, sin `String.substring` por palabra |
 
-Para el último punto, cada bloque se precompila a una estructura plana:
+Para el último punto, el texto se precompila a una estructura plana, un array por dato:
 
 ```kotlin
 class CompiledBlock(
-    val text: String,          // texto completo, una sola cadena
-    val starts: IntArray,      // offset de inicio de cada ítem
-    val ends: IntArray,
-    val anchorPx: FloatArray,  // desplazamiento horizontal ya resuelto por ítem
-    val onsetNanos: LongArray, // línea temporal absoluta
+    val items: RsvpItems,                 // ítems del texto: tipo, palabra, token, caracteres
+    val display: Array<String>,           // lo que se dibuja de cada ítem, ya recortado
+    val layouts: Array<TextLayoutResult>, // medido antes de empezar
+    val offsetPx: FloatArray,             // desplazamiento horizontal ya resuelto por ítem
+    /* ... letra ancla, estrategia y ancla relajada por ítem */
 )
 ```
+
+No depende del WPM: la línea temporal no va aquí sino en el `PresentationScheduler` de cada tramo (§2.3), que se reconstruye en cada salto y en cada cambio de velocidad sin volver a medir nada (G1, fase 1).
 
 ---
 
 ## 6. Calidad y CI
 
-- **ktlint** + **detekt**, con detekt configurado para prohibir `java.lang.Thread.sleep`, `kotlinx.coroutines.delay` dentro de `:engine:scheduling` y `System.currentTimeMillis` en código de medición (debe usarse `System.nanoTime` o el `frameTimeNanos` del fotograma).
-- **Regla de dependencias** verificada en el build: ningún módulo `:feature:*` depende de otro `:feature:*`; ningún `:engine:*` depende de `:data:*`.
-- GitHub Actions: `assembleDebug`, `testDebugUnitTest`, `detekt`, `verifyRoborazziDebug`, tests de migración de Room. Todo en JVM: el CI no necesita emulador salvo para la suite instrumentada de timing, que se ejecuta a mano o semanalmente.
+- **ktlint** + **detekt** en todos los módulos (`lectio.quality`). En `engine/**` y `feature/reader/**`, detekt prohíbe importar `kotlinx.coroutines.delay` y, con resolución de tipos (`detektMain`), llamar a `Thread.sleep`, `delay` o `System.currentTimeMillis`: se mide con `System.nanoTime` o con el `frameTimeNanos` del fotograma. La tarea `detekt` del CI corre sin resolución de tipos, así que la guarda de la regla 4 que no depende de ella es **`checkPresentationTiming`**, en cada `:engine:*` y en `:feature:reader`.
+- **Reglas de dependencias** verificadas en el build: los módulos de Kotlin puro (`:engine:*`, `:domain`, `:core:model`) no declaran dependencias de Android ni de persistencia o interfaz (`:data`, `:feature`, `:qgen`, `:app`, `:core:database`, `:core:datastore`, `:core:designsystem`, `:core:ui`); ningún `:feature:*` depende de otro `:feature:*`. Que `INTERNET` solo esté en `:qgen:remote` (§1.3) se comprueba a mano sobre el manifiesto fusionado: no hay guarda automática.
+- **Cobertura:** Kover, 85 % de líneas en cada `:engine:*` (`koverVerify`, doc. 10 §154b). **Cadenas:** `ForbiddenClaimsTest` (las frases de doc. 00 §4, en español e inglés) y `TranslationsTest` (las mismas claves en los dos idiomas), en `:core:i18n`. **Capturas:** Roborazzi en cada `:feature:*`, contra su `src/test/screenshots/` (doc. 10 §156b).
+- GitHub Actions (`.github/workflows/ci.yml`): `assembleDebug testDebugUnitTest koverVerify checkPresentationTiming detekt ktlintCheck verifyRoborazziDebug`. `checkPresentationTiming` va explícita porque el CI no ejecuta `check`. Los tests de migración de Room (`MigrationTest`, con un helper por base) van en `testDebugUnitTest`, con Robolectric. Todo en JVM: el CI no usa emulador, y no hay suite instrumentada.
 - **Verificación de timing en dispositivo real**: no puede automatizarse en CI en condiciones realistas. Se documenta como procedimiento manual (doc. 08 §7) que hay que repetir en cada dispositivo que se use para experimentos.

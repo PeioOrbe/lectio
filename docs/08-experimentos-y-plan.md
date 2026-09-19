@@ -74,7 +74,9 @@ Vienen preconfigurados, con su hipótesis sugerida y la predicción que se deriv
 ```kotlin
 class ExperimentRunner(private val seed: Long) {
     fun plan(arms: List<String>, sessionsPerArm: Int, texts: List<TextSegment>): List<PlannedSession> {
-        val rng = Random(seed)                               // reproducible
+        // reproducible también entre versiones de Kotlin, que no garantizan la secuencia de
+        // Random(seed): el mismo generador que el reparto A/B del ORP (G20, fase 1)
+        val rng = SplitMix64Random(seed)
 
         // 1. Contrapeso ABBA por bloques de 4 → neutraliza tendencias lineales de aprendizaje
         val order = buildList {
@@ -196,13 +198,13 @@ interface GazeSource {
     val id: String
     val isExperimental: Boolean
     val nominalHz: Float
-    suspend fun calibrate(points: List<Offset>): CalibrationResult
+    suspend fun calibrate(points: List<GazePoint>): CalibrationResult
     fun samples(): Flow<GazeSample>
     fun stop()
 }
 ```
 
-Definirla en la fase 1 cuesta media hora y evita reescribir el lector en la fase 10. La implementación `NoOpGazeSource` es la que se usa hasta entonces.
+Definirla en la fase 1 cuesta media hora y evita reescribir el lector en la fase 10. La implementación `NoOpGazeSource` es la que se usa hasta entonces. Está en `:tracking:api` desde la fase 1; los puntos son `GazePoint(x, y)` en píxeles y no el `Offset` de Compose, para que el módulo siga siendo Kotlin puro.
 
 ### 5.2 Lo que se mediría
 
@@ -236,8 +238,8 @@ Consecuencias, y no son negociables:
 | **Golden / regresión** | `:data:ingest-*` | Fixtures de PDF y EPUB contra `.expected.txt` |
 | **Room** | `:core:database` | Migraciones con bases reales de versiones anteriores |
 | **Compose UI** | `:feature:*` | Estados, intents, navegación |
-| **Captura de pantalla (Roborazzi)** | `:feature:reader` | **Estabilidad del ancla ORP** |
-| **Instrumentados** | `:app` | Timing real en dispositivo (§7) |
+| **Captura de pantalla (Roborazzi)** | cada `:feature:*` (doc. 10 §156b) | Una captura por pantalla en `src/test/screenshots/`; la de `:feature:reader` es la **estabilidad del ancla ORP** (doc. 04 §3.3) |
+| **En dispositivo real** | bloque de calibración, a mano | Timing real (§7). En la fase 1 no hay tests instrumentados |
 | **Simulación** | `tools/simulator` | Convergencia del adaptativo |
 
 ### 6.2 Las invariantes que más valor tienen
@@ -290,6 +292,8 @@ class SyllableProperties : StringSpec({
             row("país", 2), row("aéreo", 4), row("cuidado", 3), row("día", 2),
             row("ciudad", 2), row("pingüino", 3), row("concentración", 4), row("buitre", 2),
             row("ahí", 2),
+            // RAE (G10, fase 1): la h intercalada no separa y dos débiles son diptongo con tilde
+            row("prohibir", 2), row("cuídate", 3),
         ) { w, n -> SpanishSyllables.count(w) shouldBe n }
     }
 })
@@ -302,6 +306,8 @@ class MetricsProperties : StringSpec({
     "la escalera converge a la tasa de acierto objetivo con 3 y con 6 preguntas por bloque" { /* doc. 04 §6.1 */ }
 })
 ```
+
+En `TimingProperties`, `text.wordCount` son las palabras que escribió el generador de textos, no las que cuenta el plan: el plan renormaliza hacia su propio recuento, así que dividir por él solo comprobaría que la bisección converge. Por lo mismo, los instantes cuantizados se comparan con la suma acumulada de las duraciones del plan, no con los instantes nominales del propio planificador. El modo constante tiene también su versión cuantizada, dentro del ±0,5 %. Así está en el código, y el test se probó con mutación (revisión de los motores, fase 1).
 
 Y el test que vigila la honestidad del producto:
 
@@ -334,20 +340,24 @@ class ForbiddenClaimsTest : StringSpec({
 })
 ```
 
+Estos cinco patrones eran el punto de partida y dejaban pasar cinco de las ocho frases de doc. 00 §4; «El método de Campayo está demostrado científicamente», por ejemplo, por el orden de las palabras. El test real, en `:core:i18n`, tiene una entrada por frase más la garantía de mejora, en español y en inglés, con las negaciones de las dos lenguas, y comprueba que cada frase literal y su traducción lo disparan y que los avisos que las niegan no (fase 0).
+
 ---
 
 ## 7. Verificación del timing en dispositivo real
 
-No se puede automatizar en CI, y hay que hacerlo en **cada dispositivo** que se use para experimentos. Procedimiento, documentado en `docs/timing-verification.md`:
+No se puede automatizar en CI, y hay que hacerlo en **cada dispositivo** que se use para experimentos. El procedimiento paso a paso, con las órdenes de `adb`, el formato del registro y la hoja de resultados, está en `docs/timing-verification.md`. Las cuentas las hace `scripts/timing/timing_check.py`: `logcat` para el registro interno, `video` y `compare` para la grabación. En resumen:
 
 1. Modo desarrollador → **Perfilar renderizado GPU** activado.
-2. Bloque de calibración: 200 palabras a 400 WPM con marca visual de alto contraste en cada cambio.
+2. Bloque de calibración (Ajustes → Diagnóstico → Verificación de timing, o `lectio://calibration`): 200 palabras a 400 WPM en modo constante, sin ORP y con el tema oscuro, con una marca de alto contraste en la esquina que alterna blanco y negro en cada cambio de ítem. No deja sesión. Por `adb` se lanza con `--activity-clear-task`: sin él, Navigation reabre la actividad y el tirón salta una palabra (G24, fase 1).
 3. Grabar la pantalla con otro móvil a 240 fps (cámara lenta) y contar los fotogramas entre cambios.
-4. Comparar con el registro interno de `TimingRecorder`.
-5. Criterio: error medio < 1 fotograma, jitter p95 < 1,5 fotogramas, ambos **sobre instantes absolutos** desde el inicio del bloque (doc. 02 §2.3), no sobre duraciones sueltas, que esconden la deriva acumulada.
-6. Repetir con la pantalla a 60, 90 y 120 Hz si el dispositivo lo permite, y con el ahorro de batería activado — **el ahorro de batería limita la tasa de refresco y arruina la medición**; si está activo, la app avisa antes de empezar una sesión experimental.
+4. Comparar con el registro interno de `TimingRecorder`, que el bloque deja en logcat con la etiqueta `LectioTiming`: por ítem, el instante nominal, el real y su diferencia (`nominalOnsetNanos`, `actualOnsetNanos`, `onsetErrorNanos`), desde el inicio del segmento; en la cabecera, `interactions` y `pauses`, que tienen que ser 0. Con una pausa, aunque sea la del panel o un diálogo, la grabación cuenta un tiempo que el registro no cuenta y ya no se pueden comparar (G24, G25).
+5. Criterio: error medio < 1 fotograma, jitter p95 < 1,5 fotogramas, ambos **sobre instantes absolutos** desde el inicio del segmento (doc. 02 §2.3; con la velocidad sin tocar, el bloque tiene un solo segmento, G1), no sobre duraciones sueltas, que esconden la deriva acumulada.
+6. Repetir con la pantalla a 60, 90 y 120 Hz si el dispositivo lo permite, y con el ahorro de batería activado — **el ahorro de batería limita la tasa de refresco y arruina la medición**; si está activo, la app avisa antes de empezar a leer y la sesión lo guarda en `powerSaveActive` (G5).
 
 Sin este procedimiento, cualquier afirmación sobre "leí a 600 WPM" es un acto de fe.
+
+**En la fase 1, sin cámara.** Por decisión del usuario (19-09-2026), la verificación de la fase 1 fue solo la **interna**: el registro de `TimingRecorder` del bloque de calibración en su móvil, sin la grabación del paso 3 ni la comparación del paso 4. El registro dice en qué fotograma del reloj de Compose apareció cada ítem, no cuándo lo enseñó la pantalla. Sin la cámara no se mide la latencia entre el reloj de fotogramas y la pantalla: una latencia constante no importa, pero una variable (composición, modo de pantalla, un fotograma que el sistema tira) no la ve el registro, y si existe, el registro interno pasa aunque la presentación no. `timing_check.py video` y `compare` quedan para quien haga la verificación externa más adelante, que sigue siendo la única que cierra esa duda en cada dispositivo.
 
 ---
 
@@ -358,11 +368,13 @@ Cada fase termina con algo utilizable. Las estimaciones suponen trabajo a tiempo
 ### Fase 0 — Esqueleto (1 semana)
 Proyecto Gradle multimódulo, convention plugins, catálogo de versiones, CI, tema base, navegación vacía, `:core:model`.
 **Entregable:** compila, pasa el CI, arranca.
+**Estado:** cerrada el 18-09-2026 y fusionada en `main`.
 
 ### Fase 1 — MVP de lectura ★ (2–3 semanas)
 Pegar texto · tokenizador español con sílabas · `PresentationScheduler` con `withFrameNanos` · RSVP constante y natural · ORP con las 5 estrategias y anclaje medido · controles completos (gestos + teclado) · progreso · guardado local de la sesión · panel de control.
 **Entregable:** se puede entrenar de verdad. Cubre 9 de los 15 puntos del MVP del encargo.
 **Criterio de aceptación:** `TimingProperties` en verde y verificación en dispositivo real superada.
+**Estado:** cerrada el 19-09-2026, en la rama `fase-1-lector`. El criterio se dio por cumplido así: `TimingProperties` en verde en el CI y probada con mutación (§6.2); verificación **interna** en el móvil real del usuario, con el registro de `TimingRecorder` del bloque de calibración y sin grabación a cámara lenta (§7). La fila de ese móvil, con sus cifras, falta todavía en la hoja de resultados de `docs/timing-verification.md`, que es donde queda la prueba; hasta que se rellene, la hoja solo tiene la pasada del emulador, que no vale para experimentos. Además de la lista de arriba, la fase dejó la pantalla de inicio con retomar la sesión (doc. 10 §103d), los ajustes, el bloque de calibración, las fuentes Atkinson Hyperlegible Next y Mono empaquetadas (doc. 10 §109a y §110b), la lista de frecuencias del español para las palabras raras (P7: FrequencyWords 2018, doc. 04 §5.2), las muestras de timing en su propia base, `timing.db`, fuera del respaldo en la nube (doc. 03 §5.1), y la interfaz `GazeSource` que pide §5.1. Sus sesiones se guardan con `plannedBy = FREE` y sin nivel, y no cuentan para niveles ni series (doc. 10 §168). Queda sin hacer la poda de las muestras de timing a los 6 meses (doc. 10 §29b): `TimingDao.pruneRecordedBefore` existe, pero nada la llama todavía. Tampoco se abre el panel al pausar (doc. 10 §107d): solo con la pulsación larga (doc. 07 §2.7). Las decisiones que la fase tomó sobre la marcha (G1–G25) están en doc. 09 §8.
 
 ### Fase 2 — Ingesta (2 semanas)
 PDF con PdfBox + cadena de limpiadores · TXT/Markdown · pantalla de revisión · biblioteca · selección de páginas y capítulos · métrica de calidad de extracción.

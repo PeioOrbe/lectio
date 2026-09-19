@@ -12,7 +12,7 @@ Fuera de la lectura, la interfaz puede y debe ser rica: el dashboard tiene mucho
 
 Ni negro puro ni blanco puro. El contraste máximo produce *halación* (el texto claro "sangra" sobre fondo oscuro) y acelera la fatiga, que es justo la variable que queremos controlar.
 
-Fuera del lector, el tema sigue al del sistema; dentro del lector, oscuro por defecto aunque el sistema esté en claro (doc. 10 §108c).
+Fuera del lector, el tema sigue al del sistema salvo que se fije en Ajustes (§9); dentro del lector, oscuro por defecto aunque el sistema esté en claro (doc. 10 §108c).
 
 | | Oscuro (por defecto en el lector) | Claro | Sepia | Alto contraste |
 |---|---|---|---|---|
@@ -31,20 +31,21 @@ El color de ancla se usa **solo** para el marcador ORP. Cada tema tiene el suyo,
 
 | Opción | Cuándo |
 |---|---|
-| **Atkinson Hyperlegible** (por defecto) | Diseñada para legibilidad, distingue bien caracteres confundibles, licencia libre, buen soporte de diacríticos españoles |
-| **Inter** | Alternativa neutra, muy legible en pantalla |
-| **Literata** | Para lectura convencional y sesiones largas: serif diseñada para pantalla |
-| **JetBrains Mono** | Monoespaciada. Hace trivial el anclaje ORP a costa de legibilidad. Útil como condición de control experimental: *¿el anclaje mejora si la métrica es perfecta?* |
+| **Atkinson Hyperlegible Next** (por defecto) | La de toda la app, dentro y fuera del lector (doc. 10 §109a). Diseñada para legibilidad, distingue bien caracteres confundibles, buen soporte de diacríticos españoles |
+| **Atkinson Hyperlegible Mono** | Monoespaciada. Hace trivial el anclaje ORP a costa de legibilidad. Solo como condición experimental (§110b): *¿el anclaje mejora si la métrica es perfecta?* |
+| **La del sistema** | Una opción más en Ajustes, y la de las sesiones anteriores al 19-09-2026 |
+
+Las dos Atkinson van empaquetadas en el APK desde el 19-09-2026, como fuentes variables con licencia OFL 1.1 y sin nombres reservados; autoría y licencia, en `THIRD_PARTY.md`. Una fuente solo se ofrece si está empaquetada: la sesión congela el id de la fuente (`fontFamily`), y ofrecer una sin su fichero guardaría en la sesión una fuente que no se dibujó. El lector dibuja exactamente la del snapshot, así que una sesión antigua en la del sistema sigue en ella. *(Fase 1: Inter, Literata y JetBrains Mono, que proponía la versión anterior, no están.)*
 
 `includeFontPadding = false` y `lineHeight` explícito, para que la línea base no salte entre `casa` y `ñandú` (doc. 04 §3.2).
 
-Tamaño por defecto 34 sp en RSVP, 19 sp en lectura convencional, ambos ajustables. El tamaño se congela en `SessionConfigSnapshot`: leer a 34 sp y a 48 sp no es lo mismo y las sesiones no serían comparables.
+Tamaño por defecto 34 sp en RSVP, 19 sp en lectura convencional, ambos ajustables (§9 y, en RSVP, el panel de §2.7, de 2 en 2 sp entre 18 y 64). **Sin reducción automática** (doc. 10 §111b): una palabra que no cabe con su letra ancla en el ancla se parte por sílaba con guion visible (§44b, doc. 04 §3.2), no se encoge. El tamaño se congela en `SessionConfigSnapshot`: leer a 34 sp y a 48 sp no es lo mismo y las sesiones no serían comparables.
 
 ---
 
 ## 2. La pantalla de lectura
 
-**Orientación:** solo vertical (doc. 10 §8a), y bloqueada mientras dura un bloque (§9a). Todos los anchos de esta sección se calculan sobre el ancho en vertical.
+**Orientación:** solo vertical (doc. 10 §8a), y bloqueada mientras dura un bloque (§9a). En la fase 1 la fija el manifiesto para toda la app (`android:screenOrientation="portrait"` en la única actividad). Desde `targetSdk` 36, Android ignora la orientación fija en pantallas de 600 dp o más; la app se excluye con `android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`, y como con `targetSdk` 37 esa exclusión desaparece, `targetSdk` se queda en 36 (decidido el 18-09-2026). Todos los anchos de esta sección se calculan sobre el ancho en vertical.
 
 ### 2.1 Modos 2 y 3 — RSVP con y sin ORP
 
@@ -69,8 +70,13 @@ Tamaño por defecto 34 sp en RSVP, 19 sp en lectura convencional, ambos ajustabl
 
 - La palabra está **ligeramente por encima del centro vertical** (≈ 42 % de la altura): es la posición de reposo natural de la mirada y evita que el pulgar tape el texto.
 - Las guías verticales superior e inferior se pueden ocultar. Con ORP activo, ayudan a mantener la mirada; sin ORP, no tienen sentido y desaparecen.
-- WPM y tiempo se atenúan al 30 % pasados 4 segundos sin interacción, y vuelven al tocar. No desaparecen del todo: saber a qué velocidad vas es parte del entrenamiento.
+- WPM y tiempo que queda se atenúan al 30 % pasados 4 segundos sin interacción, y vuelven al tocar. No desaparecen del todo: saber a qué velocidad vas es parte del entrenamiento.
+- El WPM es el pedido. Si la renormalización no llega a él (doc. 10 §32c; pasa con frases muy cortas a mucha velocidad, doc. 04 §2.3), al lado sale el que resulta: `420 WPM, real 400`. El panel (§2.7) hace lo mismo (G21, fase 1).
 - Nada más. Ni título, ni menú, ni botones, ni porcentaje, ni iconos.
+
+**Cuenta atrás y punto de fijación.** 3 · 2 · 1 al empezar, al cerrar el panel o un diálogo que cortó la presentación y al volver de segundo plano (doc. 10 §38b, §104b). Al reanudar tras un toque, en cambio, un punto de fijación de 1 s en el ancla (§38c): la mirada vuelve sin esperar la cuenta entera. Mientras duran no se dibujan ni la palabra ni la marca del bloque de calibración (§9); la cifra sale en el ancla, sobre la línea base de la palabra y con su estilo, que es donde tiene que estar la mirada. Quedan el carril de progreso y las guías (G23, fase 1).
+
+**Segundo plano.** Pausa automática y, al volver, 3 · 2 · 1 (§104b), también si se fue durante la cuenta atrás o la fijación; si ya estaba en pausa o con el panel abierto, sigue así. Es además un punto de guardado: el bloque en curso se guarda y otro sigue en el mismo ítem, así que la sesión se puede retomar aunque el sistema cierre la app (G17, §7).
 
 ### 2.2 Modo 4 — Grupos de palabras
 
@@ -123,17 +129,17 @@ Android primero. El teclado es para tablets y Chromebooks; el pulgar es para tod
 
 | Gesto | Acción |
 |---|---|
-| Toque en cualquier sitio | Pausa / reanudar |
-| Deslizar izquierda | Retroceder una frase (pulsación larga: un párrafo) |
+| Toque en cualquier sitio | Pausa / reanudar, con punto de fijación de 1 s (§2.1) |
+| Deslizar izquierda | Retroceder una frase; un deslizamiento largo, de al menos el 40 % del ancho, un párrafo |
 | Deslizar derecha | Avanzar una frase |
-| Deslizar arriba | +25 WPM |
-| Deslizar abajo | −25 WPM |
+| Deslizar arriba | + un paso de WPM (25 por defecto, §9) |
+| Deslizar abajo | − un paso de WPM |
 | Pulsación larga | Panel de control deslizante |
-| Doble toque | Reiniciar el bloque |
+| Doble toque | Reiniciar el bloque: vuelve a su primer ítem, que tras un punto de guardado (§2.1, G17) o un cambio de sesión (§2.7, G12) es donde se siguió, no el principio del texto |
 | Botón atrás | Confirmar salida |
-| Botones de volumen | ± WPM (opcional: útil con el móvil en un soporte) |
+| Botones de volumen | ± WPM (opcional y desactivado por defecto: útil con el móvil en un soporte) |
 
-Cada acción confirma con un destello de 120 ms y una vibración breve (`HapticFeedbackConstants`). Sin sonidos.
+Cada acción confirma con un destello de 120 ms y una vibración breve, desactivable en Ajustes (doc. 10 §101b). Sin sonidos, ni siquiera opcionales (§102a).
 
 **Zona muerta inferior de 48 dp** para que el gesto de navegación del sistema no se confunda con el de la app.
 
@@ -144,28 +150,28 @@ Exactamente los del punto 25 del encargo, más algunos:
 | Tecla | Acción |
 |---|---|
 | `ESPACIO` | Pausa / reanudar |
-| `←` | Retroceder |
-| `→` | Avanzar |
+| `←` | Retroceder una frase |
+| `→` | Avanzar una frase |
 | `↑` | Aumentar velocidad |
 | `↓` | Disminuir velocidad |
-| `ESC` | Salir |
-| `R` | Reiniciar |
+| `ESC` | Salir, con la misma confirmación que el botón atrás |
+| `R` | Reiniciar el bloque (§2.5) |
 | `O` | Alternar ORP |
 | `G` | Ciclar nivel de guía |
-| `+` / `−` | Tamaño de fuente |
+| `+` / `-` | Tamaño de fuente, de 2 en 2 sp |
 | `1`–`9` | Palabras por fijación |
 | `?` | Lista de atajos |
 
-Implementado con `onPreviewKeyEvent` en el contenedor del lector.
+Implementado con `onPreviewKeyEvent` en el contenedor del lector. Los atajos de símbolo (`+`, `-`, `?`) se resuelven por el carácter que produce la tecla, no por su código; los demás (flechas, espacio, `ESC`, `R`, `O` y los botones de volumen), por código. En la distribución española `?` es Shift más la tecla que Android llama `MINUS` (la del apóstrofo) y `+` sale de `RIGHT_BRACKET`: decidir por código hacía que pedir la lista de atajos cambiara el tamaño de letra y, con él, la sesión (G15, fase 1). `G` y `1`–`9` llegan con la fase 4. `O` y `+`/`-` cambian ajustes que congela el snapshot, así que abren sesión nueva como el panel (§2.7). *Pendiente:* doc. 10 §39d pide que una pulsación larga de `←` retroceda un párrafo; en la fase 1 el teclado solo retrocede frase, y el párrafo solo lo da el deslizamiento largo (§2.5).
 
 ### 2.7 Panel de control
 
-Deslizante desde abajo con pulsación larga. Mientras está abierto, la presentación se pausa; al cerrarse, cuenta atrás de 3 · 2 · 1 antes de reanudar, para que el usuario recoloque la mirada. Sin esa cuenta atrás se pierden dos o tres palabras cada vez que se toca un ajuste.
+Deslizante desde abajo con pulsación larga. Mientras está abierto, la presentación se pausa; al cerrarse, cuenta atrás de 3 · 2 · 1 antes de reanudar, para que el usuario recoloque la mirada. Sin esa cuenta atrás se pierden dos o tres palabras cada vez que se toca un ajuste. Los diálogos de salir y de atajos hacen lo mismo: paran la presentación y el reloj, y el tiempo que están abiertos no cuenta como tiempo activo (G16, fase 1).
 
 ```
 ┌───────────────────────────────────────┐
 │  ──                                   │
-│  Velocidad        ◀  420 WPM  ▶       │
+│  Velocidad      −25  420 WPM  +25     │
 │  ░░░░░░░░░░░●░░░░░░░░░  100 ─── 900   │
 │                                       │
 │  Palabras/fijación   ◀  1  ▶          │
@@ -179,6 +185,13 @@ Deslizante desde abajo con pulsación larga. Mientras está abierto, la presenta
 │  [ Ajustes completos ]  [ Terminar ]  │
 └───────────────────────────────────────┘
 ```
+
+- Los botones de velocidad llevan el paso real, el que congeló la sesión (`wpmStep`), no un 25 fijo; el deslizador solo enseña dónde está la velocidad, que se cambia a pasos como con los gestos. Junto al pedido sale el WPM que resulta cuando no coinciden (G21, fase 1).
+- Cambiar el WPM no cambia de sesión ni de bloque: abre un tramo dentro del bloque (G1 revisado, §7).
+- ORP, guía central, temporización, tamaño y tema los congela el snapshot. Se pueden cambiar desde aquí, pero hacerlo cierra la sesión como incompleta y abre otra en la misma palabra y a la misma velocidad, con el texto medido de nuevo; el panel lo avisa (G12, fase 1).
+- **Ajustes completos** abre §9. Al volver, lo que congela el snapshot, incluidos el tope de WPM, el paso y la vibración, pasa por G12; el WPM mínimo y las teclas de volumen se aplican sin cambiar de sesión (G22, fase 1). **Terminar** pide la misma confirmación que el botón atrás.
+- La guía central solo sale con ORP activo. Palabras por fijación y nivel de guía llegan con la fase 4.
+- *Pendiente:* doc. 10 §107, sin marcar como decidida, recomienda (d) abrir el panel también al pausar; en la fase 1 solo se abre con la pulsación larga, y la pausa enseña abajo, atenuado, «En pausa · toca para seguir».
 
 ---
 
@@ -315,6 +328,14 @@ La tabla anterior movía dos o tres palancas a la vez en los niveles 2, 5 y 7, c
 
 ## 7. La sesión de entrenamiento
 
+**Sesión, bloque y tramo.** La sesión congela una configuración (`SessionConfigSnapshot`) y un texto. El bloque es la unidad del plan (§7.1, doc. 02 §2.2). Cambiar el WPM no abre otro bloque: abre un *tramo* dentro de él (`block_segment`), en el mismo ítem y con su WPM nominal; muestras y eventos llevan su `segmentIndex`, y el bloque agrega el jitter de sus tramos (G1 revisado, fase 1). Cambiar un ajuste que congela el snapshot —desde el panel, con un atajo o en Ajustes— cierra la sesión como incompleta y abre otra en la misma palabra y a la misma velocidad (G12). Pasar a segundo plano es un punto de guardado: el bloque en curso se guarda con la sesión abierta y otro sigue en el mismo ítem; un bloque nunca se guarda dos veces (G17).
+
+**Retomar** (doc. 10 §103b+d). Una sesión que quedó abierta, porque la app pasó a segundo plano y el sistema la cerró, se ofrece en Inicio (§8) durante los 30 minutos siguientes a su comienzo (cuentan desde `startedAt`, no desde la interrupción; doc. 03 §2.3); pasado ese plazo se cierra como incompleta y no cuenta para las estadísticas. Salir con el botón atrás o con «Terminar» la cierra en el acto, también como incompleta. La sesión retomada se presenta con **su** snapshot, no con los ajustes de ahora, y arranca a la velocidad de su último tramo guardado. Si la tasa de refresco cambió, se cierra y otra empieza en la misma palabra; si ahora está activo el ahorro de batería, queda marcada como si lo hubiera estado al empezar (G18, fase 1).
+
+**Completa** solo si se vio todo el texto. Un salto hacia delante deja palabras sin ver: la sesión queda incompleta y fuera del análisis (G18).
+
+En la fase 1 todas las sesiones son libres (`plannedBy = FREE`, sin nivel) y no cuentan para niveles ni series (doc. 10 §168). Mientras valga G12, cada sesión tiene una sola configuración y un solo texto. Los bloques 4 y 5 de §7.1, que difieren en ORP y en texto, necesitan configuración y texto por bloque: llegan en la fase 5, y los bloques anteriores se rellenan copiando los de su sesión (decidido el 19-09-2026).
+
 ### 7.1 Sesión completa (27 min)
 
 | # | Bloque | Min | Qué |
@@ -404,9 +425,19 @@ Tres cosas de esta pantalla:
 2. **El ajuste se explica.** "440 WPM porque llevas tres sesiones por encima del 85 %" enseña el criterio; "440 WPM" a secas es un oráculo.
 3. **La estimación lleva su incertidumbre.** `±38` es tan informativo como el `435`.
 
+Hasta la fase 3 no hay preguntas, y el resumen es el del texto leído: «Texto terminado» o, si la sesión no quedó completa, «Lectura interrumpida». Enseña el WPM real y, justo debajo, la comprensión, que dice «sin medir»: ningún WPM de resultado sale sin su comprensión (doc. 00 P1, doc. 10 §179a). Después, el WPM pedido —la media de los pedidos ponderada por el tiempo nominal de cada tramo (G19)—, palabras, tiempo activo, retrocesos y si el timing fue válido, con su jitter p95 (fase 1).
+
 ---
 
-## 8. Dashboard
+## 8. Inicio y dashboard
+
+En la fase 1 el inicio hace de biblioteca: tres entradas y, debajo, los textos guardados. La biblioteca propia llega con la ingesta, en la fase 2, y el dashboard de §8.1–8.3 en la fase 7 (doc. 08 §8).
+
+- **Retomar**: si hay una sesión abierta que empezó hace menos de 30 minutos, una tarjeta arriba con el título del texto, las palabras leídas y el botón para seguir (doc. 10 §103d, §7).
+- **Pegar un texto**: título, texto y género, que elige el usuario al pegar porque separa las estadísticas (G6); se guarda y se abre en el lector.
+- **Ajustes** (§9), en la barra superior.
+
+Los textos guardados salen con su autor, si lo tienen, su género, sus palabras y su dificultad. Tocar uno lo abre en el lector. El inicio no enseña ningún WPM.
 
 ### 8.1 Gráfico principal: WPM × comprensión
 
@@ -451,6 +482,7 @@ Implementado con Vico y una capa a medida: dispersión + línea ajustada + banda
 
 ### 8.3 Lo que el dashboard no hace
 
+- **No enseña un WPM de resultado sin su comprensión.** Ni en tarjetas, ni en gráficos, ni en resúmenes: si la comprensión no se midió, lo dice, «sin medir» (doc. 00 P1). La regla es para resultados; el WPM objetivo o en curso del lector, los controles y los ajustes sí pueden ir solos (doc. 10 §179a).
 - **No felicita por subir el WPM.** Felicita por subir la velocidad **efectiva** o por desplazar la curva.
 - **No muestra tendencias con menos de 5 puntos.** Muestra los puntos y dice "aún no hay datos suficientes para una tendencia".
 - **No compara al usuario con nadie.** No hay medias de otros usuarios, no hay percentiles, no hay tabla de clasificación. Este es un instrumento N=1.
@@ -460,20 +492,26 @@ Implementado con Vico y una capa a medida: dispersión + línea ajustada + banda
 
 ## 9. Ajustes
 
-Ocho secciones, plegadas, con valores por defecto sensatos para que nadie tenga que entrar nunca:
+Ocho secciones, todas plegadas al entrar, con valores por defecto sensatos para que nadie tenga que entrar nunca. Cada una llega con la fase que la usa (doc. 08 §8); en la fase 1 están la 1, la 2, la 3 y la 5:
 
-1. **Velocidad** — WPM mín./máx./por defecto, incremento
-2. **Temporización** — constante/natural, duración mínima, tope relativo a la duración base, factor de longitud, pausas por coma/punto y coma/punto/párrafo, extra por palabra rara
-3. **ORP** — activar, estrategia, proporción, guía central, color de ancla
-4. **Agrupación** — palabras por fijación, estrategia, fijaciones por línea, nivel de guía
-5. **Apariencia** — tema, fuente, tamaño, espaciado, márgenes, colores personalizados
-6. **Entrenamiento** — duración de sesión, objetivo de comprensión, umbrales del adaptativo, fórmula de velocidad efectiva, número de preguntas
-7. **Datos** — exportar, importar, borrar, tasa de muestreo del timing, informe de diagnóstico
-8. **Avanzado / experimental** — LLM remoto (con su aviso), LLM en dispositivo, eye tracking, modo depuración de timing
+1. **Velocidad y controles** — WPM mín./máx./inicial, paso, teclas de volumen (doc. 10 §100b) y vibración (§101b). *Fase 1.*
+2. **Temporización** — constante/natural, duración mínima, tope relativo a la duración base, peso de la longitud y de las sílabas, pausas por coma/punto y coma/punto/párrafo, extra por palabra rara y extra por cifra (`numberExtraMillis`, §46d). *Fase 1.*
+3. **ORP** — activar, estrategia (una de las cuatro, o el par A/B, que alterna por frase), proporción, desplazamiento e índice máximo de la personalizada, las dos estrategias del par, guía central. *Fase 1.*
+4. **Agrupación** — palabras por fijación, estrategia, fijaciones por línea, nivel de guía. *Fase 4.*
+5. **Apariencia** — tema del lector, fuente, tamaño, espaciado entre letras, márgenes y tema fuera del lector (el del sistema, claro, oscuro o alto contraste, que fuera del lector es el oscuro sin colores dinámicos). La fila de fuente solo ofrece las empaquetadas (§1.2). *Fase 1.*
+6. **Entrenamiento** — duración de sesión, objetivo de comprensión, umbrales del adaptativo, fórmula de velocidad efectiva, número de preguntas. *Fases 3, 5 y 6.*
+7. **Datos** — exportar, importar, borrar, tasa de muestreo del timing, informe de diagnóstico. *Fase 7.*
+8. **Avanzado / experimental** — LLM remoto (con su aviso), LLM en dispositivo, eye tracking. *Fases 9 y 10.*
 
-Cada ajuste con una línea de explicación. Los que afectan a la comparabilidad entre sesiones llevan un aviso: *«Cambiar esto hace que tus sesiones anteriores no sean directamente comparables con las nuevas.»*
+No hay colores personalizados ni color de ancla propio: los colores salen del tema, con un ancla por tema ajustada a su fondo (§1.1), y la sesión congela los cuatro colores del tema en que se leyó.
 
-Botón **"Restaurar valores por defecto"** por sección, y un **perfil de ajustes** que se puede guardar con nombre (útil para experimentos: "config A", "config B").
+Cada ajuste con una línea de explicación. Los que afectan a la comparabilidad entre sesiones —temporización, ORP y los de Apariencia que se ven dentro del lector— llevan un aviso: *«Cambiar esto hace que tus sesiones anteriores no sean directamente comparables con las nuevas.»* Una nota encima de las secciones lo resume. El tope de WPM, el paso y la vibración también los congela el snapshot (regla 6), aunque la pantalla no les pone el aviso, y cambiarlos a mitad de lectura pasa igual por G12 (§2.7).
+
+Los ajustes se guardan y se leen siempre coherentes (`UserPreferences.coherent()`): WPM mínimo por debajo del máximo, el inicial entre los dos, y `minWordMillis < 60 000 / maxWpm`, que es la condición para que la renormalización tenga solución (doc. 04 §2.2). En pantalla, cada límite se acota con sus vecinos. Los ajustes decimales avanzan por pasos y se cuantizan a dos decimales: sumar 0,05 diez veces en coma flotante no da 0,5, y ese valor iría al snapshot (G22, fase 1).
+
+Botón **«Restaurar»** por sección, que vuelve a los valores por defecto de esa sección y deja el resto como está. El **perfil de ajustes** que se puede guardar con nombre (útil para experimentos: "config A", "config B") no está en la fase 1.
+
+**Diagnóstico**, al final y sin «Restaurar» porque no es un ajuste: abre el bloque de calibración de doc. 08 §7, 200 palabras a 400 WPM con una marca de alto contraste que alterna en cada ítem. No deja sesión, y su informe va a logcat con la etiqueta `LectioTiming`. También se abre por `adb` con `lectio://calibration`, nombrando la actividad y con `--activity-clear-task` (G24, doc. 08 §7): el manifiesto no declara el esquema. Ocupa el sitio del «modo depuración de timing» que la versión anterior ponía en la sección 8. La comparación con una grabación a 240 fps queda para quien quiera hacerla: la fase 1 se verificó con el registro interno (decidido el 19-09-2026, doc. 08 §7).
 
 ---
 
@@ -483,5 +521,5 @@ Botón **"Restaurar valores por defecto"** por sección, y un **perfil de ajuste
 - Tamaño de fuente independiente del sistema **dentro del lector** (donde el tamaño es una variable experimental), pero respetando el del sistema en el resto de la app.
 - Respeto a `prefers reduced motion`: sin animaciones de transición. Dentro del lector nunca hay animaciones, con o sin esa preferencia.
 - Objetivos táctiles de 48 dp mínimo fuera del lector.
-- **Cadenas en ES y EN desde el primer día.** `strings.xml` (es) y `strings-en.xml`, con pluralización correcta. Las claves llevan prefijo de módulo (`reader_speed_label`) y hay un test que verifica que ninguna clave esté sin traducir en ninguno de los dos idiomas.
+- **Cadenas en ES y EN desde el primer día.** `values/strings.xml` (es) y `values-en/strings.xml`, en `:core:i18n`, con pluralización correcta. Las claves llevan prefijo de pantalla (`reader_panel_speed`) y hay un test que verifica que ninguna clave esté sin traducir en ninguno de los dos idiomas.
 - El motor lingüístico (sílabas, léxico, palabras funcionales) está tras una interfaz `LanguageProfile` con implementación `SpanishProfile` y hueco para `EnglishProfile`. La interfaz ES/EN no significa que el entrenamiento en inglés esté afinado: al añadirlo, habrá que traer una lista de frecuencias y un contador de sílabas propios del inglés, y la app avisará de que el perfil inglés es preliminar.

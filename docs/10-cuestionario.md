@@ -6,7 +6,9 @@
 >
 > 180 preguntas en 26 secciones · 19 bloquean la fase 1 (🔴) y 15 las fases siguientes (🟠). Las 175–180 (§26) salen de la segunda revisión (doc. 09 §7).
 >
-> **Decisiones tomadas (17-09-2026):** respondidas de la 1 a la 32 y de la 35 a la 42, más §179a y §180c. Cada una lleva su línea ✅ debajo. **§33 y §34 sin decidir**: las respuestas recibidas (`b + d`) combinan opciones que se excluyen. El resto se implementa con su recomendación, y las que cambian algún documento llevan también su línea ✅.
+> **Decisiones tomadas (17-09-2026):** respondidas de la 1 a la 42, más §179a y §180c. Cada una lleva su línea ✅ debajo. §33 y §34 llegaron como `b + d`, que combina opciones que se excluyen, y quedaron en **b** (60 ms y 900 WPM). El resto se implementa con su recomendación, y las que cambian algún documento llevan también su línea ✅.
+>
+> **Decisiones de la fase 1 (18-09-2026):** con la propuesta de la fase se aprobaron §44b, §46d, §99d, §102a, §109a, §110b y §111b; al revisar el plan, §38 (c al reanudar tras un toque); tras cerrar la fase 0, §43 (un color de ancla por tema), y con el propio cierre de la fase 0, §154b y §156b. Cada una lleva su línea ✅. §168 sigue sin responder, con la parte de `plannedBy = FREE` fijada. `targetSdk` no tiene pregunta aquí: se queda en 36 por la orientación de §9a (doc. 02 §1.1).
 
 ---
 
@@ -407,7 +409,7 @@
 
 → *Recomiendo **b** al empezar y **c** al reanudar tras una pausa breve.*
 
-✅ **Decidido: b** (17-09-2026).
+✅ **Decidido: b** (17-09-2026). Al reanudar tras un toque, **c** (18-09-2026): punto de fijación de 1 s en el ancla. El 3 · 2 · 1 queda para empezar, para cerrar el panel o un diálogo que cortó la presentación y para volver de segundo plano (doc. 07 §2.1).
 
 **39. Al retroceder con ← ¿cuánto se retrocede?**
 - a) Una palabra
@@ -461,6 +463,8 @@
 
 → *Recomiendo **c**, con **d** en ajustes avanzados y aviso de comparabilidad.*
 
+✅ **Decidido: un color fijo por tema** (18-09-2026), en lugar de uno solo para todos (**c**): cada tema tiene su ancla, ajustada a su fondo, porque ningún color único pasa de unos 3,8:1 en el peor de los cuatro fondos y así todos superan el 4,5:1. No es configurable. La comparabilidad la da el snapshot, que congela `anchorColorArgb` y `guideColorArgb` en cada sesión (doc. 07 §1.1, doc. 03 §2.3); `ReaderColorsTest` vigila los contrastes.
+
 **44. Palabras que no caben en el ancho de pantalla**
 - a) Se reducen de tamaño
 - b) **Se parten por sílaba con guion visible**
@@ -468,6 +472,8 @@
 - d) Se muestran sin anclar, centradas
 
 → *Recomiendo **b**. Y la partición silábica del español es fiable, así que sale bien.*
+
+✅ **Decidido: b** (18-09-2026), con la palabra anclada: como **c** queda descartada, se parte también la palabra que cabe en pantalla pero no con su letra ancla sobre el ancla, y cada trozo se ancla por su propia letra. El ancla solo se relaja si ni el trozo más corto cabe (doc. 04 §3.2). Con los valores por defecto (34 sp, margen de 24 dp, ancla al 42 %) en 411 dp, «extraordinariamente» sale como «extraordinariamen-» / «-te».
 
 **45. Signos de apertura (`¿`, `¡`, `«`) al calcular el ancla**
 - a) Cuentan como caracteres
@@ -484,6 +490,8 @@
 - d) Duración extra y centrado
 
 → *Recomiendo **d**: una cifra de cuatro dígitos cuesta más de leer que una palabra de cuatro letras.*
+
+✅ **Decidido: d** (18-09-2026): las cifras se centran, sin estrategia ORP, y en modo natural suman 50 ms a su duración antes de renormalizar el bloque (`numberExtraMillis`). Los 50 ms son una conjetura, no un dato. El valor va a los ajustes y se congela en la sesión.
 
 ---
 
@@ -951,6 +959,8 @@
 
 → *Recomiendo **a/d**, que es lo mismo.*
 
+✅ **Decidido: d** (18-09-2026): arriba sube y abajo baja el WPM, un paso cada vez; para salir, el botón atrás.
+
 **100. Botones de volumen**
 - a) Sin usar
 - b) **± WPM, activable en ajustes**
@@ -974,6 +984,8 @@
 - d) Sonido opcional al terminar
 
 → *Recomiendo **a**, con **d** opcional. El metrónomo sonoro es interesante pero introduce una variable sin controlar.*
+
+✅ **Decidido: a** (18-09-2026). Sin el sonido opcional al terminar.
 
 **103. 🟠 Sesión interrumpida** *(hueco H7)*
 - a) Se descarta
@@ -1017,6 +1029,8 @@
 
 → *Recomiendo **d**.*
 
+*Estado (19-09-2026): la fase 1 solo tiene **a**; abrir el panel también al pausar queda pendiente (doc. 07 §2.7).*
+
 ---
 
 ## §15 · Diseño visual
@@ -1039,6 +1053,8 @@
 
 → *Recomiendo **a**: diseñada para legibilidad, licencia libre, buenos diacríticos.*
 
+✅ **Decidido: a** (18-09-2026), en su versión **Atkinson Hyperlegible Next**, para toda la app y para el lector. Va empaquetada en el APK desde el 19-09-2026 (OFL 1.1). La del sistema queda como opción y es la de las sesiones anteriores (doc. 07 §1.2).
+
 **110. ¿Se incluye una monoespaciada?**
 - a) No
 - b) **Sí, como condición experimental** (anclaje ORP perfecto)
@@ -1047,6 +1063,8 @@
 
 → *Recomiendo **b**. Permite preguntar: ¿el ORP mejora si la métrica es exacta?*
 
+✅ **Decidido: b** (18-09-2026), con **Atkinson Hyperlegible Mono**, empaquetada junto a la Next.
+
 **111. Tamaño de fuente en RSVP**
 - a) 28 sp
 - b) **34 sp**
@@ -1054,6 +1072,8 @@
 - d) Calculado para que la palabra más larga del texto quepa
 
 → *Recomiendo **b**, con **d** como comprobación: si con 34 sp no cabe la palabra más larga, se baja automáticamente y se avisa.*
+
+✅ **Decidido: b** (18-09-2026), leído como «34 sp **sin reducción automática**»: la comprobación de **d** no se hace, y una palabra que no cabe se parte por sílaba (§44b). El tamaño se puede cambiar en Ajustes y en el panel, y se congela en la sesión (doc. 07 §1.2).
 
 **112. Colores**
 - a) Negro puro / blanco puro
@@ -1435,6 +1455,8 @@
 
 → *Recomiendo **b**, con umbral que rompe el build.*
 
+✅ **Decidido: b** (18-09-2026): 85 % de líneas en cada `:engine:*`, con `koverVerify` en el CI.
+
 **155. Framework de test**
 - a) JUnit4
 - b) JUnit5
@@ -1450,6 +1472,8 @@
 - d) Roborazzi solo para el anclaje ORP
 
 → *Recomiendo **b/d**. El test de anclaje es la prueba objetiva de que el modo ORP hace lo que dice.*
+
+✅ **Decidido: b** (18-09-2026): Roborazzi en todos los `:feature:*`, con `verifyRoborazziDebug` en el CI. Cada pantalla lleva su captura en `src/test/screenshots/`; la de `:feature:reader` es el test de anclaje (doc. 04 §3.3).
 
 **157. CI**
 - a) GitHub Actions
@@ -1558,6 +1582,8 @@
 - d) Sí, y esos datos cuentan
 
 → *Recomiendo **c** para los datos que cuenten, **b** para probar la app. Y marca esas primeras sesiones como `plannedBy = FREE` para no contaminar las series.*
+
+⏳ **Sin responder.** Lo que sí está fijado (18-09-2026): las sesiones de la fase 1 se guardan con `plannedBy = FREE` y `levelId = null`, y no cuentan para niveles ni series.
 
 **169. ¿Qué te importa más si hay que sacrificar algo?**
 - a) Que el entrenamiento funcione bien

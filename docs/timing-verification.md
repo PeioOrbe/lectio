@@ -159,7 +159,7 @@ sin él, no se mide la latencia variable entre el reloj de fotogramas y la panta
 | Fecha | Dispositivo (`device=`) | Hz | Ahorro | Error medio interno (fot.) | p95 interno | Error medio vídeo | p95 vídeo | Veredicto |
 |---|---|---|---|---|---|---|---|---|
 | 19-09-2026 | Google sdk_gphone64_x86_64 (emulador) | 60 | no | 0,25 | 0,48 | — | — | Solo prueba del procedimiento: el emulador no dibuja en una pantalla real y **no vale para experimentos**. 201 de 201 ítems vistos, sin interacciones ni pausas. |
-| — | pendiente | — | — | — | — | — | — | Ningún móvil real verificado. Falta el móvil que graba a 240 fps. |
+| 19-09-2026 | móvil del usuario | — | — | — | — | — | — | Verificación interna hecha por el usuario en su móvil; los valores no se registraron aquí. Sin cámara, por decisión del usuario. |
 
 ## Qué hacer con el veredicto
 

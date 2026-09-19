@@ -185,7 +185,7 @@ fun rejoinHyphenated(prev: String, next: String, lexicon: SpanishLexicon): Rejoi
 }
 ```
 
-El `SpanishLexicon` es la misma lista de frecuencias de SUBTLEX-ESP que usa el cálculo de dificultad (doc. 04 §5.2): una sola carga sirve para dos cosas. Las uniones con confianza < 0,7 se muestran resaltadas en la pantalla de revisión para que el usuario las confirme de un vistazo.
+El `SpanishLexicon` es la misma lista de frecuencias que usa el cálculo de dificultad (doc. 04 §5.2): desde P7 (fase 1), FrequencyWords 2018 recortada a 5.000 formas (`SpanishFrequencyList`); una sola carga sirve para dos cosas. Para reunir palabras cortadas a final de línea, 5.000 formas pueden quedarse cortas: se decide en la fase 2. Las uniones con confianza < 0,7 se muestran resaltadas en la pantalla de revisión para que el usuario las confirme de un vistazo.
 
 ### 3.5 Reconstrucción de párrafos
 

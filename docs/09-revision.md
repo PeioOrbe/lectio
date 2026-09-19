@@ -2,6 +2,7 @@
 
 > Revisión realizada el 17 de septiembre de 2026 sobre los nueve documentos de diseño.
 > **Segunda revisión**, el mismo día, sobre los doce documentos (00–11): §7.
+> **Fase 1** (18 y 19 de septiembre): los huecos que el desarrollo encontró y resolvió, §8.
 > Método: lectura completa más comprobación automática de firmas de función, símbolos referenciados, campos del modelo de datos, sumas aritméticas, referencias cruzadas entre documentos y coherencia del bloque de referencias bibliográficas.
 
 ---
@@ -202,3 +203,43 @@ La primera revisión encontró sobre todo incoherencias entre documentos. Esta e
 | ~~H13~~ | Contradicción entre doc. 10 (aplicar la recomendación) y doc. 11 (preguntar) | **Cerrado** (17-09-2026): doc. 10 §180c. Se aplica la recomendación a lo no marcado y se pregunta por 🔴, 🟠 y recomendaciones compuestas o ausentes |
 
 Con las respuestas del 17-09-2026 el único hueco abierto es **H6** (`SpanishSyllables.isPlausible`, tarea de la fase 2). Fuera de los huecos siguen sin responder las dos preguntas personales del doc. 10 §169 y §170, que nadie más puede contestar.
+
+---
+
+## 8. Huecos resueltos en la fase 1
+
+> Cerrada el 19-09-2026. Los huecos G aparecieron al escribir el código: la especificación no decía nada, o decía algo que no se podía implementar tal cual. Se resolvieron por propuesta (G1–G8, G12 y G13), en las dos revisiones de los motores (G9–G11 y G14), en la revisión adversarial del lector, el dominio y los motores (G15–G22), al probar el bloque de calibración en el emulador (G23 y G24) y en una segunda revisión adversarial (G25). Llevan su marca, «(G1, fase 1)» o parecida, en los documentos donde quedaron escritos.
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G1 | El bloque sigue siendo la unidad del plan. Cambiar el WPM abre un **segmento** dentro del bloque (`block_segment`), no otro bloque, y la línea temporal se reconstruye en cada salto. Muestras y eventos llevan `segmentIndex` y sus instantes cuentan desde el inicio del segmento. `wordsPresented` cuenta palabras distintas | doc. 02 §2.3; doc. 03 §2.4; doc. 07 §2.7 y §7 |
+| G2 | En modo natural, la pausa de fin de frase o de párrafo es un ítem propio, con punto de fijación (doc. 10 §37c) o raya (§36b); coma y punto y coma alargan la palabra. En modo constante solo hay pausa de párrafo, de una duración base. La renormalización tiene un tope de `1000·L/(L+1)` WPM con L palabras por frase (500 con diálogo de una palabra, 857 con 6); por encima se muestra el WPM que resulta | doc. 04 §2.2 y §2.3 |
+| G3 | `SpanishSyllables` también parte en sílabas; una palabra partida reparte su duración entre los trozos por caracteres | doc. 04 §1.1 y §2.2 |
+| G4 | El snapshot congela también la estrategia ORP configurable, el par A/B (alterna por frase), `lexiconId`, el tema del lector y `numberExtraMillis`; cada muestra guarda `orpStrategyId`. El brazo de cada frase sale del índice de frase y de `orpAbSeed`, no del orden de presentación | doc. 03 §2.3 y §3; doc. 04 §3.1 |
+| G5 | La sesión guarda `powerSaveActive`: con el ahorro de batería activo, aviso antes de leer y la sesión queda fuera de los análisis | doc. 03 §2.3; doc. 02 §2.3 |
+| G6 | El texto pegado es un `TextEntity` con `source = PASTED`, métricas de `:engine:difficulty` y el género que elige el usuario al pegar | doc. 03 §2.1; doc. 07 §8 |
+| G7 | `profileId = "local"` hasta que exista el perfil (fase 5) | doc. 03 §2.3 |
+| G8 | Mientras dura el lector, la app pide el modo de pantalla de mayor refresco a la misma resolución y no lo cambia | doc. 02 §2.3 |
+| G9 | Fin de frase: ningún signo cierra si sigue minúscula; el punto no cierra tras una abreviatura de la lista, un símbolo de dos partes (`a. C.`, `EE. UU.`) o la inicial de un nombre; la raya pegada separa palabras | doc. 04 §1 |
+| G10 | Sílabas según la RAE: la h intercalada no rompe el diptongo (`prohi-bir`) y dos débiles son diptongo aunque lleven tilde (`cuí-da-te`) | doc. 04 §1.1; doc. 08 §6.2 |
+| G11 | `?`, `!` o `…` que no cierran frase pausan como una coma | doc. 04 §1 y §2.2 |
+| G12 | Cambiar en el panel un ajuste que congela el snapshot (ORP, temporización, fuente, tema…) cierra la sesión y abre otra en el mismo punto y a la misma velocidad; cambiar el WPM solo abre segmento (G1) | doc. 07 §2.7; doc. 03 §2.3 |
+| G13 | `session_block` guarda `startWordIndex` y `endWordIndex`: qué pasaje se leyó y dónde retomar (doc. 10 §103d) | doc. 03 §2.4 |
+| G14 | Las cifras cuentan como palabras para el WPM, pero no entran en INFLESZ ni en Fernández-Huerta | doc. 04 §5.1 |
+| G15 | Los atajos `+`, `-` y `?` se resuelven por el carácter que produce la tecla, no por su código (en el teclado español, «?» es Shift+MINUS) | doc. 07 §2.6 |
+| G16 | La pausa para el reloj de verdad: `PresentationClock` ignora los fotogramas entre `pause()` y `resume()`. El panel y los diálogos paran el bucle | doc. 02 §2.3; doc. 07 §2.7 |
+| G17 | Pasar a segundo plano cierra el bloque en curso con la sesión abierta, y otro sigue en el mismo ítem: la sesión se puede retomar aunque el sistema mate la app. Un bloque nunca se guarda dos veces | doc. 07 §7; doc. 02 §2.2; doc. 03 §2.4 |
+| G18 | La sesión retomada usa **su** snapshot, arranca a la velocidad del último segmento guardado y se cierra si cambió la tasa de refresco (otra empieza en la misma palabra). `completed` solo si se vio todo el texto | doc. 07 §7; doc. 03 §2.3 |
+| G19 | El WPM nominal de bloque y sesión es la media de los WPM pedidos ponderada por el tiempo nominal de cada segmento. Una palabra cuenta cuando se ve el ítem que la empieza. Un bloque que no empezó ninguna palabra guarda `-1` como pasaje. BACK, FORWARD y RESTART guardan la palabra de destino en `valueAfter` | doc. 03 §2.3 y §2.4; doc. 04 §7.4; doc. 07 §7.4 |
+| G20 | El reparto A/B usa `SplitMix64Random`, cuya secuencia no depende de la versión de Kotlin; `rareWordRatio` y la proporción de sufijos abstractos se calculan sobre las palabras sin cifras; el ítem en curso tiene en cuenta el tramo que aún no se ha visto (dos retrocesos seguidos en pausa retroceden dos frases) | doc. 04 §3.1 y §5.2; doc. 03 §2.1. La regla del ítem en curso solo está aquí y en el código (`BlockRunner.currentItem`) |
+| G21 | Marcador y panel enseñan el WPM que resulta junto al pedido cuando no coinciden (doc. 10 §32c, tope de G2); el resumen enseña el pedido | doc. 07 §2.1 y §2.7; doc. 04 §2.3 |
+| G22 | `UserPreferences.coherent()` se aplica al guardar y al leer (`minWpm < maxWpm`, WPM inicial dentro, `minWordMillis < 60 000 / maxWpm`). `maxWpm`, `wpmStep` y `hapticsEnabled` van en el snapshot y pasan por G12; solo `minWpm` y las teclas de volumen se aplican en vivo | doc. 07 §9; doc. 03 §3 |
+| G23 | Durante el 3 · 2 · 1 y el punto de fijación no se dibujan la palabra ni la marca de calibración; la cifra sale en el ancla, sobre la línea base de la palabra | doc. 07 §2.1; doc. 02 §2.3 |
+| G24 | El bloque de calibración se lanza por `adb` con `--activity-clear-task`. Su registro lleva, por ítem, `actualOnsetNanos` y `onsetErrorNanos`, y en la cabecera las interacciones | doc. 08 §7; doc. 02 §2.3; `docs/timing-verification.md` |
+| G25 | Cada ítem se dibuja en el fotograma que lo registra: el índice se escribe dentro de `withFrameNanos`, y al empezar no se dibuja nada hasta el primer fotograma del bucle. El registro de calibración cuenta también las pausas (`pauses`) | doc. 02 §2.3; doc. 08 §7 |
+
+Ningún hueco de §7.5 seguía abierto, así que la fase 1 no cierra ninguno. **H6 sigue abierto**, para la fase 2. H2 y H7, cerrados por decisión el 17-09-2026, quedan implementados: orientación vertical fija, y retomar con G17 y G18.
+
+Fuera de los huecos G, la fase cerró **P7**, la lista de frecuencias para las palabras raras, que estuvo abierta desde el principio: FrequencyWords 2018 (CC BY-SA 4.0), recortada a las 5.000 formas más frecuentes, desde el 19-09-2026 (doc. 04 §5.2, doc. 03 §2.1). Los textos y las sesiones anteriores guardan `lexiconId = "NONE"`.
+
+Quedan abiertos, sin decidir: el peso casi nulo de la subordinación en la dificultad (doc. 04 §5.2), el WPM inicial, que la especificación no fija (250, provisional; doc. 03 §3), y el borrado de textos con sesiones (doc. 03 §2.1). En el doc. 10 siguen sin responder §168, de la que solo está fijado que las sesiones de la fase 1 son `FREE`, y las dos personales, §169 y §170. Para la fase 5, los bloques con distinta configuración o distinto texto dentro de una sesión (doc. 03 §2.4, doc. 07 §7.1). Sin hacer: la poda de muestras de timing a los 6 meses (doc. 10 §29b, doc. 08 §8) y el panel al pausar de doc. 10 §107d (doc. 07 §2.7).
