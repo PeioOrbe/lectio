@@ -27,7 +27,8 @@ class HyphenationCleanerTest : StringSpec({
     val lexicon = HyphenLexicon {
         it in setOf(
             "concentración", "memoria", "teórico", "práctico", "ex", "marido", "castilla", "la", "coche",
-            "cama", "cochecama", "coche-cama", "de", "y", "es", "alta", "visual",
+            "cama", "cochecama", "coche-cama", "de", "y", "es", "alta", "visual", "franco", "alemán", "rápida",
+            "él",
         )
     }
 
@@ -131,6 +132,38 @@ class HyphenationCleanerTest : StringSpec({
         flipped.affected shouldBe 1
     }
 
+    "un compuesto cortado por una sílaba conserva su guion y pierde el del corte" {
+        val doc = Docs.doc(Docs.page(0, "el acuerdo franco-ale-", "mán y el ex-ma-", "rido de ella."))
+        val result = cleaner().clean(doc)
+        body(result.doc) shouldBe "el acuerdo franco-alemán y el ex-marido de ella."
+        result.changed.map { it.before } shouldContainExactly listOf("franco-ale-|mán", "ex-ma-|rido")
+        result.changed.map { it.after } shouldContainExactly listOf("franco-alemán", "ex-marido")
+        result.changed.forAll {
+            it.confidence shouldBe 1.0
+            it.applied shouldBe true
+        }
+        result.affected shouldBe 2
+    }
+
+    "un guion que cierra un inciso abierto con « -» no es un corte, salvo que la unión sea una palabra" {
+        listOf(
+            Docs.doc(Docs.page(0, "—Ven aquí -dijo él-", "y no tardes.")),
+            Docs.doc(Docs.page(0, "—Ven aquí -dijo él-", "Luego se fue.")),
+            // con el inciso abierto, una unión solo plausible no llega a proponerse: el guion lo cierra
+            Docs.doc(Docs.page(0, "Lo dijo -con desen-", "cadenar prisa- y se fue.")),
+        ).forAll { doc ->
+            val result = cleaner().clean(doc)
+            result.changed.shouldBeEmpty()
+            result.doc shouldBe doc
+        }
+        // la unión del léxico sí es un corte, aunque haya un inciso abierto
+        body(cleaner().clean(Docs.doc(Docs.page(0, "—Ven -dijo que la concen-", "tración importa-."))).doc) shouldBe
+            "—Ven -dijo que la concentración importa-."
+        // un inciso ya cerrado en la línea no cambia nada
+        body(cleaner().clean(Docs.doc(Docs.page(0, "—Ven -dijo él- al curso teórico-", "práctico."))).doc) shouldBe
+            "—Ven -dijo él- al curso teórico-práctico."
+    }
+
     "una palabra rota entre dos páginas se une aunque haya una nota al pie en medio" {
         val doc = Docs.doc(
             Docs.page(4).copy(
@@ -184,10 +217,24 @@ class HyphenationCleanerTest : StringSpec({
         body(cleaner(mapOf(change.key to false)).clean(doc).doc) shouldBe "la concen-tración visual."
     }
 
-    "el guion Unicode cuenta como guion, por si la normalización está apagada" {
+    "el guion Unicode y las tildes combinantes cuentan, por si la normalización está apagada" {
         val hyphen = Char(0x2010)
         val doc = Docs.doc(Docs.page(0, "un curso teórico$hyphen", "práctico y la concen$hyphen", "tración."))
         body(cleaner().clean(doc).doc) shouldBe "un curso teórico${hyphen}práctico y la concentración."
+
+        // «rá-» en NFD: la «a» y la tilde combinante (U+0301) antes del guion
+        val acute = Char(0x0301)
+        val decomposed = Docs.doc(Docs.page(3, "una lectura ra$acute-", "pida y sin pausa."))
+        val result = cleaner().clean(decomposed)
+        body(result.doc) shouldBe "una lectura ra${acute}pida y sin pausa."
+        val change = result.changed.single()
+        change.before shouldBe "rá-|pida"
+        change.after shouldBe "rápida"
+        change.applied shouldBe true
+        // la clave es la misma que con el texto normalizado
+        change.key shouldBe
+            cleaner().clean(Docs.doc(Docs.page(3, "una lectura rá-", "pida y sin pausa."))).changed.single().key
+        body(cleaner().clean(Docs.doc(Docs.page(0, "la ra$acute$hyphen", "pida"))).doc) shouldBe "la ra${acute}pida"
     }
 
     "la clave no cambia si aparecen líneas antes, y distingue dos cortes iguales en la misma página" {
@@ -202,7 +249,7 @@ class HyphenationCleanerTest : StringSpec({
         keys(Docs.doc(Docs.page(8, *lines))).forAll { it shouldNotBe plain[0] }
     }
 
-    "unir quita el guion de su trozo sin tocar los demás ni las medidas de la línea" {
+    "unir quita el guion de su trozo sin tocar los demás; el trozo que se queda vacío se va con su ancho" {
         val runs = listOf(
             TextRun("la memoria y la ", x = 50f, width = 80f, fontSize = 11f),
             TextRun("concen", x = 130f, width = 32f, fontSize = 11f, isBold = true),
@@ -212,13 +259,18 @@ class HyphenationCleanerTest : StringSpec({
         val joined = cleaner().clean(doc).doc.pages[0].lines[0]
         joined.runs shouldContainExactly runs.take(2)
         joined.breakAfter shouldBe LineBreak.NONE
+        // el borde derecho retrocede hasta el del trozo anterior
+        joined.right shouldBe 162f
 
+        // dentro de un solo trozo, el guion se quita y el trozo conserva su posición y su ancho
         val single = TextLine(listOf(TextRun("la concen-", x = 50f, width = 52f)))
-        val kept = cleaner().clean(
-            Docs.doc(Docs.page(0).copy(lines = listOf(single, line("xyz")))),
+        val inRun = cleaner().clean(
+            Docs.doc(Docs.page(0).copy(lines = listOf(single, line("tración.")))),
         ).doc.pages[0].lines[0]
-        kept.text shouldBe "la concen-"
-        kept.right shouldBe single.right
+        inRun.text shouldBe "la concen"
+        inRun.x shouldBe single.x
+        inRun.width shouldBe single.width
+        inRun.breakAfter shouldBe LineBreak.NONE
     }
 
     "las palabras del léxico cortadas por sílabas se reúnen y el texto vuelve a ser el original (propiedad)" {

@@ -7,6 +7,7 @@ import app.lectio.engine.ingest.LineBreak
 import app.lectio.engine.ingest.LineRole
 import app.lectio.engine.ingest.Page
 import app.lectio.engine.ingest.TextLine
+import app.lectio.engine.ingest.TextRun
 import app.lectio.engine.ingest.testing.Docs
 import app.lectio.engine.ingest.testing.Docs.line
 import app.lectio.engine.tokenizer.SpanishSyllables
@@ -16,13 +17,17 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.property.Arb
+import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.int
 import io.kotest.property.checkAll
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.seconds
 
 class ParagraphCleanerTest : StringSpec({
     val cleaner = ParagraphCleaner()
@@ -43,7 +48,7 @@ class ParagraphCleanerTest : StringSpec({
             BreakSignals(verticalGap = true),
             BreakSignals(fontChange = true),
         )
-        alone.forAll { config.isParagraphEnd(it.copy(geometric = true)) shouldBe false }
+        alone.forAll { config.isParagraphEnd(it) shouldBe false }
         listOf(
             BreakSignals(terminalPunctuation = true, indentedNext = true) to true,
             BreakSignals(terminalPunctuation = true, verticalGap = true) to true,
@@ -58,36 +63,37 @@ class ParagraphCleanerTest : StringSpec({
             BreakSignals(terminalPunctuation = true, indentedNext = true, lowercaseNext = true) to false,
             BreakSignals(terminalPunctuation = true, indentedNext = true, verticalGap = true, lowercaseNext = true) to
                 true,
-        ).forAll { (signals, end) -> config.isParagraphEnd(signals.copy(geometric = true)) shouldBe end }
+        ).forAll { (signals, end) -> config.isParagraphEnd(signals) shouldBe end }
     }
 
-    "sin geometría basta el punto final si la siguiente no empieza en minúscula" {
-        listOf(
-            BreakSignals(terminalPunctuation = true) to true,
-            BreakSignals(terminalPunctuation = true, lowercaseNext = true) to false,
-            BreakSignals() to false,
-            BreakSignals(lowercaseNext = true) to false,
-        ).forAll { (signals, end) -> config.isParagraphEnd(signals) shouldBe end }
-
+    "sin geometría la línea corta se mide en caracteres, y un punto final solo no basta" {
+        // un TXT cortado a mano y sin líneas en blanco: una frase que acaba a final de línea no acaba el párrafo
         val doc = Docs.plain(
-            "El cerebro humano puede procesar" to LineBreak.UNDECIDED,
-            "información visual con rapidez." to LineBreak.UNDECIDED,
-            "La atención, la memoria, etc." to LineBreak.UNDECIDED,
-            "y la lectura." to LineBreak.UNDECIDED,
+            "El cerebro humano puede procesar la información visual con" to LineBreak.UNDECIDED,
+            "enorme rapidez. La atención sostenida retiene lo leído." to LineBreak.UNDECIDED,
+            "Después la lectura sigue su curso sin detenerse, etc." to LineBreak.UNDECIDED,
+            "y sin cansarse." to LineBreak.UNDECIDED,
             "«¿Y ahora qué?»" to LineBreak.UNDECIDED,
             "Otro párrafo" to LineBreak.PARAGRAPH,
             "Último." to LineBreak.UNDECIDED,
         )
         breaks(doc) shouldContainExactly listOf(
             LineBreak.SPACE,
-            LineBreak.PARAGRAPH,
+            LineBreak.SPACE,
             LineBreak.SPACE,
             LineBreak.PARAGRAPH,
             LineBreak.PARAGRAPH,
             LineBreak.PARAGRAPH,
             LineBreak.PARAGRAPH,
         )
-        cleaner.clean(doc).affected shouldBe 2
+        cleaner.clean(doc).affected shouldBe 3
+        body(doc).lines() shouldContainExactly listOf(
+            "El cerebro humano puede procesar la información visual con enorme rapidez. La atención sostenida " +
+                "retiene lo leído. Después la lectura sigue su curso sin detenerse, etc. y sin cansarse.",
+            "«¿Y ahora qué?»",
+            "Otro párrafo",
+            "Último.",
+        )
     }
 
     "un punto a final de línea llena, sin sangría detrás, sigue dentro del párrafo" {
@@ -270,6 +276,148 @@ class ParagraphCleanerTest : StringSpec({
         )
     }
 
+    "un resumen a todo el ancho y un autor centrado no juntan las dos columnas" {
+        val y = Docs.FIRST_BASELINE
+        val lead = Docs.LEADING
+        val header = listOf(
+            // cruza el medianil, entre 200 y 220; el nombre va en un cuerpo mayor, como en los artículos
+            line("Ana Núñez y Juan García", x = 150f, y = y, fontSize = 12f, width = 130f),
+            row("Resumen: la atención sostenida mejora la lectura rápida en", y + 2 * lead),
+            row("adultos que leen a diario.¶", y + 3 * lead),
+        )
+        // prosa seguida, con frases que acaban a final de línea sin acabar el párrafo
+        val left = listOf(
+            ">El cerebro humano procesa",
+            "la información visual con",
+            "gran rapidez si la atención",
+            "está bien dirigida.",
+            "La memoria de trabajo",
+            "retiene lo leído mientras",
+            "se usa.",
+            "Después, la lectura sigue",
+        )
+        val right = listOf(
+            "su curso sin detenerse en",
+            "ningún momento del día.",
+            "Así se lee durante horas",
+            "sin notar el cansancio que",
+            "se acumula poco a poco en",
+            "la vista y en la atención",
+            "hasta el final del",
+            "capítulo.¶",
+        )
+        val top = y + 5 * lead
+        val page = Page(
+            0,
+            Docs.PAGE_WIDTH,
+            Docs.PAGE_HEIGHT,
+            header + columnLines(left, x = 50f, width = 150f, top = top) + columnLines(right, 220f, 150f, top),
+        )
+        val doc = Docs.doc(page)
+        breaks(doc) shouldContainExactly listOf(LineBreak.PARAGRAPH, LineBreak.SPACE, LineBreak.PARAGRAPH) +
+            List(15) { LineBreak.SPACE } + LineBreak.PARAGRAPH
+        body(doc).lines() shouldContainExactly listOf(
+            "Ana Núñez y Juan García",
+            "Resumen: la atención sostenida mejora la lectura rápida en adultos que leen a diario.",
+            (left + right).joinToString(" ") { it.removePrefix(">").removeSuffix("¶") },
+        )
+    }
+
+    "en una página de diálogo, con más réplicas de una línea que líneas de continuación, sale cada réplica" {
+        // 18 párrafos en 27 líneas: 11 de una línea, 5 de dos y 2 de tres; la moda de las x es la sangría
+        val dialogue = listOf(
+            listOf("—¿Vienes?"),
+            listOf("—No."),
+            listOf(
+                "—¿Por qué? Ayer dijiste que sí, que vendrías con",
+                "nosotros hasta la estación y que después iríamos",
+                "a cenar al sitio de siempre.",
+            ),
+            listOf("—Cambié de idea."),
+            listOf("—Siempre haces lo mismo: dices que sí y luego te quedas", "en casa leyendo."),
+            listOf("—Es verdad."),
+            listOf("—¿Y no te cansas?"),
+            listOf("—Nunca."),
+            listOf("—Pues nosotros nos vamos ya, que el tren sale a las", "siete y media."),
+            listOf("—Id vosotros."),
+            listOf("—Como quieras. Si cambias de idea otra vez, ya sabes", "dónde encontrarnos."),
+            listOf("—Lo sé."),
+            listOf(
+                "—¿Seguro que no quieres venir? Luego te arrepentirás de",
+                "haberte quedado solo toda la tarde con ese libro que",
+                "ya has leído dos veces.",
+            ),
+            listOf("—Seguro."),
+            listOf("—Está bien. Mañana te contamos cómo fue el viaje y", "lo que vimos."),
+            listOf("—Gracias."),
+            listOf("—De nada. Y no te quedes despierto hasta tarde con", "ese libro."),
+            listOf("—Hasta mañana."),
+        )
+        val rows = dialogue.flatMap { p ->
+            p.mapIndexed { k, l -> (if (k == 0) ">" else "") + l + if (k == p.lastIndex) "¶" else "" }
+        }
+        rows.size shouldBe 27
+        val doc = Docs.doc(column(0, *rows.toTypedArray()))
+        breaks(doc) shouldContainExactly rows.map { if (it.endsWith("¶")) LineBreak.PARAGRAPH else LineBreak.SPACE }
+        body(doc).lines() shouldContainExactly dialogue.map { it.joinToString(" ") }
+    }
+
+    "la cursiva y la negrita de TeX no cambian la familia de la letra" {
+        val y = Docs.FIRST_BASELINE
+        val lead = Docs.LEADING
+        fun tex(
+            text: String,
+            k: Int,
+            font: String = "CMR10",
+            width: Float = Docs.COLUMN_WIDTH,
+        ) = line(text, y = y + k * lead, fontSize = 10f, width = width, fontName = font)
+        // el título de la obra, en cursiva, es el trozo dominante de su línea
+        val italic = TextLine(
+            listOf(
+                TextRun("La memoria y el arte de leer deprisa", 50f, y + 2 * lead, 190f, 10f, 10f, "CMTI10"),
+                TextRun(", publicado en 1998.", 240f, y + 2 * lead, 130f, 10f, 10f, "CMR10"),
+            ),
+        )
+        val doc = Docs.doc(
+            Docs.page(0).copy(
+                lines = listOf(
+                    tex("El cerebro humano procesa la información visual con", 0),
+                    tex("rapidez, como explica García en su célebre tratado.", 1),
+                    italic,
+                    tex("Allí sostiene que la lectura se entrena como cualquier", 3),
+                    tex("otra destreza, con paciencia y con constancia. Así lo", 4, font = "CMBX10"),
+                    tex("demuestra.", 5, width = 50f),
+                ),
+            ),
+        )
+        breaks(doc) shouldContainExactly List(5) { LineBreak.SPACE } + LineBreak.PARAGRAPH
+        listOf(
+            "CMR10" to "CMTI10",
+            "CMR10" to "CMBX12",
+            "CMR10" to "CMSL10",
+            "CMR10" to "CMCSC10",
+            "CMR10" to "CMBXTI10",
+            "CMSS10" to "CMSSBX10",
+            "SFRM1000" to "SFTI1000",
+            "LinLibertineT" to "LinLibertineTI",
+            "LinLibertineT" to "LinLibertineTB",
+            "Times-Roman" to "Times-BoldItalic",
+            "TimesNewRomanPSMT" to "TimesNewRomanPS-BoldMT",
+            "ArialMT" to "Arial,Bold",
+            "ABCDEF+MinionPro-Regular" to "GHIJKL+MinionPro-It",
+            "FreeSerif" to "FreeSerifBoldItalic",
+            "ARIAL" to "ARIALBD",
+        ).forAll { (a, b) -> fontFamily(a) shouldBe fontFamily(b) }
+        listOf(
+            "CMR10" to "CMSS10",
+            "CMR10" to "CMTT10",
+            "CMR10" to "CMMI10",
+            "Times-Roman" to "Helvetica",
+            "Times-Roman" to "Courier",
+            "LinLibertineT" to "LinBiolinumT",
+        ).forAll { (a, b) -> fontFamily(a) shouldNotBe fontFamily(b) }
+    }
+
     "las páginas pares e impares se miden con su margen, también la última y corta" {
         val even = (1..10).map { "Una línea de la página par que llega al margen derecho y" }
         val odd = (1..11).map { "Una línea de la página impar que llega al margen derecho y" } +
@@ -332,10 +480,21 @@ class ParagraphCleanerTest : StringSpec({
             0,
             Docs.PAGE_WIDTH,
             Docs.PAGE_HEIGHT,
-            listOf("Una frase entera." to 0f, "Otra que sigue" to 0f, "en minúscula." to 0f)
-                .map { (t, w) -> line(t, width = w) },
+            listOf(
+                "El cerebro humano procesa la información visual con",
+                "rapidez.",
+                "La atención sostenida retiene lo leído en la memoria.",
+                "Y la lectura sigue su curso sin detenerse en nada más",
+                "de lo necesario.",
+            ).map { line(it, width = 0f) },
         )
-        breaks(Docs.doc(page)) shouldContainExactly listOf(LineBreak.PARAGRAPH, LineBreak.SPACE, LineBreak.PARAGRAPH)
+        breaks(Docs.doc(page)) shouldContainExactly listOf(
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+        )
     }
 
     "la maquetación de SpanishText vuelve a sus párrafos exactos, justificada o en bandera (propiedad)" {
@@ -349,6 +508,31 @@ class ParagraphCleanerTest : StringSpec({
             DocumentComposer.compose(result.doc).body shouldBe paragraphs.joinToString("\n")
             result.affected shouldBe set.count { !it.last }
         }
+    }
+
+    "el diálogo de réplicas de una línea vuelve a sus párrafos exactos, justificado o en bandera (propiedad)" {
+        checkAll(SpanishText.config, dialogue, Arb.boolean()) { paragraphs, justified ->
+            val set = ProseLayout.set(paragraphs, hyphenate = false)
+            // más de la mitad de los párrafos son de una línea: la moda de todas las x es la sangría
+            set.count { it.first && it.last } * 2 shouldBeGreaterThan paragraphs.size
+            val result = cleaner.clean(ProseLayout.doc(set, justified))
+            DocumentComposer.compose(result.doc).body shouldBe paragraphs.joinToString("\n")
+        }
+    }
+
+    "2.000 páginas casi vacías se miden en menos de un segundo".config(timeout = 1.seconds) {
+        // diapositivas: cada página tiene menos líneas que minColumnLines y se mide con las cercanas;
+        // si cada una recorriera el documento entero, el coste crecería con el cuadrado de las páginas
+        val slide = listOf(
+            ">La atención sostenida mejora",
+            "la lectura rápida de los que",
+            "leen cada día un poco más de",
+            "lo que leyeron el día antes y",
+            "lo recuerdan.¶",
+        )
+        val pages = (0 until 2_000).map { Page(it, Docs.PAGE_WIDTH, Docs.PAGE_HEIGHT, columnLines(slide, 50f, 150f)) }
+        val perSlide = List(slide.size - 1) { LineBreak.SPACE } + LineBreak.PARAGRAPH
+        breaks(DocumentModel(pages)) shouldContainExactly List(pages.size) { perSlide }.flatten()
     }
 
     "solo decide los saltos sin decidir (propiedad)" {
@@ -372,6 +556,9 @@ class ParagraphCleanerTest : StringSpec({
         shouldThrow<IllegalArgumentException> { ParagraphConfig(shortLineRatio = 1.5f) }
         shouldThrow<IllegalArgumentException> { ParagraphConfig(justifiedShare = -0.1f) }
         shouldThrow<IllegalArgumentException> { ParagraphConfig(minColumnLines = 0) }
+        shouldThrow<IllegalArgumentException> { ParagraphConfig(minContinuations = -1) }
+        shouldThrow<IllegalArgumentException> { ParagraphConfig(poolPageRadius = -1) }
+        shouldThrow<IllegalArgumentException> { ParagraphConfig(plainLengthQuantile = 2f) }
     }
 })
 
@@ -425,12 +612,13 @@ private fun column(
     vararg rows: String,
 ): Page = Page(index, Docs.PAGE_WIDTH, Docs.PAGE_HEIGHT, columnLines(rows.toList(), Docs.LEFT, Docs.COLUMN_WIDTH))
 
-/** Como [column], en una columna que empieza en [x] y mide [width]. */
+/** Como [column], en una columna que empieza en [x], mide [width] y tiene su primera línea base en [top]. */
 private fun columnLines(
     rows: List<String>,
     x: Float,
     width: Float,
-): List<TextLine> = rows.mapIndexed { k, r -> row(r, Docs.FIRST_BASELINE + k * Docs.LEADING, x, width) }
+    top: Float = Docs.FIRST_BASELINE,
+): List<TextLine> = rows.mapIndexed { k, r -> row(r, top + k * Docs.LEADING, x, width) }
 
 /** Una línea de [column] con su línea base en [y]. */
 private fun row(
@@ -450,6 +638,35 @@ private fun row(
     val lineWidth = if (marked.endsWith("¶")) clean.length * Docs.CHAR_WIDTH else x + width - start
     return line(clean, x = start, y = y, width = lineWidth)
 }
+
+/**
+ * Diálogo de novela, en bloques de cinco párrafos: uno o dos son largos, de dos o tres líneas, y
+ * el resto son réplicas cortas de una línea («—¿Vienes?»), con palabras de [SpanishText] de hasta
+ * doce letras. Así más de la mitad de los párrafos son de una línea y todas las páginas tienen
+ * alguna línea de continuación.
+ */
+private val dialogue: Arb<List<String>> = arbitrary { rs ->
+    val random = rs.random
+    val shortWords = SpanishText.words.filter { it.length <= SHORT_WORD }
+    List(random.nextInt(4, 24)) {
+        val longs = random.nextInt(1, 3)
+        List(5) { k -> k < longs }.shuffled(random)
+    }.flatten().map { long ->
+        val words = if (long) {
+            List(random.nextInt(12, 26)) { SpanishText.words.random(random) }
+        } else {
+            List(random.nextInt(1, 4)) { shortWords.random(random) }
+        }
+        val body = words.joinToString(" ").replaceFirstChar { it.uppercaseChar() }
+        when (random.nextInt(3)) {
+            0 -> "—¿$body?"
+            1 -> "—¡$body!"
+            else -> "—$body."
+        }
+    }
+}
+
+private const val SHORT_WORD = 12
 
 /**
  * Maqueta prosa de [SpanishText] como la entregaría el extractor de un libro: líneas de hasta

@@ -8,6 +8,7 @@ import app.lectio.engine.ingest.LineBreak
 import app.lectio.engine.ingest.Page
 import app.lectio.engine.ingest.TextCleaner
 import app.lectio.engine.ingest.TextLine
+import java.text.Normalizer
 
 /**
  * El léxico que dice si una unión es una palabra (docs/05 §3.4). Es la lista de frecuencias de la
@@ -114,6 +115,16 @@ data class HyphenationConfig(
  * - Un **guion blando** (U+00AD) a final de línea, que la normalización (§3.1) deja ahí, es un
  *   corte seguro: se quita y se une con confianza 1, sin preguntar al léxico.
  *
+ * Dos casos que las cinco reglas no ven:
+ *
+ * - Un **compuesto cortado por una sílaba** («franco-ale-» / «mán»): se decide solo su último tramo
+ *   («ale-» / «mán») y se conserva el guion del compuesto, «franco-alemán». La lista de frecuencias
+ *   no trae formas con guion, así que con el compuesto entero ninguna regla reconocería la unión.
+ * - Un guion que **cierra un inciso** abierto con « -» en la misma línea, en los textos que
+ *   escriben la raya como guion («—Ven aquí -dijo él-» / «y no tardes»): no corta ninguna palabra,
+ *   y el salto queda para la reconstrucción de párrafos. Solo se toma por corte si la unión se
+ *   aplicaría sola (la regla 1: «-dijo que la concen-» / «tración»).
+ *
  * [decisions] son las del usuario en la revisión, por [ChangedSpan.key]: true une y false conserva
  * el guion, sea cual sea la propuesta; así el usuario confirma una unión dudosa y también deshace
  * una automática. Un guion blando que el usuario decide conservar se escribe como guion visible.
@@ -121,6 +132,8 @@ data class HyphenationConfig(
  * La clave de cada corte se hace con el [Page.index] de la línea, las dos palabras y el número de
  * veces que el mismo par ha salido antes en esa página, no con posiciones de línea: sigue siendo la
  * misma aunque en la revisión se apague un limpiador anterior y aparezcan o desaparezcan líneas.
+ * Las palabras van en NFC, para el léxico y para la clave: sin la normalización (§3.1), un PDF con
+ * el texto descompuesto («a» y la tilde combinante) daría otras.
  *
  * [CleanResult.affected] cuenta las uniones aplicadas. [CleanResult.confidence] es la más baja de
  * las uniones que esperan confirmación, o 1 si no hay ninguna.
@@ -138,8 +151,10 @@ class HyphenationCleaner(
         val occurrences = HashMap<String, Int>()
         val resolved = LinkedHashMap<Int, Resolution>()
         for (i in 0 until flow.size - 1) {
-            val cut = HyphenCut.find(flow, i)
-            if (cut != null) resolved[i] = resolve(cut, occurrences)
+            val cut = HyphenCut.find(flow, i) ?: continue
+            val proposal = propose(cut)
+            val sure = proposal is Rejoin.Join && proposal.confidence >= config.autoJoinThreshold
+            if (!cut.closesAside || sure) resolved[i] = resolve(cut, proposal, occurrences)
         }
         val changes = resolved.values.map { it.change }
         return CleanResult(
@@ -150,8 +165,35 @@ class HyphenationCleaner(
         )
     }
 
+    /**
+     * La propuesta de §3.4 para [cut]. El guion blando siempre es un corte. En un compuesto
+     * cortado por una sílaba («franco-ale-» / «mán») las reglas se aplican a su último tramo
+     * («ale-» / «mán») y el resto («franco-») se antepone al resultado.
+     */
+    private fun propose(cut: HyphenCut): Rejoin {
+        val stem = cut.prev.dropLast(1)
+        val inner = stem.lastIndexOf('-')
+        return when {
+            cut.soft -> Rejoin.Join(stem + cut.next)
+            inner < 0 -> rejoinHyphenated(cut.prev, cut.next, lexicon, plausibility)
+            else -> compound(head = stem.substring(0, inner + 1), tail = stem.substring(inner + 1), next = cut.next)
+        }
+    }
+
+    /** [head] («franco-») delante de lo que dicen las reglas de [tail] («ale») con [next] («mán»). */
+    private fun compound(
+        head: String,
+        tail: String,
+        next: String,
+    ): Rejoin = when (val last = rejoinHyphenated("$tail-", next, lexicon, plausibility)) {
+        is Rejoin.Join -> last.copy(joined = head + last.joined)
+        is Rejoin.Keep -> last.copy(hyphenated = head + last.hyphenated)
+        else -> last
+    }
+
     private fun resolve(
         cut: HyphenCut,
+        proposal: Rejoin,
         occurrences: MutableMap<String, Int>,
     ): Resolution {
         val pair = "${cut.prev}|${cut.next}"
@@ -162,10 +204,6 @@ class HyphenationCleaner(
 
         val joined = cut.prev.dropLast(1) + cut.next
         val hyphenated = cut.prev + cut.next
-        val proposal = when {
-            cut.soft -> Rejoin.Join(joined)
-            else -> rejoinHyphenated(cut.prev, cut.next, lexicon, plausibility)
-        }
         val proposedJoin = proposal as? Rejoin.Join
         val confidence = proposedJoin?.confidence ?: (proposal as? Rejoin.Keep)?.confidence ?: 1.0
         val decision = decisions[key]
@@ -207,10 +245,12 @@ private class HyphenCut(
     val hyphenAt: Int,
     /** Guion blando (U+00AD): un corte seguro. */
     val soft: Boolean,
-    /** La última palabra de la línea, sin signos de apertura y con el guion escrito como `-`. */
+    /** La última palabra de la línea, en NFC, sin signos de apertura y con el guion escrito como `-`. */
     val prev: String,
-    /** La primera palabra de la línea siguiente, sin signos de cierre. */
+    /** La primera palabra de la línea siguiente, en NFC, sin signos de cierre. */
     val next: String,
+    /** En la línea queda abierto un inciso con « -», que este guion puede estar cerrando. */
+    val closesAside: Boolean,
 ) {
     companion object {
         fun find(
@@ -218,17 +258,61 @@ private class HyphenCut(
             i: Int,
         ): HyphenCut? {
             val line = flow.line(i)
-            if (line.breakAfter == LineBreak.PARAGRAPH || flow.headingAfter(i)) return null
             val text = line.text
             val at = text.indexOfLast { !it.isWhitespace() }
-            val endsInCut = at >= 1 && text[at] in HYPHENS && text[at - 1].isLetter()
-            val next = firstWord(flow.line(i + 1).text)
-            return if (endsInCut && next != null) {
-                HyphenCut(flow.page(i).index, at, text[at] == SOFT_HYPHEN, lastWord(text, at) + "-", next)
-            } else {
-                null
+            val joinsNext = line.breakAfter != LineBreak.PARAGRAPH && !flow.headingAfter(i)
+            val next = if (joinsNext && endsInCut(text, at)) firstWord(flow.line(i + 1).text) else null
+            return next?.let {
+                HyphenCut(
+                    pageIndex = flow.page(i).index,
+                    hyphenAt = at,
+                    soft = text[at] == SOFT_HYPHEN,
+                    prev = nfc(lastWord(text, at)) + "-",
+                    next = nfc(it),
+                    closesAside = text[at] == '-' && openAside(text, at),
+                )
             }
         }
+
+        /**
+         * El último carácter, [at], es un guion con una letra delante, quizá con sus tildes
+         * combinantes: en NFD, «rá-» acaba en la tilde (U+0301), no en la «a».
+         */
+        private fun endsInCut(
+            text: String,
+            at: Int,
+        ): Boolean {
+            if (at < 1 || text[at] !in HYPHENS) return false
+            var k = at - 1
+            while (k > 0 && text[k].isMark()) k--
+            return text[k].isLetter()
+        }
+
+        /**
+         * Si antes de [hyphenAt] queda abierto un inciso escrito con guion en vez de raya
+         * (« -dijo él»). Lo abre un guion con un espacio delante y una letra detrás, y lo cierra uno
+         * pegado a lo anterior y seguido de un espacio o de un signo («él- y», «él-,»). Un guion
+         * entre dos letras o dos cifras (`teórico-práctico`, `1990-1995`) no abre ni cierra nada.
+         */
+        private fun openAside(
+            text: String,
+            hyphenAt: Int,
+        ): Boolean {
+            var open = 0
+            for (p in 1 until hyphenAt) {
+                if (text[p] != '-') continue
+                val before = text[p - 1]
+                val after = text[p + 1]
+                if (before.isWhitespace() && after.isLetter()) {
+                    open++
+                } else if (open > 0 && !before.isWhitespace() && !after.isLetterOrDigit()) {
+                    open--
+                }
+            }
+            return open > 0
+        }
+
+        private fun nfc(word: String): String = Normalizer.normalize(word, Normalizer.Form.NFC)
 
         /** Las letras, cifras y guiones de unión pegados delante del guion final: `«concen-` da `concen`. */
         private fun lastWord(
@@ -251,14 +335,21 @@ private class HyphenCut(
             return word.takeIf { it.firstOrNull()?.isLetterOrDigit() == true }
         }
 
-        private fun Char.isWordChar(): Boolean = isLetterOrDigit() || this == '-'
+        private fun Char.isWordChar(): Boolean = isLetterOrDigit() || this == '-' || isMark()
+
+        /** Una marca combinante: la tilde o la diéresis de una letra en NFD. */
+        private fun Char.isMark(): Boolean = category == CharCategory.NON_SPACING_MARK ||
+            category == CharCategory.COMBINING_SPACING_MARK ||
+            category == CharCategory.ENCLOSING_MARK
     }
 }
 
 /**
  * La misma línea con el carácter [index] de su texto cambiado por [replacement], dentro del trozo
- * que lo contiene: los demás trozos, y las medidas de todos, no cambian. Un trozo que se queda
- * vacío desaparece, salvo que sea el único.
+ * que lo contiene. Los demás trozos no cambian, y el editado conserva su posición y su ancho: el
+ * extractor no da el ancho de cada letra, y un guion no mueve el margen que miden los párrafos. Un
+ * trozo que se queda vacío desaparece, salvo que sea el único, y con él su ancho: si era el último
+ * (el guion en un trozo propio), el borde derecho de la línea retrocede hasta el del anterior.
  */
 private fun TextLine.replaceAt(
     index: Int,
