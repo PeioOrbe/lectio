@@ -2,8 +2,11 @@ package app.lectio.domain
 
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.TextSegmentRecord
+import app.lectio.engine.difficulty.TextMetrics
+import app.lectio.engine.difficulty.difficultyScore
 import app.lectio.engine.ingest.ChunkConfig
 import app.lectio.engine.ingest.ComposedText
+import app.lectio.engine.ingest.TrainingChunker
 import app.lectio.engine.tokenizer.Lexicon
 import app.lectio.engine.tokenizer.Token
 
@@ -62,16 +65,152 @@ data class SegmentPlan(
  *   del primer título es un capítulo sin etiqueta. Títulos seguidos del mismo nivel sin cuerpo entre
  *   ellos («Parte I» y «Capítulo 1») dan un solo capítulo con las etiquetas unidas por « · ». Un
  *   capítulo sin palabras no se guarda.
- * - **Trozos**: [app.lectio.engine.ingest.TrainingChunker] sobre cada capítulo, con la configuración de
- *   los ajustes (docs/10 §68d); la etiqueta de cada trozo es la de su capítulo.
+ * - **Trozos**: [TrainingChunker] sobre cada capítulo, con la configuración de los ajustes (docs/10
+ *   §68d); la etiqueta de cada trozo es la de su capítulo.
  * - **Medidas** de cada segmento: palabras y sílabas de sus tokens, y la dificultad con
  *   `TextMetrics.of` sobre esos tokens y el léxico en uso ("un libro no es homogéneo", docs/03 §2.1).
+ *
+ * Tres precisiones que la regla no decía, para que los trozos cubran el cuerpo entero sin huecos:
+ *
+ * - «Sin cuerpo entre ellos» es **sin palabras**: dos títulos separados solo por un `* * *` también
+ *   se unen. Así no puede quedar ningún capítulo sin palabras entre dos que sí las tienen.
+ * - Lo de antes del primer título, si no tiene palabras (un adorno, un `* * *`), no es capítulo: pasa
+ *   al principio del primero, para que sus caracteres sigan dentro de algún trozo.
+ * - Un título al final, sin palabras detrás, no da capítulo: lo que haya desde él pasa al anterior.
+ *
+ * Un texto con títulos pero sin ninguna palabra no tiene capítulos ni trozos. Todo es lineal en el
+ * tamaño del texto: los tokens de cada segmento se buscan por bisección y se miden una sola vez.
  */
 object SegmentPlanner {
+    /** El separador de las etiquetas de títulos seguidos del mismo nivel. */
+    const val LABEL_SEPARATOR: String = " · "
+
     fun plan(
         composed: ComposedText,
         tokens: List<Token>,
         lexicon: Lexicon,
         chunkConfig: ChunkConfig,
-    ): SegmentPlan = TODO("oleada 2")
+    ): SegmentPlan {
+        val body = composed.body
+        val index = TokenIndex(tokens)
+        val chapters = chapterRanges(composed, index)
+        val chunks = TrainingChunker.chunk(body, tokens, chapters.map { it.start until it.end }, chunkConfig)
+        val measure = SegmentMeasure(body, tokens, index, lexicon)
+        var chapter = 0
+        return SegmentPlan(
+            chapters = chapters.mapIndexed { i, c -> measure(SegmentKind.CHAPTER, c.label, i, c.start, c.end) },
+            chunks = chunks.mapIndexed { i, c ->
+                // trozos y capítulos van en orden: el capítulo de cada trozo se busca avanzando
+                while (chapter < chapters.lastIndex && c.charStart >= chapters[chapter].end) chapter++
+                measure(SegmentKind.CHUNK, chapters.getOrNull(chapter)?.label.orEmpty(), i, c.charStart, c.charEnd)
+            },
+        )
+    }
+
+    /** Un capítulo antes de medirlo: `[start, end)` del cuerpo. */
+    private data class ChapterRange(
+        val label: String,
+        val start: Int,
+        val end: Int,
+    )
+
+    /** Los capítulos de [composed], contiguos, en orden y cubriendo el cuerpo; vacío sin títulos. */
+    private fun chapterRanges(
+        composed: ComposedText,
+        index: TokenIndex,
+    ): List<ChapterRange> {
+        val body = composed.body
+        if (composed.headings.isEmpty()) return emptyList()
+        val top = composed.headings.minOf { it.level }
+        // los títulos del nivel más alto, unidos cuando no hay palabras entre uno y el siguiente
+        val opened = ArrayList<ChapterRange>()
+        for (h in composed.headings.filter { it.level == top }.sortedBy { it.bodyOffset }) {
+            val offset = h.bodyOffset.coerceIn(0, body.length)
+            val last = opened.lastOrNull()
+            if (last != null && !index.hasWordIn(last.start, offset)) {
+                opened[opened.lastIndex] = last.copy(label = last.label + LABEL_SEPARATOR + h.text)
+            } else {
+                opened += ChapterRange(h.text, offset, body.length)
+            }
+        }
+        val ranges = ArrayList<ChapterRange>(opened.size + 1)
+        val first = opened.first().start
+        if (index.hasWordIn(0, first)) ranges += ChapterRange(label = "", start = 0, end = first)
+        opened.forEachIndexed { i, c ->
+            val start = if (ranges.isEmpty()) 0 else c.start
+            ranges += c.copy(start = start, end = opened.getOrNull(i + 1)?.start ?: body.length)
+        }
+        // solo el último puede quedar sin palabras: cualquier otro se habría unido con el siguiente
+        val last = ranges.last()
+        if (!index.hasWordIn(last.start, last.end)) {
+            ranges.removeAt(ranges.lastIndex)
+            if (ranges.isNotEmpty()) ranges[ranges.lastIndex] = ranges.last().copy(end = body.length)
+        }
+        return ranges
+    }
+}
+
+/** Los inicios de los tokens y de las palabras, para buscar los de un rango por bisección. */
+internal class TokenIndex(tokens: List<Token>) {
+    private val starts = IntArray(tokens.size) { tokens[it].start }
+    private val wordStarts = tokens.filter { it.isWord }.map { it.start }.toIntArray()
+
+    /** Los índices `[first, last]` de los tokens que empiezan en `[charStart, charEnd)`. */
+    fun tokensIn(
+        charStart: Int,
+        charEnd: Int,
+    ): IntRange = lowerBound(starts, charStart) until lowerBound(starts, charEnd)
+
+    /** Si alguna palabra empieza en `[charStart, charEnd)`. */
+    fun hasWordIn(
+        charStart: Int,
+        charEnd: Int,
+    ): Boolean {
+        val i = lowerBound(wordStarts, charStart)
+        return i < wordStarts.size && wordStarts[i] < charEnd
+    }
+
+    /** El primer índice de [sorted] cuyo valor no es menor que [value]. */
+    private fun lowerBound(
+        sorted: IntArray,
+        value: Int,
+    ): Int {
+        var lo = 0
+        var hi = sorted.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (sorted[mid] < value) lo = mid + 1 else hi = mid
+        }
+        return lo
+    }
+}
+
+/** Mide un segmento sobre sus tokens y lo convierte en [PlannedSegment]. */
+private class SegmentMeasure(
+    private val body: String,
+    private val tokens: List<Token>,
+    private val index: TokenIndex,
+    private val lexicon: Lexicon,
+) {
+    operator fun invoke(
+        kind: SegmentKind,
+        label: String,
+        orderIndex: Int,
+        charStart: Int,
+        charEnd: Int,
+    ): PlannedSegment {
+        val range = index.tokensIn(charStart, charEnd)
+        val metrics = TextMetrics.of(body, tokens.subList(range.first, range.last + 1), lexicon)
+        return PlannedSegment(
+            kind = kind,
+            label = label,
+            orderIndex = orderIndex,
+            charStart = charStart,
+            charEnd = charEnd,
+            wordCount = metrics.wordCount,
+            syllableCount = metrics.syllableCount,
+            difficultyScore = difficultyScore(metrics),
+            contentHash = ContentHash.sha256(body.substring(charStart, charEnd).trim()),
+        )
+    }
 }

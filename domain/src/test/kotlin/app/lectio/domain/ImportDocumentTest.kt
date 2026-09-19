@@ -1,0 +1,278 @@
+package app.lectio.domain
+
+import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextSource
+import app.lectio.core.model.UserPreferences
+import app.lectio.domain.IngestFixtures.PROSE
+import app.lectio.domain.IngestFixtures.Title
+import app.lectio.domain.IngestFixtures.blankPage
+import app.lectio.domain.IngestFixtures.bookPage
+import app.lectio.domain.IngestFixtures.para
+import app.lectio.domain.IngestFixtures.plainDoc
+import app.lectio.domain.IngestFixtures.plainLine
+import app.lectio.engine.ingest.DocumentModel
+import app.lectio.engine.ingest.LineRole
+import app.lectio.engine.ingest.Page
+import app.lectio.engine.ingest.ScannedDetector
+import app.lectio.engine.ingest.testing.Docs
+import app.lectio.engine.tokenizer.SpanishProfile
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import java.time.Instant
+import kotlinx.coroutines.flow.first
+
+/** Un extractor en memoria: lee lo que [accepts] dice, con contraseña si [password] no es null. */
+class FakeExtractor(
+    private val doc: DocumentModel,
+    private val info: DocumentInfo = DocumentInfo(TextSource.PDF, doc.pages.size, "Manual", "Autora"),
+    private val password: String? = null,
+    private val accepts: (DocumentRef) -> Boolean = { it.mimeType == "application/pdf" },
+    private val broken: String? = null,
+) : DocumentExtractor {
+    /** Las páginas pedidas en cada extracción, en orden. */
+    val extractions = mutableListOf<Set<Int>?>()
+
+    override fun canRead(ref: DocumentRef): Boolean = accepts(ref)
+
+    override suspend fun open(
+        ref: DocumentRef,
+        password: String?,
+    ): OpenResult = when {
+        broken != null -> OpenResult.Unreadable(broken)
+        this.password != null && password == null -> OpenResult.PasswordRequired
+        this.password != null && password != this.password -> OpenResult.WrongPassword
+        else -> OpenResult.Opened(info)
+    }
+
+    override suspend fun extract(
+        ref: DocumentRef,
+        password: String?,
+        pages: Set<Int>?,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): ExtractResult {
+        extractions += pages
+        return when {
+            broken != null -> ExtractResult.Unreadable(broken)
+            this.password != null && password == null -> ExtractResult.PasswordRequired
+            this.password != null && password != this.password -> ExtractResult.WrongPassword
+            else -> {
+                val selected = doc.pages.filter { pages == null || it.index in pages }
+                selected.indices.forEach { onProgress(it + 1, selected.size) }
+                ExtractResult.Extracted(doc.copy(pages = selected))
+            }
+        }
+    }
+}
+
+class ImportDocumentTest : StringSpec({
+    val pdf = DocumentRef("content://docs/manual.pdf", "manual.pdf", "application/pdf")
+    val txt = DocumentRef("content://docs/notas.txt", "notas.txt", "text/plain")
+
+    /** Un libro de ocho páginas con dos capítulos, cabecera y números. */
+    val book = DocumentModel(
+        (0 until 8).map { p ->
+            val title = when (p) {
+                0 -> listOf(Title("CAPÍTULO 1"))
+                4 -> listOf(Title("CAPÍTULO 2"))
+                else -> emptyList()
+            }
+            bookPage(p, title + List(if (title.isEmpty()) 5 else 4) { para(PROSE) })
+        },
+    )
+
+    fun importer(
+        vararg extractors: DocumentExtractor,
+        texts: TextRepository = FakeTextRepository(),
+        prefs: UserPreferences = UserPreferences(),
+    ) = ImportDocument(
+        extractors = extractors.toSet(),
+        texts = texts,
+        settings = FakeSettingsRepository(prefs),
+        profile = SpanishProfile(),
+        clock = fixedClock(7_000),
+        ids = CountingIds("d"),
+    )
+
+    val details = ImportDetails("Manual del buen lector", "Autora", TextGenre.DIVULGACION, AssignedBy.HEURISTIC)
+
+    "abrir usa el extractor que sabe leer el fichero; sin ninguno, ilegible" {
+        val import = importer(FakeExtractor(book))
+        import.canRead(pdf).shouldBeTrue()
+        import.canRead(txt).shouldBeFalse()
+        import.open(pdf).shouldBeInstanceOf<OpenResult.Opened>().info.pageCount shouldBe 8
+        import.open(txt).shouldBeInstanceOf<OpenResult.Unreadable>()
+    }
+
+    "sin extractor para el formato, no se admite" {
+        importer(FakeExtractor(book)).extract(txt) shouldBe ExtractOutcome.Unsupported
+    }
+
+    "con contraseña: se pide, se rechaza la mala y se abre con la buena (docs/05 §2.1)" {
+        val import = importer(FakeExtractor(book, password = "clave"))
+        import.open(pdf) shouldBe OpenResult.PasswordRequired
+        import.extract(pdf) shouldBe ExtractOutcome.PasswordRequired
+        import.extract(pdf, password = "otra") shouldBe ExtractOutcome.WrongPassword
+        import.extract(pdf, password = "clave").shouldBeInstanceOf<ExtractOutcome.Ready>()
+    }
+
+    "un fichero roto se dice ilegible con su motivo" {
+        importer(FakeExtractor(book, broken = "cabecera dañada")).extract(pdf) shouldBe
+            ExtractOutcome.Unreadable("cabecera dañada")
+    }
+
+    "un PDF sin capa de texto parece escaneado y no se revisa (docs/10 §60)" {
+        val scanned = DocumentModel((0 until 8).map { blankPage(it) })
+        val outcome = importer(FakeExtractor(scanned)).extract(pdf)
+        val verdict = outcome.shouldBeInstanceOf<ExtractOutcome.LooksScanned>().verdict
+        verdict.scanned.shouldBeTrue()
+        verdict.samples.map { it.pageIndex } shouldContainExactly ScannedDetector.pagesToSample(8)
+    }
+
+    "se juzga por las muestras del documento entero: un «1-2» de un libro normal no parece escaneado" {
+        // cubierta en blanco y portadilla con solo el título: las dos por debajo de 50 caracteres
+        val cover = blankPage(0)
+        val halfTitle = Page(1, Docs.PAGE_WIDTH, Docs.PAGE_HEIGHT, listOf(Docs.line("Manual del buen lector")))
+        val withCover = DocumentModel(listOf(cover, halfTitle) + book.pages.drop(2))
+        val extractor = FakeExtractor(withCover)
+        val outcome = importer(extractor).extract(pdf, pages = setOf(0, 1))
+        val review = outcome.shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        review.pages shouldBe setOf(0, 1)
+        // las muestras (25, 50 y 75 %) no estaban en el rango: se extrajeron aparte
+        extractor.extractions shouldContainExactly listOf(setOf(0, 1), ScannedDetector.pagesToSample(8).toSet())
+    }
+
+    "con todas las páginas, las muestras salen del mismo documento: se extrae una sola vez" {
+        val extractor = FakeExtractor(book)
+        var progress = 0
+        importer(extractor).extract(pdf, onProgress = { done, _ -> progress = done })
+            .shouldBeInstanceOf<ExtractOutcome.Ready>()
+        extractor.extractions shouldContainExactly listOf(null)
+        progress shouldBe 8 // el progreso llega a quien lo pidió
+    }
+
+    "un texto sin geometría no se juzga escaneado aunque sea corto" {
+        val short = plainDoc(plainLine("Hola."))
+        val extractor = FakeExtractor(short, DocumentInfo(TextSource.TXT, 1, null, null), accepts = { true })
+        importer(extractor).extract(txt).shouldBeInstanceOf<ExtractOutcome.Ready>()
+    }
+
+    "sin ninguna línea de cuerpo con letras, está vacío" {
+        val empty = plainDoc(
+            plainLine("* * *"),
+            plainLine("12 345"),
+            plainLine("Una nota sin cuerpo.", role = LineRole.FOOTNOTE),
+        )
+        val extractor = FakeExtractor(empty, DocumentInfo(TextSource.TXT, 1, null, null), accepts = { true })
+        importer(extractor).extract(txt) shouldBe ExtractOutcome.Empty
+    }
+
+    "la revisión trocea con el tamaño de los ajustes, pasado por coherent() (docs/10 §68d)" {
+        val paragraph = List(10) { "Uno dos tres cuatro cinco." }.joinToString(" ") // 50 palabras
+        val long = plainDoc(*Array(12) { plainLine(paragraph) })
+        val extractor = FakeExtractor(long, DocumentInfo(TextSource.TXT, 1, null, null), accepts = { true })
+        suspend fun chunksWith(prefs: UserPreferences) = importer(extractor, prefs = prefs).extract(txt)
+            .shouldBeInstanceOf<ExtractOutcome.Ready>().review.evaluate().plan.chunks.map { it.wordCount }
+        chunksWith(UserPreferences()) shouldContainExactly listOf(600) // 400–600: un trozo
+        // 100–120 no es coherente: el máximo sube a 200
+        val sized = chunksWith(UserPreferences(chunkMinWords = 100, chunkMaxWords = 120))
+        (sized.size > 1).shouldBeTrue()
+        sized.forAll { (it in 100..200).shouldBeTrue() }
+    }
+
+    "guardar crea el texto con su fuente, sus métricas, sus segmentos y sus notas (docs/05 §1)" {
+        val texts = FakeTextRepository()
+        val footnoted = DocumentModel(
+            book.pages.mapIndexed { i, page ->
+                if (i != 2) {
+                    page
+                } else {
+                    page.copy(lines = page.lines + Docs.line("1 Una nota.", y = 540f, role = LineRole.FOOTNOTE))
+                }
+            },
+        )
+        val import = importer(FakeExtractor(footnoted), texts = texts)
+        val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val snapshot = review.evaluate()
+        val outcome = import.save(review, snapshot, details)
+
+        outcome.alreadyExisted.shouldBeFalse()
+        with(outcome.text) {
+            id shouldBe "d1"
+            title shouldBe "Manual del buen lector"
+            author shouldBe "Autora"
+            source shouldBe TextSource.PDF
+            originalUri shouldBe pdf.uri // solo la referencia: el PDF no se guarda (docs/10 §28a)
+            contentPath shouldBe "texts/d1.txt"
+            genre shouldBe TextGenre.DIVULGACION
+            genreAssignedBy shouldBe AssignedBy.HEURISTIC
+            ocrUsed.shouldBeFalse()
+            extractionQuality shouldBe snapshot.quality.score
+            wordCount shouldBe snapshot.metrics.wordCount
+            charCount shouldBe snapshot.metrics.charCount
+            difficultyScore shouldBe snapshot.difficultyScore
+            lexiconId shouldBe "NONE"
+            importedAt shouldBe Instant.ofEpochMilli(7_000)
+            isCurated.shouldBeFalse()
+        }
+        texts.content("d1") shouldBe snapshot.composed.body
+        texts.notes("d1") shouldContainExactly listOf("1 Una nota.") // apartadas y accesibles (docs/10 §63b)
+        texts.segments("d1", SegmentKind.CHAPTER).map { it.label } shouldContainExactly
+            listOf("CAPÍTULO 1", "CAPÍTULO 2")
+        val chunks = texts.segments("d1", SegmentKind.CHUNK)
+        chunks.map { it.charStart to it.charEnd } shouldContainExactly
+            snapshot.plan.chunks.map { it.charStart to it.charEnd }
+        outcome.firstChunk shouldBe chunks.first()
+        outcome.firstChunk.shouldNotBeNull().orderIndex shouldBe 0
+    }
+
+    "sin título, el del documento; y si no, las primeras palabras" {
+        val import = importer(FakeExtractor(book))
+        val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        import.save(review, review.evaluate(), details.copy(title = "  ")).text.title shouldBe "Manual"
+
+        val plain = FakeExtractor(
+            plainDoc(plainLine("Primera línea del texto."), plainLine("Y otra más.")),
+            DocumentInfo(TextSource.TXT, 1, null, null),
+            accepts = { true },
+        )
+        val importPlain = importer(plain)
+        val r2 = importPlain.extract(txt).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        importPlain.save(r2, r2.evaluate(), details.copy(title = "")).text.title shouldBe "Primera línea del texto."
+    }
+
+    "el mismo contenido otra vez no se duplica; si estaba quitado, vuelve a la biblioteca" {
+        val texts = FakeTextRepository()
+        val import = importer(FakeExtractor(book), texts = texts)
+        val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val first = import.save(review, review.evaluate(), details)
+
+        val again = import.save(review, review.evaluate(), details.copy(title = "Otro"))
+        again.alreadyExisted.shouldBeTrue()
+        again.restored.shouldBeFalse()
+        again.text.id shouldBe first.text.id
+        again.firstChunk shouldBe first.firstChunk
+
+        texts.markRemoved(first.text.id, Instant.ofEpochMilli(8_000))
+        val back = import.save(review, review.evaluate(), details)
+        back.alreadyExisted.shouldBeTrue()
+        back.restored.shouldBeTrue()
+        back.text.removedAt shouldBe null
+        texts.observeAll().first().map { it.id } shouldContainExactly listOf(first.text.id)
+    }
+
+    "un texto revisado sin palabras no se guarda" {
+        val import = importer(FakeExtractor(book))
+        val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val emptied = review.evaluate(ReviewChoices(editedText = "* * *"))
+        shouldThrow<IllegalArgumentException> { import.save(review, emptied, details) }
+    }
+})

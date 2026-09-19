@@ -7,11 +7,12 @@ import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
 import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.engine.difficulty.difficultyScore
+import app.lectio.engine.ingest.ComposedText
+import app.lectio.engine.ingest.cleaners.CharacterNormalizer
 import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.engine.tokenizer.Tokenizer
-import java.security.MessageDigest
-import java.text.Normalizer
 import java.time.Clock
+import kotlinx.coroutines.flow.first
 
 /** Qué pasó al importar: el texto nuevo, o el que ya existía con el mismo contenido. */
 data class ImportOutcome(
@@ -26,10 +27,15 @@ data class ImportOutcome(
 /**
  * Texto pegado (docs/08 §8, fase 1; hueco G6): se limpia lo mínimo, se mide y se guarda como
  * `PASTED` con el género que eligió el usuario. Reimportar el mismo texto no crea un duplicado:
- * se reconoce por el hash (docs/05 §6).
+ * se reconoce por el hash (docs/05 §6), y si estaba quitado de la biblioteca vuelve a ella.
+ *
+ * Desde la fase 2 se guarda troceado (docs/05 §5, docs/10 §68d): [SegmentPlanner] sin títulos, porque
+ * un texto pegado no los tiene, y con el tamaño de trozo de los ajustes. Es también la vía del texto
+ * compartido desde otra app (docs/10 §67b).
  */
 class ImportPastedText(
     private val texts: TextRepository,
+    private val settings: SettingsRepository,
     private val profile: LanguageProfile,
     private val clock: Clock,
     private val ids: IdSource,
@@ -42,15 +48,17 @@ class ImportPastedText(
     ): ImportOutcome {
         val content = PastedTextNormalizer.normalize(rawText)
         require(content.isNotBlank()) { "el texto está vacío" }
-        val hash = sha256(content)
-        texts.findByHash(hash)?.let { return ImportOutcome(it, alreadyExisted = true) }
+        val hash = ContentHash.sha256(content)
+        texts.findByHash(hash)?.let { return TextImports.reimported(texts, it) }
 
         val tokens = Tokenizer(profile).tokenize(content)
         val m = TextMetrics.of(content, tokens, profile.lexicon)
+        val chunkConfig = TextImports.chunkConfig(settings.preferences.first())
+        val plan = SegmentPlanner.plan(ComposedText(content), tokens, profile.lexicon, chunkConfig)
         val id = ids.newId()
         val record = TextRecord(
             id = id,
-            title = title.trim().ifBlank { defaultTitle(content) },
+            title = title.trim().ifBlank { TextImports.defaultTitle(content) },
             author = author?.trim()?.ifBlank { null },
             source = TextSource.PASTED,
             originalUri = null,
@@ -77,46 +85,32 @@ class ImportPastedText(
             lastOpenedAt = null,
             isCurated = false,
         )
-        texts.save(record, content)
-        return ImportOutcome(record, alreadyExisted = false)
-    }
-
-    /** Sin título, las primeras palabras del texto. */
-    private fun defaultTitle(content: String): String =
-        content.lineSequence().first { it.isNotBlank() }.trim().take(TITLE_CHARS)
-
-    private fun sha256(text: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(text.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
-
-    private companion object {
-        const val TITLE_CHARS = 60
+        val segments = plan.toRecords(id, ids)
+        texts.save(record, content, segments)
+        return ImportOutcome(record, alreadyExisted = false, firstChunk = TextImports.firstChunk(segments))
     }
 }
 
 /**
- * La parte de docs/05 §3.1 que un texto pegado necesita: NFC, para que `ñ` sea un carácter y
- * las sílabas y el ancla no fallen; ligaduras fi y fl de un solo carácter; espacios sin ruptura y caracteres de
- * control; saltos de línea unificados y sin más de un salto vacío seguido. Las comillas y los
- * guiones no se tocan: la raya de diálogo significa algo para el tokenizador. El resto de
- * limpiadores (líneas partidas, encabezados) son de la ingesta de la fase 2.
+ * La parte de docs/05 §3.1 que un texto pegado necesita, línea a línea con el mismo
+ * [CharacterNormalizer] que la ingesta usa en cada renglón: la ingesta y el texto pegado tienen que
+ * dar las mismas palabras. NFC, para que `ñ` sea un carácter y las sílabas y el ancla no fallen;
+ * ligaduras; espacios raros, tabuladores y sin ruptura a espacio normal; invisibles y caracteres de
+ * control fuera; guiones y comillas que el tokenizador no conoce a la forma que sí conoce. Las
+ * comillas y rayas que conoce no se tocan: la raya de diálogo significa algo para el tokenizador.
+ *
+ * Lo que es solo del texto pegado: los saltos de línea se unifican (`\r\n`, `\r`, y también los
+ * separadores de línea y de párrafo de Unicode y el NEL, que el normalizador convertiría en espacios
+ * y juntarían dos párrafos), cada línea pierde los espacios finales y no queda más de un salto vacío
+ * seguido. El guion blando no se conserva al final de línea: una línea pegada es un párrafo, no un
+ * renglón cortado. El resto de limpiadores (líneas partidas, encabezados) son de la ingesta.
  */
 object PastedTextNormalizer {
-    private val LIGATURES = mapOf(
-        "\uFB00" to "ff",
-        "\uFB01" to "fi",
-        "\uFB02" to "fl",
-        "\uFB03" to "ffi",
-        "\uFB04" to "ffl",
-    )
+    private val LINE_BREAK = Regex("\\r\\n|[\\r\\n\\u0085\\u2028\\u2029]")
+    private val BLANK_LINES = Regex("\n{3,}")
 
-    fun normalize(raw: String): String {
-        var s = Normalizer.normalize(raw, Normalizer.Form.NFC)
-        LIGATURES.forEach { (lig, plain) -> s = s.replace(lig, plain) }
-        s = s.replace("\r\n", "\n").replace('\r', '\n')
-        s = s.replace('\u00A0', ' ')
-        s = s.filter { it == '\n' || it == '\t' || it.code >= ' '.code }
-        s = s.lines().joinToString("\n") { it.trimEnd() }
-        return s.replace(Regex("\n{3,}"), "\n\n").trim()
-    }
+    fun normalize(raw: String): String = raw.split(LINE_BREAK)
+        .joinToString("\n") { CharacterNormalizer.normalize(it, endsLine = false).trimEnd() }
+        .replace(BLANK_LINES, "\n\n")
+        .trim()
 }
