@@ -9,6 +9,8 @@
 > **Decisiones tomadas (17-09-2026):** respondidas de la 1 a la 42, más §179a y §180c. Cada una lleva su línea ✅ debajo. §33 y §34 llegaron como `b + d`, que combina opciones que se excluyen, y quedaron en **b** (60 ms y 900 WPM). El resto se implementa con su recomendación, y las que cambian algún documento llevan también su línea ✅.
 >
 > **Decisiones de la fase 1 (18-09-2026):** con la propuesta de la fase se aprobaron §44b, §46d, §99d, §102a, §109a, §110b y §111b; al revisar el plan, §38 (c al reanudar tras un toque); tras cerrar la fase 0, §43 (un color de ancla por tema), y con el propio cierre de la fase 0, §154b y §156b. Cada una lleva su línea ✅. §168 sigue sin responder, con la parte de `plannedBy = FREE` fijada. `targetSdk` no tiene pregunta aquí: se queda en 36 por la orientación de §9a (doc. 02 §1.1).
+>
+> **Decisiones de la fase 2 (19-09-2026):** con la propuesta de la fase se aprobaron §59 a §72, cada una con su línea ✅: §59d, §62b, §63b, §64b, §65b, §66d, §67b, §68d, §69b, §70d, §71b y §72a. §60 queda en detectar el PDF escaneado sin OCR, y §61 espera al OCR. Se aprobaron también la definición de `SpanishSyllables.isPlausible`, que cierra el hueco H6 (doc. 09 §4), y el léxico para unir palabras cortadas (doc. 05 §3.4).
 
 ---
 
@@ -609,6 +611,8 @@
 
 → *Recomiendo **d**. Sin coordenadas no hay detección de encabezados, y sin eso el PDF es inservible.*
 
+✅ **Decidido: d** (19-09-2026). PdfBox-Android 2.0.27.0 (enero de 2023, sobre PDFBox 2.0.27; unos 3,2 MB) detrás de un puerto propio que devuelve un `DocumentModel`: cambiar a pdfium solo tocaría `:data:ingest-pdf`.
+
 **60. Si el PDF viene escaneado**
 - a) Se rechaza con un mensaje
 - b) **Se ofrece OCR con ML Kit y se marca la calidad como reducida**
@@ -616,6 +620,8 @@
 - d) Se rechaza y se sugiere buscar el EPUB
 
 → *Recomiendo **b**.*
+
+✅ **Decidido: detectar, sin OCR en la fase 2** (19-09-2026). El PDF escaneado se detecta (menos de 50 caracteres por página en 3 páginas) y la app lo dice. ML Kit no es software libre (lo rigen los términos de Google), y la app se publica con GPL-3.0 y solo con bibliotecas de licencia permisiva (doc. 02 §1.3): el motor de OCR se decide cuando llegue, entre Tesseract4Android (Apache-2.0) y ML Kit.
 
 **61. Sesiones con texto obtenido por OCR**
 - a) Cuentan como cualquier otra
@@ -625,6 +631,8 @@
 
 → *Recomiendo **b + d**.*
 
+⏳ **Espera al OCR** (19-09-2026): sin OCR no hay sesiones con texto obtenido por OCR.
+
 **62. Palabras cortadas por guion: nivel de confianza para unir automáticamente**
 - a) Unir siempre
 - b) **Unir con confianza ≥ 0,7 y marcar el resto para revisión**
@@ -632,6 +640,8 @@
 - d) No unir nunca; dejarlo al usuario
 
 → *Recomiendo **b**.*
+
+✅ **Decidido: b** (19-09-2026, por recomendación).
 
 **63. Notas al pie**
 - a) Se eliminan
@@ -641,6 +651,8 @@
 
 → *Recomiendo **b**.*
 
+✅ **Decidido: b** (19-09-2026, por recomendación).
+
 **64. Bibliografía y referencias**
 - a) Se eliminan automáticamente
 - b) **Se detectan y se ofrece excluirlas**
@@ -648,6 +660,8 @@
 - d) Se conservan pero no cuentan para el WPM
 
 → *Recomiendo **b**.*
+
+✅ **Decidido: b** (19-09-2026, por recomendación).
 
 **65. Títulos de sección**
 - a) Se eliminan
@@ -657,6 +671,8 @@
 
 → *Recomiendo **b + c**.*
 
+✅ **Decidido: b** (19-09-2026). El título es la etiqueta del segmento: se enseña antes del trozo, no se presenta en el RSVP y no cuenta como palabra del cuerpo. **c**, leerlo más despacio, pediría un campo nuevo en el snapshot y cambios en el motor; queda sin hacer.
+
 **66. EPUB**
 - a) Parser propio mínimo (ZIP + Jsoup)
 - b) Readium kotlin-toolkit
@@ -665,6 +681,8 @@
 
 → *Recomiendo **d**. Solo necesitamos texto y capítulos; Readium es un lector completo.*
 
+✅ **Decidido: d** (19-09-2026, por recomendación). Llega con el EPUB, en la fase 9.
+
 **67. ¿Compartir texto desde otras apps?** (`ACTION_SEND` / `PROCESS_TEXT`)
 - a) No
 - b) **Sí, desde la fase 1**
@@ -672,6 +690,8 @@
 - d) Solo el portapapeles
 
 → *Recomiendo **b**. Veinte líneas y es la vía de entrada que más se acaba usando.*
+
+✅ **Decidido: b** (19-09-2026, por recomendación), aunque llega en la fase 2: la fase 1 no lo incluyó.
 
 ---
 
@@ -685,6 +705,8 @@
 
 → *Recomiendo **d**. La comparabilidad entre bloques es lo que permite comparar sesiones.*
 
+✅ **Decidido: d** (19-09-2026, por recomendación): 400–600 palabras por defecto, configurable en Ajustes. No va al snapshot: no cambia la presentación, y cada segmento guarda sus palabras.
+
 **69. ¿Los trozos respetan siempre el final de párrafo?**
 - a) Sí, aunque queden desiguales
 - b) Sí, salvo párrafos muy largos, que se parten por frase
@@ -692,6 +714,8 @@
 - d) Se parte por frase siempre
 
 → *Recomiendo **b**.*
+
+✅ **Decidido: b** (19-09-2026, por recomendación).
 
 **70. Progreso dentro de un libro**
 - a) Se recuerda dónde te quedaste
@@ -701,6 +725,8 @@
 
 → *Recomiendo **d**: releer lo de ayer es una prueba de retención gratis.*
 
+✅ **Decidido: d** (19-09-2026, por recomendación).
+
 **71. Etiquetado de género**
 - a) Automático siempre
 - b) **Automático con confirmación del usuario al importar**
@@ -709,6 +735,8 @@
 
 → *Recomiendo **b**. Un género puesto a mano vale más que uno adivinado a la hora de agrupar resultados.*
 
+✅ **Decidido: b** (19-09-2026, por recomendación). La revisión propone un género; si el usuario lo deja como está se guarda `genreAssignedBy = HEURISTIC`, y si elige uno, aunque sea el mismo, `USER`.
+
 **72. Búsqueda en la biblioteca**
 - a) Por título y autor
 - b) **Texto completo con FTS5**
@@ -716,6 +744,8 @@
 - d) Texto completo y filtros combinados
 
 → *Recomiendo **a** en la v1 y **d** cuando haya más de treinta textos.*
+
+✅ **Decidido: a en la fase 2, d con más de treinta textos** (19-09-2026). Cuando llegue la búsqueda en el texto completo será con FTS4: Room solo genera tablas FTS3 y FTS4, y el SQLite del sistema no garantiza FTS5 (corrige doc. 05 §6).
 
 ---
 

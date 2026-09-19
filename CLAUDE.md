@@ -113,11 +113,23 @@ son personales. Los documentos asumen "medición rigurosa" y "un resultado negat
 
 ## Estado
 
-Fase actual: **1 — lector, cerrada el 19-09-2026.** La rama `fase-1-lector` se fusiona en `main` con
-un pull request, como la fase 0, y se conserva. Siguiente: **fase 2 — ingesta** (`docs/08` §8), que
-arranca con `/fase 2`.
+Fase actual: **2 — ingesta, abierta el 19-09-2026** en la rama `fase-2-ingesta`, que sale de `main`
+con la fase 1 fusionada (PR #4). Implementa `docs/05` y la biblioteca (`docs/08` §8). Plan aprobado
+el 19-09-2026 con todas las recomendaciones (las ✅ de §59–§72 en `docs/10`):
+- PdfBox-Android detrás de un puerto propio (§59d); el PDF escaneado se detecta y se dice, sin OCR (§60).
+- Títulos como etiqueta del segmento, fuera del RSVP y del recuento (§65b); búsqueda por título y autor (§72a).
+- H6: `isPlausible` valida ataques, codas y tildes sílaba a sílaba; unir palabras con la lista de 50.000
+  formas de FrequencyWords 2018 (las raras siguen siendo las de fuera de las 5.000).
+- Módulos nuevos `:engine:ingest` (limpiadores, Kotlin puro), `:data:ingest-pdf`, `:data:ingest-text` y
+  `:feature:library`. Base de datos v2 con `text_segment` (`kind` = `CHAPTER` | `CHUNK`) y borrado lógico.
+- Se lee por trozos (§68d, §69b): cada sesión es un trozo con su `segmentId`; seguir o repetir (§70d).
+- Páginas y selección libre al importar (el PDF no se guarda, §28a); la selección libre, con el editor.
+- Sin «velocidad sugerida» hasta la fase 5; `MIN_STEM` sigue en 3; fixtures sintéticos, sin libros reales.
+- Criterio de aceptación: los fixtures de `docs/05` §7 (sin EPUB) contra su `.expected.txt`, un PDF del
+  usuario importado, revisado y leído por trozos en su móvil, y el CI entero en verde.
 
-Qué dejó la fase 1: los cinco motores (`tokenizer`, `rsvp`, `orp`, `scheduling`, `difficulty`, con
+La fase 1 se cerró el 19-09-2026 y está fusionada en `main` con el PR #4; la rama `fase-1-lector` se
+conserva. Qué dejó la fase 1: los cinco motores (`tokenizer`, `rsvp`, `orp`, `scheduling`, `difficulty`, con
 Kover ≥ 98 %), `:core:model`, `:core:datastore`, `:core:database` (v1 sin publicar: `lectio.db` y
 `timing.db`), `:domain`, `:data:library`, `:data:sessions`, `:tracking:api` y las pantallas `home`,
 `import` (pegar texto), `reader` (RSVP con ORP, panel, resumen, retomar, bloque de calibración) y
