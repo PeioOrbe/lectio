@@ -8,6 +8,7 @@ import app.lectio.engine.scheduling.PresentationClock
 import app.lectio.engine.scheduling.PresentationScheduler
 import app.lectio.engine.scheduling.TimingRecorder
 import app.lectio.engine.tokenizer.Token
+import kotlin.math.roundToInt
 
 /**
  * Los objetos de motor de un bloque en curso: el plan a la velocidad vigente, el planificador del
@@ -36,6 +37,12 @@ class BlockRunner(
     val interactions = ArrayList<InteractionDraft>()
     val segments = ArrayList<SegmentDraft>().apply { add(SegmentDraft(0, initialWpm, firstItem, 0L)) }
 
+    /** El bloque ya se guardó: quien lo cierre después no lo guarda otra vez. */
+    var closed = false
+
+    /** Mostró algo y aún no se ha guardado: hay bloque que cerrar. */
+    val hasUnsavedEvents: Boolean get() = !closed && recorder.eventCount > 0
+
     private var durations = plan.durationsNanos()
     private var remainingFrom = suffixSums(durations)
 
@@ -47,8 +54,12 @@ class BlockRunner(
         clock.startTramo(scheduler)
     }
 
-    /** Ítem en pantalla, o el primero del tramo antes del primer fotograma. */
-    val currentItem: Int get() = clock.shownItem.takeIf { it >= 0 } ?: scheduler.firstItem
+    /**
+     * Ítem en curso: el primero del tramo que espera al próximo fotograma (un salto o un cambio de
+     * velocidad en pausa aún no se ha visto), si no el que está en pantalla, si no el primero del tramo.
+     */
+    val currentItem: Int
+        get() = clock.pendingFirstItem.takeIf { it >= 0 } ?: clock.shownItem.takeIf { it >= 0 } ?: scheduler.firstItem
 
     val currentWord: Int get() = compiled.items.wordIndex[currentItem].coerceAtLeast(0)
 
@@ -58,15 +69,21 @@ class BlockRunner(
     /** Nanosegundos nominales que quedan desde el ítem actual hasta el final del texto, a la velocidad vigente. */
     val remainingNanos: Long get() = remainingFrom[currentItem]
 
+    /**
+     * El WPM que resulta de renormalizar desde donde se construyó el plan (§32c): difiere del pedido
+     * cuando no hay solución exacta (límite de G2) y entonces se enseña junto a él.
+     */
+    val resultingWpm: Int get() = plan.nominalWpm().roundToInt()
+
     private val currentSegment: SegmentDraft get() = segments.last()
 
-    /** Salta al ítem [item]: tramo nuevo desde ahí en el próximo fotograma. */
+    /** Salta al ítem [item]: tramo nuevo desde ahí en el próximo fotograma. Registra la palabra de destino. */
     fun jumpTo(
         item: Int,
         type: InteractionType,
     ) {
         val target = item.coerceIn(0, compiled.size - 1)
-        record(type, valueAfter = null)
+        record(type, valueAfter = compiled.items.wordIndex[target].coerceAtLeast(0))
         scheduler = scheduler.from(target)
         clock.startTramo(scheduler)
     }

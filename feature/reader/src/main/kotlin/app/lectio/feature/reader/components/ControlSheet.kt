@@ -28,6 +28,7 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.TimingModeId
 import app.lectio.feature.reader.ReaderIntent
 import app.lectio.feature.reader.ReaderUiState
+import app.lectio.feature.reader.wpmLabel
 
 /**
  * El panel de control (docs/07 §2.7): deslizante desde abajo; mientras está abierto la
@@ -87,11 +88,11 @@ private fun SpeedRow(
             Text(stringResource(I18nR.string.reader_panel_speed), modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 onIntent(ReaderIntent.SpeedDown)
-            }) { Text(stringResource(I18nR.string.reader_panel_slower)) }
-            Text(stringResource(I18nR.string.reader_wpm, state.wpm), style = MaterialTheme.typography.titleMedium)
+            }) { Text(stringResource(I18nR.string.reader_panel_slower, state.wpmStep)) }
+            Text(wpmLabel(state), style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = {
                 onIntent(ReaderIntent.SpeedUp)
-            }) { Text(stringResource(I18nR.string.reader_panel_faster)) }
+            }) { Text(stringResource(I18nR.string.reader_panel_faster, state.wpmStep)) }
         }
         // el deslizador solo enseña dónde está la velocidad: se cambia a pasos, como con los gestos
         Slider(

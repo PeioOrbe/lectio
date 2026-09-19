@@ -23,11 +23,14 @@ sealed interface ReaderUiState {
         val compiled: CompiledBlock,
         val runner: BlockRunner,
         val phase: Phase,
+        /** El WPM pedido. */
         val wpm: Int,
         val snapshot: SessionConfigSnapshot,
         val minWpm: Int,
         val maxWpm: Int,
         val wpmStep: Int,
+        /** El WPM que resulta de renormalizar (§32c); se enseña junto al pedido cuando no coinciden. */
+        val resultingWpm: Int = wpm,
         val volumeKeysAdjustWpm: Boolean = false,
         val hapticsEnabled: Boolean = true,
         val showShortcuts: Boolean = false,
@@ -39,6 +42,12 @@ sealed interface ReaderUiState {
     ) : ReaderUiState {
         val orpEnabled: Boolean get() = snapshot.orpEnabled
         val theme: ReaderTheme get() = snapshot.readerTheme
+
+        /** Hay un diálogo encima: ni la presentación ni la cuenta atrás corren debajo de él. */
+        val modal: Boolean get() = confirmExit || showShortcuts
+
+        /** El bucle de fotograma corre: solo presentando y sin nada encima. */
+        val presenting: Boolean get() = phase == Phase.PRESENTING && !modal
     }
 
     /** Fin del texto: resumen del bloque, con el WPM real y la comprensión sin medir (CLAUDE.md, regla 2). */

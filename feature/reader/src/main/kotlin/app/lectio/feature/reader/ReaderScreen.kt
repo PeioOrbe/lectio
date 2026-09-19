@@ -33,13 +33,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -113,7 +112,7 @@ private fun ReadingSurface(
         RsvpSurface(
             compiled = state.compiled,
             runner = state.runner,
-            presenting = state.phase == Phase.PRESENTING,
+            presenting = state.presenting,
             colors = colors,
             orpEnabled = state.orpEnabled,
             guidesVisible = state.snapshot.centerGuideVisible,
@@ -124,22 +123,25 @@ private fun ReadingSurface(
         )
         Readout(state, feedback, colors.onBackground, Modifier.align(Alignment.BottomCenter))
         FeedbackFlash(feedback, colors.onBackground)
-        when (state.phase) {
-            Phase.COUNTDOWN -> Countdown(
-                key = state.runner to state.phase,
-                style = readerTextStyle(state.snapshot),
-                color = colors.onBackground,
-                onFinished = { onIntent(ReaderIntent.CountdownFinished) },
-            )
-            Phase.FIXATION -> FixationHold(
-                key = state.runner to state.phase,
-                color = colors.onBackground,
-                geometry = geometry,
-                onFinished = { onIntent(ReaderIntent.CountdownFinished) },
-            )
-            Phase.PAUSED -> PausedLabel(colors.onBackground)
-            Phase.PANEL -> ControlSheet(state, onIntent, onOpenSettings)
-            Phase.PRESENTING -> Unit
+        // con un diálogo encima no corre ni la cuenta atrás ni la fijación: al cerrarlo, empiezan de cero
+        if (!state.modal) {
+            when (state.phase) {
+                Phase.COUNTDOWN -> Countdown(
+                    key = state.runner to state.phase,
+                    style = readerTextStyle(state.snapshot),
+                    color = colors.onBackground,
+                    onFinished = { onIntent(ReaderIntent.CountdownFinished) },
+                )
+                Phase.FIXATION -> FixationHold(
+                    key = state.runner to state.phase,
+                    color = colors.onBackground,
+                    geometry = geometry,
+                    onFinished = { onIntent(ReaderIntent.CountdownFinished) },
+                )
+                Phase.PAUSED -> PausedLabel(colors.onBackground)
+                Phase.PANEL -> ControlSheet(state, onIntent, onOpenSettings)
+                Phase.PRESENTING -> Unit
+            }
         }
         if (state.confirmExit) ExitDialog(onIntent)
         if (state.showShortcuts) ShortcutsDialog(onIntent)
@@ -201,7 +203,7 @@ private fun Readout(
             .alpha(if (feedback.dimmed) DIMMED_ALPHA else 1f),
     ) {
         Text(
-            stringResource(I18nR.string.reader_wpm, state.wpm),
+            wpmLabel(state),
             color = color,
             style = MaterialTheme.typography.labelLarge,
         )
@@ -212,6 +214,14 @@ private fun Readout(
             style = MaterialTheme.typography.labelLarge,
         )
     }
+}
+
+/** El WPM pedido y, si la renormalización no llega a él (§32c, límite de G2), también el que resulta. */
+@Composable
+internal fun wpmLabel(state: ReaderUiState.Reading): String = if (state.resultingWpm != state.wpm) {
+    stringResource(I18nR.string.reader_wpm_resulting, state.wpm, state.resultingWpm)
+} else {
+    stringResource(I18nR.string.reader_wpm, state.wpm)
 }
 
 /** Un borde tenue durante 120 ms tras cada gesto (docs/07 §2.5), por fotogramas. */
@@ -316,27 +326,16 @@ private fun Modifier.readerKeys(
         }
 }
 
-/** Una rama por tecla (docs/07 §2.6). */
-@Suppress("CyclomaticComplexMethod")
+/** Por carácter los imprimibles y por código el resto: [ReaderShortcuts]. */
 private fun keyIntent(
     event: KeyEvent,
     state: ReaderUiState.Reading,
-): ReaderIntent? = when (event.key) {
-    Key.Spacebar -> ReaderIntent.TogglePause
-    Key.DirectionLeft -> ReaderIntent.BackSentence
-    Key.DirectionRight -> ReaderIntent.ForwardSentence
-    Key.DirectionUp -> ReaderIntent.SpeedUp
-    Key.DirectionDown -> ReaderIntent.SpeedDown
-    Key.Escape -> ReaderIntent.RequestExit
-    Key.R -> ReaderIntent.RestartBlock
-    Key.O -> ReaderIntent.ToggleOrp
-    Key.Plus, Key.Equals, Key.NumPadAdd -> ReaderIntent.SetFontSize(state.snapshot.fontSizeSp + FONT_STEP)
-    Key.Minus, Key.NumPadSubtract -> ReaderIntent.SetFontSize(state.snapshot.fontSizeSp - FONT_STEP)
-    Key.Slash -> if (event.isShiftPressed) ReaderIntent.ToggleShortcuts else null
-    Key.VolumeUp -> if (state.volumeKeysAdjustWpm) ReaderIntent.SpeedUp else null
-    Key.VolumeDown -> if (state.volumeKeysAdjustWpm) ReaderIntent.SpeedDown else null
-    else -> null
-}
+): ReaderIntent? = ReaderShortcuts.intentFor(
+    char = event.utf16CodePoint.toChar(),
+    key = event.key,
+    fontSizeSp = state.snapshot.fontSizeSp,
+    volumeKeysAdjustWpm = state.volumeKeysAdjustWpm,
+)
 
 @Composable
 private fun ExitDialog(onIntent: (ReaderIntent) -> Unit) {
@@ -423,5 +422,4 @@ private const val FLASH_NANOS = 120_000_000L
 private const val DEAD_ZONE_DP = 48
 private const val SWIPE_THRESHOLD_DP = 48
 private const val PARAGRAPH_SWIPE_FRACTION = 0.4f
-private const val FONT_STEP = 2f
 private const val SECONDS_PER_MINUTE = 60
