@@ -7,7 +7,8 @@
 //
 // Añadidos de la fase 1 respecto a docs/03 §3: number_extra_millis (docs/10 §46d), la estrategia
 // ORP configurable y el par A/B (hueco G4), reader_theme (G4), column_count, el marcapasos, las
-// teclas de volumen (§100b) y la vibración (§101b).
+// teclas de volumen (§100b) y la vibración (§101b). De la fase 2: el tamaño del trozo de
+// entrenamiento (docs/10 §68d), en un grupo propio desde el 80.
 
 syntax = "proto3";
 
@@ -116,4 +117,8 @@ message UserSettings {
   optional bool volume_keys_adjust_wpm = 70;
   optional bool haptics_enabled = 71;
   optional int32 pacer_wpm = 72;
+
+  // trozos de entrenamiento (docs/10 §68d): no se congelan en la sesión
+  optional int32 chunk_min_words = 80;     // 400
+  optional int32 chunk_max_words = 81;     // 600
 }

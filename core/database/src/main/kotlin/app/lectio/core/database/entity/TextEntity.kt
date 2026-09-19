@@ -12,6 +12,9 @@ import java.time.Instant
  * Un texto de la biblioteca (docs/03 §2.1). El contenido va a `filesDir/texts/{id}.txt`, no a
  * la base de datos: un capítulo de 60.000 palabras son ~350 KB, y meterlo aquí haría que cada
  * consulta arrastrara BLOBs y que las migraciones fueran lentas. Aquí solo metadatos.
+ *
+ * Versión 2 (fase 2): [removedAt], el borrado lógico. Sus segmentos, capítulos y trozos, están en
+ * [TextSegmentEntity].
  */
 @Entity(
     tableName = "text",
@@ -57,4 +60,10 @@ data class TextEntity(
     val lastOpenedAt: Instant?,
     /** Texto del corpus incluido: no se borra. */
     val isCurated: Boolean,
+    /**
+     * Cuándo salió de la biblioteca; null = está en ella (docs/03 §2.1). Un texto con sesiones no se
+     * borra: `session.textId` no es clave ajena, y borrar la fila dejaría sesiones que apuntan a un
+     * texto que ya no existe. Se marca aquí y la fila se queda; uno sin sesiones se borra entero.
+     */
+    val removedAt: Instant?,
 )

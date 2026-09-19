@@ -63,7 +63,7 @@ internal fun TextRecord.toEntity() = TextEntity(
     inflesz = inflesz, fernandezHuerta = fernandezHuerta, meanWordLength = meanWordLength,
     meanSentenceLength = meanSentenceLength, rareWordRatio = rareWordRatio, lexiconId = lexiconId,
     difficultyScore = difficultyScore, ocrUsed = ocrUsed, extractionQuality = extractionQuality,
-    importedAt = importedAt, lastOpenedAt = lastOpenedAt, isCurated = isCurated,
+    importedAt = importedAt, lastOpenedAt = lastOpenedAt, isCurated = isCurated, removedAt = removedAt,
 )
 
 internal fun TextEntity.toRecord() = TextRecord(
@@ -74,5 +74,5 @@ internal fun TextEntity.toRecord() = TextRecord(
     inflesz = inflesz, fernandezHuerta = fernandezHuerta, meanWordLength = meanWordLength,
     meanSentenceLength = meanSentenceLength, rareWordRatio = rareWordRatio, lexiconId = lexiconId,
     difficultyScore = difficultyScore, ocrUsed = ocrUsed, extractionQuality = extractionQuality,
-    importedAt = importedAt, lastOpenedAt = lastOpenedAt, isCurated = isCurated,
+    importedAt = importedAt, lastOpenedAt = lastOpenedAt, isCurated = isCurated, removedAt = removedAt,
 )

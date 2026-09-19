@@ -1,0 +1,58 @@
+package app.lectio.core.database.entity
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.TextGenre
+
+/**
+ * Un segmento de un texto (docs/03 §2.1): un capítulo o un trozo de entrenamiento, según [kind].
+ * Los offsets apuntan al fichero del texto limpio, `[charStart, charEnd)`: el contenido no se
+ * copia aquí, igual que en [TextEntity].
+ *
+ * Añadido a docs/03 en la fase 2: [kind]. Un libro tiene a la vez capítulos (salen de los títulos,
+ * docs/10 §65b) y trozos de 400–600 palabras (§68d), solapados; el orden va por tipo, y por eso la
+ * clave única es `(textId, kind, orderIndex)`.
+ *
+ * Borrar el texto borra sus segmentos (CASCADE): un segmento no significa nada sin el fichero al
+ * que apuntan sus offsets. `session.segmentId`, como `session.textId`, no es clave ajena; por eso
+ * un texto con sesiones no se borra, se quita de la biblioteca ([TextEntity.removedAt]).
+ */
+@Entity(
+    tableName = "text_segment",
+    foreignKeys = [
+        ForeignKey(
+            entity = TextEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["textId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("textId"), Index("textId", "kind", "orderIndex", unique = true)],
+)
+data class TextSegmentEntity(
+    /** UUID. */
+    @PrimaryKey val id: String,
+    val textId: String,
+    /** Capítulo o trozo; por su nombre, como los demás enums. */
+    val kind: SegmentKind,
+    /** "Capítulo 3", "Páginas 12–18", "Selección"; en un trozo, el título de su capítulo. */
+    val label: String,
+    /** Orden entre los segmentos del mismo [kind] de un texto, desde 0. */
+    val orderIndex: Int,
+    /** Offsets dentro del fichero del texto limpio. */
+    val charStart: Int,
+    val charEnd: Int,
+    /** SHA-256 del texto del segmento: caché de preguntas (docs/06 §1). */
+    val contentHash: String,
+    /** Las palabras del cuerpo, sin el título (docs/10 §65b). */
+    val wordCount: Int,
+    val syllableCount: Int,
+    /** Recalculada por segmento: un libro no es homogéneo. */
+    val difficultyScore: Double,
+    /** Un libro puede cambiar de registro entre capítulos; null = el del texto. */
+    val genreOverride: TextGenre?,
+    val hasQuestionSet: Boolean,
+)

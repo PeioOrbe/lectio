@@ -7,6 +7,8 @@ import java.time.Instant
  * espejo en Kotlin puro de `TextEntity`: los motores y los casos de uso no conocen Room, así que
  * `:data:library` traduce entre los dos. El contenido no va aquí: vive en un fichero y se pide
  * por [id] a `TextRepository`.
+ *
+ * Añadido de la fase 2: [removedAt], el borrado lógico (docs/03 §2.1).
  */
 data class TextRecord(
     val id: String,
@@ -40,4 +42,11 @@ data class TextRecord(
     val importedAt: Instant,
     val lastOpenedAt: Instant?,
     val isCurated: Boolean,
+    /**
+     * Cuándo salió de la biblioteca; null mientras está en ella (docs/03 §2.1). Un texto con
+     * sesiones no se borra: se quita de la biblioteca y la fila se queda, porque `session.textId`
+     * no es clave ajena y el histórico tiene que poder decir qué se leyó. La búsqueda por hash lo
+     * sigue viendo: reimportarlo no crea un duplicado, lo devuelve a la biblioteca.
+     */
+    val removedAt: Instant? = null,
 )

@@ -3,13 +3,30 @@ package app.lectio.core.database
 import android.content.Context
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.lectio.core.database.entity.SessionEntity
+import app.lectio.core.database.entity.TextEntity
+import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.QuestionType
+import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextSource
+import app.lectio.core.model.TimingModeId
+import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import java.time.Instant
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -22,6 +39,10 @@ import org.robolectric.annotation.Config
  * la anterior con datos, migrar y comprobar que las sesiones antiguas siguen leyéndose, con
  * centinela en las columnas nuevas. Las dos bases, `lectio.db` y `timing.db`, llevan cada una su
  * helper y sus casos: sus versiones avanzan por separado.
+ *
+ * Las filas de una versión anterior se escriben en SQL y con los valores tal como los guardaba
+ * aquella versión (enums por nombre, instantes en milisegundos, booleanos 0/1, los pesos en
+ * JSON), no con las entidades de hoy: son un registro de lo que hay en el móvil del usuario.
  *
  * El helper va con `AndroidSQLiteDriver` y no con el constructor de `SupportSQLiteOpenHelper`:
  * `SupportSQLiteDriver` compara rutas cortando por `/` y en Windows falla antes de abrir nada
@@ -51,14 +72,48 @@ class MigrationTest {
     )
 
     @Test
-    fun laVersion1SeCreaDesdeSuEsquemaYRoomLaAbreSinMigrar() = runTest {
+    fun unaBaseVaciaDeLaVersion1MigraHastaLaUltimaYRoomLaAbre() = runTest {
         helper.createDatabase(1).close()
         helper.runMigrationsAndValidate(LectioDatabase.VERSION, LectioDatabase.MIGRATIONS.toList()).close()
-        val db = Room.databaseBuilder(context, LectioDatabase::class.java, file.absolutePath)
-            .setDriver(AndroidSQLiteDriver())
-            .addMigrations(*LectioDatabase.MIGRATIONS)
-            .build()
+        val db = openLectio()
         db.textDao().findByHash("nada").shouldBeNull()
+        db.close()
+    }
+
+    @Test
+    fun laVersion1ConUnTextoYUnaSesionMigraALa2SinPerderNada() = runTest {
+        helper.createDatabase(1).use { v1 ->
+            v1.insert("text", V1_TEXT)
+            v1.insert("session", V1_SESSION)
+        }
+        helper.runMigrationsAndValidate(2, listOf(LectioDatabase.MIGRATION_1_2)).use { v2 ->
+            // la columna nueva nace nula: en la v1 todos los textos estaban en la biblioteca
+            v2.prepare("SELECT removedAt IS NULL FROM text WHERE id = 't1'").use {
+                it.step().shouldBeTrue()
+                it.getLong(0) shouldBe 1L
+            }
+            v2.prepare("SELECT COUNT(*) FROM text_segment").use {
+                it.step().shouldBeTrue()
+                it.getLong(0) shouldBe 0L
+            }
+        }
+
+        val db = openLectio()
+        db.textDao().get("t1") shouldBe expectedText
+        db.textDao().observeAll().first() shouldContainExactly listOf(expectedText)
+        db.sessionDao().get("s1") shouldBe expectedSession
+        db.sessionDao().hasSessions("t1").shouldBeTrue()
+
+        // text_segment se puede usar, con su clave ajena y su CASCADE
+        db.textDao().insertSegments(listOf(segmentEntity("t1", SegmentKind.CHUNK, 0)))
+        db.textDao().segmentsOf("t1", SegmentKind.CHUNK).map { it.id } shouldContainExactly listOf("t1-chunk-0")
+        db.textDao().insertWithSegments(textEntity("t2", "h2"), listOf(segmentEntity("t2", SegmentKind.CHAPTER, 0)))
+        db.textDao().delete("t2") shouldBe 1
+        db.textDao().observeSegmentsOf("t2").first().shouldBeEmpty()
+        // el texto de la v1 tiene una sesión: no se borra, se quita de la biblioteca
+        db.textDao().delete("t1") shouldBe 0
+        db.textDao().markRemoved("t1", Instant.ofEpochMilli(1_758_200_000_000)) shouldBe 1
+        db.textDao().observeAll().first().shouldBeEmpty()
         db.close()
     }
 
@@ -80,5 +135,140 @@ class MigrationTest {
         covered shouldContainExactly (1 until LectioDatabase.VERSION).map { it to it + 1 }
         val timingCovered = TimingDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
         timingCovered shouldContainExactly (1 until TimingDatabase.VERSION).map { it to it + 1 }
+    }
+
+    private fun openLectio(): LectioDatabase =
+        Room.databaseBuilder(context, LectioDatabase::class.java, file.absolutePath)
+            .setDriver(AndroidSQLiteDriver())
+            .addMigrations(*LectioDatabase.MIGRATIONS)
+            .build()
+
+    private companion object {
+        /** Un texto pegado de la fase 1, como lo guardaba la v1. */
+        val V1_TEXT: Map<String, Any?> = mapOf(
+            "id" to "t1", "title" to "Un texto de la fase 1", "author" to null, "source" to "PASTED",
+            "originalUri" to null, "contentPath" to "texts/t1.txt", "contentHash" to "hash-v1", "language" to "es",
+            "genre" to "ENSAYO", "genreAssignedBy" to "USER", "wordCount" to 812, "charCount" to 3_950,
+            "syllableCount" to 1_702, "sentenceCount" to 41, "paragraphCount" to 9, "inflesz" to 58.25,
+            "fernandezHuerta" to 66.5, "meanWordLength" to 4.875, "meanSentenceLength" to 19.75,
+            "rareWordRatio" to 0.125, "lexiconId" to "FREQUENCYWORDS_ES_2018@5000", "difficultyScore" to 0.5,
+            "ocrUsed" to false, "extractionQuality" to 1.0, "importedAt" to 1_758_000_000_000L,
+            "lastOpenedAt" to 1_758_100_000_000L, "isCurated" to false,
+        )
+
+        /** Una sesión RSVP con ORP sobre [V1_TEXT], como la guardaba la v1: 91 columnas. */
+        val V1_SESSION: Map<String, Any?> = mapOf(
+            "id" to "s1", "profileId" to "local", "startedAt" to 1_758_100_000_000L,
+            "endedAt" to 1_758_100_900_000L, "mode" to "RSVP_ORP", "textId" to "t1", "segmentId" to null,
+            "levelId" to null, "plannedBy" to "FREE", "experimentRunId" to null, "experimentArm" to null,
+            "textGenre" to "ENSAYO", "textDifficultyScore" to 0.5, "wordsPresented" to 812,
+            "charsPresented" to 3_950, "syllablesPresented" to 1_702, "activeMillis" to 180_000L,
+            "nominalWpm" to 275, "nominalMillis" to 177_163L, "achievedWpm" to 270.5, "comprehension" to null,
+            "comprehensionCorrected" to null, "effectiveWpm" to null, "scoreFormulaId" to "NONE",
+            "retentionImmediate" to null, "backtrackCount" to 3, "pauseCount" to 2, "speedAdjustCount" to 1,
+            "completed" to true, "timingValid" to true, "extractionQualityLow" to false,
+            "powerSaveActive" to false, "excludedFromAnalysis" to false, "timingJitterP95Nanos" to 4_000_000L,
+            "displayRefreshHz" to 120.0, "deviceModel" to "Pixel 8", "appVersionCode" to 1,
+            "cfg_timingMode" to "NATURAL", "cfg_minWordMillis" to 60, "cfg_maxWordFactor" to 3.0,
+            "cfg_lengthWeight" to 0.35, "cfg_referenceChars" to 5.0, "cfg_syllableWeight" to 0.15,
+            "cfg_commaExtraMillis" to 30, "cfg_semicolonExtraMillis" to 60, "cfg_periodExtraMillis" to 100,
+            "cfg_paragraphExtraMillis" to 200, "cfg_rareWordExtraMillis" to 25, "cfg_numberExtraMillis" to 50,
+            "cfg_sentenceInitialFactor" to 1.05, "cfg_lexiconId" to "FREQUENCYWORDS_ES_2018@5000",
+            "cfg_orpEnabled" to true, "cfg_orpStrategyId" to "PROPORTIONAL", "cfg_orpProportion" to 0.35,
+            "cfg_orpCustomOffset" to 0, "cfg_orpCustomMaxIndex" to 5, "cfg_orpAbStrategyA" to "PROPORTIONAL",
+            "cfg_orpAbStrategyB" to "GEOMETRIC", "cfg_orpAbSeed" to null, "cfg_wordsPerFixation" to 1,
+            "cfg_chunkingStrategyId" to "NONE", "cfg_chunkTimingId" to "NONE", "cfg_chunkFixedCostMillis" to 80,
+            "cfg_fixationsPerLine" to 3, "cfg_guideLevel" to 3, "cfg_comprehensionTarget" to 0.85,
+            "cfg_comprehensionIncreaseThreshold" to 0.9, "cfg_comprehensionDecreaseThreshold" to 0.8,
+            "cfg_increasePercent" to 0.05, "cfg_decreasePercent" to 0.075, "cfg_sessionsBeforeIncrease" to 3,
+            "cfg_questionTypeWeights" to
+                """{"LITERAL":1.0,"MAIN_IDEA":1.5,"INFERENCE":1.5,"CAUSAL":1.3,"DETAIL":0.8,"RETENTION":1.2}""",
+            "cfg_fontFamily" to "ATKINSON_HYPERLEGIBLE_NEXT", "cfg_fontSizeSp" to 34.0, "cfg_letterSpacingEm" to 0.0,
+            "cfg_readerTheme" to "DARK", "cfg_textColorArgb" to 0xFFE8E6E1.toInt(),
+            "cfg_backgroundColorArgb" to 0xFF101014.toInt(), "cfg_anchorColorArgb" to 0xFFE06C4A.toInt(),
+            "cfg_guideColorArgb" to 0xFF2A2A32.toInt(), "cfg_horizontalMarginDp" to 24,
+            "cfg_centerGuideVisible" to true, "cfg_columnCount" to 1, "cfg_pacerEnabled" to false,
+            "cfg_pacerWpm" to null, "cfg_timingSampleRate" to 20, "cfg_maxWpm" to 900, "cfg_wpmStep" to 25,
+            "cfg_hapticsEnabled" to true, "cfg_sessionMinutes" to 27, "cfg_confidenceRatingEnabled" to false,
+        )
+
+        /** [V1_TEXT] leído por Room en la v2: lo mismo, y en la biblioteca. */
+        val expectedText = TextEntity(
+            id = "t1", title = "Un texto de la fase 1", author = null, source = TextSource.PASTED, originalUri = null,
+            contentPath = "texts/t1.txt", contentHash = "hash-v1", language = "es", genre = TextGenre.ENSAYO,
+            genreAssignedBy = AssignedBy.USER, wordCount = 812, charCount = 3_950, syllableCount = 1_702,
+            sentenceCount = 41, paragraphCount = 9, inflesz = 58.25, fernandezHuerta = 66.5, meanWordLength = 4.875,
+            meanSentenceLength = 19.75, rareWordRatio = 0.125, lexiconId = "FREQUENCYWORDS_ES_2018@5000",
+            difficultyScore = 0.5, ocrUsed = false, extractionQuality = 1.0,
+            importedAt = Instant.ofEpochMilli(
+                1_758_000_000_000,
+            ),
+            lastOpenedAt = Instant.ofEpochMilli(1_758_100_000_000),
+            isCurated = false, removedAt = null,
+        )
+
+        /** [V1_SESSION] leída por Room en la v2: igual, campo a campo. */
+        val expectedSession = SessionEntity(
+            id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_758_100_000_000),
+            endedAt = Instant.ofEpochMilli(1_758_100_900_000), mode = ReadingMode.RSVP_ORP, textId = "t1",
+            segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE, experimentRunId = null,
+            experimentArm = null, textGenre = TextGenre.ENSAYO, textDifficultyScore = 0.5, wordsPresented = 812,
+            charsPresented = 3_950, syllablesPresented = 1_702, activeMillis = 180_000, nominalWpm = 275,
+            nominalMillis = 177_163, achievedWpm = 270.5, comprehension = null, comprehensionCorrected = null,
+            effectiveWpm = null, scoreFormulaId = "NONE", retentionImmediate = null, backtrackCount = 3, pauseCount = 2,
+            speedAdjustCount = 1, completed = true, timingValid = true, extractionQualityLow = false,
+            powerSaveActive = false, excludedFromAnalysis = false, timingJitterP95Nanos = 4_000_000,
+            displayRefreshHz = 120f, deviceModel = "Pixel 8", appVersionCode = 1,
+            config = SessionConfigSnapshot(
+                timingMode = TimingModeId.NATURAL, minWordMillis = 60, maxWordFactor = 3.0, lengthWeight = 0.35,
+                referenceChars = 5.0, syllableWeight = 0.15, commaExtraMillis = 30, semicolonExtraMillis = 60,
+                periodExtraMillis = 100, paragraphExtraMillis = 200, rareWordExtraMillis = 25, numberExtraMillis = 50,
+                sentenceInitialFactor = 1.05, lexiconId = "FREQUENCYWORDS_ES_2018@5000", orpEnabled = true,
+                orpStrategyId = "PROPORTIONAL", orpProportion = 0.35, orpCustomOffset = 0, orpCustomMaxIndex = 5,
+                orpAbStrategyA = "PROPORTIONAL", orpAbStrategyB = "GEOMETRIC", orpAbSeed = null, wordsPerFixation = 1,
+                chunkingStrategyId = "NONE", chunkTimingId = "NONE", chunkFixedCostMillis = 80, fixationsPerLine = 3,
+                guideLevel = 3, comprehensionTarget = 0.85, comprehensionIncreaseThreshold = 0.9,
+                comprehensionDecreaseThreshold = 0.8, increasePercent = 0.05, decreasePercent = 0.075,
+                sessionsBeforeIncrease = 3,
+                questionTypeWeights = mapOf(
+                    QuestionType.LITERAL to 1.0,
+                    QuestionType.MAIN_IDEA to 1.5,
+                    QuestionType.INFERENCE to 1.5,
+                    QuestionType.CAUSAL to 1.3,
+                    QuestionType.DETAIL to 0.8,
+                    QuestionType.RETENTION to 1.2,
+                ),
+                fontFamily = "ATKINSON_HYPERLEGIBLE_NEXT", fontSizeSp = 34f, letterSpacingEm = 0f,
+                readerTheme = ReaderTheme.DARK, textColorArgb = 0xFFE8E6E1.toInt(),
+                backgroundColorArgb = 0xFF101014.toInt(), anchorColorArgb = 0xFFE06C4A.toInt(),
+                guideColorArgb = 0xFF2A2A32.toInt(), horizontalMarginDp = 24, centerGuideVisible = true,
+                columnCount = 1, pacerEnabled = false, pacerWpm = null, timingSampleRate = 20, maxWpm = 900,
+                wpmStep = 25, hapticsEnabled = true, sessionMinutes = 27, confidenceRatingEnabled = false,
+            ),
+        )
+
+        /** Inserta una fila por SQL, con cada valor en su afinidad de SQLite. */
+        fun SQLiteConnection.insert(
+            table: String,
+            row: Map<String, Any?>,
+        ) {
+            val columns = row.keys.joinToString { "`$it`" }
+            val marks = row.keys.joinToString { "?" }
+            prepare("INSERT INTO `$table` ($columns) VALUES ($marks)").use { statement ->
+                row.values.forEachIndexed { i, value ->
+                    val index = i + 1
+                    when (value) {
+                        null -> statement.bindNull(index)
+                        is String -> statement.bindText(index, value)
+                        is Boolean -> statement.bindLong(index, if (value) 1 else 0)
+                        is Int -> statement.bindLong(index, value.toLong())
+                        is Long -> statement.bindLong(index, value)
+                        is Double -> statement.bindDouble(index, value)
+                        else -> error("sin afinidad para $value")
+                    }
+                }
+                statement.step()
+            }
+        }
     }
 }

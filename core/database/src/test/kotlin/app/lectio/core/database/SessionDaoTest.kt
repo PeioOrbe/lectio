@@ -7,22 +7,29 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.SessionBlockEntity
-import app.lectio.core.database.entity.SessionEntity
-import app.lectio.core.database.entity.TextEntity
-import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
-import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.TextGenre
-import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.bind
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.orNull
+import io.kotest.property.checkAll
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -88,6 +95,65 @@ class SessionDaoTest {
     }
 
     @Test
+    fun deUnTextoSeSabenSusSesionesLaUltimaYSiTieneAlguna() = runTest {
+        val dao = db.sessionDao()
+        dao.hasSessions("t1").shouldBeFalse()
+        dao.latestOfText("t1").shouldBeNull()
+        dao.insert(sessionEntity(id = "a", startedAt = Instant.ofEpochMilli(1_000), completed = true))
+        dao.insert(sessionEntity(id = "b", startedAt = Instant.ofEpochMilli(3_000)))
+        dao.insert(sessionEntity(id = "c", startedAt = Instant.ofEpochMilli(2_000), completed = true))
+        dao.insert(sessionEntity(id = "otro", textId = "t2", startedAt = Instant.ofEpochMilli(9_000)))
+        dao.insert(sessionEntity(id = "drill", textId = null, startedAt = Instant.ofEpochMilli(9_500)))
+        dao.hasSessions("t1").shouldBeTrue()
+        dao.hasSessions("t3").shouldBeFalse()
+        // la última lectura es la última empezada, acabada o no
+        dao.latestOfText("t1")!!.id shouldBe "b"
+        dao.observeOfText("t1").first().map { it.id } shouldContainExactly listOf("b", "c", "a")
+    }
+
+    @Test
+    fun losTrozosLeidosSonLosDeSesionesCompletadasDelTextoSinRepetir() = runTest {
+        val dao = db.sessionDao()
+        dao.insert(sessionEntity(id = "1", segmentId = "c0", completed = true))
+        dao.insert(sessionEntity(id = "2", segmentId = "c0", completed = true))
+        dao.insert(sessionEntity(id = "3", segmentId = "c1", completed = true))
+        dao.insert(sessionEntity(id = "4", segmentId = "c2", completed = false))
+        dao.insert(sessionEntity(id = "5", segmentId = null, completed = true))
+        dao.insert(sessionEntity(id = "6", textId = "t2", segmentId = "c3", completed = true))
+        dao.completedSegmentIds("t1") shouldContainExactlyInAnyOrder listOf("c0", "c1")
+        dao.observeCompletedSegmentIds("t1").first() shouldContainExactlyInAnyOrder listOf("c0", "c1")
+        dao.completedSegmentIds("t9").shouldBeEmpty()
+    }
+
+    @Test
+    fun losTrozosLeidosCoincidenConLosCalculadosAMano() = runTest {
+        // Sesiones al azar, con semilla (CLAUDE.md), entre dos textos y cinco trozos
+        val sessionArb = Arb.bind(
+            Arb.element("t1", "t2"),
+            Arb.element("c0", "c1", "c2", "c3", "c4").orNull(0.2),
+            Arb.boolean(),
+        ) { textId, segmentId, completed -> Triple(textId, segmentId, completed) }
+        var run = 0
+        checkAll(PropTestConfig(seed = 20_260_918, iterations = 30), Arb.list(sessionArb, 0..12)) { sessions ->
+            run++
+            val textIds = mapOf("t1" to "t1-$run", "t2" to "t2-$run")
+            sessions.forEachIndexed { i, (textId, segmentId, completed) ->
+                db.sessionDao().insert(
+                    sessionEntity(
+                        id = "$run-$i",
+                        textId = textIds.getValue(textId),
+                        segmentId = segmentId,
+                        completed = completed,
+                    ),
+                )
+            }
+            val expected = sessions.filter { it.first == "t1" && it.third }.mapNotNull { it.second }.distinct()
+            db.sessionDao().completedSegmentIds("t1-$run") shouldContainExactlyInAnyOrder expected
+            db.sessionDao().hasSessions("t1-$run") shouldBe sessions.any { it.first == "t1" }
+        }
+    }
+
+    @Test
     fun unTextoRepetidoSeEncuentraPorSuHash() = runTest {
         db.textDao().insert(text)
         db.textDao().findByHash("hash")!!.id shouldBe "t1"
@@ -97,28 +163,10 @@ class SessionDaoTest {
         db.textDao().observeAll().first().size shouldBe 1
     }
 
-    private val text = TextEntity(
-        id = "t1", title = "Prueba", author = null, source = TextSource.PASTED, originalUri = null,
-        contentPath = "texts/t1.txt", contentHash = "hash", language = "es", genre = TextGenre.DIVULGACION,
-        genreAssignedBy = AssignedBy.USER, wordCount = 100, charCount = 480, syllableCount = 200,
-        sentenceCount = 6, paragraphCount = 2, inflesz = 62.0, fernandezHuerta = 70.0, meanWordLength = 4.8,
-        meanSentenceLength = 16.7, rareWordRatio = null, lexiconId = "NONE", difficultyScore = 0.4, ocrUsed = false,
-        extractionQuality = 1.0, importedAt = Instant.ofEpochMilli(500), lastOpenedAt = null, isCurated = false,
-    )
+    private val text = textEntity()
 
     private fun session(snapshot: SessionConfigSnapshot = SessionConfigSnapshot.of(UserPreferences(), "NONE", null)) =
-        SessionEntity(
-            id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_000), endedAt = null,
-            mode = ReadingMode.RSVP, textId = "t1", segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE,
-            experimentRunId = null, experimentArm = null, textGenre = TextGenre.DIVULGACION,
-            textDifficultyScore = 0.4, wordsPresented = 0, charsPresented = 0, syllablesPresented = 0,
-            activeMillis = 0, nominalWpm = 300, nominalMillis = 0, achievedWpm = 0.0, comprehension = null,
-            comprehensionCorrected = null, effectiveWpm = null, scoreFormulaId = "NONE", retentionImmediate = null,
-            backtrackCount = 0, pauseCount = 0, speedAdjustCount = 0, completed = false, timingValid = true,
-            extractionQualityLow = false, powerSaveActive = false, excludedFromAnalysis = false,
-            timingJitterP95Nanos = 0, displayRefreshHz = 60f, deviceModel = "test", appVersionCode = 1,
-            config = snapshot,
-        )
+        sessionEntity().copy(config = snapshot)
 
     private val block = SessionBlockEntity(
         id = "b1", sessionId = "s1", orderIndex = 0, kind = BlockKind.RSVP, mode = ReadingMode.RSVP,

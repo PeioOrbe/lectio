@@ -11,6 +11,7 @@ import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import java.io.File
@@ -63,6 +64,23 @@ class FileTextRepositoryTest {
         shouldThrowAny { repository.save(record.copy(id = "t2", contentPath = "texts/t2.txt"), "dos") }
         File(dir, "texts/t2.txt").exists().shouldBeFalse()
         repository.get("t2").shouldBeNull()
+    }
+
+    @Test
+    fun unTextoQuitadoLlegaConSuFechaYFueraDeLaBiblioteca() = runTest {
+        repository.save(record, "uno")
+        db.textDao().markRemoved("t1", Instant.ofEpochMilli(7_000))
+        repository.get("t1") shouldBe record.copy(removedAt = Instant.ofEpochMilli(7_000))
+        repository.findByHash("hash")!!.removedAt shouldBe Instant.ofEpochMilli(7_000)
+        repository.observeAll().first().shouldBeEmpty()
+    }
+
+    @Test
+    fun laFechaDeBorradoVaYVuelveEntreRegistroYFila() {
+        val removed = record.copy(removedAt = Instant.ofEpochMilli(7_000))
+        removed.toEntity().removedAt shouldBe Instant.ofEpochMilli(7_000)
+        removed.toEntity().toRecord() shouldBe removed
+        record.toEntity().toRecord() shouldBe record
     }
 
     private val record = TextRecord(
