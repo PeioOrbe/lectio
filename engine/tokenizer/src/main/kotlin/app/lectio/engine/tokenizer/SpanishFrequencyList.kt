@@ -15,8 +15,13 @@ package app.lectio.engine.tokenizer
 object SpanishFrequencyList {
     const val LIST_ID = "FREQUENCYWORDS_ES_2018"
 
-    /** Junto a esta clase en el classpath: una forma por línea, en orden de frecuencia, y su recuento. */
-    private const val RESOURCE = "lexicon/es-frequencywords-2018-5k.txt"
+    /**
+     * Junto a esta clase en el classpath: una forma por línea, en orden de frecuencia, y su recuento.
+     * Desde la fase 2, la lista de 50.000 formas tal como se publica (antes, sus 5.000 primeras
+     * líneas): la entera sirve para reunir palabras cortadas a final de línea ([RankedLexicon.contains],
+     * docs/05 §3.4), y las raras siguen siendo las de fuera de las 5.000, así que el id no cambia.
+     */
+    private const val RESOURCE = "lexicon/es-frequencywords-2018-50k.txt"
 
     fun load(): RankedLexicon {
         val stream = requireNotNull(SpanishFrequencyList::class.java.getResourceAsStream(RESOURCE)) {
@@ -32,5 +37,6 @@ object SpanishFrequencyList {
         return RankedLexicon(LIST_ID, ranks)
     }
 
-    private const val EXPECTED_WORDS = 5_000
+    /** Tamaño inicial del mapa: el de la lista grande, que es la que se espera empaquetada. */
+    private const val EXPECTED_WORDS = 50_000
 }

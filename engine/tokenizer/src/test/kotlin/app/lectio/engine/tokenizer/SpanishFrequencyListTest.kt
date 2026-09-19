@@ -6,7 +6,11 @@ import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
 
-/** La lista de P7: 5.000 formas, en minúsculas, y rara la palabra que queda fuera (docs/04 §5.2). */
+/**
+ * La lista de P7 (docs/04 §5.2): desde la fase 2, las 50.000 formas de FrequencyWords 2018. Rara es la
+ * palabra que queda fuera de las 5.000 primeras; la lista entera sirve para reunir palabras cortadas
+ * (docs/05 §3.4).
+ */
 class SpanishFrequencyListTest : StringSpec({
     val lexicon = SpanishFrequencyList.load()
 
@@ -31,6 +35,13 @@ class SpanishFrequencyListTest : StringSpec({
             lexicon.contains(it).shouldBeTrue()
         }
         listOf("xyzzy", "concenxtración").forAll { lexicon.contains(it).shouldBeFalse() }
+    }
+
+    "una forma más allá de las 5.000 está en la lista y a la vez es rara" {
+        listOf("comprensión", "concentración", "extraordinariamente").forAll {
+            lexicon.contains(it).shouldBeTrue()
+            lexicon.isRare(it).shouldBeTrue()
+        }
     }
 
     "con la lista, el tokenizador marca las raras y no las funcionales" {

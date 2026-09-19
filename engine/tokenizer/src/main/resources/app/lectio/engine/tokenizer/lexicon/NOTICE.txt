@@ -1,8 +1,9 @@
-es-frequencywords-2018-5k.txt
+es-frequencywords-2018-50k.txt
 
-Derived from FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords),
+From FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords),
 file content/2018/es/es_50k.txt, built from the OpenSubtitles2018 corpus
 (http://opus.nlpl.eu/OpenSubtitles2018.php).
 Licensed under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-Changes: truncated to the 5,000 most frequent entries (lines 1-5000), otherwise unchanged.
-This derived list is distributed under the same license, CC BY-SA 4.0.
+Changes: none; the file is distributed as published (50,000 entries), under the same license.
+Lectio uses the first 5,000 entries to decide which words are rare, and the whole list to rejoin
+words hyphenated at the end of a line.
