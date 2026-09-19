@@ -63,10 +63,10 @@ interface Lexicon {
 }
 
 /**
- * Sin lista de frecuencias: ninguna palabra es rara y ninguna está en la lista. Es lo que se usa
- * mientras no se decida qué lista se empaqueta (CLAUDE.md, P7); las sesiones lo registran como
- * `"NONE"`. Sin léxico, la reunión de palabras cortadas (docs/05 §3.4) solo cuenta con
- * [SpanishSyllables.isPlausible].
+ * Sin lista de frecuencias: ninguna palabra es rara ni está en la lista. Lo registran como
+ * `"NONE"` los textos y las sesiones anteriores a P7 (19-09-2026), y lo usa `SpanishProfile()` sin
+ * argumentos (docs/04 §5.2). Sin léxico, la reunión de palabras cortadas (docs/05 §3.4) solo
+ * decide con la mayúscula de la segunda parte y con [SpanishSyllables.isPlausible].
  */
 object NoLexicon : Lexicon {
     override val id: String = "NONE"

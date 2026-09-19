@@ -86,7 +86,8 @@ object SpanishSyllables {
     /**
      * Si [word] es plausible como palabra española: si su forma escrita la podría tener una palabra
      * del español, esté o no en un diccionario. Cierra el hueco H6 (docs/09 §4 y §7.5) con la
-     * definición que aprobó el usuario el 19-09-2026 (docs/10, decisiones de la fase 2).
+     * definición que aprobó el usuario el 19-09-2026 (docs/10, decisiones de la fase 2), escrita
+     * con sus razones en docs/04 §1.1, «Plausibilidad».
      *
      * La usa la cuarta regla de la reunión de palabras cortadas a final de línea (docs/05 §3.4):
      * cuando `concen-` + `tración` no está en el léxico, decide si la unión se propone o se deja el
@@ -122,12 +123,16 @@ object SpanishSyllables {
      *   `pneumático`): son los grupos cultos de origen griego más corrientes, y solo van en
      *   posición inicial. Dentro de la palabra la partición ya los separa (`cáp-su-la`,
      *   `ig-no-rar`). Otros más raros (`pt` de `pterodáctilo`) quedan fuera, y `ptero`, `sprint` o
-     *   `hhola` no son plausibles.
-     * - **Un núcleo con vocal**. La única palabra sin vocal es la conjunción `y`.
+     *   `hhola` no son plausibles. Tres consonantes nunca abren sílaba: `strés` no, `es-trés` sí.
+     * - **Un núcleo con vocal**. La única palabra sin vocal es la conjunción `y`. La definición no
+     *   limita el núcleo: [syllabify] junta en uno las vocales que no están en hiato, así que
+     *   `aeiou` (`a-eiou`) y `queueue` pasan, aunque el español no tiene más que triptongos
+     *   (`guau`, `a-ve-ri-guáis`). Limitarlo cambiaría la definición aprobada, y lo decide el usuario.
      * - **Una coda válida**: vacía, una consonante de `b c d f g j k l m n p r s t x z`, o dos cuya
      *   segunda es `s` y la primera `b d l n p r` (`ins-tan-te`, `abs-trac-to`, `pers-pec-ti-va`,
      *   `ads-cri-bir`, `bí-ceps`). La `y` solo cierra la última sílaba (`rey`, `muy`, `hoy`).
-     *   `con-cenx-tra-ción` no: `nx` no es coda.
+     *   `con-cenx-tra-ción` no: `nx` no es coda. Tampoco `có-mics` ni `ro-bots`, porque ni la `c`
+     *   ni la `t` van delante de `s`, ni `tungs-te-no`, con tres.
      * - **Si es la última, una coda de final de palabra**: vacía o terminada en `d l n r s z j x y`
      *   (`verdad`, `reloj`, `tórax`, `rey`); dos consonantes, solo si la segunda es `s`
      *   (`bíceps`). Las palabras patrimoniales acaban en vocal o en `d l n r s z`; `j`, `x` e `y`
@@ -324,6 +329,11 @@ private object PlausibleShape {
         0, 1 -> true
         2 -> {
             val pair = "${w[from]}${w[from + 1]}"
+            // `from == 0` no puede ser falso hoy: en el ataque de una sílaba interior ConsonantGap
+            // solo deja una consonante, un dígrafo o un grupo inseparable, nunca ps, gn, mn ni pn
+            // (cáp-su-la, ig-no-rar, am-ne-sia, hip-no-sis). Se queda porque es la regla escrita y
+            // porque la guarda seguiría valiendo si la partición cambiara; por eso los tests solo
+            // tienen filas positivas para ella.
             pair in ONSETS || (pair == "rr" && from > 0) || (pair in INITIAL_ONSETS && from == 0)
         }
         else -> false
