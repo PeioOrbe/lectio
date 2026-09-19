@@ -24,6 +24,8 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     testImplementation(testFixtures(project(":engine:ingest")))
+    // SpanishText: prosa española realista para las propiedades de los parsers y la decodificación
+    testImplementation(testFixtures(project(":engine:tokenizer")))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.kotlinx.coroutines.test)

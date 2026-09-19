@@ -1,0 +1,6 @@
+# Los fixtures de codificación (docs/05 §2.3 y §7) se leen byte a byte: Git no debe convertir sus
+# saltos de línea, que son parte de lo que se prueba (cp1252.txt y utf8-bom.txt llevan CRLF, como los
+# guarda el Bloc de notas de Windows). El `* text=auto eol=lf` de la raíz los pasaría a LF.
+latin1.txt -text
+cp1252.txt -text
+utf8-bom.txt -text

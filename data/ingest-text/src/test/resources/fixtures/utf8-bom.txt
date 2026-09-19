@@ -1,0 +1,12 @@
+﻿Notas sobre la memoria de trabajo
+
+La memoria de trabajo es limitada: apenas retiene unos pocos
+elementos a la vez. Por eso conviene leer con atención y sin prisa,
+dejando que cada frase termine antes de empezar la siguiente.
+    Este párrafo empieza con sangría y sin línea en blanco delante,
+como hacían muchos textos copiados de un libro impreso, y continúa
+aquí hasta su punto final.
+
+Último párrafo, con signos que no caben en latín-1: las “comillas
+inglesas”, el euro (€), la raya —como esta— y el símbolo del
+infinito, ∞, que ninguna codificación de un byte puede guardar.
