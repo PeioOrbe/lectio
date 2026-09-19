@@ -42,6 +42,11 @@ data class HeadingConfig(
  * - encaja con `^(CAPÍTULO|Capítulo|\d+\.\d*|[IVXLC]+\.)\s`. Como la fuente es la del cuerpo, eso
  *   solo no la distingue de un punto de una lista: además tiene que tener hueco debajo, y no tener
  *   al lado otra línea numerada del mismo nivel. Una lista numerada dentro de un párrafo no es título.
+ * - o su texto es exactamente el nombre de una sección de bibliografía («Bibliografía»,
+ *   «Referencias», «Referencias bibliográficas», «Obras citadas», «Bibliography», «References»,
+ *   «Works cited»; sin distinguir mayúsculas y con punto final o sin él). Muchos libros y artículos
+ *   lo escriben con la letra del cuerpo, y sin título la bibliografía no se detecta: la busca
+ *   [BibliographyCleaner] por él (revisión de la fase 2, 19-09-2026).
  *
  * Un título con fuente o negrita propia puede ocupar varias líneas seguidas con el mismo estilo:
  * todas juntas son un título si no pasan de [HeadingConfig.maxWords] palabras, y si pasan son un
@@ -54,8 +59,9 @@ data class HeadingConfig(
  * el tamaño del cuerpo van detrás de todos) y del patrón (`CAPÍTULO` y los romanos, 1; `1.2`, 2, por
  * el número de partes): se queda el más profundo de los dos.
  *
- * Sin geometría (TXT) solo vale el patrón, y solo si la línea es un párrafo propio y corto. Las
- * líneas que ya llegan como título (los encabezados de Markdown) se respetan tal cual.
+ * Sin geometría (TXT) solo valen el patrón y el nombre de la bibliografía, y solo si la línea es un
+ * párrafo propio y corto. Las líneas que ya llegan como título (los encabezados de Markdown) se
+ * respetan tal cual.
  *
  * Los títulos pasan a [LineRole.HEADING]: dan nombre al segmento y no cuentan como palabras del
  * cuerpo (docs/10 §65b). Un [RemovedSpan] por título: la revisión los enseña como apartados.
@@ -157,7 +163,7 @@ class HeadingCleaner(private val config: HeadingConfig = HeadingConfig()) : Text
         val pattern = patternLevel(line.text)
         val candidate = when {
             !ctx.isBody(i) || !ctx.isolated(i) -> false
-            larger || line.isBold -> true
+            larger || line.isBold || isBibliographyName(line.text) -> true
             else -> pattern > 0 && isLonePatternLine(ctx, i)
         }
         return if (candidate && isShortAndClosed(ctx.lines.subList(i, end + 1))) {
@@ -202,7 +208,10 @@ class HeadingCleaner(private val config: HeadingConfig = HeadingConfig()) : Text
         return below && !isListItem(prev, ctx.lines[i].text, next)
     }
 
-    /** Sin geometría: el patrón, en un párrafo propio y corto que no es un punto de una lista. */
+    /**
+     * Sin geometría: el patrón, en un párrafo propio y corto que no es un punto de una lista, o el
+     * nombre de la bibliografía en un párrafo propio.
+     */
     private fun plainBlocks(doc: DocumentModel): List<Block> {
         val flat = doc.pages.flatMapIndexed { p, page -> page.lines.mapIndexed { i, line -> Triple(p, i, line) } }
         val filled = flat.indices.filter { flat[it].third.text.isNotBlank() }
@@ -212,10 +221,10 @@ class HeadingCleaner(private val config: HeadingConfig = HeadingConfig()) : Text
             val own = (k == 0 || endsParagraph(flat[k - 1].third)) && endsParagraph(line)
             val prev = filled.getOrNull(n - 1)?.let { flat[it].third.text }
             val next = filled.getOrNull(n + 1)?.let { flat[it].third.text }
+            val titled = (pattern > 0 && !isListItem(prev, line.text, next)) || isBibliographyName(line.text)
             val ok = line.role == LineRole.BODY &&
-                pattern > 0 &&
                 own &&
-                !isListItem(prev, line.text, next) &&
+                titled &&
                 isShortAndClosed(listOf(line))
             if (ok) Block(p, i..i, 0f, larger = false, patternLevel = pattern) else null
         }
@@ -277,5 +286,10 @@ class HeadingCleaner(private val config: HeadingConfig = HeadingConfig()) : Text
         }
 
         fun endsOpen(text: String): Boolean = text.trimEnd().lastOrNull()?.let { it in OPEN_ENDINGS } == true
+
+        /** El nombre exacto de una sección de bibliografía, con punto final o sin él. */
+        private val BIBLIOGRAPHY_TITLE = Regex("^(?:$BIBLIOGRAPHY_NAMES)\\.?$", RegexOption.IGNORE_CASE)
+
+        fun isBibliographyName(text: String): Boolean = BIBLIOGRAPHY_TITLE.matches(DocumentComposer.tidy(text))
     }
 }

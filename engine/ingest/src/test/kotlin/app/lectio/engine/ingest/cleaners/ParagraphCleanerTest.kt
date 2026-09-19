@@ -588,6 +588,34 @@ class BodyFlowTest : StringSpec({
         (0 until flow.size).map { flow.headingAfter(it) } shouldContainExactly listOf(false, true, false)
     }
 
+    "las notas y la bibliografía tienen su propio flujo, y en él un título no corta nada" {
+        val doc = Docs.doc(
+            Docs.page(0).copy(
+                lines = listOf(
+                    line("uno"),
+                    line("1 Nota", role = LineRole.FOOTNOTE),
+                    line("que sigue.", role = LineRole.FOOTNOTE),
+                ),
+            ),
+            Docs.page(1).copy(
+                lines = listOf(
+                    line("Título", role = LineRole.HEADING, headingLevel = 1),
+                    line("2 Otra nota.", role = LineRole.FOOTNOTE),
+                    line("García (1998).", role = LineRole.BIBLIOGRAPHY),
+                ),
+            ),
+        )
+        val notes = BodyFlow.of(doc, LineRole.FOOTNOTE)
+        (0 until notes.size).map { notes.line(it).text } shouldContainExactly
+            listOf("1 Nota", "que sigue.", "2 Otra nota.")
+        (0 until notes.size).map { notes.page(it).index } shouldContainExactly listOf(0, 0, 1)
+        (0 until notes.size).map { notes.headingAfter(it) } shouldContainExactly listOf(false, false, false)
+        val bibliography = BodyFlow.of(doc, LineRole.BIBLIOGRAPHY)
+        (0 until bibliography.size).map { bibliography.line(it).text } shouldContainExactly listOf("García (1998).")
+        BodyFlow.of(doc).headingAfter(0) shouldBe true
+        shouldThrow<IllegalArgumentException> { BodyFlow.of(doc, LineRole.HEADING) }
+    }
+
     "reescribir solo toca el cuerpo y deja igual lo que no cambia" {
         val untouched = Docs.page(0, "a", "b")
         val doc = Docs.doc(

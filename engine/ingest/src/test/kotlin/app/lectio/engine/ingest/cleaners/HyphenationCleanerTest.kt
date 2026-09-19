@@ -28,7 +28,7 @@ class HyphenationCleanerTest : StringSpec({
         it in setOf(
             "concentración", "memoria", "teórico", "práctico", "ex", "marido", "castilla", "la", "coche",
             "cama", "cochecama", "coche-cama", "de", "y", "es", "alta", "visual", "franco", "alemán", "rápida",
-            "él",
+            "él", "sostenida",
         )
     }
 
@@ -192,7 +192,6 @@ class HyphenationCleanerTest : StringSpec({
         listOf(
             Docs.doc(Docs.page(0, "el precio -", "bajo")),
             Docs.doc(Docs.page(0, "dijo él —", "y se fue")),
-            Docs.doc(Docs.page(0, "entre 1990-", "1995")),
             Docs.doc(Docs.page(0, "la concen-")),
             Docs.doc(Docs.page(0, "la concen-", "—dijo García.")),
             Docs.doc(Docs.page(0, "la concen-", "   ")),
@@ -203,6 +202,127 @@ class HyphenationCleanerTest : StringSpec({
             result.changed.shouldBeEmpty()
             result.doc shouldBe doc
         }
+    }
+
+    "un intervalo entre cifras conserva su guion y se une sin espacio, sin preguntar al léxico" {
+        listOf(
+            Triple(arrayOf("entre 1990-", "1995 hubo cambios."), "entre 1990-1995 hubo cambios.", "1990-|1995"),
+            Triple(arrayOf("véanse las pp. 45-", "67 y 70."), "véanse las pp. 45-67 y 70.", "45-|67"),
+            Triple(arrayOf("del 12-", "15 de mayo"), "del 12-15 de mayo", "12-|15"),
+            Triple(arrayOf("los años (1990-", "1995)."), "los años (1990-1995).", "1990-|1995"),
+        ).forAll { (rows, expected, before) ->
+            val result = cleaner().clean(Docs.doc(Docs.page(2, *rows)))
+            body(result.doc) shouldBe expected
+            val change = result.changed.single()
+            change.before shouldBe before
+            change.after shouldBe before.replace("|", "")
+            change.confidence shouldBe 1.0
+            change.applied shouldBe true
+            // se conserva el guion: no es una unión
+            result.affected shouldBe 0
+            result.confidence shouldBe 1.0
+        }
+    }
+
+    "un guion tras una cifra sin cifra detrás, o separado de ella, no es un intervalo" {
+        listOf(
+            Docs.doc(Docs.page(0, "en el año 1990-", "y después")),
+            Docs.doc(Docs.page(0, "entre 1990 -", "1995")),
+            Docs.doc(Docs.page(0, "entre 1990-", "—1995")),
+            lines(line("entre 1990-", breakAfter = LineBreak.PARAGRAPH), line("1995")),
+        ).forAll { doc ->
+            val result = cleaner().clean(doc)
+            result.changed.shouldBeEmpty()
+            result.doc shouldBe doc
+        }
+    }
+
+    "el guion repetido de la RAE es un compuesto: queda un guion y el de la línea siguiente se va" {
+        listOf(
+            Triple(
+                arrayOf("Es un curso teórico-", "-práctico que se imparte."),
+                "teórico-|-práctico",
+                "teórico-práctico",
+            ),
+            // aunque el léxico no conozca las partes, y con la segunda en mayúscula
+            Triple(arrayOf("un análisis físico-", "-químico del agua"), "físico-|-químico", "físico-químico"),
+            Triple(arrayOf("vive en Castilla-", "  -La Mancha."), "Castilla-|-La", "Castilla-La"),
+        ).forAll { (rows, before, after) ->
+            val doc = Docs.doc(Docs.page(0, *rows))
+            val result = cleaner().clean(doc)
+            body(result.doc) shouldBe rows[0] + rows[1].trimStart().drop(1)
+            val change = result.changed.single()
+            change.before shouldBe before
+            change.after shouldBe after
+            change.confidence shouldBe 1.0
+            change.applied shouldBe true
+            result.affected shouldBe 0
+            // el usuario puede quitar también el guion que queda
+            body(cleaner(mapOf(change.key to true)).clean(doc).doc) shouldBe
+                rows[0].dropLast(1) + rows[1].trimStart().drop(1)
+        }
+    }
+
+    "el guion de un diálogo tras un inciso cerrado a final de línea no es un guion repetido" {
+        val doc = Docs.doc(Docs.page(0, "—Ven aquí -dijo él-", "-Hola, ¿qué tal?"))
+        val result = cleaner().clean(doc)
+        result.changed.shouldBeEmpty()
+        result.doc shouldBe doc
+    }
+
+    "las notas y la bibliografía se reúnen cada una en su flujo, sin mezclarse con el cuerpo" {
+        fun note(
+            text: String,
+            y: Float,
+            breakAfter: LineBreak,
+        ) = line(text, y = y, fontSize = 8f, role = LineRole.FOOTNOTE, breakAfter = breakAfter)
+        val doc = Docs.doc(
+            Docs.page(0).copy(
+                lines = listOf(
+                    line("El cerebro puede procesar la concen-"),
+                    note("1 La memoria y la concen-", y = 520f, breakAfter = LineBreak.SPACE),
+                    note("tración sostenida.", y = 530f, breakAfter = LineBreak.PARAGRAPH),
+                    note("2 Véase la concen-", y = 540f, breakAfter = LineBreak.PARAGRAPH),
+                ),
+            ),
+            Docs.page(1).copy(
+                lines = listOf(
+                    line("tración visual."),
+                    line("Bibliografía", role = LineRole.BIBLIOGRAPHY, breakAfter = LineBreak.PARAGRAPH),
+                    line(
+                        "García, J. (1998). La atención soste-",
+                        role = LineRole.BIBLIOGRAPHY,
+                        breakAfter = LineBreak.SPACE,
+                    ),
+                    line("nida. Madrid: Cátedra, pp. 45-", role = LineRole.BIBLIOGRAPHY, breakAfter = LineBreak.SPACE),
+                    line("67.", role = LineRole.BIBLIOGRAPHY, breakAfter = LineBreak.PARAGRAPH),
+                ),
+            ),
+        )
+        val result = cleaner().clean(doc)
+        val composed = DocumentComposer.compose(result.doc)
+        composed.body shouldBe "El cerebro puede procesar la concentración visual."
+        // la nota 2 acaba en guion y acaba nota: no se une con nada
+        composed.footnotes shouldContainExactly listOf(
+            "1 La memoria y la concentración sostenida.",
+            "2 Véase la concen-",
+        )
+        composed.bibliography shouldContainExactly listOf(
+            "Bibliografía",
+            "García, J. (1998). La atención sostenida. Madrid: Cátedra, pp. 45-67.",
+        )
+        result.changed.map { it.key } shouldContainExactly listOf(
+            "0:concen-|tración#0",
+            "nota:0:concen-|tración#0",
+            "bib:1:soste-|nida#0",
+            "bib:1:45-|67#0",
+        )
+        result.affected shouldBe 3
+
+        // la decisión del usuario sobre la nota no toca el cuerpo, aunque el par sea el mismo
+        val kept = DocumentComposer.compose(cleaner(mapOf("nota:0:concen-|tración#0" to false)).clean(doc).doc)
+        kept.footnotes.first() shouldBe "1 La memoria y la concen-tración sostenida."
+        kept.body shouldBe composed.body
     }
 
     "el guion blando que deja la normalización es un corte seguro" {

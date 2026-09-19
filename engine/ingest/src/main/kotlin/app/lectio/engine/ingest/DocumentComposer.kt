@@ -33,9 +33,11 @@ data class Heading(
  *
  * - une las líneas de cuerpo según el [LineBreak] de la anterior: fin de párrafo (también si nadie
  *   lo decidió), espacio o nada;
- * - convierte cada título en un [Heading] y fuerza un fin de párrafo antes de lo que le sigue; dos
- *   títulos seguidos del mismo nivel, sin cuerpo entre ellos, son uno solo («CAPÍTULO 3» y «La
- *   memoria» en dos líneas);
+ * - convierte cada título en un [Heading] y fuerza un fin de párrafo antes de lo que le sigue; en un
+ *   documento con geometría ([DocMeta.hasGeometry]), dos títulos seguidos del mismo nivel, sin
+ *   cuerpo entre ellos, son uno solo: son las dos líneas de un mismo título de PDF («CAPÍTULO 3» y
+ *   «La memoria»). Sin geometría no se unen: en Markdown cada `## ` es un título aparte, y `## A`
+ *   seguido de `## B` son dos secciones, la primera vacía (revisión de la fase 2, 19-09-2026);
  * - aparta las notas y la bibliografía, cada una con sus propias uniones;
  * - quita los espacios de los extremos de cada línea y deja uno solo donde había varios, y descarta
  *   las líneas vacías, que cuentan como fin de párrafo.
@@ -45,7 +47,7 @@ data class Heading(
  */
 object DocumentComposer {
     fun compose(doc: DocumentModel): ComposedText {
-        val composition = Composition()
+        val composition = Composition(mergeHeadings = doc.meta.hasGeometry)
         for (line in doc.allLines()) {
             val text = tidy(line.text)
             when (line.role) {
@@ -68,8 +70,11 @@ object DocumentComposer {
         val level: Int,
     )
 
-    /** El estado de una composición: los tres flujos y los títulos que esperan su primer párrafo. */
-    private class Composition {
+    /**
+     * El estado de una composición: los tres flujos y los títulos que esperan su primer párrafo. Con
+     * [mergeHeadings], un título seguido de otro del mismo nivel sin cuerpo en medio se une a él.
+     */
+    private class Composition(private val mergeHeadings: Boolean) {
         val bodyFlow = FlowBuilder()
         val footnotes = FlowBuilder()
         val bibliography = FlowBuilder()
@@ -94,8 +99,8 @@ object DocumentComposer {
             text: String,
             level: Int,
         ) {
-            val last = pending.lastOrNull()
-            if (lastWasHeading && last != null && last.level == level) {
+            val last = pending.lastOrNull()?.takeIf { mergeHeadings && lastWasHeading && it.level == level }
+            if (last != null) {
                 pending[pending.lastIndex] = last.copy(text = last.text + " " + text)
             } else {
                 pending += PendingHeading(text, level)

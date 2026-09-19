@@ -21,6 +21,11 @@ import app.lectio.engine.ingest.TextLine
  *
  * Las líneas de cuerpo en blanco están en el flujo: la composición las lee como fin de párrafo, y
  * cada limpiador decide qué hacer con ellas.
+ *
+ * Las notas al pie y la bibliografía tienen su propio flujo, que se pide con [of] y su papel: sus
+ * líneas en orden, de página en página, sin el cuerpo ni los títulos, como las compone
+ * [DocumentComposer]. Ahí un título no corta nada, porque la composición no pone fin de párrafo
+ * en las notas ni en la bibliografía por un título: [headingAfter] es siempre false.
  */
 internal class BodyFlow private constructor(
     private val doc: DocumentModel,
@@ -67,20 +72,26 @@ internal class BodyFlow private constructor(
     }
 
     companion object {
-        fun of(doc: DocumentModel): BodyFlow {
+        /**
+         * El flujo de las líneas de [role] de [doc]: el del cuerpo si no se dice otro. [role] no puede
+         * ser [LineRole.HEADING]: los títulos no forman un flujo, lo cortan.
+         */
+        fun of(
+            doc: DocumentModel,
+            role: LineRole = LineRole.BODY,
+        ): BodyFlow {
+            require(role != LineRole.HEADING) { "los títulos no forman un flujo" }
             val pages = ArrayList<Int>()
             val lines = ArrayList<Int>()
             val headings = ArrayList<Boolean>()
             doc.pages.forEachIndexed { p, page ->
                 page.lines.forEachIndexed { l, line ->
-                    when (line.role) {
-                        LineRole.BODY -> {
-                            pages += p
-                            lines += l
-                            headings += false
-                        }
-                        LineRole.HEADING -> if (headings.isNotEmpty()) headings[headings.lastIndex] = true
-                        LineRole.FOOTNOTE, LineRole.BIBLIOGRAPHY -> Unit
+                    if (line.role == role) {
+                        pages += p
+                        lines += l
+                        headings += false
+                    } else if (line.role == LineRole.HEADING && role == LineRole.BODY && headings.isNotEmpty()) {
+                        headings[headings.lastIndex] = true
                     }
                 }
             }

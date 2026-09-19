@@ -13,7 +13,7 @@ import java.text.Normalizer
 /**
  * `SpanishSyllables.isPlausible`, la definición que cierra el hueco H6 (docs/09 §4) y que aprobó
  * el usuario el 19-09-2026: letras del español, una tilde como mucho, nada de tres letras iguales,
- * `qu` delante de e o i, y ataque, núcleo y coda válidos en cada sílaba. Las filas son los
+ * `qu` delante de e o i, `gü` delante de e o i, y ataque, núcleo y coda válidos en cada sílaba. Las filas son los
  * ejemplos de la definición y, después, las de cada regla: toda regla tiene al menos una fila
  * negativa que solo ella rechaza, de modo que quitarla o aflojarla rompe el test. Las propiedades,
  * las que pide la tarea sobre el vocabulario de [SpanishText], solo miran palabras que deben
@@ -92,6 +92,15 @@ class PlausibilityProperties : StringSpec({
             // la ñ solo abre sílaba
             "niño" to true,
             "añdar" to false, // ñ en coda interior
+            // la ü, solo en güe y güi, con tilde o sin ella (revisión de la fase 2, 19-09-2026)
+            "pingüino" to true,
+            "averigüéis" to true,
+            "agüita" to true,
+            "argüí" to true,
+            "ünico" to false, // ü sin g delante
+            "agüa" to false, // güa
+            "güe" to true,
+            "pingü" to false, // ü al final
             // ataques: ch, ll y los doce grupos inseparables en cualquier sílaba; rr, solo dentro
             "llama" to true,
             "chocolate" to true,
@@ -106,9 +115,13 @@ class PlausibilityProperties : StringSpec({
             "hablar" to true,
             "plato" to true,
             "atleta" to true, // at-le-ta: tl se separa
+            // kr y kl, como en la partición (revisión de la fase 2, 19-09-2026)
+            "okra" to true,
+            "kril" to true,
+            "krausismo" to true,
+            "klaxon" to true,
             "tlaxcal" to false, // tl no es ataque
             "dlano" to false, // inventada: dl tampoco
-            "klaxon" to false, // kl no está en los grupos aprobados; la RAE escribe claxon
             "estrés" to true,
             "strés" to false, // ataque de tres: str
             "perro" to true,
@@ -167,7 +180,6 @@ class PlausibilityProperties : StringSpec({
             "récord", // rd final
             "istmo", // coda st
             "pterodáctilo", // ataque pt
-            "krausismo", // kr no está en los grupos inseparables aprobados
             "ah", // h final
         ).forAll { SpanishSyllables.isPlausible(it) shouldBe false }
     }

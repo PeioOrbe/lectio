@@ -45,6 +45,14 @@ data class BibliographyConfig(
 }
 
 /**
+ * Los nombres de una sección de bibliografía, como alternativas de una expresión regular que se
+ * aplica sin distinguir mayúsculas. Los comparten este limpiador, que abre la sección con ellos, y
+ * [HeadingCleaner], que los toma por título aunque tengan la letra del cuerpo.
+ */
+internal const val BIBLIOGRAPHY_NAMES =
+    "Bibliografía|Referencias(?: bibliográficas)?|Obras citadas|Bibliography|References|Works cited"
+
+/**
  * Bibliografía y referencias (docs/05 §3.8). Un título ([LineRole.HEADING]) que dice
  * «Bibliografía», «Referencias (bibliográficas)», «Obras citadas», «Bibliography», «References» o
  * «Works cited», con numeración delante o sin ella, abre una sección que llega hasta el siguiente
@@ -273,9 +281,7 @@ class BibliographyCleaner(private val config: BibliographyConfig = BibliographyC
             if (line.breakAfter == LineBreak.NONE) LineBreak.NONE else LineBreak.SPACE
 
         val TITLE = Regex(
-            "^(?:(?:\\d+|[IVXLC]+)(?:\\.\\d+)*\\.?\\s+)?" +
-                "(?:Bibliografía|Referencias(?: bibliográficas)?|Obras citadas|Bibliography|References|Works cited)" +
-                "\\s*[.:]?$",
+            "^(?:(?:\\d+|[IVXLC]+)(?:\\.\\d+)*\\.?\\s+)?(?:$BIBLIOGRAPHY_NAMES)\\s*[.:]?$",
             RegexOption.IGNORE_CASE,
         )
 

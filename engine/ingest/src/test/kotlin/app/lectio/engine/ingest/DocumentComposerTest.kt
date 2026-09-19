@@ -54,6 +54,39 @@ class DocumentComposerTest : StringSpec({
         )
     }
 
+    "sin geometría, dos títulos seguidos del mismo nivel son dos: «## A» y «## B» de un Markdown" {
+        fun heading(text: String) = TextLine(listOf(TextRun(text)), role = LineRole.HEADING, headingLevel = 2)
+        val markdown = DocumentModel(
+            pages = listOf(
+                Page(
+                    0,
+                    0f,
+                    0f,
+                    listOf(
+                        heading("A"),
+                        heading("B"),
+                        TextLine(listOf(TextRun("Texto de B.")), breakAfter = LineBreak.PARAGRAPH),
+                        heading("C"),
+                    ),
+                ),
+            ),
+            meta = DocMeta(hasGeometry = false),
+        )
+        val composed = DocumentComposer.compose(markdown)
+        composed.body shouldBe "Texto de B."
+        composed.headings shouldContainExactly listOf(
+            Heading("A", 2, 0),
+            Heading("B", 2, 0),
+            Heading("C", 2, composed.body.length),
+        )
+        // la sección A queda vacía y el editor la conserva
+        EditableText.from(composed).lines() shouldContainExactly listOf("## A", "## B", "Texto de B.", "## C")
+
+        // las mismas líneas en un PDF son un título de dos líneas
+        DocumentComposer.compose(markdown.copy(meta = DocMeta(hasGeometry = true))).headings shouldContainExactly
+            listOf(Heading("A B", 2, 0), Heading("C", 2, "Texto de B.".length))
+    }
+
     "un título al final apunta al final del cuerpo" {
         val doc = Docs.doc(
             Docs.page(

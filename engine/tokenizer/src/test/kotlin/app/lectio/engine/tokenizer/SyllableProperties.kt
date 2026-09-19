@@ -1,10 +1,13 @@
 package app.lectio.engine.tokenizer
 
 import app.lectio.engine.tokenizer.testing.SpanishText
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.checkAll
 
 class SyllableProperties : StringSpec({
@@ -55,6 +58,33 @@ class SyllableProperties : StringSpec({
         ).forAll { (w, n) -> SpanishSyllables.count(w) shouldBe n }
     }
 
+    "un núcleo es una vocal, un diptongo o un triptongo, también con la h intercalada (RAE)" {
+        listOf(
+            // la débil entre dos vocales va con la de detrás: re-huir, no rehu-ir ni una sola sílaba
+            "rehuir" to 2,
+            "cacahuete" to 4,
+            "ahuecar" to 3,
+            "vihuela" to 3,
+            "chihuahua" to 3,
+            // lo que ya estaba bien sigue igual
+            "prohibir" to 2,
+            "ahumar" to 2,
+            "rehusar" to 2,
+            "ahijado" to 3,
+            "buhardilla" to 3,
+            "averiguáis" to 4,
+            "averigüéis" to 4,
+            "buey" to 1,
+            "guau" to 1,
+            "construía" to 3,
+            // la u muda de que, qui, gue y gui no hace triptongo
+            "quiero" to 2,
+            "siguiente" to 3,
+            "guion" to 1,
+            "guiar" to 1,
+        ).forAll { (w, n) -> SpanishSyllables.count(w) shouldBe n }
+    }
+
     "división silábica (hueco G3: partir palabras que no caben)" {
         listOf(
             "país" to "pa-ís",
@@ -82,6 +112,17 @@ class SyllableProperties : StringSpec({
             "cuídate" to "cuí-da-te",
             "rehúso" to "re-hú-so",
             "cohete" to "co-he-te",
+            "rehuir" to "re-huir",
+            "cacahuete" to "ca-ca-hue-te",
+            "ahuecar" to "a-hue-car",
+            "vihuela" to "vi-hue-la",
+            "chihuahua" to "chi-hua-hua",
+            "buhardilla" to "buhar-di-lla",
+            "averigüéis" to "a-ve-ri-güéis",
+            "quiero" to "quie-ro",
+            "siguiente" to "si-guien-te",
+            // cinco vocales sin h: hiato, y luego un triptongo; nunca un núcleo de cuatro o cinco
+            "aeiou" to "a-e-iou",
         ).forAll { (w, expected) -> SpanishSyllables.syllabify(w).joinToString("-") shouldBe expected }
     }
 
@@ -111,4 +152,68 @@ class SyllableProperties : StringSpec({
             }
         }
     }
+
+    "cada sílaba tiene un núcleo: una vocal, un diptongo o un triptongo (propiedad)" {
+        checkAll(vowelClusters) { w ->
+            val parts = SpanishSyllables.syllabify(w)
+            parts.joinToString("") shouldBe w
+            parts.size shouldBe SpanishSyllables.count(w)
+            parts.filter { part -> part.any { it in VOWELS } }.forAll { part ->
+                withClue("$w: $parts") { isNucleus(nucleusOf(part)) shouldBe true }
+            }
+        }
+    }
 })
+
+private const val STRONG = "aáeéoó"
+private const val WEAK = "iíuúü"
+private const val VOWELS = STRONG + WEAK
+
+/**
+ * Palabras de 1 a 12 letras con muchas vocales seguidas, h entre ellas y los `qu` y `gu` de la u
+ * muda: el terreno donde el núcleo puede pasarse de largo. Casi ninguna es española; la propiedad
+ * no mira si lo son, solo la forma de cada núcleo.
+ */
+private val vowelClusters: Arb<String> = arbitrary { rs ->
+    val r = rs.random
+    val pieces = listOf("a", "e", "o", "i", "u", "á", "é", "í", "ó", "ú", "ü", "h", "r", "n", "qu", "gu", "gü")
+    buildString {
+        repeat(r.nextInt(1, 7)) { append(pieces.random(r)) }
+    }
+}
+
+/**
+ * Las vocales de una sílaba sin la u muda, la de `qu` y `gu` delante de una e o una i, con tilde o
+ * sin ella. La h no cuenta.
+ */
+private fun nucleusOf(syllable: String): String {
+    val s = syllable.lowercase()
+    return s.indices.filter { i ->
+        val silent = s[i] == 'u' &&
+            i > 0 &&
+            i + 1 < s.length &&
+            (s[i - 1] == 'q' || s[i - 1] == 'g') &&
+            s[i + 1] in "eéií"
+        s[i] in VOWELS && !silent
+    }.map { s[it] }.joinToString("")
+}
+
+/**
+ * La definición de docs/04 §1.1 escrita aparte: una vocal; dos que no están en hiato (ni dos
+ * fuertes ni una débil con tilde junto a una fuerte); o débil, fuerte y débil, cada par sin hiato.
+ */
+private fun isNucleus(vowels: String): Boolean {
+    val noHiatus = vowels.zipWithNext().none { (a, b) -> isHiatus(a, b) }
+    return when (vowels.length) {
+        1 -> true
+        2 -> noHiatus
+        3 -> noHiatus && vowels[0] in WEAK && vowels[1] in STRONG && vowels[2] in WEAK
+        else -> false
+    }
+}
+
+/** Dos fuertes, o una débil con tilde junto a una fuerte. */
+private fun isHiatus(
+    a: Char,
+    b: Char,
+): Boolean = (a in STRONG && b in STRONG) || (a in "íú" && b in STRONG) || (a in STRONG && b in "íú")

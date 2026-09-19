@@ -336,6 +336,72 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
         }
     }
 
+    "libro de 12 páginas y tres capítulos: el título del capítulo en las impares se va aunque falte en una" {
+        // las páginas 40 a 51 de un libro: el final del capítulo 4, el 5 entero y el principio del 6;
+        // el título del libro en las pares y el del capítulo en las impares, salvo en las aperturas
+        // (42 y 50) y en la 45, una página de figura sin encabezado
+        val book = DocumentModel(
+            (40..51).map { i ->
+                val header = when {
+                    i == 42 || i == 50 || i == 45 -> null
+                    i % 2 == 0 -> "LECTURA Y CEREBRO"
+                    i < 42 -> "La memoria de trabajo"
+                    i < 50 -> "Atención y velocidad"
+                    else -> "Leer deprisa"
+                }
+                Book.page(i, header = header, footer = "${i + 1}")
+            },
+        )
+        // el del capítulo 5 no llega al 60 % de las páginas, ni de las pares, ni de las impares, y
+        // entre la 43 y la 47 hay cuatro páginas: no hay racha. Solo lo ve su tramo, 3 de las 4
+        // impares entre la 43 y la 49
+        listOf(null, 0, 1).forAll { parity -> share(book, "Atención y velocidad", parity) shouldBeLessThan 0.6 }
+
+        val result = cleaner.clean(book)
+
+        result.removed.map { it.pageIndex to it.text } shouldContainExactly listOf(
+            40 to "LECTURA Y CEREBRO",
+            43 to "Atención y velocidad",
+            44 to "LECTURA Y CEREBRO",
+            46 to "LECTURA Y CEREBRO",
+            47 to "Atención y velocidad",
+            48 to "LECTURA Y CEREBRO",
+            49 to "Atención y velocidad",
+        )
+        // los títulos de los capítulos 4 y 6 están en una sola página del fragmento: nada los
+        // distingue de una línea del texto
+        result.doc.pages.filter { it.index == 41 || it.index == 51 }.map { Book.texts(it).first() } shouldContainExactly
+            listOf("La memoria de trabajo", "Leer deprisa")
+        // sin la regla del tramo, el del capítulo 5 se quedaba
+        RepeatedHeaderFooterCleaner(HeaderFooterConfig(minSpanPages = 100)).clean(book).removed
+            .map { it.text }.distinct() shouldContainExactly listOf("LECTURA Y CEREBRO")
+    }
+
+    "una frase del cuerpo en la banda de dos páginas de la misma paridad se queda, o de tres muy separadas" {
+        fun withPhraseOn(
+            pages: IntRange,
+            vararg on: Int,
+        ) = DocumentModel(
+            pages.map { i ->
+                val page = Book.page(i)
+                if (i in
+                    on
+                ) {
+                    page.copy(lines = listOf(Docs.line("Y así fue como empezó todo.", y = 40f)) + page.lines)
+                } else {
+                    page
+                }
+            },
+        )
+        // en la 3 y la 5: dos páginas no hacen tramo, ni racha, ni el 60 % de las impares
+        cleaner.clean(withPhraseOn(0..9, 3, 5)).removed.shouldBeEmpty()
+        // en la 1, la 9 y la 17 de veinte: 3 de las 9 impares de su tramo
+        cleaner.clean(withPhraseOn(0..19, 1, 9, 17)).removed.shouldBeEmpty()
+        // el límite: en la 1, la 5 y la 7 ya son 3 de las 4 impares de su tramo, y se va como un
+        // encabezado; es lo que se paga, y la revisión enseña lo quitado (docs/05 §4)
+        cleaner.clean(withPhraseOn(0..19, 1, 5, 7)).removed.map { it.pageIndex } shouldContainExactly listOf(1, 5, 7)
+    }
+
     "dos aperturas de capítulo a dos páginas no son una racha, en un documento largo" {
         val openings = listOf(0, 2, 10) // el capítulo 1 tiene dos páginas
         val doc = DocumentModel(
@@ -390,6 +456,7 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
         shouldThrow<IllegalArgumentException> { HeaderFooterConfig(bandRatio = 0f) }
         shouldThrow<IllegalArgumentException> { HeaderFooterConfig(bandRatio = 0.5f) }
         shouldThrow<IllegalArgumentException> { HeaderFooterConfig(minRunPages = 1) }
+        shouldThrow<IllegalArgumentException> { HeaderFooterConfig(minSpanPages = 1) }
     }
 
     "no toca ninguna línea de fuera de las bandas (propiedad)" {

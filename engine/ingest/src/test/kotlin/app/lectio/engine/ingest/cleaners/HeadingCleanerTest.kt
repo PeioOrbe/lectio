@@ -1,6 +1,7 @@
 package app.lectio.engine.ingest.cleaners
 
 import app.lectio.engine.ingest.CleanerIds
+import app.lectio.engine.ingest.CleaningPipeline
 import app.lectio.engine.ingest.DocumentComposer
 import app.lectio.engine.ingest.DocumentModel
 import app.lectio.engine.ingest.Heading
@@ -174,6 +175,50 @@ class HeadingCleanerTest : StringSpec({
         }
     }
 
+    "el nombre de una bibliografía es título con la letra del cuerpo, si está aislado" {
+        listOf(
+            "Bibliografía",
+            "BIBLIOGRAFÍA",
+            "Bibliografía.",
+            "Referencias",
+            "referencias bibliográficas",
+            "Obras citadas",
+            "Bibliography",
+            "REFERENCES.",
+            "Works cited",
+        ).forAll { title ->
+            headings(cleaner.clean(withReferences(prose, title, gap = 40f)).doc) shouldContainExactly
+                listOf(title to 1)
+        }
+        // sin hueco encima es una línea más del párrafo, y con algo más que el nombre no es título
+        headings(cleaner.clean(withReferences(prose, "Bibliografía", gap = Docs.LEADING)).doc).shouldBeEmpty()
+        headings(cleaner.clean(withReferences(prose, "Referencias a la obra de Ortega", gap = 40f)).doc)
+            .shouldBeEmpty()
+    }
+
+    "con su título en la letra del cuerpo, la bibliografía se detecta (docs/05 §3.8)" {
+        val doc = withReferences(prose, "Referencias", gap = 40f)
+        val result = CleaningPipeline(listOf(HeadingCleaner(), BibliographyCleaner())).run(doc)
+        DocumentComposer.compose(result.cleaned).bibliography shouldContainExactly listOf("Referencias") + REFERENCES
+        // sin el título, la misma lista se queda en el cuerpo
+        CleaningPipeline(listOf(BibliographyCleaner())).run(doc).cleaned shouldBe doc
+    }
+
+    "sin geometría, el nombre de la bibliografía es título si es un párrafo propio" {
+        val own = Docs.plain(
+            "Texto del capítulo." to LineBreak.PARAGRAPH,
+            "Bibliografía" to LineBreak.PARAGRAPH,
+            REFERENCES.first() to LineBreak.PARAGRAPH,
+        )
+        headings(cleaner.clean(own).doc) shouldContainExactly listOf("Bibliografía" to 1)
+        val inside = Docs.plain(
+            "El texto sigue con la" to LineBreak.SPACE,
+            "Bibliografía" to LineBreak.SPACE,
+            "de García." to LineBreak.PARAGRAPH,
+        )
+        headings(cleaner.clean(inside).doc).shouldBeEmpty()
+    }
+
     "una línea mayor sin hueco encima no es título" {
         val body = ProsePages.column(listOf(prose))
         val tight = line("Una frase en letra mayor", y = body.last().y + Docs.LEADING, fontSize = 13f)
@@ -261,6 +306,27 @@ class HeadingCleanerTest : StringSpec({
         }
     }
 })
+
+/** Dos referencias de una línea, con su año y su puntuación. */
+private val REFERENCES = listOf(
+    "García, J. (1998). La memoria de trabajo. Madrid: Cátedra.",
+    "Pérez, A. (2004). Leer deprisa. Barcelona: Ariel.",
+)
+
+/**
+ * Una página con [prose] y, debajo, [title] con la letra del cuerpo a [gap] puntos de la última
+ * línea y las [REFERENCES] dos interlineados más abajo.
+ */
+private fun withReferences(
+    prose: ProsePages.Paragraph,
+    title: String,
+    gap: Float,
+): DocumentModel {
+    val body = ProsePages.column(listOf(prose))
+    val y = body.last().y + gap
+    val references = REFERENCES.mapIndexed { i, text -> line(text, y = y + 2 * Docs.LEADING + i * Docs.LEADING) }
+    return Docs.doc(ProsePages.page(0, body + line(title, y = y) + references))
+}
 
 /** Cifras con punto de miles al principio de un párrafo: no son la numeración de un título. */
 private val THOUSANDS = listOf("1.000", "1.500", "20.000", "12.500")
