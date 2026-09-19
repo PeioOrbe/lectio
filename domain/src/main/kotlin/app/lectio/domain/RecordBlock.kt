@@ -11,6 +11,7 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.engine.orp.OrpResolver
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.scheduling.TimingRecorder
+import kotlin.math.roundToInt
 
 /** Una interacción del lector durante un bloque, antes de saber el id del bloque. */
 data class InteractionDraft(
@@ -19,6 +20,7 @@ data class InteractionDraft(
     val atOffsetNanos: Long,
     val type: InteractionType,
     val wordIndex: Int,
+    /** WPM resultante en SPEED_UP/DOWN; palabra de destino en BACK, FORWARD y RESTART; null en pausa y reanudación. */
     val valueAfter: Int? = null,
 )
 
@@ -78,8 +80,8 @@ class RecordBlock(
         val blockId = ids.newId()
         val wordsInBlock = progress.addBlock(
             recorder = outcome.recorder,
+            segments = outcome.segments,
             activeNanos = outcome.activeNanos,
-            nominalNanos = outcome.recorder.nominalNanosShown(),
             jitterP95Nanos = report.p95AbsErrorNanos,
             valid = report.timingValid,
         )
@@ -109,13 +111,15 @@ class RecordBlock(
         val report = outcome.recorder.report()
         val items = outcome.items
         val shownItems = (0 until items.size).filter { outcome.recorder.wasShown(it) }
+        // el pasaje son las palabras que empezaron a verse; un bloque que solo mostró una pausa no cubre ninguna (-1)
+        val shownWords = shownItems.filter { items.startsWord(it) }.map { items.wordIndex[it] }
         return BlockRecord(
             id = blockId,
             sessionId = sessionId,
             orderIndex = orderIndex,
             kind = outcome.spec.kind,
             mode = outcome.spec.mode,
-            nominalWpm = wpm(wordsInBlock, outcome.recorder.nominalNanosShown()).toInt(),
+            nominalWpm = nominalWpmOf(outcome.recorder, outcome.segments),
             achievedWpm = wpm(wordsInBlock, outcome.activeNanos),
             wordsPresented = wordsInBlock,
             itemsPresented = shownItems.size,
@@ -126,8 +130,8 @@ class RecordBlock(
             comprehension = null,
             comprehensionCorrected = null,
             accuracy = null,
-            startWordIndex = shownItems.minOfOrNull { items.wordIndex[it] }?.coerceAtLeast(0) ?: 0,
-            endWordIndex = shownItems.maxOfOrNull { items.wordIndex[it] }?.coerceAtLeast(0) ?: 0,
+            startWordIndex = shownWords.minOrNull() ?: NO_WORD,
+            endWordIndex = shownWords.maxOrNull() ?: NO_WORD,
         )
     }
 
@@ -178,10 +182,32 @@ class RecordBlock(
         const val NANOS_PER_MILLI = 1_000_000L
         private const val NANOS_PER_MINUTE = 60_000_000_000.0
 
+        /** `startWordIndex`/`endWordIndex` de un bloque que no llegó a empezar ninguna palabra. */
+        const val NO_WORD = -1
+
         fun wpm(
             words: Int,
             nanos: Long,
         ): Double = if (nanos <= 0L) 0.0 else words * NANOS_PER_MINUTE / nanos
+
+        /**
+         * El WPM nominal de un bloque (docs/03 §2.3, «el que se pidió»): la media de los WPM de sus
+         * segmentos, ponderada por el tiempo nominal que se mostró con cada uno. Las repeticiones
+         * cuentan en el tiempo, no en las palabras, así que no puede salir del rango de lo pedido.
+         */
+        fun nominalWpmOf(
+            recorder: TimingRecorder,
+            segments: List<SegmentDraft>,
+        ): Int {
+            var weighted = 0L
+            var weight = 0L
+            for (seg in segments) {
+                val nanos = recorder.nominalNanosShown(seg.index)
+                weighted += seg.nominalWpm * nanos
+                weight += nanos
+            }
+            return if (weight <= 0L) 0 else (weighted.toDouble() / weight).roundToInt()
+        }
 
         /** Los agregados de la sesión a partir de lo acumulado hasta ahora. */
         fun SessionRecord.withProgress(progress: SessionProgress): SessionRecord = copy(
@@ -189,7 +215,7 @@ class RecordBlock(
             charsPresented = progress.charsPresented,
             syllablesPresented = progress.syllablesPresented,
             activeMillis = progress.activeNanos / NANOS_PER_MILLI,
-            nominalWpm = wpm(progress.wordsPresented, progress.nominalNanos).toInt(),
+            nominalWpm = progress.nominalWpm,
             achievedWpm = wpm(progress.wordsPresented, progress.activeNanos),
             backtrackCount = progress.backtrackCount,
             pauseCount = progress.pauseCount,

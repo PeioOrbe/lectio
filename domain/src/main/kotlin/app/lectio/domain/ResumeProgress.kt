@@ -5,23 +5,25 @@ import app.lectio.core.model.SessionRecord
 
 /**
  * Reconstruye el [SessionProgress] de una sesión que se retoma (docs/10 §103d) a partir de lo
- * que se guardó: los bloques dicen qué tramo de palabras cubrió cada uno y los agregados de la
- * sesión, el resto. Devuelve también la palabra por la que seguir: la siguiente a la última que
- * llegó a verse.
+ * que se guardó: los bloques dicen qué tramo de palabras cubrió cada uno (para saber por dónde
+ * seguir) y la sesión trae sus recuentos, que se reponen tal cual y no se vuelven a contar. El
+ * WPM nominal guardado entra en la media con el tiempo activo de la sesión como peso, que es lo
+ * que hay. Devuelve la palabra por la que seguir: la siguiente a la última que llegó a verse.
  */
 fun SessionProgress.restore(
     session: SessionRecord,
     blocks: List<BlockRecord>,
 ): Int {
     blocks.forEach { markSeen(it.startWordIndex, it.endWordIndex) }
+    val activeNanos = session.activeMillis * RecordBlock.NANOS_PER_MILLI
     restoreAggregates(
         ProgressAggregates(
-            activeNanos = session.activeMillis * RecordBlock.NANOS_PER_MILLI,
-            nominalNanos = if (session.nominalWpm > 0) {
-                session.wordsPresented * NANOS_PER_MINUTE / session.nominalWpm
-            } else {
-                0L
-            },
+            activeNanos = activeNanos,
+            words = session.wordsPresented,
+            chars = session.charsPresented,
+            syllables = session.syllablesPresented,
+            nominalWpm = session.nominalWpm,
+            weightNanos = activeNanos,
             backtracks = session.backtrackCount,
             pauses = session.pauseCount,
             speedAdjusts = session.speedAdjustCount,
@@ -31,7 +33,5 @@ fun SessionProgress.restore(
         ),
     )
     val next = blocks.maxOfOrNull { it.endWordIndex + 1 } ?: 0
-    return next.coerceAtMost((wordCount - 1).coerceAtLeast(0))
+    return next.coerceIn(0, (wordCount - 1).coerceAtLeast(0))
 }
-
-private const val NANOS_PER_MINUTE = 60_000_000_000L

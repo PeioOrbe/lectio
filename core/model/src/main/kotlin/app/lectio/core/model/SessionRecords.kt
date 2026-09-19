@@ -109,5 +109,6 @@ data class InteractionRecord(
     val atOffsetNanos: Long,
     val type: InteractionType,
     val wordIndex: Int,
+    /** WPM resultante en SPEED_UP/DOWN; palabra de destino en BACK, FORWARD y RESTART; null en pausa y reanudación. */
     val valueAfter: Int?,
 )

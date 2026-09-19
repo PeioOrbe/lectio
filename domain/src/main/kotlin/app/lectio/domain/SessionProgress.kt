@@ -4,11 +4,17 @@ import app.lectio.core.model.InteractionType
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.scheduling.TimingRecorder
 import app.lectio.engine.tokenizer.Token
+import kotlin.math.roundToInt
 
 /**
  * Lo que una sesión acumula bloque a bloque (docs/03 §2.3): qué palabras llegaron a verse, el
  * tiempo activo, los retrocesos, las pausas y los cambios de velocidad. Releer cuesta tiempo pero
- * no suma palabras (hueco G1): [wordsPresented] cuenta palabras distintas.
+ * no suma palabras (hueco G1): [wordsPresented] cuenta palabras distintas, y una palabra cuenta
+ * cuando se ve el ítem que la empieza, no una pausa o un trozo que la siguen.
+ *
+ * El WPM nominal de la sesión es la media de los WPM pedidos, ponderada por el tiempo nominal
+ * que se presentó con cada uno: las repeticiones no lo rebajan. Al retomar, lo guardado se repone
+ * con [restoreAggregates] y solo se suma lo nuevo.
  *
  * Vive en el ViewModel del lector mientras dura la sesión; [RecordBlock] lo lee al cerrar cada
  * bloque y [SessionLifecycle.finish] al cerrar la sesión.
@@ -19,6 +25,14 @@ class SessionProgress(
 ) {
     private val words: List<Token> = tokens.filter { it.isWord }
     private val shown = BooleanArray(words.size)
+
+    // lo restaurado de una sesión retomada no se vuelve a contar; lo nuevo se suma encima
+    private var restoredWords = 0
+    private var restoredChars = 0
+    private var restoredSyllables = 0
+    private var newWords = 0
+    private var newChars = 0
+    private var newSyllables = 0
 
     var activeNanos: Long = 0L
         private set
@@ -35,14 +49,17 @@ class SessionProgress(
     var timingJitterP95Nanos: Long = 0L
         private set
 
-    /** Suma de la duración nominal de todo lo presentado: con [wordsPresented] da el WPM nominal de la sesión. */
-    var nominalNanos: Long = 0L
-        private set
+    /** Σ WPM pedido × tiempo nominal de cada segmento, y la suma de esos tiempos. */
+    private var weightedWpmNanos = 0L
+    private var weightNanos = 0L
+
+    /** La media de los WPM pedidos, ponderada por el tiempo nominal presentado con cada uno; 0 sin nada. */
+    val nominalWpm: Int get() = if (weightNanos <= 0L) 0 else (weightedWpmNanos.toDouble() / weightNanos).roundToInt()
 
     val wordCount: Int get() = words.size
-    val wordsPresented: Int get() = shown.count { it }
-    val charsPresented: Int get() = words.indices.filter { shown[it] }.sumOf { words[it].length }
-    val syllablesPresented: Int get() = words.indices.filter { shown[it] }.sumOf { words[it].syllables }
+    val wordsPresented: Int get() = restoredWords + newWords
+    val charsPresented: Int get() = restoredChars + newChars
+    val syllablesPresented: Int get() = restoredSyllables + newSyllables
 
     /** Palabras del texto entero que aún no se han visto; -1 si se vieron todas. */
     val firstUnseenWord: Int get() = shown.indexOfFirst { !it }
@@ -50,7 +67,10 @@ class SessionProgress(
     /** Índice de la última palabra que se ha visto, o -1. */
     val lastSeenWord: Int get() = shown.indexOfLast { it }
 
-    /** Marca como vistas las palabras [from]..[to], ambas incluidas: para retomar una sesión. */
+    /**
+     * Marca como vistas las palabras [from]..[to], ambas incluidas, sin contarlas: para retomar
+     * una sesión, cuyos recuentos llegan por [restoreAggregates]. Un rango vacío no marca nada.
+     */
     fun markSeen(
         from: Int,
         to: Int,
@@ -60,8 +80,12 @@ class SessionProgress(
 
     /** Repone los agregados guardados de una sesión que se retoma. */
     fun restoreAggregates(a: ProgressAggregates) {
+        restoredWords = a.words
+        restoredChars = a.chars
+        restoredSyllables = a.syllables
         activeNanos = a.activeNanos
-        nominalNanos = a.nominalNanos
+        weightedWpmNanos = a.nominalWpm.toLong() * a.weightNanos
+        weightNanos = a.weightNanos
         backtrackCount = a.backtracks
         pauseCount = a.pauses
         speedAdjustCount = a.speedAdjusts
@@ -82,8 +106,8 @@ class SessionProgress(
     /** Incorpora un bloque cerrado. Devuelve cuántas palabras distintas vio ese bloque. */
     fun addBlock(
         recorder: TimingRecorder,
+        segments: List<SegmentDraft>,
         activeNanos: Long,
-        nominalNanos: Long,
         jitterP95Nanos: Long,
         valid: Boolean,
     ): Int {
@@ -91,14 +115,24 @@ class SessionProgress(
         val seenInBlock = BooleanArray(words.size)
         for (i in 0 until items.size) {
             val w = items.wordIndex[i]
-            if (w >= 0 && recorder.wasShown(i) && !seenInBlock[w]) {
+            if (w < 0 || !items.startsWord(i)) continue
+            if (recorder.wasShown(i) && !seenInBlock[w]) {
                 seenInBlock[w] = true
                 newInBlock++
-                shown[w] = true
+                if (!shown[w]) {
+                    shown[w] = true
+                    newWords++
+                    newChars += words[w].length
+                    newSyllables += words[w].syllables
+                }
             }
         }
         this.activeNanos += activeNanos
-        this.nominalNanos += nominalNanos
+        for (seg in segments) {
+            val nanos = recorder.nominalNanosShown(seg.index)
+            weightedWpmNanos += seg.nominalWpm * nanos
+            weightNanos += nanos
+        }
         blockCount++
         timingValid = timingValid && valid
         timingJitterP95Nanos = maxOf(timingJitterP95Nanos, jitterP95Nanos)
@@ -109,7 +143,12 @@ class SessionProgress(
 /** Lo acumulado por una sesión, tal como se guardó (docs/03 §2.3). */
 data class ProgressAggregates(
     val activeNanos: Long,
-    val nominalNanos: Long,
+    val words: Int,
+    val chars: Int,
+    val syllables: Int,
+    val nominalWpm: Int,
+    /** Con qué peso entra [nominalWpm] en la media al seguir sumando bloques: el tiempo que lo respalda. */
+    val weightNanos: Long,
     val backtracks: Int,
     val pauses: Int,
     val speedAdjusts: Int,

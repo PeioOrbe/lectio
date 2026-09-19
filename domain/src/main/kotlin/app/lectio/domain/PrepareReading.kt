@@ -31,7 +31,9 @@ class ReadingMaterial(
 /**
  * Prepara la lectura de un texto: lo tokeniza con el perfil de lengua y congela los ajustes en
  * un snapshot (docs/03 §2.3). Si la estrategia ORP es A/B, sortea la semilla de la alternancia
- * y la deja en el snapshot: es lo que permite reconstruir el reparto dos años después.
+ * y la deja en el snapshot: es lo que permite reconstruir el reparto dos años después (el
+ * sorteo es del motor y no depende de la versión de Kotlin). Una sesión que se retoma pasa su
+ * snapshot [frozen] y no se congela nada nuevo: lo que se presenta es lo que la sesión guarda.
  */
 class PrepareReading(
     private val texts: TextRepository,
@@ -39,16 +41,22 @@ class PrepareReading(
     private val profile: LanguageProfile,
     private val seeds: SeedSource,
 ) {
-    suspend operator fun invoke(textId: String): ReadingMaterial {
+    suspend operator fun invoke(
+        textId: String,
+        frozen: SessionConfigSnapshot? = null,
+    ): ReadingMaterial {
         val text = requireNotNull(texts.get(textId)) { "no existe el texto $textId" }
         val content = texts.content(textId)
         val prefs = settings.preferences.first()
-        val seed = if (usesAbStrategy(prefs.orpEnabled, prefs.orpStrategyId)) seeds.nextSeed() else null
+        val snapshot = frozen ?: run {
+            val seed = if (usesAbStrategy(prefs.orpEnabled, prefs.orpStrategyId)) seeds.nextSeed() else null
+            SessionConfigSnapshot.of(prefs, lexiconId = profile.lexicon.id, orpAbSeed = seed)
+        }
         return ReadingMaterial(
             text = text,
             content = content,
             tokens = Tokenizer(profile).tokenize(content),
-            snapshot = SessionConfigSnapshot.of(prefs, lexiconId = profile.lexicon.id, orpAbSeed = seed),
+            snapshot = snapshot,
             preferences = prefs,
         )
     }

@@ -93,3 +93,25 @@ object FontFamilyId {
     /** La del sistema: lo que hay mientras la fuente no se empaquete. */
     const val SYSTEM = "SYSTEM"
 }
+
+/**
+ * Los ajustes con sus invariantes: `minWpm < maxWpm`, el WPM inicial entre los dos, paso y suelo
+ * positivos, y el tope de velocidad por debajo de la que haría que el suelo de palabra igualara o
+ * superara la duración base, porque ahí la renormalización de docs/04 §2.2 no tiene solución
+ * (`minWordMillis < 60 000 / wpm`). Ajustes y lector pasan por aquí: lo que se guarda y lo que se
+ * lee son siempre coherentes, también si un ajuste antiguo dejó de serlo al cambiar otro.
+ */
+fun UserPreferences.coherent(): UserPreferences {
+    val floor = minWordMillis.coerceAtLeast(1)
+    val max = minOf(maxWpm, (MILLIS_PER_MINUTE - 1) / floor).coerceAtLeast(2)
+    val min = minWpm.coerceIn(1, max - 1)
+    return copy(
+        minWpm = min,
+        maxWpm = max,
+        defaultWpm = defaultWpm.coerceIn(min, max),
+        wpmStep = wpmStep.coerceAtLeast(1),
+        minWordMillis = floor,
+    )
+}
+
+private const val MILLIS_PER_MINUTE = 60_000

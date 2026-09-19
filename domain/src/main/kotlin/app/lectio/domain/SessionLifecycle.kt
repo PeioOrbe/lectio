@@ -82,6 +82,25 @@ class SessionLifecycle(
     }
 
     /**
+     * Retoma una sesión abierta con el dispositivo de ahora (docs/10 §103d). Si la tasa de refresco
+     * cambió, la fila de docs/03 §2.3 ya no la describe: se cierra como incompleta y devuelve null
+     * para que el lector abra otra en la misma palabra, como con G12. Si no, el ahorro de batería
+     * activo ahora la marca igual que la habría marcado al empezar.
+     */
+    suspend fun resume(
+        session: SessionRecord,
+        device: DeviceContext,
+    ): SessionRecord? {
+        if (device.displayRefreshHz != session.displayRefreshHz) {
+            finish(session, completed = false)
+            return null
+        }
+        val updated = session.copy(powerSaveActive = session.powerSaveActive || device.powerSaveActive)
+        if (updated != session) sessions.update(updated)
+        return updated
+    }
+
+    /**
      * La sesión que se ofrece retomar, si la hay: abierta y empezada hace menos de
      * [RESUME_WINDOW]. Las más antiguas se cierran aquí como incompletas (§103b+d).
      */

@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.engine.orp.OrpResolver
@@ -211,6 +212,138 @@ class ReadingSessionTest : StringSpec({
             second.isNotEmpty().shouldBeTrue()
             second.minOf { it.onsetOffsetNanos } shouldBeLessThanOrEqual (clock.elapsedNanos - switchAt)
             updated.speedAdjustCount shouldBe 1
+        }
+    }
+
+    "retroceder dentro de un bloque cuesta tiempo y no suma palabras, y el WPM nominal sigue siendo el pedido" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val m = material()
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
+            val progress = SessionProgress(m.tokens, items)
+            val plan = RsvpPlan.build(m.tokens, items, 300)
+            val recorder = TimingRecorder(items.size, frame)
+            val clock = PresentationClock(recorder)
+            clock.startTramo(PresentationScheduler(plan.durationsNanos(), frame))
+            var t = 0L
+            while (clock.onFrame(t) < items.firstItemOf(5)) t += frame
+            val backAt = clock.elapsedNanos
+            clock.startTramo(PresentationScheduler(plan.durationsNanos(), frame, items.firstItemOfWord(3)))
+            while (clock.onFrame(t) >= 0) t += frame
+            val outcome = BlockOutcome(
+                spec = BlockSpec(ReadingMode.RSVP, BlockKind.RSVP),
+                items = items,
+                recorder = recorder,
+                activeNanos = clock.elapsedNanos,
+                segments = listOf(SegmentDraft(0, 300, 0, 0L)),
+                interactions = listOf(InteractionDraft(0, backAt, InteractionType.BACK, wordIndex = 5, valueAfter = 3)),
+                anchors = AnchorTrace(IntArray(items.size) { -1 }, arrayOfNulls(items.size), BooleanArray(items.size)),
+            )
+            val updated = RecordBlock(sessions, CountingIds("b"))(session, progress, outcome)
+            val block = sessions.blocks.single()
+            block.wordsPresented shouldBe 10
+            block.backtrackCount shouldBe 1
+            // el pedido: releer cuenta en el tiempo y no rebaja el WPM nominal (docs/03 §2.3)
+            block.nominalWpm shouldBe 300
+            (block.activeMillis > 2_000L).shouldBeTrue() // releer «Cuatro cinco seis» cuesta tiempo
+            (block.achievedWpm < 300.0).shouldBeTrue()
+            updated.nominalWpm shouldBe 300
+            updated.wordsPresented shouldBe 10
+            sessions.events.single().valueAfter shouldBe 3 // la palabra de destino del retroceso
+        }
+    }
+
+    "un tramo que empieza en la pausa final no cuenta ninguna palabra ni cubre ningún pasaje" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val m = material()
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
+            val progress = SessionProgress(m.tokens, items)
+            val outcome = present(m, items, 300, from = items.size - 1)
+            val updated = RecordBlock(sessions, CountingIds("b"))(session, progress, outcome)
+            sessions.blocks.single().wordsPresented shouldBe 0
+            sessions.blocks.single().startWordIndex shouldBe RecordBlock.NO_WORD
+            updated.wordsPresented shouldBe 0
+            progress.firstUnseenWord shouldBe 0
+            SessionProgress(m.tokens, items).restore(updated, sessions.blocks) shouldBe 0
+        }
+    }
+
+    "retomar repone lo visto y los agregados sin contarlos dos veces, y sigue por la palabra siguiente" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val m = material()
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
+            val record = RecordBlock(sessions, CountingIds("b"))
+            // un bloque que llega hasta la palabra 5 y se guarda con la sesión abierta (punto de guardado)
+            val plan = RsvpPlan.build(m.tokens, items, 300)
+            val recorder = TimingRecorder(items.size, frame)
+            val clock = PresentationClock(recorder)
+            clock.startTramo(PresentationScheduler(plan.durationsNanos(), frame))
+            var t = 0L
+            while (clock.onFrame(t) < items.firstItemOfWord(5)) t += frame
+            val partial = BlockOutcome(
+                spec = BlockSpec(ReadingMode.RSVP, BlockKind.RSVP),
+                items = items,
+                recorder = recorder,
+                activeNanos = clock.elapsedNanos,
+                segments = listOf(SegmentDraft(0, 300, 0, 0L)),
+                interactions = emptyList(),
+                anchors = AnchorTrace(IntArray(items.size) { -1 }, arrayOfNulls(items.size), BooleanArray(items.size)),
+            )
+            val saved = record(session, SessionProgress(m.tokens, items), partial)
+            saved.isOpen.shouldBeTrue()
+            saved.wordsPresented shouldBe 6
+
+            // otro lector, otro SessionProgress: lo que se guardó se repone y no se vuelve a contar
+            val again = SessionProgress(m.tokens, items)
+            again.restore(sessions.get("s1")!!, sessions.blocksOf("s1")) shouldBe 6
+            again.wordsPresented shouldBe 6
+            again.nominalWpm shouldBe 300
+            again.firstUnseenWord shouldBe 6
+            val rest = record(saved, again, present(m, items, 300, from = items.firstItemOfWord(6)))
+            rest.wordsPresented shouldBe 10
+            rest.charsPresented shouldBe text.count { it.isLetter() }
+            rest.nominalWpm shouldBe 300
+            rest.activeMillis shouldBe sessions.blocks.sumOf { it.activeMillis }
+        }
+    }
+
+    "preparar con el snapshot congelado de una sesión no lee los ajustes de ahora ni sortea semilla" {
+        val texts = FakeTextRepository()
+        ImportPastedText(texts, SpanishProfile(), fixedClock(0), CountingIds("t"))("T", text, TextGenre.DIVULGACION)
+        val frozen = SessionConfigSnapshot.of(
+            UserPreferences(orpEnabled = true, orpStrategyId = OrpStrategyId.AB, fontSizeSp = 40f),
+            "NONE",
+            orpAbSeed = 7L,
+        )
+        val live = UserPreferences(orpEnabled = true, orpStrategyId = OrpStrategyId.AB)
+        val prepare = PrepareReading(texts, FakeSettingsRepository(live), SpanishProfile(), CountingSeeds())
+        val resumed = prepare("t1", frozen = frozen)
+        resumed.snapshot shouldBe frozen
+        resumed.preferences shouldBe live // lo que no se congela sigue vivo: WPM inicial, paso, límites
+        prepare("t1").snapshot.orpAbSeed shouldBe 1L // la primera semilla: la retomada no consumió ninguna
+    }
+
+    "retomar con otra tasa de refresco cierra la sesión; con el ahorro de batería activo la marca" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val session = lifecycle.start(material(), ReadingMode.RSVP, device, 300)
+            lifecycle.resume(session, DeviceContext("test", 1, 120f, powerSaveActive = false)).shouldBeNull()
+            sessions.get("s1")!!.isOpen.shouldBeFalse()
+
+            val other = lifecycle.start(material(), ReadingMode.RSVP, device, 300)
+            val kept = lifecycle.resume(other, DeviceContext("test", 1, 60f, powerSaveActive = true)).shouldNotBeNull()
+            kept.powerSaveActive.shouldBeTrue()
+            sessions.get(other.id)!!.powerSaveActive.shouldBeTrue()
+            lifecycle.finish(kept, completed = true).excludedFromAnalysis.shouldBeTrue()
         }
     }
 
