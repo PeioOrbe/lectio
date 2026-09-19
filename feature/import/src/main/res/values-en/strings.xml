@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English strings for file import and review (docs/05 §2, §4 and §5). Same keys as values/. -->
+<resources>
+    <!-- the file -->
+    <string name="import_file_title">Import a file</string>
+    <string name="import_picking">Choose a PDF, a text file (.txt) or a Markdown file (.md).</string>
+    <string name="import_pick_file">Choose a file</string>
+    <string name="import_opening">Opening “%1$s”…</string>
+    <string name="import_opening_unnamed">Opening the file…</string>
+    <string name="import_cancel">Cancel</string>
+
+    <!-- password (docs/05 §2.1): asked for, never stored -->
+    <string name="import_password_title">Protected document</string>
+    <string name="import_password_body">This PDF asks for a password. It is only used to open it now: it is not stored anywhere.</string>
+    <string name="import_password_field">Password</string>
+    <string name="import_password_wrong">Wrong password</string>
+    <string name="import_password_open">Open</string>
+
+    <!-- pages (docs/05 §5) -->
+    <string name="import_pages_title">Which pages to import</string>
+    <string name="import_pages_whole">The whole document, %1$s pages</string>
+    <string name="import_pages_specific">Specific pages</string>
+    <string name="import_pages_field">Pages</string>
+    <string name="import_pages_help">Numbers from 1, as in your PDF reader: “12-18, 25, 40-”. “40-” goes to the last page.</string>
+    <plurals name="import_pages_count">
+        <item quantity="one">%1$s page will be imported.</item>
+        <item quantity="other">%1$s pages will be imported.</item>
+    </plurals>
+    <string name="import_pages_error_empty">Type at least one page.</string>
+    <string name="import_pages_error_syntax">“%1$s” is neither a number nor a range.</string>
+    <string name="import_pages_error_reversed">“%1$s” goes backwards: did you mean %2$d-%3$d?</string>
+    <string name="import_pages_error_out_of_range">“%1$s”: page %2$d does not exist, the document has %3$d.</string>
+    <string name="import_pages_error_zero">“%1$s”: pages are counted from 1.</string>
+    <string name="import_pages_thumbnails_hint">Tap a page to remove or add it.</string>
+    <string name="import_pages_no_thumbnails">No thumbnails: this PDF cannot be drawn page by page. The pages field is enough.</string>
+    <string name="import_pages_thumbnail">Page %1$d</string>
+    <string name="import_pages_continue">Extract the text</string>
+
+    <!-- extraction -->
+    <string name="import_extracting">Extracting the text…</string>
+    <string name="import_extracting_progress">%1$d of %2$d pages</string>
+    <string name="import_cleaning">Cleaning and measuring the text…</string>
+
+    <!-- what prevents a review -->
+    <string name="import_problem_scanned">This PDF looks scanned: it has no text to read. Lectio does not do OCR yet; if you have the book as text (.txt or Markdown), import it that way.</string>
+    <string name="import_problem_unsupported">Lectio cannot read this type of file. For now it reads PDF, text (.txt) and Markdown (.md).</string>
+    <string name="import_problem_empty">The document has no text to read.</string>
+    <string name="import_problem_unreadable">The file could not be read: %1$s</string>
+    <string name="import_problem_unreadable_unknown">The file could not be read.</string>
+    <string name="import_problem_pick_another">Choose another file</string>
+
+    <!-- review (docs/05 §4) -->
+    <string name="import_review_title">Review text</string>
+    <string name="import_review_start">Start →</string>
+    <string name="import_review_saving">Saving…</string>
+    <string name="import_review_evaluating">Recalculating…</string>
+    <plurals name="import_review_words">
+        <item quantity="one">%1$s word</item>
+        <item quantity="other">%1$s words</item>
+    </plurals>
+    <plurals name="import_review_paragraphs">
+        <item quantity="one">%1$s paragraph</item>
+        <item quantity="other">%1$s paragraphs</item>
+    </plurals>
+    <plurals name="import_review_chunks">
+        <item quantity="one">%1$s chunk</item>
+        <item quantity="other">%1$s chunks</item>
+    </plurals>
+    <plurals name="import_review_chapters">
+        <item quantity="one">%1$s chapter</item>
+        <item quantity="other">%1$s chapters</item>
+    </plurals>
+    <string name="import_review_separator">" · "</string>
+    <string name="import_review_chunks_hint">Each session reads one chunk, which ends at the end of a paragraph.</string>
+    <string name="import_review_suggested_genre">Suggested genre: %1$s</string>
+    <string name="import_review_difficulty">Difficulty</string>
+    <string name="import_review_difficulty_description">Difficulty %1$s out of 1</string>
+    <string name="import_review_inflesz">INFLESZ %1$s (%2$s)</string>
+    <string name="import_review_inflesz_none">INFLESZ: cannot be computed without sentences.</string>
+    <string name="import_inflesz_very_hard">very difficult</string>
+    <string name="import_inflesz_somewhat_hard">somewhat difficult</string>
+    <string name="import_inflesz_normal">normal</string>
+    <string name="import_inflesz_fairly_easy">fairly easy</string>
+    <string name="import_inflesz_very_easy">very easy</string>
+    <string name="import_review_quality">Extraction quality: %1$s</string>
+    <string name="import_review_quality_low">The extraction of this document looks low quality. Speed measurements may not be reliable.</string>
+    <string name="import_field_title">Title</string>
+    <string name="import_field_author">Author</string>
+    <string name="import_field_genre">Genre</string>
+    <string name="import_review_title_required">Give it a title.</string>
+    <string name="import_review_genre_suggested">%1$s (suggested)</string>
+    <string name="import_review_genre_hint_heuristic">Suggested by the app from the vocabulary and the difficulty. Change it if it does not fit: it separates your statistics.</string>
+    <string name="import_review_genre_hint_user">Chosen by you.</string>
+    <string name="import_review_cleaners">Cleanups applied</string>
+    <plurals name="import_review_joins">
+        <item quantity="one">⚠ %1$s doubtful join</item>
+        <item quantity="other">⚠ %1$s doubtful joins</item>
+    </plurals>
+    <string name="import_review_joins_review">Review</string>
+    <string name="import_review_preview">Preview</string>
+    <string name="import_review_preview_heading">Heading</string>
+    <string name="import_review_preview_empty">The text has no words left.</string>
+    <string name="import_review_edit">Edit text</string>
+    <string name="import_review_edited">Edited by hand.</string>
+    <string name="import_review_revert_edit">Back to the cleaned text</string>
+    <string name="import_review_save_failed">The text could not be saved.</string>
+    <string name="import_review_evaluate_failed">The review could not be recalculated: the previous one stays.</string>
+
+    <!-- cleaners (CleanerIds) -->
+    <string name="import_cleaner_normalize">Characters</string>
+    <string name="import_cleaner_headers_footers">Repeated headers and footers</string>
+    <string name="import_cleaner_page_numbers">Page numbers</string>
+    <string name="import_cleaner_columns">Columns</string>
+    <string name="import_cleaner_footnotes">Footnotes</string>
+    <string name="import_cleaner_headings">Headings</string>
+    <string name="import_cleaner_bibliography">Bibliography</string>
+    <string name="import_cleaner_hyphenation">Split words</string>
+    <string name="import_cleaner_paragraphs">Paragraphs</string>
+    <string name="import_cleaner_off">off</string>
+    <string name="import_cleaner_none">no changes</string>
+    <string name="import_cleaner_bibliography_none">not detected</string>
+    <plurals name="import_cleaner_normalize_count">
+        <item quantity="one">%1$s line fixed</item>
+        <item quantity="other">%1$s lines fixed</item>
+    </plurals>
+    <plurals name="import_cleaner_removed_count">
+        <item quantity="one">%1$s removed</item>
+        <item quantity="other">%1$s removed</item>
+    </plurals>
+    <plurals name="import_cleaner_columns_count">
+        <item quantity="one">%1$s page reordered</item>
+        <item quantity="other">%1$s pages reordered</item>
+    </plurals>
+    <plurals name="import_cleaner_footnotes_count">
+        <item quantity="one">%1$s set apart</item>
+        <item quantity="other">%1$s set apart</item>
+    </plurals>
+    <plurals name="import_cleaner_headings_count">
+        <item quantity="one">%1$s heading</item>
+        <item quantity="other">%1$s headings</item>
+    </plurals>
+    <plurals name="import_cleaner_bibliography_count">
+        <item quantity="one">%1$s line set apart</item>
+        <item quantity="other">%1$s lines set apart</item>
+    </plurals>
+    <plurals name="import_cleaner_hyphenation_count">
+        <item quantity="one">%1$s joined</item>
+        <item quantity="other">%1$s joined</item>
+    </plurals>
+    <plurals name="import_cleaner_paragraphs_count">
+        <item quantity="one">%1$s line break joined</item>
+        <item quantity="other">%1$s line breaks joined</item>
+    </plurals>
+    <string name="import_cleaner_show">View</string>
+    <string name="import_cleaner_show_description">View what it removed: %1$s</string>
+
+    <!-- discarding the hand edit -->
+    <string name="import_discard_title">Discard your edit?</string>
+    <string name="import_discard_body">You edited the text by hand. This change rebuilds it from the document and the edit is lost.</string>
+    <string name="import_discard_confirm">Discard</string>
+
+    <!-- sheet of what was removed -->
+    <string name="import_removed_title">What it removed: %1$s</string>
+    <string name="import_removed_page">p. %1$d</string>
+    <string name="import_removed_replacement">→ %1$s</string>
+    <string name="import_removed_note_footnotes">Notes are kept apart and can be looked up; they are not read in the session.</string>
+    <string name="import_removed_note_headings">Headings name the chapters and their chunks: they are not shown in RSVP and do not count as words.</string>
+    <string name="import_removed_note_bibliography">The bibliography is set apart from the text you read. Turn the cleanup off to read it.</string>
+
+    <!-- sheet of doubtful joins (docs/10 §62b) -->
+    <string name="import_joins_title">Doubtful joins</string>
+    <string name="import_joins_body">Words split at the end of a line that the app does not dare to join on its own. Checked ones are joined; the rest keep the hyphen.</string>
+    <string name="import_joins_row">%1$s → %2$s</string>
+    <string name="import_joins_confirm_all">Confirm all</string>
+    <string name="import_joins_apply">Apply the selection</string>
+
+    <!-- editor -->
+    <string name="import_editor_title">Edit text</string>
+    <string name="import_editor_help">One paragraph per line. Headings go on their own line and start with #: “# Chapter” for a main one, “## Section” for one inside it. Whatever you delete here is not read.</string>
+    <string name="import_editor_field">Text</string>
+    <string name="import_editor_save">Save</string>
+
+    <!-- when the reader opens -->
+    <string name="import_notice_already">It was already in your library</string>
+    <string name="import_notice_restored">It is back in your library</string>
+
+    <!-- pasting text shared from another app (docs/05 §2.4, docs/10 §67b) -->
+    <string name="import_paste_shared">Text received from another app: check it and give it a title before saving.</string>
+</resources>

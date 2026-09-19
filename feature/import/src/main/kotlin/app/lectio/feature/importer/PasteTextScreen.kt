@@ -36,7 +36,10 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.TextGenre
 import app.lectio.core.ui.text.genreLabel
 
-/** Pegar texto (hueco G6): título, texto y género, que se pregunta porque no hay "desconocido". */
+/**
+ * Pegar texto (hueco G6): título, texto y género, que se pregunta porque no hay "desconocido". Si el
+ * texto llegó compartido desde otra app (docs/05 §2.4), se dice arriba.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PasteTextScreen(
@@ -73,6 +76,9 @@ private fun PasteForm(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         run {
+            if (state.shared) {
+                Text(stringResource(R.string.import_paste_shared), style = MaterialTheme.typography.bodyMedium)
+            }
             OutlinedTextField(
                 value = state.title,
                 onValueChange = { onIntent(PasteTextIntent.TitleChanged(it)) },

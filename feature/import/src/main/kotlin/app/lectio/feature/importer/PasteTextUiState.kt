@@ -10,6 +10,8 @@ data class PasteTextUiState(
     val approxWords: Int = 0,
     val saving: Boolean = false,
     val error: PasteTextError? = null,
+    /** El texto llegó compartido desde otra app (docs/05 §2.4, docs/10 §67b): se dice, para revisarlo. */
+    val shared: Boolean = false,
 ) {
     val canSave: Boolean get() = text.isNotBlank() && !saving
 }
@@ -23,6 +25,10 @@ enum class PasteTextError {
 data class PasteTextSaved(
     val textId: String,
     val alreadyExisted: Boolean,
+    /** El primer trozo (`ImportOutcome.firstChunk`), por donde se empieza; null en un texto sin trozos. */
+    val segmentId: String? = null,
+    /** Estaba quitado de la biblioteca y ha vuelto (docs/03 §2.1). */
+    val restored: Boolean = false,
 )
 
 sealed interface PasteTextIntent {
