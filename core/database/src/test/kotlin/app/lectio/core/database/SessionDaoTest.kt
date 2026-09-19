@@ -112,6 +112,36 @@ class SessionDaoTest {
     }
 
     @Test
+    fun seRepiteElUltimoTrozoLeidoEnteroAunqueDespuesHayaUnoAMedias() = runTest {
+        // docs/10 §70d: repetir es el último trozo completado; la última sesión, a medias, es seguir
+        val dao = db.sessionDao()
+        dao.latestCompletedOfText("t1").shouldBeNull()
+        dao.insert(sessionEntity(id = "a", segmentId = "c0", completed = true, startedAt = Instant.ofEpochMilli(1_000)))
+        dao.insert(sessionEntity(id = "b", segmentId = "c1", completed = true, startedAt = Instant.ofEpochMilli(2_000)))
+        dao.insert(
+            sessionEntity(id = "c", segmentId = "c2", completed = false, startedAt = Instant.ofEpochMilli(3_000)),
+        )
+        dao.latestCompletedOfText("t1")!!.segmentId shouldBe "c1"
+        dao.latestOfText("t1")!!.segmentId shouldBe "c2"
+        // una sesión completada sin trozo (fase 1, el texto entero) no es un trozo que repetir
+        dao.insert(sessionEntity(id = "d", segmentId = null, completed = true, startedAt = Instant.ofEpochMilli(4_000)))
+        dao.latestCompletedOfText("t1")!!.id shouldBe "b"
+        dao.latestOfText("t1")!!.id shouldBe "d"
+        // ni cuenta la de otro texto
+        dao.insert(
+            sessionEntity(
+                id = "e",
+                textId = "t2",
+                segmentId = "c9",
+                completed = true,
+                startedAt = Instant.ofEpochMilli(5_000),
+            ),
+        )
+        dao.latestCompletedOfText("t1")!!.id shouldBe "b"
+        dao.latestCompletedOfText("t2")!!.id shouldBe "e"
+    }
+
+    @Test
     fun losTrozosLeidosSonLosDeSesionesCompletadasDelTextoSinRepetir() = runTest {
         val dao = db.sessionDao()
         dao.insert(sessionEntity(id = "1", segmentId = "c0", completed = true))

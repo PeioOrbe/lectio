@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.Flow
  * Borrado (docs/03 §2.1, fase 2): un texto con sesiones se quita de la biblioteca con
  * [markRemoved] y la fila se queda; uno sin sesiones se borra con [delete], y el fichero lo borra
  * quien llama. Los curados no salen nunca (`isCurated`): las dos consultas los dejan como están.
+ * Por lo mismo, los segmentos de un texto no se cambian una vez que una sesión leyó uno
+ * ([replaceSegments], [deleteSegmentsOf]).
  */
 @Suppress("TooManyFunctions") // un DAO por agregado: el texto y sus segmentos, en una transacción
 @Dao
@@ -32,8 +34,9 @@ interface TextDao {
     suspend fun insert(text: TextEntity)
 
     /**
-     * También entre los quitados de la biblioteca: reimportar un texto quitado lo encuentra aquí, y
-     * [restore] lo devuelve, con sus sesiones y sus segmentos.
+     * También entre los quitados de la biblioteca, para que reimportar un texto quitado no cree un
+     * duplicado. Esta consulta no lo devuelve a la biblioteca: quien importa, si lo que encuentra
+     * tiene `removedAt`, tiene que llamar a [restore], y vuelve con sus sesiones y sus segmentos.
      */
     @Query("SELECT * FROM text WHERE contentHash = :hash")
     suspend fun findByHash(hash: String): TextEntity?
@@ -104,26 +107,59 @@ interface TextDao {
     @Query("SELECT * FROM text_segment WHERE id = :id")
     suspend fun getSegment(id: String): TextSegmentEntity?
 
-    /** Todos los segmentos de un texto: primero los capítulos y después los trozos, cada tipo en orden. */
-    @Query("SELECT * FROM text_segment WHERE textId = :textId ORDER BY kind, orderIndex")
+    /**
+     * Todos los segmentos de un texto: primero los capítulos y después los trozos, cada tipo en
+     * orden. El orden entre tipos se dice en la consulta y no sale del nombre guardado: `ORDER BY
+     * kind` los ordenaría por orden alfabético, que hoy coincide por casualidad y dejaría de
+     * coincidir con un tipo nuevo o un nombre cambiado. Un tipo que la consulta no nombra va al final.
+     */
+    @Query(
+        "SELECT * FROM text_segment WHERE textId = :textId " +
+            "ORDER BY CASE kind WHEN 'CHAPTER' THEN 0 WHEN 'CHUNK' THEN 1 ELSE 2 END, kind, orderIndex",
+    )
     fun observeSegmentsOf(textId: String): Flow<List<TextSegmentEntity>>
 
-    /** Borra todos los segmentos de un texto, para volver a trocearlo. Devuelve cuántos borró. */
-    @Query("DELETE FROM text_segment WHERE textId = :textId")
+    /**
+     * Si alguna sesión, acabada o no, leyó un segmento de este texto. Entonces sus segmentos ya no
+     * se cambian: `session.segmentId` no es clave ajena, y borrarlos dejaría a esas sesiones
+     * apuntando a nada, sin los offsets de lo que leyeron, sin sus palabras ni su dificultad, y con
+     * el progreso del libro (docs/10 §70d) a cero sin avisar. Las sesiones sin trozo (fase 1, el
+     * texto entero) no cuentan: no apuntan a ningún segmento.
+     */
+    @Query(
+        "SELECT EXISTS (SELECT 1 FROM session WHERE session.segmentId IN " +
+            "(SELECT id FROM text_segment WHERE textId = :textId))",
+    )
+    suspend fun hasReadSegments(textId: String): Boolean
+
+    /**
+     * Borra los segmentos de un texto, para volver a trocearlo, y devuelve cuántos borró. Como
+     * [delete], la consulta misma se niega si alguna sesión leyó uno de ellos ([hasReadSegments]),
+     * aunque quien llama no lo haya mirado: entonces devuelve 0 y no toca nada. Un 0 también es
+     * un texto sin segmentos; para distinguirlos está [hasReadSegments].
+     */
+    @Query(
+        "DELETE FROM text_segment WHERE textId = :textId AND NOT EXISTS " +
+            "(SELECT 1 FROM session WHERE session.segmentId IN (SELECT id FROM text_segment WHERE textId = :textId))",
+    )
     suspend fun deleteSegmentsOf(textId: String): Int
 
     /**
      * Cambia los segmentos de un texto por otros, en una transacción: o quedan los nuevos o los de
-     * antes. Las sesiones guardan el `segmentId` que leyeron y no es clave ajena: siguen leyéndose,
-     * pero sus ids ya no están aquí.
+     * antes. Se niega, y devuelve false sin tocar nada, si alguna sesión leyó uno de los de antes
+     * ([hasReadSegments]): un texto con trozos leídos conserva los suyos, y un tamaño de trozo
+     * nuevo en Ajustes (docs/10 §68d) solo vale para él mientras no se haya leído ninguno. Dentro de
+     * la transacción ninguna sesión puede empezar entre la comprobación y el borrado.
      */
     @Transaction
     suspend fun replaceSegments(
         textId: String,
         segments: List<TextSegmentEntity>,
-    ) {
+    ): Boolean {
+        if (hasReadSegments(textId)) return false
         deleteSegmentsOf(textId)
         insertSegments(segments)
+        return true
     }
 }
 
@@ -160,11 +196,30 @@ interface SessionDao {
     fun observeOfText(textId: String): Flow<List<SessionEntity>>
 
     /**
-     * La última sesión de un texto, acabada o no: la "última lectura". Su trozo es el que se
-     * propone repetir, y el siguiente el que se propone para seguir (docs/10 §70d).
+     * La última sesión de un texto, acabada o no: la "última lectura" de la biblioteca.
+     *
+     * Para proponer seguir o repetir (docs/10 §70d), con [latestCompletedOfText]:
+     * - **seguir** es el trozo de esta sesión si no se completó (se quedó a medias: "se recuerda
+     *   dónde te quedaste"), y si no, el siguiente, por `orderIndex`, al de [latestCompletedOfText];
+     *   sin ninguno completado, el primero. Proponer el siguiente al de una sesión a medias saltaría
+     *   un trozo sin leer.
+     * - **repetir** es el trozo de [latestCompletedOfText], el último leído entero.
+     *
+     * Una sesión sin trozo (`segmentId` nulo: las de la fase 1, sobre el texto entero) no tiene
+     * siguiente: para seguir cuenta como si no hubiera última sesión.
      */
     @Query("SELECT * FROM session WHERE textId = :textId ORDER BY startedAt DESC LIMIT 1")
     suspend fun latestOfText(textId: String): SessionEntity?
+
+    /**
+     * La última sesión completada de un texto que leyó un trozo: el que se propone repetir, y del
+     * que sale el siguiente para seguir (docs/10 §70d; la regla entera, en [latestOfText]).
+     */
+    @Query(
+        "SELECT * FROM session WHERE textId = :textId AND completed = 1 AND segmentId IS NOT NULL " +
+            "ORDER BY startedAt DESC LIMIT 1",
+    )
+    suspend fun latestCompletedOfText(textId: String): SessionEntity?
 
     /** Los trozos leídos enteros de un texto, sin repetir y sin orden: el progreso dentro del libro. */
     @Query(

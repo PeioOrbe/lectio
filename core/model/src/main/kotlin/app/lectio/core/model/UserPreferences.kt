@@ -80,7 +80,9 @@ data class UserPreferences(
      * Palabras mínimas de un trozo al trocear un texto; 400–600 por defecto (§68b, unos 90 s a
      * 400 WPM). No va a [SessionConfigSnapshot]: no cambia la presentación, y cada segmento guarda
      * sus palabras (`text_segment.wordCount`), que es lo que el análisis necesita de un trozo. Un
-     * cambio aquí vale para los textos que se trocean después; los ya troceados no cambian.
+     * cambio aquí vale para los textos que se trocean después, y para volver a trocear uno que aún
+     * no tiene ningún trozo leído. Uno con trozos leídos conserva los suyos (`TextDao.replaceSegments`
+     * se niega): sus sesiones apuntan a ellos, y borrarlos se llevaría esas palabras.
      */
     val chunkMinWords: Int = 400,
     /** Palabras máximas de un trozo; solo las supera una frase que no se puede partir (§69b). */

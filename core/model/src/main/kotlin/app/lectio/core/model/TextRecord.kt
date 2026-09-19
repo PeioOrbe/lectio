@@ -46,7 +46,9 @@ data class TextRecord(
      * Cuándo salió de la biblioteca; null mientras está en ella (docs/03 §2.1). Un texto con
      * sesiones no se borra: se quita de la biblioteca y la fila se queda, porque `session.textId`
      * no es clave ajena y el histórico tiene que poder decir qué se leyó. La búsqueda por hash lo
-     * sigue viendo: reimportarlo no crea un duplicado, lo devuelve a la biblioteca.
+     * sigue viendo, para que reimportarlo no cree un duplicado; pero encontrarlo no lo devuelve a
+     * la biblioteca: quien importa, si lo que encuentra tiene [removedAt], tiene que devolverlo
+     * (`TextDao.restore`).
      */
     val removedAt: Instant? = null,
 )

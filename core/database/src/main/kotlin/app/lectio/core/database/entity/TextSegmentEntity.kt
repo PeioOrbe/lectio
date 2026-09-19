@@ -18,7 +18,9 @@ import app.lectio.core.model.TextGenre
  *
  * Borrar el texto borra sus segmentos (CASCADE): un segmento no significa nada sin el fichero al
  * que apuntan sus offsets. `session.segmentId`, como `session.textId`, no es clave ajena; por eso
- * un texto con sesiones no se borra, se quita de la biblioteca ([TextEntity.removedAt]).
+ * un texto con sesiones no se borra, se quita de la biblioteca ([TextEntity.removedAt]), y un texto
+ * con algún segmento leído no se vuelve a trocear: sus segmentos se quedan como estaban
+ * (`TextDao.replaceSegments`).
  */
 @Entity(
     tableName = "text_segment",
