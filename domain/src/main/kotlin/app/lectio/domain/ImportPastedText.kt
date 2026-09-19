@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
 import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.engine.difficulty.difficultyScore
@@ -16,6 +17,10 @@ import java.time.Clock
 data class ImportOutcome(
     val text: TextRecord,
     val alreadyExisted: Boolean,
+    /** Existía pero estaba quitado de la biblioteca, y al reimportarlo ha vuelto (docs/03 §2.1). */
+    val restored: Boolean = false,
+    /** El primer trozo, por donde se empieza a leer; null en un texto sin trozos (los de la fase 1). */
+    val firstChunk: TextSegmentRecord? = null,
 )
 
 /**

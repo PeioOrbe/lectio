@@ -30,7 +30,7 @@ class SessionLifecycle(
             endedAt = null,
             mode = mode,
             textId = material.text.id,
-            segmentId = null,
+            segmentId = material.segment?.id, // el trozo que se lee; null en el texto entero (fase 1)
             levelId = null,
             plannedBy = SessionOrigin.FREE,
             experimentRunId = null,
