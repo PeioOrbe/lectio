@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.database.dao.TextReadingRow
 import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.SessionBlockEntity
@@ -28,6 +29,7 @@ import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.element
 import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
 import java.time.Instant
@@ -184,6 +186,74 @@ class SessionDaoTest {
     }
 
     @Test
+    fun elResumenDeCadaTextoEsSuUltimaSesionYSusTrozosLeidosEnteros() = runTest {
+        val dao = db.sessionDao()
+        dao.observeReadingSummaries().first().shouldBeEmpty()
+        dao.insert(sessionEntity(id = "a", segmentId = "c0", completed = true, startedAt = Instant.ofEpochMilli(1_000)))
+        dao.insert(sessionEntity(id = "b", segmentId = "c0", completed = true, startedAt = Instant.ofEpochMilli(2_000)))
+        // la última lectura cuenta aunque se quedara a medias, pero su trozo no está leído
+        dao.insert(
+            sessionEntity(id = "c", segmentId = "c1", completed = false, startedAt = Instant.ofEpochMilli(5_000)),
+        )
+        // una sesión completada sin trozo (fase 1, el texto entero) no es un trozo leído
+        dao.insert(sessionEntity(id = "d", segmentId = null, completed = true, startedAt = Instant.ofEpochMilli(3_000)))
+        dao.insert(
+            sessionEntity(
+                id = "e",
+                textId = "t2",
+                segmentId = "c9",
+                completed = false,
+                startedAt = Instant.ofEpochMilli(4_000),
+            ),
+        )
+        // un drill puro no es de ningún texto
+        dao.insert(
+            sessionEntity(id = "drill", textId = null, completed = true, startedAt = Instant.ofEpochMilli(9_000)),
+        )
+        dao.observeReadingSummaries().first().associateBy { it.textId } shouldBe mapOf(
+            "t1" to TextReadingRow("t1", lastReadAt = Instant.ofEpochMilli(5_000), completedSegments = 1),
+            "t2" to TextReadingRow("t2", lastReadAt = Instant.ofEpochMilli(4_000), completedSegments = 0),
+        )
+    }
+
+    @Test
+    fun losResumenesCoincidenConLosCalculadosAMano() = runTest {
+        // Sesiones al azar, con semilla (CLAUDE.md), entre dos textos, cinco trozos y diez instantes
+        val sessionArb = Arb.bind(
+            Arb.element("t1", "t2"),
+            Arb.element("c0", "c1", "c2", "c3", "c4").orNull(0.2),
+            Arb.boolean(),
+            Arb.long(0L..9_000L),
+        ) { textId, segmentId, completed, at -> Session(textId, segmentId, completed, Instant.ofEpochMilli(at)) }
+        var run = 0
+        checkAll(PropTestConfig(seed = 20_260_919, iterations = 30), Arb.list(sessionArb, 0..12)) { sessions ->
+            run++
+            val textIds = mapOf("t1" to "t1-$run", "t2" to "t2-$run")
+            sessions.forEachIndexed { i, s ->
+                db.sessionDao().insert(
+                    sessionEntity(
+                        id = "$run-$i",
+                        textId = textIds.getValue(s.textId),
+                        segmentId = s.segmentId,
+                        completed = s.completed,
+                        startedAt = s.startedAt,
+                    ),
+                )
+            }
+            val expected = sessions.groupBy { textIds.getValue(it.textId) }.mapValues { (textId, ofText) ->
+                TextReadingRow(
+                    textId = textId,
+                    lastReadAt = ofText.maxOf { it.startedAt },
+                    completedSegments = ofText.filter { it.completed }.mapNotNull { it.segmentId }.distinct().size,
+                )
+            }
+            db.sessionDao().observeReadingSummaries().first()
+                .filter { it.textId in textIds.values }
+                .associateBy { it.textId } shouldBe expected
+        }
+    }
+
+    @Test
     fun unTextoRepetidoSeEncuentraPorSuHash() = runTest {
         db.textDao().insert(text)
         db.textDao().findByHash("hash")!!.id shouldBe "t1"
@@ -227,5 +297,13 @@ class SessionDaoTest {
         type = InteractionType.BACK,
         wordIndex = 4,
         valueAfter = null,
+    )
+
+    /** Una sesión generada al azar para [losResumenesCoincidenConLosCalculadosAMano]. */
+    private data class Session(
+        val textId: String,
+        val segmentId: String?,
+        val completed: Boolean,
+        val startedAt: Instant,
     )
 }

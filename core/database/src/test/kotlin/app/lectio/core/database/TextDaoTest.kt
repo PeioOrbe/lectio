@@ -5,7 +5,9 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.TextGenre
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -17,6 +19,7 @@ import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
@@ -214,6 +217,68 @@ class TextDaoTest {
         db.sessionDao().insert(sessionEntity(segmentId = "t1-chapter-0", completed = true))
         dao.replaceSegments("t1", listOf(segmentEntity("t1", SegmentKind.CHUNK, 0, id = "nuevo"))) shouldBe false
         dao.getSegment("t1-chunk-0").shouldNotBeNull()
+    }
+
+    @Test
+    fun unTextoSeObservaAlDiaAunqueEsteQuitado() = runTest {
+        dao.observe("t1").first().shouldBeNull()
+        dao.insert(textEntity())
+        dao.observe("t1").first()!!.removedAt.shouldBeNull()
+        // la ficha de una sesión antigua sigue viendo su texto
+        dao.markRemoved("t1", Instant.ofEpochMilli(7_000))
+        dao.observe("t1").first()!!.removedAt shouldBe Instant.ofEpochMilli(7_000)
+    }
+
+    @Test
+    fun unGeneroPuestoAManoCambiaTambienQuienLoAsigno() = runTest {
+        // docs/05 §6: se guarda quién puso el género, porque uno puesto a mano vale más que uno adivinado
+        dao.insert(textEntity().copy(genreAssignedBy = AssignedBy.HEURISTIC))
+        dao.insert(textEntity("t2", "h2").copy(genreAssignedBy = AssignedBy.HEURISTIC))
+        dao.setGenre("t1", TextGenre.ENSAYO, AssignedBy.USER) shouldBe 1
+        dao.get("t1")!!.genre shouldBe TextGenre.ENSAYO
+        dao.get("t1")!!.genreAssignedBy shouldBe AssignedBy.USER
+        // el otro no se toca
+        dao.get("t2")!!.genre shouldBe TextGenre.DIVULGACION
+        dao.get("t2")!!.genreAssignedBy shouldBe AssignedBy.HEURISTIC
+        dao.setGenre("nadie", TextGenre.ENSAYO, AssignedBy.USER) shouldBe 0
+    }
+
+    @Test
+    fun losSegmentosDeCadaTextoSeCuentanPorTipo() = runTest {
+        dao.insertWithSegments(
+            textEntity("t1", "h1"),
+            (0 until 3).map { segmentEntity("t1", SegmentKind.CHUNK, it) } +
+                (0 until 2).map { segmentEntity("t1", SegmentKind.CHAPTER, it) },
+        )
+        dao.insertWithSegments(textEntity("t2", "h2"), listOf(segmentEntity("t2", SegmentKind.CHUNK, 0)))
+        dao.insert(textEntity("t3", "h3"))
+        dao.observeSegmentCounts(SegmentKind.CHUNK).first().associate { it.textId to it.count } shouldBe
+            mapOf("t1" to 3, "t2" to 1)
+        dao.observeSegmentCounts(SegmentKind.CHAPTER).first().associate { it.textId to it.count } shouldBe
+            mapOf("t1" to 2)
+    }
+
+    @Test
+    fun losRecuentosDeSegmentosCoincidenConLosCalculadosAMano() = runTest {
+        // Textos al azar, con semilla (CLAUDE.md), con 0 a 6 trozos y 0 a 3 capítulos cada uno
+        val shapeArb = Arb.bind(Arb.int(0..6), Arb.int(0..3)) { chunks, chapters -> chunks to chapters }
+        var run = 0
+        checkAll(PropTestConfig(seed = 20_260_919, iterations = 30), Arb.list(shapeArb, 0..5)) { shapes ->
+            run++
+            val ids = shapes.indices.map { "r$run-t$it" }
+            shapes.forEachIndexed { i, (chunks, chapters) ->
+                dao.insertWithSegments(
+                    textEntity(ids[i], "h-${ids[i]}"),
+                    (0 until chunks).map { segmentEntity(ids[i], SegmentKind.CHUNK, it) } +
+                        (0 until chapters).map { segmentEntity(ids[i], SegmentKind.CHAPTER, it) },
+                )
+            }
+            val counted = dao.observeSegmentCounts(SegmentKind.CHUNK).first()
+                .filter { it.textId in ids }
+                .associate { it.textId to it.count }
+            counted shouldBe
+                shapes.withIndex().filter { it.value.first > 0 }.associate { ids[it.index] to it.value.first }
+        }
     }
 
     @Test

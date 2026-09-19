@@ -12,7 +12,9 @@ import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
+import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.TextGenre
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -54,6 +56,22 @@ interface TextDao {
     /** La biblioteca: sin los quitados, primero el último abierto o importado. */
     @Query("SELECT * FROM text WHERE removedAt IS NULL ORDER BY COALESCE(lastOpenedAt, importedAt) DESC")
     fun observeAll(): Flow<List<TextEntity>>
+
+    /** Un texto al día, también si está quitado (la ficha de una sesión antigua); null si no existe. */
+    @Query("SELECT * FROM text WHERE id = :id")
+    fun observe(id: String): Flow<TextEntity?>
+
+    /**
+     * Un género puesto o corregido a mano (docs/05 §6): cambia el género y quién lo asignó, que
+     * importa al agrupar resultados. Vale también para los curados: la etiqueta es "siempre
+     * corregible por el usuario". Devuelve las filas cambiadas: 0 si el texto no existe.
+     */
+    @Query("UPDATE text SET genre = :genre, genreAssignedBy = :assignedBy WHERE id = :id")
+    suspend fun setGenre(
+        id: String,
+        genre: TextGenre,
+        assignedBy: AssignedBy,
+    ): Int
 
     /**
      * Quita el texto de la biblioteca sin borrar la fila (borrado lógico). Devuelve las filas
@@ -118,6 +136,14 @@ interface TextDao {
             "ORDER BY CASE kind WHEN 'CHAPTER' THEN 0 WHEN 'CHUNK' THEN 1 ELSE 2 END, kind, orderIndex",
     )
     fun observeSegmentsOf(textId: String): Flow<List<TextSegmentEntity>>
+
+    /**
+     * Cuántos segmentos de [kind] tiene cada texto, en una sola consulta: la biblioteca pinta el
+     * progreso de todos sus textos y no pregunta texto a texto. Un texto sin ninguno no sale.
+     * Salen también los quitados de la biblioteca: quien la pinta cruza con sus textos.
+     */
+    @Query("SELECT textId, COUNT(*) AS count FROM text_segment WHERE kind = :kind GROUP BY textId")
+    fun observeSegmentCounts(kind: SegmentKind): Flow<List<SegmentCountRow>>
 
     /**
      * Si alguna sesión, acabada o no, leyó un segmento de este texto. Entonces sus segmentos ya no
@@ -238,6 +264,19 @@ interface SessionDao {
     /** Si el texto tiene alguna sesión, acabada o no: decide entre quitarlo de la biblioteca o borrarlo. */
     @Query("SELECT EXISTS (SELECT 1 FROM session WHERE textId = :textId)")
     suspend fun hasSessions(textId: String): Boolean
+
+    /**
+     * Para la biblioteca, en una sola consulta: por cada texto con alguna sesión, cuándo empezó la
+     * última, acabada o no, y cuántos trozos distintos se leyeron enteros ([completedSegmentIds]:
+     * sesiones completadas con `segmentId`). Un texto sin sesiones no sale; las sesiones sin texto
+     * (los drills puros) tampoco.
+     */
+    @Query(
+        "SELECT textId, MAX(startedAt) AS lastReadAt, " +
+            "COUNT(DISTINCT CASE WHEN completed = 1 THEN segmentId END) AS completedSegments " +
+            "FROM session WHERE textId IS NOT NULL GROUP BY textId",
+    )
+    fun observeReadingSummaries(): Flow<List<TextReadingRow>>
 
     @Insert
     suspend fun insertBlock(block: SessionBlockEntity)

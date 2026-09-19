@@ -5,15 +5,30 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
+import app.lectio.core.model.UserPreferences
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.list
+import io.kotest.property.checkAll
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -25,6 +40,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+/**
+ * La biblioteca sobre Room y ficheros (docs/03 §2.1): el texto, sus segmentos y sus notas se guardan
+ * todo o nada, un texto con sesiones se quita y se conserva, uno sin ellas se borra entero, y un
+ * género puesto a mano pasa a `USER` (docs/05 §6).
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class FileTextRepositoryTest {
@@ -54,25 +74,186 @@ class FileTextRepositoryTest {
         repository.findByHash("hash") shouldBe record
         repository.content("t1") shouldBe "Texto limpio.\n\nSegundo párrafo."
         repository.observeAll().first().map { it.id } shouldBe listOf("t1")
+        repository.observe("t1").first() shouldBe record
         repository.markOpened("t1", Instant.ofEpochMilli(9_000))
         repository.get("t1")!!.lastOpenedAt shouldBe Instant.ofEpochMilli(9_000)
+        // sin notas no hay fichero de notas
+        File(dir, "texts/t1.notes.txt").exists().shouldBeFalse()
+        repository.notes("t1").shouldBeEmpty()
     }
 
     @Test
-    fun unHashRepetidoNoDejaFicheroHuerfano() = runTest {
+    fun guardaElTextoConSusSegmentosYSusNotas() = runTest {
+        val segments = chapters("t1", 2) + chunks("t1", 3)
+        repository.save(record, CONTENT, segments, listOf("1 Primera nota.", "2 Segunda nota, con «comillas»."))
+        repository.notes("t1") shouldContainExactly listOf("1 Primera nota.", "2 Segunda nota, con «comillas».")
+        File(dir, "texts/t1.notes.txt").readText() shouldBe "1 Primera nota.\n2 Segunda nota, con «comillas»."
+        repository.segments("t1", SegmentKind.CHUNK) shouldContainExactly chunks("t1", 3)
+        repository.segments("t1", SegmentKind.CHAPTER) shouldContainExactly chapters("t1", 2)
+        repository.segment("t1-chunk-1") shouldBe chunks("t1", 3)[1]
+        repository.segment("nadie").shouldBeNull()
+        // primero los capítulos, después los trozos, cada tipo en orden
+        repository.observeSegments("t1").first() shouldContainExactly chapters("t1", 2) + chunks("t1", 3)
+    }
+
+    @Test
+    fun unaNotaConSaltosSigueSiendoUnaYLasVaciasNoSeGuardan() = runTest {
+        repository.save(record, CONTENT, notes = listOf("Una nota\npartida en dos", "  ", "Otra\r\n nota"))
+        repository.notes("t1") shouldContainExactly listOf("Una nota partida en dos", "Otra nota")
+    }
+
+    @Test
+    fun lasNotasVanYVuelvenIgualesUnaPorLinea() = runTest {
+        // Notas al azar, con semilla (CLAUDE.md), en español y sin saltos: vuelven las mismas y en orden
+        val noteArb = Arb.list(Arb.list(Arb.element(NOTE_WORDS), 1..8), 0..6)
+        var run = 0
+        checkAll(PropTestConfig(seed = 20_260_919, iterations = 30), noteArb) { raw ->
+            run++
+            val notes = raw.map { it.joinToString(" ") }
+            val id = "n$run"
+            repository.save(record(id), CONTENT, notes = notes)
+            repository.notes(id) shouldContainExactly notes
+            File(dir, "texts/$id.notes.txt").exists() shouldBe notes.isNotEmpty()
+        }
+    }
+
+    @Test
+    fun unHashRepetidoNoDejaFicherosHuerfanos() = runTest {
         repository.save(record, "uno")
-        shouldThrowAny { repository.save(record.copy(id = "t2", contentPath = "texts/t2.txt"), "dos") }
+        shouldThrowAny {
+            repository.save(
+                record("t2").copy(contentHash = record.contentHash),
+                "dos",
+                chunks("t2", 2),
+                listOf("Una nota."),
+            )
+        }
         File(dir, "texts/t2.txt").exists().shouldBeFalse()
+        File(dir, "texts/t2.notes.txt").exists().shouldBeFalse()
         repository.get("t2").shouldBeNull()
+        repository.segments("t2", SegmentKind.CHUNK).shouldBeEmpty()
+        // el que ya estaba no se toca
+        repository.content("t1") shouldBe "uno"
+    }
+
+    @Test
+    fun unSegmentoRepetidoNoDejaNiFilaNiFicheros() = runTest {
+        val repeated = chunks("t1", 2) + chunks("t1", 1).map { it.copy(id = "otro") }
+        shouldThrowAny { repository.save(record, CONTENT, repeated, listOf("Una nota.")) }
+        repository.get("t1").shouldBeNull()
+        File(dir, "texts/t1.txt").exists().shouldBeFalse()
+        File(dir, "texts/t1.notes.txt").exists().shouldBeFalse()
+    }
+
+    @Test
+    fun noSeGuardaEncimaDeLosFicherosDeOtroTexto() = runTest {
+        repository.save(record, "uno", notes = listOf("Nota de uno."))
+        // mismo id y otro contenido: la fila no entraría, y borrar sus ficheros perdería los del primero
+        shouldThrow<IllegalStateException> { repository.save(record.copy(contentHash = "otro"), "dos") }
+        repository.content("t1") shouldBe "uno"
+        repository.notes("t1") shouldContainExactly listOf("Nota de uno.")
+    }
+
+    @Test
+    fun losSegmentosTienenQueSerDelTexto() = runTest {
+        shouldThrow<IllegalArgumentException> { repository.save(record, CONTENT, chunks("t2", 1)) }
+        File(dir, "texts/t1.txt").exists().shouldBeFalse()
+        repository.save(record, CONTENT, chunks("t1", 1))
+        shouldThrow<IllegalArgumentException> { repository.replaceSegments("t1", chunks("t2", 1)) }
+    }
+
+    @Test
+    fun seCuentanLosTrozosDeCadaTexto() = runTest {
+        repository.observeChunkCounts().first() shouldBe emptyMap()
+        repository.save(record, CONTENT, chapters("t1", 2) + chunks("t1", 3))
+        repository.save(record("t2"), "otro", chunks("t2", 1))
+        // uno sin trozos, de la fase 1, no está: tiene 0
+        repository.save(record("t3"), "tercero")
+        repository.observeChunkCounts().first() shouldBe mapOf("t1" to 3, "t2" to 1)
+        repository.replaceSegments("t2", chunks("t2", 4)).shouldBeTrue()
+        repository.observeChunkCounts().first() shouldBe mapOf("t1" to 3, "t2" to 4)
+    }
+
+    @Test
+    fun seVuelveATrocearSoloSiNingunaSesionLeyoUnTrozo() = runTest {
+        repository.save(record, CONTENT, chunks("t1", 3))
+        repository.replaceSegments("t1", chunks("t1", 2)).shouldBeTrue()
+        repository.segments("t1", SegmentKind.CHUNK) shouldContainExactly chunks("t1", 2)
+        db.sessionDao().insert(session("s1", textId = "t1", segmentId = "t1-chunk-0"))
+        repository.replaceSegments("t1", chunks("t1", 5)).shouldBeFalse()
+        repository.segments("t1", SegmentKind.CHUNK) shouldContainExactly chunks("t1", 2)
     }
 
     @Test
     fun unTextoQuitadoLlegaConSuFechaYFueraDeLaBiblioteca() = runTest {
         repository.save(record, "uno")
-        db.textDao().markRemoved("t1", Instant.ofEpochMilli(7_000))
+        repository.markRemoved("t1", Instant.ofEpochMilli(7_000))
         repository.get("t1") shouldBe record.copy(removedAt = Instant.ofEpochMilli(7_000))
         repository.findByHash("hash")!!.removedAt shouldBe Instant.ofEpochMilli(7_000)
+        repository.observe("t1").first()!!.removedAt shouldBe Instant.ofEpochMilli(7_000)
         repository.observeAll().first().shouldBeEmpty()
+        // y vuelve con su contenido
+        repository.restore("t1")
+        repository.get("t1") shouldBe record
+        repository.observeAll().first().map { it.id } shouldContainExactly listOf("t1")
+        repository.content("t1") shouldBe "uno"
+    }
+
+    @Test
+    fun unTextoConSesionesNoSeBorraNiPierdeSusFicheros() = runTest {
+        repository.save(record, CONTENT, chunks("t1", 2), listOf("Una nota."))
+        db.sessionDao().insert(session("s1", textId = "t1", segmentId = "t1-chunk-0"))
+        repository.delete("t1").shouldBeFalse()
+        repository.get("t1") shouldBe record
+        repository.content("t1") shouldBe CONTENT
+        repository.notes("t1") shouldContainExactly listOf("Una nota.")
+        repository.segments("t1", SegmentKind.CHUNK) shouldContainExactly chunks("t1", 2)
+        // lo que se puede hacer con él es quitarlo de la biblioteca: la sesión sigue sabiendo qué leyó
+        repository.markRemoved("t1", Instant.ofEpochMilli(7_000))
+        repository.observeAll().first().shouldBeEmpty()
+        repository.segment("t1-chunk-0") shouldBe chunks("t1", 2)[0]
+        repository.content("t1") shouldBe CONTENT
+    }
+
+    @Test
+    fun unTextoSinSesionesSeBorraEnteroConSusFicheros() = runTest {
+        repository.save(record, CONTENT, chapters("t1", 1) + chunks("t1", 2), listOf("Una nota."))
+        repository.save(record("t2"), "otro", chunks("t2", 1), listOf("Nota del otro."))
+        // una sesión de otro texto no lo impide
+        db.sessionDao().insert(session("s1", textId = "t2", segmentId = "t2-chunk-0"))
+        repository.delete("t1").shouldBeTrue()
+        repository.get("t1").shouldBeNull()
+        repository.observeSegments("t1").first().shouldBeEmpty()
+        File(dir, "texts/t1.txt").exists().shouldBeFalse()
+        File(dir, "texts/t1.notes.txt").exists().shouldBeFalse()
+        repository.notes("t1").shouldBeEmpty()
+        // el otro sigue entero
+        repository.content("t2") shouldBe "otro"
+        repository.notes("t2") shouldContainExactly listOf("Nota del otro.")
+        // uno que no existe no se borra
+        repository.delete("t1").shouldBeFalse()
+    }
+
+    @Test
+    fun unTextoCuradoNoSeQuitaNiSeBorra() = runTest {
+        val curated = record.copy(isCurated = true, source = TextSource.CURATED, genreAssignedBy = AssignedBy.CURATED)
+        repository.save(curated, CONTENT)
+        repository.markRemoved("t1", Instant.ofEpochMilli(7_000))
+        repository.get("t1")!!.removedAt.shouldBeNull()
+        repository.delete("t1").shouldBeFalse()
+        repository.content("t1") shouldBe CONTENT
+    }
+
+    @Test
+    fun unGeneroPuestoAManoPasaAUser() = runTest {
+        repository.save(record.copy(genreAssignedBy = AssignedBy.HEURISTIC), CONTENT)
+        repository.setGenre("t1", TextGenre.ENSAYO)
+        repository.get("t1")!!.genre shouldBe TextGenre.ENSAYO
+        repository.get("t1")!!.genreAssignedBy shouldBe AssignedBy.USER
+        // también si elige el mismo que proponía la heurística (docs/10 §71b)
+        repository.save(record("t2").copy(genreAssignedBy = AssignedBy.HEURISTIC), "otro")
+        repository.setGenre("t2", TextGenre.DIVULGACION)
+        repository.get("t2")!!.genreAssignedBy shouldBe AssignedBy.USER
     }
 
     @Test
@@ -81,6 +262,7 @@ class FileTextRepositoryTest {
         removed.toEntity().removedAt shouldBe Instant.ofEpochMilli(7_000)
         removed.toEntity().toRecord() shouldBe removed
         record.toEntity().toRecord() shouldBe record
+        chunks("t1", 2).forEach { it.toEntity().toRecord() shouldBe it }
     }
 
     private val record = TextRecord(
@@ -91,4 +273,64 @@ class FileTextRepositoryTest {
         rareWordRatio = null, lexiconId = "NONE", difficultyScore = 0.2, ocrUsed = false, extractionQuality = 1.0,
         importedAt = Instant.ofEpochMilli(500), lastOpenedAt = null, isCurated = false,
     )
+
+    /** Otro texto como [record], con su id, su fichero y su hash. */
+    private fun record(id: String) = record.copy(id = id, contentPath = "texts/$id.txt", contentHash = "hash-$id")
+
+    private fun segment(
+        textId: String,
+        kind: SegmentKind,
+        orderIndex: Int,
+    ) = TextSegmentRecord(
+        id = "$textId-${kind.name.lowercase()}-$orderIndex",
+        textId = textId,
+        kind = kind,
+        label = if (kind == SegmentKind.CHAPTER) "Capítulo ${orderIndex + 1}" else "Capítulo 1",
+        orderIndex = orderIndex,
+        charStart = orderIndex * 20,
+        charEnd = (orderIndex + 1) * 20,
+        contentHash = "segment-hash-$textId-$kind-$orderIndex",
+        wordCount = 450 + orderIndex,
+        syllableCount = 900 + orderIndex,
+        difficultyScore = 0.4,
+        genreOverride = if (orderIndex == 1) TextGenre.ENSAYO else null,
+        hasQuestionSet = false,
+    )
+
+    private fun chunks(
+        textId: String,
+        n: Int,
+    ) = (0 until n).map { segment(textId, SegmentKind.CHUNK, it) }
+
+    private fun chapters(
+        textId: String,
+        n: Int,
+    ) = (0 until n).map { segment(textId, SegmentKind.CHAPTER, it) }
+
+    private fun session(
+        id: String,
+        textId: String,
+        segmentId: String?,
+    ) = SessionEntity(
+        id = id, profileId = "local", startedAt = Instant.ofEpochMilli(1_000), endedAt = null,
+        mode = ReadingMode.RSVP, textId = textId, segmentId = segmentId, levelId = null,
+        plannedBy = SessionOrigin.FREE, experimentRunId = null, experimentArm = null,
+        textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.4, wordsPresented = 0, charsPresented = 0,
+        syllablesPresented = 0, activeMillis = 0, nominalWpm = 300, nominalMillis = 0, achievedWpm = 0.0,
+        comprehension = null, comprehensionCorrected = null, effectiveWpm = null, scoreFormulaId = "NONE",
+        retentionImmediate = null, backtrackCount = 0, pauseCount = 0, speedAdjustCount = 0, completed = false,
+        timingValid = true, extractionQualityLow = false, powerSaveActive = false, excludedFromAnalysis = false,
+        timingJitterP95Nanos = 0, displayRefreshHz = 60f, deviceModel = "test", appVersionCode = 1,
+        config = SessionConfigSnapshot.of(UserPreferences(), "NONE", null),
+    )
+
+    private companion object {
+        const val CONTENT = "Primer párrafo del libro.\nSegundo párrafo, más largo.\nTercero y último."
+
+        /** Palabras de nota al pie: tildes, ñ, comillas latinas, cifras con coma decimal y signos de apertura. */
+        val NOTE_WORDS = listOf(
+            "1", "Véase", "España,", "año", "«ibídem»", "pág.", "3,14", "¿cómo?", "¡también!", "—dijo—",
+            "Cervantes", "cap.", "vol.", "pingüino", "ñandú", "pp. 12-18", "op.", "cit.",
+        )
+    }
 }
