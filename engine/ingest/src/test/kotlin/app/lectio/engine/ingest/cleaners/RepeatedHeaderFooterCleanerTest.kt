@@ -16,11 +16,13 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.arbitrary
+import io.kotest.property.arbitrary.int
 import io.kotest.property.checkAll
 
 /**
@@ -133,11 +135,11 @@ internal object Book {
     }
 }
 
-/** docs/05 §3.2, con las páginas pares y las impares contadas también por separado. */
+/** docs/05 §3.2, con las páginas pares y las impares contadas también por separado y las rachas. */
 class RepeatedHeaderFooterCleanerTest : StringSpec({
     val cleaner = RepeatedHeaderFooterCleaner()
 
-    /** Un libro de 8 páginas (20 a 27) con el título en las pares y la autora en las impares. */
+    /** El título en las páginas pares y la autora en las impares; la primera, sin encabezado. */
     fun alternatingBook(pages: IntRange = 20..27): DocumentModel = DocumentModel(
         pages.map { i ->
             val header = when {
@@ -148,6 +150,16 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
             Book.page(i, header = header, footer = "${i + 1}")
         },
     )
+
+    /** La fracción de las páginas de [doc] que llevan [text]: las de [parity] (0 pares, 1 impares) o todas. */
+    fun share(
+        doc: DocumentModel,
+        text: String,
+        parity: Int? = null,
+    ): Double {
+        val pages = doc.pages.filter { parity == null || it.index % 2 == parity }
+        return pages.count { text in Book.texts(it) }.toDouble() / pages.size
+    }
 
     "normalizeForComparison iguala cifras, mayúsculas y espacios (docs/05 §3.2)" {
         listOf(
@@ -160,8 +172,24 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
         ).forAll { (text, key) -> RepeatedHeaderFooterCleaner.normalizeForComparison(text) shouldBe key }
     }
 
+    "la clave de comparación deja las cifras de lo que tiene forma de número de página" {
+        listOf(
+            "12" to "12",
+            " — 12  — " to "— 12 —",
+            "XIV" to "xiv",
+            "2024" to "2024",
+            "1/12" to "#/#",
+            "19/9/26, 16:35" to "#/#/#, #:#",
+            "© 2024" to "© #",
+            "Capítulo 3 — 47" to "capítulo # — #",
+        ).forAll { (text, key) -> RepeatedHeaderFooterCleaner.comparisonKey(text) shouldBe key }
+    }
+
     "libro de 8 páginas: el encabezado alterno se va, el cuerpo y los números de página se quedan" {
         val book = alternatingBook()
+        // cada encabezado está en menos del 60 % de las páginas: la regla de docs/05 §3.2 sola no lo ve
+        share(book, "LA MEMORIA DE TRABAJO") shouldBeLessThan 0.6
+        share(book, "María Olaizola") shouldBeLessThan 0.6
 
         val result = cleaner.clean(book)
 
@@ -179,11 +207,6 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
         cleaner.id shouldBe CleanerIds.HEADERS_FOOTERS
     }
 
-    "la regla de docs/05 §3.2 sola no ve el encabezado alterno: cada uno está en la mitad de las páginas o menos" {
-        val globalOnly = RepeatedHeaderFooterCleaner(HeaderFooterConfig(minPagesPerParity = Int.MAX_VALUE))
-        globalOnly.clean(alternatingBook()).removed.shouldBeEmpty()
-    }
-
     "con los números de página, el libro queda solo con su cuerpo" {
         val headersGone = cleaner.clean(alternatingBook()).doc
         val result = PageNumberCleaner().clean(headersGone)
@@ -195,8 +218,31 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
         body shouldNotContain "MEMORIA"
     }
 
-    "con 3 páginas de cada paridad la regla de las paridades no actúa" {
-        cleaner.clean(alternatingBook(20..25)).removed.shouldBeEmpty()
+    "un artículo de 4 a 7 páginas también pierde su encabezado alterno; lo que está en una sola página se queda" {
+        // de la página 0 en adelante: la primera sin encabezado, el título en las pares y la autora en las impares
+        listOf(
+            Triple(4, listOf(1, 3), 1), // el título solo está en la 2: no se repite
+            Triple(5, listOf(1, 2, 3, 4), 0),
+            Triple(6, listOf(1, 2, 3, 4, 5), 0),
+            Triple(7, listOf(1, 2, 3, 4, 5, 6), 0),
+        ).forAll { (pages, removedFrom, titlesLeft) ->
+            val result = cleaner.clean(alternatingBook(0 until pages))
+            result.removed.map { it.pageIndex } shouldContainExactly removedFrom
+            result.doc.pages.filter { it.index in removedFrom }.forAll { page ->
+                Book.texts(page) shouldBe Book.body + "${page.index + 1}"
+            }
+            result.doc.allLines().count { it.text == "LA MEMORIA DE TRABAJO" } shouldBe titlesLeft
+        }
+    }
+
+    "7 páginas (0 a 6): lo que está en 3 de las 4 pares se va; en 2 de las 4, no" {
+        fun withHeaderOn(vararg on: Int) =
+            DocumentModel((0..6).map { i -> Book.page(i, header = if (i in on) "Informe de lectura" else null) })
+
+        // 0, 2 y 6 no son una racha: se va por la paridad (3 de 4), con el 43 % de todas las páginas
+        cleaner.clean(withHeaderOn(0, 2, 6)).removed.map { it.pageIndex } shouldContainExactly listOf(0, 2, 6)
+        cleaner.clean(withHeaderOn(2, 6)).removed.shouldBeEmpty()
+        cleaner.clean(withHeaderOn(0, 4)).removed.shouldBeEmpty()
     }
 
     "los números no cuentan: «Capítulo 3 — 9» y «Capítulo 3 — 10» son el mismo encabezado" {
@@ -216,6 +262,89 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
     "un pie repetido abajo también se va" {
         val doc = DocumentModel((0..4).map { Book.page(it, footer = "Lectio · Documento de trabajo") })
         cleaner.clean(doc).removed.size shouldBe 5
+    }
+
+    "una web guardada como PDF: la fecha y hora de arriba y el «n/12» de abajo se van, sin letras" {
+        val doc = DocumentModel(
+            (0 until 12).map { i ->
+                val page = Book.page(i)
+                page.copy(
+                    lines = listOf(
+                        Docs.line("19/9/26, 16:35", x = 20f, y = 20f, fontSize = 8f),
+                        Docs.line("La memoria de trabajo | Blog de lectura", x = 150f, y = 20f, fontSize = 8f),
+                    ) + page.lines + listOf(
+                        Docs.line("https://ejemplo.org/memoria", x = 20f, y = 580f, fontSize = 8f),
+                        Docs.line("${i + 1}/12", x = 380f, y = 580f, fontSize = 8f),
+                    ),
+                )
+            },
+        )
+        // ninguna de las dos tiene forma de número de página: solo este limpiador puede quitarlas
+        PageNumberCleaner.pageNumberValue("19/9/26, 16:35") shouldBe null
+        PageNumberCleaner.pageNumberValue("1/12") shouldBe null
+
+        val result = cleaner.clean(doc)
+
+        result.removed.size shouldBe 48
+        result.removed.filter { it.pageIndex == 11 }.map { it.text } shouldContainExactly listOf(
+            "19/9/26, 16:35",
+            "La memoria de trabajo | Blog de lectura",
+            "https://ejemplo.org/memoria",
+            "12/12",
+        )
+        result.doc.pages.forAll { page -> Book.texts(page) shouldBe Book.body }
+    }
+
+    "un «© 2024» o un «2024» fijo en todas las páginas se va; los números de página se quedan" {
+        listOf("© 2024", "2024").forAll { fixed ->
+            val doc = DocumentModel((0..4).map { i -> Book.page(i, header = "${i + 1}", footer = fixed) })
+
+            val result = cleaner.clean(doc)
+
+            result.removed shouldBe (0..4).map { RemovedSpan(CleanerIds.HEADERS_FOOTERS, it, fixed) }
+            result.doc.pages.forAll { page -> Book.texts(page) shouldBe listOf("${page.index + 1}") + Book.body }
+        }
+    }
+
+    "libro de 40 páginas: la autora y el título de cada capítulo se van, aunque la paridad se desplace" {
+        val titles =
+            listOf("La memoria de trabajo", "Atención y velocidad", "El movimiento de los ojos", "Leer deprisa")
+        // el capítulo 3 empieza en una página impar: el PDF omitió la página en blanco
+        val starts = listOf(0, 10, 19, 29)
+        val book = DocumentModel(
+            (0 until 40).map { i ->
+                val chapter = starts.indexOfLast { it <= i }
+                val header = when (val k = i - starts[chapter]) {
+                    0 -> "Capítulo ${chapter + 1}" // la apertura, en lo alto de la página
+                    else -> if (k % 2 == 1) "María Olaizola" else titles[chapter]
+                }
+                Book.page(i, header = header, footer = "${i + 1}")
+            },
+        )
+        // ninguno llega al 60 % de las páginas, ni de las pares, ni de las impares: solo los ve la racha
+        (titles + "María Olaizola").forAll { header ->
+            listOf(null, 0, 1).forAll { parity -> share(book, header, parity) shouldBeLessThan 0.6 }
+        }
+
+        val result = cleaner.clean(book)
+
+        result.removed.map { it.pageIndex } shouldContainExactly (0 until 40).filterNot { it in starts }
+        result.doc.pages.forAll { page ->
+            val chapter = starts.indexOf(page.index)
+            val opening = if (chapter >= 0) listOf("Capítulo ${chapter + 1}") else emptyList()
+            Book.texts(page) shouldBe opening + Book.body + "${page.index + 1}"
+        }
+    }
+
+    "dos aperturas de capítulo a dos páginas no son una racha, en un documento largo" {
+        val openings = listOf(0, 2, 10) // el capítulo 1 tiene dos páginas
+        val doc = DocumentModel(
+            (0 until 20).map { i ->
+                val header = openings.indexOf(i).takeIf { it >= 0 }?.let { "Capítulo ${it + 1}" }
+                Book.page(i, header = header)
+            },
+        )
+        cleaner.clean(doc).removed.shouldBeEmpty()
     }
 
     "dos páginas: se va lo que está en las dos y se queda lo que está en una" {
@@ -238,13 +367,9 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
         cleaner.clean(doc).doc shouldBe doc
     }
 
-    "dos aperturas de capítulo en lo alto de la página no son un encabezado; sin el mínimo por paridad, sí" {
-        val doc = DocumentModel(
-            (0..3).map { i -> Book.page(i, header = if (i % 2 == 0) "Capítulo ${i / 2 + 1}" else null) },
-        )
+    "una línea en blanco en la banda no es un encabezado" {
+        val doc = DocumentModel((0..4).map { i -> Book.page(i, header = "   ") })
         cleaner.clean(doc).removed.shouldBeEmpty()
-        val noMinimum = RepeatedHeaderFooterCleaner(HeaderFooterConfig(minPagesPerParity = 2))
-        noMinimum.clean(doc).removed.map { it.text } shouldContainExactly listOf("Capítulo 1", "Capítulo 2")
     }
 
     "sin geometría devuelve el documento tal cual" {
@@ -264,7 +389,7 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
         shouldThrow<IllegalArgumentException> { HeaderFooterConfig(minRepetitionRatio = 1.5) }
         shouldThrow<IllegalArgumentException> { HeaderFooterConfig(bandRatio = 0f) }
         shouldThrow<IllegalArgumentException> { HeaderFooterConfig(bandRatio = 0.5f) }
-        shouldThrow<IllegalArgumentException> { HeaderFooterConfig(minPagesPerParity = 0) }
+        shouldThrow<IllegalArgumentException> { HeaderFooterConfig(minRunPages = 1) }
     }
 
     "no toca ninguna línea de fuera de las bandas (propiedad)" {
@@ -278,6 +403,26 @@ class RepeatedHeaderFooterCleanerTest : StringSpec({
             }
             val removed = cleaner.clean(withHeader).removed.count { it.text.startsWith("Revista de Lectura") }
             removed shouldBe if (doc.pages.size >= 2) doc.pages.size else 0
+        }
+    }
+
+    "una línea de la banda en tres páginas seguidas, a una o dos de distancia, se va siempre (propiedad)" {
+        val header = "Capítulo 3. La memoria de trabajo"
+        checkAll(SpanishText.config, Book.bandDocs, Arb.int(0..1_000), Arb.int(0..3)) { doc, seed, pattern ->
+            val n = doc.pages.size
+            if (n >= 3) {
+                // saltos de 1 o de 2 páginas, los dos de 1 si no caben
+                val wanted = listOf(1 + (pattern and 1), 1 + (pattern shr 1 and 1))
+                val gaps = if (wanted.sum() < n) wanted else listOf(1, 1)
+                val start = seed % (n - gaps.sum())
+                val run = listOf(start, start + gaps[0], start + gaps.sum())
+                val withRun = DocumentModel(
+                    doc.pages.mapIndexed { position, page ->
+                        if (position in run) page.copy(lines = page.lines + Docs.line(header, y = 12f)) else page
+                    },
+                )
+                cleaner.clean(withRun).removed.count { it.text == header } shouldBe 3
+            }
         }
     }
 })

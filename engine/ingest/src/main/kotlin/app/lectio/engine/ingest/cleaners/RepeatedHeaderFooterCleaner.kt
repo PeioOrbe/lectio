@@ -15,20 +15,20 @@ data class HeaderFooterConfig(
     /** Fracción de la altura de la página, arriba y abajo, donde se buscan: el 8 %. */
     val bandRatio: Float = 0.08f,
     /**
-     * Páginas de una paridad que hacen falta para contar la repetición solo entre las pares o
-     * solo entre las impares. Con 4 y el 60 %, la línea tiene que estar en 3 páginas de la misma
-     * paridad: dos no bastan, porque con las cifras igualadas dos aperturas de capítulo en lo alto
-     * de la página («Capítulo 1», «Capítulo 2») ya son la misma línea. En un documento de menos de
-     * 8 páginas seguidas la regla no actúa y queda la general, sobre todas las páginas.
+     * Páginas seguidas en las que basta que esté una línea para ser encabezado, aunque no llegue a
+     * [minRepetitionRatio]: cada una a dos páginas como mucho de la anterior, por [Page.index]
+     * (`p, p + 2, p + 4` o `p, p + 1, p + 2`). Con 3, dos aperturas de capítulo iguales en lo alto
+     * de la página («Capítulo 1» y «Capítulo 2», con las cifras igualadas) no bastan: harían falta
+     * tres capítulos seguidos de una o dos páginas.
      */
-    val minPagesPerParity: Int = 4,
+    val minRunPages: Int = 3,
 ) {
     init {
         require(minRepetitionRatio > 0.0 && minRepetitionRatio <= 1.0) {
             "fracción de repetición fuera de (0, 1]: $minRepetitionRatio"
         }
         require(bandRatio > 0f && bandRatio < HALF) { "banda fuera de (0, 0,5): $bandRatio" }
-        require(minPagesPerParity >= 1) { "mínimo de páginas por paridad menor que 1: $minPagesPerParity" }
+        require(minRunPages >= 2) { "una racha de menos de dos páginas no es repetición: $minRunPages" }
     }
 
     private companion object {
@@ -38,26 +38,40 @@ data class HeaderFooterConfig(
 
 /**
  * Encabezados y pies repetidos (docs/05 §3.2), por **posición más repetición** y no por patrones
- * de texto: una línea de la banda superior o inferior de la página cuyo texto, con las cifras
- * igualadas ([normalizeForComparison]), aparece en al menos [HeaderFooterConfig.minRepetitionRatio]
- * de las páginas. Se cuentan páginas distintas, no apariciones.
+ * de texto: una línea de la banda superior o inferior de la página que se repite, comparada por
+ * su clave ([comparisonKey]). Se cuentan páginas distintas, no apariciones, y una línea es
+ * encabezado o pie si cumple una de estas tres:
  *
- * Además de la regla de docs/05 §3.2, la misma cuenta se hace solo entre las páginas pares y solo
- * entre las impares ([Page.index], que es el número en el original). En un libro el encabezado
- * alterna: el título en unas páginas y el autor o el capítulo en las otras, y cada uno aparece en
- * la mitad de las páginas o menos, por debajo del 60 %. Una línea que está en el 60 % de las
- * páginas de una paridad también es encabezado, si esa paridad tiene páginas suficientes
- * ([HeaderFooterConfig.minPagesPerParity]).
+ * 1. **docs/05 §3.2**: está en al menos [HeaderFooterConfig.minRepetitionRatio] de las páginas.
+ * 2. **Paridad**: está en esa fracción de las páginas pares o de las impares ([Page.index], que es
+ *    el número en el original). En un libro el encabezado alterna, el título del libro en unas
+ *    páginas y el autor o el capítulo en las otras, y cada uno queda en la mitad de las páginas o
+ *    menos, por debajo del 60 %. No se pide un mínimo de páginas: mientras una paridad tenga tres
+ *    páginas o menos basta con que la línea esté en dos de ellas, como en la regla 1 con un
+ *    documento de tres páginas, y así un artículo de cuatro a siete páginas pierde también su
+ *    encabezado alterno. Con cuatro o cinco páginas de esa paridad ya hacen falta tres, y a partir
+ *    de ahí el 60 %.
+ * 3. **Racha**: está en [HeaderFooterConfig.minRunPages] páginas seguidas, cada una a dos como
+ *    mucho de la anterior. Cubre lo que las cuentas sobre todo el documento no ven: el título del
+ *    capítulo en las páginas impares, que cambia con cada capítulo y en un libro de doce capítulos
+ *    está en el 8 % de ellas, y el encabezado fijo de un PDF que omite una página en blanco entre
+ *    capítulos, que desplaza la paridad y lo reparte a medias entre las pares y las impares.
  *
  * Nada se repite en una sola página: una línea tiene que aparecer al menos en dos para ser
  * encabezado. Sin ese mínimo, la regla de docs/05 §3.2 quitaría toda la banda de un documento de
  * una página (1 ≥ 0,6 × 1).
  *
- * Las líneas sin letras no son candidatas: en la banda son números de página (`12`, `— 12 —`), que
- * trata [PageNumberCleaner] con su condición de secuencia, o adornos. Con las cifras igualadas,
- * todos los números de página de dos cifras serían la misma línea y se irían por aquí, sin la
- * secuencia que evita borrar una cifra legítima y fuera de la cuenta que la revisión enseña para
- * los números de página.
+ * Lo que se paga: en un documento de pocas páginas, dos aperturas de capítulo iguales en lo alto de
+ * la página y en la misma paridad (o tres capítulos seguidos de una o dos páginas en uno largo) se
+ * toman por encabezado. La regla 1 ya lo hace en un documento de tres páginas, y la revisión enseña
+ * lo quitado (docs/05 §4). Dejar un encabezado mete su texto en cada página que se lee y en el WPM.
+ *
+ * Las líneas con forma de número de página ([PageNumberCleaner.pageNumberValue]: `12`, `— 12 —`,
+ * `xiv`) se comparan por su texto, sin igualar las cifras: `12` y `13` no son la misma línea y
+ * quedan para [PageNumberCleaner], con su condición de secuencia; un `2024` fijo en todas las
+ * páginas sí se repite y se va por aquí. Las demás líneas sin letras compiten como las otras: el
+ * pie `1/12` … `12/12` que añade el navegador al guardar una web como PDF, o la fecha y la hora de
+ * su cabecera, no tienen forma de número de página y solo este limpiador puede quitarlos.
  *
  * Quita las líneas del documento y devuelve un [RemovedSpan] por cada una. Sin geometría (TXT,
  * Markdown) devuelve el documento tal cual.
@@ -68,12 +82,12 @@ class RepeatedHeaderFooterCleaner(private val config: HeaderFooterConfig = Heade
     override fun clean(doc: DocumentModel): CleanResult {
         if (!doc.meta.hasGeometry || doc.pages.isEmpty()) return CleanResult(doc)
         val pagesByKey = HashMap<String, MutableSet<Int>>()
-        doc.pages.forEachIndexed { position, page ->
+        doc.pages.forEach { page ->
             page.lines.forEach { line ->
-                candidateKey(page, line)?.let { pagesByKey.getOrPut(it) { HashSet() } += position }
+                candidateKey(page, line)?.let { pagesByKey.getOrPut(it) { HashSet() } += page.index }
             }
         }
-        val repetition = Repetition(doc.pages, config)
+        val repetition = Repetition(doc.pages.mapTo(HashSet()) { it.index }, config)
         val headers = pagesByKey.filterValues(repetition::isHeader).keys
 
         val removed = ArrayList<RemovedSpan>()
@@ -89,45 +103,60 @@ class RepeatedHeaderFooterCleaner(private val config: HeaderFooterConfig = Heade
         return CleanResult(cleaned, removed = removed)
     }
 
-    /** La clave de comparación de [line] si es candidata: en la banda y con alguna letra. */
+    /** La clave de comparación de [line] si es candidata: en la banda y con algo escrito. */
     private fun candidateKey(
         page: Page,
         line: TextLine,
     ): String? {
         if (!isInEdgeBand(page, line, config.bandRatio)) return null
-        val key = normalizeForComparison(line.text)
-        return key.takeIf { k -> k.any { it.isLetter() } }
+        return comparisonKey(line.text).takeIf { it.isNotEmpty() }
     }
 
-    /** Las cuentas de páginas: todas, las pares y las impares, por su posición en el documento. */
+    /** Las cuentas de páginas, por [Page.index]: todas, las pares y las impares, y las rachas. */
     private class Repetition(
-        pages: List<Page>,
+        indices: Set<Int>,
         private val config: HeaderFooterConfig,
     ) {
-        private val total = pages.size
-        private val even = pages.indices.filter { pages[it].index % 2 == 0 }.toSet()
-        private val odd = pages.indices.toSet() - even
+        private val total = indices.size
+        private val even = indices.count { it % 2 == 0 }
+        private val odd = total - even
 
-        fun isHeader(positions: Set<Int>): Boolean {
-            if (positions.size < MIN_REPEATS) return false
-            return reaches(positions.size, total) || inParity(positions, even) || inParity(positions, odd)
+        fun isHeader(pages: Set<Int>): Boolean {
+            if (pages.size < MIN_REPEATS) return false
+            val inEven = pages.count { it % 2 == 0 }
+            return reaches(pages.size, total) ||
+                reaches(inEven, even) ||
+                reaches(pages.size - inEven, odd) ||
+                hasRun(pages)
         }
 
-        private fun inParity(
-            positions: Set<Int>,
-            parity: Set<Int>,
-        ): Boolean = parity.size >= config.minPagesPerParity && reaches(positions.count { it in parity }, parity.size)
+        /** Si hay [HeaderFooterConfig.minRunPages] páginas seguidas, a [MAX_RUN_GAP] como mucho de la anterior. */
+        private fun hasRun(pages: Set<Int>): Boolean {
+            val sorted = pages.sorted()
+            var run = 1
+            for (i in 1 until sorted.size) {
+                run = if (sorted[i] - sorted[i - 1] <= MAX_RUN_GAP) run + 1 else 1
+                if (run >= config.minRunPages) return true
+            }
+            return false
+        }
 
         /** Dividir y no multiplicar: 0,7 × 10 da 7,000000000000001 y dejaría fuera 7 de 10. */
         private fun reaches(
             count: Int,
             of: Int,
-        ): Boolean = count.toDouble() / of >= config.minRepetitionRatio
+        ): Boolean = of > 0 && count.toDouble() / of >= config.minRepetitionRatio
     }
 
     companion object {
         /** Una línea que solo está en una página no se repite. */
         private const val MIN_REPEATS = 2
+
+        /**
+         * El periodo de un encabezado alterno: en una racha, cada página está a dos como mucho de
+         * la anterior. No es un umbral que ajustar, es lo que significa alternar.
+         */
+        private const val MAX_RUN_GAP = 2
 
         private val DIGITS = Regex("\\p{Nd}+")
 
@@ -145,6 +174,18 @@ class RepeatedHeaderFooterCleaner(private val config: HeaderFooterConfig = Heade
          */
         fun normalizeForComparison(text: String): String =
             DIGITS.replace(text, "#").lowercase().replace(SPACES, " ").trim()
+
+        /**
+         * La clave con la que el limpiador agrupa una línea: [normalizeForComparison], salvo si la
+         * línea tiene forma de número de página, que se compara por su texto con las cifras tal
+         * cual. Así los números de página no se agrupan entre sí (quedan para [PageNumberCleaner] y
+         * su secuencia) y un número fijo repetido en todas las páginas sí.
+         */
+        fun comparisonKey(text: String): String = if (PageNumberCleaner.pageNumberValue(text) != null) {
+            text.lowercase().replace(SPACES, " ").trim()
+        } else {
+            normalizeForComparison(text)
+        }
     }
 }
 
