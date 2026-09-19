@@ -1,0 +1,37 @@
+package app.lectio.engine.tokenizer
+
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.shouldBe
+
+/** La lista de P7: 5.000 formas, en minúsculas, y rara la palabra que queda fuera (docs/04 §5.2). */
+class SpanishFrequencyListTest : StringSpec({
+    val lexicon = SpanishFrequencyList.load()
+
+    "el id lleva la lista y el umbral, que es lo que congela la sesión" {
+        lexicon.id shouldBe "FREQUENCYWORDS_ES_2018@5000"
+    }
+
+    "las palabras de todos los días no son raras" {
+        listOf("de", "que", "casa", "cerebro", "lectura", "jardín", "árboles").forAll {
+            lexicon.isRare(it).shouldBeFalse()
+        }
+    }
+
+    "las que quedan fuera de las 5.000, y las que no están, sí" {
+        listOf("comprensión", "extraordinariamente", "otorrinolaringólogo", "xyzzy").forAll {
+            lexicon.isRare(it).shouldBeTrue()
+        }
+    }
+
+    "con la lista, el tokenizador marca las raras y no las funcionales" {
+        // «amplia» también es rara en subtítulos: la lista es de lengua hablada
+        val text = "La casa tiene una comprensión extraordinariamente buena."
+        val tokens = Tokenizer(SpanishProfile(lexicon)).tokenize(text)
+        tokens.filter { it.isRare }.map { text.substring(it.start, it.end) } shouldBe
+            listOf("comprensión", "extraordinariamente")
+        lexicon.isRare("amplia").shouldBeTrue()
+    }
+})

@@ -12,6 +12,7 @@ import app.lectio.domain.SettingsRepository
 import app.lectio.domain.TextRepository
 import app.lectio.domain.UuidIdSource
 import app.lectio.engine.tokenizer.LanguageProfile
+import app.lectio.engine.tokenizer.SpanishFrequencyList
 import app.lectio.engine.tokenizer.SpanishProfile
 import app.lectio.tracking.api.GazeSource
 import app.lectio.tracking.api.NoOpGazeSource
@@ -39,10 +40,10 @@ object DomainModule {
     @Provides
     fun seeds(): SeedSource = NanoTimeSeedSource
 
-    /** Solo español en la v1 (docs/07 §10); sin lista de frecuencias hasta que se decida (P7). */
+    /** Solo español en la v1 (docs/07 §10), con la lista de frecuencias de P7 (`THIRD_PARTY.md`). */
     @Provides
     @Singleton
-    fun languageProfile(): LanguageProfile = SpanishProfile()
+    fun languageProfile(): LanguageProfile = SpanishProfile(SpanishFrequencyList.load())
 
     /** La fuente de mirada de docs/08 §5.1: hasta la fase 10, ninguna. */
     @Provides

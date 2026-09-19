@@ -1,0 +1,35 @@
+package app.lectio.engine.tokenizer
+
+/**
+ * La lista de frecuencias del español (P7, decidido el 19-09-2026): FrequencyWords 2018 de Hermit
+ * Dave, sacada de OpenSubtitles 2018, con licencia CC BY-SA 4.0 y recortada a las 5.000 formas más
+ * frecuentes. La atribución va en `NOTICE.txt`, junto al fichero, y en `THIRD_PARTY.md`.
+ *
+ * Una palabra es rara si queda fuera de esas 5.000 (docs/04 §5.2). Las frecuencias de subtítulos
+ * predicen el tiempo de reconocimiento de una palabra mejor que las de textos escritos (es la base
+ * de SUBTLEX-ESP, que solo se distribuye para investigación). La contrapartida es la de cualquier
+ * lista de lengua hablada: entre las 5.000 hay nombres propios frecuentes en el cine, y quedan
+ * fuera palabras corrientes en un texto de divulgación.
+ */
+object SpanishFrequencyList {
+    const val LIST_ID = "FREQUENCYWORDS_ES_2018"
+
+    /** Junto a esta clase en el classpath: una forma por línea, en orden de frecuencia, y su recuento. */
+    private const val RESOURCE = "lexicon/es-frequencywords-2018-5k.txt"
+
+    fun load(): RankedLexicon {
+        val stream = requireNotNull(SpanishFrequencyList::class.java.getResourceAsStream(RESOURCE)) {
+            "falta el recurso $RESOURCE"
+        }
+        val ranks = HashMap<String, Int>(EXPECTED_WORDS * 2)
+        stream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines.forEachIndexed { index, line ->
+                val word = line.substringBefore(' ').lowercase()
+                if (word.isNotEmpty()) ranks.putIfAbsent(word, index + 1)
+            }
+        }
+        return RankedLexicon(LIST_ID, ranks)
+    }
+
+    private const val EXPECTED_WORDS = 5_000
+}
