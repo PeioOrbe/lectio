@@ -1,0 +1,236 @@
+package app.lectio.engine.ingest.cleaners
+
+import app.lectio.engine.ingest.CleanerIds
+import app.lectio.engine.ingest.DocumentComposer
+import app.lectio.engine.ingest.DocumentModel
+import app.lectio.engine.ingest.Heading
+import app.lectio.engine.ingest.LineBreak
+import app.lectio.engine.ingest.LineRole
+import app.lectio.engine.ingest.TextLine
+import app.lectio.engine.ingest.cleaners.ProsePages.Paragraph
+import app.lectio.engine.ingest.cleaners.ProsePages.Title
+import app.lectio.engine.ingest.testing.Docs
+import app.lectio.engine.ingest.testing.Docs.line
+import app.lectio.engine.tokenizer.testing.SpanishText
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.arbitrary
+import io.kotest.property.checkAll
+
+class HeadingCleanerTest : StringSpec({
+    val cleaner = HeadingCleaner()
+
+    val prose = Paragraph(
+        "La lectura rápida no consiste en mover los ojos más deprisa. El cerebro humano puede procesar " +
+            "información visual con enorme rapidez cuando la atención está dirigida, y la comprensión " +
+            "depende de la memoria de trabajo más que de la velocidad de los ojos.",
+    )
+
+    fun doc(vararg blocks: ProsePages.Block): DocumentModel =
+        Docs.doc(ProsePages.page(0, ProsePages.column(blocks.toList())))
+
+    fun headings(doc: DocumentModel): List<Pair<String, Int>> =
+        doc.allLines().filter { it.role == LineRole.HEADING }.map { it.text to it.headingLevel }.toList()
+
+    "por tamaño, por negrita y por patrón, con su nivel" {
+        val result = cleaner.clean(
+            doc(
+                Title("CAPÍTULO 3", fontSize = 18f),
+                prose,
+                Title("La memoria de trabajo", fontSize = 14f),
+                prose,
+                Title("Un modelo de la atención", bold = true),
+                prose,
+                Title("1.2 Resultados del estudio"),
+                prose,
+                Title("II. La fijación ocular"),
+                prose,
+            ),
+        )
+        headings(result.doc) shouldContainExactly listOf(
+            "CAPÍTULO 3" to 1,
+            "La memoria de trabajo" to 2,
+            // negrita del tamaño del cuerpo: detrás de los dos tamaños mayores
+            "Un modelo de la atención" to 3,
+            "1.2 Resultados del estudio" to 3,
+            "II. La fijación ocular" to 3,
+        )
+        result.removed.map { it.text } shouldContainExactly headings(result.doc).map { it.first }
+        result.affected shouldBe 5
+        DocumentComposer.compose(result.doc).headings.map(Heading::text) shouldContainExactly
+            headings(result.doc).map { it.first }
+    }
+
+    "el nivel del patrón, cuando todos tienen el tamaño del cuerpo" {
+        listOf(
+            "CAPÍTULO 3" to 1,
+            "Capítulo 3" to 1,
+            "IV. La memoria" to 1,
+            "1. Introducción" to 1,
+            "1.2 Método" to 2,
+            "1.2. Método" to 2,
+            "1.2.3 Detalle del método" to 3,
+        ).forAll { (title, level) ->
+            headings(cleaner.clean(doc(prose, Title(title), prose)).doc) shouldContainExactly listOf(title to level)
+        }
+    }
+
+    "un título de dos líneas con el mismo estilo es uno solo" {
+        val result = cleaner.clean(
+            Docs.doc(
+                ProsePages.page(
+                    0,
+                    listOf(
+                        line("La memoria de trabajo y", y = 60f, bold = true),
+                        line("la atención sostenida", y = 74f, bold = true),
+                    ) +
+                        ProsePages.column(listOf(prose)).map {
+                            it.copy(runs = it.runs.map { r -> r.copy(y = r.y + 40f) })
+                        },
+                ),
+            ),
+        )
+        headings(result.doc) shouldContainExactly
+            listOf("La memoria de trabajo y" to 1, "la atención sostenida" to 1)
+        result.removed.single().text shouldBe "La memoria de trabajo y la atención sostenida"
+        DocumentComposer.compose(result.doc).headings.single().text shouldBe
+            "La memoria de trabajo y la atención sostenida"
+    }
+
+    "lo que parece título y no lo es" {
+        listOf(
+            // un párrafo en negrita de más de doce palabras
+            listOf(
+                line("Este párrafo va entero en negrita porque el autor quiso", y = 60f, bold = true),
+                line("destacarlo sobre el resto del capítulo.", y = 74f, bold = true),
+            ),
+            // acaba en coma o en guion
+            listOf(line("La memoria de trabajo,", y = 60f, fontSize = 16f)),
+            listOf(line("La memoria de tra-", y = 60f, fontSize = 16f)),
+        ).forAll { top ->
+            val lines =
+                top +
+                    ProsePages.column(listOf(prose)).map { it.copy(runs = it.runs.map { r -> r.copy(y = r.y + 40f) }) }
+            headings(cleaner.clean(Docs.doc(ProsePages.page(0, lines))).doc).shouldBeEmpty()
+        }
+    }
+
+    "una línea mayor sin hueco encima no es título" {
+        val body = ProsePages.column(listOf(prose))
+        val tight = line("Una frase en letra mayor", y = body.last().y + Docs.LEADING, fontSize = 13f)
+        headings(cleaner.clean(Docs.doc(ProsePages.page(0, body + tight))).doc).shouldBeEmpty()
+    }
+
+    "una lista numerada no es título, ni dentro de un párrafo ni aislada" {
+        val body = ProsePages.column(listOf(prose))
+        val y0 = body.last().y
+        val inside = body + listOf(
+            line("1. Leer el texto con calma.", y = y0 + 14f),
+            line("Después se sigue con la prosa.", y = y0 + 28f),
+        )
+        headings(cleaner.clean(Docs.doc(ProsePages.page(0, inside))).doc).shouldBeEmpty()
+
+        val isolated = body + listOf(
+            line("1. Leer el texto", y = y0 + 40f),
+            line("2. Contestar las preguntas", y = y0 + 54f),
+            line("3. Repasar los errores", y = y0 + 68f),
+            line("Y después se sigue con la prosa del capítulo.", y = y0 + 100f),
+        )
+        headings(cleaner.clean(Docs.doc(ProsePages.page(0, isolated))).doc).shouldBeEmpty()
+
+        // con hueco entre los puntos, cada uno está aislado: los delata el vecino con la misma numeración
+        val spaced = body + listOf(
+            line("1. Leer el texto", y = y0 + 40f),
+            line("2. Contestar las preguntas", y = y0 + 70f),
+            line("3. Repasar los errores", y = y0 + 100f),
+            line("Y después se sigue con la prosa del capítulo.", y = y0 + 130f),
+        )
+        headings(cleaner.clean(Docs.doc(ProsePages.page(0, spaced))).doc).shouldBeEmpty()
+    }
+
+    "sin geometría, solo el patrón en un párrafo propio y corto" {
+        val plain = Docs.plain(
+            "CAPÍTULO 1" to LineBreak.PARAGRAPH,
+            "Texto del capítulo que sigue" to LineBreak.SPACE,
+            "en otra línea." to LineBreak.PARAGRAPH,
+            "1.1 Primeros pasos" to LineBreak.PARAGRAPH,
+            "Más texto." to LineBreak.PARAGRAPH,
+            "1. Comprar pan" to LineBreak.PARAGRAPH,
+            "2. Comprar leche" to LineBreak.PARAGRAPH,
+            "1998. Aquel año todo cambió y nada volvió a ser igual en la ciudad de siempre." to LineBreak.PARAGRAPH,
+            "2. Una línea que sigue" to LineBreak.SPACE,
+            "en la siguiente." to LineBreak.PARAGRAPH,
+            "Negrita imposible" to LineBreak.PARAGRAPH,
+        )
+        val result = cleaner.clean(plain)
+        headings(result.doc) shouldContainExactly listOf("CAPÍTULO 1" to 1, "1.1 Primeros pasos" to 2)
+    }
+
+    "los títulos que ya llegan marcados se respetan" {
+        val marked = Docs.plain("Introducción" to LineBreak.PARAGRAPH, "Texto." to LineBreak.PARAGRAPH).let { d ->
+            d.mapPages { p ->
+                p.copy(lines = listOf(p.lines[0].copy(role = LineRole.HEADING, headingLevel = 2), p.lines[1]))
+            }
+        }
+        val result = cleaner.clean(marked)
+        result.doc shouldBe marked
+        result.removed.shouldBeEmpty()
+        cleaner.id shouldBe CleanerIds.HEADINGS
+    }
+
+    "la configuración rechaza valores sin sentido" {
+        runCatching { HeadingConfig(maxWords = 0) }.isFailure shouldBe true
+        runCatching { HeadingConfig(minSizeRatio = 0.9f) }.isFailure shouldBe true
+    }
+
+    "la prosa sin títulos se queda como está, en una columna o en dos (propiedad)" {
+        checkAll(SpanishText.config, ProsePages.singleColumn, ProsePages.twoColumns) { one, (two, _) ->
+            val doc = DocumentModel(listOf(one, two.copy(index = 1)))
+            val result = cleaner.clean(doc)
+            result.doc shouldBe doc
+            result.affected shouldBe 0
+        }
+    }
+
+    "encuentra exactamente los títulos que hay entre la prosa, y no toca nada más (propiedad)" {
+        checkAll(SpanishText.config, pagesWithTitles()) { (blocks, titles) ->
+            val page = ProsePages.page(0, ProsePages.column(blocks, maxLines = 200))
+            val result = cleaner.clean(Docs.doc(page))
+            val lines = result.doc.pages.single().lines
+            lines.filter { it.role == LineRole.HEADING }.map(TextLine::text) shouldContainExactly titles
+            lines.map { it.copy(role = LineRole.BODY, headingLevel = 0) } shouldContainExactly page.lines
+        }
+    }
+})
+
+/** Párrafos de al menos treinta palabras (tres renglones o más) con títulos de los tres tipos entre ellos. */
+private fun pagesWithTitles(): Arb<Pair<List<ProsePages.Block>, List<String>>> = arbitrary { rs ->
+    val random = rs.random
+    val words = SpanishText.text(minWords = 200, maxWords = 400).sample(rs).value.split(Regex("\\s+"))
+    val paragraphs = words.filter {
+        it.isNotEmpty()
+    }.chunked(30).filter { it.size == 30 }.map { Paragraph(it.joinToString(" ")) }
+    val blocks = ArrayList<ProsePages.Block>()
+    val titles = ArrayList<String>()
+    for (p in paragraphs) {
+        if (random.nextInt(3) == 0) {
+            val name = List(random.nextInt(1, 6)) { SpanishText.words.random(random) }.joinToString(" ")
+                .replaceFirstChar { it.uppercaseChar() }
+            val title = when (random.nextInt(4)) {
+                0 -> Title(name, fontSize = 16f)
+                1 -> Title(name, bold = true)
+                2 -> Title("CAPÍTULO ${random.nextInt(1, 20)}")
+                // los romanos no chocan con la prosa: un renglón puede empezar por «1.000», nunca por «IV.»
+                else -> Title(listOf("I", "II", "IV", "IX", "XII").random(random) + ". " + name)
+            }
+            blocks += title
+            titles += title.text
+        }
+        blocks += p
+    }
+    blocks to titles
+}
