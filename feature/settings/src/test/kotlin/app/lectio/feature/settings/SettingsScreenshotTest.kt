@@ -12,9 +12,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Captura de los ajustes con los valores por defecto (docs/10 §156b, docs/07 §9). Roborazzi la
- * compara con `src/test/screenshots/settings.png`; si un valor por defecto cambia, cambia la
- * captura, y eso es lo que se quiere ver en la revisión.
+ * Captura de los ajustes con los valores por defecto (docs/10 §156b, docs/07 §9), con Velocidad y
+ * Temporización desplegadas: se ven las explicaciones y el aviso de comparabilidad en los ajustes
+ * congelados. Roborazzi la compara con `src/test/screenshots/settings.png`; si un valor por
+ * defecto cambia, cambia la captura, y eso es lo que se quiere ver en la revisión.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -27,7 +28,10 @@ class SettingsScreenshotTest {
     fun ajustesConLosValoresPorDefecto() {
         compose.setContent {
             LectioTheme(dynamicColor = false) {
-                SettingsScreen(SettingsUiState(loading = false), onIntent = {})
+                SettingsScreen(
+                    SettingsUiState(loading = false, expanded = setOf(SettingsSection.SPEED, SettingsSection.TIMING)),
+                    onIntent = {},
+                )
             }
         }
         compose.waitForIdle()
