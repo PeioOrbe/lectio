@@ -47,22 +47,40 @@ interface Lexicon {
     val id: String
 
     fun isRare(lowercaseWord: String): Boolean
+
+    /**
+     * Si [lowercaseWord] está en la lista, con cualquier rango: no solo entre las que deciden
+     * [isRare]. Es la consulta de la reunión de palabras cortadas a final de línea (docs/05
+     * §3.4), que pregunta si `concentración` existe y no si es frecuente; para eso se usa la lista
+     * entera. La decisión del usuario (19-09-2026) es empaquetar la de 50.000 formas de
+     * FrequencyWords 2018: con 5.000, que es lengua hablada, se quedan fuera palabras corrientes
+     * por escrito (`comprensión`, `amplia`).
+     * Las raras siguen siendo las de fuera de las 5.000, así que el [id], que congela lo que decide
+     * [isRare], no cambia. Lo que decide esta consulta no se congela: la ingesta guarda el texto ya
+     * unido, y la sesión lee ese texto.
+     */
+    fun contains(lowercaseWord: String): Boolean
 }
 
 /**
- * Sin lista de frecuencias: ninguna palabra es rara. Es lo que se usa mientras no se decida
- * qué lista se empaqueta (CLAUDE.md, P7); las sesiones lo registran como `"NONE"`.
+ * Sin lista de frecuencias: ninguna palabra es rara y ninguna está en la lista. Es lo que se usa
+ * mientras no se decida qué lista se empaqueta (CLAUDE.md, P7); las sesiones lo registran como
+ * `"NONE"`. Sin léxico, la reunión de palabras cortadas (docs/05 §3.4) solo cuenta con
+ * [SpanishSyllables.isPlausible].
  */
 object NoLexicon : Lexicon {
     override val id: String = "NONE"
 
     override fun isRare(lowercaseWord: String): Boolean = false
+
+    override fun contains(lowercaseWord: String): Boolean = false
 }
 
 /**
  * Léxico por rango de frecuencia: es rara la palabra que queda fuera de las [rareAbove] más
  * frecuentes, o que no está en la lista. El umbral forma parte del [id] porque cambia qué
- * palabras son raras tanto como la propia lista.
+ * palabras son raras tanto como la propia lista. [contains] mira la lista entera, así que una
+ * forma de rango mayor que [rareAbove] está en ella y es rara a la vez.
  */
 class RankedLexicon(
     private val listId: String,
@@ -72,6 +90,8 @@ class RankedLexicon(
     override val id: String = "$listId@$rareAbove"
 
     override fun isRare(lowercaseWord: String): Boolean = (ranks[lowercaseWord] ?: Int.MAX_VALUE) > rareAbove
+
+    override fun contains(lowercaseWord: String): Boolean = lowercaseWord in ranks
 
     companion object {
         /** docs/04 §5.2: fuera de las 5.000 más frecuentes. */

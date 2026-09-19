@@ -18,7 +18,8 @@ package app.lectio.engine.tokenizer
  * Los nueve casos obligatorios de §1.1 dan lo mismo con las dos reglas. [syllabify] y
  * [hyphenationPoints] no están en la especificación: los pide la partición de palabras que no
  * caben en pantalla (docs/10 §44b, hueco G3). Comparten con [count] la detección de núcleos, así
- * que las dos cuentas no pueden discrepar.
+ * que las dos cuentas no pueden discrepar. [isPlausible] cierra el hueco H6 (docs/09 §4) sobre la
+ * misma partición: juzga una a una las sílabas que da [syllabify].
  *
  * La palabra llega en NFC: con la tilde como carácter combinante aparte (NFD), `í` se lee como
  * `i` más un signo. La ingesta normaliza a NFC (docs/05 §3.1).
@@ -26,6 +27,9 @@ package app.lectio.engine.tokenizer
 object SpanishSyllables {
     private const val STRONG = "aáeéoó"
     private const val WEAK = "iíuúü"
+
+    /** Las letras del español, escritas una a una: `lowercaseChar` también pasa a `k` el signo del kelvin. */
+    private const val SPANISH_LETTERS = "abcdefghijklmnopqrstuvwxyzñáéíóúüABCDEFGHIJKLMNOPQRSTUVWXYZÑÁÉÍÓÚÜ"
 
     /** Una débil con tilde junto a una fuerte rompe el diptongo: dí-a, ba-úl, a-hí. */
     private const val ACCENTED_WEAK = "íú"
@@ -52,7 +56,8 @@ object SpanishSyllables {
      * `teórico-práctico`. Las palabras sin vocal son una sola sílaba.
      */
     fun syllabify(word: String): List<String> {
-        val cuts = boundaries(word)
+        val w = lower(word)
+        val cuts = boundaries(w, nuclei(w))
         if (cuts.isEmpty()) return listOf(word)
         val parts = ArrayList<String>(cuts.size + 1)
         var from = 0
@@ -73,11 +78,76 @@ object SpanishSyllables {
     fun hyphenationPoints(
         word: String,
         minPart: Int = 2,
-    ): IntArray = boundaries(word).filter { it >= minPart && word.length - it >= minPart }.toIntArray()
+    ): IntArray {
+        val w = lower(word)
+        return boundaries(w, nuclei(w)).filter { it >= minPart && word.length - it >= minPart }.toIntArray()
+    }
 
-    private fun boundaries(word: String): List<Int> {
+    /**
+     * Si [word] es plausible como palabra española: si su forma escrita la podría tener una palabra
+     * del español, esté o no en un diccionario. Cierra el hueco H6 (docs/09 §4 y §7.5) con la
+     * definición que aprobó el usuario el 19-09-2026 (docs/10, decisiones de la fase 2).
+     *
+     * La usa la cuarta regla de la reunión de palabras cortadas a final de línea (docs/05 §3.4):
+     * cuando `concen-` + `tración` no está en el léxico, decide si la unión se propone o se deja el
+     * guion. Ninguna de las dos respuestas se aplica sola —la unión plausible lleva confianza 0,6 y
+     * la que no, 0,4, las dos por debajo del 0,7 de docs/10 §62b—, así que la función solo elige qué
+     * se le propone al usuario en la revisión. Por eso es conservadora: rechaza préstamos y
+     * cultismos reales (`club`, `álbum`, `déficit`, `istmo`, `récord`), que tienen que venir del
+     * léxico, antes que dar por buena una unión que no lo es.
+     *
+     * La cadena es plausible si cumple todo esto:
+     *
+     * - **Solo letras del español**: a–z, ñ, á é í ó ú y ü, en mayúscula o en minúscula; k y w
+     *   entran como consonantes de ataque (`kilo`, `kiwi`). Un guion, una cifra, un apóstrofo, un
+     *   espacio o la cadena vacía dicen que la unión no es una palabra corriente; los compuestos con
+     *   guion los juzgan las otras reglas de §3.4. La tilde combinante de una palabra en NFD
+     *   tampoco es una letra.
+     * - **Como mucho una tilde**: la tilde marca la única sílaba tónica de una palabra, y los
+     *   adverbios en -mente conservan la del adjetivo (`rápidamente`). Dos tildes son dos palabras
+     *   pegadas (`cámión`). La diéresis no cuenta: no marca acento (`pingüino`).
+     * - **Nunca tres letras iguales seguidas**: el español escribe como mucho dos (`leer`,
+     *   `carro`, `calle`, `cooperar`, `innato`); tres son un error de extracción (`aaalto`).
+     * - **La q, siempre en `que`, `qué`, `qui` o `quí`**: es la única grafía de la q en español;
+     *   `qua` es latinismo, y la RAE lo escribe con c (`cuórum`).
+     * - **La ñ nunca cierra sílaba** (`a-ño`, `ni-ño`, no `niñ`): no está en las codas de abajo.
+     *
+     * Y, partida con [syllabify] —la misma detección de núcleos que [count], sin un silabeo
+     * aparte—, cada sílaba tiene:
+     *
+     * - **Un ataque válido**: vacío (`a-é-re-o`), una consonante, `ch`, `ll`, `rr` (no a principio
+     *   de palabra: allí se escribe `r`, `rosa`), un grupo inseparable (`pr br tr dr cr gr fr pl bl
+     *   cl gl fl`; `tl` y `dl` no, porque se separan, `at-le-ta`, como en la partición) o `ps`,
+     *   `gn`, `mn` y `pn` solo a principio de palabra (`psicología`, `gnomo`, `mnemotecnia`,
+     *   `pneumático`): son los grupos cultos de origen griego más corrientes, y solo van en
+     *   posición inicial. Dentro de la palabra la partición ya los separa (`cáp-su-la`,
+     *   `ig-no-rar`). Otros más raros (`pt` de `pterodáctilo`) quedan fuera, y `ptero`, `sprint` o
+     *   `hhola` no son plausibles.
+     * - **Un núcleo con vocal**. La única palabra sin vocal es la conjunción `y`.
+     * - **Una coda válida**: vacía, una consonante de `b c d f g j k l m n p r s t x z`, o dos cuya
+     *   segunda es `s` y la primera `b d l n p r` (`ins-tan-te`, `abs-trac-to`, `pers-pec-ti-va`,
+     *   `ads-cri-bir`, `bí-ceps`). La `y` solo cierra la última sílaba (`rey`, `muy`, `hoy`).
+     *   `con-cenx-tra-ción` no: `nx` no es coda.
+     * - **Si es la última, una coda de final de palabra**: vacía o terminada en `d l n r s z j x y`
+     *   (`verdad`, `reloj`, `tórax`, `rey`); dos consonantes, solo si la segunda es `s`
+     *   (`bíceps`). Las palabras patrimoniales acaban en vocal o en `d l n r s z`; `j`, `x` e `y`
+     *   son pocas y asentadas. Una `b`, una `c` o una `t` finales (`ab`, `club`, `déficit`) son de
+     *   préstamo o de cultismo.
+     */
+    fun isPlausible(word: String): Boolean {
+        if (word.isEmpty() || word.any { it !in SPANISH_LETTERS }) return false
         val w = lower(word)
         val nuclei = nuclei(w)
+        // Con solo letras, ConsonantGap corta siempre: hay un corte entre cada dos núcleos.
+        return PlausibleShape.hasPlausibleSpelling(w) &&
+            PlausibleShape.hasPlausibleSyllables(w, nuclei, cuts = boundaries(w, nuclei))
+    }
+
+    /** Cortes entre sílabas de [w], ya en minúsculas, con sus [nuclei]. */
+    private fun boundaries(
+        w: CharArray,
+        nuclei: List<IntRange>,
+    ): List<Int> {
         if (nuclei.size < 2) return emptyList()
         val cuts = ArrayList<Int>(nuclei.size - 1)
         for (k in 0 until nuclei.size - 1) {
@@ -191,4 +261,83 @@ private object ConsonantGap {
         a: Char,
         b: Char,
     ): Boolean = a in CLUSTER_FIRST && b in CLUSTER_SECOND && !(a == 't' && b == 'l') && !(a == 'd' && b == 'l')
+}
+
+/**
+ * Las reglas de [SpanishSyllables.isPlausible] (hueco H6, docs/09 §4): la ortografía de la
+ * palabra entera y la forma de cada sílaba. Todas reciben la palabra ya en minúsculas y con solo
+ * letras del español.
+ */
+private object PlausibleShape {
+    private const val ACCENTED = "áéíóú"
+
+    /** Lo que puede seguir a `qu`: `que`, `qué`, `qui`, `quí`. */
+    private const val AFTER_QU = "eéií"
+
+    /**
+     * Ataques de dos letras que valen en cualquier sílaba: los dígrafos `ch` y `ll` y los grupos
+     * inseparables. Son los de [ConsonantGap] salvo `kl` y `kr`, que la definición aprobada no
+     * incluye.
+     */
+    private val ONSETS = setOf("ch", "ll", "pr", "br", "tr", "dr", "cr", "gr", "fr", "pl", "bl", "cl", "gl", "fl")
+
+    /** Grupos cultos de origen griego, solo a principio de palabra: psicología, gnomo, mnemotecnia, pneumático. */
+    private val INITIAL_ONSETS = setOf("ps", "gn", "mn", "pn")
+
+    /** Consonantes que cierran una sílaba; la `y` solo cierra la última y la `ñ`, ninguna. */
+    private const val CODA = "bcdfgjklmnprstxz"
+
+    /** Primera de una coda de dos, cuya segunda es siempre `s`: ins-, abs-, pers-, ads-, bí-ceps. */
+    private const val CODA_BEFORE_S = "bdlnpr"
+
+    /** Con qué puede acabar una palabra, además de con vocal. */
+    private const val FINAL_CODA = "dlnrszjxy"
+
+    /** Como mucho una tilde, nunca tres letras iguales seguidas y la q siempre en `que` o `qui`. */
+    fun hasPlausibleSpelling(w: CharArray): Boolean = w.count { it in ACCENTED } <= 1 &&
+        (2 until w.size).none { w[it] == w[it - 1] && w[it] == w[it - 2] } &&
+        w.indices.all { w[it] != 'q' || (it + 2 < w.size && w[it + 1] == 'u' && w[it + 2] in AFTER_QU) }
+
+    /**
+     * Cada sílaba, entre dos [cuts] y alrededor de su núcleo, con un ataque y una coda válidos.
+     * Sin núcleo, solo la conjunción `y`.
+     */
+    fun hasPlausibleSyllables(
+        w: CharArray,
+        nuclei: List<IntRange>,
+        cuts: List<Int>,
+    ): Boolean {
+        if (nuclei.isEmpty()) return w.size == 1 && w[0] == 'y'
+        return nuclei.indices.all { k ->
+            val start = if (k == 0) 0 else cuts[k - 1]
+            val end = if (k == nuclei.lastIndex) w.size else cuts[k]
+            isOnset(w, from = start, until = nuclei[k].first) &&
+                isCoda(w, from = nuclei[k].last + 1, until = end, isWordEnd = end == w.size)
+        }
+    }
+
+    private fun isOnset(
+        w: CharArray,
+        from: Int,
+        until: Int,
+    ): Boolean = when (until - from) {
+        0, 1 -> true
+        2 -> {
+            val pair = "${w[from]}${w[from + 1]}"
+            pair in ONSETS || (pair == "rr" && from > 0) || (pair in INITIAL_ONSETS && from == 0)
+        }
+        else -> false
+    }
+
+    private fun isCoda(
+        w: CharArray,
+        from: Int,
+        until: Int,
+        isWordEnd: Boolean,
+    ): Boolean = when (until - from) {
+        0 -> true
+        1 -> w[from] in if (isWordEnd) FINAL_CODA else CODA
+        2 -> w[from] in CODA_BEFORE_S && w[from + 1] == 's'
+        else -> false
+    }
 }

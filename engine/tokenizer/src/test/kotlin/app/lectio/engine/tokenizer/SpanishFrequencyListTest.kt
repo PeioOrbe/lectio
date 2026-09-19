@@ -26,6 +26,13 @@ class SpanishFrequencyListTest : StringSpec({
         }
     }
 
+    "están en la lista sus formas, y ninguna otra (docs/05 §3.4)" {
+        listOf("de", "que", "casa", "cerebro", "lectura", "jardín", "árboles").forAll {
+            lexicon.contains(it).shouldBeTrue()
+        }
+        listOf("xyzzy", "concenxtración").forAll { lexicon.contains(it).shouldBeFalse() }
+    }
+
     "con la lista, el tokenizador marca las raras y no las funcionales" {
         // «amplia» también es rara en subtítulos: la lista es de lengua hablada
         val text = "La casa tiene una comprensión extraordinariamente buena."
