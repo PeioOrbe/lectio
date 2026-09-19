@@ -169,9 +169,12 @@ toca. Sin hacer: la poda de muestras a los 6 meses (`docs/10` §29b) no tiene ta
 llame a `TimingDao.pruneRecordedBefore`.
 Descargas hechas el 19-09-2026 con tu permiso: Atkinson Hyperlegible Next y Mono, la lista de
 frecuencias y OpenCV con NumPy (en `scripts/timing/.venv`); `timing_check.py video` probado con un
-vídeo sintético a 240 fps. Quedan: los datos de tu verificación en el móvil real (el registro de
-`LectioTiming` y la grabación) para la hoja de resultados, y pasar G1–G25 y las correcciones a
-`docs/` al cerrar. Guía de lo tuyo: `docs/guia-pendientes-fase-1.md`.
+vídeo sintético a 240 fps. **Decidido por el usuario el 19-09-2026: sin grabación a cámara lenta.** La verificación de
+`docs/08` §7 queda en la interna (el registro de `TimingRecorder` en el móvil real, que el usuario
+hizo ese día); la externa, con cámara, no se hace. `timing_check.py video/compare` quedan para
+quien quiera hacerla. Límite: sin cámara no se mide la latencia variable entre el reloj de
+fotogramas y lo que enseña la pantalla. Quedan para cerrar la fase: pasar G1–G25 y las correcciones
+a `docs/`, `/honestidad`, el CHANGELOG, fusionar en `main` y subir la rama (nunca se ha subido).
 
 Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto con G1–G8):
 - **G1 revisado.** El bloque sigue siendo la unidad del plan (`docs/02` §2.2, `docs/07` §7.1) y

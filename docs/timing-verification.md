@@ -148,6 +148,12 @@ tasa de refresco, o los ajustes de pantalla del fabricante) y una vez más **con
 batería activado**, para documentar cuánto se degrada: la app avisará, y es de esperar que el
 resultado no pase.
 
+## Decisión del 19-09-2026
+
+El usuario decidió no hacer la grabación a cámara lenta: la verificación de la fase 1 es la
+interna, en su móvil. El procedimiento con cámara sigue aquí para quien quiera hacerlo después;
+sin él, no se mide la latencia variable entre el reloj de fotogramas y la pantalla.
+
 ## Hoja de resultados
 
 | Fecha | Dispositivo (`device=`) | Hz | Ahorro | Error medio interno (fot.) | p95 interno | Error medio vídeo | p95 vídeo | Veredicto |
