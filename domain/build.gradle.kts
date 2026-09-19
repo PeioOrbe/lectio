@@ -13,7 +13,9 @@ dependencies {
     api(project(":engine:orp"))
     api(project(":engine:scheduling"))
     api(project(":engine:difficulty"))
+    api(project(":engine:ingest"))
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(testFixtures(project(":engine:tokenizer")))
+    testImplementation(testFixtures(project(":engine:ingest")))
     testImplementation(libs.kotlinx.coroutines.test)
 }

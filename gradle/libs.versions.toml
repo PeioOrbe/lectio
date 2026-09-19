@@ -3,8 +3,8 @@
 # repositorios el 17-09-2026; ninguna está puesta de memoria.
 #
 # Regla: aquí solo entra lo que algún módulo usa ya o va a usar en la fase en curso. Lo
-# que necesiten fases posteriores —PdfBox (fase 2), Jsoup (fase 2), Vico (fase 7),
-# MediaPipe (fase 9)— entra en su fase, con la versión que sea estable ese día.
+# que necesiten fases posteriores —Jsoup (fase 9, con el EPUB), Vico (fase 7), MediaPipe
+# (fase 9)— entra en su fase, con la versión que sea estable ese día.
 #
 # Las versiones del SDK y del toolchain también viven aquí para que los convention
 # plugins de build-logic/ las lean del catálogo y no las repitan módulo a módulo.
@@ -49,6 +49,12 @@ coroutines = "1.11.0"
 serialization = "1.11.0"
 datetime = "0.8.0"
 protobuf = "4.36.1"
+
+# ── Ingesta (fase 2, comprobadas en Maven Central el 19-09-2026) ─────────────────────
+# PdfBox-Android: la última es de enero de 2023, sobre PDFBox 2.0.27 (docs/10 §59d). Apache-2.0.
+pdfboxAndroid = "2.0.27.0"
+# commonmark-java, para el Markdown (docs/05 §2.3). BSD-2-Clause. Jsoup no entra hasta el EPUB (fase 9).
+commonmark = "0.30.0"
 
 # ── Tests ────────────────────────────────────────────────────────────────────────────
 # Kotest trae su propia plataforma de JUnit (1.13.4 en la 6.2.5). No se declara JUnit 5 ni 6
@@ -105,6 +111,12 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
+
+# ── Ingesta ──────────────────────────────────────────────────────────────────────────
+pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfboxAndroid" }
+commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
+commonmark-ext-yaml-front-matter = { module = "org.commonmark:commonmark-ext-yaml-front-matter", version.ref = "commonmark" }
 
 # ── Tests ────────────────────────────────────────────────────────────────────────────
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }

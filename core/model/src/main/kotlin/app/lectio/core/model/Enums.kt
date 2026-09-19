@@ -72,3 +72,18 @@ enum class AppThemeMode {
     DARK,
     HIGH_CONTRAST,
 }
+
+/**
+ * Qué es un segmento de un texto (docs/03 §2.1). Añadido en la fase 2: docs/03 no distinguía los
+ * dos, y un libro tiene los dos a la vez, solapados.
+ */
+enum class SegmentKind {
+    /** Un capítulo o sección: sale de un título (docs/05 §3.7, docs/10 §65b). Sirve para elegir qué leer. */
+    CHAPTER,
+
+    /**
+     * Un trozo de entrenamiento (docs/05 §5, docs/10 §68d y §69b): lo que se lee en una sesión. Nunca
+     * cruza el límite de un capítulo.
+     */
+    CHUNK,
+}
