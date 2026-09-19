@@ -30,6 +30,14 @@ class PresentationClock(private val recorder: TimingRecorder) {
     /** El próximo fotograma fija el origen: al empezar y al reanudar. */
     private var rebase = true
     private var paused = false
+
+    /**
+     * Veces que se detuvo el reloj, venga de donde venga: un toque, el panel, un diálogo o el
+     * segundo plano. Algunas no son interacciones (abrir el panel no lo es), y la verificación de
+     * timing necesita saber si el reloj paró, no solo si alguien tocó.
+     */
+    var pauseCount: Int = 0
+        private set
     private var scheduler: PresentationScheduler? = null
     private var pending: PresentationScheduler? = null
     private var tramoStart = 0L
@@ -51,6 +59,7 @@ class PresentationClock(private val recorder: TimingRecorder) {
      * para el bucle); si ese fotograma fijara el origen, el siguiente sumaría la pausa entera.
      */
     fun pause() {
+        if (!paused) pauseCount++
         paused = true
     }
 

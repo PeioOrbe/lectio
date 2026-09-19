@@ -161,7 +161,7 @@ toca. Sin hacer: la poda de muestras a los 6 meses (`docs/10` §29b) no tiene ta
 llame a `TimingDao.pruneRecordedBefore`.
 Quedan: `/timing` en móvil real, tres descargas pendientes de tu «sí» (fuente Atkinson, lista de
 frecuencias, OpenCV y NumPy para el análisis del vídeo), y pasar G1–G24 y las correcciones a
-`docs/` al cerrar. Guía de lo tuyo: `docs/guia-pendientes-fase-1.md`.
+`docs/` al cerrar. Guía de lo tuyo: `docs/guia-pendientes-fase-1.md`. (G1–G25.)
 
 Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto con G1–G8):
 - **G1 revisado.** El bloque sigue siendo la unidad del plan (`docs/02` §2.2, `docs/07` §7.1) y
@@ -248,6 +248,13 @@ confirmados y aplicados, 3 refutados), decisiones que van a `docs/` al cerrar:
   actividad y el tirón salta una palabra. El registro por ítem lleva `actualOnsetNanos` y
   `onsetErrorNanos` (`TimingSample.onsetOffsetNanos` es el instante real, como la columna de
   `docs/03` §2.4) y la cabecera, las interacciones: con alguna, la grabación no se puede comparar.
+- **G25, el ítem se dibuja en el fotograma que lo registra** (segunda revisión, 19-09-2026):
+  `RsvpSurface` escribe el índice dentro de la lambda de `withFrameNanos` (en la continuación
+  salía un fotograma tarde) y no dibuja nada al empezar a presentar hasta el primer fotograma del
+  bucle (el primer ítem salía en el de la recomposición, antes del origen del reloj). El registro
+  de calibración lleva `pauses`, que cuenta también las pausas del panel y los diálogos, que no
+  son interacciones. `timing_check.py compare` alinea con la mediana de (vídeo − registro) y lee
+  registros UTF-16 de PowerShell.
 - Refutados y no aplicados: «el primer ítem del tramo se dibuja antes de su instante» (no
   contradice la especificación), «el esquema v1 cambió sin subir la versión» (deliberado: v1 sin
   publicar), «`difficultyScore` renormaliza mal» (los pesos suman 1 por construcción).

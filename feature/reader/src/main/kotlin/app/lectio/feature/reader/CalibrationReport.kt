@@ -26,7 +26,7 @@ internal object CalibrationReport {
             TAG,
             "calibration device=${device?.deviceModel ?: "?"} refreshHz=${device?.displayRefreshHz ?: 0f} " +
                 "frameNanos=${runner.frameNanos} wpm=${runner.wpm} items=${items.size} " +
-                "interactions=${runner.interactions.size}",
+                "interactions=${runner.interactions.size} pauses=${runner.clock.pauseCount}",
         )
         Log.i(
             TAG,

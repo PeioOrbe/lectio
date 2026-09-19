@@ -60,3 +60,4 @@ desktop.ini
 .claude/worktrees/
 # entorno de Python para scripts/timing (OpenCV y NumPy)
 scripts/timing/.venv/
+__pycache__/

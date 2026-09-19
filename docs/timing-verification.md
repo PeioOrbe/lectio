@@ -74,19 +74,23 @@ adb logcat -c
 Lanza el bloque, déjalo terminar y vuelca el registro:
 
 ```bash
-adb logcat -d -s LectioTiming
+adb logcat -d -s LectioTiming > timing.log
 ```
+
+Desde PowerShell 5.1, `>` escribe el fichero en UTF-16; el script lo lee igual.
 
 Tres tipos de línea:
 
 ```
-calibration device=<modelo> refreshHz=<Hz> frameNanos=<ns por fotograma> wpm=400 items=<n> interactions=<n>
+calibration device=<modelo> refreshHz=<Hz> frameNanos=<ns por fotograma> wpm=400 items=<n> interactions=<n> pauses=<n>
 summary eventCount=<apariciones medidas> meanAbsErrorNanos=<ns> meanSignedErrorNanos=<ns> p95AbsErrorNanos=<ns> maxAbsErrorNanos=<ns> meanAbsFrames=<fot.> p95Frames=<fot.> valid=<true|false>
 item=<i> segment=<s> word=<palabra> nominalOnsetNanos=<ns> actualOnsetNanos=<ns> onsetErrorNanos=<ns> nominalDurationNanos=<ns> actualDurationNanos=<ns>
 ```
 
-- `interactions` tiene que ser 0: una pausa hace que la grabación cuente un tiempo que el
-  registro no cuenta, y ya no se pueden comparar.
+- `interactions` y `pauses` tienen que ser 0. `pauses` cuenta las veces que se paró el reloj,
+  también las que no son interacciones: abrir el panel (pulsación larga), el diálogo de salir
+  (gesto atrás) o el de atajos. Con el reloj parado, la grabación cuenta un tiempo que el registro
+  no cuenta, y ya no se pueden comparar.
 - `nominalOnsetNanos` y `actualOnsetNanos` son **desde el inicio del segmento** (con la velocidad
   sin tocar, hay un solo segmento, el 0). `onsetErrorNanos` es su diferencia, con signo. En la
   base de datos, el instante real se guarda en la columna `onsetOffsetNanos` (`docs/03` §2.4).
@@ -109,14 +113,16 @@ mano:
    30 fps: cuenta **fotogramas**, no el tiempo del reproductor, y usa la tasa de captura (240).
    Si un ítem se saltó, su cambio no existe (dos ítems seguidos del mismo color no cambian la
    marca): usa el registro para saber qué ítems se vieron.
-2. En el registro, toma `actualOnsetNanos` y `nominalOnsetNanos` del ítem k (`item=k`,
-   `segment=0`), restándoles los del ítem 0 para alinear los dos relojes en el primer cambio.
-3. Error **del registro** en el ítem k: `t_k − actualOnset_k`. Si es pequeño y sin deriva, el reloj
-   de fotogramas cuenta lo que la pantalla enseña (la latencia de composición es constante y se
-   absorbe en la alineación).
-4. Error **de la presentación** en el ítem k: `t_k − nominalOnset_k`. De aquí salen las dos medidas
-   externas, en fotogramas de pantalla: media de `|e_k| / frame` y percentil 95 por rango más
-   cercano (el mismo estimador que usa `TimingRecorder`).
+2. En el registro, toma `actualOnsetNanos` y `nominalOnsetNanos` del ítem de cada cambio
+   (`item=k`, `segment=0`). La latencia entre el reloj y la pantalla es constante y no es un
+   error: estímala como la **mediana** de `t_k − actualOnset_k` sobre todos los cambios menos el
+   primero (la aparición del primer ítem no tiene instante nominal) y réstala de cada `t_k`. No
+   alinees en un solo cambio: su desfase se sumaría a todos los demás.
+3. Error **del registro** en el ítem k: `t_k − latencia − actualOnset_k`. Si es pequeño y sin
+   deriva, el reloj de fotogramas cuenta lo que la pantalla enseña.
+4. Error **de la presentación** en el ítem k: `t_k − latencia − nominalOnset_k`. De aquí salen las
+   dos medidas externas, en fotogramas de pantalla: media de `|e_k| / frame` y percentil 95 por
+   rango más cercano (el mismo estimador que usa `TimingRecorder`).
 5. Resolución: un fotograma de cámara a 240 fps son 4,17 ms; a 120 Hz cada fotograma de pantalla
    abarca dos de cámara y a 60 Hz, cuatro. Da para contar fotogramas de pantalla; no para
    fracciones. Un error «de medio fotograma» en el vídeo es ruido de cámara, no de la app.
@@ -130,7 +136,7 @@ resultado no pase.
 
 | Fecha | Dispositivo (`device=`) | Hz | Ahorro | Error medio interno (fot.) | p95 interno | Error medio vídeo | p95 vídeo | Veredicto |
 |---|---|---|---|---|---|---|---|---|
-| 19-09-2026 | Google sdk_gphone64_x86_64 (emulador) | 60 | no | 0,30 | 0,49 | — | — | Solo prueba del procedimiento: el emulador no dibuja en una pantalla real y **no vale para experimentos**. 201 de 201 ítems vistos, sin interacciones. |
+| 19-09-2026 | Google sdk_gphone64_x86_64 (emulador) | 60 | no | 0,25 | 0,48 | — | — | Solo prueba del procedimiento: el emulador no dibuja en una pantalla real y **no vale para experimentos**. 201 de 201 ítems vistos, sin interacciones ni pausas. |
 | — | pendiente | — | — | — | — | — | — | Ningún móvil real verificado. Falta el móvil que graba a 240 fps. |
 
 ## Qué hacer con el veredicto

@@ -33,7 +33,10 @@ import csv
 import math
 import random
 import re
+import statistics
 import sys
+import tempfile
+from pathlib import Path
 from dataclasses import dataclass, field
 
 MEAN_LIMIT_FRAMES = 1.0  # docs/08 §7: error medio < 1 fotograma
@@ -48,6 +51,7 @@ SUMMARY_RE = re.compile(
     + " p95AbsErrorNanos=" + NUM + " maxAbsErrorNanos=" + NUM
 )
 INTERACTIONS_RE = re.compile("interactions=([0-9]+)")
+PAUSES_RE = re.compile("pauses=([0-9]+)")
 ITEM_RE = re.compile("item=" + NUM + " segment=" + NUM + " word=" + NUM + " (.*)")
 FIELD_RE = re.compile("([A-Za-z]+)=" + NUM)
 
@@ -74,6 +78,7 @@ class Run:
     wpm: int
     item_count: int
     interactions: int = 0
+    pauses: int = 0
     summary: dict = field(default_factory=dict)
     items: list = field(default_factory=list)
 
@@ -88,6 +93,8 @@ def parse_logcat(lines) -> Run:
             run = Run(m.group(1), float(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5)))
             touched = INTERACTIONS_RE.search(line)
             run.interactions = int(touched.group(1)) if touched else 0
+            stopped = PAUSES_RE.search(line)
+            run.pauses = int(stopped.group(1)) if stopped else 0
             continue
         if run is None:
             continue
@@ -114,6 +121,17 @@ def parse_logcat(lines) -> Run:
     if run is None:
         raise SystemExit("No hay ningún bloque de calibración en el registro (etiqueta LectioTiming).")
     return run
+
+
+def read_log(path):
+    """Las líneas del registro. PowerShell 5.1 escribe UTF-16 con BOM al volcar con '>', y el
+    Bash de Git, UTF-8: se decide por la marca del principio."""
+    data = Path(path).read_bytes()
+    if data.startswith(bytes([0xFF, 0xFE])) or data.startswith(bytes([0xFE, 0xFF])):
+        encoding = "utf-16"
+    else:
+        encoding = "utf-8-sig"
+    return data.decode(encoding, errors="replace").splitlines()
 
 
 def p95_nearest_rank(values):
@@ -171,9 +189,10 @@ def report_logcat(run: Run) -> bool:
     frame = run.frame_nanos
     print(f"Dispositivo: {run.device}   refresco {run.refresh_hz:.2f} Hz   fotograma {frame / 1e6:.3f} ms")
     print(f"Bloque: {run.item_count} ítems a {run.wpm} WPM; {len(run.items)} apariciones registradas")
-    if run.interactions:
-        print(f"AVISO: {run.interactions} interacciones durante el bloque (pausas o saltos). La grabación cuenta")
-        print("el tiempo en pausa y el registro no: esa grabación no se puede comparar. Repite sin tocar la pantalla.")
+    if run.interactions or run.pauses:
+        print(f"AVISO: {run.interactions} interacciones y {run.pauses} pausas del reloj (toque, panel, diálogo de")
+        print("salir o de atajos, segundo plano). La grabación cuenta el tiempo parado y el registro no: esa")
+        print("grabación no se puede comparar. Repite sin tocar la pantalla.")
     segments = sorted({i.segment for i in run.items})
     if len(segments) > 1:
         print(f"AVISO: {len(segments)} segmentos: se cambió la velocidad durante el bloque. Repite sin tocar nada.")
@@ -281,8 +300,10 @@ def match(expected, video_times, period_s):
 
 def report_compare(run: Run, video_times, period_s=None) -> bool:
     frame = run.frame_nanos
-    if len({i.segment for i in run.items}) > 1 or run.interactions:
-        raise SystemExit("Hubo interacciones durante el bloque (pausa, salto o velocidad): repite la grabación sin tocar nada.")
+    if len({i.segment for i in run.items}) > 1 or run.interactions or run.pauses:
+        raise SystemExit(
+            "El reloj paró o hubo interacciones (toque, panel, diálogo, velocidad): repite la grabación sin tocar nada."
+        )
     expected = expected_transitions(run)
     period = period_s if period_s else 60.0 / run.wpm
     origin, pairs = match(expected, video_times, period)
@@ -291,17 +312,19 @@ def report_compare(run: Run, video_times, period_s=None) -> bool:
         print("AVISO: menos del 90 % emparejado. Revisa la región de la marca (--roi) y --capture-fps.")
     if not pairs:
         return False
-    first_video = pairs[0][1]
-    first = expected[pairs[0][0]]
-    vs_nominal = []
-    vs_record = []
-    for idx, t in pairs:
-        e = expected[idx]
-        elapsed = (t - first_video) * 1e9
-        vs_nominal.append(elapsed - (e.nominal - first.nominal))
-        vs_record.append(elapsed - (e.actual - first.actual))
-    presentation = stats(vs_nominal[1:])
-    record = stats(vs_record[1:])
+    # La latencia entre el reloj y lo que enseña la pantalla es constante y no es un error: se
+    # quita con la mediana de (vídeo − registro) de todos los cambios menos el primero, que es la
+    # aparición del primer ítem y no tiene instante nominal (se muestra en el primer fotograma).
+    # Alinear en un solo cambio sumaba su desfase a todos los demás.
+    rest = pairs[1:] or pairs
+    offset = statistics.median(t * 1e9 - expected[i].actual for i, t in rest)
+    vs_nominal = [t * 1e9 - offset - expected[i].nominal for i, t in rest]
+    vs_record = [t * 1e9 - offset - expected[i].actual for i, t in rest]
+    i0, t0 = pairs[0]
+    first_shift = (t0 * 1e9 - offset - expected[i0].actual) / frame
+    print(f"Primer cambio (ítem {expected[i0].item}) frente al reloj: {first_shift:+.2f} fot. (diagnóstico, no cuenta)")
+    presentation = stats(vs_nominal)
+    record = stats(vs_record)
     mean, p95, worst = presentation.frames(frame)
     print(
         f"Externo, presentación frente a lo nominal: error medio {mean:.3f} fot., p95 {p95:.3f} fot., "
@@ -415,9 +438,11 @@ def synthetic_run(items=201, wpm=400, frame_nanos=16_666_667):
     return run
 
 
-def synthetic_luma(run: Run, capture_fps=240.0, latency=0.031, lead_in=4.0, seed=3):
+def synthetic_luma(run: Run, capture_fps=240.0, latency=0.031, lead_in=4.0, seed=3, first_early=0.0):
     """Una serie de luminancias como la de una grabación: fondo oscuro, un tramo claro espurio
-    antes (el aviso del sistema), la marca durante el bloque y la pantalla final."""
+    antes (el aviso del sistema), la marca durante el bloque y la pantalla final. Con
+    [first_early], el primer ítem aparece esos segundos antes de su instante, como cuando se
+    dibujaba en el fotograma de la recomposición."""
     rng = random.Random(seed)
     shown = sorted(run.items, key=lambda i: i.actual)
     start = lead_in + latency
@@ -428,6 +453,8 @@ def synthetic_luma(run: Run, capture_fps=240.0, latency=0.031, lead_in=4.0, seed
         t = k / capture_fps
         if 1.0 <= t < 1.4:
             level = 230.0  # algo claro que no es la marca
+        elif start - first_early <= t < start:
+            level = 245.0  # el primer ítem, adelantado
         elif start <= t < end:
             elapsed = (t - start) * 1e9
             current = None
@@ -472,8 +499,14 @@ def selftest():
     late_error = (late[1] - first_video) * 1e9 - (expected[late[0]].nominal - first.nominal)
     assert abs(late_error - 60_000_000) < 17_000_000, late_error
 
+    # un móvil perfecto con el primer ítem adelantado dos fotogramas y 31 ms de latencia constante
+    # tiene que pasar: la alineación no puede depender de ese primer cambio
+    for early in (0.0, 2 / 60):
+        video = detect_transitions(synthetic_luma(run, first_early=early), 240.0)
+        assert report_compare(run, video), early
+
     lines = [
-        "I LectioTiming: calibration device=Prueba refreshHz=60.0 frameNanos=16666667 wpm=400 items=3",
+        "I LectioTiming: calibration device=Prueba refreshHz=60.0 frameNanos=16666667 wpm=400 items=3 interactions=0 pauses=1",
         "I LectioTiming: summary eventCount=2 meanAbsErrorNanos=1 meanSignedErrorNanos=1 p95AbsErrorNanos=1 maxAbsErrorNanos=1 meanAbsFrames=0.1 p95Frames=0.1 valid=true",
         "I LectioTiming: item=0 segment=0 word=0 nominalOnsetNanos=0 actualOnsetNanos=0 onsetErrorNanos=0 nominalDurationNanos=150000000 actualDurationNanos=150000000",
         "I LectioTiming: item=1 segment=0 word=1 nominalOnsetNanos=150000000 actualOnsetNanos=150000001 onsetErrorNanos=1 nominalDurationNanos=150000000 actualDurationNanos=150000000",
@@ -484,6 +517,15 @@ def selftest():
     parsed = parse_logcat(lines)
     assert [i.actual for i in parsed.items] == [0, 150000001, 300000001, 300000001]
     assert parsed.summary["p95Abs"] == 1
+    assert parsed.pauses == 1 and parsed.interactions == 0
+
+    # el registro volcado desde PowerShell 5.1 (UTF-16 con BOM), con BOM UTF-8 o sin nada
+    text = chr(10).join(lines)
+    with tempfile.TemporaryDirectory() as folder:
+        for name, encoding in (("a.log", "utf-16"), ("b.log", "utf-8-sig"), ("c.log", "utf-8")):
+            path = Path(folder) / name
+            path.write_bytes(text.encode(encoding))
+            assert len(parse_logcat(read_log(path)).items) == 4, encoding
     print("selftest: todo bien")
 
 
@@ -508,8 +550,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.command == "logcat":
-        with open(args.log, encoding="utf-8", errors="replace") as f:
-            ok = report_logcat(parse_logcat(f))
+        ok = report_logcat(parse_logcat(read_log(args.log)))
         return 0 if ok else 1
     if args.command == "video":
         roi = tuple(int(v) for v in args.roi.split(",")) if args.roi else None
@@ -523,8 +564,7 @@ def main(argv=None):
         print(f"{len(times)} cambios en {args.out}")
         return 0
     if args.command == "compare":
-        with open(args.log, encoding="utf-8", errors="replace") as f:
-            run = parse_logcat(f)
+        run = parse_logcat(read_log(args.log))
         ok = report_compare(run, read_transitions(args.transitions))
         return 0 if ok else 1
     selftest()

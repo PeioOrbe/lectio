@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -24,6 +25,12 @@ import app.lectio.feature.reader.block.CompiledBlock
  * fotograma pregunta al reloj qué ítem toca; el índice va en un `mutableIntStateOf` que solo
  * lee la fase de dibujo, así que cambiar de palabra redibuja el lienzo y no recompone nada. El
  * texto se dibuja con `drawText` sobre el `TextLayoutResult` cacheado en [CompiledBlock].
+ *
+ * El índice se escribe **dentro** de la lambda de `withFrameNanos`, como hace `Animatable`: así el
+ * cambio se dibuja en el mismo fotograma en que el reloj lo registra. Escrito después, en la
+ * continuación, salía un fotograma más tarde. Y al empezar a presentar no se dibuja nada hasta el
+ * primer fotograma del bucle: si no, el primer ítem salía en el fotograma de la recomposición,
+ * antes del origen del reloj, y la verificación con cámara lo veía adelantado.
  *
  * [onFrame] recibe la marca de cada fotograma mientras se presenta, para el marcador de tiempo
  * y la atenuación; quien lo implemente no debe escribir estado en cada llamada. Con [marker], el
@@ -50,6 +57,8 @@ fun RsvpSurface(
     marker: Boolean = false,
 ) {
     val index = remember(runner) { mutableIntStateOf(runner.currentItem) }
+    // sin presentar (pausa, panel) se ve lo que haya; al empezar a presentar, nada hasta que el reloj arranca
+    val started = remember(runner, presenting) { mutableStateOf(!presenting) }
 
     LaunchedEffect(runner, presenting) {
         if (!presenting) return@LaunchedEffect
@@ -57,13 +66,14 @@ fun RsvpSurface(
             val i = withFrameNanos { frameTime ->
                 val shown = runner.clock.onFrame(frameTime)
                 onFrame(frameTime)
+                if (shown >= 0 && shown != index.intValue) index.intValue = shown
+                if (!started.value) started.value = true
                 shown
             }
             if (i < 0) {
                 onBlockEnded()
                 break
             }
-            if (i != index.intValue) index.intValue = i
         }
     }
 
@@ -71,7 +81,7 @@ fun RsvpSurface(
         val i = index.intValue.coerceIn(0, compiled.size - 1)
         drawProgressRail(compiled, i, colors, geometry)
         if (orpEnabled && guidesVisible) drawGuides(colors, geometry)
-        if (showContent) {
+        if (showContent && started.value) {
             if (compiled.isPause(i)) {
                 drawPause(compiled.isParagraphPause(i), colors, geometry)
             } else {

@@ -196,4 +196,15 @@ class SchedulingTest : StringSpec({
         while (clock.onFrame(u) >= 0) u += frame
         clock.elapsedNanos shouldBe s.totalNanos
     }
+
+    "el reloj cuenta cada vez que se detiene, una por pausa aunque se pida dos veces" {
+        val clock = PresentationClock(TimingRecorder(1, 10_000_000L))
+        clock.pauseCount shouldBe 0
+        clock.pause()
+        clock.pause()
+        clock.pauseCount shouldBe 1
+        clock.resume()
+        clock.pause()
+        clock.pauseCount shouldBe 2
+    }
 })
