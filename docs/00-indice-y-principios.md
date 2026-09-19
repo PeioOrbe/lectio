@@ -132,5 +132,5 @@ Ya decidido, en el doc. 10: **nombre** Lectio (§1a) · **paquete** `app.lectio.
 
 Lo que sigue abierto:
 
-1. **`SpanishSyllables.isPlausible`** (hueco H6): hay que definir qué es una secuencia silábica legal en español. Tarea de la fase 2.
+1. ~~**`SpanishSyllables.isPlausible`** (hueco H6)~~: cerrado el 19-09-2026 con la definición de doc. 04 §1.1, aprobada al abrir la fase 2.
 2. **Prioridades personales** (doc. 10 §169 y §170): qué sacrificarías primero si hay que recortar, y qué harías si los experimentos concluyen que nada de esto te sirve. Estos documentos asumen "que la medición sea rigurosa" y "un resultado negativo es válido"; si no fuera así, cambiaría el orden de las fases y el sentido del doc. 08.

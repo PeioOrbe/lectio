@@ -108,7 +108,7 @@ Es la clase de decisión que conviene dejar escrita: dentro de seis meses, algui
 
 Estos no los he cerrado porque implican elegir, y la elección es tuya. Todos aparecen en el cuestionario del documento 10.
 
-> **Estado al 17-09-2026:** H1–H5 y H7 están cerrados con las respuestas del doc. 10. Solo sigue abierto H6.
+> **Estado al 20-09-2026:** H1–H7 están cerrados. H6 se cerró al abrir la fase 2 con la definición de doc. 04 §1.1.
 
 | # | Hueco | Por qué importa | Cómo se cerró |
 |---|---|---|---|
@@ -117,7 +117,7 @@ Estos no los he cerrado porque implican elegir, y la elección es tuya. Todos ap
 | ~~H3~~ | **Tablets y plegables.** Sin tratamiento. | Un plegable cambia de ancho a mitad de sesión. ¿Se pausa? ¿Se recalcula la maquetación? ¿Se invalida el bloque? | §10b (interfaz escalada) y §11b (el cambio de ancho se trata como un giro) |
 | ~~H4~~ | **Onboarding y primera sesión.** No especificado. | Medir la línea base tiene que ser lo primero que ocurra, antes de cualquier entrenamiento. Si el usuario entrena tres días y luego mide su basal, ha perdido la referencia para siempre. Es el hueco más urgente de los siete. | §83b (línea base obligatoria antes de entrenar) y §84d (dos textos de géneros distintos con 10 preguntas, más un ejercicio de campo visual y uno de procesamiento) |
 | ~~H5~~ | **Cambio de dispositivo.** Se guarda `deviceModel` y se advierte de que los experimentos entre dispositivos no son comparables, pero no hay procedimiento. | ¿Se recalibra? ¿Se marca una discontinuidad en las series? ¿Se empieza de cero ese bucket? | §25d: discontinuidad marcada y propuesta de remedir la línea base. Doc. 03 §5.1 |
-| **H6** | **Función `SpanishSyllables.isPlausible`.** Invocada, no especificada. | Es la que decide si unir `concen-` + `tración`. Hay que definir qué es una secuencia silábica legal en español. | **Abierto.** Tarea de la fase 2 |
+| ~~H6~~ | **Función `SpanishSyllables.isPlausible`.** Invocada, no especificada. | Es la que decide si unir `concen-` + `tración`. Hay que definir qué es una secuencia silábica legal en español. | Definición aprobada el 19-09-2026 (doc. 10, decisiones de la fase 2): letras del español, una tilde, sin tres letras iguales, `qu` + e/i, `gü` + e/i, y ataque, núcleo y coda válidos sílaba a sílaba. Doc. 04 §1.1; implementada en la fase 2 |
 | ~~H7~~ | **Qué pasa con una sesión interrumpida.** `completed = false`, pero nada más. | Una llamada a mitad de bloque, la pantalla que se apaga, la app en segundo plano. Es lo que más ocurre en un móvil y no está tratado. | §103b+d (retomable 30 min, después incompleta y fuera de las estadísticas) y §104b (pausa automática con cuenta atrás al volver) |
 
 ---
@@ -202,7 +202,7 @@ La primera revisión encontró sobre todo incoherencias entre documentos. Esta e
 | ~~H12~~ | Alcance de P1: ¿cuentan el WPM del lector y el de los controles? | **Cerrado** (17-09-2026): doc. 10 §179a. P1 vale para resultados; el WPM de lector, controles y ajustes puede verse solo |
 | ~~H13~~ | Contradicción entre doc. 10 (aplicar la recomendación) y doc. 11 (preguntar) | **Cerrado** (17-09-2026): doc. 10 §180c. Se aplica la recomendación a lo no marcado y se pregunta por 🔴, 🟠 y recomendaciones compuestas o ausentes |
 
-Con las respuestas del 17-09-2026 el único hueco abierto es **H6** (`SpanishSyllables.isPlausible`, tarea de la fase 2). Fuera de los huecos siguen sin responder las dos preguntas personales del doc. 10 §169 y §170, que nadie más puede contestar.
+Con las respuestas del 17-09-2026 quedaba abierto **H6**, que se cerró al abrir la fase 2 (19-09-2026) con la definición de doc. 04 §1.1. Fuera de los huecos siguen sin responder las dos preguntas personales del doc. 10 §169 y §170, que nadie más puede contestar.
 
 ---
 
@@ -238,7 +238,7 @@ Con las respuestas del 17-09-2026 el único hueco abierto es **H6** (`SpanishSyl
 | G24 | El bloque de calibración se lanza por `adb` con `--activity-clear-task`. Su registro lleva, por ítem, `actualOnsetNanos` y `onsetErrorNanos`, y en la cabecera las interacciones | doc. 08 §7; doc. 02 §2.3; `docs/timing-verification.md` |
 | G25 | Cada ítem se dibuja en el fotograma que lo registra: el índice se escribe dentro de `withFrameNanos`, y al empezar no se dibuja nada hasta el primer fotograma del bucle. El registro de calibración cuenta también las pausas (`pauses`) | doc. 02 §2.3; doc. 08 §7 |
 
-Ningún hueco de §7.5 seguía abierto, así que la fase 1 no cierra ninguno. **H6 sigue abierto**, para la fase 2. H2 y H7, cerrados por decisión el 17-09-2026, quedan implementados: orientación vertical fija, y retomar con G17 y G18.
+Ningún hueco de §7.5 seguía abierto, así que la fase 1 no cierra ninguno. **H6 se cerró al abrir la fase 2** (doc. 04 §1.1). H2 y H7, cerrados por decisión el 17-09-2026, quedan implementados: orientación vertical fija, y retomar con G17 y G18.
 
 Fuera de los huecos G, la fase cerró **P7**, la lista de frecuencias para las palabras raras, que estuvo abierta desde el principio: FrequencyWords 2018 (CC BY-SA 4.0), recortada a las 5.000 formas más frecuentes, desde el 19-09-2026 (doc. 04 §5.2, doc. 03 §2.1). Los textos y las sesiones anteriores guardan `lexiconId = "NONE"`.
 

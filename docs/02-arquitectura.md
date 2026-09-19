@@ -279,15 +279,16 @@ lectio-trainer/
 │   ├── difficulty/                   # legibilidad en español, sílabas, frecuencia léxica
 │   ├── adaptive/                     # controlador de tres capas + curva psicométrica
 │   ├── metrics/                      # velocidad efectiva, corrección por azar, agregados
-│   └── drills/                       # generadores de ejercicios de procesamiento
+│   ├── drills/                       # generadores de ejercicios de procesamiento
+│   └── ingest/                       # modelo intermedio, limpiadores, trozos y calidad (fase 2)
 │
 ├── data/
 │   ├── library/                      # textos guardados, segmentos, importación
 │   ├── sessions/                     # repositorio de sesiones y eventos
 │   ├── corpus/                       # carga del corpus curado desde assets
-│   ├── ingest-pdf/                   # PdfBox + pipeline de limpieza
+│   ├── ingest-pdf/                   # PdfBox: texto con coordenadas y fuente
 │   ├── ingest-epub/                  # ZIP + XHTML
-│   ├── ingest-text/                  # TXT / Markdown / portapapeles
+│   ├── ingest-text/                  # TXT / Markdown / texto compartido
 │   └── export/                       # CSV, JSON, paquete de investigación (.zip)
 │
 ├── qgen/                             # generadores de preguntas (enchufables)
@@ -303,6 +304,7 @@ lectio-trainer/
 │
 ├── feature/
 │   ├── home/
+│   ├── library/                      # biblioteca y ficha del texto (fase 2)
 │   ├── reader/                       # los modos 1–6
 │   ├── drills/                       # procesamiento, campo visual, columnas
 │   ├── import/                       # importar + revisar + recortar texto
@@ -317,7 +319,7 @@ lectio-trainer/
     └── corpus-authoring/             # validador del JSON del corpus + informe de calidad de ítems
 ```
 
-El árbol tiene **44 módulos**, sin contar `build-logic` (`docs/10` §15a hablaba de «~25»). Cada uno nace en la fase que lo estrena, y `settings.gradle.kts` solo incluye los que existen. Tras la fase 1 son 26: `app`, los ocho de `core`, `domain`, los nueve de `engine` (desde la fase 0, para fijar la frontera de Kotlin puro), `tracking:api`, `data:library`, `data:sessions` y `feature:home`, `feature:import`, `feature:reader` y `feature:settings`.
+El árbol tiene **46 módulos**, sin contar `build-logic` (`docs/10` §15a hablaba de «~25»). Dos no estaban en el esbozo y nacen en la fase 2: **`engine/ingest`**, porque los limpiadores de `docs/05` §3 son Kotlin puro y los comparten el PDF, el TXT, el Markdown y el EPUB —dentro de `data/ingest-pdf` no los habrían compartido, y como motor quedan sin Android y con Kover al 85 %—, y **`feature/library`**, que el árbol no tenía aunque `docs/02` §4 navegara a `Library` y a `TextDetail`. Cada uno nace en la fase que lo estrena, y `settings.gradle.kts` solo incluye los que existen. Tras la fase 1 son 26: `app`, los ocho de `core`, `domain`, los nueve de `engine` (desde la fase 0, para fijar la frontera de Kotlin puro), `tracking:api`, `data:library`, `data:sessions` y `feature:home`, `feature:import`, `feature:reader` y `feature:settings`. Tras la fase 2 son 30, con `engine:ingest`, `data:ingest-pdf`, `data:ingest-text` y `feature:library`.
 
 ### 3.1 Estructura interna de un módulo de feature
 
