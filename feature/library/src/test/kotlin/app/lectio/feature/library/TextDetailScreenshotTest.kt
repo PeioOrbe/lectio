@@ -1,0 +1,95 @@
+package app.lectio.feature.library
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.testing.LectioScreenshots
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Capturas de la ficha de un texto (docs/10 §156b): con capítulos, sin capítulos, terminada, con el
+ * aviso de calidad de la extracción, con notas al pie, el diálogo de quitar y la hoja de notas.
+ *
+ * El diálogo y la hoja viven en su propia ventana, así que esas dos se capturan con
+ * `captureScreenRoboImage`, que compone todas las ventanas de la pantalla.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class TextDetailScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun fichaConCapitulos() {
+        capture("detail_chapters") { TextDetailScreen(LibrarySamples.detailWithChapters(), onIntent = {}) }
+    }
+
+    @Test
+    fun fichaSinCapitulos() {
+        capture("detail_no_chapters") { TextDetailScreen(LibrarySamples.detailWithoutChapters(), onIntent = {}) }
+    }
+
+    @Test
+    fun fichaTerminada() {
+        capture("detail_finished") { TextDetailScreen(LibrarySamples.detailFinished(), onIntent = {}) }
+    }
+
+    @Test
+    fun fichaConCalidadBaja() {
+        capture("detail_low_quality") { TextDetailScreen(LibrarySamples.detailLowQuality(), onIntent = {}) }
+    }
+
+    @Test
+    fun fichaConNotas() {
+        capture("detail_notes") { TextDetailScreen(LibrarySamples.detailWithNotes(), onIntent = {}) }
+    }
+
+    @Test
+    fun dialogoDeQuitar() {
+        captureWholeScreen("detail_remove_dialog") {
+            TextDetailScreen(LibrarySamples.detailRemoveAsked(), onIntent = {})
+        }
+    }
+
+    @Test
+    fun hojaDeNotas() {
+        captureWholeScreen("detail_notes_sheet") {
+            TextDetailScreen(LibrarySamples.detailNotes(), onIntent = {})
+        }
+    }
+
+    private fun capture(
+        name: String,
+        content: @Composable () -> Unit,
+    ) {
+        compose.setContent { LectioTheme(dynamicColor = false) { content() } }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/$name.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureWholeScreen(
+        name: String,
+        content: @Composable () -> Unit,
+    ) {
+        compose.setContent { LectioTheme(dynamicColor = false) { content() } }
+        compose.waitForIdle()
+        captureScreenRoboImage(
+            "src/test/screenshots/$name.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+}

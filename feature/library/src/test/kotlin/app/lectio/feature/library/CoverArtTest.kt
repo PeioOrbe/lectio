@@ -1,0 +1,76 @@
+package app.lectio.feature.library
+
+import io.kotest.assertions.withClue
+import io.kotest.common.ExperimentalKotest
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeInRange
+import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.string
+import io.kotest.property.checkAll
+
+/**
+ * La portada generada (docs/05 §6): «color derivado del hash del título». Lo que hay que probar es
+ * que sea **estable** —el mismo título, el mismo color— y que caiga siempre dentro de la paleta.
+ */
+@OptIn(ExperimentalKotest::class) // checkAll con PropTestConfig, que es donde va la semilla
+class CoverArtTest : StringSpec({
+
+    "el mismo título da siempre el mismo color" {
+        checkAll(PropTestConfig(seed = SEED), Arb.string(0, 80)) { title ->
+            CoverArt.indexOf(title) shouldBe CoverArt.indexOf(title)
+        }
+    }
+
+    "el color no se sale de la paleta, sea cual sea el título" {
+        checkAll(PropTestConfig(seed = SEED), Arb.string(0, 80)) { title ->
+            withClue(title) {
+                CoverArt.indexOf(title) shouldBeInRange (0 until CoverArt.PALETTE_SIZE)
+            }
+        }
+    }
+
+    "el título no cambia de color por un espacio de más ni por una mayúscula" {
+        val index = CoverArt.indexOf("El aprendizaje rápido")
+        CoverArt.indexOf("  El aprendizaje rápido ") shouldBe index
+        CoverArt.indexOf("EL APRENDIZAJE RÁPIDO") shouldBe index
+    }
+
+    "la paleta se reparte: varios títulos distintos no caen todos en el mismo color" {
+        val titles = listOf(
+            "El aprendizaje rápido",
+            "Sobre la memoria",
+            "Sentencia 214/2019",
+            "Cuentos de la meseta",
+            "Historia de la lectura",
+            "Fisiología del ojo",
+            "Manual de estilo",
+            "La ciudad y los perros",
+        )
+
+        titles.map { CoverArt.indexOf(it) }.distinct().size shouldBeGreaterThan 1
+    }
+
+    "una paleta de otro tamaño reparte igual de bien" {
+        checkAll(PropTestConfig(seed = SEED), Arb.string(0, 40)) { title ->
+            CoverArt.indexOf(title, paletteSize = LARGER_PALETTE) shouldBeInRange (0 until LARGER_PALETTE)
+        }
+    }
+
+    "la inicial es la primera letra o cifra, en mayúscula" {
+        CoverArt.initialOf("el aprendizaje") shouldBe "E"
+        CoverArt.initialOf("  ¿Y ahora?") shouldBe "Y"
+        CoverArt.initialOf("214/2019") shouldBe "2"
+        CoverArt.initialOf("«Ñandú»") shouldBe "Ñ"
+    }
+
+    "un título sin letras ni cifras deja la portada solo con su color" {
+        CoverArt.initialOf("—···—") shouldBe ""
+        CoverArt.initialOf("") shouldBe ""
+    }
+})
+
+private const val SEED = 20_260_920L
+private const val LARGER_PALETTE = 6

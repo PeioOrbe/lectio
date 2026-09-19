@@ -1,0 +1,250 @@
+package app.lectio.feature.library
+
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextSource
+import app.lectio.core.ui.text.difficultyLabel
+import app.lectio.core.ui.text.genreLabel
+
+/**
+ * Los estados de ejemplo de la biblioteca, en un sitio: los usan las previsualizaciones y las
+ * capturas de Roborazzi (docs/10 §156b), así que lo que se revisa en el IDE es exactamente lo que
+ * compara el CI.
+ *
+ * Todo es fijo —ninguna fecha «ahora», ningún sorteo— porque una captura que cambia sola no vale
+ * para comparar (CLAUDE.md: nada de aleatoriedad sin semilla).
+ */
+// Datos de ejemplo: los números son el ejemplo mismo —4.820 palabras, el trozo 3 de 5— y ponerles
+// nombre no diría nada que no diga el sitio donde están; los constructores llevan un parámetro por
+// campo que la captura enseña.
+@Suppress("TooManyFunctions", "MagicNumber", "LongParameterList")
+internal object LibrarySamples {
+
+    fun empty() = LibraryUiState(loading = false)
+
+    fun withTexts() = LibraryUiState(
+        loading = false,
+        items = listOf(
+            item(
+                id = "1",
+                title = "El aprendizaje rápido",
+                author = "Ana Beltrán",
+                genre = TextGenre.DIVULGACION,
+                difficulty = 0.28,
+                chunksRead = 4,
+                chunkCount = 12,
+                lastRead = LastRead.DaysAgo(3),
+            ),
+            item(
+                id = "2",
+                title = "Sobre la memoria",
+                author = "Carlos Ruiz",
+                genre = TextGenre.ENSAYO,
+                difficulty = 0.66,
+                chunksRead = 7,
+                chunkCount = 7,
+                lastRead = LastRead.Today,
+            ),
+            item(
+                id = "3",
+                title = "Sentencia 214/2019",
+                author = null,
+                genre = TextGenre.JURIDICO,
+                difficulty = 0.81,
+                chunksRead = 0,
+                chunkCount = 5,
+                lastRead = null,
+            ),
+            item(
+                id = "4",
+                title = "Cuentos de la meseta",
+                author = "Lucía Ortega",
+                genre = TextGenre.NARRATIVA_SENCILLA,
+                difficulty = 0.19,
+                chunksRead = 2,
+                chunkCount = 9,
+                // 1-06-2024, para que la fecha de la captura no dependa del día en que se grabó.
+                lastRead = LastRead.OnDate(19_875),
+            ),
+        ),
+    )
+
+    /** Buscando «mem»: la lista ya filtrada por el dominio (docs/10 §72a). */
+    fun searching() = withTexts().let { state ->
+        state.copy(
+            filters = state.filters.copy(query = "mem"),
+            items = state.items.filter { it.id == "2" },
+        )
+    }
+
+    /**
+     * Con el panel de filtros abierto: dos géneros, un tramo de dificultad y «sin terminar». Lo que
+     * queda en la lista es lo que esos filtros dejarían pasar de verdad, para que la captura no
+     * enseñe un estado que el dominio nunca produciría.
+     */
+    fun withFilters() = withTexts().let { state ->
+        state.copy(
+            filtersExpanded = true,
+            filters = state.filters.copy(
+                genres = setOf(TextGenre.DIVULGACION, TextGenre.ENSAYO),
+                difficulty = DifficultyBand.EASY,
+                unfinishedOnly = true,
+            ),
+            items = state.items.filter { it.id == "1" },
+        )
+    }
+
+    /** Filtros que no dejan pasar nada: el mensaje y quitar filtros, no importar. */
+    fun noMatches() = withFilters().copy(items = emptyList())
+
+    fun detailWithChapters() = TextDetailUiState(
+        loading = false,
+        content = TextDetailContent(
+            header = header(),
+            chapters = listOf(
+                ChapterSection(
+                    id = "c1",
+                    label = "1. La medida y el método",
+                    chunks = listOf(chunk("s1", 1, read = true), chunk("s2", 2, read = true)),
+                    expanded = false,
+                ),
+                ChapterSection(
+                    id = "c2",
+                    label = "2. Lo que se sabe de la velocidad",
+                    chunks = listOf(chunk("s3", 3, read = true), chunk("s4", 4, read = false)),
+                    expanded = true,
+                ),
+                ChapterSection(
+                    id = "c3",
+                    label = "3. Lo que no se sabe",
+                    chunks = listOf(chunk("s5", 5, read = false)),
+                    expanded = false,
+                ),
+            ),
+            continueWith = ChunkTarget("s4", number = 4, total = 5, chapterLabel = "2. Lo que se sabe de la velocidad"),
+            repeat = ChunkTarget("s3", number = 3, total = 5, chapterLabel = "2. Lo que se sabe de la velocidad"),
+            finished = false,
+            noteCount = 0,
+            needsSegments = false,
+        ),
+    )
+
+    /** Un texto pegado: sin títulos, los trozos directamente (docs/05 §5). */
+    fun detailWithoutChapters() = TextDetailUiState(
+        loading = false,
+        content = TextDetailContent(
+            header = header(
+                title = "Sobre la memoria",
+                source = TextSource.PASTED,
+                genreByUser = false,
+                chunksRead = 1,
+                chunkCount = 3,
+            ),
+            chapters = listOf(
+                ChapterSection(
+                    id = "",
+                    label = "",
+                    chunks = listOf(chunk("s1", 1, read = true), chunk("s2", 2), chunk("s3", 3)),
+                    expanded = true,
+                ),
+            ),
+            continueWith = ChunkTarget("s2", number = 2, total = 3, chapterLabel = ""),
+            repeat = ChunkTarget("s1", number = 1, total = 3, chapterLabel = ""),
+            finished = false,
+            noteCount = 0,
+            needsSegments = false,
+        ),
+    )
+
+    /** Texto terminado: se dice, y lo que queda es repetir (docs/10 §70d). */
+    fun detailFinished() = detailWithoutChapters().let { state ->
+        val content = requireNotNull(state.content)
+        state.copy(
+            content = content.copy(
+                header = content.header.copy(chunksRead = 3, chunkCount = 3),
+                chapters = content.chapters.map { section ->
+                    section.copy(chunks = section.chunks.map { it.copy(read = true) })
+                },
+                continueWith = null,
+                repeat = ChunkTarget("s3", number = 3, total = 3, chapterLabel = ""),
+                finished = true,
+            ),
+        )
+    }
+
+    /** Calidad de la extracción por debajo del umbral: la ficha avisa (docs/05 §7). */
+    fun detailLowQuality() = detailWithChapters().let { state ->
+        val content = requireNotNull(state.content)
+        state.copy(
+            content = content.copy(
+                header = content.header.copy(lowQualityPercent = 61),
+            ),
+        )
+    }
+
+    /** Con notas al pie apartadas al importar (docs/10 §63b). */
+    fun detailWithNotes() = detailWithChapters().let { state ->
+        val content = requireNotNull(state.content)
+        state.copy(content = content.copy(noteCount = NOTES.size))
+    }
+
+    fun detailRemoveAsked() = detailWithChapters().copy(removeAsked = true)
+
+    fun detailNotes() = detailWithNotes().copy(notes = NOTES)
+
+    private fun item(
+        id: String,
+        title: String,
+        author: String?,
+        genre: TextGenre,
+        difficulty: Double,
+        chunksRead: Int,
+        chunkCount: Int,
+        lastRead: LastRead?,
+    ) = LibraryItem(
+        id = id,
+        title = title,
+        author = author,
+        genre = genreLabel(genre),
+        difficulty = difficulty.toFloat(),
+        difficultyLabel = difficultyLabel(difficulty),
+        chunksRead = chunksRead,
+        chunkCount = chunkCount,
+        finished = chunkCount > 0 && chunksRead >= chunkCount,
+        lastRead = lastRead,
+    )
+
+    private fun header(
+        title: String = "El aprendizaje rápido",
+        source: TextSource = TextSource.PDF,
+        genreByUser: Boolean = true,
+        chunksRead: Int = 3,
+        chunkCount: Int = 5,
+    ) = TextHeader(
+        title = title,
+        author = "Ana Beltrán",
+        genre = TextGenre.DIVULGACION,
+        genreByUser = genreByUser,
+        source = sourceLabel(source),
+        wordCount = 4_820,
+        difficulty = 0.42f,
+        difficultyLabel = difficultyLabel(0.42),
+        lowQualityPercent = null,
+        chunksRead = chunksRead,
+        chunkCount = chunkCount,
+        removable = true,
+    )
+
+    private fun chunk(
+        id: String,
+        number: Int,
+        read: Boolean = false,
+    ) = ChunkRow(segmentId = id, number = number, wordCount = 480 + number, read = read)
+
+    /** Dos notas de muestra; el texto no importa, lo que se mira es cómo se presentan. */
+    private val NOTES = listOf(
+        "1. Rayner, K. et al. (2016). So much to read, so little time. Psychological Science in the " +
+            "Public Interest, 17(1), 4–34.",
+        "2. La cifra del capítulo anterior sale de la media de los diez primeros bloques, no de la " +
+            "sesión entera.",
+    )
+}
