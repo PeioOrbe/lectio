@@ -104,193 +104,53 @@ en cada `:engine:*`; va explícita porque el CI no ejecuta `check`.
 - **Datos:** Auto Backup más exportación diaria · muestras de timing podadas a los 6 meses · sin
   telemetría, los fallos a un fichero local.
 
-Sin decidir: el hueco **H6** (`SpanishSyllables.isPlausible`, fase 2) y `docs/10` §169–170, que son
-personales. Los documentos asumen "medición rigurosa" y "un resultado negativo es válido".
+Sin decidir: el hueco **H6** (`SpanishSyllables.isPlausible`, fase 2) y `docs/10` §168–170; §169 y §170
+son personales. Los documentos asumen "medición rigurosa" y "un resultado negativo es válido".
 
 ## Estado
 
-Fase actual: **1 — lector, en curso** en la rama `fase-1-lector` (abierta el 18-09-2026). Tareas
-aprobadas el 18-09-2026 con las recomendaciones de la propuesta: fuente Atkinson Hyperlegible Next
-(la Mono como condición de §110b), `targetSdk` 36 con la exclusión de orientación, 34 sp fijo y
-partición silábica (§111 → b, §44b), cifras centradas con `numberExtraMillis` (§46, 50 ms, conjetura),
-§99d, sin sonidos (§102a). Huecos resueltos por propuesta, a pasar a `docs/` al cerrar:
-- G1: la línea temporal se reconstruye en cada salto (tramos); cambiar el WPM abre bloque nuevo;
-  `wordsPresented` cuenta palabras distintas.
-- G2: en modo natural la pausa de fin de frase o párrafo es un ítem propio con punto de fijación
-  (§37c) y raya de párrafo (§36b); coma y punto y coma alargan la palabra.
-- G3: `SpanishSyllables` también parte en sílabas; la duración se reparte por caracteres.
-- G4: el snapshot añade la estrategia configurable, el par A/B (alterna por frase), `lexiconId` y
-  el tema del lector. G5: columna `powerSaveActive`. G6: texto pegado como `TextEntity(PASTED)` con
-  `:engine:difficulty` y género elegido al pegar. G7: `profileId = "local"`. G8: modo de pantalla
-  fijado durante el bloque.
-- **P7, cerrado el 19-09-2026**: FrequencyWords 2018 (OpenSubtitles, CC BY-SA 4.0), solo las 5.000
-  formas más frecuentes (`SpanishFrequencyList`, `lexiconId = "FREQUENCYWORDS_ES_2018@5000"`), con
-  atribución en `NOTICE.txt` y `THIRD_PARTY.md`. La app la usa en el perfil del español;
-  `SpanishProfile()` sigue sin léxico por defecto para los tests. Es lista de lengua hablada: entre
-  las 5.000 hay nombres propios del cine y quedan fuera palabras corrientes por escrito («amplia»).
-  Las sesiones y textos anteriores guardan `"NONE"`.
-- De la revisión de `engine/tokenizer` (`revisor-motor`, 18-09), también a `docs/` al cerrar:
-  G9, fin de frase: ningún signo cierra si sigue minúscula; el punto no cierra tras abreviatura de
-  la lista, símbolo de dos partes (`a. C.`, `EE. UU.`) o inicial de nombre; la raya pegada separa
-  palabras. G10, sílabas según la RAE: la h intercalada no rompe el diptongo (`prohi-bir`) y dos
-  débiles son diptongo aunque lleven tilde (`cuí-da-te`); el esbozo de `docs/04` §1.1 fallaba en
-  ambas. G11: `?`, `!` o `…` que no cierran frase pausan como coma. Límite de G2: a más de ~850 WPM
-  un texto de frases muy cortas no tiene renormalización exacta (todo al suelo de 60 ms) y se
-  muestra el WPM que resulta (§32c).
+Fase actual: **1 — lector, cerrada el 19-09-2026.** La rama `fase-1-lector` se fusiona en `main` con
+un pull request, como la fase 0, y se conserva. Siguiente: **fase 2 — ingesta** (`docs/08` §8), que
+arranca con `/fase 2`.
 
-- De la segunda revisión (`rsvp`, `orp`, `scheduling`, `difficulty`), corregido: p95 por rango más
-  cercano; `TimingProperties` y demás ya no se comparan consigo mismas (usan el recuento del
-  generador); `TimingRecorder` por índice del texto, sin duraciones negativas tras retroceder, sin
-  el primer ítem de cada tramo en las estadísticas y sin asignar en el fotograma; las cifras fuera
-  de INFLESZ (G14); sufijos de abstracción en plural. El tope de G2 es `1000·L/(L+1)` WPM con L
-  palabras por frase (500 en diálogo de una palabra, 857 con 6), no ~850: a pasar a `docs/`.
-- G12: cambiar en el panel un ajuste que congela el snapshot (ORP, temporización, fuente, tema…)
-  cierra la sesión y abre otra en el mismo punto; cambiar el WPM solo abre bloque (G1).
-  G13: `session_block` guarda `startWordIndex`/`endWordIndex` (qué pasaje, y retomar §103d).
-- Defectos de la especificación, sin tocar: la subordinación de `docs/04` §5.2 casi no pesa (solo
-  cinco conectores frente a un máximo de 6 por cada 100 palabras); WPM por defecto sin especificar
-  (250 provisional).
+Qué dejó la fase 1: los cinco motores (`tokenizer`, `rsvp`, `orp`, `scheduling`, `difficulty`, con
+Kover ≥ 98 %), `:core:model`, `:core:datastore`, `:core:database` (v1 sin publicar: `lectio.db` y
+`timing.db`), `:domain`, `:data:library`, `:data:sessions`, `:tracking:api` y las pantallas `home`,
+`import` (pegar texto), `reader` (RSVP con ORP, panel, resumen, retomar, bloque de calibración) y
+`settings`. Atkinson Hyperlegible Next y Mono empaquetadas y la lista de frecuencias de P7, con sus
+licencias en `THIRD_PARTY.md`. `scripts/timing/timing_check.py` para analizar el registro y una
+grabación. El CI pasa entero con `verifyRoborazziDebug`: 33 suites y 192 tests.
 
-Hecho en la fase 1, en commits de `fase-1-lector` (18-09-2026): los cinco motores (`tokenizer`,
-`rsvp`, `orp`, `scheduling`, `difficulty`) con Kover ≥ 98 %; `:core:model`, `:core:datastore` (Proto
-con campos `optional`), `:core:database` v1 con `block_segment` y `MigrationTest`; `:domain`
-(puertos, `SessionLifecycle`, `RecordBlock`, `ResumeProgress`, `ImportPastedText`); `:data:library`
-(textos en ficheros) y `:data:sessions` (Room); `:tracking:api`; `:feature:home`, `:feature:import`
-(pegar texto), `:feature:reader` (RSVP con ORP, panel, resumen, retomar) y `:feature:settings`; Hilt y
-navegación cableados en `app`; el bloque de calibración de `docs/08` §7 (Ajustes → Diagnóstico, o
-`lectio://calibration`) con `docs/timing-verification.md` y la skill `/timing`. El conjunto del CI
-pasa entero con `verifyRoborazziDebug` (31 suites, 182 tests). `TimingProperties` probada con
-mutación. `MigrationTestHelper` va con `AndroidSQLiteDriver`: el de `SupportSQLiteDriver` falla en
-Windows. Revisión adversarial (40 agentes, 19-09-2026) y `auditor-datos` hechos y aplicados: ver
-G15–G22 y «Modelo de datos v1» más abajo. El bloque de calibración se probó en el emulador el
-19-09-2026 (dos pasadas; `scripts/timing/timing_check.py` analiza el registro y la grabación), y un
-texto pegado se leyó de principio a fin con sesión, bloque, segmento y muestras guardados donde
-toca. Sin hacer: la poda de muestras a los 6 meses (`docs/10` §29b) no tiene tarea programada que
-llame a `TimingDao.pruneRecordedBefore`.
-Descargas hechas el 19-09-2026 con tu permiso: Atkinson Hyperlegible Next y Mono, la lista de
-frecuencias y OpenCV con NumPy (en `scripts/timing/.venv`); `timing_check.py video` probado con un
-vídeo sintético a 240 fps. **Decidido por el usuario el 19-09-2026: sin grabación a cámara lenta.** La verificación de
-`docs/08` §7 queda en la interna (el registro de `TimingRecorder` en el móvil real, que el usuario
-hizo ese día); la externa, con cámara, no se hace. `timing_check.py video/compare` quedan para
-quien quiera hacerla. Límite: sin cámara no se mide la latencia variable entre el reloj de
-fotogramas y lo que enseña la pantalla. Quedan para cerrar la fase: pasar G1–G25 y las correcciones
-a `docs/`, `/honestidad`, el CHANGELOG, fusionar en `main` y subir la rama (nunca se ha subido).
+Todas las decisiones de la fase están en `docs/`. El índice de los huecos G1–G25, con dónde quedó
+escrito cada uno, está en `docs/09` §8. Además:
+- **P7**: FrequencyWords 2018, 5.000 formas (`docs/04` §5.2).
+- **Muestras de timing** en `timing.db`, fuera del respaldo en la nube (`docs/03` §2.10 y §5.1).
+- **Fuente**: Atkinson Hyperlegible Next en toda la app (`docs/07` §1.2).
+- **Verificación de timing**: la interna, en el móvil del usuario, sin cámara lenta por decisión suya
+  del 19-09-2026 (`docs/08` §7, `docs/timing-verification.md`). Sin cámara no se mide la latencia
+  variable entre el reloj de fotogramas y la pantalla, y los valores de ese día no se registraron.
 
-Correcciones al plan (18-09-2026, tras revisarlo; van a `docs/` al cerrar, junto con G1–G8):
-- **G1 revisado.** El bloque sigue siendo la unidad del plan (`docs/02` §2.2, `docs/07` §7.1) y
-  cambiar el WPM **no** abre otro bloque: abre un *tramo* dentro de él. Entidad `block_segment`
-  (bloque, orden, `nominalWpm`, ítem inicial, `activeMillis`, error medio y jitter); muestras y
-  eventos llevan `segmentIndex` y sus instantes son relativos al tramo; el bloque agrega el jitter
-  de sus tramos. `speedAdjustCount` y `SPEED_UP/DOWN` quedan como en `docs/03`.
-- **G4 incluye `numberExtraMillis`** (regla 6): snapshot, Proto `NaturalTiming`, `docs/03` y `docs/04`.
-- **Dificultad sin léxico.** Con `NoLexicon`, `TextEntity.rareWordRatio` es nulo y `difficultyScore`
-  usa los pesos renormalizados sin ese término; `TextEntity` guarda también `lexiconId`. Sobre P7:
-  FrequencyWords (CC BY-SA 4.0) es compatible con GPLv3 de forma oficial desde 2015; SUBTLEX-ESP se
-  distribuye solo para investigación. Cerrar P7 antes de la fase 3, cuando las sesiones cuentan.
-- **A/B de ORP reproducible.** La estrategia de cada frase sale del **índice de frase** y de
-  `orpAbSeed`, no del orden de presentación, que un retroceso cambia; cada `presentation_sample`
-  guarda `orpStrategyId`.
-- **Modo constante.** Sin pausa de frase; la pausa de párrafo existe como ítem de **una** duración
-  base, con su raya (§36b), para que constante y natural se distingan por la modulación y no por la
-  señal de párrafo. `pauseMillis` cambia en consecuencia.
-- **Reanudar tras un toque:** punto de fijación de 1 s (§38c). El 3·2·1 solo al empezar, al cerrar
-  el panel y al volver de segundo plano.
-- La tarea 10 incluye `Home` con sus entradas: pegar texto, ajustes y retomar la sesión (§103d).
-- Sesiones de la fase 1: `plannedBy = FREE`, `levelId = null` (§168); no cuentan para niveles ni series.
-- §111 se lee "34 sp **sin reducción automática**": el tamaño sigue siendo ajustable (`docs/07` §9, sección 5).
-- Fuente: Atkinson Hyperlegible Next y Mono empaquetadas el 19-09-2026 (OFL 1.1, sin nombres
-  reservados). Next es la de toda la app y la del lector por defecto; la Mono, la condición de
-  §110b; la del sistema queda como opción y para las sesiones anteriores. `readerTextStyle` dibuja
-  exactamente la del snapshot, y Ajustes solo ofrece fuentes que estén en el APK (ofrecer una sin
-  fichero congelaba en la sesión una fuente que no se dibujaba).
-- **Aplicado el 18-09-2026**, todo lo de esta lista: segmentos (`block_segment`, `TimingRecorder` por
-  segmento), `orpStrategyId` por muestra, modo constante con pausa de párrafo de una base y sin pausa
-  de frase, dificultad sin léxico (`rareWordRatio` nulo, pesos renormalizados, `lexiconId` en el
-  texto), fijación de 1 s al reanudar (`Phase.FIXATION`), `Home` con retomar, `plannedBy = FREE`.
-- **Partir por sílaba se decide con la palabra anclada** (18-09-2026): docs/10 §44b descartó
-  desplazar el ancla (su opción c), así que una palabra que cabe en pantalla pero no con su letra
-  ancla sobre el ancla se parte, y cada trozo se ancla por su propia letra; el ancla solo se relaja
-  si ni el trozo más corto cabe (la fila «se relaja» de `docs/04` §3.2 queda para ese caso). Con
-  los valores por defecto (34 sp, margen 24 dp, ancla al 42 %) en 411 dp, «extraordinariamente» se
-  parte en «extraordinariamen-» / «-te»; `AnchorStabilityTest` lo fija. A `docs/04` §3.2 al cerrar.
-- Cada `:feature:*` lleva una captura de Roborazzi en `src/test/screenshots/` (la de `reader` es el
-  test de anclaje de `docs/04` §3.3). Un módulo de pantalla sin ningún test hace fallar
-  `testDebugUnitTest` (Gradle 9). `ui-test-manifest` va en `debugImplementation` del plugin de
-  feature para que `createComposeRule` arranque bajo Robolectric.
+Abierto al cerrar, por orden de urgencia:
+- `session.charsPresented` suma la longitud del núcleo de cada palabra (guiones y signos internos
+  incluidos) y `TextMetrics.charCount` solo letras y cifras: mismas palabras, otra unidad. Igualarlas
+  antes de la fase 3, cuando las sesiones cuentan.
+- La poda de muestras a los 6 meses (`docs/10` §29b) no tiene tarea programada que llame a
+  `TimingDao.pruneRecordedBefore`.
+- La ventana de 30 minutos para retomar (§103d) cuenta desde `startedAt`, no desde la última
+  lectura: una sesión leída 25 minutos solo se puede retomar 5. Revisar la decisión.
+- De `docs/07`, sin implementar: §39d (pulsación larga de ← para retroceder un párrafo), §107d (abrir
+  el panel también al pausar) y el aviso de TalkBack de §10.
+- `displayRefreshHz` se lee después de pedir el modo de más refresco; si el cambio de modo llega
+  tarde, el periodo de fotograma guardado sería el anterior.
+- Fase 2: 5.000 formas pueden quedarse cortas para reunir palabras cortadas a final de línea
+  (`docs/05` §3.4); `MIN_STEM = 3` deja fuera «acción» y «nación» de los sufijos de abstracción.
+- Fase 5: bloques con distinta configuración o texto dentro de una sesión (`docs/07` §7.1), que se
+  rellenan copiando los de la sesión mientras valga G12; la consulta de la curva de §6 filtra por
+  `timingValid` y no por `excludedFromAnalysis`.
+- Fase 8: el esbozo de `ExperimentRunner` en `docs/08` §3.1 usa `SplitMix64Random`, que vive en
+  `:engine:orp`; es una propuesta, no una decisión.
+- Sin decidir: H6, y `docs/10` §168–170.
 
-De la revisión adversarial del lector, el dominio y los motores (19-09-2026; 31 hallazgos
-confirmados y aplicados, 3 refutados), decisiones que van a `docs/` al cerrar:
-- **G15, atajos por carácter**: `+`, `-` y `?` se resuelven por el carácter que produce la tecla, no
-  por su código; en la distribución española «?» es Shift+MINUS y decidir por código cambiaba el
-  tamaño de letra y, por G12, la sesión (`ReaderShortcuts`, con test).
-- **G16, la pausa para el reloj de verdad**: Compose entrega un fotograma más después de pausar y
-  ese fotograma consumía el rebase, así que al reanudar se sumaba la pausa entera al tiempo de
-  bloque. `PresentationClock` ignora los fotogramas entre `pause()` y `resume()`; la única entrada
-  a PRESENTING reanuda. Los diálogos (salir, atajos) y el panel paran el bucle (`Reading.presenting`).
-- **G17, punto de guardado**: pasar a segundo plano (también en la cuenta atrás o la fijación, que
-  al volver tienen su 3·2·1) cierra el bloque en curso con la sesión abierta y otro sigue en el mismo
-  ítem; así la sesión se retoma aunque el sistema mate la app (§103d, §104b). Un bloque nunca se
-  guarda dos veces (`closing`, `BlockRunner.closed`).
-- **G18, retomar**: la sesión retomada se presenta con **su** snapshot congelado (`PrepareReading`
-  con `frozen`), arranca a la velocidad del último segmento guardado, y `SessionLifecycle.resume`
-  la cierra si cambió la tasa de refresco (otra empieza en la misma palabra) o la marca si el
-  ahorro de batería está activo. G12 conserva la velocidad. `completed` solo si se vio todo el texto.
-- **G19, agregados**: el WPM nominal de bloque y sesión es la media de los WPM pedidos ponderada
-  por el tiempo nominal de cada segmento (releer cuenta en el tiempo, no rebaja el WPM); una palabra
-  cuenta cuando se ve el ítem que la empieza (no una pausa ni un trozo que la siguen); un bloque que
-  no empezó ninguna palabra guarda `-1` como pasaje; al retomar los recuentos se reponen y solo se
-  suma lo nuevo; BACK/FORWARD/RESTART guardan la palabra de destino en `valueAfter`.
-- **G20, motores**: el reparto A/B usa `SplitMix64Random` (la secuencia de `kotlin.random.Random`
-  no está garantizada entre versiones de Kotlin; `OrpTest` fija un vector); `rareWordRatio` y
-  `abstractSuffixRatio` se calculan sobre las palabras sin cifras; `currentItem` tiene en cuenta el
-  tramo pendiente (dos retrocesos seguidos en pausa retroceden dos frases).
-- **G21, WPM resultante**: marcador y panel enseñan el WPM que resulta junto al pedido cuando no
-  coinciden (§32c, límite de G2); el resumen sigue enseñando el pedido bajo esa etiqueta.
-- **G22, ajustes**: `UserPreferences.coherent()` (`minWpm < maxWpm`, WPM inicial dentro,
-  `minWordMillis < 60 000 / maxWpm`, que es la condición de la renormalización) se aplica al
-  guardar y al leer; los pasos decimales se cuantizan a dos decimales; la pantalla sigue `docs/07`
-  §9 (secciones plegadas, explicación por ajuste, aviso por ajuste congelado); el tema fuera del
-  lector se aplica (alto contraste = oscuro sin colores dinámicos); las etiquetas del panel llevan
-  el paso real; al volver de Ajustes al lector, lo congelado pasa por G12 y lo demás se aplica.
-  Como `maxWpm`, `wpmStep` y `hapticsEnabled` entraron en el snapshot (auditoría, regla 6), el
-  lector los lee del snapshot y cambiarlos en Ajustes también pasa por G12; solo `minWpm` y las
-  teclas de volumen se aplican en vivo.
-- **G23, cuenta atrás**: durante el 3·2·1 y el punto de fijación no se dibujan la palabra ni la marca
-  de calibración (la primera palabra salía encima de la cuenta atrás), y la cifra sale en el ancla,
-  sobre la línea base de la palabra, que es donde tiene que estar la mirada (§38).
-- **G24, calibración**: por `adb` se lanza con `--activity-clear-task`; sin él, Navigation reabre la
-  actividad y el tirón salta una palabra. El registro por ítem lleva `actualOnsetNanos` y
-  `onsetErrorNanos` (`TimingSample.onsetOffsetNanos` es el instante real, como la columna de
-  `docs/03` §2.4) y la cabecera, las interacciones: con alguna, la grabación no se puede comparar.
-- **G25, el ítem se dibuja en el fotograma que lo registra** (segunda revisión, 19-09-2026):
-  `RsvpSurface` escribe el índice dentro de la lambda de `withFrameNanos` (en la continuación
-  salía un fotograma tarde) y no dibuja nada al empezar a presentar hasta el primer fotograma del
-  bucle (el primer ítem salía en el de la recomposición, antes del origen del reloj). El registro
-  de calibración lleva `pauses`, que cuenta también las pausas del panel y los diálogos, que no
-  son interacciones. `timing_check.py compare` alinea con la mediana de (vídeo − registro) y lee
-  registros UTF-16 de PowerShell.
-- Refutados y no aplicados: «el primer ítem del tramo se dibuja antes de su instante» (no
-  contradice la especificación), «el esquema v1 cambió sin subir la versión» (deliberado: v1 sin
-  publicar), «`difficultyScore` renormaliza mal» (los pesos suman 1 por construcción).
-
-**Modelo de datos v1** (`auditor-datos`, 19-09-2026). Añadido antes de publicar, sin migración
-porque la v1 no ha salido: `session_block` guarda caracteres y sílabas, `startedAt`/`endedAt`,
-`nominalMillis`, `timingValid`, error medio con signo y apariciones medidas; `block_segment`,
-palabras y `nominalMillis`; `session`, género y dificultad del texto congelados y `nominalMillis`;
-`presentation_sample.actualDurationNanos` nulable; el snapshot congela también `maxWpm`, `wpmStep`,
-`hapticsEnabled`, `sessionMinutes` y `confidenceRatingEnabled`; índices `session(plannedBy)`,
-`text(genre)`, `text(difficultyScore)`. **Decidido el 19-09-2026**: (1) `presentation_sample` vive
-en su propia base Room, `timing.db` (`TimingDatabase`, con `recordedAt` para podar sin cruzar
-bases), excluida del respaldo en la nube y no del paso por cable: es lo que promete `docs/03` §5.1,
-como `gaze.db`, y Auto Backup excluye ficheros, no tablas. `saveBlock` escribe primero `lectio.db` y
-después las muestras: si la app muere entre las dos, el bloque queda sin muestras, nunca al revés.
-(2) Bloques con distinta configuración o texto dentro de una sesión (`docs/07` §7.1): en la fase 5;
-mientras valga G12 cada sesión tiene una configuración y un texto, y se rellenan por bloque
-copiando los de la sesión.
-Discrepancias con `docs/03` a corregir al cerrar: `rareWordRatio` nulable, los campos de G1–G22,
-`textColorArgb`/`backgroundColorArgb` ya no son ajustes (derivan del tema), el jitter de sesión es
-el máximo de los bloques, la definición de `SPEED_TEST`, y ninguna política de borrado de textos
-(recomendación: borrado lógico si tienen sesiones).
 La fase 0 se cerró el 18-09-2026 y está fusionada en `main` con un commit de merge; la rama
 `fase-0-esqueleto` se conserva. Plan en `docs/08` §8.
 
