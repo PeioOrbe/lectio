@@ -5,9 +5,10 @@ package app.lectio.engine.tokenizer
  * Dave, sacada de OpenSubtitles 2018, con licencia CC BY-SA 4.0 y recortada a las 5.000 formas más
  * frecuentes. La atribución va en `NOTICE.txt`, junto al fichero, y en `THIRD_PARTY.md`.
  *
- * Una palabra es rara si queda fuera de esas 5.000 (docs/04 §5.2). Las frecuencias de subtítulos
- * predicen el tiempo de reconocimiento de una palabra mejor que las de textos escritos (es la base
- * de SUBTLEX-ESP, que solo se distribuye para investigación). La contrapartida es la de cualquier
+ * Una palabra es rara si queda fuera de esas 5.000 (docs/04 §5.2). En español, las frecuencias de
+ * subtítulos explican más varianza de los tiempos de decisión léxica que las de textos escritos
+ * (Cuetos, Glez-Nosti, Barbón y Brysbaert, 2011, SUBTLEX-ESP, Psicológica 32: 133-143); SUBTLEX-ESP
+ * solo se distribuye para investigación, y esta lista es del mismo tipo. La contrapartida es la de cualquier
  * lista de lengua hablada: entre las 5.000 hay nombres propios frecuentes en el cine, y quedan
  * fuera palabras corrientes en un texto de divulgación.
  */

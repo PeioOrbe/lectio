@@ -182,9 +182,9 @@
     <string name="settings_semicolon_extra_desc">Extra time after a semicolon or a colon.</string>
     <string name="settings_period_extra_desc">The end-of-sentence pause, as its own item with a fixation dot.</string>
     <string name="settings_paragraph_extra_desc">The end-of-paragraph pause, with its rule.</string>
-    <string name="settings_rare_extra_desc">Extra time for infrequent words; without a frequency list it does not apply.</string>
+    <string name="settings_rare_extra_desc">Extra time for words outside the 5,000 most frequent of a list built from subtitles.</string>
     <string name="settings_number_extra_desc">Extra time for numbers, which are shown centred.</string>
-    <string name="settings_orp_enabled_desc">Each word is placed so its anchor letter always lands on the same pixel, coloured and with guides.</string>
+    <string name="settings_orp_enabled_desc">Each word is placed so its anchor letter lands on the same pixel, coloured and with guides. If a word does not fit even when split, the anchor shifts and this is recorded.</string>
     <string name="settings_orp_strategy_desc">Which letter is the anchor: geometric, left of centre, proportional, custom, or A/B by sentence.</string>
     <string name="settings_orp_proportion_desc">With the proportional strategy, at what fraction of the word the anchor falls.</string>
     <string name="settings_orp_offset_desc">Custom strategy: anchor offset relative to the proportional one.</string>

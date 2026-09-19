@@ -184,9 +184,9 @@
     <string name="settings_semicolon_extra_desc">Tiempo extra tras un punto y coma o dos puntos.</string>
     <string name="settings_period_extra_desc">La pausa de fin de frase, como ítem propio con punto de fijación.</string>
     <string name="settings_paragraph_extra_desc">La pausa de fin de párrafo, con su raya.</string>
-    <string name="settings_rare_extra_desc">Tiempo extra para palabras poco frecuentes; sin lista de frecuencias no se aplica.</string>
+    <string name="settings_rare_extra_desc">Tiempo extra para las palabras que quedan fuera de las 5.000 más frecuentes de una lista sacada de subtítulos.</string>
     <string name="settings_number_extra_desc">Tiempo extra para cifras, que se muestran centradas.</string>
-    <string name="settings_orp_enabled_desc">Cada palabra se coloca para que su letra ancla caiga siempre en el mismo píxel, en color y con guías.</string>
+    <string name="settings_orp_enabled_desc">Cada palabra se coloca para que su letra ancla caiga en el mismo píxel, en color y con guías. Si una palabra no cabe ni partida, el ancla se desplaza y queda registrado.</string>
     <string name="settings_orp_strategy_desc">Qué letra es el ancla: geométrica, a la izquierda del centro, proporcional, personalizada o A/B por frases.</string>
     <string name="settings_orp_proportion_desc">Con la estrategia proporcional, en qué fracción de la palabra cae el ancla.</string>
     <string name="settings_orp_offset_desc">Estrategia personalizada: desplazamiento del ancla respecto a la proporcional.</string>
