@@ -162,14 +162,13 @@ private fun AppearanceSection(
     ChoiceRow(READER_THEME, ReaderTheme.entries.map { it to stringResource(themeLabel(it)) }, p.readerTheme) { v ->
         change { it.copy(readerTheme = v) }
     }
-    ChoiceRow(
-        FONT_FAMILY,
-        listOf(
-            FontFamilyId.SYSTEM to stringResource(I18nR.string.font_system),
-            FontFamilyId.ATKINSON_HYPERLEGIBLE_MONO to stringResource(I18nR.string.font_mono),
-        ),
-        p.fontFamily,
-    ) { v -> change { it.copy(fontFamily = v) } }
+    // Solo las fuentes que están empaquetadas: la sesión congela el id de la fuente, y ofrecer
+    // Atkinson Hyperlegible Mono sin el fichero guardaría una fuente que no se dibujó (regla 6).
+    // Con una sola, no hay nada que elegir y la fila no sale.
+    val fonts = PACKAGED_FONTS.map { (id, label) -> id to stringResource(label) }
+    if (fonts.size > 1) {
+        ChoiceRow(FONT_FAMILY, fonts, p.fontFamily) { v -> change { it.copy(fontFamily = v) } }
+    }
     FloatRow(FONT_SIZE, p.fontSizeSp, 2f, 18f..64f) { v -> change { it.copy(fontSizeSp = v) } }
     FloatRow(LETTER_SPACING, p.letterSpacingEm, 0.01f, -0.05f..0.2f) { v -> change { it.copy(letterSpacingEm = v) } }
     IntRow(MARGIN, p.horizontalMarginDp, 4, 8..64) { v -> change { it.copy(horizontalMarginDp = v) } }
@@ -374,6 +373,9 @@ private fun appThemeLabel(mode: AppThemeMode): Int = when (mode) {
     AppThemeMode.DARK -> I18nR.string.reader_theme_dark
     AppThemeMode.HIGH_CONTRAST -> I18nR.string.reader_theme_high_contrast
 }
+
+/** Las fuentes del lector que hay de verdad en el APK. Atkinson Hyperlegible Next y Mono entran al empaquetarlas. */
+private val PACKAGED_FONTS = listOf(FontFamilyId.SYSTEM to I18nR.string.font_system)
 
 private val STRATEGIES = listOf(
     OrpStrategyId.GEOMETRIC,

@@ -55,3 +55,8 @@ lectio-research-bundle.zip
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# worktrees de los agentes de Claude Code: temporales, nunca al repositorio
+.claude/worktrees/
+# entorno de Python para scripts/timing (OpenCV y NumPy)
+scripts/timing/.venv/
