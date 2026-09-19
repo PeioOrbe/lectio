@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.colors
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.feature.reader.components.BlockSummaryScreen
+import app.lectio.feature.reader.components.ChunkPositionLabel
 import app.lectio.feature.reader.components.ControlSheet
 import app.lectio.feature.reader.components.Countdown
 import app.lectio.feature.reader.components.FixationHold
@@ -127,13 +128,19 @@ private fun ReadingSurface(
         // con un diálogo encima no corre ni la cuenta atrás ni la fijación: al cerrarlo, empiezan de cero
         if (!state.modal) {
             when (state.phase) {
-                Phase.COUNTDOWN -> Countdown(
-                    key = state.runner to state.phase,
-                    style = readerTextStyle(state.snapshot),
-                    color = colors.onBackground,
-                    geometry = geometry,
-                    onFinished = { onIntent(ReaderIntent.CountdownFinished) },
-                )
+                Phase.COUNTDOWN -> {
+                    // solo en la cuenta atrás del principio: después ya es «durante el bloque» (§2.1)
+                    state.chunk?.takeIf { !state.started }?.let { chunk ->
+                        ChunkPositionLabel(chunk, colors.onBackground, Modifier.align(Alignment.TopStart))
+                    }
+                    Countdown(
+                        key = state.runner to state.phase,
+                        style = readerTextStyle(state.snapshot),
+                        color = colors.onBackground,
+                        geometry = geometry,
+                        onFinished = { onIntent(ReaderIntent.CountdownFinished) },
+                    )
+                }
                 Phase.FIXATION -> FixationHold(
                     key = state.runner to state.phase,
                     color = colors.onBackground,

@@ -6,12 +6,19 @@ import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** Entrada de navegación: recoge el ViewModel y traduce los intents en navegación. */
+/**
+ * Entrada de navegación: recoge el ViewModel y traduce los intents en navegación. Tocar un texto
+ * abre su ficha en la biblioteca ([onOpenText]) y no el lector: desde la fase 2 se lee por trozos y
+ * es la ficha la que dice por cuál (docs/05 §5, docs/10 §70d).
+ */
 @Composable
 fun HomeRoute(
-    onReadText: (textId: String) -> Unit,
-    onResumeSession: (sessionId: String, textId: String) -> Unit,
+    onOpenLibrary: () -> Unit,
+    onImportFile: () -> Unit,
     onPasteText: () -> Unit,
+    onOpenText: (textId: String) -> Unit,
+    onReadChunk: (textId: String, segmentId: String) -> Unit,
+    onResumeSession: (sessionId: String, textId: String) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -19,10 +26,13 @@ fun HomeRoute(
     LaunchedEffect(Unit) { viewModel.refreshResumable() }
     HomeScreen(state) { intent ->
         when (intent) {
-            is HomeIntent.OpenText -> onReadText(intent.textId)
+            HomeIntent.OpenLibrary -> onOpenLibrary()
+            HomeIntent.ImportFile -> onImportFile()
             HomeIntent.PasteText -> onPasteText()
+            is HomeIntent.OpenText -> onOpenText(intent.textId)
+            HomeIntent.ContinueReading -> state.continueReading?.let { onReadChunk(it.textId, it.segmentId) }
+            HomeIntent.Resume -> state.resume?.let { onResumeSession(it.sessionId, it.textId) }
             HomeIntent.OpenSettings -> onOpenSettings()
-            HomeIntent.Resume -> state.resumable?.let { s -> s.textId?.let { onResumeSession(s.id, it) } }
         }
     }
 }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadenas del inicio que nacen en la fase 2: la biblioteca, importar un archivo, seguir leyendo y los
+  textos recientes (docs/07 §8, docs/05 §5). Las de la fase 1 —retomar, pegar un texto— siguen en
+  core/i18n. Las mismas claves están en values-en (TranslationsTest) y ninguna hace las afirmaciones
+  de docs/00 §4 (ForbiddenClaimsTest). Ningún WPM: el inicio no enseña ninguno (docs/07 §8).
+-->
+<resources>
+    <!-- entradas -->
+    <string name="home_library">Biblioteca</string>
+    <string name="home_import_file">Importar un archivo</string>
+    <string name="home_import_file_formats">PDF, TXT o Markdown</string>
+
+    <!-- seguir leyendo (docs/10 §70d) -->
+    <string name="home_continue_title">Seguir leyendo</string>
+    <string name="home_continue_action">Seguir</string>
+    <string name="home_continue_chunk">Trozo %1$d de %2$d</string>
+    <string name="home_continue_chunk_chapter">%1$s · trozo %2$d de %3$d</string>
+
+    <!-- textos recientes -->
+    <string name="home_recent_title">Textos recientes</string>
+    <string name="home_empty_body">Pega un texto o importa un archivo para empezar.</string>
+</resources>

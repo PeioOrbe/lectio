@@ -9,12 +9,19 @@ data class SettingsUiState(
     val expanded: Set<SettingsSection> = emptySet(),
 )
 
-/** Las secciones de docs/07 §9 que existen en la fase 1. */
+/** Las secciones de docs/07 §9 que ya existen; las demás llegan con su fase. */
 enum class SettingsSection {
     SPEED,
     TIMING,
     ORP,
     APPEARANCE,
+
+    /**
+     * La sección 6 de docs/07 §9, que llega por partes: en la fase 2, el tamaño del trozo de lectura
+     * (docs/10 §68d). La duración de la sesión, el objetivo de comprensión y los umbrales del
+     * adaptativo son de las fases 3, 5 y 6.
+     */
+    TRAINING,
 }
 
 sealed interface SettingsIntent {

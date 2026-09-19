@@ -39,6 +39,14 @@ sealed interface ReaderUiState {
         val resumed: Boolean = false,
         /** Bloque de calibración (docs/08 §7): marca de alto contraste en cada ítem y sin sesión. */
         val calibration: Boolean = false,
+        /** El trozo que se lee, para la línea de antes de empezar; null en el texto entero. */
+        val chunk: ChunkLabel? = null,
+        /**
+         * Ya se presentó algo desde que se preparó el texto. Distingue la cuenta atrás del principio
+         * —donde sí se dice qué trozo es— de las de después del panel o de segundo plano, que caen
+         * dentro del bloque y no llevan nada (docs/07 §2.1).
+         */
+        val started: Boolean = false,
     ) : ReaderUiState {
         val orpEnabled: Boolean get() = snapshot.orpEnabled
         val theme: ReaderTheme get() = snapshot.readerTheme
@@ -55,6 +63,18 @@ sealed interface ReaderUiState {
 
     data class Error(val reason: ErrorReason) : ReaderUiState
 }
+
+/**
+ * Dónde cae el trozo que se va a leer, ya en valores de presentación: «Capítulo 3 · trozo 2 de 5»
+ * o «Trozo 2 de 12» (docs/05 §5). Se enseña antes de empezar y no durante el bloque.
+ */
+data class ChunkLabel(
+    /** El título del capítulo; vacío en un texto sin títulos (docs/10 §65b). */
+    val chapter: String,
+    /** Desde 1. */
+    val number: Int,
+    val of: Int,
+)
 
 enum class Phase {
     /** 3 · 2 · 1 antes de empezar, al reanudar tras el panel y al volver de segundo plano (§38b). */
@@ -86,6 +106,10 @@ data class BlockSummary(
     val timingErrorMeanFrames: Double = 0.0,
     /** Resumen del bloque de calibración: no hubo sesión y el informe entero está en logcat. */
     val calibration: Boolean = false,
+    /** Lo leído era un trozo: se puede repetir, que es una prueba de retención gratis (docs/10 §70d). */
+    val chunkRead: Boolean = false,
+    /** Queda otro trozo por delante en el mismo texto. */
+    val hasNextChunk: Boolean = false,
 )
 
 /** Lo que el panel puede cambiar. Lo que congela el snapshot abre sesión nueva en el mismo punto (hueco G12). */
@@ -140,6 +164,12 @@ sealed interface ReaderIntent {
     data object BlockEnded : ReaderIntent
 
     data object ReadAgain : ReaderIntent
+
+    /** «Siguiente trozo» del resumen (docs/10 §70d): abre el que propone la biblioteca. */
+    data object NextChunk : ReaderIntent
+
+    /** «Repetir este trozo»: el mismo trozo otra vez, en una sesión nueva. */
+    data object RepeatChunk : ReaderIntent
 
     data object Leave : ReaderIntent
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadenas de los ajustes que nacen en la fase 2: el tamaño del trozo de lectura, en la sección de
+  Entrenamiento (docs/07 §9 sección 6, docs/10 §68d). Las de la fase 1 siguen en core/i18n. Las mismas
+  claves están en values-en (TranslationsTest) y ninguna hace las afirmaciones de docs/00 §4
+  (ForbiddenClaimsTest). Ninguna lleva el aviso de comparabilidad: el tamaño del trozo no cambia la
+  presentación y no va a SessionConfigSnapshot.
+-->
+<resources>
+    <string name="settings_section_training">Entrenamiento</string>
+    <string name="settings_chunk_note">Se aplica a los textos que importes a partir de ahora; los que ya tienes conservan sus trozos.</string>
+    <string name="settings_chunk_min">Palabras mínimas por trozo</string>
+    <string name="settings_chunk_min_desc">Cada sesión lee un trozo. Trozos de tamaño parecido son lo que permite comparar una sesión con otra.</string>
+    <string name="settings_chunk_max">Palabras máximas por trozo</string>
+    <string name="settings_chunk_max_desc">El corte busca un final de párrafo dentro del intervalo; solo lo supera una frase que no se puede partir.</string>
+</resources>

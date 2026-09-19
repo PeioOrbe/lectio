@@ -14,6 +14,8 @@ import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
 import app.lectio.domain.CalibrationText
 import app.lectio.domain.DeviceContext
+import app.lectio.domain.EnsureSegments
+import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.PrepareReading
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordBlock
@@ -38,8 +40,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Lo que el lector pide a la navegación. */
-enum class ReaderEvent {
-    EXIT,
+sealed interface ReaderEvent {
+    data object Exit : ReaderEvent
+
+    /**
+     * Otro trozo del mismo texto: el siguiente o el que se acaba de leer (docs/10 §70d). Sale por la
+     * navegación y no por dentro porque cada trozo es una sesión distinta sobre otro material.
+     */
+    data class ReadChunk(
+        val textId: String,
+        val segmentId: String,
+    ) : ReaderEvent
 }
 
 /**
@@ -55,15 +66,26 @@ enum class ReaderEvent {
  *
  * El bloque de calibración (docs/08 §7) recorre el mismo camino sin sesión: lo que se mide es la
  * presentación, y por eso no se presenta por otro sitio.
+ *
+ * Desde la fase 2 cada sesión lee un trozo (docs/05 §5, docs/10 §68d): el que pide la navegación, el
+ * que guardó la sesión que se retoma, o el primero de los que tenga el texto, troceándolo si viene
+ * de la fase 1 sin trozos. Al acabar, el resumen ofrece el siguiente o repetir este (§70d).
  */
 @Suppress("TooManyFunctions") // una función por transición del lector; repartirlas separaría un estado que es uno
 @HiltViewModel
-class ReaderViewModel @Inject constructor(
+class ReaderViewModel
+@Suppress("LongParameterList") // un caso de uso por dependencia, inyectados por Hilt: agruparlos escondería cuáles son
+@Inject
+constructor(
     private val prepareReading: PrepareReading,
     private val lifecycle: SessionLifecycle,
     private val recordBlock: RecordBlock,
     private val sessions: SessionRepository,
     private val settings: SettingsRepository,
+    /** Trocea al abrir un texto de la fase 1, que se guardó sin trozos (docs/05 §5). */
+    private val ensureSegments: EnsureSegments,
+    /** Qué trozo toca después, para el resumen (docs/10 §70d). */
+    private val observeTextOverview: ObserveTextOverview,
     /** Reloj de pared para `startedAt` de cada bloque; la presentación no lo usa (regla 4). */
     private val clock: Clock,
 ) : ViewModel() {
@@ -78,6 +100,13 @@ class ReaderViewModel @Inject constructor(
     val material: StateFlow<ReadingMaterial?> = _material.asStateFlow()
 
     private var textId: String? = null
+
+    /** El trozo que se pidió abrir, y el que se lee de verdad una vez preparado el material. */
+    private var requestedSegmentId: String? = null
+    private var currentSegmentId: String? = null
+
+    /** El que ofrece «Siguiente trozo» en el resumen; se resuelve al cerrar la sesión. */
+    private var nextSegmentId: String? = null
     private var session: SessionRecord? = null
     private var progress: SessionProgress? = null
     private var resumeSessionId: String? = null
@@ -94,13 +123,16 @@ class ReaderViewModel @Inject constructor(
     /** El bloque se está guardando: hasta que termine, ningún intent toca el mismo runner. */
     private var closing = false
 
+    /** [segmentId] es el trozo que se quiere leer; sin él, el primero del texto (docs/05 §5). */
     fun start(
         textId: String,
+        segmentId: String?,
         sessionId: String?,
     ) {
         if (startedOnce) return
         startedOnce = true
         this.textId = textId
+        this.requestedSegmentId = segmentId
         this.resumeSessionId = sessionId
         viewModelScope.launch { load() }
     }
@@ -121,14 +153,35 @@ class ReaderViewModel @Inject constructor(
         val m = if (calibration) {
             prepareReading.calibration()
         } else {
-            textId?.let { id -> runCatching { prepareReading(id, frozen = resumed?.config) }.getOrNull() }
+            textId?.let { id ->
+                val segmentId = ReaderChunks.choose(
+                    resuming = resumed != null,
+                    resumedSegmentId = resumed?.segmentId,
+                    requested = requestedSegmentId,
+                    firstChunk = { firstChunkOf(id) },
+                )
+                runCatching { prepareReading(id, segmentId, frozen = resumed?.config) }.getOrNull()
+            }
         }
+        // preparar otra vez (G12, «leer otra vez») no vuelve a buscar el trozo: es el mismo
+        currentSegmentId = m?.segment?.id
+        requestedSegmentId = currentSegmentId ?: requestedSegmentId
         when {
             m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
             else -> _material.value = m
         }
     }
+
+    /**
+     * El primer trozo del texto, troceándolo si hace falta (los de la fase 1 se guardaron sin
+     * trozos). Si no se puede trocear —un texto con trozos ya leídos, o un fallo al guardar— se lee
+     * el texto entero, como en la fase 1: no poder partirlo no es motivo para no dejar leer.
+     */
+    private suspend fun firstChunkOf(textId: String): String? = runCatching { ensureSegments(textId) }
+        .getOrNull()
+        ?.minByOrNull { it.orderIndex }
+        ?.id
 
     /** La pantalla ya midió el texto con la geometría real; ahora sí hay sesión y bloque. */
     fun onCompiled(
@@ -165,6 +218,7 @@ class ReaderViewModel @Inject constructor(
                 hapticsEnabled = m.snapshot.hapticsEnabled,
                 resumed = startWord > 0,
                 calibration = calibration,
+                chunk = ReaderChunks.label(m.chunkPosition),
             )
             val warn = !warningsShown && (device.powerSaveActive || animationsDisabled)
             warningsShown = true
@@ -213,12 +267,21 @@ class ReaderViewModel @Inject constructor(
         val state = _uiState.value
         when (intent) {
             ReaderIntent.DismissWarnings -> pendingReading?.let { _uiState.value = it }
-            ReaderIntent.Leave -> emit(ReaderEvent.EXIT)
+            ReaderIntent.Leave -> emit(ReaderEvent.Exit)
             ReaderIntent.ReadAgain -> readAgain()
+            ReaderIntent.NextChunk -> readChunk(nextSegmentId)
+            ReaderIntent.RepeatChunk -> readChunk(currentSegmentId)
             else -> if (state is ReaderUiState.Reading && !closing) {
                 onPlaybackIntent(state, intent) || onConfigIntent(state, intent)
             }
         }
+    }
+
+    /** Otro trozo del mismo texto: lo abre la navegación, con su sesión nueva (docs/10 §70d). */
+    private fun readChunk(segmentId: String?) {
+        val id = textId ?: return
+        val segment = segmentId ?: return
+        emit(ReaderEvent.ReadChunk(id, segment))
     }
 
     /** Lo que mueve la presentación: pausas, velocidad, saltos, panel y segundo plano. */
@@ -229,10 +292,11 @@ class ReaderViewModel @Inject constructor(
     ): Boolean {
         val r = s.runner
         when (intent) {
-            // la única entrada a PRESENTING: el reloj se reanuda aquí, venga de donde venga
+            // la única entrada a PRESENTING: el reloj se reanuda aquí, venga de donde venga, y
+            // `started` retira la posición del trozo, porque lo que viene ya es el bloque (§2.1)
             ReaderIntent.CountdownFinished -> if (s.phase == Phase.COUNTDOWN || s.phase == Phase.FIXATION) {
                 r.clock.resume()
-                setPhase(Phase.PRESENTING)
+                updateReading { it.copy(phase = Phase.PRESENTING, started = true) }
             }
             ReaderIntent.TogglePause -> when (s.phase) {
                 Phase.PRESENTING -> pause(r, byBackground = false)
@@ -302,7 +366,7 @@ class ReaderViewModel @Inject constructor(
                 viewModelScope.launch {
                     closeBlock(s)
                     session?.let { session = lifecycle.finish(it, completed = false) }
-                    emit(ReaderEvent.EXIT)
+                    emit(ReaderEvent.Exit)
                 }
             }
             else -> return false
@@ -456,6 +520,7 @@ class ReaderViewModel @Inject constructor(
         val allSeen = p != null && p.firstUnseenWord < 0
         val closed = session?.let { lifecycle.finish(it, completed = allSeen) } ?: return
         session = closed
+        val segmentId = currentSegmentId
         _uiState.value = ReaderUiState.Finished(
             BlockSummary(
                 wordsPresented = closed.wordsPresented,
@@ -466,8 +531,33 @@ class ReaderViewModel @Inject constructor(
                 timingValid = closed.timingValid,
                 timingJitterFrames = closed.timingJitterP95Nanos.toDouble() / s.runner.frameNanos,
                 completed = allSeen,
+                chunkRead = segmentId != null,
             ),
         )
+        if (segmentId != null) offerNextChunk(closed.textId, segmentId)
+    }
+
+    /**
+     * «Siguiente trozo», si la biblioteca propone uno que no sea el que se acaba de leer (docs/10
+     * §70d). Se resuelve después de enseñar el resumen, y no antes: lo leído se enseña en cuanto la
+     * sesión está cerrada, sin esperar a una consulta. La sugerencia depende de cómo quedó la sesión,
+     * así que se pide con ella ya guardada; si falla, el resumen se queda sin la acción y la ficha
+     * del texto la ofrece igual.
+     */
+    private suspend fun offerNextChunk(
+        textId: String?,
+        segmentId: String,
+    ) {
+        val id = textId ?: return
+        val suggested = runCatching { observeTextOverview(id).first()?.suggestion?.continueWith?.segment?.id }
+            .getOrNull()
+        val next = ReaderChunks.next(segmentId, suggested) ?: return
+        nextSegmentId = next
+        _uiState.update { state ->
+            (state as? ReaderUiState.Finished)
+                ?.let { it.copy(summary = it.summary.copy(hasNextChunk = true)) }
+                ?: state
+        }
     }
 
     /** Sin sesión que guardar: el informe entero va a logcat y el resumen enseña los dos números del criterio. */

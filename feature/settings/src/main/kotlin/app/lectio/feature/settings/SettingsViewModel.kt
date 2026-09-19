@@ -84,6 +84,12 @@ class SettingsViewModel @Inject constructor(private val settings: SettingsReposi
                     readerTheme = d.readerTheme,
                     appThemeMode = d.appThemeMode,
                 )
+                // de la sección 6 solo está el tamaño del trozo: lo demás llega en las fases 3, 5 y 6,
+                // y «Restaurar» crecerá con ella
+                SettingsSection.TRAINING -> current.copy(
+                    chunkMinWords = d.chunkMinWords,
+                    chunkMaxWords = d.chunkMaxWords,
+                )
             }
         }
     }

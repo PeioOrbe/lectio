@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.feature.reader.BlockSummary
+import app.lectio.feature.reader.R
 import app.lectio.feature.reader.ReaderIntent
 import kotlin.math.roundToInt
 
@@ -40,8 +41,10 @@ fun BlockSummaryScreen(
         ) {
             val title = when {
                 summary.calibration -> I18nR.string.reader_calibration_title
-                summary.completed -> I18nR.string.reader_summary_title
-                else -> I18nR.string.reader_summary_title_partial
+                !summary.completed -> I18nR.string.reader_summary_title_partial
+                // lo que se terminó es el trozo, no el texto: decir «texto» sería decir de más
+                summary.chunkRead -> R.string.reader_summary_title_chunk
+                else -> I18nR.string.reader_summary_title
             }
             Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
             SummaryRow(I18nR.string.reader_summary_wpm_real, summary.achievedWpm.roundToInt().toString())
@@ -66,14 +69,44 @@ fun BlockSummaryScreen(
                 )
                 Text(stringResource(I18nR.string.reader_calibration_logcat), style = MaterialTheme.typography.bodySmall)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { onIntent(ReaderIntent.ReadAgain) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(I18nR.string.reader_summary_read_again))
-                }
-                Button(onClick = { onIntent(ReaderIntent.Leave) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(I18nR.string.reader_summary_finish))
-                }
+            if (summary.chunkRead) ChunkActions(summary, onIntent) else WholeTextActions(onIntent)
+        }
+    }
+}
+
+/**
+ * Se leyó un trozo: seguir con el siguiente o repetir este (docs/10 §70d, «releer lo de ayer es una
+ * prueba de retención gratis»). Cada acción abre una sesión nueva sobre su trozo, no continúa esta.
+ */
+@Composable
+private fun ChunkActions(
+    summary: BlockSummary,
+    onIntent: (ReaderIntent) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        if (summary.hasNextChunk) {
+            Button(onClick = { onIntent(ReaderIntent.NextChunk) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.reader_summary_next_chunk))
             }
+        }
+        OutlinedButton(onClick = { onIntent(ReaderIntent.RepeatChunk) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.reader_summary_repeat_chunk))
+        }
+        OutlinedButton(onClick = { onIntent(ReaderIntent.Leave) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(I18nR.string.reader_summary_finish))
+        }
+    }
+}
+
+/** El texto entero, como en la fase 1, y el bloque de calibración: leerlo otra vez o salir. */
+@Composable
+private fun WholeTextActions(onIntent: (ReaderIntent) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { onIntent(ReaderIntent.ReadAgain) }, modifier = Modifier.weight(1f)) {
+            Text(stringResource(I18nR.string.reader_summary_read_again))
+        }
+        Button(onClick = { onIntent(ReaderIntent.Leave) }, modifier = Modifier.weight(1f)) {
+            Text(stringResource(I18nR.string.reader_summary_finish))
         }
     }
 }
