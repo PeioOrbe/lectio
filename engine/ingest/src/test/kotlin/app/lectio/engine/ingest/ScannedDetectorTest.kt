@@ -36,12 +36,12 @@ class ScannedDetectorTest : StringSpec({
             7 to listOf(1, 3, 5),
             100 to listOf(25, 50, 75),
             301 to listOf(75, 150, 225),
-        ).forAll { (count, positions) -> ScannedDetector.samplePositions(count, 3) shouldBe positions }
+        ).forAll { (count, positions) -> ScannedDetector.pagesToSample(count) shouldBe positions }
     }
 
     "las posiciones son distintas, crecientes y, con más páginas que muestras, nunca la primera (propiedad)" {
         checkAll(Arb.int(0..5_000), Arb.int(1..6)) { count, samples ->
-            val positions = ScannedDetector.samplePositions(count, samples)
+            val positions = ScannedDetector.pagesToSample(count, ScanConfig(samplePages = samples))
             positions.size shouldBe minOf(count, samples)
             positions.zipWithNext().filter { (a, b) -> b <= a }.shouldBeEmpty()
             positions.filter { it !in 0 until count }.shouldBeEmpty()
@@ -88,9 +88,20 @@ class ScannedDetectorTest : StringSpec({
         ScannedDetector.visibleChars(page) shouldBe "unodosNota1Título".length
     }
 
-    "con un rango de páginas se reparte sobre las extraídas y se da su número en el original" {
-        val doc = DocumentModel((40 until 48).map { scannedPage(it) })
-        ScannedDetector.looksScanned(doc).samples.map { it.pageIndex } shouldContainExactly listOf(42, 44, 46)
+    "al importar se extraen del original solo las páginas que se miran, y se miran todas con su número" {
+        // un PDF de 300 páginas: el caso de uso extrae la 75, la 150 y la 225, no el documento entero
+        val pages = ScannedDetector.pagesToSample(300)
+        pages shouldContainExactly listOf(75, 150, 225)
+        val scanned = ScannedDetector.looksScanned(DocumentModel(pages.map { scannedPage(it) }))
+        scanned.scanned shouldBe true
+        scanned.samples.map { it.pageIndex } shouldContainExactly listOf(75, 150, 225)
+        ScannedDetector.looksScanned(DocumentModel(pages.map(::bodyPage))).scanned shouldBe false
+    }
+
+    "sobre el principio de un libro normal daría un falso positivo: por eso no se aplica a un rango" {
+        // «1-3»: cubierta, portadilla y página en blanco
+        val range = DocumentModel(listOf(scannedPage(0, ""), Docs.page(1, "MEMORIA"), scannedPage(2, "")))
+        ScannedDetector.looksScanned(range).scanned shouldBe true
     }
 
     "sin páginas no se afirma nada" {
