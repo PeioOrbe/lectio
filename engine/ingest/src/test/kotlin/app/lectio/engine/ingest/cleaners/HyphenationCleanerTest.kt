@@ -1,0 +1,254 @@
+package app.lectio.engine.ingest.cleaners
+
+import app.lectio.engine.ingest.ChangedSpan
+import app.lectio.engine.ingest.CleanerIds
+import app.lectio.engine.ingest.CleaningPipeline
+import app.lectio.engine.ingest.DocumentComposer
+import app.lectio.engine.ingest.DocumentModel
+import app.lectio.engine.ingest.LineBreak
+import app.lectio.engine.ingest.LineRole
+import app.lectio.engine.ingest.TextLine
+import app.lectio.engine.ingest.TextRun
+import app.lectio.engine.ingest.testing.Docs
+import app.lectio.engine.ingest.testing.Docs.line
+import app.lectio.engine.tokenizer.testing.SpanishText
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.property.checkAll
+
+class HyphenationCleanerTest : StringSpec({
+    /** Un léxico de prueba: formas en minúscula, como la lista de frecuencias. */
+    val lexicon = HyphenLexicon {
+        it in setOf(
+            "concentración", "memoria", "teórico", "práctico", "ex", "marido", "castilla", "la", "coche",
+            "cama", "cochecama", "coche-cama", "de", "y", "es", "alta", "visual",
+        )
+    }
+
+    /** Las uniones que no están en el léxico pero cuyas sílabas son posibles. */
+    val plausibility = SyllablePlausibility { it in setOf("desencadenar", "prey") }
+
+    fun cleaner(decisions: Map<String, Boolean> = emptyMap()) =
+        HyphenationCleaner(lexicon, plausibility, decisions = decisions)
+
+    fun body(doc: DocumentModel): String = DocumentComposer.compose(doc).body
+
+    fun lines(vararg lines: TextLine): DocumentModel = Docs.doc(Docs.page(0).copy(lines = lines.toList()))
+
+    "las cinco reglas de docs/05 §3.4, en su orden" {
+        listOf(
+            // 1) la unión está en el léxico y la forma con guion no
+            Triple("concen-", "tración", Rejoin.Join("concentración")),
+            Triple("Concen-", "tración", Rejoin.Join("Concentración")),
+            // la 1 va antes que la 2: una palabra en mayúsculas se une igual
+            Triple("MEMO-", "RIA", Rejoin.Join("MEMORIA")),
+            // con las dos formas en el léxico, la 1 no decide
+            Triple("coche-", "cama", Rejoin.Keep("coche-cama")),
+            // 2) la segunda parte empieza en mayúscula
+            Triple("Castilla-", "La", Rejoin.Keep("Castilla-La")),
+            // 3) las dos partes son palabras
+            Triple("teórico-", "práctico", Rejoin.Keep("teórico-práctico")),
+            Triple("ex-", "marido", Rejoin.Keep("ex-marido")),
+            // 4) solo las sílabas: unir con confianza 0,6
+            Triple("desen-", "cadenar", Rejoin.Join("desencadenar", 0.6)),
+            // 5) nada la reconoce: conservar con confianza 0,4
+            Triple("xq-", "zt", Rejoin.Keep("xq-zt", 0.4)),
+            // sin guion no hay nada que unir
+            Triple("concen", "tración", Rejoin.NoChange),
+        ).forAll { (prev, next, expected) -> rejoinHyphenated(prev, next, lexicon, plausibility) shouldBe expected }
+    }
+
+    "concen-/tración se une (docs/05 §3.4)" {
+        val doc = Docs.doc(Docs.page(0, "El cerebro humano puede procesar la concen-", "tración visual."))
+        val result = cleaner().clean(doc)
+        body(result.doc) shouldBe "El cerebro humano puede procesar la concentración visual."
+        val change = result.changed.single()
+        change.cleanerId shouldBe CleanerIds.HYPHENATION
+        change.pageIndex shouldBe 0
+        change.before shouldBe "concen-|tración"
+        change.after shouldBe "concentración"
+        change.confidence shouldBe 1.0
+        change.applied shouldBe true
+        result.affected shouldBe 1
+        result.confidence shouldBe 1.0
+        result.doc.pages[0].lines[0].breakAfter shouldBe LineBreak.NONE
+    }
+
+    "teórico-práctico y Castilla-La Mancha se conservan en la misma página" {
+        val doc = Docs.doc(
+            Docs.page(
+                3,
+                "Es un curso teórico-",
+                "práctico que se imparte en Castilla-",
+                "La Mancha desde hace años; la concen-",
+                "tración es alta.",
+            ),
+        )
+        val result = cleaner().clean(doc)
+        body(result.doc) shouldBe "Es un curso teórico-práctico que se imparte en Castilla-La Mancha desde hace " +
+            "años; la concentración es alta."
+        result.changed.map { it.after } shouldContainExactly listOf("teórico-práctico", "Castilla-La", "concentración")
+        result.changed.forAll {
+            it.applied shouldBe true
+            it.pageIndex shouldBe 3
+        }
+        result.affected shouldBe 1
+    }
+
+    "una unión solo plausible queda propuesta y se aplica con la decisión del usuario (docs/10 §62b)" {
+        val doc = Docs.doc(Docs.page(0, "Las cadenas pueden desen-", "cadenar reacciones."))
+        val proposed = cleaner().clean(doc)
+        val change = proposed.changed.single()
+        change.applied shouldBe false
+        change.confidence shouldBe 0.6
+        change.after shouldBe "desencadenar"
+        proposed.affected shouldBe 0
+        proposed.confidence shouldBe 0.6
+        // se conserva el guion en una sola palabra, que es mejor que dos
+        body(proposed.doc) shouldBe "Las cadenas pueden desen-cadenar reacciones."
+        CleaningPipeline(listOf(cleaner())).run(doc).pendingChanges.single().key shouldBe change.key
+
+        val confirmed = cleaner(mapOf(change.key to true)).clean(doc)
+        body(confirmed.doc) shouldBe "Las cadenas pueden desencadenar reacciones."
+        confirmed.changed.single().applied shouldBe true
+        confirmed.affected shouldBe 1
+        confirmed.confidence shouldBe 1.0
+    }
+
+    "decidir que no deshace también una unión automática, y decidir que sí une lo conservado" {
+        val doc = Docs.doc(Docs.page(0, "la concen-", "tración y el curso teórico-", "práctico."))
+        val (join, keep) = cleaner().clean(doc).changed.map { it.key }
+        val flipped = cleaner(mapOf(join to false, keep to true)).clean(doc)
+        body(flipped.doc) shouldBe "la concen-tración y el curso teóricopráctico."
+        flipped.changed.map { it.after } shouldContainExactly listOf("concen-tración", "teóricopráctico")
+        flipped.changed.forAll { it.applied shouldBe true }
+        flipped.affected shouldBe 1
+    }
+
+    "una palabra rota entre dos páginas se une aunque haya una nota al pie en medio" {
+        val doc = Docs.doc(
+            Docs.page(4).copy(
+                lines = listOf(
+                    line("la memoria de trabajo y la concen-"),
+                    line("1 Véase el capítulo 2.", y = 540f, fontSize = 8f, role = LineRole.FOOTNOTE),
+                ),
+            ),
+            Docs.page(5, "tración sostenida."),
+        )
+        val result = cleaner().clean(doc)
+        result.changed.single().pageIndex shouldBe 4
+        val composed = DocumentComposer.compose(result.doc)
+        composed.body shouldBe "la memoria de trabajo y la concentración sostenida."
+        composed.footnotes shouldContainExactly listOf("1 Véase el capítulo 2.")
+    }
+
+    "los signos de apertura y de cierre no son parte de las palabras" {
+        val doc = Docs.doc(Docs.page(0, "Lo llamó («concen-", "tración»), y siguió."))
+        val result = cleaner().clean(doc)
+        result.changed.single().before shouldBe "concen-|tración"
+        body(result.doc) shouldBe "Lo llamó («concentración»), y siguió."
+    }
+
+    "solo cuenta un guion pegado a una letra al final de una línea que no acaba párrafo" {
+        listOf(
+            Docs.doc(Docs.page(0, "el precio -", "bajo")),
+            Docs.doc(Docs.page(0, "dijo él —", "y se fue")),
+            Docs.doc(Docs.page(0, "entre 1990-", "1995")),
+            Docs.doc(Docs.page(0, "la concen-")),
+            Docs.doc(Docs.page(0, "la concen-", "—dijo García.")),
+            Docs.doc(Docs.page(0, "la concen-", "   ")),
+            lines(line("la concen-", breakAfter = LineBreak.PARAGRAPH), line("tración")),
+            lines(line("la concen-"), line("Capítulo 2", role = LineRole.HEADING, headingLevel = 1), line("tración")),
+        ).forAll { doc ->
+            val result = cleaner().clean(doc)
+            result.changed.shouldBeEmpty()
+            result.doc shouldBe doc
+        }
+    }
+
+    "el guion blando que deja la normalización es un corte seguro" {
+        val soft = Char(0x00AD)
+        val doc = Docs.doc(Docs.page(0, "la concen$soft", "tración visual."))
+        val result = cleaner().clean(doc)
+        body(result.doc) shouldBe "la concentración visual."
+        val change = result.changed.single()
+        change.before shouldBe "concen-|tración"
+        change.confidence shouldBe 1.0
+        // si el usuario lo conserva, queda un guion visible y no uno blando
+        body(cleaner(mapOf(change.key to false)).clean(doc).doc) shouldBe "la concen-tración visual."
+    }
+
+    "el guion Unicode cuenta como guion, por si la normalización está apagada" {
+        val hyphen = Char(0x2010)
+        val doc = Docs.doc(Docs.page(0, "un curso teórico$hyphen", "práctico y la concen$hyphen", "tración."))
+        body(cleaner().clean(doc).doc) shouldBe "un curso teórico${hyphen}práctico y la concentración."
+    }
+
+    "la clave no cambia si aparecen líneas antes, y distingue dos cortes iguales en la misma página" {
+        val lines = arrayOf("la concen-", "tración y otra vez la concen-", "tración.")
+        fun keys(doc: DocumentModel) = cleaner().clean(doc).changed.map { it.key }
+        val plain = keys(Docs.doc(Docs.page(7, *lines)))
+        plain shouldHaveSize 2
+        plain[0] shouldNotBe plain[1]
+        // la cabecera que un limpiador anterior dejó al apagarlo no cambia las claves
+        keys(Docs.doc(Docs.page(7, "Capítulo 3 · La memoria", *lines))) shouldBe plain
+        // el mismo par en otra página es otro corte
+        keys(Docs.doc(Docs.page(8, *lines))).forAll { it shouldNotBe plain[0] }
+    }
+
+    "unir quita el guion de su trozo sin tocar los demás ni las medidas de la línea" {
+        val runs = listOf(
+            TextRun("la memoria y la ", x = 50f, width = 80f, fontSize = 11f),
+            TextRun("concen", x = 130f, width = 32f, fontSize = 11f, isBold = true),
+            TextRun("-", x = 162f, width = 4f, fontSize = 11f),
+        )
+        val doc = Docs.doc(Docs.page(0).copy(lines = listOf(TextLine(runs), line("tración."))))
+        val joined = cleaner().clean(doc).doc.pages[0].lines[0]
+        joined.runs shouldContainExactly runs.take(2)
+        joined.breakAfter shouldBe LineBreak.NONE
+
+        val single = TextLine(listOf(TextRun("la concen-", x = 50f, width = 52f)))
+        val kept = cleaner().clean(
+            Docs.doc(Docs.page(0).copy(lines = listOf(single, line("xyz")))),
+        ).doc.pages[0].lines[0]
+        kept.text shouldBe "la concen-"
+        kept.right shouldBe single.right
+    }
+
+    "las palabras del léxico cortadas por sílabas se reúnen y el texto vuelve a ser el original (propiedad)" {
+        checkAll(SpanishText.config, SpanishText.text(minWords = 100, maxWords = 900)) { text ->
+            val paragraphs = ProseLayout.paragraphs(text)
+            val set = ProseLayout.set(paragraphs, hyphenate = true)
+            val hyphenation = HyphenationCleaner(ProseLayout.lexiconOf(paragraphs), { false })
+                .clean(ProseLayout.doc(set, justified = true))
+            val result = ParagraphCleaner().clean(hyphenation.doc)
+            DocumentComposer.compose(result.doc).body shouldBe paragraphs.joinToString("\n")
+            hyphenation.affected shouldBe set.count { it.cut == ProseLayout.Cut.SYLLABLE }
+            hyphenation.changed.size shouldBe set.count { it.cut != ProseLayout.Cut.NONE }
+            hyphenation.changed.forAll { it.applied shouldBe true }
+        }
+    }
+
+    "el limpiador se identifica y valida su configuración" {
+        cleaner().id shouldBe CleanerIds.HYPHENATION
+        shouldThrow<IllegalArgumentException> { HyphenationConfig(autoJoinThreshold = 1.5) }
+        // con el umbral en 0,5 la unión de la regla 4 ya se aplica sola
+        val doc = Docs.doc(Docs.page(0, "Las cadenas pueden desen-", "cadenar reacciones."))
+        val eager = HyphenationCleaner(lexicon, plausibility, HyphenationConfig(autoJoinThreshold = 0.5))
+        eager.clean(doc).changed.single() shouldBe ChangedSpan(
+            cleanerId = CleanerIds.HYPHENATION,
+            key = cleaner().clean(doc).changed.single().key,
+            pageIndex = 0,
+            before = "desen-|cadenar",
+            after = "desencadenar",
+            confidence = 0.6,
+            applied = true,
+        )
+    }
+})

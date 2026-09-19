@@ -1,0 +1,554 @@
+package app.lectio.engine.ingest.cleaners
+
+import app.lectio.engine.ingest.CleanerIds
+import app.lectio.engine.ingest.DocumentComposer
+import app.lectio.engine.ingest.DocumentModel
+import app.lectio.engine.ingest.LineBreak
+import app.lectio.engine.ingest.LineRole
+import app.lectio.engine.ingest.Page
+import app.lectio.engine.ingest.TextLine
+import app.lectio.engine.ingest.testing.Docs
+import app.lectio.engine.ingest.testing.Docs.line
+import app.lectio.engine.tokenizer.SpanishSyllables
+import app.lectio.engine.tokenizer.testing.SpanishText
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.int
+import io.kotest.property.checkAll
+import kotlin.random.Random
+
+class ParagraphCleanerTest : StringSpec({
+    val cleaner = ParagraphCleaner()
+    val config = ParagraphConfig()
+
+    fun breaks(doc: DocumentModel): List<LineBreak> = cleaner.clean(doc).doc.allLines()
+        .filter { it.role == LineRole.BODY }
+        .map { it.breakAfter }
+        .toList()
+
+    fun body(doc: DocumentModel): String = DocumentComposer.compose(cleaner.clean(doc).doc).body
+
+    "ninguna señal sola basta, dos sí (docs/05 §3.5)" {
+        val alone = listOf(
+            BreakSignals(terminalPunctuation = true),
+            BreakSignals(shortLine = true),
+            BreakSignals(indentedNext = true),
+            BreakSignals(verticalGap = true),
+            BreakSignals(fontChange = true),
+        )
+        alone.forAll { config.isParagraphEnd(it.copy(geometric = true)) shouldBe false }
+        listOf(
+            BreakSignals(terminalPunctuation = true, indentedNext = true) to true,
+            BreakSignals(terminalPunctuation = true, verticalGap = true) to true,
+            BreakSignals(terminalPunctuation = true, fontChange = true) to true,
+            BreakSignals(shortLine = true, indentedNext = true) to true,
+            BreakSignals(indentedNext = true, verticalGap = true) to true,
+            // en texto justificado solo la última línea de un párrafo se queda corta
+            BreakSignals(terminalPunctuation = true, shortLine = true) to true,
+            // en bandera una línea corta no dice tanto
+            BreakSignals(terminalPunctuation = true, shortLine = true, justified = false) to false,
+            // la minúscula anula una señal fuerte y otra débil, pero no tres
+            BreakSignals(terminalPunctuation = true, indentedNext = true, lowercaseNext = true) to false,
+            BreakSignals(terminalPunctuation = true, indentedNext = true, verticalGap = true, lowercaseNext = true) to
+                true,
+        ).forAll { (signals, end) -> config.isParagraphEnd(signals.copy(geometric = true)) shouldBe end }
+    }
+
+    "sin geometría basta el punto final si la siguiente no empieza en minúscula" {
+        listOf(
+            BreakSignals(terminalPunctuation = true) to true,
+            BreakSignals(terminalPunctuation = true, lowercaseNext = true) to false,
+            BreakSignals() to false,
+            BreakSignals(lowercaseNext = true) to false,
+        ).forAll { (signals, end) -> config.isParagraphEnd(signals) shouldBe end }
+
+        val doc = Docs.plain(
+            "El cerebro humano puede procesar" to LineBreak.UNDECIDED,
+            "información visual con rapidez." to LineBreak.UNDECIDED,
+            "La atención, la memoria, etc." to LineBreak.UNDECIDED,
+            "y la lectura." to LineBreak.UNDECIDED,
+            "«¿Y ahora qué?»" to LineBreak.UNDECIDED,
+            "Otro párrafo" to LineBreak.PARAGRAPH,
+            "Último." to LineBreak.UNDECIDED,
+        )
+        breaks(doc) shouldContainExactly listOf(
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.PARAGRAPH,
+            LineBreak.PARAGRAPH,
+            LineBreak.PARAGRAPH,
+        )
+        cleaner.clean(doc).affected shouldBe 2
+    }
+
+    "un punto a final de línea llena, sin sangría detrás, sigue dentro del párrafo" {
+        val doc = Docs.doc(
+            column(
+                0,
+                ">El cerebro humano puede procesar información visual con",
+                "enorme rapidez cuando la atención está bien dirigida. La",
+                "memoria de trabajo retiene lo leído durante unos segundos.",
+                "Después, la lectura sigue su curso sin detenerse nunca.¶",
+                ">Segundo párrafo, con su sangría, que ocupa una sola línea.¶",
+                ">Tercer párrafo.¶",
+            ),
+        )
+        breaks(doc) shouldContainExactly listOf(
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.PARAGRAPH,
+            LineBreak.PARAGRAPH,
+        )
+    }
+
+    "sin sangría, una línea corta con punto en texto justificado acaba el párrafo" {
+        val doc = Docs.doc(
+            column(
+                0,
+                "El cerebro humano puede procesar información visual con",
+                "enorme rapidez cuando la atención está bien dirigida y la",
+                "memoria de trabajo retiene lo leído.¶",
+                "La lectura sigue después su curso sin detenerse, y cada",
+                "línea de este bloque llega hasta el margen derecho de la",
+                "columna, como en cualquier libro.¶",
+            ),
+        )
+        breaks(doc) shouldContainExactly listOf(
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+        )
+    }
+
+    "un salto vertical mayor que el interlineado separa párrafos sin sangría" {
+        val y = Docs.FIRST_BASELINE
+        val lead = Docs.LEADING
+        val page = Page(
+            0,
+            Docs.PAGE_WIDTH,
+            Docs.PAGE_HEIGHT,
+            listOf(
+                row("El cerebro humano puede procesar información visual con", y),
+                row("enorme rapidez cuando la atención está bien dirigida.", y + lead),
+                row("La memoria de trabajo retiene lo leído durante unos pocos", y + 2.5f * lead),
+                row("segundos y después lo olvida si no se repasa enseguida.", y + 3.5f * lead),
+                row("Porque el repaso fija lo aprendido en la memoria larga y", y + 4.5f * lead),
+                row("la hace duradera.", y + 5.5f * lead),
+            ),
+        )
+        breaks(Docs.doc(page)) shouldContainExactly listOf(
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+        )
+    }
+
+    "una cita en cuerpo menor es otro bloque, y el texto que la presenta también" {
+        val y = Docs.FIRST_BASELINE
+        val lead = Docs.LEADING
+        val page = Page(
+            0,
+            Docs.PAGE_WIDTH,
+            Docs.PAGE_HEIGHT,
+            listOf(
+                row(">Como escribió el autor en su tratado sobre la memoria:", y),
+                line("La memoria es el arte de volver a leer.", x = 70f, y = y + lead, fontSize = 9f, width = 280f),
+                line("Así lo dijo en su día.", x = 70f, y = y + 2 * lead, fontSize = 9f, width = 100f),
+                row("El resto del capítulo trata de otra cosa muy distinta y", y + 3 * lead),
+                row("sigue aquí mismo.¶", y + 4 * lead),
+            ),
+        )
+        breaks(Docs.doc(page)) shouldContainExactly listOf(
+            LineBreak.PARAGRAPH,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+        )
+    }
+
+    "una línea corta sin punto a final de página que sigue en minúscula se une, con una nota en medio" {
+        val end = column(
+            4,
+            ">El cerebro humano puede procesar información visual con",
+            "enorme rapidez cuando la atención está bien dirigida y",
+            "sostiene lo leído en la memoria de trabajo y¶",
+        )
+        val note = line("1 Véase el capítulo 2.", y = 540f, fontSize = 8f, role = LineRole.FOOTNOTE)
+        val doc = Docs.doc(end.copy(lines = end.lines + note), column(5, "la atención, que no se distrae.¶"))
+        breaks(doc) shouldContainExactly listOf(
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+        )
+        body(doc) shouldBe "El cerebro humano puede procesar información visual con enorme rapidez cuando la " +
+            "atención está bien dirigida y sostiene lo leído en la memoria de trabajo y la atención, que no se distrae."
+        DocumentComposer.compose(cleaner.clean(doc).doc).footnotes shouldContainExactly listOf("1 Véase el capítulo 2.")
+    }
+
+    "no pisa los saltos que ya decidió otro" {
+        val page = column(
+            0,
+            ">El cerebro humano puede procesar información visual con",
+            "enorme rapidez cuando la atención está bien dirigida.¶",
+            ">Segundo párrafo, con su sangría.¶",
+        )
+        val decided = page.copy(
+            lines = page.lines.mapIndexed { k, l ->
+                l.copy(breakAfter = listOf(LineBreak.PARAGRAPH, LineBreak.SPACE, LineBreak.NONE)[k])
+            },
+        )
+        val result = cleaner.clean(Docs.doc(decided))
+        result.doc.pages.single() shouldBeSameInstanceAs decided
+        result.affected shouldBe 0
+    }
+
+    "la última línea, las líneas en blanco y los títulos acaban párrafo" {
+        val doc = Docs.doc(
+            Docs.page(0).copy(
+                lines = listOf(
+                    line("una línea que sigue", y = 60f),
+                    line("   ", y = 74f),
+                    line("en minúscula tras un blanco", y = 88f),
+                    line("CAPÍTULO 2", y = 102f, role = LineRole.HEADING, headingLevel = 1),
+                    line("después del título", y = 116f),
+                ),
+            ),
+        )
+        breaks(doc) shouldContainExactly List(4) { LineBreak.PARAGRAPH }
+        cleaner.clean(Docs.doc()).affected shouldBe 0
+    }
+
+    "a dos columnas cada columna tiene sus medidas" {
+        val left = listOf(
+            ">El cerebro humano",
+            "puede procesar la",
+            "información visual",
+            "con gran rapidez. La",
+            "atención ayuda y la",
+            "memoria retiene lo",
+            "que se ha leído.¶",
+        )
+        val right = listOf(
+            ">Segundo párrafo de",
+            "la columna derecha.",
+            "Sigue con otra frase",
+            "que ocupa la línea y",
+            "acaba aquí mismo.¶",
+            ">Tercero.¶",
+        )
+        val page = Page(
+            0,
+            Docs.PAGE_WIDTH,
+            Docs.PAGE_HEIGHT,
+            columnLines(left, x = 50f, width = 150f) + columnLines(right, x = 220f, width = 150f),
+        )
+        breaks(Docs.doc(page)) shouldContainExactly listOf(
+            LineBreak.SPACE, LineBreak.SPACE, LineBreak.SPACE, LineBreak.SPACE, LineBreak.SPACE, LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.SPACE, LineBreak.SPACE, LineBreak.SPACE, LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.PARAGRAPH,
+        )
+    }
+
+    "las páginas pares e impares se miden con su margen, también la última y corta" {
+        val even = (1..10).map { "Una línea de la página par que llega al margen derecho y" }
+        val odd = (1..11).map { "Una línea de la página impar que llega al margen derecho y" } +
+            "acaba con un punto en la línea llena de esta página impar."
+        val doc = Docs.doc(
+            Page(0, Docs.PAGE_WIDTH, Docs.PAGE_HEIGHT, columnLines(even, x = 60f, width = 320f)),
+            Page(1, Docs.PAGE_WIDTH, Docs.PAGE_HEIGHT, columnLines(odd, x = 50f, width = 320f)),
+            Page(
+                2,
+                Docs.PAGE_WIDTH,
+                Docs.PAGE_HEIGHT,
+                columnLines(listOf("García sigue en la página par.¶"), 60f, 320f),
+            ),
+        )
+        // la línea de la página 2 no tiene sangría: empieza donde las de la página 0
+        breaks(doc).takeLast(2) shouldContainExactly listOf(LineBreak.SPACE, LineBreak.PARAGRAPH)
+    }
+
+    "una página con una sola línea sangrada se mide con las demás" {
+        val full = (1..9).map { "Una línea de la página que llega hasta el margen derecho y" } +
+            "acaba justo en el margen con el punto final del párrafo."
+        val doc = Docs.doc(
+            Page(0, Docs.PAGE_WIDTH, Docs.PAGE_HEIGHT, columnLines(full, Docs.LEFT, Docs.COLUMN_WIDTH)),
+            column(1, ">Nuevo párrafo, solo en la última página.¶"),
+        )
+        // con sus propias medidas, la sangría sería el margen y el punto no bastaría
+        breaks(doc).takeLast(2) shouldContainExactly listOf(LineBreak.PARAGRAPH, LineBreak.PARAGRAPH)
+    }
+
+    "una línea que sale del margen marca párrafo, como en una sangría francesa" {
+        val page = Page(
+            0,
+            Docs.PAGE_WIDTH,
+            Docs.PAGE_HEIGHT,
+            columnLines(
+                listOf(
+                    "<García, J. (1998). La memoria de trabajo en la",
+                    "lectura rápida. Madrid: Editorial Ejemplo, con",
+                    "una segunda línea sangrada.",
+                    "<Pérez, A. (2004). Otro libro sobre la atención",
+                    "sostenida y la lectura, también en dos líneas",
+                    "sangradas.",
+                ),
+                x = 61f,
+                width = 309f,
+            ),
+        )
+        breaks(Docs.doc(page)) shouldContainExactly listOf(
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+            LineBreak.SPACE,
+            LineBreak.SPACE,
+            LineBreak.PARAGRAPH,
+        )
+    }
+
+    "sin medidas en las líneas se decide como en texto plano" {
+        val page = Page(
+            0,
+            Docs.PAGE_WIDTH,
+            Docs.PAGE_HEIGHT,
+            listOf("Una frase entera." to 0f, "Otra que sigue" to 0f, "en minúscula." to 0f)
+                .map { (t, w) -> line(t, width = w) },
+        )
+        breaks(Docs.doc(page)) shouldContainExactly listOf(LineBreak.PARAGRAPH, LineBreak.SPACE, LineBreak.PARAGRAPH)
+    }
+
+    "la maquetación de SpanishText vuelve a sus párrafos exactos, justificada o en bandera (propiedad)" {
+        checkAll(SpanishText.config, SpanishText.text(minWords = 100, maxWords = 900), Arb.boolean()) {
+                text,
+                justified,
+            ->
+            val paragraphs = ProseLayout.paragraphs(text)
+            val set = ProseLayout.set(paragraphs, hyphenate = false)
+            val result = cleaner.clean(ProseLayout.doc(set, justified))
+            DocumentComposer.compose(result.doc).body shouldBe paragraphs.joinToString("\n")
+            result.affected shouldBe set.count { !it.last }
+        }
+    }
+
+    "solo decide los saltos sin decidir (propiedad)" {
+        checkAll(SpanishText.config, SpanishText.text(minWords = 50, maxWords = 300), Arb.int()) { text, seed ->
+            val random = Random(seed)
+            val set = ProseLayout.set(ProseLayout.paragraphs(text), hyphenate = false)
+            val doc = ProseLayout.doc(set, justified = true).mapPages { p ->
+                p.copy(lines = p.lines.map { it.copy(breakAfter = LineBreak.entries.random(random)) })
+            }
+            val before = doc.allLines().map { it.breakAfter }.toList()
+            val after = cleaner.clean(doc).doc.allLines().map { it.breakAfter }.toList()
+            before.zip(after).forAll { (b, a) ->
+                val allowed = if (b == LineBreak.UNDECIDED) setOf(LineBreak.SPACE, LineBreak.PARAGRAPH) else setOf(b)
+                allowed shouldContain a
+            }
+        }
+    }
+
+    "el limpiador se identifica y valida su configuración" {
+        cleaner.id shouldBe CleanerIds.PARAGRAPHS
+        shouldThrow<IllegalArgumentException> { ParagraphConfig(shortLineRatio = 1.5f) }
+        shouldThrow<IllegalArgumentException> { ParagraphConfig(justifiedShare = -0.1f) }
+        shouldThrow<IllegalArgumentException> { ParagraphConfig(minColumnLines = 0) }
+    }
+})
+
+class BodyFlowTest : StringSpec({
+    "el flujo se salta lo que no es cuerpo y sabe dónde hay un título" {
+        val doc = Docs.doc(
+            Docs.page(2).copy(
+                lines = listOf(
+                    line("cabecera", role = LineRole.HEADING, headingLevel = 1),
+                    line("uno"),
+                    line("nota", role = LineRole.FOOTNOTE),
+                ),
+            ),
+            Docs.page(3).copy(
+                lines = listOf(
+                    line("dos"),
+                    line("Título", role = LineRole.HEADING, headingLevel = 2),
+                    line("tres"),
+                    line("Pérez (2004).", role = LineRole.BIBLIOGRAPHY),
+                ),
+            ),
+        )
+        val flow = BodyFlow.of(doc)
+        (0 until flow.size).map { flow.line(it).text } shouldContainExactly listOf("uno", "dos", "tres")
+        (0 until flow.size).map { flow.page(it).index } shouldContainExactly listOf(2, 3, 3)
+        (0 until flow.size).map { flow.pagePosition(it) } shouldContainExactly listOf(0, 1, 1)
+        (0 until flow.size).map { flow.headingAfter(it) } shouldContainExactly listOf(false, true, false)
+    }
+
+    "reescribir solo toca el cuerpo y deja igual lo que no cambia" {
+        val untouched = Docs.page(0, "a", "b")
+        val doc = Docs.doc(
+            untouched,
+            Docs.page(1, "c").copy(lines = listOf(line("c"), line("n", role = LineRole.FOOTNOTE))),
+        )
+        val flow = BodyFlow.of(doc)
+        flow.rewrite { _, l -> l } shouldBeSameInstanceAs doc
+        val upper = flow.rewrite { i, l -> if (i == 2) l.withText("C") else l }
+        upper.pages[0] shouldBeSameInstanceAs untouched
+        upper.pages[1].lines.map { it.text } shouldContainExactly listOf("C", "n")
+    }
+})
+
+/**
+ * Una columna justificada en la página A5 de [Docs]: cada línea llega al margen derecho salvo
+ * las que acaban en «¶», que son últimas de párrafo y miden lo que su texto; las que empiezan por
+ * «>» llevan una eme de sangría y las que empiezan por «<» salen una eme del margen.
+ */
+private fun column(
+    index: Int,
+    vararg rows: String,
+): Page = Page(index, Docs.PAGE_WIDTH, Docs.PAGE_HEIGHT, columnLines(rows.toList(), Docs.LEFT, Docs.COLUMN_WIDTH))
+
+/** Como [column], en una columna que empieza en [x] y mide [width]. */
+private fun columnLines(
+    rows: List<String>,
+    x: Float,
+    width: Float,
+): List<TextLine> = rows.mapIndexed { k, r -> row(r, Docs.FIRST_BASELINE + k * Docs.LEADING, x, width) }
+
+/** Una línea de [column] con su línea base en [y]. */
+private fun row(
+    text: String,
+    y: Float,
+    x: Float = Docs.LEFT,
+    width: Float = Docs.COLUMN_WIDTH,
+): TextLine {
+    val indent = when {
+        text.startsWith(">") -> Docs.BODY_SIZE
+        text.startsWith("<") -> -Docs.BODY_SIZE
+        else -> 0f
+    }
+    val marked = text.removePrefix(">").removePrefix("<")
+    val clean = marked.removeSuffix("¶")
+    val start = x + indent
+    val lineWidth = if (marked.endsWith("¶")) clean.length * Docs.CHAR_WIDTH else x + width - start
+    return line(clean, x = start, y = y, width = lineWidth)
+}
+
+/**
+ * Maqueta prosa de [SpanishText] como la entregaría el extractor de un libro: líneas de hasta
+ * [CHARS_PER_LINE] caracteres sobre la página A5 de [Docs], [LINES_PER_PAGE] por página, con una
+ * eme de sangría en la primera línea de cada párrafo, justificada o en bandera y, si se pide, con
+ * la palabra que no cabe cortada por una de sus sílabas (o por su guion, si es compuesta).
+ */
+internal object ProseLayout {
+    const val CHARS_PER_LINE = 60
+    const val LINES_PER_PAGE = 35
+
+    enum class Cut { NONE, SYLLABLE, COMPOUND }
+
+    data class SetLine(
+        val text: String,
+        val first: Boolean,
+        val last: Boolean,
+        val cut: Cut = Cut.NONE,
+    )
+
+    /** Los párrafos de un texto de [SpanishText], como los da la composición. */
+    fun paragraphs(text: String): List<String> = text.lines().map(DocumentComposer::tidy).filter { it.isNotEmpty() }
+
+    /**
+     * Un léxico con todas las palabras de [paragraphs]: las compuestas no, sino sus partes, como en
+     * una lista de frecuencias.
+     */
+    fun lexiconOf(paragraphs: List<String>): HyphenLexicon {
+        val words = paragraphs.flatMap { it.split(' ') }
+            .map { it.trim { c -> !c.isLetter() }.lowercase() }
+            .flatMap { it.split('-') }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        return HyphenLexicon { it in words }
+    }
+
+    fun set(
+        paragraphs: List<String>,
+        hyphenate: Boolean,
+    ): List<SetLine> = paragraphs.flatMap { setParagraph(it, hyphenate) }
+
+    fun doc(
+        lines: List<SetLine>,
+        justified: Boolean,
+    ): DocumentModel = DocumentModel(
+        lines.chunked(LINES_PER_PAGE).mapIndexed { p, chunk ->
+            Page(
+                p,
+                Docs.PAGE_WIDTH,
+                Docs.PAGE_HEIGHT,
+                chunk.mapIndexed { k, l ->
+                    val x = if (l.first) Docs.LEFT + Docs.BODY_SIZE else Docs.LEFT
+                    val natural = l.text.length * Docs.CHAR_WIDTH
+                    val width = if (justified && !l.last) Docs.LEFT + Docs.COLUMN_WIDTH - x else natural
+                    line(l.text, x = x, y = Docs.FIRST_BASELINE + k * Docs.LEADING, width = width)
+                },
+            )
+        },
+    )
+
+    private fun setParagraph(
+        paragraph: String,
+        hyphenate: Boolean,
+    ): List<SetLine> {
+        val lines = ArrayList<SetLine>()
+        var current = ""
+        for (word in paragraph.split(' ')) {
+            val joined = if (current.isEmpty()) word else "$current $word"
+            if (joined.length <= CHARS_PER_LINE) {
+                current = joined
+            } else {
+                val parts = if (hyphenate) split(word, room = CHARS_PER_LINE - current.length - 1) else null
+                val text = if (parts == null) current else "$current ${parts.first}"
+                lines += SetLine(text, first = lines.isEmpty(), last = false, cut = parts?.third ?: Cut.NONE)
+                current = parts?.second ?: word
+            }
+        }
+        lines += SetLine(current, first = lines.isEmpty(), last = true)
+        return lines
+    }
+
+    /** Corta [token] para que su primera parte, con el guion, quepa en [room] caracteres. */
+    private fun split(
+        token: String,
+        room: Int,
+    ): Triple<String, String, Cut>? {
+        val start = token.indexOfFirst { it.isLetter() }
+        val core = if (start < 0) "" else token.substring(start, token.indexOfLast { it.isLetter() } + 1)
+        val compound = core.indexOf('-')
+        val points = when {
+            core.isEmpty() || !core.all { it.isLetter() || it == '-' } -> IntArray(0)
+            compound >= 0 -> intArrayOf(compound + 1)
+            else -> SpanishSyllables.hyphenationPoints(core)
+        }
+        val added = if (compound >= 0) 0 else 1
+        val cut = points.filter { start + it + added <= room }.maxOrNull()
+        return cut?.let {
+            val head = token.substring(0, start + it) + if (compound >= 0) "" else "-"
+            Triple(head, token.substring(start + it), if (compound >= 0) Cut.COMPOUND else Cut.SYLLABLE)
+        }
+    }
+}
