@@ -47,6 +47,9 @@ internal sealed interface RawItem {
  *   al final de cada renglón, y el separador que PdfBox deduce en el corredor entre dos columnas
  *   no se queda pegado a la línea de la izquierda. Las medidas de un trozo son las de sus glifos
  *   visibles.
+ * - **Los espacios del PDF se copian; los deducidos no se suman**: un espacio que PdfBox deduce de
+ *   un hueco no se añade a otro blanco, esté antes o después, y los glifos de espacio del PDF
+ *   quedan tal cual (dos seguidos son dos).
  */
 internal class LineAssembler(private val config: PdfExtractorConfig = PdfExtractorConfig()) {
     fun assemble(items: List<RawItem>): List<TextLine> {
@@ -70,14 +73,27 @@ internal class LineAssembler(private val config: PdfExtractorConfig = PdfExtract
         /** El blanco que espera al siguiente glifo visible de la línea. */
         private val pendingBlank = StringBuilder()
 
-        /** Un espacio que es un glifo del PDF: se copia tal cual (la normalización de §3.1 lo unifica). */
+        /** [pendingBlank] es solo el espacio que dedujo PdfBox, sin ningún glifo de espacio del PDF. */
+        private var deducedOnly = false
+
+        /**
+         * Un espacio que es un glifo del PDF: se copia tal cual (la normalización de §3.1 lo unifica).
+         * Si antes había un espacio deducido, lo sustituye: PdfBox deduce uno cuando el kerning abre
+         * hueco antes de un glifo de espacio (`[(palabra) -300 ( siguiente)] TJ`), y es el mismo.
+         */
         fun blank(text: String) {
-            if (run != null) pendingBlank.append(text)
+            if (run == null) return
+            if (deducedOnly) pendingBlank.clear()
+            deducedOnly = false
+            pendingBlank.append(text)
         }
 
         /** Un espacio deducido por PdfBox: uno normal, y nunca junto a otro blanco. */
         fun separator() {
-            if (run != null && pendingBlank.isEmpty()) pendingBlank.append(' ')
+            if (run != null && pendingBlank.isEmpty()) {
+                pendingBlank.append(' ')
+                deducedOnly = true
+            }
         }
 
         fun add(glyph: Glyph) {
@@ -85,6 +101,7 @@ internal class LineAssembler(private val config: PdfExtractorConfig = PdfExtract
             if (last != null && isColumnGap(last, glyph)) closeLine()
             run?.append(pendingBlank)
             pendingBlank.clear()
+            deducedOnly = false
             val current = run
             if (current != null && current.accepts(glyph)) {
                 current.add(glyph)
@@ -100,6 +117,7 @@ internal class LineAssembler(private val config: PdfExtractorConfig = PdfExtract
             run = null
             previous = null
             pendingBlank.clear()
+            deducedOnly = false
             if (runs.isNotEmpty()) lines += TextLine(runs.toList())
             runs.clear()
         }

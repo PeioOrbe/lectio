@@ -7,10 +7,13 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 
 /**
- * La página de libro de los fixtures: A5 con las medidas de `Docs` en los testFixtures de
- * :engine:ingest (cuerpo de 11 pt, interlineado de 14, líneas entre y = 60 y y = 540, margen de 50 y
- * columna de 320), para que los limpiadores vean aquí la misma página que en sus propios tests.
- * La y se mide desde arriba, hasta la línea base.
+ * La página de libro de los fixtures. La y se mide desde arriba, hasta la línea base.
+ *
+ * Por defecto, A5 con las medidas de `Docs` en los testFixtures de :engine:ingest (cuerpo de 11 pt,
+ * interlineado de 14, líneas entre y = 60 y y = 540, margen de 50 y columna de 320): la usan
+ * justificado-con-guiones, notas-al-pie y protegido. libro-encabezado-repetido usa otra, [NOVEL],
+ * para que la cadena completa no pase solo porque sus umbrales se ajustaron a la página de sus
+ * propios tests.
  */
 internal data class BookGeometry(
     val pageWidth: Float = 420f,
@@ -26,7 +29,7 @@ internal data class BookGeometry(
     /** Encabezado de página: dentro del 8 % superior (y < 47,6). */
     val headSize: Float = 9f,
     val headBaseline: Float = 36f,
-    /** Número de página: dentro del 8 % inferior (y > 547,4). */
+    /** Número de página al pie: dentro del 8 % inferior (y > 547,4). */
     val folioSize: Float = 10f,
     val folioBaseline: Float = 566f,
     /** Página de comienzo de capítulo: el título baja y el texto empieza más abajo, en la retícula. */
@@ -39,17 +42,51 @@ internal data class BookGeometry(
     val callSize: Float = 7f,
     val callRise: Float = 4f,
     val ruleLength: Float = 60f,
-)
+) {
+    companion object {
+        /**
+         * Una novela en 13 × 20 cm, el formato más corriente de la narrativa en España: cuerpo de 10
+         * sobre 12,5, caja de 276,5 pt con 46 de margen, 37 líneas por página entre y = 62 y y = 512.
+         * Encabezado a 8,5 pt a y = 34 (el 8 % superior acaba en 45,4) y folio al pie de la página de
+         * capítulo a y = 545 (el 8 % inferior empieza en 521,6).
+         */
+        val NOVEL = BookGeometry(
+            pageWidth = 368.5f,
+            pageHeight = 567f,
+            left = 46f,
+            measure = 276.5f,
+            firstBaseline = 62f,
+            lastBaseline = 512f,
+            leading = 12.5f,
+            indent = 12f,
+            bodySize = 10f,
+            headSize = 8.5f,
+            headBaseline = 34f,
+            folioSize = 8.5f,
+            folioBaseline = 545f,
+            chapterSize = 15f,
+            chapterBaseline = 120f,
+            chapterBodyStart = 174.5f,
+        )
+    }
+}
 
 /**
  * Qué se imprime en cada página además del cuerpo: el número de página (el folio), que empieza en
  * [firstFolio], y los encabezados: [oddHead] en las páginas impares y [evenHead] en las pares, salvo
- * en la que abre capítulo.
+ * en la que abre capítulo, como en cualquier libro.
+ *
+ * Con [folioInHead], el folio va en la línea del encabezado, en el margen exterior (a la derecha en
+ * las impares, a la izquierda en las pares), como en la mayoría de las novelas españolas: «47
+ * [hueco] Las horas lentas». La página que abre capítulo no lleva encabezado y su folio va al pie,
+ * centrado. Sin [folioInHead], el folio va siempre al pie, centrado. Los encabezados, en [headFont].
  */
 internal data class BookFurniture(
     val firstFolio: Int?,
     val oddHead: String? = null,
     val evenHead: String? = null,
+    val folioInHead: Boolean = false,
+    val headFont: PDType1Font = PDType1Font.TIMES_ROMAN,
 )
 
 /**
@@ -163,12 +200,20 @@ internal class BookLayout(
         PDPageContentStream(document, pdPage).use { cs ->
             val draw = PageDraw(cs, geometry.pageHeight)
             val folio = furniture.firstFolio?.plus(index)
+            val opensChapter = page.chapter != null
             val head = when {
-                page.chapter != null || folio == null -> null
+                opensChapter || folio == null -> null
                 folio % 2 == 1 -> furniture.oddHead
                 else -> furniture.evenHead
             }
-            head?.let { draw.centered(Face(roman, geometry.headSize), geometry.pageWidth, geometry.headBaseline, it) }
+            head?.let {
+                draw.centered(
+                    Face(furniture.headFont, geometry.headSize),
+                    geometry.pageWidth,
+                    geometry.headBaseline,
+                    it,
+                )
+            }
             page.chapter?.let {
                 val face = Face(PDType1Font.TIMES_BOLD, geometry.chapterSize)
                 draw.centered(face, geometry.pageWidth, geometry.chapterBaseline, it)
@@ -179,9 +224,26 @@ internal class BookLayout(
                 report += "p%d y=%.0f hueco=%.2f | %s".format(index + 1, baseline, body.face.space + extra, line)
             }
             drawNotes(draw, page.notes.flatMap { notes.getValue(it) })
-            folio?.let {
-                draw.centered(Face(roman, geometry.folioSize), geometry.pageWidth, geometry.folioBaseline, "$it")
-            }
+            folio?.let { drawFolio(draw, it, inHead = furniture.folioInHead && !opensChapter) }
+        }
+    }
+
+    /**
+     * En la línea del encabezado, en el margen exterior: pegado a la derecha de la caja en las
+     * impares y a la izquierda en las pares. Si no, al pie y centrado.
+     */
+    private fun drawFolio(
+        draw: PageDraw,
+        folio: Int,
+        inHead: Boolean,
+    ) {
+        val face = Face(roman, geometry.folioSize)
+        val text = "$folio"
+        if (inHead) {
+            val x = if (folio % 2 == 1) geometry.left + geometry.measure - face.width(text) else geometry.left
+            draw.text(face, x, geometry.headBaseline, text)
+        } else {
+            draw.centered(face, geometry.pageWidth, geometry.folioBaseline, text)
         }
     }
 

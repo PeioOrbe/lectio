@@ -6,6 +6,10 @@ import java.io.File
  * Los fixtures de docs/05 §7 que viven en `src/test/resources/fixtures/`: cada PDF con su
  * `.expected.txt` y, en `source/`, el texto fuente del que salen los dos ([FixtureSource]).
  * Los PDF los escribe [FixtureGenerator]; los tests los leen del classpath.
+ *
+ * Los `.expected.txt` están en el formato exacto de `EditableText.from` (un párrafo o un título por
+ * línea, sin salto al final) y el `.expected-notes.txt`, en el de `ComposedText.footnotes` unidas por
+ * `\n`: el test de la cadena completa los compara tal cual, sin `trim`.
  */
 internal object Fixtures {
     const val BOOK = "libro-encabezado-repetido"

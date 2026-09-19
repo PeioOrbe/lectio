@@ -1,6 +1,8 @@
 package app.lectio.data.ingest.pdf.fixtures
 
 import app.lectio.data.ingest.pdf.fixtures.FixtureSource.Block
+import app.lectio.engine.ingest.ComposedText
+import app.lectio.engine.ingest.EditableText
 import app.lectio.engine.tokenizer.testing.SpanishText
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -62,7 +64,20 @@ class FixtureSourceTest : StringSpec({
             Block.Paragraph("Otro párrafo."),
         )
         FixtureSource.expectedBody(blocks) shouldBe
-            "# Capítulo 1. Uno\n## 1. Introducción\nUn párrafo.\nOtro párrafo.\n"
-        FixtureSource.expectedNotes(blocks) shouldBe "1 La nota.\n"
+            "# Capítulo 1. Uno\n## 1. Introducción\nUn párrafo.\nOtro párrafo."
+        FixtureSource.expectedNotes(blocks) shouldBe "1 La nota."
+    }
+
+    "cada .expected.txt está en el formato exacto de EditableText, sin salto de línea al final" {
+        for (name in Fixtures.WITH_TEXT) {
+            val expected = Fixtures.text("$name.expected.txt")
+            withClue(name) {
+                // Lo que el editor lee y vuelve a escribir es lo mismo: ni un blanco ni un salto de más.
+                EditableText.from(EditableText.parse(expected)) shouldBe expected
+                expected.endsWith("\n") shouldBe false
+            }
+        }
+        Fixtures.text("${Fixtures.FOOTNOTES}.expected-notes.txt").endsWith("\n") shouldBe false
+        Fixtures.text("${Fixtures.SCANNED}.expected.txt") shouldBe EditableText.from(ComposedText(body = ""))
     }
 })

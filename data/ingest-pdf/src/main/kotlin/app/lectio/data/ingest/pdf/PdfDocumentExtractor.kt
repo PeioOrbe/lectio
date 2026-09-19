@@ -2,6 +2,7 @@ package app.lectio.data.ingest.pdf
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import app.lectio.core.model.TextSource
 import app.lectio.domain.DocumentExtractor
 import app.lectio.domain.DocumentInfo
@@ -86,6 +87,12 @@ class PdfDocumentExtractor internal constructor(
      * PDF de 38 páginas no es un error, se queda en nada. Las páginas salen en orden y cada una con
      * su índice original (docs/05 §5). [onProgress] se llama desde el hilo de E/S, una vez por
      * página extraída.
+     *
+     * Una página que PdfBox no puede procesar sale vacía y el resto se extrae igual: en un libro de
+     * 300 páginas con una dañada, perder las 299 buenas sería peor. Solo si no se puede leer ninguna
+     * de las pedidas el documento es [ExtractResult.Unreadable], y el motivo dice qué páginas y por
+     * qué. El puerto aún no tiene dónde decir qué páginas fallaron cuando las demás sí salen; hasta
+     * que lo tenga, quedan en el registro del sistema.
      */
     override suspend fun extract(
         ref: DocumentRef,
@@ -101,24 +108,52 @@ class PdfDocumentExtractor internal constructor(
         }
     }
 
+    /**
+     * Una sola pasada de PdfBox por el documento ([PositionalStripper]). La cancelación se mira al
+     * terminar cada página: PdfBox no sabe de corrutinas, pero la excepción de la cancelación sale
+     * por `writeText` sin que nada la capture. Lo que lance [onProgress] es de quien llama y le
+     * llega tal cual, no como un documento ilegible.
+     */
+    @Suppress("TooGenericExceptionCaught") // lo de onProgress se envuelve para devolverlo fuera de guarded
     private suspend fun extractPages(
         document: PDDocument,
         requested: Set<Int>?,
         onProgress: (done: Int, total: Int) -> Unit,
     ): ExtractResult {
+        val context = currentCoroutineContext()
+        context.ensureActive()
         val indices = (0 until document.numberOfPages).filter { requested == null || it in requested }
-        // Se crea con la primera página: su constructor también puede fallar, y así falla dentro de guarded.
-        val stripper by lazy { PositionalStripper(config) }
         val pages = ArrayList<Page>(indices.size)
-        for ((done, index) in indices.withIndex()) {
-            currentCoroutineContext().ensureActive()
-            when (val page = guarded { stripper.page(document, index) }) {
-                is Guarded.Ok -> pages += page.value
-                is Guarded.Failed -> return ExtractResult.Unreadable(page.reason)
+        val failures = ArrayList<String>()
+        val pass = guarded {
+            // El constructor del stripper también puede fallar: dentro de guarded.
+            PositionalStripper(config).extract(document, indices) { stripped ->
+                context.ensureActive()
+                pages += stripped.page
+                stripped.failure?.let { reason ->
+                    val failure = "página ${stripped.page.index + 1}: $reason"
+                    failures += failure
+                    Log.w(LOG_TAG, "PDF: se deja vacía la $failure")
+                }
+                try {
+                    onProgress(pages.size, indices.size)
+                } catch (e: Exception) {
+                    throw ProgressFailure(e)
+                }
             }
-            onProgress(done + 1, indices.size)
         }
-        return ExtractResult.Extracted(DocumentModel(pages, metaOf(document)))
+        return when {
+            pass is Guarded.Failed -> ExtractResult.Unreadable(pass.reason)
+            indices.isNotEmpty() && failures.size == indices.size -> ExtractResult.Unreadable(noPageRead(failures))
+            else -> ExtractResult.Extracted(DocumentModel(pages, metaOf(document)))
+        }
+    }
+
+    /** Las primeras páginas que fallaron, con su motivo: con eso basta para saber qué excluir (§5). */
+    private fun noPageRead(failures: List<String>): String {
+        val shown = failures.take(MAX_FAILURES_SHOWN).joinToString("; ")
+        val more = failures.size - MAX_FAILURES_SHOWN
+        return "no se pudo leer ninguna página ($shown${if (more > 0) "; y $more más" else ""})"
     }
 
     private fun load(
@@ -162,6 +197,8 @@ class PdfDocumentExtractor internal constructor(
         Guarded.Ok(block())
     } catch (e: CancellationException) {
         throw e
+    } catch (e: ProgressFailure) {
+        throw e.original
     } catch (e: Exception) {
         Guarded.Failed(describe(e))
     }
@@ -176,7 +213,8 @@ class PdfDocumentExtractor internal constructor(
         )
     }
 
-    private fun describe(e: Exception): String = listOfNotNull(e.javaClass.simpleName, e.message).joinToString(": ")
+    /** Lo que lanzó el [onProgress] de quien llama, de paso por PdfBox. */
+    private class ProgressFailure(val original: Exception) : RuntimeException(original)
 
     private sealed interface Loaded {
         class Ready(val document: PDDocument) : Loaded
@@ -197,6 +235,10 @@ class PdfDocumentExtractor internal constructor(
     internal companion object {
         const val PDF_MIME_TYPE = "application/pdf"
         const val PDF_EXTENSION = ".pdf"
+        private const val LOG_TAG = "LectioIngest"
+
+        /** Páginas fallidas que se nombran en el motivo de un documento ilegible. */
+        private const val MAX_FAILURES_SHOWN = 3
 
         private val resourceLock = Any()
 
@@ -212,3 +254,6 @@ class PdfDocumentExtractor internal constructor(
         }
     }
 }
+
+/** El motivo de un fallo de PdfBox tal como se enseña: la clase de la excepción y su mensaje. */
+internal fun describe(e: Exception): String = listOfNotNull(e.javaClass.simpleName, e.message).joinToString(": ")

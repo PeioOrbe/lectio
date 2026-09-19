@@ -14,6 +14,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceGray
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.io.ByteArrayInputStream
@@ -36,7 +37,9 @@ import org.robolectric.annotation.Config
  * derechos de autor. Se parecen a uno real en lo que importa a la ingesta: fuentes estándar Type 1
  * con WinAnsiEncoding, párrafos justificados con sangría, guiones de corte por sílabas,
  * encabezados alternos, números de página, llamadas voladas, dos columnas en retícula y páginas
- * escaneadas sin capa de texto.
+ * escaneadas sin capa de texto. libro-encabezado-repetido tiene otra página que los demás (13 × 20
+ * cm, cuerpo de 10 sobre 12,5, folio en la línea del encabezado): los limpiadores no pueden pasar
+ * solo por haberse ajustado a la A5 de sus propios tests.
  *
  * Solo se ejecuta a petición, porque reescribe ficheros del repositorio:
  *
@@ -70,8 +73,15 @@ class FixtureGenerator {
 
         val book = text(Fixtures.BOOK)
         files += pdf(Fixtures.BOOK, problems, info = "Las horas lentas" to "Irene Salvatierra") { doc ->
-            val furniture = BookFurniture(firstFolio = 9, oddHead = "Las horas lentas", evenHead = "Irene Salvatierra")
-            BookLayout(BookGeometry(), furniture, problems, report).render(doc, book)
+            // Otra página que la de los tests de los limpiadores, y el folio en la línea del encabezado.
+            val furniture = BookFurniture(
+                firstFolio = 9,
+                oddHead = "Las horas lentas",
+                evenHead = "Irene Salvatierra",
+                folioInHead = true,
+                headFont = PDType1Font.TIMES_ITALIC,
+            )
+            BookLayout(BookGeometry.NOVEL, furniture, problems, report).render(doc, book)
         }
         val columns = text(Fixtures.TWO_COLUMNS)
         files += pdf(Fixtures.TWO_COLUMNS, problems, info = "Velocidad de lectura y comprensión en adultos" to null) {

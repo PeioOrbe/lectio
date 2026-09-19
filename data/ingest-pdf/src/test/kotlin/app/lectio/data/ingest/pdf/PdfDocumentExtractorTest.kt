@@ -79,7 +79,12 @@ class PdfDocumentExtractorTest {
             val doc = extract(name)
             doc.pages.map { it.index } shouldContainExactly (0 until pages).toList()
             doc.meta.hasGeometry shouldBe true
-            val size = if (name == Fixtures.TWO_COLUMNS) 595f to 842f else 420f to 595f
+            // El libro, en 13 × 20 cm; el artículo, en A4; el resto, en A5.
+            val size = when (name) {
+                Fixtures.BOOK -> 368.5f to 567f
+                Fixtures.TWO_COLUMNS -> 595f to 842f
+                else -> 420f to 595f
+            }
             doc.pages.forEach { (it.widthPt to it.heightPt) shouldBe size }
         }
     }
@@ -91,16 +96,24 @@ class PdfDocumentExtractorTest {
             val top = page.lines.filter { it.y < BAND * page.heightPt }
             val bottom = page.lines.filter { it.y > (1 - BAND) * page.heightPt }
             val folio = 9 + page.index
-            // La página que abre capítulo no lleva encabezado; el resto, título en las impares y autor en las pares.
-            val head = when {
-                page.index == 0 -> emptyList()
-                folio % 2 == 1 -> listOf("Las horas lentas")
-                else -> listOf("Irene Salvatierra")
+            if (page.index == 0) {
+                // La página que abre capítulo no lleva encabezado, y su folio va al pie.
+                top.shouldBeEmpty()
+                bottom.map { it.text } shouldContainExactly listOf("$folio")
+                continue
             }
-            top.map { it.text } shouldContainExactly head
-            bottom.map { it.text } shouldContainExactly listOf("$folio")
-            top.forEach { it.fontSize shouldBe 9f.plusOrMinus(TOLERANCE) }
-            bottom.forEach { it.fontSize shouldBe 10f.plusOrMinus(TOLERANCE) }
+            // El resto: título en las impares y autor en las pares, y el folio en la misma línea base,
+            // en el margen exterior. El hueco entre los dos los separa en dos líneas.
+            val head = if (folio % 2 == 1) "Las horas lentas" else "Irene Salvatierra"
+            top.map { it.text }.toSet() shouldBe setOf(head, "$folio")
+            bottom.shouldBeEmpty()
+            top.forEach {
+                it.fontSize shouldBe 8.5f.plusOrMinus(TOLERANCE)
+                it.y shouldBe 34f.plusOrMinus(TOLERANCE)
+            }
+            top.single { it.text == head }.fontName shouldBe "Times-Italic"
+            val number = top.single { it.text == "$folio" }
+            if (folio % 2 == 1) number.right shouldBe (46f + 276.5f).plusOrMinus(TOLERANCE) else number.x shouldBe 46f
         }
     }
 
@@ -109,11 +122,11 @@ class PdfDocumentExtractorTest {
         val first = extract(Fixtures.BOOK).pages.first()
         val title = first.lines.single { it.fontSize > 12f }
         title.text shouldBe "Capítulo 1. La biblioteca de los martes"
-        title.fontSize shouldBe 16f.plusOrMinus(TOLERANCE)
+        title.fontSize shouldBe 15f.plusOrMinus(TOLERANCE)
         title.isBold shouldBe true
         title.fontName shouldBe "Times-Bold"
         body(first).filter { it !== title }.forEach {
-            it.fontSize shouldBe 11f.plusOrMinus(TOLERANCE)
+            it.fontSize shouldBe 10f.plusOrMinus(TOLERANCE)
             it.isBold shouldBe false
             it.fontName shouldBe "Times-Roman"
         }
@@ -245,6 +258,36 @@ class PdfDocumentExtractorTest {
         some shouldContainExactly listOf(1 to 2, 2 to 2)
     }
 
+    /**
+     * «PDF muy grande» (docs/05 §2.1): con 4 KiB de memoria, PdfBox pasa el documento a un temporal
+     * en la caché, extrae lo mismo que en memoria y lo borra al cerrar, también cuando la carga
+     * falla por la contraseña o porque no es un PDF.
+     */
+    @Test
+    fun conPocaMemoriaUsaUnTemporalQueBorraAlCerrar() = runTest {
+        val small =
+            PdfDocumentExtractor(context, PdfExtractorConfig(mainMemoryBytes = 4096), UnconfinedTestDispatcher())
+        val inMemory = extract(Fixtures.BOOK)
+        temporaries().shouldBeEmpty()
+        var mostTemporaries = 0
+        val onDisk = small.extract(ref(Fixtures.BOOK), onProgress = { _, _ ->
+            mostTemporaries = maxOf(mostTemporaries, temporaries().size)
+        }).shouldBeInstanceOf<ExtractResult.Extracted>().doc
+        // Mientras extraía había un temporal abierto: el camino del disco se ha recorrido de verdad.
+        mostTemporaries shouldBe 1
+        onDisk shouldBe inMemory
+        temporaries().shouldBeEmpty()
+
+        small.open(ref(Fixtures.BOOK)).shouldBeInstanceOf<OpenResult.Opened>()
+        small.extract(ref(Fixtures.PROTECTED), Fixtures.PASSWORD).shouldBeInstanceOf<ExtractResult.Extracted>()
+        small.open(ref(Fixtures.PROTECTED)) shouldBe OpenResult.PasswordRequired
+        small.extract(ref(Fixtures.PROTECTED), password = "lectura") shouldBe ExtractResult.WrongPassword
+        val notPdf = File(dir, "no-es-un.pdf").also { it.writeText("Texto plano. ".repeat(2_000)) }
+        small.extract(DocumentRef(Uri.fromFile(notPdf).toString(), notPdf.name, "application/pdf"))
+            .shouldBeInstanceOf<ExtractResult.Unreadable>()
+        temporaries().shouldBeEmpty()
+    }
+
     @Test
     fun unFicheroQueNoEsUnPdfEsIlegible() = runTest {
         val file = File(dir, "no-es-un.pdf").also { it.writeText("Esto es texto plano, no un PDF.") }
@@ -270,6 +313,10 @@ class PdfDocumentExtractorTest {
         canRead("libro.epub", "application/epub+zip") shouldBe false
         canRead(null, null) shouldBe false
     }
+
+    /** Los temporales de PdfBox (`ScratchFile`), que van directamente a la caché. */
+    private fun temporaries(): List<File> =
+        context.cacheDir.listFiles { f -> f.name.startsWith("PDFBox") && f.name.endsWith(".tmp") }.orEmpty().toList()
 
     private fun ref(file: String): DocumentRef {
         val copy = Fixtures.copy("$file.pdf", dir)

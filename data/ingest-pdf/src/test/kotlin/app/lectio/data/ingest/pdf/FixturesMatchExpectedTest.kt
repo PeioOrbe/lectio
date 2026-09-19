@@ -72,7 +72,7 @@ class FixturesMatchExpectedTest {
     private companion object {
         const val BAND = 0.08f
 
-        /** Las notas van a 8,5 pt; el cuerpo más pequeño de los fixtures, a 10,5. */
+        /** Las notas van a 8,5 pt; el cuerpo más pequeño de los fixtures, el del libro, a 10. */
         const val NOTE_MAX = 9.5f
         val HEADING = Regex("^#+ ")
         val IGNORED = Regex("[\\s-]")

@@ -147,12 +147,39 @@ class LineAssemblerTest : StringSpec({
         row.space(ROMAN, asGlyph = true)
         row.space(ROMAN, asGlyph = true)
         row.text("adiós", ROMAN)
+        // El hueco del kerning antes de un glifo de espacio: [(adiós) -300 ( ya)] TJ.
+        row.space(ROMAN, asGlyph = false)
+        row.space(ROMAN, asGlyph = true)
+        row.text("ya", ROMAN)
         row.space(ROMAN, asGlyph = true)
         row.items += RawItem.WordSeparator
         val line = assembler.assemble(row.items).single()
-        line.text shouldBe "hola mundo  adiós"
+        line.text shouldBe "hola mundo  adiós ya"
         line.x shouldBe 2 * ROMAN.size * CHAR
         line.right shouldBe (row.x - ROMAN.size * SPACE).plusOrMinus(EPSILON)
+    }
+
+    "entre dos palabras quedan los espacios del PDF, o uno si solo los dedujo PdfBox" {
+        checkAll(CONFIG, Arb.list(SpanishText.word, 2..10), Arb.list(Arb.list(Arb.boolean(), 1..3), 9..9)) {
+                words,
+                gaps,
+            ->
+            // En cada hueco, de uno a tres blancos: true es un glifo de espacio y false uno deducido.
+            val row = Row(baseline = 120f)
+            val expected = StringBuilder()
+            words.forEachIndexed { i, word ->
+                if (i > 0) {
+                    val gap = gaps[i - 1]
+                    gap.forEach { glyph -> row.space(ROMAN, asGlyph = glyph) }
+                    expected.append(" ".repeat(maxOf(1, gap.count { it })))
+                }
+                row.text(word, ROMAN)
+                expected.append(word)
+            }
+            val line = assembler.assemble(row.items).single()
+            line.text shouldBe expected.toString()
+            line.runs shouldHaveSize 1
+        }
     }
 
     "sin glifos visibles no hay líneas" {

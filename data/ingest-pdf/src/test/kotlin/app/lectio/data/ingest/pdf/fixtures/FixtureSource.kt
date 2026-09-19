@@ -53,8 +53,9 @@ internal object FixtureSource {
     fun plain(text: String): String = text.replace(CALL, "").replace("|", "")
 
     /**
-     * El cuerpo que la ingesta debe producir, en el formato de `EditableText`: un párrafo por línea
-     * y los títulos como líneas `#`. Sin encabezados, números de página ni notas.
+     * El cuerpo que la ingesta debe producir, exactamente como lo escribe `EditableText.from`: un
+     * párrafo por línea y los títulos como líneas `#`, separados por `\n` y **sin salto al final**.
+     * Sin encabezados, números de página ni notas. El test de la cadena completa lo compara tal cual.
      */
     fun expectedBody(blocks: List<Block>): String = blocks.mapNotNull { block ->
         when (block) {
@@ -62,12 +63,13 @@ internal object FixtureSource {
             is Block.Paragraph -> plain(block.text)
             is Block.Note -> null
         }
-    }.joinToString(separator = "\n", postfix = "\n")
+    }.joinToString(separator = "\n")
 
     /**
      * Las notas al pie, una por línea y en el orden de sus números, que es el de aparición, con el
-     * número delante tal como se imprime.
+     * número delante tal como se imprime; como `ComposedText.footnotes` unidas por `\n`, sin salto
+     * al final.
      */
     fun expectedNotes(blocks: List<Block>): String = blocks.filterIsInstance<Block.Note>().sortedBy { it.number }
-        .joinToString(separator = "\n", postfix = "\n") { "${it.number} ${plain(it.text)}" }
+        .joinToString(separator = "\n") { "${it.number} ${plain(it.text)}" }
 }

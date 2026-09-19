@@ -22,6 +22,12 @@ data class PdfExtractorConfig(
     /** Diferencia de tamaño de fuente, en puntos, que abre un trozo nuevo. */
     val fontSizeTolerancePt: Float = 0.1f,
     /**
+     * Peso declarado en el descriptor de la fuente (`/FontWeight`, de 100 a 900) a partir del cual
+     * es negrita: 600 es el seminegro (Semibold), 700 la negrita (§3.7 se fía de ella para los
+     * títulos). Muchas fuentes no lo declaran; entonces decide el nombre ([FontStyle]).
+     */
+    val boldFontWeight: Float = 600f,
+    /**
      * Bytes del documento que PdfBox guarda en memoria antes de pasar a un fichero temporal en la
      * caché (docs/05 §2.1, «PDF muy grande»). Un libro de 500 páginas pesa decenas de megas, y el
      * montón de un móvil modesto no da para tenerlo entero.
