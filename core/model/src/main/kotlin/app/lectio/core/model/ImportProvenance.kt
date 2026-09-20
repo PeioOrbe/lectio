@@ -28,6 +28,9 @@ object ImportProvenance {
      */
     const val UNKNOWN = "UNKNOWN"
 
+    /** Un texto con el que sí se puede entrenar: `TextRecord.reservedFor` sin reserva. */
+    const val NO_RESERVATION = "NONE"
+
     /** No se aplicó ninguna fórmula, como en `lexiconId` sin lista de frecuencias. */
     const val NONE = "NONE"
 

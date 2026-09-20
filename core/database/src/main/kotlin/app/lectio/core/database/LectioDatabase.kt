@@ -69,7 +69,7 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun answerDao(): AnswerDao
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
         const val NAME = "lectio.db"
 
         /**
@@ -183,7 +183,24 @@ abstract class LectioDatabase : RoomDatabase() {
         }
 
         /** Todas las migraciones, en orden: una por salto de versión. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /**
+         * v4 → v5 (fase 3): para qué está reservado un texto del corpus (docs/06 §2.2).
+         *
+         * Con centinela, como manda docs/03 §4: en las filas de la v4 no se preguntó, y `"UNKNOWN"`
+         * lo dice. Podría deducirse que ninguna estaba reservada —el corpus se carga desde esta
+         * misma fase, así que antes de la v5 no había textos curados— pero escribir `"NONE"` sería
+         * afirmar algo que la v4 no guardó, y quien lea estos datos dentro de un año no podrá
+         * distinguir lo deducido de lo medido. Para elegir texto, `"UNKNOWN"` y `"NONE"` se tratan
+         * igual: ninguno de los dos está reservado.
+         */
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `reservedFor` TEXT NOT NULL DEFAULT 'UNKNOWN'")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> =
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         @Suppress("SpreadOperator") // una sola vez, al abrir la base
         fun build(context: Context): LectioDatabase = Room.databaseBuilder(context, LectioDatabase::class.java, NAME)

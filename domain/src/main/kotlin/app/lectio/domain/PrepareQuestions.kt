@@ -4,6 +4,7 @@ import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.TextSegmentRecord
+import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.engine.metrics.Comprehension
 import app.lectio.engine.metrics.ScoredItem
 import app.lectio.qgen.api.Purpose
@@ -20,15 +21,38 @@ import app.lectio.qgen.api.QuestionSpec
 class PrepareQuestions(
     private val resolver: QuestionResolver,
     private val questions: QuestionRepository,
+    private val texts: TextRepository,
 ) {
     suspend operator fun invoke(
         text: String,
         segment: TextSegmentRecord,
         spec: QuestionSpec,
         purpose: Purpose,
-    ): StoredQuestionSet? = resolver
-        .forSegment(text, segment, spec, purpose)
-        ?.let { questions.persist(it, segment.id) }
+    ): StoredQuestionSet? = if (spendsAReservedText(segment, purpose)) {
+        null
+    } else {
+        resolver.forSegment(text, segment, spec, purpose)?.let { questions.persist(it, segment.id) }
+    }
+
+    /**
+     * Una sesión de entrenamiento **no gasta** los conjuntos de un texto reservado (docs/06 §2.2).
+     *
+     * Es la única cosa de toda la fase que no se puede deshacer: la línea base necesita cuatro
+     * textos que el lector no haya visto, con sus dos variantes sin responder, y la segunda ronda
+     * —la que mide el efecto de práctica de docs/08 §4.4— llega siete días después. Si un martes
+     * cualquiera se entrena con `div-004`, el martes siguiente ya no hay con qué medir.
+     *
+     * Se prohíbe **gastar las preguntas**, no leer el texto: leerlo también lo contamina, pero eso
+     * lo avisa la biblioteca, y aquí lo que se protege es lo que se consume de verdad.
+     */
+    private suspend fun spendsAReservedText(
+        segment: TextSegmentRecord,
+        purpose: Purpose,
+    ): Boolean {
+        if (purpose != Purpose.TRAINING) return false
+        val reservation = texts.get(segment.textId)?.reservedFor
+        return reservation == CorpusReservation.BASELINE.name || reservation == CorpusReservation.TRANSFER.name
+    }
 }
 
 /**

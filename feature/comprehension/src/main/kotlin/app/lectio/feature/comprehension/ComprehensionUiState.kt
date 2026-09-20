@@ -65,6 +65,13 @@ enum class UnmeasuredReason {
 
     /** El bloque no se terminó: preguntar por lo que no se leyó no mide comprensión. */
     BLOCK_INCOMPLETE,
+
+    /**
+     * El texto está reservado para la línea base o para una prueba de transferencia (docs/06
+     * §2.2). Entrenar con él gastaría las variantes que esa medida necesita vírgenes, y eso no se
+     * puede deshacer.
+     */
+    RESERVED_TEXT,
 }
 
 /** Una pregunta ya corregida, tal como se enseña. */

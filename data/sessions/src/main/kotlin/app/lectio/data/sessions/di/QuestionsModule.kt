@@ -10,6 +10,7 @@ import app.lectio.domain.QuestionResolver
 import app.lectio.domain.ScoreAnswers
 import app.lectio.domain.StoredCuratedSource
 import app.lectio.domain.StoredQuestionSetCache
+import app.lectio.domain.TextRepository
 import app.lectio.qgen.api.QuestionGenerator
 import app.lectio.qgen.api.QuestionSetCache
 import app.lectio.qgen.local.LocalHeuristicGenerator
@@ -65,7 +66,8 @@ object QuestionsModule {
     fun prepareQuestions(
         resolver: QuestionResolver,
         questions: QuestionRepository,
-    ): PrepareQuestions = PrepareQuestions(resolver, questions)
+        texts: TextRepository,
+    ): PrepareQuestions = PrepareQuestions(resolver, questions, texts)
 
     @Provides
     fun scoreAnswers(questions: QuestionRepository): ScoreAnswers = ScoreAnswers(questions)

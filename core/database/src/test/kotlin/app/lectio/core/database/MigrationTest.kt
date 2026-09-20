@@ -221,6 +221,27 @@ class MigrationTest {
     }
 
     @Test
+    fun laVersion4ConUnTextoMigraALa5ConSuReservaSinSaber() = runTest {
+        helper.createDatabase(4).use { v4 ->
+            v4.insert("text", V3_TEXT)
+        }
+        helper.runMigrationsAndValidate(5, listOf(LectioDatabase.MIGRATION_4_5)).use { v5 ->
+            v5.prepare("SELECT reservedFor FROM text WHERE id = 't1'").use {
+                it.step().shouldBeTrue()
+                // Centinela y no "NONE": el corpus se carga desde la fase 3, así que se **podría**
+                // deducir que ninguna fila de la v4 estaba reservada. Deducirlo y escribirlo sería
+                // afirmar algo que la v4 no guardó, y dentro de un año nadie distinguiría lo
+                // deducido de lo medido (docs/03 §4).
+                it.getText(0) shouldBe "UNKNOWN"
+            }
+        }
+
+        val db = openLectio()
+        db.textDao().get("t1")!!.reservedFor shouldBe "UNKNOWN"
+        db.close()
+    }
+
+    @Test
     fun laVersion1DeTimingSeCreaDesdeSuEsquemaYRoomLaAbreSinMigrar() = runTest {
         timingHelper.createDatabase(1).close()
         timingHelper.runMigrationsAndValidate(TimingDatabase.VERSION, TimingDatabase.MIGRATIONS.toList()).close()
@@ -309,8 +330,8 @@ class MigrationTest {
         val V2_SESSION: Map<String, Any?> = V1_SESSION + ("segmentId" to "g1")
 
         /**
-         * [V1_TEXT] leído por Room hoy: lo mismo, en la biblioteca, y con los centinelas de la v3 en
-         * lo que aquella importación no registró.
+         * [V1_TEXT] leído por Room hoy: lo mismo, en la biblioteca, y con los centinelas de la v3 y
+         * de la v5 en lo que aquella importación no registró.
          */
         val expectedText = TextEntity(
             id = "t1", title = "Un texto de la fase 1", author = null, source = TextSource.PASTED, originalUri = null,
@@ -323,7 +344,8 @@ class MigrationTest {
                 1_758_000_000_000,
             ),
             lastOpenedAt = Instant.ofEpochMilli(1_758_100_000_000),
-            isCurated = false, removedAt = null, cleanersDisabled = "UNKNOWN", hyphenJoinsApplied = -1,
+            isCurated = false, reservedFor = "UNKNOWN",
+            removedAt = null, cleanersDisabled = "UNKNOWN", hyphenJoinsApplied = -1,
             hyphenJoinsConfirmed = -1,
             hyphenJoinsRejected = -1, manuallyEdited = false, pipelineVersion = "UNKNOWN", sourcePages = null,
             sourcePageCount = null, qualityFormulaId = "UNKNOWN", difficultyFormulaId = "UNKNOWN",

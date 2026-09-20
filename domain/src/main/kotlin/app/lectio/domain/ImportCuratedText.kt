@@ -151,6 +151,9 @@ class ImportCuratedText(
             importedAt = clock.instant(),
             lastOpenedAt = null,
             isCurated = true,
+            // La reserva del fichero (docs/06 §2.2). Sin ella, una sesión de entrenamiento se
+            // llevaría por delante uno de los cuatro textos que la línea base necesita vírgenes.
+            reservedFor = corpus.reservedFor?.name ?: ImportProvenance.NO_RESERVATION,
             // Procedencia: un texto del corpus no pasó por la cadena de la ingesta, así que no
             // tiene páginas, ni limpiadores apagados, ni uniones, ni calidad de extracción.
             cleanersDisabled = "",

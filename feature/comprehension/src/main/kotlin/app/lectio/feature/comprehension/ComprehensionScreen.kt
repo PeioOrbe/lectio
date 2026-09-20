@@ -167,6 +167,7 @@ private fun UnmeasuredBody(
             UnmeasuredReason.NO_QUESTIONS -> R.string.comprehension_unmeasured_no_questions
             UnmeasuredReason.NO_UNUSED_CURATED -> R.string.comprehension_unmeasured_no_curated
             UnmeasuredReason.BLOCK_INCOMPLETE -> R.string.comprehension_unmeasured_incomplete
+            UnmeasuredReason.RESERVED_TEXT -> R.string.comprehension_unmeasured_reserved
         }
         Text(stringResource(reason), style = MaterialTheme.typography.bodyLarge)
         // El WPM se sigue viendo, con «sin medir» al lado: es lo que manda la regla 2, y esconderlo

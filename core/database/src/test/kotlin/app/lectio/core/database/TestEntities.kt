@@ -21,6 +21,7 @@ internal fun textEntity(
     id: String = "t1",
     contentHash: String = "hash",
     isCurated: Boolean = false,
+    reservedFor: String = ImportProvenance.NO_RESERVATION,
     importedAt: Instant = Instant.ofEpochMilli(500),
 ) = TextEntity(
     id = id, title = "Prueba", author = null, source = TextSource.PASTED, originalUri = null,
@@ -29,6 +30,7 @@ internal fun textEntity(
     sentenceCount = 6, paragraphCount = 2, inflesz = 62.0, fernandezHuerta = 70.0, meanWordLength = 4.8,
     meanSentenceLength = 16.7, rareWordRatio = null, lexiconId = "NONE", difficultyScore = 0.4, ocrUsed = false,
     extractionQuality = 1.0, importedAt = importedAt, lastOpenedAt = null, isCurated = isCurated,
+    reservedFor = reservedFor,
     removedAt = null, cleanersDisabled = "", hyphenJoinsApplied = 0, hyphenJoinsConfirmed = 0,
     hyphenJoinsRejected = 0,
     manuallyEdited = false, pipelineVersion = ImportProvenance.PASTED_PIPELINE_VERSION, sourcePages = null,

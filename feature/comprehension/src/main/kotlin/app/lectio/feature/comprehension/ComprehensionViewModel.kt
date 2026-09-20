@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.domain.PrepareQuestions
 import app.lectio.domain.ScoreAnswers
 import app.lectio.domain.Selection
@@ -98,10 +99,14 @@ class ComprehensionViewModel @Inject constructor(
             )
         }
 
+        val reserved = segment?.let { texts.get(it.textId)?.reservedFor } in RESERVED
         stored = set
         questionStartedAt = System.nanoTime()
         _state.value = if (set == null) {
-            ComprehensionUiState.Unmeasured(reasonFor(session.completed, segment == null), result)
+            ComprehensionUiState.Unmeasured(
+                reasonFor(session.completed, segment == null, reserved && purpose == Purpose.TRAINING),
+                result,
+            )
         } else {
             ComprehensionUiState.Answering(
                 questions = set.questions.sortedBy { it.orderIndex },
@@ -115,9 +120,11 @@ class ComprehensionViewModel @Inject constructor(
     private fun reasonFor(
         completed: Boolean,
         withoutSegment: Boolean,
+        reserved: Boolean,
     ): UnmeasuredReason = when {
         !completed -> UnmeasuredReason.BLOCK_INCOMPLETE
         withoutSegment -> UnmeasuredReason.NO_QUESTIONS
+        reserved -> UnmeasuredReason.RESERVED_TEXT
         purpose.requiresCurated -> UnmeasuredReason.NO_UNUSED_CURATED
         else -> UnmeasuredReason.NO_QUESTIONS
     }
@@ -241,5 +248,8 @@ class ComprehensionViewModel @Inject constructor(
 
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000L
+
+        /** Las reservas de docs/06 §2.2, por su nombre guardado en `text.reservedFor`. */
+        val RESERVED = setOf(CorpusReservation.BASELINE.name, CorpusReservation.TRANSFER.name)
     }
 }
