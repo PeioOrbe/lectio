@@ -23,6 +23,11 @@ detekt {
 // sin esta guarda sería el único tipo de dependencia prohibida del proyecto que compila en
 // silencio. Vive aquí porque `lectio.quality` es el único plugin que aplican todos los módulos.
 // Entre sí, las de tools/ sí pueden depender.
+//
+// Alcance: `withDependencies` corre al resolver una configuración, así que la guarda salta en las
+// que el CI resuelve —compilación y ejecución de debug, y los tests unitarios— y no en las de
+// androidTest, que el CI no resuelve. Se acepta: un módulo de `tools/` declarado solo para la suite
+// instrumentada no viajaría en el APK, que es lo que esta regla protege.
 if (!path.startsWith(":tools:")) {
     forbidProjectDependencies(
         prefixes = listOf(":tools"),

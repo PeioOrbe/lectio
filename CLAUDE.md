@@ -134,8 +134,11 @@ Hechas **A1 y A2**: el esquema del corpus (`docs/06` §2.2) vive en `:core:model
 validador y el futuro cargador; y `:tools:corpus-authoring` —el módulo 31— comprueba los ficheros con
 veintiuna reglas calibradas sobre el piloto de dos textos, más una hoja de tapado y otra de evidencia
 para la revisión humana. De los cinco ítems que el piloto mandaba descartar, la máquina decide uno: el
-filtro 1 no se automatiza, y el informe lo dice en cada pasada. Siguiente: **A3**, rehacer `div-001` y
-`nar-001` con los 28 hallazgos de `validacion.md`.
+filtro 1 no se automatiza, y el informe lo dice en cada pasada. El CI pasa entero: 107 suites y 999
+tests. Los umbrales están medidos sobre **dos** textos (`docs/01` 🟦): al llegar al cuarto hay que
+volver a imprimir las tablas antes de darlos por fijados.
+
+Siguiente: **A3**, rehacer `div-001` y `nar-001` con los 28 hallazgos de `validacion.md`.
 
 La fase 2 se cerró el 20-09-2026 y está fusionada en `main` con el PR #5; la rama `fase-2-ingesta` se
 conserva. De su criterio de aceptación están comprobados los fixtures de `docs/05` §7 contra sus
