@@ -212,12 +212,16 @@ private fun QualityWarning() {
 }
 
 /**
- * Palabras, párrafos, trozos y capítulos; el género propuesto; dificultad, INFLESZ y calidad.
+ * Palabras, párrafos, trozos y capítulos; dificultad, INFLESZ y calidad.
  *
- * Las tres medidas que la app se inventa —dificultad compuesta, calidad de la extracción y género
- * propuesto— van con la etiqueta 🟦 de P2 (docs/00 §3), y el INFLESZ con la 🟩 y su referencia: es
- * un índice validado para el español, no una conjetura de la app. La etiqueta acompaña al texto
- * explicativo y no a cada cifra, para que la pantalla no se llene de insignias.
+ * Las medidas que la app se inventa —dificultad compuesta y calidad de la extracción— van con la
+ * etiqueta 🟦 de P2 (docs/00 §3), y el INFLESZ con la 🟩 y su referencia: es un índice validado
+ * para el español, no una conjetura de la app. La etiqueta acompaña al texto explicativo y no a
+ * cada cifra, para que la pantalla no se llene de insignias.
+ *
+ * El género propuesto no se dice aquí: lo decía el resumen y lo vuelve a decir el selector
+ * ([GenreSelector]) muchos renglones más abajo, con su 🟦 y su explicación, así que arriba quedaba
+ * la propuesta sin etiquetar. Una afirmación, un sitio.
  */
 @Composable
 private fun Summary(review: ReviewUi) {
@@ -244,27 +248,25 @@ private fun Summary(review: ReviewUi) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(counts.joinToString(separator), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.import_review_chunks_hint), style = MaterialTheme.typography.bodySmall)
-        Text(
-            stringResource(R.string.import_review_suggested_genre, stringResource(genreLabel(review.suggestedGenre))),
-            style = MaterialTheme.typography.bodyMedium,
-        )
         DifficultyBar(review.difficulty)
         ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(I18nR.string.difficulty_composite_note))
         val inflesz = review.inflesz
-        Text(
-            if (inflesz == null) {
-                stringResource(R.string.import_review_inflesz_none)
-            } else {
-                val shown = InfleszBand.shown(inflesz)
+        if (inflesz == null) {
+            // Sin frases no hay índice, y sin índice no hay nada que avalar: la referencia 🟩
+            // quedaría respaldando una línea que dice que no se puede calcular.
+            Text(stringResource(R.string.import_review_inflesz_none), style = MaterialTheme.typography.bodyMedium)
+        } else {
+            val shown = InfleszBand.shown(inflesz)
+            Text(
                 stringResource(
                     R.string.import_review_inflesz,
                     formatCount(shown, locale),
                     stringResource(infleszLabel(InfleszBand.of(shown))),
-                )
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        ClaimNote(ClaimKind.EVIDENCE, stringResource(R.string.import_review_inflesz_reference))
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            ClaimNote(ClaimKind.EVIDENCE, stringResource(R.string.import_review_inflesz_reference))
+        }
         Text(
             stringResource(I18nR.string.quality_extraction, review.qualityPercent),
             style = MaterialTheme.typography.bodyMedium,

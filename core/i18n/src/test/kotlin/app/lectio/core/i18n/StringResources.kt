@@ -55,10 +55,13 @@ internal object StringResources {
                 val name = plural.attributes?.getNamedItem("name")?.nodeValue ?: continue
                 val items = plural.childNodes
                 for (j in 0 until items.length) {
+                    // Los hijos de un <plurals> son sus <item> y el texto en blanco entre ellos; en
+                    // una condición y no en dos `continue`, que detekt no acepta en el mismo bucle.
                     val item = items.item(j)
-                    if (item.nodeName != "item") continue
-                    val quantity = item.attributes?.getNamedItem("quantity")?.nodeValue ?: continue
-                    put("$name#$quantity", item.textContent.orEmpty())
+                    val quantity = item.attributes?.getNamedItem("quantity")?.nodeValue
+                    if (item.nodeName == "item" && quantity != null) {
+                        put("$name#$quantity", item.textContent.orEmpty())
+                    }
                 }
             }
         }

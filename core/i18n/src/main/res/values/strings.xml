@@ -42,7 +42,13 @@
     <string name="difficulty_easy">Fácil</string>
     <string name="difficulty_medium">Media</string>
     <string name="difficulty_hard">Difícil</string>
-    <string name="difficulty_composite_note">Escala propia de la app, sin calibrar: junta legibilidad, longitud de frase, abstracción y subordinación para ordenar tus textos entre sí. No dice cuánto cuesta leer uno.</string>
+    <!--
+      Los cinco términos de `difficultyScore` (docs/04 §5.3): sin las palabras poco frecuentes, que
+      pesan 0,25, la explicación describía el caso sin lista de frecuencias —en el que el término se
+      omite y los otros se renormalizan— y la app siempre carga la de P7. `DifficultyNoteTest` lo
+      vigila en los dos idiomas.
+    -->
+    <string name="difficulty_composite_note">Escala propia de la app, sin calibrar: junta legibilidad, longitud de frase, palabras poco frecuentes, abstracción y subordinación para ordenar tus textos entre sí. No dice cuánto cuesta leer uno.</string>
 
     <!--
       P2 (docs/00 §3): cada afirmación de la app lleva su etiqueta. El texto corto es el que cabe en

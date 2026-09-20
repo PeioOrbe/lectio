@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Auto Backup hasta Android 11 (docs/10 §23b). Se respalda lo que guarda la app —lectio.db con
-  meses de sesiones, los textos y los ajustes— salvo la caché, que se rehace sola, y timing.db.
-  La otra mitad de la decisión, la exportación diaria (§23d), llega con :data:export.
+  Auto Backup hasta Android 11 (docs/10 §23b). Se respaldan lectio.db —meses de sesiones— y los
+  ajustes; quedan fuera la caché, que se rehace sola, timing.db y los textos importados, por lo que
+  se explica abajo. La otra mitad de la decisión, la exportación diaria (§23d), llega con
+  :data:export.
 
   timing.db guarda las muestras de timing (docs/03 §2.4): son el grueso del volumen y no son
   irreemplazables, porque los agregados de timing de cada bloque están en lectio.db. Auto Backup
@@ -11,9 +12,12 @@
   que las muestras vivan en su propia base. Van también los ficheros auxiliares de SQLite.
 
   files/texts/ queda fuera por lo mismo: es lo que la fase 2 hace crecer —un libro de 300 páginas
-  son unos 700 KB, y con treinta libros se pasa el límite—, y es reemplazable. Al restaurar, los
-  textos se vuelven a importar y el mismo contentHash los recoloca con sus sesiones y sus trozos,
-  que es lo irreemplazable y sí va en lectio.db.
+  son unos 700 KB, y con treinta libros se pasa el límite—. Pero conviene saber lo que cuesta: hoy
+  el texto no se recupera. Al restaurar vuelven las filas de `text` y `text_segment` con sus
+  sesiones, no el fichero, y reimportar el mismo documento no lo repone —el `contentHash` coincide,
+  `TextImports.reimported` responde «ya lo tenías» y nadie vuelve a escribir el cuerpo—. Falta un
+  `restoreContent` en el repositorio que escriba cuando el fichero falte; mientras tanto, lo que
+  salva el respaldo es el histórico, que es lo irreemplazable y sí va en lectio.db.
 
   En este formato una exclusión vale igual para la nube que para la transferencia entre
   dispositivos (requireFlags solo existe en include), así que hasta Android 11 ni timing.db ni los

@@ -72,13 +72,15 @@
     </plurals>
     <string name="import_review_separator">" · "</string>
     <string name="import_review_chunks_hint">Each session reads one chunk; chunks end at a paragraph, or at a sentence when the paragraph is very long.</string>
-    <string name="import_review_suggested_genre">Suggested genre: %1$s</string>
     <string name="import_review_difficulty">Difficulty</string>
     <string name="import_review_difficulty_description">Difficulty %1$s out of 1</string>
     <string name="import_review_inflesz">INFLESZ %1$s (%2$s)</string>
     <string name="import_review_inflesz_none">INFLESZ: cannot be computed without sentences.</string>
-    <!-- The consultable reference P2 asks for on a 🟩 claim (docs/00 §3, docs/01 ref. 15). -->
-    <string name="import_review_inflesz_reference">INFLESZ scale of the Szigriszt-Pazos index, validated for Spanish by Barrio-Cantalejo et al. (2008). The bands are that scale’s own.</string>
+    <!--
+      The consultable reference P2 asks for on a 🟩 claim (docs/00 §3, docs/01 ref. 15). It backs
+      the scale, not the figure: the index comes from the app's own syllable counter (docs/04 §5.1).
+    -->
+    <string name="import_review_inflesz_reference">INFLESZ scale of the Szigriszt-Pazos index, validated for Spanish by Barrio-Cantalejo et al. (2008). The bands are that scale’s own; the figure is computed by this app with its own syllable counter.</string>
     <string name="import_inflesz_very_hard">very difficult</string>
     <string name="import_inflesz_somewhat_hard">somewhat difficult</string>
     <string name="import_inflesz_normal">normal</string>

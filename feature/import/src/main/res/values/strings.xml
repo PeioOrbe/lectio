@@ -76,13 +76,17 @@
     </plurals>
     <string name="import_review_separator">" · "</string>
     <string name="import_review_chunks_hint">Cada sesión lee un trozo; los cortes van en fin de párrafo, o en fin de frase si el párrafo es muy largo.</string>
-    <string name="import_review_suggested_genre">Género propuesto: %1$s</string>
     <string name="import_review_difficulty">Dificultad</string>
     <string name="import_review_difficulty_description">Dificultad %1$s sobre 1</string>
     <string name="import_review_inflesz">INFLESZ %1$s (%2$s)</string>
     <string name="import_review_inflesz_none">INFLESZ: no se puede calcular sin frases.</string>
-    <!-- La referencia consultable que pide P2 para una afirmación 🟩 (docs/00 §3, docs/01 ref. 15). -->
-    <string name="import_review_inflesz_reference">Escala INFLESZ del índice Szigriszt-Pazos, validada para el español por Barrio-Cantalejo et al. (2008). Los tramos son los de esa escala.</string>
+    <!--
+      La referencia consultable que pide P2 para una afirmación 🟩 (docs/00 §3, docs/01 ref. 15).
+      Avala la escala, no la cifra: el índice lo calcula el contador de sílabas de la app (docs/04
+      §5.1), que no está revisado por pares, y la corrección del 20-09-2026 movió el valor de varios
+      textos. Solo se enseña cuando hay índice.
+    -->
+    <string name="import_review_inflesz_reference">Escala INFLESZ del índice Szigriszt-Pazos, validada para el español por Barrio-Cantalejo et al. (2008). Los tramos son los de esa escala; la cifra la calcula esta app con su propio contador de sílabas.</string>
     <string name="import_inflesz_very_hard">muy difícil</string>
     <string name="import_inflesz_somewhat_hard">algo difícil</string>
     <string name="import_inflesz_normal">normal</string>

@@ -8,13 +8,19 @@
   (docs/03 §5.1, como gaze.db). Por eso las muestras viven en su propia base: Auto Backup
   excluye ficheros, no tablas.
 
-  files/texts/ sale de la nube por la misma razón y con el mismo criterio: el contenido de los
-  textos importados (docs/05), con sus notas y su bibliografía apartadas, es justo lo que la fase 2
-  hace crecer —un libro de 300 páginas son unos 700 KB, y con treinta libros se pasan los 25 MB—, y
-  es reemplazable. La consecuencia, escrita para que nadie la descubra restaurando: tras una
-  restauración desde la nube, los textos se vuelven a importar y el mismo contentHash los recoloca
-  con sus sesiones y sus trozos (`TextRepository.findByHash`), que es lo que no se puede rehacer y
-  sí viaja, en lectio.db.
+  files/texts/ sale de la nube por la misma razón: el contenido de los textos importados (docs/05),
+  con sus notas y su bibliografía apartadas, es justo lo que la fase 2 hace crecer —un libro de 300
+  páginas son unos 700 KB, y con treinta libros se pasan los 25 MB—, y sin esta exclusión lo que
+  falla es el respaldo entero, lectio.db incluido.
+
+  La consecuencia, escrita para que nadie la descubra restaurando: hoy el texto **no se recupera**.
+  Al volver de la nube, lectio.db trae las filas de `text` y `text_segment` con sus sesiones y su
+  progreso, pero filesDir/texts/ está vacío y abrir el texto falla al leer el fichero. Reimportar el
+  mismo documento tampoco lo repone: el contenido da el mismo `contentHash`, `TextDao.findByHash`
+  encuentra la fila y `TextImports.reimported` responde «ya lo tenías» sin volver a escribir el
+  cuerpo. Falta que el repositorio sepa reponer el contenido de una fila que ya existe —un
+  `restoreContent` que escriba solo cuando el fichero falte, sin tocar la fila ni los segmentos—;
+  mientras no exista, lo que salva el respaldo en la nube es el histórico, no los textos.
 
   La transferencia entre dispositivos no tiene ese límite, así que ahí timing.db y los textos sí
   viajan.
