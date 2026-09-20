@@ -31,7 +31,13 @@ tasks.withType<Test>().configureEach {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":domain"))
-    implementation(libs.pdfbox.android)
+    implementation(libs.pdfbox.android) {
+        // BouncyCastle (bcprov 8,9 MB, bcpkix 1,0, bcutil 0,7) solo lo usa PdfBox para el cifrado de
+        // clave pública y las firmas, que aquí no se leen. Los tres cifrados de contraseña que se
+        // encuentran en la práctica —RC4 de 128, AES de 128 y AES de 256— se descifran con javax.crypto
+        // y java.security de la plataforma: lo comprueba EncryptedPdfTest, que es lo que permite quitarlo.
+        exclude(group = "org.bouncycastle")
+    }
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

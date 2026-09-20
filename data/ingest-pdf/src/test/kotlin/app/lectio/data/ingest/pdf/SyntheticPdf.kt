@@ -8,6 +8,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.common.PDStream
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.util.Matrix
 import java.io.ByteArrayInputStream
@@ -72,6 +73,11 @@ internal class SyntheticPdf {
         val content = "BT /F1 12 Tf 50 500 Td <0041> Tj ET".toByteArray(Charsets.US_ASCII)
         page.setContents(PDStream(doc, ByteArrayInputStream(content)))
         doc.addPage(page)
+    }
+
+    /** Cifra el documento con su contraseña antes de guardarlo (docs/05 §2.1). */
+    fun protect(policy: StandardProtectionPolicy) {
+        doc.protect(policy)
     }
 
     fun save(file: File): File = file.also {
