@@ -81,6 +81,37 @@ class FileTextRepository(
         }
     }
 
+    /**
+     * Repone el cuerpo de una fila que ya existe cuando su fichero falta, que es lo que queda tras
+     * restaurar desde la nube (los textos no van en el respaldo, docs/03 §5.1). Las notas y la
+     * bibliografía se reponen solo si tampoco están, y nada se sobrescribe: si el fichero está, esto
+     * no hace nada y devuelve false. La fila y los segmentos no se tocan, porque el contenido que se
+     * repone es el mismo —lo dice el `contentHash` de quien llama— y sus offsets siguen valiendo.
+     */
+    override suspend fun restoreContent(
+        id: String,
+        content: String,
+        notes: List<String>,
+        bibliography: List<String>,
+    ): Boolean = withContext(io) {
+        val record = dao.get(id) ?: return@withContext false
+        val contentFile = File(filesDir, record.contentPath)
+        if (contentFile.exists()) return@withContext false
+        contentFile.parentFile?.mkdirs()
+        contentFile.writeText(content, Charsets.UTF_8)
+        restoreApart(notesFile(id), notes)
+        restoreApart(bibliographyFile(id), bibliography)
+        true
+    }
+
+    private fun restoreApart(
+        file: File,
+        lines: List<String>,
+    ) {
+        val apart = lines.toApartLines()
+        if (apart.isNotEmpty() && !file.exists()) file.writeText(apart.joinToString(separator = "\n"), Charsets.UTF_8)
+    }
+
     override suspend fun findByHash(hash: String): TextRecord? = dao.findByHash(hash)?.toRecord()
 
     override suspend fun get(id: String): TextRecord? = dao.get(id)?.toRecord()

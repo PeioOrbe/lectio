@@ -210,7 +210,9 @@ class ImportDocument(
         val body = snapshot.composed.body
         require(snapshot.metrics.wordCount > 0) { "el texto revisado no tiene palabras" }
         val hash = ContentHash.sha256(body)
-        texts.findByHash(hash)?.let { return TextImports.reimported(texts, it) }
+        texts.findByHash(hash)?.let {
+            return TextImports.reimported(texts, it, body, snapshot.composed.footnotes, snapshot.composed.bibliography)
+        }
         val id = ids.newId()
         val record = newRecord(id, hash, review, snapshot, details)
         val segments = snapshot.plan.toRecords(id, ids)

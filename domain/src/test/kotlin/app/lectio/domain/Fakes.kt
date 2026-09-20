@@ -56,6 +56,20 @@ class FakeTextRepository(
         records.value += record.id to record
     }
 
+    /** Como el repositorio de verdad: repone el cuerpo solo si la fila está y el fichero falta. */
+    override suspend fun restoreContent(
+        id: String,
+        content: String,
+        notes: List<String>,
+        bibliography: List<String>,
+    ): Boolean {
+        if (id !in records.value || id in contents) return false
+        contents[id] = content
+        if (notes.isNotEmpty()) notesByText[id] = notes
+        if (bibliography.isNotEmpty()) bibliographyByText[id] = bibliography
+        return true
+    }
+
     override suspend fun findByHash(hash: String): TextRecord? =
         records.value.values.firstOrNull { it.contentHash == hash }
 

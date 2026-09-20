@@ -67,6 +67,33 @@ class FileTextRepositoryTest {
     @After
     fun close() = db.close()
 
+    /** Lo que queda tras restaurar desde la nube: la fila está y el fichero no (docs/03 §5.1). */
+    @Test
+    fun reponeElCuerpoCuandoLaFilaEstaYElFicheroFalta() = runTest {
+        repository.save(record, "Texto limpio.", notes = listOf("1 Una nota."), bibliography = listOf("García (1998)."))
+        File(dir, "texts/t1.txt").delete()
+        File(dir, "texts/t1.notes.txt").delete()
+
+        repository.restoreContent("t1", "Texto limpio.", listOf("1 Una nota."), listOf("García (1998).")) shouldBe true
+        repository.content("t1") shouldBe "Texto limpio."
+        repository.notes("t1") shouldBe listOf("1 Una nota.")
+        // la bibliografía no se había perdido: no se toca lo que está
+        repository.bibliography("t1") shouldBe listOf("García (1998).")
+    }
+
+    @Test
+    fun noRepisaElCuerpoDeUnTextoQueSiTieneSuFichero() = runTest {
+        repository.save(record, "Texto limpio.")
+        repository.restoreContent("t1", "Otro cuerpo.") shouldBe false
+        repository.content("t1") shouldBe "Texto limpio."
+    }
+
+    @Test
+    fun noReponeNadaDeUnTextoQueNoExiste() = runTest {
+        repository.restoreContent("no-existe", "Texto.") shouldBe false
+        File(dir, "texts/no-existe.txt").exists() shouldBe false
+    }
+
     @Test
     fun guardaLaFilaYElFicheroYLosDevuelveIguales() = runTest {
         repository.save(record, "Texto limpio.\n\nSegundo párrafo.")

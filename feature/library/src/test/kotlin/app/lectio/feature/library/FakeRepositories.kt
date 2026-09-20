@@ -71,6 +71,13 @@ internal class FakeTextRepository(
 
     override suspend fun content(id: String): String = unused()
 
+    override suspend fun restoreContent(
+        id: String,
+        content: String,
+        notes: List<String>,
+        bibliography: List<String>,
+    ): Boolean = unused()
+
     override suspend fun markOpened(
         id: String,
         at: Instant,

@@ -147,4 +147,23 @@ class ImportPastedTextTest : StringSpec({
         again.firstChunk.shouldNotBeNull().id shouldBe first.firstChunk?.id
         repo.observeAll().first().map { it.id } shouldContainExactly listOf(first.text.id)
     }
+
+    "reimportar repone el cuerpo que el respaldo en la nube no se llevó (docs/03 §5.1)" {
+        val repo = FakeTextRepository()
+        val importer = ImportPastedText(repo, settings, SpanishProfile(), fixedClock(0), CountingIds("r"))
+        val text = "El cuerpo que se pierde al restaurar y vuelve al reimportar."
+        val first = importer("Uno", text, TextGenre.DIVULGACION)
+        // lo que deja una restauración: la fila y sus trozos están, el fichero no
+        repo.contents.remove(first.text.id)
+
+        val again = importer("Uno", text, TextGenre.DIVULGACION)
+        again.alreadyExisted.shouldBeTrue()
+        again.contentRestored.shouldBeTrue()
+        again.text.id shouldBe first.text.id
+        repo.content(first.text.id) shouldBe PastedTextNormalizer.normalize(text)
+        again.firstChunk.shouldNotBeNull().id shouldBe first.firstChunk?.id
+
+        // y reimportarlo otra vez, con el fichero ya puesto, no repone nada
+        importer("Uno", text, TextGenre.DIVULGACION).contentRestored.shouldBeFalse()
+    }
 })

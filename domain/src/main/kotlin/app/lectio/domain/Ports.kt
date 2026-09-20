@@ -57,6 +57,23 @@ interface TextRepository {
      */
     suspend fun bibliography(id: String): List<String>
 
+    /**
+     * Repone el contenido de un texto cuya fila existe y cuyo fichero falta, y devuelve si lo escribió.
+     *
+     * Pasa al restaurar desde la nube: `lectio.db` trae las filas de `text` y `text_segment` con sus
+     * sesiones, pero `filesDir/texts/` queda fuera del respaldo, porque con treinta libros se pasa el
+     * límite de 25 MB de Auto Backup y entonces no se respalda nada, ni el histórico (docs/03 §5.1).
+     * Reimportar el mismo documento da el mismo `contentHash` y encuentra la fila, así que sin esto no
+     * habría forma de recuperar el cuerpo. No toca la fila ni los segmentos: los offsets de los trozos
+     * siguen valiendo, porque el contenido es el mismo, y por eso solo escribe si el fichero falta.
+     */
+    suspend fun restoreContent(
+        id: String,
+        content: String,
+        notes: List<String> = emptyList(),
+        bibliography: List<String> = emptyList(),
+    ): Boolean
+
     suspend fun markOpened(
         id: String,
         at: Instant,

@@ -21,6 +21,11 @@ data class ImportOutcome(
     val alreadyExisted: Boolean,
     /** Existía pero estaba quitado de la biblioteca, y al reimportarlo ha vuelto (docs/03 §2.1). */
     val restored: Boolean = false,
+    /**
+     * La fila estaba y su fichero no —lo que queda tras restaurar desde la nube (docs/03 §5.1)—, y
+     * reimportarlo ha repuesto el cuerpo con sus notas y su bibliografía.
+     */
+    val contentRestored: Boolean = false,
     /** El primer trozo, por donde se empieza a leer; null en un texto sin trozos (los de la fase 1). */
     val firstChunk: TextSegmentRecord? = null,
 )
@@ -50,7 +55,7 @@ class ImportPastedText(
         val content = PastedTextNormalizer.normalize(rawText)
         require(content.isNotBlank()) { "el texto está vacío" }
         val hash = ContentHash.sha256(content)
-        texts.findByHash(hash)?.let { return TextImports.reimported(texts, it) }
+        texts.findByHash(hash)?.let { return TextImports.reimported(texts, it, content) }
 
         val tokens = Tokenizer(profile).tokenize(content)
         val m = TextMetrics.of(content, tokens, profile.lexicon)
