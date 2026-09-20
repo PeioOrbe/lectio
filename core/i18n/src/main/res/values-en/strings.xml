@@ -18,9 +18,10 @@
 
     <string name="common_screen_pending">This screen arrives in a later phase.</string>
     <string name="common_back">Back</string>
+    <!-- Con separador de miles: «2.816 palabras» en español y «2,816 words» en inglés. -->
     <plurals name="common_words">
-        <item quantity="one">%d word</item>
-        <item quantity="other">%d words</item>
+        <item quantity="one">%,d word</item>
+        <item quantity="other">%,d words</item>
     </plurals>
 
     <!-- genres (docs/03 §2.2) -->
