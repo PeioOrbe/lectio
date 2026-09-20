@@ -7,6 +7,27 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Funcionalidad
 
+- **domain, data/library:** reimportar repone el texto que el respaldo en la nube no se lleva (8525da3)
+- **feature:** las afirmaciones de la fase 2 llevan su etiqueta (P2) (edfbc32)
+- **core/database:** v3 con la procedencia de la importación (438ac6d)
+- **app:** navegación de la fase 2 y compartir con Lectio (aaa383b)
+- **feature:** el lector lee trozos, el inicio lleva a la biblioteca y los ajustes fijan su tamaño (91b11d3)
+- **feature/library:** la biblioteca y la ficha de cada texto (c86b52b)
+- **feature/import:** importar un fichero y la pantalla de revisión (f71859f)
+- **data/ingest-pdf:** los PDF con contraseña sin BouncyCastle, unos 10 MB menos de APK (926c926)
+- **data/ingest-text:** extractor de TXT y Markdown hacia el DocumentModel (e7a1fe6)
+- **data:** la biblioteca con segmentos y notas, el progreso por texto y la poda al arrancar (2171ca6)
+- **domain:** revisión, importación, trozos, biblioteca y ficha del texto (bc9bb7e)
+- **data/ingest-pdf:** extractor de PDF con PdfBox-Android y fixtures de docs/05 §7 (6d0b505)
+- **engine/tokenizer:** la lista de frecuencias pasa a 50.000 formas (8e8e6ec)
+- **domain:** contrato de la ingesta, la revisión, los segmentos y la biblioteca (d929802)
+- **core/database:** lectio.db v2 con text_segment y borrado lógico, y el tamaño de trozo en los ajustes (8d1f837)
+- **engine/ingest:** trozos de entrenamiento, calidad de la extracción, PDF escaneado y rangos de páginas (f444ced)
+- **engine/ingest:** palabras cortadas por guion y reconstrucción de párrafos (5d6de5e)
+- **engine/ingest:** limpiadores de maquetación: columnas, notas al pie, títulos y bibliografía (6471511)
+- **engine/ingest:** limpiadores de caracteres, encabezados y pies, y números de página (85c5362)
+- **engine/tokenizer:** isPlausible cierra H6 y el léxico gana una consulta de pertenencia (37c168b)
+- **engine/ingest:** andamiaje de la ingesta: modelo intermedio, cadena de limpiadores y composición (9ef9c60)
 - **core/designsystem:** Atkinson Hyperlegible Next y Mono empaquetadas (6b38b81)
 - **engine/tokenizer:** lista de frecuencias del español (P7) (9804ea3)
 - **core/database, data/sessions:** las muestras de timing en timing.db, fuera del respaldo en la nube (ab82173)
@@ -39,6 +60,26 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Correcciones
 
+- **engine/ingest:** un hueco entre las páginas elegidas corta el flujo (c5c34f7)
+- **feature:** lo que encontró la revisión de interfaz-p2 (5f74e86)
+- **core/database:** lo que encontró la revisión de datos-v3 (6a8a22c)
+- **core/i18n:** el test de honestidad mira dentro de los plurales, y dos cadenas dejan de prometer (2a8ff10)
+- **core/i18n:** las palabras van con separador de miles (0ef5886)
+- **feature:** lo que encontró la revisión del lector por trozos y del inicio (a76d8f4)
+- **feature/library:** lo que encontró la revisión de la biblioteca (e53bce0)
+- **feature/import:** lo que encontró la revisión de la importación de ficheros (cd21040)
+- **domain:** lo que encontró la revisión de la oleada de :domain (6c360fb)
+- **engine:** lo que encontró la revisión de los arreglos del motor (8e5fb18)
+- **data/ingest-text:** lo que encontró la revisión del extractor de texto (f2b56a2)
+- **engine/ingest:** una parte de una o dos letras no hace compuesto al unir palabras cortadas (8e13535)
+- **engine:** núcleos silábicos, plausibilidad, guiones, títulos y encabezados de la revisión de la oleada 1 (51a6212)
+- **data/ingest-pdf:** lo que encontró la revisión del extractor de PDF (f0239c8)
+- **core/database:** lo que encontró la revisión de database-v2 (071918f)
+- **engine/ingest:** lo que encontró la revisión de la calidad de la extracción y del PDF escaneado (9f418b8)
+- **engine/ingest:** lo que encontró la revisión de las uniones de líneas (9bbe099)
+- **engine/ingest:** lo que encontró la revisión de los limpiadores de maquetación (959330e)
+- **engine/ingest:** lo que encontró la revisión de los limpiadores de página (de2215d)
+- **engine/tokenizer:** lo que encontró la revisión de h6-tokenizer (fd839ff)
 - lo que encontró la revisión de la especificación al cerrar la fase 1 (cb5f1d4)
 - **core/i18n:** revisión de honestidad del cierre de la fase 1 (970261a)
 - **feature/reader, engine/scheduling:** cada ítem se dibuja en el fotograma que lo registra (354bad5)
@@ -53,10 +94,18 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Tests
 
+- **core/i18n:** el barrido de cadenas se salta .claude (0fbd4e8)
+- **data/ingest-pdf:** la cadena de la ingesta contra los .expected.txt de docs/05 §7 (dcfcd8b)
+- las capturas se comparan con una tolerancia por píxel común a Windows y Linux (dcd5e5f)
 - **feature/home, feature/import:** capturas de Roborazzi de inicio y de pegar texto (34fba77)
 
 ### Documentación
 
+- lo que encontró la revisión de docs de la fase 2 (5c51061)
+- la fase 2 pasa a la especificación (33fbba8)
+- H6 cerrado, la corrección de los núcleos silábicos y los módulos de la fase 2 (8f20f7b)
+- plan de la fase 2 (ingesta) y decisiones §59–§72 (a0a6bec)
+- cierre de la fase 1; siguiente, la fase 2 (ingesta) (8223776)
 - las decisiones de la fase 1 pasan a la especificación (bcf2029)
 - sin grabación a cámara lenta, por decisión del usuario (c37b8a4)
 - descargas hechas, P7 cerrado y cómo analizar la grabación (30522eb)
@@ -83,6 +132,7 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Integración continua
 
+- subir las capturas de Roborazzi cuando falla la comparación (8ae4ad7)
 - workflow de GitHub Actions en JVM y Dependabot (d14a40d)
 
 ### Mantenimiento

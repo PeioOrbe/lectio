@@ -20,7 +20,7 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 | `docs/06` | Generadores de preguntas, `QuestionResolver`, corpus curado, retención |
 | `docs/07` | Pantalla de lectura, controles, modos, niveles, sesión, dashboard, ajustes, i18n |
 | `docs/08` | Experimentos, transferencia, tests (§6), verificación de timing (§7), **plan por fases (§8)** |
-| `docs/09` | Dos revisiones: errores corregidos y huecos abiertos H1–H13 (la segunda en §7) |
+| `docs/09` | Dos revisiones (H1–H13, la segunda en §7) y lo que resolvió cada fase: §8 la 1, §9 la 2 |
 | `docs/10` | Cuestionario de 180 decisiones; las 🔴 bloquean la fase 1 |
 | `docs/11` | Configuración de Claude Code y flujo de trabajo por fases |
 
@@ -108,25 +108,53 @@ en cada `:engine:*`; va explícita porque el CI no ejecuta `check`.
 - **Datos:** Auto Backup más exportación diaria · muestras de timing podadas a los 6 meses · sin
   telemetría, los fallos a un fichero local.
 
-Sin decidir: el hueco **H6** (`SpanishSyllables.isPlausible`, fase 2) y `docs/10` §168–170; §169 y §170
-son personales. Los documentos asumen "medición rigurosa" y "un resultado negativo es válido".
+Sin decidir: `docs/10` §168–170; §169 y §170 son personales. Los documentos asumen "medición rigurosa"
+y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase 2 (`docs/04` §1.1).
 
 ## Estado
 
-Fase actual: **2 — ingesta, abierta el 19-09-2026** en la rama `fase-2-ingesta`, que sale de `main`
-con la fase 1 fusionada (PR #4). Implementa `docs/05` y la biblioteca (`docs/08` §8). Plan aprobado
-el 19-09-2026 con todas las recomendaciones (las ✅ de §59–§72 en `docs/10`):
-- PdfBox-Android detrás de un puerto propio (§59d); el PDF escaneado se detecta y se dice, sin OCR (§60).
-- Títulos como etiqueta del segmento, fuera del RSVP y del recuento (§65b); búsqueda por título y autor (§72a).
-- H6: `isPlausible` valida ataques, codas y tildes sílaba a sílaba; unir palabras con la lista de 50.000
-  formas de FrequencyWords 2018 (las raras siguen siendo las de fuera de las 5.000).
-- Módulos nuevos `:engine:ingest` (limpiadores, Kotlin puro), `:data:ingest-pdf`, `:data:ingest-text` y
-  `:feature:library`. Base de datos v2 con `text_segment` (`kind` = `CHAPTER` | `CHUNK`) y borrado lógico.
-- Se lee por trozos (§68d, §69b): cada sesión es un trozo con su `segmentId`; seguir o repetir (§70d).
-- Páginas y selección libre al importar (el PDF no se guarda, §28a); la selección libre, con el editor.
-- Sin «velocidad sugerida» hasta la fase 5; `MIN_STEM` sigue en 3; fixtures sintéticos, sin libros reales.
-- Criterio de aceptación: los fixtures de `docs/05` §7 (sin EPUB) contra su `.expected.txt`, un PDF del
-  usuario importado, revisado y leído por trozos en su móvil, y el CI entero en verde.
+Fase actual: **2 — ingesta, en cierre el 20-09-2026.** La rama `fase-2-ingesta` se fusiona en `main`
+con un pull request, como las anteriores, y se conserva. Siguiente: **fase 3 — comprensión**
+(`docs/08` §8), que arranca con `/fase 3` y cuyo trabajo dominante es el corpus curado: conviene
+empezarlo ya, porque es el riesgo principal del proyecto (`docs/08` §9).
+
+Del criterio de aceptación están comprobados los fixtures de `docs/05` §7 contra sus `.expected.txt`
+y el CI entero en verde; **queda que leas un PDF tuyo en tu móvil**, que es lo que puede mandar a
+recalibrar la calidad de extracción y el troceo: hasta ahora se han medido con prosa generada.
+
+Qué dejó la fase 2 (el detalle, en `docs/08` §8, y las decisiones sobre la marcha, en `docs/09` §9):
+cuatro módulos nuevos —`:engine:ingest` con el modelo intermedio, los nueve limpiadores, la
+composición, el troceo y la calidad; `:data:ingest-pdf`; `:data:ingest-text`; `:feature:library`—,
+30 en total; la cadena de `docs/05` entera detrás de puertos; las pantallas de importar con su
+revisión, la biblioteca, la ficha de cada texto, el inicio rehecho, el lector leyendo trozos y la
+sección de trozos en Ajustes; compartir texto o ficheros con Lectio (§67b); `lectio.db` v2 y v3 con
+sus migraciones y sus tests; H6 cerrado y la lista de frecuencias en 50.000 formas. El CI pasa
+entero: 97 suites y 907 tests. El APK de depuración son 17,5 MB, con PdfBox y sin BouncyCastle, que
+se excluye porque los tres cifrados de contraseña se descifran sin él y hay un test de cada uno.
+
+Comprobado en el emulador sobre datos reales, no solo en tests: la migración v1 → v2 → v3 sin perder
+nada, importar un PDF de 8 páginas con su revisión (7 encabezados y 8 números de página fuera, 46
+palabras cortadas unidas, 159 saltos de línea unidos, una unión dudosa confirmada a mano), leerlo por
+trozos y el resumen con su «sin medir».
+
+Abierto al cerrar, por orden de urgencia:
+- **Tu parte:** leer un PDF propio en tu móvil (el criterio que falta) y responder `docs/10` §168–170.
+- P2 llega solo a las tres cifras de la fase 2 (dificultad, calidad de extracción y género propuesto)
+  y al INFLESZ: falta el barrido por los textos explicativos de la fase 1 (Ajustes y lector).
+- `session.textDifficultyScore` se congela sin identificador de fórmula, mientras `text` sí lo guarda
+  (`difficultyFormulaId`): decidir si la sesión lo guarda también, antes de que las sesiones cuenten.
+- La ventana de 30 minutos para retomar sigue contando desde `startedAt`, no desde la última lectura.
+  Con trozos de 400–600 palabras el caso es más raro, pero la decisión sigue pendiente.
+- De `docs/07`, sin implementar: §39d (pulsación larga de ← para retroceder un párrafo), §107d (abrir
+  el panel también al pausar) y el aviso de TalkBack de §10.
+- `displayRefreshHz` se lee después de pedir el modo de más refresco.
+- `MIN_STEM = 3` se queda como está: cambiarlo movería la dificultad ya guardada de los textos.
+- Los umbrales de la calidad de extracción, del troceo y de la heurística de género son conjeturas
+  calibradas con prosa generada (`docs/01` 🟦): el primer PDF real puede obligar a recalibrarlos.
+- Fase 5: bloques con distinta configuración o texto dentro de una sesión (`docs/07` §7.1); la consulta
+  de la curva de §6 filtra por `timingValid` y no por `excludedFromAnalysis`.
+- Fase 8: el esbozo de `ExperimentRunner` en `docs/08` §3.1 usa `SplitMix64Random`, que vive en
+  `:engine:orp`; es una propuesta, no una decisión.
 
 La fase 1 se cerró el 19-09-2026 y está fusionada en `main` con el PR #4; la rama `fase-1-lector` se
 conserva. Qué dejó la fase 1: los cinco motores (`tokenizer`, `rsvp`, `orp`, `scheduling`, `difficulty`, con
@@ -146,26 +174,10 @@ escrito cada uno, está en `docs/09` §8. Además:
   del 19-09-2026 (`docs/08` §7, `docs/timing-verification.md`). Sin cámara no se mide la latencia
   variable entre el reloj de fotogramas y la pantalla, y los valores de ese día no se registraron.
 
-Abierto al cerrar, por orden de urgencia:
-- `session.charsPresented` suma la longitud del núcleo de cada palabra (guiones y signos internos
-  incluidos) y `TextMetrics.charCount` solo letras y cifras: mismas palabras, otra unidad. Igualarlas
-  antes de la fase 3, cuando las sesiones cuentan.
-- La poda de muestras a los 6 meses (`docs/10` §29b) no tiene tarea programada que llame a
-  `TimingDao.pruneRecordedBefore`.
-- La ventana de 30 minutos para retomar (§103d) cuenta desde `startedAt`, no desde la última
-  lectura: una sesión leída 25 minutos solo se puede retomar 5. Revisar la decisión.
-- De `docs/07`, sin implementar: §39d (pulsación larga de ← para retroceder un párrafo), §107d (abrir
-  el panel también al pausar) y el aviso de TalkBack de §10.
-- `displayRefreshHz` se lee después de pedir el modo de más refresco; si el cambio de modo llega
-  tarde, el periodo de fotograma guardado sería el anterior.
-- Fase 2: 5.000 formas pueden quedarse cortas para reunir palabras cortadas a final de línea
-  (`docs/05` §3.4); `MIN_STEM = 3` deja fuera «acción» y «nación» de los sufijos de abstracción.
-- Fase 5: bloques con distinta configuración o texto dentro de una sesión (`docs/07` §7.1), que se
-  rellenan copiando los de la sesión mientras valga G12; la consulta de la curva de §6 filtra por
-  `timingValid` y no por `excludedFromAnalysis`.
-- Fase 8: el esbozo de `ExperimentRunner` en `docs/08` §3.1 usa `SplitMix64Random`, que vive en
-  `:engine:orp`; es una propuesta, no una decisión.
-- Sin decidir: H6, y `docs/10` §168–170.
+Lo que la fase 1 dejó abierto y la fase 2 cerró: la unidad de `session.charsPresented` (ahora cuenta
+letras y cifras, como `TextMetrics.charCount`), la poda de las muestras de timing (la llama
+`LectioApplication` al arrancar, `docs/10` §29b), las 5.000 formas para unir palabras cortadas (ahora
+50.000) y el hueco H6.
 
 La fase 0 se cerró el 18-09-2026 y está fusionada en `main` con un commit de merge; la rama
 `fase-0-esqueleto` se conserva. Plan en `docs/08` §8.
@@ -197,7 +209,7 @@ Entorno: AGP 9.4.0, que trae Kotlin incorporado —no se aplica `org.jetbrains.k
 Kotlin 2.4.20, KSP 2.3.12. Android Studio Quail 4 (2026.1.4) o posterior; Panda 3 solo admite AGP
 hasta la 9.1. Roborazzi irá en todos los `:feature:*` (§156b) y `verifyRoborazziDebug` entra en el
 CI con el primero. `ForbiddenClaimsTest` lleva más patrones que los cinco de `docs/08` §6.2, que
-dejaban pasar cinco de las ocho frases de `docs/00` §4. El árbol de `docs/02` §3 tiene 44 módulos,
+dejaban pasar cinco de las ocho frases de `docs/00` §4. El árbol de `docs/02` §3 tiene 46 módulos,
 no los "~25" de `docs/10` §15a.
 Decisión sin responder (`docs/10` §180c): si es 🔴 o 🟠, o su recomendación es compuesta o no
 existe, **pregunta antes de implementar**; si no, aplica la recomendación `→` y dilo.
