@@ -17,6 +17,7 @@ package app.lectio.core.model
  *   `:engine:ingest`, tal como los monta `StandardCleaning`.
  * - [PASTED_PIPELINE_VERSION]: el texto pegado, que no pasa por la cadena sino solo por
  *   `PastedTextNormalizer` (docs/05 §3.1).
+ * - [CURATED_PIPELINE_VERSION]: el texto del corpus curado, que no pasa por nada.
  * - [QUALITY_FORMULA]: `ExtractionQuality` y los umbrales de `QualityConfig` (docs/05 §7).
  * - [DIFFICULTY_FORMULA]: `difficultyScore` de `:engine:difficulty` (docs/04 §5.3).
  */
@@ -38,6 +39,14 @@ object ImportProvenance {
 
     /** Solo la normalización de caracteres de docs/05 §3.1, que es lo que ve un texto pegado. */
     const val PASTED_PIPELINE_VERSION = "PASTED_1"
+
+    /**
+     * El cuerpo de un texto curado se escribe **verbatim** desde su fichero JSON y no pasa por
+     * ningún limpiador ni por ninguna normalización: es justo lo que mantiene válidos los
+     * `sourceChar` de sus preguntas (docs/06 §2.2). Por eso no puede compartir [PIPELINE_VERSION]
+     * ni [PASTED_PIPELINE_VERSION], que sí cambian el texto.
+     */
+    const val CURATED_PIPELINE_VERSION = "CURATED_1"
 
     /** La fórmula de calidad de la extracción (docs/05 §7) con sus umbrales. */
     const val QUALITY_FORMULA = "QUALITY_1"

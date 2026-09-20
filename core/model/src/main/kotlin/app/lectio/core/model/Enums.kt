@@ -23,6 +23,24 @@ enum class QuestionType(
     RETENTION(1.2),
 }
 
+/**
+ * Con qué se escribió un conjunto de preguntas (docs/06 §1). Decide para qué sirve: una línea base,
+ * una prueba de transferencia o un experimento **solo** admiten la A (CLAUDE.md, regla 8).
+ */
+enum class QualityTier {
+    /** Revisado por una persona contra los tres filtros de docs/06 §2.3: corpus curado o conjunto promovido. */
+    A,
+
+    /** LLM remoto con la clave del usuario (docs/06 §4). */
+    B,
+
+    /** El heurístico local, sin red (docs/06 §3). */
+    C,
+
+    /** LLM en el dispositivo (docs/06 §5). Por debajo del local mientras su evaluación no diga otra cosa. */
+    D,
+}
+
 /** Tipo de bloque de una sesión (docs/03 §2.4). */
 enum class BlockKind {
     WARMUP,
