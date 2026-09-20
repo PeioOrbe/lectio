@@ -27,14 +27,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.lectio.core.designsystem.theme.ClaimKind
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.AppThemeMode
 import app.lectio.core.model.ChunkSizeLimits
+import app.lectio.core.model.FixationLimits
 import app.lectio.core.model.FontFamilyId
+import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.ui.claim.ClaimNote
+import app.lectio.engine.chunking.ChunkTiming
 import app.lectio.engine.metrics.ScoreFormula
 import app.lectio.engine.orp.OrpStrategyId
 import java.util.Locale
@@ -85,6 +90,9 @@ fun SettingsScreen(
             }
             Section(SettingsSection.ORP, I18nR.string.settings_section_orp, state, onIntent) {
                 OrpSection(p, change)
+            }
+            Section(SettingsSection.GROUPING, R.string.settings_section_grouping, state, onIntent) {
+                GroupingSection(p, change)
             }
             Section(SettingsSection.APPEARANCE, I18nR.string.settings_section_appearance, state, onIntent) {
                 AppearanceSection(p, change)
@@ -157,6 +165,47 @@ private fun OrpSection(
     ChoiceRow(ORP_AB_A, strategies, p.orpAbStrategyA) { v -> change { it.copy(orpAbStrategyA = v) } }
     ChoiceRow(ORP_AB_B, strategies, p.orpAbStrategyB) { v -> change { it.copy(orpAbStrategyB = v) } }
     SwitchRow(CENTER_GUIDE, p.centerGuideVisible) { v -> change { it.copy(centerGuideVisible = v) } }
+}
+
+/**
+ * Agrupación (docs/07 §9, sección 4), que llega con la fase 4. Los cuatro ajustes que enumera el
+ * documento: palabras por fijación, cómo se reparte el tiempo del grupo, fijaciones por renglón y
+ * nivel de guía. Los cuatro los congela el snapshot, así que los cuatro llevan el aviso de
+ * comparabilidad y cambiarlos a mitad de lectura abre sesión nueva (G12, docs/07 §2.7).
+ *
+ * El coste fijo de aparición —la `a` de `msGrupo = a + b·caracteres`— **no** sale aquí, aunque el
+ * ajuste exista: docs/10 §49b lo deja en 80 ms como conjetura y §49d dice que se estime de los
+ * propios datos a partir de la fase 7. Es un parámetro para medir, no para toquetear.
+ *
+ * La nota de arriba es la etiqueta de P2 que pide docs/00: agrupar por fijaciones es 🟨 una
+ * propuesta del método, y lo que la aplicación aporta es la medida (docs/01 §2.1 y §2.2).
+ */
+@Composable
+private fun GroupingSection(
+    p: UserPreferences,
+    change: Change,
+) {
+    ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(R.string.settings_grouping_claim))
+    IntRow(
+        WORDS_PER_FIXATION,
+        p.wordsPerFixation,
+        1,
+        FixationLimits.MIN_WORDS_PER_FIXATION..FixationLimits.MAX_WORDS_PER_FIXATION,
+    ) { v -> change { it.copy(wordsPerFixation = v) } }
+    ChoiceRow(CHUNK_TIMING, CHUNK_TIMINGS.map { (id, label) -> id to stringResource(label) }, p.chunkTimingId) { v ->
+        change { it.copy(chunkTimingId = v) }
+    }
+    IntRow(
+        FIXATIONS_PER_LINE,
+        p.fixationsPerLine,
+        1,
+        FixationLimits.MIN_FIXATIONS_PER_LINE..FixationLimits.MAX_FIXATIONS_PER_LINE,
+    ) { v -> change { it.copy(fixationsPerLine = v) } }
+    ChoiceRow(
+        GUIDE_LEVEL,
+        GuideLevel.entries.map { it.level to stringResource(guideLevelLabel(it)) },
+        GuideLevel.of(p.guideLevel).level,
+    ) { v -> change { it.copy(guideLevel = v) } }
 }
 
 @Composable
@@ -519,6 +568,28 @@ private val MARGIN = Setting(I18nR.string.settings_margin, I18nR.string.settings
 private val APP_THEME = Setting(I18nR.string.settings_app_theme, I18nR.string.settings_app_theme_desc)
 
 // --- entrenamiento: el tamaño del trozo no va al snapshot (docs/10 §68d), así que no lleva aviso ---
+private val WORDS_PER_FIXATION =
+    Setting(R.string.settings_words_per_fixation, R.string.settings_words_per_fixation_desc, frozen = true)
+private val CHUNK_TIMING =
+    Setting(R.string.settings_chunk_timing, R.string.settings_chunk_timing_desc, frozen = true)
+private val FIXATIONS_PER_LINE =
+    Setting(R.string.settings_fixations_per_line, R.string.settings_fixations_per_line_desc, frozen = true)
+private val GUIDE_LEVEL =
+    Setting(R.string.settings_guide_level, R.string.settings_guide_level_desc, frozen = true)
+
+/** Las dos variantes de docs/04 §4.3, con el id que se guarda en la sesión. */
+private val CHUNK_TIMINGS = listOf(
+    ChunkTiming.Proportional.id to R.string.settings_chunk_timing_proportional,
+    ChunkTiming.FixedPlusLinear().id to R.string.settings_chunk_timing_fixed_linear,
+)
+
+private fun guideLevelLabel(level: GuideLevel): Int = when (level) {
+    GuideLevel.NONE -> R.string.settings_guide_level_none
+    GuideLevel.POINT -> R.string.settings_guide_level_point
+    GuideLevel.ZONE -> R.string.settings_guide_level_zone
+    GuideLevel.ZONE_AND_DIM -> R.string.settings_guide_level_zone_dim
+}
+
 private val CHUNK_MIN = Setting(R.string.settings_chunk_min, R.string.settings_chunk_min_desc)
 private val CHUNK_MAX = Setting(R.string.settings_chunk_max, R.string.settings_chunk_max_desc)
 

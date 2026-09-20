@@ -16,7 +16,8 @@ import io.kotest.property.checkAll
  * Los ajustes coherentes: lo que la pantalla de ajustes guarda y lo que el lector lee cumplen
  * `minWpm < maxWpm`, el WPM inicial entre los dos y `minWordMillis < 60 000 / maxWpm`, que es
  * la condición de la renormalización de docs/04 §2.2. Y el tamaño de trozo (docs/10 §68d), con
- * los límites de [ChunkSizeLimits].
+ * los límites de [ChunkSizeLimits], y la agrupación (fase 4), con los de [FixationLimits] y
+ * [GuideLevel].
  */
 class UserPreferencesTest : StringSpec({
     "los valores por defecto ya son coherentes" {
@@ -94,5 +95,82 @@ class UserPreferencesTest : StringSpec({
             val c = UserPreferences(chunkMinWords = asked.first, chunkMaxWords = asked.second).coherent()
             withClue(asked) { (c.chunkMinWords to c.chunkMaxWords) shouldBe expected }
         }
+    }
+
+    // El embudo de docs/07 §9: Ajustes, el panel y los atajos pasan todos por aquí, así que el tope
+    // de docs/10 §52b se aplica una vez y no en cada control.
+    "la agrupación se recorta a sus límites, y volver a recortar no cambia nada" {
+        checkAll(Arb.int(-5, 20), Arb.int(-5, 20), Arb.int(-5, 20)) { words, fixations, guide ->
+            val c = UserPreferences(
+                wordsPerFixation = words,
+                fixationsPerLine = fixations,
+                guideLevel = guide,
+            ).coherent()
+
+            c.wordsPerFixation shouldBeInRange
+                FixationLimits.MIN_WORDS_PER_FIXATION..FixationLimits.MAX_WORDS_PER_FIXATION
+            c.fixationsPerLine shouldBeInRange
+                FixationLimits.MIN_FIXATIONS_PER_LINE..FixationLimits.MAX_FIXATIONS_PER_LINE
+            c.guideLevel shouldBeInRange GuideLevel.MIN_LEVEL..GuideLevel.MAX_LEVEL
+            c.coherent() shouldBe c
+        }
+    }
+
+    // docs/07 §2.6: las teclas `1`-`9` piden palabras por fijación y hay teclas de sobra. Pedir
+    // nueve da seis, el tope; no deja la tecla muerta.
+    "pedir más palabras por fijación de las que hay da el tope, no un valor inventado" {
+        listOf(7 to 6, 8 to 6, 9 to 6, 0 to 1, -3 to 1, 4 to 4).forEach { (asked, expected) ->
+            withClue(asked) {
+                UserPreferences(wordsPerFixation = asked).coherent().wordsPerFixation shouldBe expected
+            }
+        }
+    }
+
+    // La tabla de docs/04 §4.4. El entero que guarda el snapshot se interpreta aquí y en ningún
+    // otro sitio, y uno fuera de rango no inventa un nivel nuevo.
+    "el nivel de guía dice qué se ve, y un entero fuera de rango se acota" {
+        // El orden de las constantes es el dato que se guarda: si esto cambia, cambia el
+        // significado de cada sesión ya escrita.
+        GuideLevel.NONE.level shouldBe 0
+        GuideLevel.POINT.level shouldBe 1
+        GuideLevel.ZONE.level shouldBe 2
+        GuideLevel.ZONE_AND_DIM.level shouldBe 3
+
+        GuideLevel.of(3) shouldBe GuideLevel.ZONE_AND_DIM
+        GuideLevel.of(0) shouldBe GuideLevel.NONE
+        GuideLevel.of(9) shouldBe GuideLevel.ZONE_AND_DIM
+        GuideLevel.of(-1) shouldBe GuideLevel.NONE
+
+        GuideLevel.ZONE_AND_DIM.dimsRest shouldBe true
+        GuideLevel.ZONE.dimsRest shouldBe false
+        GuideLevel.ZONE.highlightsZone shouldBe true
+        GuideLevel.POINT.highlightsZone shouldBe false
+        GuideLevel.POINT.showsFixationPoint shouldBe true
+        GuideLevel.NONE.showsFixationPoint shouldBe false
+    }
+
+    // Lo que enseñó una captura y no la lectura del código: `ChoiceRow` enseña la primera opción
+    // cuando no encuentra el valor guardado, así que un identificador desconocido hacía que Ajustes
+    // dijera «Proporcional» mientras la sesión congelaba «NONE».
+    "un identificador de agrupación desconocido se corrige, no se enseña como si fuera otro" {
+        listOf("NONE", "", "FIXED_PLUS_CUBIC", "proportional").forEach { raw ->
+            withClue(raw) {
+                UserPreferences(chunkTimingId = raw).coherent().chunkTimingId shouldBe
+                    ChunkingDefaults.TIMING_FIXED_PLUS_LINEAR
+                UserPreferences(chunkingStrategyId = raw).coherent().chunkingStrategyId shouldBe
+                    ChunkingDefaults.STRATEGY_DP_V1
+            }
+        }
+        UserPreferences(chunkTimingId = ChunkingDefaults.TIMING_PROPORTIONAL).coherent().chunkTimingId shouldBe
+            ChunkingDefaults.TIMING_PROPORTIONAL
+    }
+
+    // El nivel 1 de docs/07 §6 parte con toda la ayuda; bajarla es lo que propone el adaptativo.
+    "los ajustes nacen con la guía al máximo y una palabra por fijación" {
+        val defaults = UserPreferences()
+        GuideLevel.of(defaults.guideLevel) shouldBe GuideLevel.DEFAULT
+        defaults.wordsPerFixation shouldBe FixationLimits.MIN_WORDS_PER_FIXATION
+        defaults.fixationsPerLine shouldBe FixationLimits.MAX_FIXATIONS_PER_LINE
+        defaults.chunkTimingId shouldBe ChunkingDefaults.TIMING_FIXED_PLUS_LINEAR
     }
 })

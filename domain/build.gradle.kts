@@ -13,6 +13,8 @@ dependencies {
     api(project(":engine:orp"))
     api(project(":engine:scheduling"))
     api(project(":engine:difficulty"))
+    // La agrupación por fijaciones y la duración de un grupo (docs/04 §4).
+    api(project(":engine:chunking"))
     // La comprensión en sus dos escalas y la velocidad efectiva (docs/04 §7).
     api(project(":engine:metrics"))
     api(project(":engine:ingest"))

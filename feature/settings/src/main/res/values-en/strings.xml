@@ -19,4 +19,20 @@
     <string name="settings_questions_per_block_desc">Not counting the control question. Fewer questions mean a coarser percentage.</string>
     <string name="settings_confidence">Ask how sure you are</string>
     <string name="settings_confidence_desc">After each answer. It does not score: it separates a confident hit from one that was probably a guess.</string>
+    <string name="settings_section_grouping">Grouping</string>
+    <string name="settings_grouping_claim">Taking in several words in a single fixation is a proposal from the Campayo method, not an established result. What this app does is measure it: how many words per fixation you can sustain without your comprehension dropping.</string>
+    <string name="settings_words_per_fixation">Words per fixation</string>
+    <string name="settings_words_per_fixation_desc">How many words are shown together. With one, they are shown one at a time. Groups are chosen by looking for natural breaks, not every N words.</string>
+    <string name="settings_chunk_timing">Group duration</string>
+    <string name="settings_chunk_timing_desc">How time is shared out between groups. With either one, a block lasts as long as the same block shown one word at a time.</string>
+    <string name="settings_chunk_timing_proportional">Proportional</string>
+    <string name="settings_chunk_timing_fixed_linear">Fixed plus linear</string>
+    <string name="settings_fixations_per_line">Fixations per line</string>
+    <string name="settings_fixations_per_line_desc">In real-text mode, how many zones each line is split into. With one, the zone is the whole line.</string>
+    <string name="settings_guide_level">Guide level</string>
+    <string name="settings_guide_level_desc">How much visual help marks where to look. Lowering it is part of the training: the guide is scaffolding, not the destination.</string>
+    <string name="settings_guide_level_none">None</string>
+    <string name="settings_guide_level_point">Point only</string>
+    <string name="settings_guide_level_zone">Zone highlighted</string>
+    <string name="settings_guide_level_zone_dim">Zone, rest dimmed</string>
 </resources>

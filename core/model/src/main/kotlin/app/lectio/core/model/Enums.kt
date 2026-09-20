@@ -77,6 +77,17 @@ enum class InteractionType {
     SPEED_UP,
     SPEED_DOWN,
     RESTART,
+
+    /**
+     * En lectura convencional, un toque con el que el lector marca «aquí he releído» (docs/10
+     * §58c). Es la versión barata de una regresión: sin eye tracking no se puede saber dónde mira,
+     * pero un toque deliberado sí se puede registrar, y docs/01 §2.4 dice que la regresión es el
+     * dato que más importa.
+     *
+     * 🟦 Lo que marca es **una página, no una palabra**: `wordIndex` guarda la primera palabra de
+     * la página visible, que es todo lo que se conoce. No confundir con una fijación medida.
+     */
+    REREAD_MARK,
 }
 
 /** De dónde sale un texto (docs/03 §2.1). */

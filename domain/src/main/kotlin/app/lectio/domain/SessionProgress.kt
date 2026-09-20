@@ -117,6 +117,13 @@ class SessionProgress(
             InteractionType.PAUSE -> pauseCount++
             InteractionType.SPEED_UP, InteractionType.SPEED_DOWN -> speedAdjustCount++
             InteractionType.RESUME, InteractionType.FORWARD, InteractionType.RESTART -> Unit
+            // Una marca de relectura NO suma a los retrocesos, aunque docs/10 §58c la llame «la
+            // versión barata de una regresión». `backtrackCount` significa «volvió una frase
+            // atrás» en los modos con marcapasos y significaría «tocó la pantalla» en el modo 1:
+            // la misma columna con dos sentidos según el modo es justo lo que no se puede analizar
+            // dos años después. La marca queda en `interaction_event` con su tipo, y quien la
+            // quiera contar consulta esa tabla.
+            InteractionType.REREAD_MARK -> Unit
         }
     }
 

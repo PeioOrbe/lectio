@@ -76,6 +76,12 @@ class SettingsViewModel @Inject constructor(private val settings: SettingsReposi
                     orpAbStrategyB = d.orpAbStrategyB,
                     centerGuideVisible = d.centerGuideVisible,
                 )
+                SettingsSection.GROUPING -> current.copy(
+                    wordsPerFixation = d.wordsPerFixation,
+                    chunkTimingId = d.chunkTimingId,
+                    fixationsPerLine = d.fixationsPerLine,
+                    guideLevel = d.guideLevel,
+                )
                 SettingsSection.APPEARANCE -> current.copy(
                     fontFamily = d.fontFamily,
                     fontSizeSp = d.fontSizeSp,

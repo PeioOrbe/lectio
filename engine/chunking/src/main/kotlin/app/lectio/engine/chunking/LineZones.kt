@@ -1,5 +1,6 @@
 package app.lectio.engine.chunking
 
+import app.lectio.core.model.FixationLimits
 import app.lectio.engine.orp.OrpResolver
 import app.lectio.engine.orp.OvpStrategy
 import app.lectio.engine.tokenizer.Token
@@ -107,16 +108,9 @@ class LineZoner(
         .joinToString(" ") { it.display(text) }
 
     companion object {
-        /**
-         * Tres fijaciones por renglón es donde empieza la progresión de docs/04 §4.4; más que eso
-         * dejaría zonas de dos palabras en un móvil vertical y no es lo que propone el método.
-         */
-        const val MAX_FIXATIONS_PER_LINE: Int = 3
+        /** Los mismos topes que aplica `UserPreferences.coherent()`, no otros iguales. */
+        const val MAX_FIXATIONS_PER_LINE: Int = FixationLimits.MAX_FIXATIONS_PER_LINE
 
-        /**
-         * Una fijación por renglón. docs/10 §53b la deja solo «si la comprensión aguanta»: la
-         * progresión normal es 3 → 2, y bajar a 1 lo propone el adaptativo, que es de la fase 5.
-         */
-        const val MIN_FIXATIONS_PER_LINE: Int = 1
+        const val MIN_FIXATIONS_PER_LINE: Int = FixationLimits.MIN_FIXATIONS_PER_LINE
     }
 }

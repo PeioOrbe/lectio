@@ -45,8 +45,8 @@ data class UserPreferences(
     val centerGuideVisible: Boolean = true,
     // --- agrupación: fase 4, aquí solo para que la sesión los congele ---
     val wordsPerFixation: Int = 1,
-    val chunkingStrategyId: String = "NONE",
-    val chunkTimingId: String = "NONE",
+    val chunkingStrategyId: String = ChunkingDefaults.STRATEGY_DP_V1,
+    val chunkTimingId: String = ChunkingDefaults.TIMING_FIXED_PLUS_LINEAR,
     val chunkFixedCostMillis: Int = 80,
     val fixationsPerLine: Int = 3,
     val guideLevel: Int = 3,
@@ -127,6 +127,118 @@ object FontFamilyId {
 }
 
 /**
+ * Los límites de la agrupación por fijaciones que impone [coherent] (docs/04 §4, fase 4). Son
+ * públicos para que Ajustes, el panel del lector y los atajos de teclado construyan sus controles
+ * con los mismos números que luego se aplican, y `:engine:chunking` los usa como sus propios topes:
+ * una sola fuente para el mismo número.
+ */
+object ChunkingDefaults {
+    /** Reparte el tiempo con `msGrupo = a + b·caracteres`: la recomendada de docs/10 §48b. */
+    const val TIMING_FIXED_PLUS_LINEAR = "FIXED_PLUS_LINEAR"
+
+    /** Suma las duraciones individuales: más lenta y más conservadora (docs/04 §4.3). */
+    const val TIMING_PROPORTIONAL = "PROPORTIONAL"
+
+    /** Las dos variantes que existen. Un identificador que no esté aquí lo corrige [coherent]. */
+    val TIMING_IDS = setOf(TIMING_FIXED_PLUS_LINEAR, TIMING_PROPORTIONAL)
+
+    /**
+     * La versión del coste con que se eligieron los grupos (docs/04 §4.2). Es un identificador de
+     * fórmula, como `difficultyFormulaId`: los pesos no se ajustan desde la interfaz, así que lo
+     * que hay que poder responder dos años después es con qué versión se agrupó, no con qué pesos.
+     */
+    const val STRATEGY_DP_V1 = "DP_V1"
+
+    val STRATEGY_IDS = setOf(STRATEGY_DP_V1)
+
+    /**
+     * El centinela de antes de la fase 4, cuando la agrupación no existía: el .proto de docs/03 §3
+     * lo dice con todas las letras, «NONE hasta la fase 4». En las sesiones ya guardadas sigue
+     * significando eso y no se toca; como **ajuste vigente** ya no es un valor válido, y [coherent]
+     * lo sustituye por el que corresponde.
+     */
+    const val LEGACY_NONE = "NONE"
+}
+
+object FixationLimits {
+    /**
+     * Palabras por fijación como mucho (docs/10 §52b). Pasar de ahí contradice lo que sabemos de la
+     * amplitud perceptiva (docs/01 §1), que es asimétrica y modesta: unos 3–4 caracteres a la
+     * izquierda de la fijación y 14–15 a la derecha.
+     *
+     * De aquí sale también qué hacen las teclas `7`, `8` y `9` de docs/07 §2.6, que piden más de lo
+     * que hay: se acotan a este tope, no se ignoran, porque ignorarlas dejaría la tecla muerta sin
+     * decir por qué.
+     */
+    const val MAX_WORDS_PER_FIXATION = 6
+
+    /** Una palabra por presentación: el modo 2, sin agrupar. */
+    const val MIN_WORDS_PER_FIXATION = 1
+
+    /** Tres fijaciones por renglón, donde empieza la progresión de docs/04 §4.4. */
+    const val MAX_FIXATIONS_PER_LINE = 3
+
+    /**
+     * Una fijación por renglón. docs/10 §53b la deja solo «si la comprensión aguanta»: la
+     * progresión normal es 3 → 2, y bajar a 1 lo propone el adaptativo, que es de la fase 5.
+     */
+    const val MIN_FIXATIONS_PER_LINE = 1
+}
+
+/**
+ * Cuánta ayuda visual se da sobre la zona activa (docs/04 §4.4). Se guarda como entero en
+ * `SessionConfigSnapshot.guideLevel` y en los ajustes, así que aquí solo se interpreta: añadir un
+ * nivel cambiaría el significado de lo ya escrito.
+ *
+ * La progresión va **hacia abajo**. La propone el adaptativo cuando la comprensión se mantiene tres
+ * sesiones en el nivel actual (docs/04 §4.4), y responde a no hacer que el lector dependa
+ * permanentemente de una guía: el destino del entrenamiento es leer sin ella.
+ */
+enum class GuideLevel {
+    /** 0 — Nada. Solo el ritmo temporal. */
+    NONE,
+
+    /** 1 — Solo un punto de fijación tenue, sin resalte de zona. */
+    POINT,
+
+    /** 2 — Zona activa resaltada, resto del texto legible. */
+    ZONE,
+
+    /** 3 — Zona activa con fondo, punto de fijación marcado y resto del texto atenuado. */
+    ZONE_AND_DIM,
+    ;
+
+    /**
+     * El entero que se guarda. **El orden de las constantes es el dato**, de menos ayuda a más:
+     * reordenarlas cambiaría el significado de cada sesión ya escrita. `GuideLevelTest` lo fija.
+     */
+    val level: Int get() = ordinal
+
+    /** Si se dibuja el punto donde mirar. */
+    val showsFixationPoint: Boolean get() = this != NONE
+
+    /** Si la zona activa lleva resalte. */
+    val highlightsZone: Boolean get() = this == ZONE || this == ZONE_AND_DIM
+
+    /** Si el resto del texto se atenúa. */
+    val dimsRest: Boolean get() = this == ZONE_AND_DIM
+
+    companion object {
+        /** El nivel de partida del nivel 1 de docs/07 §6: toda la ayuda. */
+        val DEFAULT: GuideLevel = ZONE_AND_DIM
+
+        val MIN_LEVEL: Int = NONE.level
+        val MAX_LEVEL: Int = ZONE_AND_DIM.level
+
+        /** El nivel de [level], acotado al rango: un entero fuera de rango no inventa un nivel nuevo. */
+        fun of(level: Int): GuideLevel {
+            val clamped = level.coerceIn(MIN_LEVEL, MAX_LEVEL)
+            return entries.first { it.level == clamped }
+        }
+    }
+}
+
+/**
  * Los límites del tamaño de trozo que impone [coherent] (docs/10 §68d). Son públicos para que
  * Ajustes construya sus controles con los mismos números que luego se aplican.
  */
@@ -160,6 +272,15 @@ object ChunkSizeLimits {
  * (`minWordMillis < 60 000 / wpm`). Ajustes y lector pasan por aquí: lo que se guarda y lo que se
  * lee son siempre coherentes, también si un ajuste antiguo dejó de serlo al cambiar otro.
  *
+ * La agrupación (fase 4): palabras por fijación y fijaciones por renglón dentro de
+ * [FixationLimits], y el nivel de guía dentro de [GuideLevel]. Aquí es donde se acotan las teclas
+ * `1`–`9` de docs/07 §2.6, que pueden pedir más palabras por fijación de las que hay.
+ *
+ * Y los dos identificadores de [ChunkingDefaults], que se corrigen a un valor conocido si traen
+ * otro: el centinela `NONE` de antes de la fase 4, o cualquier cosa que dejara una versión futura.
+ * No es celo: una fila de Ajustes que no encuentra su valor enseña el primero de la lista, y
+ * entonces la pantalla dice una cosa y la sesión guarda otra.
+ *
  * El tamaño de trozo (fase 2, docs/10 §68d): el mínimo entre [ChunkSizeLimits.MIN_WORDS_FLOOR] y
  * [ChunkSizeLimits.MIN_WORDS_CEILING], y el máximo al menos [ChunkSizeLimits.MIN_SPAN] por encima
  * del mínimo y como mucho [ChunkSizeLimits.MAX_WORDS_CEILING]. Manda el mínimo: si el máximo no
@@ -178,6 +299,19 @@ fun UserPreferences.coherent(): UserPreferences {
         minWordMillis = floor,
         chunkMinWords = chunkMin,
         chunkMaxWords = chunkMaxWords.coerceIn(chunkMin + ChunkSizeLimits.MIN_SPAN, ChunkSizeLimits.MAX_WORDS_CEILING),
+        wordsPerFixation = wordsPerFixation.coerceIn(
+            FixationLimits.MIN_WORDS_PER_FIXATION,
+            FixationLimits.MAX_WORDS_PER_FIXATION,
+        ),
+        fixationsPerLine = fixationsPerLine.coerceIn(
+            FixationLimits.MIN_FIXATIONS_PER_LINE,
+            FixationLimits.MAX_FIXATIONS_PER_LINE,
+        ),
+        guideLevel = guideLevel.coerceIn(GuideLevel.MIN_LEVEL, GuideLevel.MAX_LEVEL),
+        chunkTimingId = chunkTimingId.takeIf { it in ChunkingDefaults.TIMING_IDS }
+            ?: ChunkingDefaults.TIMING_FIXED_PLUS_LINEAR,
+        chunkingStrategyId = chunkingStrategyId.takeIf { it in ChunkingDefaults.STRATEGY_IDS }
+            ?: ChunkingDefaults.STRATEGY_DP_V1,
     )
 }
 

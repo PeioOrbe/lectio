@@ -1,5 +1,7 @@
 package app.lectio.engine.chunking
 
+import app.lectio.core.model.FixationLimits
+
 /**
  * Qué grupo se busca (docs/04 §4.2). El ancho va en **píxeles medidos**, no en palabras ni en
  * caracteres (docs/10 §47c): «tres palabras» son nueve caracteres o treinta y cuatro según
@@ -31,7 +33,10 @@ data class ChunkConfig(
     }
 
     companion object {
-        /** El tope de docs/10 §52b. La interfaz no ofrece más, y los atajos `1`–`9` se acotan aquí. */
-        const val MAX_WORDS_PER_FIXATION: Int = 6
+        /**
+         * El tope de docs/10 §52b, el mismo que aplica `UserPreferences.coherent()`. Se delega en
+         * vez de repetir el 6: dos constantes con el mismo valor se separan en cuanto una cambia.
+         */
+        const val MAX_WORDS_PER_FIXATION: Int = FixationLimits.MAX_WORDS_PER_FIXATION
     }
 }

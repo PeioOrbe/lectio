@@ -1,5 +1,7 @@
 package app.lectio.engine.chunking
 
+import app.lectio.core.model.ChunkingDefaults
+
 /**
  * Cómo se reparte el tiempo entre los grupos (docs/04 §4.3).
  *
@@ -19,7 +21,7 @@ sealed interface ChunkTiming {
      * agrupar no ahorra nada, y sirve para comprobar si el modelo lineal se sostiene.
      */
     data object Proportional : ChunkTiming {
-        override val id: String = "PROPORTIONAL"
+        override val id: String = ChunkingDefaults.TIMING_PROPORTIONAL
     }
 
     /**
@@ -34,7 +36,7 @@ sealed interface ChunkTiming {
             require(fixedCostMillis >= 0) { "el coste fijo de aparición no puede ser negativo: $fixedCostMillis" }
         }
 
-        override val id: String = "FIXED_PLUS_LINEAR"
+        override val id: String = ChunkingDefaults.TIMING_FIXED_PLUS_LINEAR
     }
 
     companion object {
@@ -45,13 +47,10 @@ sealed interface ChunkTiming {
          */
         const val DEFAULT_FIXED_COST_MILLIS: Int = 80
 
-        /** El identificador de quien no agrupa: una palabra por presentación (`wordsPerFixation = 1`). */
-        const val NONE_ID: String = "NONE"
-
         /** La temporización cuyo identificador es [id], o null si no se reconoce. */
         fun byId(id: String): ChunkTiming? = when (id) {
-            Proportional.id -> Proportional
-            "FIXED_PLUS_LINEAR" -> FixedPlusLinear()
+            ChunkingDefaults.TIMING_PROPORTIONAL -> Proportional
+            ChunkingDefaults.TIMING_FIXED_PLUS_LINEAR -> FixedPlusLinear()
             else -> null
         }
     }
