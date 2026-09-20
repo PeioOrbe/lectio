@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Las cadenas de la comprensión (docs/07 §5). Cada una pasó por la lista de frases prohibidas de
+  docs/00 §4: aquí no se promete nada, se dice qué se midió y qué no.
+-->
+<resources>
+    <string name="comprehension_title">Comprensión</string>
+    <string name="comprehension_question_of">Pregunta %1$d de %2$d</string>
+    <string name="comprehension_next">Siguiente</string>
+    <string name="comprehension_previous">Anterior</string>
+    <string name="comprehension_finish">Corregir</string>
+    <string name="comprehension_skip_hint">Puedes dejarla en blanco: cuenta como fallo, pero se guarda como lo que fue.</string>
+
+    <string name="comprehension_confidence_label">¿Cuánta seguridad tienes?</string>
+    <string name="comprehension_confidence_1">Ninguna</string>
+    <string name="comprehension_confidence_2">Poca</string>
+    <string name="comprehension_confidence_3">Bastante</string>
+    <string name="comprehension_confidence_4">Total</string>
+
+    <string name="comprehension_percent">%1$d %%</string>
+    <string name="comprehension_effective_label">Velocidad efectiva</string>
+    <string name="comprehension_effective_value">%1$d WPM</string>
+    <string name="comprehension_effective_unmeasured">Sin medir</string>
+    <string name="comprehension_effective_caveat">Métrica interna de esta aplicación: sirve para comparar tus sesiones entre sí, no para compararte con nadie.</string>
+
+    <string name="comprehension_review_title">Corrección</string>
+    <string name="comprehension_review_correct">Acertada</string>
+    <string name="comprehension_review_wrong">Fallada</string>
+    <string name="comprehension_review_blank">En blanco</string>
+    <string name="comprehension_review_your_answer">Tu respuesta: %1$s</string>
+    <string name="comprehension_review_right_answer">La respuesta era: %1$s</string>
+    <string name="comprehension_review_evidence">En el texto: «%1$s»</string>
+    <string name="comprehension_review_trap">Pregunta de control</string>
+    <string name="comprehension_review_trap_failed">Fallaste la pregunta de control. No baja la nota, pero puede indicar que estás reconociendo vocabulario en vez de entendiendo.</string>
+    <string name="comprehension_review_missing_types">Este cuestionario no lleva preguntas de %1$s: se generaron en el dispositivo y esos tipos no se generan bien sin revisión.</string>
+    <string name="comprehension_done">Terminar</string>
+
+    <string name="comprehension_unmeasured_title">Comprensión no medida</string>
+    <string name="comprehension_unmeasured_no_questions">No se pudieron preparar preguntas para este trozo. Es preferible no medir a medir mal.</string>
+    <string name="comprehension_unmeasured_no_curated">No quedan variantes del corpus sin usar para este texto, y una medida comparable solo puede hacerse con ellas.</string>
+    <string name="comprehension_unmeasured_incomplete">El bloque no se terminó, así que no hay nada que preguntar sobre lo que no se leyó.</string>
+
+    <string name="comprehension_type_literal">información explícita</string>
+    <string name="comprehension_type_main_idea">idea principal</string>
+    <string name="comprehension_type_inference">inferencia</string>
+    <string name="comprehension_type_causal">causa y efecto</string>
+    <string name="comprehension_type_detail">detalle</string>
+    <string name="comprehension_type_retention">retención</string>
+</resources>

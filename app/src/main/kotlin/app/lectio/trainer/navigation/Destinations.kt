@@ -37,6 +37,20 @@ data class Reader(
     val sessionId: String? = null,
 )
 
+/**
+ * El cuestionario de comprensión de una sesión ya cerrada (docs/07 §5).
+ *
+ * [purpose] es el de docs/06 §1 por su nombre, y decide qué generadores son admisibles: entrenar
+ * acepta lo que haya, y una línea base o un experimento **solo** corpus curado sin usar. Viaja por
+ * la navegación y no por un ajuste para que no se pueda cambiar a mitad de una medida.
+ */
+@Serializable
+data class Comprehension(
+    val sessionId: String,
+    val blockId: String? = null,
+    val purpose: String = "TRAINING",
+)
+
 /** El bloque de calibración de docs/08 §7; también por el deep link `lectio://calibration`, que usa `/timing`. */
 @Serializable
 data object Calibration

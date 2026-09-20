@@ -15,4 +15,5 @@
     <string name="reader_summary_title_chunk">Trozo terminado</string>
     <string name="reader_summary_next_chunk">Siguiente trozo</string>
     <string name="reader_summary_repeat_chunk">Repetir este trozo</string>
+    <string name="reader_summary_measure">Responder las preguntas</string>
 </resources>

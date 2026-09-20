@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.feature.comprehension.ComprehensionRoute
 import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
@@ -121,7 +122,16 @@ fun LectioNavHost(
                 onReadChunk = { textId, segmentId ->
                     navController.navigate(Reader(textId, segmentId)) { popUpTo<Reader> { inclusive = true } }
                 },
+                // El cuestionario sustituye al lector: al terminarlo, atrás vuelve a donde se
+                // empezó a leer y no a un resumen que ya no dice la verdad, porque la comprensión
+                // acaba de medirse.
+                onMeasure = { sessionId ->
+                    navController.navigate(Comprehension(sessionId)) { popUpTo<Reader> { inclusive = true } }
+                },
             )
+        }
+        composable<Comprehension> {
+            ComprehensionRoute(onDone = { navController.popBackStack() })
         }
         composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
             CalibrationRoute(onExit = { navController.popBackStack() })

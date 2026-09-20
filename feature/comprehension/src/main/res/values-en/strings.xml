@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mismas claves que en `values/strings.xml`: hay un test que lo comprueba. -->
+<resources>
+    <string name="comprehension_title">Comprehension</string>
+    <string name="comprehension_question_of">Question %1$d of %2$d</string>
+    <string name="comprehension_next">Next</string>
+    <string name="comprehension_previous">Previous</string>
+    <string name="comprehension_finish">Check answers</string>
+    <string name="comprehension_skip_hint">You can leave it blank: it counts as wrong, but it is stored for what it was.</string>
+
+    <string name="comprehension_confidence_label">How sure are you?</string>
+    <string name="comprehension_confidence_1">Not at all</string>
+    <string name="comprehension_confidence_2">A little</string>
+    <string name="comprehension_confidence_3">Fairly</string>
+    <string name="comprehension_confidence_4">Completely</string>
+
+    <string name="comprehension_percent">%1$d %%</string>
+    <string name="comprehension_effective_label">Effective speed</string>
+    <string name="comprehension_effective_value">%1$d WPM</string>
+    <string name="comprehension_effective_unmeasured">Not measured</string>
+    <string name="comprehension_effective_caveat">An internal metric of this app: it compares your own sessions with each other, not you with anyone else.</string>
+
+    <string name="comprehension_review_title">Answers</string>
+    <string name="comprehension_review_correct">Correct</string>
+    <string name="comprehension_review_wrong">Wrong</string>
+    <string name="comprehension_review_blank">Blank</string>
+    <string name="comprehension_review_your_answer">You chose: %1$s</string>
+    <string name="comprehension_review_right_answer">The answer was: %1$s</string>
+    <string name="comprehension_review_evidence">In the text: “%1$s”</string>
+    <string name="comprehension_review_trap">Control question</string>
+    <string name="comprehension_review_trap_failed">You missed the control question. It does not lower your score, but it may mean you are recognising vocabulary rather than understanding.</string>
+    <string name="comprehension_review_missing_types">This set has no %1$s questions: they were generated on the device, and those types are not generated well without review.</string>
+    <string name="comprehension_done">Done</string>
+
+    <string name="comprehension_unmeasured_title">Comprehension not measured</string>
+    <string name="comprehension_unmeasured_no_questions">No questions could be prepared for this chunk. Not measuring is better than measuring badly.</string>
+    <string name="comprehension_unmeasured_no_curated">No unused corpus variants are left for this text, and a comparable measurement can only use those.</string>
+    <string name="comprehension_unmeasured_incomplete">The block was not finished, so there is nothing to ask about what was not read.</string>
+
+    <string name="comprehension_type_literal">explicit information</string>
+    <string name="comprehension_type_main_idea">main idea</string>
+    <string name="comprehension_type_inference">inference</string>
+    <string name="comprehension_type_causal">cause and effect</string>
+    <string name="comprehension_type_detail">detail</string>
+    <string name="comprehension_type_retention">retention</string>
+</resources>

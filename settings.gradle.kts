@@ -75,6 +75,8 @@ include(":feature:home")
 include(":feature:import")
 // Fase 2: la biblioteca y la ficha de cada texto; no estaba en el árbol de docs/02 §3.
 include(":feature:library")
+// Fase 3: el cuestionario de comprensión y su corrección (docs/07 §5).
+include(":feature:comprehension")
 include(":feature:reader")
 include(":feature:settings")
 

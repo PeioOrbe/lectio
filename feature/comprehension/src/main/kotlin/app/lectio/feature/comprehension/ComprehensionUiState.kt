@@ -1,0 +1,95 @@
+package app.lectio.feature.comprehension
+
+import app.lectio.core.model.QuestionRecord
+import app.lectio.core.model.QuestionType
+import app.lectio.engine.metrics.Comprehension
+
+/**
+ * La pantalla de comprensión, en tres momentos: cargando, respondiendo y corregido.
+ *
+ * El tercero **no es opcional**. Contestar sin ver qué se falló convierte el cuestionario en un
+ * examen; verlo lo convierte en parte de la lectura, que es para lo que está (docs/07 §5).
+ */
+sealed interface ComprehensionUiState {
+
+    data object Loading : ComprehensionUiState
+
+    /**
+     * No hay preguntas para este bloque: **comprensión no medida**, y se dice con esas palabras.
+     * No es un error ni una pantalla vacía: es el resultado, y por eso tiene su propio estado
+     * (docs/00 P1, docs/06 §3.3).
+     */
+    data class Unmeasured(
+        val reason: UnmeasuredReason,
+        val result: BlockResult,
+    ) : ComprehensionUiState
+
+    /** Respondiendo, una pregunta cada vez. */
+    data class Answering(
+        val questions: List<QuestionRecord>,
+        val index: Int,
+        /** Lo elegido en cada pregunta, por su identificador. Ausente = todavía sin responder. */
+        val selected: Map<String, Int> = emptyMap(),
+        /** 1..4 por pregunta; vacío si el ajuste de confianza está apagado (docs/10 §79b). */
+        val confidence: Map<String, Int> = emptyMap(),
+        val askConfidence: Boolean = true,
+    ) : ComprehensionUiState {
+        val current: QuestionRecord get() = questions[index]
+        val total: Int get() = questions.size
+        val isLast: Boolean get() = index == questions.lastIndex
+        val currentSelection: Int? get() = selected[current.id]
+        val currentConfidence: Int? get() = confidence[current.id]
+
+        /** Se puede pasar de pregunta sin responder: dejarla en blanco es una respuesta posible. */
+        val answeredCount: Int get() = questions.count { selected.containsKey(it.id) }
+    }
+
+    /** Corregido: qué se acertó, dónde estaba cada respuesta y los tres números. */
+    data class Reviewed(
+        val items: List<ReviewedItem>,
+        val result: BlockResult,
+        /** El aviso de la trampa, si se falló (docs/06 §3.1). */
+        val trapFailed: Boolean,
+        /** Los tipos que el generador no pudo cubrir (docs/06 §3.2). */
+        val missingTypes: Map<QuestionType, Int> = emptyMap(),
+    ) : ComprehensionUiState
+}
+
+/** Por qué no hay medida. Cada motivo se dice distinto porque se arreglan distinto. */
+enum class UnmeasuredReason {
+    /** Ningún generador pudo con este trozo (docs/06 §3.3). */
+    NO_QUESTIONS,
+
+    /** Se agotaron las variantes de calidad A sin usar del corpus (docs/06 §2.5). */
+    NO_UNUSED_CURATED,
+
+    /** El bloque no se terminó: preguntar por lo que no se leyó no mide comprensión. */
+    BLOCK_INCOMPLETE,
+}
+
+/** Una pregunta ya corregida, tal como se enseña. */
+data class ReviewedItem(
+    val question: QuestionRecord,
+    val selectedIndex: Int?,
+    val isCorrect: Boolean,
+    /** El trozo del texto donde estaba la respuesta; null en la idea principal y en la trampa. */
+    val evidence: String?,
+)
+
+/**
+ * Los tres números de docs/10 §123, juntos y en este orden, con la velocidad efectiva destacada.
+ *
+ * Juntos porque separados mienten: un WPM sin su comprensión es el número que la regla 2 de
+ * `CLAUDE.md` prohíbe enseñar solo, y la velocidad efectiva es la única de las tres que dice algo
+ * sobre la sesión entera.
+ */
+data class BlockResult(
+    val achievedWpm: Double,
+    /** `null` = sin medir. Es la escala **bruta**, que es la que se enseña (docs/10 §76b). */
+    val comprehension: Comprehension?,
+    /** `null` cuando no hay comprensión: sin ella no hay velocidad efectiva que calcular. */
+    val effectiveWpm: Double?,
+    val scoreFormulaId: String,
+    val wordsPresented: Int,
+    val activeMillis: Long,
+)

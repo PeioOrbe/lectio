@@ -41,6 +41,7 @@ dependencies {
     implementation(project(":data:ingest-text"))
     implementation(project(":tracking:api"))
     implementation(project(":feature:home"))
+    implementation(project(":feature:comprehension"))
     implementation(project(":feature:import"))
     implementation(project(":feature:library"))
     implementation(project(":feature:reader"))

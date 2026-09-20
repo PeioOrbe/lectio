@@ -55,6 +55,13 @@ sealed interface ReaderEvent {
         val textId: String,
         val segmentId: String,
     ) : ReaderEvent
+
+    /**
+     * Medir la comprensión de lo que se acaba de leer (docs/07 §5). Sale por la navegación porque
+     * es otra pantalla con su propio ViewModel: el lector ya ha cerrado la sesión y no tiene nada
+     * más que hacer con ella.
+     */
+    data class Measure(val sessionId: String) : ReaderEvent
 }
 
 /**
@@ -297,6 +304,8 @@ constructor(
         when (intent) {
             ReaderIntent.DismissWarnings -> pendingReading?.let { _uiState.value = it }
             ReaderIntent.Leave -> emit(ReaderEvent.Exit)
+
+            ReaderIntent.Measure -> measure()
             // repetir es el mismo material: se vuelve a preparar aquí y no por la navegación, que
             // pediría el destino que ya está abierto y podría no llegar a ninguna parte
             ReaderIntent.ReadAgain, ReaderIntent.RepeatChunk -> readAgain()
@@ -305,6 +314,15 @@ constructor(
                 onPlaybackIntent(state, intent) || onConfigIntent(state, intent)
             }
         }
+    }
+
+    /**
+     * Medir la comprensión de lo que se acaba de leer. Sale del resumen, que es el único sitio
+     * donde hay una sesión cerrada de la que preguntar.
+     */
+    private fun measure() {
+        val summary = (_uiState.value as? ReaderUiState.Finished)?.summary ?: return
+        summary.sessionId?.let { emit(ReaderEvent.Measure(it)) }
     }
 
     /** El trozo siguiente del mismo texto: lo abre la navegación, con su sesión nueva (docs/10 §70d). */
@@ -563,6 +581,8 @@ constructor(
                 timingJitterFrames = closed.timingJitterP95Nanos.toDouble() / s.runner.frameNanos,
                 completed = allSeen,
                 chunkRead = segmentId != null,
+                sessionId = closed.id,
+                canMeasure = allSeen,
             ),
         )
         if (segmentId != null) offerNextChunk(closed.textId, segmentId)
