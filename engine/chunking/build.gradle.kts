@@ -6,5 +6,10 @@ plugins {
 
 dependencies {
     api(project(":engine:tokenizer"))
+
+    // La duración de un grupo (docs/04 §4.3) se acota con los mismos NaturalParams que la de una
+    // palabra, y la variante proporcional es literalmente la suma de las duraciones individuales.
+    api(project(":engine:rsvp"))
+
     testImplementation(testFixtures(project(":engine:tokenizer")))
 }

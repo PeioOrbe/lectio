@@ -36,30 +36,43 @@ class Chunker(
     private val widthOf: (Int, Int) -> Float,
 ) {
     /**
-     * Los grupos de [tokens], en orden y sin huecos: cada token cae en exactamente un rango, y los
-     * rangos cubren `0 until tokens.size`. Con la lista vacía, ninguno.
+     * Los grupos de [tokens] enteros, en orden y sin huecos: cada token cae en exactamente un
+     * rango, y los rangos cubren `0 until tokens.size`. Con la lista vacía, ninguno.
      */
-    fun chunk(tokens: List<Token>): List<IntRange> {
-        val n = tokens.size
-        if (n == 0) return emptyList()
+    fun chunk(tokens: List<Token>): List<IntRange> = chunk(tokens, tokens.indices)
 
-        // best[i] = coste mínimo de partir `0 until i`; from[i] = dónde empieza su último grupo.
+    /**
+     * Los grupos de [range]: el texto entero en docs/04 §4.2, **una línea ya maquetada** en §4.4,
+     * donde cada línea se parte en zonas con este mismo coste. Los rangos devueltos cubren
+     * exactamente [range], y [widthOf] sigue recibiendo índices del texto, no del subrango.
+     */
+    fun chunk(
+        tokens: List<Token>,
+        range: IntRange,
+    ): List<IntRange> {
+        val offset = range.first
+        val n = range.last - range.first + 1
+        if (n <= 0) return emptyList()
+
+        // best[i] = coste mínimo de partir los i primeros tokens del rango; from[i], dónde empieza
+        // su último grupo. Los índices de estos dos son relativos a `offset`.
         val best = DoubleArray(n + 1) { Double.POSITIVE_INFINITY }
         best[0] = 0.0
         val from = IntArray(n + 1)
-        for (end in 1..n) relax(tokens, end, best, from)
-        return reconstruct(from, n)
+        for (end in 1..n) relax(tokens, offset, end, best, from)
+        return reconstruct(from, offset, n)
     }
 
     /** Elige el mejor comienzo para el grupo que termina en [end] y lo deja en [best] y [from]. */
     private fun relax(
         tokens: List<Token>,
+        offset: Int,
         end: Int,
         best: DoubleArray,
         from: IntArray,
     ) {
         // Un salto de párrafo no se presenta: va solo y no admite compañía.
-        if (tokens[end - 1].kind == Token.Kind.PARAGRAPH_BREAK) {
+        if (tokens[offset + end - 1].kind == Token.Kind.PARAGRAPH_BREAK) {
             best[end] = best[end - 1]
             from[end] = end - 1
             return
@@ -71,13 +84,13 @@ class Chunker(
         var crossings = 0
         for (start in end - 1 downTo maxOf(0, end - config.maxSpan)) {
             if (start < end - 1) {
-                val entering = tokens[start]
+                val entering = tokens[offset + start]
                 // Ni el salto de párrafo ni el final de párrafo pueden quedar dentro del grupo; y
                 // como todo comienzo menor también los contendría, aquí se acaba la búsqueda.
                 if (entering.kind == Token.Kind.PARAGRAPH_BREAK || entering.isParagraphEnd) return
                 if (entering.isSentenceEnd) crossings++
             }
-            val total = best[start] + costOf(tokens, start, end, crossings)
+            val total = best[start] + costOf(tokens, offset + start, offset + end, crossings)
             if (total < best[end]) {
                 best[end] = total
                 from[end] = start
@@ -115,9 +128,10 @@ class Chunker(
         return c + crossings * cost.sentenceCrossPenalty
     }
 
-    /** Recorre [from] hacia atrás desde [n] hasta 0 y devuelve los rangos en orden. */
+    /** Recorre [from] hacia atrás y devuelve los rangos en orden, ya en índices del texto. */
     private fun reconstruct(
         from: IntArray,
+        offset: Int,
         n: Int,
     ): List<IntRange> {
         val ranges = ArrayList<IntRange>()
@@ -125,7 +139,7 @@ class Chunker(
         while (end > 0) {
             val start = from[end]
             check(start < end) { "el camino no avanza en $end: empieza en $start" }
-            ranges += start until end
+            ranges += (offset + start) until (offset + end)
             end = start
         }
         ranges.reverse()
@@ -142,9 +156,17 @@ class Chunker(
 fun List<Token>.wordsIn(range: IntRange): Int = range.count { this[it].isWord }
 
 /**
- * Letras y cifras del grupo [range], sin los signos pegados: es la `c` de `msGrupo = a + b·c`
- * (docs/04 §4.3). Se cuenta el núcleo y no lo que se pinta, para que la coma de `casa,` no
- * alargue el grupo dos veces — ya lo tiene en cuenta [ChunkCost.punctuationBonus] al elegir el
- * corte.
+ * La `c` de `msGrupo = a + b·c` (docs/04 §4.3): letras y cifras del grupo, con **la misma
+ * definición que `TextMetrics.charCount`** —solo tokens de palabra y solo `isLetterOrDigit`, sin
+ * espacios ni signos—, que es el denominador de los caracteres por minuto de docs/04 §7.3.
+ *
+ * No es `end - start`, que es el tramo del original con todo lo que haya dentro. Si las dos cuentas
+ * no coincidieran, la `b` se resolvería sobre unos caracteres y las estadísticas contarían otros.
  */
-fun List<Token>.charsIn(range: IntRange): Int = range.sumOf { this[it].length }
+fun List<Token>.charsIn(
+    text: String,
+    range: IntRange,
+): Int = range.sumOf { i ->
+    val token = this[i]
+    if (token.isWord) (token.start until token.end).count { text[it].isLetterOrDigit() } else 0
+}
