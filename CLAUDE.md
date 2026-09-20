@@ -113,14 +113,22 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **2 — ingesta, en cierre el 20-09-2026.** La rama `fase-2-ingesta` se fusiona en `main`
-con un pull request, como las anteriores, y se conserva. Siguiente: **fase 3 — comprensión**
-(`docs/08` §8), que arranca con `/fase 3` y cuyo trabajo dominante es el corpus curado: conviene
-empezarlo ya, porque es el riesgo principal del proyecto (`docs/08` §9).
+Fase actual: **3 — comprensión, arrancada el 20-09-2026**, en la rama `fase-3-comprension`, que sale
+de `main` con la fase 2 ya fusionada (PR #5). Su trabajo dominante es el **corpus curado** —doce textos
+× dos variantes—, que es el riesgo principal del proyecto (`docs/08` §9) y lo único que no puede
+cerrarse sin ti: un ítem que no hayas revisado no es calidad A (`docs/06` §2.4).
 
-Del criterio de aceptación están comprobados los fixtures de `docs/05` §7 contra sus `.expected.txt`
-y el CI entero en verde; **queda que leas un PDF tuyo en tu móvil**, que es lo que puede mandar a
-recalibrar la calidad de extracción y el troceo: hasta ahora se han medido con prosa generada.
+Decidido al abrir la fase: **§76b** (la comprensión se corrige por azar por dentro y se muestra la
+bruta), **§122d** (`chance_corrected_v1` por defecto, `thresholded_v1` disponible en Ajustes),
+**§123** (WPM, comprensión y velocidad efectiva juntos, la efectiva destacada) y que la **línea base
+entra parcial en esta fase**, con un modo 1 mínimo y sin los dos ejercicios de §84d, que esperan a la
+fase 6.
+
+La fase 2 se cerró el 20-09-2026 y está fusionada en `main` con el PR #5; la rama `fase-2-ingesta` se
+conserva. De su criterio de aceptación están comprobados los fixtures de `docs/05` §7 contra sus
+`.expected.txt` y el CI entero en verde; **queda que leas un PDF tuyo en tu móvil**, que es lo que
+puede mandar a recalibrar la calidad de extracción y el troceo: hasta ahora se ha medido todo con
+prosa generada.
 
 Qué dejó la fase 2 (el detalle, en `docs/08` §8, y las decisiones sobre la marcha, en `docs/09` §9):
 cuatro módulos nuevos —`:engine:ingest` con el modelo intermedio, los nueve limpiadores, la

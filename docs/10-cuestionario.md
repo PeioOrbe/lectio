@@ -11,6 +11,8 @@
 > **Decisiones de la fase 1 (18-09-2026):** con la propuesta de la fase se aprobaron §44b, §46d, §99d, §102a, §109a, §110b y §111b; al revisar el plan, §38 (c al reanudar tras un toque); tras cerrar la fase 0, §43 (un color de ancla por tema), y con el propio cierre de la fase 0, §154b y §156b. Cada una lleva su línea ✅. §168 sigue sin responder, con la parte de `plannedBy = FREE` fijada. `targetSdk` no tiene pregunta aquí: se queda en 36 por la orientación de §9a (doc. 02 §1.1).
 >
 > **Decisiones de la fase 2 (19-09-2026):** con la propuesta de la fase se aprobaron §59 a §72, cada una con su línea ✅: §59d, §62b, §63b, §64b, §65b, §66d, §67b, §68d, §69b, §70d, §71b y §72a. §60 queda en detectar el PDF escaneado sin OCR, y §61 espera al OCR. Se aprobaron también la definición de `SpanishSyllables.isPlausible`, que cierra el hueco H6 (doc. 09 §4), y el léxico para unir palabras cortadas (doc. 05 §3.4).
+>
+> **Decisiones de la fase 3 (20-09-2026):** con la propuesta de la fase se aprobaron las dos 🟠 que bloqueaban la fase —**§76b** y **§122d**— y **§123**, cuya recomendación era compuesta; y se aplicaron con su recomendación §74b, §75b, §77d, §78b, §79b, §80b, §81d, §82d, §85b, §86b, §126b y §128d. Cada una lleva su línea ✅. §85 se aplica sin bloquear el entrenamiento una semana, y §78 se resuelve con un campo en vez de con un séptimo tipo de pregunta. La **línea base entra parcial** en esta fase (nota en §84), así que §54 sigue abierta y pasa a la fase 4.
 
 ---
 
@@ -567,6 +569,8 @@
 
 → *Recomiendo **d**. Que sean dos condiciones distintas en el modelo de datos, no un ajuste, evita mezclarlas en el análisis.*
 
+*Estado (20-09-2026): la fase 3 estrena un modo 1 mínimo para la línea base, **sin** marcapasos. La decisión sigue abierta y es de la fase 4, que es la que trae la lectura convencional entera.*
+
 **55. Aspecto del marcapasos**
 - a) Línea horizontal que desciende
 - b) Resalte que avanza por la línea
@@ -769,6 +773,8 @@
 
 → *Recomiendo **b**. Es lo que hace viable el corpus sin renunciar a la calidad A.*
 
+✅ **Decidido: b** (20-09-2026, por recomendación): el borrador se redacta aquí y la revisión contra los tres filtros del doc. 06 §2.3 es tuya, en tandas de dos textos. Un ítem sin revisar no entra como calidad A, lo haya escrito quien lo haya escrito (doc. 06 §2.4).
+
 **75. Número de opciones por pregunta**
 - a) 3 — azar al 33 %
 - b) **4** — azar al 25 %
@@ -776,6 +782,8 @@
 - d) Verdadero/falso — azar al 50 %, inservible
 
 → *Recomiendo **b**.*
+
+✅ **Decidido: b** (20-09-2026, por recomendación): cuatro opciones, azar al 25 %, que es el que descuenta `corrected()` del doc. 04 §7.1.
 
 **76. 🟠 ¿Se corrige la comprensión por azar?**
 - a) No: se usa la proporción bruta
@@ -785,6 +793,8 @@
 
 → *Recomiendo **b**. Un 60 % bruto es un 47 % corregido, y la diferencia importa justo en el rango que nos interesa.*
 
+✅ **Decidido: b** (20-09-2026). La sesión guarda las dos, `comprehension` bruta y `comprehensionCorrected`; el resumen enseña la bruta, que es la escala del objetivo del 85 % (§175a), y la corregida alimenta la velocidad efectiva y, en la fase 5, la curva psicométrica.
+
 **77. Preguntas por bloque de entrenamiento**
 - a) 4
 - b) **6**
@@ -792,6 +802,8 @@
 - d) 6 en entrenamiento, 10–12 en línea base y experimentos
 
 → *Recomiendo **d**.*
+
+✅ **Decidido: d** (20-09-2026, por recomendación): 6 ítems que puntúan por conjunto en entrenamiento y 10–12 en línea base, transferencia y experimentos, que son dos conjuntos del mismo texto (doc. 06 §2.5). La trampa de §78 va además de esos 6 y no puntúa.
 
 **78. Pregunta trampa (cuya respuesta no está en el texto)**
 - a) No usarla
@@ -801,6 +813,8 @@
 
 → *Recomiendo **b**.*
 
+✅ **Decidido: b** (20-09-2026). Y es un **campo**, no un séptimo tipo de pregunta: el JSON del corpus lleva `"trap": true` junto al tipo real del ítem, y se guarda en `QuestionEntity.isTrap` (doc. 03 §2.5). Así la tabla de pesos del doc. 06 §6 y el enum que persiste Room se quedan como están, y un lector que ignore el campo no puede colar la trampa en el porcentaje.
+
 **79. Valoración de confianza (1–4) tras cada respuesta**
 - a) No
 - b) **Sí, activable y activada por defecto**
@@ -808,6 +822,8 @@
 - d) Solo en sesiones experimentales
 
 → *Recomiendo **b**. Alarga el test unos segundos y permite distinguir saber de acertar.*
+
+✅ **Decidido: b** (20-09-2026, por recomendación): activada por defecto y desactivable. El ajuste es `optional` en el proto, así que «sin valor» se distingue de «desactivada» y cambiar el valor por defecto no pisa una elección ya hecha.
 
 **80. Si el generador local no consigue ítems suficientes**
 - a) Se muestran los que haya
@@ -817,6 +833,8 @@
 
 → *Recomiendo **b**. Una medida falsa envenena el modelo adaptativo durante semanas.*
 
+✅ **Decidido: b** (20-09-2026, por recomendación).
+
 **81. Peso de los tipos de pregunta**
 - a) Todos igual
 - b) **Idea principal e inferencia pesan más (1,5)**
@@ -825,6 +843,8 @@
 
 → *Recomiendo **d**. Con pesos iguales se puede mantener el 90 % reconociendo vocabulario sin entender el argumento.*
 
+✅ **Decidido: d** (20-09-2026, por recomendación): los pesos del doc. 06 §6 por defecto, configurables en Ajustes y congelados sesión a sesión en `SessionConfigSnapshot.questionTypeWeights`, que existe desde la fase 1.
+
 **82. ¿Se puede volver al texto tras ver las preguntas?**
 - a) No, nunca
 - b) Sí, pero la respuesta se marca como "consultada"
@@ -832,6 +852,8 @@
 - d) **No durante el test; sí después, con la respuesta correcta señalada en el texto**
 
 → *Recomiendo **d**: ver dónde estaba la respuesta es la parte formativa del test.*
+
+✅ **Decidido: d** (20-09-2026, por recomendación).
 
 ---
 
@@ -857,6 +879,8 @@
 
 ✅ **Decidido: d** (17-09-2026, por recomendación).
 
+*Estado (20-09-2026): la línea base entra **parcial** en la fase 3. Los dos textos de **b** se leen con un modo 1 mínimo —texto maquetado y cronometrado— que la fase 3 estrena para esto; los dos ejercicios que añade **d** esperan a la fase 6, que es cuando existen (doc. 08 §8).*
+
 **85. ¿Se repite la línea base antes de empezar, para estimar el efecto de práctica?** (doc. 08 §4.4)
 - a) No
 - b) **Sí: dos líneas base separadas por una semana, sin entrenar entre medias**
@@ -865,6 +889,8 @@
 
 → *Recomiendo **b** si vas a tomarte en serio la parte experimental. Cuesta dos sesiones y te dice cuánto de la "mejora" es simplemente práctica de hacer tests.*
 
+✅ **Decidido: b, sin bloquear** (20-09-2026). Dos líneas base separadas por una semana. La primera es obligatoria y es la que desbloquea el entrenamiento (§83b); la segunda se propone a los siete días y no se impone. Al pie de la letra, «sin entrenar entre medias» obligaría a la app a bloquear el entrenamiento una semana entera, y eso se descartó: si se entrena antes, la segunda línea base queda registrada como contaminada para el efecto de práctica, que es lo que el doc. 08 §4.4 necesita saber.
+
 **86. Objetivo de comprensión por defecto**
 - a) 80 %
 - b) **85 %**
@@ -872,6 +898,8 @@
 - d) 75 %
 
 → *Recomiendo **b**.*
+
+✅ **Decidido: b** (20-09-2026, por recomendación): 85 % en escala bruta (§175a). Ya es el valor por defecto de `UserPreferences.comprehensionTarget`.
 
 **87. Observaciones mínimas antes de usar la curva psicométrica**
 - a) 5
@@ -1203,6 +1231,8 @@
 
 → *Recomiendo **d**. Con **a**, una sesión a 1000 WPM y 30 % da 300, un número presentable para no haber entendido nada.*
 
+✅ **Decidido: d** (20-09-2026). `chance_corrected_v1` por defecto y `thresholded_v1` (suelo 0,70, exponente 2) seleccionable en Ajustes → Entrenamiento. Las tres fórmulas del doc. 04 §7.2 se implementan en `:engine:metrics`, y `session.scoreFormulaId` congela cuál se usó: cambiar de fórmula recalcula el histórico en vez de invalidarlo.
+
 **123. Qué se muestra grande en el resumen de sesión**
 - a) El WPM
 - b) La comprensión
@@ -1210,6 +1240,8 @@
 - d) Los tres del mismo tamaño
 
 → *Recomiendo **c/d**: los tres juntos, con la efectiva destacada.*
+
+✅ **Decidido: c/d** (20-09-2026): los tres números en la misma fila, con la velocidad efectiva destacada, como dibuja el doc. 07 §7.4. La recomendación era compuesta, así que se preguntó (§180c). Sin comprensión medida, el resumen dice «sin medir» y no enseña velocidad efectiva (P1).
 
 **124. Gráfico principal del dashboard**
 - a) WPM en el tiempo
@@ -1235,6 +1267,8 @@
 
 → *Recomiendo **b**, diciendo explícitamente "aún no hay datos suficientes" por debajo.*
 
+✅ **Decidido: b** (20-09-2026, por recomendación): por debajo de cinco puntos se enseñan los puntos y se dice que aún no hay datos suficientes para una tendencia.
+
 **127. Racha de días**
 - a) Sí, bien visible
 - b) **Sí, en último lugar y sin penalizar perderla**
@@ -1250,6 +1284,8 @@
 - d) **a**, pero con la referencia de la literatura mostrada una vez en la línea base
 
 → *Recomiendo **d**.*
+
+✅ **Decidido: d** (20-09-2026, por recomendación).
 
 ---
 
