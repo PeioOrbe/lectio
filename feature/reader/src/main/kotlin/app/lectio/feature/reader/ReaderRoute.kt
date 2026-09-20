@@ -50,8 +50,13 @@ import kotlinx.coroutines.withContext
 /**
  * Entrada de navegación del lector sobre un texto de la biblioteca. [segmentId] es el trozo que se
  * lee (docs/05 §5); sin él, el primero del texto. Con [sessionId] retoma una sesión abierta
- * (docs/10 §103d) y el trozo es el que aquella sesión guardó. [onReadChunk] abre otro trozo del
- * mismo texto desde el resumen: el siguiente o este otra vez (§70d).
+ * (docs/10 §103d) y el trozo es el que aquella sesión guardó.
+ *
+ * [onReadChunk] abre el **siguiente** trozo del mismo texto desde el resumen (§70d): siempre otro
+ * [segmentId], nunca el que ya está abierto, que el lector repite por dentro sin navegar. La
+ * devolución de llamada tiene que crear una entrada nueva del lector —lo natural es sustituir esta,
+ * con `popUpTo(<ruta del lector>) { inclusive = true }` y sin `launchSingleTop`—: reutilizar la
+ * entrada conservaría este ViewModel, que ya está arrancado, y el trozo nuevo no llegaría a leerse.
  */
 @Composable
 fun ReaderRoute(

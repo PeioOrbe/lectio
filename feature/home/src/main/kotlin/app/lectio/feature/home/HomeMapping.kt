@@ -28,9 +28,13 @@ internal object HomeMapping {
      * El texto de «Seguir leyendo»: el leído más recientemente que no esté terminado. Se elige por
      * [LibraryEntry.lastReadAt] y no por el orden de la lista, que también tiene en cuenta cuándo se
      * importó: un texto importado hoy y sin abrir no es «seguir leyendo».
+     *
+     * Se saltan los textos sin trozos: los de la fase 1 se guardaron sin trocear y su ficha no propone
+     * ninguno, así que quedarse con uno de ellos —que es lo que hay el día del salto de fase— dejaría
+     * al inicio sin tarjeta habiendo otros textos a medias.
      */
     fun continueCandidate(entries: List<LibraryEntry>): LibraryEntry? = entries
-        .filter { it.lastReadAt != null && !it.finished }
+        .filter { it.lastReadAt != null && !it.finished && it.chunkCount > 0 }
         .maxByOrNull { requireNotNull(it.lastReadAt) }
 
     /** Una sesión sin texto (la calibración no deja ninguna, pero los ejercicios de la fase 4 sí) no se retoma. */

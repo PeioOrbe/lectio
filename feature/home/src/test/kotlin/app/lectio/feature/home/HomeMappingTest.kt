@@ -46,6 +46,26 @@ class HomeMappingTest : StringSpec({
         HomeMapping.continueCandidate(listOf(Samples.entry(lastReadAt = null))).shouldBeNull()
     }
 
+    "un texto de la fase 1, sin trocear, no tapa al último troceado que quedó a medias" {
+        val phase1 = Samples.entry(
+            Samples.text(id = "pegado"),
+            chunkCount = 0,
+            lastReadAt = Instant.parse("2026-09-19T12:00:00Z"),
+        )
+        val chunked = Samples.entry(
+            Samples.text(id = "importado"),
+            chunkCount = 8,
+            chunksRead = 3,
+            lastReadAt = Instant.parse("2026-09-19T10:00:00Z"),
+        )
+        HomeMapping.continueCandidate(listOf(phase1, chunked))?.text?.id shouldBe "importado"
+    }
+
+    "sin ningún texto troceado no hay nada que seguir" {
+        val phase1 = Samples.entry(chunkCount = 0, lastReadAt = Instant.parse("2026-09-19T12:00:00Z"))
+        HomeMapping.continueCandidate(listOf(phase1)).shouldBeNull()
+    }
+
     "un texto terminado no se propone para seguir" {
         val finished = Samples.entry(
             chunkCount = 4,

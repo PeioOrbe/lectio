@@ -29,6 +29,8 @@ import app.lectio.feature.reader.block.CompiledBlock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -38,14 +40,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Lo que el lector pide a la navegación. */
 sealed interface ReaderEvent {
     data object Exit : ReaderEvent
 
     /**
-     * Otro trozo del mismo texto: el siguiente o el que se acaba de leer (docs/10 §70d). Sale por la
-     * navegación y no por dentro porque cada trozo es una sesión distinta sobre otro material.
+     * El trozo siguiente del mismo texto (docs/10 §70d). Sale por la navegación y no por dentro
+     * porque es otro material y otra sesión, con su propia entrada en la pila. Repetir el trozo que
+     * ya está abierto no pasa por aquí: lo hace el propio lector.
      */
     data class ReadChunk(
         val textId: String,
@@ -101,8 +105,9 @@ constructor(
 
     private var textId: String? = null
 
-    /** El trozo que se pidió abrir, y el que se lee de verdad una vez preparado el material. */
+    /** El trozo que pidió la navegación, el ya elegido y el que se lee de verdad, una vez preparado. */
     private var requestedSegmentId: String? = null
+    private var chosenSegment: ReaderChunks.Chosen? = null
     private var currentSegmentId: String? = null
 
     /** El que ofrece «Siguiente trozo» en el resumen; se resuelve al cerrar la sesión. */
@@ -115,6 +120,13 @@ constructor(
     private var startWpm: Int? = null
     private var warningsShown = false
     private var startedOnce = false
+
+    /**
+     * Ya se presentó algo de esta lectura. Vive aquí y no solo en el estado porque volver a preparar
+     * el texto (hueco G12) construye un `Reading` nuevo: sin esto, la posición del trozo reaparecería
+     * en la cuenta atrás de después del panel, a mitad de bloque (docs/07 §2.1).
+     */
+    private var presented = false
     private var pausedByBackground = false
     private var pendingReading: ReaderUiState.Reading? = null
     private var calibration = false
@@ -145,27 +157,35 @@ constructor(
         viewModelScope.launch { load() }
     }
 
-    /** Una sesión que se retoma se prepara con el snapshot que congeló, no con los ajustes de ahora. */
+    /**
+     * Una sesión que se retoma se prepara con el snapshot que congeló, no con los ajustes de ahora.
+     *
+     * Trocear y tokenizar son trabajo de CPU sobre el texto entero y van fuera del hilo de interfaz
+     * (docs/02 §5), como la medida del bloque en `MeasureAndCompile`; el estado se publica ya de vuelta.
+     */
     private suspend fun load() {
         val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen }
         resumeSessionId = null
         resumedSession = resumed
-        val m = if (calibration) {
-            prepareReading.calibration()
-        } else {
-            textId?.let { id ->
-                val segmentId = ReaderChunks.choose(
-                    resuming = resumed != null,
-                    resumedSegmentId = resumed?.segmentId,
-                    requested = requestedSegmentId,
-                    firstChunk = { firstChunkOf(id) },
-                )
-                runCatching { prepareReading(id, segmentId, frozen = resumed?.config) }.getOrNull()
+        val m = withContext(Dispatchers.Default) {
+            if (calibration) {
+                prepareReading.calibration()
+            } else {
+                textId?.let { id ->
+                    // preparar otra vez (G12, «leer otra vez») lee el trozo ya elegido, sin volver a elegir
+                    val chosen = ReaderChunks.choose(
+                        previous = chosenSegment,
+                        resuming = resumed != null,
+                        resumedSegmentId = resumed?.segmentId,
+                        requested = requestedSegmentId,
+                        firstChunk = { firstChunkOf(id) },
+                    )
+                    chosenSegment = chosen
+                    tolerantly { prepareReading(id, chosen.segmentId, frozen = resumed?.config) }
+                }
             }
         }
-        // preparar otra vez (G12, «leer otra vez») no vuelve a buscar el trozo: es el mismo
         currentSegmentId = m?.segment?.id
-        requestedSegmentId = currentSegmentId ?: requestedSegmentId
         when {
             m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
@@ -178,10 +198,18 @@ constructor(
      * trozos). Si no se puede trocear —un texto con trozos ya leídos, o un fallo al guardar— se lee
      * el texto entero, como en la fase 1: no poder partirlo no es motivo para no dejar leer.
      */
-    private suspend fun firstChunkOf(textId: String): String? = runCatching { ensureSegments(textId) }
+    private suspend fun firstChunkOf(textId: String): String? =
+        tolerantly { ensureSegments(textId) }?.let(ReaderChunks::firstChunk)
+
+    /**
+     * Tolera que la consulta falle; ni la cancelación ni un error del sistema son un fallo de la
+     * consulta. `runCatching` captura cualquier `Throwable`, incluida la `CancellationException` con
+     * la que viaja la cancelación de la corrutina: seguir tras ella dejaría escribiendo estado a un
+     * lector ya cerrado y confundiría «esto no se pudo trocear» con «la pantalla se fue».
+     */
+    private suspend fun <T> tolerantly(block: suspend () -> T): T? = runCatching { block() }
+        .onFailure { if (it !is Exception || it is CancellationException) throw it }
         .getOrNull()
-        ?.minByOrNull { it.orderIndex }
-        ?.id
 
     /** La pantalla ya midió el texto con la geometría real; ahora sí hay sesión y bloque. */
     fun onCompiled(
@@ -219,6 +247,7 @@ constructor(
                 resumed = startWord > 0,
                 calibration = calibration,
                 chunk = ReaderChunks.label(m.chunkPosition),
+                started = presented,
             )
             val warn = !warningsShown && (device.powerSaveActive || animationsDisabled)
             warningsShown = true
@@ -268,16 +297,17 @@ constructor(
         when (intent) {
             ReaderIntent.DismissWarnings -> pendingReading?.let { _uiState.value = it }
             ReaderIntent.Leave -> emit(ReaderEvent.Exit)
-            ReaderIntent.ReadAgain -> readAgain()
+            // repetir es el mismo material: se vuelve a preparar aquí y no por la navegación, que
+            // pediría el destino que ya está abierto y podría no llegar a ninguna parte
+            ReaderIntent.ReadAgain, ReaderIntent.RepeatChunk -> readAgain()
             ReaderIntent.NextChunk -> readChunk(nextSegmentId)
-            ReaderIntent.RepeatChunk -> readChunk(currentSegmentId)
             else -> if (state is ReaderUiState.Reading && !closing) {
                 onPlaybackIntent(state, intent) || onConfigIntent(state, intent)
             }
         }
     }
 
-    /** Otro trozo del mismo texto: lo abre la navegación, con su sesión nueva (docs/10 §70d). */
+    /** El trozo siguiente del mismo texto: lo abre la navegación, con su sesión nueva (docs/10 §70d). */
     private fun readChunk(segmentId: String?) {
         val id = textId ?: return
         val segment = segmentId ?: return
@@ -296,6 +326,7 @@ constructor(
             // `started` retira la posición del trozo, porque lo que viene ya es el bloque (§2.1)
             ReaderIntent.CountdownFinished -> if (s.phase == Phase.COUNTDOWN || s.phase == Phase.FIXATION) {
                 r.clock.resume()
+                presented = true
                 updateReading { it.copy(phase = Phase.PRESENTING, started = true) }
             }
             ReaderIntent.TogglePause -> when (s.phase) {
@@ -549,8 +580,7 @@ constructor(
         segmentId: String,
     ) {
         val id = textId ?: return
-        val suggested = runCatching { observeTextOverview(id).first()?.suggestion?.continueWith?.segment?.id }
-            .getOrNull()
+        val suggested = tolerantly { observeTextOverview(id).first()?.suggestion?.continueWith?.segment?.id }
         val next = ReaderChunks.next(segmentId, suggested) ?: return
         nextSegmentId = next
         _uiState.update { state ->
@@ -583,11 +613,18 @@ constructor(
         )
     }
 
+    /**
+     * Lo mismo otra vez, en una sesión nueva y desde la primera palabra: el texto entero de la fase 1
+     * («Leer otra vez») o el trozo que se acaba de leer («Repetir este trozo», docs/10 §70d). El
+     * material es el mismo porque el trozo ya está elegido ([ReaderChunks.Chosen]); lo que empieza de
+     * cero es la lectura, y con ella la cuenta atrás que dice qué trozo es.
+     */
     private fun readAgain() {
         startWord = 0
         startWpm = null
         session = null
         closing = false
+        presented = false
         _uiState.value = ReaderUiState.Loading
         _material.value = null
         viewModelScope.launch { load() }

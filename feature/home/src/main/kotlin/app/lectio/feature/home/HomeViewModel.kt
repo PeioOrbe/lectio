@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -37,7 +38,14 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     private val resumable = MutableStateFlow<SessionRecord?>(null)
 
+    /**
+     * La biblioteca se colecta una sola vez y se reparte: es un flujo frío sobre tres consultas de
+     * Room (los textos, los trozos y los resúmenes de lectura) y aquí lo miran dos ramas, la lista y
+     * la ficha del texto con el que se sigue. Se comparte y no se convierte en estado con valor
+     * inicial: una lista vacía de salida haría parpadear el mensaje de biblioteca vacía.
+     */
     private val library: Flow<List<LibraryEntry>> = observeLibrary()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
 
     /**
      * La ficha del texto con el que se sigue leyendo. Se vuelve a pedir solo cuando cambia de texto:

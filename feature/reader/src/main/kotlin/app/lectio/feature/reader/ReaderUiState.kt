@@ -42,9 +42,10 @@ sealed interface ReaderUiState {
         /** El trozo que se lee, para la línea de antes de empezar; null en el texto entero. */
         val chunk: ChunkLabel? = null,
         /**
-         * Ya se presentó algo desde que se preparó el texto. Distingue la cuenta atrás del principio
-         * —donde sí se dice qué trozo es— de las de después del panel o de segundo plano, que caen
-         * dentro del bloque y no llevan nada (docs/07 §2.1).
+         * Ya se presentó algo de esta lectura. Distingue la cuenta atrás del principio —donde sí se
+         * dice qué trozo es— de las de después del panel o de segundo plano, que caen dentro del
+         * bloque y no llevan nada (docs/07 §2.1). Sobrevive a volver a preparar el texto (hueco G12):
+         * lo guarda el ViewModel, que es quien construye cada `Reading`.
          */
         val started: Boolean = false,
     ) : ReaderUiState {
@@ -168,7 +169,7 @@ sealed interface ReaderIntent {
     /** «Siguiente trozo» del resumen (docs/10 §70d): abre el que propone la biblioteca. */
     data object NextChunk : ReaderIntent
 
-    /** «Repetir este trozo»: el mismo trozo otra vez, en una sesión nueva. */
+    /** «Repetir este trozo»: el mismo trozo otra vez, en una sesión nueva y sin salir del lector. */
     data object RepeatChunk : ReaderIntent
 
     data object Leave : ReaderIntent

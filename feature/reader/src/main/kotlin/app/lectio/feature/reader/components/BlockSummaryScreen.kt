@@ -13,7 +13,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.feature.reader.BlockSummary
@@ -77,6 +79,10 @@ fun BlockSummaryScreen(
 /**
  * Se leyó un trozo: seguir con el siguiente o repetir este (docs/10 §70d, «releer lo de ayer es una
  * prueba de retención gratis»). Cada acción abre una sesión nueva sobre su trozo, no continúa esta.
+ *
+ * Cuál es el siguiente trozo se sabe después de pintar el resumen (`ReaderViewModel.offerNextChunk`),
+ * así que su hueco se reserva desde el principio: un botón que aparece encima empujaría a los otros
+ * hacia abajo justo cuando el dedo ya va hacia ellos, y el toque caería en otra acción.
  */
 @Composable
 private fun ChunkActions(
@@ -84,10 +90,15 @@ private fun ChunkActions(
     onIntent: (ReaderIntent) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        if (summary.hasNextChunk) {
-            Button(onClick = { onIntent(ReaderIntent.NextChunk) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.reader_summary_next_chunk))
-            }
+        Button(
+            onClick = { onIntent(ReaderIntent.NextChunk) },
+            enabled = summary.hasNextChunk,
+            // sin trozo siguiente el hueco se queda vacío: ni se ve, ni se toca, ni lo lee TalkBack
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (summary.hasNextChunk) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
+        ) {
+            Text(stringResource(R.string.reader_summary_next_chunk))
         }
         OutlinedButton(onClick = { onIntent(ReaderIntent.RepeatChunk) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.reader_summary_repeat_chunk))
