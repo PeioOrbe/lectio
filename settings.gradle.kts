@@ -68,6 +68,8 @@ include(":data:library")
 include(":data:sessions")
 include(":data:ingest-pdf")
 include(":data:ingest-text")
+// Fase 3: el corpus curado empaquetado en assets (docs/02 §3, docs/06 §2).
+include(":data:corpus")
 
 include(":feature:home")
 include(":feature:import")

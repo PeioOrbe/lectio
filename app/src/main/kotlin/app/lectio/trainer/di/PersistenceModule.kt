@@ -6,7 +6,9 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.dataStoreFile
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
+import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.QuestionDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
 import app.lectio.core.database.dao.TimingDao
@@ -41,6 +43,12 @@ object PersistenceModule {
 
     @Provides
     fun blockDao(db: LectioDatabase): BlockDao = db.blockDao()
+
+    @Provides
+    fun questionDao(db: LectioDatabase): QuestionDao = db.questionDao()
+
+    @Provides
+    fun answerDao(db: LectioDatabase): AnswerDao = db.answerDao()
 
     @Provides
     @Singleton

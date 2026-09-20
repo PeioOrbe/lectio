@@ -13,6 +13,8 @@ dependencies {
     api(project(":engine:orp"))
     api(project(":engine:scheduling"))
     api(project(":engine:difficulty"))
+    // La comprensión en sus dos escalas y la velocidad efectiva (docs/04 §7).
+    api(project(":engine:metrics"))
     api(project(":engine:ingest"))
     // El contrato de los generadores de preguntas (docs/06 §1). Es el único módulo de qgen que
     // :domain puede nombrar, y la guarda de lectio.jvm.engine lo dice por su ruta exacta: el

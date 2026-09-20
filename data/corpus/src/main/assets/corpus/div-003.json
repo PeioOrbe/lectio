@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-003",
+  "title": "Por qué el puente se hiela primero",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "En muchas carreteras hay una señal que avisa de que el puente puede estar helado aunque el resto del trayecto esté seco. No exagera: doscientos metros atrás el asfalto sigue negro y seco, y sobre el tablero aparece una película blanca que se acaba justo donde vuelve a empezar el terraplén.\n\nLas dos explicaciones que suelen darse no se sostienen. La primera es la altura: un paso elevado corriente salva cinco o seis metros, y en una noche despejada y en calma el aire pegado al suelo está más frío que el de arriba, de modo que la altura, si algo hace, juega a favor del tablero. La segunda es el viento, que falla por una razón parecida: al mezclar el aire empareja una superficie con la otra, y la noche temible no es la ventosa, sino la quieta.\n\nLo que distingue a un puente no es dónde está, sino lo que no tiene debajo. Una carretera se apoya en un terreno que ha pasado el verano cargándose de calor y que lo devuelve despacio durante meses. A partir de unos ochenta centímetros de hondo ya no se nota el paso del día a la noche, y esa reserva alimenta el firme hora tras hora mientras el cielo lo enfría. Un tablero, en cambio, son veinticinco o treinta centímetros de hormigón con aire debajo. Pierde calor por arriba, hacia el cielo, y también por abajo, hacia el hueco por donde pasa el río o la otra carretera, y no tiene detrás ningún depósito que lo reponga. Por eso iguala la temperatura del aire en un par de horas, mientras el firme de al lado tarda casi toda la noche en acercarse a ella.\n\nEl riesgo no está en las noches muy frías, cuando todo está helado y nadie se confía, sino en aquellas en que el termómetro del coche marca tres grados sobre cero. La diferencia entre las dos superficies, medida en noches despejadas y en calma, suele quedarse entre dos y cuatro grados, y en las horas anteriores al amanecer se han registrado seis. Con el cielo cubierto baja de un grado, porque las nubes devuelven hacia abajo buena parte de lo que el tablero emite. Y hace falta humedad en el aire: la escarcha no sale del hormigón, se deposita sobre él, y cuando el agua llega ya líquida y se congela sin burbujas deja esa lámina transparente que llaman «hielo negro».\n\nEn un viaducto de la meseta se colocaron sensores en el tablero y otros en el terraplén, ya fuera del puente, y se compararon las dos series durante un invierno entero. Hubo diecinueve noches en que el tablero bajó de cero mientras el firme seguía por encima. Hubo dos en que ocurrió lo contrario, y las dos vinieron después de una nevada que dejó cubierto el terraplén mientras las máquinas mantenían limpio el tablero.\n\nContra eso se trabaja por adelantado: unas horas antes de que caiga la noche despejada, un camión riega el tablero con salmuera, que al secarse deja la sal repartida y pegada al hormigón. La sal en grano echada más tarde sirve de poco: rueda sobre el hielo liso y el aire que mueven los coches se lleva a la cuneta buena parte de la que cae. Y aunque se quede, necesita que las ruedas la amasen contra la placa para empezar a actuar. Toda la sal tiene además un límite: por debajo de unos diez grados bajo cero deja de servir en la práctica, y hay que pasar a otros productos o a calentar el tablero, que sale caro y se hace en muy pocos sitios.\n\nLa señal, por sí sola, no derrite nada. Lo que le falta a un puente está debajo, y eso no se puede añadir encima: solo se puede adelantar unas horas.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-003-A-1",
+          "type": "LITERAL",
+          "stem": "¿Cómo se hizo la comparación en el viaducto de la meseta?",
+          "options": [
+            "Con cámaras en los dos sitios, durante un invierno.",
+            "Con cámaras en los dos sitios, durante dos inviernos.",
+            "Con sensores en los dos sitios, durante un invierno.",
+            "Con sensores en los dos sitios, durante dos inviernos."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2182,
+          "sourceCharEnd": 2350,
+          "answerableWithoutText": false,
+          "notes": "Recuperación de dos datos explícitos de la frase 16, cruzados 2 × 2 (instrumento × duración) para que acertar el instrumento no dé la duración: el que adivine «sensores» sigue con un 50 % en «un invierno». Ninguna de las tres combinaciones falsas está en el texto: no hay cámaras ni se midió más de un invierno. Es el ítem más débil de A en el filtro 1, porque «sensores» es la opción sensata a ciegas; lo que lo sostiene es la duración."
+        },
+        {
+          "id": "div-003-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases recoge la idea central del texto?",
+          "options": [
+            "Al tablero le falta debajo lo que el firme sí tiene.",
+            "Los tableros se hielan antes por quedar bien altos.",
+            "Los tableros se hielan antes por el paso del coche.",
+            "Al tablero lo hiela el vapor que sube desde el río."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Las cuatro son tesis causales de la misma amplitud sobre el mismo fenómeno, ninguna estrecha y ninguna absurda. [1] es la creencia corriente y el texto la refuta en la frase 4; [2] y [3] son explicaciones verosímiles que el texto no da en ningún sitio (habla del río solo como hueco por donde el tablero pierde calor, y de los coches solo como los que barren la sal). Es el tipo más expuesto al conocimiento previo: quien ya sepa por qué se hiela un puente acierta sin leer."
+        },
+        {
+          "id": "div-003-A-3",
+          "type": "INFERENCE",
+          "stem": "Un tramo de carretera pasa el día a la sombra y el tablero vecino, al sol. ¿Qué cabe deducir para esa noche?",
+          "options": [
+            "Que el tablero, por el sol de la tarde, resistirá.",
+            "Que la carretera, aun a la sombra, resistirá mejor.",
+            "Que los dos llegarán a la madrugada igual de fríos.",
+            "Que la carretera, por la sombra, helará mucho antes."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 827,
+          "sourceCharEnd": 949,
+          "answerableWithoutText": false,
+          "notes": "El texto no compara nunca sol y sombra: hay que dar el paso de que la reserva del firme es de verano y de meses (frase 7), no del sol de ese día, y aplicarlo a un caso que el texto no contempla. La respuesta intuitiva —sombra, luego hiela antes— es [3], y es falsa aquí; por eso el ítem castiga al que responde con la cabeza y no con el texto. [0] y [2] son resultados posibles del mismo tipo y ninguno está en el texto."
+        },
+        {
+          "id": "div-003-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué son peligrosas las noches en que el termómetro del coche marca tres grados?",
+          "options": [
+            "Porque el termómetro del coche marca de más al rodar.",
+            "Porque a tres grados el agua de la vía todavía corre.",
+            "Porque el aire se enfría de golpe en la última hora.",
+            "Porque el tablero puede estar varios grados por debajo."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1509,
+          "sourceCharEnd": 1672,
+          "answerableWithoutText": false,
+          "notes": "La frase 12 declara el peligro pero no lo explica: la causa hay que traerla de la frase 13, que da el margen de dos a cuatro grados y los seis de antes del amanecer. No es un «porque» del texto con la pregunta delante. [0] y [1] son ciertos en el mundo —los termómetros de coche leen alto por el calor del motor, y a tres grados el agua no está helada— y falsos en este texto; [2] es una causa verosímil que el texto no menciona. El distractor [0] repite casi literalmente el arranque de la frase 12 para que la familiaridad no valga como criterio."
+        },
+        {
+          "id": "div-003-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué le pasa a la sal en grano que se echa una vez formada la placa?",
+          "options": [
+            "Que rueda sobre el hielo y acaba en la cuneta.",
+            "Que agujerea el hielo justo donde cae el grano.",
+            "Que se pega al hielo y deja una capa de barro.",
+            "Que se apelmaza en el borde y forma una costra."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2792,
+          "sourceCharEnd": 2945,
+          "answerableWithoutText": false,
+          "notes": "Dato secundario y concreto de la frase 20, parafraseado (la coincidencia seguida más larga con el texto son 22 caracteres). [1] es cierto en el mundo —la sal pica el hielo donde cae— y falso en este texto, y es el distractor fuerte; [2] y [3] son destinos plausibles de la sal que el texto no da. El texto sí dice que el aire de los coches se la lleva, pero ningún otro ítem pregunta por ello."
+        },
+        {
+          "id": "div-003-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio, ¿a qué distancia del puente seguía el asfalto negro y seco?",
+          "options": [
+            "Cuatrocientos metros atrás.",
+            "Trescientos metros atrás.",
+            "Doscientos metros atrás.",
+            "Quinientos metros atrás."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 121,
+          "sourceCharEnd": 290,
+          "answerableWithoutText": false,
+          "notes": "Frase 2, palabra 22 de 634: primer tercio holgado. La cifra aparece una sola vez en todo el texto —el caso del viaducto dice «ya fuera del puente» y no repite ninguna distancia— y ninguna palabra de cinco letras o más de la respuesta (doscientos, metros, atrás) reaparece en el último 20 %, que empieza en la frase 20. Cuatro distancias del mismo orden y del mismo formato, sin escala que permita descartar los extremos."
+        },
+        {
+          "id": "div-003-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre los accidentes ocurridos en estos puentes?",
+          "options": [
+            "Que no se dan nunca en las horas del amanecer.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que en invierno se multiplican casi por cuatro.",
+            "Que la mitad no cae en tramos ya señalizados."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no da una sola cifra de siniestros ni habla de accidentes: el enunciado presupone un asunto ausente, que es justo el que un lector espera encontrar en un texto sobre peligro en la carretera. Sin tramo, como exige la trampa. Las cuatro son cláusulas «Que…» de la misma silueta y tres de ellas llevan una negación, para que la correcta no se reconozca por ser la única que niega —que fue el defecto que hubo que corregir en el piloto—. La correcta no nombra los accidentes, dice «de eso»."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-003-B-1",
+          "type": "LITERAL",
+          "stem": "¿Por debajo de qué temperatura deja de servir la sal, según el texto?",
+          "options": [
+            "De unos cinco grados bajo cero.",
+            "De unos veinte grados bajo cero.",
+            "De unos diez grados bajo cero.",
+            "De unos quince grados bajo cero."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3038,
+          "sourceCharEnd": 3249,
+          "answerableWithoutText": false,
+          "notes": "Cifra explícita de la frase 22. Las cuatro son temperaturas del mismo orden y del mismo formato, no una escala con extremos descartables: cinco, diez, quince y veinte bajo cero son todas verosímiles para quien no haya leído el texto. La correcta es la más corta por un carácter."
+        },
+        {
+          "id": "div-003-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué es lo que el texto sostiene de principio a fin?",
+          "options": [
+            "El tablero se enfría por sus dos caras y nadie se lo repone.",
+            "El tablero se enfría por sus dos caras y la escarcha se agarra.",
+            "El tablero se enfría por sus dos caras y la sal no le llega.",
+            "El tablero se enfría por sus dos caras y nadie lo trata antes."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten la mitad que cualquiera daría por buena —las dos caras— y se distinguen solo en la segunda mitad, que es donde está la decisión del texto: que no hay depósito que reponga el calor (frase 10). Así el conocimiento previo del fenómeno no basta para elegir. [3] es falso, porque el texto cuenta que sí se trata por adelantado; [1] y [2] son continuaciones plausibles que el texto no afirma. El ángulo es distinto del de A-2 (allí, lo que le falta debajo; aquí, las dos caras sin reposición)."
+        },
+        {
+          "id": "div-003-B-3",
+          "type": "INFERENCE",
+          "stem": "Si ese mismo tablero se hubiera hecho del doble de grueso, ¿qué cabría esperar?",
+          "options": [
+            "Que el tablero tardase más y acabase igual de frío.",
+            "Que no bajase de cero en toda la noche despejada.",
+            "Que se enfriase igual, porque el grueso no cuenta.",
+            "Que el tablero no llegase a igualar al aire nunca."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1114,
+          "sourceCharEnd": 1373,
+          "answerableWithoutText": false,
+          "notes": "Dos frases seguidas del mismo párrafo. El texto no dice nada de tableros más gruesos: hay que distinguir dos cosas que enuncia por separado —que el tablero tiene poco espesor y que no tiene detrás ningún depósito que le reponga el calor— y concluir que doblar el espesor retrasa pero no cambia el final. [1] y [3] son la respuesta ingenua (más masa, no llega a helarse) y [2] la contraria; ninguna está en el texto."
+        },
+        {
+          "id": "div-003-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué las dos noches de después de la nevada el firme acabó más frío que el tablero?",
+          "options": [
+            "Porque la nieve devolvía al cielo toda la luz del día.",
+            "Porque el agua de la nieve, al fundirse, le robó calor.",
+            "Porque las máquinas dejaron el tablero con la salmuera.",
+            "Porque la nieve dejó al terraplén sin el calor de abajo."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2442,
+          "sourceCharEnd": 2602,
+          "answerableWithoutText": false,
+          "notes": "La frase 18 cuenta el vuelco y las dos circunstancias —terraplén cubierto, tablero limpio— pero no explica por qué: la causa hay que montarla con el párrafo tercero, donde el calor del firme sube del suelo. Es la razón por la que el ítem no es un «porque» del texto con la pregunta delante. [0] y [1] son ciertos en el mundo (la nieve refleja; fundirla consume calor) y falsos aquí; [2] es falso, porque las máquinas dejaron el tablero limpio, no tratado."
+        },
+        {
+          "id": "div-003-B-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿qué hacen las nubes en una noche cubierta?",
+          "options": [
+            "Impiden que el aire frío de arriba baje hasta la vía.",
+            "Sueltan una humedad que se congela sobre el hormigón.",
+            "Devuelven abajo una parte de lo que el tablero suelta.",
+            "Retienen el calor que el aire aún guarda de la tarde."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1858,
+          "sourceCharEnd": 1976,
+          "answerableWithoutText": false,
+          "notes": "Detalle de mecanismo de la frase 14, parafraseado. Las cuatro son cosas que las nubes podrían hacer, del mismo registro y la misma categoría. [0] es además falso por partida doble en este texto, que dice que el aire frío es el de abajo (frase 4). Se eligió esta pregunta y no la de la magnitud porque una escala de grados se deja descartar por los extremos, que fue un hallazgo del piloto. El distractor [3] se reescribió para que no nombrara el calor que sube del suelo: eso es la respuesta de B-4."
+        },
+        {
+          "id": "div-003-B-6",
+          "type": "RETENTION",
+          "stem": "¿Qué efecto le atribuía el texto al viento de una noche de helada?",
+          "options": [
+            "Que enfría el tablero antes que el firme.",
+            "Que iguala una superficie con la otra.",
+            "Que barre la escarcha que ya se formó.",
+            "Que seca el tablero y retrasa la placa."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 582,
+          "sourceCharEnd": 749,
+          "answerableWithoutText": false,
+          "notes": "Frase 5, palabra 107 de 634: dentro del primer tercio. Ninguna palabra de cinco letras o más de la respuesta (iguala, superficie) reaparece en el último 20 %, y por eso la respuesta no nombra al tablero, que sí sale al final. Es una de las decisiones contraintuitivas del texto: a ciegas se elige [0], que es lo que todo el mundo supone del viento. [2] y [3] son efectos verosímiles que el texto no da."
+        },
+        {
+          "id": "div-003-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿En qué se diferenciaban, según el texto, los puentes de hormigón y los metálicos?",
+          "options": [
+            "En que el metálico no se enfría más que el otro.",
+            "En que el metálico aguanta bastante peor la sal.",
+            "En que el de hormigón no se trata con salmuera.",
+            "En que el texto no separaba a unos de los otros."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto habla de hormigón, pero no menciona ni una vez un puente metálico ni distingue materiales: la distinción que el enunciado presupone no existe, y la correcta es verdadera. Molde distinto del de A-7: allí «¿Qué decía el texto sobre…?» con cláusulas «Que…», aquí «¿En qué se diferenciaban…?» con cláusulas «En que…». Tres de las cuatro llevan negación, para que la correcta no destaque. Sin tramo, y sin nombrar lo metálico en la propia correcta."
+        }
+      ]
+    }
+  ]
+}

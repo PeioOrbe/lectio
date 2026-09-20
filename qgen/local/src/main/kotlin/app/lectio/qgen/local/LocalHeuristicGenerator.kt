@@ -10,6 +10,7 @@ import app.lectio.engine.tokenizer.Tokenizer
 import app.lectio.qgen.api.GeneratedQuestion
 import app.lectio.qgen.api.GeneratedQuestionSet
 import app.lectio.qgen.api.GenerationFailure
+import app.lectio.qgen.api.GeneratorIds
 import app.lectio.qgen.api.QuestionGenerator
 import app.lectio.qgen.api.QuestionSpec
 import app.lectio.qgen.api.throughQualityGate
@@ -197,7 +198,7 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
     ): Random = Random(spec.seed * GOLDEN + salt)
 
     companion object {
-        const val ID = "LOCAL_HEURISTIC"
+        const val ID = GeneratorIds.LOCAL_HEURISTIC
 
         /** Sube cuando cambia lo que genera: un conjunto guardado se sabe entonces de antes. */
         const val VERSION = "LOCAL_1"

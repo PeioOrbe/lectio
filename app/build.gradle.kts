@@ -35,6 +35,7 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":data:library"))
     implementation(project(":data:sessions"))
+    implementation(project(":data:corpus"))
     // Los extractores de la ingesta (docs/05 §2) entran en el grafo por su @IntoSet; la app no los nombra.
     implementation(project(":data:ingest-pdf"))
     implementation(project(":data:ingest-text"))

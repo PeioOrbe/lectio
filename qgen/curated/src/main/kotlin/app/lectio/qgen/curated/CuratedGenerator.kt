@@ -4,6 +4,7 @@ import app.lectio.core.model.QualityTier
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.qgen.api.GeneratedQuestionSet
 import app.lectio.qgen.api.GenerationFailure
+import app.lectio.qgen.api.GeneratorIds
 import app.lectio.qgen.api.QuestionGenerator
 import app.lectio.qgen.api.QuestionSpec
 
@@ -77,7 +78,7 @@ class CuratedGenerator(private val corpus: CuratedCorpus) : QuestionGenerator {
         corpus.unusedSetsFor(segment.contentHash).firstOrNull { it.qualityTier == QualityTier.A }
 
     companion object {
-        const val ID = "CURATED"
+        const val ID = GeneratorIds.CURATED
 
         /**
          * De un conjunto del corpus se guarda `"{schemaVersion}.{revision}"` del fichero, así que

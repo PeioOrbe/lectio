@@ -24,6 +24,20 @@ enum class Purpose {
 }
 
 /**
+ * Los cuatro generadores de docs/06, por su nombre guardado en `QuestionSetEntity.generatorId`.
+ *
+ * Están aquí y no en cada módulo porque quien los **lee** no puede depender de quien los escribe:
+ * `:domain` distingue un conjunto curado de uno generado por este identificador, y no puede
+ * nombrar a `:qgen:curated` (docs/02 §6). Cada generador declara el suyo a partir de aquí.
+ */
+object GeneratorIds {
+    const val CURATED = "CURATED"
+    const val LOCAL_HEURISTIC = "LOCAL_HEURISTIC"
+    const val REMOTE_LLM = "REMOTE_LLM"
+    const val ONDEVICE_LLM = "ONDEVICE_LLM"
+}
+
+/**
  * Lo que se le pide a un generador (docs/06 §1).
  *
  * [seed] no está en el esbozo del documento y es obligatoria aquí: los generadores heurísticos

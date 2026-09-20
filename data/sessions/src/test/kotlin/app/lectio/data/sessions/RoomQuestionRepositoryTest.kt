@@ -1,0 +1,162 @@
+package app.lectio.data.sessions
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.database.LectioDatabase
+import app.lectio.core.model.AnswerRecord
+import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.QualityTier
+import app.lectio.core.model.QuestionType
+import app.lectio.qgen.api.GeneratedQuestion
+import app.lectio.qgen.api.GeneratedQuestionSet
+import app.lectio.qgen.api.GeneratorIds
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * Lo único con criterio del repositorio: [RoomQuestionRepository.persist] es idempotente y **no
+ * reescribe un conjunto que ya tiene respuestas**. Si eso fallara, recargar el corpus con una
+ * revisión nueva le cambiaría las preguntas a una sesión ya respondida y convertiría una medida
+ * en otra cosa sin decirlo.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class RoomQuestionRepositoryTest {
+
+    private lateinit var db: LectioDatabase
+    private lateinit var repository: RoomQuestionRepository
+
+    private val clock = Clock.fixed(Instant.parse("2026-09-20T10:00:00Z"), ZoneOffset.UTC)
+
+    @Before
+    fun setUp() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        db = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java).build()
+        repository = RoomQuestionRepository(db.questionDao(), db.answerDao(), clock)
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private fun set(
+        variant: String = "A",
+        stems: List<String> = listOf("¿Qué le pasa a la tubería con los años?", "¿Y al terreno de alrededor?"),
+    ) = GeneratedQuestionSet(
+        segmentHash = "hash-1",
+        generatorId = GeneratorIds.CURATED,
+        generatorVersion = "1.2",
+        qualityTier = QualityTier.A,
+        language = "es",
+        variant = variant,
+        questions = stems.map { stem ->
+            GeneratedQuestion(
+                type = QuestionType.LITERAL,
+                stem = stem,
+                options = listOf("Sobresale más", "Se hunde", "Se inclina", "Se oxida"),
+                correctIndex = 0,
+            )
+        },
+    )
+
+    @Test
+    fun `guardar dos veces el mismo conjunto no lo duplica`() = runTest {
+        val primero = repository.persist(set(), segmentId = "seg-1")
+        val segundo = repository.persist(set(), segmentId = "seg-1")
+
+        segundo.set.id shouldBe primero.set.id
+        repository.setsFor("hash-1") shouldHaveSize 1
+        segundo.questions.map { it.id } shouldBe primero.questions.map { it.id }
+    }
+
+    @Test
+    fun `un conjunto ya respondido no se reescribe aunque cambien las preguntas`() = runTest {
+        val guardado = repository.persist(set(), segmentId = "seg-1")
+        repository.saveAnswers(
+            listOf(
+                AnswerRecord(
+                    sessionId = "ses-1",
+                    blockId = "blk-1",
+                    questionId = guardado.questions.first().id,
+                    selectedIndex = 0,
+                    isCorrect = true,
+                    responseMillis = 4_200,
+                    confidence = 3,
+                    delayBucket = DelayBucket.IMMEDIATE,
+                ),
+            ),
+        )
+
+        val revisado = set(stems = listOf("Un enunciado distinto del de antes", "Y otro más"))
+        val despues = repository.persist(revisado, segmentId = "seg-1")
+
+        despues.questions.first().stem shouldBe guardado.questions.first().stem
+    }
+
+    @Test
+    fun `un conjunto sin respuestas si se actualiza al recargar el corpus`() = runTest {
+        repository.persist(set(), segmentId = "seg-1")
+
+        val revisado = set(stems = listOf("Un enunciado corregido en la revisión", "Y otro más"))
+        val despues = repository.persist(revisado, segmentId = "seg-1")
+
+        despues.questions.first().stem shouldBe "Un enunciado corregido en la revisión"
+    }
+
+    @Test
+    fun `una variante con una sola respuesta deja de estar sin usar`() = runTest {
+        // La regla de oro de docs/06 1: el lector recuerda la pregunta, no el texto.
+        val a = repository.persist(set(variant = "A"), segmentId = "seg-1")
+        repository.persist(set(variant = "B"), segmentId = "seg-1")
+
+        repository.unusedSetsFor("hash-1") shouldHaveSize 2
+
+        repository.saveAnswers(
+            listOf(
+                AnswerRecord(
+                    sessionId = "ses-1",
+                    blockId = null,
+                    questionId = a.questions.first().id,
+                    selectedIndex = 1,
+                    isCorrect = false,
+                    responseMillis = 3_000,
+                    confidence = null,
+                    delayBucket = DelayBucket.IMMEDIATE,
+                ),
+            ),
+        )
+
+        repository.unusedSetsFor("hash-1").map { it.set.variant } shouldBe listOf("B")
+    }
+
+    @Test
+    fun `las respuestas se recuperan por sesion y por bloque`() = runTest {
+        val guardado = repository.persist(set(), segmentId = "seg-1")
+        val answer = AnswerRecord(
+            sessionId = "ses-1",
+            blockId = "blk-1",
+            questionId = guardado.questions.first().id,
+            selectedIndex = null,
+            isCorrect = false,
+            responseMillis = 0,
+            confidence = null,
+            delayBucket = DelayBucket.HOURS_24,
+        )
+        repository.saveAnswers(listOf(answer))
+
+        repository.answersOf("ses-1") shouldBe listOf(answer)
+        repository.answersOfBlock("blk-1") shouldBe listOf(answer)
+        repository.answersOfBlock("blk-2").shouldBeEmpty()
+    }
+}
