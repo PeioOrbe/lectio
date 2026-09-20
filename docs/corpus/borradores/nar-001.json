@@ -1,0 +1,236 @@
+{
+  "id": "nar-001",
+  "title": "El pan de la calle del Pozo",
+  "genre": "NARRATIVA_SENCILLA",
+  "language": "es",
+  "license": "propio",
+  "attribution": "Escrito para el corpus de Lectio",
+  "wordCount": 0,
+  "difficultyScore": 0,
+  "_pendiente": "wordCount y difficultyScore los calcula el integrador con :engine:difficulty",
+  "text": "Andrés repartía el pan en bicicleta desde los doce años. Salía de la tahona de Remedios a las siete, con dos cestas de mimbre atadas al portaequipajes. Remedios le había enseñado el orden de la ruta: primero las casas del río, después la plaza y al final la calle del Pozo.\n—La última es la de Sabina —le dijo el primer día—. No llames a la puerta. Deja el pan en el alféizar y coge las monedas de la lata.\nY así lo hizo durante dos años. En el alféizar había una lata de membrillo con una teja encima. Dentro estaban las monedas justas, ni una de más, y un caramelo de café envuelto en papel dorado. Andrés dejaba una barra y un bollo de leche, se guardaba el caramelo y bajaba la cuesta de pie sobre los pedales. En dos años no vio a Sabina ni una sola vez.\n—¿Sabina está enfadada con alguien? —preguntó una mañana.\n—Con nadie —dijo Remedios—. Es así desde que se quedó viuda.\nEl martes de la feria llovió como no llovía en años. El agua bajaba por la calle del Pozo y el alféizar era un charco. Andrés se quitó la chaqueta, tapó las cestas con ella y llamó a la puerta con los nudillos.\nTardó mucho en abrirse, y se abrió solo un palmo. Andrés vio media cara y un ojo claro.\n—Dámelo deprisa —dijo Sabina.\nAlgo se movió en el suelo del portal, detrás de ella. Era negro y andaba a saltos cortos. Sabina cerró de golpe.\nEn la tahona, Andrés se lo contó a Remedios mientras ella enharinaba la mesa.\n—Un mirlo —dijo sin levantar la vista—. Lo encontró en la acequia con un ala rota. Lleva tres semanas dándole pasas en remojo.\n—¿Y por qué lo tiene suelto?\n—Porque en la jaula se golpeaba contra los barrotes. Suelto está quieto. Y ahora abre menos que nunca: si la puerta queda abierta, el mirlo sale al camino y se lo llevan los gatos.\nAndrés no dijo nada. Al día siguiente subió la cuesta más despacio y dejó el pan sin hacer ruido. «Que no se asuste», pensó.\nPasó el verano. Un jueves de septiembre, Sabina estaba sentada en el escalón con las monedas en la mano.\n—Ven —dijo—. Necesito dos manos y yo tengo una mala.\nDentro olía a membrillo cocido. El mirlo estaba encima del respaldo de una silla, alto, y ya no andaba a saltos. Sabina abrió la ventana del corral.\n—Cógelo sin apretar —dijo—. Como se coge un huevo.\nAndrés lo cogió. El pájaro no pesaba casi nada y tenía el corazón como un motor pequeño. Lo sacó por la ventana y abrió las manos. El mirlo se fue por encima de la tapia sin dudar, como si nunca hubiera tenido nada roto.\nSabina se quedó mirando la tapia un rato largo.\n—Mañana tráeme dos barras —dijo—. Viene mi sobrino.\nLa lata de membrillo siguió en el alféizar, con la teja encima, pero ya no había monedas dentro. Sabina esperaba en la puerta abierta, le pagaba en la mano y le daba el caramelo ella misma.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "nar-001-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué le dijo Remedios a Andrés el primer día sobre la casa de Sabina?",
+          "options": [
+            "Que llamara dos veces y esperara en la puerta",
+            "Que dejara el pan dentro y cobrara el sábado",
+            "Que no llamara y dejara el pan en el alféizar",
+            "Que subiera esa cuesta antes de ir a la plaza"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 274,
+          "sourceCharEnd": 406,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿De qué trata principalmente el relato?",
+          "options": [
+            "De cómo cambia el trato entre Sabina y Andrés por un mirlo",
+            "Del aprendizaje de un reparto de pan por un pueblo con cuestas",
+            "De un mirlo con un ala rota que vuelve a volar sobre la tapia",
+            "De la lluvia del martes de la feria y del pan que se mojó"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2540,
+          "sourceCharEnd": 2729,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de la manera en que Sabina pagaba el pan?",
+          "options": [
+            "Que Andrés le devolvía el cambio al día siguiente",
+            "Que Remedios le apuntaba el pan y cobraba a fin de mes",
+            "Que el precio del pan cambiaba de una semana a otra",
+            "Que el pedido era el mismo cada día y ella lo sabía"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 503,
+          "sourceCharEnd": 644,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-A-4",
+          "type": "CAUSAL",
+          "stem": "Según Remedios, ¿por qué Sabina abría la puerta menos que nunca aquellas semanas?",
+          "options": [
+            "Porque la lluvia le metía el agua en el portal",
+            "Porque el mirlo se le escaparía al camino",
+            "Porque los gatos del pueblo entraban a comer",
+            "Porque su sobrino aún no había llegado al pueblo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1628,
+          "sourceCharEnd": 1735,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-A-5",
+          "type": "DETAIL",
+          "stem": "¿Con qué alimentaba Sabina al mirlo?",
+          "options": [
+            "Con miga de pan mojada",
+            "Con trozos de membrillo",
+            "Con pasas en remojo",
+            "Con moras de la acequia"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1482,
+          "sourceCharEnd": 1525,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del relato, ¿qué encontraba Andrés en la lata además de las monedas?",
+          "options": [
+            "Una nota con el pedido",
+            "Un caramelo de café",
+            "Una llave con un cordel",
+            "Un puñado de pasas"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 555,
+          "sourceCharEnd": 599,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-A-7",
+          "type": "LITERAL",
+          "stem": "¿Cuál de estas cosas contaba el relato sobre el marido de Sabina?",
+          "options": [
+            "Que había sido el panadero del pueblo",
+            "Que murió el año de la feria grande",
+            "Que le dejó la bicicleta a Andrés",
+            "El relato no hablaba de su marido"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 818,
+          "sourceCharEnd": 878,
+          "answerableWithoutText": false,
+          "trap": true
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "nar-001-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué pan dejaba Andrés cada día en el alféizar de Sabina?",
+          "options": [
+            "Dos barras y un bollo de leche",
+            "Una barra y dos bollos de leche",
+            "Media barra y un bollo de aceite",
+            "Una barra y un bollo de leche"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 601,
+          "sourceCharEnd": 644,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "Si hubiera que resumir el relato en una frase, ¿cuál valdría?",
+          "options": [
+            "Un chico aprende a subir la cuesta del Pozo sin bajarse del sillín",
+            "Un reparto de pan termina con una puerta que se queda abierta",
+            "Una panadera enseña el oficio a un chico de doce años",
+            "Un mirlo pasa el verano en un portal y luego se va"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2637,
+          "sourceCharEnd": 2729,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Por qué sabe el lector que el ala del mirlo ya estaba bien antes de soltarlo?",
+          "options": [
+            "Porque se subía a lo alto y ya no iba a saltos",
+            "Porque Sabina dijo que el ala ya estaba curada",
+            "Porque Remedios fue a verlo y dio el visto bueno",
+            "Porque había dejado de comer las pasas en remojo"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2051,
+          "sourceCharEnd": 2131,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué Sabina tenía al mirlo suelto en el portal y no en una jaula?",
+          "options": [
+            "Porque en el portal le daba el sol de la mañana",
+            "Porque la jaula se le había roto el invierno pasado",
+            "Porque en la jaula se golpeaba contra los barrotes",
+            "Porque así podía darle las pasas a cualquier hora"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1555,
+          "sourceCharEnd": 1627,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-B-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde había encontrado Sabina al mirlo?",
+          "options": [
+            "En el corral",
+            "Debajo de la tapia",
+            "En el camino del río",
+            "En la acequia"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1439,
+          "sourceCharEnd": 1481,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-B-6",
+          "type": "RETENTION",
+          "stem": "Al empezar el relato, ¿en qué orden hacía Andrés el reparto?",
+          "options": [
+            "Las casas del río, la plaza y la calle del Pozo",
+            "La plaza, las casas del río y la calle del Pozo",
+            "La calle del Pozo, la plaza y las casas del río",
+            "Las casas del río, la calle del Pozo y la plaza"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 152,
+          "sourceCharEnd": 273,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "nar-001-B-7",
+          "type": "LITERAL",
+          "stem": "¿Cuál de estas cosas contaba el relato sobre el sobrino de Sabina?",
+          "options": [
+            "Que vivía en el pueblo de al lado",
+            "Que le traía las pasas de la tienda",
+            "El relato no hablaba de su sobrino",
+            "Que trabajaba en la tahona con Remedios"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2488,
+          "sourceCharEnd": 2539,
+          "answerableWithoutText": false,
+          "trap": true
+        }
+      ]
+    }
+  ]
+}
