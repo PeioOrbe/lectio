@@ -3,7 +3,9 @@ package app.lectio.tools.corpus
 /**
  * **El único sitio del validador donde hay números.** Cada uno sale de un hallazgo concreto del
  * piloto de dos textos (`docs/corpus/borradores/validacion.md`, 20-09-2026) o de `docs/06`, y cada
- * uno lleva al lado la meseta en la que se puede mover sin cambiar el veredicto sobre el piloto.
+ * uno lleva al lado de dónde sale. Los que se midieron llevan también **la meseta** en la que se
+ * pueden mover sin cambiar el veredicto sobre el piloto; los que salen de docs/06 o de un solo caso
+ * lo dicen en vez de inventarse un intervalo.
  *
  * **Aviso de calibración** (docs/01 🟦): están medidos sobre **dos** textos y 28 ítems, los dos en
  * español y de la misma mano. Las mesetas son anchas, pero eso no dice nada sobre un texto jurídico
@@ -29,8 +31,10 @@ data class Thresholds(
     val ratioMinLongest: Int = 25,
     /**
      * La correcta es el extremo único de longitud —la más larga o la más corta de las cuatro— y le
-     * saca al menos esto a la siguiente. Dispara en 7 ítems del piloto, los 7 con hallazgo, y el
-     * siguiente valor observado es 3: el borde es justo, y a 3 entrarían cuatro ítems sin hallazgo.
+     * saca al menos esto a la siguiente. Dispara en 7 ítems del piloto, **los 7 en `div-001`**, y el
+     * siguiente valor observado es 3. El borde es justo: a 3 entrarían tres ítems más —`div-001-A-6`,
+     * `nar-001-A-4` y `nar-001-A-5`— y a ninguno de los tres lo señala por forma el informe humano,
+     * que además dice de `nar-001` que la tiene bien controlada.
      */
     val extremeChars: Int = 4,
     /**
@@ -71,14 +75,23 @@ data class Thresholds(
     /**
      * Una `RETENTION` mide lo que se leyó al principio y se recuerda al final. Si una palabra de la
      * respuesta reaparece en esta cola del texto, mide recencia. Caza `nar-001-A-6` (el caramelo, al
-     * 99 %). **Es el único número sin meseta**: sale de un hallazgo, no de una distribución, y por
-     * eso es la regla más frágil del catálogo.
+     * 99 %). **Sale de un hallazgo y no de una distribución**, así que no tiene meseta que enseñar:
+     * es la regla más frágil de las que miden algo. Otros umbrales tampoco la tienen —los que
+     * vienen de docs/06 §3.3 o de una decisión—, pero esos no pretenden salir de una medida.
      */
     val recencyTailPct: Double = 0.20,
     /** Palabras más cortas que esto no dicen nada al reaparecer. */
     val recencyMinLetters: Int = 5,
     /** docs/06 §3.3 literal. */
     val stemMinChars: Int = 15,
+    /**
+     * Suelo para que la respuesta encontrada dentro del enunciado no sea una casualidad.
+     * **No sale de ningún hallazgo del piloto**: ninguno de sus 28 ítems tiene el enunciado
+     * conteniendo su respuesta, así que no hay meseta que medir. Con la coincidencia exigida en
+     * frontera de palabra, cualquier valor de 3 en adelante da el mismo veredicto; está solo para
+     * que una correcta de dos letras no dispare por aparecer dentro de otra palabra.
+     */
+    val verbatimMinChars: Int = 4,
     /**
      * Caracteres de prefijo con los que se emparejan dos palabras: es un sucedáneo de lematización
      * con errores en los dos sentidos. Junta «láminas» con «lámina»; pierde «abre» con «abren».

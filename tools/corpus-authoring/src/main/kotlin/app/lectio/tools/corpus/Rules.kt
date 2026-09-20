@@ -72,8 +72,8 @@ data class ItemMeasures(
 object Rules {
 
     /**
-     * Las veinte comprobaciones del catálogo (docs/06 §2.3). Dos las hace [CorpusReader] antes de
-     * que exista un documento —`SCHEMA` y `TEXT_UNITS`—, y las otras dieciocho están en [ALL].
+     * Las veintiuna comprobaciones del catálogo (docs/06 §2.3). Dos las hace [CorpusReader] antes de
+     * que exista un documento —`SCHEMA` y `TEXT_UNITS`—, y las otras diecinueve están en [ALL].
      */
     val CATALOG: Set<String> = setOf(
         "SCHEMA", "TEXT_UNITS",
@@ -99,8 +99,8 @@ object Rules {
         "RANGE_SPREAD" to CorpusRule(OffsetRules::rangeSpread),
         "RANGE_OVERLAP" to CorpusRule(ParallelRules::rangeOverlap),
         "MAIN_IDEA_RANGE" to CorpusRule(ParallelRules::mainIdeaRange),
-        "ECHO" to CorpusRule(ParallelRules::echo),
-        "TEMPLATE" to CorpusRule(ParallelRules::template),
+        "ECHO" to CorpusRule(EchoRules::echo),
+        "TEMPLATE" to CorpusRule(EchoRules::template),
         "OPTION_LENGTH" to CorpusRule(FormRules::optionLength),
         "LITERAL_QUOTE" to CorpusRule(FormRules::literalQuote),
         "RETENTION_RECENCY" to CorpusRule(FormRules::retentionRecency),

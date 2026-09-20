@@ -60,7 +60,9 @@ Empieza por el validador, que te quita de encima lo mecánico:
 ./gradlew validateCorpus -Pcorpus=docs/corpus/borradores
 ```
 
-Lo que no hace, y no va a hacer: decidir. Después, por ítem, en el orden de `docs/06` §2.3:
+Lo que no hace, y no va a hacer: decidir. Después, por ítem —esto es el **filtro 1** de `docs/06`
+§2.3 y el juicio que pide el **2**; el 3 es el rendimiento observado, y para eso el ítem tiene que
+haberse usado varias veces—:
 
 1. **Tapa el texto** y responde solo con el enunciado y las opciones —para eso está `--hoja-tapado
    --semilla N`, que además las baraja—. Si aciertas, el ítem mide conocimiento o sentido común, no

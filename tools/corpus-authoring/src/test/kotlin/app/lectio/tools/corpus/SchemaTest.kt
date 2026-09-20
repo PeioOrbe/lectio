@@ -7,7 +7,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
 
 /**
@@ -23,7 +22,7 @@ class SchemaTest : StringSpec({
         name: String,
         transform: (String) -> String,
     ): Path {
-        val dir = createTempDirectory("corpus-test")
+        val dir = CorpusFixtures.tempDir("corpus-test")
         val file = dir.resolve(name)
         file.writeText(transform(CorpusFixtures.source(CorpusFixtures.CLEAN)))
         return file
@@ -101,6 +100,19 @@ class SchemaTest : StringSpec({
             .joinToString(" ") { it.message } shouldContain "BMP"
     }
 
+    "los escapes JSON no esquivan el guardián: se mira el texto decodificado" {
+        // Un emoji y una descomposición escritos con \uXXXX son ASCII puro en el fichero, así que
+        // mirando la fuente pasaban de largo. Y es el caso normal: `json.dumps` escapa así por
+        // omisión, y el corpus se redacta con ayuda de un script.
+        val emojiEscapado = tempCopy("div-900.json") { it.replace("La sal", "La sal " + ESCAPED_EMOJI) }
+        val nfdEscapado = tempCopy("div-900.json") { it.replace("La sal", "La sal caf" + ESCAPED_COMBINING) }
+
+        (CorpusReader.read(emojiEscapado) as ReadOutcome.Parsed).fileFindings
+            .joinToString(" ") { it.message } shouldContain "BMP"
+        (CorpusReader.read(nfdEscapado) as ReadOutcome.Parsed).fileFindings
+            .joinToString(" ") { it.message } shouldContain "NFC"
+    }
+
     "el texto que no está en NFC se señala, pero no se normaliza" {
         // Normalizar aquí movería los offsets y estaríamos validando un texto que no es el del
         // fichero. La herramienta lo dice y lo deja como está.
@@ -112,7 +124,7 @@ class SchemaTest : StringSpec({
     }
 
     "un identificador repetido en dos ficheros solo se ve mirándolos todos" {
-        val dir = createTempDirectory("corpus-dup")
+        val dir = CorpusFixtures.tempDir("corpus-dup")
         val source = CorpusFixtures.source(CorpusFixtures.CLEAN)
         Files.writeString(dir.resolve("div-900.json"), source)
         Files.writeString(dir.resolve("div-907.json"), source)
@@ -131,6 +143,12 @@ class SchemaTest : StringSpec({
         result.output shouldContain "tienen que coincidir"
     }
 })
+
+/** Un emoji escrito con escapes JSON: ASCII en el fichero, par subrogado al decodificar. */
+private const val ESCAPED_EMOJI = "\ud83e\uddc2"
+
+/** Una `e` seguida de acento agudo combinante, también escapado: NFD al decodificar. */
+private const val ESCAPED_COMBINING = "e\u0301"
 
 /** U+FEFF, la marca de orden de bytes que el corpus no lleva. */
 private const val BOM_CODE_POINT = 0xFEFF

@@ -4,7 +4,6 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
-import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
 
 /**
@@ -61,7 +60,7 @@ class CatalogCoverageTest : StringSpec({
 
 /** Las de codificación piden un fichero de verdad: el classpath no guarda un BOM. */
 private fun encodingRules(): Set<String> {
-    val file = createTempDirectory("corpus-cobertura").resolve("div-900.json")
+    val file = CorpusFixtures.tempDir("corpus-cobertura").resolve("div-900.json")
     file.writeText(CorpusFixtures.source(CorpusFixtures.CLEAN).replace("\n", "\r\n"))
     val outcome = CorpusReader.read(file)
     return when (outcome) {

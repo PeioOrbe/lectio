@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.nio.file.Paths
+import kotlin.io.path.writeText
 
 /**
  * Los argumentos y el código de salida. La herramienta no entra en el CI, así que el código de
@@ -58,5 +59,20 @@ class CliTest : StringSpec({
 
         report.findings.none { it.severity == Severity.ERROR } shouldBe true
         report.findings.any { it.severity == Severity.WARNING } shouldBe true
+
+        // Y el código de salida, que es lo que lee quien ejecuta la herramienta: un borrador sin
+        // firmar avisa, pero no es un fallo. Sin esto, la invariante que documenta Cli.USAGE
+        // —«0 sin errores»— no la comprobaba nadie sobre un fichero que sí tiene avisos.
+        val firma = listOf("reviewedBy", "reviewedAt", "textSha256")
+        val sinFirmar = CorpusFixtures.source(CorpusFixtures.CLEAN)
+            .lines()
+            .filterNot { linea -> firma.any { linea.contains("\"$it\"") } }
+            .joinToString("\n")
+        val fichero = CorpusFixtures.tempDir("corpus-borrador").resolve("div-900.json")
+        fichero.writeText(sinFirmar)
+
+        val resultado = CorpusCheck().run(Options(listOf(fichero)))
+        resultado.output shouldContain "sin reviewedBy"
+        resultado.exitCode shouldBe CheckResult.OK
     }
 })

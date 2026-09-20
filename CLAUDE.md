@@ -132,7 +132,7 @@ fase 6.
 
 Hechas **A1 y A2**: el esquema del corpus (`docs/06` §2.2) vive en `:core:model` porque lo leen el
 validador y el futuro cargador; y `:tools:corpus-authoring` —el módulo 31— comprueba los ficheros con
-veinte reglas calibradas sobre el piloto de dos textos, más una hoja de tapado y otra de evidencia
+veintiuna reglas calibradas sobre el piloto de dos textos, más una hoja de tapado y otra de evidencia
 para la revisión humana. De los cinco ítems que el piloto mandaba descartar, la máquina decide uno: el
 filtro 1 no se automatiza, y el informe lo dice en cada pasada. Siguiente: **A3**, rehacer `div-001` y
 `nar-001` con los 28 hallazgos de `validacion.md`.

@@ -36,7 +36,11 @@ class ForbiddenClaimsTest : StringSpec({
         // interfaz. Aquí no hay lista de excepciones —ALLOWED indexa por clave de recurso— y no
         // hace falta: son doce textos escritos en casa, y ante un falso positivo legítimo la salida
         // es reescribir la frase del texto.
-        val violations = StringResources.corpusFiles().flatMap { file ->
+        val files = StringResources.corpusFiles()
+        withClue("No se encontró ningún fichero del corpus: el test estaría pasando en vacío") {
+            files.isEmpty() shouldBe false
+        }
+        val violations = files.flatMap { file ->
             val content = file.readText()
             FORBIDDEN.filterValues { it.containsMatchIn(content) }.keys.map { "${file.name} ($it)" }
         }

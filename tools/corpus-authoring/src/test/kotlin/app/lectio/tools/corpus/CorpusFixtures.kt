@@ -94,6 +94,21 @@ object CorpusFixtures {
         .firstOrNull { it.rule == rule && it.scope.label() == scope }
         ?.measure
 
+    /**
+     * Un directorio temporal que se borra al acabar la JVM. Los tests que necesitan un fichero de
+     * verdad —el BOM, el CRLF, los identificadores repetidos— dejaban uno por ejecución en la
+     * carpeta de temporales de la máquina, y estos tests se ejecutan muchas veces al día.
+     */
+    fun tempDir(prefix: String): Path {
+        val dir = kotlin.io.path.createTempDirectory(prefix)
+        Runtime.getRuntime().addShutdownHook(
+            Thread {
+                dir.toFile().walkBottomUp().forEach { it.delete() }
+            },
+        )
+        return dir
+    }
+
     const val PILOT_DIV = "pilot/div-001.json"
     const val PILOT_NAR = "pilot/nar-001.json"
     const val CLEAN = "clean/div-900.json"

@@ -7,6 +7,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 
 /**
  * Una regla por caso, y **el vecino que no dispara**. Un test que solo comprueba que una regla salta
@@ -92,6 +93,78 @@ class RulesTest : StringSpec({
 
         CorpusFixtures.problems(CorpusFixtures.report(pegado)) shouldContain "RANGE_OVERLAP@div-900-B-1"
         CorpusFixtures.problems(CorpusFixtures.report(doc)) shouldNotContain "RANGE_OVERLAP@div-900-B-1"
+    }
+
+    "RANGE_OVERLAP: las cuatro maneras de citar lo mismo" {
+        val doc = CorpusFixtures.doc(CorpusFixtures.CLEAN)
+        val vecino = doc.questionSets[1].questions[4]
+
+        // Idéntico, contenido, pisándose y pegados: las cuatro ramas, porque el piloto solo
+        // ejercita dos y sin esto se podrían borrar las otras sin que nada se pusiera rojo.
+        val identico = CorpusFixtures.mutate("B", 0) { q ->
+            q.copy(sourceCharStart = vecino.sourceCharStart, sourceCharEnd = vecino.sourceCharEnd)
+        }
+        val dentro = CorpusFixtures.mutate("B", 0) { q ->
+            q.copy(sourceCharStart = vecino.sourceCharStart!! + 5, sourceCharEnd = vecino.sourceCharEnd!! - 5)
+        }
+        val pisando = CorpusFixtures.mutate("B", 0) { q ->
+            q.copy(sourceCharStart = vecino.sourceCharStart!! - 20, sourceCharEnd = vecino.sourceCharStart!! + 20)
+        }
+        // Pegados: cero caracteres entre los dos tramos. Es el máximo de «miden lo mismo», y
+        // `validacion.md` pedía literalmente que ningún rango «solape ni linde» con otro.
+        val pegados = CorpusFixtures.mutate("B", 0) { q ->
+            q.copy(sourceCharStart = vecino.sourceCharStart!! - 30, sourceCharEnd = vecino.sourceCharStart)
+        }
+
+        listOf(identico, dentro, pisando, pegados).forEach {
+            CorpusFixtures.problems(CorpusFixtures.report(it)) shouldContain "RANGE_OVERLAP@div-900-B-1"
+        }
+        CorpusFixtures.measure(CorpusFixtures.report(identico), "RANGE_OVERLAP", "div-900-B-1")!!
+            .shouldContain("1872..1935")
+    }
+
+    "RANGE_SPREAD imprime dónde caen las evidencias, y las cifras son las del texto" {
+        // No tiene umbral a propósito: todo su valor está en los números, así que hay que fijarlos.
+        val report = CorpusFixtures.report(CorpusFixtures.CLEAN)
+
+        CorpusFixtures.measure(report, "RANGE_SPREAD", "div-900 · A") shouldBe
+            "5 tramos · 4 párrafos · 15,8 %"
+        CorpusFixtures.measure(report, "RANGE_SPREAD", "div-900 · B") shouldBe
+            "5 tramos · 4 párrafos · 17,6 %"
+    }
+
+    "ECHO mira en los dos sentidos: el enunciado que regala una respuesta anterior" {
+        val doc = CorpusFixtures.doc(CorpusFixtures.CLEAN)
+        val respuestaA = doc.questionSets[0].questions[2].let { it.options[it.correctIndex] }
+
+        // La fuga en el sentido que el par no recorre: un ítem posterior cuyo enunciado reproduce
+        // la respuesta de uno anterior. Antes pasaba en silencio, que era la mitad de los casos.
+        val alReves = CorpusFixtures.mutate("B", 2) { q ->
+            q.copy(stem = "${q.stem} Pista: $respuestaA")
+        }
+
+        CorpusFixtures.problems(CorpusFixtures.report(alReves)) shouldContain "ECHO@div-900-B-3"
+    }
+
+    "SET_VARIANTS: un fichero con una sola variante no sirve para una medida comparable" {
+        val doc = CorpusFixtures.doc(CorpusFixtures.CLEAN)
+        val soloA = doc.copy(questionSets = doc.questionSets.take(1))
+
+        CorpusFixtures.problems(CorpusFixtures.report(soloA)) shouldContain "SET_VARIANTS@div-900"
+    }
+
+    "SET: el enunciado que contiene una respuesta corta, y la palabra que solo la contiene dentro" {
+        val cortaDentro = CorpusFixtures.mutate("A", 4) { q ->
+            q.copy(stem = "¿El fondo del estanque es de unos dos dedos o de un palmo largo?")
+        }
+        // «dos» dentro de «doscientos» no es la respuesta repetida: por eso la coincidencia se
+        // exige en frontera de palabra y el suelo puede ser bajo.
+        val dentroDeOtra = CorpusFixtures.mutate("A", 4) { q ->
+            q.copy(stem = "¿Cuántos dedos de fondo tienen los estanques, dos o doscientos?")
+        }
+
+        CorpusFixtures.problems(CorpusFixtures.report(cortaDentro)) shouldContain "SET@div-900-A-5"
+        CorpusFixtures.problems(CorpusFixtures.report(dentroDeOtra)) shouldNotContain "SET@div-900-A-5"
     }
 
     "RETENTION_THIRD: fuera del primer tercio, error" {

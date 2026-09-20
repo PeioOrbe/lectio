@@ -73,25 +73,56 @@ object CorpusReader {
         if (source.contains('\r')) {
             findings += error("TEXT_UNITS", "«$name» tiene finales de línea CRLF: el corpus es LF")
         }
-        if (Normalizer.normalize(source, Normalizer.Form.NFC) != source) {
+
+        return runCatching { CorpusSchema.parse(source) }.fold(
+            // Las dos comprobaciones de contenido van sobre el texto **ya decodificado**, no sobre
+            // el JSON: un emoji o una descomposición escritos con escapes son ASCII puro en el
+            // fichero, así que mirando la fuente pasarían de largo. Y es el caso normal, no el
+            // raro: `json.dumps` de Python escapa así por omisión, y el corpus se redacta con ayuda.
+            onSuccess = { ReadOutcome.Parsed(path, it, source, findings + content(name, it)) },
+            onFailure = { cause ->
+                // Sin documento no queda más que mirar la fuente, que es mejor que no mirar nada.
+                ReadOutcome.Unreadable(path, findings + content(name, source) + explain(name, source, cause))
+            },
+        )
+    }
+
+    /** NFC y BMP sobre todas las cadenas de un documento leído. */
+    private fun content(
+        name: String,
+        doc: CorpusText,
+    ): List<Finding> = content(
+        name,
+        buildString {
+            append(doc.title).append(doc.attribution).append(doc.text)
+            doc.questionSets.forEach { set ->
+                set.questions.forEach { q ->
+                    append(q.stem)
+                    q.options.forEach { append(it) }
+                    q.notes?.let { append(it) }
+                }
+            }
+        },
+    )
+
+    private fun content(
+        name: String,
+        decoded: String,
+    ): List<Finding> {
+        val out = mutableListOf<Finding>()
+        if (Normalizer.normalize(decoded, Normalizer.Form.NFC) != decoded) {
             // No se normaliza: hacerlo desplazaría los offsets y validaríamos otro texto.
-            findings += error("TEXT_UNITS", "«$name» no está en NFC. No se normaliza aquí: los offsets se moverían")
+            out += error("TEXT_UNITS", "«$name» no está en NFC. No se normaliza aquí: los offsets se moverían")
         }
-        val outsideBmp = source.count { it.isSurrogate() }
+        val outsideBmp = decoded.count { it.isSurrogate() }
         if (outsideBmp > 0) {
-            findings += error(
+            out += error(
                 "TEXT_UNITS",
                 "«$name» trae $outsideBmp caracteres fuera del BMP: con pares subrogados, «índice de String» " +
                     "y «carácter» dejan de ser lo mismo y los offsets se vuelven ambiguos",
             )
         }
-
-        return runCatching { CorpusSchema.parse(source) }.fold(
-            onSuccess = { ReadOutcome.Parsed(path, it, source, findings) },
-            onFailure = { cause ->
-                ReadOutcome.Unreadable(path, findings + explain(name, source, cause))
-            },
-        )
+        return out
     }
 
     /**

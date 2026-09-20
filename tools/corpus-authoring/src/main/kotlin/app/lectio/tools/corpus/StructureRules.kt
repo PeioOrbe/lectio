@@ -15,9 +15,6 @@ object StructureRules {
     private val DATE_FORM = Regex("""^\d{4}-\d{2}-\d{2}$""")
     private val SHA256_FORM = Regex("""^[0-9a-f]{64}$""")
 
-    /** Longitud desde la que una opción repetida en el enunciado ya no puede ser casualidad. */
-    private const val VERBATIM_MIN_CHARS = 12
-
     /** Lo que se enseña de una huella para poder compararla de un vistazo. */
     private const val SHA_PREVIEW = 8
 
@@ -203,8 +200,12 @@ object StructureRules {
         }
         val correct = ctx.correctOption(q)
         val canonicalCorrect = Normalize.canonical(correct)
-        if (canonicalCorrect.length >= VERBATIM_MIN_CHARS &&
-            Normalize.canonical(q.stem).contains(canonicalCorrect)
+        // En frontera de palabra: «dos» dentro de «doscientos» no es la respuesta repetida, y sin
+        // esto el suelo tenía que ser alto y dejaba fuera justo los DETAIL y las RETENTION, que son
+        // los tipos de respuesta corta.
+        val stemWords = " ${Normalize.canonical(q.stem)} "
+        if (canonicalCorrect.length >= ctx.thresholds.verbatimMinChars &&
+            stemWords.contains(" $canonicalCorrect ")
         ) {
             out += Finding(
                 "SET",
@@ -236,6 +237,15 @@ object StructureRules {
         }
         variants.filterNot { it in ALLOWED_VARIANTS }.forEach {
             out += Finding("SET_VARIANTS", Severity.ERROR, scope, "variante «$it»: solo A, B o C")
+        }
+        if ("A" !in variants || "B" !in variants) {
+            out += Finding(
+                "SET_VARIANTS",
+                Severity.ERROR,
+                scope,
+                "faltan conjuntos: el MVP escribe A y B, y una medida comparable gasta los dos del " +
+                    "mismo texto a la vez (docs/06 §2.4). Hay $variants",
+            )
         }
         if ("C" !in variants) {
             out += Finding(

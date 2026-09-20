@@ -57,9 +57,12 @@ object ParallelRules {
         ctx: RuleContext,
         pair: Pairing,
     ): Finding? {
+        // Un hueco vacío —dos tramos pegados, sin un solo carácter entre ellos— es el máximo de
+        // «miden lo mismo», y es literalmente lo que pedía el informe del piloto: que ningún rango
+        // de B «solape ni linde» con uno de A. Tratarlo como «no hay nada que decir» dejaba callado
+        // el caso peor, y con un carácter de separación sí avisaba.
         val gap = (minOf(pair.ra.last, pair.rb.last) + 1)..(maxOf(pair.ra.first, pair.rb.first) - 1)
         return when {
-            gap.isEmpty() -> null
             ctx.analysis.fullSentencesIn(gap) > 0 -> null
             else -> overlapFinding(
                 pair.qa,
@@ -119,6 +122,19 @@ object ParallelRules {
         }
     }
 
+    private fun span(r: IntRange) = "${r.first}..${r.last + 1}"
+
+    private fun IntRange.contains(other: IntRange) = first <= other.first && last >= other.last
+
+    private fun IntRange.overlaps(other: IntRange) = first <= other.last && other.first <= last
+}
+
+/**
+ * Dos reglas sobre el **parecido entre cadenas**, que es otra cosa que los rangos: aquí no importa
+ * de dónde sale la evidencia, sino si dos ítems dicen lo mismo con otras palabras.
+ */
+object EchoRules {
+
     /**
      * Dos respuestas correctas que dicen lo mismo. Dos canales, porque el piloto enseñó los dos:
      * respuesta contra respuesta, y **proposición contra respuesta** —el enunciado más su correcta
@@ -136,16 +152,25 @@ object ParallelRules {
             // corpus. La trampa clonada de verdad —la del piloto— la caza TEMPLATE, que mira los
             // enunciados, que es donde esta el calco.
             if (qa.trap && qb.trap) return@mapNotNull null
-            val ca = Normalize.content(ctx.correctOption(qa))
-            val cb = Normalize.content(ctx.correctOption(qb))
-            val (ratio, shared) = Normalize.overlap(ca, cb, t.stemPrefixMatch)
-            // El canal del calco va sobre **todas** las palabras, funciones incluidas: una cita
-            // literal lo es con sus preposiciones, y quitarlas acorta justo lo que la delata.
-            val ngram = Normalize.longestCommonNgram(
-                Normalize.words("${qa.stem} ${ctx.correctOption(qa)}"),
-                Normalize.words(ctx.correctOption(qb)),
+            val answerA = ctx.correctOption(qa)
+            val answerB = ctx.correctOption(qb)
+            val (ratio, shared) = Normalize.overlap(
+                Normalize.content(answerA),
+                Normalize.content(answerB),
                 t.stemPrefixMatch,
             )
+            // El canal del calco va sobre **todas** las palabras, funciones incluidas: una cita
+            // literal lo es con sus preposiciones, y quitarlas acorta justo lo que la delata.
+            //
+            // Y se mira en los **dos sentidos**. Los pares se generan una sola vez, así que
+            // comparar solo «el enunciado del primero contra la respuesta del segundo» dejaría
+            // ciega justo la mitad de los casos; en una medida comparable las dos variantes se
+            // responden a la vez, así que la fuga B → A cuesta lo mismo que la A → B.
+            val leakAB = calque(qa.stem, answerA, answerB, t.stemPrefixMatch)
+            val leakBA = calque(qb.stem, answerB, answerA, t.stemPrefixMatch)
+            val ngram = maxOf(leakAB, leakBA)
+            val leaker = if (leakAB >= leakBA) qa else qb
+            val leaked = if (leakAB >= leakBA) qb else qa
             val where = if (setA.variant == setB.variant) "dentro de ${setA.variant}" else "entre variantes"
             when {
                 ratio >= t.echoOverlap && shared >= t.echoRoots -> Finding(
@@ -158,8 +183,8 @@ object ParallelRules {
                 ngram >= t.echoNgram -> Finding(
                     "ECHO",
                     Severity.WARNING,
-                    Scope.Item(qa.id),
-                    "su enunciado y su respuesta contienen, literalmente, la respuesta de «${qb.id}» ($where)",
+                    Scope.Item(leaker.id),
+                    "su enunciado y su respuesta contienen, literalmente, la respuesta de «${leaked.id}» ($where)",
                     measure = "${Fmt.count(ngram, "palabra seguida", "palabras seguidas")}",
                 )
                 else -> null
@@ -188,12 +213,23 @@ object ParallelRules {
             }
         }
 
-    private fun span(r: IntRange) = "${r.first}..${r.last + 1}"
-
-    private fun IntRange.contains(other: IntRange) = first <= other.first && last >= other.last
-
-    private fun IntRange.overlaps(other: IntRange) = first <= other.last && other.first <= last
-
-    private fun <T> pairs(items: List<T>): List<Pair<T, T>> =
-        items.indices.flatMap { i -> (i + 1 until items.size).map { j -> items[i] to items[j] } }
+    /**
+     * Cuántas palabras seguidas de [answer] reproduce la proposición del otro ítem —su enunciado
+     * más su respuesta—. Es la fuga que no se ve comparando respuestas: un enunciado puede regalar
+     * la respuesta de otro sin que las dos respuestas se parezcan en nada.
+     */
+    private fun calque(
+        stem: String,
+        ownAnswer: String,
+        answer: String,
+        prefix: Int,
+    ): Int = Normalize.longestCommonNgram(
+        Normalize.words("$stem $ownAnswer"),
+        Normalize.words(answer),
+        prefix,
+    )
 }
+
+/** Cada par de una lista, una sola vez. */
+private fun <T> pairs(items: List<T>): List<Pair<T, T>> =
+    items.indices.flatMap { i -> (i + 1 until items.size).map { j -> items[i] to items[j] } }

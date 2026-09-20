@@ -95,7 +95,8 @@ class CorpusSchemaTest : StringSpec({
             withClue("$genre → $prefijo") {
                 prefijo.length shouldBe 3
                 CorpusSchema.genreOfId("$prefijo-001") shouldBe genre
-                CorpusSchema.wordRange(genre).first shouldBe CorpusSchema.wordRange(genre).first
+                val rango = CorpusSchema.wordRange(genre)
+                (rango.first < rango.last) shouldBe true
             }
         }
         CorpusSchema.genreOfId("xxx-001") shouldBe null

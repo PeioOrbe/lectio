@@ -140,8 +140,15 @@ object FormRules {
             if (echoed.isEmpty()) {
                 null
             } else {
-                val at = body.indexOf(echoed.first().take(ctx.thresholds.stemPrefixMatch), tailStart)
-                val pct = if (at < 0) PERCENT else ctx.analysis.positionOf(at) * PERCENT
+                // La búsqueda va sobre el cuerpo **normalizado**: `echoed` viene en minúsculas y
+                // sin tildes, y buscarlo en el texto verbatim fallaba en cuanto la palabra llevaba
+                // tilde o empezaba frase, con lo que el informe decía «al 100 %» siempre.
+                val canonical = Normalize.canonical(body)
+                val at = canonical.indexOf(
+                    Normalize.root(echoed.first(), ctx.thresholds.stemPrefixMatch),
+                    (canonical.length * (1.0 - ctx.thresholds.recencyTailPct)).toInt(),
+                )
+                val pct = if (at < 0 || canonical.isEmpty()) PERCENT else at * PERCENT / canonical.length
                 Finding(
                     "RETENTION_RECENCY",
                     Severity.WARNING,
