@@ -137,6 +137,42 @@ control con marcapasos no se mezcle con una sin él). Se aplican con su recomend
 si la comprensión aguanta), **§55b**, **§56b**, **§57b**, **§58c** y **§107d**. **§8** se queda en
 **a**: solo vertical también en los modos 4 y 5, contra lo que sugería su `→` para esta fase.
 
+Hechas **A y B**. `:engine:chunking` —vacío desde la fase 0— ya tiene las tres piezas de
+`docs/04` §4: el **Chunker** por programación dinámica con el ancho en píxeles, el **ChunkTimer**
+con `msGrupo = a + b·caracteres`, y el **LineZoner** con las zonas por renglón de §4.4 y su punto de
+fijación. Y la capa de datos: los dos valores nuevos de enum, `FixationLimits` y `GuideLevel` en
+`:core:model` con sus topes aplicados en `coherent()`, y la sección 4 de Ajustes con su etiqueta de
+P2. El CI pasa entero: 127 suites y 1.151 tests.
+
+Lo que de verdad importa de A2: **el modo 4 y el modo 2 duran lo mismo al mismo WPM nominal** —la
+condición del experimento D— y eso no sale de afinar una fórmula, sino de que los dos apunten al
+mismo objetivo, `palabras × 60 000 / WPM`, que no depende de cuántos ítems haya. La igualdad tiene
+una precondición y el código no finge lo contrario: los dos modos la alcanzan en regiones distintas,
+y a 900 WPM con grupos de dos el coste fijo de 80 ms puede no caber. Entonces `fit.exact` es false y
+el bloque sale más lento, nunca más rápido (§32c). Lo encontró una revisión adversarial de tres
+lentes, no la lectura del código.
+
+Decidido sobre la marcha en A y B, para `docs/09` §11 al cerrar la fase:
+- La penalización por cruzar un final de frase es **4,0**, entre la palabra funcional y la
+  huérfana: `docs/04` §4.2 no la preveía y el valor es 🟦 una conjetura de esta fase.
+- El techo de un grupo es `maxFactor × base × palabras del grupo`, no el de una palabra, o un grupo
+  de seis duraría menos que lo que contiene.
+- La **`b` no se vuelve negativa** para cuadrar: recortarle tiempo al contenido sería inventarse
+  velocidad.
+- `charsIn` cuenta lo mismo que `TextMetrics.charCount` —letras y cifras de palabras—, no el tramo
+  del original con espacios y signos dentro.
+- Con **k = 1 la zona es el renglón entero por construcción**; con k ≥ 2 el número de zonas puede no
+  ser exactamente k, porque el coste es un objetivo de ancho y no una cuenta.
+- Una **marca de relectura no suma a los retrocesos**: `backtrackCount` significaría dos cosas
+  distintas según el modo. Queda en `interaction_event` con su tipo.
+- `chunkTimingId` y `chunkingStrategyId` dejan de admitir el centinela `"NONE"` de antes de la fase
+  4, y `coherent()` corrige cualquier identificador que no conozca. Lo destapó una captura: la fila
+  de Ajustes enseñaba «Proporcional» mientras la sesión congelaba «NONE».
+- El coste fijo de aparición **no se expone en Ajustes**, aunque el ajuste exista: §49d dice que se
+  estime de los datos a partir de la fase 7.
+
+Siguiente: **C** (modo 4 en el lector), **D** (modo 5), **E** (modo 1 entero) y **F** (cierre).
+
 La fase 3 queda **en revisión**, en la rama `fase-3-comprension` y con el PR #6 abierto. Lo que
 sigue:
 
