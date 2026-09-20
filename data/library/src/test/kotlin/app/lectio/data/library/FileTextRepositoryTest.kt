@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
@@ -41,9 +42,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * La biblioteca sobre Room y ficheros (docs/03 §2.1): el texto, sus segmentos y sus notas se guardan
- * todo o nada, un texto con sesiones se quita y se conserva, uno sin ellas se borra entero, y un
- * género puesto a mano pasa a `USER` (docs/05 §6).
+ * La biblioteca sobre Room y ficheros (docs/03 §2.1): el texto, sus segmentos, sus notas y su
+ * bibliografía se guardan todo o nada, un texto con sesiones se quita y se conserva, uno sin ellas se
+ * borra entero, y un género puesto a mano pasa a `USER` (docs/05 §6).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -77,9 +78,32 @@ class FileTextRepositoryTest {
         repository.observe("t1").first() shouldBe record
         repository.markOpened("t1", Instant.ofEpochMilli(9_000))
         repository.get("t1")!!.lastOpenedAt shouldBe Instant.ofEpochMilli(9_000)
-        // sin notas no hay fichero de notas
+        // sin notas ni bibliografía no hay fichero de notas ni de bibliografía
         File(dir, "texts/t1.notes.txt").exists().shouldBeFalse()
+        File(dir, "texts/t1.bibliography.txt").exists().shouldBeFalse()
         repository.notes("t1").shouldBeEmpty()
+        repository.bibliography("t1").shouldBeEmpty()
+    }
+
+    @Test
+    fun guardaLaBibliografiaApartadaComoLasNotasYSeBorraConElTexto() = runTest {
+        // docs/10 §64b: era lo único que la cadena quitaba del cuerpo sin dejarlo en ninguna parte, y
+        // no se puede volver a extraer, porque el fichero original no se copia (docs/10 §28a)
+        val entries = listOf(
+            "García, J. (1998). La memoria de trabajo y la lectura. Madrid: Cátedra.",
+            "Pérez, A. (2004). Leer deprisa: mitos y datos. Barcelona: Ariel.",
+        )
+        repository.save(record, CONTENT, chunks("t1", 2), listOf("1 Una nota."), entries)
+        repository.bibliography("t1") shouldContainExactly entries
+        File(dir, "texts/t1.bibliography.txt").readText() shouldBe entries.joinToString("\n")
+        // una entrada partida en dos líneas sigue siendo una, y las vacías no se guardan
+        repository.save(record("t2"), "otro", bibliography = listOf("Una entrada\npartida", "  "))
+        repository.bibliography("t2") shouldContainExactly listOf("Una entrada partida")
+
+        repository.delete("t1").shouldBeTrue()
+        File(dir, "texts/t1.bibliography.txt").exists().shouldBeFalse()
+        repository.bibliography("t1").shouldBeEmpty()
+        repository.bibliography("t2") shouldContainExactly listOf("Una entrada partida")
     }
 
     @Test
@@ -126,10 +150,12 @@ class FileTextRepositoryTest {
                 "dos",
                 chunks("t2", 2),
                 listOf("Una nota."),
+                listOf("Una entrada."),
             )
         }
         File(dir, "texts/t2.txt").exists().shouldBeFalse()
         File(dir, "texts/t2.notes.txt").exists().shouldBeFalse()
+        File(dir, "texts/t2.bibliography.txt").exists().shouldBeFalse()
         repository.get("t2").shouldBeNull()
         repository.segments("t2", SegmentKind.CHUNK).shouldBeEmpty()
         // el que ya estaba no se toca
@@ -139,19 +165,21 @@ class FileTextRepositoryTest {
     @Test
     fun unSegmentoRepetidoNoDejaNiFilaNiFicheros() = runTest {
         val repeated = chunks("t1", 2) + chunks("t1", 1).map { it.copy(id = "otro") }
-        shouldThrowAny { repository.save(record, CONTENT, repeated, listOf("Una nota.")) }
+        shouldThrowAny { repository.save(record, CONTENT, repeated, listOf("Una nota."), listOf("Una entrada.")) }
         repository.get("t1").shouldBeNull()
         File(dir, "texts/t1.txt").exists().shouldBeFalse()
         File(dir, "texts/t1.notes.txt").exists().shouldBeFalse()
+        File(dir, "texts/t1.bibliography.txt").exists().shouldBeFalse()
     }
 
     @Test
     fun noSeGuardaEncimaDeLosFicherosDeOtroTexto() = runTest {
-        repository.save(record, "uno", notes = listOf("Nota de uno."))
+        repository.save(record, "uno", notes = listOf("Nota de uno."), bibliography = listOf("Entrada de uno."))
         // mismo id y otro contenido: la fila no entraría, y borrar sus ficheros perdería los del primero
         shouldThrow<IllegalStateException> { repository.save(record.copy(contentHash = "otro"), "dos") }
         repository.content("t1") shouldBe "uno"
         repository.notes("t1") shouldContainExactly listOf("Nota de uno.")
+        repository.bibliography("t1") shouldContainExactly listOf("Entrada de uno.")
     }
 
     @Test
@@ -272,6 +300,12 @@ class FileTextRepositoryTest {
         paragraphCount = 2, inflesz = 80.0, fernandezHuerta = 85.0, meanWordLength = 6.25, meanSentenceLength = 2.0,
         rareWordRatio = null, lexiconId = "NONE", difficultyScore = 0.2, ocrUsed = false, extractionQuality = 1.0,
         importedAt = Instant.ofEpochMilli(500), lastOpenedAt = null, isCurated = false,
+        // la procedencia, con valores distintos de los predeterminados: así el viaje de ida y vuelta
+        // entre registro y fila comprueba de verdad que no se queda ninguno por el camino
+        cleanersDisabled = "columns,page-numbers", hyphenJoinsConfirmed = 3, hyphenJoinsRejected = 1,
+        manuallyEdited = true, pipelineVersion = ImportProvenance.PIPELINE_VERSION, sourcePages = "12-18, 25",
+        sourcePageCount = 240, qualityFormulaId = ImportProvenance.QUALITY_FORMULA,
+        difficultyFormulaId = ImportProvenance.DIFFICULTY_FORMULA, genreSuggested = TextGenre.ENSAYO,
     )
 
     /** Otro texto como [record], con su id, su fichero y su hash. */
@@ -291,6 +325,7 @@ class FileTextRepositoryTest {
         charEnd = (orderIndex + 1) * 20,
         contentHash = "segment-hash-$textId-$kind-$orderIndex",
         wordCount = 450 + orderIndex,
+        charCount = 2_000 + orderIndex,
         syllableCount = 900 + orderIndex,
         difficultyScore = 0.4,
         genreOverride = if (orderIndex == 1) TextGenre.ENSAYO else null,

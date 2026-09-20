@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.TextEntity
+import app.lectio.core.database.entity.TextSegmentEntity
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
@@ -117,6 +118,61 @@ class MigrationTest {
         db.close()
     }
 
+    /**
+     * La v3 (auditoría del modelo de datos): la procedencia de la importación, los caracteres de cada
+     * segmento y el índice de `session.segmentId`. Lo que se comprueba es que las filas de la v2 siguen
+     * legibles y que las columnas nuevas llegan con su **centinela**, no con el valor por defecto de hoy
+     * (docs/03 §4): lo que decidió aquella importación es irrecuperable, porque el fichero original no
+     * se copia (docs/10 §28a), y hay que poder distinguir «no lo sabemos» de un valor real.
+     */
+    @Test
+    fun laVersion2ConUnTextoUnSegmentoYUnaSesionMigraALa3ConSusCentinelas() = runTest {
+        helper.createDatabase(2).use { v2 ->
+            v2.insert("text", V2_TEXT)
+            v2.insert("text_segment", V2_SEGMENT)
+            v2.insert("session", V2_SESSION)
+        }
+        helper.runMigrationsAndValidate(3, listOf(LectioDatabase.MIGRATION_2_3)).use { v3 ->
+            v3.prepare(
+                "SELECT cleanersDisabled, hyphenJoinsConfirmed, hyphenJoinsRejected, manuallyEdited, " +
+                    "pipelineVersion, sourcePages IS NULL, sourcePageCount IS NULL, qualityFormulaId, " +
+                    "difficultyFormulaId, genreSuggested IS NULL FROM text WHERE id = 't1'",
+            ).use {
+                it.step().shouldBeTrue()
+                it.getText(0) shouldBe "UNKNOWN" // "" sería «ninguno apagado», que no es lo que sabemos
+                it.getLong(1) shouldBe -1L
+                it.getLong(2) shouldBe -1L
+                it.getLong(3) shouldBe 0L // un booleano no tiene centinela: lo dice pipelineVersion
+                it.getText(4) shouldBe "UNKNOWN"
+                it.getLong(5) shouldBe 1L
+                it.getLong(6) shouldBe 1L
+                it.getText(7) shouldBe "UNKNOWN"
+                it.getText(8) shouldBe "UNKNOWN"
+                it.getLong(9) shouldBe 1L
+            }
+            v3.prepare("SELECT charCount FROM text_segment WHERE id = 'g1'").use {
+                it.step().shouldBeTrue()
+                it.getLong(0) shouldBe -1L // no se midió entonces
+            }
+            // el índice que sostiene la guarda de los trozos (hasReadSegments, deleteSegmentsOf)
+            v3.prepare("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?").use {
+                it.bindText(1, "index_session_segmentId")
+                it.step().shouldBeTrue()
+                it.getLong(0) shouldBe 1L
+            }
+        }
+
+        val db = openLectio()
+        db.textDao().get("t1") shouldBe expectedText
+        db.textDao().segmentsOf("t1", SegmentKind.CHUNK) shouldContainExactly listOf(expectedSegment)
+        db.sessionDao().get("s1") shouldBe expectedSession.copy(segmentId = "g1")
+        // la sesión de la v2 leyó ese trozo: los segmentos del texto ya no se cambian
+        db.textDao().hasReadSegments("t1").shouldBeTrue()
+        db.textDao().replaceSegments("t1", emptyList()) shouldBe false
+        db.textDao().observeSegmentsOf("t1").first().map { it.id } shouldContainExactly listOf("g1")
+        db.close()
+    }
+
     @Test
     fun laVersion1DeTimingSeCreaDesdeSuEsquemaYRoomLaAbreSinMigrar() = runTest {
         timingHelper.createDatabase(1).close()
@@ -192,7 +248,23 @@ class MigrationTest {
             "cfg_hapticsEnabled" to true, "cfg_sessionMinutes" to 27, "cfg_confidenceRatingEnabled" to false,
         )
 
-        /** [V1_TEXT] leído por Room en la v2: lo mismo, y en la biblioteca. */
+        /** El mismo texto en la v2, que solo añadió `removedAt`: estaba en la biblioteca. */
+        val V2_TEXT: Map<String, Any?> = V1_TEXT + ("removedAt" to null)
+
+        /** Un trozo de [V2_TEXT] como lo guardaba la v2: 13 columnas, sin `charCount`. */
+        val V2_SEGMENT: Map<String, Any?> = mapOf(
+            "id" to "g1", "textId" to "t1", "kind" to "CHUNK", "label" to "", "orderIndex" to 0,
+            "charStart" to 0, "charEnd" to 2_400, "contentHash" to "hash-g1", "wordCount" to 480,
+            "syllableCount" to 1_010, "difficultyScore" to 0.5, "genreOverride" to null, "hasQuestionSet" to false,
+        )
+
+        /** [V1_SESSION] sobre ese trozo: en la v2 una sesión ya se hace con un trozo (docs/05 §5). */
+        val V2_SESSION: Map<String, Any?> = V1_SESSION + ("segmentId" to "g1")
+
+        /**
+         * [V1_TEXT] leído por Room hoy: lo mismo, en la biblioteca, y con los centinelas de la v3 en
+         * lo que aquella importación no registró.
+         */
         val expectedText = TextEntity(
             id = "t1", title = "Un texto de la fase 1", author = null, source = TextSource.PASTED, originalUri = null,
             contentPath = "texts/t1.txt", contentHash = "hash-v1", language = "es", genre = TextGenre.ENSAYO,
@@ -204,7 +276,17 @@ class MigrationTest {
                 1_758_000_000_000,
             ),
             lastOpenedAt = Instant.ofEpochMilli(1_758_100_000_000),
-            isCurated = false, removedAt = null,
+            isCurated = false, removedAt = null, cleanersDisabled = "UNKNOWN", hyphenJoinsConfirmed = -1,
+            hyphenJoinsRejected = -1, manuallyEdited = false, pipelineVersion = "UNKNOWN", sourcePages = null,
+            sourcePageCount = null, qualityFormulaId = "UNKNOWN", difficultyFormulaId = "UNKNOWN",
+            genreSuggested = null,
+        )
+
+        /** [V2_SEGMENT] leído por Room hoy, con el centinela de `charCount`. */
+        val expectedSegment = TextSegmentEntity(
+            id = "g1", textId = "t1", kind = SegmentKind.CHUNK, label = "", orderIndex = 0, charStart = 0,
+            charEnd = 2_400, contentHash = "hash-g1", wordCount = 480, syllableCount = 1_010,
+            difficultyScore = 0.5, genreOverride = null, hasQuestionSet = false, charCount = -1,
         )
 
         /** [V1_SESSION] leída por Room en la v2: igual, campo a campo. */

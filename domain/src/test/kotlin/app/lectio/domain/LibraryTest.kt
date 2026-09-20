@@ -10,6 +10,7 @@ import app.lectio.domain.TestRecords.text
 import app.lectio.engine.tokenizer.SpanishProfile
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
+import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -151,6 +152,34 @@ class LibraryTest : StringSpec({
         overview("nada").first().shouldBeNull()
     }
 
+    "un texto leído entero antes de los trozos lo dice, aunque ahora esté troceado y sin ninguno leído" {
+        val (texts, sessions, overview) = repos()
+        book(texts)
+        sessions.create(session("vieja", "b", null, 1_000, completed = true))
+        val o = overview("b").first().shouldNotBeNull()
+        o.readWholeBeforeChunks.shouldBeTrue() // la verdad, en lugar de «0 de 6 trozos, sin terminar»
+        o.chunksRead shouldBe 0 // y no se inventa ningún trozo leído
+        // una sesión sin terminar, o con trozo, no lo dice
+        val (t2, s2, o2) = repos()
+        book(t2, "c")
+        s2.create(session("aMedias", "c", null, 1_000, completed = false))
+        s2.create(session("conTrozo", "c", "ck0", 2_000, completed = true))
+        o2("c").first().shouldNotBeNull().readWholeBeforeChunks.shouldBeFalse()
+    }
+
+    "la ficha cuenta las notas y las entradas de bibliografía apartadas al importar" {
+        val (texts, _, overview) = repos()
+        texts.put(
+            text("a"),
+            "Un texto con notas.",
+            notes = listOf("1 Una nota."),
+            bibliography = listOf("García, J. (1998). La memoria. Madrid: Cátedra.", "Pérez, A. (2004). Leer. Ariel."),
+        )
+        val o = overview("a").first().shouldNotBeNull()
+        o.noteCount shouldBe 1
+        o.bibliographyCount shouldBe 2
+    }
+
     "sin títulos, un solo grupo sin capítulo" {
         val (texts, _, overview) = repos()
         val chunks = (0 until 3).map { segment("k$it", "t", SegmentKind.CHUNK, it, it * 10, (it + 1) * 10) }
@@ -242,6 +271,19 @@ class LibraryTest : StringSpec({
         // un texto sin trozos no está terminado: sigue en «sin terminar»
         ids(LibraryFilter(unfinishedOnly = true)) shouldBe listOf("d", "e")
         observe().first().single { it.text.id == "a" }.finished.shouldBeTrue()
+    }
+
+    "el leído entero antes de los trozos lo dice en la biblioteca, y «sin terminar» no lo esconde" {
+        val (texts, sessions, observe) = library()
+        book(texts, "a")
+        sessions.create(session("vieja", "a", null, 1_000, completed = true))
+        with(observe().first().single { it.text.id == "a" }) {
+            readWholeBeforeChunks.shouldBeTrue()
+            chunksRead shouldBe 0
+            // no cuenta como terminado: ningún trozo está leído y releerlo por trozos sigue pendiente
+            finished.shouldBeFalse()
+        }
+        observe(LibraryFilter(unfinishedOnly = true)).first().map { it.text.id } shouldBe listOf("a")
     }
 
     "los textos quitados no están en la biblioteca" {

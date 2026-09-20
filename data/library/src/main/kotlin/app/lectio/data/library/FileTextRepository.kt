@@ -21,8 +21,13 @@ import kotlinx.coroutines.withContext
 
 /**
  * [TextRepository] sobre Room y ficheros (docs/03 §2.1): los metadatos y los segmentos en las
- * tablas `text` y `text_segment`; el contenido en `filesDir/texts/{id}.txt` y las notas al pie
- * apartadas al importar (docs/10 §63b) en `filesDir/texts/{id}.notes.txt`, una por línea.
+ * tablas `text` y `text_segment`; el contenido en `filesDir/texts/{id}.txt`, las notas al pie
+ * apartadas al importar (docs/10 §63b) en `filesDir/texts/{id}.notes.txt` y la bibliografía apartada
+ * (docs/10 §64b) en `filesDir/texts/{id}.bibliography.txt`, una entrada por línea.
+ *
+ * La bibliografía se guarda desde la auditoría del modelo de datos (20-09-2026): era lo único que la
+ * cadena de limpiadores quitaba del cuerpo sin dejarlo en ninguna parte, y no se puede volver a
+ * extraer, porque el fichero original no se copia (docs/10 §28a).
  *
  * Los ficheros se escriben antes que la fila y, si la fila no entra (mismo `contentHash`, un
  * segmento repetido), se borran: nunca queda una fila sin fichero ni un fichero sin fila. Por lo
@@ -43,18 +48,26 @@ class FileTextRepository(
         content: String,
         segments: List<TextSegmentRecord>,
         notes: List<String>,
+        bibliography: List<String>,
     ) = withContext(io) {
         require(segments.all { it.textId == record.id }) { "hay segmentos que no son del texto ${record.id}" }
         val contentFile = File(filesDir, record.contentPath)
         val notesFile = notesFile(record.id)
-        val noteLines = notes.toNoteLines()
+        val bibliographyFile = bibliographyFile(record.id)
+        val noteLines = notes.toApartLines()
+        val bibliographyLines = bibliography.toApartLines()
         // Si ya hay ficheros con ese nombre son de otro texto, y el borrado de abajo los perdería.
-        check(!contentFile.exists() && !notesFile.exists()) { "ya hay ficheros para el texto ${record.id}" }
+        check(!contentFile.exists() && !notesFile.exists() && !bibliographyFile.exists()) {
+            "ya hay ficheros para el texto ${record.id}"
+        }
         var saved = false
         try {
             contentFile.parentFile?.mkdirs()
             contentFile.writeText(content, Charsets.UTF_8)
             if (noteLines.isNotEmpty()) notesFile.writeText(noteLines.joinToString("\n"), Charsets.UTF_8)
+            if (bibliographyLines.isNotEmpty()) {
+                bibliographyFile.writeText(bibliographyLines.joinToString("\n"), Charsets.UTF_8)
+            }
             withContext(NonCancellable) {
                 dao.insertWithSegments(record.toEntity(), segments.map { it.toEntity() })
             }
@@ -63,6 +76,7 @@ class FileTextRepository(
             if (!saved) {
                 contentFile.delete()
                 notesFile.delete()
+                bibliographyFile.delete()
             }
         }
     }
@@ -77,8 +91,12 @@ class FileTextRepository(
     }
 
     /** Sin fichero de notas, ninguna: un texto pegado o uno sin notas no lo tiene. */
-    override suspend fun notes(id: String): List<String> = withContext(io) {
-        val file = notesFile(id)
+    override suspend fun notes(id: String): List<String> = readApart(notesFile(id))
+
+    /** Sin fichero de bibliografía, ninguna: igual que [notes]. */
+    override suspend fun bibliography(id: String): List<String> = readApart(bibliographyFile(id))
+
+    private suspend fun readApart(file: File): List<String> = withContext(io) {
         if (file.exists()) file.readLines(Charsets.UTF_8).filter { it.isNotBlank() } else emptyList()
     }
 
@@ -132,8 +150,8 @@ class FileTextRepository(
 
     /**
      * La consulta misma se niega con sesiones o si es curado ([TextDao.delete]); solo si borró la
-     * fila, y con ella los segmentos, se borran el contenido y las notas. Un texto que no existe
-     * devuelve false.
+     * fila, y con ella los segmentos, se borran el contenido, las notas y la bibliografía. Un texto
+     * que no existe devuelve false.
      */
     override suspend fun delete(id: String): Boolean = withContext(io + NonCancellable) {
         val record = dao.get(id) ?: return@withContext false
@@ -141,6 +159,7 @@ class FileTextRepository(
         if (deleted) {
             File(filesDir, record.contentPath).delete()
             notesFile(id).delete()
+            bibliographyFile(id).delete()
         }
         deleted
     }
@@ -155,18 +174,22 @@ class FileTextRepository(
     /** Junto al contenido, con el mismo id (docs/03 §2.1): se respalda como él. */
     private fun notesFile(id: String) = File(filesDir, "$TEXTS_DIR/$id$NOTES_SUFFIX")
 
+    /** Junto a las notas, con el mismo id: se respalda igual. */
+    private fun bibliographyFile(id: String) = File(filesDir, "$TEXTS_DIR/$id$BIBLIOGRAPHY_SUFFIX")
+
     private companion object {
         const val TEXTS_DIR = "texts"
         const val NOTES_SUFFIX = ".notes.txt"
+        const val BIBLIOGRAPHY_SUFFIX = ".bibliography.txt"
     }
 }
 
 /**
- * Una nota por línea. Las notas llegan sin saltos (cada una es un párrafo de las apartadas,
- * `ComposedText.footnotes`), pero si alguna trajera uno se une con un espacio: partida en dos,
- * serían dos notas al leerlas. Las vacías no se guardan.
+ * Una nota o una entrada de bibliografía por línea. Llegan sin saltos (cada una es un párrafo de lo
+ * apartado, `ComposedText.footnotes` y `ComposedText.bibliography`), pero si alguna trajera uno se une
+ * con un espacio: partida en dos, serían dos al leerlas. Las vacías no se guardan.
  */
-internal fun List<String>.toNoteLines(): List<String> =
+internal fun List<String>.toApartLines(): List<String> =
     map { it.replace(LINE_BREAKS, " ").trim() }.filter { it.isNotEmpty() }
 
 private val LINE_BREAKS = Regex("\\s*[\\r\\n]+\\s*")
@@ -180,6 +203,11 @@ internal fun TextRecord.toEntity() = TextEntity(
     meanSentenceLength = meanSentenceLength, rareWordRatio = rareWordRatio, lexiconId = lexiconId,
     difficultyScore = difficultyScore, ocrUsed = ocrUsed, extractionQuality = extractionQuality,
     importedAt = importedAt, lastOpenedAt = lastOpenedAt, isCurated = isCurated, removedAt = removedAt,
+    cleanersDisabled = cleanersDisabled, hyphenJoinsConfirmed = hyphenJoinsConfirmed,
+    hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
+    pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
+    qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
+    genreSuggested = genreSuggested,
 )
 
 internal fun TextEntity.toRecord() = TextRecord(
@@ -191,16 +219,23 @@ internal fun TextEntity.toRecord() = TextRecord(
     meanSentenceLength = meanSentenceLength, rareWordRatio = rareWordRatio, lexiconId = lexiconId,
     difficultyScore = difficultyScore, ocrUsed = ocrUsed, extractionQuality = extractionQuality,
     importedAt = importedAt, lastOpenedAt = lastOpenedAt, isCurated = isCurated, removedAt = removedAt,
+    cleanersDisabled = cleanersDisabled, hyphenJoinsConfirmed = hyphenJoinsConfirmed,
+    hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
+    pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
+    qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
+    genreSuggested = genreSuggested,
 )
 
 internal fun TextSegmentRecord.toEntity() = TextSegmentEntity(
     id = id, textId = textId, kind = kind, label = label, orderIndex = orderIndex, charStart = charStart,
     charEnd = charEnd, contentHash = contentHash, wordCount = wordCount, syllableCount = syllableCount,
     difficultyScore = difficultyScore, genreOverride = genreOverride, hasQuestionSet = hasQuestionSet,
+    charCount = charCount,
 )
 
 internal fun TextSegmentEntity.toRecord() = TextSegmentRecord(
     id = id, textId = textId, kind = kind, label = label, orderIndex = orderIndex, charStart = charStart,
     charEnd = charEnd, contentHash = contentHash, wordCount = wordCount, syllableCount = syllableCount,
     difficultyScore = difficultyScore, genreOverride = genreOverride, hasQuestionSet = hasQuestionSet,
+    charCount = charCount,
 )

@@ -224,22 +224,18 @@ interface SessionDao {
     /**
      * La última sesión de un texto, acabada o no: la "última lectura" de la biblioteca.
      *
-     * Para proponer seguir o repetir (docs/10 §70d), con [latestCompletedOfText]:
-     * - **seguir** es el trozo de esta sesión si no se completó (se quedó a medias: "se recuerda
-     *   dónde te quedaste"), y si no, el siguiente, por `orderIndex`, al de [latestCompletedOfText];
-     *   sin ninguno completado, el primero. Proponer el siguiente al de una sesión a medias saltaría
-     *   un trozo sin leer.
-     * - **repetir** es el trozo de [latestCompletedOfText], el último leído entero.
-     *
-     * Una sesión sin trozo (`segmentId` nulo: las de la fase 1, sobre el texto entero) no tiene
-     * siguiente: para seguir cuenta como si no hubiera última sesión.
+     * Es también, con [latestCompletedOfText], de lo que sale proponer seguir o repetir (docs/10
+     * §70d). La regla no se escribe aquí: está entera y en un solo sitio en `ReadingSuggestion`
+     * (`:domain`, `Library.kt`), y este KDoc decía una versión suya que ya no es la que corre («el
+     * siguiente al último completado» en lugar de «el siguiente sin leer»). Una sesión sin trozo
+     * (`segmentId` nulo: las de la fase 1, sobre el texto entero) no tiene siguiente.
      */
     @Query("SELECT * FROM session WHERE textId = :textId ORDER BY startedAt DESC LIMIT 1")
     suspend fun latestOfText(textId: String): SessionEntity?
 
     /**
-     * La última sesión completada de un texto que leyó un trozo: el que se propone repetir, y del
-     * que sale el siguiente para seguir (docs/10 §70d; la regla entera, en [latestOfText]).
+     * La última sesión completada de un texto que leyó un trozo: el que se propone repetir, y desde
+     * el que se busca el siguiente sin leer (docs/10 §70d; la regla, en `ReadingSuggestion`).
      */
     @Query(
         "SELECT * FROM session WHERE textId = :textId AND completed = 1 AND segmentId IS NOT NULL " +
@@ -267,13 +263,15 @@ interface SessionDao {
 
     /**
      * Para la biblioteca, en una sola consulta: por cada texto con alguna sesión, cuándo empezó la
-     * última, acabada o no, y cuántos trozos distintos se leyeron enteros ([completedSegmentIds]:
-     * sesiones completadas con `segmentId`). Un texto sin sesiones no sale; las sesiones sin texto
-     * (los drills puros) tampoco.
+     * última, acabada o no, cuántos trozos distintos se leyeron enteros ([completedSegmentIds]:
+     * sesiones completadas con `segmentId`) y si alguna sesión completada leyó el texto entero sin
+     * trozo (las de la fase 1). Un texto sin sesiones no sale; las sesiones sin texto (los drills
+     * puros) tampoco.
      */
     @Query(
         "SELECT textId, MAX(startedAt) AS lastReadAt, " +
-            "COUNT(DISTINCT CASE WHEN completed = 1 THEN segmentId END) AS completedSegments " +
+            "COUNT(DISTINCT CASE WHEN completed = 1 THEN segmentId END) AS completedSegments, " +
+            "MAX(CASE WHEN completed = 1 AND segmentId IS NULL THEN 1 ELSE 0 END) AS readWholeBeforeChunks " +
             "FROM session WHERE textId IS NOT NULL GROUP BY textId",
     )
     fun observeReadingSummaries(): Flow<List<TextReadingRow>>

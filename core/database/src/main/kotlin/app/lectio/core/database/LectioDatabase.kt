@@ -32,6 +32,9 @@ import app.lectio.core.database.entity.TextSegmentEntity
  *
  * Versión 2 (fase 2): el borrado lógico de textos (`text.removedAt`) y sus segmentos, capítulos y
  * trozos de entrenamiento (`text_segment`), con [MIGRATION_1_2].
+ *
+ * Versión 3 (auditoría del modelo de datos, 20-09-2026): la procedencia de la importación en `text`,
+ * los caracteres de cada segmento y el índice de `session.segmentId`, con [MIGRATION_2_3].
  */
 @Database(
     entities = [
@@ -54,7 +57,7 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun blockDao(): BlockDao
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
         const val NAME = "lectio.db"
 
         /**
@@ -91,8 +94,49 @@ abstract class LectioDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v2 → v3 (auditoría del modelo de datos, 20-09-2026): la procedencia de la importación
+         * (docs/03 §2.1), los caracteres de cada segmento y el índice de `session.segmentId`.
+         *
+         * Cada columna nueva llega con **centinela explícito** y no con el valor por defecto de hoy
+         * (docs/03 §4): en las filas de la v2 hay que poder distinguir «no lo sabemos» de un valor
+         * real, y lo que decidió aquella importación es irrecuperable, porque el fichero original no
+         * se copia (docs/10 §28a). De ahí `"UNKNOWN"` y -1. `sourcePages`, `sourcePageCount` y
+         * `genreSuggested` nacen nulos, que es su propio «no se sabe». `manuallyEdited` es lo único
+         * sin centinela posible, porque es un booleano: queda en 0, y que la fila no lo registró lo
+         * dice su `pipelineVersion` en `"UNKNOWN"`.
+         *
+         * Los `DEFAULT` del SQL son solo para poder añadir columnas NOT NULL a una tabla con filas:
+         * las entidades no declaran `defaultValue`, así que el esquema exportado no lo lleva y
+         * `MigrationTest` valida igual.
+         */
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    "ALTER TABLE `text` ADD COLUMN `cleanersDisabled` TEXT NOT NULL DEFAULT 'UNKNOWN'",
+                )
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `hyphenJoinsConfirmed` INTEGER NOT NULL DEFAULT -1")
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `hyphenJoinsRejected` INTEGER NOT NULL DEFAULT -1")
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `manuallyEdited` INTEGER NOT NULL DEFAULT 0")
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `pipelineVersion` TEXT NOT NULL DEFAULT 'UNKNOWN'")
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `sourcePages` TEXT")
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `sourcePageCount` INTEGER")
+                connection.execSQL(
+                    "ALTER TABLE `text` ADD COLUMN `qualityFormulaId` TEXT NOT NULL DEFAULT 'UNKNOWN'",
+                )
+                connection.execSQL(
+                    "ALTER TABLE `text` ADD COLUMN `difficultyFormulaId` TEXT NOT NULL DEFAULT 'UNKNOWN'",
+                )
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `genreSuggested` TEXT")
+                connection.execSQL("ALTER TABLE `text_segment` ADD COLUMN `charCount` INTEGER NOT NULL DEFAULT -1")
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_session_segmentId` ON `session` (`segmentId`)",
+                )
+            }
+        }
+
         /** Todas las migraciones, en orden: una por salto de versión. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
         @Suppress("SpreadOperator") // una sola vez, al abrir la base
         fun build(context: Context): LectioDatabase = Room.databaseBuilder(context, LectioDatabase::class.java, NAME)

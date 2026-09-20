@@ -27,4 +27,11 @@ data class TextSegmentRecord(
     /** Un libro puede cambiar de registro entre capítulos; null = el del texto. */
     val genreOverride: TextGenre?,
     val hasQuestionSet: Boolean,
+    /**
+     * Letras y cifras del segmento, la misma unidad que `TextMetrics.charCount` y que
+     * `TextRecord.charCount`: el trozo es la unidad comparable entre sesiones y le faltaba el
+     * denominador de los caracteres por minuto de docs/04 §7.3, que el texto sí tenía. -1 =
+     * no se sabe, en las filas anteriores a la versión 3 de la base ([ImportProvenance.UNKNOWN_COUNT]).
+     */
+    val charCount: Int = ImportProvenance.UNKNOWN_COUNT,
 )

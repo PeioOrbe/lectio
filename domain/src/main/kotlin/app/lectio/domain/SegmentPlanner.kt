@@ -1,5 +1,6 @@
 package app.lectio.domain
 
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.engine.difficulty.TextMetrics
@@ -32,6 +33,12 @@ data class PlannedSegment(
     val difficultyScore: Double,
     /** SHA-256 de `body.substring(charStart, charEnd).trim()`: la caché de preguntas (docs/06 §1). */
     val contentHash: String,
+    /**
+     * Letras y cifras, como `TextMetrics.charCount`; no es `charEnd - charStart`. [SegmentPlanner] lo
+     * mide siempre: el centinela -1 es solo para un segmento construido sin medir, como los de las
+     * pruebas de las pantallas.
+     */
+    val charCount: Int = ImportProvenance.UNKNOWN_COUNT,
 )
 
 /** Capítulos y trozos de un texto (docs/03 §2.1, docs/05 §5). */
@@ -55,6 +62,7 @@ data class SegmentPlan(
             charEnd = it.charEnd,
             contentHash = it.contentHash,
             wordCount = it.wordCount,
+            charCount = it.charCount,
             syllableCount = it.syllableCount,
             difficultyScore = it.difficultyScore,
             genreOverride = null,
@@ -73,7 +81,7 @@ data class SegmentPlan(
  *   capítulo sin palabras no se guarda.
  * - **Trozos**: [TrainingChunker] sobre cada capítulo, con la configuración de los ajustes (docs/10
  *   §68d); la etiqueta de cada trozo es la de su capítulo.
- * - **Medidas** de cada segmento: palabras y sílabas de sus tokens, y la dificultad con
+ * - **Medidas** de cada segmento: palabras, caracteres y sílabas de sus tokens, y la dificultad con
  *   `TextMetrics.of` sobre esos tokens y el léxico en uso ("un libro no es homogéneo", docs/03 §2.1).
  *
  * Tres precisiones que la regla no decía, para que los trozos cubran el cuerpo entero sin huecos:
@@ -227,6 +235,7 @@ private class SegmentMeasure(
             syllableCount = metrics.syllableCount,
             difficultyScore = difficultyScore(metrics),
             contentHash = ContentHash.sha256(body.substring(charStart, charEnd).trim()),
+            charCount = metrics.charCount,
         )
     }
 }

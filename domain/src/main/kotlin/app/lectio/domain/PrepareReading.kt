@@ -35,6 +35,20 @@ class ReadingMaterial(
     /** Dónde cae [segment] entre los trozos del texto, para enseñarlo antes de empezar. */
     val chunkPosition: ChunkPosition? = null,
 ) {
+    init {
+        /*
+         * El invariante del que depende la guarda de los trozos: la sesión copia `text.id` en
+         * `textId` y `segment.id` en `segmentId` (SessionLifecycle.start), y `TextDao.hasReadSegments`
+         * busca las sesiones que leyeron un trozo **de ese texto** por su `segmentId`. Ni `textId` ni
+         * `segmentId` son claves ajenas (docs/03 §2.1), así que nada en la base lo impone: un material
+         * con el trozo de otro texto dejaría una sesión que la guarda no ve, y volver a trocear el
+         * texto del trozo la dejaría apuntando a nada.
+         */
+        require(segment == null || segment.textId == text.id) {
+            "el trozo ${segment?.id} no es del texto ${text.id}"
+        }
+    }
+
     val sentenceIndices: IntArray = OrpResolver.sentenceIndices(tokens)
     val sentenceCount: Int = if (tokens.isEmpty()) 0 else sentenceIndices.last() + 1
 }

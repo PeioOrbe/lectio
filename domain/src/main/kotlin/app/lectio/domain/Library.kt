@@ -31,6 +31,16 @@ data class LibraryEntry(
     val chunksRead: Int,
     /** Cuándo empezó su última sesión; null si nunca se leyó. */
     val lastReadAt: Instant?,
+    /**
+     * Se leyó entero antes de que existieran los trozos: alguna sesión completada suya no tiene
+     * `segmentId`, que es como se leía en la fase 1. La interfaz lo dice con esas palabras en lugar de
+     * «0 de N trozos, sin terminar», que es lo que enseñaba y no era verdad.
+     *
+     * No entra en [finished] a propósito: ningún trozo está leído —no se inventan— y releerlo por
+     * trozos sigue pendiente, así que el filtro «sin terminar» (`LibraryFilter.unfinishedOnly`) tiene
+     * que seguir enseñándolo. Lo que cambia es lo que se dice de él, no si se esconde.
+     */
+    val readWholeBeforeChunks: Boolean = false,
 ) {
     val finished: Boolean get() = chunkCount > 0 && chunksRead >= chunkCount
 }
@@ -72,7 +82,13 @@ class ObserveLibrary(
                 .filter { it.removedAt == null } // el repositorio ya los quita; la regla es de aquí
                 .map { text ->
                     val summary = summaries[text.id]
-                    LibraryEntry(text, chunkCounts[text.id] ?: 0, summary?.completedChunks ?: 0, summary?.lastReadAt)
+                    LibraryEntry(
+                        text = text,
+                        chunkCount = chunkCounts[text.id] ?: 0,
+                        chunksRead = summary?.completedChunks ?: 0,
+                        lastReadAt = summary?.lastReadAt,
+                        readWholeBeforeChunks = summary?.readWholeBeforeChunks == true,
+                    )
                 }
                 .filter { filter.accepts(it, terms) }
                 .sortedWith(RECENT_FIRST)
@@ -140,8 +156,7 @@ data class ChapterEntry(
  * «Sin leer» en lugar de «el siguiente» sin más es la precisión que pide repetir: quien relee el trozo
  * de ayer deja esa relectura como última sesión completada, y proponerle entonces el siguiente a ella
  * lo mandaría a un trozo que ya leyó en lugar de a donde se quedó. En una lectura en orden las dos
- * reglas dan lo mismo. El KDoc de `SessionDao.latestOfText` (:core:database) todavía describe la
- * versión sin esa precisión y hay que igualarlo (pendiente de la integración de la fase 2).
+ * reglas dan lo mismo.
  */
 data class ReadingSuggestion(
     val continueWith: ChunkEntry?,
@@ -158,6 +173,10 @@ data class TextOverview(
     val lastSession: SessionRecord?,
     /** Notas al pie apartadas al importar: se pueden consultar, no se leen (docs/10 §63b). */
     val noteCount: Int,
+    /** Entradas de la bibliografía apartada al importar, como [noteCount] (docs/10 §64b). */
+    val bibliographyCount: Int = 0,
+    /** Se leyó entero antes de los trozos (ver [LibraryEntry.readWholeBeforeChunks]). */
+    val readWholeBeforeChunks: Boolean = false,
 )
 
 /**
@@ -172,8 +191,8 @@ class ObserveTextOverview(
 ) {
     /** null si el texto no existe. Un texto sin trozos (de la fase 1) sale con [TextOverview.chapters] vacío. */
     operator fun invoke(textId: String): Flow<TextOverview?> = flow {
-        // las notas no cambian después de importar: se leen del fichero una vez
-        var noteCount: Int? = null
+        // ni las notas ni la bibliografía cambian después de importar: se leen del fichero una vez
+        var apart: ApartCounts? = null
         emitAll(
             combine(
                 texts.observe(textId),
@@ -182,13 +201,22 @@ class ObserveTextOverview(
                 sessions.observeCompletedSegmentIds(textId),
             ) { text, segments, textSessions, completed ->
                 text?.let {
-                    val notes = noteCount ?: texts.notes(textId).size.also { n -> noteCount = n }
-                    TextProgress.overview(it, segments, textSessions, completed, notes)
+                    val counts = apart ?: ApartCounts(
+                        notes = texts.notes(textId).size,
+                        bibliography = texts.bibliography(textId).size,
+                    ).also { c -> apart = c }
+                    TextProgress.overview(it, segments, textSessions, completed, counts)
                 }
             },
         )
     }
 }
+
+/** Lo que se apartó del cuerpo al importar y solo se cuenta: notas y bibliografía. */
+internal data class ApartCounts(
+    val notes: Int,
+    val bibliography: Int,
+)
 
 /** El cálculo de la ficha, sin flujos: lo que [ObserveTextOverview] hace con cada cambio. */
 internal object TextProgress {
@@ -197,7 +225,7 @@ internal object TextProgress {
         segments: List<TextSegmentRecord>,
         textSessions: List<SessionRecord>,
         completedSegmentIds: Set<String>,
-        noteCount: Int,
+        apart: ApartCounts,
     ): TextOverview {
         val entries = segments.filter { it.kind == SegmentKind.CHUNK }
             .sortedBy { it.orderIndex }
@@ -210,7 +238,10 @@ internal object TextProgress {
             chunksRead = entries.count { it.read },
             suggestion = suggest(entries, textSessions),
             lastSession = textSessions.maxByOrNull { it.startedAt },
-            noteCount = noteCount,
+            noteCount = apart.notes,
+            bibliographyCount = apart.bibliography,
+            // una sesión completada sin trozo: el texto entero, como en la fase 1
+            readWholeBeforeChunks = textSessions.any { it.completed && it.segmentId == null },
         )
     }
 

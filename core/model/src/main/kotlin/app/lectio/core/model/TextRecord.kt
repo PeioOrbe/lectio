@@ -8,7 +8,10 @@ import java.time.Instant
  * `:data:library` traduce entre los dos. El contenido no va aquí: vive en un fichero y se pide
  * por [id] a `TextRepository`.
  *
- * Añadido de la fase 2: [removedAt], el borrado lógico (docs/03 §2.1).
+ * Añadido de la fase 2: [removedAt], el borrado lógico (docs/03 §2.1). Y, de la auditoría del modelo
+ * de datos (20-09-2026), la procedencia de la importación: qué decidió el usuario en la revisión, qué
+ * parte del original se importó y con qué fórmulas se midió ([ImportProvenance]). Nada de eso se
+ * podía reconstruir después, porque el fichero original no se copia (docs/10 §28a).
  */
 data class TextRecord(
     val id: String,
@@ -51,4 +54,38 @@ data class TextRecord(
      * (`TextDao.restore`).
      */
     val removedAt: Instant? = null,
+    /**
+     * Los limpiadores apagados en la revisión, por su id de `CleanerIds` y separados por coma; vacío
+     * = ninguno apagado, [ImportProvenance.UNKNOWN] en las filas anteriores a la versión 3 de la base.
+     */
+    val cleanersDisabled: String = ImportProvenance.UNKNOWN,
+    /** Uniones de palabras cortadas que quedaron aplicadas (docs/05 §3.4); -1 = no se contaron. */
+    val hyphenJoinsConfirmed: Int = ImportProvenance.UNKNOWN_COUNT,
+    /** Uniones que el usuario rechazó, de las que el limpiador propuso; -1 = no se contaron. */
+    val hyphenJoinsRejected: Int = ImportProvenance.UNKNOWN_COUNT,
+    /**
+     * Si el texto pasó por el editor de texto plano de la revisión (docs/05 §4). Un booleano no tiene
+     * centinela: en las filas anteriores a la versión 3 queda false, y que no se sepa se ve en
+     * [pipelineVersion], que en ellas es [ImportProvenance.UNKNOWN].
+     */
+    val manuallyEdited: Boolean = false,
+    /** Con qué versión de la cadena de limpiadores se produjo ([ImportProvenance]). */
+    val pipelineVersion: String = ImportProvenance.UNKNOWN,
+    /**
+     * Las páginas elegidas al importar, en la forma canónica de `PageRanges.format` («12–18, 25»);
+     * null = el documento entero, o un formato sin páginas, o una fila anterior a la versión 3.
+     */
+    val sourcePages: String? = null,
+    /** Páginas del documento original; null en un formato sin páginas o en una fila anterior a la v3. */
+    val sourcePageCount: Int? = null,
+    /** Con qué fórmula se midió [extractionQuality] ([ImportProvenance]). */
+    val qualityFormulaId: String = ImportProvenance.UNKNOWN,
+    /** Con qué fórmula se midió [difficultyScore] ([ImportProvenance]). */
+    val difficultyFormulaId: String = ImportProvenance.UNKNOWN,
+    /**
+     * El género que propuso la heurística (docs/10 §71b), al lado del que quedó en [genre]: sin
+     * guardarlo no se puede evaluar nunca si acierta, que es lo que su propio KDoc pide comprobar.
+     * null si no se propuso ninguno (un texto pegado, uno curado) o en una fila anterior a la v3.
+     */
+    val genreSuggested: TextGenre? = null,
 )

@@ -18,20 +18,23 @@ import kotlinx.coroutines.flow.Flow
  */
 
 /**
- * La biblioteca (docs/03 §2.1). Los metadatos y los segmentos en Room; el contenido y las notas al
- * pie apartadas, en ficheros (`texts/{id}.txt` y `texts/{id}.notes.txt`).
+ * La biblioteca (docs/03 §2.1). Los metadatos y los segmentos en Room; el contenido, las notas al
+ * pie y la bibliografía apartadas, en ficheros (`texts/{id}.txt`, `texts/{id}.notes.txt` y
+ * `texts/{id}.bibliography.txt`).
  */
 @Suppress("TooManyFunctions") // un repositorio por agregado: el texto con sus segmentos y sus ficheros
 interface TextRepository {
     /**
-     * Guarda metadatos, contenido, segmentos y notas, todo o nada (fase 2): no puede quedar un texto
-     * a medio trocear ni un fichero sin fila. Falla si ya hay un texto con el mismo `contentHash`.
+     * Guarda metadatos, contenido, segmentos, notas y bibliografía, todo o nada (fase 2): no puede
+     * quedar un texto a medio trocear ni un fichero sin fila. Falla si ya hay un texto con el mismo
+     * `contentHash`.
      */
     suspend fun save(
         record: TextRecord,
         content: String,
         segments: List<TextSegmentRecord> = emptyList(),
         notes: List<String> = emptyList(),
+        bibliography: List<String> = emptyList(),
     )
 
     /** También los quitados de la biblioteca: reimportar el mismo contenido no lo duplica. */
@@ -45,6 +48,14 @@ interface TextRepository {
 
     /** Las notas al pie apartadas al importar (docs/10 §63b), una por elemento; vacío si no hay. */
     suspend fun notes(id: String): List<String>
+
+    /**
+     * La bibliografía apartada al importar (docs/10 §64b), una entrada por elemento; vacío si no hay.
+     * Se guarda como las notas: es lo único que la cadena de limpiadores quitaba del cuerpo sin
+     * dejarlo en ninguna parte, y un texto importado no se puede volver a extraer del original,
+     * porque el fichero no se copia (docs/10 §28a).
+     */
+    suspend fun bibliography(id: String): List<String>
 
     suspend fun markOpened(
         id: String,
@@ -89,8 +100,8 @@ interface TextRepository {
     suspend fun restore(id: String)
 
     /**
-     * Borra fila, segmentos, contenido y notas. Solo si no tiene sesiones ni es curado: si no, no
-     * hace nada y devuelve false.
+     * Borra fila, segmentos, contenido, notas y bibliografía. Solo si no tiene sesiones ni es curado:
+     * si no, no hace nada y devuelve false.
      */
     suspend fun delete(id: String): Boolean
 
@@ -162,6 +173,12 @@ data class TextReadingSummary(
     val lastReadAt: Instant,
     /** Trozos distintos leídos enteros (sesiones completadas con `segmentId`). */
     val completedChunks: Int,
+    /**
+     * Si alguna sesión completada leyó el texto entero, sin trozo: así se leía en la fase 1. No suma
+     * trozos leídos —no hay ninguno—, y sin esto el texto saldría como «0 de N trozos» y sin terminar
+     * (ver [LibraryEntry.readWholeBeforeChunks]).
+     */
+    val readWholeBeforeChunks: Boolean = false,
 )
 
 /** Identificadores nuevos. Inyectable para que los tests sean deterministas. */

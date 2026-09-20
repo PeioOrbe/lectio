@@ -32,6 +32,7 @@ class FakeTextRepository(
     private val segmentsByText = MutableStateFlow<Map<String, List<TextSegmentRecord>>>(emptyMap())
     val contents = mutableMapOf<String, String>()
     val notesByText = mutableMapOf<String, List<String>>()
+    val bibliographyByText = mutableMapOf<String, List<String>>()
 
     /** Cuántas veces se llamó a [replaceSegments] y a [notes]: para ver que no se repite trabajo. */
     var replaceCalls = 0
@@ -44,11 +45,13 @@ class FakeTextRepository(
         content: String,
         segments: List<TextSegmentRecord>,
         notes: List<String>,
+        bibliography: List<String>,
     ) {
         check(records.value.values.none { it.contentHash == record.contentHash }) { "hash repetido" }
         check(segments.all { it.textId == record.id }) { "segmentos de otro texto" }
         contents[record.id] = content
         notesByText[record.id] = notes
+        bibliographyByText[record.id] = bibliography
         segmentsByText.value += record.id to segments
         records.value += record.id to record
     }
@@ -64,6 +67,8 @@ class FakeTextRepository(
         notesCalls++
         return notesByText[id].orEmpty()
     }
+
+    override suspend fun bibliography(id: String): List<String> = bibliographyByText[id].orEmpty()
 
     override suspend fun markOpened(
         id: String,
@@ -127,6 +132,7 @@ class FakeTextRepository(
             segmentsByText.value -= id
             contents -= id
             notesByText -= id
+            bibliographyByText -= id
         }
         return deletable
     }
@@ -143,8 +149,12 @@ class FakeTextRepository(
         record: TextRecord,
         content: String = "",
         segments: List<TextSegmentRecord> = emptyList(),
+        notes: List<String> = emptyList(),
+        bibliography: List<String> = emptyList(),
     ) {
         contents[record.id] = content
+        notesByText[record.id] = notes
+        bibliographyByText[record.id] = bibliography
         segmentsByText.value += record.id to segments
         records.value += record.id to record
     }
@@ -213,6 +223,7 @@ class FakeSessionRepository : SessionRepository {
             TextReadingSummary(
                 lastReadAt = ofText.maxOf { it.startedAt },
                 completedChunks = ofText.filter { it.completed }.mapNotNull { it.segmentId }.distinct().size,
+                readWholeBeforeChunks = ofText.any { it.completed && it.segmentId == null },
             )
         }
     }

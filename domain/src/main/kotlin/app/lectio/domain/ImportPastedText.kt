@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -84,6 +85,18 @@ class ImportPastedText(
             importedAt = clock.instant(),
             lastOpenedAt = null,
             isCurated = false,
+            // procedencia (docs/03 §2.1): un texto pegado no tiene páginas, ni cadena que apagar, ni
+            // editor de revisión, ni heurística de género (lo elige el usuario), ni calidad que medir
+            cleanersDisabled = "",
+            hyphenJoinsConfirmed = 0,
+            hyphenJoinsRejected = 0,
+            manuallyEdited = false,
+            pipelineVersion = ImportProvenance.PASTED_PIPELINE_VERSION,
+            sourcePages = null,
+            sourcePageCount = null,
+            qualityFormulaId = ImportProvenance.NONE,
+            difficultyFormulaId = ImportProvenance.DIFFICULTY_FORMULA,
+            genreSuggested = null,
         )
         val segments = plan.toRecords(id, ids)
         texts.save(record, content, segments)

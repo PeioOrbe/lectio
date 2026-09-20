@@ -211,8 +211,19 @@ class SessionDaoTest {
             sessionEntity(id = "drill", textId = null, completed = true, startedAt = Instant.ofEpochMilli(9_000)),
         )
         dao.observeReadingSummaries().first().associateBy { it.textId } shouldBe mapOf(
-            "t1" to TextReadingRow("t1", lastReadAt = Instant.ofEpochMilli(5_000), completedSegments = 1),
-            "t2" to TextReadingRow("t2", lastReadAt = Instant.ofEpochMilli(4_000), completedSegments = 0),
+            // …pero sí que ese texto se leyó entero antes de los trozos: la sesión "d"
+            "t1" to TextReadingRow(
+                "t1",
+                lastReadAt = Instant.ofEpochMilli(5_000),
+                completedSegments = 1,
+                readWholeBeforeChunks = true,
+            ),
+            "t2" to TextReadingRow(
+                "t2",
+                lastReadAt = Instant.ofEpochMilli(4_000),
+                completedSegments = 0,
+                readWholeBeforeChunks = false,
+            ),
         )
     }
 
@@ -245,6 +256,7 @@ class SessionDaoTest {
                     textId = textId,
                     lastReadAt = ofText.maxOf { it.startedAt },
                     completedSegments = ofText.filter { it.completed }.mapNotNull { it.segmentId }.distinct().size,
+                    readWholeBeforeChunks = ofText.any { it.completed && it.segmentId == null },
                 )
             }
             db.sessionDao().observeReadingSummaries().first()

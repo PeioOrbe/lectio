@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextSource
@@ -54,6 +55,18 @@ class ImportPastedTextTest : StringSpec({
             lexiconId shouldBe "NONE"
             importedAt shouldBe Instant.ofEpochMilli(1_000)
             (difficultyScore in 0.0..1.0).shouldBeTrue()
+            // procedencia (docs/03 §2.1): un texto pegado no tiene páginas, ni cadena de limpiadores,
+            // ni editor de revisión, ni heurística de género, ni calidad que estimar
+            cleanersDisabled shouldBe ""
+            hyphenJoinsConfirmed shouldBe 0
+            hyphenJoinsRejected shouldBe 0
+            manuallyEdited.shouldBeFalse()
+            pipelineVersion shouldBe ImportProvenance.PASTED_PIPELINE_VERSION
+            sourcePages shouldBe null
+            sourcePageCount shouldBe null
+            qualityFormulaId shouldBe ImportProvenance.NONE
+            difficultyFormulaId shouldBe ImportProvenance.DIFFICULTY_FORMULA
+            genreSuggested shouldBe null
         }
         texts.content("t1") shouldBe "La casa es grande.\n\nEl perro corre."
         texts.observeAll().first().size shouldBe 1
@@ -67,6 +80,8 @@ class ImportPastedTextTest : StringSpec({
             charStart shouldBe 0
             charEnd shouldBe texts.content("t1").length
             wordCount shouldBe 7
+            // letras y cifras, como en el texto: el trozo también tiene su denominador (docs/04 §7.3)
+            charCount shouldBe texts.stored("t1").shouldNotBeNull().charCount
         }
         texts.segments("t1", SegmentKind.CHAPTER).size shouldBe 0 // sin títulos no hay capítulos
     }

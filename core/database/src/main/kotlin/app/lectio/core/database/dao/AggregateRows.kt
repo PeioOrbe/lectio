@@ -21,4 +21,10 @@ data class TextReadingRow(
     val lastReadAt: Instant,
     /** Trozos distintos leídos enteros: `segmentId` de sus sesiones completadas. */
     val completedSegments: Int,
+    /**
+     * Si alguna sesión completada leyó el texto entero sin trozo (`segmentId` nulo): así se leían en
+     * la fase 1. Esas sesiones no cuentan en [completedSegments] y sin esto el texto saldría en la
+     * biblioteca como «0 de N trozos» y sin terminar, que no es verdad.
+     */
+    val readWholeBeforeChunks: Boolean,
 )

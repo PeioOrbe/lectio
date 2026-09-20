@@ -15,6 +15,12 @@ import java.time.Instant
  *
  * Versión 2 (fase 2): [removedAt], el borrado lógico. Sus segmentos, capítulos y trozos, están en
  * [TextSegmentEntity].
+ *
+ * Versión 3 (auditoría del modelo de datos, 20-09-2026): la procedencia de la importación. Lo que
+ * decide cómo quedó un texto —los limpiadores apagados, las uniones confirmadas y rechazadas, el
+ * editor, las páginas elegidas— no se guardaba, y es irrecuperable porque el fichero original no se
+ * copia (docs/10 §28a). Con las dos fórmulas que lo miden va su identificador, como con `lexiconId`:
+ * las dos son conjeturas que van a recalibrarse ([app.lectio.core.model.ImportProvenance]).
  */
 @Entity(
     tableName = "text",
@@ -66,4 +72,26 @@ data class TextEntity(
      * texto que ya no existe. Se marca aquí y la fila se queda; uno sin sesiones se borra entero.
      */
     val removedAt: Instant?,
+
+    // --- procedencia de la importación (v3); centinelas para las filas de la v2 (docs/03 §4) ---
+    /** Ids de `CleanerIds` separados por coma; `""` = ninguno apagado, `"UNKNOWN"` en la v2. */
+    val cleanersDisabled: String,
+    /** Uniones de palabras cortadas aplicadas (docs/05 §3.4); -1 en la v2. */
+    val hyphenJoinsConfirmed: Int,
+    /** Uniones propuestas que el usuario rechazó; -1 en la v2. */
+    val hyphenJoinsRejected: Int,
+    /** Pasó por el editor de texto plano (docs/05 §4). En la v2 queda false: lo dice [pipelineVersion]. */
+    val manuallyEdited: Boolean,
+    /** Versión de la cadena de limpiadores; `"UNKNOWN"` en la v2. */
+    val pipelineVersion: String,
+    /** Las páginas elegidas, en la forma de `PageRanges.format`; null = todo, sin páginas, o la v2. */
+    val sourcePages: String?,
+    /** Páginas del original; null sin páginas o en la v2. */
+    val sourcePageCount: Int?,
+    /** Con qué fórmula se midió [extractionQuality]; `"UNKNOWN"` en la v2. */
+    val qualityFormulaId: String,
+    /** Con qué fórmula se midió [difficultyScore]; `"UNKNOWN"` en la v2. */
+    val difficultyFormulaId: String,
+    /** Lo que propuso la heurística de género (docs/10 §71b); null sin propuesta y en la v2. */
+    val genreSuggested: TextGenre?,
 )

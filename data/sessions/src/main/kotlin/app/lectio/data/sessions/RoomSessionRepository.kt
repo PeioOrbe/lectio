@@ -99,7 +99,13 @@ class RoomSessionRepository(
     override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = sessions
         .observeReadingSummaries()
         .map { rows ->
-            rows.associate { it.textId to TextReadingSummary(it.lastReadAt, completedChunks = it.completedSegments) }
+            rows.associate {
+                it.textId to TextReadingSummary(
+                    lastReadAt = it.lastReadAt,
+                    completedChunks = it.completedSegments,
+                    readWholeBeforeChunks = it.readWholeBeforeChunks,
+                )
+            }
         }.distinctUntilChanged()
 
     /** Solo `timing.db`: los agregados de timing de cada bloque siguen en `lectio.db` (docs/10 §29b). */

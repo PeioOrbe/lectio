@@ -19,9 +19,15 @@ import java.time.Instant
  * [textGenre] y [textDifficultyScore], congelados al empezar porque el texto puede cambiar
  * después, y [nominalMillis], el peso de [nominalWpm] al retomar.
  */
+/*
+ * El índice de `segmentId` (v3) es la guarda de los trozos: `TextDao.hasReadSegments` y
+ * `deleteSegmentsOf` filtran por él con una subconsulta y son lo único que impide destruir los
+ * trozos a los que apuntan las sesiones. Sin índice, cada borrado y cada troceado recorrían la
+ * tabla de sesiones entera.
+ */
 @Entity(
     tableName = "session",
-    indices = [Index("startedAt"), Index("mode"), Index("textId"), Index("plannedBy")],
+    indices = [Index("startedAt"), Index("mode"), Index("textId"), Index("segmentId"), Index("plannedBy")],
 )
 data class SessionEntity(
     @PrimaryKey val id: String,

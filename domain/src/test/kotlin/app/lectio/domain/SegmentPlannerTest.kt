@@ -131,6 +131,7 @@ class SegmentPlannerTest : StringSpec({
             val alone = c.body.substring(s.charStart, s.charEnd).trim()
             val m = TextMetrics.of(alone, tokenizer.tokenize(alone))
             s.wordCount shouldBe m.wordCount
+            s.charCount shouldBe m.charCount // letras y cifras, no charEnd − charStart
             s.syllableCount shouldBe m.syllableCount
             s.contentHash shouldBe sha256(alone)
         }
@@ -208,6 +209,8 @@ class SegmentPlannerTest : StringSpec({
             p.chunks.last().charEnd shouldBe c.body.length
             p.chunks.zipWithNext().forAll { (a, b) -> b.charStart shouldBe a.charEnd }
             p.chunks.sumOf { it.wordCount } shouldBe tokens.wordCount()
+            // el trozo es la unidad comparable: sus caracteres tienen que sumar los del texto
+            p.chunks.sumOf { it.charCount } shouldBe TextMetrics.of(c.body, tokens).charCount
             p.chunks.map { it.orderIndex } shouldContainExactly p.chunks.indices.toList()
         }
     }

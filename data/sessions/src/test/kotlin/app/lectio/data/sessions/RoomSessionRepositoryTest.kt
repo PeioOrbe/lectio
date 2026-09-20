@@ -148,7 +148,12 @@ class RoomSessionRepositoryTest {
         repository.create(session.copy(id = "drill", startedAt = Instant.ofEpochMilli(9_000)))
         repository.observeReadingSummaries().first() shouldBe mapOf(
             "t1" to TextReadingSummary(lastReadAt = Instant.ofEpochMilli(4_000), completedChunks = 2),
-            "t2" to TextReadingSummary(lastReadAt = Instant.ofEpochMilli(5_000), completedChunks = 0),
+            // «e» leyó t2 entero sin trozo: ningún trozo leído, pero el texto se leyó (fase 1)
+            "t2" to TextReadingSummary(
+                lastReadAt = Instant.ofEpochMilli(5_000),
+                completedChunks = 0,
+                readWholeBeforeChunks = true,
+            ),
         )
     }
 

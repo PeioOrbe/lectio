@@ -4,6 +4,7 @@ import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
@@ -28,7 +29,10 @@ internal fun textEntity(
     sentenceCount = 6, paragraphCount = 2, inflesz = 62.0, fernandezHuerta = 70.0, meanWordLength = 4.8,
     meanSentenceLength = 16.7, rareWordRatio = null, lexiconId = "NONE", difficultyScore = 0.4, ocrUsed = false,
     extractionQuality = 1.0, importedAt = importedAt, lastOpenedAt = null, isCurated = isCurated,
-    removedAt = null,
+    removedAt = null, cleanersDisabled = "", hyphenJoinsConfirmed = 0, hyphenJoinsRejected = 0,
+    manuallyEdited = false, pipelineVersion = ImportProvenance.PASTED_PIPELINE_VERSION, sourcePages = null,
+    sourcePageCount = null, qualityFormulaId = ImportProvenance.NONE,
+    difficultyFormulaId = ImportProvenance.DIFFICULTY_FORMULA, genreSuggested = null,
 )
 
 /** Un segmento de [textId]; los offsets y las medidas se derivan de [orderIndex] para que no se repitan. */
@@ -47,6 +51,7 @@ internal fun segmentEntity(
     charEnd = (orderIndex + 1) * 3_000,
     contentHash = "segment-hash-$id",
     wordCount = 500 + orderIndex,
+    charCount = 2_400 + 5 * orderIndex,
     syllableCount = 1_000 + 2 * orderIndex,
     difficultyScore = 0.4,
     genreOverride = if (orderIndex == 1) TextGenre.ENSAYO else null,

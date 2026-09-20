@@ -1,20 +1,25 @@
 package app.lectio.domain
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.IngestFixtures.PROSE
+import app.lectio.domain.IngestFixtures.Para
 import app.lectio.domain.IngestFixtures.Title
 import app.lectio.domain.IngestFixtures.blankPage
 import app.lectio.domain.IngestFixtures.bookPage
 import app.lectio.domain.IngestFixtures.para
 import app.lectio.domain.IngestFixtures.plainDoc
 import app.lectio.domain.IngestFixtures.plainLine
+import app.lectio.engine.ingest.CleanerIds
 import app.lectio.engine.ingest.DocumentModel
 import app.lectio.engine.ingest.LineRole
 import app.lectio.engine.ingest.Page
+import app.lectio.engine.ingest.PageRangeResult
+import app.lectio.engine.ingest.PageRanges
 import app.lectio.engine.ingest.ScannedDetector
 import app.lectio.engine.ingest.testing.Docs
 import app.lectio.engine.tokenizer.SpanishProfile
@@ -105,6 +110,9 @@ class ImportDocumentTest : StringSpec({
     )
 
     val details = ImportDetails("Manual del buen lector", "Autora", TextGenre.DIVULGACION, AssignedBy.HEURISTIC)
+
+    /** Una entrada de bibliografía, que el extractor ya marca como tal. */
+    val reference = "García, J. (1998). La memoria de trabajo y la lectura. Madrid: Cátedra."
 
     "abrir usa el extractor que sabe leer el fichero; sin ninguno, ilegible" {
         val import = importer(FakeExtractor(book))
@@ -221,20 +229,22 @@ class ImportDocumentTest : StringSpec({
         sized.forAll { (it in 100..200).shouldBeTrue() }
     }
 
-    "guardar crea el texto con su fuente, sus métricas, sus segmentos y sus notas (docs/05 §1)" {
+    "guardar crea el texto con su fuente, sus métricas, sus segmentos, sus notas y su bibliografía" {
         val texts = FakeTextRepository()
         val footnoted = DocumentModel(
             book.pages.mapIndexed { i, page ->
-                if (i != 2) {
-                    page
-                } else {
-                    page.copy(lines = page.lines + Docs.line("1 Una nota.", y = 540f, role = LineRole.FOOTNOTE))
+                when (i) {
+                    2 -> page.copy(lines = page.lines + Docs.line("1 Una nota.", y = 540f, role = LineRole.FOOTNOTE))
+                    // la bibliografía se aparta como las notas y se guarda: era lo único que se perdía
+                    7 -> page.copy(lines = page.lines + Docs.line(reference, y = 520f, role = LineRole.BIBLIOGRAPHY))
+                    else -> page
                 }
             },
         )
         val import = importer(FakeExtractor(footnoted), texts = texts)
         val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
         val snapshot = review.evaluate()
+        snapshot.composed.bibliography shouldContainExactly listOf(reference)
         val outcome = import.save(review, snapshot, details)
 
         outcome.alreadyExisted.shouldBeFalse()
@@ -258,6 +268,7 @@ class ImportDocumentTest : StringSpec({
         }
         texts.content("d1") shouldBe snapshot.composed.body
         texts.notes("d1") shouldContainExactly listOf("1 Una nota.") // apartadas y accesibles (docs/10 §63b)
+        texts.bibliography("d1") shouldContainExactly listOf(reference) // igual (docs/10 §64b)
         texts.segments("d1", SegmentKind.CHAPTER).map { it.label } shouldContainExactly
             listOf("CAPÍTULO 1", "CAPÍTULO 2")
         val chunks = texts.segments("d1", SegmentKind.CHUNK)
@@ -321,5 +332,68 @@ class ImportDocumentTest : StringSpec({
         snapshot.composed.body.shouldBeEmpty()
         snapshot.canSave.shouldBeFalse()
         shouldThrow<IllegalArgumentException> { import.save(review, snapshot, details) }
+    }
+
+    // --- la procedencia de lo importado (docs/03 §2.1): irrecuperable después (docs/10 §28a) ---
+
+    "guardar deja escrito con qué se produjo el texto: revisión, páginas y fórmulas" {
+        val texts = FakeTextRepository()
+        // dos renglones cortados por guion, uno en cada página: dos uniones que decidir
+        val cut = { word: String, rest: String ->
+            Para(listOf("Cuando el lector se cansa, la $word-", "$rest baja y los ojos vuelven atrás sin querer."))
+        }
+        val doc = DocumentModel(
+            listOf(
+                bookPage(0, listOf(Title("CAPÍTULO 1"), para(PROSE), cut("concen", "tración"))),
+                bookPage(1, listOf(cut("compren", "sión"), para(PROSE))),
+                bookPage(2, listOf(para(PROSE))),
+            ),
+        )
+        val import = importer(FakeExtractor(doc), texts = texts)
+        val review = import.extract(pdf, pages = setOf(0, 1, 2))
+            .shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val off = ReviewChoices(disabledCleaners = setOf(CleanerIds.PAGE_NUMBERS))
+        val pending = review.evaluate(off).pendingJoins
+        pending.size shouldBe 2
+        // una unión se confirma y la otra se rechaza (docs/10 §62b)
+        val choices = off.copy(hyphenDecisions = mapOf(pending[0].key to true, pending[1].key to false))
+        val snapshot = review.evaluate(choices)
+
+        with(import.save(review, snapshot, details).text) {
+            cleanersDisabled shouldBe CleanerIds.PAGE_NUMBERS
+            hyphenJoinsConfirmed shouldBe 1
+            hyphenJoinsRejected shouldBe 1
+            manuallyEdited.shouldBeFalse()
+            pipelineVersion shouldBe ImportProvenance.PIPELINE_VERSION
+            // la expresión canónica de las páginas elegidas, que vuelve a leerse (PageRanges)
+            PageRanges.parse(sourcePages.shouldNotBeNull(), 3) shouldBe PageRangeResult.Valid(setOf(0, 1, 2))
+            sourcePageCount shouldBe 3
+            qualityFormulaId shouldBe ImportProvenance.QUALITY_FORMULA
+            difficultyFormulaId shouldBe ImportProvenance.DIFFICULTY_FORMULA
+            // lo que propuso la heurística, al lado de lo que quedó: sin esto no se puede evaluar
+            genreSuggested shouldBe snapshot.suggestedGenre
+            genre shouldBe details.genre
+        }
+    }
+
+    "del texto entero y pasado por el editor: sin páginas, sin limpiadores apagados y editado a mano" {
+        val texts = FakeTextRepository()
+        val plain = FakeExtractor(
+            plainDoc(plainLine("Una primera línea con palabras suficientes para medirla.")),
+            DocumentInfo(TextSource.TXT, 1, null, null),
+            accepts = { true },
+        )
+        val import = importer(plain, texts = texts)
+        val review = import.extract(txt).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val edited = review.evaluate(ReviewChoices(editedText = "Un texto escrito a mano en el editor."))
+
+        with(import.save(review, edited, details).text) {
+            manuallyEdited.shouldBeTrue()
+            cleanersDisabled shouldBe "" // vacío = ninguno apagado; "UNKNOWN" sería no saberlo
+            hyphenJoinsConfirmed shouldBe 0
+            hyphenJoinsRejected shouldBe 0
+            sourcePages.shouldBeNull() // no se eligieron páginas: el documento entero
+            sourcePageCount shouldBe 1
+        }
     }
 })

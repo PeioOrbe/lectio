@@ -1,11 +1,14 @@
 package app.lectio.domain
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
+import app.lectio.engine.ingest.CleanerIds
 import app.lectio.engine.ingest.DocumentModel
 import app.lectio.engine.ingest.LineRole
+import app.lectio.engine.ingest.PageRanges
 import app.lectio.engine.ingest.ScanConfig
 import app.lectio.engine.ingest.ScanVerdict
 import app.lectio.engine.ingest.ScannedDetector
@@ -37,6 +40,29 @@ sealed interface ExtractOutcome {
     data class Unreadable(val reason: String) : ExtractOutcome
 }
 
+/**
+ * Las uniones de palabras cortadas que el usuario decidió a mano (docs/05 §3.4, docs/10 §62b), para
+ * guardarlas con el texto: [confirmed] las que unió y [rejected] las que dejó con su guion.
+ *
+ * Solo cuentan las decisiones sobre cambios que el limpiador de guiones propuso en esta pasada: la
+ * revisión guarda las decisiones por `ChangedSpan.key`, y apagar o encender otro limpiador cambia el
+ * documento que le llega y puede dejar una decisión sin cambio al que corresponder. Esa no se aplicó
+ * a nada y no se cuenta.
+ */
+private class HyphenJoins(
+    val confirmed: Int,
+    val rejected: Int,
+) {
+    companion object {
+        fun of(snapshot: ReviewSnapshot): HyphenJoins {
+            val proposed = snapshot.pipeline.step(CleanerIds.HYPHENATION)?.result?.changed.orEmpty()
+                .mapTo(HashSet()) { it.key }
+            val decided = snapshot.choices.hyphenDecisions.filterKeys { it in proposed }
+            return HyphenJoins(confirmed = decided.count { it.value }, rejected = decided.count { !it.value })
+        }
+    }
+}
+
 /** Lo que el usuario rellena en la revisión antes de guardar. */
 data class ImportDetails(
     val title: String,
@@ -64,8 +90,10 @@ data class ImportDetails(
  *   había con `alreadyExisted`. Si no, un [app.lectio.core.model.TextRecord] con la fuente del
  *   formato (PDF, TXT, MARKDOWN), `originalUri` = la URI (solo referencia, docs/10 §28a),
  *   `extractionQuality` = la puntuación de la instantánea, `ocrUsed` = false, las métricas del
- *   cuerpo y el léxico en uso; con sus segmentos ([SegmentPlan.toRecords]) y sus notas, todo o nada.
- *   Devuelve también el primer trozo, que es por donde se empieza a leer.
+ *   cuerpo, el léxico en uso y la procedencia de la revisión (los limpiadores apagados, las uniones
+ *   decididas, el editor, las páginas elegidas y los identificadores de fórmula); con sus segmentos
+ *   ([SegmentPlan.toRecords]), sus notas y su bibliografía, todo o nada. Devuelve también el primer
+ *   trozo, que es por donde se empieza a leer.
  *
  * Tres precisiones sobre cuándo y con qué se juzga que un documento está escaneado:
  *
@@ -85,6 +113,7 @@ data class ImportDetails(
  * cuerpo entero acabe siendo título, nota o bibliografía sí llega a la revisión, y es ella la que
  * dice que no hay nada que guardar ([ReviewSnapshot.canSave]).
  */
+@Suppress("TooManyFunctions") // un caso de uso por paso de docs/05 §1: abrir, juzgar, extraer, revisar y guardar
 class ImportDocument(
     private val extractors: Set<DocumentExtractor>,
     private val texts: TextRepository,
@@ -163,14 +192,34 @@ class ImportDocument(
         snapshot: ReviewSnapshot,
         details: ImportDetails,
     ): ImportOutcome {
-        val composed = snapshot.composed
-        val body = composed.body
+        val body = snapshot.composed.body
         require(snapshot.metrics.wordCount > 0) { "el texto revisado no tiene palabras" }
         val hash = ContentHash.sha256(body)
         texts.findByHash(hash)?.let { return TextImports.reimported(texts, it) }
         val id = ids.newId()
+        val record = newRecord(id, hash, review, snapshot, details)
+        val segments = snapshot.plan.toRecords(id, ids)
+        texts.save(record, body, segments, snapshot.composed.footnotes, snapshot.composed.bibliography)
+        return ImportOutcome(record, alreadyExisted = false, firstChunk = TextImports.firstChunk(segments))
+    }
+
+    /**
+     * La fila del texto, con su procedencia (docs/03 §2.1): lo que el usuario decidió en la revisión
+     * (limpiadores apagados, uniones confirmadas y rechazadas, editor), qué parte del original se
+     * importó y con qué fórmulas se midieron la calidad y la dificultad. Nada de eso se puede
+     * reconstruir luego: el fichero original no se copia (docs/10 §28a).
+     */
+    private fun newRecord(
+        id: String,
+        hash: String,
+        review: DocumentReview,
+        snapshot: ReviewSnapshot,
+        details: ImportDetails,
+    ): TextRecord {
+        val body = snapshot.composed.body
         val m = snapshot.metrics
-        val record = TextRecord(
+        val joins = HyphenJoins.of(snapshot)
+        return TextRecord(
             id = id,
             title = details.title.trim()
                 .ifBlank { review.info?.title?.trim().orEmpty() }
@@ -201,10 +250,18 @@ class ImportDocument(
             importedAt = clock.instant(),
             lastOpenedAt = null,
             isCurated = false,
+            cleanersDisabled = snapshot.choices.disabledCleaners.sorted().joinToString(","),
+            hyphenJoinsConfirmed = joins.confirmed,
+            hyphenJoinsRejected = joins.rejected,
+            manuallyEdited = snapshot.choices.editedText != null,
+            pipelineVersion = ImportProvenance.PIPELINE_VERSION,
+            // null = el documento entero, o un formato sin páginas (docs/05 §5)
+            sourcePages = review.pages?.let { PageRanges.format(it) },
+            sourcePageCount = review.info?.pageCount,
+            qualityFormulaId = ImportProvenance.QUALITY_FORMULA,
+            difficultyFormulaId = ImportProvenance.DIFFICULTY_FORMULA,
+            genreSuggested = snapshot.suggestedGenre,
         )
-        val segments = snapshot.plan.toRecords(id, ids)
-        texts.save(record, body, segments, composed.footnotes)
-        return ImportOutcome(record, alreadyExisted = false, firstChunk = TextImports.firstChunk(segments))
     }
 
     private fun extractorFor(ref: DocumentRef): DocumentExtractor? = extractors.firstOrNull { it.canRead(ref) }

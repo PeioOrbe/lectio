@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
+import app.lectio.engine.ingest.QualityConfig
 import java.time.Clock
 import java.time.Duration
 
@@ -123,7 +124,15 @@ class SessionLifecycle(
 
         val RESUME_WINDOW: Duration = Duration.ofMinutes(30)
 
-        /** docs/05 §7: por debajo, el texto importado es de calidad dudosa. Un texto pegado vale 1. */
-        const val LOW_EXTRACTION_QUALITY = 0.8
+        /**
+         * docs/05 §7: por debajo, el texto importado es de calidad dudosa. Un texto pegado vale 1.
+         *
+         * No es un número de aquí: es el mismo umbral con el que `ExtractionQuality` decide
+         * `ExtractionQualityReport.isLow` y con el que la revisión avisa. Estaba escrito tres veces
+         * —aquí, en `QualityConfig` y en la biblioteca— y bastaba recalibrar la fórmula (su KDoc dice
+         * que hay que hacerlo) para que la sesión marcara una cosa y la pantalla dijera otra. El sitio
+         * es `QualityConfig`, que es la data class de los parámetros de la fórmula.
+         */
+        val LOW_EXTRACTION_QUALITY: Double = QualityConfig.DEFAULT_LOW_THRESHOLD
     }
 }
