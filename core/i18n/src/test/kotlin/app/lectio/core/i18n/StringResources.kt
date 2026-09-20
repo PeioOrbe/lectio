@@ -14,7 +14,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 internal object StringResources {
 
-    private val IGNORED_DIRECTORIES = setOf("build", ".git", ".gradle", ".idea", ".kotlin")
+    // `.claude` lleva los worktrees de los agentes, que son copias del repositorio: sus cadenas
+    // harían fallar (o pasar) este test por lo que hay en otra rama.
+    private val IGNORED_DIRECTORIES = setOf("build", ".git", ".gradle", ".idea", ".kotlin", ".claude")
 
     /** Raíz del repositorio, subiendo desde el directorio del módulo. */
     private val repoRoot: File by lazy {
