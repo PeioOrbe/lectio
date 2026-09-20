@@ -22,10 +22,13 @@ package app.lectio.engine.tokenizer
  *   Con la h transparente, el núcleo crecía mientras no hubiera hiato y encadenaba vocales que no
  *   forman ninguno de los cuatro: contaba `rehuir` con 1 sílaba (`re-huir`, 2), `cacahuete` con 3
  *   (`ca-ca-hue-te`), `ahuecar` con 2 (`a-hue-car`) y `vihuela` con 2 (`vi-hue-la`). Cuando una
- *   débil sin tilde queda entre dos vocales y forma diptongo con la de detrás, abre el núcleo
- *   siguiente en lugar de cerrar el anterior, como en la división de la RAE: `re-huir` y no
- *   `rehu-ir`. La u muda de `que`, `qui`, `gue` y `gui` va con el núcleo pero no cuenta en su
- *   forma: `quie-ro` y `si-guien-te` son un diptongo, no un triptongo que no existe.
+ *   débil sin tilde va detrás de una h intercalada y forma diptongo con la vocal de detrás, abre el
+ *   núcleo siguiente en lugar de cerrar el anterior, como en la división de la RAE: `re-huir` y no
+ *   `rehu-ir`. Sin la h delante se queda con la vocal de antes, también como en la RAE:
+ *   `pa-ra-noi-a` y `ha-wai-a-no`, y no `pa-ra-no-ia` (revisión de la fase 2, 20-09-2026: el
+ *   conteo era el mismo, la división no). La u muda de `que`, `qui`, `gue` y `gui` va con el núcleo
+ *   pero no cuenta en su forma: `quie-ro` y `si-guien-te` son un diptongo, no un triptongo que no
+ *   existe.
  *
  * Los nueve casos obligatorios de §1.1 dan lo mismo con las tres reglas. [syllabify] y
  * [hyphenationPoints] no están en la especificación: los pide la partición de palabras que no
@@ -136,7 +139,7 @@ object SpanishSyllables {
      *   `hhola` no son plausibles. Tres consonantes nunca abren sílaba: `strés` no, `es-trés` sí.
      * - **Un núcleo con vocal**. La única palabra sin vocal es la conjunción `y`. La forma del
      *   núcleo ya la limita [syllabify], que no junta más que una vocal, un diptongo o un triptongo
-     *   (`guau`, `a-ve-ri-guáis`): `aeiou` se parte en `a-e-iou` y pasa, porque cada una de sus
+     *   (`guau`, `a-ve-ri-guáis`): `aeiou` se parte en `a-ei-ou` y pasa, porque cada una de sus
      *   sílabas es posible aunque la palabra no lo parezca.
      * - **Una coda válida**: vacía, una consonante de `b c d f g j k l m n p r s t x z`, o dos cuya
      *   segunda es `s` y la primera `b d l n p r` (`ins-tan-te`, `abs-trac-to`, `pers-pec-ti-va`,
@@ -191,7 +194,7 @@ private object Nuclei {
     /** Una débil con tilde junto a una fuerte rompe el diptongo: dí-a, ba-úl, a-hí. */
     private const val ACCENTED_WEAK = "íú"
 
-    /** Las débiles que pueden abrir el núcleo siguiente: re-huir, vi-hue-la. */
+    /** Las débiles que pueden abrir el núcleo siguiente tras una h: re-huir, vi-hue-la. */
     private const val UNACCENTED_WEAK = "iuü"
 
     /** Los núcleos de [w], como rangos de índices: los que cuenta [SpanishSyllables.count]. */
@@ -216,8 +219,8 @@ private object Nuclei {
      *
      * - no hay hiato entre las dos ([isHiatus]);
      * - con ella, el núcleo sigue siendo una vocal, un diptongo o un triptongo ([NucleusShape]);
-     * - no es una débil que forma diptongo con la vocal que viene detrás: esa abre el núcleo
-     *   siguiente (`re-huir`, `ca-ca-hue-te`, `vi-hue-la`), salvo si es la primera del núcleo.
+     * - no es una débil detrás de una h que forma diptongo con la vocal que viene detrás: esa abre
+     *   el núcleo siguiente (`re-huir`, `ca-ca-hue-te`, `vi-hue-la`), salvo si es la primera del núcleo.
      *
      * La tercera ya impide que el núcleo pase de triptongo; la segunda dice lo que se busca, y la
      * propiedad de los tests la comprueba sobre las sílabas de [SpanishSyllables.syllabify]. La u
@@ -280,14 +283,22 @@ private object Nuclei {
     }
 
     /**
-     * Una débil sin tilde que forma diptongo con la vocal de detrás empieza núcleo: en `rehuir` la
-     * u va con la i (`re-huir`) y en `cacahuete`, con la e (`ca-ca-hue-te`). Una débil con tilde
-     * lleva el acento de su sílaba y se queda en la que está (`cons-truí-a`, `cuí-da-te`).
+     * Una débil sin tilde **detrás de una h intercalada** que forma diptongo con la vocal de detrás
+     * empieza núcleo: en `rehuir` la u va con la i (`re-huir`) y en `cacahuete`, con la e
+     * (`ca-ca-hue-te`). Una débil con tilde lleva el acento de su sílaba y se queda en la que está
+     * (`cons-truí-a`, `cuí-da-te`).
+     *
+     * Sin la h delante, la débil se queda en el núcleo que ya está abierto, que es donde la pone la
+     * RAE: `pa-ra-noi-a`, `ha-wai-a-no`, y no `pa-ra-no-ia` ni `ha-wa-ia-no`. El núcleo no crece
+     * más allá porque fuerte, débil y fuerte no es triptongo ([NucleusShape.accepts]), así que el
+     * conteo sale igual con la h o sin ella; lo que cambia es dónde se parte la palabra en pantalla
+     * (hueco G3). Corregido en la revisión de la fase 2 (20-09-2026).
      */
     private fun opensNucleus(
         w: CharArray,
         at: Int,
     ): Boolean {
+        if (at == 0 || w[at - 1] != 'h') return false
         val after = vowelAfter(w, at)
         return w[at] in UNACCENTED_WEAK && after >= 0 && !isHiatus(w[at], w[after])
     }

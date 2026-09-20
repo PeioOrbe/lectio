@@ -269,11 +269,65 @@ class HyphenationCleanerTest : StringSpec({
         }
     }
 
-    "el guion de un diálogo tras un inciso cerrado a final de línea no es un guion repetido" {
-        val doc = Docs.doc(Docs.page(0, "—Ven aquí -dijo él-", "-Hola, ¿qué tal?"))
-        val result = cleaner().clean(doc)
-        result.changed.shouldBeEmpty()
+    "el guion de un diálogo no es un guion repetido: ni tras un inciso ni sin ser compuesto" {
+        listOf(
+            Docs.doc(Docs.page(0, "—Ven aquí -dijo él-", "-Hola, ¿qué tal?")),
+            // sin inciso ninguno: una segunda parte en mayúscula tras una primera en minúscula no es
+            // un compuesto, es el parlamento siguiente
+            Docs.doc(Docs.page(0, "no me lo dijo ella-", "-Pero yo lo sabía.")),
+        ).forAll { doc ->
+            val result = cleaner().clean(doc)
+            result.changed.shouldBeEmpty()
+            result.doc shouldBe doc
+        }
+    }
+
+    "el inciso se mide sobre el párrafo: el « -» que lo abre puede estar líneas más arriba" {
+        // «réplica-» cierra el inciso que abrió « -respondió» dos líneas antes, y «-Pero» es la raya
+        // del parlamento siguiente: ni corte ni guion repetido, y el diálogo se queda como estaba
+        val dialogue = Docs.doc(
+            Docs.page(
+                0,
+                "—Ya lo sé -respondió ella con una voz que no",
+                "admitía la menor réplica-",
+                "-Pero no me lo dijiste.",
+            ),
+        )
+        val untouched = cleaner().clean(dialogue)
+        untouched.changed.shouldBeEmpty()
+        untouched.doc shouldBe dialogue
+
+        // con el inciso todavía abierto, una unión solo plausible tampoco llega a proponerse
+        val open = Docs.doc(
+            Docs.page(0, "Lo dijo -con mucha prisa y con", "muchas ganas de desen-", "cadenar la reacción"),
+        )
+        cleaner().clean(open).changed.shouldBeEmpty()
+
+        // cerrado en su línea, o con la frase acabada en medio, el mismo corte vuelve a proponerse
+        listOf(
+            arrayOf("Lo dijo -con mucha prisa- y con", "muchas ganas de desen-", "cadenar la reacción"),
+            arrayOf("Lo dijo -con mucha prisa.", "Luego quiso desen-", "cadenar la reacción"),
+        ).forAll { rows ->
+            val change = cleaner().clean(Docs.doc(Docs.page(0, *rows))).changed.single()
+            change.after shouldBe "desencadenar"
+            change.applied shouldBe false
+        }
+    }
+
+    "conservar el guion de un guion repetido dice que no era un compuesto: no cambia nada" {
+        val doc = Docs.doc(Docs.page(0, "un análisis físico-", "-químico del agua"))
+        val proposed = cleaner().clean(doc).changed.single()
+        val result = cleaner(mapOf(proposed.key to false)).clean(doc)
+        // las dos líneas se quedan como estaban, con sus dos guiones y con su salto
         result.doc shouldBe doc
+        body(result.doc) shouldBe "un análisis físico-\n-químico del agua"
+        result.affected shouldBe 0
+        result.confidence shouldBe 1.0
+        val change = result.changed.single()
+        change.before shouldBe "físico-|-químico"
+        change.after shouldBe change.before
+        change.confidence shouldBe 1.0
+        change.applied shouldBe true
     }
 
     "las notas y la bibliografía se reúnen cada una en su flujo, sin mezclarse con el cuerpo" {

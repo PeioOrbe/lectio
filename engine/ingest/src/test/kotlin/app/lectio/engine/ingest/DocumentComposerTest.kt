@@ -79,7 +79,7 @@ class DocumentComposerTest : StringSpec({
             Heading("B", 2, 0),
             Heading("C", 2, composed.body.length),
         )
-        // la sección A queda vacía y el editor la conserva
+        // los dos títulos caen en el mismo punto del cuerpo y el editor los conserva como dos líneas
         EditableText.from(composed).lines() shouldContainExactly listOf("## A", "## B", "Texto de B.", "## C")
 
         // las mismas líneas en un PDF son un título de dos líneas

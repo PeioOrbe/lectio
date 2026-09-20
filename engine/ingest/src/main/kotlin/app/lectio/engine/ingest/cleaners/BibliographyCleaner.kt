@@ -53,6 +53,21 @@ internal const val BIBLIOGRAPHY_NAMES =
     "Bibliografía|Referencias(?: bibliográficas)?|Obras citadas|Bibliography|References|Works cited"
 
 /**
+ * El título de una sección de bibliografía: uno de [BIBLIOGRAPHY_NAMES] y nada más, con numeración
+ * delante o sin ella («7. Bibliografía»), con un punto o dos puntos al final o sin nada
+ * («Referencias:») y sin distinguir mayúsculas.
+ *
+ * Una sola expresión para los dos limpiadores, en vez de una parecida en cada uno (revisión de la
+ * fase 2, 20-09-2026): [HeadingCleaner] toma por título la línea que encaja aunque tenga la letra
+ * del cuerpo, y lo hace para que [BibliographyCleaner] pueda abrir la sección con ella, así que si
+ * las dos discreparan habría títulos de bibliografía que no son título, o al revés.
+ */
+internal val BIBLIOGRAPHY_TITLE = Regex(
+    "^(?:(?:\\d+|[IVXLC]+)(?:\\.\\d+)*\\.?\\s+)?(?:$BIBLIOGRAPHY_NAMES)\\s*[.:]?$",
+    RegexOption.IGNORE_CASE,
+)
+
+/**
  * Bibliografía y referencias (docs/05 §3.8). Un título ([LineRole.HEADING]) que dice
  * «Bibliografía», «Referencias (bibliográficas)», «Obras citadas», «Bibliography», «References» o
  * «Works cited», con numeración delante o sin ella, abre una sección que llega hasta el siguiente
@@ -122,7 +137,7 @@ class BibliographyCleaner(private val config: BibliographyConfig = BibliographyC
         lineAt: (Int) -> TextLine,
     ): Int {
         val title = lineAt(k)
-        if (title.role != LineRole.HEADING || !TITLE.matches(DocumentComposer.tidy(title.text))) return k
+        if (title.role != LineRole.HEADING || !BIBLIOGRAPHY_TITLE.matches(DocumentComposer.tidy(title.text))) return k
         val level = title.headingLevel.coerceAtLeast(1)
         return (k + 1 until size).firstOrNull {
             lineAt(it).let { l -> l.role == LineRole.HEADING && l.headingLevel.coerceAtLeast(1) <= level }
@@ -279,11 +294,6 @@ class BibliographyCleaner(private val config: BibliographyConfig = BibliographyC
         /** Dentro de una entrada: lo que ya decidió el extractor si era unir; si no, un espacio. */
         fun continuing(line: TextLine): LineBreak =
             if (line.breakAfter == LineBreak.NONE) LineBreak.NONE else LineBreak.SPACE
-
-        val TITLE = Regex(
-            "^(?:(?:\\d+|[IVXLC]+)(?:\\.\\d+)*\\.?\\s+)?(?:$BIBLIOGRAPHY_NAMES)\\s*[.:]?$",
-            RegexOption.IGNORE_CASE,
-        )
 
         /** Un año de 1500 a 2099 que no es parte de un número más largo. */
         val YEAR = Regex("(?<!\\d)(?:1[5-9]|20)\\d{2}(?!\\d)")

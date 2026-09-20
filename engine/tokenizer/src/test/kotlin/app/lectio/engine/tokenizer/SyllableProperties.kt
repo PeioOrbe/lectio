@@ -77,6 +77,11 @@ class SyllableProperties : StringSpec({
             "buey" to 1,
             "guau" to 1,
             "construía" to 3,
+            // sin h, la débil entre dos vocales no abre núcleo, y el conteo es el mismo (pa-ra-noi-a)
+            "paranoia" to 4,
+            "hawaiano" to 4,
+            "cambiáis" to 2,
+            "miau" to 1,
             // la u muda de que, qui, gue y gui no hace triptongo
             "quiero" to 2,
             "siguiente" to 3,
@@ -121,8 +126,12 @@ class SyllableProperties : StringSpec({
             "averigüéis" to "a-ve-ri-güéis",
             "quiero" to "quie-ro",
             "siguiente" to "si-guien-te",
-            // cinco vocales sin h: hiato, y luego un triptongo; nunca un núcleo de cuatro o cinco
-            "aeiou" to "a-e-iou",
+            // sin h delante, la débil se queda en el núcleo de antes, como en la RAE
+            "paranoia" to "pa-ra-noi-a",
+            "hawaiano" to "ha-wai-a-no",
+            "cambiáis" to "cam-biáis",
+            // cinco vocales sin h: hiato y dos diptongos; nunca un núcleo de cuatro o cinco
+            "aeiou" to "a-ei-ou",
         ).forAll { (w, expected) -> SpanishSyllables.syllabify(w).joinToString("-") shouldBe expected }
     }
 

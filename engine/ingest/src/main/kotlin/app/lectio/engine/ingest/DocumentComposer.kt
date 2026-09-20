@@ -37,7 +37,10 @@ data class Heading(
  *   documento con geometría ([DocMeta.hasGeometry]), dos títulos seguidos del mismo nivel, sin
  *   cuerpo entre ellos, son uno solo: son las dos líneas de un mismo título de PDF («CAPÍTULO 3» y
  *   «La memoria»). Sin geometría no se unen: en Markdown cada `## ` es un título aparte, y `## A`
- *   seguido de `## B` son dos secciones, la primera vacía (revisión de la fase 2, 19-09-2026);
+ *   seguido de `## B` son dos [Heading] en el mismo punto del cuerpo, que el editor vuelve a escribir
+ *   como dos líneas (revisión de la fase 2, 19-09-2026). El capítulo de la biblioteca lo compone
+ *   `SegmentPlanner` (:domain), que une con « · » las etiquetas de los títulos seguidos del mismo
+ *   nivel y no guarda un capítulo sin palabras: en la biblioteca serán un capítulo «A · B», no dos;
  * - aparta las notas y la bibliografía, cada una con sus propias uniones;
  * - quita los espacios de los extremos de cada línea y deja uno solo donde había varios, y descarta
  *   las líneas vacías, que cuentan como fin de párrafo.

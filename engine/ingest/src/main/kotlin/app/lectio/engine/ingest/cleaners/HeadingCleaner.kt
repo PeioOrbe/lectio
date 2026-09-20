@@ -42,11 +42,14 @@ data class HeadingConfig(
  * - encaja con `^(CAPÍTULO|Capítulo|\d+\.\d*|[IVXLC]+\.)\s`. Como la fuente es la del cuerpo, eso
  *   solo no la distingue de un punto de una lista: además tiene que tener hueco debajo, y no tener
  *   al lado otra línea numerada del mismo nivel. Una lista numerada dentro de un párrafo no es título.
- * - o su texto es exactamente el nombre de una sección de bibliografía («Bibliografía»,
+ * - o su texto es el nombre de una sección de bibliografía y nada más («Bibliografía»,
  *   «Referencias», «Referencias bibliográficas», «Obras citadas», «Bibliography», «References»,
- *   «Works cited»; sin distinguir mayúsculas y con punto final o sin él). Muchos libros y artículos
- *   lo escriben con la letra del cuerpo, y sin título la bibliografía no se detecta: la busca
- *   [BibliographyCleaner] por él (revisión de la fase 2, 19-09-2026).
+ *   «Works cited»), con la numeración del apartado delante o sin ella, con un punto o dos puntos al
+ *   final o sin nada, y sin distinguir mayúsculas. Muchos libros y artículos lo escriben con la letra
+ *   del cuerpo, y sin título la bibliografía no se detecta: la busca [BibliographyCleaner] por él
+ *   (revisión de la fase 2, 19-09-2026). La expresión es la suya, [BIBLIOGRAPHY_TITLE], para que no
+ *   puedan discrepar: con «Referencias:» o «7. Bibliografía», que las dos formas admiten, la de aquí
+ *   pedía el nombre solo y dejaba la sección sin título (20-09-2026).
  *
  * Un título con fuente o negrita propia puede ocupar varias líneas seguidas con el mismo estilo:
  * todas juntas son un título si no pasan de [HeadingConfig.maxWords] palabras, y si pasan son un
@@ -287,9 +290,11 @@ class HeadingCleaner(private val config: HeadingConfig = HeadingConfig()) : Text
 
         fun endsOpen(text: String): Boolean = text.trimEnd().lastOrNull()?.let { it in OPEN_ENDINGS } == true
 
-        /** El nombre exacto de una sección de bibliografía, con punto final o sin él. */
-        private val BIBLIOGRAPHY_TITLE = Regex("^(?:$BIBLIOGRAPHY_NAMES)\\.?$", RegexOption.IGNORE_CASE)
-
+        /**
+         * El nombre de una sección de bibliografía y nada más, con la misma expresión que usa
+         * [BibliographyCleaner] para abrir la sección ([BIBLIOGRAPHY_TITLE]): si aquí no fuera
+         * título, allí no habría sección.
+         */
         fun isBibliographyName(text: String): Boolean = BIBLIOGRAPHY_TITLE.matches(DocumentComposer.tidy(text))
     }
 }

@@ -186,6 +186,9 @@ class HeadingCleanerTest : StringSpec({
             "Bibliography",
             "REFERENCES.",
             "Works cited",
+            // las dos formas que BibliographyCleaner ya admitía y aquí no llegaban a título
+            "Referencias:",
+            "7. Bibliografía",
         ).forAll { title ->
             headings(cleaner.clean(withReferences(prose, title, gap = 40f)).doc) shouldContainExactly
                 listOf(title to 1)
@@ -197,11 +200,14 @@ class HeadingCleanerTest : StringSpec({
     }
 
     "con su título en la letra del cuerpo, la bibliografía se detecta (docs/05 §3.8)" {
-        val doc = withReferences(prose, "Referencias", gap = 40f)
-        val result = CleaningPipeline(listOf(HeadingCleaner(), BibliographyCleaner())).run(doc)
-        DocumentComposer.compose(result.cleaned).bibliography shouldContainExactly listOf("Referencias") + REFERENCES
-        // sin el título, la misma lista se queda en el cuerpo
-        CleaningPipeline(listOf(BibliographyCleaner())).run(doc).cleaned shouldBe doc
+        // las tres formas que abren sección: el nombre solo, con dos puntos y con su numeración
+        listOf("Referencias", "Referencias:", "7. Bibliografía").forAll { title ->
+            val doc = withReferences(prose, title, gap = 40f)
+            val result = CleaningPipeline(listOf(HeadingCleaner(), BibliographyCleaner())).run(doc)
+            DocumentComposer.compose(result.cleaned).bibliography shouldContainExactly listOf(title) + REFERENCES
+            // sin el título, la misma lista se queda en el cuerpo
+            CleaningPipeline(listOf(BibliographyCleaner())).run(doc).cleaned shouldBe doc
+        }
     }
 
     "sin geometría, el nombre de la bibliografía es título si es un párrafo propio" {
