@@ -14,6 +14,10 @@ dependencies {
     api(project(":engine:scheduling"))
     api(project(":engine:difficulty"))
     api(project(":engine:ingest"))
+    // El contrato de los generadores de preguntas (docs/06 §1). Es el único módulo de qgen que
+    // :domain puede nombrar, y la guarda de lectio.jvm.engine lo dice por su ruta exacta: el
+    // resolutor conoce el contrato y la política, nunca a los generadores.
+    api(project(":qgen:api"))
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(testFixtures(project(":engine:tokenizer")))
     testImplementation(testFixtures(project(":engine:ingest")))
