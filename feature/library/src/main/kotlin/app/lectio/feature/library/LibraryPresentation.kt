@@ -7,6 +7,7 @@ import app.lectio.core.ui.text.difficultyLabel
 import app.lectio.core.ui.text.genreLabel
 import app.lectio.domain.LibraryEntry
 import app.lectio.domain.LibraryFilter
+import app.lectio.engine.ingest.QualityConfig
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -29,8 +30,15 @@ data class LibraryPresentation(
     val easyBelow: Double = 0.35,
     /** Desde aquí, difícil. */
     val hardFrom: Double = 0.6,
-    /** Por debajo de esto la ficha avisa de la calidad de la extracción (docs/05 §7). */
-    val qualityWarnBelow: Double = 0.8,
+    /**
+     * Por debajo de esto la ficha avisa de la calidad de la extracción (docs/05 §7). Es el mismo
+     * umbral con el que la sesión se marca (`SessionLifecycle.LOW_EXTRACTION_QUALITY`) y con el que
+     * el informe dice `isLow`, y sale de un solo sitio, la data class de los parámetros de la
+     * fórmula: esa fórmula está sin calibrar y va a revisarse con los PDF del usuario (el KDoc de
+     * `QualityConfig`), y con el número escrito dos veces la pantalla avisaría por un lado y la
+     * sesión se marcaría por otro.
+     */
+    val qualityWarnBelow: Double = QualityConfig.DEFAULT_LOW_THRESHOLD,
     /**
      * Lo que se espera a que el usuario deje de escribir antes de volver a consultar. Sin esto hay
      * una consulta por tecla; con esto, una por palabra. Solo afecta a la lista: lo que se escribe

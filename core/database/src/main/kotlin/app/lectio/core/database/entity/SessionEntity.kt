@@ -45,7 +45,20 @@ data class SessionEntity(
     val experimentArm: String?,
     /** El género del texto al empezar la sesión: el de `text` puede corregirse después. */
     val textGenre: TextGenre,
-    /** La dificultad del texto al empezar (docs/04 §5.3), medida con el léxico del texto (`text.lexiconId`). */
+    /**
+     * La dificultad del texto al empezar (docs/04 §5.3), medida con el léxico del texto
+     * (`text.lexiconId`).
+     *
+     * **Sin decidir** (auditoría del modelo de datos, 20-09-2026): no se congela con qué fórmula se
+     * midió. `text.difficultyFormulaId` describe la última medida del texto, no esta copia, y
+     * [scoreFormulaId] es la de la comprensión y el WPM efectivo, no la de la dificultad. Para
+     * analizar sesiones mandan los valores congelados de aquí y no los de `text` (docs/03 §6), así
+     * que en cuanto exista `DIFFICULTY_2` el histórico de sesiones mezclará dos fórmulas en esta
+     * columna, que es justo lo que `ImportProvenance` quiere evitar. Las dos salidas son congelar el
+     * identificador aquí (columna nueva con su migración, su centinela y su test, como pide la regla
+     * 6 de CLAUDE.md) o deducir la fórmula de la fecha de la sesión; es una decisión, no un arreglo,
+     * y está sin responder (docs/10 §180c).
+     */
     val textDifficultyScore: Double,
 
     // --- resultados agregados (desnormalizados a propósito: el dashboard los lee mil veces) ---

@@ -302,7 +302,9 @@ class FileTextRepositoryTest {
         importedAt = Instant.ofEpochMilli(500), lastOpenedAt = null, isCurated = false,
         // la procedencia, con valores distintos de los predeterminados: así el viaje de ida y vuelta
         // entre registro y fila comprueba de verdad que no se queda ninguno por el camino
-        cleanersDisabled = "columns,page-numbers", hyphenJoinsConfirmed = 3, hyphenJoinsRejected = 1,
+        // aplicadas, 415: las 412 de la regla 1 y las 3 dudosas que el usuario confirmó
+        cleanersDisabled = "columns,page-numbers", hyphenJoinsApplied = 415, hyphenJoinsConfirmed = 3,
+        hyphenJoinsRejected = 1,
         manuallyEdited = true, pipelineVersion = ImportProvenance.PIPELINE_VERSION, sourcePages = "12-18, 25",
         sourcePageCount = 240, qualityFormulaId = ImportProvenance.QUALITY_FORMULA,
         difficultyFormulaId = ImportProvenance.DIFFICULTY_FORMULA, genreSuggested = TextGenre.ENSAYO,

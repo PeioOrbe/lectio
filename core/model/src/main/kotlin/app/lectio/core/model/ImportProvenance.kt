@@ -42,6 +42,14 @@ object ImportProvenance {
     /** La fórmula de calidad de la extracción (docs/05 §7) con sus umbrales. */
     const val QUALITY_FORMULA = "QUALITY_1"
 
-    /** La dificultad compuesta (docs/04 §5.3). */
+    /**
+     * La dificultad compuesta (docs/04 §5.3).
+     *
+     * Nombra la fórmula con la que se midió la fila de `text`, no la copia que cada sesión congela en
+     * `session.textDifficultyScore`, que no lleva identificador. Para analizar sesiones mandan los
+     * valores congelados (docs/03 §6), así que en cuanto exista `DIFFICULTY_2` el histórico de
+     * sesiones mezclará dos fórmulas; congelarlo o deducirlo de la fecha de la sesión está sin
+     * decidir (auditoría del modelo de datos, 20-09-2026; el KDoc de `SessionEntity` lo cuenta).
+     */
     const val DIFFICULTY_FORMULA = "DIFFICULTY_1"
 }

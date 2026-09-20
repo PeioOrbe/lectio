@@ -3,6 +3,7 @@ package app.lectio.feature.library
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.TextSource
 import app.lectio.domain.Removal
+import app.lectio.domain.SessionLifecycle
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -176,6 +177,13 @@ class TextDetailMappingTest : StringSpec({
 
         avisa.header.lowQualityPercent shouldBe 61
         calla.header.lowQualityPercent.shouldBeNull()
+    }
+
+    "el aviso de la ficha usa el mismo umbral con el que se marca la sesión" {
+        // el número está en un solo sitio (QualityConfig, la data class de la fórmula): la fórmula
+        // está sin calibrar y va a revisarse, y escrito dos veces la pantalla avisaría por un lado y
+        // la sesión se marcaría por otro (docs/05 §7, docs/03 §2.3).
+        LibraryPresentation.DEFAULT.qualityWarnBelow shouldBe SessionLifecycle.LOW_EXTRACTION_QUALITY
     }
 
     "el umbral del aviso es configurable" {

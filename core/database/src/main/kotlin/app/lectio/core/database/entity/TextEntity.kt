@@ -76,22 +76,46 @@ data class TextEntity(
     // --- procedencia de la importación (v3); centinelas para las filas de la v2 (docs/03 §4) ---
     /** Ids de `CleanerIds` separados por coma; `""` = ninguno apagado, `"UNKNOWN"` en la v2. */
     val cleanersDisabled: String,
-    /** Uniones de palabras cortadas aplicadas (docs/05 §3.4); -1 en la v2. */
+    /**
+     * Uniones de palabras cortadas que quedaron aplicadas en el texto (docs/05 §3.4), las de la
+     * regla 1 y las que el usuario confirmó; -1 en la v2. Es el número que dice cuánto tocó la
+     * cadena: en un libro de 300 páginas suele ser de cientos, y [hyphenJoinsConfirmed] de unos
+     * pocos. Con el limpiador de guiones apagado es 0, que es lo que se sabe, y lo dice
+     * [cleanersDisabled].
+     */
+    val hyphenJoinsApplied: Int,
+    /**
+     * Uniones dudosas que el usuario confirmó a mano en la revisión (docs/10 §62b); -1 en la v2. Las
+     * de confianza ≥ 0,7 se aplican solas, no generan decisión y **no** cuentan aquí: están en
+     * [hyphenJoinsApplied].
+     */
     val hyphenJoinsConfirmed: Int,
-    /** Uniones propuestas que el usuario rechazó; -1 en la v2. */
+    /** Uniones que el usuario rechazó, de los cortes que el limpiador resolvió; -1 en la v2. */
     val hyphenJoinsRejected: Int,
     /** Pasó por el editor de texto plano (docs/05 §4). En la v2 queda false: lo dice [pipelineVersion]. */
     val manuallyEdited: Boolean,
     /** Versión de la cadena de limpiadores; `"UNKNOWN"` en la v2. */
     val pipelineVersion: String,
-    /** Las páginas elegidas, en la forma de `PageRanges.format`; null = todo, sin páginas, o la v2. */
+    /**
+     * Las páginas elegidas, en la forma de `PageRanges.format`; null = el documento entero o un
+     * formato sin páginas. El null es también un valor legítimo de la v3, así que no distingue una
+     * fila vieja por sí solo: que la fila es de la v2 lo dice su [pipelineVersion] en `"UNKNOWN"`.
+     */
     val sourcePages: String?,
-    /** Páginas del original; null sin páginas o en la v2. */
+    /**
+     * Páginas que declara el original; un TXT o un MD declaran 1. null = el texto no vino de un
+     * fichero (pegado o compartido). Como [sourcePages], el null es legítimo en la v3: la fila vieja
+     * la dice [pipelineVersion].
+     */
     val sourcePageCount: Int?,
     /** Con qué fórmula se midió [extractionQuality]; `"UNKNOWN"` en la v2. */
     val qualityFormulaId: String,
     /** Con qué fórmula se midió [difficultyScore]; `"UNKNOWN"` en la v2. */
     val difficultyFormulaId: String,
-    /** Lo que propuso la heurística de género (docs/10 §71b); null sin propuesta y en la v2. */
+    /**
+     * Lo que propuso la heurística de género (docs/10 §71b); null = no hubo propuesta (un texto
+     * pegado, uno curado). Como [sourcePages], el null es legítimo en la v3: la fila vieja la dice
+     * [pipelineVersion].
+     */
     val genreSuggested: TextGenre?,
 )

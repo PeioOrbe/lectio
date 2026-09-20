@@ -134,21 +134,24 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(3, listOf(LectioDatabase.MIGRATION_2_3)).use { v3 ->
             v3.prepare(
-                "SELECT cleanersDisabled, hyphenJoinsConfirmed, hyphenJoinsRejected, manuallyEdited, " +
-                    "pipelineVersion, sourcePages IS NULL, sourcePageCount IS NULL, qualityFormulaId, " +
-                    "difficultyFormulaId, genreSuggested IS NULL FROM text WHERE id = 't1'",
+                "SELECT cleanersDisabled, hyphenJoinsApplied, hyphenJoinsConfirmed, hyphenJoinsRejected, " +
+                    "manuallyEdited, pipelineVersion, sourcePages IS NULL, sourcePageCount IS NULL, " +
+                    "qualityFormulaId, difficultyFormulaId, genreSuggested IS NULL FROM text WHERE id = 't1'",
             ).use {
                 it.step().shouldBeTrue()
                 it.getText(0) shouldBe "UNKNOWN" // "" sería «ninguno apagado», que no es lo que sabemos
-                it.getLong(1) shouldBe -1L
+                it.getLong(1) shouldBe -1L // aplicadas: 0 sería «la cadena no unió nada»
                 it.getLong(2) shouldBe -1L
-                it.getLong(3) shouldBe 0L // un booleano no tiene centinela: lo dice pipelineVersion
-                it.getText(4) shouldBe "UNKNOWN"
-                it.getLong(5) shouldBe 1L
+                it.getLong(3) shouldBe -1L
+                it.getLong(4) shouldBe 0L // un booleano no tiene centinela: lo dice pipelineVersion
+                it.getText(5) shouldBe "UNKNOWN"
+                // en los tres nulos que siguen, el null es también un valor legítimo de la v3: quien
+                // dice que la fila es de la v2 es pipelineVersion
                 it.getLong(6) shouldBe 1L
-                it.getText(7) shouldBe "UNKNOWN"
+                it.getLong(7) shouldBe 1L
                 it.getText(8) shouldBe "UNKNOWN"
-                it.getLong(9) shouldBe 1L
+                it.getText(9) shouldBe "UNKNOWN"
+                it.getLong(10) shouldBe 1L
             }
             v3.prepare("SELECT charCount FROM text_segment WHERE id = 'g1'").use {
                 it.step().shouldBeTrue()
@@ -276,7 +279,8 @@ class MigrationTest {
                 1_758_000_000_000,
             ),
             lastOpenedAt = Instant.ofEpochMilli(1_758_100_000_000),
-            isCurated = false, removedAt = null, cleanersDisabled = "UNKNOWN", hyphenJoinsConfirmed = -1,
+            isCurated = false, removedAt = null, cleanersDisabled = "UNKNOWN", hyphenJoinsApplied = -1,
+            hyphenJoinsConfirmed = -1,
             hyphenJoinsRejected = -1, manuallyEdited = false, pipelineVersion = "UNKNOWN", sourcePages = null,
             sourcePageCount = null, qualityFormulaId = "UNKNOWN", difficultyFormulaId = "UNKNOWN",
             genreSuggested = null,

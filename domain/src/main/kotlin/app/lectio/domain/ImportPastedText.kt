@@ -88,6 +88,7 @@ class ImportPastedText(
             // procedencia (docs/03 §2.1): un texto pegado no tiene páginas, ni cadena que apagar, ni
             // editor de revisión, ni heurística de género (lo elige el usuario), ni calidad que medir
             cleanersDisabled = "",
+            hyphenJoinsApplied = 0,
             hyphenJoinsConfirmed = 0,
             hyphenJoinsRejected = 0,
             manuallyEdited = false,

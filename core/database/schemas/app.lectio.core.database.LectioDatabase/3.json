@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "ebf37e8de40ce63ad0d6de5a59860704",
+    "identityHash": "ba2b21d5abac0b1a0dfdb30895e08cc7",
     "entities": [
       {
         "tableName": "text",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT, `source` TEXT NOT NULL, `originalUri` TEXT, `contentPath` TEXT NOT NULL, `contentHash` TEXT NOT NULL, `language` TEXT NOT NULL, `genre` TEXT NOT NULL, `genreAssignedBy` TEXT NOT NULL, `wordCount` INTEGER NOT NULL, `charCount` INTEGER NOT NULL, `syllableCount` INTEGER NOT NULL, `sentenceCount` INTEGER NOT NULL, `paragraphCount` INTEGER NOT NULL, `inflesz` REAL, `fernandezHuerta` REAL, `meanWordLength` REAL NOT NULL, `meanSentenceLength` REAL NOT NULL, `rareWordRatio` REAL, `lexiconId` TEXT NOT NULL, `difficultyScore` REAL NOT NULL, `ocrUsed` INTEGER NOT NULL, `extractionQuality` REAL NOT NULL, `importedAt` INTEGER NOT NULL, `lastOpenedAt` INTEGER, `isCurated` INTEGER NOT NULL, `removedAt` INTEGER, `cleanersDisabled` TEXT NOT NULL, `hyphenJoinsConfirmed` INTEGER NOT NULL, `hyphenJoinsRejected` INTEGER NOT NULL, `manuallyEdited` INTEGER NOT NULL, `pipelineVersion` TEXT NOT NULL, `sourcePages` TEXT, `sourcePageCount` INTEGER, `qualityFormulaId` TEXT NOT NULL, `difficultyFormulaId` TEXT NOT NULL, `genreSuggested` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT, `source` TEXT NOT NULL, `originalUri` TEXT, `contentPath` TEXT NOT NULL, `contentHash` TEXT NOT NULL, `language` TEXT NOT NULL, `genre` TEXT NOT NULL, `genreAssignedBy` TEXT NOT NULL, `wordCount` INTEGER NOT NULL, `charCount` INTEGER NOT NULL, `syllableCount` INTEGER NOT NULL, `sentenceCount` INTEGER NOT NULL, `paragraphCount` INTEGER NOT NULL, `inflesz` REAL, `fernandezHuerta` REAL, `meanWordLength` REAL NOT NULL, `meanSentenceLength` REAL NOT NULL, `rareWordRatio` REAL, `lexiconId` TEXT NOT NULL, `difficultyScore` REAL NOT NULL, `ocrUsed` INTEGER NOT NULL, `extractionQuality` REAL NOT NULL, `importedAt` INTEGER NOT NULL, `lastOpenedAt` INTEGER, `isCurated` INTEGER NOT NULL, `removedAt` INTEGER, `cleanersDisabled` TEXT NOT NULL, `hyphenJoinsApplied` INTEGER NOT NULL, `hyphenJoinsConfirmed` INTEGER NOT NULL, `hyphenJoinsRejected` INTEGER NOT NULL, `manuallyEdited` INTEGER NOT NULL, `pipelineVersion` TEXT NOT NULL, `sourcePages` TEXT, `sourcePageCount` INTEGER, `qualityFormulaId` TEXT NOT NULL, `difficultyFormulaId` TEXT NOT NULL, `genreSuggested` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -173,6 +173,12 @@
             "fieldPath": "cleanersDisabled",
             "columnName": "cleanersDisabled",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hyphenJoinsApplied",
+            "columnName": "hyphenJoinsApplied",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -1341,7 +1347,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ebf37e8de40ce63ad0d6de5a59860704')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ba2b21d5abac0b1a0dfdb30895e08cc7')"
     ]
   }
 }

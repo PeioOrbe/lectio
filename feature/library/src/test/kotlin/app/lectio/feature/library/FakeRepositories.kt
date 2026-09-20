@@ -20,8 +20,8 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Los puertos del dominio, de mentira, para probar el ViewModel de la ficha.
  *
- * Solo llevan cuerpo los métodos que la ficha usa de verdad —las notas al pie y el género—; el
- * resto falla al llamarlo, que es lo que debe pasar si alguien los usa sin pensarlo. El fallo es
+ * Solo llevan cuerpo los métodos que la ficha usa de verdad —las notas al pie, la bibliografía y el
+ * género—; el resto falla al llamarlo, que es lo que debe pasar si alguien los usa sin pensarlo. El fallo es
  * una excepción y no un `TODO`, para que la prueba de «esto falla y la pantalla lo dice» siga
  * probando lo mismo cuando los casos de uso de la oleada 2 estén escritos.
  */
@@ -30,6 +30,8 @@ internal class FakeTextRepository(
     private val notes: List<String> = emptyList(),
     private val notesFail: Boolean = false,
     private val genreFail: Boolean = false,
+    // al final de la lista, para no mover los parámetros posicionales que ya usaban las pruebas
+    private val bibliography: List<String> = emptyList(),
 ) : TextRepository {
     /** Lo último que se guardó con [setGenre]; null si no se llamó. */
     var savedGenre: TextGenre? = null
@@ -39,6 +41,9 @@ internal class FakeTextRepository(
         if (notesFail) error("no se pudieron leer las notas de $id")
         return notes
     }
+
+    /** Como las notas: la bibliografía apartada al importar se guarda en su fichero (docs/10 §64b). */
+    override suspend fun bibliography(id: String): List<String> = bibliography
 
     override suspend fun setGenre(
         id: String,
@@ -53,6 +58,7 @@ internal class FakeTextRepository(
         content: String,
         segments: List<TextSegmentRecord>,
         notes: List<String>,
+        bibliography: List<String>,
     ) = unused()
 
     override suspend fun findByHash(hash: String): TextRecord? = unused()

@@ -361,6 +361,7 @@ class ImportDocumentTest : StringSpec({
 
         with(import.save(review, snapshot, details).text) {
             cleanersDisabled shouldBe CleanerIds.PAGE_NUMBERS
+            hyphenJoinsApplied shouldBe 1 // la que se confirmó; aquí no hay ninguna automática
             hyphenJoinsConfirmed shouldBe 1
             hyphenJoinsRejected shouldBe 1
             manuallyEdited.shouldBeFalse()
@@ -373,6 +374,53 @@ class ImportDocumentTest : StringSpec({
             // lo que propuso la heurística, al lado de lo que quedó: sin esto no se puede evaluar
             genreSuggested shouldBe snapshot.suggestedGenre
             genre shouldBe details.genre
+        }
+    }
+
+    "las uniones que la cadena aplica sola se cuentan, y no solo las que el usuario confirma" {
+        // El guion blando (U+00AD) es un corte seguro: se une con confianza 1 sin preguntar al léxico
+        // y sin pasar por la hoja de revisión. En un libro son cientos, y `hyphenJoinsConfirmed` no
+        // las ve: solo cuenta las dudosas que el usuario decidió (docs/10 §62b). Sin este número, la
+        // fila diría que la cadena unió una palabra cuando unió dos, y el original ya no está
+        // (docs/10 §28a).
+        val soft = Char(0x00AD) // como en HyphenationCleaner: el escape en el fuente sería invisible
+        val doc = DocumentModel(
+            listOf(
+                bookPage(
+                    0,
+                    listOf(
+                        Para(listOf("Cuando el lector se cansa, la aten$soft", "ción baja y los ojos vuelven atrás.")),
+                        Para(listOf("Y entonces la compren-", "sión se resiente sin que él se dé cuenta.")),
+                        para(PROSE),
+                    ),
+                ),
+            ),
+        )
+        val import = importer(FakeExtractor(doc))
+        val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val pending = review.evaluate().pendingJoins
+        pending.size shouldBe 1 // la dudosa; la del guion blando ya está aplicada
+
+        val confirmada = review.evaluate(ReviewChoices(hyphenDecisions = mapOf(pending[0].key to true)))
+        with(import.save(review, confirmada, details).text) {
+            hyphenJoinsApplied shouldBe 2 // la automática y la confirmada
+            hyphenJoinsConfirmed shouldBe 1
+            hyphenJoinsRejected shouldBe 0
+        }
+
+        // y sin tocar nada queda la automática, que es lo que el número tiene que poder decir
+        with(import.save(review, review.evaluate(), details.copy(title = "Otro")).text) {
+            hyphenJoinsApplied shouldBe 1
+            hyphenJoinsConfirmed shouldBe 0
+        }
+
+        // con el limpiador apagado no se unió nada, y eso es 0 y no el centinela de «no se contaron»:
+        // lo que no se sabe de una fila de la v2 sí se sabe aquí, y `cleanersDisabled` lo dice
+        val apagado = review.evaluate(ReviewChoices(disabledCleaners = setOf(CleanerIds.HYPHENATION)))
+        with(import.save(review, apagado, details.copy(title = "Sin unir")).text) {
+            cleanersDisabled shouldBe CleanerIds.HYPHENATION
+            hyphenJoinsApplied shouldBe 0
+            hyphenJoinsConfirmed shouldBe 0
         }
     }
 

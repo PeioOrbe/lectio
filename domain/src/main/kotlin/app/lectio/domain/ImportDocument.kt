@@ -41,24 +41,39 @@ sealed interface ExtractOutcome {
 }
 
 /**
- * Las uniones de palabras cortadas que el usuario decidió a mano (docs/05 §3.4, docs/10 §62b), para
- * guardarlas con el texto: [confirmed] las que unió y [rejected] las que dejó con su guion.
+ * Las uniones de palabras cortadas que se guardan con el texto (docs/05 §3.4, docs/10 §62b):
+ * [applied] las que quedaron aplicadas en el cuerpo y [confirmed] y [rejected] las que el usuario
+ * decidió a mano.
  *
- * Solo cuentan las decisiones sobre cambios que el limpiador de guiones propuso en esta pasada: la
- * revisión guarda las decisiones por `ChangedSpan.key`, y apagar o encender otro limpiador cambia el
+ * [applied] y [confirmed] son números muy distintos y hacen falta los dos. Una unión con confianza
+ * ≥ 0,7 se aplica sola y no genera decisión: en un libro de 300 páginas la regla 1 puede unir
+ * cientos de palabras, y la hoja de revisión enseña solo las dudosas, que son unas pocas. Con
+ * [confirmed] solo, la fila diría que la cadena unió tres palabras en todo el libro, y el original
+ * ya no está para comprobarlo (docs/10 §28a). El número de verdad lo cuenta el propio limpiador,
+ * en `CleanResult.affected`.
+ *
+ * De las decisiones solo cuentan las que caen sobre un corte que el limpiador resolvió en esta
+ * pasada: la revisión las guarda por `ChangedSpan.key`, y apagar o encender otro limpiador cambia el
  * documento que le llega y puede dejar una decisión sin cambio al que corresponder. Esa no se aplicó
  * a nada y no se cuenta.
  */
 private class HyphenJoins(
+    val applied: Int,
     val confirmed: Int,
     val rejected: Int,
 ) {
     companion object {
         fun of(snapshot: ReviewSnapshot): HyphenJoins {
-            val proposed = snapshot.pipeline.step(CleanerIds.HYPHENATION)?.result?.changed.orEmpty()
-                .mapTo(HashSet()) { it.key }
-            val decided = snapshot.choices.hyphenDecisions.filterKeys { it in proposed }
-            return HyphenJoins(confirmed = decided.count { it.value }, rejected = decided.count { !it.value })
+            val step = snapshot.pipeline.step(CleanerIds.HYPHENATION)?.result
+            val resolved = step?.changed.orEmpty().mapTo(HashSet()) { it.key }
+            val decided = snapshot.choices.hyphenDecisions.filterKeys { it in resolved }
+            return HyphenJoins(
+                // sin resultado el limpiador estaba apagado (`cleanersDisabled` lo dice): cero uniones,
+                // que es lo que se sabe, y no el centinela de «no se contaron» de las filas de la v2
+                applied = step?.affected ?: 0,
+                confirmed = decided.count { it.value },
+                rejected = decided.count { !it.value },
+            )
         }
     }
 }
@@ -91,9 +106,9 @@ data class ImportDetails(
  *   formato (PDF, TXT, MARKDOWN), `originalUri` = la URI (solo referencia, docs/10 §28a),
  *   `extractionQuality` = la puntuación de la instantánea, `ocrUsed` = false, las métricas del
  *   cuerpo, el léxico en uso y la procedencia de la revisión (los limpiadores apagados, las uniones
- *   decididas, el editor, las páginas elegidas y los identificadores de fórmula); con sus segmentos
- *   ([SegmentPlan.toRecords]), sus notas y su bibliografía, todo o nada. Devuelve también el primer
- *   trozo, que es por donde se empieza a leer.
+ *   aplicadas y las que el usuario decidió, el editor, las páginas elegidas y los identificadores de
+ *   fórmula); con sus segmentos ([SegmentPlan.toRecords]), sus notas y su bibliografía, todo o nada.
+ *   Devuelve también el primer trozo, que es por donde se empieza a leer.
  *
  * Tres precisiones sobre cuándo y con qué se juzga que un documento está escaneado:
  *
@@ -251,6 +266,7 @@ class ImportDocument(
             lastOpenedAt = null,
             isCurated = false,
             cleanersDisabled = snapshot.choices.disabledCleaners.sorted().joinToString(","),
+            hyphenJoinsApplied = joins.applied,
             hyphenJoinsConfirmed = joins.confirmed,
             hyphenJoinsRejected = joins.rejected,
             manuallyEdited = snapshot.choices.editedText != null,

@@ -101,10 +101,13 @@ abstract class LectioDatabase : RoomDatabase() {
          * Cada columna nueva llega con **centinela explícito** y no con el valor por defecto de hoy
          * (docs/03 §4): en las filas de la v2 hay que poder distinguir «no lo sabemos» de un valor
          * real, y lo que decidió aquella importación es irrecuperable, porque el fichero original no
-         * se copia (docs/10 §28a). De ahí `"UNKNOWN"` y -1. `sourcePages`, `sourcePageCount` y
-         * `genreSuggested` nacen nulos, que es su propio «no se sabe». `manuallyEdited` es lo único
-         * sin centinela posible, porque es un booleano: queda en 0, y que la fila no lo registró lo
-         * dice su `pipelineVersion` en `"UNKNOWN"`.
+         * se copia (docs/10 §28a). De ahí `"UNKNOWN"` y -1.
+         *
+         * En `sourcePages`, `sourcePageCount` y `genreSuggested` el null es también un valor legítimo
+         * de la v3 —el documento entero, un texto que no vino de fichero, ninguna propuesta de
+         * género—, así que no distingue por sí solo una fila vieja; y `manuallyEdited` es un booleano
+         * y no tiene centinela posible, así que queda en 0. En los cuatro casos, que la fila es de la
+         * v2 lo dice su `pipelineVersion` en `"UNKNOWN"`.
          *
          * Los `DEFAULT` del SQL son solo para poder añadir columnas NOT NULL a una tabla con filas:
          * las entidades no declaran `defaultValue`, así que el esquema exportado no lo lleva y
@@ -115,6 +118,7 @@ abstract class LectioDatabase : RoomDatabase() {
                 connection.execSQL(
                     "ALTER TABLE `text` ADD COLUMN `cleanersDisabled` TEXT NOT NULL DEFAULT 'UNKNOWN'",
                 )
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `hyphenJoinsApplied` INTEGER NOT NULL DEFAULT -1")
                 connection.execSQL("ALTER TABLE `text` ADD COLUMN `hyphenJoinsConfirmed` INTEGER NOT NULL DEFAULT -1")
                 connection.execSQL("ALTER TABLE `text` ADD COLUMN `hyphenJoinsRejected` INTEGER NOT NULL DEFAULT -1")
                 connection.execSQL("ALTER TABLE `text` ADD COLUMN `manuallyEdited` INTEGER NOT NULL DEFAULT 0")
