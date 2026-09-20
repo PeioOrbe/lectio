@@ -42,6 +42,27 @@
     <string name="difficulty_easy">Fácil</string>
     <string name="difficulty_medium">Media</string>
     <string name="difficulty_hard">Difícil</string>
+    <string name="difficulty_composite_note">Escala propia de la app, sin calibrar: junta legibilidad, longitud de frase, abstracción y subordinación para ordenar tus textos entre sí. No dice cuánto cuesta leer uno.</string>
+
+    <!--
+      P2 (docs/00 §3): cada afirmación de la app lleva su etiqueta. El texto corto es el que cabe en
+      el cuadro; la descripción es la categoría entera, que es lo que oye quien usa TalkBack.
+    -->
+    <string name="claim_evidence">Evidencia</string>
+    <string name="claim_campayo">Propuesta del método</string>
+    <string name="claim_app_hypothesis">Hipótesis de la app</string>
+    <string name="claim_evidence_description">Evidencia: hallazgo replicado en la literatura revisada por pares, con su referencia.</string>
+    <string name="claim_campayo_description">Propuesta del método de Campayo, presentada como tal: no está validada.</string>
+    <string name="claim_app_hypothesis_description">Hipótesis de esta app: algo que creemos y que tus propios datos van a comprobar.</string>
+
+    <!--
+      Calidad de la extracción (docs/05 §7). Las dicen la revisión de la importación y la ficha del
+      texto, así que viven aquí: con una cadena por módulo, el mismo aviso acabó con dos redacciones
+      distintas en inglés. El porcentaje va con espacio duro (&#160;) para que no se parta de línea.
+    -->
+    <string name="quality_extraction">Calidad de la extracción: %1$d&#160;%%</string>
+    <string name="quality_extraction_note">Fórmula propia de la app, sin calibrar con documentos reales: cuenta palabras fuera del léxico, líneas sin terminar, fragmentos de un carácter y longitud de párrafo.</string>
+    <string name="quality_extraction_low">La extracción de este documento parece de baja calidad. Las mediciones de velocidad pueden no ser fiables.</string>
 
     <!-- inicio -->
     <string name="home_paste_text">Pegar un texto</string>

@@ -25,6 +25,8 @@ data class TextDetailUiState(
     val genrePickerOpen: Boolean = false,
     /** Las notas al pie (docs/10 §63b). null = la hoja está cerrada; vacía = abierta y sin notas. */
     val notes: List<String>? = null,
+    /** La bibliografía apartada al importar (docs/10 §64b), como [notes]: null = hoja cerrada. */
+    val bibliography: List<String>? = null,
     /** Un texto de la fase 1 se trocea antes de abrirlo, y eso tarda. */
     val preparing: Boolean = false,
     /**
@@ -44,6 +46,7 @@ enum class TextDetailError(@get:StringRes val message: Int) {
     REMOVE(R.string.library_error_remove),
     GENRE(R.string.library_error_genre),
     NOTES(R.string.library_error_notes),
+    BIBLIOGRAPHY(R.string.library_error_bibliography),
 }
 
 /** Lo que se sabe del texto, ya traducido a lo que se pinta. */
@@ -55,6 +58,8 @@ data class TextDetailContent(
     val repeat: ChunkTarget?,
     val finished: Boolean,
     val noteCount: Int,
+    /** Entradas de la bibliografía apartada al importar (docs/10 §64b), como [noteCount]. */
+    val bibliographyCount: Int,
     /** Sin trozos (un texto de la fase 1): antes de leer hay que trocearlo. */
     val needsSegments: Boolean,
 )
@@ -74,6 +79,12 @@ data class TextHeader(
     val lowQualityPercent: Int?,
     val chunksRead: Int,
     val chunkCount: Int,
+    /**
+     * Se leyó entero antes de que existieran los trozos (`LibraryEntry.readWholeBeforeChunks`). La
+     * ficha lo dice con esas palabras en lugar de «0 de N trozos», que de un texto leído no es
+     * verdad; releerlo por trozos sigue pendiente, así que no cuenta como terminado.
+     */
+    val readWholeBeforeChunks: Boolean,
     /** Los textos del corpus curado no se quitan de la biblioteca (`Removal.NOT_ALLOWED`). */
     val removable: Boolean,
 ) {
@@ -139,6 +150,10 @@ sealed interface TextDetailIntent {
     data object OpenNotes : TextDetailIntent
 
     data object CloseNotes : TextDetailIntent
+
+    data object OpenBibliography : TextDetailIntent
+
+    data object CloseBibliography : TextDetailIntent
 
     data object AskRemove : TextDetailIntent
 

@@ -8,7 +8,16 @@
   (docs/03 §5.1, como gaze.db). Por eso las muestras viven en su propia base: Auto Backup
   excluye ficheros, no tablas.
 
-  La transferencia entre dispositivos no tiene ese límite, así que ahí timing.db sí viaja.
+  files/texts/ sale de la nube por la misma razón y con el mismo criterio: el contenido de los
+  textos importados (docs/05), con sus notas y su bibliografía apartadas, es justo lo que la fase 2
+  hace crecer —un libro de 300 páginas son unos 700 KB, y con treinta libros se pasan los 25 MB—, y
+  es reemplazable. La consecuencia, escrita para que nadie la descubra restaurando: tras una
+  restauración desde la nube, los textos se vuelven a importar y el mismo contentHash los recoloca
+  con sus sesiones y sus trozos (`TextRepository.findByHash`), que es lo que no se puede rehacer y
+  sí viaja, en lectio.db.
+
+  La transferencia entre dispositivos no tiene ese límite, así que ahí timing.db y los textos sí
+  viajan.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -17,6 +26,7 @@
         <exclude domain="database" path="timing.db-wal" />
         <exclude domain="database" path="timing.db-shm" />
         <exclude domain="database" path="timing.db-journal" />
+        <exclude domain="file" path="texts/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="cache/" />

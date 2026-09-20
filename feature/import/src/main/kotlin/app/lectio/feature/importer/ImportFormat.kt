@@ -23,7 +23,12 @@ internal fun formatCount(
     locale: Locale,
 ): String = NumberFormat.getIntegerInstance(locale).format(value)
 
-/** Dos decimales: la dificultad y la calidad son proporciones de 0 a 1. */
+/**
+ * Dos decimales: la dificultad compuesta es una proporción de 0 a 1 y así la escribe docs/05 §4.
+ *
+ * La calidad de la extracción ya no pasa por aquí: se dice en porcentaje entero, como en la ficha
+ * del texto (`extractionQualityPercent`, en :core:ui).
+ */
 internal fun formatRatio(
     value: Double,
     locale: Locale,

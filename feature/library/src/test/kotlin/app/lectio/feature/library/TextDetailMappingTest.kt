@@ -4,6 +4,7 @@ import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.TextSource
 import app.lectio.domain.Removal
 import app.lectio.domain.SessionLifecycle
+import app.lectio.engine.ingest.QualityConfig
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -182,7 +183,10 @@ class TextDetailMappingTest : StringSpec({
     "el aviso de la ficha usa el mismo umbral con el que se marca la sesión" {
         // el número está en un solo sitio (QualityConfig, la data class de la fórmula): la fórmula
         // está sin calibrar y va a revisarse, y escrito dos veces la pantalla avisaría por un lado y
-        // la sesión se marcaría por otro (docs/05 §7, docs/03 §2.3).
+        // la sesión se marcaría por otro (docs/05 §7, docs/03 §2.3). Se comprueba contra la data
+        // class y no solo contra `SessionLifecycle`, que lo lee de ella: si alguien volviera a
+        // escribir el 0,8 en la biblioteca, el test lo diría aunque los otros dos siguieran de acuerdo.
+        LibraryPresentation.DEFAULT.qualityWarnBelow shouldBe QualityConfig().lowThreshold
         LibraryPresentation.DEFAULT.qualityWarnBelow shouldBe SessionLifecycle.LOW_EXTRACTION_QUALITY
     }
 
@@ -221,6 +225,29 @@ class TextDetailMappingTest : StringSpec({
 
     "las notas al pie se cuentan, no se leen (docs/10 §63b)" {
         Fixtures.overview(chapters = emptyList(), noteCount = 7).toContent(expanded = null).noteCount shouldBe 7
+    }
+
+    "la bibliografía apartada se cuenta como las notas (docs/10 §64b)" {
+        // El dominio la guarda entrada por entrada: la ficha la enseña en su hoja, y ya no hace
+        // falta apagar el limpiador para leerla.
+        val content = Fixtures.overview(chapters = emptyList(), bibliographyCount = 34).toContent(expanded = null)
+
+        content.bibliographyCount shouldBe 34
+    }
+
+    "un texto leído entero antes de los trozos lo dice, y no cuenta como terminado" {
+        val overview = Fixtures.overview(
+            chapters = listOf(Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s1", 0)))),
+            readWholeBeforeChunks = true,
+        )
+
+        val content = overview.toContent(expanded = null)
+
+        content.header.readWholeBeforeChunks shouldBe true
+        // Ningún trozo está leído —no se inventan—, así que sigue sin terminar y el filtro «sin
+        // terminar» lo enseña: lo que cambia es lo que se dice de él (`LibraryEntry`).
+        content.header.chunksRead shouldBe 0
+        content.finished shouldBe false
     }
 
     "quitar un texto con sesiones y borrar uno sin ellas no se dicen igual" {

@@ -3,11 +3,11 @@ package app.lectio.feature.library
 import androidx.annotation.StringRes
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.ui.text.difficultyLabel
+import app.lectio.core.ui.text.extractionQualityPercent
 import app.lectio.domain.ChapterEntry
 import app.lectio.domain.ChunkEntry
 import app.lectio.domain.Removal
 import app.lectio.domain.TextOverview
-import kotlin.math.roundToInt
 
 /**
  * De lo que sabe el dominio a lo que pinta la ficha. Todo es función pura: es lo que se puede
@@ -30,6 +30,7 @@ internal fun TextOverview.toContent(
         repeat = suggestion.repeat?.toTarget(chunkCount),
         finished = chunkCount > 0 && chunksRead >= chunkCount,
         noteCount = noteCount,
+        bibliographyCount = bibliographyCount,
         needsSegments = chunkCount == 0,
     )
 }
@@ -43,11 +44,13 @@ private fun TextOverview.header(presentation: LibraryPresentation) = TextHeader(
     wordCount = text.wordCount,
     difficulty = text.difficultyScore.toFloat().coerceIn(0f, 1f),
     difficultyLabel = difficultyLabel(text.difficultyScore),
+    // En porcentaje entero, la misma unidad que en la revisión de la importación (:core:ui).
     lowQualityPercent = text.extractionQuality
         .takeIf { it < presentation.qualityWarnBelow }
-        ?.let { (it * PERCENT).roundToInt() },
+        ?.let(::extractionQualityPercent),
     chunksRead = chunksRead,
     chunkCount = chunkCount,
+    readWholeBeforeChunks = readWholeBeforeChunks,
     // Los curados no salen de la biblioteca: la acción no se ofrece en lugar de fallar (Removal.NOT_ALLOWED).
     removable = !text.isCurated,
 )
@@ -95,5 +98,3 @@ internal fun removalMessage(removal: Removal): Int? = when (removal) {
     Removal.DELETED -> R.string.library_deleted
     Removal.NOT_ALLOWED -> null
 }
-
-private const val PERCENT = 100

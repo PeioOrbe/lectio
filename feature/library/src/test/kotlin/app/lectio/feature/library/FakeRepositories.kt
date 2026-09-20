@@ -32,6 +32,7 @@ internal class FakeTextRepository(
     private val genreFail: Boolean = false,
     // al final de la lista, para no mover los parámetros posicionales que ya usaban las pruebas
     private val bibliography: List<String> = emptyList(),
+    private val bibliographyFail: Boolean = false,
 ) : TextRepository {
     /** Lo último que se guardó con [setGenre]; null si no se llamó. */
     var savedGenre: TextGenre? = null
@@ -43,7 +44,10 @@ internal class FakeTextRepository(
     }
 
     /** Como las notas: la bibliografía apartada al importar se guarda en su fichero (docs/10 §64b). */
-    override suspend fun bibliography(id: String): List<String> = bibliography
+    override suspend fun bibliography(id: String): List<String> {
+        if (bibliographyFail) error("no se pudo leer la bibliografía de $id")
+        return bibliography
+    }
 
     override suspend fun setGenre(
         id: String,

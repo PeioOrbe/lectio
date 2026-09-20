@@ -38,6 +38,12 @@
     <string name="library_paste_text">Pegar un texto</string>
     <string name="library_finished">Terminado</string>
     <string name="library_no_chunks">Sin trocear todavía</string>
+    <!--
+      Un texto de la fase 1 leído de una vez: tiene una sesión completada sin trozo. Decirlo así, y
+      no «0 de N trozos» ni «Sin terminar», es lo que pide el dominio (`readWholeBeforeChunks`).
+    -->
+    <string name="library_read_before_chunks">Leído entero antes de que existieran los trozos</string>
+    <string name="library_read_before_chunks_hint">Se leyó de una vez, cuando la app no troceaba los textos. Ningún trozo cuenta como leído todavía, así que sigue apareciendo entre los que están sin terminar.</string>
     <string name="library_last_read_today">Leído hoy</string>
     <string name="library_last_read_date">Leído el %1$s</string>
     <string name="library_never_read">Sin leer</string>
@@ -67,8 +73,12 @@
     <string name="library_source_pdf">PDF</string>
     <string name="library_source_epub">EPUB</string>
     <string name="library_source_curated">Corpus curado</string>
-    <!-- El espacio antes del % es duro (&#160;): «61 %» no se parte al final de la línea. -->
-    <string name="library_quality_low">La extracción de este documento parece de baja calidad (%1$d&#160;%%). Las mediciones de velocidad pueden no ser fiables.</string>
+    <!--
+      La calidad de la extracción y su aviso están en :core:i18n (`quality_extraction`,
+      `quality_extraction_note` y `quality_extraction_low`): los dice también la revisión de la
+      importación, y con una copia por módulo el mismo aviso de docs/05 §7 tenía dos redacciones
+      distintas en inglés y la cifra en dos unidades.
+    -->
     <string name="library_continue_in_chapter">Seguir: %1$s · trozo %2$d de %3$d</string>
     <string name="library_continue">Seguir: trozo %1$d de %2$d</string>
     <string name="library_repeat">Repetir el trozo %1$d</string>
@@ -84,6 +94,11 @@
     <string name="library_notes_hint">Se apartaron al importar: se consultan aquí y no entran en la lectura ni en el recuento de palabras.</string>
     <string name="library_notes_empty">No hay ninguna nota guardada de este texto.</string>
     <string name="library_notes_close">Cerrar las notas</string>
+    <!-- La bibliografía apartada al importar (docs/10 §64b), como las notas: se guarda y se consulta. -->
+    <string name="library_bibliography">Bibliografía (%1$d)</string>
+    <string name="library_bibliography_hint">Se apartó al importar: se consulta aquí y no entra en la lectura ni en el recuento de palabras.</string>
+    <string name="library_bibliography_empty">No hay ninguna entrada de bibliografía guardada de este texto.</string>
+    <string name="library_bibliography_close">Cerrar la bibliografía</string>
     <string name="library_remove">Quitar de la biblioteca</string>
     <string name="library_remove_title">¿Quitar «%1$s»?</string>
     <string name="library_remove_body">Sale de la biblioteca. Si tiene sesiones, su ficha se conserva para que el histórico pueda decir qué leíste; si no tiene ninguna, se borra entera con su texto.</string>
@@ -101,4 +116,5 @@
     <string name="library_error_remove">No se pudo quitar el texto de la biblioteca.</string>
     <string name="library_error_genre">No se pudo guardar el género.</string>
     <string name="library_error_notes">No se pudieron abrir las notas al pie.</string>
+    <string name="library_error_bibliography">No se pudo abrir la bibliografía.</string>
 </resources>

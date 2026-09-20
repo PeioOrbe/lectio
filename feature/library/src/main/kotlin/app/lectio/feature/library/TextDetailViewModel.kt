@@ -42,7 +42,7 @@ class TextDetailViewModel @Inject constructor(
     private val ensureSegments: EnsureSegments,
     private val changeGenre: ChangeGenre,
     private val removeText: RemoveText,
-    /** Solo para leer las notas apartadas al importar (docs/10 §63b). */
+    /** Solo para leer lo que se apartó al importar: notas (docs/10 §63b) y bibliografía (§64b). */
     private val texts: TextRepository,
 ) : ViewModel() {
     private val textId = MutableStateFlow<String?>(null)
@@ -58,6 +58,7 @@ class TextDetailViewModel @Inject constructor(
             removeAsked = open.removeAsked,
             genrePickerOpen = open.genrePickerOpen,
             notes = open.notes,
+            bibliography = open.bibliography,
             preparing = open.preparing,
             openSegmentId = open.openSegmentId,
             error = open.error,
@@ -72,19 +73,41 @@ class TextDetailViewModel @Inject constructor(
     fun onIntent(intent: TextDetailIntent) {
         when (intent) {
             is TextDetailIntent.ToggleChapter -> toggleChapter(intent.chapterId)
-            TextDetailIntent.OpenGenrePicker -> panel.update { it.copy(genrePickerOpen = true) }
-            TextDetailIntent.CloseGenrePicker -> panel.update { it.copy(genrePickerOpen = false) }
             is TextDetailIntent.ChangeGenre -> setGenre(intent)
             TextDetailIntent.OpenNotes -> loadNotes()
-            TextDetailIntent.CloseNotes -> panel.update { it.copy(notes = null) }
-            TextDetailIntent.AskRemove -> panel.update { it.copy(removeAsked = true) }
-            TextDetailIntent.CancelRemove -> panel.update { it.copy(removeAsked = false) }
+            TextDetailIntent.OpenBibliography -> loadBibliography()
             TextDetailIntent.ConfirmRemove -> remove()
             TextDetailIntent.ReadWholeText -> prepareSegments()
-            TextDetailIntent.ChunkOpened -> panel.update { it.copy(openSegmentId = null) }
-            TextDetailIntent.DismissError -> panel.update { it.copy(error = null) }
             // Los resuelve la navegación.
             is TextDetailIntent.OpenChunk, TextDetailIntent.Back -> Unit
+            // Lo demás solo abre o cierra algo, y va junto en [showOrHide]: son ocho ramas que no
+            // consultan ni guardan nada, y mezcladas aquí no dejaban ver las seis que sí lo hacen.
+            TextDetailIntent.OpenGenrePicker,
+            TextDetailIntent.CloseGenrePicker,
+            TextDetailIntent.CloseNotes,
+            TextDetailIntent.CloseBibliography,
+            TextDetailIntent.AskRemove,
+            TextDetailIntent.CancelRemove,
+            TextDetailIntent.ChunkOpened,
+            TextDetailIntent.DismissError,
+            -> showOrHide(intent)
+        }
+    }
+
+    /** Lo que solo abre o cierra algo de la pantalla: ni consulta la base de datos ni guarda nada. */
+    private fun showOrHide(intent: TextDetailIntent) {
+        panel.update { open ->
+            when (intent) {
+                TextDetailIntent.OpenGenrePicker -> open.copy(genrePickerOpen = true)
+                TextDetailIntent.CloseGenrePicker -> open.copy(genrePickerOpen = false)
+                TextDetailIntent.CloseNotes -> open.copy(notes = null)
+                TextDetailIntent.CloseBibliography -> open.copy(bibliography = null)
+                TextDetailIntent.AskRemove -> open.copy(removeAsked = true)
+                TextDetailIntent.CancelRemove -> open.copy(removeAsked = false)
+                TextDetailIntent.ChunkOpened -> open.copy(openSegmentId = null)
+                TextDetailIntent.DismissError -> open.copy(error = null)
+                else -> open
+            }
         }
     }
 
@@ -134,6 +157,15 @@ class TextDetailViewModel @Inject constructor(
         }
     }
 
+    /** Como las notas: se lee del fichero al abrir la hoja, no con cada cambio de la ficha. */
+    private fun loadBibliography() {
+        val id = textId.value ?: return
+        launchCatching(TextDetailError.BIBLIOGRAPHY) {
+            val entries = texts.bibliography(id)
+            panel.update { it.copy(bibliography = entries) }
+        }
+    }
+
     private fun remove() {
         val id = textId.value ?: return
         launchCatching(TextDetailError.REMOVE, onFailure = { it.copy(removeAsked = false) }) {
@@ -179,6 +211,7 @@ class TextDetailViewModel @Inject constructor(
         val expanded: Set<String>? = null,
         val genrePickerOpen: Boolean = false,
         val notes: List<String>? = null,
+        val bibliography: List<String>? = null,
         val removeAsked: Boolean = false,
         val removedMessage: Int? = null,
         val preparing: Boolean = false,

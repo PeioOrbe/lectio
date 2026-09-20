@@ -109,7 +109,14 @@ internal object Fixtures {
         chunkCount: Int = 12,
         chunksRead: Int = 4,
         lastReadAt: Instant? = null,
-    ) = LibraryEntry(text = text, chunkCount = chunkCount, chunksRead = chunksRead, lastReadAt = lastReadAt)
+        readWholeBeforeChunks: Boolean = false,
+    ) = LibraryEntry(
+        text = text,
+        chunkCount = chunkCount,
+        chunksRead = chunksRead,
+        lastReadAt = lastReadAt,
+        readWholeBeforeChunks = readWholeBeforeChunks,
+    )
 
     fun overview(
         text: TextRecord = text(),
@@ -118,6 +125,8 @@ internal object Fixtures {
         continueWith: ChunkEntry? = null,
         repeat: ChunkEntry? = null,
         noteCount: Int = 0,
+        bibliographyCount: Int = 0,
+        readWholeBeforeChunks: Boolean = false,
     ) = TextOverview(
         text = text,
         chapters = chapters,
@@ -126,5 +135,7 @@ internal object Fixtures {
         suggestion = ReadingSuggestion(continueWith = continueWith, repeat = repeat),
         lastSession = null,
         noteCount = noteCount,
+        bibliographyCount = bibliographyCount,
+        readWholeBeforeChunks = readWholeBeforeChunks,
     )
 }

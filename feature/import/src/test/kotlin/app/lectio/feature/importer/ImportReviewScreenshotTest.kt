@@ -18,7 +18,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Capturas de la revisión (docs/05 §4, docs/10 §156b): la pantalla entera con el aviso de calidad
- * baja, uniones dudosas y un limpiador apagado; la hoja de lo quitado, la de uniones y el editor. La
+ * baja, uniones dudosas y un limpiador apagado —y con las etiquetas de P2 (docs/00 §3): 🟦 en la
+ * dificultad, la calidad y el género propuesto, 🟩 en el INFLESZ con su referencia—; la hoja de lo
+ * quitado, la de uniones y el editor. La
  * revisión se captura en una pantalla alta para que quepa entera; las hojas y el editor, en la de un
  * móvil. Las hojas son ventanas aparte, y se capturan con la pantalla entera.
  */
@@ -130,7 +132,7 @@ class ImportReviewScreenshotTest {
         suggestedGenre = TextGenre.DIVULGACION,
         difficulty = 0.58,
         inflesz = 52.3,
-        qualityScore = 0.41,
+        qualityPercent = 41,
         qualityLow = true,
         title = "La atención",
         author = "",

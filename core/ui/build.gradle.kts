@@ -10,7 +10,9 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:designsystem"))
+    // api: `ClaimKind` (el de las etiquetas de P2) aparece en la firma de `ClaimLabel`, así que
+    // quien use el componente necesita ver el tipo.
+    api(project(":core:designsystem"))
     implementation(project(":core:model"))
     implementation(project(":core:i18n"))
 }

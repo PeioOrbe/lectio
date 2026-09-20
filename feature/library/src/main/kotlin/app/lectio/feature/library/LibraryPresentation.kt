@@ -133,6 +133,7 @@ internal fun LibraryEntry.toItem(
     chunksRead = chunksRead,
     chunkCount = chunkCount,
     finished = finished,
+    readWholeBeforeChunks = readWholeBeforeChunks,
     lastRead = lastReadOf(lastReadAt, now, zone, presentation),
 )
 

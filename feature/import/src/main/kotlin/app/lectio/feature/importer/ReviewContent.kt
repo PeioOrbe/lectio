@@ -55,9 +55,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.lectio.core.designsystem.theme.ClaimKind
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.core.ui.text.genreLabel
 import app.lectio.engine.ingest.CleanerIds
 
@@ -193,19 +195,30 @@ private fun SectionTitle(text: String) {
     }
 }
 
-/** El aviso literal de docs/05 §7: la sesión se marcará con `extractionQualityLow`. */
+/**
+ * El aviso literal de docs/05 §7: la sesión se marcará con `extractionQualityLow`. La cadena vive en
+ * :core:i18n porque la ficha del texto dice lo mismo, y con una copia por módulo el aviso acabó con
+ * dos redacciones distintas en inglés.
+ */
 @Composable
 private fun QualityWarning() {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Text(
-            stringResource(R.string.import_review_quality_low),
+            stringResource(I18nR.string.quality_extraction_low),
             color = MaterialTheme.colorScheme.onErrorContainer,
             modifier = Modifier.padding(16.dp),
         )
     }
 }
 
-/** Palabras, párrafos, trozos y capítulos; el género propuesto; dificultad, INFLESZ y calidad. */
+/**
+ * Palabras, párrafos, trozos y capítulos; el género propuesto; dificultad, INFLESZ y calidad.
+ *
+ * Las tres medidas que la app se inventa —dificultad compuesta, calidad de la extracción y género
+ * propuesto— van con la etiqueta 🟦 de P2 (docs/00 §3), y el INFLESZ con la 🟩 y su referencia: es
+ * un índice validado para el español, no una conjetura de la app. La etiqueta acompaña al texto
+ * explicativo y no a cada cifra, para que la pantalla no se llene de insignias.
+ */
 @Composable
 private fun Summary(review: ReviewUi) {
     val locale = uiLocale()
@@ -236,6 +249,7 @@ private fun Summary(review: ReviewUi) {
             style = MaterialTheme.typography.bodyMedium,
         )
         DifficultyBar(review.difficulty)
+        ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(I18nR.string.difficulty_composite_note))
         val inflesz = review.inflesz
         Text(
             if (inflesz == null) {
@@ -250,10 +264,12 @@ private fun Summary(review: ReviewUi) {
             },
             style = MaterialTheme.typography.bodyMedium,
         )
+        ClaimNote(ClaimKind.EVIDENCE, stringResource(R.string.import_review_inflesz_reference))
         Text(
-            stringResource(R.string.import_review_quality, formatRatio(review.qualityScore, locale)),
+            stringResource(I18nR.string.quality_extraction, review.qualityPercent),
             style = MaterialTheme.typography.bodyMedium,
         )
+        ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(I18nR.string.quality_extraction_note))
     }
 }
 
@@ -331,16 +347,18 @@ private fun GenreSelector(
             readOnly = true,
             label = { Text(stringResource(R.string.import_field_genre)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            // Mientras el género sea el que propuso la heurística, la explicación es una afirmación
+            // de la app y lleva su etiqueta 🟦 (P2, docs/00 §3): «ninguno sale de un estudio», dice
+            // el propio `GenreHeuristic`. El género elegido por el usuario no afirma nada.
             supportingText = {
-                Text(
-                    stringResource(
-                        if (review.genreChosen) {
-                            R.string.import_review_genre_hint_user
-                        } else {
-                            R.string.import_review_genre_hint_heuristic
-                        },
-                    ),
-                )
+                if (review.genreChosen) {
+                    Text(stringResource(R.string.import_review_genre_hint_user))
+                } else {
+                    ClaimNote(
+                        ClaimKind.APP_HYPOTHESIS,
+                        stringResource(R.string.import_review_genre_hint_heuristic),
+                    )
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -702,7 +720,7 @@ private fun ReviewPreview() {
                 suggestedGenre = TextGenre.DIVULGACION,
                 difficulty = 0.58,
                 inflesz = 52.3,
-                qualityScore = 0.61,
+                qualityPercent = 61,
                 qualityLow = true,
                 title = "La atención",
                 author = "",

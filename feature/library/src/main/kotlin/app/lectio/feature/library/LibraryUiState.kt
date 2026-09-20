@@ -70,6 +70,13 @@ data class LibraryItem(
     val chunksRead: Int,
     val chunkCount: Int,
     val finished: Boolean,
+    /**
+     * Se leyó entero antes de que existieran los trozos (`LibraryEntry.readWholeBeforeChunks`): la
+     * lista lo dice con esas palabras en vez de «0 de N trozos». No es lo mismo que [finished]
+     * —ningún trozo está leído y releerlo por trozos sigue pendiente—, así que el filtro «sin
+     * terminar» lo sigue enseñando: cambia lo que se dice de él, no si se esconde.
+     */
+    val readWholeBeforeChunks: Boolean,
     val lastRead: LastRead?,
 )
 

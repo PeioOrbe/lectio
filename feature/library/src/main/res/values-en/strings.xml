@@ -26,6 +26,12 @@
     <string name="library_paste_text">Paste a text</string>
     <string name="library_finished">Finished</string>
     <string name="library_no_chunks">Not split into chunks yet</string>
+    <!--
+      A phase 1 text read in one go: it has a completed session with no chunk. Saying it this way,
+      and not "0 of N chunks" or "Unfinished", is what the domain asks for (`readWholeBeforeChunks`).
+    -->
+    <string name="library_read_before_chunks">Read in full before chunks existed</string>
+    <string name="library_read_before_chunks_hint">It was read in one go, back when the app did not split texts into chunks. No chunk counts as read yet, so it still shows up among the unfinished ones.</string>
     <string name="library_last_read_today">Read today</string>
     <string name="library_last_read_date">Read on %1$s</string>
     <string name="library_never_read">Not read yet</string>
@@ -55,7 +61,12 @@
     <string name="library_source_pdf">PDF</string>
     <string name="library_source_epub">EPUB</string>
     <string name="library_source_curated">Curated corpus</string>
-    <string name="library_quality_low">The extraction of this document looks poor (%1$d%%). Speed measurements may not be reliable.</string>
+    <!--
+      Extraction quality and its warning live in :core:i18n (quality_extraction,
+      quality_extraction_note and quality_extraction_low): the import review says it too, and with
+      one copy per module the same docs/05 §7 warning had two English wordings and the figure came
+      in two different units.
+    -->
     <string name="library_continue_in_chapter">Continue: %1$s · chunk %2$d of %3$d</string>
     <string name="library_continue">Continue: chunk %1$d of %2$d</string>
     <string name="library_repeat">Repeat chunk %1$d</string>
@@ -71,6 +82,11 @@
     <string name="library_notes_hint">They were set aside on import: you read them here, and they stay out of the session and out of the word count.</string>
     <string name="library_notes_empty">No footnotes were saved for this text.</string>
     <string name="library_notes_close">Close the footnotes</string>
+    <!-- The bibliography set apart on import (docs/10 §64b), like the notes: saved and looked up. -->
+    <string name="library_bibliography">Bibliography (%1$d)</string>
+    <string name="library_bibliography_hint">It was set aside on import: you read it here, and it stays out of the session and out of the word count.</string>
+    <string name="library_bibliography_empty">No bibliography entries were saved for this text.</string>
+    <string name="library_bibliography_close">Close the bibliography</string>
     <string name="library_remove">Remove from the library</string>
     <string name="library_remove_title">Remove “%1$s”?</string>
     <string name="library_remove_body">It leaves the library. If it has sessions, its entry is kept so the history can say what you read; if it has none, it is deleted along with its text.</string>
@@ -88,4 +104,5 @@
     <string name="library_error_remove">The text could not be removed from the library.</string>
     <string name="library_error_genre">The genre could not be saved.</string>
     <string name="library_error_notes">The footnotes could not be opened.</string>
+    <string name="library_error_bibliography">The bibliography could not be opened.</string>
 </resources>

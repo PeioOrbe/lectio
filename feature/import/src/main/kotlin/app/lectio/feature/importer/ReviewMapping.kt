@@ -2,6 +2,7 @@ package app.lectio.feature.importer
 
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.text.extractionQualityPercent
 import app.lectio.domain.DocumentInfo
 import app.lectio.domain.DocumentRef
 import app.lectio.domain.ImportDetails
@@ -51,7 +52,7 @@ internal object ReviewMapping {
             suggestedGenre = snapshot.suggestedGenre,
             difficulty = snapshot.difficultyScore,
             inflesz = snapshot.metrics.inflesz,
-            qualityScore = snapshot.quality.score,
+            qualityPercent = extractionQualityPercent(snapshot.quality.score),
             qualityLow = snapshot.quality.isLow,
             title = form.title,
             author = form.author,

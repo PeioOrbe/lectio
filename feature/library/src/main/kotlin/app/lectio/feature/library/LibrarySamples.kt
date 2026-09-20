@@ -65,6 +65,19 @@ internal object LibrarySamples {
                 // 1-06-2024, para que la fecha de la captura no dependa del día en que se grabó.
                 lastRead = LastRead.OnDate(19_875),
             ),
+            // Un texto de la fase 1, leído de una vez antes de que existieran los trozos: la lista
+            // lo dice con esas palabras y no «0 de 6 trozos» (`LibraryEntry.readWholeBeforeChunks`).
+            item(
+                id = "5",
+                title = "La atención sostenida",
+                author = "Marta Sanz",
+                genre = TextGenre.DIVULGACION,
+                difficulty = 0.47,
+                chunksRead = 0,
+                chunkCount = 6,
+                lastRead = LastRead.DaysAgo(12),
+                readWholeBeforeChunks = true,
+            ),
         ),
     )
 
@@ -132,6 +145,7 @@ internal object LibrarySamples {
             repeat = ChunkTarget("s3", number = 3, total = 5, chapterLabel = "2. Lo que se sabe de la velocidad"),
             finished = false,
             noteCount = 0,
+            bibliographyCount = 0,
             needsSegments = false,
         ),
     )
@@ -169,6 +183,7 @@ internal object LibrarySamples {
             repeat = ChunkTarget("s2", number = 2, total = 4, chapterLabel = ""),
             finished = false,
             noteCount = 0,
+            bibliographyCount = 0,
             needsSegments = false,
         ),
     )
@@ -200,6 +215,7 @@ internal object LibrarySamples {
             repeat = ChunkTarget("s1", number = 1, total = 3, chapterLabel = ""),
             finished = false,
             noteCount = 0,
+            bibliographyCount = 0,
             needsSegments = false,
         ),
     )
@@ -236,6 +252,32 @@ internal object LibrarySamples {
         state.copy(content = content.copy(noteCount = NOTES.size))
     }
 
+    /** Con bibliografía apartada al importar (docs/10 §64b): se consulta como las notas. */
+    fun detailWithBibliography() = detailWithChapters().let { state ->
+        val content = requireNotNull(state.content)
+        state.copy(content = content.copy(bibliographyCount = BIBLIOGRAPHY.size))
+    }
+
+    fun detailBibliography() = detailWithBibliography().copy(bibliography = BIBLIOGRAPHY)
+
+    /**
+     * Un texto de la fase 1 leído de una vez, ya troceado: la ficha lo dice con esas palabras en
+     * lugar de «0 de 5 trozos», que de un texto leído no es verdad.
+     */
+    fun detailReadBeforeChunks() = detailWithChapters().let { state ->
+        val content = requireNotNull(state.content)
+        state.copy(
+            content = content.copy(
+                header = content.header.copy(chunksRead = 0, readWholeBeforeChunks = true),
+                chapters = content.chapters.map { section ->
+                    section.copy(chunks = section.chunks.map { it.copy(read = false) })
+                },
+                continueWith = ChunkTarget("s1", number = 1, total = 5, chapterLabel = "1. La medida y el método"),
+                repeat = null,
+            ),
+        )
+    }
+
     fun detailRemoveAsked() = detailWithChapters().copy(removeAsked = true)
 
     fun detailNotes() = detailWithNotes().copy(notes = NOTES)
@@ -262,6 +304,7 @@ internal object LibrarySamples {
         chunksRead: Int,
         chunkCount: Int,
         lastRead: LastRead?,
+        readWholeBeforeChunks: Boolean = false,
     ) = LibraryItem(
         id = id,
         title = title,
@@ -272,6 +315,7 @@ internal object LibrarySamples {
         chunksRead = chunksRead,
         chunkCount = chunkCount,
         finished = chunkCount > 0 && chunksRead >= chunkCount,
+        readWholeBeforeChunks = readWholeBeforeChunks,
         lastRead = lastRead,
     )
 
@@ -281,6 +325,7 @@ internal object LibrarySamples {
         genreByUser: Boolean = true,
         chunksRead: Int = 3,
         chunkCount: Int = 5,
+        readWholeBeforeChunks: Boolean = false,
     ) = TextHeader(
         title = title,
         author = "Ana Beltrán",
@@ -293,6 +338,7 @@ internal object LibrarySamples {
         lowQualityPercent = null,
         chunksRead = chunksRead,
         chunkCount = chunkCount,
+        readWholeBeforeChunks = readWholeBeforeChunks,
         removable = true,
     )
 
@@ -306,6 +352,15 @@ internal object LibrarySamples {
     private val MANY_NOTES = (1..30).map { n ->
         "$n. Nota al pie número $n, apartada del cuerpo al importar el documento (docs/05 §3.8)."
     }
+
+    /** Tres entradas de bibliografía de muestra, como las deja `BibliographyCleaner`. */
+    private val BIBLIOGRAPHY = listOf(
+        "Barrio-Cantalejo, I. M. et al. (2008). Validación de la Escala INFLESZ. Anales del Sistema " +
+            "Sanitario de Navarra, 31(2), 135–152.",
+        "Kahneman, D. (2011). Thinking, Fast and Slow. Farrar, Straus and Giroux.",
+        "Rayner, K. (1998). Eye movements in reading and information processing. Psychological " +
+            "Bulletin, 124(3), 372–422.",
+    )
 
     /** Dos notas de muestra; el texto no importa, lo que se mira es cómo se presentan. */
     private val NOTES = listOf(

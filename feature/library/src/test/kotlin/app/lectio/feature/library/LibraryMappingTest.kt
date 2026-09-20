@@ -76,7 +76,20 @@ class LibraryMappingTest : StringSpec({
         item.chunksRead shouldBe 4
         item.chunkCount shouldBe 12
         item.finished shouldBe false
+        item.readWholeBeforeChunks shouldBe false
         item.lastRead shouldBe LastRead.DaysAgo(1)
+    }
+
+    "un texto leído entero antes de los trozos lo dice, y sigue sin terminar" {
+        // El dominio lo distingue de un texto sin leer (`LibraryEntry.readWholeBeforeChunks`): la
+        // lista lo dice con esas palabras en lugar de «0 de 6 trozos», y el filtro «sin terminar»
+        // lo sigue enseñando porque releerlo por trozos sigue pendiente.
+        val item = Fixtures.entry(chunkCount = 6, chunksRead = 0, readWholeBeforeChunks = true)
+            .toItem(now, madrid)
+
+        item.readWholeBeforeChunks shouldBe true
+        item.chunksRead shouldBe 0
+        item.finished shouldBe false
     }
 
     "leídos todos los trozos, el texto está terminado" {

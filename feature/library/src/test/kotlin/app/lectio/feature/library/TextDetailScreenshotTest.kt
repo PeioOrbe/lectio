@@ -17,7 +17,11 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Capturas de la ficha de un texto (docs/10 §156b): con capítulos, sin capítulos, terminada, con el
- * aviso de calidad de la extracción, con notas al pie, el diálogo de quitar y la hoja de notas.
+ * aviso de calidad de la extracción, con notas al pie, con bibliografía, leída entera antes de que
+ * existieran los trozos, el diálogo de quitar y las hojas de notas y de bibliografía.
+ *
+ * Son también las que enseñan las etiquetas de P2 (docs/00 §3): la ficha lleva la 🟦 en la
+ * dificultad compuesta, en el género propuesto y en la calidad de la extracción.
  *
  * El diálogo y la hoja viven en su propia ventana, así que esas dos se capturan con
  * `captureScreenRoboImage`, que compone todas las ventanas de la pantalla.
@@ -54,6 +58,19 @@ class TextDetailScreenshotTest {
         capture("detail_notes") { TextDetailScreen(LibrarySamples.detailWithNotes(), onIntent = {}) }
     }
 
+    @Test
+    fun fichaConBibliografia() {
+        capture("detail_bibliography") { TextDetailScreen(LibrarySamples.detailWithBibliography(), onIntent = {}) }
+    }
+
+    /** Leída entera antes de los trozos: lo dice con esas palabras, no «0 de 5 trozos». */
+    @Test
+    fun fichaLeidaAntesDeLosTrozos() {
+        capture("detail_read_before_chunks") {
+            TextDetailScreen(LibrarySamples.detailReadBeforeChunks(), onIntent = {})
+        }
+    }
+
     /**
      * Con prólogo: el capítulo anterior al primer título no tiene cabecera que desplegar, así que
      * sus trozos tienen que verse. El título, largo, se lee entero en la cabecera y recortado en la
@@ -80,6 +97,13 @@ class TextDetailScreenshotTest {
     fun hojaDeNotas() {
         captureWholeScreen("detail_notes_sheet") {
             TextDetailScreen(LibrarySamples.detailNotes(), onIntent = {})
+        }
+    }
+
+    @Test
+    fun hojaDeBibliografia() {
+        captureWholeScreen("detail_bibliography_sheet") {
+            TextDetailScreen(LibrarySamples.detailBibliography(), onIntent = {})
         }
     }
 

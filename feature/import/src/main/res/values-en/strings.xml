@@ -77,13 +77,18 @@
     <string name="import_review_difficulty_description">Difficulty %1$s out of 1</string>
     <string name="import_review_inflesz">INFLESZ %1$s (%2$s)</string>
     <string name="import_review_inflesz_none">INFLESZ: cannot be computed without sentences.</string>
+    <!-- The consultable reference P2 asks for on a 🟩 claim (docs/00 §3, docs/01 ref. 15). -->
+    <string name="import_review_inflesz_reference">INFLESZ scale of the Szigriszt-Pazos index, validated for Spanish by Barrio-Cantalejo et al. (2008). The bands are that scale’s own.</string>
     <string name="import_inflesz_very_hard">very difficult</string>
     <string name="import_inflesz_somewhat_hard">somewhat difficult</string>
     <string name="import_inflesz_normal">normal</string>
     <string name="import_inflesz_fairly_easy">fairly easy</string>
     <string name="import_inflesz_very_easy">very easy</string>
-    <string name="import_review_quality">Extraction quality: %1$s</string>
-    <string name="import_review_quality_low">The extraction of this document looks low quality. Speed measurements may not be reliable.</string>
+    <!--
+      Extraction quality and its warning live in :core:i18n (quality_extraction,
+      quality_extraction_note and quality_extraction_low): the text's entry says the same, and with
+      one copy per module the same docs/05 §7 warning ended up with two English wordings.
+    -->
     <string name="import_field_title">Title</string>
     <string name="import_field_author">Author</string>
     <string name="import_field_genre">Genre</string>
@@ -165,7 +170,7 @@
     <string name="import_removed_replacement">→ %1$s</string>
     <string name="import_removed_note_footnotes">Notes are kept apart and can be looked up; they are not read in the session.</string>
     <string name="import_removed_note_headings">Headings name the chapters and their chunks: they are not shown in RSVP and do not count as words.</string>
-    <string name="import_removed_note_bibliography">The bibliography is set apart from the text you read. Turn the cleanup off to read it.</string>
+    <string name="import_removed_note_bibliography">The bibliography is set apart from the text you read. It is saved with the text and you read it from its entry in the library.</string>
 
     <!-- sheet of doubtful joins (docs/10 §62b) -->
     <string name="import_joins_title">Doubtful joins</string>

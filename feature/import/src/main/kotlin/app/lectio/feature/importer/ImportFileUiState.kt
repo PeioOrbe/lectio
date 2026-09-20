@@ -123,8 +123,12 @@ data class ReviewUi(
     /** 0..1 (docs/04 §5.3). */
     val difficulty: Double,
     val inflesz: Double?,
-    /** 0..1 (docs/05 §7). */
-    val qualityScore: Double,
+    /**
+     * La calidad de la extracción como porcentaje entero (docs/05 §7): es la unidad en la que se
+     * dice, aquí y en la ficha del texto (`extractionQualityPercent`, en :core:ui). La proporción
+     * con dos decimales que llegaba antes prometía una precisión que la fórmula no tiene.
+     */
+    val qualityPercent: Int,
     val qualityLow: Boolean,
     val title: String,
     val author: String,

@@ -29,8 +29,17 @@ class ReviewMappingTest : StringSpec({
         ui.chapterCount shouldBe 2
         ui.difficulty shouldBe 0.58
         ui.inflesz shouldBe 52.3
-        ui.qualityScore shouldBe 0.41
+        // En porcentaje entero, la unidad en la que se dice la calidad aquí y en la ficha del texto:
+        // la proporción con dos decimales prometía una precisión que la fórmula no tiene (docs/05 §7).
+        ui.qualityPercent shouldBe 41
         ui.qualityLow shouldBe true
+    }
+
+    "la calidad se redondea al entero más cercano" {
+        val buena = ReviewMapping.toUi(ImportSamples.snapshot(qualityLow = false), form, showPages = true)
+
+        buena.qualityPercent shouldBe 93
+        buena.qualityLow shouldBe false
     }
 
     "una fila por limpiador, en el orden de CleanerIds.ORDER; los apagados, sin cifra" {

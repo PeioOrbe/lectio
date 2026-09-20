@@ -242,7 +242,7 @@ private fun TextCard(
                 )
                 DifficultyBar(item.difficulty, stringResource(item.difficultyLabel))
                 Text(
-                    progressLabel(item.chunksRead, item.chunkCount, item.finished),
+                    progressLabel(item),
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Text(lastReadLabel(item.lastRead), style = MaterialTheme.typography.labelSmall)
@@ -310,18 +310,21 @@ internal fun DifficultyBar(
     }
 }
 
-/** El progreso por trozos (docs/10 §68d); un texto de la fase 1 todavía no tiene ninguno. */
+/**
+ * El progreso por trozos (docs/10 §68d); un texto de la fase 1 todavía no tiene ninguno.
+ *
+ * Un texto que se leyó entero antes de que existieran los trozos lo dice con esas palabras: «0 de N
+ * trozos» de un texto leído no es verdad, y «Sin trocear todavía» tampoco cuenta lo que pasó. En
+ * cuanto tiene algún trozo leído, la cuenta informa de más y es la que se enseña.
+ */
 @Composable
-private fun progressLabel(
-    chunksRead: Int,
-    chunkCount: Int,
-    finished: Boolean,
-): String = when {
-    chunkCount == 0 -> stringResource(R.string.library_no_chunks)
-    finished -> stringResource(R.string.library_finished)
+private fun progressLabel(item: LibraryItem): String = when {
+    item.finished -> stringResource(R.string.library_finished)
+    item.readWholeBeforeChunks && item.chunksRead == 0 -> stringResource(R.string.library_read_before_chunks)
+    item.chunkCount == 0 -> stringResource(R.string.library_no_chunks)
     // Concuerda con el total: un texto corto es un solo trozo, y «0 de 1 trozos» no está escrito
     // en ningún idioma (docs/07 §10 pide la pluralización correcta).
-    else -> pluralStringResource(R.plurals.library_progress, chunkCount, chunksRead, chunkCount)
+    else -> pluralStringResource(R.plurals.library_progress, item.chunkCount, item.chunksRead, item.chunkCount)
 }
 
 @Composable

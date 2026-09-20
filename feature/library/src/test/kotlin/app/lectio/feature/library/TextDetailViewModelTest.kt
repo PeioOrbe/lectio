@@ -142,6 +142,47 @@ class TextDetailViewModelTest : StringSpec({
         }
     }
 
+    "la bibliografía se abre en su hoja; si no se puede leer, se dice" {
+        runTest {
+            val leida = FakeTextRepository(
+                bibliography = listOf("Kahneman, D. (2011). Thinking, Fast and Slow.", "Rayner, K. (1998)."),
+            )
+            val rota = FakeTextRepository(bibliographyFail = true)
+
+            viewModel(texts = leida).let { viewModel ->
+                viewModel.uiState.test {
+                    awaitItem()
+                    viewModel.open(TEXT_ID)
+                    awaitUntil { !it.loading }
+
+                    viewModel.onIntent(TextDetailIntent.OpenBibliography)
+                    awaitUntil { it.bibliography != null }.bibliography?.size shouldBe 2
+
+                    viewModel.onIntent(TextDetailIntent.CloseBibliography)
+                    awaitUntil { it.bibliography == null }
+
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+
+            viewModel(texts = rota).let { viewModel ->
+                viewModel.uiState.test {
+                    awaitItem()
+                    viewModel.open(TEXT_ID)
+                    awaitUntil { !it.loading }
+
+                    viewModel.onIntent(TextDetailIntent.OpenBibliography)
+                    val failed = awaitUntil { it.error != null }
+                    failed.error shouldBe TextDetailError.BIBLIOGRAPHY
+                    // Como con las notas: la hoja no se abre vacía y sin explicación.
+                    failed.bibliography.shouldBeNull()
+
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+    }
+
     "el género elegido a mano se guarda; si no se puede, se dice y el selector ya está cerrado" {
         runTest {
             val guardado = FakeTextRepository()
