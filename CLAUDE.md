@@ -140,7 +140,11 @@ volver a imprimir las tablas antes de darlos por fijados.
 
 Hecha **A3**: los dos textos del piloto rehechos, en el esquema v1 y por su revisión 2, con cero errores del validador. Un segundo revisor respondió los veintiocho ítems a ciegas y los acertó todos; `docs/corpus/borradores/validacion-r2.md` explica por qué eso **no** es un veredicto sobre los ítems —el filtro 1 mide una propiedad de **este** lector (`docs/06` §2.3)—, qué doce defectos generales dejó (arreglados) y qué siete quedan abiertos para ti.
 
-Siguiente: **A4**, los diez textos que faltan. Lo que enseñó el piloto está al final de `validacion-r2.md` y conviene tenerlo delante al escribirlos.
+Hecha **A4**: el corpus del MVP está escrito. **Doce textos y 168 ítems, cero errores del validador**; cinco de divulgación, cinco de narrativa sencilla, un ensayo y una noticia, con el jurídico fuera a propósito. Cuatro están reservados para la línea base (`div-004` y `nar-004` la primera ronda, `div-002` y `nar-005` la segunda): **no se entrena con ellos**.
+
+La capa mecánica converge y está cerrada. La otra no, y es el resultado de la fase: iterar los ítems contra un revisor de máquina **no converge** —cada ronda arregla lo que señaló la anterior y la siguiente señala otra cosa—, que es justo lo que `docs/06` §2.3 decía antes de empezar: el filtro 1 mide una propiedad de **este** lector. `docs/corpus/borradores/validacion-a4.md` lo cuenta con las cifras, y `revisiones/` trae por texto lo que encontró la máquina, para usarlo como pista.
+
+Siguiente: **A5, tu revisión de los 168 ítems**, que es lo único que convierte esto en calidad A y lo único que no puede hacer nadie más. Empieza por los cuatro de la línea base, que no admiten una segunda oportunidad.
 
 La fase 2 se cerró el 20-09-2026 y está fusionada en `main` con el PR #5; la rama `fase-2-ingesta` se
 conserva. De su criterio de aceptación están comprobados los fixtures de `docs/05` §7 contra sus

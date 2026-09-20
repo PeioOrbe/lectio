@@ -1,5 +1,12 @@
 # Borradores del corpus curado
 
+> **Al día 20-09-2026: el corpus del MVP está escrito.** Doce textos, 168 ítems, cero errores del
+> validador. Lo que falta es tu revisión, que es lo que da la calidad A. **Empieza por
+> `validacion-a4.md`**, que dice qué hay, qué está comprobado, qué no se puede comprobar a máquina y
+> cómo se hace la parte que te toca. Lo que sigue es la historia del piloto de dos textos con el que
+> se fijó el formato.
+
+
 Dos textos escritos el 20-09-2026, al cerrar la fase 2, como **piloto del corpus de `docs/06` §2**:
 sirven para fijar el formato antes de la fase 3, donde hay que escribir doce (12 textos × 2 variantes
 × 6 preguntas que puntúan, más su trampa: 168 ítems escritos y 144 que puntúan, `docs/06` §2.4). El
