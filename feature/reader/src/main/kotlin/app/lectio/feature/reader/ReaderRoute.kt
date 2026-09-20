@@ -202,7 +202,11 @@ private fun highestRefreshMode(context: Context): Int {
         ?.modeId ?: 0
 }
 
-private fun deviceContext(context: Context): DeviceContext {
+/**
+ * El dispositivo tal como está ahora (docs/03 §2.3). Lo comparten el lector y el modo 1: los dos
+ * abren sesión y las dos filas tienen que describir la misma máquina de la misma manera.
+ */
+internal fun deviceContext(context: Context): DeviceContext {
     val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     val info = context.packageManager.getPackageInfo(context.packageName, 0)
     return DeviceContext(

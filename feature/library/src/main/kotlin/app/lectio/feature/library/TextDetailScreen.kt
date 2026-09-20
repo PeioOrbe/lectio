@@ -303,6 +303,18 @@ private fun ReadingActions(
             ) { Text(stringResource(R.string.library_repeat, target.number)) }
             Text(stringResource(R.string.library_repeat_hint), style = MaterialTheme.typography.bodySmall)
         }
+        // Modo 1 (docs/07 §2.4): la condición de control, y la única forma de leer un texto sin
+        // que la app imponga el ritmo. Va sobre el mismo trozo que las dos acciones de arriba.
+        (content.continueWith ?: content.repeat)?.let { target ->
+            OutlinedButton(
+                onClick = { onIntent(TextDetailIntent.ReadConventional(target.segmentId)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.library_read_conventional)) }
+            Text(
+                stringResource(R.string.library_read_conventional_hint),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 

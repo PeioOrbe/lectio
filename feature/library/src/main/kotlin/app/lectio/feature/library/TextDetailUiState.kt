@@ -131,6 +131,14 @@ sealed interface TextDetailIntent {
     /** Abrir un trozo: el de seguir, el de repetir o uno de la lista. */
     data class OpenChunk(val segmentId: String) : TextDetailIntent
 
+    /**
+     * Abrir un trozo en el **modo 1**: sin ritmo impuesto, solo cronometrado (docs/07 §2.4).
+     *
+     * Lo resuelve la navegación en el acto, como [OpenChunk], y no deja rastro en el estado: son
+     * dos pantallas distintas y no hay nada que recordar entre una y otra.
+     */
+    data class ReadConventional(val segmentId: String) : TextDetailIntent
+
     /** Un texto sin trozos: se trocea y se abre el primero. */
     data object ReadWholeText : TextDetailIntent
 

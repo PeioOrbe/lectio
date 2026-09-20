@@ -10,4 +10,5 @@
     <string name="reader_summary_next_chunk">Next chunk</string>
     <string name="reader_summary_repeat_chunk">Repeat this chunk</string>
     <string name="reader_summary_measure">Answer the questions</string>
+    <string name="conventional_finish">I have finished</string>
 </resources>

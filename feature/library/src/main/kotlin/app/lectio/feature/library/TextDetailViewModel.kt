@@ -79,7 +79,10 @@ class TextDetailViewModel @Inject constructor(
             TextDetailIntent.ConfirmRemove -> remove()
             TextDetailIntent.ReadWholeText -> prepareSegments()
             // Los resuelve la navegación.
-            is TextDetailIntent.OpenChunk, TextDetailIntent.Back -> Unit
+            is TextDetailIntent.OpenChunk,
+            is TextDetailIntent.ReadConventional,
+            TextDetailIntent.Back,
+            -> Unit
             // Lo demás solo abre o cierra algo, y va junto en [showOrHide]: son ocho ramas que no
             // consultan ni guardan nada, y mezcladas aquí no dejaban ver las seis que sí lo hacen.
             TextDetailIntent.OpenGenrePicker,

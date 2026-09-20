@@ -38,6 +38,21 @@ data class Reader(
 )
 
 /**
+ * **Modo 1 — lectura convencional** (docs/07 §2.4): texto maquetado, cronometrado y sin ritmo
+ * impuesto. Es la condición de control de docs/08 §3 y lo que lee la línea base.
+ *
+ * [origin] es el `SessionOrigin` por su nombre: `FREE` cuando lo elige el lector y `BASELINE`
+ * cuando lo pide la medida inicial. La sesión lo guarda, y es lo que separa después lo que cuenta
+ * de lo que no (docs/03 §2.3).
+ */
+@Serializable
+data class Conventional(
+    val textId: String,
+    val segmentId: String? = null,
+    val origin: String = "FREE",
+)
+
+/**
  * El cuestionario de comprensión de una sesión ya cerrada (docs/07 §5).
  *
  * [purpose] es el de docs/06 §1 por su nombre, y decide qué generadores son admisibles: entrenar

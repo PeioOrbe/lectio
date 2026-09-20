@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun TextDetailRoute(
     textId: String,
     onRead: (textId: String, segmentId: String) -> Unit,
+    onReadConventional: (textId: String, segmentId: String) -> Unit,
     onBack: () -> Unit,
     viewModel: TextDetailViewModel = hiltViewModel(),
 ) {
@@ -37,6 +38,7 @@ fun TextDetailRoute(
         viewModel.onIntent(intent)
         when (intent) {
             is TextDetailIntent.OpenChunk -> onRead(textId, intent.segmentId)
+            is TextDetailIntent.ReadConventional -> onReadConventional(textId, intent.segmentId)
             TextDetailIntent.Back -> onBack()
             else -> Unit
         }
