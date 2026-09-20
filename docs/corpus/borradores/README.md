@@ -19,15 +19,22 @@ verificar ni procedencia que rastrear, que es lo que complica usar dominio públ
 quien lo haya escrito. Y la skill `/corpus` añade la consecuencia práctica: quien valida **no arregla**
 los ítems, porque un ítem arreglado por una máquina sigue sin pasar por una persona.
 
-Por eso aquí hay dos cosas y falta la tercera:
+Por eso aquí hay tres cosas y falta la cuarta:
 
-1. Los dos JSON. **Siguen en el formato anterior al esquema v1** hasta que la tarea A3 los rehaga con
-   los hallazgos de `validacion.md`: les faltan `schemaVersion`, `revision`, `author`, `sourceUrl` y
-   la firma de la revisión, y llevan `wordCount`, `difficultyScore` y `_pendiente`, que ya no existen.
-2. `validacion.md`: el informe de un validador independiente contra los tres filtros de `docs/06` §2.3.
-   Encontró **28 problemas**, cinco de ellos para descartar el ítem entero —incluidas las dos preguntas
-   trampa, cuya respuesta correcta («eso no aparecía en el texto») sí aparecía en el texto—.
-3. **Tu revisión**, que es la que convierte esto en calidad A. Ningún ítem entra en el corpus con
+1. Los dos JSON, en el **esquema v1** y por su **revisión 2**: los ítems se rehicieron enteros el
+   20-09-2026 con los 28 hallazgos del primer informe, y `nar-001` separa ya sus párrafos con una
+   línea en blanco. `./gradlew validateCorpus -Pcorpus=docs/corpus/borradores` no encuentra ningún
+   error: solo los dos avisos de que falta tu firma.
+2. `validacion.md`: el primer informe, sobre la **revisión 1**. Encontró **28 problemas**, cinco de
+   ellos para descartar el ítem entero —incluidas las dos preguntas trampa, cuya respuesta correcta
+   («eso no aparecía en el texto») sí aparecía en el texto—. Ya no describe estos ficheros; describe
+   los que quedaron congelados en `tools/corpus-authoring/src/test/resources/pilot/`.
+3. `validacion-r2.md`: el segundo informe, sobre los ítems de ahora. Su titular es que un revisor
+   independiente respondió los veintiocho **sin abrir el texto y los acertó todos**, y lo primero que
+   hace el informe es explicar por qué eso **no** es un veredicto sobre los ítems: el filtro 1 mide una
+   propiedad de **este** lector, no del ítem. Lo que sí dejó son doce defectos de forma y de fuga entre
+   ítems, que se arreglaron, y siete cosas abiertas que te tocan a ti.
+4. **Tu revisión**, que es la que convierte esto en calidad A. Ningún ítem entra en el corpus con
    `answerableWithoutText: false` hasta que alguien haya hecho la prueba de taparlo y responder.
 
 ## Qué se decidió (20-09-2026, al abrir la fase 3)
