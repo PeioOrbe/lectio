@@ -41,6 +41,7 @@ dependencies {
     implementation(project(":tracking:api"))
     implementation(project(":feature:home"))
     implementation(project(":feature:import"))
+    implementation(project(":feature:library"))
     implementation(project(":feature:reader"))
     implementation(project(":feature:settings"))
 

@@ -31,7 +31,7 @@ internal interface DocumentImporter {
     ): ExtractOutcome
 
     /** CPU pura, y larga en un libro: quien la llama la saca del hilo principal. */
-    fun evaluate(
+    suspend fun evaluate(
         review: DocumentReview,
         choices: ReviewChoices,
     ): ReviewSnapshot
@@ -58,7 +58,7 @@ internal class DomainDocumentImporter(private val importDocument: ImportDocument
         onProgress: (done: Int, total: Int) -> Unit,
     ): ExtractOutcome = importDocument.extract(ref, password, pages, onProgress)
 
-    override fun evaluate(
+    override suspend fun evaluate(
         review: DocumentReview,
         choices: ReviewChoices,
     ): ReviewSnapshot = review.evaluate(choices)

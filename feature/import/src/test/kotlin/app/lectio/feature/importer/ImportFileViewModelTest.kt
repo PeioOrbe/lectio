@@ -515,7 +515,7 @@ private open class FakeImporter : DocumentImporter {
         return extractOutcomes.removeFirstOrNull() ?: ExtractOutcome.Ready(ImportSamples.review(opened, ref, pages))
     }
 
-    override fun evaluate(
+    override suspend fun evaluate(
         review: DocumentReview,
         choices: ReviewChoices,
     ): ReviewSnapshot {
@@ -566,7 +566,7 @@ private class GatedImporter : FakeImporter() {
 
     val maxActive: Int get() = peak.get()
 
-    override fun evaluate(
+    override suspend fun evaluate(
         review: DocumentReview,
         choices: ReviewChoices,
     ): ReviewSnapshot {

@@ -52,10 +52,11 @@ object DomainModule {
     @Provides
     fun importPastedText(
         texts: TextRepository,
+        settings: SettingsRepository,
         profile: LanguageProfile,
         clock: Clock,
         ids: IdSource,
-    ): ImportPastedText = ImportPastedText(texts, profile, clock, ids)
+    ): ImportPastedText = ImportPastedText(texts, settings, profile, clock, ids)
 
     @Provides
     fun prepareReading(

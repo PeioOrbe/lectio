@@ -223,7 +223,7 @@ constructor(
             val prefs = m.preferences.coherent()
             val wpm = if (calibration) {
                 session = null
-                progress = SessionProgress(m.tokens, compiled.items)
+                progress = SessionProgress(m.tokens, compiled.items, m.content)
                 CalibrationText.WPM.coerceIn(prefs.minWpm, prefs.maxWpm)
             } else {
                 openSession(m, compiled, device)
@@ -269,7 +269,7 @@ constructor(
         val prefs = m.preferences.coherent()
         val resumed = resumedSession?.takeIf { it.textId == m.text.id }
         resumedSession = null
-        var p = SessionProgress(m.tokens, compiled.items)
+        var p = SessionProgress(m.tokens, compiled.items, m.content)
         if (resumed != null) {
             val blocks = sessions.blocksOf(resumed.id)
             startWord = p.restore(resumed, blocks)
@@ -283,7 +283,7 @@ constructor(
             }
             // la tasa de refresco cambió: aquella sesión se cerró; otra empieza aquí, con agregados a cero
             startWpm = wpm
-            p = SessionProgress(m.tokens, compiled.items)
+            p = SessionProgress(m.tokens, compiled.items, m.content)
         }
         val wpm = (startWpm ?: prefs.defaultWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
         startWpm = null
