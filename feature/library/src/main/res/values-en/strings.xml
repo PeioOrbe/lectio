@@ -59,7 +59,7 @@
     <string name="library_continue_in_chapter">Continue: %1$s · chunk %2$d of %3$d</string>
     <string name="library_continue">Continue: chunk %1$d of %2$d</string>
     <string name="library_repeat">Repeat chunk %1$d</string>
-    <string name="library_repeat_hint">Repeating a chunk you already read shows you what you remember of it.</string>
+    <string name="library_repeat_hint">Repeating a chunk does not count as a new one: your progress stays the same.</string>
     <string name="library_read">Read</string>
     <string name="library_chapters">Chapters</string>
     <string name="library_chunks">Chunks</string>

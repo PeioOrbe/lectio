@@ -72,7 +72,7 @@
     <string name="library_continue_in_chapter">Seguir: %1$s · trozo %2$d de %3$d</string>
     <string name="library_continue">Seguir: trozo %1$d de %2$d</string>
     <string name="library_repeat">Repetir el trozo %1$d</string>
-    <string name="library_repeat_hint">Repetir un trozo ya leído sirve para ver qué recuerdas de él.</string>
+    <string name="library_repeat_hint">Repetir un trozo no cuenta como trozo nuevo: el progreso no cambia.</string>
     <string name="library_read">Leer</string>
     <string name="library_chapters">Capítulos</string>
     <string name="library_chunks">Trozos</string>

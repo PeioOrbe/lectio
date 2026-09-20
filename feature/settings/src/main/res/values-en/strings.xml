@@ -6,7 +6,7 @@
     <string name="settings_section_training">Training</string>
     <string name="settings_chunk_note">Applies to texts you import from now on; the ones you already have keep their chunks.</string>
     <string name="settings_chunk_min">Minimum words per chunk</string>
-    <string name="settings_chunk_min_desc">Each session reads one chunk. Chunks of similar size are what makes one session comparable to another.</string>
+    <string name="settings_chunk_min_desc">Each session reads one chunk. Chunks of similar size make one session more comparable to another.</string>
     <string name="settings_chunk_max">Maximum words per chunk</string>
     <string name="settings_chunk_max_desc">The cut looks for a paragraph end inside the range; only a sentence that cannot be split goes past it.</string>
 </resources>
