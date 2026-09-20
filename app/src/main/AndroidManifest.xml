@@ -33,6 +33,27 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!--
+              Compartir con Lectio (docs/05 §2.4, docs/10 §67b): un texto seleccionado en otra app
+              va a pegar texto; un PDF, un TXT o un Markdown compartidos como fichero, a la
+              importación con su revisión. Lo interpreta SharedContent. El fichero no se copia: se
+              extrae mientras dura el permiso de lectura que da el sistema (docs/10 §28a).
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <!-- El menú de la selección de texto del sistema. -->
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

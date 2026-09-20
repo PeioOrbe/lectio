@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.AppThemeMode
+import app.lectio.core.model.ChunkSizeLimits
 import app.lectio.core.model.FontFamilyId
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.TimingModeId
@@ -42,9 +43,9 @@ private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
 /**
  * Ajustes (docs/07 §9): secciones plegadas con valores por defecto sensatos, una línea de
  * explicación por ajuste, el aviso de comparabilidad en cada ajuste que congela el snapshot y
- * «Restaurar» por sección. Agrupación, entrenamiento, datos y avanzado llegan con su fase. Los
- * límites de velocidad y el suelo de palabra se acotan entre sí, y el ViewModel guarda siempre
- * ajustes coherentes.
+ * «Restaurar» por sección. De Entrenamiento está ya el tamaño del trozo (docs/10 §68d); agrupación,
+ * datos y avanzado llegan con su fase. Los límites de velocidad, el suelo de palabra y los dos
+ * tamaños de trozo se acotan entre sí, y el ViewModel guarda siempre ajustes coherentes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,6 +87,9 @@ fun SettingsScreen(
             }
             Section(SettingsSection.APPEARANCE, I18nR.string.settings_section_appearance, state, onIntent) {
                 AppearanceSection(p, change)
+            }
+            Section(SettingsSection.TRAINING, R.string.settings_section_training, state, onIntent) {
+                TrainingSection(p, change)
             }
             DiagnosticsSection(onIntent)
         }
@@ -173,6 +177,33 @@ private fun AppearanceSection(
     IntRow(MARGIN, p.horizontalMarginDp, 4, 8..64) { v -> change { it.copy(horizontalMarginDp = v) } }
     ChoiceRow(APP_THEME, AppThemeMode.entries.map { it to stringResource(appThemeLabel(it)) }, p.appThemeMode) { v ->
         change { it.copy(appThemeMode = v) }
+    }
+}
+
+/**
+ * Entrenamiento (docs/07 §9, sección 6, que llega por partes): en la fase 2, el tamaño del trozo de
+ * lectura (docs/10 §68d). Sin aviso de comparabilidad: no cambia la presentación y no va al
+ * snapshot, porque cada trozo guarda sus palabras y es eso lo que el análisis compara. Los dos
+ * límites se acotan entre sí con la separación mínima de [ChunkSizeLimits], que es la condición para
+ * que algún final de párrafo caiga dentro del intervalo (docs/10 §69b).
+ */
+@Composable
+private fun TrainingSection(
+    p: UserPreferences,
+    change: Change,
+) {
+    Text(
+        stringResource(R.string.settings_chunk_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val minCeiling = minOf(ChunkSizeLimits.MIN_WORDS_CEILING, p.chunkMaxWords - ChunkSizeLimits.MIN_SPAN)
+    IntRow(CHUNK_MIN, p.chunkMinWords, CHUNK_STEP, ChunkSizeLimits.MIN_WORDS_FLOOR..minCeiling) { v ->
+        change { it.copy(chunkMinWords = v) }
+    }
+    val maxFloor = p.chunkMinWords + ChunkSizeLimits.MIN_SPAN
+    IntRow(CHUNK_MAX, p.chunkMaxWords, CHUNK_STEP, maxFloor..ChunkSizeLimits.MAX_WORDS_CEILING) { v ->
+        change { it.copy(chunkMaxWords = v) }
     }
 }
 
@@ -392,6 +423,9 @@ private const val WPM_FLOOR = 50
 private const val WPM_CEILING = 900
 private const val WPM_COARSE_STEP = 25
 
+/** El trozo se mide en palabras y se ajusta de 50 en 50: afinar más no cambia dónde cae el corte. */
+private const val CHUNK_STEP = 50
+
 // --- velocidad y controles: tope, paso y vibración van al snapshot; mínimo, inicial y teclas, no ---
 private val MIN_WPM = Setting(I18nR.string.settings_min_wpm, I18nR.string.settings_min_wpm_desc)
 private val MAX_WPM = Setting(I18nR.string.settings_max_wpm, I18nR.string.settings_max_wpm_desc, frozen = true)
@@ -448,6 +482,10 @@ private val LETTER_SPACING =
     Setting(I18nR.string.settings_letter_spacing, I18nR.string.settings_letter_spacing_desc, frozen = true)
 private val MARGIN = Setting(I18nR.string.settings_margin, I18nR.string.settings_margin_desc, frozen = true)
 private val APP_THEME = Setting(I18nR.string.settings_app_theme, I18nR.string.settings_app_theme_desc)
+
+// --- entrenamiento: el tamaño del trozo no va al snapshot (docs/10 §68d), así que no lleva aviso ---
+private val CHUNK_MIN = Setting(R.string.settings_chunk_min, R.string.settings_chunk_min_desc)
+private val CHUNK_MAX = Setting(R.string.settings_chunk_max, R.string.settings_chunk_max_desc)
 
 @Preview(name = "es", locale = "es", showBackground = true)
 @Preview(name = "en, oscuro", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)

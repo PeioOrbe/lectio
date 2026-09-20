@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -20,28 +22,90 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.feature.home.HomeRoute
+import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
+import app.lectio.feature.library.LibraryRoute
+import app.lectio.feature.library.TextDetailRoute
 import app.lectio.feature.reader.CalibrationRoute
 import app.lectio.feature.reader.ReaderRoute
 import app.lectio.feature.settings.SettingsRoute
+import app.lectio.trainer.SharedContent
 
+/**
+ * La navegación de docs/02 §4. [shared] es lo que otra app compartió con Lectio (docs/05 §2.4): en
+ * cuanto llega se abre su pantalla y se avisa con [onSharedOpened] para no abrirlo dos veces. El
+ * texto compartido no viaja en la ruta: la pantalla de pegar lo pide con [sharedText].
+ */
 @Composable
-fun LectioNavHost(navController: NavHostController = rememberNavController()) {
+fun LectioNavHost(
+    navController: NavHostController = rememberNavController(),
+    shared: SharedContent? = null,
+    onSharedOpened: () -> Unit = {},
+    sharedText: () -> String? = { null },
+    onSharedTextTaken: () -> Unit = {},
+) {
+    LaunchedEffect(shared) {
+        when (shared) {
+            is SharedContent.Text -> navController.navigate(Import(shared = true))
+            is SharedContent.Document -> navController.navigate(ImportFile(shared.uri))
+            null -> return@LaunchedEffect
+        }
+        onSharedOpened()
+    }
+    val readChunk: (String, String) -> Unit = { textId, segmentId ->
+        navController.navigate(Reader(textId, segmentId))
+    }
     NavHost(navController = navController, startDestination = Home) {
         composable<Home> {
             HomeRoute(
-                onReadText = { textId -> navController.navigate(Reader(textId)) },
-                onResumeSession = { sessionId, textId -> navController.navigate(Reader(textId, sessionId)) },
-                onPasteText = { navController.navigate(Import) },
+                onOpenLibrary = { navController.navigate(Library) },
+                onImportFile = { navController.navigate(ImportFile()) },
+                onPasteText = { navController.navigate(Import()) },
+                onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
+                onReadChunk = readChunk,
+                onResumeSession = { sessionId, textId ->
+                    navController.navigate(Reader(textId, sessionId = sessionId))
+                },
                 onOpenSettings = { navController.navigate(Settings) },
             )
         }
-        composable<Import> {
+        composable<Import> { entry ->
+            val route = entry.toRoute<Import>()
+            val prefill = remember(route) { if (route.shared) sharedText().also { onSharedTextTaken() } else null }
             PasteTextRoute(
+                prefill = prefill,
                 onSaved = { saved ->
-                    // del texto recién pegado se pasa al lector; atrás desde ahí vuelve a Inicio
-                    navController.navigate(Reader(saved.textId)) { popUpTo<Home>() }
+                    // del texto recién pegado se pasa al lector, en su primer trozo; atrás vuelve a Inicio
+                    navController.navigate(Reader(saved.textId, saved.segmentId)) { popUpTo<Home>() }
                 },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<ImportFile> { entry ->
+            val route = entry.toRoute<ImportFile>()
+            ImportFileRoute(
+                uri = route.uri,
+                onOpenReader = { textId, segmentId ->
+                    // tras revisar se empieza a leer; atrás desde el lector vuelve a la ficha del texto
+                    navController.navigate(TextDetail(textId)) { popUpTo<Home>() }
+                    navController.navigate(Reader(textId, segmentId))
+                },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<Library> {
+            LibraryRoute(
+                onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
+                onImportFile = { navController.navigate(ImportFile()) },
+                onPasteText = { navController.navigate(Import()) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<TextDetail> { entry ->
+            val route = entry.toRoute<TextDetail>()
+            TextDetailRoute(
+                textId = route.textId,
+                onRead = readChunk,
                 onBack = { navController.popBackStack() },
             )
         }
@@ -49,9 +113,14 @@ fun LectioNavHost(navController: NavHostController = rememberNavController()) {
             val route = entry.toRoute<Reader>()
             ReaderRoute(
                 textId = route.textId,
+                segmentId = route.segmentId,
                 sessionId = route.sessionId,
                 onExit = { navController.popBackStack() },
                 onOpenSettings = { navController.navigate(Settings) },
+                // el trozo siguiente sustituye al leído: atrás vuelve a donde se empezó a leer
+                onReadChunk = { textId, segmentId ->
+                    navController.navigate(Reader(textId, segmentId)) { popUpTo<Reader> { inclusive = true } }
+                },
             )
         }
         composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
@@ -63,7 +132,6 @@ fun LectioNavHost(navController: NavHostController = rememberNavController()) {
                 onOpenTimingCheck = { navController.navigate(Calibration) },
             )
         }
-        composable<Library> { PendingScreen(I18nR.string.nav_library) }
         composable<Train> { PendingScreen(I18nR.string.nav_train) }
         composable<Drills> { PendingScreen(I18nR.string.nav_drills) }
         composable<Stats> { PendingScreen(I18nR.string.nav_stats) }

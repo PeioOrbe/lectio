@@ -48,19 +48,28 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Entrada de navegación del lector sobre un texto de la biblioteca; con [sessionId] retoma una
- * sesión abierta (docs/10 §103d).
+ * Entrada de navegación del lector sobre un texto de la biblioteca. [segmentId] es el trozo que se
+ * lee (docs/05 §5); sin él, el primero del texto. Con [sessionId] retoma una sesión abierta
+ * (docs/10 §103d) y el trozo es el que aquella sesión guardó.
+ *
+ * [onReadChunk] abre el **siguiente** trozo del mismo texto desde el resumen (§70d): siempre otro
+ * [segmentId], nunca el que ya está abierto, que el lector repite por dentro sin navegar. La
+ * devolución de llamada tiene que crear una entrada nueva del lector —lo natural es sustituir esta,
+ * con `popUpTo(<ruta del lector>) { inclusive = true }` y sin `launchSingleTop`—: reutilizar la
+ * entrada conservaría este ViewModel, que ya está arrancado, y el trozo nuevo no llegaría a leerse.
  */
 @Composable
 fun ReaderRoute(
     textId: String,
+    segmentId: String?,
     sessionId: String?,
     onExit: () -> Unit,
     onOpenSettings: () -> Unit,
+    onReadChunk: (textId: String, segmentId: String) -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(textId, sessionId) { viewModel.start(textId, sessionId) }
-    ReaderHost(viewModel, onExit, onOpenSettings)
+    LaunchedEffect(textId, segmentId, sessionId) { viewModel.start(textId, segmentId, sessionId) }
+    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk)
 }
 
 /**
@@ -74,7 +83,8 @@ fun CalibrationRoute(
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(viewModel) { viewModel.startCalibration() }
-    ReaderHost(viewModel, onExit, onOpenSettings = onExit)
+    // no hay texto ni trozos: la calibración no pide nunca otro trozo
+    ReaderHost(viewModel, onExit, onOpenSettings = onExit, onReadChunk = { _, _ -> })
 }
 
 /**
@@ -88,12 +98,20 @@ private fun ReaderHost(
     viewModel: ReaderViewModel,
     onExit: () -> Unit,
     onOpenSettings: () -> Unit,
+    onReadChunk: (textId: String, segmentId: String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val material by viewModel.material.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    LaunchedEffect(viewModel) { viewModel.events.collect { if (it == ReaderEvent.EXIT) onExit() } }
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                ReaderEvent.Exit -> onExit()
+                is ReaderEvent.ReadChunk -> onReadChunk(event.textId, event.segmentId)
+            }
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onIntent(ReaderIntent.WentToBackground) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onIntent(ReaderIntent.CameToForeground) }
     ReaderWindowEffects()

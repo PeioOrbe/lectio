@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,7 +18,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,15 +30,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
-import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.TextGenre
-import app.lectio.core.model.TextRecord
-import app.lectio.core.model.TextSource
 import app.lectio.core.ui.text.difficultyLabel
 import app.lectio.core.ui.text.genreLabel
-import java.time.Instant
 
-/** Sin estado: recibe el estado y devuelve intents (docs/02 §3.1). */
+/**
+ * El inicio (docs/07 §8), sin estado: recibe el estado y devuelve intents (docs/02 §3.1).
+ *
+ * Arriba la sesión sin terminar, después el trozo con el que seguir, las tres entradas —biblioteca,
+ * importar un archivo, pegar un texto— y los textos más recientes, que abren su ficha. Ningún WPM:
+ * un WPM de resultado sin su comprensión no se enseña (CLAUDE.md, regla 2), y el inicio no enseña
+ * ninguno en absoluto hasta que llegue el dashboard de §8.1 en la fase 7.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -64,61 +67,150 @@ fun HomeScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            state.resumable?.let { session ->
-                item(key = "resumable") {
-                    ResumeCard(
-                        title = state.resumableTitle ?: stringResource(I18nR.string.home_untitled),
-                        wordsRead = session.wordsPresented,
-                        onResume = { onIntent(HomeIntent.Resume) },
+            state.resume?.let { session ->
+                item(key = "resume") {
+                    ResumeCardView(session, onResume = { onIntent(HomeIntent.Resume) })
+                }
+            }
+            state.continueReading?.let { next ->
+                item(key = "continue") {
+                    ContinueCardView(next, onContinue = { onIntent(HomeIntent.ContinueReading) })
+                }
+            }
+            item(key = "entries") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EntryCard(
+                        title = stringResource(R.string.home_library),
+                        onClick = { onIntent(HomeIntent.OpenLibrary) },
+                    )
+                    EntryCard(
+                        title = stringResource(R.string.home_import_file),
+                        subtitle = stringResource(R.string.home_import_file_formats),
+                        onClick = { onIntent(HomeIntent.ImportFile) },
+                    )
+                    EntryCard(
+                        title = stringResource(I18nR.string.home_paste_text),
+                        onClick = { onIntent(HomeIntent.PasteText) },
                     )
                 }
             }
-            item(key = "paste") {
-                OutlinedButton(onClick = { onIntent(HomeIntent.PasteText) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(I18nR.string.home_paste_text))
-                }
-            }
-            if (!state.loading && state.texts.isEmpty()) {
+            if (state.empty) {
                 item(key = "empty") {
                     Text(
-                        stringResource(I18nR.string.home_empty),
+                        stringResource(R.string.home_empty_body),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
                 }
             }
-            items(state.texts, key = { it.id }) { text ->
-                TextCard(text, onClick = { onIntent(HomeIntent.OpenText(text.id)) })
+            if (state.recent.isNotEmpty()) {
+                item(key = "recent-title") {
+                    Text(
+                        stringResource(R.string.home_recent_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+            items(state.recent, key = { it.textId }) { text ->
+                TextCard(text, onClick = { onIntent(HomeIntent.OpenText(text.textId)) })
             }
         }
     }
 }
 
 @Composable
-private fun ResumeCard(
-    title: String,
-    wordsRead: Int,
+private fun ResumeCardView(
+    session: ResumeCard,
     onResume: () -> Unit,
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(I18nR.string.home_resume_title), style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(I18nR.string.home_resume_body, title, wordsRead),
+                stringResource(
+                    I18nR.string.home_resume_body,
+                    session.title ?: stringResource(I18nR.string.home_untitled),
+                    session.wordsRead,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onResume) { Text(stringResource(I18nR.string.home_resume_action)) }
+            Button(onClick = onResume, modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp)) {
+                Text(stringResource(I18nR.string.home_resume_action))
+            }
+        }
+    }
+}
+
+/** El trozo que toca del último texto leído (docs/10 §70d): su título y dónde se quedó. */
+@Composable
+private fun ContinueCardView(
+    next: ContinueCard,
+    onContinue: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.home_continue_title), style = MaterialTheme.typography.titleMedium)
+            Text(next.title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                chunkLabel(next),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = onContinue, modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp)) {
+                Text(stringResource(R.string.home_continue_action))
+            }
+        }
+    }
+}
+
+/** «Capítulo 3 · trozo 2 de 5», o «Trozo 2 de 12» si el texto no tiene títulos (docs/10 §65b). */
+@Composable
+private fun chunkLabel(next: ContinueCard): String = if (next.chapter.isBlank()) {
+    stringResource(R.string.home_continue_chunk, next.chunkNumber, next.chunkCount)
+} else {
+    stringResource(R.string.home_continue_chunk_chapter, next.chapter, next.chunkNumber, next.chunkCount)
+}
+
+/** Una entrada del inicio: biblioteca, importar o pegar. */
+@Composable
+private fun EntryCard(
+    title: String,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = TOUCH_TARGET_DP.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            subtitle?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun TextCard(
-    text: TextRecord,
+    text: RecentText,
     onClick: () -> Unit,
 ) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = TOUCH_TARGET_DP.dp),
+    ) {
         Column(Modifier.padding(16.dp)) {
             Text(text.title, style = MaterialTheme.typography.titleMedium)
             text.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -126,17 +218,17 @@ private fun TextCard(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(genreLabel(text.genre)), style = MaterialTheme.typography.labelMedium)
                 Text(
-                    pluralStringResource(I18nR.plurals.common_words, text.wordCount, text.wordCount),
+                    pluralStringResource(I18nR.plurals.common_words, text.words, text.words),
                     style = MaterialTheme.typography.labelMedium,
                 )
-                Text(
-                    stringResource(difficultyLabel(text.difficultyScore)),
-                    style = MaterialTheme.typography.labelMedium,
-                )
+                Text(stringResource(difficultyLabel(text.difficulty)), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
 }
+
+/** Tamaño táctil mínimo (docs/07 §10). */
+private const val TOUCH_TARGET_DP = 48
 
 @Preview(name = "es", locale = "es", showBackground = true)
 @Preview(name = "en, oscuro", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
@@ -146,7 +238,15 @@ private fun HomeScreenPreview() {
         HomeScreen(
             state = HomeUiState(
                 loading = false,
-                texts = listOf(
+                continueReading = ContinueCard(
+                    textId = "1",
+                    segmentId = "s2",
+                    title = "El aprendizaje rápido",
+                    chapter = "Capítulo 3",
+                    chunkNumber = 2,
+                    chunkCount = 5,
+                ),
+                recent = listOf(
                     sampleText("1", "El aprendizaje rápido", 1_240, 0.35),
                     sampleText("2", "Sobre la memoria", 4_800, 0.7),
                 ),
@@ -161,13 +261,11 @@ private fun sampleText(
     title: String,
     words: Int,
     difficulty: Double,
-) = TextRecord(
-    id = id, title = title, author = "Autor", source = TextSource.PASTED, originalUri = null,
-    contentPath = "", contentHash = id, language = "es", genre = TextGenre.DIVULGACION,
-    genreAssignedBy = AssignedBy.USER, wordCount = words, charCount = words * 5, syllableCount = words * 2,
-    sentenceCount = words / 15, paragraphCount = words / 80, inflesz = 60.0, fernandezHuerta = null,
-    meanWordLength = 5.0, meanSentenceLength = 15.0, rareWordRatio = null, lexiconId = "NONE",
-    difficultyScore = difficulty,
-    ocrUsed = false, extractionQuality = 1.0, importedAt = Instant.EPOCH, lastOpenedAt = null,
-    isCurated = false,
+) = RecentText(
+    textId = id,
+    title = title,
+    author = "Autor",
+    genre = TextGenre.DIVULGACION,
+    words = words,
+    difficulty = difficulty,
 )

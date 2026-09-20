@@ -41,4 +41,26 @@ class SettingsScreenshotTest {
             roborazziOptions = LectioScreenshots.options,
         )
     }
+
+    /**
+     * La sección de Entrenamiento con el tamaño del trozo (docs/10 §68d): se ve que las dos filas no
+     * llevan el aviso de comparabilidad —no cambian la presentación— y que sí llevan la línea de a
+     * qué textos se aplica.
+     */
+    @Test
+    fun trozosDeLecturaDesplegados() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                SettingsScreen(
+                    SettingsUiState(loading = false, expanded = setOf(SettingsSection.TRAINING)),
+                    onIntent = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/settings_training.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
 }

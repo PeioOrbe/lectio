@@ -1,0 +1,236 @@
+{
+  "id": "div-001",
+  "title": "El terreno que baja",
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "propio",
+  "attribution": "Escrito para el corpus de Lectio",
+  "wordCount": 0,
+  "difficultyScore": 0,
+  "_pendiente": "wordCount y difficultyScore los calcula el integrador con :engine:difficulty",
+  "text": "En algunas llanuras de regadío ocurre algo que desconcierta a quien lo ve por primera vez: la tubería de un pozo sobresale del suelo más de lo que sobresalía hace veinte años. Nadie la ha levantado. Ha pasado lo contrario, y es más lento y más difícil de deshacer: el terreno de alrededor ha bajado.\n\nDebajo de esas llanuras hay un acuífero, es decir, una capa de arena, grava y arcilla cuyos huecos están ocupados por agua. No es un lago subterráneo ni una bolsa: el agua está repartida entre los granos, como en una esponja apretada. Y ahí hace un trabajo que casi nunca se le atribuye, el de sostener parte del peso de todo lo que tiene encima.\n\nEse peso se reparte entre dos cosas. Una parte la aguantan los granos, que se apoyan unos en otros y forman un armazón. La otra la aguanta el agua de los huecos, que empuja hacia fuera con lo que los ingenieros llaman «presión intersticial». Mientras esa presión se mantiene, el armazón trabaja con holgura, porque no tiene que soportar la carga entera.\n\nBombear cambia el reparto. Si se saca agua más deprisa de lo que la lluvia y los ríos la reponen, la presión intersticial baja, y la parte de la carga que el agua sostenía pasa íntegra a los granos. El armazón cede entonces un poco: los granos se reordenan, se acomodan en posiciones más apretadas y el conjunto pierde altura. Repetido a lo largo de decenas de metros de espesor, ese apretujamiento se nota arriba. El suelo baja. A ese descenso se le llama subsidencia.\n\nQue el suelo vuelva a subir depende de con qué esté hecho el acuífero. Las arenas se comprimen poco y de manera casi elástica, así que recuperado el nivel del agua devuelven buena parte de lo cedido. Las arcillas, no. Sus partículas son láminas microscópicas con agua entre ellas; cuando la presión baja, esa agua sale despacio, las láminas se apilan y quedan encajadas en una ordenación nueva que no se abre otra vez. Por eso la subsidencia por bombeo es, en su mayor parte, irreversible: el hueco que ocupaba el agua ha desaparecido, y con él la capacidad del acuífero para guardarla. Un pozo sobreexplotado pierde agua dos veces, la que se saca y la que ya no se podrá almacenar.\n\nLas consecuencias asoman en la superficie antes de que nadie mida nada bajo tierra. Las conducciones se parten donde el hundimiento es desigual, porque unas capas de arcilla son más gruesas que otras y ceden de distinta manera. Los canales de riego, trazados con pendientes de centímetros por kilómetro, dejan de llevar el agua en el sentido previsto. En la costa bastan unos pocos decímetros de descenso para que la marea alta entre donde antes no entraba. Y las grietas largas que aparecen en los bordes de la zona hundida no son fallas geológicas, sino el terreno desgarrándose porque una parte ha bajado más que la vecina.\n\nVigilar el fenómeno fue durante mucho tiempo trabajo de topógrafos con nivel y mira. Hoy se hace comparando las ondas de radar que un satélite recibe del mismo punto en dos fechas distintas: el desfase entre ambas señales delata descensos de milímetros. Y donde el diagnóstico llega a tiempo, la respuesta pasa por devolver agua al acuífero en los meses en que sobra, inyectándola por pozos o dejándola infiltrarse en balsas. Aun así, el terreno hundido no vuelve a su altura; lo que se consigue es que deje de bajar.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-001-A-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, además del armazón de granos, ¿qué sostiene parte del peso del terreno de encima?",
+          "options": [
+            "La roca compacta que cierra el acuífero por debajo",
+            "El agua que ocupa los huecos entre los granos",
+            "Las láminas de arcilla apiladas en el fondo",
+            "El aire atrapado en los poros más anchos"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 769,
+          "sourceCharEnd": 890,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea principal del texto?",
+          "options": [
+            "Los acuíferos guardan el agua en lagos subterráneos que el bombeo acaba vaciando.",
+            "Las grietas de las llanuras de regadío revelan fallas geológicas que el riego reactiva.",
+            "Las tuberías de los pozos se alargan con los años por el empuje del agua profunda.",
+            "Sacar del acuífero más agua de la que se repone compacta el terreno y lo hunde sin remedio."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1004,
+          "sourceCharEnd": 2061,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-A-3",
+          "type": "INFERENCE",
+          "stem": "Se sigue bombeando al mismo ritmo y la recarga no ha cambiado, pero el terreno ha dejado de bajar. Según el texto, ¿qué cabe concluir?",
+          "options": [
+            "Que las arcillas ya han soltado el agua que podían perder",
+            "Que el nivel del agua del acuífero ha vuelto a subir por sí solo",
+            "Que el armazón de granos ha recuperado la holgura que tenía antes",
+            "Que el bombeo ha dejado de alcanzar las capas de arcilla profundas"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1756,
+          "sourceCharEnd": 1892,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué, según el texto, los granos acaban soportando más carga cuando se bombea?",
+          "options": [
+            "Porque el bombeo arrastra los granos finos y afloja el armazón",
+            "Porque el peso del terreno de encima aumenta al secarse",
+            "Porque el agua deja de sostener su parte y esa carga pasa al armazón",
+            "Porque el hueco que deja el agua se llena de aire, que no sostiene nada"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1102,
+          "sourceCharEnd": 1201,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-A-5",
+          "type": "DETAIL",
+          "stem": "En la costa, ¿cuánto descenso basta según el texto para que la marea alta entre donde antes no entraba?",
+          "options": [
+            "Un par de centímetros",
+            "Un metro largo",
+            "Apenas unos milímetros",
+            "Unos pocos decímetros"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2511,
+          "sourceCharEnd": 2616,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se cuenta algo que desconcierta a quien lo ve por primera vez. ¿Qué era?",
+          "options": [
+            "Que la tubería de un pozo asoma más que hace veinte años",
+            "Que el agua del pozo sale más caliente cada verano que pasa",
+            "Que el suelo alrededor del pozo se agrieta formando círculos",
+            "Que la bomba del pozo gasta el doble de electricidad que antes"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 91,
+          "sourceCharEnd": 174,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-A-7",
+          "type": "LITERAL",
+          "stem": "¿Cuál de estas afirmaciones aparecía en el texto?",
+          "options": [
+            "El armazón de granos transmite toda la carga a la roca del fondo, que no se deforma.",
+            "La presión intersticial se mide con sondas colocadas en la boca del pozo.",
+            "Ninguna de las tres: eso no lo decía el texto.",
+            "Los ingenieros llaman holgura a la parte de la carga que sostiene el agua."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 649,
+          "sourceCharEnd": 1002,
+          "answerableWithoutText": false,
+          "trap": true
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-001-B-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿qué le ocurre al agua que hay entre las láminas de arcilla cuando la presión baja?",
+          "options": [
+            "Queda atrapada y empuja las láminas con más fuerza",
+            "Se evapora hacia los huecos más anchos del acuífero",
+            "Sale despacio, y las láminas se apilan y quedan encajadas",
+            "Sube al pozo mezclada con la que llena las arenas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1693,
+          "sourceCharEnd": 1893,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "Si hubiera que resumir el texto en una frase, ¿cuál valdría?",
+          "options": [
+            "El agua subterránea sostiene parte del peso del suelo, y sacarla de más lo hunde.",
+            "Los satélites de radar han cambiado la manera de vigilar los acuíferos de regadío.",
+            "El agua de riego pierde calidad a medida que el acuífero se va quedando vacío.",
+            "Las arcillas de los acuíferos retienen el agua mejor que las arenas y las gravas."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1004,
+          "sourceCharEnd": 2061,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-B-3",
+          "type": "INFERENCE",
+          "stem": "Dos llanuras se bombean igual; bajo una hay sobre todo arena y bajo la otra, capas gruesas de arcilla. ¿Qué cabe esperar según el texto?",
+          "options": [
+            "Que bajen lo mismo, porque los granos reciben la misma carga",
+            "Que baje más la de arena, porque sus granos son más gruesos",
+            "Que no baje ninguna mientras el pozo no llegue a las arcillas",
+            "Que baje más la de arcilla, y que apenas recupere al recargarse"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1546,
+          "sourceCharEnd": 1692,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué, según el texto, el terreno hundido no vuelve a su altura aunque el acuífero se recargue?",
+          "options": [
+            "Porque el agua nueva tarda años en llegar hasta las arcillas",
+            "Porque las láminas de arcilla quedan encajadas y no se abren",
+            "Porque el peso de lo construido arriba impide que el suelo suba",
+            "Porque los granos de arena se rompen al soportar la carga entera"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1894,
+          "sourceCharEnd": 2061,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-B-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿qué delata el desfase entre las ondas de radar que un satélite recibe del mismo punto en dos fechas?",
+          "options": [
+            "El nivel que alcanza el agua dentro del acuífero",
+            "La humedad de los primeros metros del suelo",
+            "Descensos del terreno de milímetros",
+            "El espesor de las capas de arcilla del fondo"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2884,
+          "sourceCharEnd": 3039,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-B-6",
+          "type": "RETENTION",
+          "stem": "En su primera parte, el texto rechaza dos imágenes del agua subterránea antes de explicar cómo está repartida. ¿Cuáles?",
+          "options": [
+            "Un río por una galería y una cascada oculta",
+            "Un lago subterráneo y una bolsa",
+            "Una capa de hielo y una nube de vapor atrapada",
+            "Un pozo natural y una fuente que brota sola"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 425,
+          "sourceCharEnd": 535,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-001-B-7",
+          "type": "LITERAL",
+          "stem": "¿Cuál de estas afirmaciones aparecía en el texto?",
+          "options": [
+            "Ninguna de las tres: eso no lo decía el texto.",
+            "Los canales de riego se revisten de hormigón en los tramos hundidos.",
+            "Las grietas de los bordes se sellan con arcilla para frenar el desgarro.",
+            "En la costa el descenso se compensa con diques de unos pocos decímetros."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2159,
+          "sourceCharEnd": 2785,
+          "answerableWithoutText": false,
+          "trap": true
+        }
+      ]
+    }
+  ]
+}

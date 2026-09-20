@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadenas del lector que nacen en la fase 2: la posición del trozo antes de empezar y las acciones
+  de seguir o repetir del resumen (docs/05 §5, docs/10 §70d). Las de la fase 1 siguen en core/i18n.
+  Las mismas claves están en values-en (TranslationsTest) y ninguna hace las afirmaciones de
+  docs/00 §4 (ForbiddenClaimsTest).
+-->
+<resources>
+    <!-- antes de empezar: dónde cae el trozo (docs/07 §2.1: durante el bloque, nada) -->
+    <string name="reader_chunk_position">Trozo %1$d de %2$d</string>
+    <string name="reader_chunk_position_chapter">%1$s · trozo %2$d de %3$d</string>
+
+    <!-- resumen del bloque: seguir o repetir (docs/10 §70d) -->
+    <!-- lo terminado es el trozo y no el texto: reader_summary_title de core/i18n diría de más -->
+    <string name="reader_summary_title_chunk">Trozo terminado</string>
+    <string name="reader_summary_next_chunk">Siguiente trozo</string>
+    <string name="reader_summary_repeat_chunk">Repetir este trozo</string>
+</resources>

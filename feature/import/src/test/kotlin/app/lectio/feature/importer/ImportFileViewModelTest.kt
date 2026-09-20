@@ -1,0 +1,612 @@
+package app.lectio.feature.importer
+
+import androidx.compose.ui.graphics.ImageBitmap
+import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextSource
+import app.lectio.domain.DocumentInfo
+import app.lectio.domain.DocumentRef
+import app.lectio.domain.DocumentReview
+import app.lectio.domain.ExtractOutcome
+import app.lectio.domain.ImportDetails
+import app.lectio.domain.ImportOutcome
+import app.lectio.domain.OpenResult
+import app.lectio.domain.ReviewChoices
+import app.lectio.domain.ReviewSnapshot
+import app.lectio.engine.ingest.ChangedSpan
+import app.lectio.engine.ingest.CleanerIds
+import app.lectio.engine.ingest.ScanVerdict
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.types.shouldBeInstanceOf
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+/**
+ * El recorrido de la importación (docs/05 §1, §2.1, §4 y §5) con un dominio fabricado: los cuerpos de
+ * `ImportDocument` y `DocumentReview.evaluate` son de otra oleada, y aquí se prueba lo que hace la
+ * pantalla con lo que el contrato dice que devuelven.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ImportFileViewModelTest : StringSpec({
+
+    "sin URI se abre el selector una sola vez y, al elegir, el fichero" {
+        importTest { importer, _ ->
+            val vm = viewModel(importer)
+            vm.begin(null)
+            vm.step shouldBe ImportStep.Picking(launched = false)
+            vm.onIntent(ImportFileIntent.PickerLaunched)
+            vm.step shouldBe ImportStep.Picking(launched = true)
+            vm.begin(null) // al girar la pantalla
+            vm.step shouldBe ImportStep.Picking(launched = true)
+            vm.onIntent(ImportFileIntent.Picked(ImportSamples.URI))
+            vm.uiState.value.fileName shouldBe "Libro.pdf"
+            vm.step.shouldBeInstanceOf<ImportStep.Pages>()
+        }
+    }
+
+    "un PDF de varias páginas pasa por el selector y se extraen solo las elegidas" {
+        importTest { importer, _ ->
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            val pages = vm.step.shouldBeInstanceOf<ImportStep.Pages>()
+            pages.selection.pageCount shouldBe 3
+            vm.onIntent(ImportFileIntent.RangeChanged("2-3"))
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            importer.extractions.single().pages shouldBe setOf(1, 2)
+            val review = vm.step.shouldBeInstanceOf<ImportStep.Review>().review
+            review.title shouldBe "Libro" // sin título en el documento, el nombre del fichero
+            review.showPages shouldBe true
+        }
+    }
+
+    "con lo escrito mal no se extrae nada" {
+        importTest { importer, _ ->
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.RangeChanged("5"))
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            importer.extractions shouldBe emptyList()
+            vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.error shouldBe RangeError.OutOfRange("5", 5, 3)
+        }
+    }
+
+    "un texto se extrae entero, sin selector de páginas, con el título del documento" {
+        importTest { importer, _ ->
+            importer.opens += OpenResult.Opened(ImportSamples.info(TextSource.TXT, pages = 1, title = "Apuntes"))
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            importer.extractions.single().pages shouldBe null
+            val review = vm.step.shouldBeInstanceOf<ImportStep.Review>().review
+            review.title shouldBe "Apuntes"
+            review.showPages shouldBe false
+        }
+    }
+
+    "la contraseña se pide, se avisa si falla, se usa para extraer y no queda en el estado" {
+        importTest { importer, _ ->
+            importer.opens += listOf(
+                OpenResult.PasswordRequired,
+                OpenResult.WrongPassword,
+                OpenResult.Opened(ImportSamples.info(pages = 1)),
+            )
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.step shouldBe ImportStep.Password(wrong = false, attempt = 0)
+            vm.onIntent(ImportFileIntent.SubmitPassword("mala"))
+            vm.step shouldBe ImportStep.Password(wrong = true, attempt = 1)
+            vm.onIntent(ImportFileIntent.SubmitPassword("buena"))
+            importer.openPasswords shouldContainExactly listOf(null, "mala", "buena")
+            importer.extractions.single().password shouldBe "buena"
+            vm.step.shouldBeInstanceOf<ImportStep.Review>()
+            vm.uiState.value.toString() shouldNotContain "buena"
+            ImportFileIntent.SubmitPassword("buena").toString() shouldNotContain "buena"
+        }
+    }
+
+    "si la extracción pide contraseña, se pide y se extraen las mismas páginas sin volver a elegirlas" {
+        importTest { importer, _ ->
+            importer.opens += listOf(OpenResult.Opened(ImportSamples.info()), OpenResult.Opened(ImportSamples.info()))
+            importer.extractOutcomes += ExtractOutcome.PasswordRequired
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.RangeChanged("1"))
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            vm.step.shouldBeInstanceOf<ImportStep.Password>()
+            vm.onIntent(ImportFileIntent.SubmitPassword("clave"))
+            importer.extractions.map { it.pages } shouldContainExactly listOf(setOf(0), setOf(0))
+            importer.extractions.last().password shouldBe "clave"
+            vm.step.shouldBeInstanceOf<ImportStep.Review>()
+        }
+    }
+
+    "lo que impide revisar se dice: escaneado (sin OCR), sin extractor, vacío e ilegible" {
+        listOf(
+            ExtractOutcome.LooksScanned(ScanVerdict(scanned = true, samples = emptyList())) to
+                ImportStep.Failed(ImportProblem.SCANNED),
+            ExtractOutcome.Unsupported to ImportStep.Failed(ImportProblem.UNSUPPORTED),
+            ExtractOutcome.Empty to ImportStep.Failed(ImportProblem.EMPTY),
+            ExtractOutcome.Unreadable("dañado") to ImportStep.Failed(ImportProblem.UNREADABLE, "dañado"),
+        ).forEach { (outcome, expected) ->
+            importTest { importer, _ ->
+                importer.opens += OpenResult.Opened(ImportSamples.info(pages = 1))
+                importer.extractOutcomes += outcome
+                val vm = viewModel(importer)
+                vm.begin(ImportSamples.URI)
+                vm.step shouldBe expected
+            }
+        }
+        importTest { importer, _ ->
+            importer.readable = false
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.UNSUPPORTED)
+            importer.openPasswords shouldBe emptyList()
+        }
+    }
+
+    "elegir otro fichero tras un fallo vuelve al selector" {
+        importTest { importer, _ ->
+            importer.opens += OpenResult.Unreadable("permiso retirado")
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.UNREADABLE, "permiso retirado")
+            vm.onIntent(ImportFileIntent.PickAnother)
+            vm.step shouldBe ImportStep.Picking(launched = false)
+            vm.uiState.value.fileName shouldBe null
+        }
+    }
+
+    "apagar un limpiador vuelve a evaluar la revisión sin él" {
+        importTest { importer, _ ->
+            val vm = reviewing(importer)
+            vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.HEADINGS))
+            importer.evaluated.last().disabledCleaners shouldBe setOf(CleanerIds.HEADINGS)
+            vm.review.cleaners.first { it.id == CleanerIds.HEADINGS }.enabled shouldBe false
+            vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.HEADINGS))
+            importer.evaluated.last().disabledCleaners shouldBe emptySet()
+        }
+    }
+
+    "con texto editado a mano, cambiar un limpiador pregunta antes; al confirmar, la edición se descarta" {
+        importTest { importer, _ ->
+            val vm = reviewing(importer)
+            vm.onIntent(ImportFileIntent.OpenEditor)
+            vm.onIntent(ImportFileIntent.SaveEditor("# Uno\nTexto nuevo."))
+            importer.evaluated.last().editedText shouldBe "# Uno\nTexto nuevo."
+            vm.review.edited shouldBe true
+            vm.review.editor shouldBe null
+
+            val evaluations = importer.evaluated.size
+            vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.COLUMNS))
+            vm.review.confirmDiscardEdit shouldBe true
+            importer.evaluated.size shouldBe evaluations
+            vm.onIntent(ImportFileIntent.CancelDiscardEdit)
+            vm.review.confirmDiscardEdit shouldBe false
+            importer.evaluated.size shouldBe evaluations
+
+            vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.COLUMNS))
+            vm.onIntent(ImportFileIntent.ConfirmDiscardEdit)
+            importer.evaluated.last() shouldBe ReviewChoices(disabledCleaners = setOf(CleanerIds.COLUMNS))
+            vm.review.edited shouldBe false
+        }
+    }
+
+    "guardar el editor sin tocar nada no convierte el texto en editado" {
+        importTest { importer, _ ->
+            val vm = reviewing(importer)
+            val evaluations = importer.evaluated.size
+            vm.onIntent(ImportFileIntent.OpenEditor)
+            val opened = vm.review.editor
+            opened shouldBe ImportSamples.snapshot().editable
+            vm.onIntent(ImportFileIntent.SaveEditor(opened!!))
+            importer.evaluated.size shouldBe evaluations
+            vm.review.edited shouldBe false
+        }
+    }
+
+    "el editor cerrado no guarda: lo que traiga un SaveEditor de fuera de tiempo no se aplica" {
+        importTest { importer, _ ->
+            val vm = reviewing(importer)
+            val evaluations = importer.evaluated.size
+            vm.onIntent(ImportFileIntent.SaveEditor("# Uno\nOtro texto."))
+            importer.evaluated.size shouldBe evaluations
+            vm.review.edited shouldBe false
+        }
+    }
+
+    "uniones dudosas: «Aplicar lo marcado» respeta los interruptores, y las decididas dejan de estar pendientes" {
+        importTest { importer, _ ->
+            importer.pendingJoins = listOf(ImportSamples.join("k1"), ImportSamples.join("k2"))
+            val vm = reviewing(importer)
+            vm.review.pendingJoins shouldBe 2
+
+            vm.onIntent(ImportFileIntent.ShowJoins)
+            vm.onIntent(ImportFileIntent.ToggleJoin("k2"))
+            vm.review.sheet.shouldBeInstanceOf<ReviewSheet.Joins>().items.map { it.join } shouldBe listOf(true, false)
+            vm.onIntent(ImportFileIntent.ApplyJoins)
+            importer.evaluated.last().hyphenDecisions shouldBe mapOf("k1" to true, "k2" to false)
+            vm.review.sheet shouldBe null
+            vm.review.pendingJoins shouldBe 0
+        }
+    }
+
+    "uniones dudosas: «Confirmar todas» une todas, aunque haya alguna apagada (docs/10 §62b)" {
+        importTest { importer, _ ->
+            importer.pendingJoins = listOf(ImportSamples.join("k1"), ImportSamples.join("k2"))
+            val vm = reviewing(importer)
+            vm.onIntent(ImportFileIntent.ShowJoins)
+            vm.onIntent(ImportFileIntent.ToggleJoin("k1"))
+            vm.onIntent(ImportFileIntent.ConfirmAllJoins)
+            importer.evaluated.last().hyphenDecisions shouldBe mapOf("k1" to true, "k2" to true)
+        }
+    }
+
+    "cerrar la hoja de uniones no decide nada" {
+        importTest { importer, _ ->
+            importer.pendingJoins = listOf(ImportSamples.join("k1"))
+            val vm = reviewing(importer)
+            val evaluations = importer.evaluated.size
+            vm.onIntent(ImportFileIntent.ShowJoins)
+            vm.onIntent(ImportFileIntent.CloseSheet)
+            importer.evaluated.size shouldBe evaluations
+            vm.review.sheet shouldBe null
+        }
+    }
+
+    "una evaluación que no ha empezado se sustituye: de dos cambios seguidos solo corre el último" {
+        importTest { importer, _ ->
+            val evaluation = StandardTestDispatcher(testScheduler)
+            val vm = viewModel(importer, evaluation)
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            advanceUntilIdle()
+            val evaluations = importer.evaluated.size
+
+            vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.COLUMNS))
+            vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.BIBLIOGRAPHY))
+            vm.review.evaluating shouldBe true
+            advanceUntilIdle()
+
+            importer.evaluated.size shouldBe evaluations + 1
+            importer.evaluated.last().disabledCleaners shouldBe setOf(CleanerIds.COLUMNS, CleanerIds.BIBLIOGRAPHY)
+            vm.review.evaluating shouldBe false
+        }
+    }
+
+    "género sin tocar: se guarda el propuesto como HEURISTIC; elegido, aunque sea el mismo, como USER" {
+        importTest { importer, _ ->
+            val vm = reviewing(importer)
+            vm.onIntent(ImportFileIntent.Start)
+            importer.saved.last().genre shouldBe TextGenre.DIVULGACION
+            importer.saved.last().genreAssignedBy shouldBe AssignedBy.HEURISTIC
+        }
+        importTest { importer, _ ->
+            val vm = reviewing(importer)
+            vm.onIntent(ImportFileIntent.GenreChosen(TextGenre.DIVULGACION))
+            vm.review.genreChosen shouldBe true
+            vm.onIntent(ImportFileIntent.AuthorChanged("  Ana  "))
+            vm.onIntent(ImportFileIntent.Start)
+            importer.saved.last() shouldBe ImportDetails("Libro", "Ana", TextGenre.DIVULGACION, AssignedBy.USER)
+        }
+    }
+
+    "guardar abre el lector en el primer trozo, y avisa si ya estaba o si ha vuelto" {
+        listOf(
+            ImportOutcome(ImportSamples.textRecord(), alreadyExisted = false, firstChunk = ImportSamples.chunk()) to
+                null,
+            ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true, firstChunk = ImportSamples.chunk()) to
+                ImportNotice.ALREADY_IN_LIBRARY,
+            ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true, restored = true) to ImportNotice.RESTORED,
+        ).forEach { (outcome, notice) ->
+            importTest { importer, _ ->
+                importer.saveOutcome = { outcome }
+                val vm = reviewing(importer)
+                vm.onIntent(ImportFileIntent.Start)
+                vm.events.first() shouldBe ImportFileEvent.OpenReader("t1", outcome.firstChunk?.id, notice)
+                vm.review.saving shouldBe true // hasta que se abre el lector: un segundo toque no guarda dos veces
+            }
+        }
+    }
+
+    "sin título no se empieza; si guardar falla, se dice y se puede reintentar" {
+        importTest { importer, _ ->
+            val vm = reviewing(importer)
+            vm.onIntent(ImportFileIntent.TitleChanged("   "))
+            vm.review.canStart shouldBe false
+            vm.onIntent(ImportFileIntent.Start)
+            importer.saved shouldBe emptyList()
+
+            vm.onIntent(ImportFileIntent.TitleChanged("Libro"))
+            importer.saveOutcome = { error("disco lleno") }
+            vm.onIntent(ImportFileIntent.Start)
+            vm.review.failure shouldBe ReviewFailure.SAVE
+            vm.review.saving shouldBe false
+            vm.review.canStart shouldBe true
+        }
+    }
+
+    "las miniaturas se piden una vez por página mientras se dibujan; sin PdfRenderer no las hay" {
+        importTest { importer, files ->
+            val thumbnails = FakeThumbnails()
+            files.thumbnails = thumbnails
+            val vm = viewModel(importer, files = files)
+            vm.begin(ImportSamples.URI)
+            vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.thumbnailsAvailable shouldBe true
+            vm.onIntent(ImportFileIntent.ThumbnailNeeded(0))
+            vm.onIntent(ImportFileIntent.ThumbnailNeeded(0))
+            vm.onIntent(ImportFileIntent.ThumbnailNeeded(1))
+            thumbnails.requested shouldContainExactly listOf(0, 1)
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            thumbnails.closed shouldBe true
+        }
+        importTest { importer, files ->
+            files.thumbnails = null
+            val vm = viewModel(importer, files = files)
+            vm.begin(ImportSamples.URI)
+            vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.thumbnailsAvailable shouldBe false
+        }
+    }
+
+    "si el sistema no sabe dibujar las páginas, se sigue sin miniaturas y la importación no se rompe" {
+        // lo que devuelve un PDF de Drive sin descargar: PdfRenderer necesita un descriptor buscable
+        listOf(
+            IllegalArgumentException("file descriptor must be seekable"),
+            UnsupportedOperationException("openFileDescriptor"),
+            IllegalStateException("no"),
+        ).forEach { thrown ->
+            importTest { importer, files ->
+                files.failure = thrown
+                val vm = viewModel(importer, files = files)
+                vm.begin(ImportSamples.URI)
+                vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.thumbnailsAvailable shouldBe false
+                // y el campo de páginas sigue valiendo
+                vm.onIntent(ImportFileIntent.RangeChanged("1-2"))
+                vm.onIntent(ImportFileIntent.ExtractPages)
+                vm.step.shouldBeInstanceOf<ImportStep.Review>()
+            }
+        }
+    }
+
+    "las miniaturas que llegan cuando ya no se usan se cierran: nadie más va a hacerlo" {
+        importTest { importer, files ->
+            val thumbnails = FakeThumbnails()
+            val gate = CompletableDeferred<Unit>()
+            files.thumbnails = thumbnails
+            files.gate = gate
+            val vm = viewModel(importer, files = files)
+            vm.begin(ImportSamples.URI)
+            vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.thumbnailsAvailable shouldBe false
+            vm.onIntent(ImportFileIntent.ExtractPages) // sin esperarlas
+            vm.step.shouldBeInstanceOf<ImportStep.Review>()
+            gate.complete(Unit)
+            thumbnails.closed shouldBe true
+        }
+    }
+
+    /*
+     * Con un TestDispatcher la evaluación anterior no llega ni a empezar, y el solape no se ve: este
+     * test usa hilos de verdad y el mismo dispatcher que la app. `DocumentReview.evaluate` es CPU pura
+     * sin puntos de suspensión, así que cancelar su Job no la para; lo que evita cuatro cadenas a la
+     * vez en un libro es que el dispatcher tenga un solo hilo.
+     */
+    "una evaluación a la vez: la que ya corre no se solapa con la siguiente" {
+        val importer = GatedImporter()
+        Dispatchers.setMain(Dispatchers.Default)
+        try {
+            withTimeout(TIMEOUT_MS) {
+                val vm = ImportFileViewModel(importer, FakeFiles(), ImportFileViewModel.EVALUATION)
+                vm.begin(ImportSamples.URI)
+                vm.uiState.first { it.step is ImportStep.Pages }
+                vm.onIntent(ImportFileIntent.ExtractPages)
+                vm.uiState.first { it.step is ImportStep.Review }
+
+                importer.gate = CountDownLatch(1)
+                vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.COLUMNS))
+                importer.awaitEntry() // la primera evaluación ya está dentro
+                vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.BIBLIOGRAPHY))
+                importer.openGate()
+                vm.uiState.first { (it.step as? ImportStep.Review)?.review?.evaluating == false }
+
+                importer.maxActive shouldBe 1
+                importer.evaluated.last().disabledCleaners shouldBe
+                    setOf(CleanerIds.COLUMNS, CleanerIds.BIBLIOGRAPHY)
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+})
+
+/** Un test con hilos de verdad no se queda colgado esperando: si algo no llega, falla. */
+private const val TIMEOUT_MS = 30_000L
+
+private val ImportFileViewModel.step: ImportStep get() = uiState.value.step
+
+private val ImportFileViewModel.review: ReviewUi get() = (uiState.value.step as ImportStep.Review).review
+
+/** Un ViewModel con todo inmediato: cada intent deja el estado ya resuelto. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun importTest(block: suspend TestScope.(FakeImporter, FakeFiles) -> Unit) = runTest {
+    Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+    try {
+        block(FakeImporter(), FakeFiles())
+    } finally {
+        Dispatchers.resetMain()
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun TestScope.viewModel(
+    importer: FakeImporter,
+    evaluation: CoroutineDispatcher = UnconfinedTestDispatcher(testScheduler),
+    files: FakeFiles = FakeFiles(),
+) = ImportFileViewModel(importer, files, evaluation)
+
+/** Un PDF de tres páginas, todas elegidas, ya en revisión. */
+private fun TestScope.reviewing(importer: FakeImporter): ImportFileViewModel {
+    val vm = viewModel(importer)
+    vm.begin(ImportSamples.URI)
+    vm.onIntent(ImportFileIntent.ExtractPages)
+    vm.uiState.value.step.shouldBeInstanceOf<ImportStep.Review>()
+    return vm
+}
+
+private open class FakeImporter : DocumentImporter {
+    data class Extraction(
+        val password: String?,
+        val pages: Set<Int>?,
+    )
+
+    var readable = true
+    val opens = ArrayDeque<OpenResult>()
+    val openPasswords = mutableListOf<String?>()
+    val extractOutcomes = ArrayDeque<ExtractOutcome>()
+    val extractions = mutableListOf<Extraction>()
+
+    /** Se escribe desde el hilo de la evaluación y se lee desde el del test. */
+    val evaluated: MutableList<ReviewChoices> = CopyOnWriteArrayList()
+
+    /** La revisión lleva lo que se supo al abrir, como la de `ImportDocument`. */
+    private var opened: DocumentInfo? = null
+    var pendingJoins = emptyList<ChangedSpan>()
+    val saved = mutableListOf<ImportDetails>()
+    var saveOutcome: () -> ImportOutcome = { ImportOutcome(ImportSamples.textRecord(), alreadyExisted = false) }
+
+    override fun canRead(ref: DocumentRef): Boolean = readable
+
+    override suspend fun open(
+        ref: DocumentRef,
+        password: String?,
+    ): OpenResult {
+        openPasswords += password
+        val result = opens.removeFirstOrNull() ?: OpenResult.Opened(ImportSamples.info())
+        if (result is OpenResult.Opened) opened = result.info
+        return result
+    }
+
+    override suspend fun extract(
+        ref: DocumentRef,
+        password: String?,
+        pages: Set<Int>?,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): ExtractOutcome {
+        extractions += Extraction(password, pages)
+        onProgress(1, 1)
+        return extractOutcomes.removeFirstOrNull() ?: ExtractOutcome.Ready(ImportSamples.review(opened, ref, pages))
+    }
+
+    override suspend fun evaluate(
+        review: DocumentReview,
+        choices: ReviewChoices,
+    ): ReviewSnapshot {
+        evaluated += choices
+        // las decididas ya no están pendientes
+        return ImportSamples.snapshot(choices, pendingJoins.filterNot { it.key in choices.hyphenDecisions })
+    }
+
+    override suspend fun save(
+        review: DocumentReview,
+        snapshot: ReviewSnapshot,
+        details: ImportDetails,
+    ): ImportOutcome {
+        saved += details
+        return saveOutcome()
+    }
+}
+
+private class FakeFiles : ImportFiles {
+    var thumbnails: PageThumbnails? = null
+
+    /** Lo que lanza `openThumbnails`: un proveedor que no sabe servir el fichero como tal. */
+    var failure: Throwable? = null
+
+    /** Si está, `openThumbnails` espera aquí: así se ve qué pasa con lo que llega tarde. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    override suspend fun describe(uri: String) = ImportSamples.ref()
+
+    override suspend fun openThumbnails(uri: String): PageThumbnails? {
+        gate?.await()
+        failure?.let { throw it }
+        return thumbnails
+    }
+}
+
+/**
+ * Un importador que se queda dentro de `evaluate` hasta que el test abre la puerta y cuenta cuántas
+ * evaluaciones coinciden: es lo único que distingue un hilo de varios.
+ */
+private class GatedImporter : FakeImporter() {
+    private val active = AtomicInteger()
+    private val peak = AtomicInteger()
+    private val entries = Semaphore(0)
+
+    @Volatile
+    var gate: CountDownLatch? = null
+
+    val maxActive: Int get() = peak.get()
+
+    override suspend fun evaluate(
+        review: DocumentReview,
+        choices: ReviewChoices,
+    ): ReviewSnapshot {
+        val now = active.incrementAndGet()
+        peak.accumulateAndGet(now) { a, b -> maxOf(a, b) }
+        entries.release()
+        try {
+            gate?.await(WAIT_SECONDS, TimeUnit.SECONDS)
+            return super.evaluate(review, choices)
+        } finally {
+            active.decrementAndGet()
+        }
+    }
+
+    /** Espera a que una evaluación haya entrado. */
+    suspend fun awaitEntry() {
+        withContext(Dispatchers.IO) { entries.tryAcquire(WAIT_SECONDS, TimeUnit.SECONDS) } shouldBe true
+    }
+
+    fun openGate() {
+        gate?.countDown()
+    }
+
+    private companion object {
+        const val WAIT_SECONDS = 20L
+    }
+}
+
+/** Miniaturas que no acaban de dibujarse: así se ve si una página se pide dos veces a la vez. */
+private class FakeThumbnails : PageThumbnails {
+    val requested = mutableListOf<Int>()
+    var closed = false
+    private val never = CompletableDeferred<ImageBitmap?>()
+
+    override suspend fun render(pageIndex: Int): ImageBitmap? {
+        requested += pageIndex
+        return never.await()
+    }
+
+    override fun close() {
+        closed = true
+    }
+}

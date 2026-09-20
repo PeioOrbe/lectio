@@ -1,22 +1,73 @@
 package app.lectio.feature.home
 
-import app.lectio.core.model.SessionRecord
-import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextGenre
+
+/*
+ * El inicio (docs/07 §8): valores de presentación, sin objetos del dominio, para que la pantalla se
+ * pueda probar y capturar sin dominio (docs/02 §3.1). Ningún WPM: el inicio no enseña ninguno.
+ */
+
+/** La sesión abierta hace menos de 30 minutos que se ofrece retomar (docs/10 §103d). */
+data class ResumeCard(
+    val sessionId: String,
+    val textId: String,
+    /** null si el texto ya no está: la pantalla dice «Sin título». */
+    val title: String?,
+    val wordsRead: Int,
+)
+
+/**
+ * «Seguir leyendo»: el trozo que toca del texto leído más recientemente sin terminar (docs/10 §70d).
+ * No es lo mismo que retomar: aquella sesión se quedó abierta, esta empieza una nueva.
+ */
+data class ContinueCard(
+    val textId: String,
+    val segmentId: String,
+    val title: String,
+    /** El título del capítulo; vacío en un texto sin títulos (docs/10 §65b). */
+    val chapter: String,
+    /** Desde 1. */
+    val chunkNumber: Int,
+    val chunkCount: Int,
+)
+
+/** Un texto reciente de la biblioteca: tocarlo abre su ficha, no el lector. */
+data class RecentText(
+    val textId: String,
+    val title: String,
+    val author: String?,
+    val genre: TextGenre,
+    val words: Int,
+    /** Dificultad compuesta 0..1 (docs/04 §5.3); la pantalla la enseña en tramos. */
+    val difficulty: Double,
+)
 
 data class HomeUiState(
     val loading: Boolean = true,
-    val texts: List<TextRecord> = emptyList(),
-    /** Sesión abierta hace menos de 30 minutos, si la hay (docs/10 §103d). */
-    val resumable: SessionRecord? = null,
-    /** El título del texto de [resumable], si aún existe. */
-    val resumableTitle: String? = null,
-)
+    val resume: ResumeCard? = null,
+    val continueReading: ContinueCard? = null,
+    /** Los más recientes, no la biblioteca entera: para eso está la biblioteca. */
+    val recent: List<RecentText> = emptyList(),
+) {
+    /** Todavía no hay ningún texto: solo las entradas para conseguir el primero. */
+    val empty: Boolean get() = !loading && recent.isEmpty()
+}
 
 sealed interface HomeIntent {
-    data class OpenText(val textId: String) : HomeIntent
+    data object OpenLibrary : HomeIntent
+
+    /** Importar un PDF, un TXT o un Markdown (docs/05 §2). */
+    data object ImportFile : HomeIntent
 
     data object PasteText : HomeIntent
 
+    /** Abre la ficha del texto en la biblioteca. */
+    data class OpenText(val textId: String) : HomeIntent
+
+    /** Lee el trozo que propone «Seguir leyendo». */
+    data object ContinueReading : HomeIntent
+
+    /** Retoma la sesión sin terminar (docs/10 §103d). */
     data object Resume : HomeIntent
 
     data object OpenSettings : HomeIntent

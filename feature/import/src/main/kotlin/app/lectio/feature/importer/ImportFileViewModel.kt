@@ -1,0 +1,510 @@
+package app.lectio.feature.importer
+
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.lectio.core.model.TextSource
+import app.lectio.domain.DocumentInfo
+import app.lectio.domain.DocumentRef
+import app.lectio.domain.DocumentReview
+import app.lectio.domain.ExtractOutcome
+import app.lectio.domain.ImportDocument
+import app.lectio.domain.ImportOutcome
+import app.lectio.domain.OpenResult
+import app.lectio.domain.ReviewChoices
+import app.lectio.domain.ReviewSnapshot
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Importar un fichero (docs/05 §1): abrirlo, pedir la contraseña si la tiene (§2.1), elegir páginas
+ * si es un PDF de más de una (§5), extraerlo con su progreso, revisar la limpieza (§4) y guardarlo.
+ *
+ * La revisión se vuelve a evaluar entera con cada cambio de [ReviewChoices], en el hilo de
+ * [EVALUATION] y de una en una: en un libro tarda y solo vale la última, pero `DocumentReview.evaluate`
+ * es CPU pura sin puntos de suspensión, así que cancelar su `Job` no la para —solo tira su resultado—.
+ * Serializarlas es lo que evita que cuatro cambios seguidos ocupen los cuatro núcleos y cuadrupliquen
+ * la memoria para tirar tres resultados.
+ *
+ * La contraseña vive aquí mientras hace falta para extraer, y se olvida en cuanto hay texto: no va al
+ * estado de la pantalla ni a ningún sitio que sobreviva al proceso (docs/05 §2.1).
+ */
+@Suppress("TooManyFunctions") // una función por paso de la importación; repartirlas separaría un estado que es uno
+@HiltViewModel
+class ImportFileViewModel internal constructor(
+    private val importer: DocumentImporter,
+    private val files: ImportFiles,
+    /** Donde corre `DocumentReview.evaluate`, que es CPU pura: una a la vez ([EVALUATION]). */
+    private val evaluation: CoroutineDispatcher,
+) : ViewModel() {
+    @Inject internal constructor(
+        importDocument: ImportDocument,
+        files: AndroidImportFiles,
+    ) : this(DomainDocumentImporter(importDocument), files, EVALUATION)
+
+    private val _uiState = MutableStateFlow(ImportFileUiState())
+    val uiState: StateFlow<ImportFileUiState> = _uiState.asStateFlow()
+
+    /** Con búfer: un suceso que llega antes de que la Route escuche no se pierde. */
+    private val _events = Channel<ImportFileEvent>(Channel.BUFFERED)
+    val events: Flow<ImportFileEvent> = _events.receiveAsFlow()
+
+    private var begun = false
+    private var ref: DocumentRef? = null
+    private var info: DocumentInfo? = null
+    private var password: String? = null
+
+    /** Cuántas veces se ha pedido la contraseña: cada intento vacía el campo del diálogo. */
+    private var passwordRequests = 0
+
+    /** Las páginas elegidas, una vez elegidas: si la extracción pide contraseña, no se vuelven a pedir. */
+    private var pages: Set<Int>? = null
+    private var pagesChosen = false
+
+    private var thumbnails: PageThumbnails? = null
+    private val thumbnailCache = RecentCache<Int, ImageBitmap>(MAX_THUMBNAILS)
+    private val rendering = HashSet<Int>()
+
+    private var review: DocumentReview? = null
+    private var snapshot: ReviewSnapshot? = null
+    private var choices = ReviewChoices()
+    private var form = ReviewForm()
+
+    /** El cambio que descartaría la edición a mano, a la espera de que el usuario lo confirme. */
+    private var pendingChange: ReviewChoices? = null
+
+    private var workJob: Job? = null
+    private var evaluateJob: Job? = null
+
+    /** Una vez por ViewModel: con [uri] empieza por ella (compartida desde otra app); sin ella, el selector. */
+    fun begin(uri: String?) {
+        if (begun) return
+        begun = true
+        if (uri == null) pick() else start(uri)
+    }
+
+    @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
+    fun onIntent(intent: ImportFileIntent) {
+        when (intent) {
+            ImportFileIntent.Back -> Unit // lo resuelve la navegación
+            ImportFileIntent.PickerLaunched -> _uiState.update { it.copy(step = ImportStep.Picking(launched = true)) }
+            is ImportFileIntent.Picked -> start(intent.uri)
+            ImportFileIntent.PickAnother -> pick()
+            is ImportFileIntent.SubmitPassword -> submitPassword(intent.password)
+            ImportFileIntent.WholeDocument -> updatePages(PageSelection::whole)
+            ImportFileIntent.SpecificPages -> updatePages(PageSelection::specific)
+            is ImportFileIntent.RangeChanged -> updatePages { PageSelection.typed(it, intent.text) }
+            is ImportFileIntent.TogglePage -> updatePages { PageSelection.toggled(it, intent.page) }
+            is ImportFileIntent.ThumbnailNeeded -> renderThumbnail(intent.page)
+            ImportFileIntent.ExtractPages -> extractChosenPages()
+            is ImportFileIntent.TitleChanged -> editForm(form.copy(title = intent.title))
+            is ImportFileIntent.AuthorChanged -> editForm(form.copy(author = intent.author))
+            is ImportFileIntent.GenreChosen -> editForm(form.copy(chosenGenre = intent.genre))
+            is ImportFileIntent.ToggleCleaner -> toggleCleaner(intent.id)
+            ImportFileIntent.ConfirmDiscardEdit -> pendingChange?.let(::reevaluate)
+            ImportFileIntent.CancelDiscardEdit -> cancelDiscard()
+            is ImportFileIntent.ShowRemoved -> showRemoved(intent.cleanerId)
+            ImportFileIntent.ShowJoins -> snapshot?.let { s -> openSheet(ReviewSheet.Joins(ReviewMapping.joins(s))) }
+            is ImportFileIntent.ToggleJoin -> toggleJoin(intent.key)
+            ImportFileIntent.ConfirmAllJoins -> decideJoins(all = true)
+            ImportFileIntent.ApplyJoins -> decideJoins(all = false)
+            ImportFileIntent.CloseSheet -> updateReview { it.copy(sheet = null) }
+            ImportFileIntent.OpenEditor -> snapshot?.let { s -> updateReview { it.copy(editor = s.editable) } }
+            is ImportFileIntent.SaveEditor -> saveEditor(intent.text)
+            ImportFileIntent.CloseEditor -> updateReview { it.copy(editor = null) }
+            ImportFileIntent.RevertEdit -> reevaluate(choices.copy(editedText = null))
+            ImportFileIntent.Start -> save()
+        }
+    }
+
+    override fun onCleared() {
+        closeThumbnails()
+        password = null
+    }
+
+    // --- el fichero ---
+
+    private fun pick() {
+        reset()
+        _uiState.value = ImportFileUiState(step = ImportStep.Picking())
+    }
+
+    private fun start(uri: String) {
+        reset()
+        _uiState.value = ImportFileUiState(step = ImportStep.Opening)
+        workJob = viewModelScope.launch {
+            val described = files.describe(uri)
+            ref = described
+            _uiState.update { it.copy(fileName = described.displayName) }
+            if (importer.canRead(described)) open(described) else fail(ImportProblem.UNSUPPORTED)
+        }
+    }
+
+    private suspend fun open(ref: DocumentRef) {
+        val result = attempt { importer.open(ref, password) }.getOrElse {
+            fail(ImportProblem.UNREADABLE, it.message)
+            return
+        }
+        when (result) {
+            is OpenResult.Opened -> opened(result.info)
+            OpenResult.PasswordRequired -> askPassword(wrong = false)
+            OpenResult.WrongPassword -> askPassword(wrong = true)
+            is OpenResult.Unreadable -> fail(ImportProblem.UNREADABLE, result.reason)
+        }
+    }
+
+    private fun askPassword(wrong: Boolean) {
+        password = null
+        val attempt = passwordRequests++
+        _uiState.update { it.copy(step = ImportStep.Password(wrong = wrong, attempt = attempt)) }
+    }
+
+    private fun submitPassword(value: String) {
+        val ref = ref ?: return
+        if (_uiState.value.step !is ImportStep.Password) return
+        password = value
+        _uiState.update { it.copy(step = ImportStep.Opening) }
+        workJob = viewModelScope.launch { open(ref) }
+    }
+
+    /** Un PDF de más de una página pasa por el selector (docs/05 §5); lo demás se extrae entero. */
+    private fun opened(info: DocumentInfo) {
+        this.info = info
+        when {
+            pagesChosen -> extract(pages)
+            info.source == TextSource.PDF && info.pageCount > 1 -> choosePages(info.pageCount)
+            else -> extract(null)
+        }
+    }
+
+    // --- las páginas ---
+
+    private fun choosePages(pageCount: Int) {
+        _uiState.update { it.copy(step = ImportStep.Pages(PageSelectionUi(pageCount = pageCount))) }
+        val uri = ref?.uri ?: return
+        openThumbnails(uri)
+    }
+
+    /**
+     * Las miniaturas son un extra: si el sistema no las da —un PDF cifrado o dañado, o servido por una
+     * tubería desde la nube— se sigue con el campo de páginas, que es lo que dice
+     * `PageSelectionUi.thumbnailsAvailable` (docs/05 §5). Por eso cualquier fallo se traga aquí: un
+     * `PdfRenderer` que no se abre no puede tumbar la importación.
+     *
+     * Lo que se abre y no se adopta se cierra en el `finally`: al salir de las páginas mientras se
+     * abría, el `PdfRenderer` no llegaría a tener dueño.
+     */
+    private fun openThumbnails(uri: String) = viewModelScope.launch {
+        var opened: PageThumbnails? = null
+        try {
+            opened = attempt { files.openThumbnails(uri) }.getOrNull()
+            val adopted = opened != null && adoptThumbnails(opened)
+            updatePages { it.copy(thumbnailsAvailable = adopted) }
+            if (adopted) opened = null
+        } finally {
+            opened?.close()
+        }
+    }
+
+    private fun adoptThumbnails(opened: PageThumbnails): Boolean {
+        if (thumbnails != null || _uiState.value.step !is ImportStep.Pages) return false
+        thumbnails = opened
+        return true
+    }
+
+    private fun updatePages(transform: (PageSelectionUi) -> PageSelectionUi) {
+        _uiState.update { state ->
+            val step = state.step as? ImportStep.Pages ?: return@update state
+            state.copy(step = ImportStep.Pages(transform(step.selection)))
+        }
+    }
+
+    private fun renderThumbnail(page: Int) {
+        val source = thumbnails ?: return
+        if (page in rendering || thumbnailCache.touch(page)) return
+        rendering += page
+        viewModelScope.launch {
+            val bitmap = source.render(page)
+            rendering -= page
+            if (bitmap != null && thumbnails === source) {
+                thumbnailCache.put(page, bitmap)
+                updatePages { it.copy(thumbnails = thumbnailCache.snapshot()) }
+            }
+        }
+    }
+
+    private fun closeThumbnails() {
+        thumbnails?.close()
+        thumbnails = null
+        thumbnailCache.clear()
+        rendering.clear()
+    }
+
+    private fun extractChosenPages() {
+        val selection = (_uiState.value.step as? ImportStep.Pages)?.selection ?: return
+        if (!selection.canContinue) return
+        closeThumbnails()
+        pagesChosen = true
+        extract(PageSelection.pagesToExtract(selection))
+    }
+
+    // --- la extracción ---
+
+    private fun extract(pages: Set<Int>?) {
+        val ref = ref ?: return
+        this.pages = pages
+        val total = pages?.size ?: info?.pageCount ?: 0
+        _uiState.update { it.copy(step = ImportStep.Extracting(done = 0, total = total)) }
+        workJob?.cancel()
+        workJob = viewModelScope.launch {
+            val outcome = attempt { importer.extract(ref, password, pages, ::progress) }.getOrElse {
+                fail(ImportProblem.UNREADABLE, it.message)
+                return@launch
+            }
+            when (outcome) {
+                is ExtractOutcome.Ready -> firstReview(outcome.review)
+                is ExtractOutcome.LooksScanned -> fail(ImportProblem.SCANNED)
+                ExtractOutcome.PasswordRequired -> askPassword(wrong = false)
+                ExtractOutcome.WrongPassword -> askPassword(wrong = true)
+                ExtractOutcome.Unsupported -> fail(ImportProblem.UNSUPPORTED)
+                ExtractOutcome.Empty -> fail(ImportProblem.EMPTY)
+                is ExtractOutcome.Unreadable -> fail(ImportProblem.UNREADABLE, outcome.reason)
+            }
+        }
+    }
+
+    /** Lo llama el extractor desde su hilo: `update` es atómico. */
+    private fun progress(
+        done: Int,
+        total: Int,
+    ) {
+        _uiState.update { state ->
+            val step = state.step as? ImportStep.Extracting ?: return@update state
+            state.copy(step = step.copy(done = done, total = total))
+        }
+    }
+
+    private fun fail(
+        problem: ImportProblem,
+        reason: String? = null,
+    ) {
+        password = null
+        _uiState.update { it.copy(step = ImportStep.Failed(problem, reason)) }
+    }
+
+    // --- la revisión ---
+
+    private suspend fun firstReview(review: DocumentReview) {
+        password = null // ya hay texto: la contraseña no vuelve a hacer falta
+        this.review = review
+        choices = ReviewChoices()
+        form = ReviewForm(
+            title = ReviewMapping.defaultTitle(review.info ?: info, review.ref ?: ref),
+            author = (review.info ?: info)?.author?.trim().orEmpty(),
+        )
+        _uiState.update { state ->
+            val step = state.step as? ImportStep.Extracting
+            state.copy(step = ImportStep.Extracting(step?.total ?: 0, step?.total ?: 0, cleaning = true))
+        }
+        val first = attempt { withContext(evaluation) { importer.evaluate(review, choices) } }.getOrElse {
+            fail(ImportProblem.UNREADABLE, it.message)
+            return
+        }
+        show(first)
+    }
+
+    private fun show(next: ReviewSnapshot) {
+        snapshot = next
+        choices = next.choices
+        val mapped = ReviewMapping.toUi(next, form, showPages = (info?.pageCount ?: 1) > 1)
+        _uiState.update { state ->
+            val current = (state.step as? ImportStep.Review)?.review
+            state.copy(step = ImportStep.Review(mapped.copy(sheet = current?.sheet, editor = current?.editor)))
+        }
+    }
+
+    private fun updateReview(transform: (ReviewUi) -> ReviewUi) {
+        _uiState.update { state ->
+            val step = state.step as? ImportStep.Review ?: return@update state
+            state.copy(step = ImportStep.Review(transform(step.review)))
+        }
+    }
+
+    private fun editForm(next: ReviewForm) {
+        form = next
+        val suggested = snapshot?.suggestedGenre
+        updateReview {
+            it.copy(
+                title = next.title,
+                author = next.author,
+                genre = next.chosenGenre ?: suggested ?: it.genre,
+                genreChosen = next.chosenGenre != null,
+            )
+        }
+    }
+
+    private fun toggleCleaner(id: String) {
+        val disabled = choices.disabledCleaners
+        change(choices.copy(disabledCleaners = if (id in disabled) disabled - id else disabled + id))
+    }
+
+    /**
+     * Un cambio de limpiadores o de uniones recompone el texto desde el documento: con texto editado
+     * a mano, eso descarta la edición, y antes se pregunta (docs/05 §4).
+     */
+    private fun change(next: ReviewChoices) {
+        if (choices.editedText != null) {
+            pendingChange = next.copy(editedText = null)
+            updateReview { it.copy(confirmDiscardEdit = true, sheet = null) }
+        } else {
+            reevaluate(next)
+        }
+    }
+
+    private fun cancelDiscard() {
+        pendingChange = null
+        updateReview { it.copy(confirmDiscardEdit = false) }
+    }
+
+    /**
+     * Evalúa [next] en [evaluation], de una en una. Los interruptores cambian ya, sin esperar al
+     * resultado; si falla, vuelven a lo que dice la última instantánea buena.
+     *
+     * Cancelar la evaluación anterior descarta su resultado, no su cálculo: la que ya esté corriendo
+     * termina, y la nueva espera su turno en el único hilo de [EVALUATION].
+     */
+    private fun reevaluate(next: ReviewChoices) {
+        val review = review ?: return
+        choices = next
+        pendingChange = null
+        updateReview { ui ->
+            ui.copy(
+                evaluating = true,
+                failure = null,
+                confirmDiscardEdit = false,
+                cleaners = ui.cleaners.map { it.copy(enabled = it.id !in next.disabledCleaners) },
+            )
+        }
+        evaluateJob?.cancel()
+        evaluateJob = viewModelScope.launch {
+            attempt { withContext(evaluation) { importer.evaluate(review, next) } }
+                .onSuccess(::show)
+                .onFailure { restoreAfterFailure() }
+        }
+    }
+
+    private fun restoreAfterFailure() {
+        val last = snapshot ?: return
+        choices = last.choices
+        val mapped = ReviewMapping.toUi(last, form, showPages = (info?.pageCount ?: 1) > 1)
+        updateReview { mapped.copy(failure = ReviewFailure.EVALUATE, sheet = it.sheet, editor = it.editor) }
+    }
+
+    private fun showRemoved(cleanerId: String) {
+        val s = snapshot ?: return
+        val showPages = (info?.pageCount ?: 1) > 1
+        openSheet(ReviewSheet.Removed(cleanerId, ReviewMapping.removedItems(s, cleanerId, showPages)))
+    }
+
+    private fun openSheet(sheet: ReviewSheet) = updateReview { it.copy(sheet = sheet) }
+
+    private fun toggleJoin(key: String) = updateReview { ui ->
+        val sheet = ui.sheet as? ReviewSheet.Joins ?: return@updateReview ui
+        ui.copy(sheet = sheet.copy(items = sheet.items.map { if (it.key == key) it.copy(join = !it.join) else it }))
+    }
+
+    /**
+     * Las decisiones de la hoja de uniones van a `ReviewChoices.hyphenDecisions` (docs/10 §62b);
+     * «Confirmar todas» une todas las dudosas, sea cual sea el interruptor.
+     */
+    private fun decideJoins(all: Boolean) {
+        val sheet = (_uiState.value.step as? ImportStep.Review)?.review?.sheet as? ReviewSheet.Joins ?: return
+        updateReview { it.copy(sheet = null) }
+        val decisions = sheet.items.associate { it.key to (all || it.join) }
+        if (decisions.isNotEmpty()) change(choices.copy(hyphenDecisions = choices.hyphenDecisions + decisions))
+    }
+
+    /**
+     * [text] es lo que traía el editor al guardar. Lo que se escribe no pasa por aquí tecla a tecla:
+     * el texto es el documento entero y copiarlo por pulsación no lo aguanta el `StateFlow`.
+     */
+    private fun saveEditor(text: String) {
+        if ((_uiState.value.step as? ImportStep.Review)?.review?.editor == null) return
+        updateReview { it.copy(editor = null) }
+        // guardar sin haber tocado nada no convierte el texto en «editado a mano»
+        if (text != snapshot?.editable) reevaluate(choices.copy(editedText = text))
+    }
+
+    private fun save() {
+        val review = review
+        val snapshot = snapshot
+        val ui = (_uiState.value.step as? ImportStep.Review)?.review
+        if (review == null || snapshot == null || ui?.canStart != true) return
+        updateReview { it.copy(saving = true, failure = null) }
+        viewModelScope.launch {
+            attempt { importer.save(review, snapshot, form.details(snapshot.suggestedGenre)) }
+                .onSuccess { outcome ->
+                    // sigue en «guardando» mientras se abre el lector: un segundo toque no guarda dos veces
+                    _events.send(ImportFileEvent.OpenReader(outcome.text.id, outcome.firstChunk?.id, notice(outcome)))
+                }.onFailure {
+                    updateReview { it.copy(saving = false, failure = ReviewFailure.SAVE) }
+                }
+        }
+    }
+
+    private fun notice(outcome: ImportOutcome): ImportNotice? = when {
+        outcome.restored -> ImportNotice.RESTORED
+        outcome.alreadyExisted -> ImportNotice.ALREADY_IN_LIBRARY
+        else -> null
+    }
+
+    private fun reset() {
+        workJob?.cancel()
+        evaluateJob?.cancel()
+        closeThumbnails()
+        ref = null
+        info = null
+        password = null
+        passwordRequests = 0
+        pages = null
+        pagesChosen = false
+        review = null
+        snapshot = null
+        choices = ReviewChoices()
+        form = ReviewForm()
+        pendingChange = null
+    }
+
+    /** Como `runCatching`, pero deja pasar la cancelación: una evaluación cancelada no es un fallo. */
+    private inline fun <T> attempt(block: () -> T): Result<T> = runCatching(block).onFailure {
+        if (it is CancellationException) throw it
+    }
+
+    internal companion object {
+        /** Lo que ofrece el selector del sistema: PDF, texto y Markdown (docs/05 §2). */
+        val MIME_TYPES = arrayOf("application/pdf", "text/plain", "text/markdown", "text/x-markdown")
+
+        const val MAX_THUMBNAILS = 40
+
+        /**
+         * Una evaluación a la vez en toda la app: `DocumentReview.evaluate` copia el documento entero
+         * por limpiador, y varias en paralelo multiplican la memoria sin adelantar la única que vale.
+         */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val EVALUATION: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
+    }
+}

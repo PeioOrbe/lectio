@@ -19,6 +19,9 @@ import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.TextReadingSummary
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -102,6 +105,99 @@ class RoomSessionRepositoryTest {
         repository.latestOpenSince(Instant.ofEpochMilli(0)).shouldBeNull()
         repository.openBefore(Instant.ofEpochMilli(9_000)).shouldBe(emptyList())
     }
+
+    @Test
+    fun lasSesionesDeUnTextoLaMasRecientePrimero() = runTest {
+        repository.hasSessions("t1").shouldBeFalse()
+        repository.observeOfText("t1").first().shouldBeEmpty()
+        repository.create(ofText("a", "t1", startedAt = 1_000))
+        repository.create(ofText("b", "t1", startedAt = 3_000))
+        repository.create(ofText("c", "t1", startedAt = 2_000))
+        repository.create(ofText("otro", "t2", startedAt = 9_000))
+        repository.create(session.copy(id = "drill", startedAt = Instant.ofEpochMilli(9_500)))
+        repository.hasSessions("t1").shouldBeTrue()
+        repository.hasSessions("t3").shouldBeFalse()
+        repository.observeOfText("t1").first().map { it.id } shouldContainExactly listOf("b", "c", "a")
+    }
+
+    @Test
+    fun losTrozosLeidosEnterosSonUnConjuntoAlDia() = runTest {
+        repository.observeCompletedSegmentIds("t1").first().shouldBeEmpty()
+        repository.create(ofText("1", "t1", segmentId = "c0", completed = true))
+        repository.create(ofText("2", "t1", segmentId = "c0", completed = true))
+        // a medias no está leído; sin trozo (fase 1) no es un trozo; de otro texto no cuenta
+        repository.create(ofText("3", "t1", segmentId = "c1", completed = false))
+        repository.create(ofText("4", "t1", segmentId = null, completed = true))
+        repository.create(ofText("5", "t2", segmentId = "c2", completed = true))
+        repository.observeCompletedSegmentIds("t1").first() shouldBe setOf("c0")
+        // acabar la de a medias la añade
+        repository.update(ofText("3", "t1", segmentId = "c1", completed = true))
+        repository.observeCompletedSegmentIds("t1").first() shouldBe setOf("c0", "c1")
+    }
+
+    @Test
+    fun laBibliotecaSabeLaUltimaLecturaYLosTrozosLeidosDeCadaTexto() = runTest {
+        repository.observeReadingSummaries().first() shouldBe emptyMap()
+        repository.create(ofText("a", "t1", segmentId = "c0", completed = true, startedAt = 1_000))
+        repository.create(ofText("b", "t1", segmentId = "c1", completed = true, startedAt = 2_000))
+        repository.create(ofText("c", "t1", segmentId = "c0", completed = true, startedAt = 3_000))
+        // la última lectura es la última empezada, aunque se quedara a medias
+        repository.create(ofText("d", "t1", segmentId = "c2", completed = false, startedAt = 4_000))
+        repository.create(ofText("e", "t2", segmentId = null, completed = true, startedAt = 5_000))
+        // un drill puro no es de ningún texto
+        repository.create(session.copy(id = "drill", startedAt = Instant.ofEpochMilli(9_000)))
+        repository.observeReadingSummaries().first() shouldBe mapOf(
+            "t1" to TextReadingSummary(lastReadAt = Instant.ofEpochMilli(4_000), completedChunks = 2),
+            // «e» leyó t2 entero sin trozo: ningún trozo leído, pero el texto se leyó (fase 1)
+            "t2" to TextReadingSummary(
+                lastReadAt = Instant.ofEpochMilli(5_000),
+                completedChunks = 0,
+                readWholeBeforeChunks = true,
+            ),
+        )
+    }
+
+    @Test
+    fun laPodaBorraSoloLasMuestrasAnterioresYDejaLosBloques() = runTest {
+        // docs/10 §29b: las muestras se podan; los agregados de timing de cada bloque se quedan
+        repository.create(session)
+        val old = block
+        val recent = block.copy(
+            id = "b2",
+            orderIndex = 1,
+            startedAt = Instant.ofEpochMilli(5_000),
+            endedAt = Instant.ofEpochMilli(8_000),
+        )
+        repository.saveBlock(session, old, listOf(segment), listOf(sample, sample.copy(itemIndex = 4)), listOf(event))
+        repository.saveBlock(
+            session,
+            recent,
+            listOf(segment.copy(blockId = "b2")),
+            listOf(sample.copy(blockId = "b2")),
+            listOf(event.copy(blockId = "b2")),
+        )
+        // antes del cierre del primer bloque no hay nada que podar
+        repository.pruneSamplesRecordedBefore(old.endedAt) shouldBe 0
+        repository.pruneSamplesRecordedBefore(recent.endedAt) shouldBe 2
+        timingDb.timingDao().samplesOf("b1").shouldBeEmpty()
+        timingDb.timingDao().samplesOf("b2").map { it.blockId } shouldContainExactly listOf("b2")
+        repository.blocksOf("s1") shouldContainExactly listOf(old, recent)
+    }
+
+    /** Una sesión de un texto, con su trozo; el resto como [session]. */
+    private fun ofText(
+        id: String,
+        textId: String,
+        segmentId: String? = null,
+        completed: Boolean = false,
+        startedAt: Long = 1_000,
+    ) = session.copy(
+        id = id,
+        textId = textId,
+        segmentId = segmentId,
+        completed = completed,
+        startedAt = Instant.ofEpochMilli(startedAt),
+    )
 
     private val snapshot = SessionConfigSnapshot.of(
         UserPreferences(readerTheme = ReaderTheme.LIGHT, orpEnabled = true),

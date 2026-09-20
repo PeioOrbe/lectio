@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Auto Backup hasta Android 11 (docs/10 §23b). Se respalda lo que guarda la app —lectio.db con
-  meses de sesiones, los textos y los ajustes— salvo la caché, que se rehace sola, y timing.db.
-  La otra mitad de la decisión, la exportación diaria (§23d), llega con :data:export.
+  Auto Backup hasta Android 11 (docs/10 §23b). Se respaldan lectio.db —meses de sesiones— y los
+  ajustes; quedan fuera la caché, que se rehace sola, timing.db y los textos importados, por lo que
+  se explica abajo. La otra mitad de la decisión, la exportación diaria (§23d), llega con
+  :data:export.
 
   timing.db guarda las muestras de timing (docs/03 §2.4): son el grueso del volumen y no son
   irreemplazables, porque los agregados de timing de cada bloque están en lectio.db. Auto Backup
@@ -10,9 +11,18 @@
   docs/03 §5.1 las deja fuera, como a gaze.db. Auto Backup excluye ficheros y no tablas: de ahí
   que las muestras vivan en su propia base. Van también los ficheros auxiliares de SQLite.
 
+  files/texts/ queda fuera por lo mismo: es lo que la fase 2 hace crecer —un libro de 300 páginas
+  son unos 700 KB, y con treinta libros se pasa el límite—. Al restaurar vuelven las filas de `text`
+  y `text_segment` con sus sesiones y su progreso, no el fichero; el cuerpo se recupera
+  **reimportando el mismo documento**: el `contentHash` coincide, no se duplica nada y
+  `TextRepository.restoreContent` escribe el cuerpo, las notas y la bibliografía que falten, sin
+  tocar la fila ni los trozos, que siguen valiendo porque el contenido es el mismo. Lo que el
+  respaldo salva y no se puede rehacer de ninguna otra manera es el histórico de sesiones.
+
   En este formato una exclusión vale igual para la nube que para la transferencia entre
-  dispositivos (requireFlags solo existe en include), así que hasta Android 11 timing.db tampoco
-  pasa de un móvil a otro. Desde Android 12 manda data_extraction_rules.xml, que sí lo transfiere.
+  dispositivos (requireFlags solo existe en include), así que hasta Android 11 ni timing.db ni los
+  textos pasan de un móvil a otro. Desde Android 12 manda data_extraction_rules.xml, que sí los
+  transfiere.
 -->
 <full-backup-content>
     <exclude domain="root" path="cache/" />
@@ -20,4 +30,5 @@
     <exclude domain="database" path="timing.db-wal" />
     <exclude domain="database" path="timing.db-shm" />
     <exclude domain="database" path="timing.db-journal" />
+    <exclude domain="file" path="texts/" />
 </full-backup-content>

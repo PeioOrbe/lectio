@@ -1,0 +1,63 @@
+package app.lectio.trainer.di
+
+import app.lectio.domain.ChangeGenre
+import app.lectio.domain.EnsureSegments
+import app.lectio.domain.IdSource
+import app.lectio.domain.ObserveLibrary
+import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.PruneTimingSamples
+import app.lectio.domain.RemoveText
+import app.lectio.domain.SessionRepository
+import app.lectio.domain.SettingsRepository
+import app.lectio.domain.TextRepository
+import app.lectio.engine.tokenizer.LanguageProfile
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import java.time.Clock
+
+/**
+ * Los casos de uso de la biblioteca y del progreso por trozos (docs/05 §6, docs/10 §70d), y la poda
+ * de las muestras de timing (docs/10 §29b). Como en [DomainModule], el dominio no lleva anotaciones
+ * y se construye aquí; van aparte para que cada módulo de Hilt diga una sola cosa.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object LibraryUseCasesModule {
+    @Provides
+    fun observeLibrary(
+        texts: TextRepository,
+        sessions: SessionRepository,
+    ): ObserveLibrary = ObserveLibrary(texts, sessions)
+
+    @Provides
+    fun observeTextOverview(
+        texts: TextRepository,
+        sessions: SessionRepository,
+    ): ObserveTextOverview = ObserveTextOverview(texts, sessions)
+
+    @Provides
+    fun removeText(
+        texts: TextRepository,
+        sessions: SessionRepository,
+        clock: Clock,
+    ): RemoveText = RemoveText(texts, sessions, clock)
+
+    @Provides
+    fun changeGenre(texts: TextRepository): ChangeGenre = ChangeGenre(texts)
+
+    @Provides
+    fun ensureSegments(
+        texts: TextRepository,
+        settings: SettingsRepository,
+        profile: LanguageProfile,
+        ids: IdSource,
+    ): EnsureSegments = EnsureSegments(texts, settings, profile, ids)
+
+    @Provides
+    fun pruneTimingSamples(
+        sessions: SessionRepository,
+        clock: Clock,
+    ): PruneTimingSamples = PruneTimingSamples(sessions, clock)
+}

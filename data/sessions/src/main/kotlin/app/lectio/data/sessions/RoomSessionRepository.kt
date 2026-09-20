@@ -14,8 +14,10 @@ import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SessionRecord
 import app.lectio.domain.SessionRepository
+import app.lectio.domain.TextReadingSummary
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.map
  * [blocks]) y las muestras de timing en `timing.db` ([timing]), que queda fuera del respaldo en
  * la nube (docs/03 §5.1).
  */
+@Suppress("TooManyFunctions") // implementa SessionRepository entero: un repositorio por agregado
 class RoomSessionRepository(
     private val sessions: SessionDao,
     private val blocks: BlockDao,
@@ -78,6 +81,35 @@ class RoomSessionRepository(
     override fun observeAll(): Flow<List<SessionRecord>> = sessions.observeAll().map { list ->
         list.map { it.toRecord() }
     }
+
+    override fun observeOfText(textId: String): Flow<List<SessionRecord>> =
+        sessions.observeOfText(textId).map { list -> list.map { it.toRecord() } }
+
+    /** Room vuelve a emitir con cualquier cambio en `session`; solo pasa un conjunto que cambió. */
+    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> =
+        sessions.observeCompletedSegmentIds(textId).map { it.toSet() }.distinctUntilChanged()
+
+    override suspend fun hasSessions(textId: String): Boolean = sessions.hasSessions(textId)
+
+    /**
+     * Una consulta agregada para todos los textos ([SessionDao.observeReadingSummaries]); un texto
+     * sin sesiones no está en el mapa. Como [observeCompletedSegmentIds], solo pasa lo que cambió:
+     * cada bloque guardado toca `session`, y la biblioteca no tiene por qué recomponerse con él.
+     */
+    override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = sessions
+        .observeReadingSummaries()
+        .map { rows ->
+            rows.associate {
+                it.textId to TextReadingSummary(
+                    lastReadAt = it.lastReadAt,
+                    completedChunks = it.completedSegments,
+                    readWholeBeforeChunks = it.readWholeBeforeChunks,
+                )
+            }
+        }.distinctUntilChanged()
+
+    /** Solo `timing.db`: los agregados de timing de cada bloque siguen en `lectio.db` (docs/10 §29b). */
+    override suspend fun pruneSamplesRecordedBefore(before: Instant): Int = timing.pruneRecordedBefore(before)
 }
 
 internal fun SessionRecord.toEntity() = SessionEntity(

@@ -1,5 +1,6 @@
 package app.lectio.trainer
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,13 +23,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // lo compartido llega una vez: al recrear la Activity ya se abrió
+        if (savedInstanceState == null) viewModel.offer(SharedContent.from(intent))
         setContent {
             val mode by viewModel.appThemeMode.collectAsStateWithLifecycle()
+            val shared by viewModel.shared.collectAsStateWithLifecycle()
             // alto contraste fuera del lector: el esquema oscuro fijo, sin colores dinámicos del sistema
             LectioTheme(darkTheme = mode.isDark(), dynamicColor = mode != AppThemeMode.HIGH_CONTRAST) {
-                LectioNavHost()
+                LectioNavHost(
+                    shared = shared,
+                    onSharedOpened = viewModel::consumeShared,
+                    sharedText = { viewModel.sharedText },
+                    onSharedTextTaken = viewModel::clearSharedText,
+                )
             }
         }
+    }
+
+    /** Compartir con Lectio mientras ya está abierta (docs/05 §2.4). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        viewModel.offer(SharedContent.from(intent))
     }
 }
 

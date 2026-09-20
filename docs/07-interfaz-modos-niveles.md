@@ -8,6 +8,8 @@ Una regla por encima de todas: **durante la lectura, la pantalla es texto sobre 
 
 Fuera de la lectura, la interfaz puede y debe ser rica: el dashboard tiene mucho que contar. Pero la pantalla de lectura es un instrumento, no un panel de control.
 
+**Las tres etiquetas de P2 todavía no aparecen en ninguna pantalla** (doc. 00 P2). Lo que la fase 2 estrena es otra cosa, más modesta: decir **quién produjo cada número**, en prosa y junto al número. El género lleva «(propuesto)» y la línea «Lo propuso la app a partir de las medidas del texto. Si eliges uno, se guarda como tuyo»; la calidad de la extracción va con su cifra y, si es baja, con el aviso de que las mediciones de velocidad pueden no ser fiables; la dificultad va como barra sin etiqueta de palabras, porque es una escala sin calibrar (doc. 05 §4 y §6). Los indicadores 🟩 🟨 🟦 llegan con el texto explicativo que cita literatura, es decir con el dashboard y las tarjetas de la fase 7; que un número de la app sea 🟦 una hipótesis está escrito hoy en doc. 01, no en la pantalla.
+
 ### 1.1 Color
 
 Ni negro puro ni blanco puro. El contraste máximo produce *halación* (el texto claro "sangra" sobre fondo oscuro) y acelera la fatiga, que es justo la variable que queremos controlar.
@@ -77,6 +79,8 @@ Tamaño por defecto 34 sp en RSVP, 19 sp en lectura convencional, ambos ajustabl
 **Cuenta atrás y punto de fijación.** 3 · 2 · 1 al empezar, al cerrar el panel o un diálogo que cortó la presentación y al volver de segundo plano (doc. 10 §38b, §104b). Al reanudar tras un toque, en cambio, un punto de fijación de 1 s en el ancla (§38c): la mirada vuelve sin esperar la cuenta entera. Mientras duran no se dibujan ni la palabra ni la marca del bloque de calibración (§9); la cifra sale en el ancla, sobre la línea base de la palabra y con su estilo, que es donde tiene que estar la mirada. Quedan el carril de progreso y las guías (G23, fase 1).
 
 **Segundo plano.** Pausa automática y, al volver, 3 · 2 · 1 (§104b), también si se fue durante la cuenta atrás o la fijación; si ya estaba en pausa o con el panel abierto, sigue así. Es además un punto de guardado: el bloque en curso se guarda y otro sigue en el mismo ítem, así que la sesión se puede retomar aunque el sistema cierre la app (G17, §7).
+
+**Qué trozo se va a leer** (fase 2). Sobre la cuenta atrás, una línea dice el material: «Capítulo 3 · trozo 2 de 5», o «Trozo 2 de 12» si el texto no tiene títulos (doc. 05 §5.3). Sale **solo en la primera cuenta atrás de cada lectura**, incluida la de una sesión que se retoma, que es justo cuando saber por dónde vas ayuda. Las cuentas atrás de después del panel, de un diálogo o de volver de segundo plano caen dentro del bloque, y ahí sigue sin haber ni título ni menú ni nada. Volver a preparar el texto por un ajuste del panel (hueco G12) no empieza una lectura nueva y la etiqueta no vuelve; «Leer otra vez» y «Repetir este trozo» sí lo son, y vuelve.
 
 ### 2.2 Modo 4 — Grupos de palabras
 
@@ -427,17 +431,25 @@ Tres cosas de esta pantalla:
 
 Hasta la fase 3 no hay preguntas, y el resumen es el del texto leído: «Texto terminado» o, si la sesión no quedó completa, «Lectura interrumpida». Enseña el WPM real y, justo debajo, la comprensión, que dice «sin medir»: ningún WPM de resultado sale sin su comprensión (doc. 00 P1, doc. 10 §179a). Después, el WPM pedido —la media de los pedidos ponderada por el tiempo nominal de cada tramo (G19)—, palabras, tiempo activo, retrocesos y si el timing fue válido, con su jitter p95 (fase 1).
 
+Desde la **fase 2** lo que se termina es un trozo, y el título lo dice: «Trozo terminado», no «Texto terminado», que sería decir de más. El resumen ofrece además **Siguiente trozo** y **Repetir este trozo** (doc. 05 §5.3), cada uno en una sesión nueva. Cuál es el siguiente se consulta **después** de pintar el resumen, para que lo leído no espere a una consulta, y su botón ocupa su sitio desde el principio, vacío mientras no se sepa: si apareciera después, empujaría hacia abajo a «Repetir este trozo» y a «Terminar» con el dedo ya en camino. El hueco vacío ni se ve, ni se toca, ni lo lee TalkBack.
+
 ---
 
 ## 8. Inicio y dashboard
 
-En la fase 1 el inicio hace de biblioteca: tres entradas y, debajo, los textos guardados. La biblioteca propia llega con la ingesta, en la fase 2, y el dashboard de §8.1–8.3 en la fase 7 (doc. 08 §8).
+En la fase 1 el inicio hacía de biblioteca: tres entradas y, debajo, los textos guardados. Desde la **fase 2** el inicio deja de hacer de biblioteca y lleva a ella; el dashboard de §8.1–8.3 llega en la fase 7 (doc. 08 §8). De arriba abajo:
 
-- **Retomar**: si hay una sesión abierta que empezó hace menos de 30 minutos, una tarjeta arriba con el título del texto, las palabras leídas y el botón para seguir (doc. 10 §103d, §7).
-- **Pegar un texto**: título, texto y género, que elige el usuario al pegar porque separa las estadísticas (G6); se guarda y se abre en el lector.
+- **Retomar**: si hay una sesión abierta que empezó hace menos de 30 minutos, una tarjeta con el título del texto, las palabras leídas y el botón para seguir (doc. 10 §103d, §7).
+- **Seguir leyendo**: el trozo que toca del texto leído más recientemente que no esté terminado, con su capítulo y su posición —«Capítulo 3 · trozo 2 de 5»— y el criterio de doc. 10 §70d. Empieza una **sesión nueva**, que no es lo mismo que retomar la que quedó abierta: si el texto es el mismo, pueden salir las dos tarjetas, y dicen cosas distintas.
+- **Biblioteca** (doc. 05 §6), **Importar un archivo** («PDF, TXT o Markdown») y **Pegar un texto**: título, texto y género, que elige el usuario al pegar porque separa las estadísticas (G6).
+- **Textos recientes**: los tres últimos con su autor, si lo tienen, su género, sus palabras y su dificultad. Tocar uno abre su **ficha**, no el lector, porque desde la fase 2 es la ficha la que dice por qué trozo se lee.
 - **Ajustes** (§9), en la barra superior.
 
-Los textos guardados salen con su autor, si lo tienen, su género, sus palabras y su dificultad. Tocar uno lo abre en el lector. El inicio no enseña ningún WPM.
+Recién instalada, la app dice: «Pega un texto o importa un archivo para empezar». El inicio no enseña ningún WPM.
+
+«Seguir leyendo» solo propone **textos troceados**. Los de la fase 1, guardados sin trocear, no salen ahí porque no hay trozo que proponer: se abren desde su ficha o desde los textos recientes, y es el lector quien los trocea al entrar.
+
+**La biblioteca y la ficha de cada texto** están en doc. 05 §6, con la ingesta que las llena, y no se repiten aquí. Lo que es de esta sección: la búsqueda va bajo la barra superior y no dentro de su título —un campo de texto en una barra de 64 dp queda apretado—, y los filtros se despliegan desde una acción de la barra. Cada acción de la ficha que puede fallar —trocear un texto de la fase 1, quitarlo, guardar el género, abrir las notas— dice qué pasó en un aviso cerrable, y ninguna deja un control desactivado; si la ficha entera no se puede leer, se dice en lugar de quedarse cargando. El motivo es concreto: una excepción en un hijo de `viewModelScope` no la absorbe su `SupervisorJob` y se llevaría el proceso.
 
 ### 8.1 Gráfico principal: WPM × comprensión
 
@@ -499,13 +511,15 @@ Ocho secciones, todas plegadas al entrar, con valores por defecto sensatos para 
 3. **ORP** — activar, estrategia (una de las cuatro, o el par A/B, que alterna por frase), proporción, desplazamiento e índice máximo de la personalizada, las dos estrategias del par, guía central. *Fase 1.*
 4. **Agrupación** — palabras por fijación, estrategia, fijaciones por línea, nivel de guía. *Fase 4.*
 5. **Apariencia** — tema del lector, fuente, tamaño, espaciado entre letras, márgenes y tema fuera del lector (el del sistema, claro, oscuro o alto contraste, que fuera del lector es el oscuro sin colores dinámicos). La fila de fuente solo ofrece las empaquetadas (§1.2). *Fase 1.*
-6. **Entrenamiento** — duración de sesión, objetivo de comprensión, umbrales del adaptativo, fórmula de velocidad efectiva, número de preguntas. *Fases 3, 5 y 6.*
+6. **Entrenamiento** — tamaño del trozo de lectura, mínimo y máximo de palabras (doc. 10 §68d). *Fase 2.* Duración de sesión, objetivo de comprensión, umbrales del adaptativo, fórmula de velocidad efectiva y número de preguntas. *Fases 3, 5 y 6.*
 7. **Datos** — exportar, importar, borrar, tasa de muestreo del timing, informe de diagnóstico. *Fase 7.*
 8. **Avanzado / experimental** — LLM remoto (con su aviso), LLM en dispositivo, eye tracking. *Fases 9 y 10.*
 
 No hay colores personalizados ni color de ancla propio: los colores salen del tema, con un ancla por tema ajustada a su fondo (§1.1), y la sesión congela los cuatro colores del tema en que se leyó.
 
 Cada ajuste con una línea de explicación. Los que afectan a la comparabilidad entre sesiones —temporización, ORP y los de Apariencia que se ven dentro del lector— llevan un aviso: *«Cambiar esto hace que tus sesiones anteriores no sean directamente comparables con las nuevas.»* Una nota encima de las secciones lo resume. El tope de WPM, el paso y la vibración también los congela el snapshot (regla 6), aunque la pantalla no les pone el aviso, y cambiarlos a mitad de lectura pasa igual por G12 (§2.7).
+
+**El tamaño del trozo no lleva ese aviso**, y no por descuido: no cambia la presentación y no va al snapshot, porque cada segmento guarda sus propias palabras y es eso lo que el análisis compara (doc. 03 §3). Lo que sí dice la pantalla es a qué textos se aplica: *«Se aplica a los textos que importes a partir de ahora; los que ya tienes conservan sus trozos»*, que es la consecuencia de no volver a trocear un texto con trozos leídos (doc. 03 §2.1). Las dos filas avanzan de 50 en 50 palabras y se acotan entre sí con los límites de doc. 03 §3. «Restaurar» de una sección solo restaura los ajustes que esa sección tiene en pantalla: en Entrenamiento, hoy, el tamaño del trozo y nada más.
 
 Los ajustes se guardan y se leen siempre coherentes (`UserPreferences.coherent()`): WPM mínimo por debajo del máximo, el inicial entre los dos, y `minWordMillis < 60 000 / maxWpm`, que es la condición para que la renormalización tenga solución (doc. 04 §2.2). En pantalla, cada límite se acota con sus vecinos. Los ajustes decimales avanzan por pasos y se cuantizan a dos decimales: sumar 0,05 diez veces en coma flotante no da 0,5, y ese valor iría al snapshot (G22, fase 1).
 
@@ -522,4 +536,8 @@ Botón **«Restaurar»** por sección, que vuelve a los valores por defecto de e
 - Respeto a `prefers reduced motion`: sin animaciones de transición. Dentro del lector nunca hay animaciones, con o sin esa preferencia.
 - Objetivos táctiles de 48 dp mínimo fuera del lector.
 - **Cadenas en ES y EN desde el primer día.** `values/strings.xml` (es) y `values-en/strings.xml`, en `:core:i18n`, con pluralización correcta. Las claves llevan prefijo de pantalla (`reader_panel_speed`) y hay un test que verifica que ninguna clave esté sin traducir en ninguno de los dos idiomas.
+- **Texto grande.** Cada pantalla que no sea el lector lleva al menos una captura con el tamaño de letra del sistema al 200 % (doc. 10 §156b), donde se comprueba que los controles siguen alcanzables y que lo que no cabe rueda en lugar de cortarse: por eso la búsqueda, el panel de filtros y la lista de la biblioteca son una sola lista que rueda, y por eso los títulos de las barras van a una línea con puntos suspensivos. Se emula en el test con la densidad, porque la escala de fuente no es un cualificador de recursos de Android y no se puede pedir con un `@Config`.
+- **Lo que cambia sin tocar nada se anuncia.** Lo que la pantalla escribe por su cuenta —«Recalculando…» mientras la revisión se vuelve a evaluar (doc. 05 §4)— va como región activa cortés, para que TalkBack lo lea al aparecer. Una barra de progreso muda no dice nada a quien no la ve.
+- **Pluralización.** Los recuentos que acompañan a un número van en `<plurals>` y no en una cadena con `%d`: «0 de 1 trozos» no es español. Y los números llevan separador de miles, que en español y en inglés no es el mismo: «2.816 palabras», «2,816 words». Los dos tests de las cadenas —el de traducción y el de las frases prohibidas— **entran en los plurales** desde el 20-09-2026, con la clave `nombre#quantity`: la fase 2 estrenó dieciséis, y hasta entonces una frase prohibida o una forma sin traducir pasaban el CI si estaban dentro de un `<item>`. Comprobado con mutación: una de las ocho frases de doc. 00 §4 metida en un plural rompe el build. Los dos tests leen además los `strings.xml` de **todos** los módulos, declarados como entradas de su tarea, porque si no un cambio de cadenas en otro módulo salía de la caché sin comprobarse.
+- **Sin biblioteca de iconos.** Los glifos que hacen de icono (la «×» de borrar la búsqueda, el «✓» de un trozo leído, los chevrones) son cadenas traducibles con su descripción aparte, no imágenes: es lo que ya hacía la fase 1 y evita meter una dependencia de iconos por cuatro glifos.
 - El motor lingüístico (sílabas, léxico, palabras funcionales) está tras una interfaz `LanguageProfile` con implementación `SpanishProfile` y hueco para `EnglishProfile`. La interfaz ES/EN no significa que el entrenamiento en inglés esté afinado: al añadirlo, habrá que traer una lista de frecuencias y un contador de sílabas propios del inglés, y la app avisará de que el perfil inglés es preliminar.

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  English strings for the library and each text's detail screen (docs/05 §6). Same <string> keys as
+  values/strings.xml: TranslationsTest breaks if one of the two languages is missing a key. It does
+  not look inside <plurals>, so those are kept in step by hand.
+-->
+<resources>
+
+    <!-- Control glyphs are resources too, like the settings chevrons; their spoken label is separate. -->
+    <string name="library_glyph_clear">×</string>
+    <string name="library_glyph_read">✓</string>
+
+    <!-- list (docs/05 §6) -->
+    <string name="library_search">Search by title or author</string>
+    <string name="library_search_clear">Clear the search</string>
+    <string name="library_filters_show">Filters</string>
+    <string name="library_filters_hide">Hide the filters</string>
+    <string name="library_filter_unfinished">Unfinished</string>
+    <string name="library_filters_clear">Clear the filters</string>
+    <string name="library_filters_genres">Genres</string>
+    <string name="library_filters_difficulty">Difficulty</string>
+    <string name="library_empty">The library is empty. Import a file or paste a text to start reading.</string>
+    <string name="library_no_matches">No text matches.</string>
+    <string name="library_add">Add a text</string>
+    <string name="library_import_file">Import a file</string>
+    <string name="library_paste_text">Paste a text</string>
+    <string name="library_finished">Finished</string>
+    <string name="library_no_chunks">Not split into chunks yet</string>
+    <!--
+      A phase 1 text read in one go: it has a completed session with no chunk. Saying it this way,
+      and not "0 of N chunks" or "Unfinished", is what the domain asks for (`readWholeBeforeChunks`).
+    -->
+    <string name="library_read_before_chunks">Read in full before chunks existed</string>
+    <string name="library_read_before_chunks_hint">It was read in one go, back when the app did not split texts into chunks. No chunk counts as read yet, so it still shows up among the unfinished ones.</string>
+    <string name="library_last_read_today">Read today</string>
+    <string name="library_last_read_date">Read on %1$s</string>
+    <string name="library_never_read">Not read yet</string>
+    <string name="library_cover">Cover of “%1$s”</string>
+    <string name="library_difficulty">Difficulty: %1$s</string>
+    <plurals name="library_last_read_days">
+        <item quantity="one">Read %d day ago</item>
+        <item quantity="other">Read %d days ago</item>
+    </plurals>
+    <!-- Agrees with the total, which is the one that governs: "0 of 1 chunk", "4 of 12 chunks". -->
+    <plurals name="library_progress">
+        <item quantity="one">%1$d of %2$d chunk</item>
+        <item quantity="other">%1$d of %2$d chunks</item>
+    </plurals>
+
+    <!-- text detail (docs/05 §6, docs/10 §70d) -->
+    <string name="library_detail_missing">That text is no longer in the library.</string>
+    <string name="library_detail_failed">The entry for this text could not be opened.</string>
+    <string name="library_detail_genre">Genre</string>
+    <string name="library_detail_genre_value">Genre: %1$s</string>
+    <string name="library_detail_source_value">Source: %1$s</string>
+    <string name="library_detail_genre_change">Change the genre</string>
+    <string name="library_detail_genre_suggested">The app proposed it from the text measurements. If you pick one, it is saved as yours.</string>
+    <string name="library_source_pasted">Pasted</string>
+    <string name="library_source_txt">TXT</string>
+    <string name="library_source_markdown">Markdown</string>
+    <string name="library_source_pdf">PDF</string>
+    <string name="library_source_epub">EPUB</string>
+    <string name="library_source_curated">Curated corpus</string>
+    <!--
+      Extraction quality and its warning live in :core:i18n (quality_extraction,
+      quality_extraction_note and quality_extraction_low): the import review says it too, and with
+      one copy per module the same docs/05 §7 warning had two English wordings and the figure came
+      in two different units.
+    -->
+    <string name="library_continue_in_chapter">Continue: %1$s · chunk %2$d of %3$d</string>
+    <string name="library_continue">Continue: chunk %1$d of %2$d</string>
+    <string name="library_repeat">Repeat chunk %1$d</string>
+    <string name="library_repeat_hint">Repeating a chunk does not count as a new one: your progress stays the same.</string>
+    <string name="library_read">Read</string>
+    <string name="library_chapters">Chapters</string>
+    <string name="library_chunks">Chunks</string>
+    <string name="library_chunk">Chunk %1$d</string>
+    <string name="library_chunk_read">Read</string>
+    <string name="library_expand">Expand “%1$s”</string>
+    <string name="library_collapse">Collapse “%1$s”</string>
+    <string name="library_notes">Footnotes (%1$d)</string>
+    <string name="library_notes_hint">They were set aside on import: you read them here, and they stay out of the session and out of the word count.</string>
+    <string name="library_notes_empty">No footnotes were saved for this text.</string>
+    <string name="library_notes_close">Close the footnotes</string>
+    <!-- The bibliography set apart on import (docs/10 §64b), like the notes: saved and looked up. -->
+    <string name="library_bibliography">Bibliography (%1$d)</string>
+    <string name="library_bibliography_hint">It was set aside on import: you read it here, and it stays out of the session and out of the word count.</string>
+    <string name="library_bibliography_empty">No bibliography entries were saved for this text.</string>
+    <string name="library_bibliography_close">Close the bibliography</string>
+    <string name="library_remove">Remove from the library</string>
+    <string name="library_remove_title">Remove “%1$s”?</string>
+    <string name="library_remove_body">It leaves the library. If it has sessions, its entry is kept so the history can say what you read; if it has none, it is deleted along with its text.</string>
+    <string name="library_remove_confirm">Remove</string>
+    <string name="library_remove_cancel">Cancel</string>
+    <string name="library_removed">Removed from the library. Your sessions are kept.</string>
+    <string name="library_deleted">Deleted.</string>
+    <string name="library_back_to_library">Back to the library</string>
+
+    <!--
+      What did not work out. A failed action says so and can be retried: with no notice, all the
+      user sees is a button that does nothing.
+    -->
+    <string name="library_error_prepare">The text could not be prepared for reading. Try again.</string>
+    <string name="library_error_remove">The text could not be removed from the library.</string>
+    <string name="library_error_genre">The genre could not be saved.</string>
+    <string name="library_error_notes">The footnotes could not be opened.</string>
+    <string name="library_error_bibliography">The bibliography could not be opened.</string>
+</resources>

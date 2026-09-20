@@ -13,8 +13,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Captura de la pantalla de pegar texto (docs/10 §156b, hueco G6): título, género y texto con
- * su recuento aproximado. Roborazzi la compara con `src/test/screenshots/paste_text.png`.
+ * Capturas de la pantalla de pegar texto (docs/10 §156b, hueco G6): título, género y texto con
+ * su recuento aproximado, y el texto que llega compartido desde otra app. Roborazzi las compara con
+ * `src/test/screenshots/paste_text.png` y `paste_text_shared.png`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -40,6 +41,28 @@ class PasteTextScreenshotTest {
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(
             "src/test/screenshots/paste_text.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    /** Texto compartido desde otra app (docs/05 §2.4, docs/10 §67b): llega en el campo y se dice. */
+    @Test
+    fun textoCompartidoDesdeOtraApp() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                PasteTextScreen(
+                    state = PasteTextUiState(
+                        text = "Leer deprisa sin entender no es leer. La comprensión se mide en cada sesión.",
+                        approxWords = 14,
+                        shared = true,
+                    ),
+                    onIntent = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/paste_text_shared.png",
             roborazziOptions = LectioScreenshots.options,
         )
     }

@@ -14,7 +14,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 internal object StringResources {
 
-    private val IGNORED_DIRECTORIES = setOf("build", ".git", ".gradle", ".idea", ".kotlin")
+    // `.claude` lleva los worktrees de los agentes, que son copias del repositorio: sus cadenas
+    // harían fallar (o pasar) este test por lo que hay en otra rama.
+    private val IGNORED_DIRECTORIES = setOf("build", ".git", ".gradle", ".idea", ".kotlin", ".claude")
 
     /** Raíz del repositorio, subiendo desde el directorio del módulo. */
     private val repoRoot: File by lazy {
@@ -31,15 +33,36 @@ internal object StringResources {
         .filter { it.isFile && it.name == "strings.xml" }
         .toList()
 
-    /** Clave → texto de un fichero concreto. */
+    /**
+     * Clave → texto de un fichero concreto, con los `<string>` y **también las formas de cada
+     * `<plurals>`**, cada una con la clave `nombre#quantity`. Los plurales llevan texto como
+     * cualquier otra cadena: si se quedaran fuera, una frase prohibida (regla 5) o una forma sin
+     * traducir pasarían el CI dentro de un `<item>`. La fase 2 estrenó los primeros plurales y
+     * dejó ese hueco a la vista.
+     */
     fun stringsIn(file: File): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
-        val nodes = document.getElementsByTagName("string")
         return buildMap {
-            for (i in 0 until nodes.length) {
-                val node = nodes.item(i)
+            val strings = document.getElementsByTagName("string")
+            for (i in 0 until strings.length) {
+                val node = strings.item(i)
                 val key = node.attributes?.getNamedItem("name")?.nodeValue ?: continue
                 put(key, node.textContent.orEmpty())
+            }
+            val plurals = document.getElementsByTagName("plurals")
+            for (i in 0 until plurals.length) {
+                val plural = plurals.item(i)
+                val name = plural.attributes?.getNamedItem("name")?.nodeValue ?: continue
+                val items = plural.childNodes
+                for (j in 0 until items.length) {
+                    // Los hijos de un <plurals> son sus <item> y el texto en blanco entre ellos; en
+                    // una condición y no en dos `continue`, que detekt no acepta en el mismo bucle.
+                    val item = items.item(j)
+                    val quantity = item.attributes?.getNamedItem("quantity")?.nodeValue
+                    if (item.nodeName == "item" && quantity != null) {
+                        put("$name#$quantity", item.textContent.orEmpty())
+                    }
+                }
             }
         }
     }

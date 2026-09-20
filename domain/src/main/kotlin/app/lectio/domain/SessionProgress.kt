@@ -16,15 +16,29 @@ import kotlin.math.roundToInt
  * que se presentó con cada uno: las repeticiones no lo rebajan. Al retomar, lo guardado se repone
  * con [restoreAggregates] y solo se suma lo nuevo.
  *
+ * Los caracteres de cada palabra ([charsPresented]) son sus letras y cifras, como
+ * `TextMetrics.charCount` (docs/04 §7.3): sin guiones ni signos internos, así que «teórico-práctico»
+ * suma 15 y no 16. Por eso hace falta [text], el texto sobre el que se hicieron [tokens]: el token
+ * dice dónde está la palabra, no qué letras tiene. Hasta la fase 2 se sumaba la longitud del núcleo,
+ * que con la misma palabra daba otra unidad que la del texto.
+ *
  * Vive en el ViewModel del lector mientras dura la sesión; [RecordBlock] lo lee al cerrar cada
  * bloque y [SessionLifecycle.finish] al cerrar la sesión.
  */
 class SessionProgress(
     private val tokens: List<Token>,
     private val items: RsvpItems,
+    /** El texto que se presenta, el de `ReadingMaterial.content`: el que se tokenizó. */
+    text: String,
 ) {
     private val words: List<Token> = tokens.filter { it.isWord }
     private val shown = BooleanArray(words.size)
+
+    /** Letras y cifras de cada palabra, contadas una vez. */
+    private val wordChars = IntArray(words.size) { w ->
+        val t = words[w]
+        (t.start until t.end).count { text[it].isLetterOrDigit() }
+    }
 
     // lo restaurado de una sesión retomada no se vuelve a contar; lo nuevo se suma encima
     private var restoredWords = 0
@@ -124,12 +138,12 @@ class SessionProgress(
             if (recorder.wasShown(i) && !seenInBlock[w]) {
                 seenInBlock[w] = true
                 wordsInBlock++
-                charsInBlock += words[w].length
+                charsInBlock += wordChars[w]
                 syllablesInBlock += words[w].syllables
                 if (!shown[w]) {
                     shown[w] = true
                     newWords++
-                    newChars += words[w].length
+                    newChars += wordChars[w]
                     newSyllables += words[w].syllables
                 }
             }

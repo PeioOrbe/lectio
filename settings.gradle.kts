@@ -53,13 +53,19 @@ include(":engine:difficulty")
 include(":engine:adaptive")
 include(":engine:metrics")
 include(":engine:drills")
+// Fase 2: los limpiadores de la ingesta (docs/05 §3), en Kotlin puro; no estaba en el árbol de docs/02 §3.
+include(":engine:ingest")
 
 include(":tracking:api")
 
 include(":data:library")
 include(":data:sessions")
+include(":data:ingest-pdf")
+include(":data:ingest-text")
 
 include(":feature:home")
 include(":feature:import")
+// Fase 2: la biblioteca y la ficha de cada texto; no estaba en el árbol de docs/02 §3.
+include(":feature:library")
 include(":feature:reader")
 include(":feature:settings")

@@ -1,8 +1,10 @@
 package app.lectio.domain
 
 import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.first
  * configuración ya congelada. La disposición de ítems y el plan se construyen en la pantalla,
  * después de medir qué palabras caben (docs/04 §3.2): no dependen de nada más.
  */
+@Suppress("LongParameterList") // es un contenedor: todo lo que el lector necesita, de una vez
 class ReadingMaterial(
     val text: TextRecord,
     val content: String,
@@ -24,10 +27,43 @@ class ReadingMaterial(
     val snapshot: SessionConfigSnapshot,
     /** Los ajustes vigentes al preparar, para lo que no se congela: WPM inicial, paso, límites. */
     val preferences: UserPreferences,
+    /**
+     * El trozo que se lee (docs/05 §5): [content] es entonces solo su texto. null en el texto entero,
+     * que es como se leían los textos de la fase 1 y como se retoman sus sesiones.
+     */
+    val segment: TextSegmentRecord? = null,
+    /** Dónde cae [segment] entre los trozos del texto, para enseñarlo antes de empezar. */
+    val chunkPosition: ChunkPosition? = null,
 ) {
+    init {
+        /*
+         * El invariante del que depende la guarda de los trozos: la sesión copia `text.id` en
+         * `textId` y `segment.id` en `segmentId` (SessionLifecycle.start), y `TextDao.hasReadSegments`
+         * busca las sesiones que leyeron un trozo **de ese texto** por su `segmentId`. Ni `textId` ni
+         * `segmentId` son claves ajenas (docs/03 §2.1), así que nada en la base lo impone: un material
+         * con el trozo de otro texto dejaría una sesión que la guarda no ve, y volver a trocear el
+         * texto del trozo la dejaría apuntando a nada.
+         */
+        require(segment == null || segment.textId == text.id) {
+            "el trozo ${segment?.id} no es del texto ${text.id}"
+        }
+    }
+
     val sentenceIndices: IntArray = OrpResolver.sentenceIndices(tokens)
     val sentenceCount: Int = if (tokens.isEmpty()) 0 else sentenceIndices.last() + 1
 }
+
+/** El trozo [index] (desde 0) de [total], con la etiqueta de su capítulo. */
+data class ChunkPosition(
+    val index: Int,
+    val total: Int,
+    /**
+     * El título del capítulo del trozo, tal como lo puso [PlannedSegment.label]: vacío en un texto sin
+     * títulos y también en los trozos anteriores al primero. La pantalla no pinta nada cuando está
+     * vacía: ni hueco ni separador suelto.
+     */
+    val label: String,
+)
 
 /**
  * Prepara la lectura de un texto: lo tokeniza con el perfil de lengua y congela los ajustes en
@@ -35,6 +71,9 @@ class ReadingMaterial(
  * y la deja en el snapshot: es lo que permite reconstruir el reparto dos años después (el
  * sorteo es del motor y no depende de la versión de Kotlin). Una sesión que se retoma pasa su
  * snapshot [frozen] y no se congela nada nuevo: lo que se presenta es lo que la sesión guarda.
+ *
+ * Desde la fase 2 se lee por trozos (docs/05 §5, docs/10 §68d): con [segmentId], el material es solo
+ * ese trozo y la sesión lo guarda en `segmentId`. Sin él, el texto entero, como en la fase 1.
  */
 class PrepareReading(
     private val texts: TextRepository,
@@ -44,10 +83,23 @@ class PrepareReading(
 ) {
     suspend operator fun invoke(
         textId: String,
+        segmentId: String? = null,
         frozen: SessionConfigSnapshot? = null,
     ): ReadingMaterial {
         val text = requireNotNull(texts.get(textId)) { "no existe el texto $textId" }
-        val content = texts.content(textId)
+        val whole = texts.content(textId)
+        val segment = segmentId?.let { id ->
+            requireNotNull(texts.segment(id)) { "no existe el trozo $id" }.also {
+                require(it.textId == textId) { "el trozo $id no es del texto $textId" }
+            }
+        }
+        // El texto del trozo, sin el salto que lo separa del siguiente: el mismo cada vez, que es lo
+        // que permite retomar una sesión por el índice de palabra (G17).
+        val content = segment?.let { whole.substring(it.charStart, it.charEnd).trim() } ?: whole
+        val position = segment?.let { seg ->
+            val chunks = texts.segments(textId, SegmentKind.CHUNK)
+            ChunkPosition(index = chunks.indexOfFirst { it.id == seg.id }, total = chunks.size, label = seg.label)
+        }
         // coherentes también aquí: el lector compara con lo coherente, y un fichero de ajustes viejo
         // que no lo fuera haría reabrir la sesión (G12) cada vez que la app vuelve al primer plano
         val prefs = settings.preferences.first().coherent()
@@ -61,6 +113,8 @@ class PrepareReading(
             tokens = Tokenizer(profile).tokenize(content),
             snapshot = snapshot,
             preferences = prefs,
+            segment = segment,
+            chunkPosition = position,
         )
     }
 

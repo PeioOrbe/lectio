@@ -1,223 +1,897 @@
-# 05 — Ingesta de texto: PDF, EPUB, TXT, Markdown
+# 05 — Ingesta de texto: PDF, TXT, Markdown (EPUB en la fase 9)
 
 > Esta es la parte del proyecto que más determina la experiencia diaria y la que más fácilmente se subestima. Un PDF mal limpiado convierte una sesión de entrenamiento en un desfile de `12`, `Capítulo 3`, `concen-` y `tración`. Y como cada uno de esos fragmentos cuenta como palabra, **también corrompe el WPM**.
+
+Implementado en la fase 2 (19 y 20-09-2026). Los limpiadores y el análisis viven en `:engine:ingest`
+(Kotlin puro, sin Android); los extractores, en `:data:ingest-pdf` y `:data:ingest-text`; los casos de
+uso (revisión, importación, biblioteca) en `:domain`; las pantallas, en `:feature:import` y
+`:feature:library`.
 
 ---
 
 ## 1. Arquitectura del pipeline
 
 ```
-Fuente ──► Extractor ──► DocumentModel ──► Limpiadores (cadena) ──► Revisión ──► Texto final
-                            │                     │                    │
-                       bloques con           se aplican en          el usuario
-                       coordenadas,          orden, cada uno        ve el antes
-                       página, fuente        reversible             y el después
+Fuente ──► Extractor ──► DocumentModel ──► Limpiadores (cadena) ──► Composición ──► Revisión ──► Texto final
+              │              │                    │                     │              │         + segmentos
+         :data:ingest-*   líneas con          nueve, en orden,      cuerpo, títulos,  el usuario
+         (PdfBox,         coordenadas,        cada uno con lo       notas y            ve el antes
+          commonmark)     página y fuente     que quitó y cambió    bibliografía       y el después
 ```
+
+La cadena es **inspeccionable y reversible**: cada limpiador puede desactivarse en la pantalla de
+revisión y el texto se recompone al instante, porque cada ejecución parte del documento tal como salió
+del extractor y no de lo que dejó la vez anterior.
+
+### 1.1 El modelo intermedio
+
+La unidad no es un bloque suelto de texto sino la **línea**, hecha de **trozos** con su fuente. Casi
+todos los limpiadores razonan por líneas —una cabecera, un número de página, un final de línea con
+guion—, y los trozos conservan lo que solo se ve dentro de la línea, como una llamada de nota volada
+compuesta en cuerpo menor.
 
 ```kotlin
 /** Modelo intermedio común a todos los formatos. La clave es conservar la geometría:
  *  sin coordenadas no se pueden detectar encabezados ni pies de forma fiable. */
-data class DocumentModel(
-    val pages: List<Page>,
-    val meta: DocMeta,
+data class DocumentModel(val pages: List<Page>, val meta: DocMeta = DocMeta())
+
+data class DocMeta(
+    val title: String? = null,
+    val author: String? = null,
+    val language: String? = null,        // etiqueta BCP 47, si el formato la declara
+    val hasGeometry: Boolean = true,     // false en TXT y Markdown
 )
 
 data class Page(
-    val index: Int,
+    val index: Int,                      // número en el original, desde 0: con un rango se conserva
     val widthPt: Float, val heightPt: Float,
-    val blocks: List<TextBlock>,
+    val lines: List<TextLine>,           // en el orden del extractor; §3.6 las reordena
 )
 
-data class TextBlock(
-    val text: String,
-    val x: Float, val y: Float, val width: Float, val height: Float,
-    val fontSize: Float,
-    val fontName: String?,
-    val isBold: Boolean,
-    val lineIndex: Int,
+data class TextLine(
+    val runs: List<TextRun>,             // de izquierda a derecha; text es su concatenación
+    val role: LineRole = LineRole.BODY,
+    val breakAfter: LineBreak = LineBreak.UNDECIDED,
+    val headingLevel: Int = 0,           // solo en HEADING; 1 es el nivel más alto
 )
+
+data class TextRun(
+    val text: String,
+    val x: Float = 0f, val y: Float = 0f,   // borde izquierdo y línea base
+    val width: Float = 0f, val height: Float = 0f,
+    val fontSize: Float = 0f,
+    val fontName: String? = null,
+    val isBold: Boolean = false,
+)
+
+enum class LineRole { BODY, HEADING, FOOTNOTE, BIBLIOGRAPHY }
+enum class LineBreak { UNDECIDED, PARAGRAPH, SPACE, NONE }
 ```
 
-Cada limpiador implementa:
+Tres decisiones que el esbozo anterior no tenía y que la implementación necesitaba:
+
+- **Coordenadas en puntos, origen arriba a la izquierda y la `y` creciendo hacia abajo**, como
+  `xDirAdj` y `yDirAdj` de PdfBox. En los formatos sin geometría todo vale 0.
+- **Cada línea lleva su papel y cómo se une con la siguiente.** Los limpiadores no borran lo que no es
+  cuerpo: lo **marcan**. Así la revisión puede enseñarlo y la composición sabe qué va al texto que se
+  lee y qué se aparta. `UNDECIDED` se compone como fin de párrafo, que es lo que no inventa texto.
+- **Los formatos sin geometría entran por la misma puerta**, con `hasGeometry = false`: los
+  limpiadores que se guían por coordenadas o por cuerpos de letra (§3.2, §3.3, §3.6 y las notas de
+  §3.8) devuelven el documento tal cual, y los demás siguen actuando.
+- Las medidas de una línea son las de su trozo **dominante**, el que más letras y cifras tiene: una
+  llamada volada o una palabra en cursiva no cambian su línea base ni su tamaño. Una línea es negrita
+  solo si lo son todos sus trozos con letras.
+
+### 1.2 El contrato de los limpiadores
 
 ```kotlin
 interface TextCleaner {
-    val id: String
-    val label: String                        // lo que ve el usuario en la pantalla de revisión
+    val id: String                       // uno de CleanerIds: estable, la revisión recuerda por él
     fun clean(doc: DocumentModel): CleanResult
 }
 
 data class CleanResult(
     val doc: DocumentModel,
-    val removed: List<RemovedSpan>,          // para poder mostrar y deshacer
-    val changed: List<ChangedSpan>,
-    val confidence: Double,                  // baja → se pide confirmación al usuario
+    val removed: List<RemovedSpan> = emptyList(),   // para poder mostrar y deshacer
+    val changed: List<ChangedSpan> = emptyList(),
+    val confidence: Double = 1.0,                   // < LOW_CONFIDENCE → se pide confirmación
+    val affected: Int = removed.size + changed.count { it.applied },  // la cifra de la revisión
+) { companion object { const val LOW_CONFIDENCE = 0.7 } }
+
+data class RemovedSpan(val cleanerId: String, val pageIndex: Int, val text: String)
+
+data class ChangedSpan(
+    val cleanerId: String,
+    val key: String,          // identifica el cambio entre dos ejecuciones sobre el mismo documento
+    val pageIndex: Int,
+    val before: String, val after: String,
+    val confidence: Double,
+    val applied: Boolean,     // false = propuesta que el usuario confirma (doc. 10 §62b)
 )
 ```
 
-La cadena es **inspeccionable y reversible**: cada limpiador puede desactivarse desde la pantalla de revisión y el texto se recompone al instante.
+Dos precisiones frente al esbozo anterior:
+
+- **No hay `label`.** El motor no tiene cadenas de interfaz: la pantalla traduce el `id` con sus
+  recursos en español e inglés. Un motor que llevara texto de interfaz no podría estar en
+  `:engine:**` sin arrastrar recursos de Android, y las cadenas tienen que pasar por
+  `ForbiddenClaimsTest` y `TranslationsTest`, que viven en `:core:i18n`.
+- **`affected` es la cifra que ve el usuario** («12 eliminados», «23 unidas», «41 saltos») y no siempre
+  es el tamaño de `removed`: el limpiador de columnas no quita nada y cuenta páginas reordenadas, y el
+  de normalización cuenta líneas cuyo texto cambió sin devolver ningún `ChangedSpan`, porque son
+  cambios triviales y muchos y no hay nada que confirmar en ellos.
+
+Un limpiador no lee ajustes ni decisiones del usuario por su cuenta: los recibe al construirse, y la
+cadena se vuelve a ejecutar entera cuando cambian. `CleaningPipeline.run(extracted, disabled)` devuelve
+un `CleanStep` por limpiador, también por los apagados (con `result = null`), y `pendingChanges` reúne
+los cambios de todos los limpiadores que esperan confirmación.
+
+### 1.3 El orden, que importa, y no es el de los apartados
+
+`CleanerIds.ORDER` fija el orden de aplicación. **No** coincide con la numeración de §3, aunque la
+versión anterior de este documento dijera que los limpiadores se aplican «en este orden»; corregido al
+abrir la fase 2 (19-09-2026).
+
+| # | Limpiador | `id` | Apartado |
+|---|---|---|---|
+| 1 | Normalización de caracteres | `normalize` | §3.1 |
+| 2 | Encabezados y pies repetidos | `headers-footers` | §3.2 |
+| 3 | Números de página | `page-numbers` | §3.3 |
+| 4 | Columnas | `columns` | §3.6 |
+| 5 | Notas al pie y llamadas | `footnotes` | §3.8 |
+| 6 | Títulos de sección | `headings` | §3.7 |
+| 7 | Bibliografía | `bibliography` | §3.8 |
+| 8 | Palabras cortadas por guion | `hyphenation` | §3.4 |
+| 9 | Reconstrucción de párrafos | `paragraphs` | §3.5 |
+
+Por qué ese orden:
+
+- **Las columnas antes de unir líneas.** Reordenar las líneas de una página a dos columnas después de
+  haber decidido qué línea sigue a cuál dejaría las uniones apuntando al sitio equivocado.
+- **Las notas al pie antes de unir páginas.** Las notas están al final de la página: si no se apartan
+  primero, la última línea del cuerpo de una página se uniría con la primera nota y no con el cuerpo
+  de la siguiente.
+- **Los títulos antes de la bibliografía**, que se detecta por su título (§3.8), **y antes de las
+  uniones**, para que un título no se pegue al párrafo de al lado.
+- **Las uniones de palabras antes de la reconstrucción de párrafos**, que solo decide los saltos que
+  nadie decidió.
+
+`StandardCleaning.pipeline(lexicon, hyphenDecisions)` construye la cadena de la app con los nueve
+limpiadores y comprueba con un `check` que sus ids son exactamente `CleanerIds.ORDER`: si alguien añade
+uno y no lo coloca, el fallo salta al construir la cadena y no al leer un texto raro.
+
+### 1.4 El texto final
+
+`DocumentComposer.compose` recorre las líneas en orden y devuelve:
+
+```kotlin
+data class ComposedText(
+    val body: String,                            // párrafos separados por '\n', sin títulos ni notas
+    val headings: List<Heading> = emptyList(),
+    val footnotes: List<String> = emptyList(),   // apartadas (doc. 10 §63b), una por elemento
+    val bibliography: List<String> = emptyList(),// apartada (doc. 10 §64b), una entrada por elemento
+)
+
+data class Heading(val text: String, val level: Int, val bodyOffset: Int)
+```
+
+- Las líneas de cuerpo se unen según el `LineBreak` de la anterior: fin de párrafo (también si nadie lo
+  decidió), espacio o nada.
+- Cada título sale del cuerpo y queda como `Heading` con el punto del cuerpo donde empieza su sección
+  (doc. 10 §65b): un título no se lee al mismo ritmo que la prosa y no cuenta como palabra del cuerpo.
+  Fuerza un fin de párrafo antes de lo que le sigue.
+- **Dos títulos seguidos del mismo nivel sin cuerpo entre ellos se unen en uno solo solo en un
+  documento con geometría**: son las dos líneas de un mismo título de PDF («CAPÍTULO 3» y «La
+  memoria»). Sin geometría no se unen, porque cada `## ` de un Markdown es un título aparte: «## A»
+  seguido de «## B» son dos `Heading` en el mismo punto del cuerpo, y el editor de la revisión los
+  vuelve a escribir como dos líneas (revisión de la fase 2, 19-09-2026). El **capítulo** de la
+  biblioteca lo compone `SegmentPlanner` (§5), que une con « · » las etiquetas de los títulos seguidos
+  del mismo nivel y no guarda un capítulo sin palabras: en la biblioteca serán un capítulo «A · B».
+- Las notas y la bibliografía se apartan con sus propias uniones, y las líneas que no son cuerpo no
+  cortan el flujo: una nota entre el final de una página y el principio de la siguiente no impide unir
+  las dos líneas de cuerpo que la rodean.
+- De cada línea se quitan los espacios de los extremos y se deja uno solo donde había varios; las
+  líneas vacías se descartan y cuentan como fin de párrafo.
+
+El mismo texto se puede escribir para editarlo a mano y volver a leerlo (`EditableText`): un párrafo por
+línea y los títulos en su propia línea empezando por `#`, uno por nivel (`# Capítulo 3`, `## La
+memoria`), como en Markdown. Es el formato del editor de la revisión (§4) y el de los `.expected.txt`
+de los fixtures (§7). `EditableText.parse` reconstruye el cuerpo y los títulos; las notas y la
+bibliografía no pasan por el editor y se conservan tal como las dejó la cadena.
+
+**Límite conocido.** El guion blando (U+00AD) que §3.1 conserva al final de una línea es el corte
+seguro de §3.4; si el usuario **apaga** el limpiador de uniones, nadie lo quita y llega al fichero del
+texto, donde el tokenizador lo mete en la puntuación de la palabra. Pendiente de arreglar en la
+composición.
 
 ---
 
 ## 2. Extractores
 
-### 2.1 PDF
-
-`PdfBox-Android` con un `PDFTextStripper` extendido que captura posiciones:
+Todos implementan el mismo puerto, en `:domain`, y se registran en un `Set<DocumentExtractor>` con
+Hilt; quien importa elige el que dice saber leer el fichero. Así la app no sabe qué biblioteca hay
+detrás (doc. 10 §59d): cambiar PdfBox por otra cosa solo toca `:data:ingest-pdf`.
 
 ```kotlin
-class PositionalStripper : PDFTextStripper() {
-    val blocks = mutableListOf<TextBlock>()
-    override fun writeString(text: String, positions: List<TextPosition>) {
-        val first = positions.first()
-        blocks += TextBlock(
-            text = text,
-            x = first.xDirAdj, y = first.yDirAdj,
-            width = positions.sumOf { it.widthDirAdj.toDouble() }.toFloat(),
-            height = first.heightDir,
-            fontSize = first.fontSizeInPt,
-            fontName = first.font?.name,
-            isBold = first.font?.name?.contains("Bold", true) == true,
-            lineIndex = currentLineIndex,
-        )
-    }
+interface DocumentExtractor {
+    fun canRead(ref: DocumentRef): Boolean
+    suspend fun open(ref: DocumentRef, password: String? = null): OpenResult
+    suspend fun extract(
+        ref: DocumentRef,
+        password: String? = null,
+        pages: Set<Int>? = null,                         // null = todas; índices desde 0
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): ExtractResult
 }
+
+sealed interface OpenResult { Opened(info: DocumentInfo); PasswordRequired; WrongPassword; Unreadable(reason) }
+sealed interface ExtractResult { Extracted(doc: DocumentModel); PasswordRequired; WrongPassword; Unreadable(reason) }
+data class DocumentInfo(val source: TextSource, val pageCount: Int, val title: String?, val author: String?)
 ```
 
-Consideraciones prácticas:
+`open` y `extract` no comparten documento abierto: la contraseña llega en cada llamada, se pasa a la
+biblioteca y se olvida.
+
+### 2.1 PDF
+
+`PdfBox-Android` 2.0.27.0 con un `PDFTextStripper` extendido que captura posiciones. `sortByPosition`
+es lo único que se toca de su configuración: ordenar por posición, agrupar por línea base, fundir los
+diacríticos y descartar el texto duplicado de las falsas negritas ya lo hace PdfBox, y hacerlo otra vez
+sería peor.
+
+```kotlin
+// PositionalStripper: de glifos a líneas y trozos (resumen del real)
+override fun writeString(text: String, textPositions: List<TextPosition>) {
+    for (p in textPositions) if (p.unicode != null) pending += RawItem.Char(glyphOf(p))
+}
+override fun writeWordSeparator() { pending += RawItem.WordSeparator }   // espacio deducido
+override fun writeLineSeparator() { flushLine() }                        // → LineAssembler
+
+// El cuerpo de letra sale de la escala vertical de la matriz del glifo, no de fontSizeInPt,
+// que en PdfBox 2.0 es un entero truncado (10,5 pt daba 10) y además ignora la matriz de la página.
+val scale = abs(position.yScale)
+fontSize = if (scale > 0f) scale else position.fontSizeInPt
+
+// Corte de línea: un hueco horizontal de 1,5 cuerpos o más es el corredor entre columnas.
+fun isColumnGap(left: Glyph, right: Glyph) =
+    right.x - (left.x + left.width) >= config.lineGapFactor * max(left.fontSize, right.fontSize)
+
+// Corte de trozo: cambia la fuente, la negrita, el tamaño (> 0,1 pt) o la línea base
+// (> 0,15 cuerpos), de modo que una llamada volada queda en su propio trozo.
+fun accepts(glyph: Glyph) = glyph.fontName == first.fontName && glyph.isBold == first.isBold &&
+    abs(glyph.fontSize - first.fontSize) <= config.fontSizeTolerancePt &&
+    abs(glyph.y - first.y) <= config.baselineShiftFactor * max(glyph.fontSize, first.fontSize)
+```
+
+Los umbrales están en `PdfExtractorConfig`: `lineGapFactor = 1,5` (el espacio entre palabras de un
+texto justificado rara vez pasa de 0,6 cuerpos; un corredor mide 1,5 o más), `fontSizeTolerancePt =
+0,1`, `baselineShiftFactor = 0,15` (una llamada volada sube alrededor de un tercio del cuerpo),
+`boldFontWeight = 600` y `mainMemoryBytes = 16 MiB`.
+
+**Negrita.** Por el nombre de la fuente, sin el prefijo de subconjunto `ABCDEF+`: `Bold`, `Black`,
+`Heavy` o `Demi` (pero no `DemiLight`), las negritas de TeX (`CMBX12`, `CMB10`, `CMMIB10`, `SFBX1000`,
+`ecbx1000`…) y el sufijo `-Medi` de las URW que LaTeX usa para Times. También si el descriptor declara
+`/FontWeight` ≥ 600 o `ForceBold`. Con solo «Bold» en el nombre, un artículo compuesto en LaTeX no
+tenía ni un título en negrita.
+
+**Espacios.** Van dentro del trozo anterior y nunca abren uno; una línea no empieza ni acaba en blanco.
+El espacio que PdfBox deduce de un hueco (`writeWordSeparator`, frecuente en los PDF de LaTeX, que
+colocan palabra a palabra) se escribe como un espacio normal, pero si detrás llega un glifo de espacio
+real lo sustituye, para que no queden dos. El deducido en el corredor entre columnas se descarta y no se
+queda pegado a la línea de la izquierda.
 
 | Situación | Tratamiento |
 |---|---|
-| PDF escaneado (sin capa de texto) | Se detecta: < 50 caracteres por página en 3 páginas → se avisa **"este PDF parece escaneado"** y se ofrece OCR |
-| OCR | ML Kit Text Recognition v2, en el dispositivo, sobre las páginas rasterizadas con `PdfRenderer`. Se marca `ocrUsed = true` y el texto queda etiquetado como de calidad reducida |
-| PDF protegido con contraseña | Se pide la contraseña; no se guarda |
-| PDF a dos columnas | Detección por histograma de posiciones x (§3.6) |
-| PDF muy grande | Extracción por páginas en `Dispatchers.IO` con progreso; `PdfBox-Android` requiere `PDFBoxResourceLoader.init()` una vez en `Application` |
-| Tamaño de la app | PdfBox-Android añade varios MB. Se aísla en `:data:ingest-pdf` y se plantea como módulo de entrega diferida si el peso molesta |
+| PDF escaneado (sin capa de texto) | Se detecta y se dice, **sin OCR** (doc. 10 §60). El extractor no lo trata como error: sus páginas salen sin líneas. El veredicto lo da `ScannedDetector` sobre tres páginas de muestra (§5) |
+| OCR | Fuera de la v1 (doc. 10 §60). Si algún día entra, el texto se marca con `ocrUsed = true` y queda etiquetado como de calidad reducida; hasta entonces `ocrUsed` es siempre falso |
+| PDF protegido con contraseña | Sin contraseña (o con una vacía) → `PasswordRequired`; con una mala → `WrongPassword`. Se descifran RC4 de 128, AES de 128 y AES de 256, que son los que se encuentran en la práctica, con `javax.crypto` y `java.security` de la plataforma. La contraseña no se guarda |
+| PDF a dos columnas | Detección por histograma de posiciones x (§3.6); el extractor ya entrega dos líneas por renglón |
+| PDF muy grande | Extracción en `Dispatchers.IO`, en **una sola pasada** de PdfBox por el documento, con progreso por página y atenta a la cancelación entre páginas. Llamar a `writeText` página a página es cuadrático: recorre el árbol de páginas entero cada vez, y un libro de 1.000 páginas daría un millón de páginas recorridas |
+| Memoria | PdfBox guarda hasta 16 MiB en memoria y el resto en un `PDFBox*.tmp` de la caché, que borra al cerrar, también si la carga o la contraseña fallan. `PDFBoxResourceLoader.init()` lo llama el propio extractor la primera vez, no `Application`: así la app no sabe que hay PdfBox |
+| Página dañada | PdfBox tolera casi todo al cargar, pero al procesar una página puede lanzar (una fuente Type0 sin `DescendantFonts`, un programa CFF roto). Esa página sale vacía, con sus medidas, y el resto se extrae. El documento es ilegible solo si fallan **todas** las páginas pedidas, y entonces el motivo las nombra |
+| Página girada | Las coordenadas se miden en el marco de la dirección del texto, sobre el `cropBox` sin girar; `/Rotate` solo lo aplica el visor. Ancho y alto se intercambian si la mayoría de los glifos van a 90° o 270°; sin glifos manda `/Rotate` |
+| Páginas que no existen | Un rango hasta la página 40 en un PDF de 8 no es un error: los índices que no existen se ignoran. Un conjunto vacío da un documento sin páginas |
+| Tamaño de la app | Se aísla en `:data:ingest-pdf`. BouncyCastle, que PdfBox arrastra solo para el cifrado de clave pública y las firmas, se excluye: ahorra unos 10,6 MB (bcprov 8,9, bcpkix 1,0, bcutil 0,7) y lo respalda `EncryptedPdfTest`, que abre los tres cifrados de contraseña sin él |
 
-### 2.2 EPUB
+Título y autor salen de `PDDocumentInformation` (los vacíos, como nulos) y el idioma de `/Lang` del
+catálogo. `DocMeta.hasGeometry` es siempre true.
+
+**Límite conocido.** Cuando fallan **algunas** páginas y otras no, el puerto no tiene dónde decir
+cuáles: los motivos se quedan en el registro del sistema (`Log.w("LectioIngest", …)`). La revisión no
+puede avisar «no se pudo leer la página 47» ni proponer excluirla con el selector de §5. Se arreglaría
+añadiendo `failedPages` a `ExtractResult.Extracted`.
+
+### 2.2 EPUB (fase 9)
 
 Un EPUB es un ZIP. No hace falta un toolkit de lectura completo:
 
 1. `META-INF/container.xml` → ruta del OPF.
 2. OPF → `<manifest>` (recursos) + `<spine>` (orden de lectura) + `<metadata>` (título, autor, idioma).
-3. `toc.ncx` o `nav.xhtml` → capítulos, que se convierten directamente en `TextSegment`.
-4. Cada XHTML del *spine* → Jsoup → texto, respetando `<p>`, `<h1..h6>`, `<blockquote>`, y descartando `<nav>`, `<aside>`, `<figure>`, notas al pie.
+3. `toc.ncx` o `nav.xhtml` → capítulos, que se convierten directamente en segmentos `CHAPTER`.
+4. Cada XHTML del *spine* → Jsoup → texto, respetando `<p>`, `<h1..h6>`, `<blockquote>`, y descartando
+   `<nav>`, `<aside>`, `<figure>` y las notas al pie.
 
-Ventaja enorme sobre el PDF: **la estructura ya está marcada**. Los capítulos, los títulos y los párrafos vienen dados y no hay que adivinarlos. Si el usuario puede elegir entre el EPUB y el PDF de un libro, la app le recomienda el EPUB.
+Ventaja enorme sobre el PDF: **la estructura ya está marcada**. Los capítulos, los títulos y los
+párrafos vienen dados y no hay que adivinarlos. Si el usuario puede elegir entre el EPUB y el PDF de un
+libro, la app le recomendará el EPUB.
+
+Queda para la fase 9 (doc. 08 §8), y con él entra Jsoup, que hasta entonces no está en el catálogo de
+versiones. Por eso el mensaje del PDF escaneado no manda al usuario a buscar el EPUB (§4).
 
 ### 2.3 TXT y Markdown
 
-- TXT: detección de codificación (UTF-8, ISO-8859-1, Windows-1252 — un `.txt` español antiguo suele ser latin-1 y da `Ã±` si se lee mal), normalización de saltos de línea, detección de párrafos por línea en blanco o por sangría.
-- Markdown: se parsea y se descarta lo que no es prosa (bloques de código, tablas, YAML *frontmatter*), conservando encabezados como títulos de segmento.
+`:data:ingest-text`. Todo llega al mismo `DocumentModel` sin geometría: `hasGeometry = false`, una sola
+`Page(0, 0f, 0f)` y trozos sin medidas.
+
+**Qué formato es.** Decide el tipo MIME o la extensión, y basta con que uno de los dos lo diga; se
+rechaza el fichero solo si ninguno lo dice. El tipo específico de Markdown (`text/markdown`,
+`text/x-markdown`) manda sobre la extensión; si no, manda la extensión (`.md`, `.markdown` →
+Markdown; `.txt` → texto plano), y solo cuando la extensión no dice nada decide el tipo. El MIME se
+recorta en el `;` (`text/plain; charset=ISO-8859-1` vale). No hay olfateo de contenido para elegir el
+formato: lo que no es texto lo para la comprobación de bytes nulos, no el nombre. Un fichero de más de
+16 MiB no se importa (un libro entero en texto plano pesa 1 o 2 MB), y tampoco uno con bytes nulos en
+los primeros 8 KiB, que es un binario renombrado. Sin nombre visible, el título sale del último tramo
+de la URI, que en un `content://` suele ser un identificador como `primary:Download/notas.md`.
+
+**Codificación** (TXT y Markdown). Se deduce en este orden:
+
+1. **BOM**: UTF-8, UTF-16 LE o UTF-16 BE. Gana siempre, y el BOM no llega al texto. UTF-32 no se
+   reconoce a propósito: su BOM empieza como el de UTF-16 LE.
+2. **UTF-8 estricto**, con el descodificador en modo de error: si todo el fichero es UTF-8 válido, es
+   UTF-8.
+3. **UTF-8 con un byte roto**: se cuentan las secuencias multibyte completas frente a las que no lo
+   son, y si al menos tres cuartas partes son válidas se lee como UTF-8, con su carácter de
+   reemplazo en el byte malo. Un fichero UTF-8 con una errata no se lee como latin-1 entero.
+4. **Windows-1252** siempre al final, y no ISO-8859-1. Es un superconjunto de latin-1 en los
+   caracteres imprimibles, y donde latin-1 pone controles C1 (0x80–0x9F) Windows-1252 pone las
+   comillas tipográficas, la raya y los puntos suspensivos. Leyéndolo como latin-1, esos caracteres
+   llegarían como controles y la normalización (§3.1) los quitaría, dejando palabras pegadas. Un
+   `.txt` español antiguo suele ser latin-1 y da `Ã±` si se lee mal (decidido el 20-09-2026).
+
+Los saltos (`\r\n`, `\r`, el NEL U+0085 y el separador de línea U+2028) pasan a `\n`, y el separador de
+párrafo U+2029 a una línea en blanco, que es como un TXT marca un párrafo.
+
+**TXT: los párrafos.** Tres marcas acaban párrafo siempre, en cualquier disposición: una línea en
+blanco, una sangría de dos columnas o más respecto de la base del texto (el tabulador cuenta cuatro), y
+una raya de diálogo detrás de una línea que cierra frase. Una palabra cortada con guion no lo acaba
+nunca. El resto depende del texto entero, que se clasifica una vez en una de tres disposiciones:
+
+| Disposición | Cuándo | Qué hace |
+|---|---|---|
+| **Una línea, un párrafo** | Las líneas pasan de 120 columnas, o más del 40 % de las líneas que se unirían y llegan al margen acaban en punto, o no encaja ninguna de las otras dos | Cada línea es un párrafo, salvo si la siguiente empieza en minúscula |
+| **Párrafos marcados** | Las líneas en blanco o la sangría explican al menos la mitad de las líneas cortas que acaban en punto | El texto marca sus propios párrafos; solo se añade el corte de una línea muy corta si además el texto está cortado a ancho fijo |
+| **Cortado a ancho fijo** | El ancho está entre 30 y 120 columnas y al menos la mitad de las líneas que se unirían llegan al margen | El párrafo acaba en una línea corta con punto, o muy corta (menos de la mitad del ancho: un título sin línea en blanco detrás) |
+
+Las marcas del texto mandan sobre cualquier cuenta: si el fichero separa sus párrafos, se le cree. La
+regla literal «bloques entre líneas en blanco» no basta: un TXT exportado con un párrafo por línea y
+líneas en blanco solo alrededor de los títulos fundiría capítulos enteros en un párrafo, y un texto
+cortado a ancho fijo con líneas en blanco solo entre capítulos, lo mismo.
+
+**Nunca se parte una frase.** En las tres disposiciones el corte se anula si la línea siguiente empieza
+en minúscula: en español una minúscula a principio de línea es casi siempre una continuación (§3.5). Y
+antes que todo lo demás: si la línea acaba en letra más guion y la siguiente empieza en minúscula, no
+hay fin de párrafo.
+
+**La sangría** se mide en columnas contra la base del texto, que es la sangría más pequeña de las
+líneas que **continúan** una frase (no la más frecuente: en una escena de diálogo casi todos los
+párrafos caben en una línea y la moda caería en la sangría). Volver al margen no abre párrafo. Dentro de
+un pasaje entero sangrado —una cita, una carta— solo abre párrafo si la línea anterior cierra frase y
+esta no empieza en minúscula, así que la cita se queda en un párrafo.
+
+**El diálogo.** Una línea que empieza por raya, barra horizontal, semirraya, guion o viñeta, detrás de
+una línea que cierra frase y sin empezar en minúscula, abre párrafo. En español cada intervención es su
+propio párrafo y los TXT las apilan sin líneas en blanco. Las tres condiciones juntas dejan fuera
+`«¿Vienes? —preguntó García»`, que es una sola frase (doc. 04 §1, G11). Las viñetas de una lista entran
+por la misma regla.
+
+Los guiones de final de línea se dejan como están, con el salto como espacio: unirlos es de §3.4, que
+tiene el léxico.
+
+**Markdown.** `commonmark-java` 0.30.0 con dos extensiones, las tablas de GFM y el *frontmatter* YAML.
+
+- Los **títulos** (ATX `#`…`######` y subrayados) son líneas de título con su nivel (doc. 10 §65b).
+- Los **párrafos** son cuerpo, también los de las citas y las listas, de los que se pierden la marca y
+  el nivel de anidamiento: lo que queda es prosa.
+- El énfasis pierde sus marcas, el enlace conserva su texto y el código en línea el suyo. Fuera:
+  imágenes (sin texto alternativo), HTML de bloque y en línea —salvo `<br>`, que es un salto—, bloques
+  de código con valla o sangrados, tablas enteras, separadores, el *frontmatter* y las definiciones de
+  enlaces.
+- Un párrafo **no** es una línea: se parte donde el fichero tenía un salto (blando, duro o `<br>`). Así
+  §3.4 ve los guiones de final de línea de un Markdown cortado a mano, igual que en un TXT. El texto
+  compuesto sale idéntico.
+- **Notas** `[^1]`: las llamadas se quitan del texto (con el espacio que llevan delante, para no dejar
+  `final .`) salvo dentro de código en línea, y cada definición `[^1]: …` pasa a nota al pie, accesible
+  y fuera de la sesión (doc. 10 §63b), escrita como «1 texto». Las definiciones se protegen con una
+  barra invertida antes de parsear: sin extensión de notas, commonmark lee `[^2]: Ibídem.` como la
+  definición de un enlace, la borra del árbol y convierte cada `[^2]` en un enlace.
+- Del *frontmatter* salen `title`, `author` (o `authors`, con la lista unida por comas) y `lang` (o
+  `language`), sin distinguir mayúsculas en las claves y sin las comillas que los rodeen. Sin
+  *frontmatter*, el título es el nombre del fichero sin extensión.
+
+Para abrir el fichero y enseñar su título no se parsea el cuerpo: solo el *frontmatter*. Parsear un
+libro de 16 MiB para leer dos campos duplicaba el trabajo de importarlo.
+
+Los extractores de TXT y Markdown **deciden todos los saltos** (`PARAGRAPH` o `SPACE`) y nunca dejan
+`UNDECIDED`. Los limpiadores sin geometría —los títulos por patrón (§3.7), las entradas de bibliografía
+(§3.8)— se fían de esos saltos para saber si una línea es un párrafo propio.
 
 ### 2.4 Portapapeles y "compartir con"
 
-`ACTION_SEND` / `ACTION_PROCESS_TEXT` en el manifiesto: se puede seleccionar texto en cualquier app, compartirlo con Lectio y entrenar con él. Es la vía de entrada más usada en el día a día y cuesta veinte líneas.
+Dos filtros en el manifiesto, y cuestan veinte líneas:
+
+- `ACTION_SEND` con `text/plain`, `text/markdown`, `text/x-markdown` y `application/pdf`: se comparte
+  con Lectio desde cualquier app. Si llega texto, va a la pantalla de pegar, ya escrito y avisando de
+  dónde viene («Texto recibido de otra app: revísalo y ponle título antes de guardar»); si llega un
+  fichero, a la de importar, que empieza directamente por la extracción.
+- `ACTION_PROCESS_TEXT` con `text/plain`: el menú de selección de texto del sistema. Se selecciona
+  texto en cualquier app y se entrena con él.
+
+Es la vía de entrada más usada en el día a día (doc. 10 §67b). El texto compartido no viaja en la ruta
+de navegación, y el PDF compartido **no se copia**: se extrae mientras dure el permiso de lectura que
+concede el sistema (doc. 10 §28a). No hay filtro de `VIEW`: por ahora no se abre un fichero «con Lectio»
+desde el gestor de archivos, se elige desde la propia pantalla de importar.
+
+El texto pegado y el que se escribe en el editor de la revisión se parten en líneas con el mismo
+reparto (`\r\n`, `\r`, `\n`, el NEL U+0085 y los separadores U+2028 y U+2029) y cada línea pasa por la
+normalización de §3.1. Hace falta partir por esos tres últimos porque la normalización los convierte en
+espacios: sin partir, dos párrafos copiados de un procesador de textos se fundirían en uno y cambiarían
+el troceado y el recuento de párrafos. Del texto pegado no se conserva el guion blando final: una línea
+pegada es un párrafo, no un renglón cortado. **Aviso:** un texto pegado en la fase 1 que llevara
+tabuladores o esos separadores da otro `contentHash` con esta normalización, así que al volver a
+pegarlo se guardaría como texto nuevo; la v1 de la base de datos no se publicó y se acepta.
 
 ---
 
 ## 3. Limpiadores
 
-Se aplican en este orden, que importa.
+Se aplican en el orden de §1.3, que no es el de estos apartados.
 
 ### 3.1 Normalización de caracteres
 
-Comillas tipográficas, guiones (`‐ ‑ ‒ – —`), espacios sin ruptura, ligaduras (`ﬁ` → `fi`, frecuentes en PDFs de LaTeX), caracteres de control, normalización Unicode NFC (para que `ñ` sea un carácter y no `n` + tilde combinante — si no, el conteo de caracteres y el anclaje ORP fallan).
+Sobre cada trozo de cada línea, en todas las páginas y con cualquier papel; no depende de la geometría,
+así que también actúa sobre el TXT y el Markdown. Deja en el texto solo caracteres que el tokenizador
+conoce, para que una palabra sacada de un PDF cuente y se ancle igual que la misma palabra pegada.
+
+- **Ligaduras** de un solo carácter (U+FB00–U+FB06: ff, fi, fl, ffi, ffl, ſt, st), frecuentes en los
+  PDF de LaTeX, a sus letras. No se usa NFKC, que también las separa, porque NFKC convierte `º` en `o`
+  y rompería `3.º`.
+- **Espacios**: los sin ruptura (U+00A0, U+2007), los anchos (U+2000–U+2008, U+200A, U+205F, U+3000),
+  el tabulador y todo lo que sea un salto (`\n`, `\r`, U+0085, U+2028, U+2029) pasan a espacio normal:
+  separan palabras, y quitarlos las pegaría. Se conservan el espacio fino (U+2009) y el estrecho sin
+  ruptura (U+202F), con los que el tokenizador hace de `EE. UU.` un solo token (doc. 04 §1).
+- **Invisibles**: el resto de caracteres de control y los de formato (espacios de anchura cero, U+FEFF,
+  marcas de dirección) se quitan. No se ven, y dentro de una palabra la partirían o cambiarían su
+  recuento de letras.
+- **Guiones**: U+2010, U+2011, el guion de cifras U+2012 y el signo menos U+2212 pasan al guion ASCII,
+  que para el tokenizador une (`teórico-práctico`, `555-1234`). La barra horizontal U+2015, que algunas
+  tipografías usan como raya de diálogo, y las rayas doble y triple pasan a la raya. El guion de cifras
+  va al guion y no a la semirraya porque con la semirraya el tokenizador partiría el teléfono en dos
+  palabras.
+- **Comillas** que el tokenizador no conoce (las bajas y las invertidas, U+201A, U+201B, U+201E,
+  U+201F, y las de anchura completa) pasan a la forma que sí conoce y que abre o cierra igual. Las que
+  ya conoce (`« » “ ” ‘ ’ " '`), la raya y la semirraya no se tocan: la raya de diálogo abre unidad para
+  el tokenizador.
+- **Guion blando** (U+00AD): al final de la línea se conserva, porque dice que ahí se partió una
+  palabra y §3.4 lo toma como corte seguro; en cualquier otro sitio es invisible y se quita.
+- **NFC**, lo último, para que `ñ` sea un carácter y no `n` más una tilde combinante: si no, el recuento
+  de caracteres y el anclaje ORP fallan. Va al final porque quitar un invisible entre una letra y su
+  tilde deja la pareja lista para componerse.
+
+Es idempotente, nunca deja un salto de línea y, en un texto sin caracteres raros, solo hace NFC. Se
+trabaja trozo a trozo y no sobre el texto de la línea para no perder las medidas ni la fuente de cada
+trozo, que usan los limpiadores siguientes, pero el resultado de la línea entera es el mismo: el guion
+blando solo sobrevive en el trozo que la acaba, y una tilde combinante que abre un trozo pasa al
+anterior para que NFC la componga.
 
 ### 3.2 Encabezados y pies repetidos
 
-El método fiable no es buscar patrones de texto, sino **posición geométrica más repetición**:
+El método fiable no es buscar patrones de texto, sino **posición geométrica más repetición**: una línea
+de la banda superior o inferior (el 8 % de la altura, `bandRatio = 0,08`) que se repite, comparada por
+su clave. Se cuentan páginas distintas, no apariciones, y basta con cumplir una de estas cuatro reglas:
+
+1. **Repetición global**: está en al menos el 60 % de las páginas (`minRepetitionRatio = 0,6`).
+2. **Paridad**: está en esa fracción de las páginas pares, o de las impares, por `Page.index`. En un
+   libro el encabezado alterna —el título del libro en unas páginas y el autor o el capítulo en las
+   otras— y cada uno queda en la mitad o menos, por debajo del 60 % global. No se pide un mínimo de
+   páginas: mientras una paridad tenga tres páginas o menos basta con estar en dos, y así un artículo de
+   cuatro a siete páginas pierde también su encabezado alterno.
+3. **Racha**: está en tres páginas seguidas (`minRunPages = 3`), cada una a dos como mucho de la
+   anterior. Cubre lo que las cuentas globales no ven: el título del capítulo en las impares, que cambia
+   con cada capítulo y en un libro de doce está en el 8 % de las páginas, y el encabezado fijo de un PDF
+   que omite una página en blanco entre capítulos, que desplaza la paridad y lo reparte a medias.
+4. **Tramo de una paridad**: está en al menos tres páginas de la misma paridad (`minSpanPages = 3`) y en
+   al menos el 60 % de las páginas de esa paridad que hay entre su primera y su última aparición. Es la
+   racha con huecos: el título del capítulo en las impares falta en una página de figura y la racha se
+   corta en un salto de cuatro. Una línea repetida en dos páginas no llega; tres apariciones repartidas
+   por un documento largo, tampoco (revisión de la fase 2, 19-09-2026).
+
+Nada se repite en una sola página: una línea tiene que aparecer al menos en dos. Sin ese mínimo, la
+regla 1 vaciaría toda la banda de un documento de una página (1 ≥ 0,6 × 1).
 
 ```kotlin
-class RepeatedHeaderFooterCleaner(
-    private val minRepetitionRatio: Double = 0.6,   // aparece en ≥60 % de las páginas
-    private val bandRatio: Float = 0.08,            // 8 % superior/inferior de la página
-) : TextCleaner {
-    override fun clean(doc: DocumentModel): CleanResult {
-        val candidates = doc.pages.flatMap { page ->
-            page.blocks.filter { b ->
-                b.y < page.heightPt * bandRatio || b.y > page.heightPt * (1 - bandRatio)
-            }.map { normalizeForComparison(it.text) to it }
-        }
-        val counts = candidates.groupingBy { it.first }.eachCount()
-        val threshold = doc.pages.size * minRepetitionRatio
-        val toRemove = counts.filterValues { it >= threshold }.keys
-        // ...
-    }
-}
+// La clave de comparación: cada número, no cada cifra, pasa a un solo '#'.
+fun normalizeForComparison(text: String): String   // minúsculas, espacios colapsados, números → #
+
+// Salvo si la línea tiene forma de número de página, que entonces se compara por su texto.
+fun comparisonKey(text: String): String =
+    if (PageNumberCleaner.pageNumberValue(text) != null) normalizado_sin_igualar_cifras
+    else normalizeForComparison(text)
 ```
 
-`normalizeForComparison` sustituye los dígitos por `#`, de modo que *"Capítulo 3 — 47"* y *"Capítulo 3 — 48"* se reconocen como el mismo encabezado.
+Un número, y no una cifra: *«Capítulo 3 — 47»* y *«Capítulo 3 — 48»* son el mismo encabezado, y también
+lo son al pasar de la página 9 a la 10, que con un `#` por cifra darían claves distintas y partirían el
+grupo en la página 10, la 100 y la 1000, sin que ninguno llegue al 60 %.
+
+Las líneas con **forma de número de página** (`12`, `— 12 —`, `xiv`) se comparan por su texto, sin
+igualar las cifras: `12` y `13` no son la misma línea y quedan para §3.3, con su condición de secuencia;
+un `2024` fijo en todas las páginas sí se repite y se va por aquí. Las demás líneas sin letras compiten
+como las otras: el pie `1/12` … `12/12` que añade el navegador al guardar una web como PDF, o la fecha y
+la hora de su cabecera, no tienen forma de número de página y solo este limpiador puede quitarlos.
+
+Lo que se paga: en un documento de pocas páginas, dos aperturas de capítulo iguales en lo alto de la
+página y en la misma paridad (o una misma frase en lo alto de tres de cuatro impares seguidas) se toman
+por encabezado. La regla 1 ya lo hacía con tres páginas, la revisión enseña lo quitado (§4), y dejar un
+encabezado mete su texto en cada página que se lee y en el WPM.
+
+Se descartó una quinta regla, «por tramo» sin mínimo de páginas seguidas: se llevaba las aperturas
+«Capítulo #» de los capítulos de cuatro páginas (3 de 5 impares = 60 %) y no veía el desplazamiento de
+la paridad (19-09-2026).
 
 ### 3.3 Números de página
 
-Bloque en la banda superior o inferior, corto (≤ 6 caracteres), compuesto solo por dígitos o por numeración romana, y **que forma una secuencia creciente entre páginas consecutivas**. Esa última condición es la que evita borrar una cifra legítima que quedó suelta al final de una página.
+Una línea es número de página si cumple las cuatro condiciones:
+
+1. está en la banda superior o inferior (el mismo 8 % de §3.2);
+2. es corta: seis caracteres como mucho tras quitar los espacios y los adornos de alrededor (`— 12 —`,
+   `- 12 -`, `[12]`, `· 12 ·`);
+3. son solo cifras o numeración romana, sin distinguir mayúsculas;
+4. y **forma secuencia** con una página vecina: el candidato de valor *v* de la página *p* se confirma
+   si en una de las dos páginas extraídas a cada lado (`neighborPages = 2`), la *p* ± *k*, hay otro
+   candidato de valor *v* ± *k*. Se mide con `Page.index`, que conserva el número del original: con un
+   rango `12-18, 25`, la 25 se confirma con la 18 si sus números distan 7. Dos páginas a cada lado, y
+   no una, para que una página cuya vecina inmediata no lleva número —la apertura de un capítulo, una
+   lámina— aún se confirme con la siguiente.
+
+Esa última condición es la que evita borrar una cifra legítima que quedó suelta al final de una página:
+sin vecina que la confirme, se conserva, y por eso un documento de una sola página nunca pierde nada.
+Los romanos se convierten a su valor y solo cuentan los que están **bien escritos** (`iv`, no `iiii`),
+hasta 3999: así «mil», «vid» o «civil», que solo tienen letras romanas, no pasan por números.
+
+**Límite conocido.** Con el tope de seis caracteres quedan fuera los romanos largos de los preliminares
+de una edición crítica (`xxxviii` = 38, `clxxxviii` = 188), que no se quitan. Y los pies del tipo
+`12/240`, que no tienen letras ni forma de número, solo los quita §3.2 si se repiten.
 
 ### 3.4 Palabras cortadas por guion
 
 El caso del encargo:
+
 ```
 "concen-
 tración"   →   "concentración"
 ```
 
-No es tan simple como pegar. Hay que distinguir el **guion de corte de línea** (se elimina) del **guion de unión legítimo** (se conserva: `teórico-práctico`, `Castilla-La Mancha`, `ex-marido`).
+No es tan simple como pegar. Hay que distinguir el **guion de corte de línea** (se elimina) del **guion
+de unión legítimo** (se conserva: `teórico-práctico`, `Castilla-La Mancha`, `ex-marido`).
 
 ```kotlin
-fun rejoinHyphenated(prev: String, next: String, lexicon: SpanishLexicon): Rejoin {
+fun rejoinHyphenated(prev: String, next: String, lexicon: HyphenLexicon,
+                     plausibility: SyllablePlausibility, minCompoundPart: Int = 3): Rejoin {
     if (!prev.endsWith("-")) return Rejoin.NoChange
     val left = prev.dropLast(1)
     val joined = left + next          // "concentración"
     val hyphenated = "$left-$next"    // "concen-tración"
+    fun known(word: String) = lexicon.contains(word.lowercase())
 
     return when {
         // 1) la unión existe en el léxico y la forma con guion no → unir
-        lexicon.contains(joined) && !lexicon.contains(hyphenated) -> Rejoin.Join(joined)
+        known(joined) && !known(hyphenated) -> Rejoin.Join(joined)
         // 2) la segunda parte empieza por mayúscula → probable nombre compuesto, conservar
         next.firstOrNull()?.isUpperCase() == true -> Rejoin.Keep(hyphenated)
-        // 3) ambas partes son palabras completas del léxico → probable compuesto
-        lexicon.contains(left) && lexicon.contains(next) -> Rejoin.Keep(hyphenated)
+        // 3) las dos partes son palabras del léxico, y ninguna tan corta que sea un prefijo → compuesto
+        left.length >= minCompoundPart && next.length >= minCompoundPart &&
+            known(left) && known(next) -> Rejoin.Keep(hyphenated)
         // 4) la unión no está en el léxico pero produce sílabas válidas → unir con baja confianza
-        SpanishSyllables.isPlausible(joined) -> Rejoin.Join(joined, confidence = 0.6)
+        plausibility.isPlausible(joined.lowercase()) -> Rejoin.Join(joined, confidence = 0.6)
         else -> Rejoin.Keep(hyphenated, confidence = 0.4)
     }
 }
 ```
 
-El `SpanishLexicon` es la misma lista de frecuencias que usa el cálculo de dificultad (doc. 04 §5.2): desde P7 (fase 1), FrequencyWords 2018 recortada a 5.000 formas (`SpanishFrequencyList`); una sola carga sirve para dos cosas. Para reunir palabras cortadas a final de línea, 5.000 formas pueden quedarse cortas: se decide en la fase 2. Las uniones con confianza < 0,7 se muestran resaltadas en la pantalla de revisión para que el usuario las confirme de un vistazo.
+**El léxico.** Es la lista de frecuencias de la dificultad, pero **entera**: las 50.000 formas de
+FrequencyWords 2018 y no las 5.000 que deciden la rareza, que dejarían fuera muchas palabras cortadas
+de verdad (decidido al abrir la fase 2; doc. 04 §5.2). `Lexicon.contains` mira la lista entera, con
+cualquier rango; `isRare` sigue mirando las 5.000 primeras, así que `lexiconId` no cambia. Sin lista
+(`NoLexicon`), `contains` es siempre falso y solo cuenta la plausibilidad. La **plausibilidad** es
+`SpanishSyllables.isPlausible` (doc. 04 §1.1, hueco H6, cerrado en la fase 2).
+
+**Cómo llegan las palabras.** El léxico y la plausibilidad se consultan en minúsculas, porque la lista
+lo está y porque «Concen-» a principio de frase tiene que unirse igual que «concen-»; la regla 2 sí mira
+la mayúscula original de la segunda parte, que es de lo que trata. Las partes unidas conservan su forma.
+Antes de consultar, la primera parte pierde los signos de apertura (`«concen-`) y la segunda los de
+cierre (`tración»,`): `prev` es el tramo de letras, cifras y guiones pegado al guion final, y `next` se
+corta en el primer carácter que no es letra, cifra ni guion, para que `tración—dijo` dé `tración`. Si la
+segunda parte no empieza por letra o cifra no hay candidato. Los signos vuelven al texto unido.
+
+**La regla 3 pide tres letras en cada parte** (`MIN_COMPOUND_PART = 3`). Salió del fixture
+`notas-al-pie` (20-09-2026): con la lista de 50.000 formas, `co` y `pistas` están las dos, y
+«co-/pistas» se quedaba como compuesto con confianza 1. Una primera parte de una o dos letras casi
+nunca es un compuesto: es el final de un renglón. Con la guarda, esos cortes caen en la regla 4 y se
+proponen para confirmar. La contrapartida es que un compuesto real de parte corta, como `ex-libris`, se
+propone unir y el usuario lo rechaza; `ex-marido` no se ve afectado, porque `exmarido` está en la lista
+y lo une la regla 1.
+
+**Qué se aplica solo y qué se propone.** Una unión con confianza de al menos 0,7 (`autoJoinThreshold`,
+el mismo `LOW_CONFIDENCE`) quita el guion y une sin espacio. Una **unión dudosa** —la regla 4, 0,6— no
+se aplica del todo: la línea conserva el guion y se une sin espacio, «concen-tración», que el
+tokenizador lee como una palabra y no como dos, y el cambio llega con `applied = false`. Es la propuesta
+que la revisión resalta y el usuario confirma en bloque (doc. 10 §62b). Un **conservar** deja el guion y
+une sin espacio. Un **guion blando** a final de línea es corte seguro: se quita y se une con
+confianza 1, sin preguntar al léxico.
+
+**Dónde se busca la palabra siguiente.** Se recorre el flujo del cuerpo: una línea cuyo texto acaba en
+un guion pegado a una letra y que no acaba párrafo se decide con la primera palabra de la siguiente
+línea de cuerpo, esté donde esté, aunque sea en otra página y aunque haya notas al pie en medio. No se
+une por encima de un título. Después se recorren, cada uno por su lado, el flujo de las notas al pie y
+el de la bibliografía, con las mismas reglas: una nota no debe quedar «concen- tración». Los flujos no
+se mezclan nunca entre sí ni con el cuerpo.
+
+**El salto entre páginas que no son seguidas.** Con un rango con huecos (`12-18, 25`, §5), la última
+línea de la 18 y la primera de la 25 no tienen nada que ver: ni «concen-» se une con lo que abre la 25,
+ni las dos líneas forman párrafo. Lo dice `BodyFlow.pageGapAfter`, que compara los números de página del
+original —los que conserva `Page.index`— y es el único sitio desde el que lo ven a la vez §3.4 y §3.5.
+Se implementó el 20-09-2026, al encontrar que las versiones anteriores de este documento lo prometían y
+no lo hacía nadie.
+
+Cinco casos que las cinco reglas no ven:
+
+- **Compuesto cortado por una sílaba** (`franco-ale-` / `mán`): la primera parte se parte por su último
+  guion y las reglas deciden sobre los tramos pegados al corte (`ale-`/`mán`); el resto (`franco-`) se
+  antepone al resultado. La lista de frecuencias no trae formas con guion, así que con el compuesto
+  entero ninguna regla reconocería la unión. **Límite conocido:** solo se recorta el lado izquierdo. Si
+  el compuesto queda en la segunda parte (`teó-` / `rico-práctico`), la unión se juzga con
+  `rico-práctico` entero: la regla 1 no la encuentra en la lista, la 3 tampoco encuentra las dos partes
+  y la 4 descarta cualquier cadena con un guion, así que se conserva con confianza 0,4 y queda
+  «teó-rico-práctico», una palabra rota (comprobado el 20-09-2026; doc. 08 §8).
+- **Guion que cierra un inciso**, en los textos que escriben la raya como guion (`—Ven aquí -dijo él-` /
+  `y no tardes`): no corta ninguna palabra, y el salto queda para §3.5. Solo se toma por corte si la
+  unión se aplicaría sola. Los incisos se cuentan sobre el **párrafo** y no sobre la línea, porque el
+  « -» que lo abre puede estar varias líneas más arriba; el recuento vuelve a cero al acabar un párrafo,
+  en un título, en una línea en blanco y en una línea que cierra frase, para que un guion de lista
+  («- primero») no arrastre el resto del flujo.
+- **Intervalo entre cifras** (`entre 1990-` / `1995`, `pp. 45-` / `67`): el guion es del texto; se
+  conserva y las dos partes se unen sin espacio.
+- **Guion repetido** de la RAE (*Ortografía*, 2010): cuando la línea se parte justo por el guion de un
+  compuesto, el guion se escribe al final de una línea y otra vez al principio de la siguiente
+  (`teórico-` / `-práctico`). Se conserva un guion y se quita el repetido, con dos guardas, o el guion
+  de un diálogo se perdería (20-09-2026): no puede haber un inciso abierto con « -» en el párrafo, y el
+  par tiene que ser creíble como compuesto (segunda parte en minúscula, o las dos en mayúscula,
+  `Castilla-` / `-La`).
+- **Guion suspendido** (`pre-` / `y postguerra`): si `prey` es plausible se propone una unión dudosa, y
+  conservar el guion deja `pre-y` sin espacio. Ninguna decisión del usuario devuelve el espacio. Es
+  raro y queda sin arreglo.
+
+**Las decisiones del usuario** llegan por la clave del cambio: true une y false conserva el guion, sea
+cual sea la propuesta, así que el usuario confirma una unión dudosa y también deshace una automática. Un
+guion blando conservado se escribe como guion visible. En un guion repetido, false dice que el par no
+era un compuesto: se conservan los dos guiones y las dos líneas se quedan como estaban, que es la única
+forma de deshacer el falso positivo de un diálogo que las dos guardas no vean.
+
+**La clave** se hace con el `Page.index` de la línea, las dos palabras en NFC y el número de veces que
+el mismo par ha salido antes en esa página, no con posiciones de línea: así no la mueven las líneas que
+aparezcan o desaparezcan delante al apagar un limpiador anterior. Las del cuerpo son las de siempre; las
+de las notas llevan delante `nota:` y las de la bibliografía, `bib:`. Lo que sí cambia una clave es
+apagar un limpiador que decide el papel de una línea: con las notas o la bibliografía apagadas esas
+líneas vuelven al cuerpo, su corte pierde el prefijo y la decisión que el usuario había tomado se queda
+sin dueño, así que el cambio vuelve a aparecer como propuesta.
+
+`affected` cuenta las uniones aplicadas; `confidence` es la más baja de las que esperan confirmación, o
+1 si no hay ninguna.
 
 ### 3.5 Reconstrucción de párrafos
 
-El problema clásico del PDF: cada línea es un bloque y hay que decidir si el salto de línea es **dentro** de un párrafo (se sustituye por espacio) o **entre** párrafos (se conserva).
+El problema clásico del PDF: cada renglón es una línea y hay que decidir si el salto es **dentro** de un
+párrafo (se sustituye por espacio) o **entre** párrafos (se conserva). Solo se deciden los saltos que
+nadie decidió: los que ya fijaron el extractor de TXT o la unión de palabras se quedan como están.
 
-Señales que se combinan:
-- La línea anterior termina en `.`, `?`, `!`, `:`, `»`, `"` → probable fin de párrafo.
-- La línea anterior es notablemente más corta que el ancho de columna (< 80 %) → probable fin de párrafo.
-- La línea siguiente empieza con sangría (x mayor que la moda de la columna) → nuevo párrafo.
-- La línea siguiente empieza en minúscula → probable continuación (fuerte en español).
-- Salto vertical mayor que el interlineado modal → nuevo párrafo.
-- Cambio de tamaño o de familia de fuente → probable encabezado, no párrafo.
+Señales que se combinan, con sus pesos (🟦 **hipótesis de la app**, doc. 01 §2.11; en `ParagraphConfig`):
 
-Se ponderan y se decide con umbral. Ninguna señal aislada es suficiente; juntas aciertan la gran mayoría de las veces.
+| Señal | Peso | Cómo se mide |
+|---|---|---|
+| Sangría de la línea siguiente | 1,5 | Empieza a media eme o más del margen de su columna, con su mismo cuerpo de letra; cuenta hacia los dos lados, así que una sangría francesa también marca párrafo |
+| Salto vertical | 1,5 | Más de 1,2 veces el interlineado modal de la columna, en la misma página y columna |
+| Cambio de fuente | 1,5 | Otra familia, o más de 0,5 pt de diferencia de cuerpo |
+| La línea anterior acaba en puntuación de cierre | 1 | `.` `?` `!` `:` `…` `»` `"` `”`, o uno de los cinco primeros seguido de cierres |
+| Línea anterior corta | 1 justificada / 0,5 en bandera | Acaba antes del 80 % del ancho de su columna |
+| La siguiente empieza en minúscula | −2 | Señal fuerte en español; las enumeraciones `a)`, `(iv)` no cuentan |
+
+Umbral **2**: ninguna señal basta por sí sola, y una minúscula al principio de la línea siguiente anula
+casi cualquier combinación. Una columna se considera justificada si al menos la mitad de sus líneas de
+dentro de párrafo llegan al borde derecho con media eme de margen; solo esas cuentan, porque las últimas
+de párrafo no dicen nada. Con un peso único de 1 para la línea corta, «punto + línea corta» partía
+párrafos en texto en bandera: 40 de 200 casos de la propiedad fallaban.
+
+«Corta» se mide por **dónde acaba** la línea respecto a su columna, no por su ancho: así una primera
+línea sangrada que llega al margen derecho no cuenta como corta.
+
+**Las medidas son las de cada columna de cada página.** Las columnas se separan por el medianil (§3.6):
+el corte vertical que deja a los dos lados más líneas enteras que líneas que lo cruzan. Las que lo
+cruzan —un resumen a todo el ancho, un autor centrado, el pie de una figura— se miden aparte y no funden
+las dos columnas. Las páginas pares e impares de un libro, con márgenes distintos, se miden por
+separado. El margen de una columna es la moda de las x de sus **líneas de continuación** (las que siguen
+a una del mismo párrafo), no de todas: en una página de diálogo la mayoría de las líneas están sangradas
+y la moda de todas caería en la sangría. Una columna con menos de 6 líneas o menos de 3 continuaciones se
+mide junto con las columnas de las páginas cercanas que la contienen, primero las de su misma paridad y
+hasta 12 páginas de distancia. La cursiva y la negrita de la misma letra, incluidas las de TeX
+(`CMR10`/`CMTI10`), no cuentan como cambio de familia.
+
+Siempre es fin de párrafo la última línea del flujo, la que va antes o después de una línea en blanco y
+la que va antes de un título. Entre dos páginas no hay salto vertical que medir y se decide con el resto
+de señales, salvo cuando las dos páginas no son seguidas —un rango con huecos—, que es fin de párrafo
+(§3.4, `BodyFlow.pageGapAfter`).
+
+**Sin geometría** (TXT, Markdown) o si alguna de las dos líneas no tiene ancho, la línea corta se mide
+en caracteres y pesa como en una columna justificada. La longitud de referencia es el percentil 90 de
+las longitudes de línea y no la máxima, para que una URL o una línea que el autor no cortó no cambien la
+medida. **El umbral no cambia, sigue siendo 2**: una puntuación final no basta sola, porque en un TXT de
+Gutenberg una de cada seis u ocho líneas acaba en fin de frase y la siguiente empieza en mayúscula, y
+con una sola señal el texto quedaría partido en párrafos de dos renglones. Es el mismo «ninguna señal
+aislada» de la prosa con coordenadas. La rama sin medidas se pisa menos de lo que parece: los
+extractores de TXT y Markdown deciden ya todos sus saltos (§2.3), y lo que llega aquí es sobre todo una
+línea suelta de un PDF que el extractor no pudo situar en ninguna columna.
+
+**Límites conocidos.** Una página aislada de solo réplicas de una línea —al importar una o dos páginas
+de diálogo, sin líneas de continuación a menos de 12 páginas— no tiene margen que medir, y sus réplicas
+se unen en un solo párrafo. No se usa la raya a principio de línea tras un punto como señal, porque en
+español también aparece dentro del párrafo (`—No lo sé. —Se encogió de hombros—.`) y en bandera
+partiría párrafos; el extractor de TXT sí la usa, con su propia regla y sus tres condiciones (§2.3).
 
 ### 3.6 Detección de columnas
 
-Histograma de las coordenadas x de inicio de bloque. Dos modas bien separadas con un valle claro entre ellas → dos columnas. Entonces el orden de lectura se reordena: toda la columna izquierda de la página, después la derecha. Sin esto, un PDF académico a dos columnas produce frases alternadas sin sentido, y el usuario echa la culpa al entrenamiento.
+Histograma de las coordenadas x de inicio de línea, por página, con una ventana deslizante de 4 pt. Dos
+modas bien separadas con un valle claro entre ellas son dos columnas, y entonces el orden de lectura pasa
+a ser toda la columna izquierda, de arriba abajo, y después toda la derecha. Sin esto, un PDF académico
+a dos columnas produce frases alternadas sin sentido, y el usuario echa la culpa al entrenamiento.
+
+Para no dispararse en una página de una columna con sangrías, además de las dos modas se exige:
+
+| Condición | Valor | Por qué |
+|---|---|---|
+| Separación entre modas | ≥ 25 % del ancho | La sangría de párrafo da una segunda moda a 1 em del margen, y una cita a 2 o 3 em: nada de eso llega a un cuarto de página |
+| Dónde empieza la moda derecha | ≥ 47 % del ancho | «Pasado el centro», con margen: con los márgenes de encuadernación una columna derecha puede empezar un poco antes de la mitad |
+| Líneas por columna | ≥ 4 | Con menos no hay columna, sino unas líneas sueltas |
+| Líneas de la moda izquierda que acaban antes de la derecha | ≥ 60 % | En una página de una columna solo acaban antes las últimas de párrafo |
+| Ancho mediano de cada columna | ≥ 20 % de la página | Descarta un índice con los números de página alineados a la derecha, que también da dos modas separadas |
+| Valle | ≤ 50 % de la moda menor | Por encima no hay valle claro y la página se deja como está |
+| Sangría tolerada dentro de la columna | 3 cuerpos de letra | Esas líneas no cuentan en el valle: un título centrado o una cita ya están explicados y no deben bajar la confianza |
+
+El **hueco entre columnas** no sale de las modas: queda a mitad entre el borde derecho de la columna
+izquierda —el de su renglón más largo, porque con texto sin justificar los bordes se reparten en decenas
+de puntos y el más frecuente puede quedar muy dentro— y el inicio de la derecha.
+
+Una línea que empieza a la izquierda del hueco y entra en la columna derecha más de un cuerpo de letra
+(un título a todo el ancho) no es de ninguna: **parte la página en tramos**, y lo que está encima se
+queda arriba y lo que está debajo, abajo, leyéndose cada tramo columna a columna. Así un título arriba
+se queda arriba, un pie de figura abajo se queda abajo y un título a media página separa dos tramos. La
+que cruza el hueco sin llegar a entrar en la derecha se lee con la izquierda, donde empieza, y cuenta en
+el valle, así que baja la confianza.
+
+No quita nada: solo reordena. `affected` son las páginas cuyo orden cambió de verdad —una página a dos
+columnas que el extractor ya entregó en orden de lectura no cuenta— y `confidence` es `1 − valle / moda
+menor` de la página más dudosa.
 
 ### 3.7 Encabezados de sección
 
-Bloques con fuente mayor que la modal, o en negrita, o que encajan con `^(CAPÍTULO|Capítulo|\d+\.\d*|[IVXLC]+\.)\s` → se marcan como títulos, generan `TextSegment` y **se excluyen del recuento de palabras del cuerpo**. Un título no se lee al mismo ritmo que la prosa.
+Una línea de cuerpo es título si es **corta** (12 palabras como mucho, contando todas las líneas del
+bloque), **no acaba en coma ni en guion** y está **aislada** (el hueco que tiene encima pasa de 1,25
+interlineados, o está arriba de la página o de la columna), y además una de estas cuatro:
+
+- su fuente es mayor que la del cuerpo, al menos × 1,15 (12,65 pt con un cuerpo de 11);
+- está toda en negrita;
+- encaja con el patrón `^\s*(CAPÍTULO|CAPITULO|Capítulo|Capitulo|(\d{1,2}\.)+\d{0,2}|[IVXLC]+\.)\s`. Con
+  la letra del cuerpo eso solo no la distingue de un punto de una lista: además tiene que tener hueco
+  debajo y no tener al lado otra línea con la misma numeración. Una lista numerada dentro de un párrafo
+  no es título;
+- o su texto es el nombre de una sección de bibliografía y nada más («Bibliografía», «Referencias»,
+  «Referencias bibliográficas», «Obras citadas», «Bibliography», «References», «Works cited»), con la
+  numeración del apartado delante o sin ella, con un punto o dos puntos al final o sin nada, y sin
+  distinguir mayúsculas. Muchos libros y artículos lo escriben con la letra del cuerpo, y sin título la
+  bibliografía no se detecta: §3.8 la busca por él. La expresión es **la misma** en los dos sitios, una
+  sola constante compartida, porque si discreparan habría secciones sin título: pasaba con
+  «Referencias:» y con «7. Bibliografía», que §3.8 admitía y §3.7 no (20-09-2026).
+
+El patrón de la versión anterior, `\d+\.\d*`, no reconocía «1.2. Método» ni «1.2.3 Método», así que la
+numeración admite varias partes y un punto final; y cada parte tiene una o dos cifras, porque con `\d+`
+el punto de los miles («1.500 personas», «20.000») pasaba por la numeración de un apartado. Vale
+`CAPITULO` sin tilde, como sale en los PDF antiguos en mayúsculas.
+
+Un título con fuente o negrita propia puede ocupar **varias líneas seguidas** con el mismo estilo:
+todas juntas son un título si no pasan de 12 palabras, y si pasan son un párrafo en negrita o un
+epígrafe, y ninguna de sus líneas se vuelve a mirar sola. Las líneas de un título en letra grande llevan
+un interlineado a su medida, así que el umbral de aislamiento se escala por su tamaño (el de un título de
+18 pt sobre un cuerpo de 11 es 18/11 veces el del cuerpo); con el del cuerpo, el título se partía.
+
+El **nivel** sale del rango del tamaño (el mayor de los títulos del documento es el 1; los que tienen el
+tamaño del cuerpo van detrás de todos) y del patrón (`CAPÍTULO` y los romanos, 1; `1.2`, 2, por el número
+de partes): se queda el más profundo de los dos.
+
+Sin geometría (TXT, Markdown) solo valen el patrón y el nombre de la bibliografía, y solo si la línea es
+un párrafo propio y corto. Las líneas que ya llegan como título —los encabezados de Markdown— se
+respetan tal cual.
+
+Los títulos pasan a `HEADING`: dan nombre al segmento y **no cuentan como palabras del cuerpo** (doc. 10
+§65b). Un título no se lee al mismo ritmo que la prosa. Devuelve un `RemovedSpan` por título, que la
+revisión enseña como apartados.
 
 ### 3.8 Notas al pie y referencias
 
-- Bloques del tercio inferior con fuente menor que la modal y que empiezan por dígito o símbolo → nota al pie. Por defecto **se separan** del flujo principal (quedan accesibles, no se leen en la sesión).
-- Llamadas voladas en el texto (`palabra12`) → se eliminan; si no, aparecen como parte de la palabra y estropean el ORP.
-- Secciones de bibliografía (detectadas por encabezado + densidad alta de años y de puntuación) → se ofrecen para excluir.
+**Notas.** Un bloque de líneas seguidas con fuente menor que la del cuerpo (por debajo de 0,93 veces: una
+nota va a 8 o 9 pt con un cuerpo de 11) es de notas si llega al **tercio inferior** de la página y
+**cierra la página o la columna**: lo que viene después es otra columna, nada, o algo que no es prosa. Una
+cita en bloque en letra menor, con cuerpo debajo, no es una nota aunque esté en el tercio inferior. El
+tercio es el ancla, no el límite: desde él el bloque sube por las líneas pequeñas contiguas —sin un hueco
+mayor que 2,5 veces su letra—, porque una nota larga puede empezar a media página; si la letra pequeña
+sigue por encima del 60 % de la página, es una página en letra pequeña (un apéndice, una cita larga) y no
+se toca.
+
+Dentro del bloque, una nota empieza en una línea con marca: `*`, `†`, `‡`, `§`, `¶`, un volado (`¹²³` o un
+trozo de cifras elevado y pequeño) o de una a tres cifras seguidas de espacio, punto o paréntesis. Con una
+nota abierta, una marca de cifras solo abre otra si es el número siguiente o un 1, que es el principio de
+un capítulo: «1930, p. 45.» o «23 y siguientes» siguen la nota anterior. Las líneas siguientes sin marca
+son su continuación, y las del bloque anteriores a la primera marca (un pie de figura) se quedan en el
+cuerpo. Si la última nota de una página no acaba en punto, el primer bloque de la página siguiente empieza
+por su continuación: las notas largas saltan de página.
+
+Las notas pasan a `FOOTNOTE`: **se separan** del flujo principal y quedan accesibles, no se leen en la
+sesión (doc. 10 §63b). Dentro de una nota las líneas se unen con espacio y cada nota acaba en fin de
+párrafo, así que la composición da una nota por elemento.
+
+**Llamadas.** En las líneas de cuerpo, un trozo de cifras o símbolos con fuente menor que 0,8 veces la del
+dominante y con la línea base elevada, pegado a una palabra o a su signo de cierre, es una llamada: se
+quita, porque si no `palabra12` llega al RSVP como una palabra y estropea el anclaje. También los dígitos
+volados de Unicode pegados a una palabra. Lo que va pegado a una cifra (`10⁶`) o es el `²` o `³` de una
+unidad de una o dos letras (`m²`, `km³`) es un **exponente**: se queda, y si llega como trozo elevado de
+cifras normales se reescribe con volados de Unicode, porque este limpiador es el último que ve la
+geometría y, pegado, «10» y «11» darían «1011», un número que no está en el texto. La contrapartida: una
+llamada 2 o 3 detrás de «de» o «la» se queda. Sin geometría solo se quitan los volados de Unicode.
+
+**Bibliografía.** Solo actúa bajo un título de los de §3.7 y si las líneas de cuerpo de la sección tienen
+densidad de referencias: al menos 0,04 **años** (1500–2099) y 0,3 signos de **puntuación** por palabra.
+Una referencia de 8 a 15 palabras lleva un año (0,07 a 0,12) y la prosa de historia, con muchas fechas, no
+pasa de 0,02; una referencia en APA no baja de 0,57 signos por palabra ni con un título largo, y una en
+Chicago o MLA baja a 0,33–0,45. La prosa narrativa queda entre 0,1 y 0,2, pero la de diálogo, con rayas,
+incisos y comillas, se acerca a 0,4: el umbral de puntuación solo descarta la prosa corriente, y lo que
+separa una bibliografía de un diálogo es la densidad de años. Sin título no se marca nada, por densa que
+sea una página: una cronología o una tabla de datos no son bibliografía.
+
+La sección llega hasta el siguiente título de su nivel o superior, o hasta el final; las notas al pie de
+dentro siguen siendo notas. Las entradas se separan por la **sangría** —francesa o de primera línea, la
+que diga la primera línea de la sección—, por las uniones del extractor o, si no, porque la línea anterior
+acaba en punto y la siguiente empieza en mayúscula. La sangría se mide contra el margen de su página y de
+su columna: las líneas se agrupan por página y por saltos de x mayores que un cuarto del ancho, y el
+margen es la x más pequeña que comparten dos líneas o más, así que una línea que sobresale no lo mueve.
+
+El título y las entradas pasan a `BIBLIOGRAPHY`: se detecta y **se ofrece excluirla** (doc. 10 §64b).
+Devuelve un `RemovedSpan` por el título y otro por cada entrada.
 
 ---
 
-## 4. Pantalla de revisión
+## 4. Importar y revisar
+
+La importación es una sola pantalla con seis pasos: **elegir** el fichero (el selector del sistema, con
+los cuatro tipos de §2.4), **abrir**lo, pedir la **contraseña** si hace falta, elegir las **páginas** si
+es un PDF de más de una, **extraer** con su progreso, y **revisar**. Cualquier paso puede acabar en un
+fallo con su mensaje y dos salidas, elegir otro fichero o volver atrás: escaneado, formato no admitido,
+documento sin texto o ilegible. El paso de extraer tiene dos fases con dos barras distintas, una
+determinada por páginas («%d de %d páginas») y una indeterminada mientras se limpia y se mide, porque son
+dos trabajos de duración muy distinta y el usuario merece saber en cuál está.
+
+La **contraseña** se pide en un diálogo con el campo oculto, que no se cierra tocando fuera: «Este PDF
+pide contraseña. Solo sirve para abrirlo ahora: no se guarda en ningún sitio». Y así es: vive en el campo
+mientras se escribe y en el modelo de la pantalla mientras hace falta para abrir y extraer, nunca en el
+estado de la interfaz, y se olvida al salir. Cada intento vacía el campo; al fallar se dice «Contraseña
+incorrecta».
+
+### 4.1 La pantalla de revisión
 
 Obligatoria antes de empezar a leer. Es lo que separa esta app de un extractor cualquiera.
 
@@ -225,18 +899,23 @@ Obligatoria antes de empezar a leer. Es lo que separa esta app de un extractor c
 ┌─────────────────────────────────────────────────────┐
 │  Revisar texto                        [Empezar →]   │
 ├─────────────────────────────────────────────────────┤
-│  1.847 palabras · 14 párrafos · Divulgación         │
-│  Dificultad ▓▓▓▓▓▓░░░░ 0,58  ·  INFLESZ 52 (algo    │
-│  difícil)  ·  Velocidad sugerida: 380 WPM           │
+│  1.847 palabras · 14 párrafos · 4 trozos · 3 cap.   │
+│  Género propuesto: Divulgación                      │
+│  Dificultad ▓▓▓▓▓▓░░░░ 0,58  ·  INFLESZ 52          │
+│  (algo difícil)  ·  Calidad de la extracción: 0,91  │
+├─────────────────────────────────────────────────────┤
+│  Título  [La memoria de trabajo             ]       │
+│  Autor   [Irene Salvatierra                 ]       │
+│  Género  [Divulgación (propuesto)          ▾]       │
 ├─────────────────────────────────────────────────────┤
 │  Limpiezas aplicadas                                │
-│  ✓ Encabezados repetidos      12 eliminados   [ver] │
-│  ✓ Números de página          18 eliminados   [ver] │
-│  ✓ Palabras cortadas          23 unidas       [ver] │
-│  ⚠ 3 uniones dudosas                        [revisar]│
-│  ✓ Párrafos reconstruidos     41 saltos             │
-│  ✓ Notas al pie               7 separadas     [ver] │
-│  ○ Bibliografía               no detectada          │
+│  ✓ Encabezados y pies repetidos  12 eliminados [Ver]│
+│  ✓ Números de página             18 eliminados [Ver]│
+│  ✓ Palabras cortadas             23 unidas     [Ver]│
+│  ⚠ 3 uniones dudosas                      [Revisar] │
+│  ✓ Párrafos                      41 saltos unidos   │
+│  ✓ Notas al pie                  7 separadas   [Ver]│
+│  ○ Bibliografía                  no detectada       │
 ├─────────────────────────────────────────────────────┤
 │  El cerebro humano puede procesar información       │
 │  visual con enorme rapidez cuando la atención       │
@@ -246,11 +925,77 @@ Obligatoria antes de empezar a leer. Es lo que separa esta app de un extractor c
 └─────────────────────────────────────────────────────┘
 ```
 
-- Cada limpieza se puede desactivar; el texto se recompone al vuelo.
-- Lo eliminado se muestra tachado y en gris al pulsar *ver*, no desaparece sin más.
-- Las uniones dudosas van resaltadas con un punto: se confirman en bloque desde *revisar*.
-- Hay un editor de texto plano para arreglos finales a mano.
-- La estimación de dificultad y la velocidad sugerida aparecen **antes** de leer, para que el usuario ajuste expectativas.
+- **Una fila por limpiador**, las nueve, en el orden de la cadena (§1.3), con su interruptor, su cifra
+  (`affected`) y `[Ver]` hacia la hoja de lo que quitó, tachado y en gris con el número de su página: no
+  desaparece sin más. Cuando la cifra es 0 la fila dice «sin cambios» —«no detectada» en la
+  bibliografía—, y cuando el interruptor está apagado, «apagado». La hoja de las notas, de los títulos y
+  de la bibliografía explica además qué pasa con lo apartado: las notas se consultan y no se leen en la
+  sesión, los títulos dan nombre a los capítulos y no cuentan como palabras, y la bibliografía sale del
+  texto que se lee salvo que se apague su limpiador.
+- **Sin «velocidad sugerida» hasta la fase 5.** La versión anterior de este documento la ponía junto a la
+  dificultad. Sin comprensión medida sería un número inventado y contradiría P1 (doc. 00): la app no dice
+  a qué velocidad leer hasta que el adaptativo tenga datos de este usuario.
+- La cabecera da palabras, párrafos, trozos y capítulos, el género que propone la heurística, escrito
+  («Género propuesto: Divulgación») y no en un selector —el que sirve para cambiarlo está debajo, en el
+  bloque de título y autor—, la dificultad 0..1 con su cifra y el INFLESZ con la etiqueta de su tramo de
+  doc. 04 §5.1 (menos de 40, muy difícil; 40–55, algo difícil; 55–65, normal; 65–80, bastante fácil; más
+  de 80, muy fácil). La etiqueta se decide sobre la **cifra redondeada que se enseña**, para que nunca se
+  lea «55 (algo difícil)»; los extremos van al tramo de arriba salvo el 80, que por el «> 80» se queda en
+  bastante fácil.
+- **Título, autor y género** se pueden corregir antes de guardar. El título es obligatorio («Ponle un
+  título»): con el del PDF en blanco se propone la primera línea del cuerpo, pero un libro sin título en
+  la biblioteca no se vuelve a encontrar. El género es el que propone la heurística (§6), marcado
+  «(propuesto)» y con su línea de explicación: si el usuario no lo toca se guarda como `HEURISTIC`; si
+  elige uno, aunque sea el mismo, como `USER` (doc. 10 §71b).
+- **Calidad**: la puntuación de §7 se enseña **siempre**, con dos decimales, y además, cuando baja del
+  umbral, un aviso destacado con el texto de §7. La cifra sola no alarma y deja ver la diferencia entre
+  0,95 y 0,82; el aviso es el que dice qué significa. Se mide sobre el texto que se va a leer, también si
+  está editado a mano.
+- La **dificultad** va como barra con su cifra y sin etiqueta de palabras: es una escala sin calibrar.
+  Quien usa TalkBack oye «Dificultad 0,58 sobre 1», porque una barra sola no dice nada.
+- Las **uniones dudosas** van resaltadas con un punto y se confirman en bloque desde `[revisar]`, en una
+  hoja de antes → después. «Confirmar todas» une todas las de la hoja, sea cual sea su interruptor
+  individual; «Aplicar lo marcado» respeta los interruptores. En los dos casos las decisiones, unir o no
+  unir, se guardan por la clave del cambio, así que una unión rechazada queda rechazada y no se vuelve a
+  proponer (doc. 10 §62b).
+- La **vista previa** enseña los primeros párrafos hasta 160 palabras u 8 bloques, y el tope de bloques
+  cuenta también los títulos. Hace falta porque el índice de un libro son cien renglones cortos que §3.7
+  marca como títulos, todos antes del primer párrafo: sin el tope, la vista previa sería el índice entero.
+  Cuando el tope se llena de títulos no se enseña ningún párrafo, y por eso el aviso de que el texto se ha
+  quedado sin palabras depende del recuento de palabras y no de que la vista previa traiga párrafos: con
+  palabras no se dice que no las haya (P1).
+- Hay un **editor de texto plano** a pantalla completa para arreglos finales a mano, sobre el formato
+  `EditableText` de §1.4: un párrafo por línea y los títulos en su propia línea empezando por `#`, con una
+  línea de ayuda que lo explica dentro del editor. El borrador vive en el propio editor y solo vuelve al
+  modelo al guardar; hay «Volver al texto limpio» para deshacerlo. Es también la vía de la **selección
+  libre** (§5): se borra lo que no se quiera leer.
+- **Empezar** está disponible solo si hay título y queda algo que guardar (palabras > 0), y no mientras
+  se recalcula o se guarda: con el editor vaciado, o con un documento cuyo cuerpo entero acabe siendo
+  título, nota o bibliografía, el botón queda deshabilitado en lugar de fallar al aceptar. Al guardar, si
+  el contenido ya estaba en la biblioteca se dice («Ya estaba en tu biblioteca», «Ha vuelto a tu
+  biblioteca») y se abre el lector en el primer trozo; volver desde el lector lleva a la ficha del texto,
+  no a la pantalla de importar.
+
+**Volver a evaluar.** Encender o apagar un limpiador, o aplicar uniones, vuelve a componer el texto desde
+el documento extraído y a evaluar la revisión entera fuera del hilo principal, cancelando la evaluación
+anterior: en un libro tarda y solo vale la última. Los interruptores se mueven al tocarlos, sin esperar al
+resultado, y si la evaluación falla vuelven a lo que dice la última instantánea buena, con su aviso. Si
+hay texto editado a mano, recomponer lo descartaría: antes se pregunta, y el usuario puede cancelar el
+cambio o descartar la edición. Editar a mano no vuelve a limpiar: la cadena se reutiliza y solo se
+recompone y se vuelve a medir.
+
+La evaluación corre **de una en una** en toda la app. Es CPU pura, así que cancelar su corrutina descarta
+el resultado pero no para el cálculo: con un dispatcher de varios hilos, apagar cuatro limpiadores seguidos
+en un libro dejaría cuatro cadenas completas corriendo para quedarse con una, con el pico de memoria
+multiplicado por cuatro. Aun así es cancelable en sus fronteras (tras la cadena, tras componer, tras medir
+y segmento a segmento al trocear); la etapa que no se interrumpe es la cadena de limpiadores.
+
+**Decisión pendiente: el editor de un libro entero.** El editor abre el texto completo en un solo campo.
+Con el capítulo de un libro (unos 50 KB) ya se nota la maquetación, y con un libro de 300 páginas (unos
+600 KB) la pantalla se queda colgada al abrirlo, porque el campo de texto maqueta todo el contenido y no
+solo lo visible. Queda por decidir si el editor pasa a trabajar por capítulo o por trozo —la unidad que
+ya se usa para leer— o si se pone un tope de caracteres por encima del cual se ofrezca por segmentos.
+Conviene medirlo con el PDF real del criterio de aceptación antes de dar la pantalla por buena.
 
 ---
 
@@ -261,46 +1006,314 @@ Como pide el punto 17 del encargo:
 | Selección | Cómo |
 |---|---|
 | Todo el documento | Por defecto |
-| Páginas concretas | Selector de rangos (`12-18, 25, 40-`) con miniaturas de `PdfRenderer` |
-| Un capítulo | Lista de segmentos detectados; en EPUB viene del índice, en PDF de los encabezados |
-| Una selección libre | Arrastre sobre el texto ya extraído, en la pantalla de revisión |
-| Trozo de entrenamiento | La app propone cortes de ~400–600 palabras (unos 90 s a 400 WPM) con corte en frontera de párrafo — es la unidad natural de un bloque de lectura |
+| Páginas concretas | Campo de rangos (`12-18, 25, 40-`) y miniaturas de `PdfRenderer`, dos vistas de la misma selección |
+| Un capítulo | Lista de capítulos detectados, en la ficha del texto: en PDF salen de los títulos de §3.7, en EPUB vendrán del índice |
+| Una selección libre | El editor de la pantalla de revisión (§4): se borra lo que no se vaya a leer |
+| Trozo de entrenamiento | La app propone cortes de 400–600 palabras (unos 90 s a 400 WPM) en frontera de párrafo — es la unidad natural de un bloque de lectura |
 
-Ese último punto es más importante de lo que parece: una sesión de entrenamiento no se hace con un libro entero, se hace con trozos de tamaño comparable. La comparabilidad entre bloques es lo que permite comparar sesiones.
+Ese último punto es más importante de lo que parece: una sesión de entrenamiento no se hace con un libro
+entero, se hace con trozos de tamaño comparable. La comparabilidad entre bloques es lo que permite
+comparar sesiones.
+
+### 5.1 El selector de páginas
+
+Los números van **desde 1**, como los ve el usuario en su lector de PDF; los índices que salen, desde 0.
+`40-` llega hasta la última y `-5` empieza en la primera; un guion solo no es nada. Separan la coma y el
+punto y coma, los espacios alrededor dan igual y un elemento vacío («12, , 25», o la coma final mientras
+se escribe) se ignora. Además del guion vale la semirraya que escribe la forma canónica —y que el teclado
+del móvil pone a veces por su cuenta—, la raya y el signo menos. Los rangos que se solapan se unen
+(`1-5, 3-7` son las páginas 1 a 7). La forma canónica es `12–18, 25, 40–52`, y volver a leerla da la
+misma selección. El error se da al primer elemento que falla y lo nombra tal como se escribió, para que la
+pantalla lo señale: no es un número ni un rango, va hacia atrás, la página no existe, o las páginas se
+cuentan desde 1.
+
+**Las miniaturas y el campo son dos vistas de una misma selección.** Lo escrito se valida al teclear, y
+mientras no vale las miniaturas siguen enseñando lo último que valía. Tocar una miniatura marca o desmarca
+esa página sobre lo que se ve y reescribe el campo con la forma canónica, así que nunca se contradicen.
+Se dibujan con el `PdfRenderer` del sistema a 160 px de ancho, de una en una —no admite dos páginas
+abiertas a la vez—, solo al aparecer en la rejilla, y se guardan las 40 últimas.
+
+**Las miniaturas son un extra y pueden no estar.** Un PDF cifrado no se deja dibujar (`PdfRenderer` no
+admite contraseña hasta la API 35 y `minSdk` es 26), y el caso más común es el PDF de Drive, Dropbox o
+OneDrive que no está descargado: el proveedor lo sirve por una tubería y `PdfRenderer` solo lee
+descriptores sobre los que puede buscar. Entonces se dice y basta el campo de texto; ningún fallo del
+proveedor llega a la pantalla como error.
+
+**Con un rango con huecos**, cada página conserva su número del original, y §3.3 mide con esos números la
+secuencia de los folios. El extractor entrega **todas** las páginas del rango, también las que no tienen
+texto, para que una lámina en medio de un capítulo no parezca un hueco; las de fuera del rango no llegan
+al modelo, así que nada marca el salto y los limpiadores leen las dos páginas de sus bordes como
+seguidas (§3.4, límite conocido).
+
+**El PDF escaneado se juzga antes del selector.** El veredicto se calcula sobre tres páginas de muestra
+del documento **entero** —las que caen en el 25, el 50 y el 75 %— y no sobre el rango elegido: la pantalla
+lo pide justo después de abrir, y ese veredicto extrae solo esas tres páginas. Un escaneado de 300 páginas
+se descarta en lo que tarda extraer tres. Se da por escaneado si **todas** las muestras tienen menos de 50
+caracteres visibles. No se miran las primeras páginas a propósito: la cubierta de un libro es una imagen,
+la portadilla lleva solo el título y detrás suele haber una página en blanco, y un libro digital normal no
+llega a 50 caracteres en ninguna de las tres. Con tantas páginas como muestras o menos se juzga con lo ya
+extraído, y si el rango dejó las muestras fuera se piden aparte. Sin geometría (TXT, Markdown) no se
+afirma nada. Un documento sin ninguna línea de cuerpo con letras se rechaza como vacío.
+
+### 5.2 Capítulos y trozos
+
+`SegmentPlanner` convierte el texto compuesto en los segmentos que se guardan (doc. 03 §2.1): los
+capítulos (`CHAPTER`) y los trozos de entrenamiento (`CHUNK`), que se solapan y se numeran por separado.
+
+**Capítulos.** Cada título del **nivel más alto presente** abre un capítulo. Tres precisiones, para que
+los trozos cubran el cuerpo sin huecos:
+
+1. «sin cuerpo entre dos títulos seguidos» significa **sin palabras**, así que dos títulos separados solo
+   por un adorno (`* * *`) se unen en un capítulo con las etiquetas juntadas por « · »;
+2. lo que haya antes del primer título, si no tiene palabras, no es capítulo: sus caracteres pasan al
+   principio del primero. Si tiene palabras —un prólogo, una dedicatoria— es un capítulo **sin etiqueta**;
+3. un título al final sin palabras detrás no abre capítulo: lo que haya desde él pasa al anterior.
+
+Un capítulo sin palabras no se guarda, y un texto con títulos pero sin ninguna palabra no tiene capítulos
+ni trozos. La etiqueta está vacía en el capítulo anterior al primer título y en un texto sin títulos.
+
+**Trozos.** Se cortan dentro de cada capítulo y nunca lo cruzan: su título es la etiqueta de sus trozos
+(doc. 10 §65b). El corte va en **fin de párrafo**; un párrafo de más del máximo se puede partir además en
+**fin de frase**, y una frase más larga que el máximo queda entera, porque cortarla dejaría una frase a
+medias al principio de la sesión siguiente.
+
+No se corta a ciegas cada 600 palabras: con párrafos de 100, una sección de 1.250 daría 600 + 600 + 50 y
+el resto no tendría arreglo. Se busca, por programación dinámica sobre los cortes posibles, la partición
+que minimiza, por este orden:
+
+1. las palabras que quedan fuera de `[mínimo, máximo]`, sumadas trozo a trozo;
+2. los trozos fuera del rango;
+3. los cortes dentro de un párrafo;
+4. la distancia al centro del rango, al cuadrado: trozos parecidos entre sí.
+
+De ahí salen las reglas y sus únicas excepciones. Si existe una partición con todos los trozos dentro del
+rango, se encuentra (1.250 palabras en párrafos de 100 dan 400 + 400 + 450). Una sección de menos del
+mínimo es un solo trozo. Ningún trozo baja de la mitad del mínimo salvo que la sección entera lo haga: un
+resto así se suma al trozo de al lado, que es el anterior cuando el resto es el final. Un trozo pasa del
+máximo solo por una frase más larga que el máximo, o cuando ninguna partición cabe en el rango (650
+palabras dan un trozo de 650; párrafos de 150, 600 y 150 dan uno de 900).
+
+El **punto de corte** es el principio de lo que sigue: tras el salto de párrafo, o tras los signos de
+cierre de la frase y el espacio. El salto y el espacio quedan al final del trozo anterior, y los signos de
+apertura (`¿`, `«`, la raya) con su palabra al principio del siguiente, así que cada trozo, tokenizado
+aparte, presenta las mismas palabras con los mismos signos que dentro del texto.
+
+Cada segmento lleva sus propias medidas —palabras, sílabas y dificultad, con el léxico en uso— y su
+`contentHash`, el SHA-256 del texto recortado de su rango, que es exactamente lo que el lector presenta.
+El tamaño del trozo sale de los ajustes (doc. 03 §3): 400 y 600 por defecto, con el mínimo entre 100 y
+2.000 y el máximo entre mínimo + 100 y 4.000. No va al snapshot de la sesión, porque no cambia la
+presentación y cada segmento guarda ya sus palabras.
+
+Los textos de la fase 1, guardados sin trocear, se trocean al abrirlos desde su ficha o desde el lector,
+si ninguna sesión leyó todavía un trozo.
+
+### 5.3 Leer por trozos
+
+Cada sesión es un trozo, con su `segmentId` (doc. 10 §68d, §69b). Antes de empezar, sobre la cuenta atrás,
+una línea dice qué se va a leer: «Capítulo 3 · trozo 2 de 5», o «Trozo 2 de 12» si el texto no tiene
+títulos. Solo en la primera cuenta atrás de cada lectura (doc. 07 §2.1).
+
+**Seguir o repetir** (doc. 10 §70d). *Seguir* sale del avance del libro, no de la última sesión: es el
+trozo de la última sesión si quedó a medias; si se completó, el siguiente **sin leer**, y si detrás no
+queda ninguno sin leer, el primero sin leer desde el principio; sin sesiones con trozo, el primero; nada,
+si el texto está terminado. «Sin leer» en lugar de «el siguiente» es lo que pide *repetir*: quien relee el
+trozo de ayer deja esa relectura como última sesión completada, y proponerle el siguiente a ella lo
+mandaría a un trozo ya leído. *Repetir* es el trozo de la última sesión completada. Una sesión de la fase
+1, sin trozo, cuenta como si no hubiera última sesión.
+
+Al terminar un trozo, el resumen ofrece **Siguiente trozo** —el que propone la ficha, salvo que sea el que
+se acaba de leer— y **Repetir este trozo**, cada uno en una sesión nueva. El título del resumen dice
+«Trozo terminado», no «Texto terminado». Cuál es el siguiente se consulta **después** de pintar el
+resumen, para que lo leído no espere a una consulta; el botón ocupa su sitio desde el principio, vacío e
+invisible mientras no se sepa, para no empujar hacia abajo a los otros con el dedo ya en camino.
+
+«Siguiente trozo» abre otro material y sale por la navegación, que tiene que crear una entrada nueva del
+lector, porque su ViewModel solo arranca una vez. «Repetir este trozo» no navega: el propio lector vuelve
+a preparar el mismo material y abre una sesión nueva. El trozo elegido al abrir el lector no se vuelve a
+elegir mientras dure esa pantalla, ni siquiera cuando lo elegido fue el texto entero (un texto de la fase
+1, sin trocear): volver a elegirlo trocearía el texto y la palabra guardada para retomar no existiría en
+el trozo nuevo (hueco G12).
 
 ---
 
-## 6. Biblioteca
+## 6. Biblioteca y ficha del texto
 
-- Lista con portada generada (color derivado del hash del título), título, autor, género, dificultad, progreso y última lectura.
-- Filtros por género, por dificultad, por "tiene preguntas", por "sin terminar".
-- Búsqueda en el texto completo con FTS5 de SQLite sobre una tabla virtual aparte.
-- Deduplicación por `contentHash`: reimportar el mismo PDF no crea un duplicado y **conserva las preguntas ya generadas** (doc. 06).
-- Etiqueta de género: heurística inicial a partir de los indicadores de dificultad y del vocabulario, siempre corregible por el usuario. Se guarda quién la asignó (`genreAssignedBy`), porque un género puesto a mano vale más que uno adivinado a la hora de agrupar resultados.
+La **biblioteca** es una lista con portada generada, título, autor, género, dificultad, progreso y última
+lectura. Sustituye al inicio de la fase 1, que hacía de biblioteca (doc. 07 §8).
+
+- **Búsqueda por título y autor** (doc. 10 §72a), sin mayúsculas ni tildes: se normaliza a NFD y se quitan
+  las marcas, así que «espana» encuentra «España». Con varias palabras, todas tienen que aparecer, en
+  cualquier orden. La búsqueda en el texto completo con una tabla virtual de SQLite queda para cuando haya
+  más de treinta textos.
+- **Filtros** por género (varios a la vez) y por un tramo de dificultad (uno solo, porque el filtro guarda
+  un solo intervalo), más «sin terminar», que incluye los textos sin trocear. «Tiene preguntas» entra con
+  la fase 3. Los tramos de dificultad cortan en 0,35 y 0,6, los mismos que las etiquetas de `:core:ui`,
+  para que el filtro y la etiqueta de cada texto no se contradigan: filtrar «fácil» y ver «Media» escrito
+  al lado sería un error de la app, no del usuario.
+- **Orden**: la última lectura o, si no hay, la fecha de importación, la más reciente primero, y a
+  igualdad, por título. No hay control de ordenación: con la búsqueda y los filtros, un selector más
+  sería un ajuste que nadie toca.
+- **Progreso** por trozos: «4 de 12 trozos», «Terminado» o «Sin trocear todavía». La última lectura se
+  cuenta en días mientras es reciente («Leído hoy», «Leído hace 3 días») y con su fecha a partir de 30.
+  Un texto **leído entero antes de que hubiera trozos** (fase 1) no está terminado: ningún trozo está
+  leído, y releerlo por trozos sigue pendiente. El dominio lo distingue de un texto que nadie ha abierto
+  (doc. 03 §2.1), para que el filtro «sin terminar» diga la verdad en los dos casos.
+- **Portada** generada del hash del título normalizado sobre una paleta de cuatro pares de Material 3
+  (contenedor y su color encima), con la inicial encima: el mismo título da el mismo color en cualquier
+  dispositivo, y la inicial contrasta con su fondo por construcción.
+- Lo que el usuario escribe y los filtros que toca se pintan al instante, sin esperar a la consulta; la
+  lista va detrás, con la consulta retrasada 150 ms mientras se escribe. El estado lleva las dos cosas: lo
+  elegido y lo que sacó la lista, y «Ningún texto coincide» se decide con lo segundo, porque con lo primero
+  la pantalla lo diría antes de haber buscado.
+- **Deduplicación por `contentHash`**: reimportar el mismo PDF no crea un duplicado y conserva las
+  preguntas ya generadas (doc. 06). Si el texto estaba quitado de la biblioteca, vuelve a ella con sus
+  trozos y sus sesiones.
+
+La **ficha de cada texto** es desde la fase 2 la que decide por qué trozo se lee. Trae:
+
+- la cabecera con el título, el autor, el género (con su selector y, mientras lo propuso la app, su línea
+  de explicación), el origen, las palabras, la dificultad y el progreso, y el aviso de calidad de §7 si la
+  puntuación es baja, esta vez con la cifra en porcentaje redondeado, que es como se lee mejor una sola
+  vez: «La extracción de este documento parece de baja calidad (61 %)»;
+- **Seguir** («Capítulo · trozo N de M») y **Repetir el trozo N** (§5.3), o «Terminado» cuando lo está.
+  La línea que acompaña a repetir dice lo que se sabe y nada más: «Repetir un trozo no cuenta como trozo
+  nuevo: el progreso no cambia». La versión anterior decía que servía para ver qué recuerdas, y sin
+  preguntas no hay retención medida (doc. 00 P1; corregido el 20-09-2026);
+- los **capítulos desplegables** con sus trozos y su marca de leído. Un capítulo es desplegable cuando
+  tiene título: el tramo anterior al primero —el prólogo, la dedicatoria— no tiene cabecera que tocar, así
+  que sus trozos se enseñan siempre, igual que en un texto sin capítulos;
+- las **notas al pie** apartadas al importar, en una hoja aparte que rueda, porque un PDF académico deja
+  cientos: «Se apartaron al importar: se consultan aquí y no entran en la lectura ni en el recuento de
+  palabras». La **bibliografía** apartada se guarda igual y la ficha ya sabe cuántas entradas tiene
+  (doc. 03 §2.1); enseñarla en su hoja, como las notas, está pendiente;
+- **Quitar de la biblioteca**, con su diálogo, que dice lo que va a pasar antes de que pase: «Sale de la
+  biblioteca. Si tiene sesiones, su ficha se conserva para que el histórico pueda decir qué leíste; si no
+  tiene ninguna, se borra entera con su texto». Después, la ficha se queda en un estado terminal con el
+  mensaje —«Se quitó de la biblioteca. Tus sesiones se conservan» o «Se borró»— y un botón para volver a
+  la biblioteca, en lugar de un aviso flotante que moriría al navegar atrás. En los curados la acción no
+  aparece (doc. 03 §2.1);
+- un texto sin trozos (fase 1) muestra «Leer», que lo trocea y abre el primero.
+
+**En ninguna de las dos pantallas aparece un WPM**: no hay comprensión medida que lo acompañe (doc. 00 P1).
+
+**El género.** La heurística vive en `:domain` (`GenreHeuristic`, con sus umbrales en
+`GenreHeuristicConfig`) y es 🟦 una **hipótesis de la app** (doc. 01 §2.11), no evidencia: se recalibra con los géneros
+que el usuario corrija a mano. Reglas, en orden, contando por mil palabras y con un mínimo de apariciones
+para no decidir con dos casos:
+
+1. palabras del registro jurídico (una lista cerrada de formas del articulado y los tribunales:
+   *artículo*, *ley*, *decreto*, *sentencia*, *jurisprudencia*…) ≥ 15 por mil, con 5 como mínimo →
+   **jurídico**;
+2. citas con año entre paréntesis (o *et al.*) ≥ 2 por mil, o años y cifras con unidad ≥ 10 por mil, con 3
+   como mínimo → **científico** si las cifras con unidad llegan a 2 por mil, y **académico** si no;
+3. al menos el 10 % de los párrafos empiezan por raya de diálogo y la frase media no pasa de 18 palabras →
+   **narrativa sencilla** si el INFLESZ llega a 65, y **literatura** si no;
+4. por defecto, **divulgación** si el INFLESZ llega a 55 y **ensayo** si no.
+
+No propone nunca técnico, filosofía ni noticias: con estos indicadores no se distinguen bien de ensayo o
+divulgación, así que esos los pone el usuario. Sin palabras propone divulgación. El género es **siempre
+corregible**, y se guarda quién lo asignó (`genreAssignedBy`), porque un género puesto a mano vale más que
+uno adivinado a la hora de agrupar resultados: mientras sea `HEURISTIC`, la ficha lo dice y ofrece
+cambiarlo; elegir cualquiera, aunque sea el mismo, lo pasa a `USER`.
 
 ---
 
-## 7. Tests
+## 7. Fixtures y calidad de la extracción
 
-Carpeta `data/ingest-pdf/src/test/resources/fixtures/` con PDFs reales y el resultado esperado:
+Los fixtures de PDF están en `data/ingest-pdf/src/test/resources/fixtures/` y los de texto en
+`data/ingest-text/src/test/resources/fixtures/`, cada uno con su resultado esperado.
 
 | Fixture | Qué pone a prueba |
 |---|---|
-| `libro-encabezado-repetido.pdf` | §3.2 |
-| `academico-dos-columnas.pdf` | §3.6 |
-| `justificado-con-guiones.pdf` | §3.4, incluidos `teórico-práctico` y `Castilla-La Mancha` en la misma página |
-| `notas-al-pie.pdf` | §3.8 |
-| `escaneado.pdf` | Detección de PDF sin capa de texto |
-| `latin1.txt` | Detección de codificación |
-| `libro.epub` | Spine, índice, capítulos |
+| `libro-encabezado-repetido.pdf` | §3.2, §3.3 y §3.7: 8 páginas de 13 × 20 cm, encabezado alterno en cursiva con el folio en el margen exterior, título de capítulo mayor y en negrita. Los folios empiezan en 9, así que no coinciden con el índice de página |
+| `academico-dos-columnas.pdf` | §3.6 y §3.7: 3 páginas A4, palabras colocadas una a una sin espacios como hace pdfTeX, título a todo el ancho y secciones numeradas en negrita |
+| `justificado-con-guiones.pdf` | §3.4: 2 páginas A5 con `concen-`/`tración`, `teórico-`/`práctico` y `Castilla-`/`La Mancha` en la misma página, y una palabra partida entre las dos páginas (`ado-`/`lescencia`) |
+| `notas-al-pie.pdf` | §3.8: 3 páginas, 7 llamadas voladas de 7 pt elevadas 4 pt, notas de 8,5 pt bajo un filete, una de varias líneas. Con su `.expected-notes.txt` |
+| `escaneado.pdf` | 4 páginas de imagen, sin capa de texto |
+| `protegido.pdf` | Contraseña de usuario `lectio` (§2.1) |
+| `latin1.txt` | Codificación ISO-8859-1 (ñ, tildes, ü, ¿ ¡ « ») |
+| `cp1252.txt` | Windows-1252 (comillas “ ”, raya, …, €) y CRLF |
+| `utf8-bom.txt` | UTF-8 con BOM, CRLF y párrafo por sangría |
+| `cortado-a-ancho-fijo.txt` | Párrafos de un TXT cortado a ancho fijo sin líneas en blanco, diálogo con raya y palabra partida |
+| `ejemplo.md` | *Frontmatter*, títulos, énfasis, enlaces, lista, cita, código, tabla y nota `[^1]` |
 
-Cada fixture se compara con un fichero `.expected.txt`. Cuando un limpiador cambia, el diff muestra exactamente qué se ha roto. Es un test de regresión, no de opinión.
+**Son sintéticos, no libros reales.** Un PDF de un libro real no se puede subir al repositorio por sus
+derechos de autor. Los escribe un generador del propio módulo de pruebas, a partir de prosa española
+original en `fixtures/source/NOMBRE.src.txt`, con las fuentes estándar Type 1 (Times) y WinAnsiEncoding,
+justificado, sangría y cortes por sílabas. Cada `.expected.txt` sale de ese texto fuente quitando sus
+marcas (`{3}` una llamada, `[3]` una nota, `|` un fin de línea forzado, `||` un fin de página): es la
+verdad del generador, no la salida de ningún limpiador, y va en el formato exacto de `EditableText`
+(§1.4), sin salto final. Se regeneran con
 
-**Métrica de calidad de la extracción** (`ExtractionQualityReport`), calculada sobre cualquier texto importado y mostrada en la revisión:
+```bash
+./gradlew :data:ingest-pdf:testDebugUnitTest --tests '*FixtureGenerator*' -Plectio.regenerateFixtures
+```
 
-- Proporción de "palabras" que no están en el léxico → alto = extracción mala u OCR defectuoso.
-- Proporción de líneas que no terminan en puntuación ni empalman con la siguiente.
-- Proporción de tokens de un solo carácter.
-- Longitud media de párrafo.
+y la salida es determinista: identificador de documento fijo, cifrado sin sal aleatoria y la imagen del
+escaneado con su semilla. Los de texto se escriben a mano, byte a byte, con un `.gitattributes` que evita
+que git les cambie los saltos de línea.
 
-Si la calidad baja de un umbral, la pantalla de revisión avisa: *"La extracción de este documento parece de baja calidad. Las mediciones de velocidad pueden no ser fiables."* Y la sesión se marca con `extractionQualityLow = true` para poder excluirla de los análisis.
+Tres tests los usan, y son de regresión, no de opinión:
+
+- **Los `.expected` describen el PDF**, letra a letra, ignorando espacios, saltos y guiones. Garantiza que
+  el fichero dice lo que el PDF trae, no lo que los limpiadores dejan.
+- **La cadena entera** —extraer con PdfBox, limpiar con los nueve limpiadores, componer— devuelve de cada
+  fixture exactamente su `.expected.txt`, por el mismo camino que la app y con el léxico de 50.000 formas.
+  Se evalúa dos veces, como haría el usuario: la primera deja las uniones dudosas propuestas y la segunda
+  las confirma en bloque. También comprueba que no quedan uniones pendientes, que la calidad pasa de 0,85,
+  que hay al menos un trozo y que las notas apartadas son las de `.expected-notes.txt`. **Es el criterio
+  de aceptación de la fase 2.**
+- **El extractor**, por su cuenta, sobre PDF pequeños montados en el propio test para lo que los fixtures
+  no cubren: páginas giradas con y sin `/Rotate`, páginas sin flujo de contenido, una página que PdfBox no
+  puede procesar, el temporal de la caché con 4 KiB de memoria, la cancelación entre páginas, un callback
+  de progreso que lanza, y los tres cifrados de contraseña.
+
+Cuando un limpiador cambia, el diff muestra exactamente qué se ha roto.
+
+### Métrica de calidad de la extracción
+
+Se calcula sobre **el cuerpo del texto final** —el de la composición, o el que devuelve el editor de la
+revisión— y no sobre el modelo intermedio: tras el editor ya no hay documento, y la cifra que enseña la
+revisión tiene que ser la del texto que se va a leer. La puntuación es `1 − Σ penalizaciones`, una por
+síntoma, y no baja de 0. Cada penalización es lineal: nada hasta su tolerancia, su peso entero desde su
+saturación, y en línea recta entre las dos.
+
+| Síntoma | Tolerancia → saturación | Peso | Qué detecta |
+|---|---|---|---|
+| Palabras fuera del léxico | 6 % → 30 % | 0,4 | Extracción mala, OCR defectuoso o texto en otra lengua. En prosa bien extraída quedan fuera algunas formas verbales, tecnicismos y erratas |
+| Palabras estropeadas | 1 % → 5 % | 0,4 | Un carácter que ninguna palabra bien extraída lleva: `informaci�n`, `aÃ±o`, `informaci´on`, `informaci?n` |
+| Palabras en párrafos sin puntuación de cierre | 20 % → 70 % | 0,4 | Que §3.5 haya fallado: cada renglón queda como párrafo y casi todos abiertos |
+| Tokens de un solo carácter | 2 % → 10 % | 0,4 | Un OCR que parte palabras en letras, o una extracción que deja signos sueltos |
+| Palabras por párrafo (al revés: lo malo es quedarse corto) | 8 → 3 | 0,15 | Una tabla o una columna estrecha con cada línea como párrafo |
+
+Umbral: **0,8** (doc. 03 §2.3). Detalles que importan:
+
+- Las palabras que parecen **nombres propios** (mayúscula inicial a mitad de frase) no cuentan en el
+  léxico: una lista de frecuencias no los recoge y no dicen nada de la extracción. Una palabra con guion
+  está si lo están todas sus partes.
+- Una palabra **estropeada** cuenta siempre, y siempre como fuera del léxico, aunque empiece por
+  mayúscula. Es un síntoma aparte, que §7 no pedía, porque en prosa española lleva tilde alrededor de una
+  palabra de cada diez: contadas solo como palabras fuera del léxico, una codificación mal leída no llega
+  al 18 % que ese síntoma necesita y la extracción rota pasaría por buena. Lo legítimo no cuenta: el punto
+  y el espacio fino de `EE. UU.`, el apóstrofo de `O'Donnell`, la barra de `y/o`, el `+` de `I+D`, el `°`
+  de `25°C`.
+- Las **líneas abiertas** se ponderan por palabras y no por párrafos: un título, un autor o diez puntos de
+  lista sin punto pesan lo poco que ocupan, mientras que cuando la reconstrucción falla la proporción sigue
+  siendo alta de todos modos.
+- Entre los **tokens de un solo carácter** no cuentan las palabras de una letra del español (`y`, `a`, `o`,
+  `e`, `u`) ni las acentuadas de la ortografía anterior a 1952 (`á la casa ó al campo`), que traen los
+  clásicos de dominio público, ni las cifras.
+- Los párrafos **largos** no restan: un texto sin saltos de párrafo no tiene las palabras mal, y el corte
+  en trozos lo parte por frases. Un texto sin ninguna palabra puntúa 0: un PDF escaneado importado por
+  error saldría aquí.
+
+La fórmula, los pesos y los umbrales son 🟦 una **hipótesis de la app** (doc. 01 §2.11): este documento dice qué se mide,
+no cómo se combina. Están calibrados sobre prosa generada y sobre la misma prosa rota a propósito —palabras
+partidas, letras sueltas, un párrafo por renglón, una codificación mal leída—, de modo que la prosa limpia
+puntúa 0,9 o más y la rota por debajo de 0,8, y **no** sobre extracciones reales. Hay que recalibrarlos con
+los fixtures y con los PDF del usuario antes de usar `extractionQualityLow` para excluir sesiones de los
+análisis. La puntuación depende además del léxico: con 50.000 formas y sin él las cifras no son comparables.
+
+Si la calidad baja del umbral, la revisión avisa: *«La extracción de este documento parece de baja calidad.
+Las mediciones de velocidad pueden no ser fiables.»* Y la sesión se marca con `extractionQualityLow = true`
+para poder excluirla de los análisis.

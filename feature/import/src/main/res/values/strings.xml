@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadenas de la importación de ficheros y de la revisión (docs/05 §2, §4 y §5), en español. Cada
+  clave lleva el prefijo import_ y existe también en values-en: TranslationsTest lo comprueba, y
+  ForbiddenClaimsTest vigila que ninguna haga las afirmaciones de docs/00 §4.
+-->
+<resources>
+    <!-- el fichero -->
+    <string name="import_file_title">Importar un fichero</string>
+    <string name="import_picking">Elige un PDF, un texto (.txt) o un Markdown (.md).</string>
+    <string name="import_pick_file">Elegir fichero</string>
+    <string name="import_opening">Abriendo «%1$s»…</string>
+    <string name="import_opening_unnamed">Abriendo el fichero…</string>
+    <string name="import_cancel">Cancelar</string>
+
+    <!-- contraseña (docs/05 §2.1): se pide y no se guarda -->
+    <string name="import_password_title">Documento protegido</string>
+    <string name="import_password_body">Este PDF pide contraseña. Solo sirve para abrirlo ahora: no se guarda en ningún sitio.</string>
+    <string name="import_password_field">Contraseña</string>
+    <string name="import_password_wrong">Contraseña incorrecta</string>
+    <string name="import_password_open">Abrir</string>
+
+    <!-- páginas (docs/05 §5) -->
+    <string name="import_pages_title">Qué páginas importar</string>
+    <string name="import_pages_whole">Todo el documento, %1$s páginas</string>
+    <string name="import_pages_specific">Páginas concretas</string>
+    <string name="import_pages_field">Páginas</string>
+    <string name="import_pages_help">Números desde 1, como en tu lector de PDF: «12-18, 25, 40-». «40-» llega hasta la última.</string>
+    <plurals name="import_pages_count">
+        <item quantity="one">Se importará %1$s página.</item>
+        <item quantity="other">Se importarán %1$s páginas.</item>
+    </plurals>
+    <string name="import_pages_error_empty">Escribe al menos una página.</string>
+    <string name="import_pages_error_syntax">«%1$s» no es ni un número ni un rango.</string>
+    <string name="import_pages_error_reversed">«%1$s» va hacia atrás: ¿querías %2$d-%3$d?</string>
+    <string name="import_pages_error_out_of_range">«%1$s»: la página %2$d no existe, el documento tiene %3$d.</string>
+    <string name="import_pages_error_zero">«%1$s»: las páginas se cuentan desde 1.</string>
+    <string name="import_pages_thumbnails_hint">Toca una página para quitarla o añadirla.</string>
+    <string name="import_pages_no_thumbnails">Sin miniaturas: este PDF no se deja dibujar página a página. El campo de páginas basta.</string>
+    <string name="import_pages_thumbnail">Página %1$d</string>
+    <string name="import_pages_continue">Extraer el texto</string>
+
+    <!-- extracción -->
+    <string name="import_extracting">Extrayendo el texto…</string>
+    <string name="import_extracting_progress">%1$d de %2$d páginas</string>
+    <string name="import_cleaning">Limpiando y midiendo el texto…</string>
+
+    <!-- lo que impide revisar -->
+    <string name="import_problem_scanned">Este PDF parece escaneado: no tiene texto que leer. Lectio todavía no hace OCR; si tienes el libro en texto (.txt o Markdown), impórtalo así.</string>
+    <string name="import_problem_unsupported">Lectio no sabe leer este tipo de fichero. Por ahora lee PDF, texto (.txt) y Markdown (.md).</string>
+    <string name="import_problem_empty">El documento no tiene texto que leer.</string>
+    <string name="import_problem_unreadable">No se pudo leer el fichero: %1$s</string>
+    <string name="import_problem_unreadable_unknown">No se pudo leer el fichero.</string>
+    <string name="import_problem_pick_another">Elegir otro fichero</string>
+
+    <!-- revisión (docs/05 §4) -->
+    <string name="import_review_title">Revisar texto</string>
+    <string name="import_review_start">Empezar →</string>
+    <string name="import_review_saving">Guardando…</string>
+    <string name="import_review_evaluating">Recalculando…</string>
+    <plurals name="import_review_words">
+        <item quantity="one">%1$s palabra</item>
+        <item quantity="other">%1$s palabras</item>
+    </plurals>
+    <plurals name="import_review_paragraphs">
+        <item quantity="one">%1$s párrafo</item>
+        <item quantity="other">%1$s párrafos</item>
+    </plurals>
+    <plurals name="import_review_chunks">
+        <item quantity="one">%1$s trozo</item>
+        <item quantity="other">%1$s trozos</item>
+    </plurals>
+    <plurals name="import_review_chapters">
+        <item quantity="one">%1$s capítulo</item>
+        <item quantity="other">%1$s capítulos</item>
+    </plurals>
+    <string name="import_review_separator">" · "</string>
+    <string name="import_review_chunks_hint">Cada sesión lee un trozo; los cortes van en fin de párrafo, o en fin de frase si el párrafo es muy largo.</string>
+    <string name="import_review_difficulty">Dificultad</string>
+    <string name="import_review_difficulty_description">Dificultad %1$s sobre 1</string>
+    <string name="import_review_inflesz">INFLESZ %1$s (%2$s)</string>
+    <string name="import_review_inflesz_none">INFLESZ: no se puede calcular sin frases.</string>
+    <!--
+      La referencia consultable que pide P2 para una afirmación 🟩 (docs/00 §3, docs/01 ref. 15).
+      Avala la escala, no la cifra: el índice lo calcula el contador de sílabas de la app (docs/04
+      §5.1), que no está revisado por pares, y la corrección del 20-09-2026 movió el valor de varios
+      textos. Solo se enseña cuando hay índice.
+    -->
+    <string name="import_review_inflesz_reference">Escala INFLESZ del índice Szigriszt-Pazos, validada para el español por Barrio-Cantalejo et al. (2008). Los tramos son los de esa escala; la cifra la calcula esta app con su propio contador de sílabas.</string>
+    <string name="import_inflesz_very_hard">muy difícil</string>
+    <string name="import_inflesz_somewhat_hard">algo difícil</string>
+    <string name="import_inflesz_normal">normal</string>
+    <string name="import_inflesz_fairly_easy">bastante fácil</string>
+    <string name="import_inflesz_very_easy">muy fácil</string>
+    <!--
+      La calidad de la extracción y su aviso están en :core:i18n (`quality_extraction`,
+      `quality_extraction_note` y `quality_extraction_low`): los dice también la ficha del texto, y
+      con una copia por módulo el mismo aviso de docs/05 §7 acabó con dos redacciones en inglés.
+    -->
+    <string name="import_field_title">Título</string>
+    <string name="import_field_author">Autor</string>
+    <string name="import_field_genre">Género</string>
+    <string name="import_review_title_required">Ponle un título.</string>
+    <string name="import_review_genre_suggested">%1$s (propuesto)</string>
+    <string name="import_review_genre_hint_heuristic">Propuesto por la app a partir del vocabulario y la dificultad. Cámbialo si no encaja: separa tus estadísticas.</string>
+    <string name="import_review_genre_hint_user">Elegido por ti.</string>
+    <string name="import_review_cleaners">Limpiezas aplicadas</string>
+    <plurals name="import_review_joins">
+        <item quantity="one">⚠ %1$s unión dudosa</item>
+        <item quantity="other">⚠ %1$s uniones dudosas</item>
+    </plurals>
+    <string name="import_review_joins_review">Revisar</string>
+    <string name="import_review_preview">Vista previa</string>
+    <string name="import_review_preview_heading">Título</string>
+    <string name="import_review_preview_empty">El texto se ha quedado sin palabras.</string>
+    <string name="import_review_edit">Editar texto</string>
+    <string name="import_review_edited">Editado a mano.</string>
+    <string name="import_review_revert_edit">Volver al texto limpio</string>
+    <string name="import_review_save_failed">No se pudo guardar el texto.</string>
+    <string name="import_review_evaluate_failed">No se pudo recalcular la revisión: sigue la anterior.</string>
+
+    <!-- limpiadores (CleanerIds) -->
+    <string name="import_cleaner_normalize">Caracteres</string>
+    <string name="import_cleaner_headers_footers">Encabezados y pies repetidos</string>
+    <string name="import_cleaner_page_numbers">Números de página</string>
+    <string name="import_cleaner_columns">Columnas</string>
+    <string name="import_cleaner_footnotes">Notas al pie</string>
+    <string name="import_cleaner_headings">Títulos</string>
+    <string name="import_cleaner_bibliography">Bibliografía</string>
+    <string name="import_cleaner_hyphenation">Palabras cortadas</string>
+    <string name="import_cleaner_paragraphs">Párrafos</string>
+    <string name="import_cleaner_off">apagado</string>
+    <string name="import_cleaner_none">sin cambios</string>
+    <string name="import_cleaner_bibliography_none">no detectada</string>
+    <plurals name="import_cleaner_normalize_count">
+        <item quantity="one">%1$s línea corregida</item>
+        <item quantity="other">%1$s líneas corregidas</item>
+    </plurals>
+    <plurals name="import_cleaner_removed_count">
+        <item quantity="one">%1$s eliminado</item>
+        <item quantity="other">%1$s eliminados</item>
+    </plurals>
+    <plurals name="import_cleaner_columns_count">
+        <item quantity="one">%1$s página reordenada</item>
+        <item quantity="other">%1$s páginas reordenadas</item>
+    </plurals>
+    <plurals name="import_cleaner_footnotes_count">
+        <item quantity="one">%1$s separada</item>
+        <item quantity="other">%1$s separadas</item>
+    </plurals>
+    <plurals name="import_cleaner_headings_count">
+        <item quantity="one">%1$s título</item>
+        <item quantity="other">%1$s títulos</item>
+    </plurals>
+    <plurals name="import_cleaner_bibliography_count">
+        <item quantity="one">%1$s línea apartada</item>
+        <item quantity="other">%1$s líneas apartadas</item>
+    </plurals>
+    <plurals name="import_cleaner_hyphenation_count">
+        <item quantity="one">%1$s unida</item>
+        <item quantity="other">%1$s unidas</item>
+    </plurals>
+    <plurals name="import_cleaner_paragraphs_count">
+        <item quantity="one">%1$s salto de línea unido</item>
+        <item quantity="other">%1$s saltos de línea unidos</item>
+    </plurals>
+    <string name="import_cleaner_show">Ver</string>
+    <string name="import_cleaner_show_description">Ver lo que quitó: %1$s</string>
+
+    <!-- descartar la edición a mano -->
+    <string name="import_discard_title">¿Descartar la edición?</string>
+    <string name="import_discard_body">Has editado el texto a mano. Este cambio vuelve a componerlo desde el documento y la edición se pierde.</string>
+    <string name="import_discard_confirm">Descartar</string>
+
+    <!-- hoja de lo quitado -->
+    <string name="import_removed_title">Lo que quitó: %1$s</string>
+    <string name="import_removed_page">p. %1$d</string>
+    <string name="import_removed_replacement">→ %1$s</string>
+    <string name="import_removed_note_footnotes">Las notas se guardan aparte y se pueden consultar; no se leen en la sesión.</string>
+    <string name="import_removed_note_headings">Los títulos dan nombre a los capítulos y a sus trozos: no se presentan en el RSVP ni cuentan como palabras.</string>
+    <string name="import_removed_note_bibliography">La bibliografía se aparta del texto que se lee. Se guarda con el texto y se consulta en su ficha, en la biblioteca.</string>
+
+    <!-- hoja de uniones dudosas (docs/10 §62b) -->
+    <string name="import_joins_title">Uniones dudosas</string>
+    <string name="import_joins_body">Palabras cortadas a final de línea que la app no se atreve a unir sola. Las marcadas se unen; las demás conservan el guion.</string>
+    <string name="import_joins_row">%1$s → %2$s</string>
+    <string name="import_joins_confirm_all">Confirmar todas</string>
+    <string name="import_joins_apply">Aplicar lo marcado</string>
+
+    <!-- editor -->
+    <string name="import_editor_title">Editar texto</string>
+    <string name="import_editor_help">Un párrafo por línea. Los títulos van en su propia línea y empiezan por #: «# Capítulo» para uno principal, «## Sección» para uno de dentro. Lo que borres aquí no se lee.</string>
+    <string name="import_editor_field">Texto</string>
+    <string name="import_editor_save">Guardar</string>
+
+    <!-- al abrir el lector -->
+    <string name="import_notice_already">Ya estaba en tu biblioteca</string>
+    <string name="import_notice_restored">Ha vuelto a tu biblioteca</string>
+
+    <!-- pegar texto compartido desde otra app (docs/05 §2.4, docs/10 §67b) -->
+    <string name="import_paste_shared">Texto recibido de otra app: revísalo y ponle título antes de guardar.</string>
+</resources>

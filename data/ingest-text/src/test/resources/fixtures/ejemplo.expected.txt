@@ -1,0 +1,9 @@
+# La atención
+Leer deprisa no sirve de nada si no se entiende lo que se lee. La comprensión es la medida que importa, y la velocidad solo tiene sentido junto a ella.
+## Qué dice la investigación
+Los movimientos de los ojos se estudian desde el siglo XIX; un buen resumen está en este artículo y en las notas de lectura.md.
+Las fijaciones duran entre 200 y 250 milisegundos.
+Los saltos entre fijaciones se llaman sacadas.
+Nadie lee palabra por palabra: el ojo salta, se detiene y a veces vuelve atrás.
+### Una prueba sencilla
+Cronometra un texto conocido y cuenta sus palabras. Repite la prueba otro día con otro texto.

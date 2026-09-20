@@ -9,6 +9,7 @@ package app.lectio.core.model
  * Añadidos de la fase 1 a docs/03 §3: `numberExtraMillis` (docs/10 §46d), los parámetros de la
  * estrategia ORP configurable y el par A/B (hueco G4), el tema del lector (G4), las teclas de
  * volumen (§100b), la vibración (§101b) y el marcapasos, que docs/03 §2.3 ya congelaba.
+ * Añadido de la fase 2: el tamaño del trozo de entrenamiento (docs/10 §68d), que no se congela.
  */
 data class UserPreferences(
     // --- velocidad (docs/10 §33b, §34b, §35b) ---
@@ -74,6 +75,18 @@ data class UserPreferences(
     /** La fórmula de velocidad efectiva está sin decidir (docs/10 §122, 🟠, fase 3). */
     val scoreFormulaId: String = "NONE",
     val questionTypeWeights: Map<QuestionType, Double> = QuestionType.entries.associateWith { it.defaultWeight },
+    // --- trozos de entrenamiento (docs/10 §68d y §69b, docs/05 §5) ---
+    /**
+     * Palabras mínimas de un trozo al trocear un texto; 400–600 por defecto (§68b, unos 90 s a
+     * 400 WPM). No va a [SessionConfigSnapshot]: no cambia la presentación, y cada segmento guarda
+     * sus palabras (`text_segment.wordCount`), que es lo que el análisis necesita de un trozo. Un
+     * cambio aquí vale para los textos que se trocean después, y para volver a trocear uno que aún
+     * no tiene ningún trozo leído. Uno con trozos leídos conserva los suyos (`TextDao.replaceSegments`
+     * se niega): sus sesiones apuntan a ellos, y borrarlos se llevaría esas palabras.
+     */
+    val chunkMinWords: Int = 400,
+    /** Palabras máximas de un trozo; solo las supera una frase que no se puede partir (§69b). */
+    val chunkMaxWords: Int = 600,
     // --- privacidad y avanzado ---
     val remoteLlmEnabled: Boolean = false,
     val ondeviceLlmEnabled: Boolean = false,
@@ -95,22 +108,57 @@ object FontFamilyId {
 }
 
 /**
+ * Los límites del tamaño de trozo que impone [coherent] (docs/10 §68d). Son públicos para que
+ * Ajustes construya sus controles con los mismos números que luego se aplican.
+ */
+object ChunkSizeLimits {
+    /**
+     * Suelo del mínimo: 100 palabras son 15 s a 400 WPM, y por debajo un trozo no da para las
+     * preguntas de comprensión ni para una velocidad medida con algo de precisión.
+     */
+    const val MIN_WORDS_FLOOR = 100
+
+    /** Techo del mínimo. */
+    const val MIN_WORDS_CEILING = 2_000
+
+    /**
+     * Separación mínima entre el mínimo y el máximo. Los trozos terminan en fin de párrafo (§69b):
+     * con un intervalo más estrecho casi ningún corte cae dentro y casi todos se forzarían por frase.
+     */
+    const val MIN_SPAN = 100
+
+    /**
+     * Techo del máximo, el doble del techo del mínimo: 4.000 palabras son 16 minutos a 250 WPM, más
+     * de media sesión de 27 minutos. Más largo ya no es un trozo comparable con otro (docs/05 §5).
+     */
+    const val MAX_WORDS_CEILING = 4_000
+}
+
+/**
  * Los ajustes con sus invariantes: `minWpm < maxWpm`, el WPM inicial entre los dos, paso y suelo
  * positivos, y el tope de velocidad por debajo de la que haría que el suelo de palabra igualara o
  * superara la duración base, porque ahí la renormalización de docs/04 §2.2 no tiene solución
  * (`minWordMillis < 60 000 / wpm`). Ajustes y lector pasan por aquí: lo que se guarda y lo que se
  * lee son siempre coherentes, también si un ajuste antiguo dejó de serlo al cambiar otro.
+ *
+ * El tamaño de trozo (fase 2, docs/10 §68d): el mínimo entre [ChunkSizeLimits.MIN_WORDS_FLOOR] y
+ * [ChunkSizeLimits.MIN_WORDS_CEILING], y el máximo al menos [ChunkSizeLimits.MIN_SPAN] por encima
+ * del mínimo y como mucho [ChunkSizeLimits.MAX_WORDS_CEILING]. Manda el mínimo: si el máximo no
+ * cabe por encima, es el máximo el que sube.
  */
 fun UserPreferences.coherent(): UserPreferences {
     val floor = minWordMillis.coerceAtLeast(1)
     val max = minOf(maxWpm, (MILLIS_PER_MINUTE - 1) / floor).coerceAtLeast(2)
     val min = minWpm.coerceIn(1, max - 1)
+    val chunkMin = chunkMinWords.coerceIn(ChunkSizeLimits.MIN_WORDS_FLOOR, ChunkSizeLimits.MIN_WORDS_CEILING)
     return copy(
         minWpm = min,
         maxWpm = max,
         defaultWpm = defaultWpm.coerceIn(min, max),
         wpmStep = wpmStep.coerceAtLeast(1),
         minWordMillis = floor,
+        chunkMinWords = chunkMin,
+        chunkMaxWords = chunkMaxWords.coerceIn(chunkMin + ChunkSizeLimits.MIN_SPAN, ChunkSizeLimits.MAX_WORDS_CEILING),
     )
 }
 

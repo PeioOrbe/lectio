@@ -8,7 +8,22 @@
   (docs/03 §5.1, como gaze.db). Por eso las muestras viven en su propia base: Auto Backup
   excluye ficheros, no tablas.
 
-  La transferencia entre dispositivos no tiene ese límite, así que ahí timing.db sí viaja.
+  files/texts/ sale de la nube por la misma razón: el contenido de los textos importados (docs/05),
+  con sus notas y su bibliografía apartadas, es justo lo que la fase 2 hace crecer —un libro de 300
+  páginas son unos 700 KB, y con treinta libros se pasan los 25 MB—, y sin esta exclusión lo que
+  falla es el respaldo entero, lectio.db incluido.
+
+  La consecuencia, escrita para que nadie la descubra restaurando: al volver de la nube, lectio.db
+  trae las filas de `text` y `text_segment` con sus sesiones y su progreso, pero filesDir/texts/ está
+  vacío y abrir el texto falla al leer el fichero. Se arregla **reimportando el mismo documento**: da
+  el mismo `contentHash`, así que no se duplica, y `TextRepository.restoreContent` repone el cuerpo,
+  las notas y la bibliografía que falten sin tocar la fila ni los segmentos —los offsets de los trozos
+  siguen valiendo porque el contenido es idéntico— y no sobrescribe nada de lo que sí esté. Del
+  original no hay copia (docs/10 §28a), así que reimportar es la única vía; el histórico de sesiones,
+  que es lo irreemplazable, sí viene en el respaldo.
+
+  La transferencia entre dispositivos no tiene ese límite, así que ahí timing.db y los textos sí
+  viajan.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -17,6 +32,7 @@
         <exclude domain="database" path="timing.db-wal" />
         <exclude domain="database" path="timing.db-shm" />
         <exclude domain="database" path="timing.db-journal" />
+        <exclude domain="file" path="texts/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="cache/" />

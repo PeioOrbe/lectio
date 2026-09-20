@@ -6,6 +6,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.engine.orp.OrpResolver
 import app.lectio.engine.orp.OrpStrategyId
 import app.lectio.engine.rsvp.RsvpItems
@@ -39,9 +40,21 @@ class ReadingSessionTest : StringSpec({
 
     fun recordBlock(sessions: SessionRepository) = RecordBlock(sessions, CountingIds("b"), blockClock)
 
-    suspend fun material(prefs: UserPreferences = UserPreferences()): ReadingMaterial {
+    suspend fun importText(
+        texts: TextRepository,
+        content: String = text,
+    ) = ImportPastedText(texts, FakeSettingsRepository(), SpanishProfile(), fixedClock(0), CountingIds("t"))(
+        "T",
+        content,
+        TextGenre.DIVULGACION,
+    )
+
+    suspend fun material(
+        prefs: UserPreferences = UserPreferences(),
+        content: String = text,
+    ): ReadingMaterial {
         val texts = FakeTextRepository()
-        ImportPastedText(texts, SpanishProfile(), fixedClock(0), CountingIds("t"))("T", text, TextGenre.DIVULGACION)
+        importText(texts, content)
         return PrepareReading(texts, FakeSettingsRepository(prefs), SpanishProfile(), CountingSeeds())("t1")
     }
 
@@ -102,7 +115,7 @@ class ReadingSessionTest : StringSpec({
             session.isOpen.shouldBeTrue()
             session.excludedFromAnalysis.shouldBeTrue()
 
-            val progress = SessionProgress(m.tokens, items)
+            val progress = SessionProgress(m.tokens, items, m.content)
             val back = InteractionDraft(0, 500_000_000L, InteractionType.BACK, wordIndex = 3)
             val outcome = present(m, items, 300, interactions = listOf(back))
             val updated = recordBlock(sessions)(session, progress, outcome)
@@ -166,6 +179,26 @@ class ReadingSessionTest : StringSpec({
         }
     }
 
+    "los caracteres de una palabra son sus letras y cifras, como TextMetrics.charCount: sin guiones internos" {
+        runTest {
+            // docs/04 §7.3: los caracteres por minuto se calculan con la unidad de charCount del texto
+            val content = "El curso teórico-práctico empieza el 3-4 de mayo."
+            val sessions = FakeSessionRepository()
+            val m = material(content = content)
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+                .start(m, ReadingMode.RSVP, device, 300)
+            val progress = SessionProgress(m.tokens, items, m.content)
+            val updated = recordBlock(sessions)(session, progress, present(m, items, 300))
+            // El 2 · curso 5 · teórico-práctico 15, no 16 · empieza 7 · el 2 · 3-4 2, no 3 · de 2 · mayo 4
+            updated.wordsPresented shouldBe 8
+            updated.charsPresented shouldBe 39
+            sessions.blocks.single().charsPresented shouldBe 39
+            updated.charsPresented shouldBe TextMetrics.of(m.content, m.tokens).charCount
+            m.text.charCount shouldBe 39 // el mismo recuento que el texto guardado
+        }
+    }
+
     "releer no suma palabras: dos bloques sobre el mismo tramo cuentan las mismas diez" {
         runTest {
             val sessions = FakeSessionRepository()
@@ -173,7 +206,7 @@ class ReadingSessionTest : StringSpec({
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
-            val progress = SessionProgress(m.tokens, items)
+            val progress = SessionProgress(m.tokens, items, m.content)
             val record = recordBlock(sessions)
             val after1 = record(session, progress, present(m, items, 300, from = items.firstItemOfWord(5)))
             after1.wordsPresented shouldBe 5
@@ -200,7 +233,7 @@ class ReadingSessionTest : StringSpec({
             val m = material(UserPreferences(timingSampleRate = 1))
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
-            val progress = SessionProgress(m.tokens, items)
+            val progress = SessionProgress(m.tokens, items, m.content)
 
             // primer segmento a 300 WPM hasta la palabra 5; el segundo, a 400, desde ahí
             val recorder = TimingRecorder(items.size, frame)
@@ -263,7 +296,7 @@ class ReadingSessionTest : StringSpec({
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
-            val progress = SessionProgress(m.tokens, items)
+            val progress = SessionProgress(m.tokens, items, m.content)
             val plan = RsvpPlan.build(m.tokens, items, 300)
             val recorder = TimingRecorder(items.size, frame)
             val clock = PresentationClock(recorder)
@@ -306,7 +339,7 @@ class ReadingSessionTest : StringSpec({
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
-            val progress = SessionProgress(m.tokens, items)
+            val progress = SessionProgress(m.tokens, items, m.content)
             val outcome = present(m, items, 300, from = items.size - 1)
             val updated = recordBlock(sessions)(session, progress, outcome)
             sessions.blocks.single().wordsPresented shouldBe 0
@@ -315,7 +348,7 @@ class ReadingSessionTest : StringSpec({
             sessions.segments.single().wordsPresented shouldBe 0
             updated.wordsPresented shouldBe 0
             progress.firstUnseenWord shouldBe 0
-            SessionProgress(m.tokens, items).restore(updated, sessions.blocks) shouldBe 0
+            SessionProgress(m.tokens, items, m.content).restore(updated, sessions.blocks) shouldBe 0
         }
     }
 
@@ -344,13 +377,13 @@ class ReadingSessionTest : StringSpec({
                 interactions = emptyList(),
                 anchors = AnchorTrace(IntArray(items.size) { -1 }, arrayOfNulls(items.size), BooleanArray(items.size)),
             )
-            val saved = record(session, SessionProgress(m.tokens, items), partial)
+            val saved = record(session, SessionProgress(m.tokens, items, m.content), partial)
             saved.isOpen.shouldBeTrue()
             saved.wordsPresented shouldBe 6
             (saved.nominalMillis > 0L).shouldBeTrue()
 
             // otro lector, otro SessionProgress: lo que se guardó se repone y no se vuelve a contar
-            val again = SessionProgress(m.tokens, items)
+            val again = SessionProgress(m.tokens, items, m.content)
             again.restore(sessions.get("s1")!!, sessions.blocksOf("s1")) shouldBe 6
             again.wordsPresented shouldBe 6
             again.nominalWpm shouldBe 300
@@ -367,7 +400,7 @@ class ReadingSessionTest : StringSpec({
 
     "preparar con el snapshot congelado de una sesión no lee los ajustes de ahora ni sortea semilla" {
         val texts = FakeTextRepository()
-        ImportPastedText(texts, SpanishProfile(), fixedClock(0), CountingIds("t"))("T", text, TextGenre.DIVULGACION)
+        importText(texts)
         val frozen = SessionConfigSnapshot.of(
             UserPreferences(orpEnabled = true, orpStrategyId = OrpStrategyId.AB, fontSizeSp = 40f),
             "NONE",

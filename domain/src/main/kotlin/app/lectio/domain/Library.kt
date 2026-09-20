@@ -1,0 +1,403 @@
+package app.lectio.domain
+
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
+import app.lectio.engine.ingest.ComposedText
+import app.lectio.engine.tokenizer.LanguageProfile
+import app.lectio.engine.tokenizer.Tokenizer
+import java.text.Normalizer
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.util.Locale
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+
+/*
+ * La biblioteca (docs/05 §6, docs/07 §8) y el progreso dentro de cada texto (docs/10 §70d).
+ */
+
+/** Un texto de la biblioteca con su progreso. */
+data class LibraryEntry(
+    val text: TextRecord,
+    val chunkCount: Int,
+    /** Trozos distintos leídos enteros. */
+    val chunksRead: Int,
+    /** Cuándo empezó su última sesión; null si nunca se leyó. */
+    val lastReadAt: Instant?,
+    /**
+     * Se leyó entero antes de que existieran los trozos: alguna sesión completada suya no tiene
+     * `segmentId`, que es como se leía en la fase 1. La interfaz lo dice con esas palabras en lugar de
+     * «0 de N trozos, sin terminar», que es lo que enseñaba y no era verdad.
+     *
+     * No entra en [finished] a propósito: ningún trozo está leído —no se inventan— y releerlo por
+     * trozos sigue pendiente, así que el filtro «sin terminar» (`LibraryFilter.unfinishedOnly`) tiene
+     * que seguir enseñándolo. Lo que cambia es lo que se dice de él, no si se esconde.
+     */
+    val readWholeBeforeChunks: Boolean = false,
+) {
+    val finished: Boolean get() = chunkCount > 0 && chunksRead >= chunkCount
+}
+
+/**
+ * Filtros de la biblioteca (docs/05 §6). "Tiene preguntas" llega con la fase 3. La búsqueda es por
+ * título y autor (docs/10 §72a), sin distinguir mayúsculas ni tildes.
+ */
+data class LibraryFilter(
+    val query: String = "",
+    /** Vacío = todos. */
+    val genres: Set<TextGenre> = emptySet(),
+    /** Dificultad compuesta 0..1 (docs/04 §5.3); null = cualquiera. */
+    val difficulty: ClosedFloatingPointRange<Double>? = null,
+    val unfinishedOnly: Boolean = false,
+)
+
+/**
+ * La biblioteca filtrada, con el último leído o importado primero: cada texto se ordena por su
+ * última sesión o, si no tiene ninguna, por cuándo se importó; a igualdad, por título.
+ *
+ * La búsqueda (docs/10 §72a) mira el título y el autor sin mayúsculas ni tildes: los dos lados se
+ * pasan a NFD y pierden las marcas, así que «garcia» encuentra «García» y «espana», «España». Con
+ * varias palabras, tienen que estar todas, en el título o en el autor y en cualquier orden:
+ * «márquez cien» encuentra «Cien años de soledad» de García Márquez.
+ */
+class ObserveLibrary(
+    private val texts: TextRepository,
+    private val sessions: SessionRepository,
+) {
+    operator fun invoke(filter: LibraryFilter = LibraryFilter()): Flow<List<LibraryEntry>> {
+        val terms = SearchKey.of(filter.query).split(' ').filter { it.isNotEmpty() }
+        return combine(
+            texts.observeAll(),
+            texts.observeChunkCounts(),
+            sessions.observeReadingSummaries(),
+        ) { all, chunkCounts, summaries ->
+            all.asSequence()
+                .filter { it.removedAt == null } // el repositorio ya los quita; la regla es de aquí
+                .map { text ->
+                    val summary = summaries[text.id]
+                    LibraryEntry(
+                        text = text,
+                        chunkCount = chunkCounts[text.id] ?: 0,
+                        chunksRead = summary?.completedChunks ?: 0,
+                        lastReadAt = summary?.lastReadAt,
+                        readWholeBeforeChunks = summary?.readWholeBeforeChunks == true,
+                    )
+                }
+                .filter { filter.accepts(it, terms) }
+                .sortedWith(RECENT_FIRST)
+                .toList()
+        }
+    }
+
+    private fun LibraryFilter.accepts(
+        entry: LibraryEntry,
+        terms: List<String>,
+    ): Boolean {
+        val text = entry.text
+        val searchable = if (terms.isEmpty()) "" else SearchKey.of(text.title + " " + text.author.orEmpty())
+        return terms.all { it in searchable } &&
+            (genres.isEmpty() || text.genre in genres) &&
+            (difficulty == null || text.difficultyScore in difficulty) &&
+            !(unfinishedOnly && entry.finished)
+    }
+
+    private companion object {
+        val RECENT_FIRST: Comparator<LibraryEntry> =
+            compareByDescending<LibraryEntry> { maxOf(it.lastReadAt ?: it.text.importedAt, it.text.importedAt) }
+                .thenBy { it.text.title }
+                .thenBy { it.text.id }
+    }
+}
+
+/** Título y autor tal como se comparan al buscar: sin tildes ni mayúsculas y con un solo espacio. */
+internal object SearchKey {
+    private val MARKS = Regex("\\p{M}+")
+    private val SPACES = Regex("\\s+")
+
+    fun of(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)
+        .replace(MARKS, "")
+        .lowercase(Locale.ROOT)
+        .replace(SPACES, " ")
+        .trim()
+}
+
+/** Un trozo de un texto y si ya se leyó entero. */
+data class ChunkEntry(
+    val segment: TextSegmentRecord,
+    /** Posición entre todos los trozos del texto, desde 0. */
+    val position: Int,
+    val read: Boolean,
+)
+
+/** Un capítulo con sus trozos. Si el texto no tiene títulos, uno solo, sin segmento de capítulo. */
+data class ChapterEntry(
+    /** null en un texto sin títulos. */
+    val chapter: TextSegmentRecord?,
+    val chunks: List<ChunkEntry>,
+)
+
+/**
+ * Seguir o repetir (docs/10 §70d: "releer lo de ayer es una prueba de retención gratis"). Esta es la
+ * regla, y el único sitio donde se escribe:
+ *
+ * - [continueWith]: el trozo de la última sesión si quedó a medias (se recuerda dónde te quedaste);
+ *   si se completó, el siguiente **sin leer** por `orderIndex` y, si detrás no queda ninguno, el
+ *   primero sin leer desde el principio; sin sesiones con trozo, el primero. null cuando el texto está
+ *   terminado.
+ * - [repeat]: el trozo de la última sesión completada; null si no hay ninguna.
+ *
+ * «Sin leer» en lugar de «el siguiente» sin más es la precisión que pide repetir: quien relee el trozo
+ * de ayer deja esa relectura como última sesión completada, y proponerle entonces el siguiente a ella
+ * lo mandaría a un trozo que ya leyó en lugar de a donde se quedó. En una lectura en orden las dos
+ * reglas dan lo mismo.
+ */
+data class ReadingSuggestion(
+    val continueWith: ChunkEntry?,
+    val repeat: ChunkEntry?,
+)
+
+/** La ficha de un texto: sus capítulos y trozos, el progreso y qué leer ahora. */
+data class TextOverview(
+    val text: TextRecord,
+    val chapters: List<ChapterEntry>,
+    val chunkCount: Int,
+    val chunksRead: Int,
+    val suggestion: ReadingSuggestion,
+    val lastSession: SessionRecord?,
+    /** Notas al pie apartadas al importar: se pueden consultar, no se leen (docs/10 §63b). */
+    val noteCount: Int,
+    /** Entradas de la bibliografía apartada al importar, como [noteCount] (docs/10 §64b). */
+    val bibliographyCount: Int = 0,
+    /** Se leyó entero antes de los trozos (ver [LibraryEntry.readWholeBeforeChunks]). */
+    val readWholeBeforeChunks: Boolean = false,
+)
+
+/**
+ * La ficha de un texto, al día: sus capítulos con sus trozos (cada trozo, en el capítulo donde
+ * empieza), cuántos se leyeron y qué leer ahora.
+ *
+ * La propuesta es la de [ReadingSuggestion], donde está escrita la regla de seguir o repetir.
+ */
+class ObserveTextOverview(
+    private val texts: TextRepository,
+    private val sessions: SessionRepository,
+) {
+    /** null si el texto no existe. Un texto sin trozos (de la fase 1) sale con [TextOverview.chapters] vacío. */
+    operator fun invoke(textId: String): Flow<TextOverview?> = flow {
+        // ni las notas ni la bibliografía cambian después de importar: se leen del fichero una vez
+        var apart: ApartCounts? = null
+        emitAll(
+            combine(
+                texts.observe(textId),
+                texts.observeSegments(textId),
+                sessions.observeOfText(textId),
+                sessions.observeCompletedSegmentIds(textId),
+            ) { text, segments, textSessions, completed ->
+                text?.let {
+                    val counts = apart ?: ApartCounts(
+                        notes = texts.notes(textId).size,
+                        bibliography = texts.bibliography(textId).size,
+                    ).also { c -> apart = c }
+                    TextProgress.overview(it, segments, textSessions, completed, counts)
+                }
+            },
+        )
+    }
+}
+
+/** Lo que se apartó del cuerpo al importar y solo se cuenta: notas y bibliografía. */
+internal data class ApartCounts(
+    val notes: Int,
+    val bibliography: Int,
+)
+
+/** El cálculo de la ficha, sin flujos: lo que [ObserveTextOverview] hace con cada cambio. */
+internal object TextProgress {
+    fun overview(
+        text: TextRecord,
+        segments: List<TextSegmentRecord>,
+        textSessions: List<SessionRecord>,
+        completedSegmentIds: Set<String>,
+        apart: ApartCounts,
+    ): TextOverview {
+        val entries = segments.filter { it.kind == SegmentKind.CHUNK }
+            .sortedBy { it.orderIndex }
+            .mapIndexed { i, s -> ChunkEntry(s, position = i, read = s.id in completedSegmentIds) }
+        val chapters = segments.filter { it.kind == SegmentKind.CHAPTER }.sortedBy { it.orderIndex }
+        return TextOverview(
+            text = text,
+            chapters = group(chapters, entries),
+            chunkCount = entries.size,
+            chunksRead = entries.count { it.read },
+            suggestion = suggest(entries, textSessions),
+            lastSession = textSessions.maxByOrNull { it.startedAt },
+            noteCount = apart.notes,
+            bibliographyCount = apart.bibliography,
+            // una sesión completada sin trozo: el texto entero, como en la fase 1
+            readWholeBeforeChunks = textSessions.any { it.completed && it.segmentId == null },
+        )
+    }
+
+    /**
+     * Cada trozo, en el capítulo donde empieza. Sin capítulos, uno solo sin segmento; un trozo que no
+     * cayera en ninguno (no debería pasar: los capítulos cubren el cuerpo) va al final, sin capítulo,
+     * para que no desaparezca de la ficha.
+     */
+    private fun group(
+        chapters: List<TextSegmentRecord>,
+        entries: List<ChunkEntry>,
+    ): List<ChapterEntry> = when {
+        entries.isEmpty() -> emptyList()
+        chapters.isEmpty() -> listOf(ChapterEntry(chapter = null, chunks = entries))
+        else -> groupByChapter(chapters, entries)
+    }
+
+    private fun groupByChapter(
+        chapters: List<TextSegmentRecord>,
+        entries: List<ChunkEntry>,
+    ): List<ChapterEntry> {
+        val byChapter = List(chapters.size) { ArrayList<ChunkEntry>() }
+        val orphans = ArrayList<ChunkEntry>()
+        var c = 0
+        // trozos y capítulos van en orden de texto: se avanza a la vez por los dos
+        for (entry in entries) {
+            val at = entry.segment.charStart
+            while (c < chapters.lastIndex && at >= chapters[c].charEnd) c++
+            if (at >= chapters[c].charStart && at < chapters[c].charEnd) byChapter[c] += entry else orphans += entry
+        }
+        val grouped = chapters.mapIndexed { i, chapter -> ChapterEntry(chapter, byChapter[i]) }
+        return if (orphans.isEmpty()) grouped else grouped + ChapterEntry(chapter = null, chunks = orphans)
+    }
+
+    private fun suggest(
+        entries: List<ChunkEntry>,
+        textSessions: List<SessionRecord>,
+    ): ReadingSuggestion {
+        val byId = entries.associateBy { it.segment.id }
+        val lastCompleted = textSessions.filter { it.completed && it.segmentId != null }
+            .maxByOrNull { it.startedAt }
+            ?.segmentId
+            ?.let { byId[it] }
+        val finished = entries.isNotEmpty() && entries.all { it.read }
+        return ReadingSuggestion(
+            continueWith = if (finished) null else continueWith(entries, byId, textSessions, lastCompleted),
+            repeat = lastCompleted,
+        )
+    }
+
+    /**
+     * La última sesión, si quedó a medias sobre un trozo, dice dónde te quedaste. Si no (completa, o
+     * sin trozo, como las de la fase 1), el siguiente sin leer tras la última completada; sin ninguna
+     * completada, el primero sin leer. La regla entera y por qué, en [ReadingSuggestion].
+     */
+    private fun continueWith(
+        entries: List<ChunkEntry>,
+        byId: Map<String, ChunkEntry>,
+        textSessions: List<SessionRecord>,
+        lastCompleted: ChunkEntry?,
+    ): ChunkEntry? {
+        val unfinished = textSessions.maxByOrNull { it.startedAt }
+            ?.takeIf { !it.completed }
+            ?.segmentId
+            ?.let { byId[it] }
+        val afterLast = lastCompleted?.let { done ->
+            entries.subList(done.position + 1, entries.size).firstOrNull { !it.read }
+        }
+        return unfinished ?: afterLast ?: entries.firstOrNull { !it.read }
+    }
+}
+
+/** Qué pasó al quitar un texto (docs/03 §2.1). */
+enum class Removal {
+    /** Tenía sesiones: sale de la biblioteca y la fila se queda. */
+    REMOVED,
+
+    /** No tenía ninguna: se borró entero, fila, segmentos y ficheros. */
+    DELETED,
+
+    /** Es del corpus curado: no se quita. */
+    NOT_ALLOWED,
+}
+
+/**
+ * Quitar un texto de la biblioteca (docs/03 §2.1). Uno del corpus curado no se quita. Uno con
+ * sesiones sale de la biblioteca y conserva la fila, porque las sesiones tienen que poder decir qué
+ * se leyó; uno sin sesiones se borra entero.
+ *
+ * Si el repositorio no lo borra porque entre la consulta y el borrado apareció una sesión, se quita
+ * en su lugar. Un texto que ya no existe cuenta como borrado: pulsar dos veces no es un error.
+ */
+class RemoveText(
+    private val texts: TextRepository,
+    private val sessions: SessionRepository,
+    private val clock: Clock,
+) {
+    suspend operator fun invoke(textId: String): Removal {
+        val text = texts.get(textId) ?: return Removal.DELETED
+        return when {
+            text.isCurated -> Removal.NOT_ALLOWED
+            !sessions.hasSessions(textId) && texts.delete(textId) -> Removal.DELETED
+            else -> {
+                // ya quitado: se conserva la fecha en que salió
+                if (text.removedAt == null) texts.markRemoved(textId, clock.instant())
+                Removal.REMOVED
+            }
+        }
+    }
+}
+
+/** Un género corregido a mano en la ficha del texto (docs/05 §6): pasa a `USER`. */
+class ChangeGenre(private val texts: TextRepository) {
+    suspend operator fun invoke(
+        textId: String,
+        genre: TextGenre,
+    ) = texts.setGenre(textId, genre)
+}
+
+/**
+ * Los textos de la fase 1 se guardaron sin trozos. Antes de leer uno por trozos, se trocea con
+ * [SegmentPlanner] (sin títulos: un texto pegado no los tiene) y el tamaño de los ajustes, y se
+ * guardan con `replaceSegments`. Si ya tiene trozos no hace nada. Devuelve los trozos del texto.
+ *
+ * Los trozos que devuelve son los que quedaron guardados, por `orderIndex`: si el repositorio se
+ * niega a cambiarlos (una sesión ya leyó alguno) o otra llamada los guardó antes, son esos. Un texto
+ * sin palabras no tiene trozos: devuelve vacío y no guarda nada.
+ */
+class EnsureSegments(
+    private val texts: TextRepository,
+    private val settings: SettingsRepository,
+    private val profile: LanguageProfile,
+    private val ids: IdSource,
+) {
+    suspend operator fun invoke(textId: String): List<TextSegmentRecord> {
+        val existing = texts.segments(textId, SegmentKind.CHUNK)
+        if (existing.isNotEmpty()) return existing
+        val content = texts.content(textId)
+        val tokens = Tokenizer(profile).tokenize(content)
+        val chunkConfig = TextImports.chunkConfig(settings.preferences.first())
+        val records = SegmentPlanner.plan(ComposedText(content), tokens, profile.lexicon, chunkConfig)
+            .toRecords(textId, ids)
+        if (records.isNotEmpty()) texts.replaceSegments(textId, records)
+        return texts.segments(textId, SegmentKind.CHUNK)
+    }
+}
+
+/** La poda de las muestras de timing (docs/10 §29b): lo grabado hace más de [RETENTION]. */
+class PruneTimingSamples(
+    private val sessions: SessionRepository,
+    private val clock: Clock,
+) {
+    suspend operator fun invoke(): Int = sessions.pruneSamplesRecordedBefore(clock.instant().minus(RETENTION))
+
+    companion object {
+        /** 6 meses, contados como 183 días. */
+        val RETENTION: Duration = Duration.ofDays(183)
+    }
+}

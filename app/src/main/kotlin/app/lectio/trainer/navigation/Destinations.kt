@@ -8,14 +8,32 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object Home
 
-/** Importar texto: en la fase 1, pegarlo (docs/08 §8). */
+/**
+ * Pegar un texto (docs/08 §8, fase 1). Con [shared], el texto que otra app compartió con Lectio
+ * (docs/05 §2.4), que espera en `MainViewModel`: no viaja en la ruta.
+ */
 @Serializable
-data object Import
+data class Import(val shared: Boolean = false)
 
-/** El lector, sobre un texto; con [sessionId] retoma una sesión abierta (docs/10 §103d). */
+/**
+ * Importar un fichero (docs/05, fase 2): PDF, TXT o Markdown, con su revisión. Sin [uri] se abre el
+ * selector del sistema; con ella, el fichero que otra app compartió.
+ */
+@Serializable
+data class ImportFile(val uri: String? = null)
+
+/** La ficha de un texto: capítulos, trozos, seguir o repetir (docs/10 §70d). */
+@Serializable
+data class TextDetail(val textId: String)
+
+/**
+ * El lector, sobre un trozo de un texto (fase 2: se lee por trozos, docs/05 §5); con [sessionId]
+ * retoma una sesión abierta (docs/10 §103d), con su trozo.
+ */
 @Serializable
 data class Reader(
     val textId: String,
+    val segmentId: String? = null,
     val sessionId: String? = null,
 )
 

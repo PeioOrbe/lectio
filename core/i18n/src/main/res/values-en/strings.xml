@@ -18,9 +18,10 @@
 
     <string name="common_screen_pending">This screen arrives in a later phase.</string>
     <string name="common_back">Back</string>
+    <!-- Con separador de miles: «2.816 palabras» en español y «2,816 words» en inglés. -->
     <plurals name="common_words">
-        <item quantity="one">%d word</item>
-        <item quantity="other">%d words</item>
+        <item quantity="one">%,d word</item>
+        <item quantity="other">%,d words</item>
     </plurals>
 
     <!-- genres (docs/03 §2.2) -->
@@ -39,6 +40,28 @@
     <string name="difficulty_easy">Easy</string>
     <string name="difficulty_medium">Medium</string>
     <string name="difficulty_hard">Hard</string>
+    <string name="difficulty_composite_note">The app\'s own uncalibrated scale: it mixes readability, sentence length, infrequent words, abstraction and subordination to rank your texts against each other. It does not say how hard one is to read.</string>
+
+    <!--
+      P2 (docs/00 §3): every claim the app makes carries its label. The short text is the one that
+      fits inside the chip; the description is the whole category, which is what TalkBack reads out.
+    -->
+    <string name="claim_evidence">Evidence</string>
+    <string name="claim_campayo">Method\'s proposal</string>
+    <string name="claim_app_hypothesis">App\'s hypothesis</string>
+    <string name="claim_evidence_description">Evidence: a finding replicated in the peer-reviewed literature, with its reference.</string>
+    <string name="claim_campayo_description">A proposal of Campayo\'s method, presented as such: it has not been validated.</string>
+    <string name="claim_app_hypothesis_description">This app\'s hypothesis: something we believe and that your own data will check.</string>
+
+    <!--
+      Extraction quality (docs/05 §7). The import review and the text's entry both say it, so it
+      lives here: with one string per module, the same warning ended up with two English wordings.
+      No space before the %% here: that is Spanish typography, and the string this one replaces
+      (library_quality_low) already wrote “61%%” in English.
+    -->
+    <string name="quality_extraction">Extraction quality: %1$d%%</string>
+    <string name="quality_extraction_note">The app\'s own formula, not calibrated against real documents: it counts words outside the lexicon, unterminated lines, single-character fragments and paragraph length.</string>
+    <string name="quality_extraction_low">The extraction of this document looks low quality. Speed measurements may not be reliable.</string>
 
     <!-- home -->
     <string name="home_paste_text">Paste a text</string>

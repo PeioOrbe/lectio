@@ -379,6 +379,30 @@ Pegar texto · tokenizador español con sílabas · `PresentationScheduler` con 
 ### Fase 2 — Ingesta (2 semanas)
 PDF con PdfBox + cadena de limpiadores · TXT/Markdown · pantalla de revisión · biblioteca · selección de páginas y capítulos · métrica de calidad de extracción.
 **Entregable:** entrenar con los propios libros. **MVP del encargo completo salvo comprensión.**
+**Criterio de aceptación:** los fixtures de doc. 05 §7 (sin EPUB) contra su `.expected.txt`, un PDF del usuario importado, revisado y leído por trozos en su móvil, y el CI entero en verde.
+**Estado:** en cierre el 20-09-2026, en la rama `fase-2-ingesta`, que sale de `main` con la fase 1 fusionada. De los tres criterios, los fixtures y el CI están comprobados; la lectura del PDF propio en el móvil del usuario es la que queda, y es la que puede mandar a recalibrar la métrica de calidad y el troceo, porque todo lo demás se ha medido con prosa generada.
+
+Qué dejó la fase 2:
+
+- **Cuatro módulos nuevos**: `:engine:ingest` (el modelo intermedio, los nueve limpiadores, la composición, el troceo y la calidad, Kotlin puro), `:data:ingest-pdf` (PdfBox tras el puerto de `:domain`), `:data:ingest-text` (TXT, Markdown y texto compartido) y `:feature:library`. Con ellos, 30 módulos (doc. 02 §3).
+- **La cadena de ingesta entera** de doc. 05: extracción con coordenadas, los nueve limpiadores con su orden corregido (§1.3), la composición reversible, el troceo por programación dinámica (§5.2) y la métrica de calidad (§7), toda ella detrás de puertos y sin Android en el motor.
+- **Las pantallas**: importar un fichero con su revisión, la biblioteca, la ficha de cada texto, el inicio rehecho (doc. 07 §8), el lector leyendo trozos (doc. 05 §5.3) y la sección Entrenamiento de Ajustes (doc. 07 §9). Compartir con Lectio desde otra app (doc. 02 §4).
+- **La base de datos v2 y v3** (doc. 03 §4): `text_segment` con capítulos y trozos, el borrado lógico, la procedencia de la importación y `charCount` por segmento, cada salto con su migración y su test.
+- **H6 cerrado**: `SpanishSyllables.isPlausible` valida ataques, núcleos y codas sílaba a sílaba (doc. 04 §1.1), y la lista de frecuencias pasa a las 50.000 formas para poder preguntar si una palabra existe sin cambiar qué palabras son raras (doc. 04 §5.2).
+- **Sin OCR y sin EPUB**, a propósito: el PDF escaneado se detecta y se dice (doc. 05 §2.1); el EPUB es de la fase 9.
+
+Qué queda abierto al cerrarla, por orden de urgencia:
+
+1. **El editor de la revisión con un libro entero** (doc. 05 §4): el campo maqueta todo el texto y con 300 páginas la pantalla se queda colgada al abrirlo. Hay que decidir si el editor trabaja por capítulo o por trozo, o si se pone un tope, y medirlo con el PDF real del criterio de aceptación.
+2. **Con qué fórmula se midió la dificultad congelada de cada sesión** (doc. 03 §2.3): decisión, no arreglo, y hay que tomarla antes de tocar la fórmula.
+3. **Recalibrar la calidad de la extracción y sus umbrales** con los fixtures y con PDF reales antes de usar `extractionQualityLow` para excluir sesiones (doc. 05 §7).
+4. **La heurística de género** no se ha comparado con ningún género corregido a mano todavía; `genreSuggested` guarda desde ahora lo que hace falta para hacerlo (doc. 03 §2.1).
+5. **El salto entre dos páginas que no son seguidas** (doc. 05 §3.4 y §5.1): el flujo del cuerpo encadena las líneas sin mirar el número de página, así que con un rango con huecos («12-18, 25») la última palabra cortada de la 18 se une con la primera de la 25, y el salto de párrafo se decide como si fueran seguidas. La especificación prometía lo contrario desde antes de escribir el código; lo que falta es que el flujo lo sepa, en un solo sitio para §3.4 y §3.5.
+6. **El compuesto cortado por una sílaba solo se recorta por la izquierda** (doc. 05 §3.4): `franco-ale-` / `mán` sale bien y `teó-` / `rico-práctico` deja «teó-rico-práctico», porque la unión se juzga con la segunda parte entera y ninguna regla reconoce una cadena con guion. Es raro y no rompe nada más que esa palabra.
+7. De la fase 1 siguen pendientes la poda de las muestras de timing (doc. 10 §29b), la ventana de 30 minutos para retomar, que cuenta desde el comienzo de la sesión y no desde la última lectura (§103d), y abrir el panel al pausar (§107d).
+8. La búsqueda en el texto completo, que espera a tener más de treinta textos (doc. 05 §6), y `MIN_STEM = 3` en los sufijos de abstracción, que deja fuera «acción» y «nación» (doc. 04 §5.2).
+
+Las decisiones que la fase tomó sobre la marcha están en doc. 09 §9.
 
 ### Fase 3 — Comprensión ★ (2–3 semanas)
 Corpus curado inicial (12 textos × 2 variantes × 6 preguntas = 144 ítems) · generador heurístico local con sus 6 tipos · puerta de calidad · pantalla de test · puntuación con corrección por azar · velocidad efectiva · resumen de sesión · estadísticas básicas.

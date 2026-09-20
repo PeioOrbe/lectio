@@ -1,0 +1,321 @@
+package app.lectio.core.database
+
+import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.TextGenre
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.bind
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.orNull
+import io.kotest.property.checkAll
+import java.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * El texto y sus segmentos (docs/03 §2.1, v2): el borrado lógico, que saca el texto de la
+ * biblioteca y deja la fila, y la tabla `text_segment`, con su CASCADE, su clave única por
+ * `(textId, kind, orderIndex)` y la negativa a volver a trocear un texto con algún trozo leído.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class TextDaoTest {
+    private lateinit var db: LectioDatabase
+    private val dao get() = db.textDao()
+
+    @Before
+    fun open() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        db = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java).allowMainThreadQueries().build()
+    }
+
+    @After
+    fun close() = db.close()
+
+    @Test
+    fun unTextoQuitadoSaleDeLaBibliotecaPeroSeSigueEncontrando() = runTest {
+        dao.insert(textEntity("t1", "h1"))
+        dao.insert(textEntity("t2", "h2", importedAt = Instant.ofEpochMilli(600)))
+        dao.markRemoved("t1", Instant.ofEpochMilli(7_000)) shouldBe 1
+        dao.observeAll().first().map { it.id } shouldContainExactly listOf("t2")
+        // una sesión antigua sigue sabiendo qué leyó, y reimportarlo lo encuentra
+        dao.get("t1")!!.removedAt shouldBe Instant.ofEpochMilli(7_000)
+        dao.findByHash("h1")!!.id shouldBe "t1"
+        dao.restore("t1") shouldBe 1
+        dao.get("t1")!!.removedAt.shouldBeNull()
+        dao.observeAll().first().map { it.id } shouldContainExactly listOf("t2", "t1")
+    }
+
+    @Test
+    fun unTextoCuradoNoSeQuitaNiSeBorra() = runTest {
+        dao.insert(textEntity(isCurated = true))
+        dao.markRemoved("t1", Instant.ofEpochMilli(7_000)) shouldBe 0
+        dao.delete("t1") shouldBe 0
+        dao.get("t1")!!.removedAt.shouldBeNull()
+        dao.observeAll().first().map { it.id } shouldContainExactly listOf("t1")
+    }
+
+    @Test
+    fun unTextoConSesionesNoSeBorraAunqueSePida() = runTest {
+        dao.insert(textEntity())
+        dao.insertSegments(listOf(segmentEntity("t1", SegmentKind.CHUNK, 0)))
+        db.sessionDao().insert(sessionEntity(textId = "t1"))
+        dao.delete("t1") shouldBe 0
+        dao.get("t1")!!.id shouldBe "t1"
+        dao.segmentsOf("t1", SegmentKind.CHUNK).map { it.id } shouldContainExactly listOf("t1-chunk-0")
+    }
+
+    @Test
+    fun borrarUnTextoSinSesionesBorraSusSegmentos() = runTest {
+        dao.insertWithSegments(
+            textEntity("t1", "h1"),
+            listOf(segmentEntity("t1", SegmentKind.CHAPTER, 0), segmentEntity("t1", SegmentKind.CHUNK, 0)),
+        )
+        dao.insertWithSegments(textEntity("t2", "h2"), listOf(segmentEntity("t2", SegmentKind.CHUNK, 0)))
+        dao.delete("t1") shouldBe 1
+        dao.get("t1").shouldBeNull()
+        dao.getSegment("t1-chunk-0").shouldBeNull()
+        dao.observeSegmentsOf("t1").first().shouldBeEmpty()
+        // los del otro texto no se tocan
+        dao.getSegment("t2-chunk-0")!!.textId shouldBe "t2"
+    }
+
+    @Test
+    fun losSegmentosSeLeenPorTipoYEnOrden() = runTest {
+        dao.insert(textEntity())
+        val chunks = (0 until 4).map { segmentEntity("t1", SegmentKind.CHUNK, it) }
+        val chapters = (0 until 2).map { segmentEntity("t1", SegmentKind.CHAPTER, it) }
+        dao.insertSegments((chunks + chapters).shuffled(kotlin.random.Random(20_260_918)))
+        dao.segmentsOf("t1", SegmentKind.CHUNK) shouldContainExactly chunks
+        dao.segmentsOf("t1", SegmentKind.CHAPTER) shouldContainExactly chapters
+        dao.observeSegmentsOf("t1").first() shouldContainExactly chapters + chunks
+        dao.getSegment("t1-chunk-1") shouldBe chunks[1]
+        dao.segmentsOf("t2", SegmentKind.CHUNK).shouldBeEmpty()
+    }
+
+    @Test
+    fun elTipoSeGuardaPorSuNombre() = runTest {
+        dao.insertWithSegments(textEntity(), listOf(segmentEntity("t1", SegmentKind.CHAPTER, 0)))
+        db.query("SELECT kind FROM text_segment", null).use { cursor ->
+            cursor.moveToFirst() shouldBe true
+            cursor.getString(0) shouldBe "CHAPTER"
+        }
+    }
+
+    @Test
+    fun dosSegmentosDelMismoTipoNoPuedenTenerElMismoOrden() = runTest {
+        dao.insert(textEntity())
+        shouldThrow<SQLiteConstraintException> {
+            dao.insertSegments(
+                listOf(
+                    segmentEntity("t1", SegmentKind.CHUNK, 0),
+                    segmentEntity("t1", SegmentKind.CHUNK, 0, id = "otro"),
+                ),
+            )
+        }
+        // la inserción es entera o nada
+        dao.segmentsOf("t1", SegmentKind.CHUNK).shouldBeEmpty()
+        // el mismo orden en otro tipo sí vale: capítulos y trozos se numeran por separado
+        dao.insertSegments(
+            listOf(segmentEntity("t1", SegmentKind.CHUNK, 0), segmentEntity("t1", SegmentKind.CHAPTER, 0)),
+        )
+        dao.observeSegmentsOf("t1").first().size shouldBe 2
+    }
+
+    @Test
+    fun unSegmentoSinSuTextoNoEntra() = runTest {
+        shouldThrow<SQLiteConstraintException> {
+            dao.insertSegments(listOf(segmentEntity("nadie", SegmentKind.CHUNK, 0)))
+        }
+    }
+
+    @Test
+    fun unTextoConSegmentosRepetidosNoSeImportaAMedias() = runTest {
+        shouldThrow<SQLiteConstraintException> {
+            dao.insertWithSegments(
+                textEntity(),
+                listOf(
+                    segmentEntity("t1", SegmentKind.CHUNK, 0),
+                    segmentEntity("t1", SegmentKind.CHUNK, 0, id = "otro"),
+                ),
+            )
+        }
+        dao.get("t1").shouldBeNull()
+    }
+
+    @Test
+    fun volverATrocearCambiaTodosLosSegmentosONinguno() = runTest {
+        val before = (0 until 3).map { segmentEntity("t1", SegmentKind.CHUNK, it) }
+        dao.insertWithSegments(textEntity(), before)
+        // una lista nueva con un repetido no entra, y quedan los de antes
+        shouldThrow<SQLiteConstraintException> {
+            dao.replaceSegments(
+                "t1",
+                listOf(
+                    segmentEntity("t1", SegmentKind.CHUNK, 0, id = "a"),
+                    segmentEntity("t1", SegmentKind.CHUNK, 0, id = "b"),
+                ),
+            )
+        }
+        dao.segmentsOf("t1", SegmentKind.CHUNK) shouldContainExactly before
+        val after = (0 until 2).map { segmentEntity("t1", SegmentKind.CHUNK, it, id = "nuevo-$it") }
+        dao.replaceSegments("t1", after) shouldBe true
+        dao.segmentsOf("t1", SegmentKind.CHUNK) shouldContainExactly after
+        dao.deleteSegmentsOf("t1") shouldBe 2
+        dao.observeSegmentsOf("t1").first().shouldBeEmpty()
+    }
+
+    @Test
+    fun unTextoConUnTrozoLeidoNoSeVuelveATrocear() = runTest {
+        val chunks = (0 until 3).map { segmentEntity("t1", SegmentKind.CHUNK, it) }
+        val chapter = segmentEntity("t1", SegmentKind.CHAPTER, 0)
+        dao.insertWithSegments(textEntity(), chunks + chapter)
+        val again = (0 until 5).map { segmentEntity("t1", SegmentKind.CHUNK, it, id = "nuevo-$it") }
+        // una sesión de la fase 1, sobre el texto entero, no apunta a ningún segmento: no lo impide
+        db.sessionDao().insert(sessionEntity(id = "entero", segmentId = null))
+        dao.hasReadSegments("t1") shouldBe false
+        // una sesión abandonada a medias sí: también leyó parte de su trozo
+        db.sessionDao().insert(sessionEntity(id = "a-medias", segmentId = "t1-chunk-1", completed = false))
+        dao.hasReadSegments("t1") shouldBe true
+        dao.replaceSegments("t1", again) shouldBe false
+        dao.deleteSegmentsOf("t1") shouldBe 0
+        // los segmentos siguen como estaban, y la sesión sigue sabiendo qué leyó
+        dao.observeSegmentsOf("t1").first() shouldContainExactly listOf(chapter) + chunks
+        dao.getSegment("t1-chunk-1")!!.wordCount shouldBe 501
+        // los de otro texto sin trozos leídos sí se cambian
+        dao.insertWithSegments(textEntity("t2", "h2"), listOf(segmentEntity("t2", SegmentKind.CHUNK, 0)))
+        dao.replaceSegments("t2", listOf(segmentEntity("t2", SegmentKind.CHUNK, 0, id = "t2-nuevo"))) shouldBe true
+        dao.segmentsOf("t2", SegmentKind.CHUNK).map { it.id } shouldContainExactly listOf("t2-nuevo")
+    }
+
+    @Test
+    fun unCapituloLeidoTambienImpideVolverATrocear() = runTest {
+        dao.insertWithSegments(
+            textEntity(),
+            listOf(segmentEntity("t1", SegmentKind.CHAPTER, 0), segmentEntity("t1", SegmentKind.CHUNK, 0)),
+        )
+        db.sessionDao().insert(sessionEntity(segmentId = "t1-chapter-0", completed = true))
+        dao.replaceSegments("t1", listOf(segmentEntity("t1", SegmentKind.CHUNK, 0, id = "nuevo"))) shouldBe false
+        dao.getSegment("t1-chunk-0").shouldNotBeNull()
+    }
+
+    @Test
+    fun unTextoSeObservaAlDiaAunqueEsteQuitado() = runTest {
+        dao.observe("t1").first().shouldBeNull()
+        dao.insert(textEntity())
+        dao.observe("t1").first()!!.removedAt.shouldBeNull()
+        // la ficha de una sesión antigua sigue viendo su texto
+        dao.markRemoved("t1", Instant.ofEpochMilli(7_000))
+        dao.observe("t1").first()!!.removedAt shouldBe Instant.ofEpochMilli(7_000)
+    }
+
+    @Test
+    fun unGeneroPuestoAManoCambiaTambienQuienLoAsigno() = runTest {
+        // docs/05 §6: se guarda quién puso el género, porque uno puesto a mano vale más que uno adivinado
+        dao.insert(textEntity().copy(genreAssignedBy = AssignedBy.HEURISTIC))
+        dao.insert(textEntity("t2", "h2").copy(genreAssignedBy = AssignedBy.HEURISTIC))
+        dao.setGenre("t1", TextGenre.ENSAYO, AssignedBy.USER) shouldBe 1
+        dao.get("t1")!!.genre shouldBe TextGenre.ENSAYO
+        dao.get("t1")!!.genreAssignedBy shouldBe AssignedBy.USER
+        // el otro no se toca
+        dao.get("t2")!!.genre shouldBe TextGenre.DIVULGACION
+        dao.get("t2")!!.genreAssignedBy shouldBe AssignedBy.HEURISTIC
+        dao.setGenre("nadie", TextGenre.ENSAYO, AssignedBy.USER) shouldBe 0
+    }
+
+    @Test
+    fun losSegmentosDeCadaTextoSeCuentanPorTipo() = runTest {
+        dao.insertWithSegments(
+            textEntity("t1", "h1"),
+            (0 until 3).map { segmentEntity("t1", SegmentKind.CHUNK, it) } +
+                (0 until 2).map { segmentEntity("t1", SegmentKind.CHAPTER, it) },
+        )
+        dao.insertWithSegments(textEntity("t2", "h2"), listOf(segmentEntity("t2", SegmentKind.CHUNK, 0)))
+        dao.insert(textEntity("t3", "h3"))
+        dao.observeSegmentCounts(SegmentKind.CHUNK).first().associate { it.textId to it.count } shouldBe
+            mapOf("t1" to 3, "t2" to 1)
+        dao.observeSegmentCounts(SegmentKind.CHAPTER).first().associate { it.textId to it.count } shouldBe
+            mapOf("t1" to 2)
+    }
+
+    @Test
+    fun losRecuentosDeSegmentosCoincidenConLosCalculadosAMano() = runTest {
+        // Textos al azar, con semilla (CLAUDE.md), con 0 a 6 trozos y 0 a 3 capítulos cada uno
+        val shapeArb = Arb.bind(Arb.int(0..6), Arb.int(0..3)) { chunks, chapters -> chunks to chapters }
+        var run = 0
+        checkAll(PropTestConfig(seed = 20_260_919, iterations = 30), Arb.list(shapeArb, 0..5)) { shapes ->
+            run++
+            val ids = shapes.indices.map { "r$run-t$it" }
+            shapes.forEachIndexed { i, (chunks, chapters) ->
+                dao.insertWithSegments(
+                    textEntity(ids[i], "h-${ids[i]}"),
+                    (0 until chunks).map { segmentEntity(ids[i], SegmentKind.CHUNK, it) } +
+                        (0 until chapters).map { segmentEntity(ids[i], SegmentKind.CHAPTER, it) },
+                )
+            }
+            val counted = dao.observeSegmentCounts(SegmentKind.CHUNK).first()
+                .filter { it.textId in ids }
+                .associate { it.textId to it.count }
+            counted shouldBe
+                shapes.withIndex().filter { it.value.first > 0 }.associate { ids[it.index] to it.value.first }
+        }
+    }
+
+    @Test
+    fun volverATrocearSoloSeNiegaSiAlgunaSesionApuntaAUnSegmentoDelTexto() = runTest {
+        // Sesiones al azar, con semilla (CLAUDE.md), entre dos textos de tres trozos: sin trozo, con
+        // un trozo de su texto o con un id que no es de ningún segmento
+        val sessionArb = Arb.bind(
+            Arb.element("t1", "t2"),
+            Arb.element("chunk-0", "chunk-1", "chunk-2", "fantasma").orNull(0.3),
+            Arb.boolean(),
+        ) { textId, segment, completed -> Triple(textId, segment, completed) }
+        var run = 0
+        checkAll(PropTestConfig(seed = 20_260_919, iterations = 30), Arb.list(sessionArb, 0..6)) { sessions ->
+            run++
+            val textIds = mapOf("t1" to "t1-$run", "t2" to "t2-$run")
+            textIds.values.forEach { textId ->
+                dao.insertWithSegments(
+                    textEntity(textId, "h-$textId"),
+                    (0 until 3).map { segmentEntity(textId, SegmentKind.CHUNK, it, id = "$textId-chunk-$it") },
+                )
+            }
+            sessions.forEachIndexed { i, (text, segment, completed) ->
+                val textId = textIds.getValue(text)
+                db.sessionDao().insert(
+                    sessionEntity(
+                        id = "$run-$i",
+                        textId = textId,
+                        segmentId = segment?.let { "$textId-$it" },
+                        completed = completed,
+                    ),
+                )
+            }
+            val read = sessions.any { it.first == "t1" && it.second != null && it.second != "fantasma" }
+            val before = dao.segmentsOf("t1-$run", SegmentKind.CHUNK)
+            val again = listOf(segmentEntity("t1-$run", SegmentKind.CHUNK, 0, id = "t1-$run-nuevo"))
+            dao.replaceSegments("t1-$run", again) shouldBe !read
+            dao.segmentsOf("t1-$run", SegmentKind.CHUNK) shouldContainExactly if (read) before else again
+        }
+    }
+}

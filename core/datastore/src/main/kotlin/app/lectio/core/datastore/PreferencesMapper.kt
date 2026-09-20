@@ -92,6 +92,8 @@ internal object PreferencesMapper {
             } else {
                 d.confidenceRatingEnabled
             },
+            chunkMinWords = if (s.hasChunkMinWords()) s.chunkMinWords else d.chunkMinWords,
+            chunkMaxWords = if (s.hasChunkMaxWords()) s.chunkMaxWords else d.chunkMaxWords,
         )
     }
 
@@ -155,6 +157,8 @@ internal object PreferencesMapper {
         gazeTrackingEnabled = p.gazeTrackingEnabled
         timingSampleRate = p.timingSampleRate
         confidenceRatingEnabled = p.confidenceRatingEnabled
+        chunkMinWords = p.chunkMinWords
+        chunkMaxWords = p.chunkMaxWords
     }
 
     private fun timingMode(s: UserSettings): TimingModeId? = when (s.timingMode.takeIf { s.hasTimingMode() }) {

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadenas de la biblioteca y de la ficha de cada texto (docs/05 §6). Viven en el módulo de la
+  pantalla, no en :core:i18n, porque solo las usa esta pantalla; el prefijo de módulo es
+  `library_` (docs/07 §10). Cada <string> existe también en values-en: TranslationsTest lo
+  comprueba, y ForbiddenClaimsTest lee estas cadenas como las de cualquier otro módulo.
+
+  Los <plurals> se quedan fuera de esos dos tests: StringResources (:core:i18n) recorre los
+  elementos <string> y no mira dentro de <plurals>, así que sus <item> ni se traducen a la fuerza
+  ni pasan por la lista de docs/00 §4. Al escribir uno, se comprueba a mano.
+
+  Aquí no aparece ningún WPM: en esta pantalla no se ha medido comprensión, y un WPM de resultado
+  sin su comprensión no se muestra (CLAUDE.md, regla 2).
+-->
+<resources>
+
+    <!--
+      Los glifos de los controles son recursos, como los de los ajustes (`settings_chevron_open`):
+      no hay biblioteca de iconos en el proyecto y una cadena literal en la interfaz no pasa la
+      revisión. Su descripción para TalkBack va aparte (docs/07 §10).
+    -->
+    <string name="library_glyph_clear">×</string>
+    <string name="library_glyph_read">✓</string>
+
+    <!-- lista (docs/05 §6) -->
+    <string name="library_search">Buscar por título o autor</string>
+    <string name="library_search_clear">Borrar la búsqueda</string>
+    <string name="library_filters_show">Filtros</string>
+    <string name="library_filters_hide">Ocultar los filtros</string>
+    <string name="library_filter_unfinished">Sin terminar</string>
+    <string name="library_filters_clear">Quitar los filtros</string>
+    <string name="library_filters_genres">Géneros</string>
+    <string name="library_filters_difficulty">Dificultad</string>
+    <string name="library_empty">La biblioteca está vacía. Importa un archivo o pega un texto para empezar a leer.</string>
+    <string name="library_no_matches">Ningún texto coincide.</string>
+    <string name="library_add">Añadir un texto</string>
+    <string name="library_import_file">Importar un archivo</string>
+    <string name="library_paste_text">Pegar un texto</string>
+    <string name="library_finished">Terminado</string>
+    <string name="library_no_chunks">Sin trocear todavía</string>
+    <!--
+      Un texto de la fase 1 leído de una vez: tiene una sesión completada sin trozo. Decirlo así, y
+      no «0 de N trozos» ni «Sin terminar», es lo que pide el dominio (`readWholeBeforeChunks`).
+    -->
+    <string name="library_read_before_chunks">Leído entero antes de que existieran los trozos</string>
+    <string name="library_read_before_chunks_hint">Se leyó de una vez, cuando la app no troceaba los textos. Ningún trozo cuenta como leído todavía, así que sigue apareciendo entre los que están sin terminar.</string>
+    <string name="library_last_read_today">Leído hoy</string>
+    <string name="library_last_read_date">Leído el %1$s</string>
+    <string name="library_never_read">Sin leer</string>
+    <string name="library_cover">Portada de «%1$s»</string>
+    <string name="library_difficulty">Dificultad: %1$s</string>
+    <plurals name="library_last_read_days">
+        <item quantity="one">Leído hace %d día</item>
+        <item quantity="other">Leído hace %d días</item>
+    </plurals>
+    <!-- Concuerda con el total, que es el que manda: «0 de 1 trozo», «4 de 12 trozos». -->
+    <plurals name="library_progress">
+        <item quantity="one">%1$d de %2$d trozo</item>
+        <item quantity="other">%1$d de %2$d trozos</item>
+    </plurals>
+
+    <!-- ficha del texto (docs/05 §6, docs/10 §70d) -->
+    <string name="library_detail_missing">Ese texto ya no está en la biblioteca.</string>
+    <string name="library_detail_failed">No se pudo abrir la ficha de este texto.</string>
+    <string name="library_detail_genre">Género</string>
+    <string name="library_detail_genre_value">Género: %1$s</string>
+    <string name="library_detail_source_value">Origen: %1$s</string>
+    <string name="library_detail_genre_change">Cambiar el género</string>
+    <string name="library_detail_genre_suggested">Lo propuso la app a partir de las medidas del texto. Si eliges uno, se guarda como tuyo.</string>
+    <string name="library_source_pasted">Pegado</string>
+    <string name="library_source_txt">TXT</string>
+    <string name="library_source_markdown">Markdown</string>
+    <string name="library_source_pdf">PDF</string>
+    <string name="library_source_epub">EPUB</string>
+    <string name="library_source_curated">Corpus curado</string>
+    <!--
+      La calidad de la extracción y su aviso están en :core:i18n (`quality_extraction`,
+      `quality_extraction_note` y `quality_extraction_low`): los dice también la revisión de la
+      importación, y con una copia por módulo el mismo aviso de docs/05 §7 tenía dos redacciones
+      distintas en inglés y la cifra en dos unidades.
+    -->
+    <string name="library_continue_in_chapter">Seguir: %1$s · trozo %2$d de %3$d</string>
+    <string name="library_continue">Seguir: trozo %1$d de %2$d</string>
+    <string name="library_repeat">Repetir el trozo %1$d</string>
+    <string name="library_repeat_hint">Repetir un trozo no cuenta como trozo nuevo: el progreso no cambia.</string>
+    <string name="library_read">Leer</string>
+    <string name="library_chapters">Capítulos</string>
+    <string name="library_chunks">Trozos</string>
+    <string name="library_chunk">Trozo %1$d</string>
+    <string name="library_chunk_read">Leído</string>
+    <string name="library_expand">Desplegar «%1$s»</string>
+    <string name="library_collapse">Plegar «%1$s»</string>
+    <string name="library_notes">Notas al pie (%1$d)</string>
+    <string name="library_notes_hint">Se apartaron al importar: se consultan aquí y no entran en la lectura ni en el recuento de palabras.</string>
+    <string name="library_notes_empty">No hay ninguna nota guardada de este texto.</string>
+    <string name="library_notes_close">Cerrar las notas</string>
+    <!-- La bibliografía apartada al importar (docs/10 §64b), como las notas: se guarda y se consulta. -->
+    <string name="library_bibliography">Bibliografía (%1$d)</string>
+    <string name="library_bibliography_hint">Se apartó al importar: se consulta aquí y no entra en la lectura ni en el recuento de palabras.</string>
+    <string name="library_bibliography_empty">No hay ninguna entrada de bibliografía guardada de este texto.</string>
+    <string name="library_bibliography_close">Cerrar la bibliografía</string>
+    <string name="library_remove">Quitar de la biblioteca</string>
+    <string name="library_remove_title">¿Quitar «%1$s»?</string>
+    <string name="library_remove_body">Sale de la biblioteca. Si tiene sesiones, su ficha se conserva para que el histórico pueda decir qué leíste; si no tiene ninguna, se borra entera con su texto.</string>
+    <string name="library_remove_confirm">Quitar</string>
+    <string name="library_remove_cancel">Cancelar</string>
+    <string name="library_removed">Se quitó de la biblioteca. Tus sesiones se conservan.</string>
+    <string name="library_deleted">Se borró.</string>
+    <string name="library_back_to_library">Volver a la biblioteca</string>
+
+    <!--
+      Lo que no salió. Una acción que falla se dice y se puede repetir: sin aviso, el usuario solo
+      ve un botón que no hace nada.
+    -->
+    <string name="library_error_prepare">No se pudo preparar el texto para leerlo. Inténtalo otra vez.</string>
+    <string name="library_error_remove">No se pudo quitar el texto de la biblioteca.</string>
+    <string name="library_error_genre">No se pudo guardar el género.</string>
+    <string name="library_error_notes">No se pudieron abrir las notas al pie.</string>
+    <string name="library_error_bibliography">No se pudo abrir la bibliografía.</string>
+</resources>
