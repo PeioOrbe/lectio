@@ -27,6 +27,23 @@ GazeSample      (fase 10, opcional, tabla aparte y volumen alto)
 
 El esquema v1 (fase 1) tiene dos bases. `lectio.db` guarda `text`, `session`, `session_block`, `block_segment` e `interaction_event`; `timing.db`, solo `presentation_sample` (§2.4, §5.1). Las demás tablas llegan con su fase. Hasta la fase 5 no hay `user_profile`: `profileId` vale `"local"` (G7, fase 1).
 
+El esquema **v2** (fase 2) añade a `lectio.db` la columna `text.removedAt`, que es el borrado lógico de la biblioteca, y la tabla `text_segment`, con los capítulos y los trozos de entrenamiento de cada texto. El salto va con `MIGRATION_1_2` (§4). `timing.db` sigue en la v1.
+
+El esquema **v3** (fase 2, tras la auditoría del modelo de datos del 20-09-2026) añade a `text` la **procedencia de la importación** —qué limpiadores se apagaron, cuántas uniones se aplicaron, se confirmaron y se rechazaron, si pasó por el editor, con qué versión de la cadena, qué páginas se eligieron, con qué fórmulas se midieron la calidad y la dificultad, y qué género propuso la heurística—, a `text_segment` la columna `charCount`, y un índice a `session.segmentId`. El salto va con `MIGRATION_2_3` (§4). El motivo es que el fichero original no se copia (doc. 10 §28a): sin estas columnas, dos años después no se podría decir por qué un texto quedó como quedó, y el principio rector de este documento se cumpliría para la sesión pero no para el texto que leyó.
+
+Así queda `lectio.db` en la v3, con las tablas que ya existen:
+
+| Tabla | Filas por | Novedad de la fase 2 |
+|---|---|---|
+| `text` | un texto de la biblioteca | `removedAt` (v2) y las once columnas de procedencia (v3) |
+| `text_segment` | un capítulo o un trozo de un texto | tabla nueva (v2); `charCount` (v3) |
+| `session` | una sesión de lectura | `segmentId` se rellena; índice sobre él (v3) |
+| `session_block` | un bloque de una sesión | — |
+| `block_segment` | un tramo de un bloque a WPM constante | — |
+| `interaction_event` | una pausa, un retroceso, un cambio de WPM | — |
+
+`timing.db` sigue en la v1: la ingesta no la toca.
+
 ---
 
 ## 2. Entidades
@@ -66,38 +83,106 @@ data class TextEntity(
     val importedAt: Instant,
     val lastOpenedAt: Instant?,
     val isCurated: Boolean,                 // texto del corpus incluido: no se borra
+    val removedAt: Instant?,                // null = está en la biblioteca; cuándo salió (fase 2)
+
+    // --- procedencia de la importación (v3); centinelas para las filas de la v2 (§4) ---
+    val cleanersDisabled: String,           // ids de CleanerIds separados por coma; "" = ninguno
+    val hyphenJoinsApplied: Int,            // uniones de guion que quedaron en el texto (doc. 05 §3.4)
+    val hyphenJoinsConfirmed: Int,          // de esas, las que el usuario confirmó a mano
+    val hyphenJoinsRejected: Int,           // las que rechazó
+    val manuallyEdited: Boolean,            // pasó por el editor de texto plano (doc. 05 §4)
+    val pipelineVersion: String,            // "INGEST_1", "PASTED_1"; "UNKNOWN" en la v2
+    val sourcePages: String?,               // páginas elegidas, PageRanges.format; null = el documento entero
+    val sourcePageCount: Int?,              // páginas del original; null = no vino de un fichero
+    val qualityFormulaId: String,           // "QUALITY_1" (doc. 05 §7)
+    val difficultyFormulaId: String,        // "DIFFICULTY_1" (doc. 04 §5.3)
+    val genreSuggested: TextGenre?,         // lo que propuso la heurística; null = no hubo propuesta
 )
 ```
 
 **Por qué el texto va a un fichero y no a la base de datos.** Un capítulo de 60.000 palabras son ~350 KB. Meterlo en SQLite hace que cada consulta a la biblioteca arrastre BLOBs y que el `.db` crezca hasta hacer lentas las migraciones. Room guarda metadatos; `filesDir/texts/{id}.txt` guarda el contenido.
 
+**Los ficheros de un texto (fase 2).** Un texto son hasta tres ficheros junto a su fila:
+
+| Fichero | Qué lleva |
+|---|---|
+| `filesDir/texts/{id}.txt` | el cuerpo limpio y compuesto, que es lo que se lee (doc. 05 §1.4) |
+| `filesDir/texts/{id}.notes.txt` | las notas al pie que la ingesta apartó (doc. 10 §63b), una por línea |
+| `filesDir/texts/{id}.bibliography.txt` | la bibliografía apartada (doc. 10 §64b), una entrada por línea |
+
+Los dos apartados van en UTF-8, una por línea, y solo existen si hay algo que guardar: cada entrada es un párrafo de lo que apartó la cadena, y si alguna trajera un salto se une con un espacio; las vacías no se guardan. Se guardan **todo o nada** con la fila: primero los ficheros, después la fila y sus segmentos en una transacción que no se puede cancelar; si la fila no entra, los ficheros se borran, y si ya existían ficheros con ese id no se escribe nada, para que un id repetido no pise el texto de otro. Al borrar es al revés: primero la fila, y los ficheros solo si la consulta borró algo. `contentHash` es el SHA-256 en hexadecimal del cuerpo compuesto entero, y el de cada segmento, el de su propio rango recortado.
+
+La bibliografía se guarda desde la auditoría del 20-09-2026. Antes se apartaba del cuerpo y se perdía, que era lo único que la ingesta tiraba sin dejar rastro, y un texto importado no se puede volver a extraer del original porque el fichero no se copia. El dominio ya la cuenta en la ficha del texto; enseñarla, como se enseñan las notas, es lo que queda por hacer (doc. 05 §6).
+
+**La procedencia de la importación (v3).** El fichero original no se copia (doc. 10 §28a), así que lo que decidió cómo quedó un texto no se puede reconstruir después: hay que guardarlo al importar. Cada número que sale de una fórmula va con **el identificador de la fórmula** que lo produjo, igual que `rareWordRatio` va con `lexiconId`, porque las dos fórmulas de la ingesta son 🟦 conjeturas de la app (doc. 01 §2.11) y van a recalibrarse; sin identificador, el histórico mezclaría en una misma columna números de fórmulas distintas y no habría manera de separarlos. Los identificadores viven en `ImportProvenance` (`:core:model`) y cada uno sube cuando cambia lo que produce el código que nombra:
+
+| Columna | Qué guarda | Centinela de la v2 |
+|---|---|---|
+| `cleanersDisabled` | los limpiadores que el usuario apagó en la revisión, por sus ids de `CleanerIds` separados por coma | `"UNKNOWN"`; `""` es «ninguno apagado», que es otra cosa |
+| `hyphenJoinsApplied` | las uniones de palabra cortada que quedaron en el texto: las que el limpiador aplicó solo y las que el usuario confirmó (doc. 05 §3.4) | `-1`; `0` es «la cadena no unió nada» |
+| `hyphenJoinsConfirmed` | de esas, las dudosas que el usuario confirmó a mano (doc. 10 §62b) | `-1` |
+| `hyphenJoinsRejected` | las que el usuario rechazó | `-1` |
+| `manuallyEdited` | si pasó por el editor de texto plano (doc. 05 §4) | no tiene: es un booleano y queda en falso |
+| `pipelineVersion` | `"INGEST_1"` la cadena entera, `"PASTED_1"` solo la normalización de caracteres | `"UNKNOWN"` |
+| `sourcePages` | las páginas elegidas, en la forma de `PageRanges.format` («1-3,7»); null = el documento entero o un formato sin páginas | no tiene: el null es legítimo |
+| `sourcePageCount` | las páginas que declara el original; un TXT o un MD declaran 1; null = no vino de un fichero | no tiene: el null es legítimo |
+| `qualityFormulaId` | `"QUALITY_1"` (doc. 05 §7) | `"UNKNOWN"` |
+| `difficultyFormulaId` | `"DIFFICULTY_1"` (doc. 04 §5.3) | `"UNKNOWN"` |
+| `genreSuggested` | lo que propuso la heurística de género (doc. 10 §71b); null = no hubo propuesta | no tiene: el null es legítimo |
+
+En las cuatro columnas sin centinela propio, quien dice que la fila es de la v2 es `pipelineVersion` en `"UNKNOWN"`: es la que hay que mirar antes de leer cualquiera de las otras. `"UNKNOWN"` y `NONE` no significan lo mismo: el primero es «se importó sin registrar esto», el segundo «no se aplicó ninguna fórmula», como en `lexiconId`.
+
+`hyphenJoinsApplied` es la cifra que dice cuánto tocó la cadena —en un libro de 300 páginas son cientos— y `hyphenJoinsConfirmed`, de cuántas decisiones se hizo cargo el usuario, que suelen ser unas pocas: las uniones de confianza ≥ 0,7 se aplican solas, no generan decisión y cuentan solo en la primera. Con el limpiador de guiones apagado, las tres valen 0, que es lo que se sabe, y de que está apagado informa `cleanersDisabled`, que va con los ids ordenados para que dos importaciones iguales den la misma cadena. De las decisiones del usuario cuentan solo las que caen sobre un corte que el limpiador resolvió en esa última pasada: apagar o encender otro limpiador cambia el documento que le llega y puede dejar una decisión sin cambio al que corresponder, y esa no se aplicó a nada.
+
+**El género propuesto.** `genre` es el que vale y `genreAssignedBy` dice quién lo puso; `genreSuggested` guarda además **lo que propuso la heurística**, se acepte o no. Sirve para dos cosas: la ficha puede decir que el género es adivinado mientras nadie lo confirme, y se puede medir cuánto acierta la heurística contra los géneros que el usuario corrigió, que es la única manera de saber si la conjetura de doc. 05 §6 se sostiene. En un texto pegado y en uno curado no hay propuesta y la columna es nula.
+
 **Palabras raras y léxico (P7, fase 1).** `rareWordRatio` es la proporción de palabras que quedan fuera de las 5.000 formas más frecuentes de la lista en uso, calculada sobre las palabras sin cifras (G20). La lista es FrequencyWords 2018 (subtítulos de OpenSubtitles, CC BY-SA 4.0), recortada a 5.000 formas: `lexiconId = "FREQUENCYWORDS_ES_2018@5000"`. El umbral va en el id porque cambia qué palabras son raras tanto como la lista. Es lengua hablada: entre las 5.000 hay nombres propios del cine y faltan palabras corrientes por escrito. Sin lista, `lexiconId = "NONE"` y `rareWordRatio` es nulo: no se sabe, que no es lo mismo que 0. Entonces `difficultyScore` omite ese término y renormaliza los otros pesos (doc. 04 §5.3). Los textos anteriores a P7 guardan `"NONE"`. Como la dificultad depende del léxico, la sesión congela la del texto al empezar (§2.3).
 
 **Texto pegado (G6, fase 1).** Es la única entrada de la fase 1. Se normaliza lo mínimo (NFC, ligaduras, espacios sin ruptura, caracteres de control y saltos de línea, doc. 05 §3.1), se mide con `:engine:difficulty` y se guarda con `source = PASTED`, `genreAssignedBy = USER` y el género que el usuario elige al pegar. `extractionQuality` vale 1 (no se extrajo de ningún formato), `ocrUsed` es falso y `originalUri` nulo. Sin título, se toman los 60 primeros caracteres de la primera línea. Pegar dos veces el mismo contenido no duplica el texto: se reconoce por `contentHash`.
 
-**Borrado de textos: sin decidir.** La app todavía no borra textos: `TextDao` no tiene borrado. `session.textId` no es clave ajena, así que borrar la fila dejaría sesiones que apuntan a un texto que ya no existe. Recomendación: borrado lógico (el texto sale de la biblioteca y la fila se queda) si tiene sesiones; borrado de fila y fichero si no tiene ninguna. Los curados no se borran nunca (`isCurated`).
+Desde la **fase 2** el texto pegado se normaliza línea a línea con el mismo normalizador de caracteres de la ingesta (doc. 05 §3.1), partiendo por los mismos separadores, que incluyen el NEL (U+0085) y los de línea y párrafo de Unicode (U+2028, U+2029). Su procedencia dice lo que le pasó y lo que no: `pipelineVersion = "PASTED_1"`, ningún limpiador apagado (`""`) porque no hay cadena que apagar, las tres cuentas de uniones a 0, sin editor, sin páginas, `qualityFormulaId = "NONE"` —no se extrajo de ningún formato y no hay calidad que medir— y `genreSuggested` nulo, porque el género lo elige el usuario al pegar. La dificultad sí se mide, y lleva su `difficultyFormulaId`. Se guarda **troceado**, sin títulos, con el tamaño de trozo de los ajustes, y es también la vía del texto que llega compartido desde otra app (doc. 10 §67b). *Aviso:* un texto pegado en la fase 1 que llevara tabuladores o esos separadores da otro `contentHash` con esta normalización, así que al volver a pegarlo se guardaría como texto nuevo. La v1 no se publicó y se acepta.
+
+**Borrado de textos (fase 2).** Borrado lógico, que es la recomendación que estaba escrita aquí. `TextDao.markRemoved(id, at)` pone `removedAt` y la fila, sus segmentos y sus ficheros se quedan; `restore(id)` lo devuelve a null; `delete(id)` borra la fila, y con ella sus segmentos por `CASCADE`, y quien llama borra los dos ficheros solo si la consulta devolvió 1. Las consultas se protegen solas, y no se fían de quien llama: `markRemoved` y `delete` no tocan un texto curado (`isCurated`), y `delete` no borra un texto con alguna sesión, acabada o no. Así, un texto con sesiones **se quita** y uno sin sesiones **se borra**, que es lo que hace falta porque `session.textId` no es clave ajena y borrar la fila dejaría sesiones apuntando a un texto que ya no existe.
+
+La biblioteca (`observeAll`) no enseña los quitados; es la única consulta que filtra `removedAt`. `get` y `findByHash` sí los ven, a propósito: una sesión antigua tiene que poder decir qué leyó, y reimportar el mismo contenido no debe crear un duplicado. Encontrar un texto quitado por su hash no lo devuelve solo a la biblioteca: quien importa llama a `restore`, y el texto vuelve con sus sesiones y sus segmentos. Un género puesto a mano pasa `genreAssignedBy` a `USER`, también en un texto curado (doc. 05 §6: el género es siempre corregible).
 
 ```kotlin
 @Entity(
     tableName = "text_segment",
     foreignKeys = [ForeignKey(TextEntity::class, ["id"], ["textId"], onDelete = CASCADE)],
-    indices = [Index("textId")]
+    indices = [Index("textId"), Index("textId", "kind", "orderIndex", unique = true)]
 )
 data class TextSegmentEntity(
     @PrimaryKey val id: String,
     val textId: String,
-    val label: String,                      // "Capítulo 3", "Páginas 12–18", "Selección"
-    val orderIndex: Int,
-    val charStart: Int,                     // offsets dentro del fichero de texto
+    val kind: SegmentKind,                  // CHAPTER | CHUNK, guardado por su nombre (fase 2)
+    val label: String,                      // "Capítulo 3"; en un trozo, el título de su capítulo
+    val orderIndex: Int,                    // orden dentro de su tipo, desde 0
+    val charStart: Int,                     // offsets dentro del fichero de texto, [charStart, charEnd)
     val charEnd: Int,
     val contentHash: String,                // SHA-256 del texto del segmento → caché de preguntas (doc. 06 §1)
-    val wordCount: Int,
+    val wordCount: Int,                     // palabras del cuerpo, sin el título (doc. 10 §65b)
     val syllableCount: Int,
+    val charCount: Int,                     // letras y cifras, como en el texto (v3); -1 en las filas de la v2
     val difficultyScore: Double,            // recalculado por segmento: un libro no es homogéneo
     val genreOverride: TextGenre?,          // un libro puede cambiar de registro entre capítulos
     val hasQuestionSet: Boolean,
 )
 ```
+
+**Capítulos y trozos (fase 2).** Un libro tiene a la vez **capítulos**, que salen de los títulos (doc. 10 §65b), y **trozos de entrenamiento** de 400–600 palabras (§68d). Se solapan, y cada tipo se numera por separado: de ahí el índice único por `(textId, kind, orderIndex)`. Cómo se calculan unos y otros está en doc. 05 §5.2; cada segmento lleva sus propias palabras, sílabas, caracteres y dificultad, medidos sobre sus tokens con el léxico en uso, y su `contentHash` es el del texto que el lector presenta de verdad, es decir el de su rango recortado. `charCount` se añadió en la v3: el trozo es la unidad comparable entre sesiones y le faltaba el denominador de los caracteres por minuto (doc. 04 §7.3), que el texto sí tenía.
+
+La etiqueta es **el título del capítulo tal como venía en el documento** («CAPÍTULO 3»), y en un trozo la de su capítulo; dos títulos seguidos sin palabras entre ellos dan uno solo con las dos etiquetas unidas por « · ». Está vacía en un texto sin títulos y en el capítulo anterior al primero. Este documento decía además «Páginas 12–18» y «Selección», y eso se corrigió el 20-09-2026: los offsets apuntan al cuerpo compuesto, que ya no sabe de qué página salió cada párrafo, y la selección libre llega por el editor sin marca ninguna. Qué se importó del original lo dice `text.sourcePages`, no la etiqueta del segmento.
+
+Una sesión lee un trozo y guarda su id en `segmentId`, que **no es clave ajena**. Por eso los segmentos de un texto no se vuelven a calcular en cuanto una sesión, acabada o no, apunta a uno de ellos: `TextDao.replaceSegments(textId, segments)` los cambia todos, capítulos y trozos, en una transacción, y devuelve false sin tocar nada si alguno se leyó. La comprobación no se fía de quien llama: también la consulta de borrado se niega sola, con una subconsulta sobre `session.segmentId`, así que ninguna sesión puede empezar entre la comprobación y el borrado. Si se borraran, esas sesiones quedarían apuntando a nada: sin los offsets de lo que leyeron, sin sus palabras ni su dificultad, y con el progreso del libro a cero sin avisar.
+
+La consecuencia práctica es que un libro con un solo trozo leído conserva el tamaño de trozo con que se troceó (doc. 05 §5.2); un tamaño nuevo vale para lo que se trocea después. Los textos de la fase 1, guardados sin trocear, se trocean al abrirlos, que es cuando todavía no hay ningún trozo leído.
+
+Esa guarda descansa en un invariante que la base no puede imponer, porque ni `textId` ni `segmentId` son claves ajenas: **el trozo que una sesión lee es un trozo de su texto**. Si no lo fuera, la sesión quedaría fuera del alcance de la comprobación —que busca las sesiones que leyeron un trozo *de ese texto*— y volver a trocear el texto del que sí era el trozo la dejaría apuntando a nada. Por eso lo comprueba el dominio al montar el material de lectura, y falla en el sitio donde se construye en lugar de dejar el daño para después.
+
+**Consultas de la biblioteca y del progreso (doc. 10 §70d).** Para la lista entera, dos consultas de conjunto, cada una en un flujo: `TextDao.observeSegmentCounts(kind)` da los segmentos de un tipo que tiene cada texto —el que no aparece tiene cero— y `SessionDao.observeReadingSummaries`, por cada texto con sesiones, la última lectura (`MAX(startedAt)`, acabada o no), cuántos trozos distintos tiene completados y si alguna sesión completada leyó el texto **entero sin trozo**, que es el caso de los textos de la fase 1. Para una ficha: `observeOfText`, `latestOfText`, `latestCompletedOfText`, `completedSegmentIds` y `hasSessions`, que es la que decide entre quitar y borrar. La regla de *seguir o repetir* no está en el DAO: la calcula el dominio con los trozos, los completados y la última sesión, y está escrita en doc. 05 §5.3.
+
+Esa última bandera, «se leyó entero antes de tener trozos», **no cuenta como terminado**: ningún trozo está leído, no se inventan, y releer el libro por trozos sigue pendiente. Lo que hace es que el filtro «sin terminar» de la biblioteca tenga con qué distinguir ese texto de uno que nadie ha abierto (doc. 05 §6).
 
 ### 2.2 Enumeraciones de género y modo
 
@@ -105,6 +190,11 @@ data class TextSegmentEntity(
 enum class TextGenre {
     NARRATIVA_SENCILLA, DIVULGACION, ENSAYO, ACADEMICO,
     TECNICO, JURIDICO, FILOSOFIA, LITERATURA, NOTICIAS, CIENTIFICO
+}
+
+enum class SegmentKind {
+    CHAPTER,             // sale de un título (doc. 10 §65b); no se lee como tal
+    CHUNK,               // trozo de entrenamiento: la unidad de una sesión (doc. 10 §68d)
 }
 
 enum class ReadingMode {
@@ -135,7 +225,7 @@ data class SessionEntity(
     val endedAt: Instant?,                  // null = abierta: es la que se puede retomar
     val mode: ReadingMode,
     val textId: String?,                    // null en drills puros; no es clave ajena
-    val segmentId: String?,
+    val segmentId: String?,                 // el trozo que se leyó; null en el texto entero (fase 1)
     val levelId: Int?,
     val plannedBy: SessionOrigin,           // FREE, LEVEL_PROGRAM, EXPERIMENT, TRANSFER_TEST, BASELINE
     val experimentRunId: String?,
@@ -145,7 +235,7 @@ data class SessionEntity(
 
     // --- resultados agregados (desnormalizados a propósito: el dashboard los lee mil veces) ---
     val wordsPresented: Int,                // palabras distintas que llegaron a verse (G1)
-    val charsPresented: Int,
+    val charsPresented: Int,                // letras y cifras de esas palabras (doc. 04 §7.3)
     val syllablesPresented: Int,            // métrica estable entre lenguas — doc. 04 §7.3
     val activeMillis: Long,                 // sin contar pausas
     val nominalWpm: Int,                    // el que se pidió: media ponderada por nominalMillis (G19)
@@ -178,11 +268,15 @@ data class SessionEntity(
 enum class SessionOrigin { FREE, LEVEL_PROGRAM, EXPERIMENT, TRANSFER_TEST, BASELINE }
 ```
 
-**Agregados (G1 y G19, fase 1).** Releer cuesta tiempo, no suma palabras: `wordsPresented` cuenta palabras distintas, y una palabra cuenta cuando se ve el ítem que la empieza, no una pausa ni el trozo que la sigue. `charsPresented` y `syllablesPresented` son los de esas mismas palabras. `nominalWpm` es la media de los WPM pedidos, ponderada por el tiempo nominal que se mostró con cada uno. Las repeticiones cuentan en el tiempo, no en las palabras, así que releer no rebaja el WPM y el valor no sale del rango pedido. `nominalMillis` es ese peso: al retomar, el WPM guardado entra con él en la media. Los recuentos guardados se reponen tal cual y solo se suma lo nuevo. `timingJitterP95Nanos` es el máximo de los p95 de sus bloques.
+**Agregados (G1 y G19, fase 1).** Releer cuesta tiempo, no suma palabras: `wordsPresented` cuenta palabras distintas, y una palabra cuenta cuando se ve el ítem que la empieza, no una pausa ni el trozo que la sigue. `charsPresented` y `syllablesPresented` son los de esas mismas palabras. Desde la fase 2, `charsPresented` cuenta solo las **letras y las cifras** de cada palabra, sin los guiones ni los signos de dentro, que es la misma unidad de `TextMetrics.charCount` y de `text.charCount` (doc. 04 §7.3): «teórico-práctico» suma 15 y no 16, y «3-4» suma 2 y no 3. Así los caracteres por minuto de una sesión y la longitud del texto se pueden dividir. Hasta la fase 2 se sumaba la longitud del núcleo de la palabra, signos internos incluidos; las filas guardadas antes están en la unidad vieja, y una sesión de la fase 1 que se retome tras el cambio mezcla las dos, porque lo guardado se repone tal cual. La base no se ha publicado y el desajuste se acepta hasta la fase 3. `nominalWpm` es la media de los WPM pedidos, ponderada por el tiempo nominal que se mostró con cada uno. Las repeticiones cuentan en el tiempo, no en las palabras, así que releer no rebaja el WPM y el valor no sale del rango pedido. `nominalMillis` es ese peso: al retomar, el WPM guardado entra con él en la media. Los recuentos guardados se reponen tal cual y solo se suma lo nuevo. `timingJitterP95Nanos` es el máximo de los p95 de sus bloques.
 
 **Cierre y exclusión.** Una sesión nace abierta, con los recuentos a cero, `nominalWpm` al WPM inicial, `timingValid = true` y `excludedFromAnalysis = true`. Al cerrarse, `completed` es verdadero solo si se vio el texto entero (G18; en una sesión retomada, con la salvedad de §2.4 sobre las palabras saltadas), y `excludedFromAnalysis` se deriva de nuevo: queda excluida si no se completó, si el timing no es válido, si la extracción es de calidad dudosa o si el ahorro de batería estaba activo (G5). Una sesión sin cerrar se puede retomar si empezó hace menos de 30 minutos: el plazo cuenta desde `startedAt`, no desde la interrupción. Las más antiguas se cierran como incompletas al buscar cuál retomar (doc. 10 §103).
 
 **Sesiones de la fase 1.** Son lectura libre RSVP de un texto: `plannedBy = FREE`, `levelId = null` y `segmentId = null` (doc. 10 §168); no cuentan para niveles ni series. `mode` es `RSVP` o `RSVP_ORP` según el ORP del snapshot. Sin preguntas, la comprensión es nula y `scoreFormulaId = "NONE"`.
+
+Desde la **fase 2**, `segmentId` se rellena: cada sesión lee un **trozo** (doc. 10 §68d) y guarda el del segmento `CHUNK` que presentó. Sigue habiendo sesiones sin trozo —un texto de la fase 1 que no se pudo trocear, el bloque de calibración—, y esas cuentan como si no hubiera nada leído a la hora de proponer por dónde seguir (doc. 05 §5.3). La v3 le pone **índice**, y no por velocidad de consulta: `TextDao.hasReadSegments` y `deleteSegmentsOf` filtran por él con una subconsulta y son lo único que impide destruir los trozos a los que apunta una sesión, así que la guarda se ejecuta en cada troceado y en cada borrado.
+
+**Sin decidir: con qué fórmula se midió la dificultad congelada** (auditoría del modelo de datos, 20-09-2026). La sesión congela `textDifficultyScore` pero no el identificador de la fórmula que lo produjo. `text.difficultyFormulaId` (§2.1) describe la última medida **del texto**, no esta copia, y `scoreFormulaId` es la de la comprensión y el WPM efectivo, no la de la dificultad. Como para analizar sesiones mandan los valores congelados y no los de `text` (§6), en cuanto exista `DIFFICULTY_2` esta columna mezclará dos fórmulas, que es justo lo que la procedencia quiere evitar. Las dos salidas son congelar el identificador aquí —columna nueva con su migración, su centinela y su test, como pide la regla 6 de CLAUDE.md— o deducir la fórmula de la fecha de la sesión. Es una decisión, no un arreglo, y no está tomada: mientras solo exista `DIFFICULTY_1` no hay ambigüedad, y hay que resolverla antes de tocar la fórmula.
 
 ```kotlin
 /** Copia inmutable de TODO lo que influye en la presentación. Si se añade un ajuste nuevo,
@@ -293,7 +387,7 @@ data class SessionBlockEntity(
     val nominalWpm: Int,                    // media ponderada de sus segmentos (G19)
     val achievedWpm: Double,
     val wordsPresented: Int,                // palabras distintas del bloque
-    val charsPresented: Int,                // de esas mismas palabras (doc. 04 §7.3)
+    val charsPresented: Int,                // letras y cifras de esas palabras (doc. 04 §7.3)
     val syllablesPresented: Int,
     val itemsPresented: Int,                // ítems distintos que se vieron: palabras en RSVP, grupos en
                                             // modo agrupado; también pausas y trozos de palabra (G2, G3)
@@ -667,6 +761,10 @@ message UserSettings {
   optional bool volume_keys_adjust_wpm = 70; // false: las teclas de volumen cambian el WPM (doc. 10 §100b)
   optional bool haptics_enabled = 71;      // true: vibración (doc. 10 §101b)
   optional int32 pacer_wpm = 72;           // sin valor por defecto
+
+  // trozos de entrenamiento (doc. 10 §68d): NO se congelan en la sesión
+  optional int32 chunk_min_words = 80;     // 400
+  optional int32 chunk_max_words = 81;     // 600
 }
 
 message NaturalTiming {
@@ -685,7 +783,11 @@ message NaturalTiming {
 
 **Todos los umbrales del punto 10 y 26 del encargo son ajustables desde aquí**, y todos viajan congelados dentro de `SessionConfigSnapshot`: temporización completa, agrupación, umbrales del adaptativo y pesos de las preguntas. Cambiar un umbral hoy no reescribe la historia. No se congelan `min_wpm`, `default_wpm`, `theme_mode`, las teclas de volumen, `score_formula_id` (que va en la sesión) ni los tres de privacidad (`remote_llm_enabled`, `ondevice_llm_enabled`, `gaze_tracking_enabled`). De estos, el lector aplica en vivo `min_wpm` y las teclas de volumen (§2.3, G12). Los otros dos del grupo «privacidad / avanzado», `timing_sample_rate` y `confidence_rating_enabled`, sí se congelan.
 
+Tampoco se congelan `chunk_min_words` ni `chunk_max_words` (fase 2), y por una razón distinta de las demás: **no cambian la presentación**. El tamaño del trozo decide dónde se corta el texto, no cómo se muestra, y cada segmento guarda ya sus propias palabras (`text_segment.wordCount`), que es lo que el análisis compara. Además, un libro conserva el tamaño con que se troceó mientras tenga trozos leídos (§2.1), así que la sesión no podría prometer que el suyo es el de sus ajustes. Por eso la pantalla de Ajustes tampoco les pone el aviso de comparabilidad (doc. 07 §9).
+
 **Coherencia (G22, fase 1).** `UserPreferences.coherent()` impone `minWpm < maxWpm`, el WPM inicial entre los dos, paso y suelo positivos, y `minWordMillis < 60 000 / maxWpm`. Esa última es la condición para que la renormalización de doc. 04 §2.2 tenga solución; si no se cumple, baja `maxWpm`. Ajustes la aplica al guardar y el lector al leer, así que también se corrige un ajuste que dejó de ser coherente al cambiar otro. Los ajustes decimales avanzan por pasos y se cuantizan a dos decimales.
+
+Desde la fase 2, `coherent()` mantiene también el **tamaño del trozo**. El mínimo va de 100 a 2.000 palabras: por debajo de 100 (15 s a 400 WPM) no hay trozo para las preguntas ni para medir la velocidad. El máximo va de mínimo + 100 a 4.000 (16 min a 250 WPM), y la separación de 100 deja sitio a que el corte en fin de párrafo caiga dentro del intervalo (doc. 05 §5.2). Manda el mínimo: si el máximo no cabe por encima, sube el máximo. Los cuatro límites están en `ChunkSizeLimits` (`:core:model`), para que Ajustes construya sus controles con los mismos números.
 
 ---
 
@@ -696,6 +798,25 @@ message NaturalTiming {
 - Una clase `Migration` explícita por salto; **prohibido** `fallbackToDestructiveMigration()` en release. Los datos de este usuario son irreemplazables: son meses de entrenamiento.
 - `MigrationTest` crea la base real de cada versión anterior desde su esquema exportado (`core/database/schemas/` entra en los assets de las pruebas), la llena, migra y comprueba que las sesiones antiguas siguen leyéndose, con centinela en las columnas nuevas. Cada base lleva su propio `MigrationTestHelper`; los dos van con `AndroidSQLiteDriver`, porque el de `SupportSQLiteDriver` falla en Windows. En la v1 comprueba que cada base se crea desde su esquema y Room la abre sin migrar, y que cada salto de versión de las dos tiene su `Migration`.
 - Al añadir un ajuste a `SessionConfigSnapshot`, la migración rellena las filas antiguas con un **centinela explícito** (`-1`, `"UNKNOWN"`), nunca con el valor por defecto actual: hay que poder distinguir "estaba a 0,35" de "no lo sabemos".
+
+**Las migraciones que hay** (fase 2), las dos de `lectio.db`:
+
+| Salto | Qué hace | Centinelas |
+|---|---|---|
+| `MIGRATION_1_2` | `ALTER TABLE text ADD COLUMN removedAt`, y crea `text_segment` con sus dos índices | ninguno: ver abajo |
+| `MIGRATION_2_3` | once columnas de procedencia en `text`, `charCount` en `text_segment`, e `index_session_segmentId` | `"UNKNOWN"` y `-1` (§2.1) |
+
+En la v1 → v2 el nulo de `removedAt` **no** es un «no lo sabemos» que pida centinela, y es la excepción que conviene explicar: la v1 no quitaba textos de la biblioteca, así que todos estaban en ella, que es exactamente lo que dice un nulo en esa columna. `text_segment` nace vacía porque los textos de la v1 son pegados y no tienen ni capítulos ni trozos; se trocean al abrirlos (§2.1).
+
+El SQL de cada migración es el que Room genera para la versión de destino, copiado de su `schemas/…/N.json` con los índices incluidos, y va sobre `SQLiteConnection` para servir igual con el driver de las pruebas y con el `SupportSQLite` de la app. Los `DEFAULT` del `ALTER TABLE` de la v2 → v3 están solo para poder añadir columnas `NOT NULL` a una tabla que ya tiene filas: las entidades no declaran `defaultValue`, así que el esquema exportado no lo lleva y la validación cuadra.
+
+**Los tests** (`MigrationTest`, `:core:database`), uno por salto y dos de guarda:
+
+- una base vacía de la v1 migra hasta la última y Room la abre;
+- la v1 con un texto pegado y su sesión —las 91 columnas de entonces— migra a la v2 sin perder nada campo a campo, `removedAt` llega nulo, `text_segment` se puede usar con su clave ajena y su `CASCADE`, y ese texto, que tiene una sesión, no se borra: se quita;
+- la v2 con un texto, un trozo y una sesión que lo leyó migra a la v3 y cada columna nueva trae **su** centinela, comprobado uno a uno, con `index_session_segmentId` creado y los segmentos de ese texto ya protegidos porque su trozo se leyó;
+- `timing.db` se crea en su v1 desde su esquema y Room la abre sin migrar;
+- cada salto de versión de las dos bases tiene su `Migration`, que es la guarda que falla cuando alguien sube `VERSION` y se olvida del resto.
 
 ---
 
@@ -719,6 +840,8 @@ Dos mecanismos, porque el riesgo que cubren es distinto:
 
 1. **Android Auto Backup**, activado en el manifiesto: cubre el cambio de móvil sin que el usuario haga nada. Tiene un límite de 25 MB y, si se pasa, no respalda nada, histórico incluido. Por eso `gaze.db` y `timing.db` (las muestras de timing) quedan fuera del respaldo en la nube: son el volumen y no son irreemplazables, porque los agregados de timing de cada bloque están en `lectio.db`. Auto Backup excluye ficheros, no tablas; por eso las muestras viven en su propia base desde la fase 1. Se excluyen el fichero y sus auxiliares de SQLite (`-wal`, `-shm`, `-journal`), además de `cache/`. La transferencia directa entre dispositivos no tiene ese límite y sí se lleva `timing.db`, salvo en Android 8–11: allí manda `backup_rules.xml`, donde una exclusión vale igual para la nube que para la transferencia. Desde Android 12 manda `data_extraction_rules.xml`, que las separa.
 2. **Exportación automática de `lectio-full.json`** a una carpeta del dispositivo, **diaria si hubo actividad** (§24c). Es el fichero que el usuario puede copiar a mano a donde quiera. Llega con `:data:export`: en la fase 1 todavía no existe.
+
+**Los ficheros de los textos viajan con la base.** `filesDir/texts/` no se excluye de ningún respaldo: van el cuerpo de cada texto, sus notas y su bibliografía (§2.1). Tienen que ir, porque los offsets de `text_segment` apuntan al fichero y una fila restaurada sin él no se podría leer: la biblioteca enseñaría un texto que no existe. Son ficheros de texto y no pesan comparados con las muestras de timing; un libro de 300 páginas son unos 700 KB, y ahí se nota el límite de 25 MB de la nube mucho menos que en `timing.db`. Si alguna vez apretara, lo que sobra es `timing.db`, que ya está fuera, no los textos, que son la biblioteca del usuario.
 
 Al restaurar en un dispositivo distinto (§25d) se marca una **discontinuidad** en las series temporales —una línea vertical en los gráficos, porque el timing y la pantalla ya no son los mismos— y la app **propone** volver a medir la línea base. Propone; no obliga ni descarta el histórico.
 

@@ -127,6 +127,18 @@ Ramón Campayo es una figura reconocida en competición de memoria y ha reivindi
 
 **Regla en la app:** si alguna cifra suya aparece en un texto de ayuda, va acompañada literalmente de la etiqueta *"cifra autoinformada por el autor del método, no verificada de forma independiente"*. Y no aparece nunca como objetivo, ni como referencia de comparación, ni en ninguna pantalla de progreso.
 
+### 2.11 Lo que la ingesta mide del texto (fase 2)
+
+La ingesta añade tres cifras que no vienen de la literatura de la lectura, sino de mirar un PDF y adivinar. Van juntas aquí porque comparten el mismo estado y el mismo compromiso: son **🟦 hipótesis de esta app**, se recalibran con los datos de este usuario, y ninguna se presenta como una medida establecida.
+
+| Cifra | Etiqueta | Qué es y qué la sostiene |
+|---|---|---|
+| **Pesos de la reconstrucción de párrafos** (doc. 05 §3.5) | 🟦 **HIPÓTESIS DE ESTA APP** | Sangría, salto vertical, cambio de fuente, puntuación de cierre y línea corta, con sus pesos y un umbral de 2. No hay literatura de la que salgan esos números: están ajustados sobre PDF generados a propósito, y lo que los corrige es un fallo visible en la pantalla de revisión, donde el usuario lo ve y lo arregla. La única señal con respaldo lingüístico claro es la penalización por minúscula inicial, que en español es fuerte |
+| **Calidad de la extracción** (doc. 05 §7) | 🟦 **HIPÓTESIS DE ESTA APP** | Cinco síntomas de extracción rota, cada uno con su tolerancia, su saturación y su peso, combinados en una sola cifra de 0 a 1 con umbral 0,8. Calibrada con prosa generada y con la misma prosa rota a propósito: la prosa limpia puntúa 0,9 o más y la rota por debajo de 0,8. No está calibrada con extracciones reales, y la cifra depende del léxico con el que se mide, así que **no es comparable** entre versiones que cambien la lista. Hasta recalibrarla no debe usarse para excluir sesiones de un análisis |
+| **Heurística de género** (doc. 05 §6) | 🟦 **HIPÓTESIS DE ESTA APP** | Cuatro reglas en cascada sobre densidades por mil palabras (registro jurídico, citas con año, raya de diálogo, INFLESZ). Es una conjetura sobre el registro de un texto, no una clasificación validada, y por eso el género siempre es corregible y se guarda quién lo puso. Lo que la pone a prueba es la app misma: cada texto guarda a la vez lo que propuso la heurística y lo que eligió el usuario (doc. 03 §2.1), y con suficientes correcciones se puede medir cuánto acierta |
+
+Las tres separan el género y la dificultad de los resultados del entrenamiento: agrupar sesiones por un género adivinado y sacar conclusiones de la comparación sería construir sobre una conjetura sin decirlo. Mientras el género sea el propuesto, la ficha del texto lo dice.
+
 ---
 
 ## 3. Lo que esta revisión implica para el producto

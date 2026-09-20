@@ -38,10 +38,13 @@
 | Miniaturas de páginas PDF | `android.graphics.pdf.PdfRenderer` | AOSP | Ya está en el sistema. No extrae texto, solo rasteriza |
 | Alternativa a PdfBox | **ComposePdf** (pdfium + Compose Multiplatform) | Verificar | Más moderna; evaluar si PdfBox da problemas de tamaño o rendimiento |
 | Gráficos | **Vico** (`com.patrykandpatrick.vico`) | Apache-2.0 | Compose-first, extensible, activa. Necesitaremos un `Marker` y un tipo de capa a medida para el gráfico WPM×comprensión |
+| Markdown → texto | **commonmark-java** (`org.commonmark:commonmark` 0.30.0) con las extensiones `ext-gfm-tables` y `ext-yaml-front-matter` | BSD-2-Clause | Fase 2. Recorre el árbol del documento en lugar de adivinar con expresiones regulares: los títulos salen como títulos y el bloque de código no se confunde con prosa (doc. 05 §2.3). Las dos extensiones están porque las dos cosas aparecen en un `.md` de verdad, la tabla y el *frontmatter* |
 | EPUB | **Parser propio mínimo** (ZIP + `XmlPullParser` + Jsoup) | — | Un EPUB es un ZIP con XHTML. Solo necesitamos texto plano y capítulos: la superficie de Readium (toolkit completo de lectura) es desproporcionada. Readium queda como plan B |
-| HTML → texto | **Jsoup** | MIT | También sirve para Markdown renderizado y para limpiar EPUB |
+| HTML → texto | **Jsoup** | MIT | Para limpiar el XHTML del EPUB. No entra hasta la **fase 9**: el Markdown lo lee commonmark-java sin pasar por HTML, así que la fase 2 no la necesita |
 | LLM en dispositivo (opcional) | **MediaPipe `tasks-genai`** | Apache-2.0 | En módulo de entrega diferida. Ver doc. 06 §5 |
 | Tests | JUnit5, **Kotest** (incluida `kotest-property`), **Turbine**, **Robolectric**, **Roborazzi** | | |
+
+**PdfBox-Android sin BouncyCastle** (fase 2). La dependencia se declara excluyendo el grupo `org.bouncycastle`, que son 10,6 MB de los que el APK se libra: `bcprov` 8,9, `bcpkix` 1,0 y `bcutil` 0,7. PdfBox lo usa para el cifrado de clave pública y para las firmas digitales, y aquí no se lee ninguna de las dos cosas. Los tres cifrados de contraseña que se encuentran en la práctica —RC4 de 128 bits, AES de 128 y AES de 256— se descifran con el `javax.crypto` y el `java.security` de la plataforma, y eso es lo que permite quitarlo: hay un test con un PDF de cada uno de los tres que falla si alguna vez deja de ser verdad (doc. 05 §2.1).
 
 **Material de terceros que no es biblioteca** (fase 1): las fuentes Atkinson Hyperlegible Next y Mono (SIL OFL 1.1) y la lista de frecuencias del español de FrequencyWords 2018, recortada a 5.000 formas. La lista no tiene licencia permisiva sino CC BY-SA 4.0: se distribuye con la misma licencia, que es compatible con la GPL-3.0 de la publicación. Autoría, licencias y origen, en `THIRD_PARTY.md`.
 
@@ -351,7 +354,8 @@ Compose Navigation con rutas tipadas (`@Serializable`, Navigation 2.8+).
 ```
 Home
 ├── Library                → TextDetail → Reader
-├── Import                 → ImportReview → Library
+├── Import(shared)         → Reader                       pegar texto (fase 1)
+├── ImportFile(uri?)       → Reader | TextDetail          fichero y revisión (fase 2)
 ├── Train                  → SessionPlan → Reader → Comprehension → Fatigue → Summary
 ├── Drills                 → DrillRunner → DrillSummary
 ├── Stats                  → Chart detail
@@ -361,6 +365,14 @@ Home
 ```
 
 **Regla del lector:** `Reader` es una pantalla que retiene el ciclo de vida. No se permite navegación hacia atrás accidental durante un bloque: `BackHandler` pide confirmación y marca la sesión como abandonada si se acepta. Una sesión abandonada se guarda con `completed = false` y no contamina las estadísticas.
+
+**Los destinos de la fase 2** y sus argumentos: `Library`, `TextDetail(textId)`, `ImportFile(uri: String?)` y `Reader(textId, segmentId: String?, sessionId: String?)`. Tres detalles que no son evidentes:
+
+- **Del lector a otro trozo** se navega sustituyendo la entrada actual (`popUpTo<Reader> { inclusive = true }`), no reutilizándola. El modelo del lector arranca una sola vez a propósito (hueco G12), así que reutilizar la entrada conservaría el modelo ya arrancado y el trozo siguiente no llegaría a leerse. «Repetir este trozo» no navega: lo resuelve el propio lector (doc. 05 §5.3).
+- **Al guardar una importación** se apilan la ficha del texto y el lector sobre el inicio, con `popUpTo<Home>()`: así volver desde el lector lleva a la ficha, y volver otra vez al inicio, y nunca a la pantalla de importar, que ya no tiene nada que hacer.
+- **El lector de vuelta de Ajustes**: el trozo elegido al abrir la pantalla queda fijado y no se vuelve a elegir mientras dure (doc. 05 §5.3).
+
+**Compartir con Lectio** (doc. 05 §2.4, doc. 10 §67b). El manifiesto declara dos filtros sobre la actividad única: `ACTION_SEND` con `text/plain`, `text/markdown`, `text/x-markdown` y `application/pdf`, y `ACTION_PROCESS_TEXT` para el menú de selección de texto del sistema. Un `EXTRA_STREAM` es un fichero y va a `ImportFile` con su URI; un `EXTRA_TEXT`, o el texto que llega por `PROCESS_TEXT`, va a pegar texto. **El texto no viaja como argumento de navegación**: un artículo compartido entero puede pasar del tamaño que admite el estado guardado de la navegación, así que lo guarda el modelo de la actividad y la pantalla lo recoge al abrirse. El fichero no se copia (doc. 10 §28a): se extrae mientras dura el permiso de lectura que concede el sistema.
 
 ---
 
