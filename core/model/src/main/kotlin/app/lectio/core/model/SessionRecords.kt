@@ -23,6 +23,12 @@ data class SessionRecord(
     /** El género y la dificultad del texto tal como estaban al empezar: después pueden cambiar. */
     val textGenre: TextGenre,
     val textDifficultyScore: Double,
+    /**
+     * Con qué fórmula se midió [textDifficultyScore]. Se copia del texto al empezar y no se vuelve
+     * a mirar: `text.difficultyFormulaId` describe la última medida del texto, no esta copia, y
+     * para analizar sesiones mandan los valores congelados (docs/03 §6).
+     */
+    val difficultyFormulaId: String,
     val wordsPresented: Int,
     val charsPresented: Int,
     val syllablesPresented: Int,

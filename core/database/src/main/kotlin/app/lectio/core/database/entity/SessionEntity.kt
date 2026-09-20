@@ -49,17 +49,19 @@ data class SessionEntity(
      * La dificultad del texto al empezar (docs/04 §5.3), medida con el léxico del texto
      * (`text.lexiconId`).
      *
-     * **Sin decidir** (auditoría del modelo de datos, 20-09-2026): no se congela con qué fórmula se
-     * midió. `text.difficultyFormulaId` describe la última medida del texto, no esta copia, y
-     * [scoreFormulaId] es la de la comprensión y el WPM efectivo, no la de la dificultad. Para
-     * analizar sesiones mandan los valores congelados de aquí y no los de `text` (docs/03 §6), así
-     * que en cuanto exista `DIFFICULTY_2` el histórico de sesiones mezclará dos fórmulas en esta
-     * columna, que es justo lo que `ImportProvenance` quiere evitar. Las dos salidas son congelar el
-     * identificador aquí (columna nueva con su migración, su centinela y su test, como pide la regla
-     * 6 de CLAUDE.md) o deducir la fórmula de la fecha de la sesión; es una decisión, no un arreglo,
-     * y está sin responder (docs/10 §180c).
+     * Con qué fórmula se midió lo dice [difficultyFormulaId], desde la v4: se congela aquí y no se
+     * deduce de `text`, que describe la última medida del texto y no esta copia. La auditoría del
+     * 20-09-2026 lo dejó sin decidir y la fase 3 lo cierra antes de que las sesiones cuenten.
      */
     val textDifficultyScore: Double,
+    /**
+     * Con qué fórmula se midió [textDifficultyScore]. `text.difficultyFormulaId` describe la última
+     * medida **del texto**, no esta copia, y para analizar sesiones mandan los valores congelados
+     * (docs/03 §6): sin esta columna, en cuanto exista `DIFFICULTY_2` el histórico mezclaría dos
+     * fórmulas en la misma columna, que es justo lo que la procedencia quiere evitar. Centinela
+     * `"DIFFICULTY_1"` en las filas anteriores a la v4: es la única fórmula que ha existido.
+     */
+    val difficultyFormulaId: String,
 
     // --- resultados agregados (desnormalizados a propósito: el dashboard los lee mil veces) ---
     /** Palabras distintas que llegaron a verse: releer cuesta tiempo, no suma palabras (hueco G1). */

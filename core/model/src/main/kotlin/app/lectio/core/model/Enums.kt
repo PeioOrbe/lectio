@@ -41,6 +41,19 @@ enum class QualityTier {
     D,
 }
 
+/**
+ * Cuándo se respondió respecto de la lectura (docs/06 §7). La inmediata es de la fase 3; las tres
+ * diferidas necesitan la variante C del corpus y `WorkManager`, y llegan en la fase 7.
+ */
+enum class DelayBucket {
+    /** Al terminar el bloque. */
+    IMMEDIATE,
+
+    MIN_10,
+    HOURS_24,
+    DAYS_7,
+}
+
 /** Tipo de bloque de una sesión (docs/03 §2.4). */
 enum class BlockKind {
     WARMUP,

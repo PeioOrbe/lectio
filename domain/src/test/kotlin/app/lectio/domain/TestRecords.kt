@@ -62,6 +62,7 @@ object TestRecords {
         endedAt = if (open) null else Instant.ofEpochMilli(startedAtMillis + 60_000), mode = ReadingMode.RSVP,
         textId = textId, segmentId = segmentId, levelId = null, plannedBy = SessionOrigin.FREE,
         experimentRunId = null, experimentArm = null, textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.5,
+        difficultyFormulaId = "DIFFICULTY_1",
         wordsPresented = 0, charsPresented = 0, syllablesPresented = 0, activeMillis = 0, nominalWpm = 300,
         nominalMillis = 0, achievedWpm = 0.0, comprehension = null, comprehensionCorrected = null,
         effectiveWpm = null, scoreFormulaId = SessionLifecycle.NO_SCORE, retentionImmediate = null,

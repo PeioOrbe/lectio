@@ -74,6 +74,7 @@ internal object Samples {
         id = "s", profileId = "local", startedAt = Instant.EPOCH, endedAt = null, mode = ReadingMode.RSVP,
         textId = textId, segmentId = "k0", levelId = null, plannedBy = SessionOrigin.FREE, experimentRunId = null,
         experimentArm = null, textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.4,
+        difficultyFormulaId = "DIFFICULTY_1",
         wordsPresented = wordsPresented, charsPresented = wordsPresented * 5, syllablesPresented = wordsPresented * 2,
         activeMillis = 76_000, nominalWpm = 300, nominalMillis = 76_000, achievedWpm = 297.5, comprehension = null,
         comprehensionCorrected = null, effectiveWpm = null, scoreFormulaId = "NONE", retentionImmediate = null,

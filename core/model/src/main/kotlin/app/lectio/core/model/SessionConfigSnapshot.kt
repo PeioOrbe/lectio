@@ -10,7 +10,8 @@ package app.lectio.core.model
  * [numberExtraMillis] (docs/10 §46d); [orpCustomOffset], [orpCustomMaxIndex], [orpAbStrategyA],
  * [orpAbStrategyB], [readerTheme] y [lexiconId] (hueco G4); [anchorColorArgb] y [guideColorArgb]
  * (decisión del 18-09-2026); [maxWpm], [wpmStep], [hapticsEnabled], [sessionMinutes] y
- * [confidenceRatingEnabled] (auditor-datos, 19-09-2026).
+ * [confidenceRatingEnabled] (auditor-datos, 19-09-2026). De la fase 3: [questionsPerBlock] y
+ * [optionCount], que son lo que hace falta para volver a calcular una comprensión corregida.
  */
 data class SessionConfigSnapshot(
     // --- temporización (docs/04 §2.2, todos los campos de NaturalParams) ---
@@ -84,6 +85,11 @@ data class SessionConfigSnapshot(
     val hapticsEnabled: Boolean,
     val sessionMinutes: Int,
     val confidenceRatingEnabled: Boolean,
+    // --- comprensión (fase 3): lo que hace falta para recalcular la medida años después ---
+    /** Ítems que puntúan por bloque (docs/10 §77d). */
+    val questionsPerBlock: Int,
+    /** La *k* de la corrección por azar (docs/04 §7.1): sin ella el porcentaje corregido no se repite. */
+    val optionCount: Int,
 ) {
     companion object {
         /**
@@ -150,6 +156,8 @@ data class SessionConfigSnapshot(
             hapticsEnabled = prefs.hapticsEnabled,
             sessionMinutes = prefs.sessionMinutes,
             confidenceRatingEnabled = prefs.confidenceRatingEnabled,
+            questionsPerBlock = prefs.questionsPerBlock,
+            optionCount = prefs.optionCount,
         )
     }
 }

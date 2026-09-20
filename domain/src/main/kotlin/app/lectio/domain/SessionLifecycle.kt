@@ -39,6 +39,7 @@ class SessionLifecycle(
             // el texto puede cambiar de género o de dificultad después: la sesión recuerda los de ahora
             textGenre = material.text.genre,
             textDifficultyScore = material.text.difficultyScore,
+            difficultyFormulaId = material.text.difficultyFormulaId,
             wordsPresented = 0,
             charsPresented = 0,
             syllablesPresented = 0,
