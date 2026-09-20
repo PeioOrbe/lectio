@@ -408,6 +408,9 @@ Las decisiones que la fase tomó sobre la marcha están en doc. 09 §9.
 Corpus curado inicial (12 textos × 2 variantes × 6 preguntas = 144 ítems) · generador heurístico local con sus 6 tipos · puerta de calidad · pantalla de test · puntuación con corrección por azar · velocidad efectiva · resumen de sesión · estadísticas básicas.
 **Entregable:** **MVP del encargo completo.** A partir de aquí ya se mide, no solo se lee.
 **Nota:** el corpus es el trabajo dominante de esta fase. Conviene empezarlo durante la fase 2.
+**Criterio de aceptación:** los 168 ítems revisados por el usuario contra los tres filtros de doc. 06 §2.3, una sesión medida de principio a fin en el móvil, el resumen con los tres números de doc. 10 §123 y el CI entero en verde.
+**Estado (20-09-2026):** la máquina está entera y el corpus, escrito pero **sin firmar**. Hecho: el esquema del corpus y su validador de veintiuna reglas (A1–A2), los doce textos con cero errores (A3–A4), `lectio.db` v4 con las tres tablas de la comprensión y v5 con la reserva de texto, `:engine:metrics` con las dos escalas y las tres fórmulas, `:qgen:api` con la puerta de calidad, `:qgen:local` con los seis tipos de §3.1, `:qgen:curated` con la regla de la calidad A, el `QuestionResolver` con la regla de oro, `:data:corpus` cargando el corpus del APK, `:feature:comprehension` con el cuestionario y la corrección, el modo 1, `:feature:stats` y las tres palancas de Ajustes.
+Falta **A5**, la revisión humana de los 168 ítems, que es lo único que los sube a calidad A. Mientras tanto viajan como **B**: se puede entrenar con ellos y **no** se puede hacer una línea base, porque la regla de oro no la admite. Lo que eso arrastra está en doc. 09 §10.
 
 ### Fase 4 — Grupos y fijaciones (2 semanas)
 Agrupación por programación dinámica · modo grupos · modo fijaciones guiadas · 2 y 3 fijaciones por línea · niveles de guía · lectura convencional cronometrada.

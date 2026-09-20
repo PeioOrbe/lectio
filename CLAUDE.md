@@ -144,7 +144,51 @@ Hecha **A4**: el corpus del MVP está escrito. **Doce textos y 168 ítems, cero 
 
 La capa mecánica converge y está cerrada. La otra no, y es el resultado de la fase: iterar los ítems contra un revisor de máquina **no converge** —cada ronda arregla lo que señaló la anterior y la siguiente señala otra cosa—, que es justo lo que `docs/06` §2.3 decía antes de empezar: el filtro 1 mide una propiedad de **este** lector. `docs/corpus/borradores/validacion-a4.md` lo cuenta con las cifras, y `revisiones/` trae por texto lo que encontró la máquina, para usarlo como pista.
 
-Siguiente: **A5, tu revisión de los 168 ítems**, que es lo único que convierte esto en calidad A y lo único que no puede hacer nadie más. Empieza por los cuatro de la línea base, que no admiten una segunda oportunidad.
+Hecho el resto de la máquina, en seis capas (B–F), con el CI entero en verde tras cada una:
+
+- **`lectio.db` v4 y v5.** Las tres tablas de la comprensión (`docs/03` §2.5) con sus migraciones y
+  sus tests, y `text.reservedFor`, que impide que una sesión de entrenamiento gaste las preguntas de
+  un texto que la línea base necesita virgen. Los centinelas, explícitos: `"UNKNOWN"` y no `"NONE"`
+  aunque se pudiera deducir, porque lo deducido no debe confundirse con lo medido.
+- **`:engine:metrics`.** La comprensión en las dos escalas y las tres fórmulas de velocidad efectiva.
+  La trampa queda fuera del porcentaje: si contara, un 100 % se leería como un 88 %, y hay un test
+  con ese número. `Comprehension.of` devuelve null cuando no hay nada que puntuar, que es «sin
+  medir» y no un cero.
+- **`:qgen:api`, `:qgen:local`, `:qgen:curated` y el `QuestionResolver`.** Los seis tipos de
+  `docs/06` §3.1, la puerta de §3.3 y la regla de oro con un test por cada `Purpose`. La calidad A
+  pide firma **y** huella del texto: los doce borradores entran como **B**, sirven para entrenar y
+  no para una línea base.
+- **`:data:corpus` y las respuestas.** Los doce ficheros viajan en el APK y se cargan al arrancar,
+  sin normalizar el cuerpo —los offsets y la huella apuntan a ese texto exacto—, con un segmento por
+  texto y de forma idempotente. `persist` no reescribe un conjunto ya respondido.
+- **`:feature:comprehension`, el modo 1 y `:feature:stats`.** Responder, corregir con la evidencia
+  del texto delante, y los tres números de `docs/10` §123 juntos con la efectiva destacada. El modo 1
+  (`docs/07` §2.4) es la condición de control, cronometrada con `nanoTime` y sin marcapasos, que es
+  de la fase 4. Las estadísticas no tienen columna de WPM: cada fila lleva su comprensión al lado.
+- **Honestidad.** El barrido no encuentra ninguna frase prohibida, y la velocidad efectiva lleva ya
+  su etiqueta 🟦 de P2 en los dos sitios donde sale. El barrido P2 pendiente de la fase 1 se cierra
+  en falso positivo: ni Ajustes ni el lector prometen un beneficio, describen lo que hace cada
+  control.
+
+Seis módulos nuevos —, , , ,
+ y —, 37 en total. El CI pasa entero: 124 suites y 1.121
+tests, y el manifiesto fusionado sigue sin declarar  (regla 7, comprobada a mano).
+
+Siguiente: **A5, tu revisión de los 168 ítems**, que es lo único que convierte esto en calidad A y lo
+único que no puede hacer nadie más. Empieza por los cuatro de la línea base, que no admiten una
+segunda oportunidad.
+
+**Hasta que A5 esté hecha, la línea base no puede completarse**, y por eso el entrenamiento **no**
+está bloqueado aunque `docs/10` §83b pida que lo esté: `findUnused` solo admite calidad A, todo lo
+empaquetado es B, y bloquear hoy dejaría la app inservible. Se cierra copiando los ficheros a
+`docs/corpus/aceptados` con su `reviewedBy` y su `textSha256`; entonces cada conjunto sube a A solo,
+sin tocar código. Lo que eso arrastra —la orquestación de las dos rondas de §85b, entre otras cosas—
+está en `docs/09` §10.
+
+Decidido sobre la marcha en las capas B–F: catorce huecos, G48–G61 en `docs/09` §10. Los tres que
+más arrastran: la calidad A pide firma y huella (G49), el suelo de cuatro ítems para declarar «sin
+medir» (G51) y que las medias de las estadísticas dejen fuera las sesiones excluidas del análisis
+(G57), que lo enseñó una captura y no la lectura del código.
 
 La fase 2 se cerró el 20-09-2026 y está fusionada en `main` con el PR #5; la rama `fase-2-ingesta` se
 conserva. De su criterio de aceptación están comprobados los fixtures de `docs/05` §7 contra sus
