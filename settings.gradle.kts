@@ -69,3 +69,7 @@ include(":feature:import")
 include(":feature:library")
 include(":feature:reader")
 include(":feature:settings")
+
+// Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de
+// consola en JVM puro: no entra en el APK, y `lectio.quality` impide que nadie la enlace.
+include(":tools:corpus-authoring")

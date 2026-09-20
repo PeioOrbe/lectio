@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-901",
+  "title": "La sal que sube por la montaña",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para los tests del validador del corpus",
+  "sourceUrl": null,
+  "notes": "Fixture del camino verde: no es corpus, es el texto con el que se comprueba que al validador se le puede satisfacer.",
+  "text": "En algunos valles de interior, lejos de cualquier costa, hay terrazas de madera y piedra colgadas de la ladera. No son bancales de cultivo. Son salinas, y algunas llevan funcionando desde antes de que existieran los mapas que las nombran. La sal que sale de ellas no viene del mar de hoy, sino de uno que se evaporó hace millones de años y que quedo enterrado cuando la tierra se plegó.\n\nBajo esos valles hay una capa de sal enterrada, el resto de aquel mar antiguo. El agua de lluvia se cuela por las grietas de la roca, llega hasta la capa y la va disolviendo. Cuando vuelve a salir a la superficie por un manantial, ya no es dulce: arrastra disuelto lo que ha ido robando por el camino. Un litro puede llevar más de doscientos gramos, seis veces lo que lleva un litro de agua de mar. Esa concentración es la que hace rentable el oficio.\n\nEl trabajo del salinero consiste en quitarle el agua a esa salmuera sin gastar ni un gramo de leña. Para eso están las terrazas. El manantial se recoge en un pozo y de ahí se reparte por canales de madera hasta unos estanques poco profundos, de apenas dos dedos de fondo. Cuanto menos hondo es el estanque, más superficie toca el aire y antes se evapora lo que hay dentro.\n\nLa pendiente de la ladera hace el resto, porque el agua pasa de una terraza a la de abajo sin que nadie la empuje. En un terreno llano habría que bombearla, y bombear cuesta dinero todos los días. Por eso estas instalaciones aparecen casi siempre en cuestas pronunciadas y casi nunca en el fondo del valle. La geografía decide el oficio más que la costumbre.\n\nAl cabo de unas semanas de sol y viento, el agua del estanque se satura y empieza a formar una costra blanca en la superficie. Esa costra es sal que ya no cabe disuelta. El salinero la recoge con una rasqueta de madera, nunca de metal, y la amontona en la orilla para que escurra lo que le queda. Un estanque bien llevado da dos o tres recogidas por temporada.\n\nTodo depende del tiempo de una manera que sorprende a quien lo ve por primera vez. Una tormenta de agosto puede deshacer el trabajo de tres semanas en una tarde. Por eso las terrazas llevan tejadillos que se cierran a mano en cuanto el cielo se cierra, y por eso la temporada se da por terminada en septiembre aunque siga apretando el calor.\n\nMuchos de estos valles se abandonaron cuando la sal marina empezó a llegar en camión y resultó más barata. Algunos se han vuelto a poner en marcha, y no por lo que cuesta: la sal de manantial trae una mezcla de minerales distinta y hay cocinas que la buscan por eso. Lo que se visita hoy son casi siempre reconstrucciones, porque la madera aguanta veinte años y la piedra, si nadie la recoloca, acaba viniéndose abajo.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "reviewedBy": "fixture",
+      "reviewedAt": "2026-09-20",
+      "textSha256": "ded6de35f6fb0607ef3a1160dadd755354240cbd9ad63c270c2f825fc25dedcd",
+      "questions": [
+        {
+          "id": "div-901-A-1",
+          "type": "LITERAL",
+          "stem": "¿De dónde procede la sal que arrastra el manantial?",
+          "options": [
+            "Del agua de lluvia que cae en la ladera",
+            "De una capa enterrada de un mar antiguo",
+            "De la piedra caliza que cierra el valle",
+            "Del polvo que el viento trae del sur"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 388,
+          "sourceCharEnd": 466,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué sostiene el texto en conjunto?",
+          "options": [
+            "Que el valle vive de una sal que dejó un mar que ya no existe",
+            "Que la sal de manantial sabe mejor que la que viene del mar",
+            "Que el oficio del salinero se perdió del todo hace ya un siglo",
+            "Que las terrazas de piedra duran mucho más que las de madera"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-A-3",
+          "type": "INFERENCE",
+          "stem": "Si un manantial diera la mitad de gramos por litro, ¿qué cabría esperar?",
+          "options": [
+            "Que la costra tardara más tiempo en aparecer",
+            "Que la costra saliera con más minerales raros",
+            "Que el estanque tuviera que ser más profundo",
+            "Que la temporada empezara antes de septiembre"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 690,
+          "sourceCharEnd": 786,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué estas instalaciones buscan una ladera empinada?",
+          "options": [
+            "Porque el agua pasa de un estanque al de abajo sola",
+            "Porque arriba el viento sopla con mucha más fuerza",
+            "Porque la roca de las cuestas guarda mejor el calor",
+            "Porque abajo el terreno se encharca en cuanto llueve"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1215,
+          "sourceCharEnd": 1329,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué fondo tienen los estanques de evaporación?",
+          "options": [
+            "Casi un metro",
+            "Unos dos dedos",
+            "Tres palmos",
+            "Medio brazo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1028,
+          "sourceCharEnd": 1111,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio, ¿dónde decía el texto que están estos valles?",
+          "options": [
+            "Justo sobre la costa",
+            "Lejos de cualquier costa",
+            "Al lado de un gran río",
+            "En una isla del norte"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 55,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-A-7",
+          "type": "LITERAL",
+          "tramp": true,
+          "stem": "¿Qué contaba el texto sobre los animales del valle?",
+          "options": [
+            "Que las cabras estropean los canales de madera",
+            "Que las aves beben en los estanques de arriba",
+            "Que los perros vigilan la sal ya amontonada",
+            "Ninguna de las tres: eso no lo decía el texto"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "reviewedBy": "fixture",
+      "reviewedAt": "2026-09-20",
+      "textSha256": "ded6de35f6fb0607ef3a1160dadd755354240cbd9ad63c270c2f825fc25dedcd",
+      "questions": [
+        {
+          "id": "div-901-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué es exactamente la costra blanca del estanque?",
+          "options": [
+            "Sal que ya no cabe disuelta",
+            "Cal arrastrada por el agua",
+            "Yeso que sube desde el fondo",
+            "Arena que trae el viento"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1702,
+          "sourceCharEnd": 1744,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto entero?",
+          "options": [
+            "Un oficio que aprovecha un mar fosilizado y la cuesta del valle",
+            "Un oficio que desapareció cuando el camion abarató la sal marina",
+            "Un oficio que depende de la lluvia mucho más que de la temperatura",
+            "Un oficio que se conserva por su valor de atracción para el turismo"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué cabe deducir de que los tejadillos se cierren a mano?",
+          "options": [
+            "Que alguien tiene que estar cerca cuando cambia el cielo",
+            "Que la madera de los tejados se estropea con la humedad",
+            "Que el viento de agosto derriba lo que no está cerrado",
+            "Que los estanques se cubren durante toda la temporada"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2099,
+          "sourceCharEnd": 2278,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué volvieron a abrirse algunos de estos valles?",
+          "options": [
+            "Porque su sal trae otra mezcla de minerales",
+            "Porque el transporte en camión se encareció",
+            "Porque el Estado paga por mantener el paisaje",
+            "Porque la sal marina empezó a escasear fuera"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2452,
+          "sourceCharEnd": 2545,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántas recogidas da por temporada un estanque bien llevado?",
+          "options": [
+            "Dos o tres",
+            "Una sola",
+            "Seis o siete",
+            "Diez largas"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1872,
+          "sourceCharEnd": 1935,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-B-6",
+          "type": "RETENTION",
+          "stem": "Según el arranque, ¿desde cuándo funcionan algunas de estas salinas?",
+          "options": [
+            "Desde antes de que hubiera mapas",
+            "Desde el reinado de Felipe II",
+            "Desde que se abrió la carretera",
+            "Desde hace unos veinte años"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 140,
+          "sourceCharEnd": 238,
+          "answerableWithoutText": false
+        },
+        {
+          "id": "div-901-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el sueldo de los salineros?",
+          "options": [
+            "Que cobran según los kilos que logran recoger",
+            "Que el oficio se paga mejor que hace veinte años",
+            "Que casi todos tienen además otra ocupación",
+            "Ninguna de las tres: eso no lo decía el texto"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false
+        }
+      ]
+    }
+  ]
+}

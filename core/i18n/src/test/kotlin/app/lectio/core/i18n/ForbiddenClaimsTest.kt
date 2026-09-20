@@ -31,6 +31,21 @@ class ForbiddenClaimsTest : StringSpec({
         }
     }
 
+    "ningún texto del corpus curado hace afirmaciones prohibidas" {
+        // El corpus viaja en el APK y lo lee el usuario: la regla 5 vale para él igual que para la
+        // interfaz. Aquí no hay lista de excepciones —ALLOWED indexa por clave de recurso— y no
+        // hace falta: son doce textos escritos en casa, y ante un falso positivo legítimo la salida
+        // es reescribir la frase del texto.
+        val violations = StringResources.corpusFiles().flatMap { file ->
+            val content = file.readText()
+            FORBIDDEN.filterValues { it.containsMatchIn(content) }.keys.map { "${file.name} ($it)" }
+        }
+        val detalle = violations.joinToString(System.lineSeparator())
+        withClue("Afirmaciones prohibidas en el corpus (docs/00 §4): $detalle") {
+            violations.shouldBeEmpty()
+        }
+    }
+
     "cada excepción lleva su motivo" {
         ALLOWED.filterValues { it.isBlank() }.keys.shouldBeEmpty()
     }

@@ -34,6 +34,17 @@ internal object StringResources {
         .toList()
 
     /**
+     * Los ficheros del corpus curado (docs/06 §2.2). Viajan dentro del APK y los lee el usuario,
+     * así que la regla 5 de `CLAUDE.md` vale para ellos igual que para las cadenas de la interfaz.
+     * No se analiza el JSON: se mira el fichero entero, que es texto en UTF-8 y lleva el cuerpo,
+     * los enunciados y las opciones tal cual.
+     */
+    fun corpusFiles(): List<File> = File(repoRoot, "docs/corpus").walkTopDown()
+        .onEnter { it.name !in IGNORED_DIRECTORIES }
+        .filter { it.isFile && it.extension == "json" }
+        .toList()
+
+    /**
      * Clave → texto de un fichero concreto, con los `<string>` y **también las formas de cada
      * `<plurals>`**, cada una con la clave `nombre#quantity`. Los plurales llevan texto como
      * cualquier otra cadena: si se quedaran fuera, una frase prohibida (regla 5) o una forma sin

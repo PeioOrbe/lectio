@@ -65,7 +65,13 @@ pero un `JAVA_HOME` que apunte a una ruta rota lo impide. El SDK lo localiza `lo
 ./gradlew verifyRoborazziDebug           # capturas de cada :feature:* contra su src/test/screenshots
 ./gradlew recordRoborazziDebug           # regrabarlas tras un cambio visual deliberado; el PNG va al commit
 scripts/timing/.venv/Scripts/python scripts/timing/timing_check.py selftest   # análisis de timing (docs/timing-verification.md)
+./gradlew validateCorpus                 # valida el corpus curado (docs/06 §2.3); -Pcorpus= un fichero
 ```
+
+`validateCorpus` **no entra en el CI**: mientras se escribe el corpus, los borradores fallan a
+propósito. Lo que sí corre en el CI son los tests de `:tools:corpus-authoring`, y entre ellos el
+golden que fija qué tiene que encontrar sobre el piloto de dos textos. Se reconsidera al cerrar la
+fase 3, apuntando ya a `docs/corpus/aceptados`.
 
 Las capturas se graban en Windows y el CI las compara en Linux: todas usan `LectioScreenshots.options`
 (`:core:testing`), con una tolerancia por píxel de 0,15 que ignora el suavizado distinto de cada sistema
@@ -123,6 +129,13 @@ bruta), **§122d** (`chance_corrected_v1` por defecto, `thresholded_v1` disponib
 **§123** (WPM, comprensión y velocidad efectiva juntos, la efectiva destacada) y que la **línea base
 entra parcial en esta fase**, con un modo 1 mínimo y sin los dos ejercicios de §84d, que esperan a la
 fase 6.
+
+Hechas **A1 y A2**: el esquema del corpus (`docs/06` §2.2) vive en `:core:model` porque lo leen el
+validador y el futuro cargador; y `:tools:corpus-authoring` —el módulo 31— comprueba los ficheros con
+veinte reglas calibradas sobre el piloto de dos textos, más una hoja de tapado y otra de evidencia
+para la revisión humana. De los cinco ítems que el piloto mandaba descartar, la máquina decide uno: el
+filtro 1 no se automatiza, y el informe lo dice en cada pasada. Siguiente: **A3**, rehacer `div-001` y
+`nar-001` con los 28 hallazgos de `validacion.md`.
 
 La fase 2 se cerró el 20-09-2026 y está fusionada en `main` con el PR #5; la rama `fase-2-ingesta` se
 conserva. De su criterio de aceptación están comprobados los fixtures de `docs/05` §7 contra sus

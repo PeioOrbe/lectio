@@ -216,8 +216,32 @@ Un fichero JSON por texto, llamado `{id}.json`. Los borradores sin revisar viven
 Cada ítem pasa tres filtros antes de entrar en el corpus:
 
 1. **Test del conocimiento previo.** ¿Se puede responder sin leer el texto, solo con cultura general? Si sí, el ítem mide conocimiento, no comprensión lectora. Se descarta. (Una pregunta cuya respuesta es "el agua hierve a 100 °C" no sirve, por mucho que el texto lo diga.)
-2. **Test de las opciones.** ¿Se puede acertar por la forma de los distractores? Patrones a evitar: la correcta más larga que las demás; distractores absurdos; "todas las anteriores"; opciones con negaciones dobles. Hay un validador automático en `tools/corpus-authoring` que detecta estos patrones por longitud y estructura y avisa.
+2. **Test de las opciones.** ¿Se puede acertar por la forma de los distractores? Patrones a evitar: la correcta más larga que las demás; distractores absurdos; "todas las anteriores"; opciones con negaciones dobles.
 3. **Rendimiento observado.** Tras varios usos, un ítem con proporción de acierto > 0,95 o < 0,30 se marca. El primero no discrimina, el segundo probablemente está mal formulado. Se revisa.
+
+#### El validador y su frontera
+
+`:tools:corpus-authoring` es una aplicación de consola en JVM puro —no entra en el APK— que comprueba **lo que se puede comprobar a máquina**:
+
+```bash
+./gradlew validateCorpus                                   # todo docs/corpus
+./gradlew validateCorpus -Pcorpus=docs/corpus/borradores/div-001.json
+```
+
+Los umbrales están calibrados sobre el piloto de dos textos del 20-09-2026 y sus 28 hallazgos (`docs/corpus/borradores/validacion.md`), que revisó una persona. Son conjeturas de la app (`docs/01` 🟦) con dos textos detrás: **al llegar al cuarto hay que volver a imprimir las medidas antes de darlos por fijados.** Cada número vive en `Thresholds.kt` con la meseta en la que se puede mover sin cambiar el veredicto sobre el piloto.
+
+**Lo que da error** —y por tanto impide cargar el fichero— es lo demostrable: `SCHEMA` (el lector es estricto: una clave desconocida falla), `TEXT_UNITS` (UTF-8 sin BOM, LF, NFC, nada fuera del BMP), `IDS` (identificadores, licencia, atribución y la firma de la revisión con su `textSha256`), `SET` (siete ítems, uno de cada tipo entre los seis que puntúan, cuatro opciones, el enunciado que no contiene su respuesta), `SET_VARIANTS`, `TRAP_EVIDENCE` (una trampa no cita el texto), `TRAP_LEXICON` (una trampa no nombra lo que dice que no está), `TEXT_PARAGRAPHS`, `OFFSET_FORM` (ningún tramo parte una palabra), `OFFSET_COVERAGE` (cero cobertura en un tipo explícito), `RETENTION_THIRD`, `RANGE_OVERLAP` cuando dos evidencias se pisan, `MAIN_IDEA_RANGE` cuando son idénticas y `OPTION_NONE_OF` fuera de la trampa.
+
+**Lo que avisa** es lo heurístico, que es lo que el filtro 2 pide: `OPTION_LENGTH` (la correcta como extremo de longitud, en los dos sentidos), `LITERAL_QUOTE` (cuánto copia la respuesta del texto), `ECHO` (dos respuestas que miden la misma cláusula, y el enunciado que regala la respuesta de otro ítem), `TEMPLATE` (el mismo enunciado en las dos variantes) y `RETENTION_RECENCY` (el dato que vuelve a salir al final y convierte la retención en recencia).
+
+**Lo que solo imprime**: `TEXT_MEASURE`, con las cifras que guardará la app —palabras, frases, párrafos, INFLESZ, dificultad y léxico—, y `RANGE_SPREAD`, con dónde caen las evidencias de cada variante. Se imprimen **disparen o no**: un umbral con los números delante se puede recalibrar, y uno que solo habla cuando falla es un umbral que nadie revisa.
+
+**Y lo que el validador no hace, por diseño y vigilado por un test:** no arregla ítems, no dice nunca «apto», «válido» ni «calidad A», y no calcula `answerableWithoutText`. De los cinco ítems que el piloto mandó descartar, **la máquina decide uno**: la trampa que afirmaba que el relato no hablaba de un sobrino del que el relato sí hablaba. Los otros cuatro son del filtro 1, y ese no se automatiza: la pregunta «¿se puede responder sin leer?» no es una propiedad del ítem sino **de este lector**, N = 1. Un modelo tiene otro conocimiento previo y otro perfil de fallo, y lo que él acierte a ciegas no predice lo que aciertas tú, en ninguna de las dos direcciones.
+
+Para el trabajo que sí es humano, la herramienta prepara dos hojas sin decidir nada:
+
+- `--hoja-tapado --semilla N` imprime enunciados y opciones **sin el texto, sin marcar la correcta y en otro orden**, que es la única manera de hacer el filtro 1 de verdad: el JSON enseña `correctIndex` tres líneas más abajo. Con `--claves` y la misma semilla sale después la corrección.
+- `--evidencia` imprime cada ítem junto al tramo que cita, verbatim, para que los filtros 2 y 3 sean una lectura seguida y no catorce saltos entre los offsets y el cuerpo.
 
 ### 2.4 Realismo
 

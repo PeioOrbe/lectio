@@ -4,9 +4,10 @@ import app.lectio.buildlogic.forbidProjectDependencies
 import app.lectio.buildlogic.intVersionOf
 import app.lectio.buildlogic.lib
 
-// Módulo de Kotlin puro: los nueve motores y también :domain y :core:model. Aquí no entra
-// Android, y no por convención de equipo sino por el tipo de plugin (docs/02 §2 y
-// CLAUDE.md, regla 1).
+// Módulo de Kotlin puro: los nueve motores, :domain, :core:model y las herramientas de tools/.
+// Aquí no entra Android, y no por convención de equipo sino por el tipo de plugin (docs/02 §2 y
+// CLAUDE.md, regla 1). Los dos añadidos exclusivos de los motores —Kover al 85 % y
+// checkPresentationTiming— cuelgan del `if` del final y no se aplican a los demás.
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
