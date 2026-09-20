@@ -17,7 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.lectio.core.designsystem.theme.ClaimKind
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.ui.claim.ClaimNote
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -78,6 +80,8 @@ private fun SummaryCard(summary: StatsSummary) {
                 return@Column
             }
             Figure(R.string.stats_mean_effective, summary.meanEffectiveWpm?.roundToInt()?.toString())
+            // P2: la velocidad efectiva es una hipótesis de esta app, y aquí es la cifra grande.
+            ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(R.string.stats_effective_note))
             Figure(R.string.stats_mean_wpm, summary.meanWpm?.roundToInt()?.toString())
             Figure(R.string.stats_mean_comprehension, summary.meanComprehension?.asPercent())
             if (summary.unmeasured > 0) {

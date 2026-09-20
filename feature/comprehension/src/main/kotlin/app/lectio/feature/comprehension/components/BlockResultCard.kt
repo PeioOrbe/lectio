@@ -16,7 +16,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.lectio.core.designsystem.theme.ClaimKind
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.feature.comprehension.BlockResult
 import app.lectio.feature.comprehension.R
 import kotlin.math.roundToInt
@@ -80,10 +82,12 @@ private fun Headline(result: BlockResult) {
             text = stringResource(R.string.comprehension_effective_label),
             style = MaterialTheme.typography.bodyMedium,
         )
-        Text(
+        // P2 (docs/00 §3): la velocidad efectiva es una **hipótesis de esta app** —una manera
+        // nuestra de combinar velocidad y comprensión, no una medida reconocida— y lleva su
+        // etiqueta como la lleva la dificultad en la revisión de la importación.
+        ClaimNote(
+            kind = ClaimKind.APP_HYPOTHESIS,
             text = stringResource(R.string.comprehension_effective_caveat),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

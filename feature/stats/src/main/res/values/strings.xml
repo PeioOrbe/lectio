@@ -12,4 +12,5 @@
     <string name="stats_excluded">Fuera del análisis: quedó a medias, el timing no fue válido, el texto se extrajo mal o el ahorro de batería estaba puesto.</string>
     <string name="stats_empty">Aún no hay sesiones terminadas.</string>
     <string name="stats_caveat">Un solo lector y sin grupo de control. Un cambio en estos números puede deberse al entrenamiento, a la práctica de hacer estas pruebas, o a las dos cosas. La comparación más informativa es con tu propia línea base, y aun así es una observación, no una demostración.</string>
+    <string name="stats_effective_note">Combinar velocidad y comprensión en un solo número es una idea de esta aplicación, no una medida reconocida: sirve para comparar tus sesiones entre sí.</string>
 </resources>
