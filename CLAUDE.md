@@ -138,7 +138,9 @@ filtro 1 no se automatiza, y el informe lo dice en cada pasada. El CI pasa enter
 tests. Los umbrales están medidos sobre **dos** textos (`docs/01` 🟦): al llegar al cuarto hay que
 volver a imprimir las tablas antes de darlos por fijados.
 
-Siguiente: **A3**, rehacer `div-001` y `nar-001` con los 28 hallazgos de `validacion.md`.
+Hecha **A3**: los dos textos del piloto rehechos, en el esquema v1 y por su revisión 2, con cero errores del validador. Un segundo revisor respondió los veintiocho ítems a ciegas y los acertó todos; `docs/corpus/borradores/validacion-r2.md` explica por qué eso **no** es un veredicto sobre los ítems —el filtro 1 mide una propiedad de **este** lector (`docs/06` §2.3)—, qué doce defectos generales dejó (arreglados) y qué siete quedan abiertos para ti.
+
+Siguiente: **A4**, los diez textos que faltan. Lo que enseñó el piloto está al final de `validacion-r2.md` y conviene tenerlo delante al escribirlos.
 
 La fase 2 se cerró el 20-09-2026 y está fusionada en `main` con el PR #5; la rama `fase-2-ingesta` se
 conserva. De su criterio de aceptación están comprobados los fixtures de `docs/05` §7 contra sus
