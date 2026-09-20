@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-004",
+  "title": "Cuando los anillos mienten",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "Contar los anillos de un tocón parece la medida más segura de la biología: una línea por año, y ya está. Se complica si el árbol sigue en pie, y otra vez al llegar a los anillos: hay años sin anillo y anillos que no son de un año.\n\nHay atajos, y conviene saber por dónde fallan. El primero divide el contorno por un engorde medio, dos centímetros y medio al año: acierta en una plantación regada y falla por décadas en el monte, porque un roble engorda cuatro veces más en un año húmedo que en uno seco. El segundo cuenta los pisos de ramas, uno por año en un pino joven, pero las de abajo se caen y la cicatriz se borra, y pasados los treinta años no queda casi nada que contar. El tercero es el carbono catorce, bueno para la viga de una iglesia y no para esto: en los tres últimos siglos su margen es más ancho que la respuesta buscada.\n\nLo que se usa es una barrena de Pressler, un tubo hueco de acero que se enrosca a mano y saca del tronco un cilindro de cinco milímetros de grosor. El árbol no muere por eso: la resina y el tejido de la herida cierran el canal en un par de temporadas. Se barrena a la altura del pecho, a un metro treinta del suelo, y luego hay que sumarle los años que el árbol tardó en levantar esa altura, entre ocho y veinte según la especie. El cilindro se pega en una tablilla y se lija hasta el grano seiscientos: sin pulir, el borde se confunde con la marca de la broca.\n\nCon el cilindro limpio empiezan las dos mentiras. En un año muy seco el árbol puede no formar anillo, o formarlo solo en parte del contorno: está en un radio y falta en el de enfrente, y por eso se barrena dos veces, en lados opuestos. La contraria es el anillo doble: la sequía de julio para el crecimiento, la madera se vuelve densa como si el año acabara, y septiembre lo reanuda. Se distinguen por el borde: el del año verdadero corta en seco, con la madera clara del siguiente pegada a la oscura, mientras que el del falso se difumina.\n\nUn año bueno lo es para cada árbol por su cuenta, por la luz que le llegue; uno sin agua lo es para todo el valle. Ahí está el oficio: la serie de anchuras se compara con la de otros árboles de la zona, y lo que tiene que encajar es el dibujo de los años estrechos. Si en las demás series los años estrechos son 1949, 1963 y 1986, y en la nuestra el trío aparece corrido, falta un anillo, y se busca dónde. Sin ese cruce hay una cuenta; con él, cada anillo tiene su año.\n\nY queda el caso sin remedio. Un castaño viejo se pudre por dentro y sigue vivo por una corona de dos palmos: la barrena saca lo que queda, y lo que queda no llega al principio. Entonces se da una edad mínima, los anillos que hay y ni uno más, y se dice que es mínima, que no es lo mismo que una edad.\n\nEn la plaza de un pueblo de la sierra hay un roble al que un cartel del ayuntamiento atribuía cuatrocientos años. Se barrenó dos veces, por el norte y por el sur, y el cilindro más largo se quedó a nueve centímetros del centro. Los anillos contados fueron doscientos catorce. El cruce con otros cuatro robles del cerro sacó dos ausencias, y dejó en uno el doble de 1994, que en el cilindro se veía como dos. Se sumaron los años del trozo que faltaba, unos veintiocho por la curvatura de los anillos interiores, y los quince hasta la altura del pecho. El resultado quedó entre doscientos sesenta y doscientos setenta, y el cartel se cambió.\n\nUn árbol no lleva la cuenta para nadie. Deja un rastro con años en blanco y años repetidos: su edad no se lee, se reconstruye, y a veces solo se acota.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-004-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué tres años estrechos compartían las demás series del valle?",
+          "options": [
+            "Los de 1949, 1958 y 1986.",
+            "Los de 1949, 1963 y 1986.",
+            "Los de 1952, 1958 y 1986.",
+            "Los de 1952, 1963 y 1986."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2212,
+          "sourceCharEnd": 2352,
+          "answerableWithoutText": false,
+          "notes": "Las cuatro opciones cruzan 2 × 2 el primer año (1949/1952) y el segundo (1958/1963) dejando fijo 1986, así que acertar una mitad deja el 50 % en la otra y no hay ninguna combinación descartable por el mundo: las cuatro son ternas verosímiles de años secos del siglo XX. Ningún distractor aparece en el texto. Solape literal con el texto: 18 caracteres, muy por debajo de los 40 del tipo."
+        },
+        {
+          "id": "div-004-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases recoge lo que sostiene el texto?",
+          "options": [
+            "Los anillos dan un número, y no siempre dan una edad.",
+            "Los anillos dan el clima, y no siempre el buen terreno.",
+            "Los anillos dan la edad, y solo un corte los enseña.",
+            "Los anillos dan la edad cuando el árbol creció solo."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Las cuatro arrancan igual («Los anillos dan…») y son tesis de la misma amplitud sobre lo mismo, ninguna estrecha y ninguna absurda; dos llevan la coletilla «y no siempre», para que la forma hedged no señale la correcta. [1] es la tesis de la dendroclimatología, cierta fuera y no sostenida aquí; [2] es falsa en este texto, que explica cómo se evita cortar; [3] no aparece. Es el ítem más expuesto al conocimiento previo de los siete: quien ya sepa que los anillos fallan acierta sin leer, y eso solo lo puede decidir el revisor con la hoja de tapado."
+        },
+        {
+          "id": "div-004-A-3",
+          "type": "INFERENCE",
+          "stem": "De dos robles gemelos, a uno se le barrena a la altura del pecho y al otro se le cuentan los anillos del tocón, a ras de suelo, y salen los mismos. ¿Qué cabe concluir?",
+          "options": [
+            "Que el barrenado es el mayor, por una decena de años.",
+            "Que el del tocón es el mayor, por una decena de años.",
+            "Que el barrenado es el mayor, por medio siglo largo.",
+            "Que el del tocón es el mayor, por medio siglo largo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1093,
+          "sourceCharEnd": 1270,
+          "answerableWithoutText": false,
+          "notes": "El texto no compara nunca dos árboles ni menciona el tocón: hay que coger la corrección que la frase 9 enuncia para un árbol («sumarle los años que tardó en levantar esa altura, entre ocho y veinte») y aplicarla a un caso que no está. Cruce 2 × 2 (cuál × cuánto), de modo que adivinar el sentido deja el 50 % en la magnitud, y la magnitud sale del rango del texto, no del sentido común. Es el ítem de A con más riesgo de filtro 1: quien conozca el oficio sabe que un cilindro a la altura del pecho se deja años abajo."
+        },
+        {
+          "id": "div-004-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la edad del roble se dio como una horquilla y no como una cifra?",
+          "options": [
+            "Porque los dos cilindros dieron cuentas dispares.",
+            "Porque el cruce con los robles vecinos no cerró.",
+            "Porque la corteza estaba en muy mal estado abajo.",
+            "Porque ninguno de los cilindros llegó al centro."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2834,
+          "sourceCharEnd": 2947,
+          "answerableWithoutText": false,
+          "notes": "El texto no explica en ningún punto por qué el resultado es un intervalo: dice que el cilindro más largo se quedó a nueve centímetros del centro (frase 23) y, tres frases después, que esos años se estimaron por la curvatura. La causa hay que montarla con las dos. [0] es el competidor fuerte —dos cuentas distintas son una razón canónica para dar una horquilla— y el texto no dice que discreparan; [1] y [2] son ciertos en el mundo como causas de incertidumbre y falsos aquí. La correcta no reproduce la frase: el solape más largo con el texto son 9 caracteres."
+        },
+        {
+          "id": "div-004-A-5",
+          "type": "DETAIL",
+          "stem": "¿En qué se nota, en el cilindro, que una banda oscura no cierra un año?",
+          "options": [
+            "En que su borde no da la vuelta entera.",
+            "En que su borde cambia de color al lijar.",
+            "En que su borde se difumina poco a poco.",
+            "En que su borde queda hundido al tacto."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1788,
+          "sourceCharEnd": 1944,
+          "answerableWithoutText": false,
+          "notes": "Detalle secundario de la frase 14, parafraseado (solape máximo, 12 caracteres). Las cuatro son señales del mismo tipo, en el mismo sitio y con el mismo molde «En que su borde…», así que no se elige por categoría. [0] es el distractor fuerte: que un anillo falso no rodee el tronco entero es cierto en el mundo y este texto no lo dice —lo que dice de no dar la vuelta es el anillo ausente, y de eso no habla ningún ítem de A—. [1] y [3] son señales plausibles que no aparecen."
+        },
+        {
+          "id": "div-004-A-6",
+          "type": "RETENTION",
+          "stem": "Al repasar los atajos, ¿desde qué edad deja de servir contar los pisos de ramas?",
+          "options": [
+            "Pasados los quince años.",
+            "Pasados los treinta años.",
+            "Pasados los cincuenta años.",
+            "Pasados los setenta años."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 504,
+          "sourceCharEnd": 679,
+          "answerableWithoutText": false,
+          "notes": "Frase 5, del 14,3 % al 19,6 % del texto: primer tercio holgado. Las palabras de cinco letras o más de la respuesta —«pasados», «treinta»— no reaparecen en el último 20 % (que empieza en la frase 23): por eso la frase 26 dice «hasta la altura del pecho» y no «hasta el metro treinta», y por eso el dato aparece una sola vez. Cuatro edades del mismo formato y del mismo orden, sin extremos descartables."
+        },
+        {
+          "id": "div-004-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta un trabajo así?",
+          "options": [
+            "Que no baja de lo que cuesta talar el árbol.",
+            "Que no lo paga el dueño, sino quien lo encarga.",
+            "Que no se decía nada de eso en ningún punto.",
+            "Que no se cobra si el cilindro sale partido."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no da un solo precio ni menciona quién paga: el enunciado presupone un asunto ausente, y de los que un lector espera en un texto sobre un trabajo de campo. Sin tramo, como exige la trampa. Las cuatro son cláusulas «Que no…» de la misma silueta, las cuatro niegan y la correcta no nombra el dinero, dice «de eso», para que no se reconozca por ser la única que se desmarca. Lo que afirma es verdad: en el texto no hay nada de costes. Molde distinto del de B-7."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-004-B-1",
+          "type": "LITERAL",
+          "stem": "¿Con cuántos robles se cruzó la serie del roble de la plaza, y qué salió?",
+          "options": [
+            "Tres años sin anillo, y se cruzó con siete robles.",
+            "Tres años sin anillo, y se cruzó con cuatro robles.",
+            "Dos años sin anillo, y se cruzó con siete robles.",
+            "Dos años sin anillo, y se cruzó con cuatro robles."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2996,
+          "sourceCharEnd": 3127,
+          "answerableWithoutText": false,
+          "notes": "Dos datos de la frase 25 cruzados 2 × 2 (cuántas ausencias × cuántos robles). Las cuatro dicen «años sin anillo», de modo que el ítem no se decide por el concepto —que B-5 ya pone delante— sino por los números, que solo están en el texto. Ninguna de las tres combinaciones falsas aparece: no hubo siete robles ni tres ausencias. Se dejó fuera el anillo doble de 1994 para no rozar la respuesta de A-5."
+        },
+        {
+          "id": "div-004-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué es lo que el texto sostiene de principio a fin?",
+          "options": [
+            "Que un anillo no es un año hasta que se lija el cilindro.",
+            "Que un anillo no es un año mientras otra serie no lo diga.",
+            "Que un anillo no es un año salvo en un pino bien joven.",
+            "Que un anillo no es un año si el árbol creció a la sombra."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten la mitad que cualquiera daría por buena —«un anillo no es un año»— y se separan solo en la condición, que es donde está la decisión del texto: la de la frase 18, que sin cruce hay una cuenta y con él cada anillo tiene su año. Así el conocimiento del fenómeno no basta para elegir. [0], [2] y [3] recogen condiciones que el texto menciona para otra cosa (el lijado, los pisos de ramas de un pino joven, la sombra que retrasa la llegada al metro treinta) y que como tesis son falsas aquí. Ángulo distinto del de A-2: allí, número frente a edad; aquí, la condición del cruce."
+        },
+        {
+          "id": "div-004-B-3",
+          "type": "INFERENCE",
+          "stem": "A un olivo hueco se le sacan ciento ochenta anillos de la corona que le queda. ¿Qué edad se le apunta en la ficha?",
+          "options": [
+            "Ciento ochenta años, y por lo bajo.",
+            "Ciento ochenta años, sin más vuelta.",
+            "Trescientos años, y eso por lo bajo.",
+            "Doscientos años, o algo por encima."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2447,
+          "sourceCharEnd": 2594,
+          "answerableWithoutText": false,
+          "notes": "El texto habla de un castaño, no de un olivo, y no pone ninguna cifra al caso hueco: hay que aplicar a un número nuevo lo que la frase 20 dice de la corona —la barrena saca lo que queda y lo que queda no llega al principio—. Cruce 2 × 2 (qué cifra × con qué cota), y la coletilla «por lo bajo» está en dos opciones para que la cautela no delate la correcta. [3] es el error de redondear hacia arriba y [2] el de inventar el hueco; ninguno está en el texto."
+        },
+        {
+          "id": "div-004-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué hubo que cambiar el cartel de la plaza?",
+          "options": [
+            "Porque la cuenta quedó un siglo largo por debajo del cartel.",
+            "Porque la cuenta quedó medio siglo por encima del cartel.",
+            "Porque la cuenta quedó un siglo largo por encima del cartel.",
+            "Porque la cuenta quedó medio siglo por debajo del cartel."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3271,
+          "sourceCharEnd": 3359,
+          "answerableWithoutText": false,
+          "notes": "El texto cuenta que el cartel se cambió y nunca dice por qué: la causa es la resta entre los cuatrocientos años de la frase 22 y el resultado de la frase 27, entre doscientos sesenta y doscientos setenta, es decir, un siglo largo por debajo. Cruce 2 × 2 (magnitud × sentido), de modo que intuir que el cartel exageraba deja aún el 50 %. Los doscientos catorce anillos contados de la frase 24 son un señuelo aritmético: quien reste desde ahí se va a «dos siglos», que no está entre las opciones."
+        },
+        {
+          "id": "div-004-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué se hace para que un año sin anillo en un radio no se escape?",
+          "options": [
+            "Barrenar más hondo, hasta la otra corteza.",
+            "Barrenar más despacio, con la broca fina.",
+            "Barrenar otra vez, por el lado contrario.",
+            "Barrenar otra vez, un palmo más arriba."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1454,
+          "sourceCharEnd": 1639,
+          "answerableWithoutText": false,
+          "notes": "Detalle de procedimiento de la frase 12, parafraseado (solape máximo, 9 caracteres). Las cuatro son maneras posibles de barrenar, con el mismo verbo y el mismo registro, y [3] es la que de verdad compite: muestrear a otra altura es práctica real y este texto no la da. [0] se reescribió para que no dijera «hasta el centro», que es la respuesta de A-4. Ninguno de los tres distractores aparece en el texto."
+        },
+        {
+          "id": "div-004-B-6",
+          "type": "RETENTION",
+          "stem": "¿De qué grosor sale el cilindro que saca la barrena?",
+          "options": [
+            "De tres milímetros.",
+            "De ocho milímetros.",
+            "De doce milímetros.",
+            "De cinco milímetros."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 841,
+          "sourceCharEnd": 988,
+          "answerableWithoutText": false,
+          "notes": "Frase 7, del 24,1 % al 28,4 %: dentro del primer tercio, aunque más justo que A-6, y por eso la cifra se movió al final de la frase y no se repite en ningún otro sitio. Ni «cinco» ni «milímetros» reaparecen en el último 20 %; lo que hay allí son «nueve centímetros», que es otra palabra y otra magnitud. Cuatro grosores del mismo formato y verosímiles para quien no haya leído: nada permite descartar los extremos."
+        },
+        {
+          "id": "div-004-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿En qué se diferenciaban, según el texto, los árboles de hoja caduca y los de hoja perenne?",
+          "options": [
+            "En que el perenne no marca el anillo tan bien.",
+            "En que el caduco no aguanta bien la barrena.",
+            "En que el texto no separaba a unos de otros.",
+            "En que el perenne no da nunca un anillo doble."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto nombra pino, roble, castaño y olivo, pero no separa nunca por el tipo de hoja ni atribuye nada a esa distinción: lo que el enunciado presupone no existe, y la correcta es verdadera. Molde distinto del de A-7: allí «¿Qué decía el texto sobre…?» con cláusulas «Que no…», aquí «¿En qué se diferenciaban…?» con cláusulas «En que el…». Las cuatro niegan, para que la correcta no destaque, y ninguna de las tres invenciones aparece en el texto. Sin tramo."
+        }
+      ]
+    }
+  ]
+}

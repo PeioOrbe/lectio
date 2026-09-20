@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "nar-005",
+  "title": "Berruguete 9",
+  "author": null,
+  "genre": "NARRATIVA_SENCILLA",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "En el portal de Berruguete 9 hay catorce buzones y trece viviendas. El que sobra es el último de la fila de abajo y no lleva nombre: de su chapa quedan una marca ovalada y dos agujeros. Encarna Bielsa lleva diecinueve años abriendo ese portal a las siete de la mañana. En todo ese tiempo han llegado once cartas para un tal Teodoro Ibarra, y las guarda en una lata de membrillo.\n\nEn la finca se han dado dos explicaciones y ninguna se sostiene. La primera es que aquel hueco fuera de la mercería del bajo, pero la mercería tenía puerta a la calle y recogía su correo dentro. La segunda es que sobrara cuando el ático se partió en dos, en 1986. Contra eso está la fotografía del descansillo: detrás de los novios de una boda ya se cuentan catorce puertecillas.\n\n—Se quita y santas pascuas —dijo Damián Sesé la primera vez que lo llevó a una junta—. Un agujero sin dueño solo trae propaganda.\n\n—¿Y las cartas? —preguntó Encarna.\n\n—Al mío, que para eso soy el presidente.\n\n—El suyo tiene la ranura de tres centímetros y la de ese es de cinco —dijo ella—. Lo gordo no le cabe.\n\nLa junta del catorce de marzo lo dejó en una condición: si pasaba un año sin que llegara nada, el cerrajero taparía el hueco y pintaría la chapa. Encarna pidió que en el acta constara también la condición al revés, y constó: mientras siguiera llegando correo con un nombre encima, aquello se quedaba como estaba. El presupuesto eran cuarenta euros.\n\nEn julio llegó una certificada, y esa no entraba por ninguna ranura. Ramiro Cuenca, que reparte desde el año de la riada, se plantó en la portería con el aviso.\n\n—Aquí hace falta una firma —dijo—. Si no, se queda en la oficina y a los quince días vuelve al remitente.\n\n—Yo no soy Teodoro Ibarra.\n\n—Si lo fuera no se lo preguntaría.\n\nEncarna no firmó. Lo que hizo fue copiar el remite en el dorso de un recibo de la luz: una mutualidad de porteros de Béjar. Llamó al día siguiente y le contestó una mujer que tardó en dar con la ficha.\n\n—Ibarra, Teodoro; alta en el sesenta y ocho y baja en el noventa y cuatro —dijo—. Portero de esa misma finca.\n\n—Aquí no hay portero desde entonces —contestó Encarna.\n\n—Pues el buzón era suyo, y lo suyo se manda ahí. Nadie nos ha avisado de lo contrario.\n\nLa undécima carta llegó en octubre y no venía de Béjar. Era un sobre pequeño y cuadrado, con la letra grande e inclinada y un remite a mano: Pilar Ibarra, de Zamora. Encarna la puso encima de las otras diez y estuvo dos días sin tocarla.\n\n—Diez son de la mutualidad y esta no —le dijo a Damián en el rellano—. Esta la ha escrito alguien de la casa.\n\n—O una empresa que imita la letra a mano, que haberlas haylas.\n\nContestó ella misma, en tres renglones: que allí no vivía ningún Teodoro Ibarra desde el noventa y cuatro, que en la portería había once cartas suyas y que quien viniera a por ellas se las llevaría. El primer sábado de diciembre, una mujer de abrigo verde se paró delante de la fila y esperó a que Encarna saliera.\n\n—Vengo por el de abajo del todo —dijo—. El que no pone nada.\n\nSe llevó las once en el bolso, sin abrir ninguna. El de abajo del todo sigue igual, sin nada escrito. El acta de marzo no ha hecho falta tocarla.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "nar-005-A-1",
+          "type": "LITERAL",
+          "stem": "¿Cuántos buzones hay en la pared de ese portal?",
+          "options": [
+            "Doce",
+            "Catorce",
+            "Quince",
+            "Veinte"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 67,
+          "answerableWithoutText": false,
+          "notes": "Pregunta solo por los buzones y no por el par catorce/trece a propósito. Con las dos cifras en las opciones («catorce y trece», «quince y catorce»…), un lector que sepa por otros ítems que hay un buzón de más elige la pareja que se lleva uno de diferencia y el ítem se queda en dos opciones; con una sola cifra no hay atajo. Los cuatro números son plausibles para un portal de esta talla. Se evitan «trece» y «once», que el texto usa para otras cosas (las viviendas y las cartas), para que ningún distractor sea cierto en otro sitio del relato: ese fue el defecto que dejó dos respuestas buenas en nar-001-B-4. Coincidencia literal máxima: 6 caracteres."
+        },
+        {
+          "id": "nar-005-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿De qué trata sobre todo lo que se cuenta aquí?",
+          "options": [
+            "De cómo el cartero dejó de subir a esa escalera",
+            "De cómo la portera dio con el dueño de un buzón",
+            "De cómo un vecino se quedó con el buzón de otro",
+            "De cómo se perdió el correo de toda una escalera"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Las cuatro son argumentos posibles de un relato de portal, con el mismo molde «De cómo…», dos movimientos cada una y la misma valencia neutra: ninguna es la única que nombra un cambio de relación ni la única figurada, que es lo que se le reprochó a nar-001-A-2. Las tres falsas no ocurren: Ramiro sigue subiendo, ningún vecino se apropia del hueco y no se pierde ninguna carta (se guardan todas). El título, «Berruguete 9», no nombra a la portera ni al buzón, para que no incline la elección: ese fue el problema de nar-001-B-6. Es, con B-2, el ítem más expuesto al filtro 1: ver el repaso."
+        },
+        {
+          "id": "nar-005-A-3",
+          "type": "INFERENCE",
+          "stem": "Entre el aviso de la certificada y el día que aquella mujer se paró delante de la fila, ¿cuánto tiempo pasó?",
+          "options": [
+            "Unos nueve meses",
+            "Unos siete meses",
+            "Unos once meses",
+            "Unos cinco meses"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1424,
+          "sourceCharEnd": 1492,
+          "answerableWithoutText": false,
+          "notes": "El texto pone julio en una punta (frase 16) y el primer sábado de diciembre en la otra (frase 34) y no resta nunca: el intervalo lo tiene que poner el lector, así que el tipo se gana. El tramo citado es la frase 16, donde está la primera fecha; la segunda queda fuera por fuerza, porque las dos no caben en una frase ni en dos seguidas, y citar la 34 habría dejado la evidencia pegada a la de B-4. Las cuatro opciones son el mismo molde «Unos X meses», del mismo orden de magnitud y sin escala que permita descartar extremos, que es lo que hundió a div-001-A-5. Coincidencia literal máxima: 7 caracteres."
+        },
+        {
+          "id": "nar-005-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué aquel hueco no llegó nunca a taparse?",
+          "options": [
+            "Porque el acta lo ataba a que siguiera llegando correo",
+            "Porque a nadie del portal le corrió prisa encargarlo",
+            "Porque el cerrajero no llegó a pasar nunca por allí",
+            "Porque el presidente se quedó sin votos en la junta"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1220,
+          "sourceCharEnd": 1386,
+          "answerableWithoutText": false,
+          "notes": "El relato no dice en ningún sitio «no se tapó porque…». Pone la cláusula del acta en marzo (frase 14) y deja que en julio y en octubre sigan llegando cartas; el lector tiene que unir la condición con los hechos posteriores, que es el paso que el informe echaba de menos en los CAUSAL del piloto, donde la causa venía enunciada con su «porque». Los tres distractores son motivos verdaderos en el mundo para que una obra pequeña no se haga y falsos aquí: el texto no dice que nadie tuviera prisa, el cerrajero no aparece más y la junta sí tomó su acuerdo. Ninguno nombra a la mujer de Zamora ni el remite, para no apuntalar A-5. Coincidencia literal máxima: 25 caracteres, por debajo de los 30 de CAUSAL."
+        },
+        {
+          "id": "nar-005-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué remite traía escrito a mano el sobre que llegó en octubre?",
+          "options": [
+            "Marisa Ibarra, de Palencia",
+            "Pilar Ibarra, de Zamora",
+            "Pilar Ibarra, de Palencia",
+            "Marisa Ibarra, de Zamora"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2271,
+          "sourceCharEnd": 2380,
+          "answerableWithoutText": false,
+          "notes": "Cruce 2 × 2 (Pilar o Marisa) × (Zamora o Palencia): ninguna combinación se puede preferir contando atributos mayoritarios, que es como se acertaba nar-001-A-6. Las dos ciudades son igual de plausibles para ese remite y los dos nombres son de la misma época y el mismo registro. El apellido se repite en las cuatro porque es lo que el lector no tiene que adivinar: lo que mide el ítem es si retuvo el nombre de pila y la ciudad. No leak con B-4: saber quién firma el sobre no dice por qué la mujer se presentó en diciembre. Coincidencia literal de 23 caracteres, por debajo de los 40 de DETAIL, y es un nombre propio, no una cláusula reconocible."
+        },
+        {
+          "id": "nar-005-A-6",
+          "type": "RETENTION",
+          "stem": "De las dos explicaciones que corrían por la finca, ¿cuál era la primera?",
+          "options": [
+            "Que era de la mercería del bajo",
+            "Que era del bar que hubo al lado",
+            "Que era del taller de la esquina",
+            "Que era del almacén de la finca"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 445,
+          "sourceCharEnd": 574,
+          "answerableWithoutText": false,
+          "notes": "La frase 6 acaba en el 18,4 % del texto, dentro del primer tercio (que llega hasta la palabra 198 de 593). La única palabra de cinco letras o más de la respuesta, «mercería», aparece dos veces en esa frase y en ninguna otra, y desde luego no en el último 20 % (que empieza en la palabra 474): por eso el ítem mide retención y no recencia, que es lo que rompía nar-001-A-6. Pregunta por una explicación que el texto descarta, que es el material recomendado para un tema que el lector ya conoce. Las cuatro son ocupaciones posibles de un bajo y ninguna de las tres falsas aparece en el relato: no hay bar, ni taller, ni almacén. Se evita a propósito «la portería de antes», que sería cierta."
+        },
+        {
+          "id": "nar-005-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el relato del ascensor de aquella finca?",
+          "options": [
+            "Que llevaba meses averiado.",
+            "Que solo paraba en los pares.",
+            "Que lo pagaron diez vecinos.",
+            "Que de eso no se decía nada."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como manda el formato: una trampa con evidencia se contradice a sí misma. El enunciado presupone un asunto que el texto no toca en ninguna frase —la palabra «ascensor» no aparece, y el portal solo tiene portal, escalera y rellano—, así que la respuesta declarada es verdadera y no puede chocar con nada del cuerpo, que es lo que invalidó las dos trampas del piloto. Las cuatro son cláusulas paralelas que empiezan por «Que» y acaban en punto, con tres caracteres de margen, para que la correcta no se reconozca por su silueta. El verbo de la correcta («se decía») no repite el del enunciado («contaba»), para que no sea la única opción que hace eco. Molde distinto del de B-7."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "nar-005-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuánto mide la ranura del buzón que no lleva nombre?",
+          "options": [
+            "Ocho centímetros",
+            "Siete centímetros",
+            "Nueve centímetros",
+            "Cinco centímetros"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 970,
+          "sourceCharEnd": 1072,
+          "answerableWithoutText": false,
+          "notes": "Sale del parlamento de Encarna al presidente (frase 12), que es donde el texto pone las dos medidas enfrentadas. Se deja fuera «tres centímetros», que es la ranura del buzón de Damián: como distractor sería cierto en el texto, y ese es el defecto que convierte un ítem en trampa para el lector atento. Las cuatro son anchuras verosímiles de una ranura y ninguna se descarta por sentido común. Coincidencia literal: 12 caracteres, la palabra «centímetros», que se repite en las cuatro opciones."
+        },
+        {
+          "id": "nar-005-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "Si hubiera que resumir el relato en una línea, ¿cuál valdría?",
+          "options": [
+            "Una portera que se hizo cargo de un vecino",
+            "Una portera que aprendió a decir que no",
+            "Una portera que no tapó lo que no entendía",
+            "Una portera que se enfrentó a la escalera"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Pregunta por el punto y no por el arco, que es lo que mide A-2, y las cuatro opciones nombran a la portera para que saber por A-2 que el relato va de ella no sirva de nada aquí: esa fuga entre variantes en el tipo de más peso (1,5) es la que el informe encontró entre div-001-A-1 y B-2. Las cuatro tienen el mismo molde, el mismo grado de abstracción y la misma valencia; las tres falsas no ocurren (no se hace cargo de ningún vecino, no dice que no a nadie y no se enfrenta a la escalera: consigue una línea en el acta y la usa). La correcta no repite ninguna proposición de A-2."
+        },
+        {
+          "id": "nar-005-B-3",
+          "type": "INFERENCE",
+          "stem": "Según la ficha de la mutualidad, ¿cuánto tiempo estuvo Ibarra de portero en esa finca?",
+          "options": [
+            "Veintiséis años",
+            "Dieciséis años",
+            "Veintitrés años",
+            "Dieciocho años"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1960,
+          "sourceCharEnd": 2069,
+          "answerableWithoutText": false,
+          "notes": "La ficha da el alta y la baja y no dice cuánto duró el puesto: la resta la hace el lector, así que la conclusión no está enunciada y el tipo se gana, al contrario que en nar-001-B-3, donde el texto ya afirmaba lo que había que deducir. Las cuatro cifras son duraciones creíbles de un portero de finca y las tres falsas lo son con los números delante. Ninguna coincide con las de B-6 (diecisiete, veintinueve, veintidós, diecinueve), para que los dos ítems de años del mismo cuadernillo no se eliminen entre sí. Coincidencia literal: 5 caracteres."
+        },
+        {
+          "id": "nar-005-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se presentó aquella mujer en el portal?",
+          "options": [
+            "Porque en la mutualidad le dieron esa dirección",
+            "Porque la portera le dijo que fuera a por ellas",
+            "Porque el cartero le devolvió uno de sus sobres",
+            "Porque un vecino la avisó de lo que allí había"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2629,
+          "sourceCharEnd": 2827,
+          "answerableWithoutText": false,
+          "notes": "El texto pone la respuesta de Encarna en tres renglones (frase 33) y la llegada de la mujer en la siguiente, sin decir «porque» y sin comentar la relación —se quitó a propósito el «y vino en persona» que la enunciaba—: la causa la monta el lector. Los tres distractores son maneras reales de enterarse de algo así y ninguna ocurre: la mutualidad no vuelve a aparecer después de la llamada, Ramiro no devuelve nada (la certificada no llega a firmarse) y ningún vecino avisa a nadie. El enunciado no dice cuándo se presentó, para no regalar la fecha que necesita A-3. | pasada: la respuesta anterior era una paráfrasis correcta pero no compartía ni una palabra con el tramo citado, así que el tramo no la respaldaba: quien revisara con la hoja de evidencia no vería por qué es la buena"
+        },
+        {
+          "id": "nar-005-B-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde apuntó Encarna el remite de aquel aviso?",
+          "options": [
+            "En una hoja del cuaderno de recados",
+            "En una etiqueta del cuadro de llaves",
+            "En el reverso de un recibo de la luz",
+            "En el margen de un periódico viejo"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1775,
+          "sourceCharEnd": 1880,
+          "answerableWithoutText": false,
+          "notes": "Detalle lateral que no toca ningún otro ítem: lo que importa de esa frase para el resto del relato es la mutualidad de Béjar, y aquí se pregunta por el papel. Los cuatro sitios son cosas que hay en una portería, del mismo registro y ninguno absurdo, y los tres falsos no aparecen en el texto. La correcta dice «reverso» donde el texto dice «dorso», con lo que la coincidencia literal baja a 26 caracteres, por debajo de los 40 de DETAIL. Ninguna opción nombra el acta ni el libro de la comunidad, para no rozar la respuesta de A-4."
+        },
+        {
+          "id": "nar-005-B-6",
+          "type": "RETENTION",
+          "stem": "¿Cuánto tiempo llevaba Encarna al cargo de ese portal?",
+          "options": [
+            "Diecisiete años",
+            "Veintinueve años",
+            "Veintidós años",
+            "Diecinueve años"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 186,
+          "sourceCharEnd": 268,
+          "answerableWithoutText": false,
+          "notes": "La frase 3 acaba en el 8,6 % del texto, bien dentro del primer tercio. La única palabra de cinco letras o más de la respuesta, «diecinueve», no vuelve a aparecer en ningún sitio, y menos en el último 20 %: la antigüedad de Encarna se dice una vez y no se repite, que es lo que exige el tipo. Las cuatro son antigüedades verosímiles en una portería, con el mismo molde numérico y sin ninguna que destaque por magnitud. No comparte ninguna cifra con B-3, que también pregunta por años, y la respuesta de B-3 (veintiséis) no está aquí: así ninguno de los dos se responde por eliminación desde el otro."
+        },
+        {
+          "id": "nar-005-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "Según el relato, ¿qué se sabe del marido de Encarna?",
+          "options": [
+            "Que trabajaba en un taller de la calle.",
+            "Que esperaba en el coche a que saliera.",
+            "Que de eso el relato no contaba nada.",
+            "Que cerraba el portal algunos domingos."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Molde distinto del de A-7, que es el hallazgo de paralelismo del piloto: allí cuatro cláusulas de estilo indirecto encabezadas por «Que», aquí cuatro afirmaciones directas en pasado y todas empezando por verbo, incluida la correcta, para que la trampa no se vea por la forma —si tres empiezan por verbo y la cuarta por otra cosa, se acierta sin leer—. El texto no dice nada de la vida de Encarna fuera del portal: no hay marido, ni familia, ni casa. Las palabras de contenido de la correcta («quedaba», «fuera», «cuenta») no nombran nada del cuerpo, así que la trampa no alude a aquello de lo que dice que no se habla. Sin tramo. | pasada: dos arreglos: las palabras de la correcta pasan a ser todas metalingüísticas —«quedaba», «fuera» y «cuenta» están en el relato— y las cuatro opciones arrancan ahora con el mismo «Que…», porque antes tres empezaban por verbo conjugado y la correcta no, que es la forma por la que se reconoce una trampa sin leer"
+        }
+      ]
+    }
+  ]
+}

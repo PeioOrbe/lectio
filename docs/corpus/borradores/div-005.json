@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-005",
+  "title": "La junta que ya no está",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "Quien viajara en tren hace treinta años oía un compás que hoy no suena: dos golpes secos y un silencio breve. No lo hacía el motor, sino el hueco que quedaba entre dos barras de carril y que los ejes cruzaban uno detrás de otro. Las barras medían dieciocho metros, de modo que a noventa por hora aquel traqueteo caía cada siete décimas de segundo.\n\nEl acero se alarga al calentarse, y una barra así crece cerca de un centímetro entre la madrugada de enero y el mediodía de julio. Por eso el hueco no era un descuido: se medía con galga al montar la vía y quedaba entre cero y diez milímetros, según los grados de esa mañana. Si no se le dejaba sitio, el carril empujaba. Hoy ese hueco ha desaparecido de casi toda la red, y la explicación que suele darse —que el acero moderno se dilata mucho menos— no se sostiene. El coeficiente sigue siendo el mismo, once micras por metro y por grado, y no lo mueve la aleación. Lo que cambió no es el acero, sino que ya no se le consiente moverse.\n\nUna tira soldada de varios cientos de metros va agarrada con grapas elásticas a unas traviesas que el balasto no deja correr. El carril, entonces, no se alarga: se carga. Cada grado por encima del punto en que quedó fijado le mete casi dos toneladas de fuerza, y otro tanto de tirón por cada grado por debajo. Apretado es como peor está: un carril comprimido que encuentre el balasto flojo se va de lado, y a esa torcedura se la llama pandeo. Estirado, lo peor que puede pasarle es partirse, y la rotura corta la corriente que vigila el tramo y detiene los trenes sin que nadie avise.\n\nDe ahí la decisión que gobierna lo demás: se elige de antemano a qué temperatura queda el carril en reposo, sin tirar ni empujar, y eso es la temperatura de neutralización. No es la misma en toda la red: en la cornisa cantábrica se fija en veintidós grados y en el interior de la meseta, en veintiocho. La regla que hay detrás cabe en una línea: donde el verano castiga más se sube el punto de reposo, para que el carril pase estirado la mayor parte del año.\n\nConseguirlo es el trabajo fino de la obra. Las barras se sueldan con la vía sin apretar y los carriles sobre rodillos, y se espera a que el sol los lleve al grado elegido; solo entonces se cierran las grapas. Cuando el día no acompaña, se fuerza: o se calienta el carril con mecheros de propano repartidos por la tira, o se tira de él con gatos hidráulicos hasta darle el alargamiento de esos grados. En una tira de trescientos metros y veinte grados de diferencia son siete centímetros, repartidos y comprobados con marcas cada cincuenta metros. Y hay una condición que no se salta: recién bateada, la vía sujeta el carril con la mitad de su fuerza, y la marcha se limita hasta que pasen por encima cien mil toneladas de tren.\n\nEn una línea del interior se renovaron cuatrocientos metros a primeros de febrero. El equipo soldó con el carril a nueve grados, cerró las grapas allí mismo y dejó la neutralización para una visita posterior que nadie llegó a programar. El tramo pasó la primavera entera sin dar una sola señal. El tres de agosto, con el carril a cincuenta y dos grados, la vía se había corrido veinte centímetros en un tramo de treinta metros. Lo vio a tiempo el maquinista que venía detrás, y la circulación estuvo cortada nueve horas.\n\nJuntas quedan, de todos modos, aunque cueste dar con ellas. Los extremos de cada tira se mueven todavía —sus últimos cincuenta metros son la zona de respiración— y sobre los puentes largos se monta un aparato que admite hasta medio metro de carrera. Aquel hueco no se ha suprimido: se ha adelantado a la mañana en que se cierran las grapas.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-005-A-1",
+          "type": "LITERAL",
+          "stem": "¿Cuánto se salió de sitio la vía en el tramo que se torció, y a lo largo de cuánto?",
+          "options": [
+            "Diez centímetros a lo largo de treinta metros.",
+            "Veinte centímetros a lo largo de sesenta metros.",
+            "Diez centímetros a lo largo de sesenta metros.",
+            "Veinte centímetros a lo largo de treinta metros."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3057,
+          "sourceCharEnd": 3189,
+          "answerableWithoutText": false,
+          "notes": "Cruce 2 × 2 (desplazamiento × longitud) sobre la frase 26, para que acertar una cifra no regale la otra: quien adivine «veinte» sigue al 50 % en el tramo. Ninguna de las tres combinaciones falsas aparece en el texto. La opción parafrasea («se había corrido … en un tramo de») para no reproducir la frase: la coincidencia seguida más larga con el texto son 19 caracteres, muy por debajo de los 40 del tipo."
+        },
+        {
+          "id": "div-005-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases recoge lo que el texto sostiene de principio a fin?",
+          "options": [
+            "No cambió el acero, cambió el grueso de la barra.",
+            "No cambió el acero, cambió el permiso de moverse.",
+            "No cambió el acero, cambió la piedra del balasto.",
+            "No cambió el acero, cambió el clima de los veranos."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Las cuatro comparten la mitad que el texto deja clara —el acero es el mismo— y se distinguen solo en la segunda, que es la decisión del texto. Las cuatro son sintagmas nominales de la misma categoría («cambió el/la N de X»), sin que la correcta destaque por ser la única cláusula, que fue el defecto que hubo que corregir en el piloto. [0], [2] y [3] son cambios verosímiles del mismo campo que el texto no afirma en ningún sitio; el clima, además, es la explicación que un lector actual pondría solo. Es el ítem de A más expuesto al conocimiento previo: quien ya sepa qué es el carril continuo acierta sin leer, y eso solo lo puede decidir el filtro 1."
+        },
+        {
+          "id": "div-005-A-3",
+          "type": "INFERENCE",
+          "stem": "Una tira se neutraliza en veinte grados y una tarde de agosto el carril llega a cincuenta. ¿Cuánta fuerza suman esos grados de más?",
+          "options": [
+            "Con unas cuarenta toneladas.",
+            "Con unas sesenta toneladas.",
+            "Con unas ochenta toneladas.",
+            "Con unas noventa toneladas."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1158,
+          "sourceCharEnd": 1296,
+          "answerableWithoutText": false,
+          "notes": "El texto da la fuerza por grado (frase 12) y en otro sitio explica qué es neutralizar, pero no hace esta cuenta ni contempla este caso: hay que restar del punto de reposo y multiplicar. Las cuatro son cantidades del mismo orden y del mismo formato, sin escala que permita descartar los extremos, y cada distractor es el resultado de una cuenta plausible mal hecha. El enunciado da su propia temperatura, veinte, para no filtrar los veintidós y veintiocho que pregunta B-1."
+        },
+        {
+          "id": "div-005-A-4",
+          "type": "CAUSAL",
+          "stem": "El frío puede partir un carril soldado y el calor puede torcerlo. ¿Por qué se toma más en serio lo segundo?",
+          "options": [
+            "Porque el carril partido corta la señal y frena los trenes.",
+            "Porque el carril partido lo delata el ruido de las ruedas.",
+            "Porque el carril partido no llega a abrirse ni dos dedos.",
+            "Porque el carril partido lo cose una brida en media hora."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1430,
+          "sourceCharEnd": 1571,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice en ninguna parte «por eso se teme más el pandeo»: enuncia por separado qué le pasa al carril comprimido (frase 13) y qué le pasa al partido (frase 14), y el lector tiene que unirlas y notar que una avería se anuncia sola y la otra no. El caso lo confirma sin decirlo: la torcedura la ve un maquinista. [1] y [3] son ciertos en el mundo —una rotura suena, y se cose con bridas hasta poder soldar— y falsos en este texto; [2] es una limitación verosímil que el texto no da. La correcta parafrasea («corta la señal») para no reproducir la frase 14: coincidencia seguida de 9 caracteres, muy por debajo de los 30 del tipo. Dos opciones hablan de detección y dos de gravedad, para que la correcta no sea la única de su clase."
+        },
+        {
+          "id": "div-005-A-5",
+          "type": "DETAIL",
+          "stem": "¿Con qué se fuerza el carril los días en que el sol no lo lleva solo al grado elegido?",
+          "options": [
+            "Con resistencias planas o con gatos hidráulicos.",
+            "Con mecheros de propano o con gatos de tornillo.",
+            "Con mecheros de propano o con gatos hidráulicos.",
+            "Con resistencias planas o con gatos de tornillo."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2242,
+          "sourceCharEnd": 2433,
+          "answerableWithoutText": false,
+          "notes": "Detalle secundario y concreto de la frase 20, con las cuatro opciones exactamente de la misma longitud y cruzadas 2 × 2 (calentar × tirar), de modo que acertar un medio deja el otro al 50 %. Los cuatro medios existen de verdad —mantas y resistencias para calentar carril, gatos de husillo para tensar—, así que ninguno se descarta por absurdo. Su punto débil está en el filtro 1: propano e hidráulicos es también la pareja canónica en obra, y un lector con oficio ferroviario la elegiría sin leer. La coincidencia seguida más larga con el texto son 19 caracteres."
+        },
+        {
+          "id": "div-005-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto, ¿cada cuánto caía el golpe de las juntas a noventa por hora?",
+          "options": [
+            "Cada siete décimas de segundo.",
+            "Cada cinco décimas de segundo.",
+            "Cada tres décimas de segundo.",
+            "Cada nueve décimas de segundo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 229,
+          "sourceCharEnd": 347,
+          "answerableWithoutText": false,
+          "notes": "Frase 3, palabra 45 de 671: primer tercio holgado (acaba en la 223). La cifra aparece una sola vez y ninguna palabra de cinco letras o más de la respuesta —siete, décimas, segundo— reaparece en el último 20 %, que empieza en la frase 24; «siete» vuelve a salir en la frase 21, a dos tercios del texto, todavía fuera de esa ventana. Las cuatro cantidades van desordenadas a propósito, para que no formen escala."
+        },
+        {
+          "id": "div-005-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta soldar un kilómetro de vía?",
+          "options": [
+            "Que no sale más caro que montarla con juntas.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no se ha abaratado desde los primeros años.",
+            "Que no llega a un tercio de lo que se ahorra."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona el dinero ni una sola vez —comprobado sobre coste, caro, cuesta, precio, ahorro y barato—, y sin embargo el coste es lo primero que un lector espera de un cambio así en toda la red: el enunciado presupone un asunto ausente. Sin tramo, como exige la trampa. Las cuatro son cláusulas «Que…» de la misma silueta y las cuatro llevan una negación, para que la correcta no se reconozca por ser la única que niega. Molde distinto del de B-7."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-005-B-1",
+          "type": "LITERAL",
+          "stem": "¿En qué grados se fija el punto de reposo en la costa del norte y en el interior?",
+          "options": [
+            "Veintiuno en la costa y veintiocho en el interior.",
+            "Veintidós en la costa y veintiséis en el interior.",
+            "Veintiuno en la costa y veintiséis en el interior.",
+            "Veintidós en la costa y veintiocho en el interior."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1746,
+          "sourceCharEnd": 1875,
+          "answerableWithoutText": false,
+          "notes": "Dos cifras explícitas de la frase 16, cruzadas 2 × 2 y con las cuatro opciones exactamente de la misma longitud; las cuatro parejas son verosímiles para quien no haya leído, y las dos cifras van en el mismo orden que en el texto pero con otras palabras («la costa del norte» por «la cornisa cantábrica»). Ningún otro ítem nombra estas temperaturas: el enunciado de A-3 usa veinte y cincuenta, inventados para su caso, justo para no filtrarlas."
+        },
+        {
+          "id": "div-005-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué es lo que el texto viene a decir con todo lo que cuenta?",
+          "options": [
+            "Lo que la junta resolvía cada día se resuelve hoy el día de la obra.",
+            "Lo que la junta resolvía cada día se resuelve hoy con un acero nuevo.",
+            "Lo que la junta resolvía cada día se resuelve hoy con mucho balasto.",
+            "Lo que la junta resolvía cada día se resuelve hoy en cada revisión."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Ángulo distinto del de A-2: allí, qué cambió; aquí, cuándo se resuelve el problema, que es el arco del texto entero (la dilatación ya no se atiende a diario, se decide la mañana en que se cierran las grapas). Las cuatro comparten la primera mitad y se distinguen en la segunda, las cuatro son soluciones del mismo campo y de la misma amplitud, y ninguna es absurda: [3], el mantenimiento periódico, es la respuesta que daría cualquiera. La correcta no reproduce la frase 30, que lo dice con otras palabras."
+        },
+        {
+          "id": "div-005-B-3",
+          "type": "INFERENCE",
+          "stem": "Por un tramo que acaba de batearse pasan cinco mil toneladas de tren al día. ¿Cuánto durará la limitación?",
+          "options": [
+            "Unos cinco días.",
+            "Unos quince días.",
+            "Unos veinte días.",
+            "Unos treinta días."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2580,
+          "sourceCharEnd": 2760,
+          "answerableWithoutText": false,
+          "notes": "El texto pone la condición en toneladas y nunca en días (frase 22): hay que recuperar las cien mil y dividir. El enunciado no da esa cifra a propósito, así que el ítem exige las dos cosas, recordar y calcular, y ningún otro ítem nombra el tonelaje. Los cuatro plazos son del mismo orden y del mismo formato."
+        },
+        {
+          "id": "div-005-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se torció aquel tramo renovado y no los kilómetros de al lado, que llevaban el mismo tren?",
+          "options": [
+            "Porque su balasto era de una piedra más menuda.",
+            "Porque se le cerraron las grapas a nueve grados.",
+            "Porque su soldadura de febrero quedó mal hecha.",
+            "Porque se le bateó la vía al entrar el verano."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2845,
+          "sourceCharEnd": 2998,
+          "answerableWithoutText": false,
+          "notes": "El texto cuenta lo que hizo el equipo (frase 24) pero no dice en ningún momento que aquello fuera la causa del vuelco de agosto: hay que traer el mecanismo del párrafo cuarto —que el punto de reposo es el grado en que se cierran las grapas— y ver que ese tramo quedó veinte grados por debajo de sus vecinos. No es un «porque» del texto con la pregunta delante. [0], [2] y [3] son causas reales de pandeo en el mundo y falsas en este texto, y [3] es el distractor fuerte, porque la frase 22 acaba de explicar que la vía recién bateada sujeta la mitad; el texto no dice que aquel tramo se bateara en verano."
+        },
+        {
+          "id": "div-005-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánta carrera admite el aparato que se monta sobre los puentes largos?",
+          "options": [
+            "Hasta dos metros.",
+            "Hasta tres metros.",
+            "Hasta metro y medio.",
+            "Hasta medio metro."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3344,
+          "sourceCharEnd": 3533,
+          "answerableWithoutText": false,
+          "notes": "Detalle secundario del cierre (frase 29). Las cuatro son carreras del mismo orden y verosímiles para quien no haya leído —ninguna es absurda, que descartaría sin leer—, y no forman una escala en la que la correcta ocupe un extremo señalado por el formato. El enunciado no nombra la zona de respiración, que es lo otro que dice esa frase."
+        },
+        {
+          "id": "div-005-B-6",
+          "type": "RETENTION",
+          "stem": "Al montar la vía antigua, ¿de cuánto era el hueco que se dejaba en cada junta?",
+          "options": [
+            "Entre cero y ocho milímetros.",
+            "Entre dos y diez milímetros.",
+            "Entre cero y diez milímetros.",
+            "Entre dos y ocho milímetros."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 480,
+          "sourceCharEnd": 624,
+          "answerableWithoutText": false,
+          "notes": "Frase 5, palabra 90 de 671: dentro del primer tercio. Ninguna palabra de cinco letras o más de la respuesta —entre, milímetros— reaparece en el último 20 %, que empieza en la frase 24. Cruce 2 × 2 de los dos extremos del intervalo, de modo que recordar «diez» no baste. El dato es coherente con la frase 4, que da un centímetro de crecimiento: quien lo ate está razonando con el texto, que es lo que se quiere medir."
+        },
+        {
+          "id": "div-005-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué razón daba el texto para no soldar los carriles en los apartaderos?",
+          "options": [
+            "Porque allí el tren entra y sale muy despacio.",
+            "Porque las agujas obligan a dejar allí la junta.",
+            "Porque el texto no llegaba a hablar de ellos.",
+            "Porque el balasto de un apartadero es escaso."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no nombra ni una vez un apartadero ni una aguja —comprobado—, así que la razón que el enunciado da por supuesta no existe y lo que afirma la correcta es verdad. Sin tramo. Las cuatro son cláusulas «Porque…» de la misma silueta, y la correcta no nombra los apartaderos, dice «ellos». [1] es cierto en el mundo, porque los aparatos de vía llevan junta, y falso en este texto. Molde distinto del de A-7, que usa «Que…», para que pasar por A no enseñe a reconocer la trampa de B."
+        }
+      ]
+    }
+  ]
+}
