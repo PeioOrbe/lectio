@@ -10,6 +10,7 @@ import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
+import java.util.Locale
 
 /**
  * La portada generada (docs/05 §6): «color derivado del hash del título». Lo que hay que probar es
@@ -96,6 +97,27 @@ class CoverArtTest : StringSpec({
     "un título sin letras ni cifras deja la portada solo con su color" {
         CoverArt.initialOf("—···—") shouldBe ""
         CoverArt.initialOf("") shouldBe ""
+    }
+
+    /**
+     * «El mismo color en este móvil y en el siguiente» incluye un móvil configurado en turco, donde
+     * `lowercase()` con el idioma del sistema convierte la «I» en «ı» y la «i» en «İ». Con eso, el
+     * mismo título daría otro hash y otra inicial. Lo encontró la revisión automática del PR #5.
+     */
+    "el color y la inicial no dependen del idioma del sistema" {
+        val titles = listOf("Isla", "INVIERNO", "irene", "Ítaca", "La ciudad y los perros")
+        val esperado = titles.map { CoverArt.indexOf(it) to CoverArt.initialOf(it) }
+        val antes = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            titles.forEachIndexed { i, title ->
+                withClue("$title en turco") {
+                    (CoverArt.indexOf(title) to CoverArt.initialOf(title)) shouldBe esperado[i]
+                }
+            }
+        } finally {
+            Locale.setDefault(antes)
+        }
     }
 })
 
