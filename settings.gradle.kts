@@ -78,6 +78,8 @@ include(":feature:library")
 // Fase 3: el cuestionario de comprensión y su corrección (docs/07 §5).
 include(":feature:comprehension")
 include(":feature:reader")
+// Fase 3: las estadísticas básicas (docs/08 §8); el dashboard entero es de la fase 7.
+include(":feature:stats")
 include(":feature:settings")
 
 // Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de

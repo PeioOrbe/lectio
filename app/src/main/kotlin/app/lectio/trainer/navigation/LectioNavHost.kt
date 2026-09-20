@@ -32,6 +32,7 @@ import app.lectio.feature.reader.CalibrationRoute
 import app.lectio.feature.reader.ReaderRoute
 import app.lectio.feature.reader.conventional.ConventionalRoute
 import app.lectio.feature.settings.SettingsRoute
+import app.lectio.feature.stats.StatsRoute
 import app.lectio.trainer.SharedContent
 
 /**
@@ -165,7 +166,7 @@ fun LectioNavHost(
         }
         composable<Train> { PendingScreen(I18nR.string.nav_train) }
         composable<Drills> { PendingScreen(I18nR.string.nav_drills) }
-        composable<Stats> { PendingScreen(I18nR.string.nav_stats) }
+        composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
         composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
         composable<Profile> { PendingScreen(I18nR.string.nav_profile) }
     }
