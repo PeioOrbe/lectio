@@ -170,9 +170,9 @@ Hecho el resto de la máquina, en seis capas (B–F), con el CI entero en verde 
   en falso positivo: ni Ajustes ni el lector prometen un beneficio, describen lo que hace cada
   control.
 
-Seis módulos nuevos —, , , ,
- y —, 37 en total. El CI pasa entero: 124 suites y 1.121
-tests, y el manifiesto fusionado sigue sin declarar  (regla 7, comprobada a mano).
+Seis módulos nuevos —`:qgen:api`, `:qgen:local`, `:qgen:curated`, `:data:corpus`,
+`:feature:comprehension` y `:feature:stats`—, 37 en total. El CI pasa entero: 124 suites y 1.121
+tests, y el manifiesto fusionado sigue sin declarar `INTERNET` (regla 7, comprobada a mano).
 
 Siguiente: **A5, tu revisión de los 168 ítems**, que es lo único que convierte esto en calidad A y lo
 único que no puede hacer nadie más. Empieza por los cuatro de la línea base, que no admiten una
