@@ -184,7 +184,7 @@ data class Heading(val text: String, val level: Int, val bodyOffset: Int)
   documento con geometría**: son las dos líneas de un mismo título de PDF («CAPÍTULO 3» y «La
   memoria»). Sin geometría no se unen, porque cada `## ` de un Markdown es un título aparte: «## A»
   seguido de «## B» son dos `Heading` en el mismo punto del cuerpo, y el editor de la revisión los
-  vuelve a escribir como dos líneas (revisión de la fase 2, 20-09-2026). El **capítulo** de la
+  vuelve a escribir como dos líneas (revisión de la fase 2, 19-09-2026). El **capítulo** de la
   biblioteca lo compone `SegmentPlanner` (§5), que une con « · » las etiquetas de los títulos seguidos
   del mismo nivel y no guarda un capítulo sin palabras: en la biblioteca serán un capítulo «A · B».
 - Las notas y la bibliografía se apartan con sus propias uniones, y las líneas que no son cuerpo no
@@ -630,18 +630,28 @@ confianza 1, sin preguntar al léxico.
 
 **Dónde se busca la palabra siguiente.** Se recorre el flujo del cuerpo: una línea cuyo texto acaba en
 un guion pegado a una letra y que no acaba párrafo se decide con la primera palabra de la siguiente
-línea de cuerpo, aunque esté en otra página y haya notas al pie en medio. No se une entre dos páginas
-que no son seguidas (con un rango `12-18, 25`, «concen-» en la 18 no se une con «tración» en la 25) ni
-por encima de un título. Después se recorren, cada uno por su lado, el flujo de las notas al pie y el de
-la bibliografía, con las mismas reglas: una nota no debe quedar «concen- tración». Los flujos no se
-mezclan nunca entre sí ni con el cuerpo.
+línea de cuerpo, esté donde esté, aunque sea en otra página y aunque haya notas al pie en medio. No se
+une por encima de un título. Después se recorren, cada uno por su lado, el flujo de las notas al pie y
+el de la bibliografía, con las mismas reglas: una nota no debe quedar «concen- tración». Los flujos no
+se mezclan nunca entre sí ni con el cuerpo.
+
+**Límite conocido: el salto entre páginas que no son seguidas.** El flujo del cuerpo (`BodyFlow`) encadena
+las líneas en el orden en que están y no mira el número de página, así que con un rango con huecos
+(`12-18, 25`) «concen-» al final de la 18 se une con la primera palabra de la 25, que no es su
+continuación. Lo mismo vale para §3.5, que decide ese salto como cualquier otro. Las versiones anteriores
+de este documento prometían lo contrario; se comprobó el 20-09-2026 que no lo hace nadie. El arreglo va en
+`BodyFlow`, que es el único sitio desde el que lo verían a la vez §3.4 y §3.5 (doc. 08 §8).
 
 Cinco casos que las cinco reglas no ven:
 
-- **Compuesto cortado por una sílaba** (`franco-ale-` / `mán`, `teó-` / `rico-práctico`): se decide solo
-  con los tramos pegados al corte (`ale-`/`mán`) y el resto del compuesto se conserva con su guion. La
-  lista de frecuencias no trae formas con guion, así que con el compuesto entero ninguna regla
-  reconocería la unión.
+- **Compuesto cortado por una sílaba** (`franco-ale-` / `mán`): la primera parte se parte por su último
+  guion y las reglas deciden sobre los tramos pegados al corte (`ale-`/`mán`); el resto (`franco-`) se
+  antepone al resultado. La lista de frecuencias no trae formas con guion, así que con el compuesto
+  entero ninguna regla reconocería la unión. **Límite conocido:** solo se recorta el lado izquierdo. Si
+  el compuesto queda en la segunda parte (`teó-` / `rico-práctico`), la unión se juzga con
+  `rico-práctico` entero: la regla 1 no la encuentra en la lista, la 3 tampoco encuentra las dos partes
+  y la 4 descarta cualquier cadena con un guion, así que se conserva con confianza 0,4 y queda
+  «teó-rico-práctico», una palabra rota (comprobado el 20-09-2026; doc. 08 §8).
 - **Guion que cierra un inciso**, en los textos que escriben la raya como guion (`—Ven aquí -dijo él-` /
   `y no tardes`): no corta ninguna palabra, y el salto queda para §3.5. Solo se toma por corte si la
   unión se aplicaría sola. Los incisos se cuentan sobre el **párrafo** y no sobre la línea, porque el
@@ -716,12 +726,18 @@ hasta 12 páginas de distancia. La cursiva y la negrita de la misma letra, inclu
 
 Siempre es fin de párrafo la última línea del flujo, la que va antes o después de una línea en blanco y
 la que va antes de un título. Entre dos páginas no hay salto vertical que medir y se decide con el resto
-de señales; entre dos páginas que no son seguidas, fin de párrafo.
+de señales, también cuando las dos páginas no son seguidas: el flujo no mira el número de página, y el
+salto de un rango con huecos es el límite conocido de §3.4.
 
-**Sin geometría** (TXT, Markdown) o si alguna de las dos líneas no tiene ancho, el umbral baja a 1:
-basta la puntuación final si la siguiente no empieza en minúscula. En texto plano una sola señal sí
-basta, a diferencia del «ninguna aislada» de la prosa con coordenadas, y la longitud de referencia es el
-percentil 90 de las longitudes de línea y no la máxima, para que una URL no cambie la medida.
+**Sin geometría** (TXT, Markdown) o si alguna de las dos líneas no tiene ancho, la línea corta se mide
+en caracteres y pesa como en una columna justificada. La longitud de referencia es el percentil 90 de
+las longitudes de línea y no la máxima, para que una URL o una línea que el autor no cortó no cambien la
+medida. **El umbral no cambia, sigue siendo 2**: una puntuación final no basta sola, porque en un TXT de
+Gutenberg una de cada seis u ocho líneas acaba en fin de frase y la siguiente empieza en mayúscula, y
+con una sola señal el texto quedaría partido en párrafos de dos renglones. Es el mismo «ninguna señal
+aislada» de la prosa con coordenadas. La rama sin medidas se pisa menos de lo que parece: los
+extractores de TXT y Markdown deciden ya todos sus saltos (§2.3), y lo que llega aquí es sobre todo una
+línea suelta de un PDF que el extractor no pudo situar en ninguna columna.
 
 **Límites conocidos.** Una página aislada de solo réplicas de una línea —al importar una o dos páginas
 de diálogo, sin líneas de continuación a menos de 12 páginas— no tiene margen que medir, y sus réplicas
@@ -884,7 +900,7 @@ Obligatoria antes de empezar a leer. Es lo que separa esta app de un extractor c
 │  Revisar texto                        [Empezar →]   │
 ├─────────────────────────────────────────────────────┤
 │  1.847 palabras · 14 párrafos · 4 trozos · 3 cap.   │
-│  Divulgación ▾                                      │
+│  Género propuesto: Divulgación                      │
 │  Dificultad ▓▓▓▓▓▓░░░░ 0,58  ·  INFLESZ 52          │
 │  (algo difícil)  ·  Calidad de la extracción: 0,91  │
 ├─────────────────────────────────────────────────────┤
@@ -919,11 +935,13 @@ Obligatoria antes de empezar a leer. Es lo que separa esta app de un extractor c
 - **Sin «velocidad sugerida» hasta la fase 5.** La versión anterior de este documento la ponía junto a la
   dificultad. Sin comprensión medida sería un número inventado y contradiría P1 (doc. 00): la app no dice
   a qué velocidad leer hasta que el adaptativo tenga datos de este usuario.
-- La cabecera da palabras, párrafos, trozos y capítulos, el género propuesto en un selector, la dificultad
-  0..1 con su cifra y el INFLESZ con la etiqueta de su tramo de doc. 04 §5.1 (menos de 40, muy difícil;
-  40–55, algo difícil; 55–65, normal; 65–80, bastante fácil; más de 80, muy fácil). La etiqueta se decide
-  sobre la **cifra redondeada que se enseña**, para que nunca se lea «55 (algo difícil)»; los extremos van
-  al tramo de arriba salvo el 80, que por el «> 80» se queda en bastante fácil.
+- La cabecera da palabras, párrafos, trozos y capítulos, el género que propone la heurística, escrito
+  («Género propuesto: Divulgación») y no en un selector —el que sirve para cambiarlo está debajo, en el
+  bloque de título y autor—, la dificultad 0..1 con su cifra y el INFLESZ con la etiqueta de su tramo de
+  doc. 04 §5.1 (menos de 40, muy difícil; 40–55, algo difícil; 55–65, normal; 65–80, bastante fácil; más
+  de 80, muy fácil). La etiqueta se decide sobre la **cifra redondeada que se enseña**, para que nunca se
+  lea «55 (algo difícil)»; los extremos van al tramo de arriba salvo el 80, que por el «> 80» se queda en
+  bastante fácil.
 - **Título, autor y género** se pueden corregir antes de guardar. El título es obligatorio («Ponle un
   título»): con el del PDF en blanco se propone la primera línea del cuerpo, pero un libro sin título en
   la biblioteca no se vuelve a encontrar. El género es el que propone la heurística (§6), marcado
@@ -1021,10 +1039,11 @@ OneDrive que no está descargado: el proveedor lo sirve por una tubería y `PdfR
 descriptores sobre los que puede buscar. Entonces se dice y basta el campo de texto; ningún fallo del
 proveedor llega a la pantalla como error.
 
-**Con un rango con huecos**, cada página conserva su número del original: el texto no se une entre dos
-páginas que no son seguidas (§3.4 no une ahí y §3.5 pone fin de párrafo), y §3.3 mide la secuencia con
-esos números. El extractor entrega **todas** las páginas del rango, también las que no tienen texto, para
-que una lámina en medio de un capítulo no parezca un hueco.
+**Con un rango con huecos**, cada página conserva su número del original, y §3.3 mide con esos números la
+secuencia de los folios. El extractor entrega **todas** las páginas del rango, también las que no tienen
+texto, para que una lámina en medio de un capítulo no parezca un hueco; las de fuera del rango no llegan
+al modelo, así que nada marca el salto y los limpiadores leen las dos páginas de sus bordes como
+seguidas (§3.4, límite conocido).
 
 **El PDF escaneado se juzga antes del selector.** El veredicto se calcula sobre tres páginas de muestra
 del documento **entero** —las que caen en el 25, el 50 y el 75 %— y no sobre el rango elegido: la pantalla
@@ -1182,8 +1201,9 @@ La **ficha de cada texto** es desde la fase 2 la que decide por qué trozo se le
 que el usuario corrija a mano. Reglas, en orden, contando por mil palabras y con un mínimo de apariciones
 para no decidir con dos casos:
 
-1. palabras del registro jurídico (una lista de 33 formas: *artículo*, *ley*, *decreto*, *sentencia*,
-   *jurisprudencia*…) ≥ 15 por mil, con 5 como mínimo → **jurídico**;
+1. palabras del registro jurídico (una lista cerrada de formas del articulado y los tribunales:
+   *artículo*, *ley*, *decreto*, *sentencia*, *jurisprudencia*…) ≥ 15 por mil, con 5 como mínimo →
+   **jurídico**;
 2. citas con año entre paréntesis (o *et al.*) ≥ 2 por mil, o años y cifras con unidad ≥ 10 por mil, con 3
    como mínimo → **científico** si las cifras con unidad llegan a 2 por mil, y **académico** si no;
 3. al menos el 10 % de los párrafos empiezan por raya de diálogo y la frase media no pasa de 18 palabras →

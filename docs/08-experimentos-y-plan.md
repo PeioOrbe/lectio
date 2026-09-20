@@ -397,8 +397,10 @@ Qué queda abierto al cerrarla, por orden de urgencia:
 2. **Con qué fórmula se midió la dificultad congelada de cada sesión** (doc. 03 §2.3): decisión, no arreglo, y hay que tomarla antes de tocar la fórmula.
 3. **Recalibrar la calidad de la extracción y sus umbrales** con los fixtures y con PDF reales antes de usar `extractionQualityLow` para excluir sesiones (doc. 05 §7).
 4. **La heurística de género** no se ha comparado con ningún género corregido a mano todavía; `genreSuggested` guarda desde ahora lo que hace falta para hacerlo (doc. 03 §2.1).
-5. De la fase 1 siguen pendientes la poda de las muestras de timing (doc. 10 §29b), la ventana de 30 minutos para retomar, que cuenta desde el comienzo de la sesión y no desde la última lectura (§103d), y abrir el panel al pausar (§107d).
-6. La búsqueda en el texto completo, que espera a tener más de treinta textos (doc. 05 §6), y `MIN_STEM = 3` en los sufijos de abstracción, que deja fuera «acción» y «nación» (doc. 04 §5.2).
+5. **El salto entre dos páginas que no son seguidas** (doc. 05 §3.4 y §5.1): el flujo del cuerpo encadena las líneas sin mirar el número de página, así que con un rango con huecos («12-18, 25») la última palabra cortada de la 18 se une con la primera de la 25, y el salto de párrafo se decide como si fueran seguidas. La especificación prometía lo contrario desde antes de escribir el código; lo que falta es que el flujo lo sepa, en un solo sitio para §3.4 y §3.5.
+6. **El compuesto cortado por una sílaba solo se recorta por la izquierda** (doc. 05 §3.4): `franco-ale-` / `mán` sale bien y `teó-` / `rico-práctico` deja «teó-rico-práctico», porque la unión se juzga con la segunda parte entera y ninguna regla reconoce una cadena con guion. Es raro y no rompe nada más que esa palabra.
+7. De la fase 1 siguen pendientes la poda de las muestras de timing (doc. 10 §29b), la ventana de 30 minutos para retomar, que cuenta desde el comienzo de la sesión y no desde la última lectura (§103d), y abrir el panel al pausar (§107d).
+8. La búsqueda en el texto completo, que espera a tener más de treinta textos (doc. 05 §6), y `MIN_STEM = 3` en los sufijos de abstracción, que deja fuera «acción» y «nación» (doc. 04 §5.2).
 
 Las decisiones que la fase tomó sobre la marcha están en doc. 09 §9.
 
