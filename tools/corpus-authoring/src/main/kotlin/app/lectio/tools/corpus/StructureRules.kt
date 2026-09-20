@@ -274,6 +274,21 @@ object StructureRules {
                     "${Fmt.count(ctx.analysis.paragraphs.size, "párrafo", "párrafos")}",
             )
         }
+        // Más de una línea en blanco entre dos párrafos. Parece cosmética y no lo es: se cuela sola
+        // en cuanto un guion que separa párrafos no es idempotente —pasó, y un fichero acabó con
+        // treinta y dos saltos entre párrafo y párrafo sin que nada se pusiera rojo—, y cada salto
+        // de más desplaza todos los offsets que vienen detrás.
+        val demasiados = Regex("\n{3,}").findAll(ctx.doc.text).map { it.value.length }.toList()
+        if (demasiados.isNotEmpty()) {
+            out += Finding(
+                "TEXT_PARAGRAPHS",
+                Severity.ERROR,
+                scope,
+                "${Fmt.count(demasiados.size, "separación", "separaciones")} de más de una línea en " +
+                    "blanco (la mayor, de ${demasiados.max()} saltos): entre dos párrafos va una sola",
+                measure = demasiados.joinToString(", "),
+            )
+        }
         val trailing = Regex(" +\n").findAll(ctx.doc.text).count()
         if (trailing > 0) {
             out += Finding(

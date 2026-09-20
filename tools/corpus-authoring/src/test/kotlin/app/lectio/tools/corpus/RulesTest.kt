@@ -348,6 +348,20 @@ class RulesTest : StringSpec({
             .size shouldBe 1
     }
 
+    "TEXT_PARAGRAPHS: más de una línea en blanco entre párrafos" {
+        // No es cosmética: se cuela sola en cuanto un guion que separa párrafos no es idempotente.
+        // Pasó con nar-001, que acabó con treinta y dos saltos entre párrafo y párrafo —el guión
+        // leía el fichero ya arreglado y volvía a duplicarlos— y el validador no lo vio, porque solo
+        // vigilaba los saltos sueltos. Cada salto de más desplaza todos los offsets de detrás.
+        val doc = CorpusFixtures.doc(CorpusFixtures.CLEAN)
+        val separador = "\n\n"
+        val hinchado = doc.copy(text = doc.text.replace(separador, separador + separador))
+
+        val problemas = CorpusFixtures.problems(CorpusFixtures.report(hinchado))
+        problemas shouldContain "TEXT_PARAGRAPHS@div-900"
+        CorpusFixtures.problems(CorpusFixtures.report(doc)) shouldNotContain "TEXT_PARAGRAPHS@div-900"
+    }
+
     "TEXT_PARAGRAPHS: un salto de línea suelto" {
         val doc = CorpusFixtures.doc(CorpusFixtures.CLEAN)
         val suelto = doc.copy(text = doc.text.replaceFirst("\n\n", "\n"))
