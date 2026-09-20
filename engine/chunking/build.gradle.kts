@@ -11,5 +11,8 @@ dependencies {
     // palabra, y la variante proporcional es literalmente la suma de las duraciones individuales.
     api(project(":engine:rsvp"))
 
+    // El punto de fijación de una zona es el ORP de la zona tratada como unidad (docs/04 §4.4).
+    api(project(":engine:orp"))
+
     testImplementation(testFixtures(project(":engine:tokenizer")))
 }
