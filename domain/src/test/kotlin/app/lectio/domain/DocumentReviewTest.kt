@@ -19,6 +19,7 @@ import app.lectio.engine.tokenizer.Lexicon
 import app.lectio.engine.tokenizer.SpanishProfile
 import app.lectio.engine.tokenizer.Tokenizer
 import app.lectio.engine.tokenizer.wordCount
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -29,6 +30,9 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 
 class DocumentReviewTest : StringSpec({
     val chunkConfig = ChunkConfig(minWords = 40, maxWords = 80)
@@ -135,7 +139,10 @@ class DocumentReviewTest : StringSpec({
     "el texto editado se normaliza línea a línea y conserva las notas de la cadena" {
         val r = review(plain)
         val fromPipeline = r.evaluate()
-        val edited = "# Primera parte\nUna ligadura: \uFB01n, y un espacio\u00A0duro.\n\n## Detalle\nOtro párrafo más."
+        // los separadores de línea y de párrafo de Unicode también cortan línea (docs/05 §3.1): el
+        // editor es donde el usuario pega, y el normalizador los convertiría en espacios
+        val edited = "# Primera parte\u2029Una ligadura: \uFB01n, y un espacio\u00A0duro.\u0085\u2028" +
+            "## Detalle\nOtro párrafo más."
         val snapshot = r.evaluate(ReviewChoices(editedText = edited))
         val body = "Una ligadura: fin, y un espacio duro.\nOtro párrafo más."
         snapshot.composed.body shouldBe body
@@ -181,16 +188,17 @@ class DocumentReviewTest : StringSpec({
         review(legal).evaluate().suggestedGenre shouldBe TextGenre.JURIDICO
     }
 
-    "un libro de 300 páginas se revisa entero, sin nada cuadrático".config(timeout = 10.seconds) {
-        // unas 85.000 palabras: en lineal tarda en torno a un segundo; algo cuadrático, minutos
-        val pages = (0 until 300).map { p ->
+    "un libro largo se revisa entero, sin nada cuadrático".config(timeout = 10.seconds) {
+        // 120 páginas, unas 34.000 palabras: en lineal son décimas de segundo y cabe en el segundo
+        // que pide .claude/rules/tests.md; algo cuadrático se pasa del tope de 10 s con creces
+        val pages = (0 until 120).map { p ->
             val blocks = ArrayList<IngestFixtures.Block>()
             if (p % 20 == 0) blocks += Title("CAPÍTULO ${p / 20 + 1}")
             repeat(if (p % 20 == 0) 4 else 6) { blocks += para(PROSE) }
             bookPage(p, blocks)
         }
         val snapshot = review(DocumentModel(pages)).evaluate()
-        snapshot.plan.chapters.size shouldBe 15
+        snapshot.plan.chapters.size shouldBe 6
         snapshot.plan.chunks.sumOf { it.wordCount } shouldBe snapshot.metrics.wordCount
         (RUNNING_HEADER in snapshot.composed.body) shouldBe false
     }
@@ -198,5 +206,27 @@ class DocumentReviewTest : StringSpec({
     "evaluar dos veces lo mismo da lo mismo" {
         val r = review(book)
         r.evaluate(ReviewChoices()) shouldBe r.evaluate(ReviewChoices())
+    }
+
+    "una revisión que ya no interesa se puede cancelar: recomponer al vuelo no ocupa la CPU de balde" {
+        // la pantalla recompone con cada interruptor (docs/05 §4): el léxico cancela en su primera
+        // consulta (la cadena al unir palabras cortadas, el tokenizador al marcar las raras) y la
+        // evaluación no llega al final
+        val job = Job()
+        val cancelling = object : Lexicon {
+            override val id = "TEST"
+
+            override fun isRare(lowercaseWord: String): Boolean {
+                job.cancel()
+                return false
+            }
+
+            override fun contains(lowercaseWord: String): Boolean {
+                job.cancel()
+                return false
+            }
+        }
+        val r = review(book, SpanishProfile(cancelling))
+        shouldThrow<CancellationException> { withContext(job) { r.evaluate() } }
     }
 })

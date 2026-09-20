@@ -24,8 +24,10 @@ import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldBeEmpty
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -131,10 +133,39 @@ class ImportDocumentTest : StringSpec({
 
     "un PDF sin capa de texto parece escaneado y no se revisa (docs/10 §60)" {
         val scanned = DocumentModel((0 until 8).map { blankPage(it) })
-        val outcome = importer(FakeExtractor(scanned)).extract(pdf)
+        val extractor = FakeExtractor(scanned)
+        val outcome = importer(extractor).extract(pdf)
         val verdict = outcome.shouldBeInstanceOf<ExtractOutcome.LooksScanned>().verdict
         verdict.scanned.shouldBeTrue()
         verdict.samples.map { it.pageIndex } shouldContainExactly ScannedDetector.pagesToSample(8)
+        // y se juzga antes de la pasada grande: solo se extrajeron las tres muestras
+        extractor.extractions shouldContainExactly listOf(ScannedDetector.pagesToSample(8).toSet())
+    }
+
+    "un escaneado de 300 páginas se descarta extrayendo tres, no las 300 (ScannedDetector, docs/05 §5)" {
+        val scanned = DocumentModel((0 until 300).map { blankPage(it) })
+        val extractor = FakeExtractor(scanned)
+        importer(extractor).extract(pdf).shouldBeInstanceOf<ExtractOutcome.LooksScanned>()
+        extractor.extractions shouldContainExactly listOf(ScannedDetector.pagesToSample(300).toSet())
+        extractor.extractions.single().shouldNotBeNull().size shouldBe 3
+    }
+
+    "la pantalla puede preguntarlo antes del selector de rangos, con tres páginas (docs/05 §5)" {
+        val scanned = FakeExtractor(DocumentModel((0 until 300).map { blankPage(it) }))
+        importer(scanned).looksScanned(pdf).shouldNotBeNull().scanned.shouldBeTrue()
+        scanned.extractions shouldContainExactly listOf(ScannedDetector.pagesToSample(300).toSet())
+
+        val digital = FakeExtractor(book)
+        importer(digital).looksScanned(pdf).shouldNotBeNull().scanned.shouldBeFalse()
+
+        // sin geometría no se afirma nada, y tampoco sin extractor para el formato
+        val plain = FakeExtractor(
+            plainDoc(plainLine("Hola.")),
+            DocumentInfo(TextSource.TXT, 1, null, null),
+            accepts = { true },
+        )
+        importer(plain).looksScanned(txt).shouldBeNull()
+        importer(digital).looksScanned(txt).shouldBeNull()
     }
 
     "se juzga por las muestras del documento entero: un «1-2» de un libro normal no parece escaneado" {
@@ -146,23 +177,25 @@ class ImportDocumentTest : StringSpec({
         val outcome = importer(extractor).extract(pdf, pages = setOf(0, 1))
         val review = outcome.shouldBeInstanceOf<ExtractOutcome.Ready>().review
         review.pages shouldBe setOf(0, 1)
-        // las muestras (25, 50 y 75 %) no estaban en el rango: se extrajeron aparte
-        extractor.extractions shouldContainExactly listOf(setOf(0, 1), ScannedDetector.pagesToSample(8).toSet())
+        // las muestras (25, 50 y 75 %) primero y el rango elegido después: el orden dice cuándo se juzga
+        extractor.extractions shouldContainExactly listOf(ScannedDetector.pagesToSample(8).toSet(), setOf(0, 1))
     }
 
-    "con todas las páginas, las muestras salen del mismo documento: se extrae una sola vez" {
-        val extractor = FakeExtractor(book)
+    "con un documento de menos páginas que muestras, se extrae una sola vez" {
+        val small = DocumentModel(book.pages.take(2)) // con geometría, como un PDF
+        val extractor = FakeExtractor(small, DocumentInfo(TextSource.PDF, 2, "Folleto", null))
         var progress = 0
         importer(extractor).extract(pdf, onProgress = { done, _ -> progress = done })
             .shouldBeInstanceOf<ExtractOutcome.Ready>()
-        extractor.extractions shouldContainExactly listOf(null)
-        progress shouldBe 8 // el progreso llega a quien lo pidió
+        extractor.extractions shouldContainExactly listOf(null) // las muestras son todas: ya están extraídas
+        progress shouldBe 2 // el progreso llega a quien lo pidió
     }
 
     "un texto sin geometría no se juzga escaneado aunque sea corto" {
         val short = plainDoc(plainLine("Hola."))
         val extractor = FakeExtractor(short, DocumentInfo(TextSource.TXT, 1, null, null), accepts = { true })
         importer(extractor).extract(txt).shouldBeInstanceOf<ExtractOutcome.Ready>()
+        extractor.extractions shouldContainExactly listOf(null) // una página: nada que muestrear aparte
     }
 
     "sin ninguna línea de cuerpo con letras, está vacío" {
@@ -269,10 +302,24 @@ class ImportDocumentTest : StringSpec({
         texts.observeAll().first().map { it.id } shouldContainExactly listOf(first.text.id)
     }
 
-    "un texto revisado sin palabras no se guarda" {
+    "un texto revisado sin palabras no se puede guardar, y la revisión lo dice antes" {
         val import = importer(FakeExtractor(book))
         val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        review.evaluate().canSave.shouldBeTrue()
         val emptied = review.evaluate(ReviewChoices(editedText = "* * *"))
+        emptied.canSave.shouldBeFalse() // la pantalla deshabilita «Empezar» con esto
         shouldThrow<IllegalArgumentException> { import.save(review, emptied, details) }
+    }
+
+    "un documento cuyo cuerpo entero acaba siendo título llega a la revisión, y no se puede guardar" {
+        // se admite (sus líneas de cuerpo traían letras) y la cadena lo deja sin cuerpo: docs/10 §65b
+        val onlyTitles = plainDoc(plainLine("CAPÍTULO 1"), plainLine("CAPÍTULO 2"))
+        val extractor = FakeExtractor(onlyTitles, DocumentInfo(TextSource.TXT, 1, null, null), accepts = { true })
+        val import = importer(extractor)
+        val review = import.extract(txt).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val snapshot = review.evaluate()
+        snapshot.composed.body.shouldBeEmpty()
+        snapshot.canSave.shouldBeFalse()
+        shouldThrow<IllegalArgumentException> { import.save(review, snapshot, details) }
     }
 })

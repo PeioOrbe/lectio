@@ -39,10 +39,15 @@ class ReadingMaterial(
     val sentenceCount: Int = if (tokens.isEmpty()) 0 else sentenceIndices.last() + 1
 }
 
-/** El trozo [index] (desde 0) de [total], con la etiqueta de su capítulo (vacía si no hay títulos). */
+/** El trozo [index] (desde 0) de [total], con la etiqueta de su capítulo. */
 data class ChunkPosition(
     val index: Int,
     val total: Int,
+    /**
+     * El título del capítulo del trozo, tal como lo puso [PlannedSegment.label]: vacío en un texto sin
+     * títulos y también en los trozos anteriores al primero. La pantalla no pinta nada cuando está
+     * vacía: ni hueco ni separador suelto.
+     */
     val label: String,
 )
 

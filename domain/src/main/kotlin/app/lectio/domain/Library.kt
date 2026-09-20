@@ -128,12 +128,20 @@ data class ChapterEntry(
 )
 
 /**
- * Seguir o repetir (docs/10 §70d: "releer lo de ayer es una prueba de retención gratis").
+ * Seguir o repetir (docs/10 §70d: "releer lo de ayer es una prueba de retención gratis"). Esta es la
+ * regla, y el único sitio donde se escribe:
  *
  * - [continueWith]: el trozo de la última sesión si quedó a medias (se recuerda dónde te quedaste);
- *   si se completó, el siguiente por orden que no se haya leído (o el primero sin leer, si detrás no
- *   queda ninguno); sin sesiones con trozo, el primero. null cuando el texto está terminado.
+ *   si se completó, el siguiente **sin leer** por `orderIndex` y, si detrás no queda ninguno, el
+ *   primero sin leer desde el principio; sin sesiones con trozo, el primero. null cuando el texto está
+ *   terminado.
  * - [repeat]: el trozo de la última sesión completada; null si no hay ninguna.
+ *
+ * «Sin leer» en lugar de «el siguiente» sin más es la precisión que pide repetir: quien relee el trozo
+ * de ayer deja esa relectura como última sesión completada, y proponerle entonces el siguiente a ella
+ * lo mandaría a un trozo que ya leyó en lugar de a donde se quedó. En una lectura en orden las dos
+ * reglas dan lo mismo. El KDoc de `SessionDao.latestOfText` (:core:database) todavía describe la
+ * versión sin esa precisión y hay que igualarlo (pendiente de la integración de la fase 2).
  */
 data class ReadingSuggestion(
     val continueWith: ChunkEntry?,
@@ -156,11 +164,7 @@ data class TextOverview(
  * La ficha de un texto, al día: sus capítulos con sus trozos (cada trozo, en el capítulo donde
  * empieza), cuántos se leyeron y qué leer ahora.
  *
- * La propuesta ([ReadingSuggestion]) sigue la regla de `SessionDao.latestOfText` (:core:database):
- * seguir con el trozo de la última sesión si quedó a medias, y si no, con el siguiente al de la
- * última completada. Una precisión: el siguiente es el siguiente **sin leer**, y si no queda
- * ninguno detrás, el primero sin leer desde el principio. En una lectura en orden es lo mismo; tras
- * repetir un trozo anterior (docs/10 §70d) no propone seguir por uno que ya se leyó.
+ * La propuesta es la de [ReadingSuggestion], donde está escrita la regla de seguir o repetir.
  */
 class ObserveTextOverview(
     private val texts: TextRepository,
@@ -260,7 +264,7 @@ internal object TextProgress {
     /**
      * La última sesión, si quedó a medias sobre un trozo, dice dónde te quedaste. Si no (completa, o
      * sin trozo, como las de la fase 1), el siguiente sin leer tras la última completada; sin ninguna
-     * completada, el primero sin leer.
+     * completada, el primero sin leer. La regla entera y por qué, en [ReadingSuggestion].
      */
     private fun continueWith(
         entries: List<ChunkEntry>,

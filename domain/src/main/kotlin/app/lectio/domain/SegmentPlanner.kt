@@ -9,6 +9,8 @@ import app.lectio.engine.ingest.ComposedText
 import app.lectio.engine.ingest.TrainingChunker
 import app.lectio.engine.tokenizer.Lexicon
 import app.lectio.engine.tokenizer.Token
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Un segmento tal como quedaría al guardar el texto: todo lo de [TextSegmentRecord] menos los
@@ -16,7 +18,11 @@ import app.lectio.engine.tokenizer.Token
  */
 data class PlannedSegment(
     val kind: SegmentKind,
-    /** El título del capítulo (o del capítulo del trozo); vacío si el texto no tiene títulos. */
+    /**
+     * El título del capítulo (o del capítulo del trozo). Vacío en dos casos: en un texto sin títulos,
+     * y en el capítulo anterior al primer título de uno que sí los tiene, con los trozos que caen en
+     * él (el preámbulo de un libro es un capítulo real y sin etiqueta).
+     */
     val label: String,
     val orderIndex: Int,
     val charStart: Int,
@@ -80,12 +86,16 @@ data class SegmentPlan(
  *
  * Un texto con títulos pero sin ninguna palabra no tiene capítulos ni trozos. Todo es lineal en el
  * tamaño del texto: los tokens de cada segmento se buscan por bisección y se miden una sola vez.
+ *
+ * Es `suspend` y comprueba la cancelación segmento a segmento: la revisión recompone al vuelo
+ * (docs/05 §4) y el troceado de un libro entero no puede seguir corriendo cuando a quien lo pidió ya
+ * no le sirve.
  */
 object SegmentPlanner {
     /** El separador de las etiquetas de títulos seguidos del mismo nivel. */
     const val LABEL_SEPARATOR: String = " · "
 
-    fun plan(
+    suspend fun plan(
         composed: ComposedText,
         tokens: List<Token>,
         lexicon: Lexicon,
@@ -94,12 +104,18 @@ object SegmentPlanner {
         val body = composed.body
         val index = TokenIndex(tokens)
         val chapters = chapterRanges(composed, index)
+        currentCoroutineContext().ensureActive()
         val chunks = TrainingChunker.chunk(body, tokens, chapters.map { it.start until it.end }, chunkConfig)
+        currentCoroutineContext().ensureActive()
         val measure = SegmentMeasure(body, tokens, index, lexicon)
         var chapter = 0
         return SegmentPlan(
-            chapters = chapters.mapIndexed { i, c -> measure(SegmentKind.CHAPTER, c.label, i, c.start, c.end) },
+            chapters = chapters.mapIndexed { i, c ->
+                currentCoroutineContext().ensureActive()
+                measure(SegmentKind.CHAPTER, c.label, i, c.start, c.end)
+            },
             chunks = chunks.mapIndexed { i, c ->
+                currentCoroutineContext().ensureActive()
                 // trozos y capítulos van en orden: el capítulo de cada trozo se busca avanzando
                 while (chapter < chapters.lastIndex && c.charStart >= chapters[chapter].end) chapter++
                 measure(SegmentKind.CHUNK, chapters.getOrNull(chapter)?.label.orEmpty(), i, c.charStart, c.charEnd)

@@ -99,17 +99,17 @@ class ImportPastedText(
  * control fuera; guiones y comillas que el tokenizador no conoce a la forma que sí conoce. Las
  * comillas y rayas que conoce no se tocan: la raya de diálogo significa algo para el tokenizador.
  *
- * Lo que es solo del texto pegado: los saltos de línea se unifican (`\r\n`, `\r`, y también los
- * separadores de línea y de párrafo de Unicode y el NEL, que el normalizador convertiría en espacios
- * y juntarían dos párrafos), cada línea pierde los espacios finales y no queda más de un salto vacío
- * seguido. El guion blando no se conserva al final de línea: una línea pegada es un párrafo, no un
- * renglón cortado. El resto de limpiadores (líneas partidas, encabezados) son de la ingesta.
+ * Lo que es solo del texto pegado: los saltos de línea se unifican ([TextLines.BREAK]: `\r\n`, `\r`, y
+ * también los separadores de línea y de párrafo de Unicode y el NEL, que el normalizador convertiría
+ * en espacios y juntarían dos párrafos), cada línea pierde los espacios finales y no queda más de un
+ * salto vacío seguido. El guion blando no se conserva al final de línea: una línea pegada es un
+ * párrafo, no un renglón cortado. El resto de limpiadores (líneas partidas, encabezados) son de la
+ * ingesta.
  */
 object PastedTextNormalizer {
-    private val LINE_BREAK = Regex("\\r\\n|[\\r\\n\\u0085\\u2028\\u2029]")
     private val BLANK_LINES = Regex("\n{3,}")
 
-    fun normalize(raw: String): String = raw.split(LINE_BREAK)
+    fun normalize(raw: String): String = TextLines.split(raw)
         .joinToString("\n") { CharacterNormalizer.normalize(it, endsLine = false).trimEnd() }
         .replace(BLANK_LINES, "\n\n")
         .trim()

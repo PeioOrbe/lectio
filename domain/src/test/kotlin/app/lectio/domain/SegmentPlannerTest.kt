@@ -5,11 +5,13 @@ import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.engine.ingest.ChunkConfig
 import app.lectio.engine.ingest.ComposedText
 import app.lectio.engine.ingest.Heading
+import app.lectio.engine.tokenizer.Lexicon
 import app.lectio.engine.tokenizer.NoLexicon
 import app.lectio.engine.tokenizer.SpanishProfile
 import app.lectio.engine.tokenizer.Tokenizer
 import app.lectio.engine.tokenizer.testing.SpanishText
 import app.lectio.engine.tokenizer.wordCount
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -20,12 +22,15 @@ import io.kotest.property.Arb
 import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.checkAll
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 
 class SegmentPlannerTest : StringSpec({
     val tokenizer = Tokenizer(SpanishProfile())
     val small = ChunkConfig(minWords = 40, maxWords = 80)
 
-    fun plan(
+    suspend fun plan(
         composed: ComposedText,
         config: ChunkConfig = small,
     ): SegmentPlan = SegmentPlanner.plan(composed, tokenizer.tokenize(composed.body), NoLexicon, config)
@@ -146,6 +151,27 @@ class SegmentPlannerTest : StringSpec({
         val easyScore = p.chapters[0].difficultyScore
         p.chapters[1].difficultyScore shouldBeGreaterThan easyScore
         p.chunks.filter { it.label == "Difícil" }.forAll { it.difficultyScore shouldBeGreaterThan easyScore }
+    }
+
+    "trocear un libro se puede cancelar: comprueba la cancelación segmento a segmento" {
+        // el léxico cancela cuando le preguntan su id, que es lo que TextMetrics.of consulta al medir
+        // cada segmento: así el trabajo se interrumpe con el primero y no llega al final
+        val job = Job()
+        val cancelling = object : Lexicon {
+            override val id: String
+                get() {
+                    job.cancel()
+                    return "TEST"
+                }
+
+            override fun isRare(lowercaseWord: String): Boolean = false
+
+            override fun contains(lowercaseWord: String): Boolean = false
+        }
+        val c = composed(List(9) { paragraph(30) }, 0 to heading("A"), 5 to heading("B"))
+        shouldThrow<CancellationException> {
+            withContext(job) { SegmentPlanner.plan(c, tokenizer.tokenize(c.body), cancelling, small) }
+        }
     }
 
     "toRecords pone el id del texto y uno nuevo a cada segmento, capítulos y trozos" {
