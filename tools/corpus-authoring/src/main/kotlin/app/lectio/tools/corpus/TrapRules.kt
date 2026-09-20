@@ -39,8 +39,13 @@ object TrapRules {
             Normalize.content(ctx.analysis.body),
             ctx.thresholds.stemPrefixMatch,
         )
+        // El descuento va por **raiz**, no por palabra entera: la lista trae «ninguna» y el corpus
+        // escribe «ningun», que es la misma palabra y comparte raiz con el «ningun» del texto. Con
+        // la comparacion literal, la regla disparaba sobre su propio vocabulario metalinguistico.
+        val meta = Normalize.roots(Normalize.META_WORDS.toList(), ctx.thresholds.stemPrefixMatch)
         return ctx.traps.mapNotNull { (_, q) ->
-            val claimed = Normalize.content(ctx.correctOption(q)).filterNot { it in Normalize.META_WORDS }
+            val claimed = Normalize.content(ctx.correctOption(q))
+                .filterNot { Normalize.root(it, ctx.thresholds.stemPrefixMatch) in meta }
             val present = claimed.filter { Normalize.root(it, ctx.thresholds.stemPrefixMatch) in bodyRoots }
             if (present.isEmpty()) {
                 null

@@ -231,6 +231,32 @@ class RulesTest : StringSpec({
         CorpusFixtures.problems(CorpusFixtures.report(enElTexto)) shouldContain "TRAP_LEXICON@div-900-A-7"
     }
 
+    "TRAP_LEXICON no dispara con su propio vocabulario metalingüístico" {
+        // «ningún» y «ninguna» son la misma palabra, y la segunda está en la lista que se descuenta.
+        // Con la comparación por palabra entera, una trampa que dijera «ningún» disparaba contra el
+        // «ninguna» del texto: la regla se acusaba a sí misma.
+        val doc = CorpusFixtures.doc(CorpusFixtures.CLEAN)
+        val conNingun = doc.copy(
+            text = doc.text.replace("No son bancales de cultivo.", "No había ningún bancal de cultivo."),
+        ).let { d ->
+            d.copy(
+                questionSets = d.questionSets.map { set ->
+                    set.copy(
+                        questions = set.questions.map { q ->
+                            if (q.trap) {
+                                q.copy(options = q.options.dropLast(1) + "Ningún momento del texto lo decía")
+                            } else {
+                                q
+                            }
+                        },
+                    )
+                },
+            )
+        }
+
+        CorpusFixtures.problems(CorpusFixtures.report(conNingun)) shouldNotContain "TRAP_LEXICON@div-900-A-7"
+    }
+
     "OPTION_NONE_OF: la fórmula de la trampa en un ítem que puntúa es un error" {
         val colada = CorpusFixtures.mutate("A", 0) { q ->
             q.copy(options = q.options.dropLast(1) + "Ninguna de las tres")

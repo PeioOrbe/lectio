@@ -45,6 +45,7 @@ object Normalize {
     val META_WORDS: Set<String> = setOf(
         "texto", "relato", "pasaje", "fragmento", "ninguna", "ninguno", "tres", "anteriores",
         "decia", "hablaba", "aparecia", "contaba", "mencionaba", "nada", "sobre", "respecto",
+        "explicaba", "afirmaba", "indicaba", "momento", "absoluto",
     )
 
     /**
