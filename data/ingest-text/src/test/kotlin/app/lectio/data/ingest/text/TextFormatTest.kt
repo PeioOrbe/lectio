@@ -4,6 +4,7 @@ import app.lectio.core.model.TextSource
 import app.lectio.engine.ingest.DocumentComposer
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 
 class TextFormatTest : StringSpec({
@@ -13,7 +14,7 @@ class TextFormatTest : StringSpec({
         val format: TextFormat?,
     )
 
-    "un tipo concreto manda; con uno genérico o sin tipo, manda la extensión" {
+    "basta con que encaje la extensión o el tipo; solo se rechaza si no encaja ninguno" {
         listOf(
             Case("text/plain", "notas.txt", TextFormat.PLAIN),
             Case("text/plain; charset=ISO-8859-1", "notas.txt", TextFormat.PLAIN),
@@ -31,9 +32,14 @@ class TextFormatTest : StringSpec({
             Case("application/octet-stream", "libro.pdf", null),
             Case(null, "sin-extension", null),
             Case(null, null, null),
-            Case("application/pdf", "libro.txt", null),
             Case("application/epub+zip", "libro.epub", null),
             Case("text/html", "pagina.html", null),
+            // la extensión vale aunque el tipo sea otro, y el tipo aunque la extensión no diga nada: lo
+            // que no es texto lo para `looksBinary` al leer los bytes, no el nombre
+            Case("application/pdf", "libro.txt", TextFormat.PLAIN),
+            Case("application/zip", "apuntes.md", TextFormat.MARKDOWN),
+            Case("text/html", "notas.txt", TextFormat.PLAIN),
+            Case("text/plain", "libro.pdf", TextFormat.PLAIN),
         ).forAll { case -> TextFormat.of(case.mime, case.name) shouldBe case.format }
     }
 
@@ -77,5 +83,29 @@ class TextFormatTest : StringSpec({
         // un Markdown leído como texto plano conserva sus marcas: el formato decide el parser
         DocumentComposer.compose(TextDocuments.parse("# Título\n\nTexto.".toByteArray(), TextFormat.PLAIN, null))
             .body shouldBe "# Título\nTexto."
+    }
+
+    "el título y el autor salen sin parsear el cuerpo, y son los mismos que parseándolo" {
+        val md = "---\ntitle: Del frontmatter\nauthor: Ana\nlang: es\n---\n\n# Título\n\nTexto.".toByteArray()
+        TextDocuments.meta(md, TextFormat.MARKDOWN, "fichero").let {
+            it.title shouldBe "Del frontmatter"
+            it.author shouldBe "Ana"
+            it.language shouldBe "es"
+            it.hasGeometry shouldBe false
+        }
+        // sin frontmatter, y con un cierre `...`, el nombre del fichero
+        TextDocuments.meta("# Título\n\nTexto.".toByteArray(), TextFormat.MARKDOWN, "fichero").title shouldBe "fichero"
+        TextDocuments.meta("---\ntitle: Con puntos\n...\n\nTexto.".toByteArray(), TextFormat.MARKDOWN, null)
+            .title shouldBe "Con puntos"
+        TextDocuments.meta(Fixtures.bytes("latin1.txt"), TextFormat.PLAIN, "latin1").let {
+            it.title shouldBe "latin1"
+            it.author.shouldBeNull()
+            it.hasGeometry shouldBe false
+        }
+        listOf("ejemplo.md" to TextFormat.MARKDOWN, "latin1.txt" to TextFormat.PLAIN).forAll { (name, format) ->
+            val bytes = Fixtures.bytes(name)
+            TextDocuments.meta(bytes, format, "del fichero") shouldBe
+                TextDocuments.parse(bytes, format, "del fichero").meta
+        }
     }
 })

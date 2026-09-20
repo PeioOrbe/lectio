@@ -7,7 +7,6 @@ import app.lectio.domain.DocumentInfo
 import app.lectio.domain.DocumentRef
 import app.lectio.domain.ExtractResult
 import app.lectio.domain.OpenResult
-import app.lectio.engine.ingest.DocumentModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -22,7 +21,9 @@ import kotlinx.coroutines.withContext
  * ni contraseñas: el documento es una sola página, la 0, y la contraseña se ignora.
  *
  * `open` y `extract` leen el fichero cada uno: un texto pesa poco y así ninguno guarda estado
- * entre llamadas. El fichero no se guarda (docs/10 §28a): solo se lee.
+ * entre llamadas. El fichero no se guarda (docs/10 §28a): solo se lee. `open` no parsea el cuerpo,
+ * solo saca el título y el autor ([TextDocuments.meta]). La lectura va en [Dispatchers.IO] y el
+ * parseo en [Dispatchers.Default], que es donde va el trabajo de CPU.
  */
 class TextDocumentExtractor @Inject constructor(@ApplicationContext private val context: Context) : DocumentExtractor {
     override fun canRead(ref: DocumentRef): Boolean = TextFormat.of(ref.mimeType, fileNameOf(ref)) != null
@@ -31,14 +32,17 @@ class TextDocumentExtractor @Inject constructor(@ApplicationContext private val 
         ref: DocumentRef,
         password: String?,
     ): OpenResult = when (val loaded = load(ref)) {
-        is Loaded.Read -> OpenResult.Opened(
-            DocumentInfo(
-                source = loaded.format.source,
-                pageCount = 1,
-                title = loaded.doc.meta.title,
-                author = loaded.doc.meta.author,
-            ),
-        )
+        is Loaded.Read -> withContext(Dispatchers.Default) {
+            val meta = TextDocuments.meta(loaded.bytes, loaded.format, loaded.title)
+            OpenResult.Opened(
+                DocumentInfo(
+                    source = loaded.format.source,
+                    pageCount = 1,
+                    title = meta.title,
+                    author = meta.author,
+                ),
+            )
+        }
         is Loaded.Failed -> OpenResult.Unreadable(loaded.reason)
     }
 
@@ -49,9 +53,12 @@ class TextDocumentExtractor @Inject constructor(@ApplicationContext private val 
         onProgress: (done: Int, total: Int) -> Unit,
     ): ExtractResult = when (val loaded = load(ref)) {
         is Loaded.Read -> {
+            val parsed = withContext(Dispatchers.Default) {
+                TextDocuments.parse(loaded.bytes, loaded.format, loaded.title)
+            }
             onProgress(1, 1)
             // la única página es la 0: si no se pidió, no queda nada que extraer
-            val doc = if (pages == null || 0 in pages) loaded.doc else loaded.doc.copy(pages = emptyList())
+            val doc = if (pages == null || 0 in pages) parsed else parsed.copy(pages = emptyList())
             ExtractResult.Extracted(doc)
         }
         is Loaded.Failed -> ExtractResult.Unreadable(loaded.reason)
@@ -66,7 +73,7 @@ class TextDocumentExtractor @Inject constructor(@ApplicationContext private val 
             bytes == null -> Loaded.Failed("no se pudo leer el fichero")
             bytes.size > MAX_BYTES -> Loaded.Failed("el fichero pasa de ${MAX_BYTES / MIB} MiB")
             TextDecoding.looksBinary(bytes) -> Loaded.Failed("el fichero no es texto")
-            else -> Loaded.Read(format, TextDocuments.parse(bytes, format, TextFormat.titleOf(name)))
+            else -> Loaded.Read(format, bytes, TextFormat.titleOf(name))
         }
     }
 
@@ -98,9 +105,12 @@ class TextDocumentExtractor @Inject constructor(@ApplicationContext private val 
         ref.displayName ?: TextFormat.fileNameOf(Uri.parse(ref.uri).lastPathSegment)
 
     private sealed interface Loaded {
+        /** Los bytes del fichero, sin parsear: el título y el cuerpo se sacan de ellos según haga falta. */
         class Read(
             val format: TextFormat,
-            val doc: DocumentModel,
+            val bytes: ByteArray,
+            /** El título por defecto, el del nombre del fichero, si el documento no trae el suyo. */
+            val title: String?,
         ) : Loaded
 
         class Failed(val reason: String) : Loaded

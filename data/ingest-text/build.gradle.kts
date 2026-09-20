@@ -1,7 +1,8 @@
 // TXT y Markdown (docs/05 §2.3) hacia el DocumentModel de :engine:ingest, y el texto que otras
-// apps comparten con Lectio (§2.4, docs/10 §67b). TXT: detección de codificación (UTF-8,
-// Windows-1252, ISO-8859-1), saltos de línea y párrafos. Markdown: commonmark-java, sin bloques de
-// código, tablas ni frontmatter, con los encabezados como títulos. Implementa DocumentExtractor.
+// apps comparten con Lectio (§2.4, docs/10 §67b). TXT: detección de codificación (UTF-8 y, si el
+// fichero no lo es, Windows-1252), saltos de línea y párrafos. Markdown: commonmark-java, sin
+// bloques de código, tablas ni frontmatter, con los encabezados como títulos. Implementa
+// DocumentExtractor.
 
 plugins {
     id("lectio.android.library")

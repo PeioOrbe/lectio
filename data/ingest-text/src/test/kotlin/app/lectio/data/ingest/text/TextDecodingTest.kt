@@ -8,6 +8,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.string.shouldStartWith
 import io.kotest.property.checkAll
 import java.nio.charset.Charset
 
@@ -32,7 +33,7 @@ class TextDecodingTest : StringSpec({
         val hadBom: Boolean,
     )
 
-    "la codificación se deduce de los bytes: BOM, UTF-8 estricto, Windows-1252 si hay bytes C1, si no latin-1" {
+    "la codificación se deduce de los bytes: BOM, UTF-8 estricto y, si no, Windows-1252" {
         listOf(
             Case(bytes(0xEF, 0xBB, 0xBF) + "año".toByteArray(Charsets.UTF_8), "año", TextEncoding.UTF_8, true),
             Case(bytes(0xFF, 0xFE) + "año".toByteArray(Charsets.UTF_16LE), "año", TextEncoding.UTF_16LE, true),
@@ -40,9 +41,10 @@ class TextDecodingTest : StringSpec({
             Case("año".toByteArray(Charsets.UTF_8), "año", TextEncoding.UTF_8, false),
             Case("sin tildes".toByteArray(Charsets.US_ASCII), "sin tildes", TextEncoding.UTF_8, false),
             Case(ByteArray(0), "", TextEncoding.UTF_8, false),
-            // «año» en latin-1: F1 va seguido de «o», no de un byte de continuación
-            Case(bytes(0x61, 0xF1, 0x6F), "año", TextEncoding.ISO_8859_1, false),
-            // “año”: 0x93 y 0x94 son controles C1 en latin-1 y comillas en Windows-1252
+            // «año» en latin-1: F1 va seguido de «o», no de un byte de continuación. Se lee como
+            // Windows-1252, que en los bytes imprimibles de latin-1 dice lo mismo
+            Case(bytes(0x61, 0xF1, 0x6F), "año", TextEncoding.WINDOWS_1252, false),
+            // “año”: 0x93 y 0x94 son controles C1 en latin-1, que se perderían, y comillas en Windows-1252
             Case(bytes(0x93, 0x61, 0xF1, 0x6F, 0x94), "“año”", TextEncoding.WINDOWS_1252, false),
             Case(
                 bytes(0x97, 0x53, 0xED, 0x85, 0x20, 0x31, 0x30, 0x20, 0x80),
@@ -58,9 +60,29 @@ class TextDecodingTest : StringSpec({
         }
     }
 
+    "un UTF-8 con un byte suelto de otra codificación no sale entero como «Ã±»" {
+        // «La cigüeña y el niño. Año nuevo.» en UTF-8 y, pegado, un «Cé.» en latin-1
+        val mixed = "La cigüeña y el niño. Año nuevo. ".toByteArray(Charsets.UTF_8) + bytes(0x43, 0xE9, 0x2E)
+        val decoded = TextDecoding.decode(mixed)
+        decoded.encoding shouldBe TextEncoding.UTF_8
+        decoded.text shouldNotContain "Ã"
+        decoded.text shouldStartWith "La cigüeña y el niño. Año nuevo."
+        // el byte que no encaja se queda en el carácter de reemplazo, y solo ese
+        decoded.text.count { it == '�' } shouldBe 1
+    }
+
+    "un texto sin ninguna secuencia UTF-8 válida no se fuerza a UTF-8" {
+        // «Año Ñú» en latin-1: todas las secuencias multibyte que empiezan sus bytes altos son inválidas
+        val latin1 = "Año Ñú".toByteArray(Charsets.ISO_8859_1)
+        TextDecoding.decode(latin1).let {
+            it.encoding shouldBe TextEncoding.WINDOWS_1252
+            it.text shouldBe "Año Ñú"
+        }
+    }
+
     "los fixtures de codificación se leen con la suya y sin «Ã±»" {
         listOf(
-            "latin1.txt" to TextEncoding.ISO_8859_1,
+            "latin1.txt" to TextEncoding.WINDOWS_1252,
             "cp1252.txt" to TextEncoding.WINDOWS_1252,
             "utf8-bom.txt" to TextEncoding.UTF_8,
             "cortado-a-ancho-fijo.txt" to TextEncoding.UTF_8,
@@ -74,7 +96,14 @@ class TextDecodingTest : StringSpec({
             decoded.text.first().code shouldNotBe 0xFEFF
         }
         TextDecoding.decode(Fixtures.bytes("latin1.txt")).text shouldContain "cigüeña"
-        TextDecoding.decode(Fixtures.bytes("cp1252.txt")).text shouldContain "“tormenta de los tres días”"
+        // los signos tipográficos de un .txt de Windows viven en los bytes que latin-1 da por controles
+        // C1: leerlo como Windows-1252 los conserva en lugar de perderlos (docs/05 §2.3)
+        TextDecoding.decode(Fixtures.bytes("cp1252.txt")).text.let {
+            it shouldContain "“tormenta de los tres días”"
+            it shouldContain "—¿Tienes miedo? —preguntó el grumete."
+            it shouldContain "1.200 €"
+            it shouldContain "sirve para algo…"
+        }
     }
 
     "todos los saltos de línea acaban en \\n; el separador de párrafo de Unicode, en una línea en blanco" {

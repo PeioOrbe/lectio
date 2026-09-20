@@ -148,6 +148,16 @@ class MarkdownParserTest : StringSpec({
         }
     }
 
+    "una llamada de nota no deja un espacio ni un signo suelto detrás (filas)" {
+        listOf(
+            "Una frase con nota al final [^1]. Y otra después." to "Una frase con nota al final. Y otra después.",
+            // el compositor deja un solo espacio donde había un tabulador
+            "Con tabulador\tantes[^1] de la llamada." to "Con tabulador antes de la llamada.",
+            "Dos espacios  [^1], y sigue." to "Dos espacios, y sigue.",
+            "Pegada[^1]: sin espacio." to "Pegada: sin espacio.",
+        ).forAll { (md, text) -> composed("$md\n\n[^1]: La nota.").body shouldBe text }
+    }
+
     "el código en línea conserva lo que parece una llamada de nota" {
         composed("La clase `[^a-z]` y la nota[^1].\n\n[^1]: Sí.").body shouldBe "La clase [^a-z] y la nota."
     }

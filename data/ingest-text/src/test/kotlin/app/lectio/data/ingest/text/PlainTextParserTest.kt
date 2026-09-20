@@ -91,6 +91,81 @@ class PlainTextParserTest : StringSpec({
             "Tenía razón, pensó —sin decirlo— y siguió andando.\nFin."
     }
 
+    "una raya seguida de minúscula es un inciso de la misma frase: «¿Vienes? —preguntó»" {
+        val text = "Llegó a las nueve.\n\n—¿Vienes con nosotros esta noche al puerto?\n" +
+            "—preguntó García, sin levantar la vista del cuaderno.\n\nNadie contestó."
+        body(text) shouldBe "Llegó a las nueve.\n—¿Vienes con nosotros esta noche al puerto? " +
+            "—preguntó García, sin levantar la vista del cuaderno.\nNadie contestó."
+    }
+
+    "una exclamación seguida de un inciso en minúscula tampoco se parte" {
+        val text = "Se hizo el silencio.\n\n—¡No me lo puedo creer, después de tantos años!\n" +
+            "—exclamó ella, y se tapó la cara con las dos manos.\n\nNadie dijo nada más."
+        body(text) shouldBe "Se hizo el silencio.\n—¡No me lo puedo creer, después de tantos años! " +
+            "—exclamó ella, y se tapó la cara con las dos manos.\nNadie dijo nada más."
+    }
+
+    "un párrafo por línea con diálogo y sin líneas en blanco: cada línea sigue siendo un párrafo" {
+        body(DIALOGUE_LINES.joinToString("\n")) shouldBe DIALOGUE_LINES.joinToString("\n")
+    }
+
+    "un título con línea en blanco detrás no convierte el diálogo en un texto de párrafos marcados" {
+        val text = "Capítulo 3\n\n" + DIALOGUE_LINES.joinToString("\n")
+        body(text) shouldBe "Capítulo 3\n" + DIALOGUE_LINES.joinToString("\n")
+    }
+
+    "con sangría de primera línea, las líneas del margen fijan la base aunque sean pocas" {
+        val text = listOf(
+            "    Llegó tarde, como siempre.",
+            "    Ella no contestó. Se levantó, fue a la cocina y volvió con dos",
+            "tazas de caldo que dejó sobre la mesa sin decir palabra.",
+            "    Él miró el reloj de la pared y no dijo nada.",
+            "    —¿Dónde estuviste?",
+            "    —En la biblioteca, hasta que cerraron.",
+            "    Ella no contestó.",
+            "    —¿Y no pensaste en avisar?",
+            "    —Sí.",
+            "    Afuera seguía lloviendo sobre los tejados.",
+            "    Él dejó el abrigo en el respaldo de la silla.",
+            "    Nadie volvió a hablar de aquella noche.",
+        ).joinToString("\n")
+        body(text) shouldBe listOf(
+            "Llegó tarde, como siempre.",
+            "Ella no contestó. Se levantó, fue a la cocina y volvió con dos tazas de caldo que dejó sobre la " +
+                "mesa sin decir palabra.",
+            "Él miró el reloj de la pared y no dijo nada.",
+            "—¿Dónde estuviste?",
+            "—En la biblioteca, hasta que cerraron.",
+            "Ella no contestó.",
+            "—¿Y no pensaste en avisar?",
+            "—Sí.",
+            "Afuera seguía lloviendo sobre los tejados.",
+            "Él dejó el abrigo en el respaldo de la silla.",
+            "Nadie volvió a hablar de aquella noche.",
+        ).joinToString("\n")
+    }
+
+    "una cita sangrada entera es un párrafo, no uno por renglón" {
+        val text = listOf(
+            "El maestro repetía siempre la misma frase, y ninguno de sus",
+            "alumnos la entendió hasta mucho después:",
+            "",
+            "    La luz no es de quien la enciende, sino de quien la necesita en",
+            "    mitad de la tormenta, cuando ya no quedan estrellas en el cielo",
+            "    y el mar se ha vuelto una pared negra.",
+            "",
+            "Nadie apuntó la frase aquella tarde, y al día siguiente ya nadie",
+            "recordaba las palabras exactas con las que la había dicho.",
+        ).joinToString("\n")
+        body(text) shouldBe listOf(
+            "El maestro repetía siempre la misma frase, y ninguno de sus alumnos la entendió hasta mucho después:",
+            "La luz no es de quien la enciende, sino de quien la necesita en mitad de la tormenta, cuando ya no " +
+                "quedan estrellas en el cielo y el mar se ha vuelto una pared negra.",
+            "Nadie apuntó la frase aquella tarde, y al día siguiente ya nadie recordaba las palabras exactas " +
+                "con las que la había dicho.",
+        ).joinToString("\n")
+    }
+
     "cortado a ancho fijo: el párrafo acaba en línea corta con punto, no en una llena ni ante minúscula" {
         // a 66 columnas; «etc.» deja la línea corta, pero la minúscula de abajo la continúa
         val text = listOf(
@@ -161,25 +236,36 @@ class PlainTextParserTest : StringSpec({
     }
 
     "párrafos separados por líneas en blanco y cortados a cualquier ancho vuelven enteros (propiedad)" {
-        val noDialogue = PlainTextParser(PlainTextConfig(dialogueStartsParagraph = false))
         checkAll(propConfig, Fixtures.paragraphs(), Arb.int(60..90)) { paragraphs, width ->
             val text = paragraphs.joinToString("\n\n") { wrap(it, width).joinToString("\n") }
-            body(text, noDialogue) shouldBe paragraphs.joinToString("\n")
+            body(text) shouldBe paragraphs.joinToString("\n")
         }
     }
 
     "párrafos sangrados sin líneas en blanco vuelven enteros (propiedad)" {
-        val noDialogue = PlainTextParser(PlainTextConfig(dialogueStartsParagraph = false))
         checkAll(propConfig, Fixtures.paragraphs(), Arb.int(60..90), Arb.boolean()) { paragraphs, width, tab ->
             val indent = if (tab) "\t" else "    "
             val text = paragraphs.joinToString("\n") { indent + wrap(it, width - indent.length).joinToString("\n") }
-            body(text, noDialogue) shouldBe paragraphs.joinToString("\n")
+            body(text) shouldBe paragraphs.joinToString("\n")
         }
     }
 
     "un párrafo por línea, sin líneas en blanco, se queda como está (propiedad)" {
         checkAll(propConfig, Fixtures.paragraphs(minWords = 30)) { paragraphs ->
             body(paragraphs.joinToString("\n")) shouldBe paragraphs.joinToString("\n")
+        }
+    }
+
+    "un párrafo corto por línea, sin corte fijo, se queda como está (propiedad)" {
+        checkAll(propConfig, Fixtures.shortParagraphs()) { paragraphs ->
+            body(paragraphs.joinToString("\n")) shouldBe paragraphs.joinToString("\n")
+        }
+    }
+
+    "un título y una línea en blanco delante no cambian nada (propiedad)" {
+        checkAll(propConfig, Fixtures.shortParagraphs()) { paragraphs ->
+            body("Capítulo 3\n\n" + paragraphs.joinToString("\n")) shouldBe
+                "Capítulo 3\n" + paragraphs.joinToString("\n")
         }
     }
 
@@ -201,3 +287,19 @@ class PlainTextParserTest : StringSpec({
         }
     }
 })
+
+/**
+ * Una escena de diálogo tal como la deja un procesador de textos: un párrafo por línea, sin líneas en
+ * blanco, con las réplicas y la narración alternándose. Casi toda línea acaba en punto y va seguida de
+ * una raya, que es lo que confundía a la detección de párrafos marcados.
+ */
+private val DIALOGUE_LINES = listOf(
+    "—¿Dónde estuviste toda la tarde?",
+    "—En la biblioteca, hasta que cerraron.",
+    "Ella no contestó. Se levantó, fue a la cocina y volvió con dos tazas.",
+    "—¿Y no pensaste en avisar? —preguntó él sin mirarla.",
+    "—Sí.",
+    "Afuera seguía lloviendo sobre los tejados de la plaza.",
+    "—Mentira. La biblioteca cierra a las ocho.",
+    "Él dejó el abrigo en el respaldo y se sentó despacio.",
+)

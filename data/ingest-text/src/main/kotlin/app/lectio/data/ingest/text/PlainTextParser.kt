@@ -15,15 +15,10 @@ import kotlin.math.ceil
  * párrafo escrito en una sola línea tiene cientos de caracteres.
  */
 data class PlainTextConfig(
-    /** Columnas de sangría, respecto de la base del texto, a partir de las que una línea empieza párrafo. */
+    /** Columnas de sangría, respecto de la línea anterior o de la base del texto, que empiezan párrafo. */
     val indentColumns: Int = 2,
     /** Columnas que cuenta un tabulador. Con cualquier valor ≥ [indentColumns], un tabulador es sangría. */
     val tabColumns: Int = 4,
-    /**
-     * La sangría de base es la menor que tienen al menos esta proporción de líneas: un título pegado
-     * al margen no hace que todo un texto sangrado parezca sangrado respecto de él.
-     */
-    val minBaseIndentShare: Double = 0.1,
     /** Percentil de las longitudes que se toma como ancho del texto: el máximo lo estropea una línea que desborda. */
     val widthPercentile: Double = 0.9,
     /** Por debajo, no se habla de corte a ancho fijo: una lista de palabras sueltas no está cortada. */
@@ -62,9 +57,11 @@ data class PlainTextConfig(
      */
     val minMarkedShare: Double = 0.5,
     /**
-     * Una línea que empieza por raya o guion tras otra que acaba en punto empieza párrafo: en
-     * español cada intervención de un diálogo va en párrafo aparte, y los TXT los suelen escribir
-     * uno bajo otro, sin línea en blanco. Los puntos de una lista entran por la misma regla.
+     * Una línea que empieza por raya o guion tras otra que acaba en punto empieza párrafo, salvo que
+     * tras la raya venga minúscula: en español cada intervención de un diálogo va en párrafo aparte,
+     * y los TXT los suelen escribir uno bajo otro, sin línea en blanco; pero «¿Vienes? —preguntó
+     * García» es un inciso dentro de la misma frase (docs/04 §1, G11). Los puntos de una lista entran
+     * por la misma regla.
      */
     val dialogueStartsParagraph: Boolean = true,
 )
@@ -75,13 +72,15 @@ data class PlainTextConfig(
  * sola página sin medidas y [DocMeta.hasGeometry] a false. El texto llega ya decodificado y con los
  * saltos normalizados ([TextDecoding]).
  *
- * Siempre separan párrafos el final del texto, una línea en blanco, una línea sangrada respecto de
- * la base del texto y, con [PlainTextConfig.dialogueStartsParagraph], una raya tras punto. Nunca los
- * separa una palabra partida (`concen-` ante `tración`). Los demás saltos dependen de cómo está
- * escrito el texto entero ([Layout]):
+ * Las **marcas** del texto separan párrafos pase lo que pase: el final del texto, una línea en
+ * blanco y la sangría de primera línea (una línea más sangrada que la anterior, o igual de sangrada
+ * tras un punto). Nunca separa párrafos una palabra partida (`concen-` ante `tración`), y una raya
+ * tras punto los separa con [PlainTextConfig.dialogueStartsParagraph]. Los demás saltos dependen de
+ * cómo está escrito el texto entero ([Layout]):
  *
  * - **Una línea, un párrafo** si las líneas son más anchas que cualquier corte a mano, o si las que
- *   se unirían acaban casi todas en punto; y también si no hay marcas ni corte fijo.
+ *   se unirían acaban casi todas en punto; y también si no hay marcas suficientes ni corte fijo. Ni
+ *   aquí se parte una frase: una línea sin puntuación final ante otra en minúscula sigue abajo.
  * - **Párrafos marcados** por líneas en blanco o por sangría, cuando las marcas explican dónde
  *   acaban los párrafos: las líneas de cada uno se unen, y en un texto cortado a ancho fijo solo una
  *   línea muy corta (un título sin línea en blanco detrás) lo termina.
@@ -92,7 +91,8 @@ data class PlainTextConfig(
  * Esto amplía la regla de partida (con líneas en blanco, cada bloque es un párrafo): un TXT
  * exportado con un párrafo por línea y líneas en blanco solo alrededor de los títulos uniría
  * capítulos enteros en un párrafo, y uno cortado a ancho fijo con líneas en blanco solo entre
- * capítulos también.
+ * capítulos también. Y la acota: un pasaje sangrado entero (una cita, una carta) es un párrafo, no
+ * uno por renglón, porque la sangría que marca párrafo es la de la primera línea.
  *
  * Los guiones de final de línea se quedan como están, con el salto como espacio: los une o los
  * conserva el limpiador de palabras cortadas (§3.4), que es quien tiene el léxico.
@@ -142,8 +142,16 @@ class PlainTextParser(private val config: PlainTextConfig = PlainTextConfig()) {
         /** El ancho del texto: el percentil [PlainTextConfig.widthPercentile] de las longitudes. */
         private val width: Int = percentile(content.map { it.length }, config.widthPercentile)
 
-        /** Por línea: si el salto que la sigue separa párrafos pase lo que pase. */
-        private val hard: BooleanArray = BooleanArray(content.size) { hardBreakAfter(it) }
+        /**
+         * Por línea: si el salto que la sigue lo marca el texto —el final, una línea en blanco o la
+         * sangría— y separa párrafos pase lo que pase.
+         */
+        private val hard: BooleanArray = BooleanArray(content.size) { k ->
+            // una línea en blanco es un hueco en los índices del texto, que cuentan también las vacías
+            k == content.lastIndex ||
+                content[k + 1].index > content[k].index + 1 ||
+                indentStarts(content[k], content[k + 1])
+        }
 
         /** Las líneas cuyo salto depende de cómo está escrito el texto: las que se unirían. */
         private val joinable: List<Line> = content.filterIndexed { k, _ -> !hard[k] }
@@ -165,42 +173,67 @@ class PlainTextParser(private val config: PlainTextConfig = PlainTextConfig()) {
         ): Boolean {
             // `concen-` ante `tración`: la palabra partida sigue abajo, se escriba como se escriba el texto
             if (endsWithCut(line.text) && startsLowercase(next)) return false
-            return when (layout) {
-                Layout.ONE_PER_LINE -> true
-                Layout.MARKED -> wrapped && isVeryShort(line) && !startsLowercase(next)
-                Layout.WRAPPED -> (isVeryShort(line) || isShortTerminal(line)) && !startsLowercase(next)
-            }
+            return startsTurn(line, next) ||
+                when (layout) {
+                    // una minúscula al principio de línea continúa la frase de arriba (docs/05 §3.5): ni
+                    // donde cada línea es un párrafo se parte una frase a la mitad
+                    Layout.ONE_PER_LINE -> endsTerminal(line.text) || !startsLowercase(next)
+                    Layout.MARKED -> wrapped && isVeryShort(line) && !startsLowercase(next)
+                    Layout.WRAPPED -> (isVeryShort(line) || isShortTerminal(line)) && !startsLowercase(next)
+                }
         }
+
+        /**
+         * Si [next] empieza una intervención de un diálogo (ver [PlainTextConfig.dialogueStartsParagraph]).
+         * Tras la raya no puede venir minúscula: «¿Vienes? —preguntó García» es un inciso de la misma
+         * frase, no una intervención, y partirlo metería la pausa de párrafo en medio de la réplica.
+         */
+        private fun startsTurn(
+            line: Line,
+            next: Line,
+        ): Boolean = config.dialogueStartsParagraph &&
+            endsTerminal(line.text) &&
+            startsTurnMark(next.text) &&
+            !startsLowercase(next)
 
         private fun layout(): Layout {
             val terminalHeavy = fullJoinable.size >= config.minFullSample &&
                 share(fullJoinable.count { endsTerminal(it.text) }, fullJoinable.size) > config.maxTerminalShare
             // las líneas con forma de final de párrafo, salvo la última, que lo es por ser la última
             val paragraphEnds = (0 until content.lastIndex).filter { isShortTerminal(content[it]) }
+            // solo cuentan las marcas del texto ([hard]), no la raya de diálogo: en un texto con un
+            // párrafo por línea y diálogo, casi toda línea corta con punto va seguida de una raya, y
+            // darlo por «marcado» pegaría la narración a la réplica anterior
             val marked = paragraphEnds.isNotEmpty() &&
                 share(paragraphEnds.count { hard[it] }, paragraphEnds.size) >= config.minMarkedShare
-            val hasMarks = (1 until content.size).any { blankBefore(it) || isIndented(content[it]) }
+            // las marcas del texto mandan sobre cualquier cuenta: en un texto cortado a ancho fijo, una
+            // frase acaba justo en el margen una vez cada dos o tres líneas, y eso no lo convierte en un
+            // texto con un párrafo por línea si la sangría o las líneas en blanco dicen dónde acaban
             return when {
                 width > config.maxWrapWidth -> Layout.ONE_PER_LINE
-                terminalHeavy -> Layout.ONE_PER_LINE
                 marked -> Layout.MARKED
+                terminalHeavy -> Layout.ONE_PER_LINE
                 wrapped -> Layout.WRAPPED
-                hasMarks -> Layout.MARKED
                 else -> Layout.ONE_PER_LINE
             }
         }
 
-        private fun hardBreakAfter(k: Int): Boolean {
-            if (k == content.lastIndex) return true
-            val line = content[k]
-            val next = content[k + 1]
-            return blankBefore(k + 1) ||
-                isIndented(next) ||
-                (config.dialogueStartsParagraph && endsTerminal(line.text) && startsTurn(next.text))
+        /**
+         * Si [next] empieza párrafo por su sangría, que en un texto es la de la primera línea (docs/05
+         * §2.3): basta con que esté más sangrada que la línea anterior con contenido. Dentro de un pasaje
+         * sangrado entero (una cita, una carta), donde todos los renglones comparten la sangría, hace
+         * falta además que la anterior cierre frase y que esta no empiece en minúscula: así la cita queda
+         * en un párrafo y no en uno por renglón, y las réplicas sangradas de una línea siguen aparte.
+         * Volver al margen no empieza párrafo: es la continuación de una primera línea sangrada.
+         */
+        private fun indentStarts(
+            line: Line,
+            next: Line,
+        ): Boolean = when {
+            next.indent - line.indent >= config.indentColumns -> true
+            isIndented(next) && next.indent == line.indent -> endsTerminal(line.text) && !startsLowercase(next)
+            else -> false
         }
-
-        /** Si entre la línea [k] y la anterior con contenido hay alguna en blanco. */
-        private fun blankBefore(k: Int): Boolean = content[k].index > content[k - 1].index + 1
 
         private fun isIndented(line: Line): Boolean = line.indent - baseIndent >= config.indentColumns
 
@@ -211,12 +244,19 @@ class PlainTextParser(private val config: PlainTextConfig = PlainTextConfig()) {
 
         private fun isShortTerminal(line: Line): Boolean = endsTerminal(line.text) && !isFull(line)
 
-        /** La menor sangría que se repite lo bastante; si ninguna, la menor. */
+        /**
+         * La sangría de base: la menor de las líneas que continúan una frase —la anterior no la cerró, o
+         * empiezan en minúscula—, que son las que están en el margen del texto. Si no hay ninguna, la
+         * menor de todas; un título pegado al margen no cuenta, porque no continúa nada. Tomar la
+         * sangría más repetida daba la de primera línea en cuanto los párrafos cabían casi todos en una
+         * línea (una escena de diálogo, un cuento), y entonces la sangría dejaba de separar párrafos.
+         */
         private fun baseIndent(): Int {
-            val counts = content.groupingBy { it.indent }.eachCount()
-            val needed = maxOf(1.0, config.minBaseIndentShare * content.size)
-            val sorted = counts.keys.sorted()
-            return sorted.firstOrNull { counts.getValue(it) >= needed } ?: sorted.firstOrNull() ?: 0
+            val continued = (1..content.lastIndex).filter {
+                !endsTerminal(content[it - 1].text) || startsLowercase(content[it])
+            }
+            val indents = if (continued.isEmpty()) content.map { it.indent } else continued.map { content[it].indent }
+            return indents.minOrNull() ?: 0
         }
     }
 
@@ -233,7 +273,8 @@ class PlainTextParser(private val config: PlainTextConfig = PlainTextConfig()) {
             return core.isNotEmpty() && core.last() in TERMINAL
         }
 
-        fun startsTurn(text: String): Boolean = text.first() in TURN_MARKS
+        /** Si la línea empieza por una marca de intervención: la raya del diálogo o la viñeta de una lista. */
+        fun startsTurnMark(text: String): Boolean = text.first() in TURN_MARKS
 
         /** Si la línea acaba en letra y guion: una palabra cortada, o un compuesto, que decide §3.4. */
         fun endsWithCut(text: String): Boolean =

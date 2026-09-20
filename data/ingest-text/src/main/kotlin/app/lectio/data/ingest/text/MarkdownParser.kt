@@ -194,8 +194,12 @@ object MarkdownParser {
     /** Una definición de nota al principio de una línea de párrafo, ya sin el escape: `[^1]: `. */
     private val FOOTNOTE_DEFINITION = Regex("^\\[\\^([^\\]\\s]+)\\]:[ \\t]*")
 
-    /** Una llamada de nota: `[^1]`, `[^nota]`. */
-    private val FOOTNOTE_REFERENCE = Regex("\\[\\^[^\\]\\s]+\\]")
+    /**
+     * Una llamada de nota: `[^1]`, `[^nota]`, con los espacios que la precedan. Sin ellos, `final [^1].`
+     * dejaría `final .`, y ese punto suelto sería un ítem del RSVP (docs/04 §1) y le quitaría a «final»
+     * el punto que cierra la frase.
+     */
+    private val FOOTNOTE_REFERENCE = Regex("[ \\t]*\\[\\^[^\\]\\s]+\\]")
 
     /** `<br>`, `<br/>`, `<br />`: un salto de línea escrito en HTML. */
     private val LINE_BREAK_TAG = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
