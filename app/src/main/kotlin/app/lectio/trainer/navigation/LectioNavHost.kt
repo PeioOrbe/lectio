@@ -21,6 +21,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.SessionOrigin
+import app.lectio.feature.comprehension.ComprehensionRoute
 import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
@@ -28,7 +30,9 @@ import app.lectio.feature.library.LibraryRoute
 import app.lectio.feature.library.TextDetailRoute
 import app.lectio.feature.reader.CalibrationRoute
 import app.lectio.feature.reader.ReaderRoute
+import app.lectio.feature.reader.conventional.ConventionalRoute
 import app.lectio.feature.settings.SettingsRoute
+import app.lectio.feature.stats.StatsRoute
 import app.lectio.trainer.SharedContent
 
 /**
@@ -106,6 +110,9 @@ fun LectioNavHost(
             TextDetailRoute(
                 textId = route.textId,
                 onRead = readChunk,
+                onReadConventional = { textId, segmentId ->
+                    navController.navigate(Conventional(textId, segmentId))
+                },
                 onBack = { navController.popBackStack() },
             )
         }
@@ -121,7 +128,32 @@ fun LectioNavHost(
                 onReadChunk = { textId, segmentId ->
                     navController.navigate(Reader(textId, segmentId)) { popUpTo<Reader> { inclusive = true } }
                 },
+                // El cuestionario sustituye al lector: al terminarlo, atrás vuelve a donde se
+                // empezó a leer y no a un resumen que ya no dice la verdad, porque la comprensión
+                // acaba de medirse.
+                onMeasure = { sessionId ->
+                    navController.navigate(Comprehension(sessionId)) { popUpTo<Reader> { inclusive = true } }
+                },
             )
+        }
+        composable<Conventional> { entry ->
+            val route = entry.toRoute<Conventional>()
+            ConventionalRoute(
+                textId = route.textId,
+                segmentId = route.segmentId,
+                origin = SessionOrigin.entries.firstOrNull { it.name == route.origin } ?: SessionOrigin.FREE,
+                onExit = { navController.popBackStack() },
+                // Igual que en el lector: el cuestionario sustituye a la lectura en la pila, para
+                // que atrás vuelva a la ficha del texto y no a un texto que ya se leyó.
+                onMeasure = { sessionId ->
+                    navController.navigate(Comprehension(sessionId)) {
+                        popUpTo<Conventional> { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<Comprehension> {
+            ComprehensionRoute(onDone = { navController.popBackStack() })
         }
         composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
             CalibrationRoute(onExit = { navController.popBackStack() })
@@ -134,7 +166,7 @@ fun LectioNavHost(
         }
         composable<Train> { PendingScreen(I18nR.string.nav_train) }
         composable<Drills> { PendingScreen(I18nR.string.nav_drills) }
-        composable<Stats> { PendingScreen(I18nR.string.nav_stats) }
+        composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
         composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
         composable<Profile> { PendingScreen(I18nR.string.nav_profile) }
     }

@@ -37,6 +37,35 @@ data class Reader(
     val sessionId: String? = null,
 )
 
+/**
+ * **Modo 1 — lectura convencional** (docs/07 §2.4): texto maquetado, cronometrado y sin ritmo
+ * impuesto. Es la condición de control de docs/08 §3 y lo que lee la línea base.
+ *
+ * [origin] es el `SessionOrigin` por su nombre: `FREE` cuando lo elige el lector y `BASELINE`
+ * cuando lo pide la medida inicial. La sesión lo guarda, y es lo que separa después lo que cuenta
+ * de lo que no (docs/03 §2.3).
+ */
+@Serializable
+data class Conventional(
+    val textId: String,
+    val segmentId: String? = null,
+    val origin: String = "FREE",
+)
+
+/**
+ * El cuestionario de comprensión de una sesión ya cerrada (docs/07 §5).
+ *
+ * [purpose] es el de docs/06 §1 por su nombre, y decide qué generadores son admisibles: entrenar
+ * acepta lo que haya, y una línea base o un experimento **solo** corpus curado sin usar. Viaja por
+ * la navegación y no por un ajuste para que no se pueda cambiar a mitad de una medida.
+ */
+@Serializable
+data class Comprehension(
+    val sessionId: String,
+    val blockId: String? = null,
+    val purpose: String = "TRAINING",
+)
+
 /** El bloque de calibración de docs/08 §7; también por el deep link `lectio://calibration`, que usa `/timing`. */
 @Serializable
 data object Calibration

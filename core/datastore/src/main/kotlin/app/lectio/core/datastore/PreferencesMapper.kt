@@ -92,6 +92,8 @@ internal object PreferencesMapper {
             } else {
                 d.confidenceRatingEnabled
             },
+            questionsPerBlock = if (s.hasQuestionsPerBlock()) s.questionsPerBlock else d.questionsPerBlock,
+            optionCount = if (s.hasOptionCount()) s.optionCount else d.optionCount,
             chunkMinWords = if (s.hasChunkMinWords()) s.chunkMinWords else d.chunkMinWords,
             chunkMaxWords = if (s.hasChunkMaxWords()) s.chunkMaxWords else d.chunkMaxWords,
         )
@@ -157,6 +159,8 @@ internal object PreferencesMapper {
         gazeTrackingEnabled = p.gazeTrackingEnabled
         timingSampleRate = p.timingSampleRate
         confidenceRatingEnabled = p.confidenceRatingEnabled
+        questionsPerBlock = p.questionsPerBlock
+        optionCount = p.optionCount
         chunkMinWords = p.chunkMinWords
         chunkMaxWords = p.chunkMaxWords
     }

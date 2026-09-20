@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Estadísticas</string>
+    <string name="stats_sessions">%1$d sesiones, %2$d con la comprensión medida</string>
+    <string name="stats_nothing_measured">Todavía no hay ninguna sesión con la comprensión medida, así que no hay medias que enseñar. Responde el cuestionario al terminar un trozo y aparecerán aquí.</string>
+    <string name="stats_mean_effective">Velocidad efectiva media</string>
+    <string name="stats_mean_wpm">WPM real medio</string>
+    <string name="stats_mean_comprehension">Comprensión media</string>
+    <string name="stats_unmeasured_note">Las medias van solo sobre las sesiones medidas que entran en el análisis. Quedan fuera %1$d sin medir y %2$d excluidas.</string>
+    <string name="stats_effective">Velocidad efectiva</string>
+    <string name="stats_percent">%1$d %%</string>
+    <string name="stats_excluded">Fuera del análisis: quedó a medias, el timing no fue válido, el texto se extrajo mal o el ahorro de batería estaba puesto.</string>
+    <string name="stats_empty">Aún no hay sesiones terminadas.</string>
+    <string name="stats_caveat">Un solo lector y sin grupo de control. Un cambio en estos números puede deberse al entrenamiento, a la práctica de hacer estas pruebas, o a las dos cosas. La comparación más informativa es con tu propia línea base, y aun así es una observación, no una demostración.</string>
+    <string name="stats_effective_note">Combinar velocidad y comprensión en un solo número es una idea de esta aplicación, no una medida reconocida: sirve para comparar tus sesiones entre sí.</string>
+</resources>

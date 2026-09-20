@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-002",
+  "title": "Afinar una campana",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "reservedFor": "BASELINE",
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "Una campana de bronce no se afina tensando nada, porque no hay en ella nada que tensar: ni cuerda, ni parche, ni columna de aire. Lo único que está en la mano del taller es quitar metal, y quitarlo por dentro.\n\nEl golpe del badajo no levanta una nota, sino cinco que suenan a la vez y que el oficio llama parciales. No guardan entre sí la relación de los armónicos de una cuerda: están donde los pone la forma de la pieza, y de ahí que una campana se reconozca al instante entre cualquier otro metal golpeado. El bordón queda una octava por debajo de la fundamental, y el nominal, una octava por encima. El que el oficio llama «el tercero» cae una tercera menor sobre la fundamental, no mayor, y es el responsable de ese punto sombrío que se le nota a una campana incluso cuando repica de fiesta.\n\nEl afinado se hace en un torno vertical: la pieza se monta boca arriba sobre el plato, gira despacio y una cuchilla va rebajando la pared interior. Cada zona manda sobre un parcial distinto: el labio sobre el nominal, la franja que queda justo encima sobre el tercero, la cintura sobre la quinta y el hombro sobre el bordón. Como rebajar baja el tono y nunca lo sube, el molde se calcula para que la pieza salga del horno un cuarto de tono por encima de lo encargado: ese margen es el metal que el afinador tiene para gastar. El nominal se deja para el final, porque cualquier pasada, esté donde esté, lo arrastra un poco hacia abajo.\n\nLa cuchilla no manda: manda el micrófono. Entre pasada y pasada se vuelve a medir cada parcial, y el taller da por bueno un error de hasta seis centésimas de semitono. Tampoco se mide en cualquier momento, porque el bronce caliente suena más grave que el frío: diez grados de diferencia mueven el nominal unas cuatro centésimas, y por eso la pieza no entra en el torno hasta que ha igualado la temperatura de la nave.\n\nConviene descartar de paso una idea muy repetida, la de que el tono se decide en la aleación. El bronce de campanas lleva, en números redondos, setenta y ocho partes de cobre por veintidós de estaño, y esa proporción gobierna la dureza y el timbre, no la nota. Con más estaño la pieza gana brillo y se vuelve quebradiza; con menos, aguanta mejor el badajo y suena más apagada. La nota la fijan el diámetro y el perfil: dos campanas coladas del mismo caldo, con el labio de distinto grueso, no suenan igual ni de lejos.\n\nEn 2004, una parroquia de la Ribera quiso subir medio tono su campana mayor, la de 1871, para que encajara con las tres nuevas que le habían puesto al lado. No se pudo. Subir el tono obliga a acortar la campana por el labio, y eso desbarata de golpe el reparto de los parciales: se gana la nota y se pierde el acorde. El taller propuso lo contrario, bajar las tres nuevas hasta encontrarse con la vieja, y así se hizo, aunque la factura saliera bastante más abultada.\n\nCon una campana rajada el remedio tampoco es soldarla, aunque el bronce admita la aportación y la costura quede invisible. Un cordón de aportación por encima del labio cambia la rigidez justo en la franja que más trabaja, y el tercero se desplaza por su cuenta en cuanto el metal enfría. La rajada vuelve al horno. Se funde, se cuela en un molde levantado a la medida del viejo, y del original sobreviven dos cosas: el bronce y las letras, que se sacan en cera antes de romper nada.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-002-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué margen se deja al calcular el molde, según el texto?",
+          "options": [
+            "Un tercio de tono",
+            "Un octavo de tono",
+            "Un cuarto de tono",
+            "Un sexto de tono"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1123,
+          "sourceCharEnd": 1323,
+          "answerableWithoutText": false,
+          "notes": "Mide si se retuvo la cifra que el texto decide. Las cuatro son fracciones de tono del mismo formato y ninguna de las otras tres aparece en el texto: el tercio, el octavo y el sexto son inventados y no hay manera de preferirlos ni de descartarlos sin el párrafo del torno. Riesgo residual: «un cuarto de tono» es la fracción más idiomática en música y puede atraer a un lector con formación musical; es el único punto flojo de filtro 1 en la variante A."
+        },
+        {
+          "id": "div-002-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor lo que cuenta el texto?",
+          "options": [
+            "Afinar una campana es restarle bronce hasta dar con la nota.",
+            "Afinar una campana es probarle badajos hasta sacar la nota.",
+            "Afinar una campana es recocerla despacio para fijar la nota.",
+            "Afinar una campana es colgarla del yugo que le da la nota."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Las cuatro son tesis de la misma amplitud y del mismo molde («Afinar una campana es…»), no una tesis entre tres detalles. Las tres falsas son operaciones reales de taller —probar badajos, recocer el metal, montar el yugo— que el texto no propone en ningún momento como manera de mover la nota. Va sin tramo, como permite docs/06 §2.2 para MAIN_IDEA."
+        },
+        {
+          "id": "div-002-A-3",
+          "type": "INFERENCE",
+          "stem": "Dos talleres afinan la misma pieza, uno en una nave a ocho grados y otro a veintiocho. ¿En cuánto puede diferir el nominal que mida cada uno?",
+          "options": [
+            "En unas dos centésimas",
+            "En unas cuatro centésimas",
+            "En unas doce centésimas",
+            "En unas ocho centésimas"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1602,
+          "sourceCharEnd": 1851,
+          "answerableWithoutText": false,
+          "notes": "Infiere de verdad: el texto da la tasa (diez grados mueven unas cuatro centésimas) y el lector tiene que ver que entre ocho y veintiocho hay veinte grados y doblar la cifra. «Cuatro» es la cifra del texto sin escalar —el distractor que caza a quien reconoce el número sin hacer el paso—; «dos» y «doce» son escalados falsos. Sin el texto no hay tasa de la que partir."
+        },
+        {
+          "id": "div-002-A-4",
+          "type": "CAUSAL",
+          "stem": "El arreglo que se hizo al final en la parroquia de la Ribera salió más caro que el encargo inicial. ¿Por qué?",
+          "options": [
+            "Porque el bronce estaba más caro que otros años",
+            "Porque hubo que pasar por el torno tres piezas",
+            "Porque hubo que montar un andamio en la torre",
+            "Porque el viaje hasta el taller se pagó aparte"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2691,
+          "sourceCharEnd": 2840,
+          "answerableWithoutText": false,
+          "notes": "La causa no está enunciada: el texto dice qué se hizo (bajar las tres nuevas hasta la vieja) y que salió más caro, y el lector tiene que unir las dos cosas. No es un LITERAL con «¿por qué?» delante. Los tres distractores son costes reales de este oficio —el precio del bronce, el andamio, el transporte— y ninguno lo menciona el texto. El enunciado ya no repite ninguna cifra, para que «tres» no se empareje con nada del propio enunciado."
+        },
+        {
+          "id": "div-002-A-5",
+          "type": "DETAIL",
+          "stem": "Antes de deshacer el original, ¿en qué se copian sus letras?",
+          "options": [
+            "En yeso",
+            "En barro",
+            "En cera",
+            "En papel"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3157,
+          "sourceCharEnd": 3324,
+          "answerableWithoutText": false,
+          "notes": "Detalle pequeño y verificable del final del texto. Los cuatro son materiales de moldeo o de copia igual de verosímiles —el yeso y el barro se usan en fundición, el papel para frotar inscripciones—, así que no hay nada en la forma que señale la cera; solo lo dice el texto."
+        },
+        {
+          "id": "div-002-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio, el texto sitúa el bordón respecto de la fundamental. ¿Dónde lo pone?",
+          "options": [
+            "Una octava por debajo",
+            "Una octava por encima",
+            "Una quinta por debajo",
+            "Una quinta por encima"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 510,
+          "sourceCharEnd": 603,
+          "answerableWithoutText": false,
+          "notes": "La evidencia (frase 5, caracteres 510-603) cae de sobra en el primer tercio, que acaba en el 1108. Cruce 2 × 2 perfecto de intervalo y dirección: ninguna mayoría delata la respuesta. «Una octava por encima» es lo que el texto dice del nominal, no del bordón, así que es falsa en este ítem y castiga a quien recuerde a medias. Ninguna palabra de cinco letras o más de la correcta («octava», «debajo») reaparece en el último 20 % del texto, comprobado."
+        },
+        {
+          "id": "div-002-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el peso de las campanas que se afinan así?",
+          "options": [
+            "Que pasa de largo de la media tonelada.",
+            "Que el torno traga hasta ocho mil kilos.",
+            "Que se pesa antes y después de afinarla.",
+            "Que de su peso no llegaba a decir nada."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El enunciado presupone un asunto que el texto no toca: no da ni una sola cifra de peso ni de tamaño, comprobado sobre el texto entero. Molde de la trampa A: cuatro cláusulas encabezadas por «Que», todas afirmaciones sobre lo que el texto decía, y la correcta es la que dice que no decía nada. Distinto del molde de B-7, que son sintagmas con «De». Sin tramo, como exige el esquema."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-002-B-1",
+          "type": "LITERAL",
+          "stem": "Entre una pasada y la siguiente, ¿qué decide si hace falta otra?",
+          "options": [
+            "Lo que dice el diapasón",
+            "Lo que dice el micrófono",
+            "Lo que dice el calibre",
+            "Lo que dice el maestro"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1434,
+          "sourceCharEnd": 1475,
+          "answerableWithoutText": false,
+          "notes": "Recoge la decisión del texto: «La cuchilla no manda: manda el micrófono». Las cuatro opciones comparten molde y son autoridades reales de un taller —el diapasón y el oído del maestro lo fueron durante siglos, el calibre mide el grueso de pared—, y ninguna de las tres aparece en el texto. El lector que responda a ciegas tiende al maestro o al diapasón, que es lo romántico; el texto dice otra cosa."
+        },
+        {
+          "id": "div-002-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "Si hubiera que resumir el texto en una frase, ¿cuál valdría?",
+          "options": [
+            "En una campana no suena el bronce, sino el aire que encierra dentro.",
+            "En una campana no suena el metal, sino el yugo que la lleva colgada.",
+            "En una campana no suena una nota, sino un acorde que el taller ordena.",
+            "En una campana no suena la nota, sino el golpe que el badajo reparte."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Ataca la idea central por un eje distinto del de A-2 —allí, que el afinado resta; aquí, que lo que se afina son varias notas a la vez—, para que responder una no entregue la otra. Las cuatro tienen el mismo molde «no suena X, sino Y» y son creencias corrientes sobre las campanas: el aire de dentro (que es lo que suena en un tubo, no en una campana), el yugo y el golpe del badajo. Ninguna la afirma el texto. No lleva número, para no regalar B-6."
+        },
+        {
+          "id": "div-002-B-3",
+          "type": "INFERENCE",
+          "stem": "Un taller busca una campana que aguante muchos años de badajo sin partirse. ¿Qué hará con la mezcla, según el texto?",
+          "options": [
+            "Bajar el estaño, aun perdiendo brillo",
+            "Subir el estaño, aun perdiendo brillo",
+            "Bajar el estaño, y de paso ganar brillo",
+            "Subir el estaño, y de paso ganar brillo"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2114,
+          "sourceCharEnd": 2229,
+          "answerableWithoutText": false,
+          "notes": "El texto enuncia la relación (más estaño, más brillo y más quebradiza; menos, aguanta mejor y suena apagada) pero no el caso: el lector tiene que invertirla y aplicarla a un objetivo. Cruce 2 × 2 de dirección y consecuencia, sin mayoría que señale nada. Las otras tres combinan mal la dirección con su consecuencia según este texto. Riesgo residual de filtro 1: que el bronce con mucho estaño es quebradizo puede saberse de antes."
+        },
+        {
+          "id": "div-002-B-4",
+          "type": "CAUSAL",
+          "stem": "De todos los parciales, el texto dice que es el tercero el que se descoloca al soldar una raja. ¿Por qué justo ese?",
+          "options": [
+            "Porque es el parcial más delicado del conjunto",
+            "Porque es el que más metal pierde en el torno",
+            "Porque la costura cae en la franja que lo manda",
+            "Porque es el último que se ajusta en la pieza"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2965,
+          "sourceCharEnd": 3129,
+          "answerableWithoutText": false,
+          "notes": "Obliga a juntar dos frases lejanas: la del reparto de zonas (el tercero lo manda la franja que queda justo encima del labio, frase 8) y la de la soldadura, que dice que el cordón va por encima del labio (frase 23). El texto nunca escribe esa conexión. «Es el último que se ajusta» es falso —el texto reserva eso al nominal— y caza a quien recuerde a medias; los otros dos son razones inventadas del mismo tipo. A ciegas no hay por dónde."
+        },
+        {
+          "id": "div-002-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cómo se coloca la campana en el torno para afinarla?",
+          "options": [
+            "Boca abajo sobre el plato",
+            "Boca arriba sobre el plato",
+            "De costado sobre dos cunas",
+            "Tumbada sobre un bastidor"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 798,
+          "sourceCharEnd": 945,
+          "answerableWithoutText": false,
+          "notes": "Detalle de montaje. Las cuatro son maneras reales de sujetar una pieza grande en máquina y ninguna de las tres falsas está en el texto. Riesgo residual: un lector que razone que hay que llegar al interior puede deducir «boca arriba» sin haber leído; se mantiene porque las cunas y el bastidor también dejan el interior accesible."
+        },
+        {
+          "id": "div-002-B-6",
+          "type": "RETENTION",
+          "stem": "Al presentar el sonido, el texto dice cuántas notas levanta un solo golpe. ¿Cuántas?",
+          "options": [
+            "Cuatro a la vez",
+            "Tres a la vez",
+            "Seis a la vez",
+            "Cinco a la vez"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 211,
+          "sourceCharEnd": 315,
+          "answerableWithoutText": false,
+          "notes": "La evidencia (frase 3, caracteres 211-315) está en el primer tercio, que acaba en el 1108. La palabra «cinco» se quitó a propósito de la frase 20 para que no reaparezca en el último 20 % del texto: comprobado, en la cola no está. Las cuatro cifras son vecinas y todas compatibles con la idea de acorde, así que B-2 no la regala."
+        },
+        {
+          "id": "div-002-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "El texto cuenta de dónde sale el estaño que se mezcla con el cobre. ¿De dónde?",
+          "options": [
+            "De ningún sitio: no lo contaba.",
+            "De minas del norte de Portugal.",
+            "De chatarra de piezas viejas.",
+            "De un almacén de Cornualles."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto da la proporción de estaño pero no dice ni una palabra de su procedencia: el enunciado presupone algo ausente. Molde distinto del de A-7: aquí las cuatro son sintagmas encabezados por «De» y la correcta va primera, no última, para que la trampa no se reconozca por la silueta ni por la posición. Las tres falsas son orígenes históricos verosímiles del estaño. Sin tramo."
+        }
+      ]
+    }
+  ]
+}

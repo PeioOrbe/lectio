@@ -46,6 +46,15 @@ data class TextRecord(
     val lastOpenedAt: Instant?,
     val isCurated: Boolean,
     /**
+     * Para qué está reservado un texto del corpus (`CorpusReservation` del fichero, docs/06 §2.2).
+     * **No se entrena con él**: si se entrenara, la línea base o la prueba de transferencia se
+     * quedarían sin texto virgen justo cuando hacen falta, y eso no se puede deshacer.
+     *
+     * `"NONE"` = se puede entrenar con él. [ImportProvenance.UNKNOWN] = no se preguntó, que es lo
+     * que dicen las filas anteriores a la versión 5 de la base.
+     */
+    val reservedFor: String = ImportProvenance.UNKNOWN,
+    /**
      * Cuándo salió de la biblioteca; null mientras está en ella (docs/03 §2.1). Un texto con
      * sesiones no se borra: se quita de la biblioteca y la fila se queda, porque `session.textId`
      * no es clave ajena y el histórico tiene que poder decir qué se leyó. La búsqueda por hash lo

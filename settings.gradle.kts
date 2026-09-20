@@ -56,16 +56,32 @@ include(":engine:drills")
 // Fase 2: los limpiadores de la ingesta (docs/05 §3), en Kotlin puro; no estaba en el árbol de docs/02 §3.
 include(":engine:ingest")
 
+// Fase 3: los generadores de preguntas (docs/06). `api` es el contrato y el único que :domain
+// puede nombrar; `remote` y `ondevice` nacen en su fase, si nacen.
+include(":qgen:api")
+include(":qgen:local")
+include(":qgen:curated")
+
 include(":tracking:api")
 
 include(":data:library")
 include(":data:sessions")
 include(":data:ingest-pdf")
 include(":data:ingest-text")
+// Fase 3: el corpus curado empaquetado en assets (docs/02 §3, docs/06 §2).
+include(":data:corpus")
 
 include(":feature:home")
 include(":feature:import")
 // Fase 2: la biblioteca y la ficha de cada texto; no estaba en el árbol de docs/02 §3.
 include(":feature:library")
+// Fase 3: el cuestionario de comprensión y su corrección (docs/07 §5).
+include(":feature:comprehension")
 include(":feature:reader")
+// Fase 3: las estadísticas básicas (docs/08 §8); el dashboard entero es de la fase 7.
+include(":feature:stats")
 include(":feature:settings")
+
+// Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de
+// consola en JVM puro: no entra en el APK, y `lectio.quality` impide que nadie la enlace.
+include(":tools:corpus-authoring")

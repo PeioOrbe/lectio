@@ -3,6 +3,7 @@ package app.lectio.core.database
 import androidx.room.TypeConverter
 import app.lectio.core.model.QuestionType
 import java.time.Instant
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -28,7 +29,14 @@ class Converters {
         .mapNotNull { (name, weight) -> QuestionType.entries.firstOrNull { it.name == name }?.let { it to weight } }
         .toMap()
 
+    @TypeConverter
+    fun optionsToJson(value: List<String>): String = Json.encodeToString(OPTIONS, value)
+
+    @TypeConverter
+    fun jsonToOptions(value: String): List<String> = Json.decodeFromString(OPTIONS, value)
+
     private companion object {
         val WEIGHTS = MapSerializer(String.serializer(), Double.serializer())
+        val OPTIONS = ListSerializer(String.serializer())
     }
 }

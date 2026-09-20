@@ -1,0 +1,104 @@
+package app.lectio.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import app.lectio.core.database.entity.AnswerEntity
+import app.lectio.core.database.entity.QuestionEntity
+import app.lectio.core.database.entity.QuestionSetEntity
+import app.lectio.core.model.QualityTier
+
+/**
+ * Las preguntas y las respuestas (docs/03 §2.5).
+ *
+ * Lo que decide el diseño de estas consultas es la **regla de oro** de docs/06 §1: una línea base,
+ * una prueba de transferencia o un experimento solo admiten conjuntos de calidad A **nunca usados**,
+ * y si no queda ninguno la sesión no se puede hacer como medida. De ahí [findUnused], que es la
+ * consulta cara y la que no se puede sustituir por «el primero que haya».
+ */
+@Dao
+interface QuestionDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSet(set: QuestionSetEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertQuestions(questions: List<QuestionEntity>)
+
+    @Transaction
+    suspend fun upsert(
+        set: QuestionSetEntity,
+        questions: List<QuestionEntity>,
+    ) {
+        upsertSet(set)
+        upsertQuestions(questions)
+    }
+
+    @Query("SELECT * FROM question_set WHERE id = :id")
+    suspend fun setById(id: String): QuestionSetEntity?
+
+    @Query("SELECT * FROM question WHERE questionSetId = :setId ORDER BY orderIndex")
+    suspend fun questionsOf(setId: String): List<QuestionEntity>
+
+    /** Los conjuntos de un segmento, de más a menos calidad: es el orden en que los quiere §1. */
+    @Query(
+        """
+        SELECT * FROM question_set
+        WHERE segmentHash = :segmentHash
+        ORDER BY CASE qualityTier WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END,
+                 createdAt DESC
+        """,
+    )
+    suspend fun setsForSegment(segmentHash: String): List<QuestionSetEntity>
+
+    /**
+     * El primer conjunto de la calidad pedida sobre ese segmento **del que nadie ha respondido
+     * nada**. Es la consulta que sostiene la regla de oro: un conjunto con una sola respuesta ya no
+     * sirve para una medida comparable, porque el lector recuerda la pregunta y no el texto.
+     */
+    @Query(
+        """
+        SELECT * FROM question_set AS qs
+        WHERE qs.segmentHash = :segmentHash AND qs.qualityTier = :tier
+          AND NOT EXISTS (
+            SELECT 1 FROM answer AS a
+            JOIN question AS q ON q.id = a.questionId
+            WHERE q.questionSetId = qs.id
+          )
+        ORDER BY qs.variant, qs.createdAt
+        """,
+    )
+    suspend fun findUnused(
+        segmentHash: String,
+        tier: QualityTier = QualityTier.A,
+    ): List<QuestionSetEntity>
+
+    /** Si un conjunto ya se respondió, no se reescribe al recargar el corpus (docs/06 §2.2). */
+    @Query(
+        """
+        SELECT COUNT(*) FROM answer AS a
+        JOIN question AS q ON q.id = a.questionId
+        WHERE q.questionSetId = :setId
+        """,
+    )
+    suspend fun answerCount(setId: String): Int
+}
+
+/**
+ * Las respuestas. Van aparte de las preguntas porque son lo que crece: un conjunto se escribe una
+ * vez y se responde muchas, y es lo único de las dos tablas que un análisis vuelve a leer entero.
+ */
+@Dao
+interface AnswerDao {
+
+    @Insert
+    suspend fun insertAnswers(answers: List<AnswerEntity>)
+
+    @Query("SELECT * FROM answer WHERE sessionId = :sessionId")
+    suspend fun answersOf(sessionId: String): List<AnswerEntity>
+
+    @Query("SELECT * FROM answer WHERE blockId = :blockId")
+    suspend fun answersOfBlock(blockId: String): List<AnswerEntity>
+}

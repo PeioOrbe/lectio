@@ -1,0 +1,73 @@
+package app.lectio.domain
+
+import app.lectio.core.model.AnswerRecord
+import app.lectio.core.model.QuestionRecord
+import app.lectio.core.model.QuestionSetRecord
+import app.lectio.qgen.api.GeneratedQuestionSet
+import java.time.Instant
+
+/**
+ * Preguntas y respuestas en memoria, con la semántica que el puerto pide: [persist] idempotente
+ * por [stableIdOf] y sin reescribir un conjunto que ya tiene respuestas.
+ */
+class FakeQuestionRepository : QuestionRepository {
+
+    private val sets = mutableMapOf<String, StoredQuestionSet>()
+    private val answers = mutableListOf<AnswerRecord>()
+
+    override suspend fun persist(
+        set: GeneratedQuestionSet,
+        segmentId: String?,
+    ): StoredQuestionSet {
+        val id = stableIdOf(set)
+        val answered = answers.any { answer -> sets[id]?.questions.orEmpty().any { it.id == answer.questionId } }
+        sets[id]?.takeIf { answered }?.let { return it }
+
+        val stored = StoredQuestionSet(
+            set = QuestionSetRecord(
+                id = id,
+                segmentId = segmentId,
+                segmentHash = set.segmentHash,
+                generatorId = set.generatorId,
+                generatorVersion = set.generatorVersion,
+                qualityTier = set.qualityTier,
+                variant = set.variant,
+                createdAt = sets[id]?.set?.createdAt ?: Instant.EPOCH,
+                language = set.language,
+            ),
+            questions = set.questions.mapIndexed { index, question ->
+                QuestionRecord(
+                    id = stableQuestionIdOf(id, index),
+                    questionSetId = id,
+                    orderIndex = index,
+                    type = question.type,
+                    stem = question.stem,
+                    options = question.options,
+                    correctIndex = question.correctIndex,
+                    optionCount = question.options.size,
+                    sourceCharStart = question.sourceCharStart,
+                    sourceCharEnd = question.sourceCharEnd,
+                    isTrap = question.isTrap,
+                )
+            },
+        )
+        sets[id] = stored
+        return stored
+    }
+
+    override suspend fun load(setId: String): StoredQuestionSet? = sets[setId]
+
+    override suspend fun setsFor(segmentHash: String): List<StoredQuestionSet> =
+        sets.values.filter { it.set.segmentHash == segmentHash }
+
+    override suspend fun unusedSetsFor(segmentHash: String): List<StoredQuestionSet> =
+        setsFor(segmentHash).filter { stored -> answers.none { a -> stored.questions.any { it.id == a.questionId } } }
+
+    override suspend fun saveAnswers(answers: List<AnswerRecord>) {
+        this.answers += answers
+    }
+
+    override suspend fun answersOf(sessionId: String): List<AnswerRecord> = answers.filter { it.sessionId == sessionId }
+
+    override suspend fun answersOfBlock(blockId: String): List<AnswerRecord> = answers.filter { it.blockId == blockId }
+}

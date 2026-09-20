@@ -101,37 +101,99 @@ El cuello de botella real del proyecto, y lo que más valor aporta.
 
 **Objetivo v1: 60 textos × 3 variantes × 6 preguntas = 1.080 ítems.** Distribución propuesta:
 
-| Género | Textos | Palabras por texto | Fuente |
-|---|---|---|---|
-| Narrativa sencilla | 8 | 400–600 | Dominio público (Wikisource ES), textos propios |
-| Divulgación | 10 | 500–700 | Dominio público, CC-BY (verificar cada licencia) |
-| Ensayo | 6 | 600–800 | Dominio público |
-| Literatura | 8 | 500–700 | Clásicos en dominio público |
-| Noticias | 6 | 300–500 | Redactadas a medida (evita problemas de licencia y de actualidad) |
-| Académico | 6 | 600–900 | Artículos con licencia abierta |
-| Científico | 6 | 600–900 | Resúmenes CC-BY |
-| Técnico | 4 | 500–700 | Documentación con licencia libre |
-| Jurídico | 3 | 400–600 | BOE (texto legal, reutilizable) |
-| Filosofía | 3 | 500–700 | Dominio público |
+| Género | Pre | Textos | Palabras por texto | Fuente |
+|---|---|---|---|---|
+| Narrativa sencilla | `nar` | 8 | 400–600 | Dominio público (Wikisource ES), textos propios |
+| Divulgación | `div` | 10 | 500–700 | Dominio público, CC-BY (verificar cada licencia) |
+| Ensayo | `ens` | 6 | 600–800 | Dominio público |
+| Literatura | `lit` | 8 | 500–700 | Clásicos en dominio público |
+| Noticias | `not` | 6 | 300–500 | Redactadas a medida (evita problemas de licencia y de actualidad) |
+| Académico | `aca` | 6 | 600–900 | Artículos con licencia abierta |
+| Científico | `cie` | 6 | 600–900 | Resúmenes CC-BY |
+| Técnico | `tec` | 4 | 500–700 | Documentación con licencia libre |
+| Jurídico | `jur` | 3 | 400–600 | BOE (texto legal, reutilizable) |
+| Filosofía | `fil` | 3 | 500–700 | Dominio público |
+
+La columna **Pre** es el prefijo del identificador (§2.2). El rango de palabras no es una preferencia de estilo: es lo que hace que un bloque de línea base dure parecido en todos los géneros y lo que `ExperimentRunner` supone al emparejar textos por dificultad dentro de un género (doc. 08 §3.1). Vive en `CorpusSchema.wordRange` y no dentro del validador, porque el cargador también tiene que poder comprobarlo.
 
 Cada texto se acompaña de **tres conjuntos de preguntas paralelos** (A, B, C) de dificultad equiparada. Esto no es un capricho: sin conjuntos paralelos no se puede volver a medir la línea base sin que el usuario recuerde las respuestas de la vez anterior. El punto 36 del encargo (transferencia, retención al día siguiente) es imposible sin ellos.
 
 ### 2.2 Formato
 
+**Esquema v1**, cerrado el 20-09-2026 al abrir la fase 3. Las clases que lo describen son `CorpusSchema.kt`, en `:core:model`: viven ahí y no en la herramienta que los valida porque los leen los dos, el validador de `:tools:corpus-authoring` y el cargador de `:data:corpus`, y este último no puede depender de aquel. Escribir las clases dos veces sería escribir dos formatos.
+
+Un fichero JSON por texto, llamado `{id}.json`. Los borradores sin revisar viven en `docs/corpus/borradores/`; los que pasan la revisión, en `docs/corpus/aceptados/`, que es la **única copia** del corpus en el repositorio: `:data:corpus` la empaqueta en sus *assets* con una tarea de Gradle, para que lo que se valida y lo que viaja en el APK sean los mismos bytes.
+
+**Reglas del fichero.** UTF-8 sin BOM, NFC, finales de línea LF, sangría de dos espacios. El lector es **estricto**: una clave desconocida es un error, no un campo que se ignora. Es lo que convierte un `"tramp": true` mal tecleado en un fallo ruidoso en vez de en una trampa que puntúa. «Ausente» y «nulo» tampoco son lo mismo, y por eso una clave nulable se escribe con su `null` a la vista. Prohibidas las claves con `_` delante; para las notas está `notes`.
+
+**Unidad de los offsets.** Índices de `String` de Kotlin, que es lo que devuelve `Token.start` y lo que consume `substring`. Para que «índice de `String`» y «carácter» no puedan separarse nunca, el corpus **no admite ningún punto de código fuera del BMP**: el validador rechaza el fichero que los traiga en vez de medir dos cosas distintas.
+
+**Fuera del fichero, a propósito:** `wordCount` y `difficultyScore`. Los mide `:engine:difficulty` al cargar y se guardan con su `difficultyFormulaId` (hoy `DIFFICULTY_1`), como cualquier texto importado. En el piloto valían `0` con una nota `_pendiente`, y un 0 no se distingue de una medida real: sacarlos del formato quita el problema en vez de buscarle centinela. El validador los recalcula **para enseñarlos**, nunca para escribirlos.
+
+#### El texto
+
+| Campo | Tipo | Oblig. | Por qué |
+|---|---|---|---|
+| `schemaVersion` | entero | sí | Vale `1`. Una versión mayor se rechaza entera en vez de leerse a medias. |
+| `revision` | entero ≥ 1 | sí | Sube con cualquier cambio de enunciado, opción, `correctIndex`, offset o tipo. Viaja a `question_set.generatorVersion` como `"{schemaVersion}.{revision}"`. **`text` no cambia nunca dentro de un mismo `id`**: los offsets y las sesiones apuntan a él. |
+| `id` | cadena | sí | `{pre}-{NNN}`: el prefijo del género (§2.1) y tres cifras. Único, inmutable e igual al nombre del fichero. |
+| `title` | cadena no vacía | sí | → `text.title`. |
+| `author` | cadena \| `null` | sí | `null` en un texto propio o anónimo. |
+| `genre` | nombre de `TextGenre` | sí | Uno de los diez, y tiene que corresponder con el prefijo del `id`. No es etiqueta de biblioteca: el adaptativo mantiene estado por modo × género. |
+| `language` | `"es"` | sí | En la v1 solo español: el silabeador, el INFLESZ y la lista de frecuencias lo son. |
+| `license` | lista cerrada | sí | `PROPIO` · `DOMINIO-PUBLICO` · `CC0-1.0` · `CC-BY-4.0` · `BOE`. Cerrada porque «verificar cada licencia» (§2.1) solo es verificable si el valor no es texto libre. `CC-BY-SA-4.0` queda fuera de la v1: obliga a compartir igual, y eso afecta a cómo se distribuye el corpus. |
+| `attribution` | cadena no vacía | sí | La línea que hay que enseñar. En texto propio, «Escrito para el corpus de Lectio». |
+| `sourceUrl` | cadena \| `null` | sí | No nulo cuando `license` no es `PROPIO`: el fichero original no se copia (doc. 10 §28a) y sin la URL la licencia no se puede volver a comprobar. |
+| `reservedFor` | `TRANSFER` \| `BASELINE` \| `null` | no | Un texto con el que **no** se puede entrenar. `TRANSFER` es el jurídico, que la prueba de transferencia 3 necesita sin entrenar (doc. 08 §4.1). `BASELINE` son los cuatro textos de la línea base doble (doc. 10 §84b y §85b): si el fichero no lo dijera, `QuestionResolver` se los daría a una sesión de entrenamiento y la segunda ronda se quedaría sin textos vírgenes justo a los siete días. |
+| `notes` | cadena | no | Para quien redacta. El cargador la ignora. |
+| `text` | cadena | sí | El cuerpo entero, **verbatim**: no pasa por ningún limpiador ni por ninguna normalización, que es lo que mantiene válidos los offsets. Párrafos separados por una línea en blanco —también entre intervenciones de diálogo—, ningún salto suelto, sin espacios al final de línea, tipografía española. Por debajo de 200 palabras es un error; fuera del rango del género (§2.1), un aviso. |
+| `questionSets` | lista | sí | `A` y `B` en el MVP, en ese orden y sin repetir. |
+
+#### El conjunto
+
+| Campo | Tipo | Oblig. | Por qué |
+|---|---|---|---|
+| `variant` | `"A"` \| `"B"` \| `"C"` | sí | Qué consume cada medida está en §2.4: entrenar gasta un conjunto, una medida comparable gasta dos del mismo texto. |
+| `reviewedBy` | cadena no vacía | al aceptar | Quién hizo los tres filtros del §2.3. Es lo único que sostiene la etiqueta de calidad A: sin él la etiqueta sería una afirmación sin respaldo (§2.4). Un borrador no lo lleva, y por eso no se carga. |
+| `reviewedAt` | `YYYY-MM-DD` | al aceptar | Cuándo. Con `revision` dice si la revisión es posterior al último cambio. |
+| `textSha256` | cadena | al aceptar | La huella del cuerpo revisado. Es lo que convierte «el texto no cambia nunca» en algo comprobable: si alguien lo toca, los offsets se desplazan y la revisión hecha «con el texto delante» deja de valer. Con la huella eso es un error del validador; sin ella, un silencio. |
+| `questions` | lista de 7 | sí | Seis que puntúan y la trampa, la última. |
+
+#### La pregunta
+
+| Campo | Tipo | Oblig. | Por qué |
+|---|---|---|---|
+| `id` | cadena | sí | `{textId}-{variant}-{n}`, con `n` de 1 a 7 coincidiendo con la posición. |
+| `type` | nombre de `QuestionType` | sí | **Los seis que puntúan son uno de cada tipo**: así Σpesos vale 7,3 en todo el corpus (§6) y la comprensión es comparable entre textos sin renormalizar. La trampa declara el tipo que tendría si puntuara. |
+| `trap` | booleano | no (`false`) | La pregunta trampa del §3.1 punto 6 → `QuestionEntity.isTrap`. Exactamente una por conjunto. **Un campo y no un séptimo valor de `QuestionType`** (doc. 10 §78b): así no se tocan ni la tabla de pesos del §6 ni el enum que persiste Room. |
+| `stem` | cadena ≥ 15 car. | sí | No puede contener la opción correcta literal (§3.3). |
+| `options` | 4 cadenas | sí | Cuatro (doc. 10 §75b): el azar al 25 % es la *k* que descuenta la corrección del doc. 04 §7.1. Distintas entre sí y de al menos dos caracteres. Sin «ninguna de las anteriores» salvo en la trampa. |
+| `correctIndex` | entero 0..3 | sí | Su posición se reparte dentro del conjunto. |
+| `sourceCharStart` / `sourceCharEnd` | enteros | condicional | El intervalo semiabierto donde está la respuesta. Los dos o ninguno. **Obligatorios** en `LITERAL`, `DETAIL`, `INFERENCE`, `CAUSAL` y `RETENTION`; **opcionales en `MAIN_IDEA`**, que puede apuntar a un tramo largo o no apuntar, porque la idea central no está en ninguna frase suelta; **prohibidos si `trap` es cierto**. En `RETENTION`, el tramo cae entero en el primer tercio. |
+| `answerableWithoutText` | booleano | sí | El resultado del filtro 1 del §2.3, y **la firma de una persona**: se rellena tras tapar el texto e intentar responder. Ningún cálculo lo produce. Tiene que ser `false`; un `true` es un ítem descartado y el fichero no se carga con él dentro. |
+| `notes` | cadena | no | Por qué este distractor. Ignorada al cargar. |
+
+**Por qué la trampa no lleva offsets.** No es una regla de estilo. Los cuatro ítems trampa del piloto los llevaban, y en `nar-001-A-7` apuntaban **exactamente a la frase que desmentía su propia respuesta correcta**: la opción «el relato no hablaba de su marido» citaba «desde que se quedó viuda». Una trampa con evidencia es una contradicción por construcción, y prohibir el campo la convierte en un error de una línea en vez de en un hallazgo que hay que leer para ver.
+
 ```json
 {
+  "schemaVersion": 1,
+  "revision": 1,
   "id": "div-004",
   "title": "Cómo se forma la niebla",
+  "author": null,
   "genre": "DIVULGACION",
   "language": "es",
-  "license": "CC-BY-4.0",
-  "attribution": "...",
-  "wordCount": 612,
-  "difficultyScore": 0.41,
-  "text": "...",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "text": "…",
   "questionSets": [
     {
       "variant": "A",
+      "reviewedBy": "Peio",
+      "reviewedAt": "2026-09-27",
+      "textSha256": "9f2c…",
       "questions": [
         {
           "id": "div-004-A-1",
@@ -149,23 +211,52 @@ Cada texto se acompaña de **tres conjuntos de preguntas paralelos** (A, B, C) d
 }
 ```
 
-El campo `answerableWithoutText` se rellena **a mano** tras la prueba descrita en §2.3 y es obligatorio.
-
 ### 2.3 Control de calidad de los ítems
 
 Cada ítem pasa tres filtros antes de entrar en el corpus:
 
 1. **Test del conocimiento previo.** ¿Se puede responder sin leer el texto, solo con cultura general? Si sí, el ítem mide conocimiento, no comprensión lectora. Se descarta. (Una pregunta cuya respuesta es "el agua hierve a 100 °C" no sirve, por mucho que el texto lo diga.)
-2. **Test de las opciones.** ¿Se puede acertar por la forma de los distractores? Patrones a evitar: la correcta más larga que las demás; distractores absurdos; "todas las anteriores"; opciones con negaciones dobles. Hay un validador automático en `tools/corpus-authoring` que detecta estos patrones por longitud y estructura y avisa.
+2. **Test de las opciones.** ¿Se puede acertar por la forma de los distractores? Patrones a evitar: la correcta más larga que las demás; distractores absurdos; "todas las anteriores"; opciones con negaciones dobles.
 3. **Rendimiento observado.** Tras varios usos, un ítem con proporción de acierto > 0,95 o < 0,30 se marca. El primero no discrimina, el segundo probablemente está mal formulado. Se revisa.
+
+#### El validador y su frontera
+
+`:tools:corpus-authoring` es una aplicación de consola en JVM puro —no entra en el APK— que comprueba **lo que se puede comprobar a máquina**:
+
+```bash
+./gradlew validateCorpus                                   # todo docs/corpus
+./gradlew validateCorpus -Pcorpus=docs/corpus/borradores/div-001.json
+```
+
+Los umbrales están calibrados sobre el piloto de dos textos del 20-09-2026 y sus 28 hallazgos (`docs/corpus/borradores/validacion.md`), que revisó una persona. Son conjeturas de la app (`docs/01` 🟦) con dos textos detrás: **al llegar al cuarto hay que volver a imprimir las medidas antes de darlos por fijados.** Cada número vive en `Thresholds.kt` con de dónde sale, y los que se midieron llevan además la meseta en la que se pueden mover sin cambiar el veredicto sobre el piloto.
+
+**Lo que da error** —y por tanto impide cargar el fichero— es lo demostrable: `SCHEMA` (el lector es estricto: una clave desconocida falla), `TEXT_UNITS` (UTF-8 sin BOM, LF, NFC, nada fuera del BMP), `IDS` (identificadores, licencia, atribución y la firma de la revisión con su `textSha256`), `SET` (siete ítems, uno de cada tipo entre los seis que puntúan, cuatro opciones, el enunciado que no contiene su respuesta), `SET_VARIANTS`, `TRAP_EVIDENCE` (una trampa no cita el texto), `TRAP_LEXICON` (una trampa no nombra lo que dice que no está), `TEXT_PARAGRAPHS`, `OFFSET_FORM` (ningún tramo parte una palabra), `OFFSET_COVERAGE` (cero cobertura en un tipo explícito), `RETENTION_THIRD`, `RANGE_OVERLAP` cuando dos evidencias se pisan, `MAIN_IDEA_RANGE` cuando son idénticas y `OPTION_NONE_OF` fuera de la trampa.
+
+**Lo que avisa** es lo heurístico, que es lo que el filtro 2 pide: `OPTION_LENGTH` (la correcta como extremo de longitud, en los dos sentidos), `LITERAL_QUOTE` (cuánto copia la respuesta del texto), `ECHO` (dos respuestas que miden la misma cláusula, y el enunciado que regala la respuesta de otro ítem), `TEMPLATE` (el mismo enunciado en las dos variantes) y `RETENTION_RECENCY` (el dato que vuelve a salir al final y convierte la retención en recencia).
+
+**Lo que solo imprime**: `TEXT_MEASURE`, con las cifras que guardará la app —palabras, frases, párrafos, INFLESZ, dificultad y léxico—, y `RANGE_SPREAD`, con dónde caen las evidencias de cada variante. Se imprimen **disparen o no**: un umbral con los números delante se puede recalibrar, y uno que solo habla cuando falla es un umbral que nadie revisa.
+
+**Y lo que el validador no hace, por diseño y vigilado por un test:** no arregla ítems, no dice nunca «apto», «válido» ni «calidad A», y no calcula `answerableWithoutText`. De los cinco ítems que el piloto mandó descartar, **la máquina decide uno**: la trampa que afirmaba que el relato no hablaba de un sobrino del que el relato sí hablaba. Los otros cuatro son del filtro 1, y ese no se automatiza: la pregunta «¿se puede responder sin leer?» no es una propiedad del ítem sino **de este lector**, N = 1. Un modelo tiene otro conocimiento previo y otro perfil de fallo, y lo que él acierte a ciegas no predice lo que aciertas tú, en ninguna de las dos direcciones.
+
+Para el trabajo que sí es humano, la herramienta prepara dos hojas sin decidir nada:
+
+- `--hoja-tapado --semilla N` imprime enunciados y opciones **sin el texto, sin marcar la correcta y en otro orden**, que es la única manera de hacer el filtro 1 de verdad: el JSON enseña `correctIndex` tres líneas más abajo. Con `--claves` y la misma semilla sale después la corrección.
+- `--evidencia` imprime cada ítem junto al tramo que cita, verbatim, para que los filtros 2 y 3 sean una lectura seguida y no catorce saltos entre los offsets y el cuerpo.
 
 ### 2.4 Realismo
 
 1.080 ítems bien escritos son **muchas horas de trabajo**. (Versiones anteriores de este documento decían 360: contaban 6 preguntas por texto y olvidaban las tres variantes.) Estrategia realista por fases:
 
-- **Fase 3 (MVP):** 12 textos × 2 variantes × 6 preguntas = 144 ítems. Suficiente para línea base y primeras sesiones.
+- **Fase 3 (MVP):** 12 textos × 2 variantes × (6 preguntas + 1 trampa) = **168 ítems escritos, de los que 144 puntúan**. Las 24 trampas hay que escribirlas y revisarlas como las demás —en el piloto de dos textos, cinco de los veintiocho hallazgos fueron suyos, y dos de ellos para descartar el ítem entero—, así que el plan de la fase las cuenta. Suficiente para la línea base y las primeras sesiones.
 - **Fase 5:** ampliar a 30 textos, priorizando los géneros que el usuario más usa.
 - **Fase 8:** completar 60 textos, cuando ya se sepa qué géneros importan.
+
+**Qué consume cada medida, y por qué el MVP tiene dos variantes y no una** (doc. 10 §77d, decidido el 20-09-2026). Una sesión de entrenamiento con texto curado gasta **un** conjunto de 6 ítems más su trampa. Una medida comparable —línea base, prueba de transferencia o sesión de experimento— son 10–12 ítems, es decir **dos conjuntos del mismo texto**: gasta la A y la B a la vez. De ahí salen las dos consecuencias que gobiernan el corpus:
+
+- Un texto con el que se ha entrenado **ya no sirve** para una medida comparable, porque le falta un conjunto sin usar. Por eso el fichero puede reservarse (`reservedFor`) y por eso la línea base doble de doc. 10 §84b y §85b se lleva cuatro textos enteros: dos por ronda.
+- Con doce textos, el MVP da **doce** medidas comparables posibles, no veinticuatro. Es lo que ya supone la tabla del §2.5.
+
+Las dos ventanas diferidas del §7 —10 minutos y 24 horas— reparten la variante **C**, que la fase 3 no escribe. En los doce textos del MVP la retención diferida se mide con preguntas generadas o no se mide, **y la pantalla lo dice**; la C llega en la fase 7 (doc. 10 §177d).
 
 Se puede usar un LLM como **borrador** para redactar ítems, pero cada uno pasa revisión humana contra los tres filtros antes de entrar en el corpus con etiqueta A. Un ítem generado y no revisado **nunca es calidad A**, aunque lo haya escrito el mejor modelo del mundo: se queda con la etiqueta de quien lo generó (B, C o D, §1).
 
@@ -312,7 +403,9 @@ Y la versión corregida por azar (doc. 04 §7.1) es la que alimenta el modelo ad
 
 Cuatro ventanas, con generadores distintos según lo que se pueda permitir cada una:
 
-Reparto de variantes decidido en doc. 10 §177d: la inmediata usa la A, las dos diferidas parten la C en dos mitades de 3 ítems, y la B se reserva para volver a medir el mismo texto (línea base doble y pruebas de transferencia). Los 7 días se miden solo en textos propios, donde valen preguntas generadas y no hay que gastar variantes curadas.
+Reparto de variantes decidido en doc. 10 §177d, **en una sesión de entrenamiento**: la inmediata usa la A, las dos diferidas parten la C en dos mitades de 3 ítems, y la B queda para volver a medir ese mismo texto más adelante. Los 7 días se miden solo en textos propios, donde valen preguntas generadas y no hay que gastar variantes curadas.
+
+**En una medida comparable no hay reparto que hacer**: una línea base, una prueba de transferencia o una sesión de experimento son 10–12 ítems, es decir **la A y la B del mismo texto a la vez** (§2.4 y doc. 10 §77d). La prueba inmediata de esa sesión ya gasta las dos variantes que el MVP escribe, así que sus ventanas diferidas esperan a que exista la C, en la fase 7; hasta entonces, en un texto curado la retención diferida no se mide, y la pantalla lo dice.
 
 | Ventana | Cuándo | Cómo | Notificación |
 |---|---|---|---|

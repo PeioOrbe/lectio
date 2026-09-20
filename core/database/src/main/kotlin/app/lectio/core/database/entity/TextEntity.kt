@@ -67,6 +67,11 @@ data class TextEntity(
     /** Texto del corpus incluido: no se borra. */
     val isCurated: Boolean,
     /**
+     * `"BASELINE"`, `"TRANSFER"`, `"NONE"`, o `"UNKNOWN"` en las filas anteriores a la v5. Con él,
+     * el entrenamiento no gasta los textos que la línea base necesita vírgenes (docs/06 §2.2).
+     */
+    val reservedFor: String,
+    /**
      * Cuándo salió de la biblioteca; null = está en ella (docs/03 §2.1). Un texto con sesiones no se
      * borra: `session.textId` no es clave ajena, y borrar la fila dejaría sesiones que apuntan a un
      * texto que ya no existe. Se marca aquí y la fila se queda; uno sin sesiones se borra entero.

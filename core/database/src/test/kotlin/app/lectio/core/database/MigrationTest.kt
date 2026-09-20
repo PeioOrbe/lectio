@@ -177,6 +177,71 @@ class MigrationTest {
     }
 
     @Test
+    fun laVersion3ConUnaSesionMigraALa4ConLasTablasDeComprensionYSusCentinelas() = runTest {
+        helper.createDatabase(3).use { v3 ->
+            v3.insert("text", V3_TEXT)
+            v3.insert("text_segment", V3_SEGMENT)
+            v3.insert("session", V3_SESSION)
+        }
+        helper.runMigrationsAndValidate(4, listOf(LectioDatabase.MIGRATION_3_4)).use { v4 ->
+            v4.prepare(
+                "SELECT difficultyFormulaId, cfg_questionsPerBlock, cfg_optionCount FROM session WHERE id = 's1'",
+            ).use {
+                it.step().shouldBeTrue()
+                // la única fórmula de dificultad que ha existido: en una fila de la v3 no hay nada
+                // que no sepamos, asi que aqui el centinela es el valor y no "UNKNOWN"
+                it.getText(0) shouldBe "DIFFICULTY_1"
+                // y aquí sí hace falta centinela de verdad: esa sesión no midió comprensión, no tuvo
+                // preguntas y por tanto no hubo cuatro opciones. Un 4 afirmaría la *k* de una
+                // corrección por azar que nadie hizo (docs/04 §7.1)
+                it.getLong(1) shouldBe -1L
+                it.getLong(2) shouldBe -1L
+            }
+            listOf("question_set", "question", "answer").forEach { tabla ->
+                v4.prepare("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?").use {
+                    it.bindText(1, tabla)
+                    it.step().shouldBeTrue()
+                    it.getLong(0) shouldBe 1L
+                }
+            }
+            // la fase 7 traerá retention_probe con su propia migración: hoy no existe
+            v4.prepare("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'retention_probe'").use {
+                it.step().shouldBeTrue()
+                it.getLong(0) shouldBe 0L
+            }
+        }
+
+        val db = openLectio()
+        db.sessionDao().get("s1") shouldBe expectedSession.copy(
+            segmentId = "g1",
+            config = expectedSession.config.copy(questionsPerBlock = -1, optionCount = -1),
+        )
+        db.questionDao().setsForSegment("hash-g1").shouldBeEmpty()
+        db.close()
+    }
+
+    @Test
+    fun laVersion4ConUnTextoMigraALa5ConSuReservaSinSaber() = runTest {
+        helper.createDatabase(4).use { v4 ->
+            v4.insert("text", V3_TEXT)
+        }
+        helper.runMigrationsAndValidate(5, listOf(LectioDatabase.MIGRATION_4_5)).use { v5 ->
+            v5.prepare("SELECT reservedFor FROM text WHERE id = 't1'").use {
+                it.step().shouldBeTrue()
+                // Centinela y no "NONE": el corpus se carga desde la fase 3, así que se **podría**
+                // deducir que ninguna fila de la v4 estaba reservada. Deducirlo y escribirlo sería
+                // afirmar algo que la v4 no guardó, y dentro de un año nadie distinguiría lo
+                // deducido de lo medido (docs/03 §4).
+                it.getText(0) shouldBe "UNKNOWN"
+            }
+        }
+
+        val db = openLectio()
+        db.textDao().get("t1")!!.reservedFor shouldBe "UNKNOWN"
+        db.close()
+    }
+
+    @Test
     fun laVersion1DeTimingSeCreaDesdeSuEsquemaYRoomLaAbreSinMigrar() = runTest {
         timingHelper.createDatabase(1).close()
         timingHelper.runMigrationsAndValidate(TimingDatabase.VERSION, TimingDatabase.MIGRATIONS.toList()).close()
@@ -265,8 +330,8 @@ class MigrationTest {
         val V2_SESSION: Map<String, Any?> = V1_SESSION + ("segmentId" to "g1")
 
         /**
-         * [V1_TEXT] leído por Room hoy: lo mismo, en la biblioteca, y con los centinelas de la v3 en
-         * lo que aquella importación no registró.
+         * [V1_TEXT] leído por Room hoy: lo mismo, en la biblioteca, y con los centinelas de la v3 y
+         * de la v5 en lo que aquella importación no registró.
          */
         val expectedText = TextEntity(
             id = "t1", title = "Un texto de la fase 1", author = null, source = TextSource.PASTED, originalUri = null,
@@ -279,7 +344,8 @@ class MigrationTest {
                 1_758_000_000_000,
             ),
             lastOpenedAt = Instant.ofEpochMilli(1_758_100_000_000),
-            isCurated = false, removedAt = null, cleanersDisabled = "UNKNOWN", hyphenJoinsApplied = -1,
+            isCurated = false, reservedFor = "UNKNOWN",
+            removedAt = null, cleanersDisabled = "UNKNOWN", hyphenJoinsApplied = -1,
             hyphenJoinsConfirmed = -1,
             hyphenJoinsRejected = -1, manuallyEdited = false, pipelineVersion = "UNKNOWN", sourcePages = null,
             sourcePageCount = null, qualityFormulaId = "UNKNOWN", difficultyFormulaId = "UNKNOWN",
@@ -293,12 +359,25 @@ class MigrationTest {
             difficultyScore = 0.5, genreOverride = null, hasQuestionSet = false, charCount = -1,
         )
 
+        /** Lo que la v3 añadió a `text`, con los valores que aquella versión sí guardaba. */
+        val V3_TEXT: Map<String, Any?> = V2_TEXT + mapOf(
+            "cleanersDisabled" to "", "hyphenJoinsApplied" to 46L, "hyphenJoinsConfirmed" to 1L,
+            "hyphenJoinsRejected" to 0L, "manuallyEdited" to 0L, "pipelineVersion" to "INGEST_1",
+            "sourcePages" to null, "sourcePageCount" to null, "qualityFormulaId" to "QUALITY_1",
+            "difficultyFormulaId" to "DIFFICULTY_1", "genreSuggested" to null,
+        )
+
+        val V3_SEGMENT: Map<String, Any?> = V2_SEGMENT + ("charCount" to 2_100L)
+
+        val V3_SESSION: Map<String, Any?> = V2_SESSION
+
         /** [V1_SESSION] leída por Room en la v2: igual, campo a campo. */
         val expectedSession = SessionEntity(
             id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_758_100_000_000),
             endedAt = Instant.ofEpochMilli(1_758_100_900_000), mode = ReadingMode.RSVP_ORP, textId = "t1",
             segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE, experimentRunId = null,
-            experimentArm = null, textGenre = TextGenre.ENSAYO, textDifficultyScore = 0.5, wordsPresented = 812,
+            experimentArm = null, textGenre = TextGenre.ENSAYO, textDifficultyScore = 0.5,
+            difficultyFormulaId = "DIFFICULTY_1", wordsPresented = 812,
             charsPresented = 3_950, syllablesPresented = 1_702, activeMillis = 180_000, nominalWpm = 275,
             nominalMillis = 177_163, achievedWpm = 270.5, comprehension = null, comprehensionCorrected = null,
             effectiveWpm = null, scoreFormulaId = "NONE", retentionImmediate = null, backtrackCount = 3, pauseCount = 2,
@@ -330,6 +409,10 @@ class MigrationTest {
                 guideColorArgb = 0xFF2A2A32.toInt(), horizontalMarginDp = 24, centerGuideVisible = true,
                 columnCount = 1, pacerEnabled = false, pacerWpm = null, timingSampleRate = 20, maxWpm = 900,
                 wpmStep = 25, hapticsEnabled = true, sessionMinutes = 27, confidenceRatingEnabled = false,
+                // centinela de la v4: una sesión de la v1 no midió comprensión, así que no hubo ni
+                // preguntas ni cuatro opciones. Poner un 4 afirmaría la *k* de una corrección que
+                // nadie hizo.
+                questionsPerBlock = -1, optionCount = -1,
             ),
         )
 

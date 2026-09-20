@@ -1,5 +1,12 @@
 # Validación de los borradores del corpus
 
+> **Este informe es de la revisión 1 de los dos ficheros, la del 20-09-2026 por la mañana.**
+> Los borradores de esta carpeta ya son la **revisión 2**: se rehicieron esa misma tarde con estos
+> 28 hallazgos (tarea A3 de la fase 3), así que lo que sigue **no describe los ficheros de al lado**.
+> Se conserva porque es la vara con la que se calibraron los umbrales del validador y porque las
+> copias congeladas de `tools/corpus-authoring/src/test/resources/pilot/` **sí** son la revisión 1,
+> con sus defectos intactos: son el golden que fija qué tiene que encontrar la herramienta.
+
 > Informe del validador independiente (`/corpus`, `docs/06` §2.3) sobre los dos borradores de esta
 > carpeta, del 20-09-2026. **No se ha tocado ningún ítem**: la calidad A exige revisión humana, y un
 > ítem arreglado por la máquina que lo escribió, o por otra, se queda en calidad B (`docs/06` §2.4).

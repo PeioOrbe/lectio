@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "nar-003",
+  "title": "El olivo del ribazo",
+  "author": null,
+  "genre": "NARRATIVA_SENCILLA",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "Emilio murió en marzo y dejó a sus dos hijas dos bancales y un olivo que no estaba en ningún papel. La escritura nombraba las dos parcelas, sus medidas y hasta el pozo seco, pero el olivo había crecido en el ribazo que las separa, y allí no llegaba ninguna descripción. El tronco caía en el bancal de arriba, el de Nieves, y dos de sus tres brazos se echaban sobre el de abajo, el de Aurora. En el pueblo la regla no escrita era corta: manda el tronco. Aurora la sabía desde niña y aun así dijo que no.\n\n—Partimos el aceite y sigamos como estábamos —propuso Nieves—. El último otoño que lo cogió padre salieron cuarenta y dos litros.\n\n—No es por el aceite —dijo Aurora—. Es por la poda.\n\n—El olivo está viejo y cerrado, y lo que se rebaja vuelve a dar.\n\n—Ese no.\n\n—Dame una razón y lo dejo estar.\n\n—Todavía no puedo dártela.\n\nEn el pueblo lo dieron por dinero: Aurora había cerrado su tienda de Tudela y aún debía cuatro plazos de la furgoneta. No era eso. El tasador le había puesto al olivo cuatrocientos ochenta euros, y el abogado del pueblo de al lado cobraba trescientos por la primera carta. Ninguna de las dos llegó a encargarla. Dejaron de llamarse, y aquel otoño la aceituna se quedó en el árbol por primera vez en cincuenta años.\n\nEl nogal de los Pardo seguía a la vista de todos. Los dos hermanos llevaron su linde al juzgado en 1988, ganó el dueño del tronco y el otro anilló el nogal con una sierra. Tardó dos veranos en secarse y el tocón sigue en el camino.\n\nEn enero, Nieves subió al ribazo con la motosierra y no llegó a encenderla. Alguien había atado cintas de tela azul en las ramas nuevas, y de una colgaba una etiqueta de cartón con dos palabras a bolígrafo: «no cortar». La letra era de su hermana.\n\n—¿Qué son las cintas? —preguntó por teléfono esa tarde.\n\n—Las varetas que se lleva el vivero —dijo Aurora—. Vienen el veinte de febrero.\n\n—¿Qué vivero?\n\n—El de Cascante. Mandé hojas a la escuela agraria hace dos años y la respuesta llegó en septiembre. Este olivo no es empeltre, como los demás de aquí, sino de una variedad que se daba por perdida: quedan dos pies, este y uno en Ablitas.\n\n—¿Y por qué no me lo dijiste en mayo?\n\n—Porque en mayo era una sospecha —dijo Aurora—. Una sospecha no se enseña.\n\nLo que no era una sospecha era el papel que había firmado en octubre: seis años sin rebajar el árbol ni moverlo de sitio, y el vivero le devolvía treinta plantas.\n\nSe vieron el sábado en el ribazo, con el papel bajo una piedra.\n\n—El tronco es tuyo y la aceituna es tuya —dijo Aurora—. Yo solo quiero subir a por varetas en febrero mientras dure el trato.\n\nNieves miró los tres brazos un rato largo.\n\n—Seis años sin poda es mucho para un árbol así —dijo—. Le quito lo seco cada invierno y lo demás lo dejo como está.\n\n—Eso lo firma el vivero mañana.\n\nEl veinte de febrero subieron dos hombres de Cascante y cortaron ciento veinte varetas. Las hermanas cogieron después la aceituna tardía, poca y amarga, y la bajaron igual al molino. En marzo escribieron el olivo en dos folios que firmaron en el ayuntamiento, con su ribazo, sus tres brazos y la fecha de cada febrero. Era la primera vez que el árbol estaba en un papel.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "nar-003-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué venía descrito en la escritura de la herencia?",
+          "options": [
+            "Las parcelas, sus medidas y el camino",
+            "Las parcelas, sus lindes y el camino",
+            "Las parcelas, sus lindes y el pozo",
+            "Las parcelas, sus medidas y el pozo"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 100,
+          "sourceCharEnd": 269,
+          "answerableWithoutText": false,
+          "notes": "Mide si el lector retuvo qué inventaría la escritura, que es la decisión con la que arranca el texto. Las cuatro opciones son un cruce 2 x 2 (medidas o lindes) x (camino o pozo): ninguna combinación se puede preferir por forma y ninguna es absurda, porque las cuatro cosas aparecen en cualquier escritura. Los lindes y el camino no se nombran en el texto. Se evita citar al olivo en los distractores a propósito: que el olivo no estuviera en la escritura es lo que decide B-1, y un distractor que lo afirmase regalaría media respuesta de la otra variante. El enunciado no reproduce la frase (el texto dice «La escritura nombraba…»), para que no se pueda completar la oración de memoria como pasaba en div-001-B-5."
+        },
+        {
+          "id": "nar-003-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿De qué trata principalmente lo que se cuenta aquí?",
+          "options": [
+            "De cómo un olivo de la linde enfrenta y junta a dos hermanas",
+            "De cómo dos hermanas pleitean y acaban perdiendo el olivo",
+            "De cómo dos hermanas heredan y se reparten el olivo en paz",
+            "De cómo dos hermanas venden el olivo y se reparten el dinero"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Las cuatro son resúmenes del mismo molde «De cómo…», con dos movimientos cada uno (un conflicto o un hecho y su desenlace), para que no haya una sola en registro figurado ni una sola que nombre un cambio de relación, que es lo que se le reprochó a nar-001-A-2. Ninguna de las tres falsas es cierta en el texto: no hay pleito (la carta no se llega a encargar), no hay reparto en paz (dejan de hablarse un otoño entero) y no hay venta. Es, junto con B-2, el ítem más expuesto al filtro 1: ver el repaso."
+        },
+        {
+          "id": "nar-003-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se saca de las dos cifras que se dan, la del tasador y la del abogado?",
+          "options": [
+            "Que el olivo valía justo el doble que aquella carta",
+            "Que la carta costaba la décima parte de aquel olivo",
+            "Que el olivo y aquella carta venían a costar lo mismo",
+            "Que una carta del abogado costaba más de medio olivo"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 957,
+          "sourceCharEnd": 1098,
+          "answerableWithoutText": false,
+          "notes": "El texto pone 480 y 300 uno al lado del otro y no comenta nada: la relación entre las dos cifras la tiene que poner el lector, así que el tipo se gana. Las cuatro opciones son la misma clase de afirmación —una relación aritmética entre las dos cantidades— y las tres falsas lo son con los números en la mano (no es el doble, no es la décima parte, no es lo mismo), de modo que no se descartan por sentido común sino por el texto. Comparte «carta», «abogado» y «olivo» con su frase; la coincidencia literal más larga es de 11 caracteres, por debajo de los 30 de INFERENCE."
+        },
+        {
+          "id": "nar-003-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué Aurora no podía dejar que su hermana rebajara el olivo?",
+          "options": [
+            "Porque el vivero le pagaba una renta todos los años",
+            "Porque había firmado que no se tocaría en seis años",
+            "Porque el árbol no aguantaba ya una poda tan fuerte",
+            "Porque su hermana quería venderlo a un hotel nuevo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2230,
+          "sourceCharEnd": 2392,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca dice «Aurora se negaba porque había firmado»: da la negativa en el diálogo del principio y el contrato treinta frases después, en una oración que no es causal. El lector tiene que unir las dos, que es el paso que el informe echaba de menos en los CAUSAL del piloto. Los tres distractores son razones verdaderas en el mundo para no rebajar un árbol y falsas aquí: el vivero no paga renta (devuelve treinta plantas), el texto no dice en ningún sitio que el olivo no aguante la poda —Nieves sostiene lo contrario— y nadie quiere venderlo. Ninguno menciona varetas ni cortes, para no apuntalar la respuesta de B-1."
+        },
+        {
+          "id": "nar-003-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cómo acabó el nogal que los Pardo llevaron al juzgado?",
+          "options": [
+            "El hermano que perdió lo anilló con una sierra",
+            "El juez mandó cortarlo y repartir la madera",
+            "Los dos hermanos lo vendieron a un carpintero",
+            "El dueño del tronco lo trasplantó a su huerto"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1292,
+          "sourceCharEnd": 1413,
+          "answerableWithoutText": false,
+          "notes": "Detalle lateral: el caso particular que el texto cuenta para que la amenaza sea concreta y no una moraleja. Las cuatro son desenlaces posibles de un pleito por un árbol de linde, del mismo registro y sin ninguno absurdo; las tres falsas no ocurren en el texto (el juez no manda cortar nada, no hay venta y no hay trasplante). La respuesta parafrasea: la coincidencia literal más larga con la frase 20 son 15 caracteres."
+        },
+        {
+          "id": "nar-003-A-6",
+          "type": "RETENTION",
+          "stem": "¿Qué cantidad de aceite dio el olivo en su última cosecha con el padre?",
+          "options": [
+            "Cincuenta y seis litros",
+            "Treinta y cuatro litros",
+            "Cuarenta y dos litros",
+            "Sesenta y dos litros"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 504,
+          "sourceCharEnd": 633,
+          "answerableWithoutText": false,
+          "notes": "El tramo (frases 6 y 7, dos seguidas del mismo párrafo) cae en el primer tercio: acaba en el carácter 633 de 3.150, y el tercio llega hasta el 1.050. Ninguna palabra de cinco letras o más de la respuesta —«cuarenta», «litros»— reaparece en el último 20 % del texto, que empieza en el carácter 2.520: el aceite no vuelve a medirse, y la aceituna del final se baja al molino sin dar ninguna cifra. Las cuatro opciones tienen el mismo formato numérico y el mismo orden de magnitud, así que no hay escala que permita descartar los extremos, que es lo que hundió a div-001-A-5."
+        },
+        {
+          "id": "nar-003-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba la historia sobre la madre de las dos hermanas?",
+          "options": [
+            "Que se había muerto años antes que él.",
+            "Que el relato no contaba nada de eso.",
+            "Que vivía con Nieves en la misma casa.",
+            "Que estaba en una residencia del valle."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como manda el formato: una trampa con evidencia es una contradicción por construcción. El enunciado presupone un asunto que el texto no toca en ninguna frase —la madre no se nombra: solo hay un padre que muere y dos hijas—, así que la respuesta declarada es verdadera. Lo que afirma la correcta no está en el texto: descontado el vocabulario con el que habla del relato («relato», «contaba», «nada»), no le queda ninguna palabra de contenido, de modo que no puede chocar con nada del cuerpo. Las cuatro son cláusulas paralelas que empiezan por «Que» y acaban en punto, y la correcta no es la más corta ni la más larga."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "nar-003-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué hicieron en el olivo los hombres de Cascante?",
+          "options": [
+            "Injertaron en él seis ramas nuevas",
+            "Se llevaron ciento veinte varetas",
+            "Arrancaron uno de los tres brazos",
+            "Midieron el tronco y cada brazo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2780,
+          "sourceCharEnd": 2867,
+          "answerableWithoutText": false,
+          "notes": "Se apoya en la frase 43 y no en la 45 a propósito: preguntar por lo que quedó escrito en el ayuntamiento habría puesto delante del lector el final de la historia, que es lo que discrimina la MAIN_IDEA de A-2. Las cuatro opciones son operaciones posibles sobre un olivo, todas del mismo tamaño y ninguna absurda; injertar, arrancar un brazo y medirlo no ocurren en el texto. La respuesta parafrasea el verbo del texto («cortaron» pasa a «se llevaron»), con lo que la coincidencia literal baja a 21 caracteres."
+        },
+        {
+          "id": "nar-003-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea principal de este relato?",
+          "options": [
+            "Que lo que una de las dos callaba explicaba su negativa",
+            "Que el dinero era lo que las tenía enfrentadas a las dos",
+            "Que el pueblo acabó arreglando lo que ellas no arreglaban",
+            "Que heredar a medias las obligó a vivir la una de la otra"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Pregunta por el punto del relato y no por su arco, para no repetir lo que ya mide A-2 ni regalárselo: aquí las cuatro opciones son afirmaciones sobre las dos hermanas, del mismo grado de concreción, y el eje que las separa es qué explicaba la riña, no cómo acaba. La segunda es la lectura que hace el pueblo y que el texto desmiente en la frase 15; la tercera y la cuarta no ocurren: el pueblo opina y no interviene, y ninguna de las dos se muda. La correcta no repite ninguna proposición de A-2, que es la fuga que el informe encontró entre div-001-A-1 y B-2."
+        },
+        {
+          "id": "nar-003-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se saca de lo que la escuela agraria le contestó a Aurora?",
+          "options": [
+            "Que el olivo estaba enfermo y por eso daba tan poco",
+            "Que ese olivo no se podía sustituir por otro igual",
+            "Que el empeltre da más aceite que la otra variedad",
+            "Que en Ablitas había plantas de esa misma variedad"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1894,
+          "sourceCharEnd": 2113,
+          "answerableWithoutText": false,
+          "notes": "La conclusión no está enunciada: el texto dice que todo lo de alrededor es empeltre y que quedan dos pies de la variedad, y de ahí sale que plantar otro igual no es una opción. Las tres falsas son afirmaciones del mismo campo que el texto no sostiene: nada dice que el árbol esté enfermo (la cosecha floja del final tiene otra razón), nada compara el rendimiento de las dos variedades y en Ablitas hay un pie viejo, no plantas. Dos frases seguidas del mismo párrafo, como permite el formato; coincidencia literal máxima de 11 caracteres."
+        },
+        {
+          "id": "nar-003-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué Nieves dejó la poda de enero sin empezar?",
+          "options": [
+            "Porque el olivo tenía las ramas nuevas llenas de brotes",
+            "Porque su hermana la llamó por teléfono esa misma mañana",
+            "Porque las ramas estaban marcadas por mano de su hermana",
+            "Porque aquella mañana el ribazo amaneció helado del todo"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1551,
+          "sourceCharEnd": 1722,
+          "answerableWithoutText": false,
+          "notes": "El texto pone la motosierra sin encender en una frase y las cintas con la etiqueta en la siguiente, sin decir «porque»: la causa la monta el lector con las frases 23 y 24 juntas, que es el paso que convierte esto en un CAUSAL y no en un LITERAL con «¿por qué?» delante. Los tres distractores son motivos reales para dejar una poda y ninguno ocurre: el texto no habla de brotes, la llamada la hace Nieves y es por la tarde, y no hay helada. Es el ítem menos adivinable de los catorce: sin el texto, las cuatro razones son igual de probables."
+        },
+        {
+          "id": "nar-003-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué trabajo se reservó Nieves en el árbol?",
+          "options": [
+            "Regarlo dos veces en el verano",
+            "Abonarlo una vez cada dos años",
+            "Recoger ella sola la aceituna",
+            "Quitarle lo seco cada invierno"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2685,
+          "sourceCharEnd": 2745,
+          "answerableWithoutText": false,
+          "notes": "La condición que Nieves añade al contrato, que es el detalle que cierra el trato y que ningún otro ítem toca. Las cuatro son labores de la misma clase y las cuatro son compatibles con la cláusula de seis años que responde A-4: eso es deliberado, para que quien haya hecho la variante A no pueda eliminar ninguna opción de antemano. Las tres falsas no están en el texto (no se riega, no se abona) o lo contradicen (la aceituna la cogen las dos). Coincidencia literal de 22 caracteres, por debajo de los 40 de DETAIL."
+        },
+        {
+          "id": "nar-003-B-6",
+          "type": "RETENTION",
+          "stem": "¿Qué le quedaba por pagar a Aurora cuando empezó el lío?",
+          "options": [
+            "Cuatro plazos de la furgoneta",
+            "Dos plazos de la reforma nueva",
+            "Cinco meses del local vacío",
+            "Tres años del riego del bancal"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 826,
+          "sourceCharEnd": 944,
+          "answerableWithoutText": false,
+          "notes": "La frase 14 acaba en el carácter 944 de 3.150, dentro del primer tercio. Ninguna palabra de cinco letras o más de la respuesta —«cuatro», «plazos», «furgoneta»— vuelve a aparecer en el último 20 %: la deuda no se menciona más, y por eso el ítem mide retención y no recencia, que es lo que rompía nar-001-A-6. Las cuatro opciones son deudas plausibles de quien cierra una tienda, con el mismo molde (cantidad + periodo + cosa) y ninguna absurda. Mide además si el lector separó el dato de la interpretación: la deuda existe, pero el texto niega que fuera el motivo."
+        },
+        {
+          "id": "nar-003-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "Según el relato, ¿a qué se dedicaba Nieves aparte de los bancales?",
+          "options": [
+            "Llevaba la cantina los fines de semana.",
+            "Cosía para una fábrica de Cintruénigo.",
+            "Del oficio que tuviera no se decía nada.",
+            "Criaba pollos y los vendía en la plaza."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Molde distinto del de A-7, que es el hallazgo de paralelismo del piloto: allí cuatro cláusulas de estilo indirecto encabezadas por «Que», aquí cuatro afirmaciones directas en pasado, y el enunciado empieza por «Según el relato» en vez de preguntar qué contaba. El texto no dice en ningún momento de qué vive Nieves —solo que tiene el bancal de arriba y una motosierra—, así que la respuesta declarada es verdadera. Las palabras de contenido de la correcta, «oficio» y «tuviera», no aparecen en el cuerpo, de modo que la trampa no nombra aquello de lo que dice que no se habla. Sin tramo."
+        }
+      ]
+    }
+  ]
+}

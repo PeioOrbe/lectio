@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "nar-004",
+  "title": "La silla de la cocina",
+  "author": null,
+  "genre": "NARRATIVA_SENCILLA",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "reservedFor": "BASELINE",
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "Higinio echó el cierre de su peluquería el último día de abril, después de cuarenta y un años cortando en la calle del Horno. Casimiro había dejado de subir allí en enero, y en casa lo dieron por el precio: el corte había pasado de siete a nueve euros en otoño y él se había quejado en la mesa. En mayo el pelo empezó a taparle el cuello de la camisa. —Te lo corto yo, abuelo —dijo Bruno. —Tú sabrás lo que haces.\n\nPilar trajo del mercadillo una máquina de veintidós euros con cuatro peines de plástico. Propuso el patio, por la luz, y su padre no quiso. Casimiro se sentó en la cocina, de espaldas a la ventana, con una toalla sujeta al cuello con una pinza de tender y un imperdible. Mandó bajar la persiana hasta la mitad, aunque la tarde estaba clara. Bruno le pasó la máquina con el peine del número tres por toda la cabeza, dos veces por el mismo sitio. Cuando quiso subir por el lado izquierdo, el abuelo le apartó la mano sin decir nada. El corte quedó con un escalón encima de la nuca, y Casimiro bajó al bar con la boina puesta.\n\nEl sábado siguiente Bruno subió a casa de Higinio con la máquina en una bolsa de tela. —Con la máquina sola no se puede —dijo el peluquero—: necesitas tijera y peine, y el peine hace de tope, que la tijera no baja nunca sola. Le hizo practicar en un maniquí de escaparate que guardaba en el trastero, hasta que el corte dejó de notarse con el dedo. —Tu abuelo tiene el remolino a la izquierda y el pelo se le va para arriba, así que no se lo aplastes —añadió. Las tijeras de entresacar costaban doce euros y las pagó Casimiro esa misma noche, sin preguntar para qué eran. —Dile que se pase a despedirse —había dicho Higinio en la puerta. No se pasó.\n\nEl segundo corte fue en junio y se acabó a los treinta y cinco minutos, con el mismo reloj de cocina delante que había contado los cincuenta de mayo. Bruno le levantó la oreja izquierda con dos dedos y encontró debajo una cicatriz blanca del largo de una cerilla, con la piel fruncida alrededor. —¿Y esto de aquí? —Un quiste que me quitaron en enero, en el ambulatorio de Tafalla —dijo Casimiro. —Ocho puntos. —No me lo habías dicho. —Sigue por abajo. Bruno siguió por abajo, y aquella tarde el abuelo no le apartó la mano ni una vez. —En este pueblo se sabe todo dos horas antes de que pase —dijo ya de pie, sacudiéndose la camisa.\n\nEn julio Casimiro se quedó dormido en la silla y hubo que despertarlo para que mirara el espejo. En agosto Bruno dejó el peine del número tres en el cajón y empezó a igualar con la tijera por encima de las orejas. El corte de septiembre se acabó en un cuarto de hora largo. Aquella tarde el abuelo se sentó y no dijo nada de la persiana. Bajó al bar con la boina en el bolsillo. Quedaron en el primer sábado de cada mes.\n\nEn octubre se cruzaron con Higinio en la plaza, delante del quiosco. El peluquero le dio la vuelta a la cabeza de Casimiro con dos dedos, igual que si lo tuviera todavía en su silla. —El remolino te lo ha respetado —dijo. Casimiro se dejó mirar el rato que hizo falta, y fue él quien preguntó por el local vacío.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "nar-004-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué papel le dio Higinio al peine cuando le enseñó?",
+          "options": [
+            "El de medir el pelo",
+            "El de peinar antes",
+            "El de hacer de tope",
+            "El de separar capas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1127,
+          "sourceCharEnd": 1265,
+          "answerableWithoutText": false,
+          "notes": "Se apoya en la frase 14, que es la única lección técnica del relato. Las cuatro opciones son papeles posibles de un peine en un corte, del mismo largo (19/18/19/19) y de la misma categoría gramatical («El de» + infinitivo); medir, peinar antes y separar capas son cosas que un peine hace de verdad en el mundo y que este texto no dice. La coincidencia literal con el texto es de 8 caracteres («de tope»), muy por debajo de los 40 de LITERAL. Es el ítem más expuesto al filtro 1 de los catorce: quien haya visto cortar con tijera y peine sabe que el peine hace de tope, así que en la hoja de tapado conviene apuntar si se acierta por eso. No toca el número tres (A-5) ni la visita en sí (B-4)."
+        },
+        {
+          "id": "nar-004-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿De qué trata principalmente lo que se cuenta aquí?",
+          "options": [
+            "De cómo un peluquero elige quién va a seguir su oficio",
+            "De cómo un chico se queda con la faena de un peluquero",
+            "De cómo un abuelo enseña a su nieto lo que sabía hacer",
+            "De cómo un chico saca un dinero cortando en el pueblo"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Las cuatro son resúmenes «De cómo…» con un sujeto y un movimiento, igual de verosímiles fuera del texto y con 54/54/54/53 caracteres. Ninguna de las tres falsas ocurre: Higinio no elige sucesor (da una tarde de clase y le pide que su abuelo se pase a despedirse), el abuelo no enseña nada —el oficio viene de fuera de la familia— y Bruno no cobra por nada. La más arquetípica, la del abuelo que enseña al nieto, es señuelo a propósito: es la que elegiría quien responda sin leer. No repite ninguna proposición de B-2, que pregunta por el cambio en el abuelo y no por el arco."
+        },
+        {
+          "id": "nar-004-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Cuánto tiempo pasó entre que Casimiro dejó de subir a la peluquería y el día en que Higinio cerró?",
+          "options": [
+            "Ocho meses",
+            "Dos meses",
+            "Seis meses",
+            "Cuatro meses"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 294,
+          "answerableWithoutText": false,
+          "notes": "Dos frases seguidas del mismo párrafo, como permite el formato. El texto pone las dos fechas a cuarenta palabras una de otra —«el último día de abril» y «en enero»— y no comenta la distancia: el paso lo da el lector, así que el tipo se gana. Las cuatro opciones son plazos del mismo formato y del mismo orden de magnitud, sin escala que permita descartar los extremos; se evita «tres meses», que según cómo se cuente enero también sería defendible. La coincidencia literal es de 7 caracteres. A-4 ya no nombra enero en su enunciado justamente para no regalar aquí una de las dos anclas."
+        },
+        {
+          "id": "nar-004-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué Casimiro dejó de subir donde Higinio antes del cierre?",
+          "options": [
+            "Porque no quería pagar los nueve euros nuevos",
+            "Porque tenía ocho puntos detrás de una oreja",
+            "Porque Higinio ya tenía la fecha del cierre",
+            "Porque tenía la espalda mal desde el verano"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2005,
+          "sourceCharEnd": 2100,
+          "answerableWithoutText": false,
+          "notes": "El texto no enuncia esta causa en ningún sitio: da la fecha en que dejó de subir (frase 2), la operación con su mes treinta frases después (frases 23 y 24) y una insinuación oblicua —«En este pueblo se sabe todo dos horas antes de que pase»—, y nunca las une con un «porque». El lector tiene que hacer coincidir los dos eneros, que es el paso que el informe echaba de menos en los CAUSAL del piloto. El distractor del precio es la causa alternativa sembrada en la frase 2, y está redactado como intención («no quería pagar»), que es algo que el texto nunca afirma, para no caer en el defecto de distractor cierto: la subida sí ocurrió, pero fue en otoño y él pagó doce euros por las tijeras sin preguntar. Hay dos opciones médicas para que la respuesta no sea la única vívida. Ni la fecha del cierre ni la espalda están en el texto. El enunciado ya no dice «en enero» para no filtrar el ancla de A-3."
+        },
+        {
+          "id": "nar-004-A-5",
+          "type": "DETAIL",
+          "stem": "¿Por dónde empezó Bruno a igualar el pelo en agosto?",
+          "options": [
+            "Por encima de las orejas",
+            "Por la nuca y el cuello",
+            "Por la coronilla entera",
+            "Por delante y las sienes"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2422,
+          "sourceCharEnd": 2538,
+          "answerableWithoutText": false,
+          "notes": "Detalle del cambio técnico, que ningún otro ítem toca. Las cuatro son zonas de una cabeza, con 24/23/23/24 caracteres y la misma forma («Por» + sintagma); nuca, coronilla y sienes existen en cualquier corte y no aparecen en esta frase —la nuca sale en el texto, pero como el sitio del escalón del primer corte, no como por donde empieza a igualar—. Coincidencia literal de 24 caracteres, por debajo de los 40 de DETAIL. El enunciado dice «igualar» y no «con la tijera» a propósito: nombrar la tijera dejaría A-1 en un cara o cruz."
+        },
+        {
+          "id": "nar-004-A-6",
+          "type": "RETENTION",
+          "stem": "¿De dónde salió la máquina de cortar y qué costó?",
+          "options": [
+            "Del bazar nuevo, veintidós euros",
+            "Del mercadillo, treinta euros",
+            "Del mercadillo, veintidós euros",
+            "Del bazar nuevo, treinta euros"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 415,
+          "sourceCharEnd": 503,
+          "answerableWithoutText": false,
+          "notes": "La frase 6 acaba en el carácter 504 de 3.059, bien dentro del primer tercio (1.020). Ninguna palabra de cinco letras o más de la respuesta —«mercadillo», «veintidós», «euros»— reaparece en el último 20 % del texto, que empieza en el carácter 2.447: los precios se acaban en la frase 17 y a partir de ahí no vuelve a haber dinero, así que el ítem mide retención y no recencia. Las cuatro opciones son un cruce 2 × 2 de (mercadillo / bazar nuevo) × (veintidós / treinta) con 32/29/31/30 caracteres: ninguna combinación se puede preferir por forma. No se pregunta por los cuatro peines de plástico para no rozar el peine del número tres de A-5."
+        },
+        {
+          "id": "nar-004-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el relato sobre la mujer de Casimiro?",
+          "options": [
+            "Que el relato no decía nada de ella.",
+            "Que no salía de casa por las tardes.",
+            "Que pasaba los veranos en la costa.",
+            "Que vivía en el piso de los hijos."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como manda el formato: una trampa con evidencia es una contradicción por construcción. El enunciado presupone un asunto que el texto no toca en ninguna frase —no hay ninguna mujer de Casimiro: solo aparecen su hija Pilar y su nieto Bruno, y en ningún sitio se dice que enviudara—, así que la respuesta declarada es verdadera. Las palabras de contenido de la correcta («relato», «decía», «nada») pertenecen al vocabulario con el que se habla del texto, no al cuerpo, de modo que no chocan con nada. Las cuatro son cláusulas paralelas que empiezan por «Que», acaban en punto y miden 36/36/35/34; la correcta no es la más larga ni la más corta por 4, y no va en la última posición, donde se busca por costumbre. Molde distinto del de B-7."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "nar-004-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué hizo Higinio al cruzarse con ellos en la plaza?",
+          "options": [
+            "Le pasó la mano por la nuca",
+            "Le dio la vuelta a la cabeza",
+            "Le puso el peine en el pelo",
+            "Le miró el corte desde lejos"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2816,
+          "sourceCharEnd": 2929,
+          "answerableWithoutText": false,
+          "notes": "Se apoya en la frase 36 y no en la 37 a propósito: preguntar por lo que Higinio dice del remolino pondría delante del lector el cierre del relato y su lectura, que es lo que discrimina B-2. Las cuatro opciones son gestos posibles de un peluquero que se encuentra a un cliente en la calle, con 27/28/27/28 caracteres y todas en pretérito con el mismo pronombre; pasar la mano por la nuca, sacar el peine y mirar de lejos no ocurren en el texto. Coincidencia literal de 28 caracteres, por debajo de los 40 de LITERAL. Ninguna opción nombra la cicatriz ni la oreja, para no apuntalar A-4."
+        },
+        {
+          "id": "nar-004-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea principal de este relato?",
+          "options": [
+            "Que el abuelo fue perdiendo interés por su aspecto",
+            "Que el chico fue cogiéndole miedo a aquel encargo",
+            "Que la máquina barata fue dando más guerra que ayuda",
+            "Que el abuelo fue soltando sus reparos poco a poco"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Pregunta por el cambio que recorre el relato y no por su arco, para no repetir lo que ya mide A-2 ni regalárselo: allí el sujeto es el chico que se queda con la faena, aquí lo que le pasa al abuelo. Las cuatro son «Que X fue + gerundio», con 50/49/52/50 caracteres y la misma valencia neutra, así que no se puede elegir por registro, que es lo que hundió a nar-001-A-2. Ninguna de las tres falsas ocurre: el abuelo no descuida su aspecto (se sigue cortando cada mes), el chico no se acobarda y la máquina no da guerra, solo se queda corta. La correcta no nombra ningún motivo oculto, para no acercarse a la respuesta de A-4."
+        },
+        {
+          "id": "nar-004-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Cuánto tiempo ganó Bruno del primer corte al segundo?",
+          "options": [
+            "Quince minutos",
+            "Veinte minutos",
+            "Cinco minutos",
+            "Treinta minutos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1691,
+          "sourceCharEnd": 1840,
+          "answerableWithoutText": false,
+          "notes": "La frase 20 pone los treinta y cinco minutos de junio y los cincuenta de mayo en la misma oración, colgados del reloj de la cocina, y no dice la diferencia: la resta la hace el lector, igual que en nar-003-A-3 con el tasador y el abogado. Las cuatro opciones son duraciones del mismo formato y del mismo orden, y las tres falsas lo son con los números en la mano, así que no se descartan por sentido común sino por el texto. Coincidencia literal de 8 caracteres. Ningún otro ítem pregunta por duraciones, y el cuarto de hora de septiembre (frase 31) queda fuera de los catorce para no duplicar la medida."
+        },
+        {
+          "id": "nar-004-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué Bruno subió a casa de Higinio el sábado siguiente?",
+          "options": [
+            "Porque su abuelo no lo dejaba volver a probar",
+            "Porque su madre lo mandó a devolver la máquina",
+            "Porque el corte le había salido con un escalón",
+            "Porque la máquina se había quedado sin cuchilla"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 946,
+          "sourceCharEnd": 1038,
+          "answerableWithoutText": false,
+          "notes": "El texto cierra un párrafo con el escalón encima de la nuca y abre el siguiente con la subida a casa de Higinio, sin «porque» y sin «por eso»: la causa la monta el lector con dos frases que ni siquiera están en el mismo párrafo, de modo que no es un LITERAL con «¿por qué?» delante. Los tres distractores son motivos reales para acudir a un peluquero o para dejar de cortar, y ninguno ocurre: el abuelo repite en junio, la madre no manda devolver nada y la máquina no se estropea. Coincidencia literal de 15 caracteres, por debajo de los 30 de CAUSAL. El enunciado nombra la visita, que no es respuesta de ningún ítem, y no nombra la tijera ni el peine, que son la respuesta de A-1."
+        },
+        {
+          "id": "nar-004-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánto costaban las tijeras de entresacar de Higinio?",
+          "options": [
+            "Quince euros",
+            "Trece euros",
+            "Cinco euros",
+            "Doce euros"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1500,
+          "sourceCharEnd": 1611,
+          "answerableWithoutText": false,
+          "notes": "Detalle lateral, el que sostiene de lado que el dinero no era el problema, y ningún otro ítem lo toca. Las cuatro son cantidades del mismo formato y muy próximas entre sí (10/11/11/12 caracteres), así que no hay escala que permita descartar los extremos; se evita a propósito «nueve euros», que es el precio del corte y sería cierto en el texto, y «treinta euros», que aparece como distractor en A-6. El enunciado no pregunta quién las pagó: decir que las pagó el abuelo pondría delante del lector el argumento que descarta el distractor del precio en A-4. Coincidencia literal de 10 caracteres."
+        },
+        {
+          "id": "nar-004-B-6",
+          "type": "RETENTION",
+          "stem": "¿Con qué le sujetaron la toalla al cuello aquella primera tarde?",
+          "options": [
+            "Con una pinza y un imperdible",
+            "Con una goma y dos horquillas",
+            "Con dos pinzas de la colada",
+            "Con un nudo y una horquilla"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 555,
+          "sourceCharEnd": 685,
+          "answerableWithoutText": false,
+          "notes": "La frase 8 acaba en el carácter 686 de 3.059, dentro del primer tercio (1.020). Ninguna palabra de cinco letras o más de la respuesta —«pinza», «imperdible»— reaparece en el último 20 %, que empieza en el 2.447: la toalla no vuelve a salir. La combinación del texto es deliberadamente la menos canónica: lo previsible en una casa son dos pinzas de la ropa, y eso es justo el distractor, de modo que quien responda por sentido común falla. Las cuatro son maneras reales de sujetar una toalla, con 29/29/27/27 caracteres y el mismo molde («Con» + dos objetos o uno). El enunciado ancla la escena en la primera tarde, la única en que se describe cómo se sienta."
+        },
+        {
+          "id": "nar-004-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "Según el relato, ¿en qué trabajaba Pilar?",
+          "options": [
+            "En la residencia de ancianos.",
+            "En la fábrica de conservas.",
+            "En nada que el texto contara.",
+            "En la tienda de la esquina."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Molde distinto del de A-7, que es lo que pide el formato después de lo que encontró el piloto: allí cuatro cláusulas de estilo indirecto encabezadas por «Que» y un enunciado sobre lo que el relato contaba; aquí cuatro sintagmas encabezados por «En» y un enunciado que arranca con «Según el relato». Las cuatro empiezan igual y acaban en punto, de modo que la correcta no se ve por la forma —el defecto de nar-003-B-7, donde tres opciones empezaban por verbo y la cuarta no—. El texto no dice en ningún momento de qué vive Pilar: solo que trae la máquina del mercadillo y que propone el patio, así que la respuesta declarada es verdadera y lo que afirma no está en el texto. Sin tramo. | pasada: decía «en un sitio que no se decía» y «sitio» está en el relato"
+        }
+      ]
+    }
+  ]
+}

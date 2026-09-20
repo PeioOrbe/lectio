@@ -17,12 +17,19 @@ class SessionLifecycle(
     private val clock: Clock,
     private val ids: IdSource,
 ) {
-    /** Crea una sesión libre de RSVP sobre [material] y la guarda abierta, con los agregados a cero. */
+    /**
+     * Crea una sesión sobre [material] y la guarda abierta, con los agregados a cero.
+     *
+     * [origin] dice **por qué** existe (docs/03 §2.3) y separa lo que cuenta de lo que no: una
+     * sesión libre sirve para entrenar y para probar la app, y una de línea base o de experimento
+     * entra en las series que se analizan y solo admite preguntas del corpus curado.
+     */
     suspend fun start(
         material: ReadingMaterial,
         mode: ReadingMode,
         device: DeviceContext,
         initialWpm: Int,
+        origin: SessionOrigin = SessionOrigin.FREE,
     ): SessionRecord {
         val session = SessionRecord(
             id = ids.newId(),
@@ -33,12 +40,13 @@ class SessionLifecycle(
             textId = material.text.id,
             segmentId = material.segment?.id, // el trozo que se lee; null en el texto entero (fase 1)
             levelId = null,
-            plannedBy = SessionOrigin.FREE,
+            plannedBy = origin,
             experimentRunId = null,
             experimentArm = null,
             // el texto puede cambiar de género o de dificultad después: la sesión recuerda los de ahora
             textGenre = material.text.genre,
             textDifficultyScore = material.text.difficultyScore,
+            difficultyFormulaId = material.text.difficultyFormulaId,
             wordsPresented = 0,
             charsPresented = 0,
             syllablesPresented = 0,

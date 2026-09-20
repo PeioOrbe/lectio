@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "ens-001",
+  "title": "Lo que un muro roto todavía no ha contestado",
+  "author": null,
+  "genre": "ENSAYO",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "Delante de un muro roto casi todos sienten el mismo impulso: cerrar el hueco y devolverle al edificio la figura que tuvo. Voy a defender que casi siempre hay que resistirse, y no por reverencia al pasado: una ruina es la única fuente que queda sobre sí misma, y rehacerla la gasta.\n\nDos explicaciones corrientes de esa prudencia son falsas. La primera dice que se conserva porque rehacer sale caro, y las cuentas no la sostienen: apuntalar el ábside de San Frutos y volver a apuntalarlo se ha llevado en veinte años más dinero del que costaba levantarlo entero. La segunda atribuye la costumbre al gusto por lo derruido, a la hiedra y al grabado del XVIII. Si fuera eso, el criterio valdría para las ruinas hermosas y no para el lavadero de hormigón de 1957 que hay a la entrada de mi pueblo, y vale igual para los dos.\n\nLo que está en juego es otra cosa: el valor de prueba. En el lienzo sur de la muralla de Bercial se cuentan tres aparejos, uno sobre otro, y el de en medio lleva marcas de cantero que no salen en el resto del recinto. Nadie sabe todavía de dónde vinieron aquellos canteros ni quién pagó lo que levantaron. Una reconstrucción contesta esas preguntas de una sola vez, con la respuesta de quien firma el proyecto, y borra el sitio donde la pregunta estaba a la vista. El daño no es de gusto: quien venga dentro de treinta años con mejores medios se encontrará el asunto resuelto por nosotros.\n\nEl criterio que ordena esto está escrito desde 1964: la Carta de Venecia dejó dicho en su artículo 12 que lo añadido debe integrarse en el conjunto y a la vez distinguirse de él. Ese mismo texto admite una sola manera de volver a levantar: la anastilosis, que recompone una fábrica con sus propias piezas caídas, numeradas antes de moverlas. No es una prohibición de tocar; es la obligación de dejar constancia.\n\nConviene ver cómo funciona en un expediente: el monasterio de Santa Eulalia de Riomao, vacío desde 1836, llegó a la comisión de patrimonio el 14 de marzo de 2011. Autorizó rearmar la galería norte del claustro, que se vino adentro entera: el treinta y ocho por ciento de sus sillares sigue en el suelo, con la talla reconocible. Autorizó también una cubierta sobre la sala capitular, a condición de que descansara en pilares plantados fuera de la fábrica vieja y se pudiera desmontar sin dejar señal. Y negó, por siete votos contra dos, rehacer la torre: quedan en pie cuatro metros, el resto se fue hace un siglo en carros a las casas del pueblo y la única imagen es una postal de 1927.\n\nEl expediente tuvo además un epílogo que nadie había calculado. El plazo para la cubierta era de dieciocho meses y la obra se cerró cuatro antes. Aquel invierno cayó la mayor nevada en cuarenta años, y las pinturas de la sala capitular, a la intemperie desde 1936, lo pasaron bajo techo.\n\nLa objeción más fuerte no es de despacho: está construida y se puede visitar. La Frauenkirche de Dresde, hundida por el fuego en febrero de 1945, se rehizo entre 1994 y 2005 encajando en la fábrica nueva unos tres mil ochocientos sillares sacados del montón, cada uno en su sitio. Oscurecidos por el incendio, se distinguen desde lejos entre la piedra clara: el edificio lleva su desmentido en la fachada, que es lo que pide aquel artículo. Y le devolvió a una ciudad una silueta que echaba en falta, algo que ningún argumento de archivo compensa.\n\nConcedo, pues, que rehacer puede estar bien, y pondría dos condiciones. La primera es que la documentación sea anterior a la ruina e independiente de quien proyecta: planos de cuando el edificio estaba en pie, no deducidos de los restos por quien firma la obra. La segunda es que la caída haya sido de golpe y ajena a la vida del edificio —una bomba, un terremoto—, porque entonces se repara un accidente y no el curso de los siglos. Dresde cumple las dos y la torre de Riomao ninguna: el mismo criterio que aplaude una cosa niega la otra.\n\nQueda el campanario de San Marcos, que se vino abajo en 1902 y volvió a levantarse «como era y donde era», reinaugurado diez años más tarde. Es la excepción que todos sacan a relucir, y nadie en Venecia la discutió: la plaza sin su torre había dejado de ser la plaza. Lo que defiendo no es que las ruinas sean sagradas, ni que haya que conservarlas todas. Es que un muro roto guarda preguntas que aún no tienen respuesta, y quien las contesta de una vez las cierra para todos los que vengan detrás.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "ens-001-A-1",
+          "type": "LITERAL",
+          "stem": "El autor apoya su criterio en una carta internacional. ¿De qué año es y qué artículo invoca?",
+          "options": [
+            "De 1972, y su artículo 9.",
+            "De 1972, y su artículo 12.",
+            "De 1964, y su artículo 12.",
+            "De 1964, y su artículo 9."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1412,
+          "sourceCharEnd": 1590,
+          "answerableWithoutText": false,
+          "notes": "Cruce 2 × 2 para que acertar el año no dé el artículo: quien sepa de memoria que la Carta de Venecia es de 1964 sigue con un 50 % en el artículo. Ninguna de las tres combinaciones falsas está en el texto. Es el ítem más expuesto al conocimiento previo de los seis de A, y por eso se cruza. La coincidencia seguida más larga con el texto son 15 caracteres («su artículo 12»)."
+        },
+        {
+          "id": "ens-001-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas tesis es la que el texto sostiene de principio a fin?",
+          "options": [
+            "Que un edificio rehecho envejece mucho peor que el original.",
+            "Que un edificio rehecho vale menos para quien lo visita hoy.",
+            "Que un edificio rehecho nunca se parece del todo al que hubo.",
+            "Que un edificio rehecho ya no puede probar nada de sí mismo."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Las cuatro son reproches a un edificio rehecho, de la misma amplitud, la misma valencia y la misma silueta sintáctica: ninguna estrecha, ninguna absurda, ninguna afirmada en el texto. Se descartó a propósito usar como distractores las dos explicaciones que el texto refuta (el coste y el gusto por lo derruido), porque A-6 y B-6 preguntan justo por esos dos pasajes y su enunciado habría delatado que el texto las rechaza: eso es la fuga entre ítems del informe r2. Coincidencia máxima con el texto: 10 caracteres."
+        },
+        {
+          "id": "ens-001-A-3",
+          "type": "INFERENCE",
+          "stem": "Una iglesia que un terremoto tiró en 1969 quiere rehacerse a partir de los dibujos que el arquitecto del nuevo proyecto sacó de los escombros. ¿Qué diría de ese caso el autor?",
+          "options": [
+            "Que cumple lo del plano y no lo de la caída.",
+            "Que cumple las dos cosas que el autor pedía.",
+            "Que cumple lo de la caída y no lo del plano.",
+            "Que no cumple ninguna de las dos que pedía."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3424,
+          "sourceCharEnd": 3785,
+          "answerableWithoutText": false,
+          "notes": "Dos frases seguidas del mismo párrafo. El texto no contempla este caso: el único que resuelve por su cuenta es el par Dresde / torre de Riomao (frase 29), donde uno cumple las dos y el otro ninguna, es decir, ninguno de los dos cruces que el ítem pide. Hay que aplicar las dos condiciones por separado: el terremoto satisface la segunda, y unos dibujos sacados de los escombros por el propio proyectista fallan las dos mitades de la primera, la anterioridad y la independencia. Las cuatro opciones son las cuatro combinaciones posibles, con la misma modalidad y sin negaciones repartidas."
+        },
+        {
+          "id": "ens-001-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la torre no podía recomponerse como se recompuso la galería?",
+          "options": [
+            "Porque su fábrica era de tapial y no de sillería.",
+            "Porque los cuatro metros que quedan no aguantarían.",
+            "Porque su planta no consta en el plano del catastro.",
+            "Porque sus piedras acabaron en las casas del pueblo."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2326,
+          "sourceCharEnd": 2512,
+          "answerableWithoutText": false,
+          "notes": "No es un «porque» del texto con la pregunta delante: la frase 18 cuenta la negación y enumera tres circunstancias sin explicar cuál pesa, y la comisión nunca da su motivo. El lector tiene que traer la definición de anastilosis de la frase 13 —recomponer con las propias piezas caídas— y el treinta y ocho por ciento de sillares en el suelo de la 16, y ver que lo que la torre no tiene son sus piedras. [0] y [2] son ciertos en el mundo para muchas torres y falsos en este texto; [1] es una razón verosímil que el texto no da y que además no explicaría por qué sí se pudo con el claustro. El distractor [2] nombra un plano, pero no regala A-3: allí lo que se discute es de cuándo es la documentación, no si existe."
+        },
+        {
+          "id": "ens-001-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántas piedras del montón de escombros se volvieron a encajar en Dresde?",
+          "options": [
+            "Unos 2.400 de los sillares caídos.",
+            "Unos 3.800 de los sillares caídos.",
+            "Unos 5.200 de los sillares caídos.",
+            "Unos 7.600 de los sillares caídos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2881,
+          "sourceCharEnd": 3083,
+          "answerableWithoutText": false,
+          "notes": "Dato secundario y concreto, no la idea del párrafo. Las cuatro cifras son del mismo orden y del mismo formato, sin escala con extremos descartables, y las cuatro opciones miden exactamente lo mismo. El texto escribe la cifra con letra («tres mil ochocientos») y la opción con dígitos, de modo que no hay nada que reconocer: la coincidencia seguida más larga son 12 caracteres. Ningún otro ítem pregunta por Dresde."
+        },
+        {
+          "id": "ens-001-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo, ¿qué gasto ponía el autor como ejemplo?",
+          "options": [
+            "El de veinte años apuntalando un ábside.",
+            "El de un claustro rehecho por dos veces.",
+            "El de una torre apeada durante seis años.",
+            "El de tres tejados puestos en diez años."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 341,
+          "sourceCharEnd": 561,
+          "answerableWithoutText": false,
+          "notes": "Frase 4, palabra 60 de 795: primer tercio holgado. Ninguna palabra de cinco letras o más de la respuesta —veinte, apuntalando, ábside— reaparece en el último 20 %, que empieza en la frase 28 y no vuelve a hablar de dinero ni de obras de consolidación; comprobado sobre el texto. Las cuatro opciones son gastos de conservación del mismo formato y de la misma escala, y ninguno de los tres falsos aparece en el texto. El enunciado no dice que el autor rebatiera con ello una explicación, para no delatar a A-2 que la explicación del coste es una de las que el texto tumba."
+        },
+        {
+          "id": "ens-001-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el uso que tendrá el monasterio cuando acaben las obras?",
+          "options": [
+            "Que no pasará de ser un almacén de piedras.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no se abrirá al público hasta que acabe.",
+            "Que no tendrá más uso que el de las visitas."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto cuenta qué se autoriza y qué se niega en Riomao, pero no dice ni una palabra del destino del edificio: el enunciado presupone un asunto ausente, y precisamente el que un lector espera de un expediente de patrimonio. Sin tramo, como exige la trampa. Las cuatro son cláusulas «Que…» del mismo molde y las cuatro llevan negación, para que la correcta no se reconozca por ser la única que niega; tampoco es ni la más larga ni la más corta por cuatro caracteres. Lo que afirma la correcta es verdad: en el texto no hay nada de eso."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "ens-001-B-1",
+          "type": "LITERAL",
+          "stem": "¿Desde cuándo estaba vacío el monasterio y cuándo lo resolvió su comisión?",
+          "options": [
+            "Vacío desde 1855, resuelto en 2011.",
+            "Vacío desde 1836, resuelto en 2011.",
+            "Vacío desde 1855, resuelto en 2014.",
+            "Vacío desde 1836, resuelto en 2014."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1825,
+          "sourceCharEnd": 1987,
+          "answerableWithoutText": false,
+          "notes": "Cruce 2 × 2 (año del abandono × año de la resolución) sobre los dos datos de una sola frase. Los dos años de abandono son años de desamortización conocidos, de modo que el conocimiento previo no decide entre ellos, y la segunda mitad solo está en el texto. Las cuatro opciones miden 35 caracteres. Ningún otro ítem pregunta fechas del expediente: A-4 pregunta por las piedras de la torre y B-4 por el plazo de la cubierta, sin nombrar años."
+        },
+        {
+          "id": "ens-001-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "Tomado en conjunto, ¿qué es lo que el texto reclama?",
+          "options": [
+            "Que no se toque nada de lo que se conserva en pie.",
+            "Que se pueda tocar, con tal de que no se le note.",
+            "Que se pueda tocar, con tal de que lo nuevo se vea.",
+            "Que se toque solo cuando lo pida quien vive al lado."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Ángulo distinto del de A-2: allí, qué destruye rehacer; aquí, qué exige el autor. [1] y [2] comparten la primera mitad —la que cualquiera daría por buena— y se separan justo en la decisión del texto, que es la frase 14 («no es una prohibición de tocar; es la obligación de dejar constancia») y el elogio a la fachada de Dresde de la 24. [0] es la posición que el texto rechaza expresamente; [3] no aparece en ninguna parte. El reparto es 2 × 2 entre «que se vea» y «que no se vea», para que no haya una sola opción impar. Es, junto con A-2, el ítem más expuesto al conocimiento previo: quien conozca la doctrina de restauración acierta sin leer, y eso solo lo puede decidir el filtro 1."
+        },
+        {
+          "id": "ens-001-B-3",
+          "type": "INFERENCE",
+          "stem": "Si en Bercial se levantara el lienzo entero copiando el aparejo de abajo, ¿qué habría decidido esa obra por su cuenta?",
+          "options": [
+            "Que los tres tramos se levantaron a la vez.",
+            "Que la muralla nunca pasó de aquella altura.",
+            "Que las marcas se picaron bastante después.",
+            "Que el lienzo sur se rehizo con lo que sobró."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1127,
+          "sourceCharEnd": 1285,
+          "answerableWithoutText": false,
+          "notes": "El texto no contempla que se rehaga Bercial: enuncia el principio general en la frase 10 —una reconstrucción contesta las preguntas abiertas con la respuesta de quien firma— y describe el caso en las frases 8 y 9, pero no los junta. Hay que ver que copiar un solo aparejo en toda la altura afirma, sin decirlo, que no hubo tres campañas. Los tres distractores son afirmaciones del mismo tipo sobre la misma muralla, ninguna de ellas en el texto, y ninguna se sigue de copiar el aparejo de abajo. B-6 pregunta por otro pasaje del principio, el lavadero, así que no hay dos ítems de B sobre el mismo material."
+        },
+        {
+          "id": "ens-001-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué llegaron enteras a la primavera las pinturas de la sala capitular?",
+          "options": [
+            "Porque la cubierta se cerró cuatro meses antes.",
+            "Porque las bajaron al museo antes de la nevada.",
+            "Porque la nieve, al cuajar, abrigó la bóveda.",
+            "Porque el muro tiene metro y medio de espesor."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2578,
+          "sourceCharEnd": 2801,
+          "answerableWithoutText": false,
+          "notes": "Dos frases seguidas del mismo párrafo. El texto no usa ni una vez «porque» aquí: la frase 20 da el plazo y el adelanto, la 21 da la nevada y el resultado, y el eslabón —que la cubierta estaba puesta cuando llegó el temporal— lo pone el lector. [2] es cierto en el mundo, la nieve aísla, y falso en este texto; [1] y [3] son razones verosímiles que el texto no da. Ningún distractor nombra las condiciones de la cubierta (pilares fuera, desmontable), que son materia de otro pasaje y de ningún ítem, ni el plazo de dieciocho meses, que es la otra mitad del dato."
+        },
+        {
+          "id": "ens-001-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué año se vino abajo el campanario y cuánto tardó en reabrirse?",
+          "options": [
+            "Cayó en 1911 y se reabrió a los diez.",
+            "Cayó en 1902 y se reabrió a los veinte.",
+            "Cayó en 1911 y se reabrió a los veinte.",
+            "Cayó en 1902 y se reabrió a los diez."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3893,
+          "sourceCharEnd": 4033,
+          "answerableWithoutText": false,
+          "notes": "Cruce 2 × 2 (año × intervalo) sobre los dos datos de la frase 30, para que quien recuerde 1902 de oídas siga con un 50 % en el intervalo. Dato secundario: el peso del párrafo está en por qué nadie discutió la reconstrucción, no en las fechas. Las cuatro opciones son del mismo formato y ninguna combinación falsa aparece en el texto."
+        },
+        {
+          "id": "ens-001-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio, ¿qué construcción sin gracia ponía el autor de contraejemplo?",
+          "options": [
+            "Un secadero de tabaco de 1948.",
+            "Un depósito de agua roto de 1962.",
+            "Un cuartel de ladrillo de 1951.",
+            "Un lavadero de hormigón de 1957."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 657,
+          "sourceCharEnd": 819,
+          "answerableWithoutText": false,
+          "notes": "Frase 6, palabra 117 de 795: dentro del primer tercio, que acaba en la 265. El lavadero aparece una sola vez en todo el texto y ninguna palabra de cinco letras o más de la respuesta —lavadero, hormigón— reaparece en el último 20 %, que empieza en la frase 28; comprobado sobre el texto. Las cuatro son construcciones utilitarias del siglo XX con su año, del mismo registro y sin ninguna absurda. El enunciado dice «de contraejemplo» sin decir de qué, para no delatar a A-2 que el gusto por lo derruido es una de las explicaciones que el texto refuta."
+        },
+        {
+          "id": "ens-001-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿En qué se diferenciaban, según el texto, las ruinas de propiedad pública y las privadas?",
+          "options": [
+            "En que las privadas no reciben ninguna ayuda.",
+            "En que las públicas no se rehacen sin concurso.",
+            "En que de eso el texto no decía nada de nada.",
+            "En que a las privadas no les llega esa carta."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto habla de una comisión de patrimonio, de un ayuntamiento y de un lavadero a la entrada de un pueblo, pero no dice nunca de quién es nada ni separa régimen público de privado: la distinción que el enunciado presupone no existe. Molde distinto del de A-7 —allí «¿Qué decía el texto sobre…?» con cláusulas «Que…», aquí «¿En qué se diferenciaban…?» con cláusulas «En que…»—, para que pasar por A no enseñe a reconocer la de B. Las cuatro llevan negación y la correcta no destaca por longitud. Sin tramo. | pasada: la opción correcta decía «no distinguía unas de otras» y «distinguir» está en el texto, por el criterio de la Carta de Venecia: la trampa afirmaba que el texto no hablaba de algo que el texto nombra. Ahora sus palabras son todas metalingüísticas"
+        }
+      ]
+    }
+  ]
+}

@@ -66,10 +66,11 @@ fun ReaderRoute(
     onExit: () -> Unit,
     onOpenSettings: () -> Unit,
     onReadChunk: (textId: String, segmentId: String) -> Unit,
+    onMeasure: (sessionId: String) -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(textId, segmentId, sessionId) { viewModel.start(textId, segmentId, sessionId) }
-    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk)
+    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure)
 }
 
 /**
@@ -84,7 +85,7 @@ fun CalibrationRoute(
 ) {
     LaunchedEffect(viewModel) { viewModel.startCalibration() }
     // no hay texto ni trozos: la calibración no pide nunca otro trozo
-    ReaderHost(viewModel, onExit, onOpenSettings = onExit, onReadChunk = { _, _ -> })
+    ReaderHost(viewModel, onExit, onOpenSettings = onExit, onReadChunk = { _, _ -> }, onMeasure = {})
 }
 
 /**
@@ -99,6 +100,7 @@ private fun ReaderHost(
     onExit: () -> Unit,
     onOpenSettings: () -> Unit,
     onReadChunk: (textId: String, segmentId: String) -> Unit,
+    onMeasure: (sessionId: String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val material by viewModel.material.collectAsStateWithLifecycle()
@@ -109,6 +111,7 @@ private fun ReaderHost(
             when (event) {
                 ReaderEvent.Exit -> onExit()
                 is ReaderEvent.ReadChunk -> onReadChunk(event.textId, event.segmentId)
+                is ReaderEvent.Measure -> onMeasure(event.sessionId)
             }
         }
     }
@@ -199,7 +202,11 @@ private fun highestRefreshMode(context: Context): Int {
         ?.modeId ?: 0
 }
 
-private fun deviceContext(context: Context): DeviceContext {
+/**
+ * El dispositivo tal como está ahora (docs/03 §2.3). Lo comparten el lector y el modo 1: los dos
+ * abren sesión y las dos filas tienen que describir la misma máquina de la misma manera.
+ */
+internal fun deviceContext(context: Context): DeviceContext {
     val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     val info = context.packageManager.getPackageInfo(context.packageName, 0)
     return DeviceContext(

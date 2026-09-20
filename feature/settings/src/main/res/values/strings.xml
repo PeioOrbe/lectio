@@ -13,4 +13,14 @@
     <string name="settings_chunk_min_desc">Cada sesión lee un trozo. Trozos de tamaño parecido hacen más comparable una sesión con otra.</string>
     <string name="settings_chunk_max">Palabras máximas por trozo</string>
     <string name="settings_chunk_max_desc">El corte busca un final de párrafo dentro del intervalo; solo lo supera una frase que no se puede partir.</string>
+    <string name="settings_score_formula_note">Cada sesión guarda con qué fórmula se midió, así que cambiarla recalcula el histórico en vez de invalidarlo.</string>
+    <string name="settings_score_formula">Fórmula de la velocidad efectiva</string>
+    <string name="settings_score_formula_desc">Cómo se combinan la velocidad y la comprensión. Es una métrica interna de esta aplicación.</string>
+    <string name="settings_score_formula_chance_corrected">Corregida por azar</string>
+    <string name="settings_score_formula_linear">Lineal</string>
+    <string name="settings_score_formula_thresholded">Con umbral</string>
+    <string name="settings_questions_per_block">Preguntas por bloque</string>
+    <string name="settings_questions_per_block_desc">Sin contar la de control. Con menos preguntas, el porcentaje distingue menos.</string>
+    <string name="settings_confidence">Preguntar por la seguridad</string>
+    <string name="settings_confidence_desc">Tras cada respuesta. No puntúa: separa un acierto seguro de uno que probablemente fue azar.</string>
 </resources>

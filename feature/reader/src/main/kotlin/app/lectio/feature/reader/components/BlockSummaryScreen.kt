@@ -50,6 +50,8 @@ fun BlockSummaryScreen(
             }
             Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
             SummaryRow(I18nR.string.reader_summary_wpm_real, summary.achievedWpm.roundToInt().toString())
+            // Sigue diciendo «sin medir», y ahora es literal: la medida la hace la pantalla de
+            // comprensión, y hasta que se responda no hay nada que enseñar (CLAUDE.md, regla 2).
             SummaryRow(
                 I18nR.string.reader_summary_comprehension,
                 stringResource(I18nR.string.reader_summary_comprehension_unmeasured),
@@ -70,6 +72,11 @@ fun BlockSummaryScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(stringResource(I18nR.string.reader_calibration_logcat), style = MaterialTheme.typography.bodySmall)
+            }
+            if (summary.canMeasure) {
+                Button(onClick = { onIntent(ReaderIntent.Measure) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.reader_summary_measure))
+                }
             }
             if (summary.chunkRead) ChunkActions(summary, onIntent) else WholeTextActions(onIntent)
         }

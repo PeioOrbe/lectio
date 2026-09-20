@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "not-001",
+  "title": "El puente de la Barca vuelve a abrirse",
+  "author": null,
+  "genre": "NOTICIAS",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "El puente de la Barca, que une Ruedes con la carretera de Quintanilla, volvió a abrirse al tráfico ayer a mediodía, dos años después de que un informe de la Diputación obligara a cerrarlo. Es el único paso sobre el río Berbeo en catorce kilómetros. La obra ha costado 1.180.000 euros y ha durado diecinueve meses, nueve más de los previstos.\n\nEl primer vehículo en cruzar fue el camión que recoge la leche de las tres ganaderías del pueblo. Desde el cierre cargaba en un apartadero abierto para eso en la carretera de Quintanilla. El tablero nuevo mide cinco metros veinte de ancho, frente a los tres cuarenta del anterior. La carga máxima autorizada sube de doce a veintiséis toneladas, y aguas abajo hay ahora una acera de un metro diez.\n\nHasta la primavera habrá que cruzarlo a treinta por hora. Falta la capa de rodadura, que no puede extenderse con el firme por debajo de ocho grados.\n\n«Lo que peor llevamos no fue el rodeo, sino que la ruta escolar dejara de entrar en el pueblo», dijo ayer la alcaldesa, Amalia Cerezo, ante los vecinos reunidos en la orilla. El desvío por el vado de Retuerta añadía treinta y cuatro kilómetros y cuarenta minutos a cada viaje. Los once escolares del pueblo han pasado dos cursos esperando el autobús en el cruce de la nacional, a tres kilómetros de sus casas.\n\nEl retraso no lo causaron los arcos, que estaban sanos, sino las dos pilas centrales. Los sondeos situaban la roca firme a seis metros bajo el cauce y apareció a diez, de modo que hubo que rehacer la cimentación y aguardar al estiaje para hincar los micropilotes. «De los nueve meses de más, siete se nos fueron ahí abajo», explicó Tomás Requejo, jefe de obra de la empresa adjudicataria. Los otros dos se perdieron en diciembre, cuando una crecida arrastró la pasarela de servicio.\n\nEl puente se levantó en 1931 y conserva sus tres arcos de sillería. Los ciento cuarenta y ocho sillares de los pretiles se numeraron uno a uno antes de desmontarlos y han vuelto a su sitio. La Diputación puso 840.000 euros y el Ayuntamiento, que maneja un presupuesto anual de noventa y seis mil, cubrió los 340.000 restantes con un crédito a doce años. En abril se archivó un estudio para levantar un puente nuevo junto al vado de Retuerta, que obligaba a expropiar dos fincas y a abrir un camino de acceso.\n\nAntes del cierre cruzaban unos trescientos veinte vehículos al día, según el aforo de la Diputación. La cooperativa ha confirmado que volverá a recoger en el pueblo a partir del lunes. El apartadero de la carretera de Quintanilla se desmontará en octubre. La Diputación revisará las juntas del tablero al final del primer invierno.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "not-001-A-1",
+          "type": "LITERAL",
+          "stem": "¿Cuántos vehículos cruzaban el puente cada día antes del cierre?",
+          "options": [
+            "Unos trescientos veinte.",
+            "Unos doscientos treinta.",
+            "Unos cuatrocientos diez.",
+            "Unos quinientos cuarenta."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2296,
+          "sourceCharEnd": 2396,
+          "answerableWithoutText": false,
+          "notes": "Cuatro cifras del mismo orden y del mismo formato para un puente de pueblo, sin extremos descartables: doscientos treinta, trescientos veinte, cuatrocientos diez y quinientos cuarenta son todas verosímiles a ciegas. Ninguna de las tres falsas aparece en el texto. La coincidencia seguida más larga con el texto son 22 caracteres, por debajo de los 40 del tipo. Ningún otro ítem de los catorce toca el aforo ni el tráfico."
+        },
+        {
+          "id": "not-001-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases recoge mejor lo que cuenta el texto?",
+          "options": [
+            "Que el pueblo vuelve a cruzar por un paso más ancho y con acera.",
+            "Que el pueblo vuelve a cruzar por un paso más ancho y sin acera.",
+            "Que el pueblo vuelve a cruzar por un paso más alto y con acera.",
+            "Que el pueblo vuelve a cruzar por un paso más alto y sin acera."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Las cuatro son afirmaciones de la misma amplitud sobre el mismo suceso, ninguna estrecha y ninguna absurda: levantar el tablero para ganar altura sobre la crecida es tan corriente en una obra así como ensancharlo, y una acera puede estar o no estar. Ninguna de las tres falsas se afirma en el texto, que no dice en ningún sitio que el puente se haya elevado. No filtra con A-3 (aquello va de toneladas, no de anchura) ni con A-5 (año y arcos)."
+        },
+        {
+          "id": "not-001-A-3",
+          "type": "INFERENCE",
+          "stem": "Una cuba de purín cargada pesa veinte toneladas. ¿Qué se deduce de las cifras del texto?",
+          "options": [
+            "Que con el tope viejo se pasaba en ocho toneladas.",
+            "Que con el tope viejo se pasaba en seis toneladas.",
+            "Que con el tope nuevo se pasa en ocho toneladas.",
+            "Que con el tope nuevo se pasa en seis toneladas."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 624,
+          "sourceCharEnd": 739,
+          "answerableWithoutText": false,
+          "notes": "El texto enuncia los dos límites y nada más: la conclusión no está escrita en ninguna parte, el caso es nuevo y el paso que da el lector es aritmético, que es lo que gana el tipo. Cruce 2 × 2 (tope viejo o nuevo × ocho o seis toneladas) para que acertar el tope no dé el margen. Las tres falsas son operaciones posibles con cifras del mismo orden y ninguna es cierta en el texto: con veintiséis toneladas, una cuba de veinte no se pasa de nada. Coincidencia seguida más larga con el texto, 10 caracteres."
+        },
+        {
+          "id": "not-001-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué dejó la ruta escolar de entrar en el pueblo?",
+          "options": [
+            "Porque el rodeo le añadía cuarenta minutos.",
+            "Porque el rodeo le añadía una hora entera.",
+            "Porque el vado no daba paso a los autobuses.",
+            "Porque el cruce estaba más cerca del pueblo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1066,
+          "sourceCharEnd": 1167,
+          "answerableWithoutText": false,
+          "notes": "El texto no enuncia esta causa en ningún sitio: la frase 10 dice que la ruta dejó de entrar y la 11 da lo que costaba el desvío, pero entre las dos no hay ningún «porque». El lector tiene que decidir que lo que la echó fue el tiempo y recordar cuánto. Dos de las cuatro opciones son tiempos, para que no se acierte por familia: quien resuelva que la causa es el tiempo sigue teniendo que saber si eran cuarenta minutos o una hora. [2] y [3] son ciertas en el mundo —hay vados que no admiten autobuses y rutas que paran donde queda más cerca— y falsas en este texto, que sitúa el cruce a tres kilómetros de las casas. No se usan aquí los treinta y cuatro kilómetros, que serían un eco de A-6."
+        },
+        {
+          "id": "not-001-A-5",
+          "type": "DETAIL",
+          "stem": "¿De qué año es el puente y cuántos arcos de piedra conserva?",
+          "options": [
+            "De 1931, y conserva tres arcos.",
+            "De 1931, y conserva cinco arcos.",
+            "De 1908, y conserva tres arcos.",
+            "De 1908, y conserva cinco arcos."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1786,
+          "sourceCharEnd": 1853,
+          "answerableWithoutText": false,
+          "notes": "Detalle secundario, del párrafo de contexto y no del arranque. Cruce 2 × 2 (año × número de arcos) para que acertar uno no dé el otro; las dos fechas son igual de verosímiles para un puente de carretera de pueblo y tres o cinco arcos lo son para el mismo vano. El enunciado dice «arcos de piedra» donde el texto dice «de sillería», y la coincidencia seguida más larga son 12 caracteres. No filtra con A-2, cuyos rasgos son la anchura y la acera."
+        },
+        {
+          "id": "not-001-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio, ¿en cuántos kilómetros no había otro paso sobre el río?",
+          "options": [
+            "En catorce kilómetros.",
+            "En dieciocho kilómetros.",
+            "En veintidós kilómetros.",
+            "En treinta kilómetros."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 189,
+          "sourceCharEnd": 248,
+          "answerableWithoutText": false,
+          "notes": "Frase 2, palabras 35 a 45 de 463: primer tercio holgado (que llega a la palabra 154). Las palabras de cinco letras o más de la respuesta —catorce, kilómetros— no reaparecen en el último 20 %, que empieza dentro de la frase 19: allí no hay ninguna distancia, porque la frase 20 se dejó sin metros a propósito. Cuatro distancias del mismo orden, sin escala con extremos descartables. Quien intente deducirla del desvío de treinta y cuatro kilómetros (frase 11) se irá a dieciocho, que es falso. El enunciado lleva la unidad, que comparten las cuatro opciones, pero no la cifra."
+        },
+        {
+          "id": "not-001-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto del desprendimiento que obligó a cerrar el puente?",
+          "options": [
+            "Que no llegó a alcanzar a ninguno de los pretiles.",
+            "Que de aquello no se decía nada en ningún momento.",
+            "Que no lo vio nadie, porque ocurrió de madrugada.",
+            "Que no dejó heridos entre los que iban cruzando."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto atribuye el cierre a «un informe de la Diputación» y no menciona ni una vez un desprendimiento, ni ningún daño concreto, ni heridos: el enunciado presupone un asunto ausente, que es justo el que un lector espera en una noticia sobre un puente cerrado dos años. Sin tramo. Las cuatro son cláusulas «Que…» de la misma silueta y las cuatro llevan negación, para que la correcta no se reconozca por ser la única que niega. La correcta no nombra el desprendimiento, dice «aquello». Lo que afirman las tres falsas no está en el texto. Molde distinto del de B-7."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "not-001-B-1",
+          "type": "LITERAL",
+          "stem": "¿Con qué temperatura del firme no se puede extender la capa que falta?",
+          "options": [
+            "Por debajo de ocho grados.",
+            "Por debajo de cinco grados.",
+            "Por debajo de diez grados.",
+            "Por debajo de doce grados."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 799,
+          "sourceCharEnd": 889,
+          "answerableWithoutText": false,
+          "notes": "Cifra explícita de la frase 9. Las cuatro son temperaturas del mismo orden y del mismo formato, y la que suele traer sabida quien conoce el oficio —cinco grados, el umbral corriente de los aglomerados— es falsa aquí: el ítem castiga al que responde con lo que ya sabía. Coincidencia seguida con el texto, 25 caracteres, por debajo de los 40 del tipo. El «doce» de [3] no choca con nada: las toneladas de la frase 7 solo las usa A-3, que no nombra cifras en sus opciones."
+        },
+        {
+          "id": "not-001-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué es lo que el texto sostiene de principio a fin?",
+          "options": [
+            "Que el pueblo pasó dos años sin puente y la obra costó más del millón.",
+            "Que el pueblo pasó dos años sin puente y la obra costó menos del millón.",
+            "Que el pueblo pasó tres años sin puente y la obra costó más del millón.",
+            "Que el pueblo pasó tres años sin puente y la obra costó menos del millón."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. En una noticia la idea central es la entradilla, y eso es lo que comparten las cuatro; se separan en un cruce 2 × 2 (dos o tres años × más o menos del millón) que solo resuelven las frases 1 y 3. Ángulo distinto del de A-2, que va de cómo ha quedado el paso; aquí, de cuánto costó el cierre y la obra. No filtra con B-4, que pregunta por la parte del Ayuntamiento y no por el total, ni con B-3, que va de los nueve meses de retraso y no de los dos años de cierre."
+        },
+        {
+          "id": "not-001-B-3",
+          "type": "INFERENCE",
+          "stem": "Si los sondeos hubieran dado con la roca donde estaba, ¿qué habría cambiado?",
+          "options": [
+            "Que la obra se habría ahorrado siete de los nueve meses.",
+            "Que la obra se habría ahorrado cinco de los nueve meses.",
+            "Que la obra se habría ahorrado cuatro de los nueve meses.",
+            "Que la obra se habría ahorrado tres de los nueve meses."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1388,
+          "sourceCharEnd": 1690,
+          "answerableWithoutText": false,
+          "notes": "Dos frases seguidas del mismo párrafo. El texto no dice en ningún sitio qué habría pasado con los plazos si los sondeos hubieran acertado: hay que enlazar la frase 14, donde el error de los sondeos obliga a rehacer la cimentación, con el «ahí abajo» de la frase 15, resolver a qué apunta y quedarse con la cifra. Cuatro repartos posibles de los mismos nueve meses, todos verosímiles; se evitó a propósito poner «dos», que son los de la crecida de la frase 16, para que ningún distractor sea cierto en otra parte del texto. Coincidencia seguida, 17 caracteres, por debajo de los 30 del tipo."
+        },
+        {
+          "id": "not-001-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el Ayuntamiento tuvo que ir a un crédito para pagar su parte?",
+          "options": [
+            "Porque su parte pasaba de tres años de presupuesto.",
+            "Porque la Diputación pagó menos de la mitad de todo.",
+            "Porque la obra subió un tercio sobre lo presupuestado.",
+            "Porque el pueblo ya debía la mitad de otro crédito."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1976,
+          "sourceCharEnd": 2139,
+          "answerableWithoutText": false,
+          "notes": "La frase 19 cuenta que hubo crédito y da las dos cifras, pero no explica por qué hizo falta: la causa hay que montarla dividiendo. Las otras tres son motivos corrientes por los que un ayuntamiento se endeuda —que el que reparte pague poco, que la obra se encarezca, que ya haya deuda encima—, ciertos en el mundo y falsos en este texto, que dice que la Diputación puso 840.000 de 1.180.000 y no menciona ningún sobrecoste ni ninguna deuda anterior. No filtra con B-2: saber que la obra pasó del millón no dice nada del reparto ni del presupuesto del pueblo."
+        },
+        {
+          "id": "not-001-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué va a pasar con el apartadero de la carretera de Quintanilla?",
+          "options": [
+            "Que lo desmontan en octubre.",
+            "Que lo desmontan en enero.",
+            "Que lo dejan a los tractores.",
+            "Que lo amplían con báscula."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2481,
+          "sourceCharEnd": 2551,
+          "answerableWithoutText": false,
+          "notes": "Detalle de cierre, de la frase 23. Cruce 2 × 2 entre el destino (desmontarlo o darle otro uso) y el plazo, de modo que quien acierte que se quita sigue necesitando el mes. Los cuatro destinos son cosas que de verdad se hacen con un apartadero y ninguno de los tres falsos está en el texto. Coincidencia seguida, 12 caracteres. No filtra con B-6 aunque los dos toquen la historia de la leche: aquí no se nombra ni el camión ni la carga."
+        },
+        {
+          "id": "not-001-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio se decía qué vehículo cruzó el primero. ¿Cuál era?",
+          "options": [
+            "El camión de las tres ganaderías.",
+            "El camión de la empresa de la obra.",
+            "El coche de la alcaldesa del pueblo.",
+            "El coche del jefe de la obra nueva."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 343,
+          "sourceCharEnd": 440,
+          "answerableWithoutText": false,
+          "notes": "Frase 4, palabras 62 a 79 de 463: primer tercio holgado. Las palabras de cinco letras o más de la respuesta —camión, ganaderías— no reaparecen en el último 20 %, que empieza dentro de la frase 19; por eso la frase 22 dice «volverá a recoger» y no repite ni el camión ni la leche. Dos camiones y dos coches, con los cuatro dueños que la noticia nombra o da por presentes, así que no se acierta por categoría; a ciegas, el coche de la alcaldesa es la opción de manual, y es falsa. Coincidencia seguida, 23 caracteres, por debajo de los 40 del tipo."
+        },
+        {
+          "id": "not-001-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿En qué se distinguían, según el texto, el material del tablero nuevo y el del viejo?",
+          "options": [
+            "En que el nuevo es de acero y el viejo era de madera.",
+            "En que de eso el texto no decía nada en ningún momento.",
+            "En que el nuevo es de hormigón y el viejo era de acero.",
+            "En que el nuevo pesa bastante menos que el que había."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto da el ancho del tablero nuevo y el del anterior, pero no dice de qué está hecho ninguno de los dos; de sillería son los arcos, que es otra cosa, y esa es la confusión que la trampa pone a prueba. Molde distinto del de A-7: allí «¿Qué decía el texto sobre…?» con cláusulas «Que…»; aquí «¿En qué se distinguían…?» con cláusulas «En que…». Las cuatro son cláusulas paralelas y la correcta no empieza por una categoría gramatical distinta de las otras. Sin tramo, y lo que afirman las tres falsas no está en el texto. | pasada: decía «ninguno de los dos» y «dos» está en la noticia"
+        }
+      ]
+    }
+  ]
+}

@@ -9,4 +9,14 @@
     <string name="settings_chunk_min_desc">Each session reads one chunk. Chunks of similar size make one session more comparable to another.</string>
     <string name="settings_chunk_max">Maximum words per chunk</string>
     <string name="settings_chunk_max_desc">The cut looks for a paragraph end inside the range; only a sentence that cannot be split goes past it.</string>
+    <string name="settings_score_formula_note">Every session records which formula measured it, so changing it recomputes your history instead of invalidating it.</string>
+    <string name="settings_score_formula">Effective speed formula</string>
+    <string name="settings_score_formula_desc">How speed and comprehension combine. It is an internal metric of this app.</string>
+    <string name="settings_score_formula_chance_corrected">Chance-corrected</string>
+    <string name="settings_score_formula_linear">Linear</string>
+    <string name="settings_score_formula_thresholded">Thresholded</string>
+    <string name="settings_questions_per_block">Questions per block</string>
+    <string name="settings_questions_per_block_desc">Not counting the control question. Fewer questions mean a coarser percentage.</string>
+    <string name="settings_confidence">Ask how sure you are</string>
+    <string name="settings_confidence_desc">After each answer. It does not score: it separates a confident hit from one that was probably a guess.</string>
 </resources>

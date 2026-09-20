@@ -8,11 +8,16 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.QuestionDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
+import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
+import app.lectio.core.database.entity.QuestionEntity
+import app.lectio.core.database.entity.QuestionSetEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.TextEntity
@@ -44,6 +49,9 @@ import app.lectio.core.database.entity.TextSegmentEntity
         SessionBlockEntity::class,
         BlockSegmentEntity::class,
         InteractionEventEntity::class,
+        QuestionSetEntity::class,
+        QuestionEntity::class,
+        AnswerEntity::class,
     ],
     version = LectioDatabase.VERSION,
     exportSchema = true,
@@ -56,8 +64,12 @@ abstract class LectioDatabase : RoomDatabase() {
 
     abstract fun blockDao(): BlockDao
 
+    abstract fun questionDao(): QuestionDao
+
+    abstract fun answerDao(): AnswerDao
+
     companion object {
-        const val VERSION = 3
+        const val VERSION = 5
         const val NAME = "lectio.db"
 
         /**
@@ -139,8 +151,56 @@ abstract class LectioDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v3 → v4 (fase 3): la comprensión. Tres tablas nuevas —`question_set`, `question` y
+         * `answer` (docs/03 §2.5)— y tres columnas en `session`.
+         *
+         * Las tres tablas nacen vacías, así que no hay centinela que poner. Las columnas sí:
+         *
+         * - `difficultyFormulaId` cierra el hueco que dejó abierto la auditoría del 20-09-2026. Su
+         *   centinela es `"DIFFICULTY_1"` y no `"UNKNOWN"`, y es el único caso del proyecto en que
+         *   eso es correcto: es la única fórmula de dificultad que ha existido nunca, así que en una
+         *   fila de la v3 no hay nada que no sepamos.
+         * - `cfg_questionsPerBlock` y `cfg_optionCount` sí llevan centinela de verdad, -1: una
+         *   sesión de la v3 no midió comprensión, no tenía preguntas y por tanto **no** había cuatro
+         *   opciones. Poner un 4 ahí sería afirmar una *k* que nadie usó, y con ella se corrige por
+         *   azar (docs/04 §7.1): es justo el valor que la regla 6 de CLAUDE.md prohibe inventar.
+         *
+         * `retention_probe` no se crea todavía: la ventana inmediata no la necesita y las tres
+         * diferidas son de la fase 7, que la traerá con su propia migración (docs/06 §7).
+         */
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(connection: SQLiteConnection) {
+                (CREATE_V4 + INDEX_V4).forEach(connection::execSQL)
+                connection.execSQL(
+                    "ALTER TABLE `session` ADD COLUMN `difficultyFormulaId` TEXT NOT NULL DEFAULT 'DIFFICULTY_1'",
+                )
+                connection.execSQL(
+                    "ALTER TABLE `session` ADD COLUMN `cfg_questionsPerBlock` INTEGER NOT NULL DEFAULT -1",
+                )
+                connection.execSQL("ALTER TABLE `session` ADD COLUMN `cfg_optionCount` INTEGER NOT NULL DEFAULT -1")
+            }
+        }
+
         /** Todas las migraciones, en orden: una por salto de versión. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        /**
+         * v4 → v5 (fase 3): para qué está reservado un texto del corpus (docs/06 §2.2).
+         *
+         * Con centinela, como manda docs/03 §4: en las filas de la v4 no se preguntó, y `"UNKNOWN"`
+         * lo dice. Podría deducirse que ninguna estaba reservada —el corpus se carga desde esta
+         * misma fase, así que antes de la v5 no había textos curados— pero escribir `"NONE"` sería
+         * afirmar algo que la v4 no guardó, y quien lea estos datos dentro de un año no podrá
+         * distinguir lo deducido de lo medido. Para elegir texto, `"UNKNOWN"` y `"NONE"` se tratan
+         * igual: ninguno de los dos está reservado.
+         */
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE `text` ADD COLUMN `reservedFor` TEXT NOT NULL DEFAULT 'UNKNOWN'")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> =
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         @Suppress("SpreadOperator") // una sola vez, al abrir la base
         fun build(context: Context): LectioDatabase = Room.databaseBuilder(context, LectioDatabase::class.java, NAME)
@@ -148,3 +208,65 @@ abstract class LectioDatabase : RoomDatabase() {
             .build()
     }
 }
+
+/**
+ * Las tres tablas de la comprensión, que la v4 crea vacías (docs/03 §2.5). Están fuera de la
+ * migración para que `migrate` se lea de un vistazo y para poder compararlas a ojo con el esquema
+ * exportado, que es lo que `MigrationTest` valida.
+ */
+private val CREATE_V4 = listOf(
+    """
+    CREATE TABLE IF NOT EXISTS `question_set` (
+        `id` TEXT NOT NULL,
+        `segmentId` TEXT,
+        `segmentHash` TEXT NOT NULL,
+        `generatorId` TEXT NOT NULL,
+        `generatorVersion` TEXT NOT NULL,
+        `qualityTier` TEXT NOT NULL,
+        `variant` TEXT,
+        `createdAt` INTEGER NOT NULL,
+        `language` TEXT NOT NULL,
+        PRIMARY KEY(`id`)
+    )
+    """.trimIndent(),
+    """
+    CREATE TABLE IF NOT EXISTS `question` (
+        `id` TEXT NOT NULL,
+        `questionSetId` TEXT NOT NULL,
+        `orderIndex` INTEGER NOT NULL,
+        `type` TEXT NOT NULL,
+        `stem` TEXT NOT NULL,
+        `options` TEXT NOT NULL,
+        `correctIndex` INTEGER NOT NULL,
+        `optionCount` INTEGER NOT NULL,
+        `sourceCharStart` INTEGER,
+        `sourceCharEnd` INTEGER,
+        `isTrap` INTEGER NOT NULL,
+        `discriminationHint` REAL,
+        PRIMARY KEY(`id`)
+    )
+    """.trimIndent(),
+    """
+    CREATE TABLE IF NOT EXISTS `answer` (
+        `rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+        `sessionId` TEXT NOT NULL,
+        `blockId` TEXT,
+        `questionId` TEXT NOT NULL,
+        `selectedIndex` INTEGER,
+        `isCorrect` INTEGER NOT NULL,
+        `responseMillis` INTEGER NOT NULL,
+        `confidence` INTEGER,
+        `delayBucket` TEXT NOT NULL
+    )
+    """.trimIndent(),
+)
+
+/** Los índices de esas tres tablas: los que declara cada entidad, ni uno más. */
+private val INDEX_V4 = listOf(
+    "CREATE INDEX IF NOT EXISTS `index_question_set_segmentId` ON `question_set` (`segmentId`)",
+    "CREATE INDEX IF NOT EXISTS `index_question_set_segmentHash` ON `question_set` (`segmentHash`)",
+    "CREATE INDEX IF NOT EXISTS `index_question_questionSetId` ON `question` (`questionSetId`)",
+    "CREATE INDEX IF NOT EXISTS `index_answer_sessionId` ON `answer` (`sessionId`)",
+    "CREATE INDEX IF NOT EXISTS `index_answer_blockId` ON `answer` (`blockId`)",
+    "CREATE INDEX IF NOT EXISTS `index_answer_questionId` ON `answer` (`questionId`)",
+)

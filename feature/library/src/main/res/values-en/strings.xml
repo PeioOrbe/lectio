@@ -105,4 +105,6 @@
     <string name="library_error_genre">The genre could not be saved.</string>
     <string name="library_error_notes">The footnotes could not be opened.</string>
     <string name="library_error_bibliography">The bibliography could not be opened.</string>
+    <string name="library_read_conventional">Read at your own pace</string>
+    <string name="library_read_conventional_hint">Plain text, timed. It is the control condition the other modes are compared against.</string>
 </resources>

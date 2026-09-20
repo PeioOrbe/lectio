@@ -1,0 +1,93 @@
+package app.lectio.domain
+
+import app.lectio.core.model.TextSegmentRecord
+import app.lectio.qgen.api.GeneratedQuestionSet
+import app.lectio.qgen.api.Purpose
+import app.lectio.qgen.api.QuestionGenerator
+import app.lectio.qgen.api.QuestionSetCache
+import app.lectio.qgen.api.QuestionSpec
+
+/**
+ * El corpus curado, visto desde el resolutor. No es un [QuestionGenerator] cualquiera: es el único
+ * que sabe distinguir entre «el mejor conjunto que haya» y «una variante de calidad A nunca
+ * usada», que es la distinción de la que depende toda la política de abajo.
+ *
+ * Lo implementa `CuratedGenerator` en `:qgen:curated`. El puerto está aquí y no allí para que
+ * `:domain` no tenga que nombrar a un generador, que es lo que prohíbe docs/02 §6.
+ */
+interface CuratedSource {
+    /** El mejor conjunto para ese segmento, sea A o B. Para entrenar. */
+    suspend fun find(segment: TextSegmentRecord): GeneratedQuestionSet?
+
+    /** Una variante de calidad A **nunca usada**. Para una medida comparable. */
+    suspend fun findUnused(segment: TextSegmentRecord): GeneratedQuestionSet?
+}
+
+/**
+ * **Qué preguntas se usan y cuándo** (docs/06 §1).
+ *
+ * La política es la regla de oro, y es la razón de que esto sea una clase y no una llamada suelta
+ * desde una pantalla: **una línea base, una transferencia o un experimento jamás usan preguntas
+ * generadas automáticamente**. La comparabilidad entre condiciones exige ítems de dificultad
+ * conocida y estable, y mezclar calidades dentro de una comparación es la forma más rápida de
+ * obtener una conclusión falsa (`CLAUDE.md`, regla 8).
+ *
+ * Devolver `null` es un resultado previsto y no un error: significa **«comprensión no medida»**,
+ * que es lo que la app dice en vez de inventarse un número (docs/00 P1, docs/06 §3.3).
+ */
+class QuestionResolver(
+    private val curated: CuratedSource,
+    private val local: QuestionGenerator,
+    private val cache: QuestionSetCache,
+    private val remote: QuestionGenerator? = null,
+    private val onDevice: QuestionGenerator? = null,
+) {
+
+    suspend fun forSegment(
+        text: String,
+        segment: TextSegmentRecord,
+        spec: QuestionSpec,
+        purpose: Purpose,
+    ): GeneratedQuestionSet? = if (purpose.requiresCurated) {
+        // Solo corpus curado y variante nunca usada (docs/08 §4.2). Si no queda ninguna, null:
+        // la sesión no se puede hacer **como medida**, y eso es un resultado.
+        curated.findUnused(segment)
+    } else {
+        forTraining(text, segment, spec)
+    }
+
+    /**
+     * Entrenamiento con texto propio: el mejor disponible, por orden de calidad. El corpus si el
+     * segmento está en él, luego lo que ya se generó una vez para ese mismo contenido, y luego los
+     * generadores en el orden de docs/06 §1.
+     */
+    private suspend fun forTraining(
+        text: String,
+        segment: TextSegmentRecord,
+        spec: QuestionSpec,
+    ): GeneratedQuestionSet? = curated.find(segment)
+        ?: cache.find(segment.contentHash)
+        ?: firstSuccess(text, segment, spec, remote, local, onDevice)
+
+    /**
+     * Prueba los generadores en orden y **cachea el primero que salga**.
+     *
+     * Con `Result` y no con `?:` por lo que dice el esbozo del documento: un `Result` fallido no
+     * es `null`, así que encadenarlos con elvis se quedaría con el primer fallo. Y el orden no es
+     * casual: el LLM del dispositivo va el último, por debajo del heurístico local, mientras la
+     * evaluación de docs/06 §5 no demuestre que lo mejora (docs/10 §149).
+     */
+    private suspend fun firstSuccess(
+        text: String,
+        segment: TextSegmentRecord,
+        spec: QuestionSpec,
+        vararg generators: QuestionGenerator?,
+    ): GeneratedQuestionSet? {
+        for (generator in generators.filterNotNull()) {
+            val set = generator.generate(text, segment, spec).getOrNull() ?: continue
+            cache.store(segment.contentHash, set)
+            return set
+        }
+        return null
+    }
+}

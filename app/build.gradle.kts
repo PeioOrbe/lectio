@@ -35,15 +35,18 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":data:library"))
     implementation(project(":data:sessions"))
+    implementation(project(":data:corpus"))
     // Los extractores de la ingesta (docs/05 §2) entran en el grafo por su @IntoSet; la app no los nombra.
     implementation(project(":data:ingest-pdf"))
     implementation(project(":data:ingest-text"))
     implementation(project(":tracking:api"))
     implementation(project(":feature:home"))
+    implementation(project(":feature:comprehension"))
     implementation(project(":feature:import"))
     implementation(project(":feature:library"))
     implementation(project(":feature:reader"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:stats"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

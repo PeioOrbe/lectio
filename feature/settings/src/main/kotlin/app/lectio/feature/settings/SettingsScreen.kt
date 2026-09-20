@@ -35,6 +35,7 @@ import app.lectio.core.model.FontFamilyId
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
+import app.lectio.engine.metrics.ScoreFormula
 import app.lectio.engine.orp.OrpStrategyId
 import java.util.Locale
 
@@ -205,6 +206,34 @@ private fun TrainingSection(
     IntRow(CHUNK_MAX, p.chunkMaxWords, CHUNK_STEP, maxFloor..ChunkSizeLimits.MAX_WORDS_CEILING) { v ->
         change { it.copy(chunkMaxWords = v) }
     }
+    ComprehensionSettings(p, change)
+}
+
+/**
+ * La comprensión (docs/10 §122d, §77d, §79b). Ninguno reescribe el histórico, pero por razones
+ * distintas: las preguntas por bloque y la escala de seguridad van al `SessionConfigSnapshot` y
+ * llevan el aviso de los congelados; la fórmula va en `session.scoreFormulaId` y **se puede
+ * recalcular**, así que no lo lleva.
+ */
+@Composable
+private fun ComprehensionSettings(
+    p: UserPreferences,
+    change: Change,
+) {
+    Text(
+        stringResource(R.string.settings_score_formula_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    ChoiceRow(
+        SCORE_FORMULA,
+        ScoreFormula.SELECTABLE.map { it.id to stringResource(formulaLabel(it.id)) },
+        p.scoreFormulaId,
+    ) { v -> change { it.copy(scoreFormulaId = v) } }
+    IntRow(QUESTIONS_PER_BLOCK, p.questionsPerBlock, 1, QUESTIONS_MIN..QUESTIONS_MAX) { v ->
+        change { it.copy(questionsPerBlock = v) }
+    }
+    SwitchRow(CONFIDENCE, p.confidenceRatingEnabled) { v -> change { it.copy(confidenceRatingEnabled = v) } }
 }
 
 /** Diagnóstico: el bloque de calibración de docs/08 §7, que no es un ajuste ni deja sesión. */
@@ -390,6 +419,12 @@ private fun strategyLabel(id: String): Int = when (id) {
     else -> I18nR.string.orp_strategy_custom
 }
 
+private fun formulaLabel(id: String): Int = when (id) {
+    ScoreFormula.LINEAR -> R.string.settings_score_formula_linear
+    ScoreFormula.THRESHOLDED -> R.string.settings_score_formula_thresholded
+    else -> R.string.settings_score_formula_chance_corrected
+}
+
 private fun themeLabel(theme: ReaderTheme): Int = when (theme) {
     ReaderTheme.DARK -> I18nR.string.reader_theme_dark
     ReaderTheme.LIGHT -> I18nR.string.reader_theme_light
@@ -486,6 +521,21 @@ private val APP_THEME = Setting(I18nR.string.settings_app_theme, I18nR.string.se
 // --- entrenamiento: el tamaño del trozo no va al snapshot (docs/10 §68d), así que no lleva aviso ---
 private val CHUNK_MIN = Setting(R.string.settings_chunk_min, R.string.settings_chunk_min_desc)
 private val CHUNK_MAX = Setting(R.string.settings_chunk_max, R.string.settings_chunk_max_desc)
+
+// --- comprensión ---
+// La fórmula **no** lleva el aviso de los congelados, y no por descuido: cada sesión guarda en
+// `scoreFormulaId` con cuál se midió, así que cambiarla **recalcula** el histórico en vez de
+// invalidarlo (docs/04 §7.2). Ponerle el aviso diría lo contrario de la nota de la sección.
+private val SCORE_FORMULA = Setting(R.string.settings_score_formula, R.string.settings_score_formula_desc)
+private val QUESTIONS_PER_BLOCK =
+    Setting(R.string.settings_questions_per_block, R.string.settings_questions_per_block_desc, frozen = true)
+private val CONFIDENCE = Setting(R.string.settings_confidence, R.string.settings_confidence_desc, frozen = true)
+
+/** Con menos de cuatro ítems la escala bruta va de 25 en 25 puntos y no distingue nada. */
+private const val QUESTIONS_MIN = 4
+
+/** Con más de ocho, responder cuesta más que leer el trozo. */
+private const val QUESTIONS_MAX = 8
 
 @Preview(name = "es", locale = "es", showBackground = true)
 @Preview(name = "en, oscuro", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)

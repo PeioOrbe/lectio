@@ -1,14 +1,16 @@
 {
+  "schemaVersion": 1,
+  "revision": 2,
   "id": "nar-001",
   "title": "El pan de la calle del Pozo",
+  "author": null,
   "genre": "NARRATIVA_SENCILLA",
   "language": "es",
-  "license": "propio",
+  "license": "PROPIO",
   "attribution": "Escrito para el corpus de Lectio",
-  "wordCount": 0,
-  "difficultyScore": 0,
-  "_pendiente": "wordCount y difficultyScore los calcula el integrador con :engine:difficulty",
-  "text": "Andrés repartía el pan en bicicleta desde los doce años. Salía de la tahona de Remedios a las siete, con dos cestas de mimbre atadas al portaequipajes. Remedios le había enseñado el orden de la ruta: primero las casas del río, después la plaza y al final la calle del Pozo.\n—La última es la de Sabina —le dijo el primer día—. No llames a la puerta. Deja el pan en el alféizar y coge las monedas de la lata.\nY así lo hizo durante dos años. En el alféizar había una lata de membrillo con una teja encima. Dentro estaban las monedas justas, ni una de más, y un caramelo de café envuelto en papel dorado. Andrés dejaba una barra y un bollo de leche, se guardaba el caramelo y bajaba la cuesta de pie sobre los pedales. En dos años no vio a Sabina ni una sola vez.\n—¿Sabina está enfadada con alguien? —preguntó una mañana.\n—Con nadie —dijo Remedios—. Es así desde que se quedó viuda.\nEl martes de la feria llovió como no llovía en años. El agua bajaba por la calle del Pozo y el alféizar era un charco. Andrés se quitó la chaqueta, tapó las cestas con ella y llamó a la puerta con los nudillos.\nTardó mucho en abrirse, y se abrió solo un palmo. Andrés vio media cara y un ojo claro.\n—Dámelo deprisa —dijo Sabina.\nAlgo se movió en el suelo del portal, detrás de ella. Era negro y andaba a saltos cortos. Sabina cerró de golpe.\nEn la tahona, Andrés se lo contó a Remedios mientras ella enharinaba la mesa.\n—Un mirlo —dijo sin levantar la vista—. Lo encontró en la acequia con un ala rota. Lleva tres semanas dándole pasas en remojo.\n—¿Y por qué lo tiene suelto?\n—Porque en la jaula se golpeaba contra los barrotes. Suelto está quieto. Y ahora abre menos que nunca: si la puerta queda abierta, el mirlo sale al camino y se lo llevan los gatos.\nAndrés no dijo nada. Al día siguiente subió la cuesta más despacio y dejó el pan sin hacer ruido. «Que no se asuste», pensó.\nPasó el verano. Un jueves de septiembre, Sabina estaba sentada en el escalón con las monedas en la mano.\n—Ven —dijo—. Necesito dos manos y yo tengo una mala.\nDentro olía a membrillo cocido. El mirlo estaba encima del respaldo de una silla, alto, y ya no andaba a saltos. Sabina abrió la ventana del corral.\n—Cógelo sin apretar —dijo—. Como se coge un huevo.\nAndrés lo cogió. El pájaro no pesaba casi nada y tenía el corazón como un motor pequeño. Lo sacó por la ventana y abrió las manos. El mirlo se fue por encima de la tapia sin dudar, como si nunca hubiera tenido nada roto.\nSabina se quedó mirando la tapia un rato largo.\n—Mañana tráeme dos barras —dijo—. Viene mi sobrino.\nLa lata de membrillo siguió en el alféizar, con la teja encima, pero ya no había monedas dentro. Sabina esperaba en la puerta abierta, le pagaba en la mano y le daba el caramelo ella misma.",
+  "sourceUrl": null,
+  "notes": "Borrador. Los items se rehicieron el 20-09-2026 con los hallazgos de validacion.md; falta la revision humana, que es la que da la calidad A.",
+  "text": "Andrés repartía el pan en bicicleta desde los doce años. Salía de la tahona de Remedios a las siete, con dos cestas de mimbre atadas al portaequipajes. Remedios le había enseñado el orden de la ruta: primero las casas del río, después la plaza y al final la calle del Pozo.\n\n—La última es la de Sabina —le dijo el primer día—. No llames a la puerta. Deja el pan en el alféizar y coge las monedas de la lata.\n\nY así lo hizo durante dos años. En el alféizar había una lata de membrillo con una teja encima. Dentro estaban las monedas justas, ni una de más, y un caramelo de café envuelto en papel dorado. Andrés dejaba una barra y un bollo de leche, se guardaba el caramelo y bajaba la cuesta de pie sobre los pedales. En dos años no vio a Sabina ni una sola vez.\n\n—¿Sabina está enfadada con alguien? —preguntó una mañana.\n\n—Con nadie —dijo Remedios—. Es así desde que se quedó viuda.\n\nEl martes de la feria llovió como no llovía en años. El agua bajaba por la calle del Pozo y el alféizar era un charco. Andrés se quitó la chaqueta, tapó las cestas con ella y llamó a la puerta con los nudillos.\n\nTardó mucho en abrirse, y se abrió solo un palmo. Andrés vio media cara y un ojo claro.\n\n—Dámelo deprisa —dijo Sabina.\n\nAlgo se movió en el suelo del portal, detrás de ella. Era negro y andaba a saltos cortos. Sabina cerró de golpe.\n\nEn la tahona, Andrés se lo contó a Remedios mientras ella enharinaba la mesa.\n\n—Un mirlo —dijo sin levantar la vista—. Lo encontró en la acequia con un ala rota. Lleva tres semanas dándole pasas en remojo.\n\n—¿Y por qué lo tiene suelto?\n\n—Porque en la jaula se golpeaba contra los barrotes. Suelto está quieto. Y ahora abre menos que nunca: si la puerta queda abierta, el mirlo sale al camino y se lo llevan los gatos.\n\nAndrés no dijo nada. Al día siguiente subió la cuesta más despacio y dejó el pan sin hacer ruido. «Que no se asuste», pensó.\n\nPasó el verano. Un jueves de septiembre, Sabina estaba sentada en el escalón con las monedas en la mano.\n\n—Ven —dijo—. Necesito dos manos y yo tengo una mala.\n\nDentro olía a membrillo cocido. El mirlo estaba encima del respaldo de una silla, alto, y ya no andaba a saltos. Sabina abrió la ventana del corral.\n\n—Cógelo sin apretar —dijo—. Como se coge un huevo.\n\nAndrés lo cogió. El pájaro no pesaba casi nada y tenía el corazón como un motor pequeño. Lo sacó por la ventana y abrió las manos. El mirlo se fue por encima de la tapia sin dudar, como si nunca hubiera tenido nada roto.\n\nSabina se quedó mirando la tapia un rato largo.\n\n—Mañana tráeme dos barras —dijo—. Viene mi sobrino.\n\nLa lata de membrillo siguió en el alféizar, con la teja encima, pero ya no había monedas dentro. Sabina esperaba en la puerta abierta, le pagaba en la mano y le daba el caramelo ella misma.",
   "questionSets": [
     {
       "variant": "A",
@@ -16,32 +18,32 @@
         {
           "id": "nar-001-A-1",
           "type": "LITERAL",
-          "stem": "¿Qué le dijo Remedios a Andrés el primer día sobre la casa de Sabina?",
+          "stem": "¿Qué le encargó Sabina para el día siguiente, y por qué?",
           "options": [
-            "Que llamara dos veces y esperara en la puerta",
-            "Que dejara el pan dentro y cobrara el sábado",
-            "Que no llamara y dejara el pan en el alféizar",
-            "Que subiera esa cuesta antes de ir a la plaza"
+            "Una barra, porque seguía comiendo ella sola",
+            "Tres barras, porque abría de nuevo la tienda",
+            "Dos barras, porque venía a verla su sobrino",
+            "Dos bollos, porque su hermana venía a verla"
           ],
           "correctIndex": 2,
-          "sourceCharStart": 274,
-          "sourceCharEnd": 406,
-          "answerableWithoutText": false
+          "sourceCharStart": 2508,
+          "sourceCharEnd": 2559,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. El A-1 viejo (la instrucción del primer día, frases 5-6) amontonaba las evidencias de A en el arranque y su distractor «Que subiera esa cuesta antes de ir a la plaza» descartaba de antemano la opción [2] de B-6 (hallazgo de paralelismo nar-001-B-1·B-4·B-5). Al moverlo al encargo del final, A cubre P1, P3, P11, P13 y P21, y el choque con B-6 desaparece. Dos cláusulas, como el A-1 viejo, para no rebajar la dificultad."
         },
         {
           "id": "nar-001-A-2",
           "type": "MAIN_IDEA",
-          "stem": "¿De qué trata principalmente el relato?",
+          "stem": "¿De qué trata principalmente esta historia?",
           "options": [
-            "De cómo cambia el trato entre Sabina y Andrés por un mirlo",
-            "Del aprendizaje de un reparto de pan por un pueblo con cuestas",
-            "De un mirlo con un ala rota que vuelve a volar sobre la tapia",
-            "De la lluvia del martes de la feria y del pan que se mojó"
+            "De cómo una mujer sola se abre a quien le lleva el pan",
+            "De cómo un chico y una panadera acaban distanciándose",
+            "De cómo dos vecinas se reparten el cuidado de un mirlo",
+            "De cómo una anciana enseña un oficio al chico del pan"
           ],
           "correctIndex": 0,
-          "sourceCharStart": 2540,
-          "sourceCharEnd": 2729,
-          "answerableWithoutText": false
+          "answerableWithoutText": false,
+          "notes": "Retocado (hallazgo A-2·B-2, registro). Las cuatro opciones son ahora cambios de relación con el mismo molde «De cómo…»: ya no hay una sola en registro temático frente a tres resúmenes de trama. Sin evidencia, como manda el formato. Enunciado cambiado a «esta historia» para separarlo del de B-2 y de los de B que dicen «el relato»."
         },
         {
           "id": "nar-001-A-3",
@@ -49,75 +51,78 @@
           "stem": "¿Qué se deduce de la manera en que Sabina pagaba el pan?",
           "options": [
             "Que Andrés le devolvía el cambio al día siguiente",
-            "Que Remedios le apuntaba el pan y cobraba a fin de mes",
-            "Que el precio del pan cambiaba de una semana a otra",
-            "Que el pedido era el mismo cada día y ella lo sabía"
+            "Que el pedido era fijo y dejaba las monedas justas",
+            "Que Remedios apuntaba el pan y cobraba a fin de mes",
+            "Que el precio del pan cambiaba de semana en semana"
           ],
-          "correctIndex": 3,
-          "sourceCharStart": 503,
-          "sourceCharEnd": 644,
-          "answerableWithoutText": false
+          "correctIndex": 1,
+          "sourceCharStart": 505,
+          "sourceCharEnd": 716,
+          "answerableWithoutText": false,
+          "notes": "Retocado, no rehecho: el informe lo elogia («obliga a derivar algo que el texto no dice»). Se conserva el enunciado y los tres distractores en su sustancia; solo se igualan longitudes (antes 48/53/50/50, margen 5) y se reescribe la correcta para que comparta palabra de contenido con la evidencia (monedas, justas, dejaba), que antes no compartía ninguna. Cita máxima 19 caracteres, por debajo de los 30 de INFERENCE."
         },
         {
           "id": "nar-001-A-4",
           "type": "CAUSAL",
           "stem": "Según Remedios, ¿por qué Sabina abría la puerta menos que nunca aquellas semanas?",
           "options": [
-            "Porque la lluvia le metía el agua en el portal",
-            "Porque el mirlo se le escaparía al camino",
-            "Porque los gatos del pueblo entraban a comer",
-            "Porque su sobrino aún no había llegado al pueblo"
+            "Porque el agua de la lluvia le entraba en el portal",
+            "Porque el mirlo se le podía escapar hacia el camino",
+            "Porque los gatos entraban a comer dentro del portal",
+            "Porque no recibía a nadie desde que se quedó viuda"
           ],
           "correctIndex": 1,
-          "sourceCharStart": 1628,
-          "sourceCharEnd": 1735,
-          "answerableWithoutText": false
+          "sourceCharStart": 1640,
+          "sourceCharEnd": 1747,
+          "answerableWithoutText": false,
+          "notes": "Retocado como propone el informe: el distractor [3] del sobrino (que en ese punto aún no ha aparecido) se sustituye por la causa alternativa que el relato siembra a propósito, la viudez, en imperfecto para no desentonar. Se mantienen los gatos como versión revuelta de la cadena causal, que el informe da por buena. Longitudes igualadas (antes 45/41/44/49) y «del pueblo» fuera de los gatos para no sugerir un pueblo que el texto no nombra (lo pregunta la trampa B-7)."
         },
         {
           "id": "nar-001-A-5",
           "type": "DETAIL",
-          "stem": "¿Con qué alimentaba Sabina al mirlo?",
+          "stem": "¿Con qué comida estaba alimentando Sabina al pájaro herido?",
           "options": [
-            "Con miga de pan mojada",
-            "Con trozos de membrillo",
-            "Con pasas en remojo",
-            "Con moras de la acequia"
+            "Con migas de pan mojadas en leche",
+            "Con trozos de membrillo cocido",
+            "Con pasas puestas antes en remojo",
+            "Con moras cogidas en la acequia"
           ],
           "correctIndex": 2,
-          "sourceCharStart": 1482,
-          "sourceCharEnd": 1525,
-          "answerableWithoutText": false
+          "sourceCharStart": 1492,
+          "sourceCharEnd": 1535,
+          "answerableWithoutText": false,
+          "notes": "Retocado solo por forma: el informe no lo toca, pero las longitudes viejas (22/23/19/23) tenían margen 4 y la correcta era la más corta. Mismas cuatro sustancias, alargadas por igual. El enunciado se reescribe para que no se parezca al de B-4 (antes 67 % de palabras comunes) y para que case con el «Con…» de las opciones."
         },
         {
           "id": "nar-001-A-6",
           "type": "RETENTION",
-          "stem": "Al principio del relato, ¿qué encontraba Andrés en la lata además de las monedas?",
+          "stem": "¿Desde qué edad repartía Andrés el pan y en qué lo llevaba?",
           "options": [
-            "Una nota con el pedido",
-            "Un caramelo de café",
-            "Una llave con un cordel",
-            "Un puñado de pasas"
+            "En bicicleta desde los doce",
+            "En bicicleta desde los quince",
+            "En una moto desde los doce",
+            "En una moto desde los quince"
           ],
-          "correctIndex": 1,
-          "sourceCharStart": 555,
-          "sourceCharEnd": 599,
-          "answerableWithoutText": false
+          "correctIndex": 0,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 56,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. El viejo preguntaba por el caramelo, que reaparece en la última frase (99 %) y medía recencia. La diana pasa a la frase 1: «bicicleta» y «doce» aparecen una sola vez en todo el relato, como el orden de la ruta de B-6, que el informe pone de ejemplo. Comprobado que ninguna palabra de cinco letras o más de la correcta (bicicleta, desde) reaparece en el último 20 % del texto. Dos rasgos a la vez (medio y edad) para que no se acierte adivinando uno. | r2: reparto 2×2 de los dos atributos: antes «bicicleta» salía en dos opciones y «doce» en tres, así que la correcta era la que combinaba las dos mayorías y se acertaba contando"
         },
         {
           "id": "nar-001-A-7",
           "type": "LITERAL",
-          "stem": "¿Cuál de estas cosas contaba el relato sobre el marido de Sabina?",
+          "trap": true,
+          "stem": "¿Qué contaba el relato sobre la familia de Andrés?",
           "options": [
-            "Que había sido el panadero del pueblo",
-            "Que murió el año de la feria grande",
-            "Que le dejó la bicicleta a Andrés",
-            "El relato no hablaba de su marido"
+            "Que su padre trabajaba en la tahona.",
+            "Que vivía con una tía en la plaza.",
+            "Que de eso el relato no contaba nada.",
+            "Que tenía dos hermanos más pequeños."
           ],
-          "correctIndex": 3,
-          "sourceCharStart": 818,
-          "sourceCharEnd": 878,
+          "correctIndex": 2,
           "answerableWithoutText": false,
-          "trap": true
+          "notes": "Nuevo, descartado el anterior. El viejo decía «El relato no hablaba de su marido» y el relato sí habla de él («Es así desde que se quedó viuda»): castigaba al lector atento. La familia de Andrés no se menciona en ninguna frase del relato, así que la respuesta declarada es verdadera. Plantilla «ninguna de las tres» con tres invenciones concretas, distinta de la de B-7. Sin evidencia, como exige el validador. | r2: misma corrección que en div-001-A-7: cuatro cláusulas «Que…» paralelas sobre un asunto que el relato no toca, en vez de una meta-opción reconocible por su forma"
         }
       ]
     },
@@ -127,77 +132,80 @@
         {
           "id": "nar-001-B-1",
           "type": "LITERAL",
-          "stem": "¿Qué pan dejaba Andrés cada día en el alféizar de Sabina?",
+          "stem": "El martes de la feria, ¿qué hizo Andrés antes de llamar a la puerta?",
           "options": [
-            "Dos barras y un bollo de leche",
-            "Una barra y dos bollos de leche",
-            "Media barra y un bollo de aceite",
-            "Una barra y un bollo de leche"
+            "Dejó la bici tumbada en la cuesta",
+            "Tapó las cestas con su chaqueta",
+            "Guardó el pan bajo el alféizar",
+            "Se secó las manos en el mandil"
           ],
-          "correctIndex": 3,
-          "sourceCharStart": 601,
-          "sourceCharEnd": 644,
-          "answerableWithoutText": false
+          "correctIndex": 1,
+          "sourceCharStart": 1003,
+          "sourceCharEnd": 1094,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. El viejo B-1 (qué pan dejaba) caía dentro del rango de A-3, así que A y B medían la misma cláusula; el informe pedía llevarlo a un tramo que A no use y nombra la escena de la lluvia. Frase 18, párrafo 6: A no toca ese párrafo. Cita máxima 20 caracteres, por debajo de los 40 de LITERAL."
         },
         {
           "id": "nar-001-B-2",
           "type": "MAIN_IDEA",
           "stem": "Si hubiera que resumir el relato en una frase, ¿cuál valdría?",
           "options": [
-            "Un chico aprende a subir la cuesta del Pozo sin bajarse del sillín",
-            "Un reparto de pan termina con una puerta que se queda abierta",
-            "Una panadera enseña el oficio a un chico de doce años",
-            "Un mirlo pasa el verano en un portal y luego se va"
+            "Un pájaro herido que aprende a volar en un portal",
+            "Una cuesta que se sube distinta cada día del año",
+            "Una feria con lluvia que desbarata todo el reparto",
+            "Una puerta cerrada que acaba quedándose abierta"
           ],
-          "correctIndex": 1,
-          "sourceCharStart": 2637,
-          "sourceCharEnd": 2729,
-          "answerableWithoutText": false
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Retocado (hallazgo A-2·B-2). Las cuatro son ahora formulaciones figuradas del mismo tipo, de modo que el registro ya no delata la correcta; se conserva la correcta del borrador porque es buena y porque no comparte ninguna palabra de contenido con la de A-2, que mide lo mismo por otro lado. Sin evidencia. Longitudes igualadas (antes 66/61/53/50)."
         },
         {
           "id": "nar-001-B-3",
           "type": "INFERENCE",
-          "stem": "¿Por qué sabe el lector que el ala del mirlo ya estaba bien antes de soltarlo?",
+          "stem": "Entre el martes de la feria y el jueves de septiembre, ¿qué había cambiado en el mirlo?",
           "options": [
-            "Porque se subía a lo alto y ya no iba a saltos",
-            "Porque Sabina dijo que el ala ya estaba curada",
-            "Porque Remedios fue a verlo y dio el visto bueno",
-            "Porque había dejado de comer las pasas en remojo"
+            "Que ya no se asustaba al entrar alguien nuevo",
+            "Que había aprendido a comer de la mano de ella",
+            "Que ya no iba por el suelo, se posaba en alto",
+            "Que había engordado y no cabía por la ventana"
           ],
-          "correctIndex": 0,
-          "sourceCharStart": 2051,
-          "sourceCharEnd": 2131,
-          "answerableWithoutText": false
+          "correctIndex": 2,
+          "sourceCharStart": 1216,
+          "sourceCharEnd": 1305,
+          "answerableWithoutText": false,
+          "notes": "Nuevo, como pide el informe: pide la consecuencia y no la evidencia, y obliga a comparar dos escenas en vez de reconocer una frase. La evidencia citada es la escena temprana (frases 22-23, el pájaro en el suelo a saltos), no la tardía que enunciaba la respuesta: así el lector tiene que traerla de memoria y contrastarla. Los cuatro distractores son cambios plausibles del mismo tipo, ninguno refutable por la forma del enunciado. | r2: fuera el distractor que nombraba las pasas en remojo, que era la respuesta de A-5: un distractor también filtra"
         },
         {
           "id": "nar-001-B-4",
           "type": "CAUSAL",
           "stem": "¿Por qué Sabina tenía al mirlo suelto en el portal y no en una jaula?",
           "options": [
-            "Porque en el portal le daba el sol de la mañana",
-            "Porque la jaula se le había roto el invierno pasado",
-            "Porque en la jaula se golpeaba contra los barrotes",
-            "Porque así podía darle las pasas a cualquier hora"
+            "Porque una vecina le dijo que se curaría más aprisa",
+            "Porque la jaula se le había quedado demasiado corta",
+            "Porque así podía darle las pasas a cualquier hora",
+            "Porque chocaba con los barrotes cuando estaba dentro"
           ],
-          "correctIndex": 2,
-          "sourceCharStart": 1555,
-          "sourceCharEnd": 1627,
-          "answerableWithoutText": false
+          "correctIndex": 3,
+          "sourceCharStart": 1567,
+          "sourceCharEnd": 1619,
+          "answerableWithoutText": false,
+          "notes": "Retocado como manda el informe: la correcta deja de ser el texto literal menos la raya (cita máxima ahora 13 caracteres) y se añade como distractor [0] la otra mitad del parlamento, «suelto está quieto», que es la consecuencia y no la causa. La evidencia sigue en la frase 30, pero A-4 se apoya en la 32 y queda la 31 entera sin usar entre las dos, así que ya no están a un carácter de distancia. | r2: fuera el distractor «fuera de la jaula se quedaba quieto del todo», que es CIERTO en el relato —la frase 31 dice «Suelto está quieto»—, así que el ítem tenía dos respuestas correctas y se decidía por cuál sonaba más a la frase citada"
         },
         {
           "id": "nar-001-B-5",
           "type": "DETAIL",
-          "stem": "¿Dónde había encontrado Sabina al mirlo?",
+          "stem": "¿Con qué comparaba el relato lo que Andrés notó en el pecho del pájaro?",
           "options": [
-            "En el corral",
-            "Debajo de la tapia",
-            "En el camino del río",
-            "En la acequia"
+            "Con un reloj de cuerda",
+            "Con un motor pequeño",
+            "Con un tambor rápido",
+            "Con un grillo en mayo"
           ],
-          "correctIndex": 3,
-          "sourceCharStart": 1439,
-          "sourceCharEnd": 1481,
-          "answerableWithoutText": false
+          "correctIndex": 1,
+          "sourceCharStart": 2254,
+          "sourceCharEnd": 2325,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. El viejo (dónde encontró al mirlo) citaba la frase 27, pegada a la 28 de A-5: el par DETAIL estaba a un carácter. Se lleva a la frase 46, párrafo 19, que A no usa, y así B cubre P1, P6, P9, P13 y P19. Detalle que aparece una sola vez en el relato. | r2: los cuatro pasan a connotar movimiento rápido: antes tres connotaban quietud y la correcta era la única compatible con un corazón acelerado"
         },
         {
           "id": "nar-001-B-6",
@@ -212,23 +220,23 @@
           "correctIndex": 0,
           "sourceCharStart": 152,
           "sourceCharEnd": 273,
-          "answerableWithoutText": false
+          "answerableWithoutText": false,
+          "notes": "Igual, palabra por palabra. El informe lo elogia: el orden de la ruta se enuncia una sola vez y al 5,6 %, y las cuatro opciones miden 47 caracteres. Comprobado que casas, plaza y calle no reaparecen en el último 20 % del texto. Lo que lo amenazaba era ajeno al ítem —un distractor de A-1 descartaba su opción [2]— y ese A-1 ya no existe."
         },
         {
           "id": "nar-001-B-7",
           "type": "LITERAL",
-          "stem": "¿Cuál de estas cosas contaba el relato sobre el sobrino de Sabina?",
+          "trap": true,
+          "stem": "¿Qué decía el relato del pueblo donde repartía Andrés?",
           "options": [
-            "Que vivía en el pueblo de al lado",
-            "Que le traía las pasas de la tienda",
-            "El relato no hablaba de su sobrino",
-            "Que trabajaba en la tahona con Remedios"
+            "Que estaba a dos valles de la villa.",
+            "Que el nombre venía de una fuente.",
+            "Que de su nombre no se decía nada.",
+            "Que tenía una plaza con soportales."
           ],
           "correctIndex": 2,
-          "sourceCharStart": 2488,
-          "sourceCharEnd": 2539,
           "answerableWithoutText": false,
-          "trap": true
+          "notes": "Nuevo, descartado el anterior. El viejo decía «El relato no hablaba de su sobrino» y el penúltimo diálogo es «Viene mi sobrino»: la respuesta declarada era literalmente falsa. El relato no da ningún topónimo salvo la calle del Pozo y la plaza, así que la correcta es verdadera. Plantilla distinta de la de A-7 —tres nombres propios frente a tres afirmaciones, y «El relato no lo decía» frente a «Ninguna de las tres»— y enunciado con solo 17 % de palabras comunes con el de A-7. Sin evidencia. | r2: la trampa deja de ser tres topónimos con la misma plantilla y una opción meta más corta: ahora son cuatro cláusulas «Que…» sobre el pueblo, y una dice que el relato no lo decía"
         }
       ]
     }

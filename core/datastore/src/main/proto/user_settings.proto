@@ -113,6 +113,11 @@ message UserSettings {
   optional int32 timing_sample_rate = 63;
   optional bool confidence_rating_enabled = 64;
 
+  // comprensión (fase 3). Los dos se congelan en la sesión: sin option_count no se puede volver a
+  // calcular una comprensión corregida por azar (docs/04 §7.1).
+  optional int32 questions_per_block = 65;  // 6 (docs/10 §77d)
+  optional int32 option_count = 66;         // 4 (docs/10 §75b)
+
   // controles
   optional bool volume_keys_adjust_wpm = 70;
   optional bool haptics_enabled = 71;

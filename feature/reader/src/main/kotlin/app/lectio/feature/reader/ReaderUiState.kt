@@ -111,6 +111,20 @@ data class BlockSummary(
     val chunkRead: Boolean = false,
     /** Queda otro trozo por delante en el mismo texto. */
     val hasNextChunk: Boolean = false,
+    /**
+     * La sesión que se acaba de cerrar, para poder medir su comprensión (fase 3). null en el
+     * bloque de calibración, que no abre sesión.
+     */
+    val sessionId: String? = null,
+    /**
+     * Se puede preguntar por lo leído. Pide que el bloque se haya **terminado**: preguntar por lo
+     * que no se leyó no mide comprensión, mide adivinación.
+     *
+     * Que haya preguntas de verdad no se sabe hasta resolverlas, y por eso el botón lleva a la
+     * pantalla de comprensión aunque no las haya: allí se dice **por qué** no las hay, que es más
+     * útil que un botón que desaparece sin explicación (docs/06 §3.3).
+     */
+    val canMeasure: Boolean = false,
 )
 
 /** Lo que el panel puede cambiar. Lo que congela el snapshot abre sesión nueva en el mismo punto (hueco G12). */
@@ -165,6 +179,9 @@ sealed interface ReaderIntent {
     data object BlockEnded : ReaderIntent
 
     data object ReadAgain : ReaderIntent
+
+    /** «Responder las preguntas» del resumen: abre el cuestionario de comprensión (docs/07 §5). */
+    data object Measure : ReaderIntent
 
     /** «Siguiente trozo» del resumen (docs/10 §70d): abre el que propone la biblioteca. */
     data object NextChunk : ReaderIntent

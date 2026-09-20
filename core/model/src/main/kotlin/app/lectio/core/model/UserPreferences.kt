@@ -73,7 +73,25 @@ data class UserPreferences(
     val decreasePercent: Double = 0.075,
     val sessionsBeforeIncrease: Int = 3,
     /** La fórmula de velocidad efectiva está sin decidir (docs/10 §122, 🟠, fase 3). */
-    val scoreFormulaId: String = "NONE",
+    /**
+     * La fórmula de la velocidad efectiva (docs/04 §7.2, docs/10 §122d): `chance_corrected_v1`
+     * por defecto y `thresholded_v1` disponible en Ajustes. Cada sesión congela cuál usó, así que
+     * cambiarla recalcula el histórico en vez de invalidarlo. `"NONE"` es lo que guarda una sesión
+     * sin comprensión medida, no un valor de este ajuste.
+     */
+    val scoreFormulaId: String = "chance_corrected_v1",
+    /**
+     * Ítems que puntúan por bloque de entrenamiento (docs/10 §77d). Una medida comparable —línea
+     * base, transferencia o experimento— usa 10–12, que son los dos conjuntos del mismo texto,
+     * y no sale de aquí.
+     */
+    val questionsPerBlock: Int = 6,
+    /**
+     * Opciones por pregunta (docs/10 §75b). Es la *k* de la corrección por azar de docs/04 §7.1,
+     * así que se congela en la sesión: sin ella, un porcentaje corregido de hace meses no se
+     * puede volver a calcular.
+     */
+    val optionCount: Int = 4,
     val questionTypeWeights: Map<QuestionType, Double> = QuestionType.entries.associateWith { it.defaultWeight },
     // --- trozos de entrenamiento (docs/10 §68d y §69b, docs/05 §5) ---
     /**
@@ -93,7 +111,8 @@ data class UserPreferences(
     val gazeTrackingEnabled: Boolean = false,
     /** 1 de cada N ítems se guarda en `presentation_sample` (docs/03 §2.4). */
     val timingSampleRate: Int = 20,
-    val confidenceRatingEnabled: Boolean = false,
+    /** Activada por defecto y desactivable (docs/10 §79b): distingue saber de acertar. */
+    val confidenceRatingEnabled: Boolean = true,
 )
 
 /** Las fuentes del lector (docs/07 §1.2, docs/10 §109a y §110b). El id se guarda en la sesión. */

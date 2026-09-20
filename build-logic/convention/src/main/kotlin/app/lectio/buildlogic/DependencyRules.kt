@@ -32,14 +32,26 @@ internal fun Project.forbidAndroidDependencies() {
 /**
  * Regla de dependencias entre módulos verificada en el build (docs/02 §6). [prefixes] son
  * rutas de proyecto prohibidas, por ejemplo `:data` desde un motor.
+ *
+ * [allow] son rutas **exactas** que se salvan de un prefijo prohibido. Existe por un solo caso, el
+ * de `:qgen:api`: docs/02 §3 pone ahí la interfaz `QuestionGenerator` y docs/06 §1 pone el
+ * `QuestionResolver` en `:domain`, así que el resolutor tiene que poder nombrar el contrato. El
+ * prefijo `:qgen` se escribió en la fase 0, antes de que existiera ningún módulo de qgen, y lo
+ * que quiere prohibir es que la lógica conozca a los **generadores**; la excepción es exacta para
+ * que `:qgen:local` o `:qgen:remote` sigan fuera.
  */
-internal fun Project.forbidProjectDependencies(prefixes: List<String>, reason: String) {
+internal fun Project.forbidProjectDependencies(
+    prefixes: List<String>,
+    reason: String,
+    allow: List<String> = emptyList(),
+) {
     val modulePath = path
     configurations.configureEach {
         withDependencies {
             filterIsInstance<ProjectDependency>().forEach { dependency ->
+                val forbidden = prefixes.any { dependency.path.startsWith(it) } && dependency.path !in allow
                 // el classpath de los tests de un módulo lo incluye a él mismo: eso no es depender de otro
-                if (dependency.path != modulePath && prefixes.any { dependency.path.startsWith(it) }) {
+                if (dependency.path != modulePath && forbidden) {
                     throw GradleException("«$modulePath» no puede depender de «${dependency.path}»: $reason")
                 }
             }

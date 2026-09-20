@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "nar-002",
+  "title": "Un martes de octubre",
+  "author": null,
+  "genre": "NARRATIVA_SENCILLA",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revision humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A.",
+  "text": "Fermín Lastra entraba en la relojería el primer viernes de cada mes, poco antes del mediodía, y nunca se sentaba. Traía el reloj liado en un trozo de bayeta y lo desenvolvía él mismo encima del paño verde del mostrador. —Póngalo en hora y ya está —decía—. Lo de dentro no se toca.\n\nEl reloj era de plata, con la tapa abollada en un costado y una cadena que no hacía juego con él. Se adelantaba seis minutos al día, siempre los mismos, así que cada mes le sacaba casi tres horas al regulador que Aurelio tenía colgado detrás del mostrador. Aurelio lo ponía en hora contra aquel regulador, no le cobraba nada por eso y se lo devolvía cerrado. Fermín se lo guardaba en el chaleco sin mirarlo y se iba por donde había venido.\n\nAntes de jubilarse, Fermín había tocado la sirena de la fábrica de harinas durante veintidós años. La primera vez que Aurelio le propuso arreglar el reloj, el cliente ya tenía la mano en el picaporte. —Son unas ocho horas de taller y una pieza de encargo —le dijo—. Ciento treinta euros, y me los paga cuando le venga bien. —No.\n\nNieves, que llevaba las facturas en la trastienda, dio por hecho que era el dinero, y su padre pensó lo mismo durante años. En julio, Aurelio se lo ofreció gratis, por gusto, para los ratos muertos de agosto. Fermín dijo que no otra vez, sin levantar la voz y sin dar ninguna razón.\n\nA Aurelio le picaba aquel adelanto. Un reloj sucio se atrasa y va dando tirones, y aquel marchaba fino y se adelantaba lo mismo en agosto que en enero. Pensó en un imán y lo descartó, porque un reloj imantado no se porta con esa constancia. Le quedaba el volante, y el volante estaba debajo de una tapa que no podía levantar.\n\nUn martes de octubre, fuera de su día, Fermín apareció con el reloj parado. Se le había escapado de la mano al bajar del autobús y había dado contra el bordillo. —Ábralo si hace falta —dijo—. Pero lo que haya dentro se queda dentro.\n\nAurelio levantó la tapa del fondo y Nieves acercó la lupa. Aquel volante no había salido de ningún taller: alguien lo había limado a mano en latón, con los brazos desiguales, y uno de los tornillos era de los de montar gafas. En el canto quedaba todavía un resto del cordoncillo de la moneda de la que había salido. Ninguno de los dos dijo nada, y la lupa fue pasando de una mano a otra. —Eso lo hizo mi padre —dijo Fermín desde el otro lado del mostrador—. Era hojalatero, y estuvo dos inviernos con ello. En doce años de visitas no lo había contado nunca.\n\nAurelio no tocó el volante. Le puso una espiral nueva, cortada y cuadrada a mano, ajustada a aquel latón desigual y no al de ningún catálogo. Tardó tres días y echó a perder dos espirales antes de dar con la buena. El reloj volvió al chaleco de Fermín adelantándose dos minutos por semana.\n\nDesde entonces vino cuando le pareció, sin esperar al primer viernes. La primera vez que vino así se sentó en la banqueta del rincón y no se levantó hasta que Nieves echó el cierre.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "nar-002-A-1",
+          "type": "LITERAL",
+          "stem": "La primera vez que se lo propuso, ¿qué le pidió Aurelio por el arreglo?",
+          "options": [
+            "Un par de tardes de taller y ciento treinta euros.",
+            "Unas ocho horas de taller y doscientos diez euros.",
+            "Unas ocho horas de taller y ciento treinta euros.",
+            "Un par de tardes de taller y doscientos diez euros."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 924,
+          "sourceCharEnd": 1046,
+          "answerableWithoutText": false,
+          "notes": "Mide si se retuvo el presupuesto tal como lo dice el relojero. Cruce 2 × 2 de tiempo (ocho horas / un par de tardes) y precio (ciento treinta / doscientos diez), así que no se acierta contando mayorías ni descartando la cifra rara. Ningún importe ni ninguna duración distintos de los de la frase 10 aparecen en el texto. La correcta no es la más larga ni la más corta."
+        },
+        {
+          "id": "nar-002-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿De qué trata sobre todo lo que se cuenta aquí?",
+          "options": [
+            "De un relojero que se harta de aquel cliente huraño",
+            "De un cliente huraño que acaba fiándose del relojero",
+            "De un hombre que pierde lo suyo por no arreglarlo",
+            "De un taller que se queda sin clientes y va cerrando"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde. Las cuatro son cambios de relación con el mismo molde «De un…», no tres detalles y una tesis. [0] invierte quién cambia: es Aurelio quien insiste hasta el final. [2] es falsa: Fermín no pierde el reloj, lo recupera andando mejor. [3] no tiene apoyo: el taller no pierde clientes en ningún momento. Es el ítem más débil del conjunto ante el filtro 1, porque la forma de la historia empuja hacia la correcta; se compensa con que las cuatro son arcos posibles."
+        },
+        {
+          "id": "nar-002-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se saca en claro de lo que pasó aquel mes de julio?",
+          "options": [
+            "Que Aurelio se cansó de insistir con ello.",
+            "Que aquel reloj ya no tenía mucho arreglo.",
+            "Que Fermín se fiaba más de otro relojero.",
+            "Que la razón de Fermín no era el dinero."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1177,
+          "sourceCharEnd": 1335,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca dice que el dinero no fuera el motivo: dice que Nieves y Aurelio lo dieron por hecho (frase 12) y que en julio se lo ofrecieron gratis y volvió a decir que no sin dar ninguna razón. El paso que se pide es el que la frase 12 deja sin dar. [0] es falsa: Aurelio sigue detrás y acaba haciéndolo. [1] es falsa: el reloj se arregla. [2] no tiene apoyo, no hay otro relojero en el relato. Comparte «razón» con la frase 14 y no cita más de cinco caracteres seguidos."
+        },
+        {
+          "id": "nar-002-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué no dejaba Fermín que le tocaran el interior del reloj?",
+          "options": [
+            "Porque una pieza de dentro se la hizo su padre.",
+            "Porque aquel reloj se lo dieron al jubilarse.",
+            "Porque en el taller le cambiarían la maquinaria.",
+            "Porque el último que lo abrió se lo dejó peor."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2286,
+          "sourceCharEnd": 2455,
+          "answerableWithoutText": false,
+          "notes": "El relato no enuncia esta causa con ningún «porque»: reserva el dato doce años de visitas y lo suelta en el diálogo de la frase 26, y el lector tiene que atarlo con la negativa del principio y con que el arreglo bien hecho pasa por sustituir el volante. [1] es verdad en el mundo —el reloj de jubilación existe y Fermín se jubiló, frase 8— y falsa aquí: el texto no dice de dónde salió el reloj. [2] y [3] son recelos corrientes de cliente, ninguno insinuado en el texto. La causa alternativa verosímil, el dinero, se deja fuera de las opciones a propósito: la desmonta A-3."
+        },
+        {
+          "id": "nar-002-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué le había pasado al reloj para que llegara parado?",
+          "options": [
+            "Se le mojó en el lavadero de su patio.",
+            "Se le quedó una noche entera a la lluvia.",
+            "Se le enganchó en la reja de un portal.",
+            "Se le cayó al suelo bajando del autobús."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1740,
+          "sourceCharEnd": 1825,
+          "answerableWithoutText": false,
+          "notes": "Detalle periférico del giro: cuatro percances domésticos del mismo tipo y del mismo molde «Se le…». Ninguno de los otros tres ocurre en el relato: no hay lluvia, ni lavadero, ni reja. No se puede acertar sin el texto, porque los cuatro son igual de creíbles para un reloj de bolsillo. Paráfrasis: el texto dice «se le había escapado de la mano al bajar del autobús»."
+        },
+        {
+          "id": "nar-002-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio, ¿cómo llegaba el reloj hasta el mostrador?",
+          "options": [
+            "Metido en una bolsa de fieltro.",
+            "Envuelto en papel de estraza.",
+            "Dentro de un trapo de bayeta.",
+            "Guardado en una funda de cuero."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 114,
+          "sourceCharEnd": 219,
+          "answerableWithoutText": false,
+          "notes": "Diana en la frase 2, al 4 % del texto, y el dato no vuelve a salir: «bayeta» y «trapo» no aparecen ni una vez más, y ninguna palabra de cinco letras o más de la correcta reaparece en el último 20 %. La funda de cuero es lo que un lector esperaría de un reloj de plata, así que el sesgo de plausibilidad juega en contra de la correcta, no a favor. Cuatro maneras de envolver, misma categoría."
+        },
+        {
+          "id": "nar-002-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el relato sobre cómo llegó Aurelio a aquella relojería?",
+          "options": [
+            "Que la heredó de un tío suyo soltero.",
+            "Que de eso el relato no decía nada.",
+            "Que la compró a plazos a un viudo.",
+            "Que no la abrió él, sino su mujer."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin evidencia, como manda el formato. El enunciado presupone un asunto que el texto no toca: del origen del taller no se dice absolutamente nada, solo que hay un regulador colgado y una trastienda con facturas, así que lo que afirma la correcta es cierto. Cuatro cláusulas «Que…» del mismo molde y dos de ellas niegan ([1] y [3]), para que la correcta no se reconozca por ser la única negativa. Molde distinto del de B-7: aquí se pregunta por la historia no contada de alguien que sí existe."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "nar-002-B-1",
+          "type": "LITERAL",
+          "stem": "Cuando volvió al chaleco de Fermín, ¿cómo andaba el reloj?",
+          "options": [
+            "Se atrasaba dos minutos por semana.",
+            "Se adelantaba diez minutos por semana.",
+            "Se adelantaba dos minutos por semana.",
+            "Se atrasaba diez minutos por semana."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2672,
+          "sourceCharEnd": 2746,
+          "answerableWithoutText": false,
+          "notes": "El lado final del cambio verificable. Cruce 2 × 2 de sentido (adelantaba / atrasaba) y magnitud (dos / diez), con dos opciones de cada, de modo que ni la dirección ni la cifra se aciertan por mayoría. B-4 no lo regala: su correcta dice «se le iban casi tres horas» sin decir hacia dónde. Ningún otro ritmo se menciona en el texto salvo los seis minutos al día del principio, que no está entre las opciones."
+        },
+        {
+          "id": "nar-002-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "Si hubiera que resumir el relato en una línea, ¿cuál valdría?",
+          "options": [
+            "Una tapa cerrada que termina por levantarse",
+            "Un oficio viejo que termina en otras manos",
+            "Una deuda vieja que termina por saldarse",
+            "Un cliente fiel que termina en otro taller"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro son formulaciones figuradas del mismo molde «X que termina…», todas con un cambio dentro, para que saber que la historia cuenta un cambio no baste para elegir. No comparte ninguna palabra de contenido con la correcta de A-2 («cliente», «huraño», «fiándose», «relojero»): son dos maneras distintas de decir lo mismo, y por eso son las dos medidas que más se rozan entre variantes. [1] y [3] van en direcciones que el relato no toma; [2] no tiene deuda que saldar."
+        },
+        {
+          "id": "nar-002-B-3",
+          "type": "INFERENCE",
+          "stem": "Comparado con sus visitas de los primeros años, ¿qué había cambiado al final?",
+          "options": [
+            "Que ya no le interesaba lo que hacía el reloj.",
+            "Que ya se llevaba mejor con Nieves que con él.",
+            "Que ya no pensaba volver a pisar aquel sitio.",
+            "Que ya se quedaba muy a gusto en aquel rincón."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2818,
+          "sourceCharEnd": 2929,
+          "answerableWithoutText": false,
+          "notes": "Obliga a comparar dos escenas separadas por todo el texto: la frase 1 dice que nunca se sentaba y la 7 que se iba por donde había venido; la 33 lo deja en la banqueta hasta la hora de cerrar. La conclusión —que ya no tenía prisa por marcharse— no está escrita en ninguna parte. Dos opciones cálidas y dos frías, para que el tono no señale la correcta. [1] es falsa: le importa lo bastante como para haberlo dejado tres días en el banco. [2] la desmiente la frase 32. [3, sic 1] Nieves no tiene trato con él en ningún momento. Comparte «rincón» con su evidencia."
+        },
+        {
+          "id": "nar-002-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué tenía que pasar Fermín por la relojería todos los meses?",
+          "options": [
+            "Porque cada treinta días había que darle cuerda.",
+            "Porque en treinta días se le iban casi tres horas.",
+            "Porque la anilla de la cadena se le soltaba mucho.",
+            "Porque Aurelio le cambiaba el aceite muy a menudo."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 380,
+          "sourceCharEnd": 538,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca dice por qué venía: dice cuándo venía (frase 1), qué pedía (frase 3) y cuánto se adelantaba (frase 5). El lector tiene que juntar el ritmo del reloj con la periodicidad de la visita. [0] lleva también la cifra «treinta días» para que el número no delate la correcta, y es verdad en el mundo —hay movimientos de cuerda larga— y falso aquí. [2] y [3] son mantenimientos reales de relojería que el texto no menciona; la cadena solo se describe por no hacer juego. La correcta no dice si adelantaba o atrasaba, así que no filtra a B-1."
+        },
+        {
+          "id": "nar-002-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué dos meses pone el relato para decir que el adelanto no cambiaba?",
+          "options": [
+            "Julio y diciembre.",
+            "Agosto y febrero.",
+            "Agosto y enero.",
+            "Junio y febrero."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1373,
+          "sourceCharEnd": 1488,
+          "answerableWithoutText": false,
+          "notes": "Mide una decisión del texto que nadie puede adivinar: qué dos meses elige para medir la constancia. «Julio» y «agosto» existen en el relato en otros papeles —el ofrecimiento gratis de julio, los ratos muertos de agosto—, así que [0] y [1] son cebos con apoyo verbal y sin apoyo real. Preferí esto a preguntar qué explicación descartó Aurelio: el texto descarta dos, la suciedad y el imán, y el ítem habría tenido dos respuestas defendibles. Cuatro opciones del mismo molde, con agosto y febrero repetidos para que no haya mayoría que contar."
+        },
+        {
+          "id": "nar-002-B-6",
+          "type": "RETENTION",
+          "stem": "Antes de jubilarse, ¿en qué había trabajado Fermín y cuánto tiempo?",
+          "options": [
+            "Tocaba la campana de un colegio, catorce años.",
+            "Tocaba la sirena de una harinera, catorce años.",
+            "Tocaba la campana de un colegio, veintidós años.",
+            "Tocaba la sirena de una harinera, veintidós años."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 723,
+          "sourceCharEnd": 821,
+          "answerableWithoutText": false,
+          "notes": "Diana en la frase 8, al 25 % del texto y dentro del primer tercio, que acaba en la frase 9. Cruce 2 × 2 de oficio y años, con dos y dos de cada, así que no se acierta sumando mayorías. Comprobado que ninguna palabra de cinco letras o más de la correcta —«Tocaba», «sirena», «harinera», «veintidós»— reaparece en el último 20 % del texto; «años» tiene cuatro letras y sí vuelve, en la frase 27. El oficio no se vuelve a nombrar en todo el relato."
+        },
+        {
+          "id": "nar-002-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "«El perro de Fermín se quedaba atado en la calle, a la puerta.» ¿Qué falla en esa frase?",
+          "options": [
+            "Que en ese relato no sale ningún perro.",
+            "Que el perro se quedaba suelto, no atado.",
+            "Que lo esperaba dentro y no en la calle.",
+            "Que aquel perro era de Aurelio, no suyo."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin evidencia. Molde distinto del de A-7: aquí no se pregunta qué decía el texto, sino qué falla en una cita que se le atribuye, y las cuatro opciones son correcciones paralelas de esa cita. Tres corrigen un detalle y una niega la premisa entera, que es la verdadera: en el relato no hay ningún animal, ni perro ni otro. Quien haya pasado por la trampa de A, que pregunta por algo no contado de alguien que existe, no reconoce esta por el formato."
+        }
+      ]
+    }
+  ]
+}

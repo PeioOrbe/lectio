@@ -23,6 +23,37 @@ enum class QuestionType(
     RETENTION(1.2),
 }
 
+/**
+ * Con qué se escribió un conjunto de preguntas (docs/06 §1). Decide para qué sirve: una línea base,
+ * una prueba de transferencia o un experimento **solo** admiten la A (CLAUDE.md, regla 8).
+ */
+enum class QualityTier {
+    /** Revisado por una persona contra los tres filtros de docs/06 §2.3: corpus curado o conjunto promovido. */
+    A,
+
+    /** LLM remoto con la clave del usuario (docs/06 §4). */
+    B,
+
+    /** El heurístico local, sin red (docs/06 §3). */
+    C,
+
+    /** LLM en el dispositivo (docs/06 §5). Por debajo del local mientras su evaluación no diga otra cosa. */
+    D,
+}
+
+/**
+ * Cuándo se respondió respecto de la lectura (docs/06 §7). La inmediata es de la fase 3; las tres
+ * diferidas necesitan la variante C del corpus y `WorkManager`, y llegan en la fase 7.
+ */
+enum class DelayBucket {
+    /** Al terminar el bloque. */
+    IMMEDIATE,
+
+    MIN_10,
+    HOURS_24,
+    DAYS_7,
+}
+
 /** Tipo de bloque de una sesión (docs/03 §2.4). */
 enum class BlockKind {
     WARMUP,

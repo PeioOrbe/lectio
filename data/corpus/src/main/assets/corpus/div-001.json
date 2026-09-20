@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 2,
+  "id": "div-001",
+  "title": "El terreno que baja",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Los items se rehicieron el 20-09-2026 con los hallazgos de validacion.md; falta la revision humana, que es la que da la calidad A.",
+  "text": "En algunas llanuras de regadío ocurre algo que desconcierta a quien lo ve por primera vez: la tubería de un pozo sobresale del suelo más de lo que sobresalía hace veinte años. Nadie la ha levantado. Ha pasado lo contrario, y es más lento y más difícil de deshacer: el terreno de alrededor ha bajado.\n\nDebajo de esas llanuras hay un acuífero, es decir, una capa de arena, grava y arcilla cuyos huecos están ocupados por agua. No es un lago subterráneo ni una bolsa: el agua está repartida entre los granos, como en una esponja apretada. Y ahí hace un trabajo que casi nunca se le atribuye, el de sostener parte del peso de todo lo que tiene encima.\n\nEse peso se reparte entre dos cosas. Una parte la aguantan los granos, que se apoyan unos en otros y forman un armazón. La otra la aguanta el agua de los huecos, que empuja hacia fuera con lo que los ingenieros llaman «presión intersticial». Mientras esa presión se mantiene, el armazón trabaja con holgura, porque no tiene que soportar la carga entera.\n\nBombear cambia el reparto. Si se saca agua más deprisa de lo que la lluvia y los ríos la reponen, la presión intersticial baja, y la parte de la carga que el agua sostenía pasa íntegra a los granos. El armazón cede entonces un poco: los granos se reordenan, se acomodan en posiciones más apretadas y el conjunto pierde altura. Repetido a lo largo de decenas de metros de espesor, ese apretujamiento se nota arriba. El suelo baja. A ese descenso se le llama subsidencia.\n\nQue el suelo vuelva a subir depende de con qué esté hecho el acuífero. Las arenas se comprimen poco y de manera casi elástica, así que recuperado el nivel del agua devuelven buena parte de lo cedido. Las arcillas, no. Sus partículas son láminas microscópicas con agua entre ellas; cuando la presión baja, esa agua sale despacio, las láminas se apilan y quedan encajadas en una ordenación nueva que no se abre otra vez. Por eso la subsidencia por bombeo es, en su mayor parte, irreversible: el hueco que ocupaba el agua ha desaparecido, y con él la capacidad del acuífero para guardarla. Un pozo sobreexplotado pierde agua dos veces, la que se saca y la que ya no se podrá almacenar.\n\nLas consecuencias asoman en la superficie antes de que nadie mida nada bajo tierra. Las conducciones se parten donde el hundimiento es desigual, porque unas capas de arcilla son más gruesas que otras y ceden de distinta manera. Los canales de riego, trazados con pendientes de centímetros por kilómetro, dejan de llevar el agua en el sentido previsto. En la costa bastan unos pocos decímetros de descenso para que la marea alta entre donde antes no entraba. Y las grietas largas que aparecen en los bordes de la zona hundida no son fallas geológicas, sino el terreno desgarrándose porque una parte ha bajado más que la vecina.\n\nVigilar el fenómeno fue durante mucho tiempo trabajo de topógrafos con nivel y mira. Hoy se hace comparando las ondas de radar que un satélite recibe del mismo punto en dos fechas distintas: el desfase entre ambas señales delata descensos de milímetros. Y donde el diagnóstico llega a tiempo, la respuesta pasa por devolver agua al acuífero en los meses en que sobra, inyectándola por pozos o dejándola infiltrarse en balsas. Aun así, el terreno hundido no vuelve a su altura; lo que se consigue es que deje de bajar.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-001-A-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿con qué materiales está hecha la capa del acuífero?",
+          "options": [
+            "De arena, de grava y de arcilla",
+            "De grava, de caliza y de arena",
+            "De arcilla, de limo y de grava",
+            "De arena, de limo y de gravilla"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 301,
+          "sourceCharEnd": 424,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. Atiende el hallazgo menor de solapamiento: el A-1 viejo medía la misma proposición que A-4 (el agua sostiene parte del peso) y su distractor «Las láminas de arcilla apiladas en el fondo» reaparecía como respuesta en B-4. Se mueve a otro dato explícito, el de la frase 4. Los tres distractores son materiales de acuífero reales (caliza, dolomía, basalto, pizarra), no absurdos, para que la cultura general no lo regale. | r2: los distractores pasan a ser mezclas de sedimento igual de plausibles, para que la respuesta exija recordar las tres del texto y no saber cuál es el acuífero de manual"
+        },
+        {
+          "id": "div-001-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases recoge la idea central del texto?",
+          "options": [
+            "Bombear de más aprieta el acuífero y hunde el suelo.",
+            "El regadío agota los acuíferos antes que las ciudades.",
+            "Los acuíferos se recuperan solos si se deja de bombear.",
+            "El riego por goteo frena el descenso de los acuíferos."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Nuevo, descartado el anterior. Reconstruido con el patrón que el informe elogia en B-2: las cuatro opciones son afirmaciones verdaderas del texto y del mismo campo (vigilancia, arenas, costa), y solo una es la idea central; ya no hay ninguna absurda ni ningún tópico falso que se tache sin leer. Longitudes 52-53 frente a los 81/87/82/91 de antes, con la correcta al medio. Sin evidencia, como los dos MAIN_IDEA: eso cierra además el hallazgo de que A-2 y B-2 citaban el rango idéntico 1004..2061. | r2: las cuatro pasan a ser tesis de la misma amplitud sobre el regadío y los acuíferos: antes tres eran detalles estrechos y solo una una tesis, y en un MAIN_IDEA eso se elige sin leer"
+        },
+        {
+          "id": "div-001-A-3",
+          "type": "INFERENCE",
+          "stem": "Se bombea al mismo ritmo de siempre y la recarga no ha cambiado, pero el suelo lleva meses sin bajar. ¿Qué cabe concluir?",
+          "options": [
+            "Que el agua de las arenas ha vuelto a empujar",
+            "Que la carga ha pasado a capas más profundas",
+            "Que la arcilla se ha vuelto a llenar de agua",
+            "Que las láminas de arcilla ya soltaron su agua"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1693,
+          "sourceCharEnd": 1893,
+          "answerableWithoutText": false,
+          "notes": "Nuevo, descartado el anterior. Se conserva la premisa, que es buena, y se rehacen los tres distractores para que sean compatibles con ella y difieran de la correcta solo en el mecanismo: el empuje devuelto por las arenas, el reparto a capas más hondas y una arcilla que se rellena. Ninguno se refuta con la lógica del enunciado; los tres exigen el párrafo de las arcillas (frase 20: el agua sale despacio, las láminas se apilan y quedan encajadas en una ordenación que no se abre). Longitudes 44-46 frente a 57/64/65/66."
+        },
+        {
+          "id": "div-001-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el armazón de granos acaba con más carga encima cuando se bombea de más?",
+          "options": [
+            "Porque la carga que llevaba el agua se le pasa entera",
+            "Porque el agua que queda se vuelve mucho más densa",
+            "Porque el bombeo arrastra los granos finos al pozo",
+            "Porque los granos se apoyan en menos puntos al ceder"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1031,
+          "sourceCharEnd": 1202,
+          "answerableWithoutText": false,
+          "notes": "Retocado. Fuera el distractor «el hueco que deja el agua se llena de aire», que era el mismo mecanismo contado de otro modo y un lector que entendió el texto podía defender; fuera también «el peso aumenta al secarse», refutable por física elemental. Entran el que propone el informe (el agua que queda se vuelve más densa) y dos alteraciones de una sola operación sobre la frase real, que el texto excluye sin que sean disparates. Enunciado y correcta reformulados para no repetir la proposición de A-1, que ahora mide otra cosa."
+        },
+        {
+          "id": "div-001-A-5",
+          "type": "DETAIL",
+          "stem": "En la costa, ¿qué hace falta para que el mar llegue adonde antes no llegaba?",
+          "options": [
+            "Que la marea suba unos cuantos decímetros",
+            "Que las balsas de recarga se queden vacías",
+            "Que el suelo baje unos pocos decímetros",
+            "Que el canal de riego pierda su pendiente"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2511,
+          "sourceCharEnd": 2616,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. Rompe la escala monótona de magnitud que permitía descartar los extremos sin leer: ya no hay cuatro cantidades ordenadas, sino dos opciones con la misma magnitud (una del suelo, la correcta, y otra de la marea) y dos consecuencias del texto llevadas a la costa. Para acertar hay que saber qué baja, no cuánto. Longitudes 39-42 frente a los 21/14/22/21 de antes, donde «Un metro largo» cantaba por corta."
+        },
+        {
+          "id": "div-001-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio, el texto cuenta algo que desconcierta a quien lo ve por primera vez. ¿Qué era?",
+          "options": [
+            "Que el agua del pozo sale más caliente en cada verano",
+            "Que el suelo de alrededor se agrieta formando círculos",
+            "Que la bomba del pozo gasta el doble de luz que antes",
+            "Que la tubería del pozo asoma más que hace veinte años"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 175,
+          "answerableWithoutText": false,
+          "notes": "Retocado solo en la forma: el informe lo elogia y la sustancia se conserva entera. Lo que obliga a tocarlo es la regla de longitudes, que el informe no le aplicó: era 56/59/60/62, con la correcta la más corta por 6. Ahora 53-54. Sigue apoyado en la frase 1 (primer tercio) y ninguna palabra de cinco letras o más de la correcta (tubería, asoma, veinte) reaparece en el último 20 % del texto, así que mide retención y no recencia."
+        },
+        {
+          "id": "div-001-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre los cultivos de esas llanuras de regadío?",
+          "options": [
+            "Que allí se siembra sobre todo maíz y alfalfa.",
+            "Que los cultivos cambiaron al bajar el agua.",
+            "Que de eso el texto no decía nada en absoluto.",
+            "Que el regadío ocupa la mitad de la llanura."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Retocado. Se mantiene la fórmula «ninguna de las tres», que es la única válida de las cuatro trampas del piloto, y se rehacen los tres distractores: una sola cláusula cada uno, 46-48 caracteres, para que la correcta (46) no se reconozca por su silueta, como pasaba con 46 frente a 73/74/84. Ninguna de las tres afirmaciones está en el texto y ninguna es absurda. Sin evidencia: una trampa no cita el texto. | r2: la trampa deja de reconocerse por su forma: el enunciado pregunta por un asunto que el texto no toca y las cuatro opciones son cláusulas «Que…» paralelas, en vez de tres afirmaciones de contenido y una meta-opción"
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-001-B-1",
+          "type": "LITERAL",
+          "stem": "¿En qué puntos se parten las conducciones enterradas?",
+          "options": [
+            "Donde el pozo bombea con más presión",
+            "Donde la tubería lleva más años puesta",
+            "Donde el canal de riego hace una curva",
+            "Donde unas capas ceden más que otras"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2243,
+          "sourceCharEnd": 2386,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. Atiende tres hallazgos a la vez: la correcta ya no es la más larga ni la única con dos cláusulas ni una cita casi literal (36 caracteres, cláusula única, empatada con el distractor más corto); ya no contiene la respuesta de B-4; y sale del párrafo 6, no del de las arcillas, con lo que B deja de apoyarse en 515 caracteres seguidos."
+        },
+        {
+          "id": "div-001-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "Si hubiera que resumir el texto en una frase, ¿cuál valdría?",
+          "options": [
+            "Sin el agua que lo sostenía, el suelo baja y no sube.",
+            "El agua que se bombea vuelve sola en unos inviernos.",
+            "La arcilla protege al suelo de bajar más de la cuenta.",
+            "El satélite ha sustituido a los demás avisos de riego."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Retocado. Se conserva el patrón que el informe elogia (cuatro afirmaciones verdaderas, solo una central) y se cambian la correcta y los distractores: la correcta ya no empieza por la proposición que A-1 ponía delante del lector (el agua de los huecos sostiene el peso), porque A-1 mide ahora otra cosa, y añade el matiz de la irreversibilidad, que A-2 no usa. Los tres distractores vienen de tramos que ningún ítem de B usa como respuesta. Sin evidencia, lo que resuelve de paso los dos hallazgos de offsets (el rango 1004..2061 compartido y la cobertura del 38 %). | r2: mismo arreglo que A-2: cuatro tesis de la misma amplitud, no tres detalles y una tesis"
+        },
+        {
+          "id": "div-001-B-3",
+          "type": "INFERENCE",
+          "stem": "Bajo una llanura solo hay arena. Se bombea fuerte en verano y el agua se repone en invierno. ¿Qué cabe esperar del suelo?",
+          "options": [
+            "Que baje al bombear y no devuelva nada de lo cedido",
+            "Que ni se mueva, porque la arena no llega a apretarse",
+            "Que baje al bombear y recobre gran parte de lo cedido",
+            "Que siga bajando aunque el pozo se pare por completo"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1546,
+          "sourceCharEnd": 1674,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. Ya no es el contraste arena/arcilla que el texto enuncia casi literalmente y que la cultura general resuelve: el texto nunca dice que un suelo pueda subir y bajar con las estaciones, así que hay que derivarlo del comportamiento casi elástico de las arenas (frase 18). Las cuatro opciones son resultados del mismo tipo y ninguna se elimina por la forma del enunciado: no hay «lo mismo» ni «nada» que la lógica del test tache. Longitudes 51-53 con la correcta empatada con la más larga."
+        },
+        {
+          "id": "div-001-B-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿cuál es la segunda pérdida de un pozo sobreexplotado, además de la que se saca?",
+          "options": [
+            "El agua que el acuífero ya no guardará",
+            "El agua que se queda entre las arcillas",
+            "El agua que el pozo ya no logra subir",
+            "El agua que se pierde al bombear de más"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2062,
+          "sourceCharEnd": 2157,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. Reorientado al eslabón que sugiere el informe, el pozo que «pierde agua dos veces», que B-1 ya no toca: los seis ítems de B miden seis cosas distintas. La evidencia es ahora la frase 22, que dice justo lo que afirma la respuesta, y no el tramo 1894..2061, que daba otra razón. Los tres distractores son segundas pérdidas plausibles tomadas de otros puntos del texto, con la misma estructura y longitudes 35-38. | r2: las cuatro pasan a ser pérdidas del propio acuífero: antes tres eran pérdidas de otra cosa —grietas, canales, balsas— y la correcta se reconocía por categoría"
+        },
+        {
+          "id": "div-001-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué compara el método de satélite para detectar el descenso?",
+          "options": [
+            "El desfase entre dos señales de radar",
+            "La altura del agua en dos pozos vecinos",
+            "El color del suelo en dos fotos del año",
+            "La sombra de la tubería en dos veranos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2872,
+          "sourceCharEnd": 3040,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. El enunciado ya no reproduce la frase del texto hasta justo antes de la respuesta: no cita la subordinada del radar ni las dos fechas, así que reconocer la frase no basta para terminarla. Las cuatro opciones no son una escala: dos son magnitudes de descenso y dos son otras cosas medibles bajo tierra. Longitudes 26-28 frente a los 48/43/35/44 de antes, donde la correcta era la más corta. | r2: deja de preguntar por la magnitud, que se acierta sabiendo que un satélite mide fino, y pregunta qué compara, que solo lo dice el texto"
+        },
+        {
+          "id": "div-001-B-6",
+          "type": "RETENTION",
+          "stem": "¿Cómo trabaja el armazón, según la primera parte del texto, mientras la presión del agua se mantiene?",
+          "options": [
+            "Con holgura",
+            "Con esfuerzo",
+            "A media carga",
+            "Al completo"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 891,
+          "sourceCharEnd": 1002,
+          "answerableWithoutText": false,
+          "notes": "Nuevo, descartado el anterior. Fuera el par «lago subterráneo y bolsa», que son los dos tópicos que cualquiera desmiente y que se acertaban con cultura general. La diana es ahora un rasgo del primer tercio que nadie puede suponer sin haberlo leído: cómo trabaja el armazón mientras la presión aguanta (frase 10). Las cuatro opciones miden 11 caracteres exactos, frente a los 31/43/43/46 de antes. «Holgura» no reaparece en el último 20 % del texto. | r2: los distractores dejan de ser incoherentes con el enunciado: «a media carga» y «con esfuerzo» son maneras posibles de trabajar sin la carga entera, así que hay que recordar la palabra del texto"
+        },
+        {
+          "id": "div-001-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el coste de devolver agua al acuífero?",
+          "options": [
+            "Que lo pagan a medias el regante y el Estado.",
+            "Que sale más barato que arreglar las tuberías.",
+            "Que de eso no decía nada en ningún momento.",
+            "Que lo cubre una tasa sobre el agua de riego."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Nuevo. Cambia la plantilla respecto de A-7, que es el hallazgo de paralelismo: allí «¿Cuál de estas afirmaciones aparecía?» con una opción «ninguna»; aquí una pregunta por lo que el texto decía de algo de lo que no dice nada, con las cuatro opciones empezando por «Que» para que la correcta no destaque ni por categoría ni por silueta. La correcta no repite palabra por palabra la de A-7. Lo que afirma es cierto: el texto habla de devolver agua al acuífero, pero nunca de lo que cuesta. Sin evidencia."
+        }
+      ]
+    }
+  ]
+}
