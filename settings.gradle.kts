@@ -56,6 +56,12 @@ include(":engine:drills")
 // Fase 2: los limpiadores de la ingesta (docs/05 §3), en Kotlin puro; no estaba en el árbol de docs/02 §3.
 include(":engine:ingest")
 
+// Fase 3: los generadores de preguntas (docs/06). `api` es el contrato y el único que :domain
+// puede nombrar; `remote` y `ondevice` nacen en su fase, si nacen.
+include(":qgen:api")
+include(":qgen:local")
+include(":qgen:curated")
+
 include(":tracking:api")
 
 include(":data:library")

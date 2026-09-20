@@ -29,6 +29,11 @@ dependencies {
 
     // SpanishText: prosa española realista para los tests de propiedad del normalizador.
     testImplementation(testFixtures(project(":engine:tokenizer")))
+    // Solo para el test: la puerta de calidad que aplica la app a los ítems generados usa los
+    // mismos números de docs/06 §3.3 que este validador aplica a los escritos a mano, y están
+    // duplicados porque una herramienta de consola no puede ser dependencia de producción.
+    // ThresholdsMatchQualityGateTest los compara para que un cambio en uno no pase inadvertido.
+    testImplementation(project(":qgen:api"))
 }
 
 // El atajo del día a día. NO cuelga de `check` ni entra en el CI: los borradores tienen 28

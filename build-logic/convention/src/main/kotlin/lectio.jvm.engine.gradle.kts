@@ -41,6 +41,9 @@ dependencies {
     testImplementation(lib("kotest-property"))
 }
 
+fun allowsQgenApi(modulePath: String): Boolean =
+    modulePath == ":domain" || modulePath.startsWith(":qgen:") || modulePath.startsWith(":tools:")
+
 forbidAndroidDependencies()
 
 forbidProjectDependencies(
@@ -55,6 +58,12 @@ forbidProjectDependencies(
         ":core:ui",
     ),
     reason = "un motor no conoce ni la persistencia ni la interfaz (docs/02 §2 y §6)",
+    // :qgen:api es el contrato, no un generador: docs/02 §3 pone ahí `QuestionGenerator` y docs/06
+    // §1 pone el `QuestionResolver` en :domain, que tiene que poder nombrarlo. :tools: entra por el
+    // validador del corpus, que comprueba en un test que sus umbrales y los de `QuestionQualityGate`
+    // siguen siendo los mismos números. Los generadores siguen prohibidos, y ningún :engine:* lo
+    // necesita: por eso la excepción va por módulo y por ruta exacta.
+    allow = if (allowsQgenApi(path)) listOf(":qgen:api") else emptyList(),
 )
 
 // Lo que sigue es solo de los motores, no de :domain ni de :core:model.
