@@ -403,7 +403,9 @@ Y la versión corregida por azar (doc. 04 §7.1) es la que alimenta el modelo ad
 
 Cuatro ventanas, con generadores distintos según lo que se pueda permitir cada una:
 
-Reparto de variantes decidido en doc. 10 §177d: la inmediata usa la A, las dos diferidas parten la C en dos mitades de 3 ítems, y la B se reserva para volver a medir el mismo texto (línea base doble y pruebas de transferencia). Los 7 días se miden solo en textos propios, donde valen preguntas generadas y no hay que gastar variantes curadas.
+Reparto de variantes decidido en doc. 10 §177d, **en una sesión de entrenamiento**: la inmediata usa la A, las dos diferidas parten la C en dos mitades de 3 ítems, y la B queda para volver a medir ese mismo texto más adelante. Los 7 días se miden solo en textos propios, donde valen preguntas generadas y no hay que gastar variantes curadas.
+
+**En una medida comparable no hay reparto que hacer**: una línea base, una prueba de transferencia o una sesión de experimento son 10–12 ítems, es decir **la A y la B del mismo texto a la vez** (§2.4 y doc. 10 §77d). La prueba inmediata de esa sesión ya gasta las dos variantes que el MVP escribe, así que sus ventanas diferidas esperan a que exista la C, en la fase 7; hasta entonces, en un texto curado la retención diferida no se mide, y la pantalla lo dice.
 
 | Ventana | Cuándo | Cómo | Notificación |
 |---|---|---|---|
