@@ -119,7 +119,28 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **3 — comprensión, arrancada el 20-09-2026**, en la rama `fase-3-comprension`, que sale
+Fase actual: **4 — grupos y fijaciones, arrancada el 20-09-2026**, en la rama `fase-4-grupos`, que
+sale de `fase-3-comprension` porque la fase 3 aún no está fusionada: su PR, el **#6**, sigue abierto
+y **A5 —tu revisión de los 168 ítems— sigue pendiente**. Hasta que #6 entre en `main`, esta rama
+lleva encima los commits de la fase 3.
+
+La fase 4 **no está en el camino corto** de la v1 (0 → 1 → 2 → 3 → 5, `docs/10` §166d): es una
+ampliación, y hacerla ahora retrasa el adaptativo de la fase 5. Se arranca porque tú lo pediste.
+
+Decidido al abrir la fase, las cuatro que bloqueaban: **§47c** (el ancho objetivo de un grupo se
+mide en píxeles), **§48b+d** (`msGrupo = a + b·caracteres` por defecto, con `PROPORTIONAL`
+disponible y guardada, y **§49b**: `a` = 80 ms de partida, estimarlo de los datos espera a la fase
+7), **§50b+d** (un grupo cruza el final de frase penalizado y **nunca** el de párrafo) y **§54d**
+(el marcapasos es un modo propio, `CONVENTIONAL_PACED`, y no un ajuste, para que una sesión de
+control con marcapasos no se mezcle con una sin él). Se aplican con su recomendación, sin preguntar
+(`docs/10` §180c): **§51b**, **§52b** (6 palabras por fijación como tope), **§53b** (3 → 2, y 1 solo
+si la comprensión aguanta), **§55b**, **§56b**, **§57b**, **§58c** y **§107d**. **§8** se queda en
+**a**: solo vertical también en los modos 4 y 5, contra lo que sugería su `→` para esta fase.
+
+La fase 3 queda **en revisión**, en la rama `fase-3-comprension` y con el PR #6 abierto. Lo que
+sigue:
+
+Fase anterior: **3 — comprensión, arrancada el 20-09-2026**, en la rama `fase-3-comprension`, que sale
 de `main` con la fase 2 ya fusionada (PR #5). Su trabajo dominante es el **corpus curado** —doce textos
 × dos variantes—, que es el riesgo principal del proyecto (`docs/08` §9) y lo único que no puede
 cerrarse sin ti: un ítem que no hayas revisado no es calidad A (`docs/06` §2.4).
