@@ -628,6 +628,15 @@ class BodyFlowTest : StringSpec({
         upper.pages[0] shouldBeSameInstanceAs untouched
         upper.pages[1].lines.map { it.text } shouldContainExactly listOf("C", "n")
     }
+
+    "un hueco entre las páginas elegidas termina el párrafo (docs/05 §5)" {
+        val texto = "la frase sigue en la línea de al lado y no termina aquí"
+        val conHueco = Docs.doc(Docs.page(17, texto), Docs.page(24, "y esta es otra cosa."))
+        ParagraphCleaner().clean(conHueco).doc.allLines().first().breakAfter shouldBe LineBreak.PARAGRAPH
+
+        val seguidas = Docs.doc(Docs.page(17, texto), Docs.page(18, "y esta sí continúa."))
+        ParagraphCleaner().clean(seguidas).doc.allLines().first().breakAfter shouldBe LineBreak.SPACE
+    }
 })
 
 /**

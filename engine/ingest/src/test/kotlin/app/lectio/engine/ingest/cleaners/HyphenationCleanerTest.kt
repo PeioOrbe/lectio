@@ -483,4 +483,14 @@ class HyphenationCleanerTest : StringSpec({
             applied = true,
         )
     }
+
+    "un hueco entre las páginas elegidas no une la palabra cortada (docs/05 §5)" {
+        // rango con hueco, como «12-18, 25»: la última línea de una página y la primera de la otra
+        val conHueco = Docs.doc(Docs.page(17, "El texto acaba en concen-"), Docs.page(24, "tración visual."))
+        body(cleaner().clean(conHueco).doc) shouldBe "El texto acaba en concen-\ntración visual."
+
+        // y con las dos páginas seguidas, la misma palabra sí se une
+        val seguidas = Docs.doc(Docs.page(17, "El texto acaba en concen-"), Docs.page(18, "tración visual."))
+        body(cleaner().clean(seguidas).doc) shouldBe "El texto acaba en concentración visual."
+    }
 })

@@ -376,7 +376,11 @@ private class HyphenCut(
             val line = flow.line(i)
             val text = line.text
             val at = text.indexOfLast { !it.isWhitespace() }
-            val joinsNext = at >= 1 && line.breakAfter != LineBreak.PARAGRAPH && !flow.headingAfter(i)
+            // un hueco entre las páginas elegidas no es un corte de palabra: la 18 y la 25 no se siguen
+            val joinsNext = at >= 1 &&
+                line.breakAfter != LineBreak.PARAGRAPH &&
+                !flow.headingAfter(i) &&
+                !flow.pageGapAfter(i)
             val found = if (joinsNext) {
                 classify(text, at, following = flow.line(i + 1).text.trimStart(), asidesOpen = asidesOpen)
             } else {

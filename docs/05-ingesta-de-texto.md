@@ -635,12 +635,12 @@ une por encima de un título. Después se recorren, cada uno por su lado, el flu
 el de la bibliografía, con las mismas reglas: una nota no debe quedar «concen- tración». Los flujos no
 se mezclan nunca entre sí ni con el cuerpo.
 
-**Límite conocido: el salto entre páginas que no son seguidas.** El flujo del cuerpo (`BodyFlow`) encadena
-las líneas en el orden en que están y no mira el número de página, así que con un rango con huecos
-(`12-18, 25`) «concen-» al final de la 18 se une con la primera palabra de la 25, que no es su
-continuación. Lo mismo vale para §3.5, que decide ese salto como cualquier otro. Las versiones anteriores
-de este documento prometían lo contrario; se comprobó el 20-09-2026 que no lo hace nadie. El arreglo va en
-`BodyFlow`, que es el único sitio desde el que lo verían a la vez §3.4 y §3.5 (doc. 08 §8).
+**El salto entre páginas que no son seguidas.** Con un rango con huecos (`12-18, 25`, §5), la última
+línea de la 18 y la primera de la 25 no tienen nada que ver: ni «concen-» se une con lo que abre la 25,
+ni las dos líneas forman párrafo. Lo dice `BodyFlow.pageGapAfter`, que compara los números de página del
+original —los que conserva `Page.index`— y es el único sitio desde el que lo ven a la vez §3.4 y §3.5.
+Se implementó el 20-09-2026, al encontrar que las versiones anteriores de este documento lo prometían y
+no lo hacía nadie.
 
 Cinco casos que las cinco reglas no ven:
 
@@ -726,8 +726,8 @@ hasta 12 páginas de distancia. La cursiva y la negrita de la misma letra, inclu
 
 Siempre es fin de párrafo la última línea del flujo, la que va antes o después de una línea en blanco y
 la que va antes de un título. Entre dos páginas no hay salto vertical que medir y se decide con el resto
-de señales, también cuando las dos páginas no son seguidas: el flujo no mira el número de página, y el
-salto de un rango con huecos es el límite conocido de §3.4.
+de señales, salvo cuando las dos páginas no son seguidas —un rango con huecos—, que es fin de párrafo
+(§3.4, `BodyFlow.pageGapAfter`).
 
 **Sin geometría** (TXT, Markdown) o si alguna de las dos líneas no tiene ancho, la línea corta se mide
 en caracteres y pesa como en una columna justificada. La longitud de referencia es el percentil 90 de

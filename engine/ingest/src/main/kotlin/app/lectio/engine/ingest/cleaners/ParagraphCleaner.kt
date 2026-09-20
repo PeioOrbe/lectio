@@ -149,8 +149,10 @@ class ParagraphCleaner(private val config: ParagraphConfig = ParagraphConfig()) 
         plain: PlainLengths,
         i: Int,
     ): LineBreak {
-        val last = i == lines.size - 1 || lines.flow.headingAfter(i)
-        if (last || lines.blank[i] || lines.blank[i + 1]) return LineBreak.PARAGRAPH
+        // fin de párrafo sin mirar señales: el final del flujo, un título, un hueco entre las páginas
+        // elegidas (la 18 y la 25 de «12-18, 25» no se siguen, docs/05 §5) y las líneas en blanco
+        val forced = i == lines.size - 1 || lines.flow.headingAfter(i) || lines.flow.pageGapAfter(i)
+        if (forced || lines.blank[i] || lines.blank[i + 1]) return LineBreak.PARAGRAPH
         val text = BreakSignals(
             terminalPunctuation = lines.endsSentence[i],
             lowercaseNext = lines.startsLowercase[i + 1],

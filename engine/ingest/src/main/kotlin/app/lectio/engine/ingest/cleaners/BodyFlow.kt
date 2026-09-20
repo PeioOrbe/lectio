@@ -14,8 +14,9 @@ import app.lectio.engine.ingest.TextLine
  * bibliografía entre el final de una página y el principio de la siguiente no corta el flujo,
  * igual que en la composición ([DocumentComposer]).
  *
- * Un título sí lo corta: la composición pone un fin de párrafo después de cada título, decida lo
- * que decida la línea de antes. [headingAfter] lo dice, para que nadie intente unir las dos líneas
+ * Un título sí lo corta, y también un hueco entre las páginas elegidas ([pageGapAfter]): la
+ * composición pone un fin de párrafo después de cada título, decida lo que decida la línea de
+ * antes. [headingAfter] lo dice, para que nadie intente unir las dos líneas
  * que lo rodean (quitar el guion de «concen-» y dejar «tración» al otro lado de un título
  * rompería la palabra en dos).
  *
@@ -47,6 +48,19 @@ internal class BodyFlow private constructor(
 
     /** Si entre la línea [i] y la siguiente de cuerpo hay un título, o si detrás de [i] solo quedan títulos. */
     fun headingAfter(i: Int): Boolean = headingAfter[i]
+
+    /**
+     * Si entre la línea [i] y la siguiente de cuerpo hay un **hueco de páginas**: no son la misma
+     * página ni dos seguidas por su [Page.index]. Pasa con un rango con huecos (`12-18, 25`, docs/05
+     * §5): la última línea de la 18 y la primera de la 25 no tienen nada que ver, así que ni se une su
+     * palabra cortada (§3.4) ni se junta su párrafo (§3.5). Con la última línea del flujo, false.
+     */
+    fun pageGapAfter(i: Int): Boolean {
+        if (i >= size - 1) return false
+        val here = doc.pages[pageAt[i]].index
+        val next = doc.pages[pageAt[i + 1]].index
+        return next != here && next != here + 1
+    }
 
     /**
      * El documento con cada línea del flujo sustituida por lo que devuelve [transform], que se
