@@ -127,24 +127,26 @@ class ReviewMappingTest : StringSpec({
         )
     }
 
-    "la vista previa es el principio del texto, en orden, y se corta en cuanto pasa del tope" {
+    "la vista previa es el principio del texto, en orden, y no pasa nunca del tope de bloques" {
         checkAll(
             PropTestConfig(seed = SEED, iterations = 200),
             SpanishText.text(minWords = 5, maxWords = 400),
-            Arb.int(0..1),
-        ) { prose, titled ->
+            Arb.int(0..12),
+        ) { prose, titles ->
             // el cuerpo compuesto: un párrafo por línea, sin líneas vacías (ComposedText.body)
             val paragraphs = prose.lines().map { it.trim() }.filter { it.isNotEmpty() }
             val body = paragraphs.joinToString("\n")
-            val headings = if (titled == 0) emptyList() else listOf(Heading("Título", 1, 0))
+            // los títulos pendientes en el mismo bodyOffset salen juntos: así los deja DocumentComposer
+            val headings = List(titles) { Heading("Título ${it + 1}", 1, 0) }
             val preview = ReviewMapping.preview(ComposedText(body, headings))
             val shown = preview.filterIsInstance<PreviewBlock.Paragraph>().map { it.text }
             shown shouldBe paragraphs.take(shown.size)
-            shown.isNotEmpty() shouldBe true
+            // mientras los títulos dejen sitio, siempre se enseña texto
+            if (titles < ReviewMapping.PREVIEW_BLOCKS) shown.isNotEmpty() shouldBe true
             fun count(p: String) = p.split(Regex("\\s+")).count { it.isNotEmpty() }
-            // se para en el primer párrafo que pasa del tope, o en el tope de bloques
+            // se para en el primer párrafo que pasa del tope de palabras, o en el tope de bloques
             (shown.dropLast(1).sumOf(::count) < ReviewMapping.PREVIEW_WORDS) shouldBe true
-            (preview.size <= ReviewMapping.PREVIEW_BLOCKS + headings.size) shouldBe true
+            (preview.size <= ReviewMapping.PREVIEW_BLOCKS) shouldBe true
             // y no antes: si falta texto, es porque se llegó a un tope
             if (shown.size < paragraphs.size) {
                 (
@@ -156,6 +158,22 @@ class ReviewMappingTest : StringSpec({
                     true
             }
         }
+    }
+
+    /*
+     * El índice de un libro son cien renglones cortos que HeadingCleaner marca como títulos, todos
+     * antes del primer párrafo: la «Vista previa» de docs/05 §4 enseña los primeros párrafos, no el
+     * índice entero.
+     */
+    "un libro con índice no llena la vista previa de títulos" {
+        val headings = List(120) { Heading("Capítulo ${it + 1}", 1, 0) }
+        val body = (1..5).joinToString("\n") { "Párrafo $it del cuerpo del libro." }
+        val preview = ReviewMapping.preview(ComposedText(body, headings))
+        preview shouldHaveSize ReviewMapping.PREVIEW_BLOCKS
+        preview.count { it is PreviewBlock.Heading } shouldBe ReviewMapping.PREVIEW_BLOCKS
+
+        // sin cuerpo tampoco: los títulos solos también se cortan
+        ReviewMapping.preview(ComposedText("", headings)) shouldHaveSize ReviewMapping.PREVIEW_BLOCKS
     }
 
     "el título por defecto: el del documento, o el nombre del fichero sin su extensión" {

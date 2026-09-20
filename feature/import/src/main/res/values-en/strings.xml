@@ -71,7 +71,7 @@
         <item quantity="other">%1$s chapters</item>
     </plurals>
     <string name="import_review_separator">" · "</string>
-    <string name="import_review_chunks_hint">Each session reads one chunk, which ends at the end of a paragraph.</string>
+    <string name="import_review_chunks_hint">Each session reads one chunk; chunks end at a paragraph, or at a sentence when the paragraph is very long.</string>
     <string name="import_review_suggested_genre">Suggested genre: %1$s</string>
     <string name="import_review_difficulty">Difficulty</string>
     <string name="import_review_difficulty_description">Difficulty %1$s out of 1</string>

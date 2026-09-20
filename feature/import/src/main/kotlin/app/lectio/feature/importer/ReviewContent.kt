@@ -45,9 +45,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -105,9 +107,7 @@ internal fun ReviewScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (review.evaluating) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
+            if (review.evaluating) Evaluating()
             ReviewList(review, onIntent)
         }
     }
@@ -136,7 +136,8 @@ private fun ReviewList(
         items(review.cleaners, key = { it.id }) { CleanerRow(it, onIntent) }
         if (review.pendingJoins > 0) item(key = "joins") { PendingJoinsRow(review.pendingJoins, onIntent) }
         item(key = "preview") { SectionTitle(stringResource(R.string.import_review_preview)) }
-        if (review.preview.none { it is PreviewBlock.Paragraph }) {
+        // sin palabras, no porque la vista previa empiece con los títulos de un índice
+        if (review.wordCount == 0) {
             item(key = "preview-empty") { Text(stringResource(R.string.import_review_preview_empty)) }
         }
         items(review.preview.size) { PreviewItem(review.preview[it]) }
@@ -154,6 +155,27 @@ private fun ReviewList(
                 )
             }
         }
+    }
+}
+
+/**
+ * Mientras se recalcula, la barra va con su rótulo: en un libro tarda varios segundos, y una barra
+ * sola no le dice nada a quien usa TalkBack (docs/07 §10). `liveRegion` lo anuncia al aparecer.
+ */
+@Composable
+private fun Evaluating() {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            stringResource(R.string.import_review_evaluating),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 
@@ -606,6 +628,11 @@ private fun DiscardEditDialog(onIntent: (ImportFileIntent) -> Unit) {
 /**
  * El editor de texto plano (docs/05 §4) a pantalla completa, sobre el formato de `EditableText`: los
  * títulos como líneas `#`. Al guardar, el texto pasa a `ReviewChoices.editedText`; atrás no guarda.
+ *
+ * Lo escrito vive en el propio editor y solo sale al guardar: [text] es el documento entero, y
+ * mandarlo al ViewModel por cada tecla copiaría cientos de miles de caracteres, los emitiría por el
+ * `StateFlow` y volvería a maquetar el campo, además de mover el cursor al escribir rápido. El precio
+ * es que girar la pantalla con el editor abierto empieza de nuevo, como el campo de la contraseña.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -613,6 +640,7 @@ private fun EditorScreen(
     text: String,
     onIntent: (ImportFileIntent) -> Unit,
 ) {
+    var draft by remember(text) { mutableStateOf(text) }
     BackHandler { onIntent(ImportFileIntent.CloseEditor) }
     Scaffold(
         topBar = {
@@ -625,7 +653,7 @@ private fun EditorScreen(
                 },
                 actions = {
                     Button(
-                        onClick = { onIntent(ImportFileIntent.SaveEditor) },
+                        onClick = { onIntent(ImportFileIntent.SaveEditor(draft)) },
                         modifier = Modifier.padding(end = 8.dp),
                     ) {
                         Text(stringResource(R.string.import_editor_save))
@@ -643,8 +671,8 @@ private fun EditorScreen(
         ) {
             Text(stringResource(R.string.import_editor_help), style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(
-                value = text,
-                onValueChange = { onIntent(ImportFileIntent.EditorChanged(it)) },
+                value = draft,
+                onValueChange = { draft = it },
                 label = { Text(stringResource(R.string.import_editor_field)) },
                 modifier = Modifier
                     .fillMaxWidth()

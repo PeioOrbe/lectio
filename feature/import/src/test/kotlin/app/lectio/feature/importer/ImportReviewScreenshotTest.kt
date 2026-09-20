@@ -38,6 +38,16 @@ class ImportReviewScreenshotTest {
         )
     }
 
+    /** Recalculando tras apagar un limpiador: la barra va con su rótulo (docs/07 §10). */
+    @Test
+    fun revisionRecalculando() {
+        show(review.copy(evaluating = true))
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/import_review_evaluating.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
     @OptIn(ExperimentalRoborazziApi::class)
     @Test
     @Config(qualifiers = PHONE)

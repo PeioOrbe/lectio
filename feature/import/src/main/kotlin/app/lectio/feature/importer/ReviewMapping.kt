@@ -104,6 +104,11 @@ internal object ReviewMapping {
     /**
      * El principio del texto compuesto: párrafos hasta pasar de [PREVIEW_WORDS] palabras o llegar a
      * [PREVIEW_BLOCKS] bloques, con los títulos donde empiezan sus secciones.
+     *
+     * El tope cuenta también los títulos. Los que quedan pendientes en el mismo `bodyOffset` salen
+     * todos juntos —`DocumentComposer` los deja así—, y el índice de un libro son cien renglones que
+     * `HeadingCleaner` marca como títulos antes del primer párrafo: sin el tope, la «Vista previa» de
+     * docs/05 §4 sería ese índice en lugar de los primeros párrafos.
      */
     fun preview(composed: ComposedText): List<PreviewBlock> {
         val blocks = ArrayList<PreviewBlock>()
@@ -113,15 +118,23 @@ internal object ReviewMapping {
         val paragraphs = if (composed.body.isEmpty()) emptyList() else composed.body.split('\n')
         for (paragraph in paragraphs) {
             if (words >= PREVIEW_WORDS || blocks.size >= PREVIEW_BLOCKS) break
-            while (nextHeading < composed.headings.size && composed.headings[nextHeading].bodyOffset <= offset) {
+            while (nextHeading < composed.headings.size &&
+                composed.headings[nextHeading].bodyOffset <= offset &&
+                blocks.size < PREVIEW_BLOCKS
+            ) {
                 val h = composed.headings[nextHeading++]
                 blocks += PreviewBlock.Heading(h.text, h.level)
             }
-            blocks += PreviewBlock.Paragraph(paragraph)
-            words += paragraph.split(WHITESPACE).count { it.isNotEmpty() }
-            offset += paragraph.length + 1
+            // si los títulos han llenado el tope, este párrafo ya no cabe y el bucle se para arriba
+            if (blocks.size < PREVIEW_BLOCKS) {
+                blocks += PreviewBlock.Paragraph(paragraph)
+                words += paragraph.split(WHITESPACE).count { it.isNotEmpty() }
+                offset += paragraph.length + 1
+            }
         }
-        if (paragraphs.isEmpty()) composed.headings.forEach { blocks += PreviewBlock.Heading(it.text, it.level) }
+        if (paragraphs.isEmpty()) {
+            composed.headings.take(PREVIEW_BLOCKS).forEach { blocks += PreviewBlock.Heading(it.text, it.level) }
+        }
         return blocks
     }
 

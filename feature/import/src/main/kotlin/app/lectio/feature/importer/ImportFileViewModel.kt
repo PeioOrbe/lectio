@@ -18,6 +18,7 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -33,8 +34,11 @@ import kotlinx.coroutines.withContext
  * Importar un fichero (docs/05 §1): abrirlo, pedir la contraseña si la tiene (§2.1), elegir páginas
  * si es un PDF de más de una (§5), extraerlo con su progreso, revisar la limpieza (§4) y guardarlo.
  *
- * La revisión se vuelve a evaluar entera con cada cambio de [ReviewChoices], fuera del hilo
- * principal y cancelando la evaluación anterior: en un libro tarda, y solo vale la última.
+ * La revisión se vuelve a evaluar entera con cada cambio de [ReviewChoices], en el hilo de
+ * [EVALUATION] y de una en una: en un libro tarda y solo vale la última, pero `DocumentReview.evaluate`
+ * es CPU pura sin puntos de suspensión, así que cancelar su `Job` no la para —solo tira su resultado—.
+ * Serializarlas es lo que evita que cuatro cambios seguidos ocupen los cuatro núcleos y cuadrupliquen
+ * la memoria para tirar tres resultados.
  *
  * La contraseña vive aquí mientras hace falta para extraer, y se olvida en cuanto hay texto: no va al
  * estado de la pantalla ni a ningún sitio que sobreviva al proceso (docs/05 §2.1).
@@ -44,13 +48,13 @@ import kotlinx.coroutines.withContext
 class ImportFileViewModel internal constructor(
     private val importer: DocumentImporter,
     private val files: ImportFiles,
-    /** Donde corre `DocumentReview.evaluate`, que es CPU pura. */
+    /** Donde corre `DocumentReview.evaluate`, que es CPU pura: una a la vez ([EVALUATION]). */
     private val evaluation: CoroutineDispatcher,
 ) : ViewModel() {
     @Inject internal constructor(
         importDocument: ImportDocument,
         files: AndroidImportFiles,
-    ) : this(DomainDocumentImporter(importDocument), files, Dispatchers.Default)
+    ) : this(DomainDocumentImporter(importDocument), files, EVALUATION)
 
     private val _uiState = MutableStateFlow(ImportFileUiState())
     val uiState: StateFlow<ImportFileUiState> = _uiState.asStateFlow()
@@ -120,8 +124,7 @@ class ImportFileViewModel internal constructor(
             ImportFileIntent.ApplyJoins -> decideJoins(all = false)
             ImportFileIntent.CloseSheet -> updateReview { it.copy(sheet = null) }
             ImportFileIntent.OpenEditor -> snapshot?.let { s -> updateReview { it.copy(editor = s.editable) } }
-            is ImportFileIntent.EditorChanged -> updateReview { it.copy(editor = intent.text) }
-            ImportFileIntent.SaveEditor -> saveEditor()
+            is ImportFileIntent.SaveEditor -> saveEditor(intent.text)
             ImportFileIntent.CloseEditor -> updateReview { it.copy(editor = null) }
             ImportFileIntent.RevertEdit -> reevaluate(choices.copy(editedText = null))
             ImportFileIntent.Start -> save()
@@ -193,15 +196,34 @@ class ImportFileViewModel internal constructor(
     private fun choosePages(pageCount: Int) {
         _uiState.update { it.copy(step = ImportStep.Pages(PageSelectionUi(pageCount = pageCount))) }
         val uri = ref?.uri ?: return
-        viewModelScope.launch {
-            val opened = files.openThumbnails(uri)
-            if (_uiState.value.step is ImportStep.Pages && thumbnails == null) {
-                thumbnails = opened
-                updatePages { it.copy(thumbnailsAvailable = opened != null) }
-            } else {
-                opened?.close()
-            }
+        openThumbnails(uri)
+    }
+
+    /**
+     * Las miniaturas son un extra: si el sistema no las da —un PDF cifrado o dañado, o servido por una
+     * tubería desde la nube— se sigue con el campo de páginas, que es lo que dice
+     * `PageSelectionUi.thumbnailsAvailable` (docs/05 §5). Por eso cualquier fallo se traga aquí: un
+     * `PdfRenderer` que no se abre no puede tumbar la importación.
+     *
+     * Lo que se abre y no se adopta se cierra en el `finally`: al salir de las páginas mientras se
+     * abría, el `PdfRenderer` no llegaría a tener dueño.
+     */
+    private fun openThumbnails(uri: String) = viewModelScope.launch {
+        var opened: PageThumbnails? = null
+        try {
+            opened = attempt { files.openThumbnails(uri) }.getOrNull()
+            val adopted = opened != null && adoptThumbnails(opened)
+            updatePages { it.copy(thumbnailsAvailable = adopted) }
+            if (adopted) opened = null
+        } finally {
+            opened?.close()
         }
+    }
+
+    private fun adoptThumbnails(opened: PageThumbnails): Boolean {
+        if (thumbnails != null || _uiState.value.step !is ImportStep.Pages) return false
+        thumbnails = opened
+        return true
     }
 
     private fun updatePages(transform: (PageSelectionUi) -> PageSelectionUi) {
@@ -359,8 +381,11 @@ class ImportFileViewModel internal constructor(
     }
 
     /**
-     * Evalúa [next] fuera del hilo principal. Los interruptores cambian ya, sin esperar al resultado;
-     * si falla, vuelven a lo que dice la última instantánea buena.
+     * Evalúa [next] en [evaluation], de una en una. Los interruptores cambian ya, sin esperar al
+     * resultado; si falla, vuelven a lo que dice la última instantánea buena.
+     *
+     * Cancelar la evaluación anterior descarta su resultado, no su cálculo: la que ya esté corriendo
+     * termina, y la nueva espera su turno en el único hilo de [EVALUATION].
      */
     private fun reevaluate(next: ReviewChoices) {
         val review = review ?: return
@@ -413,8 +438,12 @@ class ImportFileViewModel internal constructor(
         if (decisions.isNotEmpty()) change(choices.copy(hyphenDecisions = choices.hyphenDecisions + decisions))
     }
 
-    private fun saveEditor() {
-        val text = (_uiState.value.step as? ImportStep.Review)?.review?.editor ?: return
+    /**
+     * [text] es lo que traía el editor al guardar. Lo que se escribe no pasa por aquí tecla a tecla:
+     * el texto es el documento entero y copiarlo por pulsación no lo aguanta el `StateFlow`.
+     */
+    private fun saveEditor(text: String) {
+        if ((_uiState.value.step as? ImportStep.Review)?.review?.editor == null) return
         updateReview { it.copy(editor = null) }
         // guardar sin haber tocado nada no convierte el texto en «editado a mano»
         if (text != snapshot?.editable) reevaluate(choices.copy(editedText = text))
@@ -470,5 +499,12 @@ class ImportFileViewModel internal constructor(
         val MIME_TYPES = arrayOf("application/pdf", "text/plain", "text/markdown", "text/x-markdown")
 
         const val MAX_THUMBNAILS = 40
+
+        /**
+         * Una evaluación a la vez en toda la app: `DocumentReview.evaluate` copia el documento entero
+         * por limpiador, y varias en paralelo multiplican la memoria sin adelantar la única que vale.
+         */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val EVALUATION: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
     }
 }

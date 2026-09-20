@@ -147,7 +147,11 @@ data class ReviewUi(
     val sheet: ReviewSheet? = null,
     /** Hay un cambio que descartaría la edición a mano, esperando a que el usuario lo confirme. */
     val confirmDiscardEdit: Boolean = false,
-    /** El texto del editor abierto; null si está cerrado. */
+    /**
+     * El texto con el que se abre el editor; null si está cerrado. Lo que se escribe se queda en el
+     * editor y solo vuelve al guardar (`ImportFileIntent.SaveEditor`): es el documento entero —cientos
+     * de miles de caracteres en un libro— y copiarlo en el estado por cada tecla congela la pantalla.
+     */
     val editor: String? = null,
     /** Si las páginas significan algo (un PDF): en un TXT todo está en la «página» 1. */
     val showPages: Boolean = false,
@@ -281,9 +285,8 @@ sealed interface ImportFileIntent {
 
     data object OpenEditor : ImportFileIntent
 
-    data class EditorChanged(val text: String) : ImportFileIntent
-
-    data object SaveEditor : ImportFileIntent
+    /** [text] es lo que el editor tiene al guardar: lo escrito no viaja tecla a tecla ([ReviewUi.editor]). */
+    data class SaveEditor(val text: String) : ImportFileIntent
 
     data object CloseEditor : ImportFileIntent
 

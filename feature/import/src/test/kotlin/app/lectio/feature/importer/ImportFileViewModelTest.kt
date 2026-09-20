@@ -21,6 +21,11 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +38,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 /**
  * El recorrido de la importación (docs/05 §1, §2.1, §4 y §5) con un dominio fabricado: los cuerpos de
@@ -184,8 +191,7 @@ class ImportFileViewModelTest : StringSpec({
         importTest { importer, _ ->
             val vm = reviewing(importer)
             vm.onIntent(ImportFileIntent.OpenEditor)
-            vm.onIntent(ImportFileIntent.EditorChanged("# Uno\nTexto nuevo."))
-            vm.onIntent(ImportFileIntent.SaveEditor)
+            vm.onIntent(ImportFileIntent.SaveEditor("# Uno\nTexto nuevo."))
             importer.evaluated.last().editedText shouldBe "# Uno\nTexto nuevo."
             vm.review.edited shouldBe true
             vm.review.editor shouldBe null
@@ -210,8 +216,19 @@ class ImportFileViewModelTest : StringSpec({
             val vm = reviewing(importer)
             val evaluations = importer.evaluated.size
             vm.onIntent(ImportFileIntent.OpenEditor)
-            vm.review.editor shouldBe ImportSamples.snapshot().editable
-            vm.onIntent(ImportFileIntent.SaveEditor)
+            val opened = vm.review.editor
+            opened shouldBe ImportSamples.snapshot().editable
+            vm.onIntent(ImportFileIntent.SaveEditor(opened!!))
+            importer.evaluated.size shouldBe evaluations
+            vm.review.edited shouldBe false
+        }
+    }
+
+    "el editor cerrado no guarda: lo que traiga un SaveEditor de fuera de tiempo no se aplica" {
+        importTest { importer, _ ->
+            val vm = reviewing(importer)
+            val evaluations = importer.evaluated.size
+            vm.onIntent(ImportFileIntent.SaveEditor("# Uno\nOtro texto."))
             importer.evaluated.size shouldBe evaluations
             vm.review.edited shouldBe false
         }
@@ -256,7 +273,7 @@ class ImportFileViewModelTest : StringSpec({
         }
     }
 
-    "solo vale la última evaluación: la anterior se cancela antes de correr" {
+    "una evaluación que no ha empezado se sustituye: de dos cambios seguidos solo corre el último" {
         importTest { importer, _ ->
             val evaluation = StandardTestDispatcher(testScheduler)
             val vm = viewModel(importer, evaluation)
@@ -349,7 +366,79 @@ class ImportFileViewModelTest : StringSpec({
             vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.thumbnailsAvailable shouldBe false
         }
     }
+
+    "si el sistema no sabe dibujar las páginas, se sigue sin miniaturas y la importación no se rompe" {
+        // lo que devuelve un PDF de Drive sin descargar: PdfRenderer necesita un descriptor buscable
+        listOf(
+            IllegalArgumentException("file descriptor must be seekable"),
+            UnsupportedOperationException("openFileDescriptor"),
+            IllegalStateException("no"),
+        ).forEach { thrown ->
+            importTest { importer, files ->
+                files.failure = thrown
+                val vm = viewModel(importer, files = files)
+                vm.begin(ImportSamples.URI)
+                vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.thumbnailsAvailable shouldBe false
+                // y el campo de páginas sigue valiendo
+                vm.onIntent(ImportFileIntent.RangeChanged("1-2"))
+                vm.onIntent(ImportFileIntent.ExtractPages)
+                vm.step.shouldBeInstanceOf<ImportStep.Review>()
+            }
+        }
+    }
+
+    "las miniaturas que llegan cuando ya no se usan se cierran: nadie más va a hacerlo" {
+        importTest { importer, files ->
+            val thumbnails = FakeThumbnails()
+            val gate = CompletableDeferred<Unit>()
+            files.thumbnails = thumbnails
+            files.gate = gate
+            val vm = viewModel(importer, files = files)
+            vm.begin(ImportSamples.URI)
+            vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.thumbnailsAvailable shouldBe false
+            vm.onIntent(ImportFileIntent.ExtractPages) // sin esperarlas
+            vm.step.shouldBeInstanceOf<ImportStep.Review>()
+            gate.complete(Unit)
+            thumbnails.closed shouldBe true
+        }
+    }
+
+    /*
+     * Con un TestDispatcher la evaluación anterior no llega ni a empezar, y el solape no se ve: este
+     * test usa hilos de verdad y el mismo dispatcher que la app. `DocumentReview.evaluate` es CPU pura
+     * sin puntos de suspensión, así que cancelar su Job no la para; lo que evita cuatro cadenas a la
+     * vez en un libro es que el dispatcher tenga un solo hilo.
+     */
+    "una evaluación a la vez: la que ya corre no se solapa con la siguiente" {
+        val importer = GatedImporter()
+        Dispatchers.setMain(Dispatchers.Default)
+        try {
+            withTimeout(TIMEOUT_MS) {
+                val vm = ImportFileViewModel(importer, FakeFiles(), ImportFileViewModel.EVALUATION)
+                vm.begin(ImportSamples.URI)
+                vm.uiState.first { it.step is ImportStep.Pages }
+                vm.onIntent(ImportFileIntent.ExtractPages)
+                vm.uiState.first { it.step is ImportStep.Review }
+
+                importer.gate = CountDownLatch(1)
+                vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.COLUMNS))
+                importer.awaitEntry() // la primera evaluación ya está dentro
+                vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.BIBLIOGRAPHY))
+                importer.openGate()
+                vm.uiState.first { (it.step as? ImportStep.Review)?.review?.evaluating == false }
+
+                importer.maxActive shouldBe 1
+                importer.evaluated.last().disabledCleaners shouldBe
+                    setOf(CleanerIds.COLUMNS, CleanerIds.BIBLIOGRAPHY)
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 })
+
+/** Un test con hilos de verdad no se queda colgado esperando: si algo no llega, falla. */
+private const val TIMEOUT_MS = 30_000L
 
 private val ImportFileViewModel.step: ImportStep get() = uiState.value.step
 
@@ -382,7 +471,7 @@ private fun TestScope.reviewing(importer: FakeImporter): ImportFileViewModel {
     return vm
 }
 
-private class FakeImporter : DocumentImporter {
+private open class FakeImporter : DocumentImporter {
     data class Extraction(
         val password: String?,
         val pages: Set<Int>?,
@@ -393,7 +482,9 @@ private class FakeImporter : DocumentImporter {
     val openPasswords = mutableListOf<String?>()
     val extractOutcomes = ArrayDeque<ExtractOutcome>()
     val extractions = mutableListOf<Extraction>()
-    val evaluated = mutableListOf<ReviewChoices>()
+
+    /** Se escribe desde el hilo de la evaluación y se lee desde el del test. */
+    val evaluated: MutableList<ReviewChoices> = CopyOnWriteArrayList()
 
     /** La revisión lleva lo que se supo al abrir, como la de `ImportDocument`. */
     private var opened: DocumentInfo? = null
@@ -446,9 +537,62 @@ private class FakeImporter : DocumentImporter {
 private class FakeFiles : ImportFiles {
     var thumbnails: PageThumbnails? = null
 
+    /** Lo que lanza `openThumbnails`: un proveedor que no sabe servir el fichero como tal. */
+    var failure: Throwable? = null
+
+    /** Si está, `openThumbnails` espera aquí: así se ve qué pasa con lo que llega tarde. */
+    var gate: CompletableDeferred<Unit>? = null
+
     override suspend fun describe(uri: String) = ImportSamples.ref()
 
-    override suspend fun openThumbnails(uri: String): PageThumbnails? = thumbnails
+    override suspend fun openThumbnails(uri: String): PageThumbnails? {
+        gate?.await()
+        failure?.let { throw it }
+        return thumbnails
+    }
+}
+
+/**
+ * Un importador que se queda dentro de `evaluate` hasta que el test abre la puerta y cuenta cuántas
+ * evaluaciones coinciden: es lo único que distingue un hilo de varios.
+ */
+private class GatedImporter : FakeImporter() {
+    private val active = AtomicInteger()
+    private val peak = AtomicInteger()
+    private val entries = Semaphore(0)
+
+    @Volatile
+    var gate: CountDownLatch? = null
+
+    val maxActive: Int get() = peak.get()
+
+    override fun evaluate(
+        review: DocumentReview,
+        choices: ReviewChoices,
+    ): ReviewSnapshot {
+        val now = active.incrementAndGet()
+        peak.accumulateAndGet(now) { a, b -> maxOf(a, b) }
+        entries.release()
+        try {
+            gate?.await(WAIT_SECONDS, TimeUnit.SECONDS)
+            return super.evaluate(review, choices)
+        } finally {
+            active.decrementAndGet()
+        }
+    }
+
+    /** Espera a que una evaluación haya entrado. */
+    suspend fun awaitEntry() {
+        withContext(Dispatchers.IO) { entries.tryAcquire(WAIT_SECONDS, TimeUnit.SECONDS) } shouldBe true
+    }
+
+    fun openGate() {
+        gate?.countDown()
+    }
+
+    private companion object {
+        const val WAIT_SECONDS = 20L
+    }
 }
 
 /** Miniaturas que no acaban de dibujarse: así se ve si una página se pide dos veces a la vez. */

@@ -75,7 +75,7 @@
         <item quantity="other">%1$s capítulos</item>
     </plurals>
     <string name="import_review_separator">" · "</string>
-    <string name="import_review_chunks_hint">Cada sesión lee un trozo, que acaba en fin de párrafo.</string>
+    <string name="import_review_chunks_hint">Cada sesión lee un trozo; los cortes van en fin de párrafo, o en fin de frase si el párrafo es muy largo.</string>
     <string name="import_review_suggested_genre">Género propuesto: %1$s</string>
     <string name="import_review_difficulty">Dificultad</string>
     <string name="import_review_difficulty_description">Dificultad %1$s sobre 1</string>
