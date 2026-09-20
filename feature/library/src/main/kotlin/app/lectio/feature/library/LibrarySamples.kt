@@ -70,8 +70,11 @@ internal object LibrarySamples {
 
     /** Buscando «mem»: la lista ya filtrada por el dominio (docs/10 §72a). */
     fun searching() = withTexts().let { state ->
+        val filters = state.filters.copy(query = "mem")
         state.copy(
-            filters = state.filters.copy(query = "mem"),
+            // Lo elegido y lo consultado, ya al día: la lista corresponde a esta búsqueda.
+            filters = filters,
+            appliedFilters = filters,
             items = state.items.filter { it.id == "2" },
         )
     }
@@ -82,13 +85,15 @@ internal object LibrarySamples {
      * enseñe un estado que el dominio nunca produciría.
      */
     fun withFilters() = withTexts().let { state ->
+        val filters = state.filters.copy(
+            genres = setOf(TextGenre.DIVULGACION, TextGenre.ENSAYO),
+            difficulty = DifficultyBand.EASY,
+            unfinishedOnly = true,
+        )
         state.copy(
             filtersExpanded = true,
-            filters = state.filters.copy(
-                genres = setOf(TextGenre.DIVULGACION, TextGenre.ENSAYO),
-                difficulty = DifficultyBand.EASY,
-                unfinishedOnly = true,
-            ),
+            filters = filters,
+            appliedFilters = filters,
             items = state.items.filter { it.id == "1" },
         )
     }
@@ -105,18 +110,21 @@ internal object LibrarySamples {
                     id = "c1",
                     label = "1. La medida y el método",
                     chunks = listOf(chunk("s1", 1, read = true), chunk("s2", 2, read = true)),
+                    collapsible = true,
                     expanded = false,
                 ),
                 ChapterSection(
                     id = "c2",
                     label = "2. Lo que se sabe de la velocidad",
                     chunks = listOf(chunk("s3", 3, read = true), chunk("s4", 4, read = false)),
+                    collapsible = true,
                     expanded = true,
                 ),
                 ChapterSection(
                     id = "c3",
                     label = "3. Lo que no se sabe",
                     chunks = listOf(chunk("s5", 5, read = false)),
+                    collapsible = true,
                     expanded = false,
                 ),
             ),
@@ -127,6 +135,46 @@ internal object LibrarySamples {
             needsSegments = false,
         ),
     )
+
+    /**
+     * Con prólogo: lo que va antes del primer título es un capítulo sin etiqueta (`SegmentPlanner`),
+     * y sus trozos tienen que verse aunque no haya cabecera que desplegar.
+     */
+    fun detailWithPrologue() = TextDetailUiState(
+        loading = false,
+        content = TextDetailContent(
+            // Un título largo de verdad: en la barra se recorta y en la cabecera se lee entero.
+            header = header(
+                title = "Breve historia de casi todo: una guía para el lector con prisa",
+                chunksRead = 2,
+                chunkCount = 4,
+            ),
+            chapters = listOf(
+                ChapterSection(
+                    id = "c0",
+                    label = "",
+                    chunks = listOf(chunk("s1", 1, read = true), chunk("s2", 2, read = true)),
+                    collapsible = false,
+                    expanded = true,
+                ),
+                ChapterSection(
+                    id = "c1",
+                    label = "1. La medida y el método",
+                    chunks = listOf(chunk("s3", 3), chunk("s4", 4)),
+                    collapsible = true,
+                    expanded = true,
+                ),
+            ),
+            continueWith = ChunkTarget("s3", number = 3, total = 4, chapterLabel = "1. La medida y el método"),
+            repeat = ChunkTarget("s2", number = 2, total = 4, chapterLabel = ""),
+            finished = false,
+            noteCount = 0,
+            needsSegments = false,
+        ),
+    )
+
+    /** Un fallo al trocear: se dice y la ficha sigue sirviendo. */
+    fun detailWithError() = detailWithChapters().copy(error = TextDetailError.PREPARE)
 
     /** Un texto pegado: sin títulos, los trozos directamente (docs/05 §5). */
     fun detailWithoutChapters() = TextDetailUiState(
@@ -144,6 +192,7 @@ internal object LibrarySamples {
                     id = "",
                     label = "",
                     chunks = listOf(chunk("s1", 1, read = true), chunk("s2", 2), chunk("s3", 3)),
+                    collapsible = false,
                     expanded = true,
                 ),
             ),
@@ -190,6 +239,19 @@ internal object LibrarySamples {
     fun detailRemoveAsked() = detailWithChapters().copy(removeAsked = true)
 
     fun detailNotes() = detailWithNotes().copy(notes = NOTES)
+
+    /**
+     * La hoja con muchas notas: un PDF académico deja decenas (docs/05 §3.8 las aparta todas). Si
+     * la hoja dejara de rodar, esta captura lo enseñaría: las últimas notas y el botón de cerrar
+     * quedarían fuera.
+     */
+    fun detailManyNotes() = detailWithChapters().let { state ->
+        val content = requireNotNull(state.content)
+        state.copy(
+            content = content.copy(noteCount = MANY_NOTES.size),
+            notes = MANY_NOTES,
+        )
+    }
 
     private fun item(
         id: String,
@@ -239,6 +301,11 @@ internal object LibrarySamples {
         number: Int,
         read: Boolean = false,
     ) = ChunkRow(segmentId = id, number = number, wordCount = 480 + number, read = read)
+
+    /** Treinta notas: más de las que caben en una pantalla, que es justo lo que se quiere ver. */
+    private val MANY_NOTES = (1..30).map { n ->
+        "$n. Nota al pie número $n, apartada del cuerpo al importar el documento (docs/05 §3.8)."
+    }
 
     /** Dos notas de muestra; el texto no importa, lo que se mira es cómo se presentan. */
     private val NOTES = listOf(

@@ -2,8 +2,12 @@
 <!--
   Cadenas de la biblioteca y de la ficha de cada texto (docs/05 §6). Viven en el módulo de la
   pantalla, no en :core:i18n, porque solo las usa esta pantalla; el prefijo de módulo es
-  `library_` (docs/07 §10). Cada clave existe también en values-en: TranslationsTest lo comprueba,
-  y ForbiddenClaimsTest lee estas cadenas como las de cualquier otro módulo.
+  `library_` (docs/07 §10). Cada <string> existe también en values-en: TranslationsTest lo
+  comprueba, y ForbiddenClaimsTest lee estas cadenas como las de cualquier otro módulo.
+
+  Los <plurals> se quedan fuera de esos dos tests: StringResources (:core:i18n) recorre los
+  elementos <string> y no mira dentro de <plurals>, así que sus <item> ni se traducen a la fuerza
+  ni pasan por la lista de docs/00 §4. Al escribir uno, se comprueba a mano.
 
   Aquí no aparece ningún WPM: en esta pantalla no se ha medido comprensión, y un WPM de resultado
   sin su comprensión no se muestra (CLAUDE.md, regla 2).
@@ -32,7 +36,6 @@
     <string name="library_add">Añadir un texto</string>
     <string name="library_import_file">Importar un archivo</string>
     <string name="library_paste_text">Pegar un texto</string>
-    <string name="library_progress">%1$d de %2$d trozos</string>
     <string name="library_finished">Terminado</string>
     <string name="library_no_chunks">Sin trocear todavía</string>
     <string name="library_last_read_today">Leído hoy</string>
@@ -44,9 +47,15 @@
         <item quantity="one">Leído hace %d día</item>
         <item quantity="other">Leído hace %d días</item>
     </plurals>
+    <!-- Concuerda con el total, que es el que manda: «0 de 1 trozo», «4 de 12 trozos». -->
+    <plurals name="library_progress">
+        <item quantity="one">%1$d de %2$d trozo</item>
+        <item quantity="other">%1$d de %2$d trozos</item>
+    </plurals>
 
     <!-- ficha del texto (docs/05 §6, docs/10 §70d) -->
     <string name="library_detail_missing">Ese texto ya no está en la biblioteca.</string>
+    <string name="library_detail_failed">No se pudo abrir la ficha de este texto.</string>
     <string name="library_detail_genre">Género</string>
     <string name="library_detail_genre_value">Género: %1$s</string>
     <string name="library_detail_source_value">Origen: %1$s</string>
@@ -73,6 +82,7 @@
     <string name="library_collapse">Plegar «%1$s»</string>
     <string name="library_notes">Notas al pie (%1$d)</string>
     <string name="library_notes_hint">Se apartaron al importar: se consultan aquí y no entran en la lectura ni en el recuento de palabras.</string>
+    <string name="library_notes_empty">No hay ninguna nota guardada de este texto.</string>
     <string name="library_notes_close">Cerrar las notas</string>
     <string name="library_remove">Quitar de la biblioteca</string>
     <string name="library_remove_title">¿Quitar «%1$s»?</string>
@@ -82,4 +92,13 @@
     <string name="library_removed">Se quitó de la biblioteca. Tus sesiones se conservan.</string>
     <string name="library_deleted">Se borró.</string>
     <string name="library_back_to_library">Volver a la biblioteca</string>
+
+    <!--
+      Lo que no salió. Una acción que falla se dice y se puede repetir: sin aviso, el usuario solo
+      ve un botón que no hace nada.
+    -->
+    <string name="library_error_prepare">No se pudo preparar el texto para leerlo. Inténtalo otra vez.</string>
+    <string name="library_error_remove">No se pudo quitar el texto de la biblioteca.</string>
+    <string name="library_error_genre">No se pudo guardar el género.</string>
+    <string name="library_error_notes">No se pudieron abrir las notas al pie.</string>
 </resources>

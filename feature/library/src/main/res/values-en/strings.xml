@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  English strings for the library and each text's detail screen (docs/05 §6). Same keys as
-  values/strings.xml: TranslationsTest breaks if one of the two languages is missing a key.
+  English strings for the library and each text's detail screen (docs/05 §6). Same <string> keys as
+  values/strings.xml: TranslationsTest breaks if one of the two languages is missing a key. It does
+  not look inside <plurals>, so those are kept in step by hand.
 -->
 <resources>
 
@@ -23,7 +24,6 @@
     <string name="library_add">Add a text</string>
     <string name="library_import_file">Import a file</string>
     <string name="library_paste_text">Paste a text</string>
-    <string name="library_progress">%1$d of %2$d chunks</string>
     <string name="library_finished">Finished</string>
     <string name="library_no_chunks">Not split into chunks yet</string>
     <string name="library_last_read_today">Read today</string>
@@ -35,9 +35,15 @@
         <item quantity="one">Read %d day ago</item>
         <item quantity="other">Read %d days ago</item>
     </plurals>
+    <!-- Agrees with the total, which is the one that governs: "0 of 1 chunk", "4 of 12 chunks". -->
+    <plurals name="library_progress">
+        <item quantity="one">%1$d of %2$d chunk</item>
+        <item quantity="other">%1$d of %2$d chunks</item>
+    </plurals>
 
     <!-- text detail (docs/05 §6, docs/10 §70d) -->
     <string name="library_detail_missing">That text is no longer in the library.</string>
+    <string name="library_detail_failed">The entry for this text could not be opened.</string>
     <string name="library_detail_genre">Genre</string>
     <string name="library_detail_genre_value">Genre: %1$s</string>
     <string name="library_detail_source_value">Source: %1$s</string>
@@ -63,6 +69,7 @@
     <string name="library_collapse">Collapse “%1$s”</string>
     <string name="library_notes">Footnotes (%1$d)</string>
     <string name="library_notes_hint">They were set aside on import: you read them here, and they stay out of the session and out of the word count.</string>
+    <string name="library_notes_empty">No footnotes were saved for this text.</string>
     <string name="library_notes_close">Close the footnotes</string>
     <string name="library_remove">Remove from the library</string>
     <string name="library_remove_title">Remove “%1$s”?</string>
@@ -72,4 +79,13 @@
     <string name="library_removed">Removed from the library. Your sessions are kept.</string>
     <string name="library_deleted">Deleted.</string>
     <string name="library_back_to_library">Back to the library</string>
+
+    <!--
+      What did not work out. A failed action says so and can be retried: with no notice, all the
+      user sees is a button that does nothing.
+    -->
+    <string name="library_error_prepare">The text could not be prepared for reading. Try again.</string>
+    <string name="library_error_remove">The text could not be removed from the library.</string>
+    <string name="library_error_genre">The genre could not be saved.</string>
+    <string name="library_error_notes">The footnotes could not be opened.</string>
 </resources>

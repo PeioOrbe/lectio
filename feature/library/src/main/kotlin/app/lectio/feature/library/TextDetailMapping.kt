@@ -54,12 +54,17 @@ private fun TextOverview.header(presentation: LibraryPresentation) = TextHeader(
 
 private fun ChapterEntry.toSection(expanded: Set<String>): ChapterSection {
     val id = chapter?.id.orEmpty()
+    val label = chapter?.label.orEmpty()
+    // Un capítulo se pliega si tiene título que tocar. Sin título no lo hay: ni un texto sin
+    // capítulos (`chapter == null`) ni el tramo anterior al primer título —el prólogo, que
+    // `SegmentPlanner` guarda como «capítulo sin etiqueta»— tendrían cómo volver a abrirse.
+    val collapsible = chapter != null && label.isNotEmpty()
     return ChapterSection(
         id = id,
-        label = chapter?.label.orEmpty(),
+        label = label,
         chunks = chunks.map { it.toRow() },
-        // Sin capítulo no hay nada que plegar: los trozos van a la vista.
-        expanded = chapter == null || id in expanded,
+        collapsible = collapsible,
+        expanded = !collapsible || id in expanded,
     )
 }
 

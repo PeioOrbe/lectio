@@ -18,7 +18,34 @@ import io.kotest.property.checkAll
 @OptIn(ExperimentalKotest::class) // checkAll con PropTestConfig, que es donde va la semilla
 class CoverArtTest : StringSpec({
 
-    "el mismo título da siempre el mismo color" {
+    /*
+     * El color tiene que ser el mismo «hoy y dentro de un año», y eso no lo prueba llamar dos veces
+     * a la misma función: hace falta fijar los valores. Esta tabla se calculó a mano con la regla
+     * que promete el KDoc de CoverArt —el hashCode del título normalizado, que la especificación de
+     * Java fija, módulo el tamaño de la paleta—, así que cambiar la normalización o la paleta la
+     * rompe, que es justo lo que tiene que pasar: todas las portadas cambiarían de color.
+     */
+    "el color de cada título es el que era: valores fijados a mano" {
+        listOf(
+            "El aprendizaje rápido" to 1,
+            "Sobre la memoria" to 0,
+            "Sentencia 214/2019" to 2,
+            "Cuentos de la meseta" to 2,
+            "Historia de la lectura" to 3,
+            "Fisiología del ojo" to 1,
+            "Manual de estilo" to 3,
+            "La ciudad y los perros" to 1,
+        ).forEach { (title, expected) ->
+            withClue(title) { CoverArt.indexOf(title) shouldBe expected }
+        }
+    }
+
+    "una paleta más grande reparte por otro módulo, y también está fijado" {
+        CoverArt.indexOf("El aprendizaje rápido", paletteSize = LARGER_PALETTE) shouldBe 3
+        CoverArt.indexOf("Sobre la memoria", paletteSize = LARGER_PALETTE) shouldBe 0
+    }
+
+    "indexOf es pura: dos llamadas seguidas dan lo mismo" {
         checkAll(PropTestConfig(seed = SEED), Arb.string(0, 80)) { title ->
             CoverArt.indexOf(title) shouldBe CoverArt.indexOf(title)
         }

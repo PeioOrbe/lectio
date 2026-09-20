@@ -10,14 +10,13 @@ import app.lectio.domain.TextOverview
 import app.lectio.domain.TextRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -31,8 +30,10 @@ import kotlinx.coroutines.launch
  * cambia (§71b), las notas al pie que se consultan y no se leen (§63b) y quitarlo de la biblioteca,
  * que según tenga sesiones o no lo saca o lo borra (docs/03 §2.1).
  *
- * Trocear un texto de la fase 1 (`EnsureSegments`) es lo único que no se ve en el estado hasta que
- * acaba: por eso el trozo que hay que abrir sale por [opened], no por el estado.
+ * Todo lo que sale de aquí puede fallar —la base de datos, el fichero del texto, el troceo— y
+ * ninguna de esas llamadas va suelta: un hijo de `viewModelScope` que lanza una excepción no lo
+ * absorbe el `SupervisorJob`, sube al manejador por defecto y se lleva el proceso por delante. Un
+ * fallo se cuenta en el estado ([TextDetailUiState.error]) y deja la pantalla utilizable.
  */
 @Suppress("TooManyFunctions") // una función por acción de la ficha; juntarlas no las haría más claras
 @HiltViewModel
@@ -47,22 +48,19 @@ class TextDetailViewModel @Inject constructor(
     private val textId = MutableStateFlow<String?>(null)
     private val panel = MutableStateFlow(Panel())
 
-    private val _opened = MutableSharedFlow<String>()
-
-    /** El trozo que la navegación tiene que abrir después de trocear un texto sin trozos. */
-    val opened: SharedFlow<String> = _opened.asSharedFlow()
-
-    @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<TextDetailUiState> = combine(loads(), panel) { load, open ->
         TextDetailUiState(
             loading = load is Load.Loading,
             missing = load is Load.Missing,
+            failed = load is Load.Failed,
             content = (load as? Load.Loaded)?.overview?.toContent(open.expanded),
             removedMessage = open.removedMessage,
             removeAsked = open.removeAsked,
             genrePickerOpen = open.genrePickerOpen,
             notes = open.notes,
             preparing = open.preparing,
+            openSegmentId = open.openSegmentId,
+            error = open.error,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TextDetailUiState())
 
@@ -83,11 +81,17 @@ class TextDetailViewModel @Inject constructor(
             TextDetailIntent.CancelRemove -> panel.update { it.copy(removeAsked = false) }
             TextDetailIntent.ConfirmRemove -> remove()
             TextDetailIntent.ReadWholeText -> prepareSegments()
+            TextDetailIntent.ChunkOpened -> panel.update { it.copy(openSegmentId = null) }
+            TextDetailIntent.DismissError -> panel.update { it.copy(error = null) }
             // Los resuelve la navegación.
             is TextDetailIntent.OpenChunk, TextDetailIntent.Back -> Unit
         }
     }
 
+    /**
+     * La ficha, o por qué no hay ficha. El `catch` es la diferencia entre decirlo y quedarse
+     * cargando para siempre: si la consulta falla, el flujo muere y con él todo el estado.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun loads(): Flow<Load> = textId.flatMapLatest { id ->
         if (id == null) {
@@ -95,16 +99,22 @@ class TextDetailViewModel @Inject constructor(
         } else {
             observeOverview(id).map { overview -> overview?.let(Load::Loaded) ?: Load.Missing }
         }
-    }
+    }.catch { emit(Load.Failed) }
 
     /**
      * El capítulo que se abre o se cierra. Lo que hay desplegado ahora puede venir del estado o
      * ser el que la ficha abrió sola: se lee de lo que se está pintando, que es lo que el usuario ve.
+     *
+     * Solo cuentan los capítulos que se pliegan: los demás están siempre abiertos y meterlos en el
+     * conjunto no querría decir que el usuario los hubiera tocado.
      */
     private fun toggleChapter(chapterId: String) {
         panel.update { open ->
             val current = open.expanded
-                ?: uiState.value.content?.chapters.orEmpty().filter { it.expanded }.map { it.id }.toSet()
+                ?: uiState.value.content?.chapters.orEmpty()
+                    .filter { it.collapsible && it.expanded }
+                    .map { it.id }
+                    .toSet()
             open.copy(expanded = if (chapterId in current) current - chapterId else current + chapterId)
         }
     }
@@ -112,13 +122,13 @@ class TextDetailViewModel @Inject constructor(
     /** Un género elegido a mano se guarda como del usuario, aunque sea el que ya había (docs/10 §71b). */
     private fun setGenre(intent: TextDetailIntent.ChangeGenre) {
         val id = textId.value ?: return
-        panel.update { it.copy(genrePickerOpen = false) }
-        viewModelScope.launch { changeGenre(id, intent.genre) }
+        panel.update { it.copy(genrePickerOpen = false, error = null) }
+        launchCatching(TextDetailError.GENRE) { changeGenre(id, intent.genre) }
     }
 
     private fun loadNotes() {
         val id = textId.value ?: return
-        viewModelScope.launch {
+        launchCatching(TextDetailError.NOTES) {
             val notes = texts.notes(id)
             panel.update { it.copy(notes = notes) }
         }
@@ -126,7 +136,7 @@ class TextDetailViewModel @Inject constructor(
 
     private fun remove() {
         val id = textId.value ?: return
-        viewModelScope.launch {
+        launchCatching(TextDetailError.REMOVE, onFailure = { it.copy(removeAsked = false) }) {
             val removal = removeText(id)
             panel.update { it.copy(removeAsked = false, removedMessage = removalMessage(removal)) }
         }
@@ -134,15 +144,33 @@ class TextDetailViewModel @Inject constructor(
 
     /**
      * Los textos de la fase 1 se guardaron sin trozos: se trocean con los ajustes vigentes y se
-     * abre el primero (`EnsureSegments`).
+     * abre el primero (`EnsureSegments`). Si falla, `preparing` vuelve a false pase lo que pase:
+     * si no, el único botón de la ficha se quedaría desactivado para siempre.
      */
     private fun prepareSegments() {
         val id = textId.value ?: return
-        panel.update { it.copy(preparing = true) }
-        viewModelScope.launch {
+        panel.update { it.copy(preparing = true, error = null) }
+        launchCatching(TextDetailError.PREPARE, onFailure = { it.copy(preparing = false) }) {
             val segments = ensureSegments(id)
-            panel.update { it.copy(preparing = false) }
-            segments.firstOrNull()?.let { _opened.emit(it.id) }
+            panel.update { it.copy(preparing = false, openSegmentId = segments.firstOrNull()?.id) }
+        }
+    }
+
+    /**
+     * Una acción de la ficha, con su fallo contado en el estado. [onFailure] deshace además lo que
+     * la acción había dejado a medias.
+     */
+    private fun launchCatching(
+        error: TextDetailError,
+        onFailure: (Panel) -> Panel = { it },
+        block: suspend () -> Unit,
+    ) {
+        viewModelScope.launch {
+            runCatching { block() }.onFailure { failure ->
+                // Cancelar no es fallar: si se cancela el ámbito, la pantalla ya no está.
+                if (failure is CancellationException) throw failure
+                panel.update { open -> onFailure(open).copy(error = error) }
+            }
         }
     }
 
@@ -154,13 +182,18 @@ class TextDetailViewModel @Inject constructor(
         val removeAsked: Boolean = false,
         val removedMessage: Int? = null,
         val preparing: Boolean = false,
+        val openSegmentId: String? = null,
+        val error: TextDetailError? = null,
     )
 
-    /** Mientras no hay texto que mirar no se sabe si falta: son tres cosas distintas. */
+    /** Mientras no hay texto que mirar no se sabe si falta: son cuatro cosas distintas. */
     private sealed interface Load {
         data object Loading : Load
 
         data object Missing : Load
+
+        /** La consulta falló: ni está ni deja de estar, no se pudo mirar. */
+        data object Failed : Load
 
         data class Loaded(val overview: TextOverview) : Load
     }

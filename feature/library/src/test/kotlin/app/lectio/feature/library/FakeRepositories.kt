@@ -1,0 +1,143 @@
+package app.lectio.feature.library
+
+import app.lectio.core.model.BlockRecord
+import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.InteractionRecord
+import app.lectio.core.model.PresentationSampleRecord
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
+import app.lectio.core.model.UserPreferences
+import app.lectio.domain.SessionRepository
+import app.lectio.domain.SettingsRepository
+import app.lectio.domain.TextReadingSummary
+import app.lectio.domain.TextRepository
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Los puertos del dominio, de mentira, para probar el ViewModel de la ficha.
+ *
+ * Solo llevan cuerpo los métodos que la ficha usa de verdad —las notas al pie y el género—; el
+ * resto falla al llamarlo, que es lo que debe pasar si alguien los usa sin pensarlo. El fallo es
+ * una excepción y no un `TODO`, para que la prueba de «esto falla y la pantalla lo dice» siga
+ * probando lo mismo cuando los casos de uso de la oleada 2 estén escritos.
+ */
+@Suppress("TooManyFunctions") // el puerto los tiene; una implementación de mentira los tiene todos
+internal class FakeTextRepository(
+    private val notes: List<String> = emptyList(),
+    private val notesFail: Boolean = false,
+    private val genreFail: Boolean = false,
+) : TextRepository {
+    /** Lo último que se guardó con [setGenre]; null si no se llamó. */
+    var savedGenre: TextGenre? = null
+        private set
+
+    override suspend fun notes(id: String): List<String> {
+        if (notesFail) error("no se pudieron leer las notas de $id")
+        return notes
+    }
+
+    override suspend fun setGenre(
+        id: String,
+        genre: TextGenre,
+    ) {
+        if (genreFail) error("no se pudo guardar el género de $id")
+        savedGenre = genre
+    }
+
+    override suspend fun save(
+        record: TextRecord,
+        content: String,
+        segments: List<TextSegmentRecord>,
+        notes: List<String>,
+    ) = unused()
+
+    override suspend fun findByHash(hash: String): TextRecord? = unused()
+
+    override suspend fun get(id: String): TextRecord? = unused()
+
+    override suspend fun content(id: String): String = unused()
+
+    override suspend fun markOpened(
+        id: String,
+        at: Instant,
+    ) = unused()
+
+    override fun observeAll(): Flow<List<TextRecord>> = unused()
+
+    override fun observe(id: String): Flow<TextRecord?> = unused()
+
+    override suspend fun segments(
+        textId: String,
+        kind: SegmentKind,
+    ): List<TextSegmentRecord> = unused()
+
+    override suspend fun segment(id: String): TextSegmentRecord? = unused()
+
+    override fun observeSegments(textId: String): Flow<List<TextSegmentRecord>> = unused()
+
+    override fun observeChunkCounts(): Flow<Map<String, Int>> = unused()
+
+    override suspend fun replaceSegments(
+        textId: String,
+        segments: List<TextSegmentRecord>,
+    ): Boolean = unused()
+
+    override suspend fun markRemoved(
+        id: String,
+        at: Instant,
+    ) = unused()
+
+    override suspend fun restore(id: String) = unused()
+
+    override suspend fun delete(id: String): Boolean = unused()
+}
+
+@Suppress("TooManyFunctions") // el puerto los tiene; una implementación de mentira los tiene todos
+internal class FakeSessionRepository : SessionRepository {
+    override suspend fun create(session: SessionRecord) = unused()
+
+    override suspend fun update(session: SessionRecord) = unused()
+
+    override suspend fun get(id: String): SessionRecord? = unused()
+
+    override suspend fun saveBlock(
+        session: SessionRecord,
+        block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
+        samples: List<PresentationSampleRecord>,
+        events: List<InteractionRecord>,
+    ) = unused()
+
+    override suspend fun segmentsOf(blockId: String): List<BlockSegmentRecord> = unused()
+
+    override suspend fun blocksOf(sessionId: String): List<BlockRecord> = unused()
+
+    override suspend fun latestOpenSince(since: Instant): SessionRecord? = unused()
+
+    override suspend fun openBefore(before: Instant): List<SessionRecord> = unused()
+
+    override fun observeAll(): Flow<List<SessionRecord>> = unused()
+
+    override fun observeOfText(textId: String): Flow<List<SessionRecord>> = unused()
+
+    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = unused()
+
+    override suspend fun hasSessions(textId: String): Boolean = unused()
+
+    override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = unused()
+
+    override suspend fun pruneSamplesRecordedBefore(before: Instant): Int = unused()
+}
+
+internal class FakeSettingsRepository : SettingsRepository {
+    override val preferences: Flow<UserPreferences> get() = unused()
+
+    override suspend fun update(transform: (UserPreferences) -> UserPreferences) = unused()
+}
+
+/** Lo que no debería llamarse en estas pruebas. Si se llama, la prueba lo dice en su mensaje. */
+private fun unused(): Nothing = error("este puerto no se usa en las pruebas de la biblioteca")

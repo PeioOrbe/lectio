@@ -54,6 +54,21 @@ class TextDetailScreenshotTest {
         capture("detail_notes") { TextDetailScreen(LibrarySamples.detailWithNotes(), onIntent = {}) }
     }
 
+    /**
+     * Con prólogo: el capítulo anterior al primer título no tiene cabecera que desplegar, así que
+     * sus trozos tienen que verse. El título, largo, se lee entero en la cabecera y recortado en la
+     * barra.
+     */
+    @Test
+    fun fichaConPrologo() {
+        capture("detail_prologue") { TextDetailScreen(LibrarySamples.detailWithPrologue(), onIntent = {}) }
+    }
+
+    @Test
+    fun fichaConUnFallo() {
+        capture("detail_error") { TextDetailScreen(LibrarySamples.detailWithError(), onIntent = {}) }
+    }
+
     @Test
     fun dialogoDeQuitar() {
         captureWholeScreen("detail_remove_dialog") {
@@ -65,6 +80,17 @@ class TextDetailScreenshotTest {
     fun hojaDeNotas() {
         captureWholeScreen("detail_notes_sheet") {
             TextDetailScreen(LibrarySamples.detailNotes(), onIntent = {})
+        }
+    }
+
+    /**
+     * La hoja con treinta notas: si dejara de rodar, esta captura lo enseñaría —las últimas notas y
+     * el botón de cerrar caerían fuera del borde inferior—.
+     */
+    @Test
+    fun hojaDeNotasLarga() {
+        captureWholeScreen("detail_notes_sheet_long") {
+            TextDetailScreen(LibrarySamples.detailManyNotes(), onIntent = {})
         }
     }
 

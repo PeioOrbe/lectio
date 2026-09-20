@@ -68,7 +68,15 @@ fun LibraryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(I18nR.string.nav_library)) },
+                // Una línea: la barra de Material 3 no crece, y con la letra grande del sistema un
+                // título de varias líneas se corta por la mitad en lugar de acabar en puntos.
+                title = {
+                    Text(
+                        stringResource(I18nR.string.nav_library),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
                     TextButton(onClick = { onIntent(LibraryIntent.Back) }) {
                         Text(stringResource(I18nR.string.common_back))
@@ -95,19 +103,27 @@ fun LibraryScreen(
             }
         },
     ) { padding ->
-        Column(
-            Modifier
+        // Búsqueda, filtros y lista en la misma LazyColumn: si el panel de filtros fuera hermano de
+        // la lista en un Column, se comería la altura y con el tamaño de letra grande del sistema
+        // —que hay que respetar fuera del lector, docs/07 §10— dejaría «Quitar los filtros», que es
+        // la única salida de «Ningún texto coincide», fuera de la pantalla y sin nada que rodar.
+        LazyColumn(
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SearchField(state.filters.query, onIntent)
+            item(key = "search") { SearchField(state.filters.query, onIntent) }
             if (state.filtersExpanded) {
-                FilterPanel(state.filters, onIntent)
+                item(key = "filters") { FilterPanel(state.filters, onIntent) }
             }
             when {
-                state.empty -> EmptyLibrary(onIntent)
-                state.noMatches -> NoMatches(onIntent)
-                else -> TextList(state.items, onIntent)
+                state.empty -> item(key = "empty") { EmptyLibrary(onIntent) }
+                state.noMatches -> item(key = "no-matches") { NoMatches(onIntent) }
+                else -> items(state.items, key = { it.id }) { item ->
+                    TextCard(item, onClick = { onIntent(LibraryIntent.OpenText(item.id)) })
+                }
             }
         }
         if (state.addOptionsOpen) {
@@ -137,9 +153,7 @@ private fun SearchField(
                 }
             }
         },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -150,10 +164,7 @@ private fun FilterPanel(
     filters: LibraryFilters,
     onIntent: (LibraryIntent) -> Unit,
 ) {
-    Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.library_filters_genres), style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextGenre.entries.forEach { genre ->
@@ -201,22 +212,6 @@ private fun Chip(
         label = { Text(label) },
         modifier = Modifier.heightIn(min = TOUCH_TARGET),
     )
-}
-
-@Composable
-private fun TextList(
-    items: List<LibraryItem>,
-    onIntent: (LibraryIntent) -> Unit,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(items, key = { it.id }) { item ->
-            TextCard(item, onClick = { onIntent(LibraryIntent.OpenText(item.id)) })
-        }
-    }
 }
 
 @Composable
@@ -324,7 +319,9 @@ private fun progressLabel(
 ): String = when {
     chunkCount == 0 -> stringResource(R.string.library_no_chunks)
     finished -> stringResource(R.string.library_finished)
-    else -> stringResource(R.string.library_progress, chunksRead, chunkCount)
+    // Concuerda con el total: un texto corto es un solo trozo, y «0 de 1 trozos» no está escrito
+    // en ningún idioma (docs/07 §10 pide la pluralización correcta).
+    else -> pluralStringResource(R.plurals.library_progress, chunkCount, chunksRead, chunkCount)
 }
 
 @Composable
@@ -349,7 +346,7 @@ private fun EmptyLibrary(onIntent: (LibraryIntent) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 24.dp),
+            .padding(vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.library_empty), style = MaterialTheme.typography.bodyLarge)
@@ -370,7 +367,7 @@ private fun NoMatches(onIntent: (LibraryIntent) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 24.dp),
+            .padding(vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.library_no_matches), style = MaterialTheme.typography.bodyLarge)

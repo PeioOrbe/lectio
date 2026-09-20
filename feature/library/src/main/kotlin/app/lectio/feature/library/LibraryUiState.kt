@@ -12,7 +12,14 @@ import app.lectio.core.model.TextGenre
  */
 data class LibraryUiState(
     val loading: Boolean = true,
+    /**
+     * Lo que el usuario acaba de elegir. Es lo que pintan la búsqueda y los chips, y se actualiza
+     * sin esperar a la base de datos: atar el texto del campo a la respuesta de una consulta es lo
+     * que pierde y reordena letras al escribir deprisa.
+     */
     val filters: LibraryFilters = LibraryFilters(),
+    /** Con qué filtros se sacó [items]. Van unas décimas por detrás de [filters] mientras se escribe. */
+    val appliedFilters: LibraryFilters = LibraryFilters(),
     val items: List<LibraryItem> = emptyList(),
     /** El panel de filtros, desplegado o no; plegado por defecto, que es lo que se ve al entrar. */
     val filtersExpanded: Boolean = false,
@@ -20,10 +27,14 @@ data class LibraryUiState(
     val addOptionsOpen: Boolean = false,
 ) {
     /** Sin filtros y sin textos, la biblioteca está vacía de verdad. */
-    val empty: Boolean get() = !loading && items.isEmpty() && !filters.active
+    val empty: Boolean get() = !loading && items.isEmpty() && !appliedFilters.active
 
-    /** Con filtros y sin textos, lo que falta es quitar filtros, no importar nada. */
-    val noMatches: Boolean get() = !loading && items.isEmpty() && filters.active
+    /**
+     * Con filtros y sin textos, lo que falta es quitar filtros, no importar nada. Se mira el filtro
+     * con el que se sacó la lista: con el recién elegido, la pantalla diría «ningún texto coincide»
+     * antes de haber buscado.
+     */
+    val noMatches: Boolean get() = !loading && items.isEmpty() && appliedFilters.active
 }
 
 /**
@@ -40,6 +51,12 @@ data class LibraryFilters(
     val active: Boolean
         get() = query.isNotBlank() || genres.isNotEmpty() || difficulty != null || unfinishedOnly
 }
+
+/** Lo que está abierto en la pantalla y no filtra nada. */
+internal data class LibraryPanels(
+    val filtersExpanded: Boolean = false,
+    val addOptionsOpen: Boolean = false,
+)
 
 /** Un texto de la lista, ya traducido a lo que se pinta. */
 data class LibraryItem(

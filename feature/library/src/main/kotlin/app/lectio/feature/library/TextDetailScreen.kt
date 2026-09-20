@@ -37,6 +37,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LectioTheme
@@ -61,7 +62,11 @@ fun TextDetailScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(state.content?.header?.title ?: stringResource(I18nR.string.nav_library))
+                    Text(
+                        state.content?.header?.title ?: stringResource(I18nR.string.nav_library),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
                 navigationIcon = {
                     TextButton(onClick = { onIntent(TextDetailIntent.Back) }) {
@@ -75,7 +80,9 @@ fun TextDetailScreen(
         when {
             state.removedMessage != null -> RemovedNotice(state.removedMessage, onIntent, Modifier.padding(padding))
             state.missing -> Message(stringResource(R.string.library_detail_missing), Modifier.padding(padding))
-            content != null -> Detail(content, state.preparing, onIntent, Modifier.padding(padding))
+            // Si la ficha no se pudo leer se dice: quedarse «cargando» para siempre no informa de nada.
+            state.failed -> Message(stringResource(R.string.library_detail_failed), Modifier.padding(padding))
+            content != null -> Detail(content, state, onIntent, Modifier.padding(padding))
             else -> Unit // cargando: la ficha aparece entera o no aparece
         }
         if (state.genrePickerOpen && content != null) {
@@ -91,7 +98,7 @@ fun TextDetailScreen(
 @Composable
 private fun Detail(
     content: TextDetailContent,
-    preparing: Boolean,
+    state: TextDetailUiState,
     onIntent: (TextDetailIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -100,8 +107,11 @@ private fun Detail(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        state.error?.let { error ->
+            item(key = "error") { ErrorNotice(error, onIntent) }
+        }
         item(key = "header") { Header(content.header, onIntent) }
-        item(key = "actions") { ReadingActions(content, preparing, onIntent) }
+        item(key = "actions") { ReadingActions(content, state.preparing, onIntent) }
         if (content.noteCount > 0) {
             item(key = "notes") {
                 OutlinedButton(
@@ -125,7 +135,7 @@ private fun Detail(
             }
         }
         content.chapters.forEach { section ->
-            if (section.label.isNotEmpty()) {
+            if (section.collapsible) {
                 item(key = "chapter-${section.id}") { ChapterHeader(section, onIntent) }
             }
             if (section.expanded) {
@@ -150,6 +160,9 @@ private fun Header(
     onIntent: (TextDetailIntent) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // El título también aquí, y en varias líneas: el de la barra es de una sola y un título
+        // largo de PDF se recorta ahí sin aparecer entero en ninguna otra parte de la ficha.
+        Text(header.title, style = MaterialTheme.typography.headlineSmall)
         header.author?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         Row(
             Modifier.fillMaxWidth(),
@@ -210,7 +223,7 @@ private fun Header(
 private fun chunkCountLabel(header: TextHeader): String = if (header.chunkCount == 0) {
     stringResource(R.string.library_no_chunks)
 } else {
-    stringResource(R.string.library_progress, header.chunksRead, header.chunkCount)
+    pluralStringResource(R.plurals.library_progress, header.chunkCount, header.chunksRead, header.chunkCount)
 }
 
 /** Seguir o repetir (docs/10 §70d). Un texto sin trozos se trocea antes, y entonces solo hay «Leer». */
@@ -326,6 +339,38 @@ private fun ChunkItem(
     }
 }
 
+/**
+ * Lo que no salió. Una acción que falla —trocear, quitar, guardar el género, abrir las notas— se
+ * dice y se puede volver a intentar; sin esto, el único aviso era que no pasaba nada.
+ */
+@Composable
+private fun ErrorNotice(
+    error: TextDetailError,
+    onIntent: (TextDetailIntent) -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(start = 12.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(error.message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = { onIntent(TextDetailIntent.DismissError) },
+                modifier = Modifier.heightIn(min = TOUCH_TARGET_MIN),
+            ) { Text(stringResource(I18nR.string.common_close)) }
+        }
+    }
+}
+
 /** Después de quitarlo, la ficha ya no tiene texto que enseñar: dice qué pasó y vuelve. */
 @Composable
 private fun RemovedNotice(
@@ -433,26 +478,45 @@ private fun NotesSheet(
     }
 }
 
-/** El contenido de la hoja, aparte de la hoja: así [NotesSheet] solo se ocupa de su ventana. */
+/**
+ * El contenido de la hoja, aparte de la hoja: así [NotesSheet] solo se ocupa de su ventana.
+ *
+ * Va en una `LazyColumn` y no en un `Column`: el contenido de un `ModalBottomSheet` no rueda solo,
+ * y un PDF académico deja decenas o cientos de notas (docs/05 §3.8 las aparta todas). Con un
+ * `Column` liso, las últimas notas y el botón de cerrar quedaban fuera de la pantalla.
+ */
 @Composable
 private fun NotesSheetContent(
     notes: List<String>,
     onIntent: (TextDetailIntent) -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+    LazyColumn(
+        Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.library_notes, notes.size), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.library_notes_hint), style = MaterialTheme.typography.bodySmall)
-        HorizontalDivider()
-        notes.forEach { note ->
+        item(key = "title") {
+            Text(stringResource(R.string.library_notes, notes.size), style = MaterialTheme.typography.titleMedium)
+        }
+        item(key = "hint") {
+            Text(stringResource(R.string.library_notes_hint), style = MaterialTheme.typography.bodySmall)
+        }
+        item(key = "divider") { HorizontalDivider() }
+        // El recuento del texto y las notas guardadas pueden no coincidir —un reimportado, por
+        // ejemplo—: se dice, en vez de abrir una hoja vacía sin explicación.
+        if (notes.isEmpty()) {
+            item(key = "empty") {
+                Text(stringResource(R.string.library_notes_empty), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        // Sin clave: dos notas pueden tener el mismo texto y la posición las distingue igual.
+        items(notes) { note ->
             Text(note, style = MaterialTheme.typography.bodyMedium)
         }
-        TextButton(onClick = { onIntent(TextDetailIntent.CloseNotes) }) {
-            Text(stringResource(R.string.library_notes_close))
+        item(key = "close") {
+            TextButton(onClick = { onIntent(TextDetailIntent.CloseNotes) }) {
+                Text(stringResource(R.string.library_notes_close))
+            }
         }
     }
 }

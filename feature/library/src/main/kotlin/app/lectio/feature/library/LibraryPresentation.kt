@@ -31,6 +31,12 @@ data class LibraryPresentation(
     val hardFrom: Double = 0.6,
     /** Por debajo de esto la ficha avisa de la calidad de la extracción (docs/05 §7). */
     val qualityWarnBelow: Double = 0.8,
+    /**
+     * Lo que se espera a que el usuario deje de escribir antes de volver a consultar. Sin esto hay
+     * una consulta por tecla; con esto, una por palabra. Solo afecta a la lista: lo que se escribe
+     * y los chips se pintan al instante.
+     */
+    val searchDebounceMillis: Long = 150,
 ) {
     companion object {
         val DEFAULT = LibraryPresentation()

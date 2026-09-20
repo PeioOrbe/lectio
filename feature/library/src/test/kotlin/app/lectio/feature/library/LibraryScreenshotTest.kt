@@ -1,8 +1,11 @@
 package app.lectio.feature.library
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.testing.LectioScreenshots
@@ -50,11 +53,33 @@ class LibraryScreenshotTest {
         capture("library_no_matches") { LibraryScreen(LibrarySamples.noMatches(), onIntent = {}) }
     }
 
+    /**
+     * Con el tamaño de letra grande del sistema, que hay que respetar fuera del lector (docs/07 §10):
+     * los filtros ocupan varias filas más y, si el panel y la lista no rodaran juntos, «Quitar los
+     * filtros» —la única salida de «Ningún texto coincide»— se quedaría fuera de la pantalla.
+     */
+    @Test
+    fun bibliotecaSinCoincidenciasConLetraGrande() {
+        capture("library_no_matches_large_font", fontScale = LARGE_FONT_SCALE) {
+            LibraryScreen(LibrarySamples.noMatches(), onIntent = {})
+        }
+    }
+
     private fun capture(
         name: String,
+        fontScale: Float = 1f,
         content: @Composable () -> Unit,
     ) {
-        compose.setContent { LectioTheme(dynamicColor = false) { content() } }
+        compose.setContent {
+            val base = LocalDensity.current
+            // El tamaño de letra se emula aquí y no con los cualificadores: la escala de fuente no
+            // es un cualificador de recursos, y así la captura no depende del entorno.
+            CompositionLocalProvider(
+                LocalDensity provides Density(base.density, fontScale * base.fontScale),
+            ) {
+                LectioTheme(dynamicColor = false) { content() }
+            }
+        }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(
             "src/test/screenshots/$name.png",
@@ -62,3 +87,6 @@ class LibraryScreenshotTest {
         )
     }
 }
+
+/** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
+private const val LARGE_FONT_SCALE = 2f

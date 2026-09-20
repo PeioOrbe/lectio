@@ -7,13 +7,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.ZoneId
 import javax.inject.Inject
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -21,36 +17,27 @@ import kotlinx.coroutines.flow.update
  * La lista de la biblioteca (docs/05 §6): los filtros los aplica el dominio —es él quien sabe qué
  * es «sin terminar»— y aquí solo se elige y se traduce a valores de presentación.
  *
- * El filtro y la lista viajan juntos por el mismo flujo: si fueran dos, un cambio de filtro podría
- * pintarse un instante con los textos del filtro anterior.
+ * El montaje del estado está en [libraryStates], que es donde se explica por qué lo elegido y lo
+ * consultado viajan por separado.
  */
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val observeLibrary: ObserveLibrary,
-    /** Para decir «hace 3 días»; la zona es la del dispositivo, porque «hoy» es el día del usuario. */
+    /** Para decir «hace 3 días». */
     private val clock: Clock,
 ) : ViewModel() {
     private val presentation = LibraryPresentation.DEFAULT
     private val filters = MutableStateFlow(LibraryFilters())
-    private val panels = MutableStateFlow(Panels())
+    private val panels = MutableStateFlow(LibraryPanels())
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<LibraryUiState> = combine(
-        filters.flatMapLatest { chosen ->
-            observeLibrary(chosen.toDomain(presentation)).map { chosen to it }
-        },
-        panels,
-    ) { (chosen, entries), panel ->
-        val zone = ZoneId.systemDefault()
-        val now = clock.instant()
-        LibraryUiState(
-            loading = false,
-            filters = chosen,
-            items = entries.map { it.toItem(now, zone, presentation) },
-            filtersExpanded = panel.filtersExpanded,
-            addOptionsOpen = panel.addOptionsOpen,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LibraryUiState())
+    val uiState: StateFlow<LibraryUiState> = libraryStates(
+        chosen = filters,
+        panels = panels,
+        // La zona es la del dispositivo y no la del reloj inyectado: «hoy» es el día del usuario.
+        clock = clock.withZone(ZoneId.systemDefault()),
+        presentation = presentation,
+        library = { filter -> observeLibrary(filter) },
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LibraryUiState())
 
     fun onIntent(intent: LibraryIntent) {
         when (intent) {
@@ -74,12 +61,6 @@ class LibraryViewModel @Inject constructor(
             is LibraryIntent.OpenText, LibraryIntent.Back -> Unit
         }
     }
-
-    /** Lo que está abierto en la pantalla y no filtra nada. */
-    private data class Panels(
-        val filtersExpanded: Boolean = false,
-        val addOptionsOpen: Boolean = false,
-    )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

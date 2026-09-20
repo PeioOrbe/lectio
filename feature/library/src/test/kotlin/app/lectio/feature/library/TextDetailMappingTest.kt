@@ -78,7 +78,41 @@ class TextDetailMappingTest : StringSpec({
 
         section.id shouldBe ""
         section.label shouldBe ""
+        section.collapsible shouldBe false
         section.expanded shouldBe true
+    }
+
+    // Lo que va antes del primer título es «un capítulo sin etiqueta» (SegmentPlanner): el prólogo
+    // o la dedicatoria de casi cualquier libro con capítulos. Tiene segmento, así que no es «un
+    // texto sin títulos», pero tampoco tiene cabecera que tocar: si sus trozos salieran plegados,
+    // no habría manera de abrirlos.
+    "el capítulo anterior al primer título enseña sus trozos aunque nadie lo haya desplegado" {
+        val overview = Fixtures.overview(
+            chapters = listOf(
+                Fixtures.chapter("c0", "", listOf(Fixtures.chunk("s1", 0), Fixtures.chunk("s2", 1))),
+                Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s3", 2))),
+            ),
+        )
+
+        val content = overview.toContent(expanded = emptySet())
+        val prologue = content.chapters.single { it.id == "c0" }
+
+        prologue.label shouldBe ""
+        prologue.collapsible shouldBe false
+        prologue.expanded shouldBe true
+        prologue.chunks.map { it.number } shouldBe listOf(1, 2)
+        content.chapters.single { it.id == "c1" }.collapsible shouldBe true
+    }
+
+    "un capítulo con título se pliega, y empieza plegado si nadie lo ha abierto" {
+        val overview = Fixtures.overview(
+            chapters = listOf(Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s1", 0)))),
+        )
+
+        val section = overview.toContent(expanded = emptySet()).chapters.single()
+
+        section.collapsible shouldBe true
+        section.expanded shouldBe false
     }
 
     "seguir y repetir llevan el número del trozo, su total y la etiqueta de su capítulo" {

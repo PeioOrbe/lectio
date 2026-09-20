@@ -14,6 +14,8 @@ data class TextDetailUiState(
     val loading: Boolean = true,
     /** El texto no existe, o se quitó de la biblioteca mientras la ficha estaba abierta. */
     val missing: Boolean = false,
+    /** La ficha no se pudo leer. No es lo mismo que no existir: aquí lo que falló fue leerla. */
+    val failed: Boolean = false,
     val content: TextDetailContent? = null,
     /** El mensaje de lo que pasó al quitarlo; mientras es null, el texto sigue ahí. */
     @StringRes val removedMessage: Int? = null,
@@ -21,11 +23,28 @@ data class TextDetailUiState(
     val removeAsked: Boolean = false,
     /** El selector de género (docs/10 §71b). */
     val genrePickerOpen: Boolean = false,
-    /** Las notas al pie, cuando su hoja está abierta (docs/10 §63b); vacío = no hay ninguna. */
+    /** Las notas al pie (docs/10 §63b). null = la hoja está cerrada; vacía = abierta y sin notas. */
     val notes: List<String>? = null,
     /** Un texto de la fase 1 se trocea antes de abrirlo, y eso tarda. */
     val preparing: Boolean = false,
+    /**
+     * El trozo que la navegación tiene que abrir después de trocear un texto sin trozos. Va en el
+     * estado y no por un flujo de eventos: el estado sobrevive a una rotación en mitad del troceo y
+     * un evento suelto no —se perdería sin que nadie se enterara—. La pantalla avisa con
+     * [TextDetailIntent.ChunkOpened] cuando ya ha navegado.
+     */
+    val openSegmentId: String? = null,
+    /** La última acción que falló, hasta que el usuario cierra el aviso. */
+    val error: TextDetailError? = null,
 )
+
+/** Lo que pudo salir mal, con lo que se le dice al usuario. */
+enum class TextDetailError(@get:StringRes val message: Int) {
+    PREPARE(R.string.library_error_prepare),
+    REMOVE(R.string.library_error_remove),
+    GENRE(R.string.library_error_genre),
+    NOTES(R.string.library_error_notes),
+}
 
 /** Lo que se sabe del texto, ya traducido a lo que se pinta. */
 data class TextDetailContent(
@@ -61,12 +80,22 @@ data class TextHeader(
     val finished: Boolean get() = chunkCount > 0 && chunksRead >= chunkCount
 }
 
-/** Un capítulo con sus trozos; desplegable cuando el texto tiene títulos (docs/10 §65b). */
+/**
+ * Un capítulo con sus trozos; desplegable cuando tiene un título que tocar (docs/10 §65b).
+ *
+ * [collapsible] y [expanded] salen los dos del mapeo y no de la pantalla, porque si cada uno se
+ * decidiera por su cuenta habría capítulos sin cabecera —nada que tocar— y con los trozos plegados.
+ * Pasa de verdad: lo que va antes del primer título es un capítulo sin etiqueta (`SegmentPlanner`),
+ * o sea el prólogo o la dedicatoria de casi cualquier libro.
+ */
 data class ChapterSection(
     val id: String,
-    /** Vacía si el texto no tiene títulos. */
+    /** Vacía si el texto no tiene títulos, o si es el tramo anterior al primero. */
     val label: String,
     val chunks: List<ChunkRow>,
+    /** Tiene cabecera que despliega y pliega; sin título no hay nada que tocar. */
+    val collapsible: Boolean,
+    /** Si no es [collapsible], siempre true: sus trozos no tendrían cómo salir. */
     val expanded: Boolean,
 )
 
@@ -93,6 +122,11 @@ sealed interface TextDetailIntent {
 
     /** Un texto sin trozos: se trocea y se abre el primero. */
     data object ReadWholeText : TextDetailIntent
+
+    /** La navegación ya abrió [TextDetailUiState.openSegmentId]: no hay que volver a abrirlo. */
+    data object ChunkOpened : TextDetailIntent
+
+    data object DismissError : TextDetailIntent
 
     data class ToggleChapter(val chapterId: String) : TextDetailIntent
 

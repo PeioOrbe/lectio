@@ -150,9 +150,19 @@ class LibraryMappingTest : StringSpec({
         empty.empty shouldBe true
         empty.noMatches shouldBe false
 
-        val filtered = LibraryUiState(loading = false, filters = LibraryFilters(query = "zz"))
+        val query = LibraryFilters(query = "zz")
+        val filtered = LibraryUiState(loading = false, filters = query, appliedFilters = query)
         filtered.empty shouldBe false
         filtered.noMatches shouldBe true
+    }
+
+    // Mientras se escribe, lo elegido va por delante de lo consultado: decidir con lo elegido
+    // pondría «Ningún texto coincide» sobre una lista vacía que todavía no se ha buscado.
+    "lo que se está escribiendo no decide todavía si no coincide nada" {
+        val typing = LibraryUiState(loading = false, filters = LibraryFilters(query = "zz"))
+
+        typing.noMatches shouldBe false
+        typing.empty shouldBe true
     }
 
     "mientras carga no se dice ni que está vacía ni que no coincide nada" {
