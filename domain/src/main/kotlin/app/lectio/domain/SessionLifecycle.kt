@@ -32,8 +32,14 @@ class SessionLifecycle(
      * [role] dice qué papel tiene para el adaptativo (docs/04 §6.5): corriente, o un sondeo por
      * encima de la velocidad sostenible. Se guarda por su nombre, que es lo que `session.role`
      * admite junto al centinela de las filas anteriores a la v6.
+     *
+     * [levelId] es el nivel del programa que la planificó (docs/07 §6) y va con [origin]
+     * `LEVEL_PROGRAM`: una sesión del programa sin nivel contaría para los totales del perfil y
+     * ningún `ofLevel` la devolvería, así que no puede nacer. Hoy ningún lector lo pasa —cablear el
+     * programa en el lector es de la oleada siguiente—, y hasta entonces `level_progress` no se
+     * mueve desde la app.
      */
-    @Suppress("LongParameterList") // seis hechos de la sesión, cada uno con su nombre; un objeto los escondería
+    @Suppress("LongParameterList") // siete hechos de la sesión, cada uno con su nombre; un objeto los escondería
     suspend fun start(
         material: ReadingMaterial,
         mode: ReadingMode,
@@ -41,7 +47,11 @@ class SessionLifecycle(
         initialWpm: Int,
         origin: SessionOrigin = SessionOrigin.FREE,
         role: SessionRole = SessionRole.STANDARD,
+        levelId: Int? = null,
     ): SessionRecord {
+        require(origin != SessionOrigin.LEVEL_PROGRAM || levelId != null) {
+            "una sesión del programa de niveles nace con su nivel (docs/07 §6)"
+        }
         val session = SessionRecord(
             id = ids.newId(),
             profileId = LOCAL_PROFILE,
@@ -50,7 +60,7 @@ class SessionLifecycle(
             mode = mode,
             textId = material.text.id,
             segmentId = material.segment?.id, // el trozo que se lee; null en el texto entero (fase 1)
-            levelId = null,
+            levelId = levelId,
             plannedBy = origin,
             role = role.name,
             experimentRunId = null,

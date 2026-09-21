@@ -119,6 +119,15 @@ fun adaptiveConfigOf(prefs: UserPreferences): AdaptiveConfig = AdaptiveConfig(mi
  *
  * Una línea base por debajo del suelo del objetivo —un `minWpm` subido en Ajustes después de
  * medirla— se sube al suelo: el motor no admite un objetivo de partida por debajo de él.
+ *
+ * **La rama de la línea base no se ejecuta hoy fuera de los tests.** Ningún caso de uso escribe
+ * `baselineWpm`, `baselineComprehension` ni `baselineMeasuredAt`: `ConventionalViewModel` abre
+ * sesiones con `origin = BASELINE`, pero nada las cierra en el perfil, así que todo bucket parte del
+ * prior de la configuración. Falta el caso de uso que guarde la línea base al cerrar su sesión, y
+ * queda para cuando A5 la haga posible (docs/10 §83b, CLAUDE.md «Estado»). Lo mismo con
+ * `UserProfileRecord.preferredWordsPerFixation`: nace con su centinela, nadie la lee ni la rellena
+ * desde `UserSettings.wordsPerFixation`, y el consejo de palanca de docs/04 §6.5 sale del snapshot
+ * (`PlateauAdvice.leverFor`), no de ella. Son promesas del modelo sin escritura que las sostenga.
  */
 fun initialAdaptiveState(
     profile: UserProfileRecord,
@@ -207,18 +216,32 @@ object PlateauAdviceNames {
             listOf(CHANGE_LEVER, advice.lever.name, advice.from, advice.to).joinToString(SEPARATOR.toString())
     }
 
-    fun decode(name: String): PlateauAdvice {
+    /** El consejo con ese nombre; falla si esta versión no lo conoce o la palanca está mal guardada. */
+    fun decode(name: String): PlateauAdvice =
+        requireNotNull(decodeOrNull(name)) { "consejo de meseta desconocido o mal guardado: $name" }
+
+    /**
+     * Como [decode], pero `null` con un nombre que esta versión no conoce o una palanca a la que le
+     * falta un dato: es lo que se usa al releer una fila guardada, donde un nombre de otra fase
+     * tiene que caber sin reventar (como `SessionRole.of`).
+     */
+    fun decodeOrNull(name: String): PlateauAdvice? {
         val parts = name.split(SEPARATOR)
         return when (parts.first()) {
             PROBE -> PlateauAdvice.Probe
             CHANGE_GENRE -> PlateauAdvice.ChangeGenre
             REST -> PlateauAdvice.Rest
-            CHANGE_LEVER -> {
-                require(parts.size == LEVER_PARTS) { "una palanca guardada lleva cuál, desde y hasta: $name" }
-                PlateauAdvice.ChangeLever(Lever.valueOf(parts[1]), parts[2].toInt(), parts[LEVER_TO].toInt())
-            }
-            else -> throw IllegalArgumentException("consejo de meseta desconocido: $name")
+            CHANGE_LEVER -> leverOrNull(parts)
+            else -> null
         }
+    }
+
+    private fun leverOrNull(parts: List<String>): PlateauAdvice.ChangeLever? {
+        if (parts.size != LEVER_PARTS) return null
+        val lever = Lever.entries.firstOrNull { it.name == parts[1] }
+        val from = parts[2].toIntOrNull()
+        val to = parts[LEVER_TO].toIntOrNull()
+        return if (lever != null && from != null && to != null) PlateauAdvice.ChangeLever(lever, from, to) else null
     }
 
     private const val LEVER_PARTS = 4
@@ -229,15 +252,22 @@ object PlateauAdviceNames {
  * El ajuste tal como se decidió, desde su registro: es lo que `ApplySessionOutcome` devuelve cuando
  * la sesión ya se cerró una vez. La velocidad sostenible va con su error si se guardó; el consejo de
  * fatiga es uno o ninguno; los de meseta vuelven por [PlateauAdviceNames].
+ *
+ * Los nombres se guardan como texto justo para que quepa uno que esta versión no conozca —una fase
+ * que renombre un motivo deja las filas antiguas con el viejo—, y aquí se leen como `SessionRole.of`
+ * lee `session.role`: sin lanzar. Un motivo desconocido se enseña como [AdjustmentReason.UNKNOWN]
+ * con su `targetBefore → targetAfter`, que sí se entiende; un consejo desconocido se omite. Es el
+ * camino de volver a abrir un resumen, y no puede reventar por una fila antigua.
  */
 fun AdaptiveUpdateRecord.toAdjustment(): Adjustment = Adjustment(
-    reason = AdjustmentReason.valueOf(reason),
+    reason = AdjustmentReason.entries.firstOrNull { it.name == reason } ?: AdjustmentReason.UNKNOWN,
     targetBefore = targetBefore,
     targetAfter = targetAfter,
     sustainable = sustainableWpm?.let { Estimate(it, sustainableWpmError ?: 0) },
     probeNext = probeNext,
     probeWpm = probeWpm,
-    fatigueAdvice = fatigueAdvice.firstOrNull()?.let(FatigueAdvice::valueOf) ?: FatigueAdvice.NONE,
-    plateauAdvice = plateauAdvice.map(PlateauAdviceNames::decode),
+    fatigueAdvice = fatigueAdvice.firstNotNullOfOrNull { name -> FatigueAdvice.entries.firstOrNull { it.name == name } }
+        ?: FatigueAdvice.NONE,
+    plateauAdvice = plateauAdvice.mapNotNull(PlateauAdviceNames::decodeOrNull),
     curveActive = curveActive,
 )

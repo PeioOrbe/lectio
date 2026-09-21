@@ -5,7 +5,13 @@ package app.lectio.engine.adaptive
  * y qué comprensión dio. Es la unidad de la capa meso; el estado no las guarda, se le pasan las
  * últimas *K* del bucket en cada actualización y la curva se reajusta desde el prior.
  *
- * @property wpm el WPM **real** del bloque, no el pedido: es lo que el lector leyó de verdad.
+ * @property wpm el WPM del bloque **en el eje de su familia de modo** (docs/03 §6,
+ *   `AdaptiveUpdateRecord.observedWpm`): el **nominal** donde la app impone el ritmo —palabra a
+ *   palabra, grupos y página con marcapasos—, porque es la palanca que el controlador mueve y la
+ *   velocidad sostenible que sale de la curva se convierte en el siguiente objetivo nominal; y el
+ *   **real** en la página libre, donde nadie impone ritmo y el nominal es 0. Quién lo decide es el
+ *   dominio (`SessionRecord.observedWpm`); el motor solo exige que sea positivo. Cambiar la regla
+ *   cambiaría en silencio el significado de cada fila de `adaptive_update` ya guardada.
  * @property comprehensionCorrected la comprensión **corregida por azar** (docs/04 §7.1), que es la
  *   escala en la que trabaja la curva: el modelo tiende a 0 y la bruta tiende al nivel de azar
  *   (docs/10 §175a).

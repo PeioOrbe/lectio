@@ -239,6 +239,18 @@ class ApplySessionOutcome(
      * propósito y no mide el nivel—, y el criterio decide. Desbloquear abre el siguiente, cierra
      * este y sube el nivel vigente del perfil si era este; **nunca baja solo** (docs/10 §91b).
      *
+     * Sube el vigente **solo la sesión que abre el siguiente**, no cualquiera que lo encuentre ya
+     * abierto: las sesiones que cuentan son todas las acumuladas del nivel, así que el criterio, una
+     * vez alcanzado, lo está para siempre, y quien bajó a un nivel ya superado (docs/07 §6 «Se puede
+     * bajar», docs/10 §91b) volvía a subir con su primera sesión en él, fuera cual fuera su
+     * resultado y sin que el resumen lo dijera. Ahora se queda hasta que suba a mano con
+     * [ChangeCurrentLevel]. Decidido en la revisión del dominio (fase 5): para volver a subir tras
+     * bajar no se exige repetir el criterio; el nivel superado sigue superado.
+     *
+     * Hoy ninguna sesión que abra la app lleva nivel: `SessionLifecycle.start` lo admite, pero el
+     * lector no lo pasa, así que todo esto solo lo recorren los tests hasta que la oleada siguiente
+     * cablee el programa. Mientras tanto `level_progress` no se mueve.
+     *
      * TODO (fase 8): el nivel 7 pide además una prueba de transferencia superada (docs/07 §6) y
      * aquí entra siempre como no superada; hará falta un puerto `transferTests()` sobre las
      * sesiones `TRANSFER_TEST` (docs/08 §4). Hasta entonces el veredicto lo dice (`transferMissing`)
@@ -261,33 +273,42 @@ class ApplySessionOutcome(
         val stored = levels.get(levelId)
             ?: error("el nivel $levelId no tiene fila: la base no se sembró (docs/03 §2.8)")
         val nextId = levelId + 1
-        val openedAt = if (verdict.unlockNext) openNext(nextId, at) else null
-        val completed = openedAt != null
+        val opened = if (verdict.unlockNext) openNext(nextId, at) else null
+        val completed = opened != null
         val progress = stored.counting(counted, sustainableWpm)
             .let { if (completed && it.completedAt == null) it.copy(completedAt = at) else it }
         if (progress != stored) levels.update(progress)
-        val updatedProfile = if (completed &&
-            profile.currentLevel == levelId
-        ) {
+        val updatedProfile = if (opened?.byThisCall == true && profile.currentLevel == levelId) {
             profile.copy(currentLevel = nextId)
         } else {
             profile
         }
-        return LevelOutcome(levelId, verdict, progress, nextId.takeIf { openedAt == at }) to updatedProfile
+        return LevelOutcome(levelId, verdict, progress, nextId.takeIf { opened?.at == at }) to updatedProfile
     }
 
     /**
-     * Abre el nivel [nextId] en [at] si existe y estaba cerrado, y devuelve cuándo quedó abierto:
-     * [at] si lo abrió esta llamada o el cierre que se está repitiendo, otro instante si ya lo
-     * estaba, `null` si no hay siguiente (el 9 no tiene final).
+     * Cuándo quedó abierto un nivel y si lo abrió esta llamada. En el cierre que se repite, [at]
+     * coincide con el instante guardado pero [byThisCall] es falso: [LevelOutcome.unlockedLevelId]
+     * sigue diciendo que esta sesión lo abrió, y el perfil no se vuelve a mover.
+     */
+    private class Opened(
+        val at: Instant,
+        val byThisCall: Boolean,
+    )
+
+    /**
+     * Abre el nivel [nextId] en [at] si existe y estaba cerrado, y dice cuándo quedó abierto: [at]
+     * si lo abrió esta llamada o el cierre que se está repitiendo, otro instante si ya lo estaba,
+     * `null` si no hay siguiente (el 9 no tiene final).
      */
     private suspend fun openNext(
         nextId: Int,
         at: Instant,
-    ): Instant? {
+    ): Opened? {
         val next = levels.get(nextId) ?: return null
-        val opened = if (next.unlockedAt == null) next.copy(unlockedAt = at).also { levels.update(it) } else next
-        return opened.unlockedAt
+        val unlockedAt = next.unlockedAt
+        if (unlockedAt == null) levels.update(next.copy(unlockedAt = at))
+        return Opened(unlockedAt ?: at, byThisCall = unlockedAt == null)
     }
 
     /** La fila del nivel con las sesiones que cuentan y sus mejores marcas, que no bajan. */

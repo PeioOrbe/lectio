@@ -46,6 +46,15 @@ enum class AdjustmentReason {
      * sostenible que enseñar.
      */
     TARGET_UNREACHABLE,
+
+    /**
+     * El controlador **nunca** lo produce. Es lo que el dominio enseña cuando relee un ajuste
+     * guardado cuyo motivo, escrito por su nombre como `scoreFormulaId` guarda un id, esta versión
+     * no conoce: una fase que renombre un motivo deja las filas antiguas con el nombre viejo, y un
+     * resumen que no se puede volver a abrir es peor que uno que dice «esto no se interpreta». Lo
+     * que sí se entiende de esa fila, `targetBefore → targetAfter`, se enseña igual.
+     */
+    UNKNOWN,
 }
 
 /** Lo que proponen las reglas: el objetivo y su motivo. */

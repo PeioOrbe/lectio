@@ -349,15 +349,26 @@ class AdaptiveTrainingTest : StringSpec({
         }
     }
 
-    "niveles: tres del programa al 85 % en el 1 abren el 2 y suben el vigente; una libre no cuenta; bajar se propone" {
+    "niveles: tres al 0,86 bruto en el 1 abren el 2 y suben el vigente; la libre y la de 0,84 no cuentan; bajar dura" {
         runTest {
             val h = Harness()
-            suspend fun program(level: Int) = h.closed(0.9, origin = SessionOrigin.LEVEL_PROGRAM, levelId = level)
-            h.apply(h.closed(0.9, origin = SessionOrigin.FREE, levelId = 1).id).level.shouldBeNull()
+
+            // el umbral se compara en escala bruta (docs/07 §6, docs/10 §175a, CLAUDE.md): 0,86 bruto
+            // cuenta aunque su corregida con k = 4 sea 0,813 < 0,85; 0,84 no llega en ninguna escala
+            suspend fun program(
+                level: Int,
+                raw: Double = 0.86,
+            ) = h.closed(raw, origin = SessionOrigin.LEVEL_PROGRAM, levelId = level)
+
+            h.apply(h.closed(0.86, origin = SessionOrigin.FREE, levelId = 1).id).level.shouldBeNull()
             h.apply(program(1).id).level!!.let {
                 it.verdict.qualifying shouldBe 1
                 it.progress.sessionsCompleted shouldBe 1
                 it.unlockedLevelId.shouldBeNull()
+            }
+            h.apply(program(1, raw = 0.84).id).level!!.let {
+                it.verdict.qualifying shouldBe 1
+                it.progress.sessionsCompleted shouldBe 2
             }
             h.apply(program(1).id).level!!.verdict.unlockNext.shouldBeFalse()
             val thirdSession = program(1)
@@ -366,8 +377,8 @@ class AdaptiveTrainingTest : StringSpec({
             val level = third.level.shouldNotBeNull()
             level.verdict.unlockNext.shouldBeTrue()
             level.unlockedLevelId shouldBe 2
-            level.progress.sessionsCompleted shouldBe 3
-            level.progress.bestComprehension shouldBe 0.9
+            level.progress.sessionsCompleted shouldBe 4
+            level.progress.bestComprehension shouldBe 0.86
             level.progress.completedAt shouldBe unlockedAt
             h.levels.get(2)!!.unlockedAt shouldBe unlockedAt
             h.levels.get(3)!!.unlockedAt.shouldBeNull()
@@ -378,8 +389,8 @@ class AdaptiveTrainingTest : StringSpec({
             }
 
             // docs/07 §6, docs/10 §91b: tres seguidas por debajo del 70 % proponen bajar; no bajan
-            repeat(2) { h.apply(h.closed(0.5, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 2).id) }
-            val demotion = h.apply(h.closed(0.5, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 2).id)
+            repeat(2) { h.apply(program(2, raw = 0.5).id) }
+            val demotion = h.apply(program(2, raw = 0.5).id)
             demotion.level!!.verdict.proposeDemotion.shouldBeTrue()
             demotion.profile.currentLevel shouldBe 2
             h.profiles.local().currentLevel shouldBe 2
@@ -388,6 +399,35 @@ class AdaptiveTrainingTest : StringSpec({
             shouldThrow<IllegalArgumentException> { h.changeLevel(10) }
             h.changeLevel(1).currentLevel shouldBe 1
             h.profiles.local().currentLevel shouldBe 1
+
+            // y bajar se sostiene: el 1 sigue superado y su criterio, alcanzado para siempre, pero
+            // ninguna sesión en él —mala o buena— vuelve a subir el vigente sola. Se sube a mano.
+            listOf(0.5, 0.86).forEach { raw ->
+                val back = h.apply(program(1, raw).id)
+                withClue("sesión al $raw en un nivel ya superado") {
+                    val outcome = back.level.shouldNotBeNull()
+                    outcome.verdict.unlockNext.shouldBeTrue()
+                    outcome.unlockedLevelId.shouldBeNull()
+                    back.profile.currentLevel shouldBe 1
+                    h.profiles.local().currentLevel shouldBe 1
+                }
+            }
+            h.changeLevel(2).currentLevel shouldBe 2
+        }
+    }
+
+    "cerrar el criterio de un nivel que no es el vigente lo completa y abre el siguiente sin mover el vigente" {
+        runTest {
+            val h = Harness()
+            // el 3 abierto a mano y vigente; el 2 sigue cerrado, para que la tercera del 1 lo abra por primera vez
+            h.levels.update(h.levels.get(3)!!.copy(unlockedAt = Instant.EPOCH))
+            h.changeLevel(3)
+            val last = List(3) { h.apply(h.closed(0.86, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 1).id) }.last()
+            last.level!!.unlockedLevelId shouldBe 2
+            h.levels.get(1)!!.completedAt.shouldNotBeNull()
+            h.levels.get(2)!!.unlockedAt.shouldNotBeNull()
+            last.profile.currentLevel shouldBe 3
+            h.profiles.local().currentLevel shouldBe 3
         }
     }
 
@@ -396,7 +436,8 @@ class AdaptiveTrainingTest : StringSpec({
             val h = Harness()
             h.levels.update(h.levels.get(7)!!.copy(unlockedAt = Instant.EPOCH))
             h.changeLevel(7)
-            val out = List(5) { h.apply(h.closed(0.9, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 7).id) }.last()
+            // 0,81 bruto llega al 0,80 del nivel 7; su corregida, 0,747, no: el umbral es bruto
+            val out = List(5) { h.apply(h.closed(0.81, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 7).id) }.last()
             val verdict = out.level.shouldNotBeNull().verdict
             verdict.qualifying shouldBe 5
             verdict.needed shouldBe 5
@@ -404,6 +445,26 @@ class AdaptiveTrainingTest : StringSpec({
             verdict.unlockNext.shouldBeFalse()
             h.levels.get(8)!!.unlockedAt.shouldBeNull()
             out.profile.currentLevel shouldBe 7
+        }
+    }
+
+    "una sesión del programa nace con su nivel, y sin él no nace" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(60_000), CountingIds("s"))
+            val texts = FakeTextRepository(sessions)
+            texts.put(TestRecords.text("t1"), "Uno dos tres.")
+            val material = PrepareReading(texts, FakeSettingsRepository(), SpanishProfile(), CountingSeeds())("t1")
+            val device = DeviceContext("test", 1, 60f, powerSaveActive = false)
+            val program = SessionOrigin.LEVEL_PROGRAM
+            val planned = lifecycle.start(material, ReadingMode.RSVP, device, 300, origin = program, levelId = 2)
+            planned.levelId shouldBe 2
+            sessions.ofLevel(2).map { it.id } shouldContainExactly listOf(planned.id)
+            lifecycle.start(material, ReadingMode.RSVP, device, 300).levelId.shouldBeNull()
+            // una del programa sin nivel contaría para el perfil y ningún ofLevel la devolvería
+            shouldThrow<IllegalArgumentException> {
+                lifecycle.start(material, ReadingMode.RSVP, device, 300, origin = program)
+            }
         }
     }
 
@@ -466,6 +527,35 @@ class AdaptiveTrainingTest : StringSpec({
         names.map(PlateauAdviceNames::decode) shouldContainExactly advice
         shouldThrow<IllegalArgumentException> { PlateauAdviceNames.decode("CHANGE_LEVER:GUIDE_LEVEL") }
         shouldThrow<IllegalArgumentException> { PlateauAdviceNames.decode("OTRA_COSA") }
+    }
+
+    "releer un ajuste guardado con nombres que esta versión no conoce no lanza: el par de objetivos sí se entiende" {
+        runTest {
+            val h = Harness()
+            h.train(0.9)
+            val template = h.adaptive.updatesOf(bucket, 1).single()
+            // una fila de otra fase, con nombres que estos enums no tienen y una palanca a medias; es
+            // el camino idempotente, el de volver a abrir un resumen, y no puede reventar por ella
+            val session = h.closed(0.9)
+            h.adaptive.recordUpdate(
+                template.copy(
+                    id = "de-otra-fase",
+                    sessionId = session.id,
+                    reason = "MOTIVO_DE_OTRA_FASE",
+                    targetBefore = 250,
+                    targetAfter = 263,
+                    fatigueAdvice = listOf("CONSEJO_DE_OTRA_FASE"),
+                    plateauAdvice = listOf("CONSEJO_DE_OTRA_FASE", "CHANGE_LEVER:GUIDE_LEVEL:2", "PROBE"),
+                    recordedAt = h.clock.instant(),
+                ),
+            )
+            val replayed = h.apply(session.id).adjustment.shouldNotBeNull()
+            replayed.reason shouldBe AdjustmentReason.UNKNOWN
+            replayed.targetBefore shouldBe 250
+            replayed.targetAfter shouldBe 263
+            replayed.fatigueAdvice shouldBe FatigueAdvice.NONE
+            replayed.plateauAdvice shouldContainExactly listOf(PlateauAdvice.Probe)
+        }
     }
 
     "las sesiones medidas que el controlador no vio no son su historial: la curva cuenta desde el primer cierre" {
