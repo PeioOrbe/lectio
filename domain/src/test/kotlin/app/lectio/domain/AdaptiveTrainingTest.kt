@@ -71,7 +71,7 @@ class AdaptiveTrainingTest : StringSpec({
         val settings = FakeSettingsRepository(prefs)
         val ids = CountingIds("u")
         val apply = ApplySessionOutcome(sessions, questions, adaptive, fatigue, levels, profiles, settings, clock, ids)
-        val suggest = SuggestedStart(adaptive, profiles, settings)
+        val suggest = SuggestedStart(adaptive, settings, ApplyPendingOutcomes(sessions, apply))
         val reconstruct = ReconstructAdaptiveState(sessions, questions, adaptive, fatigue, profiles, settings)
         val changeLevel = ChangeCurrentLevel(levels, profiles)
         private var count = 0
@@ -611,14 +611,16 @@ class AdaptiveTrainingTest : StringSpec({
             val h = Harness()
             // nueve medidas del bucket cerradas sin pasar por el adaptativo: las de antes de la v6
             repeat(9) { h.closed(0.92) }
-            val first = h.train(0.92).adjustment.shouldNotBeNull()
+            // a la velocidad de partida sin pedirla: SuggestedStart las barrería antes de sugerir, y
+            // aquí se prueba el historial de ApplySessionOutcome, no el barrido
+            val first = h.train(0.92, nominal = 250).adjustment.shouldNotBeNull()
             withClue("con ellas en el historial la curva gobernaba con una sola observación contada") {
                 first.curveActive.shouldBeFalse()
                 first.reason shouldBe AdjustmentReason.RULE_HOLD
             }
             h.adaptive.get(bucket)!!.observationCount shouldBe 1
             withClue("la siguiente, sin medir, dice lo mismo: reglas, no curva") {
-                h.train(null).adjustment!!.curveActive.shouldBeFalse()
+                h.train(null, nominal = 250).adjustment!!.curveActive.shouldBeFalse()
             }
             withClue("y la reconstrucción tampoco las cuenta") {
                 val stored = h.adaptive.get(bucket)!!

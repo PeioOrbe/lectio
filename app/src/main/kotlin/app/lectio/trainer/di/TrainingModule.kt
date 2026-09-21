@@ -54,12 +54,13 @@ object TrainingModule {
         apply: ApplySessionOutcome,
     ): ApplyPendingOutcomes = ApplyPendingOutcomes(sessions, apply)
 
+    /** Con el barrido de las pendientes, que es el mismo del proceso: su cerrojo es lo que lo hace seguro. */
     @Provides
     fun suggestedStart(
         adaptive: AdaptiveRepository,
-        profiles: ProfileRepository,
         settings: SettingsRepository,
-    ): SuggestedStart = SuggestedStart(adaptive, profiles, settings)
+        pending: ApplyPendingOutcomes,
+    ): SuggestedStart = SuggestedStart(adaptive, settings, pending)
 
     @Provides
     @Suppress("LongParameterList") // los puertos que la reconstrucción lee, cada uno con su nombre

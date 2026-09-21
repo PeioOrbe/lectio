@@ -12,6 +12,7 @@ import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.UserProfileRecord
+import app.lectio.core.model.coherent
 import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.adaptive.AdaptiveController
 import app.lectio.engine.adaptive.AdaptiveState
@@ -19,6 +20,7 @@ import app.lectio.engine.adaptive.BucketHistory
 import app.lectio.engine.adaptive.CurveParams
 import app.lectio.engine.adaptive.Observation
 import app.lectio.engine.adaptive.SessionReport
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
@@ -36,41 +38,60 @@ data class StartSuggestion(
 
 /**
  * El WPM de partida del lector y del marcapasos para un texto de [TextGenre] en un [ReadingMode]:
- * el objetivo del bucket si lo tiene, y el de sondeo cuando toca sondear (docs/04 §6.5) —el último
- * ajuste lo anunció con su velocidad y el estado dice que es el turno—; si el bucket no tiene
- * estado o el modo no tiene familia, el WPM por defecto de los ajustes. Cablearlo en el lector es de
- * la oleada siguiente.
+ * el objetivo del bucket si lo tiene, y el de sondeo cuando toca sondear (docs/04 §6.5); si el
+ * bucket no tiene estado o el modo no tiene familia, el WPM por defecto de los ajustes. Lo piden
+ * «Entrenar», el lector y el marcapasos del modo 1.
+ *
+ * **Antes, las sesiones pendientes** ([ApplyPendingOutcomes]). Al empezar una lectura nueva ningún
+ * cierre puede estar en curso, así que lo que quede sin ajuste —el resumen que no se llegó a ver, el
+ * proceso que murió antes— se aplica aquí, en orden, y el WPM de partida ya cuenta la sesión
+ * anterior. Si el barrido falla, se sugiere igual con el estado como está: la sesión fallida y las
+ * que van detrás esperan al próximo barrido, que vuelve a intentarlo en orden, y quedarse sin
+ * sugerencia por ella dejaría al lector con el WPM de los ajustes, que cuenta todavía menos.
+ *
+ * **El sondeo lo decide el último ajuste del bucket.** Si anunció uno (`probeNext` con su
+ * `probeWpm`), toca, venga de la meseta o de la racha: el ajuste es posterior a la última sesión del
+ * bucket y ya decidió con el estado de entonces, que es el de ahora. Volver a exigir aquí
+ * `probeDue` al estado repetiría la decisión con otra regla y perdería el sondeo por racha.
+ *
+ * **Dentro del rango de los ajustes.** El WPM sale acotado a `[minWpm, maxWpm]` de las preferencias
+ * coherentes, que es como lo acotan el lector y el marcapasos al empezar: así «Entrenar» dice el
+ * mismo número con el que después arranca la lectura.
  */
 class SuggestedStart(
     private val adaptive: AdaptiveRepository,
-    private val profiles: ProfileRepository,
     private val settings: SettingsRepository,
+    private val pending: ApplyPendingOutcomes,
 ) {
     suspend operator fun invoke(
         genre: TextGenre,
         mode: ReadingMode,
     ): StartSuggestion {
-        val prefs = settings.preferences.first()
+        applyPending()
+        val prefs = settings.preferences.first().coherent()
         val bucket = ModeFamily.of(mode)
             ?.let { AdaptiveBucket(SessionLifecycle.LOCAL_PROFILE, it, GenreFamily.of(genre)) }
         val state = bucket?.let { adaptive.get(it) }
-        return if (bucket == null || state == null) {
+        val suggestion = if (bucket == null || state == null) {
             StartSuggestion(prefs.defaultWpm, SessionRole.STANDARD, fromAdaptive = false)
         } else {
-            fromState(bucket, state, prefs)
+            fromState(bucket, state)
         }
+        return suggestion.copy(wpm = suggestion.wpm.coerceIn(prefs.minWpm, prefs.maxWpm))
+    }
+
+    /** El barrido de las pendientes; un fallo no impide sugerir, la cancelación sigue su camino. */
+    private suspend fun applyPending() {
+        runCatching { pending() }
+            .onFailure { if (it !is Exception || it is CancellationException) throw it }
     }
 
     private suspend fun fromState(
         bucket: AdaptiveBucket,
         state: AdaptiveStateRecord,
-        prefs: UserPreferences,
     ): StartSuggestion {
-        val streak = profiles.get(bucket.profileId)?.fatigueStreak ?: 0
-        val last = adaptive.updatesOf(bucket, limit = 1).firstOrNull()
-        val probeWpm = last?.takeIf { it.probeNext }?.probeWpm
-        val probeDue = probeWpm != null && state.toEngine(streak).probeDue(adaptiveConfigOf(prefs))
-        return if (probeDue) {
+        val probeWpm = adaptive.updatesOf(bucket, limit = 1).firstOrNull()?.takeIf { it.probeNext }?.probeWpm
+        return if (probeWpm != null) {
             StartSuggestion(probeWpm, SessionRole.PROBE, fromAdaptive = true)
         } else {
             StartSuggestion(state.currentTargetWpm, SessionRole.STANDARD, fromAdaptive = true)
