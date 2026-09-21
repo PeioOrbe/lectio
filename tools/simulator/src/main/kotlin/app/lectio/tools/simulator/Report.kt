@@ -52,24 +52,35 @@ object Report {
         sim: SimulationConfig,
     ): String = buildString {
         val seeds = rows.first().verdicts.first().convergenceErrors.size
-        appendLine("Rejilla ventana × vida media — $seeds semillas por lector")
+        appendLine(
+            "Rejilla ventana × vida media × exploración por racha × sondeo por racha — $seeds semillas por lector",
+        )
         appendLine("Holgura = lo que le sobra al peor lector, como fracción del umbral; negativa, no cumple.")
         appendLine("Peso del prior: el de la configuración en toda la rejilla; con vida media pesa más en relación.")
+        appendLine(
+            "Sin ser criterio: el salto máximo del objetivo que ve el lector, y la suma de las medianas de " +
+                "sesiones por nivel desde la sesión 1 («no llega» si algún nivel no se alcanza en la mitad de las " +
+                "realizaciones).",
+        )
         appendLine()
         val header = listOf(
-            "configuración", "(a) err. al 90 % · sesión al 90 %", "(b) salto máx.", "(c) retraso al 90 %",
-            "rampa: retraso mediano", "holgura a", "b", "c", "pares que cumplen",
+            "configuración", "(a) err. al 90 % · sesión al 90 %", "(b) salto máx.", "objetivo: salto máx.",
+            "(c) retraso al 90 %", "rampa: retraso mediano", "niveles: suma de medianas", "holgura a", "b", "c",
+            "pares que cumplen",
         )
         appendLine(header.joinToString(" | "))
         rows.forEach { row -> appendLine(GridLines.row(row)) }
         appendLine()
         appendLine(
             "Por lector y configuración (error de (a) al 90 % · sesión de convergencia al 90 % / salto máximo de " +
-                "(b) / retraso de (c) al 90 % / rampa: retraso mediano durante la rampa):",
+                "(b), y entre paréntesis el del objetivo / retraso de (c) al 90 % / rampa: retraso mediano durante " +
+                "la rampa · niveles: suma de medianas):",
         )
         rows.forEach { row ->
             appendLine("  ${row.point.label}")
-            row.verdicts.forEach { v -> appendLine("    " + GridLines.profile(v)) }
+            row.verdicts.forEach { v ->
+                appendLine("    " + GridLines.profile(v, row.levelMediansByProfile[v.profile]))
+            }
         }
         appendLine()
         val pairs = best.verdicts.size * CRITERIA
@@ -100,11 +111,18 @@ object Report {
         val targetRaw = Fmt.pct(sim.snapshot.comprehensionTarget, 0)
         val target = "$targetRaw bruto (${Fmt.n(sim.targetCorrected, 2)} corregido)"
         val runs = "$profiles lectores × ${sim.seeds.count()} semillas × $sessions sesiones"
-        return "Configuración: ventana ${a.window} · vida media $halfLife · prior de la configuración $prior, con el " +
-            "codo en línea base + 2·s en cada lector · peso del prior ${Fmt.n(a.priorWeight, 1)} · curva desde " +
-            "${a.minObservationsForCurve} observaciones · tope ${Fmt.pct(a.maxStepFraction, 0)} por sesión · $runs · " +
-            "objetivo $target · línea base al ${Fmt.pct(sim.baselineFraction, 0)} de la sostenible verdadera"
+        val snap = sim.snapshot
+        val explore = "explora por racha ${yesNo(a.exploreOnHighStreak)} · sondea por racha " +
+            "${yesNo(a.probeOnHighStreak)} (racha: ${snap.sessionsBeforeIncrease} sesiones ≥ " +
+            "${Fmt.pct(snap.comprehensionIncreaseThreshold, 0)} bruto)"
+        return "Configuración: ventana ${a.window} · vida media $halfLife · $explore · prior de la configuración " +
+            "$prior, con el codo en línea base + 2·s en cada lector · peso del prior ${Fmt.n(a.priorWeight, 1)} · " +
+            "curva desde ${a.minObservationsForCurve} observaciones · tope ${Fmt.pct(a.maxStepFraction, 0)} por " +
+            "sesión · $runs · objetivo $target · línea base al ${Fmt.pct(sim.baselineFraction, 0)} de la sostenible " +
+            "verdadera"
     }
+
+    internal fun yesNo(flag: Boolean): String = if (flag) "sí" else "no"
 
     private fun verdictLine(evaluation: Evaluation): String {
         if (evaluation.allPass) return "Veredicto: los tres criterios se cumplen en los tres lectores."
@@ -216,12 +234,17 @@ private object ProfileBlock {
 /** Las líneas de la tabla de la rejilla. */
 private object GridLines {
 
-    fun profile(v: ProfileVerdict): String {
+    fun profile(
+        v: ProfileVerdict,
+        levels: List<LevelMedian>?,
+    ): String {
         val lag = v.lagAtQuota?.toString() ?: "nunca"
         val ramp = v.gradualLagMedian?.let { Fmt.n(it, 1) } ?: "-"
         val session = v.convergenceSessionAtQuota?.toString() ?: "nunca"
+        val target = v.worstTargetJump?.let { " (objetivo ${Fmt.pct(it)})" } ?: ""
+        val levelSum = levels?.let { levelSumText(it) } ?: "-"
         return "${Fmt.pad(v.profile.id, PROFILE_WIDTH)} ${Fmt.pct(v.convergenceAtQuota)} · $session / " +
-            "${Fmt.pct(v.worstJump)} / $lag / $ramp · cumple " +
+            "${Fmt.pct(v.worstJump)}$target / $lag / $ramp · niveles $levelSum · cumple " +
             Report.passes(v.convergencePass, v.oscillationPass, v.trackingPass)
     }
 
@@ -235,8 +258,10 @@ private object GridLines {
             Fmt.pad(row.point.label, LABEL_WIDTH),
             "${Fmt.pct(row.verdicts.maxOf { it.convergenceAtQuota })} · $worstSession",
             Fmt.pct(row.verdicts.maxOf { it.worstJump }),
+            row.worstTargetJump?.let { Fmt.pct(it) } ?: "-",
             worstLag,
             ramp,
+            levelSumText(row.levelMedians),
             Fmt.n(row.convergenceSlack),
             Fmt.n(row.oscillationSlack),
             Fmt.n(row.trackingSlack),
@@ -244,6 +269,12 @@ private object GridLines {
         ).joinToString(" | ")
     }
 
+    /** La suma de medianas por nivel, o «no llega»; «-» si no se midieron. */
+    private fun levelSumText(levels: List<LevelMedian>): String = when {
+        levels.isEmpty() -> "-"
+        else -> GridRow.sumOfMedians(levels)?.toString() ?: "no llega"
+    }
+
     private const val PROFILE_WIDTH = 11
-    private const val LABEL_WIDTH = 30
+    private const val LABEL_WIDTH = 64
 }

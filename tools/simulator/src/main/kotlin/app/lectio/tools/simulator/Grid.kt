@@ -1,11 +1,21 @@
 package app.lectio.tools.simulator
 
-/** Un punto de la rejilla: la ventana de observaciones y la vida media del peso (docs/04 §6.2, `AdaptiveConfig`). */
+/**
+ * Un punto de la rejilla: la ventana de observaciones y la vida media del peso (docs/04 §6.2), y
+ * los dos mecanismos de exploración por racha de `AdaptiveConfig` (`exploreOnHighStreak` y
+ * `probeOnHighStreak`).
+ */
 data class GridPoint(
     val window: Int,
     val halfLife: Int?,
+    val explore: Boolean = false,
+    val probeOnStreak: Boolean = false,
 ) {
-    val label: String get() = "ventana $window · vida media ${halfLife?.toString() ?: "ninguna"}"
+    val label: String
+        get() = "ventana $window · vida media ${halfLife?.toString() ?: "ninguna"} · " +
+            "explora ${yesNo(explore)} · sondea racha ${yesNo(probeOnStreak)}"
+
+    private fun yesNo(flag: Boolean): String = if (flag) "sí" else "no"
 }
 
 /**
@@ -27,10 +37,18 @@ data class GridPoint(
  * lector imposible decidiera entre dos configuraciones por ruido. Si no se cumple ninguno, la menor
  * de todas, que es «la que menos incumple». El mejor compromiso es el punto que cumple más pares y,
  * a igualdad, el de mayor [margin].
+ *
+ * Al lado, sin ser criterio, lo que el lector percibe: el salto máximo del objetivo entre sesiones
+ * ([worstTargetJump]) y las medianas de sesiones por nivel ([levelMedians], [levelMediansByProfile]),
+ * porque una configuración que sigue mejor el techo a base de sacudir el objetivo o de alargar el
+ * programa tiene un precio que la tabla tiene que enseñar.
  */
 data class GridRow(
     val point: GridPoint,
     val verdicts: List<ProfileVerdict>,
+    /** Las medianas de sesiones por nivel sobre todos los lectores, desde la sesión 1 ([Evaluation.levelMedians]). */
+    val levelMedians: List<LevelMedian> = emptyList(),
+    val levelMediansByProfile: Map<ReaderProfile, List<LevelMedian>> = emptyMap(),
 ) {
     val criteria: CriteriaConfig get() = verdicts.first().criteria
 
@@ -59,6 +77,15 @@ data class GridRow(
     val oscillationPass: Boolean get() = verdicts.all { it.oscillationPass }
     val trackingPass: Boolean get() = verdicts.all { it.trackingPass }
 
+    /** El salto máximo del objetivo entre todas las realizaciones y lectores; `null` si no se midió. */
+    val worstTargetJump: Double? get() = verdicts.mapNotNull { it.worstTargetJump }.maxOrNull()
+
+    /**
+     * La suma de las medianas de sesiones por nivel, desde la sesión 1; `null` si algún nivel no
+     * se alcanza en la mitad de las realizaciones o si no se midieron.
+     */
+    val levelMedianSum: Int? get() = sumOfMedians(levelMedians)
+
     /** Las holguras de los nueve pares, con si cada uno se cumple. */
     private val pairs: List<Pair<Double, Boolean>>
         get() = verdicts.flatMap { v ->
@@ -78,20 +105,35 @@ data class GridRow(
 
     companion object {
         private const val CRITERIA = 3
+
+        /** La suma de medianas de una tabla de niveles; `null` si está vacía o algún nivel no llega. */
+        fun sumOfMedians(medians: List<LevelMedian>): Int? =
+            medians.takeIf { it.isNotEmpty() && it.all { m -> m.medianSessions != null } }
+                ?.sumOf { it.medianSessions ?: 0 }
     }
 }
 
 /**
- * La rejilla del encargo: ventana ∈ {20, 40} × vida media ∈ {ninguna, 6, 8, 12, 16, 24}, sobre los
- * tres lectores y las semillas de la configuración. Elige el punto que cumple los tres criterios
- * con más holgura; si ninguno los cumple todos, el que cumple más y, a igualdad, el de mayor
- * holgura mínima. La tabla entera es lo que se documenta, no solo el ganador.
+ * La rejilla del encargo 2b (21-09-2026): ventana 40 × vida media ∈ {ninguna, 16} × exploración
+ * por racha ∈ {no, sí} × sondeo por racha ∈ {no, sí}, ocho puntos sobre los tres lectores y las
+ * semillas de la configuración. La rejilla anterior —ventana ∈ {20, 40} × vida media ∈ {ninguna,
+ * 6, 8, 12, 16, 24}, sin exploración— se corrió el mismo día y está resumida en el KDoc de
+ * `AdaptiveConfig.recencyHalfLife`; la vida media 16 se conserva aquí como su mejor representante,
+ * para ver si con exploración cambia algo. Elige el punto que cumple los tres criterios con más
+ * holgura; si ninguno los cumple todos, el que cumple más y, a igualdad, el de mayor holgura
+ * mínima. La tabla entera es lo que se documenta, no solo el ganador.
  */
 object GridSearch {
-    val WINDOWS: List<Int> = listOf(20, 40)
-    val HALF_LIVES: List<Int?> = listOf(null, 6, 8, 12, 16, 24)
+    val WINDOWS: List<Int> = listOf(40)
+    val HALF_LIVES: List<Int?> = listOf(null, 16)
+    val EXPLORE: List<Boolean> = listOf(false, true)
+    val PROBE_ON_STREAK: List<Boolean> = listOf(false, true)
 
-    fun points(): List<GridPoint> = WINDOWS.flatMap { w -> HALF_LIVES.map { h -> GridPoint(w, h) } }
+    fun points(): List<GridPoint> = WINDOWS.flatMap { w ->
+        HALF_LIVES.flatMap { h ->
+            EXPLORE.flatMap { e -> PROBE_ON_STREAK.map { p -> GridPoint(w, h, e, p) } }
+        }
+    }
 
     fun run(
         base: SimulationConfig,
@@ -100,9 +142,14 @@ object GridSearch {
         sessions: Int = Scenarios.SESSIONS,
         points: List<GridPoint> = points(),
     ): List<GridRow> = points.map { point ->
-        val sim = base.copy(adaptive = base.adaptive.copy(window = point.window, recencyHalfLife = point.halfLife))
-        val evaluation = Evaluation.run(sim, criteria, profiles, sessions)
-        GridRow(point, evaluation.verdicts)
+        val adaptive = base.adaptive.copy(
+            window = point.window,
+            recencyHalfLife = point.halfLife,
+            exploreOnHighStreak = point.explore,
+            probeOnHighStreak = point.probeOnStreak,
+        )
+        val evaluation = Evaluation.run(base.copy(adaptive = adaptive), criteria, profiles, sessions)
+        GridRow(point, evaluation.verdicts, evaluation.levelMedians, evaluation.levelMediansByProfile)
     }
 
     fun best(rows: List<GridRow>): GridRow {

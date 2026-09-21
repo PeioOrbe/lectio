@@ -35,8 +35,16 @@ object Simulate {
             priorScale = base.adaptive.priorScale.copy(
                 slope = options.priorSlopeScale ?: base.adaptive.priorScale.slope,
             ),
+            exploreOnHighStreak = options.explore ?: base.adaptive.exploreOnHighStreak,
+            probeOnHighStreak = options.probeOnStreak ?: base.adaptive.probeOnHighStreak,
         )
-        return base.copy(adaptive = adaptive, seeds = 1..options.seeds)
+        // Los dos ajustes del usuario que gobiernan el disparador de la racha (docs/03 §3) van en la
+        // sesión congelada, que es de donde el motor los lee (docs/04 §6.3), no en AdaptiveConfig.
+        val snapshot = base.snapshot.copy(
+            sessionsBeforeIncrease = options.streakSessions ?: base.snapshot.sessionsBeforeIncrease,
+            comprehensionIncreaseThreshold = options.increaseThreshold ?: base.snapshot.comprehensionIncreaseThreshold,
+        )
+        return base.copy(adaptive = adaptive, snapshot = snapshot, seeds = 1..options.seeds)
     }
 
     private fun evaluate(

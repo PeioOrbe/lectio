@@ -1,5 +1,7 @@
 package app.lectio.tools.simulator
 
+import app.lectio.engine.adaptive.AdaptiveConfig
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -21,7 +23,8 @@ class CliTest : StringSpec({
         val options = Cli.parse(
             arrayOf(
                 "--csv", "build/x.csv", "--rejilla", "--semillas", "3", "--sesiones", "120", "--ventana", "20",
-                "--vida-media", "12", "--peso-prior", "1", "--escala-s", "300",
+                "--vida-media", "12", "--peso-prior", "1", "--escala-s", "300", "--explorar", "si",
+                "--sondear-racha", "no", "--sesiones-racha", "1", "--umbral-subida", "0.83",
                 "--lector", "ancha", "--lector", "estrecha",
             ),
         ).getOrThrow()
@@ -34,8 +37,20 @@ class CliTest : StringSpec({
         options.halfLife shouldBe HalfLifeOption.Of(12)
         options.priorWeight shouldBe 1.0
         options.priorSlopeScale shouldBe 300.0
+        options.explore shouldBe true
+        options.probeOnStreak shouldBe false
+        options.streakSessions shouldBe 1
+        options.increaseThreshold shouldBe 0.83
         options.profiles shouldBe listOf(ReaderProfiles.WIDE, ReaderProfiles.NARROW)
         Cli.parse(arrayOf("--vida-media", "igual")).getOrThrow().halfLife shouldBe HalfLifeOption.Equal
+        withClue("sin la opción, los dos mecanismos quedan como diga AdaptiveConfig") {
+            Cli.parse(emptyArray()).getOrThrow().explore shouldBe null
+            Cli.parse(emptyArray()).getOrThrow().probeOnStreak shouldBe null
+        }
+        Cli.parse(arrayOf("--explorar", "sí", "--sondear-racha", "SI")).getOrThrow().let {
+            it.explore shouldBe true
+            it.probeOnStreak shouldBe true
+        }
     }
 
     "una opción desconocida, un número que no lo es o un lector que no existe no se tragan en silencio" {
@@ -49,6 +64,11 @@ class CliTest : StringSpec({
         Cli.parse(arrayOf("--escala-s", "-1")).isFailure shouldBe true
         Cli.parse(arrayOf("--peso-prior", "0")).getOrThrow().priorWeight shouldBe 0.0
         Cli.parse(arrayOf("--peso-prior", "-1")).isFailure shouldBe true
+        Cli.parse(arrayOf("--explorar", "tal")).isFailure shouldBe true
+        Cli.parse(arrayOf("--sondear-racha")).isFailure shouldBe true
+        Cli.parse(arrayOf("--sesiones-racha", "0")).isFailure shouldBe true
+        Cli.parse(arrayOf("--umbral-subida", "0")).isFailure shouldBe true
+        Cli.parse(arrayOf("--umbral-subida", "1.2")).isFailure shouldBe true
         Cli.parse(arrayOf("--lector", "lento")).exceptionOrNull()!!.message!! shouldContain "techo-bajo"
     }
 
@@ -62,6 +82,20 @@ class CliTest : StringSpec({
         adaptive.priorWeight shouldBe 1.0
         Simulate.simulationConfig(Options(halfLife = HalfLifeOption.Equal)).adaptive.recencyHalfLife shouldBe null
         Simulate.simulationConfig(Options(seeds = 4)).seeds shouldBe 1..4
+        withClue("los interruptores de exploración: sin opción, los de AdaptiveConfig; con ella, lo que diga") {
+            val defaults = AdaptiveConfig()
+            Simulate.simulationConfig(Options()).adaptive.exploreOnHighStreak shouldBe defaults.exploreOnHighStreak
+            Simulate.simulationConfig(Options()).adaptive.probeOnHighStreak shouldBe defaults.probeOnHighStreak
+            val flipped = Options(explore = !defaults.exploreOnHighStreak, probeOnStreak = !defaults.probeOnHighStreak)
+            Simulate.simulationConfig(flipped).adaptive.exploreOnHighStreak shouldBe !defaults.exploreOnHighStreak
+            Simulate.simulationConfig(flipped).adaptive.probeOnHighStreak shouldBe !defaults.probeOnHighStreak
+        }
+        withClue("el disparador de la racha va en la sesión congelada, no en AdaptiveConfig") {
+            val snapshot = Simulate.simulationConfig(Options(streakSessions = 1, increaseThreshold = 0.83)).snapshot
+            snapshot.sessionsBeforeIncrease shouldBe 1
+            snapshot.comprehensionIncreaseThreshold shouldBe 0.83
+            Simulate.simulationConfig(Options()).snapshot shouldBe SimulationConfig.DEFAULT_SNAPSHOT
+        }
     }
 
     "una pasada corta imprime los tres criterios por lector, los niveles, y sale con 1 si algo no se cumple" {
@@ -82,6 +116,7 @@ class CliTest : StringSpec({
         result.output shouldContain "cota de información"
         result.output shouldContain "leídos en w50"
         result.output shouldContain "prior efectivo (A 0,92, w50 475, s 90)"
+        result.output shouldContain "explora por racha"
         result.output shouldContain "En régimen (recorriendo desde la 25)"
         result.output shouldContain "Niveles (docs/07 §6)"
         result.output shouldContain "Veredicto:"
