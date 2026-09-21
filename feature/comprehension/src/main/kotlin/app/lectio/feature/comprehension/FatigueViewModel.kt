@@ -66,7 +66,8 @@ class FatigueViewModel @Inject constructor(
         _state.value = form.copy(saving = true)
         val now = clock.instant()
         // La pantalla se abre sobre una sesión cerrada (docs/02 §4); sin cierre no hay desde cuándo contar.
-        val closedAt = checkNotNull(endedAt) { "la sesión $sessionId sigue abierta: la fatiga es de una sesión cerrada" }
+        val closedAt =
+            checkNotNull(endedAt) { "la sesión $sessionId sigue abierta: la fatiga es de una sesión cerrada" }
         fatigue.save(form.toReport(sessionId, now, Duration.between(closedAt, now).seconds.coerceAtLeast(0)))
         _state.value = FatigueUiState.Saved
     }

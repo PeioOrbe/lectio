@@ -182,10 +182,16 @@ private fun LevelSection(
         demotionLine(level)?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium) }
         if (proposal.choice == DemotionChoice.PENDING) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { onIntent(AdjustmentIntent.AcceptDemotion) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = { onIntent(AdjustmentIntent.AcceptDemotion) },
+                    modifier = Modifier.weight(1f),
+                ) {
                     Text(stringResource(R.string.adjustment_demotion_accept, proposal.toLevelId))
                 }
-                OutlinedButton(onClick = { onIntent(AdjustmentIntent.DeclineDemotion) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = { onIntent(AdjustmentIntent.DeclineDemotion) },
+                    modifier = Modifier.weight(1f),
+                ) {
                     Text(stringResource(R.string.adjustment_demotion_decline, level.levelId))
                 }
             }
@@ -193,6 +199,8 @@ private fun LevelSection(
     }
 }
 
+// La copia que hace el spread es de un puñado de enteros, una vez por recomposición de un texto.
+@Suppress("SpreadOperator")
 @Composable
 private fun UiLine.text(): String = stringResource(res, *args.toTypedArray())
 

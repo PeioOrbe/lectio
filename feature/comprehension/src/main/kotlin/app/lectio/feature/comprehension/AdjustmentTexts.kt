@@ -16,12 +16,6 @@ import kotlin.math.roundToInt
  * Ninguna promete nada: cada línea describe lo que hizo el controlador y por qué (P2, docs/00 §4).
  */
 
-/** Una cadena con sus argumentos, sin resolver. */
-data class UiLine(
-    @StringRes val res: Int,
-    val args: List<Any> = emptyList(),
-)
-
 private fun line(
     @StringRes res: Int,
     vararg args: Any,
@@ -106,8 +100,16 @@ fun fatigueLine(change: TargetChange): UiLine? {
     val t = change.thresholds
     return when (change.fatigueAdvice) {
         FatigueAdvice.NONE -> null
-        FatigueAdvice.SHORTEN_SESSION -> line(R.string.adjustment_fatigue_shorten, t.fatigueShortenStreak, t.fatigueStreakAbove)
-        FatigueAdvice.REST_TWO_DAYS -> line(R.string.adjustment_fatigue_rest, t.fatigueRestStreak, t.fatigueStreakAbove)
+        FatigueAdvice.SHORTEN_SESSION -> line(
+            R.string.adjustment_fatigue_shorten,
+            t.fatigueShortenStreak,
+            t.fatigueStreakAbove,
+        )
+        FatigueAdvice.REST_TWO_DAYS -> line(
+            R.string.adjustment_fatigue_rest,
+            t.fatigueRestStreak,
+            t.fatigueStreakAbove,
+        )
     }
 }
 

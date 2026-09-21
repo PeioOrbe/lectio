@@ -36,6 +36,7 @@ class AdjustmentScreenshotTest {
 
     private val thresholds = thresholdsOf(SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null))
 
+    @Suppress("LongParameterList") // cada parte del ajuste con su nombre; cada captura pone solo las suyas
     private fun change(
         reason: AdjustmentReason,
         before: Int,

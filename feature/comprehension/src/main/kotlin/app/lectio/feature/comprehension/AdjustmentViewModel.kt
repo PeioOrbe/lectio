@@ -70,8 +70,8 @@ class AdjustmentViewModel @Inject constructor(
 
     fun onIntent(intent: AdjustmentIntent) {
         val ready = _state.value as? AdjustmentUiState.Ready ?: return
-        val level = ready.level ?: return
-        val proposal = level.demotion?.takeIf { it.choice == DemotionChoice.PENDING } ?: return
+        val level = ready.level
+        val proposal = level?.demotion?.takeIf { it.choice == DemotionChoice.PENDING } ?: return
         fun answered(choice: DemotionChoice) {
             _state.value = ready.copy(level = level.copy(demotion = proposal.copy(choice = choice)))
         }

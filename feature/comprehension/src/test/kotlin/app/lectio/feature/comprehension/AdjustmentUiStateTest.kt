@@ -13,7 +13,6 @@ import app.lectio.domain.LevelOutcome
 import app.lectio.domain.SessionOutcome
 import app.lectio.engine.adaptive.Adjustment
 import app.lectio.engine.adaptive.AdjustmentReason
-import app.lectio.engine.adaptive.Estimate
 import app.lectio.engine.adaptive.FatigueAdvice
 import app.lectio.engine.adaptive.LevelVerdict
 import io.kotest.assertions.withClue
@@ -44,8 +43,13 @@ class AdjustmentUiStateTest : StringSpec({
         proposeDemotion: Boolean = false,
         unlockNext: Boolean = false,
     ) = LevelVerdict(
-        qualifying = 1, needed = 3, distinctGenres = 1, genresNeeded = 1, transferMissing = false,
-        unlockNext = unlockNext, proposeDemotion = proposeDemotion,
+        qualifying = 1,
+        needed = 3,
+        distinctGenres = 1,
+        genresNeeded = 1,
+        transferMissing = false,
+        unlockNext = unlockNext,
+        proposeDemotion = proposeDemotion,
     )
 
     fun levelOutcome(

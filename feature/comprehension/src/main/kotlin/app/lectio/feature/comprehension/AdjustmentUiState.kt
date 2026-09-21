@@ -1,5 +1,6 @@
 package app.lectio.feature.comprehension
 
+import androidx.annotation.StringRes
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionRecord
@@ -44,6 +45,15 @@ sealed interface AdjustmentUiState {
         val level: LevelStatus?,
     ) : AdjustmentUiState
 }
+
+/**
+ * Una cadena con sus argumentos, sin resolver: lo que las funciones de `AdjustmentTexts.kt`
+ * devuelven y la pantalla pasa por `stringResource`. Así lo que se dice se prueba en la JVM.
+ */
+data class UiLine(
+    @StringRes val res: Int,
+    val args: List<Any> = emptyList(),
+)
 
 /** Lo que la pantalla puede hacer: responder a la propuesta de bajar de nivel (docs/10 §91b). */
 sealed interface AdjustmentIntent {
@@ -197,14 +207,12 @@ fun readyStateOf(
     title: String,
     outcome: SessionOutcome,
     observationCount: Int,
-    table: LevelTable = LevelTable(),
-    config: AdaptiveConfig = AdaptiveConfig(),
 ): AdjustmentUiState.Ready = AdjustmentUiState.Ready(
     title = title,
     mode = session.mode,
     genre = session.textGenre,
     levelId = session.levelId,
     figures = ResultFigures(session.achievedWpm, session.comprehension, session.effectiveWpm),
-    change = outcome.adjustment?.let { targetChangeOf(it, session.config, observationCount, config) },
-    level = outcome.level?.let { levelStatusOf(it, table) },
+    change = outcome.adjustment?.let { targetChangeOf(it, session.config, observationCount) },
+    level = outcome.level?.let { levelStatusOf(it) },
 )

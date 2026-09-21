@@ -26,6 +26,7 @@ class AdjustmentTextsTest : StringSpec({
 
     val snapshot = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null)
 
+    @Suppress("LongParameterList") // cada parte del ajuste con su nombre; cada caso pone solo las suyas
     fun change(
         reason: AdjustmentReason = AdjustmentReason.RULE_HOLD,
         before: Int = 300,
