@@ -124,7 +124,9 @@ data class AdaptiveConfig(
      * la curva dice y de `objetivo · (1 + increasePercent)`; si gana el suelo, el motivo es
      * [AdjustmentReason.CURVE_EXPLORE] y la racha se consume, como en una subida por regla. Sigue
      * bajo el tope entre sesiones ([maxStepFraction]), el de fatiga y `[minTargetWpm, maxWpm]`, en
-     * ese orden, y no explora con el objetivo inalcanzable ni tras un sondeo.
+     * ese orden, y no explora con el objetivo inalcanzable ni tras un sondeo. No sale de docs/04:
+     * §6.3 deja las reglas, con la curva activa, como comprobación de cordura, y esto vuelve a poner
+     * su subida encima de la curva. Es un añadido de la app.
      *
      * Existe por el criterio (c) de §6.5. El lazo lee a la sostenible estimada, y cuando el techo
      * verdadero sube esa velocidad cae en la meseta de la curva nueva, donde seis ítems por sesión
@@ -180,8 +182,9 @@ data class AdaptiveConfig(
      * el sondeo por meseta— aunque no haya meseta, y la racha se consume. El contador
      * `sessionsSinceProbe` se pone a cero cuando esa sesión de sondeo entra, igual que con el de
      * meseta (docs/10 §89b), así que la cadencia de uno de cada cinco cuenta desde él. El sondeo por
-     * meseta no cambia. Un sondeo lee donde la curva es más empinada que en la meseta, y es la
-     * lectura que más informa sobre el cruce (`TrueCurve.crossingStandardError` en el simulador).
+     * meseta no cambia. Tampoco sale de docs/04, cuyo §6.5 solo sondea con meseta. Un sondeo lee
+     * donde la curva es más empinada que en la meseta, y es la lectura que más informa sobre el
+     * cruce (`TrueCurve.crossingStandardError` en el simulador).
      * **Se queda apagado**: la rejilla de [exploreOnHighStreak] (21-09-2026) lo deja con los mismos
      * 3/9 pares que sin él y menos holgura (0,21 frente a 0,30; con treinta semillas 0,12 frente a
      * 0,22), y con vida media 16 y treinta semillas cae a 1/9. El sondeo vive solo en el ajuste

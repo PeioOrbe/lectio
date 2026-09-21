@@ -34,7 +34,9 @@ enum class AdjustmentReason {
      * sesiones con comprensión bruta por encima del umbral de subida: el objetivo sube el
      * `increasePercent` de §6.3 por encima de lo que la curva propone, para que la curva vea esa
      * velocidad y pueda moverse (`AdaptiveConfig.exploreOnHighStreak`). Como [RULE_INCREASE],
-     * consume la racha. Sigue bajo el tope entre sesiones, el de fatiga y `maxWpm`.
+     * consume la racha. Sigue bajo el tope entre sesiones, el de fatiga y `maxWpm`. 🟦 No es un
+     * motivo de docs/04 §6.3 sino un añadido de la app, y con el interruptor apagado, como está, el
+     * controlador no lo produce.
      */
     CURVE_EXPLORE,
 

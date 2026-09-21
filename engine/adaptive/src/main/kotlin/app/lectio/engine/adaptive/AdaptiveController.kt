@@ -125,7 +125,9 @@ data class AdaptiveOutcome(
  *    máximo de la curva y de `objetivo · (1 + increasePercent)`; si gana el suelo, el motivo es
  *    [AdjustmentReason.CURVE_EXPLORE]. La racha se consume gane quien gane: el disparador es el
  *    mismo de §6.3 y dispara una vez por racha, o desde la cuarta sesión alta el suelo empujaría un
- *    `increasePercent` por sesión encima de la curva, que es lo que [FallbackRules] evita.
+ *    `increasePercent` por sesión encima de la curva, que es lo que [FallbackRules] evita. No sale
+ *    de docs/04 —§6.3 deja las reglas, con la curva activa, como comprobación de cordura—: es un
+ *    añadido de la app, apagado por defecto.
  * 4. **Tope entre sesiones** (docs/10 §88b): la propuesta no se aleja más de `maxStepFraction` del
  *    objetivo anterior, en las dos direcciones. Si recorta a la curva, [AdjustmentReason.CURVE_CAPPED].
  * 5. **Fatiga** (§6.4): no subir o frenar, contra la velocidad actual. Si limita de verdad,
