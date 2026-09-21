@@ -4,9 +4,12 @@ import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.UserPreferences
 import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.adaptive.AdaptiveController
+import app.lectio.engine.adaptive.AdaptiveOutcome
 import app.lectio.engine.adaptive.AdaptiveState
 import app.lectio.engine.adaptive.AdjustmentReason
 import app.lectio.engine.adaptive.BucketHistory
+import app.lectio.engine.adaptive.ChangeDetector
+import app.lectio.engine.adaptive.ChangeDirection
 import app.lectio.engine.adaptive.CurveParams
 import app.lectio.engine.adaptive.FatigueSample
 import app.lectio.engine.adaptive.Observation
@@ -87,6 +90,13 @@ data class SessionRow(
     val fittedAsymptote: Double,
     val fittedW50: Double,
     val fittedSlope: Double,
+    /**
+     * El cambio que el detector (`AdaptiveConfig.changeDetection`) veía en la ventana al cerrar esta
+     * sesión, que es el que movió su ajuste; `null` sin detector o sin cambio. Como el detector no
+     * guarda estado, una alarma dura mientras la ventana la sostiene: una sesión con cambio no es un
+     * disparo nuevo ([ChangeAlarms.falseAlarmsPer100] cuenta los arranques).
+     */
+    val change: ChangeDirection? = null,
 ) {
     /** `|estimada − verdadera| / verdadera`; una estimada a 0 es un error del 100 %. */
     val relativeError: Double get() = kotlin.math.abs(estimate - truth) / truth
@@ -151,26 +161,46 @@ class ClosedLoop(private val sim: SimulationConfig) {
             sustainables += state.sustainableWpm
             probeNext = outcome.adjustment.probeNext
             probeWpm = outcome.adjustment.probeWpm
-            rows += SessionRow(
-                session = session,
-                wpmRead = wpm,
-                probe = reading.observation.probe,
-                targetBefore = outcome.adjustment.targetBefore,
-                targetAfter = outcome.adjustment.targetAfter,
-                estimate = state.sustainableWpm,
-                estimateError = state.sustainableWpmError,
-                truth = reader.trueSustainable(sim.targetCorrected),
-                comprehensionRaw = reading.comprehensionRaw,
-                comprehensionCorrected = reading.observation.comprehensionCorrected,
-                reason = outcome.adjustment.reason,
-                curveActive = outcome.adjustment.curveActive,
-                plateau = state.plateauDetected,
-                fittedAsymptote = state.asymptote,
-                fittedW50 = state.w50,
-                fittedSlope = state.slope,
-            )
+            // Lo mismo que el controlador acaba de usar: la ventana con la observación nueva, el prior
+            // del estado —que una actualización no cambia— y la k de la sesión.
+            val window = observations.toList()
+            val change = ChangeDetector.detect(window, state.prior, sim.snapshot.optionCount, sim.adaptive)
+            val row = row(session, wpm, reading, outcome, reader.trueSustainable(sim.targetCorrected))
+            rows += if (change == null) row else row.copy(change = change.direction)
         }
         return Run(profile, seed, scenario, rows)
+    }
+
+    /**
+     * La fila de una sesión: lo leído, lo que el controlador decidió y el estado en que dejó el
+     * bucket. El cambio que vio el detector lo pone quien llama.
+     */
+    private fun row(
+        session: Int,
+        wpm: Int,
+        reading: Reading,
+        outcome: AdaptiveOutcome,
+        truth: Double,
+    ): SessionRow {
+        val state = outcome.state
+        return SessionRow(
+            session = session,
+            wpmRead = wpm,
+            probe = reading.observation.probe,
+            targetBefore = outcome.adjustment.targetBefore,
+            targetAfter = outcome.adjustment.targetAfter,
+            estimate = state.sustainableWpm,
+            estimateError = state.sustainableWpmError,
+            truth = truth,
+            comprehensionRaw = reading.comprehensionRaw,
+            comprehensionCorrected = reading.observation.comprehensionCorrected,
+            reason = outcome.adjustment.reason,
+            curveActive = outcome.adjustment.curveActive,
+            plateau = state.plateauDetected,
+            fittedAsymptote = state.asymptote,
+            fittedW50 = state.w50,
+            fittedSlope = state.slope,
+        )
     }
 
     /** La línea base del lector: una fracción de su sostenible verdadera, nunca por debajo del suelo del motor. */

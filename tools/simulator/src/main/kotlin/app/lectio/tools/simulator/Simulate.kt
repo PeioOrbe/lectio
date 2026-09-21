@@ -1,5 +1,7 @@
 package app.lectio.tools.simulator
 
+import app.lectio.engine.adaptive.ChangeDetection
+
 /** Lo que sale de una pasada: el informe, el CSV si se pidió y el código de salida. */
 data class SimulationResult(
     val output: String,
@@ -37,6 +39,7 @@ object Simulate {
             ),
             exploreOnHighStreak = options.explore ?: base.adaptive.exploreOnHighStreak,
             probeOnHighStreak = options.probeOnStreak ?: base.adaptive.probeOnHighStreak,
+            changeDetection = changeDetection(options, base.adaptive.changeDetection),
         )
         // Los dos ajustes del usuario que gobiernan el disparador de la racha (docs/03 §3) van en la
         // sesión congelada, que es de donde el motor los lee (docs/04 §6.3), no en AdaptiveConfig.
@@ -54,6 +57,37 @@ object Simulate {
                 "de bajada (${snapshot.comprehensionDecreaseThreshold}): la misma sesión contaría como alta y como baja"
         }
         return base.copy(adaptive = adaptive, snapshot = snapshot, seeds = 1..options.seeds)
+    }
+
+    /**
+     * El detector que piden las opciones: el de la configuración ([ChangeOption.Default]), ninguno
+     * ([ChangeOption.Off]) o el de la configuración —o uno nuevo con los valores por defecto de
+     * [ChangeDetection]— con el umbral pedido; encima, *m*, *κ* y el prior si se dieron. Pedirlos sin
+     * detector es uso incorrecto: no hay nada a lo que aplicarlos, y callarlo mediría el motor sin
+     * detector bajo el nombre de uno.
+     */
+    private fun changeDetection(
+        options: Options,
+        configured: ChangeDetection?,
+    ): ChangeDetection? {
+        val base = when (val c = options.change) {
+            ChangeOption.Default -> configured
+            ChangeOption.Off -> null
+            is ChangeOption.Threshold -> configured?.copy(threshold = c.h) ?: ChangeDetection(threshold = c.h)
+        }
+        val tuned = options.changeMin != null ||
+            options.changeReference != null ||
+            options.changePrior != null ||
+            options.changePriorWeight != null
+        require(!tuned || base != null) {
+            "--cambio-minimo, --cambio-referencia, --cambio-prior y --cambio-peso piden un detector: --cambio H"
+        }
+        return base?.copy(
+            minObservations = options.changeMin ?: base.minObservations,
+            reference = options.changeReference ?: base.reference,
+            prior = options.changePrior ?: base.prior,
+            priorWeight = options.changePriorWeight ?: base.priorWeight,
+        )
     }
 
     private fun evaluate(

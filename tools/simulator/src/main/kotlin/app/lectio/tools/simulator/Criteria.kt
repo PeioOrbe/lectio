@@ -1,5 +1,6 @@
 package app.lectio.tools.simulator
 
+import app.lectio.engine.adaptive.ChangeDirection
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -200,6 +201,57 @@ object Criteria {
     }
 }
 
+/**
+ * Lo que el detector de cambio (`AdaptiveConfig.changeDetection`) hizo en una realización, al lado
+ * de los criterios y sin serlo: cuántas veces disparó sin deriva, cuánto duraron sus alarmas y cuándo
+ * vio el escalón. Sin detector, ceros y nulos.
+ */
+object ChangeAlarms {
+
+    /**
+     * Informativo, junto a (b): arranques de alarma del detector de cambio (`AdaptiveConfig.changeDetection`)
+     * por cada 100 sesiones desde [CriteriaConfig.jumpsFrom]. Sobre una realización **sin** deriva
+     * toda alarma es falsa, y cada una reajusta la curva sobre pocas observaciones, que es lo que
+     * puede romper (b). Arranque es una sesión con cambio cuya anterior no lo tenía, o lo tenía en la
+     * otra dirección: el detector no guarda estado y una alarma dura lo que la ventana la sostenga,
+     * así que contar sesiones con cambio mediría su duración y no cuántas veces dispara. Sin
+     * detector, 0.
+     */
+    fun falseAlarmsPer100(
+        run: Run,
+        criteria: CriteriaConfig,
+    ): Double {
+        val rows = run.rows
+        val counted = rows.indices.filter { rows[it].session >= criteria.jumpsFrom }
+        if (counted.isEmpty()) return 0.0
+        val onsets = counted.count { i -> rows[i].change != null && rows.getOrNull(i - 1)?.change != rows[i].change }
+        return onsets * PER_100 / counted.size
+    }
+
+    /** Informativo, junto a (b): fracción de sesiones desde [CriteriaConfig.jumpsFrom] con alarma, la que sea. */
+    fun alarmShare(
+        run: Run,
+        criteria: CriteriaConfig,
+    ): Double {
+        val counted = run.rows.filter { it.session >= criteria.jumpsFrom }
+        return if (counted.isEmpty()) 0.0 else counted.count { it.change != null }.toDouble() / counted.size
+    }
+
+    /**
+     * Informativo, junto a (c): sesiones desde la primera leída con la curva nueva ([stepAt]) hasta la
+     * primera que cierra con una alarma hacia arriba; `null` si no llega. Es el retraso del
+     * detector, no el de la estimación: tras detectar, la curva todavía tiene que llegar a la banda.
+     */
+    fun detectionDelay(
+        run: Run,
+        stepAt: Int,
+    ): Int? = run.rows
+        .firstOrNull { it.session >= stepAt && it.change == ChangeDirection.UP }
+        ?.let { it.session - stepAt }
+
+    private const val PER_100 = 100.0
+}
+
 /** El seguimiento de la rampa, informativo. [afterRamp] es `null` si no llega a mantenerse. */
 data class GradualLag(
     val duringRamp: Double,
@@ -230,6 +282,12 @@ data class ProfileVerdict(
     val maxTargetJumps: List<Double> = emptyList(),
     /** El seguimiento de la rampa, informativo; vacío si el escenario no se corrió. */
     val gradualLags: List<GradualLag> = emptyList(),
+    /** Arranques de alarma del detector por 100 sesiones estables, por realización ([ChangeAlarms]). */
+    val falseAlarmRates: List<Double> = emptyList(),
+    /** Fracción de sesiones estables con alarma, por realización ([ChangeAlarms.alarmShare]). */
+    val alarmShares: List<Double> = emptyList(),
+    /** Sesiones del escalón a la primera alarma hacia arriba, por realización ([ChangeAlarms.detectionDelay]). */
+    val detectionDelays: List<Int?> = emptyList(),
 ) {
     init {
         require(convergenceSessions.size == convergenceErrors.size) { "una sesión de convergencia por realización" }
@@ -278,6 +336,18 @@ data class ProfileVerdict(
             criteria.trackingQuota,
         ).takeIf { it != Int.MAX_VALUE }
 
+    /** El mayor número de arranques de falsa alarma por 100 sesiones; `null` si no se midió. */
+    val worstFalseAlarmRate: Double? get() = falseAlarmRates.maxOrNull()
+
+    /** La mayor fracción de sesiones estables con alarma; `null` si no se midió. */
+    val worstAlarmShare: Double? get() = alarmShares.maxOrNull()
+
+    /** El retraso de detección que la cuota de (c) no supera; `null` sin medir o si cae en una que no detectó. */
+    val detectionDelayAtQuota: Int?
+        get() = detectionDelays.takeIf { it.isNotEmpty() }
+            ?.let { d -> Criteria.atQuota(d.map { it ?: Int.MAX_VALUE }, criteria.trackingQuota) }
+            ?.takeIf { it != Int.MAX_VALUE }
+
     /** La mediana del retraso durante la rampa, en sesiones; `null` sin rampa. */
     val gradualLagMedian: Double?
         get() = gradualLags.takeIf { it.isNotEmpty() }?.let { g -> Criteria.median(g.map { it.duringRamp }) }
@@ -311,6 +381,9 @@ data class ProfileVerdict(
                     val drift = requireNotNull(run.scenario.drift as? Drift.Gradual) { "la rampa lleva su deriva" }
                     Criteria.gradualLag(run, drift, criteria)
                 },
+                falseAlarmRates = steady.map { ChangeAlarms.falseAlarmsPer100(it, criteria) },
+                alarmShares = steady.map { ChangeAlarms.alarmShare(it, criteria) },
+                detectionDelays = step.map { ChangeAlarms.detectionDelay(it, stepAt) },
             )
         }
     }

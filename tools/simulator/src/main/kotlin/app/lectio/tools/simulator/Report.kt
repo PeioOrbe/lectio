@@ -1,5 +1,7 @@
 package app.lectio.tools.simulator
 
+import app.lectio.engine.adaptive.ChangeDetection
+import app.lectio.engine.adaptive.ChangePrior
 import kotlin.math.roundToInt
 
 /** El informe en texto: los tres criterios por lector, la rampa, el veredicto y los niveles. */
@@ -53,20 +55,25 @@ object Report {
     ): String = buildString {
         val seeds = rows.first().verdicts.first().convergenceErrors.size
         appendLine(
-            "Rejilla ventana × vida media × exploración por racha × sondeo por racha — $seeds semillas por lector",
+            "Rejilla ventana × vida media × exploración por racha × sondeo por racha, y el detector de cambio — " +
+                "$seeds semillas por lector",
         )
         appendLine("Holgura = lo que le sobra al peor lector, como fracción del umbral; negativa, no cumple.")
-        appendLine("Peso del prior: el de la configuración en toda la rejilla; con vida media pesa más en relación.")
         appendLine(
-            "Sin ser criterio: el salto máximo del objetivo que ve el lector, y la suma de las medianas de " +
+            "Peso del prior del ajuste: el de la configuración en toda la rejilla; con vida media pesa más en " +
+                "relación. El «peso» de un detector de cambio es el del prior de su reajuste tras un cambio.",
+        )
+        appendLine(
+            "Sin ser criterio: el salto máximo del objetivo que ve el lector, la suma de las medianas de " +
                 "sesiones por nivel desde la sesión 1 («no llega» si algún nivel no se alcanza en la mitad de las " +
-                "realizaciones).",
+                "realizaciones) y, con detector, sus arranques de falsa alarma por 100 sesiones estables (peor " +
+                "realización) y la primera alarma hacia arriba tras el escalón, al 90 %.",
         )
         appendLine()
         val header = listOf(
             "configuración", "(a) err. al 90 % · sesión al 90 %", "(b) salto máx.", "objetivo: salto máx.",
-            "(c) retraso al 90 %", "rampa: retraso mediano", "niveles: suma de medianas", "holgura a", "b", "c",
-            "pares que cumplen",
+            "(c) retraso al 90 %", "rampa: retraso mediano", "niveles: suma de medianas", "falsas alarmas /100",
+            "detección al 90 %", "holgura a", "b", "c", "pares que cumplen",
         )
         appendLine(header.joinToString(" | "))
         rows.forEach { row -> appendLine(GridLines.row(row)) }
@@ -115,7 +122,8 @@ object Report {
         val explore = "explora por racha ${yesNo(a.exploreOnHighStreak)} · sondea por racha " +
             "${yesNo(a.probeOnHighStreak)} (racha: ${snap.sessionsBeforeIncrease} sesiones ≥ " +
             "${Fmt.pct(snap.comprehensionIncreaseThreshold, 0)} bruto)"
-        return "Configuración: ventana ${a.window} · vida media $halfLife · $explore · prior de la configuración " +
+        return "Configuración: ventana ${a.window} · vida media $halfLife · $explore · " +
+            "detector de cambio ${changeLabel(a.changeDetection)} · prior de la configuración " +
             "$prior, con el codo en línea base + 2·s en cada lector · peso del prior ${Fmt.n(a.priorWeight, 1)} · " +
             "curva desde ${a.minObservationsForCurve} observaciones · tope ${Fmt.pct(a.maxStepFraction, 0)} por " +
             "sesión · $runs · objetivo $target · línea base al ${Fmt.pct(sim.baselineFraction, 0)} de la sostenible " +
@@ -123,6 +131,18 @@ object Report {
     }
 
     internal fun yesNo(flag: Boolean): String = if (flag) "sí" else "no"
+
+    /** El detector de cambio en una línea: «no», o h, m, κ, el prior del reajuste y su peso. */
+    internal fun changeLabel(detection: ChangeDetection?): String {
+        if (detection == null) return "no"
+        val prior = when (detection.prior) {
+            ChangePrior.PRE_CHANGE_FIT -> "previo"
+            ChangePrior.BUCKET_PRIOR -> "bucket"
+        }
+        val weight = detection.priorWeight?.let { " · peso ${Fmt.n(it, 1)}" } ?: ""
+        return "h ${Fmt.n(detection.threshold, 1)} · m ${detection.minObservations} · " +
+            "κ ${Fmt.n(detection.reference)} · prior $prior$weight"
+    }
 
     private fun verdictLine(evaluation: Evaluation): String {
         if (evaluation.allPass) return "Veredicto: los tres criterios se cumplen en los tres lectores."
@@ -169,6 +189,7 @@ private object ProfileBlock {
         appendLine(convergence(v))
         appendLine(oscillation(v))
         appendLine(tracking(v))
+        if (sim.adaptive.changeDetection != null) appendLine(changeDetector(v))
         val gradual = v.gradualLags
         if (gradual.isNotEmpty()) {
             val during = Fmt.n(Criteria.median(gradual.map { it.duringRamp }), 1)
@@ -223,6 +244,17 @@ private object ProfileBlock {
             " · por semilla: $jumps$target"
     }
 
+    /** El detector de cambio, informativo: falsas alarmas en el estable y la detección tras el escalón. */
+    private fun changeDetector(v: ProfileVerdict): String {
+        val rates = v.falseAlarmRates.joinToString(" ") { Fmt.n(it, 1) }
+        val delays = v.detectionDelays.joinToString(" ") { it?.toString() ?: "nunca" }
+        val worstRate = v.worstFalseAlarmRate?.let { Fmt.n(it, 1) } ?: "-"
+        val worstShare = v.worstAlarmShare?.let { Fmt.pct(it) } ?: "-"
+        return "  detector (informativo): en el estable, $worstRate falsas alarmas por 100 sesiones y $worstShare de " +
+            "sesiones con alarma en la peor realización · por semilla: $rates · tras el escalón, primera alarma " +
+            "hacia arriba al 90 %: ${v.detectionDelayAtQuota ?: "nunca"} · por semilla: $delays"
+    }
+
     private fun tracking(v: ProfileVerdict): String {
         val tracked = v.lags.count { it != null && it < v.criteria.maxLag }
         val lags = v.lags.joinToString(" ") { it?.toString() ?: "nunca" }
@@ -243,8 +275,11 @@ private object GridLines {
         val session = v.convergenceSessionAtQuota?.toString() ?: "nunca"
         val target = v.worstTargetJump?.let { " (objetivo ${Fmt.pct(it)})" } ?: ""
         val levelSum = levels?.let { levelSumText(it) } ?: "-"
+        val detector = v.worstFalseAlarmRate?.takeIf { v.detectionDelays.any { it != null } || it > 0.0 }?.let {
+            " · falsas alarmas ${Fmt.n(it, 1)} · detección ${v.detectionDelayAtQuota ?: "nunca"}"
+        } ?: ""
         return "${Fmt.pad(v.profile.id, PROFILE_WIDTH)} ${Fmt.pct(v.convergenceAtQuota)} · $session / " +
-            "${Fmt.pct(v.worstJump)}$target / $lag / $ramp · niveles $levelSum · cumple " +
+            "${Fmt.pct(v.worstJump)}$target / $lag / $ramp · niveles $levelSum$detector · cumple " +
             Report.passes(v.convergencePass, v.oscillationPass, v.trackingPass)
     }
 
@@ -262,11 +297,19 @@ private object GridLines {
             worstLag,
             ramp,
             levelSumText(row.levelMedians),
+            if (row.point.change == null) "-" else row.worstFalseAlarmRate?.let { Fmt.n(it, 1) } ?: "-",
+            if (row.point.change == null) "-" else worstDetection(row),
             Fmt.n(row.convergenceSlack),
             Fmt.n(row.oscillationSlack),
             Fmt.n(row.trackingSlack),
             "${row.passes}/${row.verdicts.size * Report.CRITERIA}",
         ).joinToString(" | ")
+    }
+
+    /** La peor primera alarma hacia arriba al 90 % entre los lectores, o «nunca». */
+    private fun worstDetection(row: GridRow): String {
+        val delays = row.verdicts.map { it.detectionDelayAtQuota }
+        return if (delays.any { it == null }) "nunca" else delays.maxOf { it!! }.toString()
     }
 
     /** La suma de medianas por nivel, o «no llega»; «-» si no se midieron. */
@@ -276,5 +319,5 @@ private object GridLines {
     }
 
     private const val PROFILE_WIDTH = 11
-    private const val LABEL_WIDTH = 64
+    private const val LABEL_WIDTH = 124
 }

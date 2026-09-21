@@ -1,5 +1,6 @@
 package app.lectio.tools.simulator
 
+import app.lectio.engine.adaptive.ChangePrior
 import java.nio.file.Path
 import java.nio.file.Paths
 
@@ -10,6 +11,15 @@ sealed interface HalfLifeOption {
     data object Equal : HalfLifeOption
 
     data class Of(val sessions: Int) : HalfLifeOption
+}
+
+/** Qué detector de cambio pide la línea de órdenes: el de la configuración, ninguno, o uno con su umbral. */
+sealed interface ChangeOption {
+    data object Default : ChangeOption
+
+    data object Off : ChangeOption
+
+    data class Threshold(val h: Double) : ChangeOption
 }
 
 data class Options(
@@ -41,6 +51,16 @@ data class Options(
      * defecto. No baja del umbral de bajada del snapshot: lo comprueba [Simulate.simulationConfig].
      */
     val increaseThreshold: Double? = null,
+    /** El detector de cambio (`AdaptiveConfig.changeDetection`): el de la configuración, ninguno o uno con umbral. */
+    val change: ChangeOption = ChangeOption.Default,
+    /** Las observaciones mínimas del reajuste tras un cambio (`ChangeDetection.minObservations`). */
+    val changeMin: Int? = null,
+    /** La referencia *κ* del CUSUM (`ChangeDetection.reference`). */
+    val changeReference: Double? = null,
+    /** Desde dónde se reajusta tras un cambio (`ChangeDetection.prior`). */
+    val changePrior: ChangePrior? = null,
+    /** El peso del prior en el reajuste tras un cambio (`ChangeDetection.priorWeight`). */
+    val changePriorWeight: Double? = null,
     /** Solo estos lectores; vacío, los tres. */
     val profiles: List<ReaderProfile> = ReaderProfiles.STANDARD,
 )
@@ -54,11 +74,13 @@ object Cli {
     val USAGE = """
         uso: simulate [--csv RUTA] [--rejilla] [--semillas N] [--sesiones N] [--ventana N] [--vida-media N|igual]
                       [--peso-prior X] [--escala-s X] [--explorar si|no] [--sondear-racha si|no]
-                      [--sesiones-racha N] [--umbral-subida X] [--lector ID]
+                      [--sesiones-racha N] [--umbral-subida X] [--cambio no|H] [--cambio-minimo M]
+                      [--cambio-referencia K] [--cambio-prior previo|bucket] [--cambio-peso X] [--lector ID]
 
           --csv RUTA          escribe una fila por sesión simulada en RUTA (escenarios estable, escalón y rampa)
-          --rejilla           recorre ventana 40 × vida media ∈ {ninguna, 16} × explorar ∈ {no, sí} × sondear
-                              racha ∈ {no, sí}; imprime la tabla
+          --rejilla           recorre la rejilla de GridSearch: ventana 40 × vida media ∈ {ninguna, 16} × explorar ∈
+                              {no, sí} × sondear racha ∈ {no, sí}, y el detector de cambio con h × m × prior; imprime
+                              la tabla
           --semillas N        semillas por lector, de la 1 a la N; por defecto 10
           --sesiones N        sesiones por realización; por defecto 200
           --ventana N         la ventana de observaciones del ajuste, en vez de la de AdaptiveConfig
@@ -71,6 +93,15 @@ object Cli {
                               (SessionConfigSnapshot.sessionsBeforeIncrease, ajuste del usuario); por defecto 3
           --umbral-subida X   comprensión bruta de sesión alta (comprehensionIncreaseThreshold); por defecto 0,90,
                               y no por debajo del umbral de bajada (0,80)
+          --cambio no|H       el detector de cambio en el ajuste (AdaptiveConfig.changeDetection): «no» lo apaga; un
+                              número lo enciende con ese umbral h del CUSUM, en desviaciones típicas
+          --cambio-minimo M   observaciones mínimas del reajuste tras un cambio (ChangeDetection.minObservations)
+          --cambio-referencia K  la referencia κ del CUSUM, en desviaciones típicas (ChangeDetection.reference)
+          --cambio-prior previo|bucket  el reajuste parte del ajuste de antes del cambio o del prior del bucket
+                              (ChangeDetection.prior)
+          --cambio-peso X     el peso del prior en ese reajuste (ChangeDetection.priorWeight); por defecto, el de
+                              AdaptiveConfig.priorWeight. Las cuatro piden un detector, de --cambio H o de la
+                              configuración
           --lector ID         solo ese lector (estrecha, ancha, techo-bajo); se puede repetir
 
         códigos: 0 los tres criterios se cumplen · 1 alguno no · 2 argumentos mal
@@ -105,6 +136,11 @@ object Cli {
         var probeOnStreak: Boolean? = null
         var streakSessions: Int? = null
         var increaseThreshold: Double? = null
+        var change: ChangeOption = ChangeOption.Default
+        var changeMin: Int? = null
+        var changeReference: Double? = null
+        var changePrior: ChangePrior? = null
+        var changePriorWeight: Double? = null
         val profiles = mutableListOf<ReaderProfile>()
 
         fun accept(
@@ -117,8 +153,35 @@ object Cli {
                 return 1
             }
             val value = value(args, at, arg)
-            require(acceptRun(arg, value) || acceptEngine(arg, value)) { "opción desconocida: $arg" }
+            require(acceptRun(arg, value) || acceptEngine(arg, value) || acceptChange(arg, value)) {
+                "opción desconocida: $arg"
+            }
             return 2
+        }
+
+        /** Las opciones del detector de cambio. `false` si [arg] no es una de ellas. */
+        private fun acceptChange(
+            arg: String,
+            value: String,
+        ): Boolean {
+            when (arg) {
+                "--cambio" -> change = changeOption(value)
+                "--cambio-minimo" -> changeMin = Values.positive(value, arg)
+                "--cambio-referencia" -> changeReference = Values.nonNegative(value, arg)
+                "--cambio-prior" -> changePrior = changePrior(value)
+                "--cambio-peso" -> changePriorWeight = Values.nonNegative(value, arg)
+                else -> return false
+            }
+            return true
+        }
+
+        private fun changeOption(value: String): ChangeOption =
+            if (value == "no") ChangeOption.Off else ChangeOption.Threshold(Values.positiveDouble(value, "--cambio"))
+
+        private fun changePrior(value: String): ChangePrior = when (value) {
+            "previo" -> ChangePrior.PRE_CHANGE_FIT
+            "bucket" -> ChangePrior.BUCKET_PRIOR
+            else -> throw IllegalArgumentException("«$value» no es previo|bucket (--cambio-prior)")
         }
 
         /** Las opciones de la pasada: qué se corre y dónde se escribe. `false` si [arg] no es una de ellas. */
@@ -173,6 +236,11 @@ object Cli {
                 probeOnStreak = probeOnStreak,
                 streakSessions = streakSessions,
                 increaseThreshold = increaseThreshold,
+                change = change,
+                changeMin = changeMin,
+                changeReference = changeReference,
+                changePrior = changePrior,
+                changePriorWeight = changePriorWeight,
                 profiles = profiles.ifEmpty { defaults.profiles },
             )
         }

@@ -8,7 +8,7 @@ object Csv {
     val HEADER: String = listOf(
         "lector", "semilla", "escenario", "sesion", "wpm_leido", "sondeo", "objetivo_antes", "objetivo_despues",
         "sostenible_estimada", "error_estimada", "sostenible_verdadera", "comprension_bruta",
-        "comprension_corregida", "motivo", "curva_activa", "meseta", "ajuste_a", "ajuste_w50", "ajuste_s",
+        "comprension_corregida", "motivo", "curva_activa", "meseta", "ajuste_a", "ajuste_w50", "ajuste_s", "cambio",
     ).joinToString(",")
 
     fun render(runs: List<Run>): String = buildString {
@@ -39,6 +39,7 @@ object Csv {
         Fmt.csv(r.fittedAsymptote, ASYMPTOTE_DIGITS),
         Fmt.csv(r.fittedW50, 1),
         Fmt.csv(r.fittedSlope, 1),
+        r.change?.name ?: "",
     ).joinToString(",")
 
     /** La asíntota se mueve en centésimas; tres decimales la enseñan sin ruido de más. */

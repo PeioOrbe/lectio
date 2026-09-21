@@ -1,19 +1,23 @@
 package app.lectio.tools.simulator
 
+import app.lectio.engine.adaptive.ChangeDetection
+import app.lectio.engine.adaptive.ChangePrior
+
 /**
- * Un punto de la rejilla: la ventana de observaciones y la vida media del peso (docs/04 §6.2), y
- * los dos mecanismos de exploración por racha de `AdaptiveConfig` (`exploreOnHighStreak` y
- * `probeOnHighStreak`).
+ * Un punto de la rejilla: la ventana de observaciones y la vida media del peso (docs/04 §6.2), los
+ * dos mecanismos de exploración por racha de `AdaptiveConfig` (`exploreOnHighStreak` y
+ * `probeOnHighStreak`) y el detector de cambio (`AdaptiveConfig.changeDetection`).
  */
 data class GridPoint(
     val window: Int,
     val halfLife: Int?,
     val explore: Boolean = false,
     val probeOnStreak: Boolean = false,
+    val change: ChangeDetection? = null,
 ) {
     val label: String
         get() = "ventana $window · vida media ${halfLife?.toString() ?: "ninguna"} · " +
-            "explora ${yesNo(explore)} · sondea racha ${yesNo(probeOnStreak)}"
+            "explora ${yesNo(explore)} · sondea racha ${yesNo(probeOnStreak)} · cambio ${Report.changeLabel(change)}"
 
     private fun yesNo(flag: Boolean): String = if (flag) "sí" else "no"
 }
@@ -80,6 +84,9 @@ data class GridRow(
     /** El salto máximo del objetivo entre todas las realizaciones y lectores; `null` si no se midió. */
     val worstTargetJump: Double? get() = verdicts.mapNotNull { it.worstTargetJump }.maxOrNull()
 
+    /** Los arranques de falsa alarma del detector por 100 sesiones estables, en la peor realización de todas. */
+    val worstFalseAlarmRate: Double? get() = verdicts.mapNotNull { it.worstFalseAlarmRate }.maxOrNull()
+
     /**
      * La suma de las medianas de sesiones por nivel, desde la sesión 1; `null` si algún nivel no
      * se alcanza en la mitad de las realizaciones o si no se midieron.
@@ -114,14 +121,25 @@ data class GridRow(
 }
 
 /**
- * La rejilla del encargo 2b (21-09-2026): ventana 40 × vida media ∈ {ninguna, 16} × exploración
- * por racha ∈ {no, sí} × sondeo por racha ∈ {no, sí}, ocho puntos sobre los tres lectores y las
- * semillas de la configuración. La rejilla anterior —ventana ∈ {20, 40} × vida media ∈ {ninguna,
- * 6, 8, 12, 16, 24}, sin exploración— se corrió el mismo día y está resumida en el KDoc de
- * `AdaptiveConfig.recencyHalfLife`; la vida media 16 se conserva aquí como su mejor representante,
- * para ver si con exploración cambia algo. Elige el punto que cumple los tres criterios con más
- * holgura; si ninguno los cumple todos, el que cumple más y, a igualdad, el de mayor holgura
- * mínima. La tabla entera es lo que se documenta, no solo el ganador.
+ * Dos rejillas en una, sobre los tres lectores y las semillas de la configuración:
+ * - la del encargo 2b (21-09-2026): ventana 40 × vida media ∈ {ninguna, 16} × exploración por
+ *   racha ∈ {no, sí} × sondeo por racha ∈ {no, sí}, ocho puntos sin detector ([streakPoints]). La
+ *   anterior —ventana ∈ {20, 40} × vida media ∈ {ninguna, 6, 8, 12, 16, 24}, sin exploración— se
+ *   corrió el mismo día y está resumida en el KDoc de `AdaptiveConfig.recencyHalfLife`; la vida
+ *   media 16 se conserva como su mejor representante;
+ * - la del encargo 2c (21-09-2026), el detector de cambio sobre el motor por defecto (ventana 40,
+ *   pesos iguales, sin exploración ni sondeo por racha): *h* ∈ {3, 5, 8} × *m* ∈ {5, 10} × prior
+ *   del reajuste ∈ {el ajuste de antes del cambio, el del bucket} × peso de ese prior ∈ {el de la
+ *   configuración, 30}, veinticuatro puntos ([changePoints]). El peso 30 no estaba en el encargo:
+ *   la primera pasada enseñó que con el de la configuración cada alarma, verdadera o falsa, mueve
+ *   la estimación de golpe —con *h* = 5, un 28,9 % en el lector estrecho y un 55,8 % en el ancho de
+ *   una sesión a otra—, y es lo que rompe (b). Lo que salió, en el KDoc de
+ *   `AdaptiveConfig.changeDetection`.
+ *
+ * Elige el punto que cumple los tres criterios con más holgura; si ninguno los cumple todos, el
+ * que cumple más y, a igualdad, el de mayor holgura mínima. La tabla entera es lo que se
+ * documenta, no solo el ganador. Los puntos se evalúan en paralelo: cada uno es independiente y
+ * determinista con sus semillas, así que el orden de la tabla y sus cifras no dependen de ello.
  */
 object GridSearch {
     val WINDOWS: List<Int> = listOf(40)
@@ -129,9 +147,29 @@ object GridSearch {
     val EXPLORE: List<Boolean> = listOf(false, true)
     val PROBE_ON_STREAK: List<Boolean> = listOf(false, true)
 
-    fun points(): List<GridPoint> = WINDOWS.flatMap { w ->
+    val CHANGE_THRESHOLDS: List<Double> = listOf(3.0, 5.0, 8.0)
+    val CHANGE_MINIMUMS: List<Int> = listOf(5, 10)
+    val CHANGE_PRIORS: List<ChangePrior> = ChangePrior.entries
+    val CHANGE_PRIOR_WEIGHTS: List<Double?> = listOf(null, 30.0)
+
+    fun points(): List<GridPoint> = streakPoints() + changePoints()
+
+    /** La rejilla 2b, sin detector. */
+    fun streakPoints(): List<GridPoint> = WINDOWS.flatMap { w ->
         HALF_LIVES.flatMap { h ->
             EXPLORE.flatMap { e -> PROBE_ON_STREAK.map { p -> GridPoint(w, h, e, p) } }
+        }
+    }
+
+    /** La rejilla 2c: el detector sobre el motor por defecto. */
+    fun changePoints(): List<GridPoint> = CHANGE_PRIORS.flatMap { prior ->
+        CHANGE_PRIOR_WEIGHTS.flatMap { weight ->
+            CHANGE_THRESHOLDS.flatMap { h ->
+                CHANGE_MINIMUMS.map { m ->
+                    val change = ChangeDetection(h, minObservations = m, prior = prior, priorWeight = weight)
+                    GridPoint(window = WINDOWS.first(), halfLife = null, change = change)
+                }
+            }
         }
     }
 
@@ -141,17 +179,23 @@ object GridSearch {
         profiles: List<ReaderProfile> = ReaderProfiles.STANDARD,
         sessions: Int = Scenarios.SESSIONS,
         points: List<GridPoint> = points(),
-    ): List<GridRow> = points.map { point ->
+    ): List<GridRow> = points.parallelStream().map { point ->
         val adaptive = base.adaptive.copy(
             window = point.window,
             recencyHalfLife = point.halfLife,
             exploreOnHighStreak = point.explore,
             probeOnHighStreak = point.probeOnStreak,
+            changeDetection = point.change,
         )
         val evaluation = Evaluation.run(base.copy(adaptive = adaptive), criteria, profiles, sessions)
         GridRow(point, evaluation.verdicts, evaluation.levelMedians, evaluation.levelMediansByProfile)
-    }
+    }.toList()
 
+    /**
+     * El que cumple más pares y, a igualdad, el de mayor holgura mínima; a igualdad de las dos, el
+     * primero de [rows], que en [points] es el motor de siempre: un mecanismo nuevo que no mejora
+     * nada no desplaza al que ya estaba.
+     */
     fun best(rows: List<GridRow>): GridRow {
         require(rows.isNotEmpty()) { "una rejilla vacía no elige nada" }
         return rows.maxWith(compareBy<GridRow> { it.passes }.thenBy { it.margin })

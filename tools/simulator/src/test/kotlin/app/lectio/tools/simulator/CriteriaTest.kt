@@ -1,7 +1,9 @@
 package app.lectio.tools.simulator
 
 import app.lectio.engine.adaptive.AdjustmentReason
+import app.lectio.engine.adaptive.ChangeDirection
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
@@ -16,6 +18,7 @@ class CriteriaTest : StringSpec({
         estimate: Int,
         truth: Double,
         target: Int = estimate,
+        change: ChangeDirection? = null,
     ) = SessionRow(
         session = session,
         wpmRead = estimate,
@@ -33,6 +36,7 @@ class CriteriaTest : StringSpec({
         fittedAsymptote = 0.92,
         fittedW50 = 450.0,
         fittedSlope = 30.0,
+        change = change,
     )
 
     fun run(
@@ -196,6 +200,72 @@ class CriteriaTest : StringSpec({
         verdict.lagAtQuota shouldBe 12
         verdict.copy(lags = List(10) { null }).lagAtQuota shouldBe null
         verdict.allPass shouldBe false
+    }
+
+    "el detector: arranques de alarma por 100 sesiones desde la 25, fracción con alarma y detección tras el escalón" {
+        // Cien sesiones. Alarma hacia arriba en la 24–26 (arrancó antes de la 25: no cuenta como
+        // arranque), en la 30–32 (uno), hacia abajo en la 50 (otro) y hacia arriba en la 51 (otro: ha
+        // cambiado de dirección). Tres arranques en las 76 sesiones de la 25 a la 100, y siete sesiones
+        // con alarma: la 25, la 26, la 30, la 31, la 32, la 50 y la 51.
+        val alarms = mapOf(
+            24 to ChangeDirection.UP,
+            25 to ChangeDirection.UP,
+            26 to ChangeDirection.UP,
+            30 to ChangeDirection.UP,
+            31 to ChangeDirection.UP,
+            32 to ChangeDirection.UP,
+            50 to ChangeDirection.DOWN,
+            51 to ChangeDirection.UP,
+        )
+        val rows = (1..100).map { s -> row(s, estimate = 400, truth = 400.0, change = alarms[s]) }
+        val run = Run(ReaderProfiles.NARROW, seed = 1, scenario = Scenarios.STEADY, rows = rows)
+
+        ChangeAlarms.falseAlarmsPer100(run, criteria) shouldBe (300.0 / 76 plusOrMinus 1e-12)
+        ChangeAlarms.alarmShare(run, criteria) shouldBe (7.0 / 76 plusOrMinus 1e-12)
+        // Tras un escalón en la 28, la primera alarma hacia arriba es la de la 30; la de la 50 es
+        // hacia abajo y no cuenta. En la 45, la primera hacia arriba es la de la 51.
+        ChangeAlarms.detectionDelay(run, stepAt = 28) shouldBe 2
+        ChangeAlarms.detectionDelay(run, stepAt = 45) shouldBe 6
+        ChangeAlarms.detectionDelay(run, stepAt = 60) shouldBe null
+        withClue("sin detector, cero arranques y ninguna sesión con alarma") {
+            val quiet = Run(ReaderProfiles.NARROW, 1, Scenarios.STEADY, (1..100).map { row(it, 400, 400.0) })
+            ChangeAlarms.falseAlarmsPer100(quiet, criteria) shouldBe 0.0
+            ChangeAlarms.alarmShare(quiet, criteria) shouldBe 0.0
+            ChangeAlarms.falseAlarmsPer100(run(List(10) { 400 }), criteria) shouldBe 0.0
+            ChangeAlarms.alarmShare(run(List(10) { 400 }), criteria) shouldBe 0.0
+        }
+    }
+
+    "el detector en el veredicto: la peor tasa de falsas alarmas y la detección al 90 %" {
+        val verdict = ProfileVerdict(
+            profile = ReaderProfiles.NARROW,
+            criteria = criteria,
+            convergenceSessions = List(10) { 20 },
+            convergenceErrors = List(10) { 0.04 },
+            maxJumps = List(10) { 0.05 },
+            lags = List(10) { 2 },
+            maxMeasurableLag = 140,
+            steadySessions = 200,
+            falseAlarmRates = listOf(0.0, 1.2, 0.6, 0.0, 0.0, 2.4, 0.0, 0.6, 0.0, 0.0),
+            alarmShares = listOf(0.0, 0.05, 0.02, 0.0, 0.0, 0.11, 0.0, 0.01, 0.0, 0.0),
+            detectionDelays = listOf(3, 9, 4, 12, 5, 7, 6, 8, 10, null),
+        )
+
+        verdict.worstFalseAlarmRate shouldBe 2.4
+        verdict.worstAlarmShare shouldBe 0.11
+        // Ordenados: 3 4 5 6 7 8 9 10 12 nunca; el noveno, 12.
+        verdict.detectionDelayAtQuota shouldBe 12
+        verdict.copy(detectionDelays = listOf(3, 9, 4, null, 5, 7, 6, 8, 10, null)).detectionDelayAtQuota shouldBe null
+        withClue("sin detector no se midió nada: nulos, no ceros") {
+            val none = verdict.copy(
+                falseAlarmRates = emptyList(),
+                alarmShares = emptyList(),
+                detectionDelays = emptyList(),
+            )
+            none.worstFalseAlarmRate shouldBe null
+            none.worstAlarmShare shouldBe null
+            none.detectionDelayAtQuota shouldBe null
+        }
     }
 
     "la holgura de (a) en la rejilla es la menor de la del error y la del plazo" {

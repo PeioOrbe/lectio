@@ -1,6 +1,8 @@
 package app.lectio.tools.simulator
 
 import app.lectio.engine.adaptive.AdaptiveConfig
+import app.lectio.engine.adaptive.ChangeDetection
+import app.lectio.engine.adaptive.ChangePrior
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
@@ -70,6 +72,73 @@ class CliTest : StringSpec({
         Cli.parse(arrayOf("--umbral-subida", "0")).isFailure shouldBe true
         Cli.parse(arrayOf("--umbral-subida", "1.2")).isFailure shouldBe true
         Cli.parse(arrayOf("--lector", "lento")).exceptionOrNull()!!.message!! shouldContain "techo-bajo"
+    }
+
+    "las opciones del detector de cambio llegan a su sitio, y sin detector no se aceptan sus retoques" {
+        val options = Cli.parse(
+            arrayOf(
+                "--cambio", "3", "--cambio-minimo", "10", "--cambio-referencia", "0.5", "--cambio-prior", "bucket",
+                "--cambio-peso", "30",
+            ),
+        ).getOrThrow()
+
+        options.change shouldBe ChangeOption.Threshold(3.0)
+        options.changeMin shouldBe 10
+        options.changeReference shouldBe 0.5
+        options.changePrior shouldBe ChangePrior.BUCKET_PRIOR
+        options.changePriorWeight shouldBe 30.0
+        Simulate.simulationConfig(options).adaptive.changeDetection shouldBe ChangeDetection(
+            threshold = 3.0,
+            minObservations = 10,
+            reference = 0.5,
+            prior = ChangePrior.BUCKET_PRIOR,
+            priorWeight = 30.0,
+        )
+        withClue("sin opción, el de AdaptiveConfig, que hoy es ninguno; «no», ninguno; un número, el umbral") {
+            Cli.parse(emptyArray()).getOrThrow().change shouldBe ChangeOption.Default
+            Simulate.simulationConfig(Options()).adaptive.changeDetection shouldBe AdaptiveConfig().changeDetection
+            Cli.parse(arrayOf("--cambio", "no")).getOrThrow().change shouldBe ChangeOption.Off
+            Simulate.simulationConfig(Options(change = ChangeOption.Off)).adaptive.changeDetection shouldBe null
+            Simulate.simulationConfig(Options(change = ChangeOption.Threshold(5.0))).adaptive.changeDetection shouldBe
+                ChangeDetection(5.0)
+            Cli.parse(arrayOf("--cambio-prior", "previo", "--cambio", "8")).getOrThrow().let {
+                Simulate.simulationConfig(it).adaptive.changeDetection shouldBe
+                    ChangeDetection(8.0, prior = ChangePrior.PRE_CHANGE_FIT)
+            }
+        }
+        withClue("uso incorrecto, con el código 2") {
+            Cli.parse(arrayOf("--cambio", "0")).isFailure shouldBe true
+            Cli.parse(arrayOf("--cambio", "-1")).isFailure shouldBe true
+            Cli.parse(arrayOf("--cambio", "tal")).isFailure shouldBe true
+            Cli.parse(arrayOf("--cambio", "3", "--cambio-prior", "otro")).isFailure shouldBe true
+            Cli.parse(arrayOf("--cambio", "3", "--cambio-minimo", "0")).isFailure shouldBe true
+            Cli.parse(arrayOf("--cambio", "3", "--cambio-referencia", "-1")).isFailure shouldBe true
+            Cli.parse(arrayOf("--cambio", "3", "--cambio-peso", "-1")).isFailure shouldBe true
+            // Más observaciones que la ventana: lo rechaza AdaptiveConfig, y es uso incorrecto.
+            Cli.parse(arrayOf("--cambio", "3", "--cambio-minimo", "41")).isFailure shouldBe true
+            // Retocar un detector que no hay: no se mide el motor sin detector con el nombre de uno.
+            Cli.parse(arrayOf("--cambio-minimo", "5")).exceptionOrNull()!!.message!! shouldContain "piden un detector"
+            Cli.parse(arrayOf("--cambio", "no", "--cambio-peso", "30")).isFailure shouldBe true
+        }
+    }
+
+    "una pasada corta con detector dice cuál es y cuánto dispara" {
+        val options = Options(
+            seeds = 1,
+            sessions = Evaluation.minimumSessions(CriteriaConfig()),
+            profiles = listOf(ReaderProfiles.NARROW),
+            change = ChangeOption.Threshold(3.0),
+        )
+        val output = Simulate.run(options).output
+
+        output shouldContain "detector de cambio h 3,0 · m 5 · κ 0,25 · prior previo"
+        output shouldContain "detector (informativo): en el estable"
+        output shouldContain "falsas alarmas por 100 sesiones"
+        output shouldContain "primera alarma hacia arriba al 90 %"
+        withClue("sin detector, la línea no sale") {
+            val off = Simulate.run(options.copy(change = ChangeOption.Off)).output
+            off.contains("detector (informativo)") shouldBe false
+        }
     }
 
     "un umbral de subida por debajo del de bajada es uso incorrecto: la misma sesión contaría como alta y baja" {
