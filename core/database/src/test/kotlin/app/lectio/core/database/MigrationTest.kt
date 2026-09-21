@@ -300,7 +300,7 @@ class MigrationTest {
     }
 
     /**
-     * Una base **nueva** no pasa por [LectioDatabase.MIGRATION_5_6], y sin [LectioDatabase.seed] los
+     * Una base **nueva** no pasa por [LectioDatabase.migration5To6], y sin [LectioDatabase.seed] los
      * niveles y el perfil no tendrían fila justo en la instalación limpia. Con `seed` nace con las
      * mismas filas que deja la migración sobre una base sin sesiones.
      */
@@ -333,10 +333,17 @@ class MigrationTest {
         db.close()
     }
 
+    /**
+     * La guarda de la regla 3 (CLAUDE.md) mira la lista que [LectioDatabase.build] registra en el
+     * móvil, `migrations(clock)`, y no solo [LectioDatabase.MIGRATIONS]: un salto que falte en la
+     * primera no lo cubre ningún test de migración y Room falla al abrir en el dispositivo.
+     */
     @Test
     fun cadaSaltoDeVersionTieneSuMigracion() {
-        val covered = LectioDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
-        covered shouldContainExactly (1 until LectioDatabase.VERSION).map { it to it + 1 }
+        val expected = (1 until LectioDatabase.VERSION).map { it to it + 1 }
+        val registered = LectioDatabase.migrations(Clock.fixed(MIGRATED_AT, ZoneOffset.UTC))
+        registered.map { it.startVersion to it.endVersion } shouldContainExactly expected
+        LectioDatabase.MIGRATIONS.map { it.startVersion to it.endVersion } shouldContainExactly expected
         val timingCovered = TimingDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
         timingCovered shouldContainExactly (1 until TimingDatabase.VERSION).map { it to it + 1 }
     }

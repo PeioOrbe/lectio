@@ -55,7 +55,7 @@ import java.time.Clock
  * [MIGRATION_3_4]. Versión 5 (fase 3): `text.reservedFor`, con [MIGRATION_4_5].
  *
  * Versión 6 (fase 5): el adaptativo. `session.role`, y cinco tablas nuevas —`fatigue_report`,
- * `adaptive_state`, `adaptive_update`, `level_progress` y `user_profile`— con [MIGRATION_5_6]. Dos
+ * `adaptive_state`, `adaptive_update`, `level_progress` y `user_profile`— con [migration5To6]. Dos
  * de ellas nacen **con filas**: los nueve niveles y el perfil `"local"`; en una base nueva las
  * escribe [seed], que [build] registra.
  */
@@ -271,12 +271,18 @@ abstract class LectioDatabase : RoomDatabase() {
             }
         }
 
-        /** [migration5To6] con el reloj del sistema: es la que corre en el móvil. */
-        val MIGRATION_5_6: Migration = migration5To6(Clock.systemUTC())
+        /**
+         * Todas las migraciones, en orden, una por salto de versión, con la v5 → v6 sobre [clock].
+         * Es la **única** lista: [build] registra esta y [MIGRATIONS] es esta con el reloj del
+         * sistema. Hubo dos copias a mano y la guarda de la regla 3 (`cadaSaltoDeVersionTieneSuMigracion`)
+         * solo miraba la que no corría en el móvil: una v7 olvidada en la otra pasaba el CI y Room
+         * fallaba al abrir en el dispositivo.
+         */
+        internal fun migrations(clock: Clock): Array<Migration> =
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, migration5To6(clock))
 
-        /** Todas las migraciones, en orden: una por salto de versión. */
-        val MIGRATIONS: Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
+        val MIGRATIONS: Array<Migration> = migrations(Clock.systemUTC())
 
         /**
          * Las filas con las que nace una base **nueva** (v6): los nueve niveles, con el 1 abierto en
@@ -300,10 +306,6 @@ abstract class LectioDatabase : RoomDatabase() {
             .addMigrations(*migrations(clock))
             .addCallback(seed(clock))
             .build()
-
-        /** [MIGRATIONS] con la v5 → v6 sobre [clock]: lo que [build] registra. */
-        private fun migrations(clock: Clock): Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, migration5To6(clock))
 
         /**
          * Los nueve niveles y el perfil `"local"`, con [nowMillis] como instante de partida. Lo que

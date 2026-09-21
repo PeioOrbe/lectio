@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.map
 
 /**
  * [LevelRepository] sobre Room (docs/03 §2.8). Las nueve filas las escribe la base al nacer o al
- * migrar a la v6 (`LectioDatabase.seed`, `MIGRATION_5_6`); si [update] no encuentra la suya, es
+ * migrar a la v6 (`LectioDatabase.seed`, `migration5To6`); si [update] no encuentra la suya, es
  * que eso no pasó, y se dice en vez de callar.
  */
 class RoomLevelRepository(private val levels: LevelDao) : LevelRepository {
