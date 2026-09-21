@@ -48,6 +48,15 @@ internal class ChangeAwareFit(
  *    ([Observation.weight]). Por ítem, nunca por debajo de [AdaptiveConfig.unitNoiseVariance], el
  *    mismo suelo que la covarianza del ajuste: cerca de la asíntota la binomial daría un ruido tan
  *    pequeño que un 5/6 parecería un cambio.
+ *    **Sesgo conocido**: la comprensión corregida se recorta a [0, 1] (docs/04 §7.1), y con 0 o 1
+ *    aciertos de 6 la observación vale 0 y no el negativo que le tocaría, así que donde la curva
+ *    predice poco `E[cᵢ − C(wᵢ)] > 0` y el residuo tira hacia [ChangeDirection.UP]; la varianza de
+ *    arriba es la de sin recorte. No se corrige porque la observación no guarda los aciertos —0/6 y
+ *    1/6 dan el mismo 0—, y el residuo en escala bruta no se puede sacar de ella. Donde lee el lazo
+ *    es pequeño: con seis ítems y cuatro opciones, +0,0002 desviaciones típicas por observación con
+ *    `C = 0,80`, +0,025 en un sondeo al 115 % del lector estrecho del simulador (`C = 0,44`, con 0 o
+ *    1 aciertos un 4,9 % de las veces) y +0,07 con `C = 0,3`, frente al *κ* = 0,25 que cada una
+ *    tiene que superar para sumar; con `C = 0,1` ya son +0,24.
  * 3. Dos CUSUM desde la observación más reciente hacia atrás: `Σ (zᵢ − κ)` hacia arriba y
  *    `Σ (−zᵢ − κ)` hacia abajo, con *κ* = [ChangeDetection.reference]. El máximo de cada suma sobre
  *    los puntos de partida es el CUSUM clásico evaluado hoy, y el punto donde se alcanza, el punto de
