@@ -8,7 +8,6 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import kotlin.math.roundToInt
 
 /**
  * Los dos mecanismos de exploración por racha (`AdaptiveConfig.exploreOnHighStreak` y
@@ -171,8 +170,8 @@ class ExplorationTest : StringSpec({
     }
 
     "ni el suelo ni el sondeo pasan del maxWpm del snapshot" {
-        // El suelo pide 462 y el sondeo, el 115 % de la sostenible (≈ 443 → 500); con el lector
-        // topado en 450 los dos se quedan ahí.
+        // El suelo pide 462 y el sondeo, el 115 % de la sostenible al paso de 25 (≈ 431 → 496 →
+        // 500); con el lector topado en 450 los dos se quedan ahí.
         val (estado, nueva, obs) = tercera(current = 440)
         val topado = snapshot.copy(maxWpm = 450)
 
@@ -180,10 +179,9 @@ class ExplorationTest : StringSpec({
         out.adjustment.reason shouldBe AdjustmentReason.CURVE_EXPLORE
         out.adjustment.targetAfter shouldBe 450
         out.adjustment.probeWpm shouldBe 450
-        withClue("sin tope, el sondeo es el 115 % de la sostenible al paso de 25, no del objetivo") {
+        withClue("sin tope, el sondeo es el 115 % de la sostenible al paso de 25: 500") {
             val libre = both.update(estado, report(nueva, raw = 0.92), bucket(obs))
-            val sostenible = libre.adjustment.sustainable!!.wpm
-            libre.adjustment.probeWpm shouldBe (sostenible * 1.15 / 25).roundToInt() * 25
+            libre.adjustment.probeWpm shouldBe 500
         }
     }
 
@@ -223,7 +221,10 @@ class ExplorationTest : StringSpec({
     }
 
     "sondeo por racha: la sesión siguiente es de sondeo al 115 % de la sostenible, al paso, y la racha se consume" {
-        val (estado, nueva, obs) = tercera(current = 440)
+        // Desde 400, para que el WPM del sondeo diga de dónde sale: el 115 % de la sostenible
+        // (≈ 428 → 492) al paso de 25 es 500, y el del objetivo (400 → 460) sería 450. Desde 440
+        // los dos daban 500 (440 → 506) y un sondeo calculado sobre el objetivo pasaba igual.
+        val (estado, nueva, obs) = tercera(current = 400)
 
         val out = prober.update(estado, report(nueva, raw = 0.92), bucket(obs))
         val sostenible = out.adjustment.sustainable.shouldNotBeNull().wpm
@@ -232,7 +233,9 @@ class ExplorationTest : StringSpec({
             out.adjustment.targetAfter shouldBe sostenible
         }
         out.adjustment.probeNext shouldBe true
-        out.adjustment.probeWpm shouldBe (sostenible * 1.15 / 25).roundToInt() * 25
+        withClue("el 115 % de la sostenible $sostenible al paso de 25, no el del objetivo 400") {
+            out.adjustment.probeWpm shouldBe 500
+        }
         out.state.consecutiveHighComprehension shouldBe 0
         withClue("sin meseta: el sondeo es de la racha, no del contador") {
             out.state.plateauDetected shouldBe false
