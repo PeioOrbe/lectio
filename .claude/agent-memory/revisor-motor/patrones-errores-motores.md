@@ -66,7 +66,10 @@ constantes de docs/04 estaban bien copiadas en los cuatro lotes; los fallos esta
    cota de Cramér-Rao se calculó con todos los ítems leídos **en el cruce**, que es donde lee el
    lazo, y se citó como «ningún estimador lo consigue». Leyendo en `w50` la información por ítem es
    ~2,5 veces mayor. Si una cota se usa para pedir que se afloje un criterio, comprobar sobre qué
-   diseño se calculó.
+   diseño se calculó. **SE REPITE (detector de cambio, 2c):** la cota de Lorden (asintótica) se
+   citó como «para cualquier detector» con la KL de leer a la sostenible; con todas las lecturas al
+   115 % el estrecho da 1,0 nats/sesión y ln(100)/1,0 = 4,6 < 6. Además Lorden acota el retraso de
+   *detección*, no el de entrar en una banda del ±8 % (el (c) real), que se cumple a veces con 0.
 15. **Tests verdes borrados al mover un criterio de módulo (NUEVO, simulador).** Al llevar los
    criterios de `ClosedLoopTest` a `:tools:simulator` con lectores nuevos, dos aserciones que
    pasaban desaparecieron y sus sucesoras quedaron `enabled = false`. Al revisar un movimiento de
@@ -85,3 +88,8 @@ constantes de docs/04 estaban bien copiadas en los cuatro lotes; los fallos esta
 no rompe tests y falsea medidas.
 **How to apply:** al revisar `chunking`, `adaptive`, `metrics`…, comprobar estos puntos además de
 fórmulas y constantes; en especial 2 y 3, que ya salieron dos veces. Ver [[sonda-java-sin-editar]].
+
+18. **Métrica de retraso de detección contaminada por falsas alarmas (NUEVO, 2c).** «Primera
+   alarma hacia arriba tras el escalón» cuenta también las falsas: con 8 arranques/100 sesiones,
+   el techo bajo «detecta» en 93 cuando la cota de información pide >200. Restar o comparar con la
+   tasa del estable antes de leerla como detección.
