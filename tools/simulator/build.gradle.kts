@@ -34,6 +34,7 @@ dependencies {
 //   ./gradlew simulate -Popts="--csv build/simulacion.csv"
 //   ./gradlew simulate -Popts="--rejilla"
 //   ./gradlew simulate -Popts="--ventana 20 --vida-media 12 --semillas 20"
+//   ./gradlew simulate -Popts="--explorar si --sondear-racha no --sesiones-racha 1 --umbral-subida 0.83"
 tasks.register<JavaExec>("simulate") {
     group = "verification"
     description = "Simula lectores sintéticos contra el adaptativo y mide los criterios de docs/04 §6.5."

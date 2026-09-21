@@ -44,6 +44,17 @@ import kotlin.time.measureTimedValue
  * Ponderar por recencia no cambia lo que se observa, solo cuánto pesa, y por eso deja el retraso
  * donde estaba y ensancha (b); aligerar el prior a la vez lo recorta hasta 22 y rompe (b)
  * (`AdaptiveConfig.recencyHalfLife`).
+ *
+ * Tampoco lo arregla hacer que el lazo explore (encargo 2b, 21-09-2026): la exploración y el
+ * sondeo por racha alta de `AdaptiveConfig` (`exploreOnHighStreak`, `probeOnHighStreak`), medidos
+ * con la rejilla de `GridSearch` sobre ventana 40 y vida media {ninguna, 16}, dejan (c) al 90 % en
+ * 44 / 50 / 72 (explorar) y 44 / 71 / 73 (sondear) frente a 38 / 77 / 72 sin nada, y explorar sube
+ * el salto de (b) en el estrecho al 10,2 %; con los dos, el sondeo devuelve el objetivo a la
+ * sostenible y borra la exploración. Con el disparador en cada sesión ≥ 5/6 (`--sesiones-racha 1
+ * --umbral-subida 0.83`) el retraso se queda en 35 / 36 / 41: lo que manda es la memoria de la
+ * ventana, que tarda ~40 sesiones en olvidar las observaciones de antes del escalón. Los dos
+ * quedan apagados por la regla de la rejilla, y este test mide el motor de siempre; la tabla
+ * entera está en el KDoc de `AdaptiveConfig.exploreOnHighStreak`.
  */
 class SimulatorAcceptanceTest : StringSpec({
 
@@ -98,6 +109,7 @@ class SimulatorAcceptanceTest : StringSpec({
     // NO SE CUMPLE: 0/10 con retraso < 6; al 90 %, 38 sesiones. Se cumpliría con un tope de 72
     // sesiones de retraso al 90 % (la peor semilla), o con 21–23 con ventana 20 y sin vida media o
     // con vida media ≥ 8. Sobre la rampa del documento, informativo: 30 sesiones de retraso mediano.
+    // Explorando por racha, 44; sondeando por racha, 44; con el disparador en cada sesión ≥ 5/6, 35.
     "(c) estrecha: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
         enabled = false,
     ) {
@@ -117,7 +129,8 @@ class SimulatorAcceptanceTest : StringSpec({
         oscillation(verdicts.getValue("ancha"))
     }
 
-    // NO SE CUMPLE: 2/10; al 90 %, 77 sesiones. Rampa: 36 de retraso mediano.
+    // NO SE CUMPLE: 2/10; al 90 %, 77 sesiones. Rampa: 36 de retraso mediano. Explorando por racha,
+    // 50; sondeando, 71; con el disparador en cada sesión ≥ 5/6, 36.
     "(c) ancha: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
         enabled = false,
     ) {
@@ -136,7 +149,8 @@ class SimulatorAcceptanceTest : StringSpec({
         oscillation(verdicts.getValue("techo-bajo"))
     }
 
-    // NO SE CUMPLE: 3/10; al 90 %, 72 sesiones. Rampa: 63 de retraso mediano.
+    // NO SE CUMPLE: 3/10; al 90 %, 72 sesiones. Rampa: 63 de retraso mediano. Explorando o sondeando
+    // por racha, 72–73; con el disparador en cada sesión ≥ 5/6, 41.
     "(c) techo bajo: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
         enabled = false,
     ) {

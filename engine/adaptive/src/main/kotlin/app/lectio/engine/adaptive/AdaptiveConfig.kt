@@ -68,9 +68,10 @@ data class AdaptiveConfig(
      * Existe por el criterio (c) de §6.5: con pesos iguales sobre 40 observaciones el centro de
      * masa de la ventana está unas 20 sesiones atrás, y la hipótesis era que olvidar antes
      * seguiría antes un techo que se mueve. **Se queda en `null`** porque la rejilla de
-     * `:tools:simulator` (`GridSearch`: ventana ∈ {20, 40} × vida media ∈ {ninguna, 6, 8, 12, 16,
-     * 24}, tres lectores × diez semillas; `./gradlew simulate -Popts="--rejilla"` la reproduce
-     * entera) no lo confirmó: con vida media de 6 a 24 el retraso ante un escalón del +15 % de la
+     * `:tools:simulator` del 21-09-2026 (entonces `GridSearch` era ventana ∈ {20, 40} × vida media
+     * ∈ {ninguna, 6, 8, 12, 16, 24}, tres lectores × diez semillas; hoy `--rejilla` recorre la de
+     * [exploreOnHighStreak], y cada punto de aquella se repite con `--ventana N --vida-media M`)
+     * no lo confirmó: con vida media de 6 a 24 el retraso ante un escalón del +15 % de la
      * sostenible se queda en 21–43 sesiones al 90 % de las realizaciones en el lector estrecho,
      * igual que sin ella (38), y el salto máximo entre sesiones de (b) sube del 4,7 % al 6–13 %.
      *
@@ -130,6 +131,37 @@ data class AdaptiveConfig(
      * dicen «casi todo bien» y nada sobre dónde está ahora el cruce: el ajuste solo puede
      * moverse si alguien lee más deprisa. La racha alta es justo la señal de que se está leyendo
      * por debajo del cruce.
+     *
+     * **Se queda apagada (21-09-2026)**, y [probeOnHighStreak] también: lo eligió la rejilla de
+     * `:tools:simulator` (`GridSearch`, `./gradlew simulate -Popts="--rejilla"`): ventana 40 × vida
+     * media {ninguna, 16} × explora {no, sí} × sondea racha {no, sí}, tres lectores, con las diez
+     * semillas del test y otra pasada con treinta, por la regla de siempre —pares lector × criterio
+     * que se cumplen y, a igualdad, la holgura mínima de los que se cumplen—. Resumida, con el peor
+     * lector de cada columna: (a) error · sesión de convergencia al 90 % / (b) salto máximo /
+     * (c) retraso al 90 % / pares, diez semillas y entre paréntesis treinta:
+     * - ninguna · no · no: 27,6 % · 99 / 18,1 % / 77 / **3/9**, holgura 0,30 (20,0 % · 79 / 18,1 % /
+     *   83 / 3/9, holgura 0,22): la elegida, que es el motor de antes.
+     * - ninguna · no · sí: 28,7 % · 101 / 16,7 % / 73 / 3/9, holgura 0,21 (21,0 % · 84 / 16,7 % /
+     *   82 / 3/9, 0,12).
+     * - ninguna · sí · no: 27,6 % · 99 / 17,9 % / 72 / 2/9 (20,0 % · 81 / 17,9 % / 82 / 2/9): explorar
+     *   sube el salto de (b) en el estrecho del 4,7 % al 10,2 %, y ese par deja de cumplirse.
+     * - ninguna · sí · sí: idéntica a «no · sí» en las dos pasadas, porque el sondeo de la sesión
+     *   siguiente devuelve el objetivo a la sostenible ([AdjustmentReason.PROBE_RESULT]) y borra la
+     *   exploración antes de que nadie lea a esa velocidad.
+     * - 16 · no · no: 21,5 % · 85 / 17,9 % / 118 / 3/9 (21,5 % · 63 / 17,9 % / 112 / 3/9);
+     *   16 · no · sí y 16 · sí · sí: 17,5 % · 91 / 16,3 % / 93 / 3/9 (20,9 % · 74 / 18,0 % / 90 /
+     *   **1/9**); 16 · sí · no: 21,5 % · 91 / 17,9 % / 118 / 3/9 (21,5 % · 63 / 17,9 % / 112 / 3/9).
+     *
+     * (c) por lector, al 90 % y con diez semillas: sin nada 38 / 77 / 72; sondeo 44 / 71 / 73;
+     * exploración 44 / 50 / 72. Ninguna combinación baja de 33 en ningún lector, y el porqué está en
+     * el CSV (`--csv`): con el disparador de §6.3 —tres 6/6 seguidos— la exploración dispara una
+     * vez cada 30–40 sesiones tras el escalón, porque a la sostenible vieja el 6/6 sale con 0,63 y
+     * un 5/6 corta la racha; la sesión explorada lee una vez al +5 % y la siguiente vuelve a la
+     * estimación (CURVE) o al sondeo (PROBE_RESULT); y aunque se dispare cada sesión ≥ 5/6
+     * (`--sesiones-racha 1 --umbral-subida 0.83`, dos ajustes del usuario) el retraso al 90 % se
+     * queda en 35 / 36 / 41: lo que manda es la memoria del ajuste, que promedia 40 observaciones
+     * con pesos iguales y tarda ~40 sesiones en olvidar las de antes del escalón. Lo que (c) pide
+     * no lo da explorar, sino olvidar cuando hay motivo, y eso espera una decisión.
      */
     val exploreOnHighStreak: Boolean = false,
     /**
@@ -140,6 +172,11 @@ data class AdaptiveConfig(
      * meseta (docs/10 §89b), así que la cadencia de uno de cada cinco cuenta desde él. El sondeo por
      * meseta no cambia. Un sondeo lee donde la curva es más empinada que en la meseta, y es la
      * lectura que más informa sobre el cruce (`TrueCurve.crossingStandardError` en el simulador).
+     * **Se queda apagado**: la rejilla de [exploreOnHighStreak] (21-09-2026) lo deja con los mismos
+     * 3/9 pares que sin él y menos holgura (0,21 frente a 0,30; con treinta semillas 0,12 frente a
+     * 0,22), y con vida media 16 y treinta semillas cae a 1/9. El sondeo vive solo en el ajuste
+     * ([Adjustment.probeNext]), no en el estado, y `:domain` hoy solo honra un sondeo si
+     * [AdaptiveState.probeDue] también lo dice, que es el de meseta: encenderlo pide ese cambio.
      */
     val probeOnHighStreak: Boolean = false,
     /** Un sondeo lee al 115 % de la velocidad sostenible (§6.5). */
