@@ -17,6 +17,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.TextReadingSummary
@@ -184,6 +185,40 @@ class RoomSessionRepositoryTest {
         repository.blocksOf("s1") shouldContainExactly listOf(old, recent)
     }
 
+    @Test
+    fun lasObservacionesSonLasCerradasMedidasYDentroDelAnalisisDeAntiguaAReciente() = runTest {
+        repository.measuredForAnalysis().shouldBeEmpty()
+        val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), completed = true, excludedFromAnalysis = false)
+        repository.create(closed.copy(id = "b", startedAt = Instant.ofEpochMilli(3_000), comprehension = 0.9))
+        repository.create(closed.copy(id = "a", startedAt = Instant.ofEpochMilli(1_000), comprehension = 0.7))
+        // sin medir no es una observación; excluida tampoco; abierta tampoco, aunque tenga comprensión
+        repository.create(closed.copy(id = "sinMedir", startedAt = Instant.ofEpochMilli(2_000), comprehension = null))
+        repository.create(closed.copy(id = "excluida", comprehension = 0.95, excludedFromAnalysis = true))
+        repository.create(session.copy(id = "abierta", comprehension = 0.8, excludedFromAnalysis = false))
+        repository.measuredForAnalysis().map { it.id } shouldContainExactly listOf("a", "b")
+    }
+
+    @Test
+    fun lasSesionesDeUnNivelSonLasQuePlanificoSuProgramaDeAntiguaAReciente() = runTest {
+        repository.ofLevel(1).shouldBeEmpty()
+        val planned = session.copy(plannedBy = SessionOrigin.LEVEL_PROGRAM, levelId = 1)
+        repository.create(planned.copy(id = "b", startedAt = Instant.ofEpochMilli(3_000)))
+        repository.create(planned.copy(id = "a", startedAt = Instant.ofEpochMilli(1_000)))
+        // otro nivel no; y una libre del mismo nivel tampoco cuenta para desbloquear (docs/07 §6)
+        repository.create(planned.copy(id = "otroNivel", levelId = 2))
+        repository.create(session.copy(id = "libre", levelId = 1))
+        repository.ofLevel(1).map { it.id } shouldContainExactly listOf("a", "b")
+        repository.ofLevel(2).map { it.id } shouldContainExactly listOf("otroNivel")
+    }
+
+    @Test
+    fun elPapelSeGuardaPorSuNombre() = runTest {
+        repository.create(session.copy(id = "sondeo", role = SessionRole.PROBE.name))
+        repository.create(session)
+        repository.get("sondeo")!!.role shouldBe "PROBE"
+        repository.get("s1")!!.role shouldBe "STANDARD"
+    }
+
     /** Una sesión de un texto, con su trozo; el resto como [session]. */
     private fun ofText(
         id: String,
@@ -208,7 +243,8 @@ class RoomSessionRepositoryTest {
     private val session = SessionRecord(
         id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_000), endedAt = null,
         mode = ReadingMode.RSVP_ORP, textId = null, segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE,
-        experimentRunId = null, experimentArm = null, textGenre = TextGenre.NARRATIVA_SENCILLA,
+        role = SessionRole.STANDARD.name, experimentRunId = null, experimentArm = null,
+        textGenre = TextGenre.NARRATIVA_SENCILLA,
         textDifficultyScore = 0.35, difficultyFormulaId = "DIFFICULTY_1",
         wordsPresented = 0, charsPresented = 0, syllablesPresented = 0, activeMillis = 0,
         nominalWpm = 300, nominalMillis = 0, achievedWpm = 0.0, comprehension = null, comprehensionCorrected = null,
