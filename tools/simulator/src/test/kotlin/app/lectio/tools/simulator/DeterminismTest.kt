@@ -32,8 +32,9 @@ class DeterminismTest : StringSpec({
         val csv = Csv.render(listOf(ClosedLoop(sim).run(ReaderProfiles.NARROW, seed = 1, scenario = short)))
 
         csv shouldContain "estrecha,1,escalon,1,"
+        // La sostenible verdadera de la estrecha, 393,1, y tras el escalón el 15 % más: 452,0.
         csv shouldContain ",393.1,"
-        csv shouldContain ",460.6,"
+        csv shouldContain ",452.0,"
         csv shouldContain "CURVE"
     }
 

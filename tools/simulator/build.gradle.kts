@@ -1,8 +1,11 @@
 // Simulador del adaptativo (docs/04 §6.5, docs/02 §2.1): lectores sintéticos con curva psicométrica
 // conocida, respuestas binomiales por ítem y deriva del techo; el motor real de :engine:adaptive en
 // lazo cerrado durante 200 sesiones; y los tres criterios de aceptación —converge, no oscila, sigue
-// la deriva— operacionalizados y medidos. Bloquean (docs/10 §159a): `SimulatorAcceptanceTest` los
-// lleva como asserts y corre en el CI por el alias `testDebugUnitTest`.
+// la deriva— operacionalizados y medidos. Bloquean (docs/10 §159a): `SimulatorAcceptanceTest` lleva
+// cada par lector × criterio como un test con el umbral del documento y corre en el CI por el alias
+// `testDebugUnitTest`. Hoy defiende los pares que se cumplen —(a) y (b) en la estrecha, (b) en la
+// ancha—, que rompen el build si dejan de cumplirse; los otros seis van con `enabled = false` y con
+// lo que se midió, a la espera de la decisión de docs/10 §159a.
 //
 // Usa lectio.jvm.engine, el plugin de los módulos de Kotlin puro. Kover al 85 % y
 // checkPresentationTiming cuelgan de un `if (path.startsWith(":engine:"))` y aquí no se aplican:
@@ -25,7 +28,7 @@ dependencies {
 
 // El atajo del día a día: imprime el informe con los tres criterios y el de niveles. NO cuelga de
 // `check`: lo que entra en el CI es SimulatorAcceptanceTest, que mide lo mismo sobre las mismas
-// semillas y rompe el build si un criterio no se cumple.
+// semillas y defiende los pares lector × criterio que se cumplen (arriba).
 //
 //   ./gradlew simulate
 //   ./gradlew simulate -Popts="--csv build/simulacion.csv"

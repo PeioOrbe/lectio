@@ -2,6 +2,7 @@ package app.lectio.tools.simulator
 
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
@@ -16,22 +17,33 @@ import kotlin.time.measureTimedValue
  * `enabled = false` y con lo que se midió, no con un umbral ajustado al código
  * (.claude/rules/tests.md). Lo que sí se cumple hoy es lo que este test defiende.
  *
- * Lo medido (21-09-2026, ventana 40, pesos iguales, prior de docs/04 §6.2, diez semillas; con
- * treinta cambia poco):
- * - **estrecha** (s = 30): (a) 5,2 % al 90 %, (b) salto máximo 4,7 %, (c) retraso al 90 % de 43
- *   sesiones, 0/10 por debajo de 6.
- * - **ancha** (s = 90): (a) 12,7 % al 90 % y 6/10 dentro del 8 % —la cota de información con 240
- *   ítems es un error típico de 27 WPM, el 8,1 % de 329, así que ningún estimador llega al 8 % en
- *   nueve de diez—, (b) 7,0 %, (c) 87 al 90 %, 0/10.
- * - **techo bajo** (A = 0,85): (a) 27,6 % al 90 % (cota: 26 WPM, el 14 % de 189), (b) 18,1 %,
- *   (c) 120 al 90 %, 1/10.
+ * Lo medido (21-09-2026, ventana 40, pesos iguales, prior de docs/04 §6.2 con el codo en línea
+ * base + 2·s, diez semillas; con treinta cambia poco). (a) exige el plazo **y** el error: sesión
+ * de convergencia ≤ 25 y error medio en las sesiones 25–50 ≤ 8 %. (c) se mide sobre un escalón
+ * del +15 % de la **sostenible verdadera** en la sesión 60 —el mismo escalón en los tres
+ * lectores—, que es más duro que la rampa del documento a propósito ([Drift.Step]); la rampa va
+ * al lado:
+ * - **estrecha** (s = 30): (a) 10/10, al 90 % sesión 15 y error 5,2 %; (b) salto máximo 4,7 %
+ *   (el del objetivo, 4,7 %); (c) retraso al 90 % de 38 sesiones, 0/10 por debajo de 6; rampa:
+ *   30 sesiones de retraso mediano.
+ * - **ancha** (s = 90): (a) 5/10 (a tiempo 6/10, error dentro 6/10), al 90 % sesión 67 y 12,7 %.
+ *   La cota de información con 240 ítems **leídos en la sostenible, que es lo que este lazo
+ *   hace**, es un error típico de 27 WPM, el 8,1 % de 329: con ese diseño de lecturas ningún
+ *   estimador llega al 8 % en nueve de diez; los mismos 240 ítems leídos en w50 darían 16,5 WPM,
+ *   el 5 %, así que es el precio del diseño y no un límite del criterio. (b) 7,0 % (objetivo
+ *   7,0 %); (c) 77 al 90 %, 2/10; rampa: 36.
+ * - **techo bajo** (A = 0,85): (a) 1/10 (a tiempo 3/10, error dentro 2/10), al 90 % sesión 99 y
+ *   27,6 % (cota en la sostenible: 26 WPM, el 14 % de 189; en w50, 8 WPM, el 4 %); (b) 18,1 %
+ *   (objetivo 14,2 %); (c) 72 al 90 %, 3/10; rampa: 63.
  *
- * Por qué (c) no se cumple con ningún ajuste de la rejilla ventana × vida media: el lazo lee a la
- * velocidad sostenible estimada, y tras el escalón esa velocidad cae en la meseta de la curva
- * nueva, donde seis ítems por sesión dicen «casi todo bien» y muy poco sobre dónde está ahora el
- * cruce con el objetivo. La información llega con los sondeos —uno de cada cinco— y con la subida
- * del objetivo, que a su vez espera a la estimación. Ponderar por recencia no cambia lo que se
- * observa, solo cuánto pesa, y por eso deja el retraso donde estaba y ensancha (b).
+ * Por qué (c) no se cumple con ningún ajuste de la rejilla ventana × vida media (21–43 sesiones al
+ * 90 % en el estrecho): el lazo lee a la velocidad sostenible estimada, y tras el escalón esa
+ * velocidad cae en la meseta de la curva nueva, donde seis ítems por sesión dicen «casi todo bien»
+ * y muy poco sobre dónde está ahora el cruce con el objetivo. La información llega con los
+ * sondeos —uno de cada cinco— y con la subida del objetivo, que a su vez espera a la estimación.
+ * Ponderar por recencia no cambia lo que se observa, solo cuánto pesa, y por eso deja el retraso
+ * donde estaba y ensancha (b); aligerar el prior a la vez lo recorta hasta 22 y rompe (b)
+ * (`AdaptiveConfig.recencyHalfLife`).
  */
 class SimulatorAcceptanceTest : StringSpec({
 
@@ -44,10 +56,13 @@ class SimulatorAcceptanceTest : StringSpec({
     fun convergence(v: ProfileVerdict) {
         val share = Fmt.pct(v.convergenceShare, 0)
         val quota = Fmt.pct(criteria.convergenceQuota, 0)
+        val sessions = v.convergenceSessions.joinToString(" ") { it?.toString() ?: "nunca" }
         val errors = v.convergenceErrors.joinToString(" ") { Fmt.pct(it) }
+        val sessionAtQuota = v.convergenceSessionAtQuota ?: "nunca"
         withClue(
-            "(a) ${v.profile.id}: $share de las realizaciones ≤ ${Fmt.pct(criteria.tolerance, 0)}" +
-                " (al $quota: ${Fmt.pct(v.convergenceAtQuota)}); por semilla $errors",
+            "(a) ${v.profile.id}: $share de las realizaciones con sesión de convergencia ≤ ${criteria.convergeBy} y " +
+                "error ≤ ${Fmt.pct(criteria.tolerance, 0)} (al $quota: sesión $sessionAtQuota, " +
+                "error ${Fmt.pct(v.convergenceAtQuota)}); por semilla, sesión $sessions · error $errors",
         ) {
             v.convergenceShare shouldBeGreaterThanOrEqual criteria.convergenceQuota
         }
@@ -80,15 +95,20 @@ class SimulatorAcceptanceTest : StringSpec({
         oscillation(verdicts.getValue("estrecha"))
     }
 
-    // NO SE CUMPLE: 0/10 con retraso < 6; al 90 %, 43 sesiones. Se cumpliría con un tope de 63
-    // sesiones de retraso al 90 % (la peor semilla), o con 22–23 con ventana 20.
-    "(c) estrecha: sigue un escalón del +15 % con menos de 6 sesiones de retraso".config(enabled = false) {
+    // NO SE CUMPLE: 0/10 con retraso < 6; al 90 %, 38 sesiones. Se cumpliría con un tope de 72
+    // sesiones de retraso al 90 % (la peor semilla), o con 21–23 con ventana 20 y sin vida media o
+    // con vida media ≥ 8. Sobre la rampa del documento, informativo: 30 sesiones de retraso mediano.
+    "(c) estrecha: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
+        enabled = false,
+    ) {
         tracking(verdicts.getValue("estrecha"))
     }
 
-    // NO SE CUMPLE: 6/10 dentro del 8 %; al 90 %, 12,7 %. Se cumpliría con una tolerancia del 13 %,
-    // o con el 8 % en el 60 % de las realizaciones. Está en la cota de información: 27 WPM de
-    // error típico con 240 ítems, el 8,1 % de 329.
+    // NO SE CUMPLE: 5/10 (a tiempo 6/10, error dentro 6/10); al 90 %, sesión 67 y 12,7 %. Se
+    // cumpliría con una tolerancia del 13 % y el plazo en la 67, o con el 8 % y las 25 sesiones en
+    // el 50 % de las realizaciones. Está en la cota de información **para las lecturas que este
+    // lazo hace**: 27 WPM de error típico con 240 ítems leídos en la sostenible, el 8,1 % de 329;
+    // los mismos ítems leídos en w50 darían 16,5 WPM, el 5 %.
     "(a) ancha: la sostenible converge a menos del 8 % en 25 sesiones".config(enabled = false) {
         convergence(verdicts.getValue("ancha"))
     }
@@ -97,13 +117,16 @@ class SimulatorAcceptanceTest : StringSpec({
         oscillation(verdicts.getValue("ancha"))
     }
 
-    // NO SE CUMPLE: 0/10; al 90 %, 87 sesiones.
-    "(c) ancha: sigue un escalón del +15 % con menos de 6 sesiones de retraso".config(enabled = false) {
+    // NO SE CUMPLE: 2/10; al 90 %, 77 sesiones. Rampa: 36 de retraso mediano.
+    "(c) ancha: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
+        enabled = false,
+    ) {
         tracking(verdicts.getValue("ancha"))
     }
 
-    // NO SE CUMPLE: 2/10; al 90 %, 27,6 %. Cota de información: 26 WPM, el 14 % de 189: con el
-    // objetivo a 0,05 de la asíntota la curva es casi plana en el cruce.
+    // NO SE CUMPLE: 1/10 (a tiempo 3/10, error dentro 2/10); al 90 %, sesión 99 y 27,6 %. Cota de
+    // información leyendo en la sostenible: 26 WPM, el 14 % de 189, porque con el objetivo a 0,05
+    // de la asíntota la curva es casi plana en el cruce; en w50 serían 8 WPM, el 4 %.
     "(a) techo bajo: la sostenible converge a menos del 8 % en 25 sesiones".config(enabled = false) {
         convergence(verdicts.getValue("techo-bajo"))
     }
@@ -113,9 +136,23 @@ class SimulatorAcceptanceTest : StringSpec({
         oscillation(verdicts.getValue("techo-bajo"))
     }
 
-    // NO SE CUMPLE: 1/10; al 90 %, 120 sesiones.
-    "(c) techo bajo: sigue un escalón del +15 % con menos de 6 sesiones de retraso".config(enabled = false) {
+    // NO SE CUMPLE: 3/10; al 90 %, 72 sesiones. Rampa: 63 de retraso mediano.
+    "(c) techo bajo: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
+        enabled = false,
+    ) {
         tracking(verdicts.getValue("techo-bajo"))
+    }
+
+    "el escalón de (c) es el mismo en los tres lectores: la sostenible verdadera sube justo el 15 %" {
+        // Es la precondición de comparar retrasos entre lectores: antes w50 × 1,15 daba escalones
+        // del 17 %, 23 % y 24 %.
+        evaluation.step.forEach { run ->
+            val before = run.rows[Scenarios.STEP_AT - 2].truth
+            val after = run.rows[Scenarios.STEP_AT - 1].truth
+            withClue("${run.profile.id}, semilla ${run.seed}: $before → $after") {
+                (after / before) shouldBe (1.15 plusOrMinus 1e-9)
+            }
+        }
     }
 
     "los niveles se desbloquean todos en 200 sesiones, en todas las realizaciones" {

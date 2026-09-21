@@ -76,26 +76,33 @@ object TrueCurve {
     /**
      * La cota de información sobre la velocidad sostenible: el error típico con el que **cualquier**
      * estimador puede situar el cruce de la curva con el objetivo a partir de [items] respuestas
-     * leídas justo en él (Cramér-Rao sobre una binomial). El ruido de un ítem es `√(p(1−p))` con
-     * `p` la probabilidad bruta de acierto en el cruce; la pendiente de la curva ahí es
-     * `A · g · (1 − g) / s` con `g = objetivo / A`, por `(1 − 1/k)` en escala bruta; y el error del
-     * cruce es el del nivel dividido por la pendiente.
+     * leídas todas a [readingAtWpm] (Cramér-Rao sobre una binomial, con `A` y `s` conocidos). El
+     * ruido de un ítem es `√(p(1−p))` con `p` la probabilidad bruta de acierto a esa velocidad; lo
+     * que un ítem leído ahí dice sobre el cruce es la pendiente de la curva ahí, `A · g · (1 − g) / s`
+     * con `g = C(w) / A`, por `(1 − 1/k)` en escala bruta —el cruce se mueve con `w50` uno a uno—;
+     * y el error del cruce es el del nivel dividido por la pendiente.
      *
-     * Es lo que explica por qué el criterio (a) de docs/04 §6.5 no está al alcance de cualquier
-     * lector: con 40 sesiones × 6 ítems, una transición ancha (s = 90) o un techo a 0,05 del
-     * objetivo (g ≈ 0,94, donde la curva es casi plana) dejan el error típico en unos 27 WPM.
+     * La cota depende de **dónde se lee**, y por eso lleva el WPM de lectura: por defecto el propio
+     * cruce, que es donde este lazo lee casi siempre, y ahí `g = objetivo / A`. En `w50` la curva es
+     * más empinada (`g = 0,5`) y cada ítem informa más: 2,6 veces más en las transiciones estrecha
+     * y ancha, 10,6 en el techo bajo. Con 40 sesiones × 6 ítems leídos en el cruce, una transición
+     * ancha (s = 90) o un techo a 0,05 del objetivo (g ≈ 0,94, donde la curva es casi plana) dejan
+     * el error típico en unos 27 WPM; los mismos 240 ítems leídos en `w50` lo dejan en 16,5 en la
+     * ancha, el 5 % de su sostenible. Lo que el criterio (a) de docs/04 §6.5 tiene en contra no es
+     * un límite de la información, sino el precio del diseño de lecturas que el controlador elige.
      */
     fun crossingStandardError(
         curve: CurveParams,
         targetCorrected: Double,
         items: Int,
         optionCount: Int,
+        readingAtWpm: Double = sustainableWpm(curve, targetCorrected),
     ): Double {
         require(items >= 1) { "sin ítems no hay información: $items" }
         val chance = 1.0 / optionCount
-        val g = targetCorrected / curve.asymptote
+        val g = comprehension(curve, readingAtWpm) / curve.asymptote
         val slopeRaw = (1.0 - chance) * curve.asymptote * g * (1.0 - g) / curve.slope
-        val pRaw = chance + (1.0 - chance) * targetCorrected
+        val pRaw = chance + (1.0 - chance) * curve.asymptote * g
         return sqrt(pRaw * (1.0 - pRaw) / items) / slopeRaw
     }
 }

@@ -8,19 +8,27 @@ import kotlin.math.ceil
  * —8 %, 25 sesiones, 10 %, +15 %, 6 sesiones— y no dice sobre qué serie ni con cuántas
  * realizaciones; lo que sigue es la lectura 🟦 de la fase 5, cada elección con su porqué:
  *
- * - **(a) converge**: por realización, el error relativo medio de la sostenible **estimada**
- *   respecto a la verdadera en las sesiones [convergeBy]..[convergenceUntil] no pasa de
- *   [tolerance]. Se mira una ventana y no la sesión 25 sola porque con seis ítems por sesión un
- *   solo punto es una moneda al aire; y se mira la estimada y no el objetivo porque el objetivo
- *   lleva encima el tope del 15 %, la fatiga y los sondeos, y lo que el criterio pregunta es si
- *   la curva ha encontrado la verdad.
+ * - **(a) converge**: por realización, dos cosas, y las dos tienen que darse. La **sesión de
+ *   convergencia** —la primera desde la que el error relativo de la sostenible **estimada**
+ *   respecto a la verdadera se queda ≤ [tolerance] durante [holdSessions] sesiones seguidas, la
+ *   misma máquina de «entrar en la banda y mantenerse» que (c)— tiene que ser ≤ [convergeBy], que
+ *   es el «en ≤ 25 sesiones» del documento. Y el error relativo medio en
+ *   [convergeBy]..[convergenceUntil] no pasa de [tolerance]: se mira una ventana y no la sesión 25
+ *   sola porque con seis ítems por sesión un solo punto es una moneda al aire, y la ventana
+ *   comprueba que la convergencia no fue una racha. Se mira la estimada y no el objetivo porque
+ *   el objetivo lleva encima el tope del 15 %, la fatiga y los sondeos, y lo que el criterio
+ *   pregunta es si la curva ha encontrado la verdad.
  * - **(b) no oscila**: por realización, desde [jumpsFrom], ningún salto de la sostenible estimada
  *   entre dos sesiones consecutivas pasa de [maxJump]. Todas las realizaciones, sin cuota: una
  *   oscilación es un defecto del estimador, no ruido de una semilla. Antes de la 25 la subida
  *   desde la línea base va al tope del 15 % (docs/10 §88b), que es aproximación y no oscilación.
- * - **(c) sigue la deriva**: con el escalón del +15 % en `w50` tras la convergencia, el retraso es
- *   el número de sesiones desde la primera leída con la curva nueva hasta la primera cuya
- *   estimación queda dentro de [tolerance] de la verdad nueva **y se mantiene** ahí
+ *   El sujeto de (b) en el documento es la sostenible estimada, arrastrado de (a); el mismo salto
+ *   sobre el **objetivo**, que es la serie que el lector ve, se mide y se informa al lado, sin
+ *   ser criterio.
+ * - **(c) sigue la deriva**: con el escalón del +15 % en la sostenible verdadera tras la
+ *   convergencia ([Drift.Step], que explica por qué un escalón y no la rampa del documento), el
+ *   retraso es el número de sesiones desde la primera leída con la curva nueva hasta la primera
+ *   cuya estimación queda dentro de [tolerance] de la verdad nueva **y se mantiene** ahí
  *   [holdSessions] sesiones seguidas; «menos de 6» es un retraso de 5 como mucho. Sin el
  *   «se mantiene», una estimación que cruza la banda de paso y vuelve a salir contaría como
  *   seguimiento.
@@ -64,7 +72,7 @@ data class CriteriaConfig(
         /** docs/04 §6.5 (c): «con menos de 6 sesiones de retraso». */
         const val MAX_LAG = 6
 
-        /** 🟦 Cuántas sesiones seguidas dentro de la banda son «se mantiene». */
+        /** 🟦 Cuántas sesiones seguidas dentro de la banda son «se mantiene», en (a) y en (c). */
         const val HOLD_SESSIONS = 5
 
         /** 🟦 La cuota de realizaciones por lector que tienen que cumplir (a) y (c). */
@@ -75,7 +83,18 @@ data class CriteriaConfig(
 /** Las medidas de los criterios sobre una realización. Cada una es un número; el veredicto lo da [ProfileVerdict]. */
 object Criteria {
 
-    /** (a): error relativo medio de la sostenible estimada en la ventana de convergencia. */
+    /**
+     * (a), el plazo: la sesión de convergencia, la primera desde la que el error relativo de la
+     * sostenible estimada se queda ≤ tolerancia [CriteriaConfig.holdSessions] sesiones seguidas;
+     * `null` si no llega a mantenerse nunca. Es [lag] contado desde la sesión 1, que da el
+     * desplazamiento, más uno.
+     */
+    fun convergenceSession(
+        run: Run,
+        criteria: CriteriaConfig,
+    ): Int? = lag(run, stepAt = 1, criteria)?.let { it + 1 }
+
+    /** (a), el error: error relativo medio de la sostenible estimada en la ventana de convergencia. */
     fun convergenceError(
         run: Run,
         criteria: CriteriaConfig,
@@ -93,9 +112,25 @@ object Criteria {
     fun maxJump(
         run: Run,
         criteria: CriteriaConfig,
+    ): Double = maxJumpOf(run, criteria) { it.estimate }
+
+    /**
+     * Informativo, junto a (b): el mismo salto máximo sobre el **objetivo** con el que sale cada
+     * sesión, que es la serie que el lector percibe; el tope del 15 % del controlador
+     * (docs/10 §88b) lo acota por construcción y este número dice cuánto de ese tope se usa.
+     */
+    fun maxTargetJump(
+        run: Run,
+        criteria: CriteriaConfig,
+    ): Double = maxJumpOf(run, criteria) { it.targetAfter }
+
+    private inline fun maxJumpOf(
+        run: Run,
+        criteria: CriteriaConfig,
+        series: (SessionRow) -> Int,
     ): Double = run.rows
         .filter { it.session >= criteria.jumpsFrom }
-        .zipWithNext { a, b -> jump(a.estimate, b.estimate) }
+        .zipWithNext { a, b -> jump(series(a), series(b)) }
         .maxOrNull() ?: 0.0
 
     fun jump(
@@ -129,7 +164,7 @@ object Criteria {
      * Con la rampa, informativo: cuántas sesiones va la estimación por detrás de la verdad mientras
      * la verdad sube —`(verdad − estimada) / subida por sesión`, promediado sobre la segunda mitad
      * de la rampa, cuando el retraso ya es estacionario— y el retraso de [lag] contado desde que
-     * la rampa llega arriba.
+     * la rampa llega arriba. Ninguna de las dos es criterio; [Drift.Step] dice por qué.
      */
     fun gradualLag(
         run: Run,
@@ -172,30 +207,50 @@ data class GradualLag(
 )
 
 /**
- * El veredicto de un lector sobre sus realizaciones: las tres medidas por semilla, en el orden de
- * las semillas, y si cada criterio se cumple con su cuota.
+ * El veredicto de un lector sobre sus realizaciones: las medidas por semilla, en el orden de las
+ * semillas, y si cada criterio se cumple con su cuota.
  *
+ * @property convergenceSessions la sesión de convergencia de (a) por realización; `null` si nunca
+ *   se mantiene en la banda.
  * @property lags `null` en una realización que nunca llega a mantenerse en la banda; para la cuota
  *   cuenta como un retraso infinito.
  */
 data class ProfileVerdict(
     val profile: ReaderProfile,
     val criteria: CriteriaConfig,
+    val convergenceSessions: List<Int?>,
     val convergenceErrors: List<Double>,
     val maxJumps: List<Double>,
     val lags: List<Int?>,
     /** El mayor retraso que la realización podía medir: las sesiones que quedaban tras el escalón. */
     val maxMeasurableLag: Int,
+    /** Las sesiones de una realización estable: una convergencia que no llega cuenta como una más. */
+    val steadySessions: Int,
+    /** El salto máximo del objetivo por realización, informativo junto a (b); vacío si no se midió. */
+    val maxTargetJumps: List<Double> = emptyList(),
     /** El seguimiento de la rampa, informativo; vacío si el escenario no se corrió. */
     val gradualLags: List<GradualLag> = emptyList(),
 ) {
-    /** Fracción de realizaciones con el error de (a) dentro de la tolerancia. */
+    init {
+        require(convergenceSessions.size == convergenceErrors.size) { "una sesión de convergencia por realización" }
+    }
+
+    /** Si la realización [i] convergió a tiempo: sesión de convergencia ≤ `convergeBy`. */
+    fun convergedInTime(i: Int): Boolean = convergenceSessions[i].let { it != null && it <= criteria.convergeBy }
+
+    /** Si la realización [i] cumple (a) entera: a tiempo y con el error de la ventana dentro de la tolerancia. */
+    fun convergencePassAt(i: Int): Boolean = convergedInTime(i) && convergenceErrors[i] <= criteria.tolerance
+
+    /** Fracción de realizaciones que cumplen (a): a tiempo y con el error de la ventana dentro de la tolerancia. */
     val convergenceShare: Double
-        get() = convergenceErrors.count { it <= criteria.tolerance }.toDouble() / convergenceErrors.size
+        get() = convergenceErrors.indices.count { convergencePassAt(it) }.toDouble() / convergenceErrors.size
     val convergencePass: Boolean get() = convergenceShare >= criteria.convergenceQuota
 
     val worstJump: Double get() = maxJumps.max()
     val oscillationPass: Boolean get() = worstJump <= criteria.maxJump
+
+    /** El salto máximo del objetivo entre todas las realizaciones; `null` si no se midió. */
+    val worstTargetJump: Double? get() = maxTargetJumps.maxOrNull()
 
     /** Fracción de realizaciones que siguen el escalón con menos de `maxLag` sesiones de retraso. */
     val trackingShare: Double get() = lags.count { it != null && it < criteria.maxLag }.toDouble() / lags.size
@@ -203,8 +258,16 @@ data class ProfileVerdict(
 
     val allPass: Boolean get() = convergencePass && oscillationPass && trackingPass
 
-    /** El error de (a) que la cuota no supera: el que decide, y el que la rejilla compara. */
+    /** El error de (a) que la cuota no supera: con el plazo, lo que decide; es lo que la rejilla compara. */
     val convergenceAtQuota: Double get() = Criteria.atQuota(convergenceErrors, criteria.convergenceQuota)
+
+    /**
+     * La sesión de convergencia que la cuota no supera; `null` si la cuota cae en una realización
+     * que nunca se mantuvo en la banda.
+     */
+    val convergenceSessionAtQuota: Int?
+        get() = Criteria.atQuota(convergenceSessions.map { it ?: Int.MAX_VALUE }, criteria.convergenceQuota)
+            .takeIf { it != Int.MAX_VALUE }
 
     /** El retraso de (c) que la cuota no supera; `null` si la cuota cae en una realización que no siguió. */
     val lagAtQuota: Int?
@@ -237,10 +300,13 @@ data class ProfileVerdict(
             return ProfileVerdict(
                 profile = profile,
                 criteria = criteria,
+                convergenceSessions = steady.map { Criteria.convergenceSession(it, criteria) },
                 convergenceErrors = steady.map { Criteria.convergenceError(it, criteria) },
                 maxJumps = steady.map { Criteria.maxJump(it, criteria) },
                 lags = step.map { Criteria.lag(it, stepAt, criteria) },
                 maxMeasurableLag = step.first().rows.size - stepAt,
+                steadySessions = steady.first().rows.size,
+                maxTargetJumps = steady.map { Criteria.maxTargetJump(it, criteria) },
                 gradualLags = gradual.map { run ->
                     val drift = requireNotNull(run.scenario.drift as? Drift.Gradual) { "la rampa lleva su deriva" }
                     Criteria.gradualLag(run, drift, criteria)

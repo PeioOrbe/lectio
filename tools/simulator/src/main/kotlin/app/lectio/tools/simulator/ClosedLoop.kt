@@ -7,6 +7,7 @@ import app.lectio.engine.adaptive.AdaptiveController
 import app.lectio.engine.adaptive.AdaptiveState
 import app.lectio.engine.adaptive.AdjustmentReason
 import app.lectio.engine.adaptive.BucketHistory
+import app.lectio.engine.adaptive.CurveParams
 import app.lectio.engine.adaptive.FatigueSample
 import app.lectio.engine.adaptive.Observation
 import app.lectio.engine.adaptive.SessionReport
@@ -127,7 +128,7 @@ class ClosedLoop(private val sim: SimulationConfig) {
         var probeWpm: Int? = null
         val rows = ArrayList<SessionRow>(scenario.sessions)
         for (session in 1..scenario.sessions) {
-            reader.driftTo(scenario.drift.curveAt(session, profile.curve))
+            reader.driftTo(scenario.drift.curveAt(session, profile.curve, sim.targetCorrected))
             val wpm = if (probeNext) {
                 checkNotNull(probeWpm) {
                     "un sondeo pendiente lleva su WPM"
@@ -173,9 +174,21 @@ class ClosedLoop(private val sim: SimulationConfig) {
     }
 
     /** La línea base del lector: una fracción de su sostenible verdadera, nunca por debajo del suelo del motor. */
-    fun baselineFor(reader: SyntheticReader): Int = (reader.trueSustainable(sim.targetCorrected) * sim.baselineFraction)
-        .roundToInt()
-        .coerceAtLeast(sim.adaptive.minTargetWpm)
+    fun baselineFor(reader: SyntheticReader): Int = baselineFor(reader.profile)
+
+    fun baselineFor(profile: ReaderProfile): Int =
+        (TrueCurve.sustainableWpm(profile.curve, sim.targetCorrected) * sim.baselineFraction)
+            .roundToInt()
+            .coerceAtLeast(sim.adaptive.minTargetWpm)
+
+    /**
+     * El prior con el que arranca de verdad cada lector: el de la configuración con el codo en
+     * `línea base + 2·s` ([AdaptiveState.fromBaseline]). No es el `prior` de [AdaptiveConfig], y
+     * el informe tiene que enseñar este: la distancia del codo de partida a la verdad es distinta
+     * en cada lector y es parte de lo que el criterio (a) mide.
+     */
+    fun effectivePrior(profile: ReaderProfile): CurveParams =
+        AdaptiveState.fromBaseline(baselineFor(profile), sim.snapshot.comprehensionTarget, sim.adaptive).prior
 
     companion object {
         /** Las seis muestras de fatiga que el motor mira: tres modulan y seis dicen si sube (docs/04 §6.4 y §6.5). */

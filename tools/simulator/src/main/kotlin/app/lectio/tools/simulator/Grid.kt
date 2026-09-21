@@ -11,13 +11,17 @@ data class GridPoint(
 /**
  * Lo que un punto de la rejilla dio sobre los tres lectores, y su holgura. La holgura de cada
  * criterio es cuánto le sobra al peor lector, como fracción del umbral del documento:
- * - (a): `(8 % − error al 90 %) / 8 %`, con el error al 90 % de cada lector ([ProfileVerdict.convergenceAtQuota]);
+ * - (a): la menor de `(8 % − error al 90 %) / 8 %` ([ProfileVerdict.convergenceAtQuota]) y
+ *   `(25 − sesión de convergencia al 90 %) / 25` ([ProfileVerdict.convergenceSessionAtQuota]); una
+ *   convergencia que no llega nunca cuenta como una sesión más de las que hay;
  * - (b): `(10 % − salto máximo) / 10 %`;
  * - (c): `(5 − retraso al 90 %) / 6`, porque «menos de 6» es 5 como mucho; un lector cuya cuota cae
  *   en una realización que no siguió nunca cuenta con un retraso de una sesión más de las que
  *   quedaban, que es lo peor que se pudo medir.
  *
- * Un par lector × criterio se cumple cuando su holgura no es negativa. [passes] cuenta los que se
+ * Si un par lector × criterio se cumple lo dice su veredicto, no su holgura: en (b) y (c) coinciden,
+ * y en (a) una holgura no negativa puede ir con un par que no cumple, cuando el plazo y el error
+ * fallan en realizaciones distintas y juntas pasan de la cuota. [passes] cuenta los que se
  * cumplen —nueve con tres lectores— y [margin] es la menor holgura **de los que se cumplen**: «cumple
  * con la mayor holgura» habla de lo que se cumple, y medirla sobre los que fallan haría que un
  * lector imposible decidiera entre dos configuraciones por ruido. Si no se cumple ninguno, la menor
@@ -30,8 +34,13 @@ data class GridRow(
 ) {
     val criteria: CriteriaConfig get() = verdicts.first().criteria
 
-    /** Holgura de (a) por lector: `(8 % − error al 90 %) / 8 %`. */
-    fun convergenceSlack(v: ProfileVerdict): Double = (criteria.tolerance - v.convergenceAtQuota) / criteria.tolerance
+    /** Holgura de (a) por lector: la menor de la del error y la del plazo; «nunca» es una sesión más de las que hay. */
+    fun convergenceSlack(v: ProfileVerdict): Double {
+        val errorSlack = (criteria.tolerance - v.convergenceAtQuota) / criteria.tolerance
+        val session = v.convergenceSessionAtQuota ?: (v.steadySessions + 1)
+        val deadlineSlack = (criteria.convergeBy - session).toDouble() / criteria.convergeBy
+        return minOf(errorSlack, deadlineSlack)
+    }
 
     /** Holgura de (b) por lector: `(10 % − salto máximo) / 10 %`. */
     fun oscillationSlack(v: ProfileVerdict): Double = (criteria.maxJump - v.worstJump) / criteria.maxJump

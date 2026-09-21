@@ -49,9 +49,10 @@ object LevelWalk {
     }
 
     /**
-     * Por nivel, la mediana de sesiones sobre las realizaciones, con las que no lo desbloquearon
-     * contando como infinito: si más de la mitad no llegó, la mediana es `null` y el informe dice
-     * «no se alcanza».
+     * Por nivel, la **mediana inferior** de sesiones sobre las realizaciones —con un número par,
+     * el menor de los dos centrales y no su media como en [Criteria.median]: las sesiones son
+     * enteras y las que no desbloquearon el nivel cuentan como infinito, con el que no hay media
+     * que hacer—. Si más de la mitad no llegó, la mediana es `null` y el informe dice «no se alcanza».
      */
     fun medians(walks: List<List<Int?>>): List<LevelMedian> {
         require(walks.isNotEmpty()) { "sin realizaciones no hay medianas" }
@@ -86,9 +87,10 @@ object LevelReport {
         val target = evaluation.sim.snapshot.comprehensionTarget
         val pctTarget = Fmt.pct(target, 0)
         val perfect = Fmt.n(target.pow(items), PROBABILITY_DIGITS)
+        val convergeBy = evaluation.criteria.convergeBy
         appendLine(
-            "Niveles (docs/07 §6), sin criterio: sesiones de mediana por nivel leyendo a la velocidad que fija el " +
-                "adaptativo, desbloqueo acumulado, géneros alternos y la prueba de transferencia del nivel 7 " +
+            "Niveles (docs/07 §6), sin criterio: mediana inferior de sesiones por nivel leyendo a la velocidad que " +
+                "fija el adaptativo, desbloqueo acumulado, géneros alternos y la prueba de transferencia del nivel 7 " +
                 "dada por superada.",
         )
         appendLine(
@@ -97,7 +99,18 @@ object LevelReport {
                 "probabilidad ${Fmt.n(target, 2)}^$items = $perfect.",
         )
         val shares = THRESHOLDS.joinToString(" · ") { "≥ ${Fmt.pct(it, 0)}: ${Fmt.pct(evaluation.shareAtLeast(it))}" }
-        appendLine("  Observado desde la sesión ${evaluation.criteria.convergeBy}, sesiones con comprensión $shares")
+        appendLine("  Observado desde la sesión $convergeBy, sesiones con comprensión $shares")
+        val baseline = Fmt.pct(evaluation.sim.baselineFraction, 0)
+        val inRegime = evaluation.levelMediansInRegime.joinToString(" / ") {
+            it.medianSessions?.toString() ?: "no llega"
+        }
+        appendLine(
+            "  La tabla recorre desde la sesión 1, como un usuario: arranca en su línea base (el $baseline de la " +
+                "sostenible verdadera, 🟦) y sube, y los primeros niveles se gastan en esa subida, leyendo por " +
+                "debajo de la sostenible, donde el $items/$items sale más a menudo que $perfect. En régimen " +
+                "(recorriendo desde la $convergeBy), medianas por nivel: $inRegime · suma " +
+                "${sumText(evaluation.levelMediansInRegime)}.",
+        )
         val profileHeaders = evaluation.profiles.joinToString(" ") { Fmt.pad(it.id, MEDIAN_WIDTH) }
         appendLine(
             "  ${Fmt.pad("nivel", LEVEL_WIDTH)} ${Fmt.pad("criterio", CRITERION_WIDTH)} " +
@@ -115,10 +128,16 @@ object LevelReport {
                     "${Fmt.pad(medianText(m), MEDIAN_WIDTH)} $byProfile",
             )
         }
-        val total = evaluation.levelMedians.sumOf { it.medianSessions ?: 0 }
-        val reachedAll = evaluation.levelMedians.all { it.medianSessions != null }
-        val sum = if (reachedAll) "$total sesiones" else "no se alcanza en la mitad de las realizaciones"
-        appendLine("  Suma de medianas hasta el nivel 9: $sum")
+        appendLine("  Suma de medianas hasta el nivel 9, desde la sesión 1: ${sumText(evaluation.levelMedians)}")
+    }
+
+    private fun sumText(medians: List<LevelMedian>): String {
+        val reachedAll = medians.all { it.medianSessions != null }
+        return if (reachedAll) {
+            "${medians.sumOf { it.medianSessions ?: 0 }} sesiones"
+        } else {
+            "no se alcanza en la mitad de las realizaciones"
+        }
     }
 
     private fun medianText(m: LevelMedian): String {

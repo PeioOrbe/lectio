@@ -2,8 +2,9 @@ package app.lectio.tools.simulator
 
 /**
  * Una evaluación entera: los tres escenarios sobre cada lector y cada semilla, y lo que se saca de
- * ellos. Los criterios (a) y (b) se miden sobre el escenario estable y (c) sobre el escalón; la
- * rampa y los niveles son informativos.
+ * ellos. Los criterios (a) y (b) se miden sobre el escenario estable y (c) sobre el escalón, que
+ * es más duro que la rampa del documento a propósito ([Drift.Step]); la rampa, el salto del
+ * objetivo y los niveles son informativos.
  */
 class Evaluation private constructor(
     val sim: SimulationConfig,
@@ -25,21 +26,31 @@ class Evaluation private constructor(
 
     val allPass: Boolean get() = verdicts.all { it.allPass }
 
-    /** Las medianas de sesiones por nivel, sobre las realizaciones estables de todos los lectores. */
-    val levelMedians: List<LevelMedian> = LevelWalk.medians(
-        steady.map { run ->
-            LevelWalk.sessionsPerLevel(run.rows.map { it.comprehensionRaw })
-        },
-    )
+    /**
+     * Las medianas de sesiones por nivel, sobre las realizaciones estables de todos los lectores,
+     * desde la sesión 1: como un usuario, que empieza en su línea base y sube. Los primeros
+     * niveles se gastan en esa subida, donde se lee por debajo de la sostenible y el 6/6 sale
+     * más a menudo que en régimen; [levelMediansInRegime] enseña la otra cara.
+     */
+    val levelMedians: List<LevelMedian> = LevelWalk.medians(steady.map { walk(it, from = 1) })
 
     /** Y por lector, que el techo bajo no es el estrecho. */
     val levelMediansByProfile: Map<ReaderProfile, List<LevelMedian>> = profiles.associateWith { profile ->
-        LevelWalk.medians(
-            steady.filter {
-                it.profile == profile
-            }.map { run -> LevelWalk.sessionsPerLevel(run.rows.map { it.comprehensionRaw }) },
-        )
+        LevelWalk.medians(steady.filter { it.profile == profile }.map { walk(it, from = 1) })
     }
+
+    /**
+     * Las mismas medianas recorriendo solo desde [CriteriaConfig.convergeBy], con el lector ya en
+     * régimen a la velocidad que fija el adaptativo: lo que tarda cada nivel cuando la línea base
+     * de partida ya no cuenta.
+     */
+    val levelMediansInRegime: List<LevelMedian> =
+        LevelWalk.medians(steady.map { walk(it, from = criteria.convergeBy) })
+
+    private fun walk(
+        run: Run,
+        from: Int,
+    ): List<Int?> = LevelWalk.sessionsPerLevel(run.rows.filter { it.session >= from }.map { it.comprehensionRaw })
 
     /**
      * Fracción de sesiones estables, desde la de convergencia, con comprensión bruta ≥ [threshold]:

@@ -71,7 +71,12 @@ class CliTest : StringSpec({
         result.output shouldContain "(a) converge"
         result.output shouldContain "(b) no oscila"
         result.output shouldContain "(c) escalón +15 %"
+        result.output shouldContain "sesión de convergencia"
+        result.output shouldContain "sobre el objetivo (informativo)"
         result.output shouldContain "cota de información"
+        result.output shouldContain "leídos en w50"
+        result.output shouldContain "prior efectivo (A 0,92, w50 475, s 90)"
+        result.output shouldContain "En régimen (recorriendo desde la 25)"
         result.output shouldContain "Niveles (docs/07 §6)"
         result.output shouldContain "Veredicto:"
         result.exitCode shouldBe SimulationResult.CRITERIA_NOT_MET

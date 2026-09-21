@@ -69,29 +69,42 @@ class SyntheticReaderTest : StringSpec({
         (hits(3) == hits(4)) shouldBe false
     }
 
-    "la deriva mueve la curva del lector y con ella su sostenible" {
-        val reader = SyntheticReader(ReaderProfiles.NARROW, Random(1))
-        val before = reader.trueSustainable(target)
-        reader.driftTo(Drift.Step(atSession = 1).curveAt(1, reader.profile.curve))
+    "la deriva mueve la curva del lector y su sostenible sube justo el 15 %: el escalón es el mismo en los tres" {
+        // w50 se desplaza 0,15 · sostenible, no un 15 % de sí mismo: la sostenible es afín en w50 con
+        // pendiente 1, así que sube el 15 % del documento. Con w50 × 1,15 subía 393 → 461 (+17 %) en
+        // el estrecho, 329 → 404 (+23 %) en el ancho y 189 → 234 (+24 %) en el techo bajo.
+        ReaderProfiles.STANDARD.forEach { profile ->
+            val reader = SyntheticReader(profile, Random(1))
+            val before = reader.trueSustainable(target)
+            reader.driftTo(Drift.Step(atSession = 1).curveAt(1, profile.curve, target))
 
-        reader.curve.w50 shouldBe (450.0 * 1.15 plusOrMinus 1e-9)
-        reader.trueSustainable(target) shouldBe (before + 450.0 * 0.15 plusOrMinus 1e-9)
+            withClue(profile.id) {
+                reader.curve.w50 shouldBe (profile.curve.w50 + 0.15 * before plusOrMinus 1e-9)
+                reader.trueSustainable(target) shouldBe (before * 1.15 plusOrMinus 1e-9)
+            }
+        }
+        // Estrecha: 450 + 0,15 · 393,1 = 509,0; ancha 549,4; techo bajo 328,4.
+        Drift.shifted(ReaderProfiles.NARROW.curve, target, 0.15).w50 shouldBe (509.0 plusOrMinus 0.05)
+        Drift.shifted(ReaderProfiles.WIDE.curve, target, 0.15).w50 shouldBe (549.4 plusOrMinus 0.05)
+        Drift.shifted(ReaderProfiles.LOW_CEILING.curve, target, 0.15).w50 shouldBe (328.4 plusOrMinus 0.05)
     }
 
     "la rampa sube a partes iguales y se queda arriba; el escalón cae de golpe" {
         val base = ReaderProfiles.NARROW.curve
+        val sustainable = TrueCurve.sustainableWpm(base, target)
         val ramp = Drift.Gradual(fromSession = 10, sessions = 4)
 
-        ramp.curveAt(9, base).w50 shouldBe base.w50
-        ramp.curveAt(10, base).w50 shouldBe (base.w50 * (1 + 0.15 / 4) plusOrMinus 1e-9)
-        ramp.curveAt(13, base).w50 shouldBe (base.w50 * 1.15 plusOrMinus 1e-9)
-        ramp.curveAt(50, base).w50 shouldBe (base.w50 * 1.15 plusOrMinus 1e-9)
+        ramp.curveAt(9, base, target).w50 shouldBe base.w50
+        ramp.curveAt(10, base, target).w50 shouldBe (base.w50 + 0.15 / 4 * sustainable plusOrMinus 1e-9)
+        ramp.curveAt(13, base, target).w50 shouldBe (base.w50 + 0.15 * sustainable plusOrMinus 1e-9)
+        ramp.curveAt(50, base, target).w50 shouldBe (base.w50 + 0.15 * sustainable plusOrMinus 1e-9)
+        TrueCurve.sustainableWpm(ramp.curveAt(11, base, target), target) shouldBe (sustainable * 1.075 plusOrMinus 1e-9)
         ramp.endSession shouldBe 13
 
         val step = Drift.Step(atSession = 10)
-        step.curveAt(9, base) shouldBe base
-        step.curveAt(10, base).w50 shouldBe (base.w50 * 1.15 plusOrMinus 1e-9)
-        Drift.None.curveAt(100, base) shouldBe base
+        step.curveAt(9, base, target) shouldBe base
+        step.curveAt(10, base, target).w50 shouldBe (base.w50 + 0.15 * sustainable plusOrMinus 1e-9)
+        Drift.None.curveAt(100, base, target) shouldBe base
     }
 
     "la cota de información: 27 WPM para la transición ancha con 240 ítems, 9 para la estrecha" {
@@ -104,5 +117,28 @@ class SyntheticReaderTest : StringSpec({
         // Cuatro veces más ítems, la mitad de error.
         TrueCurve.crossingStandardError(ReaderProfiles.WIDE.curve, target, 4 * items, 4) shouldBe
             (TrueCurve.crossingStandardError(ReaderProfiles.WIDE.curve, target, items, 4) / 2 plusOrMinus 1e-9)
+    }
+
+    "la cota depende de dónde se lee: los mismos 240 ítems en w50 dan 16,5 WPM en la ancha, el 5 % de 329" {
+        // En w50 la curva es más empinada (g = 0,5) y cada ítem informa 2,6 veces más sobre el cruce
+        // en las transiciones estrecha y ancha, y 10,6 en el techo bajo. La cota no es un límite del
+        // criterio (a): es el precio de leer siempre en la sostenible, que es lo que el lazo hace.
+        val items = 40 * SyntheticReader.ITEMS
+        fun atW50(profile: ReaderProfile) =
+            TrueCurve.crossingStandardError(profile.curve, target, items, 4, readingAtWpm = profile.curve.w50)
+        fun atCrossing(profile: ReaderProfile) = TrueCurve.crossingStandardError(profile.curve, target, items, 4)
+
+        atW50(ReaderProfiles.WIDE) shouldBe (16.5 plusOrMinus 0.2)
+        atW50(ReaderProfiles.WIDE) / TrueCurve.sustainableWpm(ReaderProfiles.WIDE.curve, target) shouldBe
+            (0.050 plusOrMinus 0.001)
+        (atCrossing(ReaderProfiles.WIDE) / atW50(ReaderProfiles.WIDE)).let { it * it } shouldBe (2.6 plusOrMinus 0.05)
+        (atCrossing(ReaderProfiles.NARROW) / atW50(ReaderProfiles.NARROW)).let { it * it } shouldBe
+            (2.6 plusOrMinus 0.05)
+        (atCrossing(ReaderProfiles.LOW_CEILING) / atW50(ReaderProfiles.LOW_CEILING)).let { it * it } shouldBe
+            (10.6 plusOrMinus 0.1)
+        // Leer en el cruce es el valor por defecto: la cota de siempre.
+        val crossing = TrueCurve.sustainableWpm(ReaderProfiles.WIDE.curve, target)
+        TrueCurve.crossingStandardError(ReaderProfiles.WIDE.curve, target, items, 4, readingAtWpm = crossing) shouldBe
+            (atCrossing(ReaderProfiles.WIDE) plusOrMinus 1e-9)
     }
 })

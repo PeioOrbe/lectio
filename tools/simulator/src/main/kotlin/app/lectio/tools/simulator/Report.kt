@@ -14,22 +14,31 @@ object Report {
         appendLine()
         appendLine("Criterios (docs/04 §6.5, operacionalizados en CriteriaConfig):")
         appendLine(
-            "  (a) converge: error relativo medio de la sostenible estimada en las sesiones " +
-                "${c.convergeBy}–${c.convergenceUntil} ≤ $pctTolerance, en ≥ ${Fmt.pct(c.convergenceQuota, 0)} " +
-                "de las realizaciones de cada lector",
+            "  (a) converge: sesión de convergencia (la primera desde la que el error relativo de la sostenible " +
+                "estimada queda ≤ $pctTolerance durante ${c.holdSessions} sesiones seguidas) ≤ ${c.convergeBy}, y " +
+                "error medio en las sesiones ${c.convergeBy}–${c.convergenceUntil} ≤ $pctTolerance; las dos, en " +
+                "≥ ${Fmt.pct(c.convergenceQuota, 0)} de las realizaciones de cada lector",
         )
         appendLine(
             "  (b) no oscila: ningún salto de la sostenible estimada entre sesiones consecutivas desde la " +
-                "${c.jumpsFrom} pasa de ${Fmt.pct(c.maxJump, 0)}, en todas las realizaciones",
+                "${c.jumpsFrom} pasa de ${Fmt.pct(c.maxJump, 0)}, en todas las realizaciones; el mismo salto sobre " +
+                "el objetivo que ve el lector se informa al lado, sin ser criterio",
         )
         appendLine(
-            "  (c) sigue la deriva: escalón del +15 % en w50 en la sesión ${Scenarios.STEP_AT}; retraso = sesiones " +
-                "hasta quedar dentro del $pctTolerance de la verdad nueva ${c.holdSessions} sesiones seguidas; " +
-                "< ${c.maxLag} en ≥ ${Fmt.pct(c.trackingQuota, 0)} de las realizaciones de cada lector",
+            "  (c) sigue la deriva: escalón del +15 % en la sostenible verdadera en la sesión ${Scenarios.STEP_AT} " +
+                "(w50 desplazado 0,15 · sostenible); retraso = sesiones hasta quedar dentro del $pctTolerance de la " +
+                "verdad nueva ${c.holdSessions} sesiones seguidas; < ${c.maxLag} en ≥ ${Fmt.pct(c.trackingQuota, 0)} " +
+                "de las realizaciones de cada lector",
+        )
+        appendLine(
+            "      El escalón es más duro que la «deriva lenta» del documento, a propósito: con la rampa del " +
+                "+15 % en ${Scenarios.GRADUAL_SESSIONS} sesiones la banda del $pctTolerance tapa " +
+                "${rampSessionsHiddenByBand(c)} sesiones de retraso, y el retraso en sesiones convierte cada 1 % " +
+                "de sesgo en ${Fmt.n(sessionsPerPercent(), 1)} sesiones. La rampa se mide y se informa al lado.",
         )
         appendLine()
         evaluation.verdicts.forEach { verdict ->
-            append(profileBlock(verdict, evaluation))
+            append(ProfileBlock.render(verdict, evaluation))
             appendLine()
         }
         appendLine(verdictLine(evaluation))
@@ -45,21 +54,22 @@ object Report {
         val seeds = rows.first().verdicts.first().convergenceErrors.size
         appendLine("Rejilla ventana × vida media — $seeds semillas por lector")
         appendLine("Holgura = lo que le sobra al peor lector, como fracción del umbral; negativa, no cumple.")
+        appendLine("Peso del prior: el de la configuración en toda la rejilla; con vida media pesa más en relación.")
         appendLine()
         val header = listOf(
-            "configuración", "(a) err. al 90 %", "(b) salto máx.", "(c) retraso al 90 %", "rampa: retraso mediano",
-            "holgura a", "b", "c", "pares que cumplen",
+            "configuración", "(a) err. al 90 % · sesión al 90 %", "(b) salto máx.", "(c) retraso al 90 %",
+            "rampa: retraso mediano", "holgura a", "b", "c", "pares que cumplen",
         )
         appendLine(header.joinToString(" | "))
-        rows.forEach { row -> appendLine(gridLine(row)) }
+        rows.forEach { row -> appendLine(GridLines.row(row)) }
         appendLine()
         appendLine(
-            "Por lector y configuración (error de (a) al 90 % / salto máximo de (b) / retraso de (c) al 90 % / " +
-                "rampa: retraso mediano durante la rampa):",
+            "Por lector y configuración (error de (a) al 90 % · sesión de convergencia al 90 % / salto máximo de " +
+                "(b) / retraso de (c) al 90 % / rampa: retraso mediano durante la rampa):",
         )
         rows.forEach { row ->
             appendLine("  ${row.point.label}")
-            row.verdicts.forEach { v -> appendLine("    " + gridProfileLine(v)) }
+            row.verdicts.forEach { v -> appendLine("    " + GridLines.profile(v)) }
         }
         appendLine()
         val pairs = best.verdicts.size * CRITERIA
@@ -71,35 +81,12 @@ object Report {
         appendLine("Configuración base: ${configLine(sim, ReaderProfiles.STANDARD.size, Scenarios.SESSIONS)}")
     }
 
-    private fun gridProfileLine(v: ProfileVerdict): String {
-        val lag = v.lagAtQuota?.toString() ?: "nunca"
-        val ramp = v.gradualLagMedian?.let { Fmt.n(it, 1) } ?: "-"
-        return "${Fmt.pad(v.profile.id, PROFILE_WIDTH)} ${Fmt.pct(v.convergenceAtQuota)} / ${Fmt.pct(v.worstJump)} / " +
-            "$lag / $ramp · cumple ${passes(v.convergencePass, v.oscillationPass, v.trackingPass)}"
-    }
+    /** Con la rampa por defecto, cuántas sesiones de retraso caben dentro de la banda de la tolerancia. */
+    private fun rampSessionsHiddenByBand(c: CriteriaConfig): Int =
+        (c.tolerance * PERCENT * sessionsPerPercent()).roundToInt()
 
-    private fun gridLine(row: GridRow): String {
-        val lags = row.verdicts.map { it.lagAtQuota }
-        val worstLag = if (lags.any { it == null }) "nunca" else lags.maxOf { it!! }.toString()
-        val ramp = row.verdicts.mapNotNull { it.gradualLagMedian }.maxOrNull()?.let { Fmt.n(it, 1) } ?: "-"
-        return listOf(
-            Fmt.pad(row.point.label, LABEL_WIDTH),
-            Fmt.pct(row.verdicts.maxOf { it.convergenceAtQuota }),
-            Fmt.pct(row.verdicts.maxOf { it.worstJump }),
-            worstLag,
-            ramp,
-            Fmt.n(row.convergenceSlack),
-            Fmt.n(row.oscillationSlack),
-            Fmt.n(row.trackingSlack),
-            "${row.passes}/${row.verdicts.size * CRITERIA}",
-        ).joinToString(" | ")
-    }
-
-    private fun passes(
-        a: Boolean,
-        b: Boolean,
-        c: Boolean,
-    ): String = listOf("a" to a, "b" to b, "c" to c).joinToString("") { (name, pass) -> if (pass) name else "-" }
+    /** Sesiones de rampa por cada 1 % de subida de la sostenible: `40 / 15`. */
+    private fun sessionsPerPercent(): Double = Scenarios.GRADUAL_SESSIONS / (Drift.DEFAULT_FRACTION * PERCENT)
 
     private fun configLine(
         sim: SimulationConfig,
@@ -113,65 +100,11 @@ object Report {
         val targetRaw = Fmt.pct(sim.snapshot.comprehensionTarget, 0)
         val target = "$targetRaw bruto (${Fmt.n(sim.targetCorrected, 2)} corregido)"
         val runs = "$profiles lectores × ${sim.seeds.count()} semillas × $sessions sesiones"
-        return "Configuración: ventana ${a.window} · vida media $halfLife · prior $prior · " +
-            "peso del prior ${Fmt.n(a.priorWeight, 1)} · curva desde ${a.minObservationsForCurve} observaciones · " +
-            "tope ${Fmt.pct(a.maxStepFraction, 0)} por sesión · $runs · objetivo $target · " +
-            "línea base al ${Fmt.pct(sim.baselineFraction, 0)} de la sostenible verdadera"
+        return "Configuración: ventana ${a.window} · vida media $halfLife · prior de la configuración $prior, con el " +
+            "codo en línea base + 2·s en cada lector · peso del prior ${Fmt.n(a.priorWeight, 1)} · curva desde " +
+            "${a.minObservationsForCurve} observaciones · tope ${Fmt.pct(a.maxStepFraction, 0)} por sesión · $runs · " +
+            "objetivo $target · línea base al ${Fmt.pct(sim.baselineFraction, 0)} de la sostenible verdadera"
     }
-
-    private fun profileBlock(
-        v: ProfileVerdict,
-        evaluation: Evaluation,
-    ): String = buildString {
-        val sim = evaluation.sim
-        val truth = TrueCurve.sustainableWpm(v.profile.curve, sim.targetCorrected)
-        val baseline = (truth * sim.baselineFraction).roundToInt().coerceAtLeast(sim.adaptive.minTargetWpm)
-        val windowItems = sim.adaptive.window * sim.items
-        val options = sim.snapshot.optionCount
-        val bound = TrueCurve.crossingStandardError(v.profile.curve, sim.targetCorrected, windowItems, options)
-        appendLine(
-            "Lector ${v.profile.id} (${v.profile.description}): sostenible verdadera ${truth.roundToInt()} WPM, " +
-                "línea base $baseline",
-        )
-        val itemsRead = "${sim.adaptive.window} sesiones × ${sim.items} ítems"
-        appendLine(
-            "  cota de información: con $itemsRead leídos en la sostenible, ningún estimador baja de un " +
-                "error típico de ${Fmt.n(bound, 1)} WPM (${Fmt.pct(bound / truth)})",
-        )
-        val converged = v.convergenceErrors.count { it <= v.criteria.tolerance }
-        val errors = v.convergenceErrors.joinToString(" ") { Fmt.pct(it) }
-        appendLine(
-            "  (a) converge      ${mark(v.convergencePass)}  ${passCount(converged, v.convergenceErrors.size)}" +
-                " · al 90 %: ${Fmt.pct(v.convergenceAtQuota)} · por semilla: $errors",
-        )
-        val jumps = v.maxJumps.joinToString(" ") { Fmt.pct(it) }
-        appendLine(
-            "  (b) no oscila     ${mark(v.oscillationPass)}  salto máximo ${Fmt.pct(v.worstJump)}" +
-                " · por semilla: $jumps",
-        )
-        val tracked = v.lags.count { it != null && it < v.criteria.maxLag }
-        val lags = v.lags.joinToString(" ") { it?.toString() ?: "nunca" }
-        appendLine(
-            "  (c) escalón +15 % ${mark(v.trackingPass)}  ${passCount(tracked, v.lags.size)}" +
-                " · al 90 %: ${v.lagAtQuota?.toString() ?: "nunca"} · por semilla: $lags",
-        )
-        val gradual = v.gradualLags
-        if (gradual.isNotEmpty()) {
-            val during = Fmt.n(Criteria.median(gradual.map { it.duringRamp }), 1)
-            val after = gradual.joinToString(" ") { it.afterRamp?.toString() ?: "nunca" }
-            appendLine(
-                "  rampa +15 % en ${Scenarios.GRADUAL_SESSIONS} sesiones (informativo): retraso mediano durante la " +
-                    "rampa $during sesiones · tras la rampa, por semilla: $after",
-            )
-        }
-    }
-
-    private fun mark(pass: Boolean): String = if (pass) "CUMPLE   " else "NO CUMPLE"
-
-    private fun passCount(
-        pass: Int,
-        total: Int,
-    ): String = "$pass/$total realizaciones"
 
     private fun verdictLine(evaluation: Evaluation): String {
         if (evaluation.allPass) return "Veredicto: los tres criterios se cumplen en los tres lectores."
@@ -186,7 +119,131 @@ object Report {
             "Con este resultado el algoritmo no entra en la app (docs/04 §6.5)."
     }
 
-    private const val CRITERIA = 3
+    internal fun mark(pass: Boolean): String = if (pass) "CUMPLE   " else "NO CUMPLE"
+
+    internal fun passes(
+        a: Boolean,
+        b: Boolean,
+        c: Boolean,
+    ): String = listOf("a" to a, "b" to b, "c" to c).joinToString("") { (name, pass) -> if (pass) name else "-" }
+
+    internal const val CRITERIA = 3
+    private const val PERCENT = 100.0
+}
+
+/** El bloque de un lector: su verdad, su prior efectivo, la cota de información y las tres medidas. */
+private object ProfileBlock {
+
+    fun render(
+        v: ProfileVerdict,
+        evaluation: Evaluation,
+    ): String = buildString {
+        val sim = evaluation.sim
+        val loop = ClosedLoop(sim)
+        val truth = TrueCurve.sustainableWpm(v.profile.curve, sim.targetCorrected)
+        val prior = loop.effectivePrior(v.profile)
+        appendLine(
+            "Lector ${v.profile.id} (${v.profile.description}): sostenible verdadera ${truth.roundToInt()} WPM, " +
+                "línea base ${loop.baselineFor(v.profile)}, prior efectivo (A ${Fmt.n(prior.asymptote)}, " +
+                "w50 ${prior.w50.roundToInt()}, s ${prior.slope.roundToInt()})",
+        )
+        appendLine(informationBound(v, sim, truth))
+        appendLine(convergence(v))
+        appendLine(oscillation(v))
+        appendLine(tracking(v))
+        val gradual = v.gradualLags
+        if (gradual.isNotEmpty()) {
+            val during = Fmt.n(Criteria.median(gradual.map { it.duringRamp }), 1)
+            val after = gradual.joinToString(" ") { it.afterRamp?.toString() ?: "nunca" }
+            appendLine(
+                "  rampa +15 % en ${Scenarios.GRADUAL_SESSIONS} sesiones (informativo): retraso mediano durante la " +
+                    "rampa $during sesiones · tras la rampa, por semilla: $after",
+            )
+        }
+    }
+
+    /** La cota de Cramér-Rao con los ítems de una ventana, leídos en la sostenible —lo que este lazo hace— y en w50. */
+    private fun informationBound(
+        v: ProfileVerdict,
+        sim: SimulationConfig,
+        truth: Double,
+    ): String {
+        val windowItems = sim.adaptive.window * sim.items
+        val options = sim.snapshot.optionCount
+        val atCrossing = TrueCurve.crossingStandardError(v.profile.curve, sim.targetCorrected, windowItems, options)
+        val atW50 = TrueCurve.crossingStandardError(
+            curve = v.profile.curve,
+            targetCorrected = sim.targetCorrected,
+            items = windowItems,
+            optionCount = options,
+            readingAtWpm = v.profile.curve.w50,
+        )
+        val itemsRead = "${sim.adaptive.window} sesiones × ${sim.items} ítems"
+        return "  cota de información: con $itemsRead leídos en la sostenible, que es lo que este lazo hace, ningún " +
+            "estimador baja de un error típico de ${Fmt.n(atCrossing, 1)} WPM (${Fmt.pct(atCrossing / truth)}); los " +
+            "mismos leídos en w50, ${Fmt.n(atW50, 1)} WPM (${Fmt.pct(atW50 / truth)}): la diferencia es el diseño de " +
+            "lecturas, no la información"
+    }
+
+    private fun convergence(v: ProfileVerdict): String {
+        val n = v.convergenceErrors.size
+        val inTime = v.convergenceErrors.indices.count { v.convergedInTime(it) }
+        val withinError = v.convergenceErrors.count { it <= v.criteria.tolerance }
+        val both = v.convergenceErrors.indices.count { v.convergencePassAt(it) }
+        val sessions = v.convergenceSessions.joinToString(" ") { it?.toString() ?: "nunca" }
+        val errors = v.convergenceErrors.joinToString(" ") { Fmt.pct(it) }
+        val sessionAtQuota = v.convergenceSessionAtQuota ?: "nunca"
+        return "  (a) converge      ${Report.mark(v.convergencePass)}  $both/$n realizaciones (a tiempo $inTime/$n, " +
+            "error dentro $withinError/$n) · al 90 %: sesión $sessionAtQuota, error " +
+            "${Fmt.pct(v.convergenceAtQuota)} · por semilla, sesión: $sessions · error: $errors"
+    }
+
+    private fun oscillation(v: ProfileVerdict): String {
+        val jumps = v.maxJumps.joinToString(" ") { Fmt.pct(it) }
+        val target = v.worstTargetJump?.let { " · sobre el objetivo (informativo): ${Fmt.pct(it)}" } ?: ""
+        return "  (b) no oscila     ${Report.mark(v.oscillationPass)}  salto máximo ${Fmt.pct(v.worstJump)}" +
+            " · por semilla: $jumps$target"
+    }
+
+    private fun tracking(v: ProfileVerdict): String {
+        val tracked = v.lags.count { it != null && it < v.criteria.maxLag }
+        val lags = v.lags.joinToString(" ") { it?.toString() ?: "nunca" }
+        return "  (c) escalón +15 % ${Report.mark(v.trackingPass)}  $tracked/${v.lags.size} realizaciones" +
+            " · al 90 %: ${v.lagAtQuota?.toString() ?: "nunca"} · por semilla: $lags"
+    }
+}
+
+/** Las líneas de la tabla de la rejilla. */
+private object GridLines {
+
+    fun profile(v: ProfileVerdict): String {
+        val lag = v.lagAtQuota?.toString() ?: "nunca"
+        val ramp = v.gradualLagMedian?.let { Fmt.n(it, 1) } ?: "-"
+        val session = v.convergenceSessionAtQuota?.toString() ?: "nunca"
+        return "${Fmt.pad(v.profile.id, PROFILE_WIDTH)} ${Fmt.pct(v.convergenceAtQuota)} · $session / " +
+            "${Fmt.pct(v.worstJump)} / $lag / $ramp · cumple " +
+            Report.passes(v.convergencePass, v.oscillationPass, v.trackingPass)
+    }
+
+    fun row(row: GridRow): String {
+        val lags = row.verdicts.map { it.lagAtQuota }
+        val worstLag = if (lags.any { it == null }) "nunca" else lags.maxOf { it!! }.toString()
+        val sessions = row.verdicts.map { it.convergenceSessionAtQuota }
+        val worstSession = if (sessions.any { it == null }) "nunca" else sessions.maxOf { it!! }.toString()
+        val ramp = row.verdicts.mapNotNull { it.gradualLagMedian }.maxOrNull()?.let { Fmt.n(it, 1) } ?: "-"
+        return listOf(
+            Fmt.pad(row.point.label, LABEL_WIDTH),
+            "${Fmt.pct(row.verdicts.maxOf { it.convergenceAtQuota })} · $worstSession",
+            Fmt.pct(row.verdicts.maxOf { it.worstJump }),
+            worstLag,
+            ramp,
+            Fmt.n(row.convergenceSlack),
+            Fmt.n(row.oscillationSlack),
+            Fmt.n(row.trackingSlack),
+            "${row.passes}/${row.verdicts.size * Report.CRITERIA}",
+        ).joinToString(" | ")
+    }
+
     private const val PROFILE_WIDTH = 11
     private const val LABEL_WIDTH = 30
 }
