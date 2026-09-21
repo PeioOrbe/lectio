@@ -41,6 +41,14 @@ data class SessionEntity(
     val segmentId: String?,
     val levelId: Int?,
     val plannedBy: SessionOrigin,
+    /**
+     * El papel de la sesión para el adaptativo (docs/04 §6.5), por el nombre de `SessionRole`:
+     * `STANDARD` o `PROBE`. Desde la v6; en las filas anteriores, `"UNKNOWN"`, con el mismo criterio
+     * que `text.reservedFor` (v5): se podría deducir que ninguna fue sondeo, porque el sondeo no
+     * existía, pero escribirlo sería afirmar algo que aquella versión no guardó. Es `String` y no el
+     * enum justamente para que ese centinela quepa sin que Room falle al leer la fila.
+     */
+    val role: String,
     val experimentRunId: String?,
     val experimentArm: String?,
     /** El género del texto al empezar la sesión: el de `text` puede corregirse después. */

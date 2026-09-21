@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
+import app.lectio.core.database.entity.UserProfileEntity
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
@@ -18,15 +19,19 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.TimingModeId
+import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -241,6 +246,79 @@ class MigrationTest {
         db.close()
     }
 
+    /**
+     * La v6 (fase 5): `session.role` y las cinco tablas del adaptativo. Tres sesiones de la v5 —una
+     * medida y dentro del análisis, una medida pero excluida y una sin medir y abierta— para ver que
+     * el perfil suma lo que tiene que sumar y nada más: las cerradas cuentan en los totales, y el
+     * mejor WPM y la mejor comprensión salen solo de la medida no excluida (CLAUDE.md, regla 2).
+     */
+    @Test
+    fun laVersion5ConTresSesionesMigraALa6ConSuPerfilSusNivelesYElPapelSinSaber() = runTest {
+        helper.createDatabase(5).use { v5 ->
+            v5.insert("text", V5_TEXT)
+            v5.insert("text", V5_TEXT + mapOf("id" to "t2", "title" to "Otro texto", "contentHash" to "hash-t2"))
+            v5.insert("session", V5_MEASURED_SESSION)
+            v5.insert("session", V5_EXCLUDED_SESSION)
+            v5.insert("session", V5_OPEN_SESSION)
+        }
+        val migration = LectioDatabase.migration5To6(Clock.fixed(MIGRATED_AT, ZoneOffset.UTC))
+        helper.runMigrationsAndValidate(6, listOf(migration)).use { v6 ->
+            // el papel llega con centinela y no con STANDARD, aunque se pudiera deducir que ninguna
+            // fue sondeo: es el criterio de reservedFor en la v5, lo deducido no se confunde con lo medido
+            v6.prepare("SELECT COUNT(*) FROM session WHERE role = 'UNKNOWN'").use {
+                it.step().shouldBeTrue()
+                it.getLong(0) shouldBe 3L
+            }
+            v6.assertLocalProfileSummedFromSessions()
+            v6.assertNineLevelsWithTheFirstUnlocked()
+            // las otras tres nacen vacías, que es la verdad: nadie declaró fatiga ni hubo controlador
+            listOf("fatigue_report", "adaptive_state", "adaptive_update").forEach { tabla ->
+                v6.prepare("SELECT COUNT(*) FROM `$tabla`").use {
+                    it.step().shouldBeTrue()
+                    it.getLong(0) shouldBe 0L
+                }
+            }
+        }
+
+        val db = openLectio()
+        val measured = db.sessionDao().get("s1")!!
+        measured.role shouldBe SessionRole.NOT_RECORDED
+        SessionRole.of(measured.role).shouldBeNull()
+        measured.comprehension shouldBe 0.85
+        db.sessionDao().measuredForAnalysis().map { it.id } shouldContainExactly listOf("s1")
+        db.profileDao().get("local") shouldBe UserProfileEntity(
+            id = "local", createdAt = Instant.ofEpochMilli(1_758_050_000_000), displayName = null, baselineWpm = null,
+            baselineComprehension = null, baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 271,
+            bestComprehension = 0.85, totalSessions = 2, totalActiveMillis = 300_000, totalWordsProcessed = 1_312,
+            preferredWordsPerFixation = 1,
+        )
+        db.levelDao().observeAll().first().map { it.levelId to (it.unlockedAt != null) } shouldContainExactly
+            (1..LectioDatabase.LEVEL_COUNT).map { it to (it == 1) }
+        db.fatigueDao().latest(3).shouldBeEmpty()
+        db.close()
+    }
+
+    /**
+     * Una base **nueva** no pasa por [LectioDatabase.MIGRATION_5_6], y sin [LectioDatabase.seed] los
+     * niveles y el perfil no tendrían fila justo en la instalación limpia. Con `seed` nace con las
+     * mismas filas que deja la migración sobre una base sin sesiones.
+     */
+    @Test
+    fun unaBaseNuevaNaceConLosNueveNivelesYElPerfilLocal() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java)
+            .allowMainThreadQueries()
+            .addCallback(LectioDatabase.seed(Clock.fixed(MIGRATED_AT, ZoneOffset.UTC)))
+            .build()
+        db.levelDao().observeAll().first().map { it.levelId to it.unlockedAt } shouldContainExactly
+            (1..LectioDatabase.LEVEL_COUNT).map { it to if (it == 1) MIGRATED_AT else null }
+        db.profileDao().get("local") shouldBe UserProfileEntity(
+            id = "local", createdAt = MIGRATED_AT, displayName = null, baselineWpm = null, baselineComprehension = null,
+            baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 0, bestComprehension = null,
+            totalSessions = 0, totalActiveMillis = 0, totalWordsProcessed = 0, preferredWordsPerFixation = 1,
+        )
+        db.close()
+    }
+
     @Test
     fun laVersion1DeTimingSeCreaDesdeSuEsquemaYRoomLaAbreSinMigrar() = runTest {
         timingHelper.createDatabase(1).close()
@@ -266,6 +344,50 @@ class MigrationTest {
             .setDriver(AndroidSQLiteDriver())
             .addMigrations(*LectioDatabase.MIGRATIONS)
             .build()
+
+    /** La fila `local` que deja la v5 → v6 sobre [V5_MEASURED_SESSION], [V5_EXCLUDED_SESSION] y [V5_OPEN_SESSION]. */
+    private fun SQLiteConnection.assertLocalProfileSummedFromSessions() = prepare(
+        "SELECT id, createdAt, displayName IS NULL, baselineWpm IS NULL, baselineComprehension IS NULL, " +
+            "baselineMeasuredAt IS NULL, currentLevel, maxWpmEverRecorded, bestComprehension, totalSessions, " +
+            "totalActiveMillis, totalWordsProcessed, preferredWordsPerFixation FROM user_profile",
+    ).use {
+        it.step().shouldBeTrue()
+        it.getText(0) shouldBe "local"
+        // cuándo empezó la primera sesión, abierta o no; no el instante de la migración
+        it.getLong(1) shouldBe 1_758_050_000_000L
+        it.getLong(2) shouldBe 1L
+        it.getLong(3) shouldBe 1L
+        it.getLong(4) shouldBe 1L
+        it.getLong(5) shouldBe 1L
+        it.getLong(6) shouldBe 1L
+        // solo la medida y dentro del análisis: la excluida fue más rápida (402) y no cuenta
+        it.getLong(7) shouldBe 271L // 270,5 redondeado: la columna es entera
+        it.getDouble(8) shouldBe 0.85
+        // las dos cerradas; la abierta no
+        it.getLong(9) shouldBe 2L
+        it.getLong(10) shouldBe 300_000L
+        it.getLong(11) shouldBe 1_312L
+        it.getLong(12) shouldBe 1L
+        it.step().shouldBeFalse() // una sola fila
+    }
+
+    /** Las nueve filas de `level_progress` que deja la v5 → v6 con el reloj fijo en [MIGRATED_AT]. */
+    private fun SQLiteConnection.assertNineLevelsWithTheFirstUnlocked() = prepare(
+        "SELECT levelId, unlockedAt, completedAt IS NULL, sessionsCompleted, bestComprehension IS NULL, " +
+            "bestSustainableWpm IS NULL FROM level_progress ORDER BY levelId",
+    ).use {
+        for (level in 1..LectioDatabase.LEVEL_COUNT) {
+            it.step().shouldBeTrue()
+            it.getLong(0) shouldBe level.toLong()
+            // el 1 quedó disponible en el instante de la migración: es un hecho, no una conjetura
+            if (level == 1) it.getLong(1) shouldBe MIGRATED_AT.toEpochMilli() else it.isNull(1).shouldBeTrue()
+            it.getLong(2) shouldBe 1L
+            it.getLong(3) shouldBe 0L
+            it.getLong(4) shouldBe 1L
+            it.getLong(5) shouldBe 1L
+        }
+        it.step().shouldBeFalse() // nueve y no más
+    }
 
     private companion object {
         /** Un texto pegado de la fase 1, como lo guardaba la v1. */
@@ -371,11 +493,54 @@ class MigrationTest {
 
         val V3_SESSION: Map<String, Any?> = V2_SESSION
 
+        /** [V3_TEXT] en la v5: la reserva ya se preguntó, y no tenía. */
+        val V5_TEXT: Map<String, Any?> = V3_TEXT + ("reservedFor" to "NONE")
+
+        /** Lo que la v4 añadió a `session`: seis preguntas de cuatro opciones por bloque. */
+        val V5_SESSION: Map<String, Any?> = V3_SESSION + mapOf(
+            "difficultyFormulaId" to "DIFFICULTY_1",
+            "cfg_questionsPerBlock" to 6,
+            "cfg_optionCount" to 4,
+        )
+
+        /** Cerrada, con comprensión medida y dentro del análisis: la única que es un resultado. */
+        val V5_MEASURED_SESSION: Map<String, Any?> = V5_SESSION + mapOf(
+            "comprehension" to 0.85,
+            "comprehensionCorrected" to 0.8,
+            "effectiveWpm" to 216.4,
+            "scoreFormulaId" to "chance_corrected_v1",
+        )
+
+        /** Cerrada y medida, pero con el timing inválido: excluida del análisis. Más rápida que la otra. */
+        val V5_EXCLUDED_SESSION: Map<String, Any?> = V5_SESSION + mapOf(
+            "id" to "s2", "textId" to "t2", "segmentId" to null, "startedAt" to 1_758_200_000_000L,
+            "endedAt" to 1_758_200_600_000L, "wordsPresented" to 500, "activeMillis" to 120_000L,
+            "achievedWpm" to 402.0, "comprehension" to 0.95, "comprehensionCorrected" to 0.93, "effectiveWpm" to 373.9,
+            "scoreFormulaId" to "chance_corrected_v1", "timingValid" to false, "excludedFromAnalysis" to true,
+        )
+
+        /** Abierta y sin medir, y la más antigua: cuenta para `createdAt` y para nada más. */
+        val V5_OPEN_SESSION: Map<String, Any?> = V5_SESSION + mapOf(
+            "id" to "s3",
+            "startedAt" to 1_758_050_000_000L,
+            "endedAt" to null,
+            "wordsPresented" to 100,
+            "activeMillis" to 30_000L,
+            "achievedWpm" to 0.0,
+            "completed" to false,
+            "excludedFromAnalysis" to true,
+        )
+
+        /** El instante de la migración a la v6 en las pruebas, con reloj fijo. */
+        val MIGRATED_AT: Instant = Instant.ofEpochMilli(1_758_400_000_000)
+
         /** [V1_SESSION] leída por Room en la v2: igual, campo a campo. */
         val expectedSession = SessionEntity(
             id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_758_100_000_000),
             endedAt = Instant.ofEpochMilli(1_758_100_900_000), mode = ReadingMode.RSVP_ORP, textId = "t1",
-            segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE, experimentRunId = null,
+            segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE,
+            // centinela de la v6: aquella sesión no dijo su papel, y no se deduce (como reservedFor)
+            role = "UNKNOWN", experimentRunId = null,
             experimentArm = null, textGenre = TextGenre.ENSAYO, textDifficultyScore = 0.5,
             difficultyFormulaId = "DIFFICULTY_1", wordsPresented = 812,
             charsPresented = 3_950, syllablesPresented = 1_702, activeMillis = 180_000, nominalWpm = 275,

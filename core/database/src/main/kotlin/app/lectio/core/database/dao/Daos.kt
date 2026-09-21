@@ -14,6 +14,7 @@ import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.TextGenre
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -214,6 +215,29 @@ interface SessionDao {
     /** Sesiones sin cerrar empezadas antes de [before]: pasaron los 30 minutos y se cierran como incompletas. */
     @Query("SELECT * FROM session WHERE endedAt IS NULL AND startedAt < :before")
     suspend fun openBefore(before: Instant): List<SessionEntity>
+
+    // --- para el adaptativo y los niveles (fase 5) ---
+
+    /**
+     * Las sesiones que son una observación: cerradas, con comprensión medida y dentro del análisis,
+     * de la más antigua a la más reciente. Es lo que el controlador reparte por bucket (docs/04 §6),
+     * y el reparto se hace en Kotlin: la familia de modo y de género no están en la fila.
+     */
+    @Query(
+        "SELECT * FROM session WHERE endedAt IS NOT NULL AND comprehension IS NOT NULL " +
+            "AND excludedFromAnalysis = 0 ORDER BY startedAt",
+    )
+    suspend fun measuredForAnalysis(): List<SessionEntity>
+
+    /**
+     * Las sesiones que el programa de un nivel planificó (docs/07 §6), de la más antigua a la más
+     * reciente. Las libres del mismo nivel no cuentan para desbloquear, así que no salen.
+     */
+    @Query("SELECT * FROM session WHERE plannedBy = :origin AND levelId = :levelId ORDER BY startedAt")
+    suspend fun ofLevel(
+        levelId: Int,
+        origin: SessionOrigin = SessionOrigin.LEVEL_PROGRAM,
+    ): List<SessionEntity>
 
     // --- por texto: biblioteca y progreso (docs/10 §70d) ---
 

@@ -6,8 +6,12 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.dataStoreFile
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
+import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.FatigueDao
+import app.lectio.core.database.dao.LevelDao
+import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.QuestionDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
@@ -21,6 +25,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.time.Clock
 import javax.inject.Singleton
 
 /**
@@ -28,12 +33,17 @@ import javax.inject.Singleton
  * histórico, `timing.db` con las muestras de timing, fuera del respaldo en la nube (docs/03 §5.1),
  * y el DataStore de ajustes.
  */
+@Suppress("TooManyFunctions") // un @Provides por DAO: la raíz de la persistencia se lee entera en un sitio
 @Module
 @InstallIn(SingletonComponent::class)
 object PersistenceModule {
+    /** Con el reloj de la app: la v5 → v6 y una base nueva escriben instantes (`LectioDatabase.seed`). */
     @Provides
     @Singleton
-    fun database(@ApplicationContext context: Context): LectioDatabase = LectioDatabase.build(context)
+    fun database(
+        @ApplicationContext context: Context,
+        clock: Clock,
+    ): LectioDatabase = LectioDatabase.build(context, clock)
 
     @Provides
     fun textDao(db: LectioDatabase): TextDao = db.textDao()
@@ -49,6 +59,18 @@ object PersistenceModule {
 
     @Provides
     fun answerDao(db: LectioDatabase): AnswerDao = db.answerDao()
+
+    @Provides
+    fun fatigueDao(db: LectioDatabase): FatigueDao = db.fatigueDao()
+
+    @Provides
+    fun adaptiveDao(db: LectioDatabase): AdaptiveDao = db.adaptiveDao()
+
+    @Provides
+    fun levelDao(db: LectioDatabase): LevelDao = db.levelDao()
+
+    @Provides
+    fun profileDao(db: LectioDatabase): ProfileDao = db.profileDao()
 
     @Provides
     @Singleton
