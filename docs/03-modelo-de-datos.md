@@ -33,7 +33,9 @@ El esquema **v3** (fase 2, tras la auditoría del modelo de datos del 20-09-2026
 
 El esquema **v4** (fase 3) añade a `lectio.db` las tres tablas de la comprensión —`question_set`, `question` y `answer` (§2.5)— y tres columnas a `session`: `difficultyFormulaId` (§2.3) y las dos del snapshot que hacen recalculable la corrección por azar, `cfg_questionsPerBlock` y `cfg_optionCount`. El salto va con `MIGRATION_3_4`. El esquema **v5** (fase 3) añade `text.reservedFor` (§2.1, doc. 06 §2.2), con `MIGRATION_4_5`, para que una sesión de entrenamiento no gaste las preguntas de un texto que la línea base necesita virgen. `retention_probe` (§2.5) espera a la fase 7.
 
-Así queda `lectio.db` en la v5, con las tablas que ya existen:
+El esquema **v6** (fase 5) añade a `lectio.db` el adaptativo: `session.role` (§2.3) y cinco tablas —`fatigue_report` (§2.6), `adaptive_state` y `adaptive_update` (§2.7), `level_progress` y `user_profile` (§2.8)—, con `migration5To6(clock)`. Es la primera migración que escribe **filas**: los nueve niveles y el perfil `"local"` con sus totales calculados de las sesiones que ya había, y por eso recibe un reloj. `timing.db` sigue en la v1.
+
+Así queda `lectio.db` en la v6, con las tablas que ya existen:
 
 | Tabla | Filas por | Novedad de la fase 2 |
 |---|---|---|
@@ -46,8 +48,13 @@ Así queda `lectio.db` en la v5, con las tablas que ya existen:
 | `question_set` | un conjunto de preguntas sobre un trozo | tabla nueva (v4, fase 3) |
 | `question` | una pregunta de un conjunto | tabla nueva (v4) |
 | `answer` | una respuesta de una sesión | tabla nueva (v4) |
+| `fatigue_report` | lo que el lector dijo al terminar una sesión | tabla nueva (v6, fase 5) |
+| `adaptive_state` | el estado del controlador en un bucket | tabla nueva (v6) |
+| `adaptive_update` | un ajuste del controlador, por sesión y bucket | tabla nueva (v6) |
+| `level_progress` | un nivel de los nueve | tabla nueva (v6), nace con sus nueve filas |
+| `user_profile` | el perfil | tabla nueva (v6), nace con la fila `local` |
 
-`timing.db` sigue en la v1: ni la ingesta ni la comprensión la tocan.
+`timing.db` sigue en la v1: ni la ingesta, ni la comprensión, ni el adaptativo la tocan.
 
 ---
 
@@ -234,6 +241,8 @@ data class SessionEntity(
     val segmentId: String?,                 // el trozo que se leyó; null en el texto entero (fase 1)
     val levelId: Int?,
     val plannedBy: SessionOrigin,           // FREE, LEVEL_PROGRAM, EXPERIMENT, TRANSFER_TEST, BASELINE
+    val role: String,                       // STANDARD | PROBE por su nombre (fase 5, v6): el sondeo de doc. 04
+                                            // §6.5; "UNKNOWN" en las filas anteriores, como reservedFor
     val experimentRunId: String?,
     val experimentArm: String?,
     val textGenre: TextGenre,               // el género del texto al empezar: el de `text` puede corregirse
@@ -588,26 +597,38 @@ data class RetentionProbeEntity(
 @Entity(tableName = "fatigue_report")
 data class FatigueReportEntity(
     @PrimaryKey val sessionId: String,
-    val visualFatigue: Int,                 // 0..10
+    val visualFatigue: Int,                 // 0..10; los deslizadores empiezan vacíos (doc. 10 §136b)
     val mentalFatigue: Int,
-    val perceivedDifficulty: Int,
-    val concentration: Int,
-    val subvocalization: Int?,              // 0..10, solo en sesiones RSVP — doc. 01 §2.8
+    val perceivedDifficulty: Int?,          // null = no se preguntó: la sesión corta pide dos escalas (doc. 07 §7.2)
+    val concentration: Int?,
+    val subvocalization: Int?,              // 0..10, solo en sesiones RSVP — doc. 01 §2.8; null en las demás
     val note: String?,
     val recordedAt: Instant,
     val secondsSinceSessionEnd: Long,       // si se rellena 3 h después, el dato vale menos
 )
 ```
 
+Nace en la **v6** (fase 5), una fila por sesión, con `sessionId` como clave y sin clave ajena, como el resto de tablas que apuntan a `session`. Las dos escalas que la sesión corta no pregunta (doc. 10 §135d) van nulas: con los deslizadores vacíos hasta que se tocan no hay ningún número honesto que escribir ahí. Se decidió mientras la tabla nacía vacía, porque pasar una columna de `NOT NULL` a nula con filas encima obliga a recrear la tabla en otra versión. Guardar dos veces la misma sesión sustituye el informe (`REPLACE`): si la app muere entre guardar y volver, `secondsSinceSessionEnd` dice cuándo se rellenó el que quedó.
+
 ### 2.7 Estado adaptativo
 
 ```kotlin
-/** Un bucket por combinación modo × género. El estado es el que sobrevive entre sesiones. */
-@Entity(tableName = "adaptive_state", primaryKeys = ["profileId", "mode", "genre"])
+/**
+ * Un bucket por perfil × familia de modo × familia de género (doc. 10 §92b: 4 × 4 = 16, y no
+ * 10 × 10, porque con cien buckets ninguno llegaría a las 8 observaciones que pide la curva).
+ * El estado es el que sobrevive entre sesiones.
+ */
+@Entity(tableName = "adaptive_state", primaryKeys = ["profileId", "modeFamily", "genreFamily"])
 data class AdaptiveStateEntity(
     val profileId: String,
-    val mode: ReadingMode,
-    val genre: TextGenre,
+    val modeFamily: ModeFamily,             // WORD_BY_WORD | CHUNKED | PACED_PAGE | FREE_PAGE
+    val genreFamily: GenreFamily,           // NARRATIVE | INFORMATIVE | ARGUMENTATIVE | SPECIALIZED
+
+    // el prior desde el que se ajusta la curva en cada actualización (doc. 04 §6.2): sin él el
+    // estado no es reproducible, porque el prior de un bucket con línea base no es el de la configuración
+    val priorAsymptote: Double,
+    val priorW50: Double,
+    val priorSlope: Double,
 
     // curva psicométrica ajustada: comprensión ≈ f(wpm) — doc. 04 §6
     val w50: Double,                        // WPM con comprensión = punto medio
@@ -618,16 +639,65 @@ data class AdaptiveStateEntity(
 
     val currentTargetWpm: Int,
     val sustainableWpm: Int,                // máx. WPM con comprensión predicha ≥ objetivo
+    val sustainableWpmError: Int,           // el «±» de doc. 07 §7.4 (doc. 10 §125b): error típico por el método delta
     val plateauDetected: Boolean,
     val plateauWpm: Int?,
-    val lastComprehension: Double?,         // corregida, de la última sesión válida; la lee fallbackAdjust (doc. 04 §6.3)
+    val lastComprehension: Double?,         // BRUTA, de la última sesión válida del bucket; la lee fallbackAdjust
+                                            // (doc. 04 §6.3): los umbrales se comparan en bruta (doc. 10 §175a)
     val consecutiveHighComprehension: Int,
     val consecutiveLowComprehension: Int,
-    val lastProbeAt: Instant?,              // última sesión de sondeo por encima del techo
-    val fatigueCap: Int?,                   // tope impuesto por fatiga alta reiterada
+    val sessionsSinceProbe: Int,            // el sondeo es «una de cada cinco sesiones» (doc. 04 §6.5): un contador
+    val fatigueCap: Int?,                   // tope impuesto por fatiga alta reiterada (doc. 04 §6.4)
     val updatedAt: Instant,
 )
+
+/**
+ * Un ajuste del controlador, una fila por sesión y bucket: lo que hace reconstruible cada decisión
+ * y de donde sale la serie de la velocidad sostenible (§6). Guardada y no recalculada: el
+ * controlador cambia de fórmula con las fases, y sin esta tabla la serie de hace seis meses saldría
+ * con la fórmula de hoy. «Una fila por sesión y bucket» lo impone un índice único.
+ */
+@Entity(
+    tableName = "adaptive_update",
+    indices = [
+        Index(value = ["sessionId", "profileId", "modeFamily", "genreFamily"], unique = true),
+        Index("profileId", "modeFamily", "genreFamily", "recordedAt"),
+    ],
+)
+data class AdaptiveUpdateEntity(
+    @PrimaryKey val id: String,
+    val sessionId: String,
+    val profileId: String,
+    val modeFamily: ModeFamily,
+    val genreFamily: GenreFamily,
+
+    // lo observado en la sesión; nulo cuando no aportó observación (sin comprensión medida o excluida)
+    val observedWpm: Double?,               // en el eje de su familia (§6): nominal con ritmo impuesto, real en FREE_PAGE
+    val observedComprehensionRaw: Double?,
+    val observedComprehensionCorrected: Double?,
+    val observationWeight: Double,          // respuestas que puntúan (sin la trampa, ventana inmediata)
+
+    // la decisión
+    val reason: String,                     // el nombre del AdjustmentReason del motor, como scoreFormulaId guarda un id
+    val targetBefore: Int,
+    val targetAfter: Int,
+    val sustainableWpm: Int?,
+    val sustainableWpmError: Int?,
+    val fitConfidence: Double,
+    val observationCount: Int,
+    val curveActive: Boolean,               // si mandó la curva o todavía las reglas de doc. 04 §6.3
+    val plateauDetected: Boolean,
+    val probeNext: Boolean,
+    val probeWpm: Int?,                     // a qué WPM va el sondeo que probeNext anuncia; la sesión siguiente lo lee
+    val fatigueAdvice: String,              // nombres de enum separados por coma, "" si ninguno (como text.cleanersDisabled)
+    val plateauAdvice: String,              // igual; CHANGE_LEVER lleva la palanca y los valores: CHANGE_LEVER:GUIDE_LEVEL:2:1
+    val recordedAt: Instant,
+)
 ```
+
+**Qué cambió respecto al esbozo** (fase 5, v6). La clave es el bucket por familias, no el modo y el género. `lastComprehension` guarda la **bruta**: el esbozo decía «corregida», pero es la que `fallbackAdjust` compara con los umbrales, y los umbrales son brutos (doc. 10 §175a). `sessionsSinceProbe` sustituye a `lastProbeAt`, porque el sondeo se decide por contador y no por fecha. Y aparecen el prior, `sustainableWpmError` y `adaptive_update`, que el esbozo no tenía. La racha de fatiga de doc. 10 §137 **no** está en el bucket: la fatiga se declara por sesión y es una sola serie de la persona, así que la racha va en `user_profile.fatigueStreak` (§2.8); guardada por bucket sería un hecho global replicado en dieciséis filas.
+
+Las dos escrituras del cierre de una sesión —el ajuste y el estado— van en una sola transacción (`AdaptiveDao.applyOutcome`), con el ajuste primero: si la app muere entre las dos, el estado no avanza sin la fila que lo protege, y el índice único impide que repetir el cierre encadene dos `targetBefore → targetAfter` que no ocurrieron. El **historial** con el que el controlador reajusta es lo que el controlador vio —las sesiones con fila observada en esta tabla, en orden de `recordedAt`—, no todas las sesiones medidas del bucket: las anteriores a la v6 no entran en la curva por sí solas; entran cuando el barrido de pendientes las cierra, en orden, la primera vez que arranca la v6.
 
 ### 2.8 Ejercicios, niveles, perfil
 
@@ -671,12 +741,15 @@ data class UserProfileEntity(
     val currentLevel: Int,
     val maxWpmEverRecorded: Int,
     val bestComprehension: Double?,
-    val totalSessions: Int,
+    val totalSessions: Int,                 // cerradas, completas o no
     val totalActiveMillis: Long,
     val totalWordsProcessed: Long,
-    val preferredWordsPerFixation: Int,
+    val preferredWordsPerFixation: Int,     // -1 = no se preguntó: así nace la fila; lo del usuario está en los ajustes
+    val fatigueStreak: Int,                 // sesiones seguidas con fatiga visual > 7 (doc. 10 §137): de la persona, no del bucket
 )
 ```
+
+**Las filas que nacen con la v6** (fase 5). `level_progress` nace con sus nueve filas y `user_profile` con la fila `"local"`, que es el `profileId` que todas las sesiones llevan desde la v1 (hueco G7). Las escribe la migración sobre una base que ya existía y `LectioDatabase.seed` —un `RoomDatabase.Callback` en `onCreate`— sobre una base nueva, con la misma consulta. Son **hechos calculados, no conjeturas** (§4): el nivel 1 con `unlockedAt` en el instante de la migración, que es cuando quedó disponible, y los demás cerrados; `createdAt` del perfil, cuándo empezó la primera sesión (abiertas incluidas) o el instante de la migración si no hay ninguna; los totales, sumados en SQL sobre las sesiones **cerradas**; `maxWpmEverRecorded`, el mayor WPM real redondeado **solo** de las sesiones con comprensión medida y dentro del análisis, porque un WPM sin su comprensión no es un resultado (regla 2), y 0 si no hay ninguna; `bestComprehension`, la mejor bruta de esas mismas; `fatigueStreak` a 0, que es un hecho, porque antes de la v6 no había informes de fatiga. La excepción es `preferredWordsPerFixation`, que no se deduce de ninguna sesión y llega con `-1`: el 1 por defecto sería justo «el valor por defecto actual» que §4 prohíbe. `maxWpmEverRecorded` no se enseña en ninguna pantalla: su comprensión es de otra sesión.
 
 ### 2.9 Experimentos
 
@@ -832,7 +905,7 @@ Desde la fase 2, `coherent()` mantiene también el **tamaño del trozo**. El mí
 - `MigrationTest` crea la base real de cada versión anterior desde su esquema exportado (`core/database/schemas/` entra en los assets de las pruebas), la llena, migra y comprueba que las sesiones antiguas siguen leyéndose, con centinela en las columnas nuevas. Cada base lleva su propio `MigrationTestHelper`; los dos van con `AndroidSQLiteDriver`, porque el de `SupportSQLiteDriver` falla en Windows. En la v1 comprueba que cada base se crea desde su esquema y Room la abre sin migrar, y que cada salto de versión de las dos tiene su `Migration`.
 - Al añadir un ajuste a `SessionConfigSnapshot`, la migración rellena las filas antiguas con un **centinela explícito** (`-1`, `"UNKNOWN"`), nunca con el valor por defecto actual: hay que poder distinguir "estaba a 0,35" de "no lo sabemos".
 
-**Las migraciones que hay** (fase 3), las cuatro de `lectio.db`:
+**Las migraciones que hay** (fase 5), las cinco de `lectio.db`:
 
 | Salto | Qué hace | Centinelas |
 |---|---|---|
@@ -840,6 +913,9 @@ Desde la fase 2, `coherent()` mantiene también el **tamaño del trozo**. El mí
 | `MIGRATION_2_3` | once columnas de procedencia en `text`, `charCount` en `text_segment`, e `index_session_segmentId` | `"UNKNOWN"` y `-1` (§2.1) |
 | `MIGRATION_3_4` | crea `question_set`, `question` y `answer` con sus seis índices; `difficultyFormulaId`, `cfg_questionsPerBlock` y `cfg_optionCount` en `session` | `"DIFFICULTY_1"` y `-1` (§2.3): ver abajo |
 | `MIGRATION_4_5` | `text.reservedFor` (§2.1) | `"UNKNOWN"`: ver abajo |
+| `migration5To6(clock)` | `session.role`; crea `fatigue_report`, `adaptive_state`, `adaptive_update`, `level_progress` y `user_profile`; siembra los nueve niveles y el perfil `local` | `"UNKNOWN"` en `role` y `-1` en `preferredWordsPerFixation` (§2.8); el resto son hechos calculados |
+
+La v5 → v6 es la primera que escribe filas, y por eso es una función del reloj: `migration5To6(clock)`. `LectioDatabase.migrations(clock)` es la **única** lista de migraciones —`build` registra esa y `MIGRATIONS` es la misma con el reloj del sistema—, porque hubo dos copias a mano y la guarda «cada salto tiene su `Migration`» solo miraba la que no corría en el móvil. En una base nueva, que no pasa por ninguna migración, las mismas filas las escribe `LectioDatabase.seed(clock)` en `onCreate`, con la misma consulta.
 
 En la v3 → v4, `difficultyFormulaId` llega como `"DIFFICULTY_1"` y no como `"UNKNOWN"`, y es el único caso del proyecto en que eso es correcto: es la única fórmula de dificultad que ha existido nunca, así que en una fila de la v3 no hay nada que no sepamos. `cfg_questionsPerBlock` y `cfg_optionCount` sí llevan centinela de verdad, `-1`: una sesión de la v3 no midió comprensión, no tenía preguntas y por tanto **no** tenía cuatro opciones. En la v4 → v5, `reservedFor` llega como `"UNKNOWN"` aunque se pudiera deducir que ninguna reserva existía —el corpus se carga desde esa misma fase—, porque escribir `"NONE"` sería afirmar algo que la v4 no guardó; para elegir texto los dos valores cuentan como no reservado.
 
@@ -854,6 +930,8 @@ El SQL de cada migración es el que Room genera para la versión de destino, cop
 - la v2 con un texto, un trozo y una sesión que lo leyó migra a la v3 y cada columna nueva trae **su** centinela, comprobado uno a uno, con `index_session_segmentId` creado y los segmentos de ese texto ya protegidos porque su trozo se leyó;
 - la v3 con una sesión migra a la v4: las tres tablas de la comprensión nacen vacías con sus índices, `difficultyFormulaId` llega como `"DIFFICULTY_1"` y `cfg_questionsPerBlock` y `cfg_optionCount` como `-1`;
 - la v4 con un texto migra a la v5 con `reservedFor = "UNKNOWN"`, que al elegir texto cuenta como no reservado;
+- la v5 con dos textos y tres sesiones —una medida y dentro del análisis, una medida pero excluida y una sin medir y abierta— migra a la v6 con reloj fijo: `role = "UNKNOWN"` en las tres y su lectura por Room, el perfil columna a columna (los totales solo de las cerradas; el mejor WPM y la mejor comprensión solo de la medida no excluida; `fatigueStreak` 0; `preferredWordsPerFixation` -1), nueve niveles con solo el 1 abierto en ese instante, las otras tres tablas vacías, y por `PRAGMA table_info` los tipos y la nulabilidad de las columnas que se añadieron antes de congelar la v6;
+- una base nueva nace con los nueve niveles y el perfil `local` (vía `seed`), en dos arranques distintos;
 - `timing.db` se crea en su v1 desde su esquema y Room la abre sin migrar;
 - cada salto de versión de las dos bases tiene su `Migration`, que es la guarda que falla cuando alguien sube `VERSION` y se olvida del resto.
 
@@ -890,9 +968,9 @@ Al restaurar en un dispositivo distinto (§25d) se marca una **discontinuidad** 
 
 | Pregunta del usuario | Consulta | Índice |
 |---|---|---|
-| ¿Cómo evoluciona mi velocidad sostenible? | `AdaptiveState` por bucket, serie temporal desde `Session` | `session(startedAt)` |
-| ¿Dónde está mi curva WPM×comprensión? | `SELECT nominalWpm, comprehensionCorrected FROM session WHERE mode=? AND timingValid=1 AND comprehension IS NOT NULL` | `session(mode)` |
-| | *En el modo 1 no vale tal cual (auditoría de la fase 4):* sin marcapasos `nominalWpm` es 0 y `timingValid` es verdadero por construcción, así que todos los puntos caerían en x = 0 y el filtro no filtraría nada. Su eje es `achievedWpm`; qué va en `CONVENTIONAL_PACED` y el filtro por `excludedFromAnalysis` se deciden con la curva, en la fase 5 | |
+| ¿Cómo evoluciona mi velocidad sostenible? | `adaptive_update` por bucket, en orden de `recordedAt`: la serie se guarda con cada ajuste y no se recalcula (§2.7, fase 5) | `adaptive_update(profileId, modeFamily, genreFamily, recordedAt)` |
+| ¿Dónde está mi curva WPM×comprensión? | `SELECT nominalWpm, comprehensionCorrected FROM session WHERE mode=? AND excludedFromAnalysis=0 AND comprehension IS NOT NULL` | `session(mode)` |
+| | *Decidido en la fase 5, con la curva:* el eje es función de la familia de modo (doc. 10 §92b) y va en cada fila de `adaptive_update`: el WPM **nominal** en `WORD_BY_WORD`, `CHUNKED` y `PACED_PAGE` —`CONVENTIONAL_PACED` incluido, que guarda el del marcapasos—, y el **real** (`achievedWpm`) en `FREE_PAGE`, donde nadie impone ritmo y el nominal es 0. El filtro es `excludedFromAnalysis`, que ya recoge el timing inválido y lo demás, y no `timingValid` solo, que en el modo 1 es verdadero por construcción (auditoría de la fase 4) | |
 | ¿RSVP me funciona mejor que leer normal? | Agregado por `mode` con textos equiparados por `difficultyScore` | `session(mode)`, `text(difficultyScore)` |
 | ¿Se me transfiere la mejora? | Sesiones con `plannedBy = TRANSFER_TEST`, serie temporal | `session(plannedBy)` |
 | ¿La fatiga me limita? | `JOIN fatigue_report` sobre `nominalWpm` | clave primaria |
