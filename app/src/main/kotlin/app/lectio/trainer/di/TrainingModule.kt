@@ -49,13 +49,15 @@ object TrainingModule {
     ): SuggestedStart = SuggestedStart(adaptive, profiles, settings)
 
     @Provides
+    @Suppress("LongParameterList") // los puertos que la reconstrucción lee, cada uno con su nombre
     fun reconstructAdaptiveState(
         sessions: SessionRepository,
         questions: QuestionRepository,
+        adaptive: AdaptiveRepository,
         fatigue: FatigueRepository,
         profiles: ProfileRepository,
         settings: SettingsRepository,
-    ): ReconstructAdaptiveState = ReconstructAdaptiveState(sessions, questions, fatigue, profiles, settings)
+    ): ReconstructAdaptiveState = ReconstructAdaptiveState(sessions, questions, adaptive, fatigue, profiles, settings)
 
     @Provides
     fun changeCurrentLevel(

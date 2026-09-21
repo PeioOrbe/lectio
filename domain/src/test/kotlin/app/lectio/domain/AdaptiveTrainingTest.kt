@@ -59,7 +59,7 @@ class AdaptiveTrainingTest : StringSpec({
         val ids = CountingIds("u")
         val apply = ApplySessionOutcome(sessions, questions, adaptive, fatigue, levels, profiles, settings, clock, ids)
         val suggest = SuggestedStart(adaptive, profiles, settings)
-        val reconstruct = ReconstructAdaptiveState(sessions, questions, fatigue, profiles, settings)
+        val reconstruct = ReconstructAdaptiveState(sessions, questions, adaptive, fatigue, profiles, settings)
         val changeLevel = ChangeCurrentLevel(levels, profiles)
         private var count = 0
 
@@ -468,17 +468,62 @@ class AdaptiveTrainingTest : StringSpec({
         shouldThrow<IllegalArgumentException> { PlateauAdviceNames.decode("OTRA_COSA") }
     }
 
+    "las sesiones medidas que el controlador no vio no son su historial: la curva cuenta desde el primer cierre" {
+        runTest {
+            val h = Harness()
+            // nueve medidas del bucket cerradas sin pasar por el adaptativo: las de antes de la v6
+            repeat(9) { h.closed(0.92) }
+            val first = h.train(0.92).adjustment.shouldNotBeNull()
+            withClue("con ellas en el historial la curva gobernaba con una sola observación contada") {
+                first.curveActive.shouldBeFalse()
+                first.reason shouldBe AdjustmentReason.RULE_HOLD
+            }
+            h.adaptive.get(bucket)!!.observationCount shouldBe 1
+            withClue("la siguiente, sin medir, dice lo mismo: reglas, no curva") {
+                h.train(null).adjustment!!.curveActive.shouldBeFalse()
+            }
+            withClue("y la reconstrucción tampoco las cuenta") {
+                val stored = h.adaptive.get(bucket)!!
+                h.reconstruct(bucket).toRecord(bucket, stored.updatedAt) shouldBe stored
+            }
+        }
+    }
+
+    "la ventana de la meseta son ocho sesiones con sostenible: dos sin medir entre las últimas no la apagan" {
+        runTest {
+            val h = Harness()
+            // a la misma velocidad y con la misma comprensión, en cuanto la ventana de 40 observaciones
+            // se llena la curva reajustada es la misma sesión tras sesión: la serie de sostenibles es plana
+            repeat(48) { h.train(0.92, nominal = 300) }
+            h.adaptive.get(bucket)!!.plateauDetected.shouldBeTrue()
+            // docs/04 §6.5: la regresión va sobre la sostenible de las últimas ocho sesiones, y una sin
+            // medir no tiene sostenible ni ocupa sitio. Con las ocho últimas filas y el filtro después,
+            // dos sin medir dejaban siete puntos y la meseta se apagaba en silencio
+            h.train(null)
+            h.train(0.92, nominal = 300)
+            h.train(null)
+            h.train(0.92, nominal = 300).adjustment!!.plateauAdvice.isEmpty().shouldBeFalse()
+            h.adaptive.get(bucket)!!.plateauDetected.shouldBeTrue()
+            withClue("la serie que se lee no lleva las sesiones sin medir") {
+                val series = h.adaptive.sustainableUpdatesOf(bucket, 8)
+                series.map { it.observedWpm }.distinct() shouldContainExactly listOf(300.0)
+            }
+        }
+    }
+
     "el estado de un bucket se reconstruye desde el historial y coincide campo a campo con el guardado" {
         runTest {
             val h = Harness()
-            val raws = listOf(0.92, 0.88, 0.95, 0.7, 0.9, 0.92, 0.85, 0.93, 0.6, 0.9, 0.92, 0.88)
-            val fatigues =
-                listOf(null, 3 to 2, 8 to 4, 8 to 5, null, 2 to 2, 6 to 6, 8 to 8, 8 to 8, 8 to 8, 4 to 4, 5 to 5)
+            // una sin medir en medio, con fatiga alta: en el cierre movió el tope y aquí lo mueve igual
+            val raws = listOf(0.92, 0.88, 0.95, 0.7, null, 0.9, 0.92, 0.85, 0.93, 0.6, 0.9, 0.92, 0.88)
+            val fatigues = listOf(
+                null, 3 to 2, 8 to 4, 8 to 5, 9 to 9, null, 2 to 2, 6 to 6, 8 to 8, 8 to 8, 8 to 8, 4 to 4, 5 to 5,
+            )
             raws.zip(fatigues).forEachIndexed { i, (raw, fatigue) ->
-                val role = if (i == 8) SessionRole.PROBE else SessionRole.STANDARD
-                h.train(raw, fatigue = fatigue, role = role, nominal = if (i == 8) 420 else 300)
+                val role = if (i == 9) SessionRole.PROBE else SessionRole.STANDARD
+                h.train(raw, fatigue = fatigue, role = role, nominal = if (i == 9) 420 else 300)
             }
-            // otra sesión de otro bucket y una sin medir, que no deben estorbar
+            // otra sesión de otro bucket, que no debe estorbar
             h.apply(h.closed(0.9, genre = TextGenre.LITERATURA).id)
             val stored = h.adaptive.get(bucket)!!
             stored.observationCount shouldBe 12
@@ -489,6 +534,25 @@ class AdaptiveTrainingTest : StringSpec({
             withClue("la racha de fatiga reconstruida es la del bucket; la del perfil cuenta todas las sesiones") {
                 rebuilt.fatigueStreak shouldBe 0
                 h.profiles.local().fatigueStreak shouldBe 0
+            }
+        }
+    }
+
+    "la reconstrucción parte del prior guardado, no del perfil de hoy: una línea base medida después no la mueve" {
+        runTest {
+            val h = Harness()
+            repeat(3) { h.train(0.9) }
+            val stored = h.adaptive.get(bucket)!!
+            stored.priorW50 shouldBe 450.0
+            // la línea base llega después de abrir el bucket: el entrenamiento no espera a A5 (CLAUDE.md)
+            val measuredAt = h.clock.instant()
+            h.profiles.update(
+                h.profiles.local()
+                    .copy(baselineWpm = 240, baselineComprehension = 0.9, baselineMeasuredAt = measuredAt),
+            )
+            h.reconstruct(bucket).toRecord(bucket, stored.updatedAt) shouldBe stored
+            withClue("un bucket sin estado sí parte del perfil, línea base incluida") {
+                h.reconstruct(bucket.copy(genreFamily = GenreFamily.NARRATIVE)).currentTargetWpm shouldBe 240
             }
         }
     }

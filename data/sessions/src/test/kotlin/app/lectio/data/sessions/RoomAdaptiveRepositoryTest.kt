@@ -97,6 +97,45 @@ class RoomAdaptiveRepositoryTest {
     }
 
     @Test
+    fun elCierreEscribeElAjusteYElEstadoJuntosONinguno() = runTest {
+        repository.commit(state, update("u1", recordedAt = 1_000))
+        repository.get(narrative) shouldBe state
+        repository.updateOf("s-u1", narrative)!!.id shouldBe "u1"
+        // la misma sesión otra vez —la app murió entre guardar y volver—: el índice único rechaza el
+        // ajuste y el estado se queda como estaba, no avanzado una segunda vez por la misma sesión
+        val advanced = state.copy(observationCount = 4, currentTargetWpm = 315)
+        shouldThrowAny {
+            repository.commit(advanced, update("u1-otra-vez", recordedAt = 2_000).copy(sessionId = "s-u1"))
+        }
+        repository.get(narrative) shouldBe state
+        repository.updatesOf(narrative, limit = 8).map { it.id } shouldContainExactly listOf("u1")
+    }
+
+    @Test
+    fun elHistorialVistoYLaSerieDeLaMesetaSalenFiltradosDeLaBase() = runTest {
+        // seis filas del bucket: dos sin observación —la segunda con la curva activa y la sostenible
+        // que arrastra el estado, como deja una sesión sin medir—, una por reglas, una con la curva
+        // activa y el objetivo inalcanzable, y dos que dejan punto en la serie
+        val unobserved = update("u1", recordedAt = 1_000).copy(observedWpm = null, observationWeight = 0.0)
+        val byRules = update("u2", recordedAt = 2_000)
+        val unreachable = update("u3", recordedAt = 3_000)
+            .copy(curveActive = true, sustainableWpm = null, sustainableWpmError = null)
+        val point1 = update("u4", recordedAt = 4_000).copy(curveActive = true)
+        val unobserved2 = update("u5", recordedAt = 5_000)
+            .copy(observedWpm = null, observationWeight = 0.0, curveActive = true)
+        val point2 = update("u6", recordedAt = 6_000).copy(curveActive = true)
+        listOf(unobserved, byRules, unreachable, point1, unobserved2, point2).forEach { repository.recordUpdate(it) }
+        repository.recordUpdate(update("otro", recordedAt = 9_000, bucket = paced).copy(curveActive = true))
+
+        repository.observedUpdatesOf(narrative, limit = 8).map { it.id } shouldContainExactly
+            listOf("u6", "u4", "u3", "u2")
+        repository.observedUpdatesOf(narrative, limit = 2).map { it.id } shouldContainExactly listOf("u6", "u4")
+        repository.sustainableUpdatesOf(narrative, limit = 8).map { it.id } shouldContainExactly listOf("u6", "u4")
+        repository.sustainableUpdatesOf(narrative, limit = 1).map { it.id } shouldContainExactly listOf("u6")
+        repository.sustainableUpdatesOf(paced, limit = 8).map { it.id } shouldContainExactly listOf("otro")
+    }
+
+    @Test
     fun unaSesionSinObservacionSeGuardaConSusNulosYVuelveIgual() = runTest {
         // sin comprensión medida no hay observación: los cinco observados a null y peso cero
         val unobserved = update("u1", recordedAt = 1_000).copy(

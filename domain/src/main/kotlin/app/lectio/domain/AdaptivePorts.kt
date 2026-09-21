@@ -39,14 +39,31 @@ interface AdaptiveRepository {
     /** null mientras el bucket no haya tenido ninguna sesión: el controlador parte entonces de cero. */
     suspend fun get(bucket: AdaptiveBucket): AdaptiveStateRecord?
 
-    /** Sustituye el estado del bucket entero: es una instantánea. El histórico es [recordUpdate]. */
+    /**
+     * Sustituye el estado del bucket entero: es una instantánea. El histórico es [recordUpdate].
+     * Cerrar una sesión no pasa por aquí sino por [commit], que escribe las dos filas juntas.
+     */
     suspend fun upsert(state: AdaptiveStateRecord)
 
     /** Todos los buckets con estado. */
     fun observeStates(): Flow<List<AdaptiveStateRecord>>
 
-    /** Un ajuste se escribe una vez y no se toca: es el registro que hace reconstruible cada decisión. */
+    /**
+     * Un ajuste se escribe una vez y no se toca: es el registro que hace reconstruible cada
+     * decisión. Cerrar una sesión no pasa por aquí sino por [commit].
+     */
     suspend fun recordUpdate(update: AdaptiveUpdateRecord)
+
+    /**
+     * El cierre de una sesión en su bucket: el ajuste y el estado que deja, **juntos o ninguno**.
+     * Si el ajuste no entra —la sesión ya dejó el suyo en ese bucket—, el estado no se toca. Sin
+     * esa atomicidad, una muerte del proceso entre las dos escrituras dejaba el estado avanzado sin
+     * ajuste, y el siguiente cierre de la misma sesión la aplicaba dos veces sobre él.
+     */
+    suspend fun commit(
+        state: AdaptiveStateRecord,
+        update: AdaptiveUpdateRecord,
+    )
 
     /**
      * El ajuste que dejó una sesión en un bucket, o null si no lo dejó. Hay uno como mucho: es lo
@@ -57,8 +74,28 @@ interface AdaptiveRepository {
         bucket: AdaptiveBucket,
     ): AdaptiveUpdateRecord?
 
-    /** Los [limit] últimos ajustes de un bucket, el más reciente primero: las 8 de la meseta (docs/04 §6.5). */
+    /** Los [limit] últimos ajustes de un bucket, el más reciente primero, medidos o no. */
     suspend fun updatesOf(
+        bucket: AdaptiveBucket,
+        limit: Int,
+    ): List<AdaptiveUpdateRecord>
+
+    /**
+     * Los [limit] últimos ajustes de un bucket **con observación** (`observedWpm` no nulo), el más
+     * reciente primero: las sesiones que el controlador vio, que son su historial (docs/04 §6.2).
+     * Una sesión medida antes de que existiera el bucket no dejó ajuste y no está.
+     */
+    suspend fun observedUpdatesOf(
+        bucket: AdaptiveBucket,
+        limit: Int,
+    ): List<AdaptiveUpdateRecord>
+
+    /**
+     * Los [limit] últimos ajustes de un bucket que dejaron un punto en la serie de la velocidad
+     * sostenible —con observación, con la curva activa y con `sustainableWpm`—, el más reciente
+     * primero: las ocho de la meseta (docs/04 §6.5). Una sesión sin medir no ocupa sitio en ellas.
+     */
+    suspend fun sustainableUpdatesOf(
         bucket: AdaptiveBucket,
         limit: Int,
     ): List<AdaptiveUpdateRecord>

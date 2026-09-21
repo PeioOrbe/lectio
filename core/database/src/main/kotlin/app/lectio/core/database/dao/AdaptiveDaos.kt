@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import app.lectio.core.database.entity.AdaptiveStateEntity
 import app.lectio.core.database.entity.AdaptiveUpdateEntity
@@ -70,6 +71,23 @@ interface AdaptiveDao {
     suspend fun insertUpdate(update: AdaptiveUpdateEntity)
 
     /**
+     * El cierre de una sesión en su bucket, entero o nada: el ajuste primero —que es lo que el
+     * índice único rechaza si la sesión ya cerró— y el estado después, en la misma transacción.
+     * Con dos escrituras sueltas, una muerte del proceso entre las dos dejaba `adaptive_state`
+     * avanzado sin la fila que lo protege, y el siguiente cierre de la misma sesión volvía a
+     * aplicarla sobre el estado ya avanzado: el índice único solo garantiza «una fila por sesión y
+     * bucket» si el estado se escribe con ella (revisión del dominio, fase 5).
+     */
+    @Transaction
+    suspend fun applyOutcome(
+        state: AdaptiveStateEntity,
+        update: AdaptiveUpdateEntity,
+    ) {
+        insertUpdate(update)
+        upsert(state)
+    }
+
+    /**
      * El ajuste que dejó una sesión en un bucket, si lo dejó: hay uno como mucho, por el índice
      * único. Es lo que hace idempotente cerrar una sesión: si la app muere entre guardar el ajuste
      * y volver, la pantalla vuelve a pedirlo y recibe el guardado en vez de recalcular.
@@ -92,6 +110,46 @@ interface AdaptiveDao {
             "ORDER BY recordedAt DESC LIMIT :limit",
     )
     suspend fun updatesOf(
+        profileId: String,
+        modeFamily: ModeFamily,
+        genreFamily: GenreFamily,
+        limit: Int,
+    ): List<AdaptiveUpdateEntity>
+
+    /**
+     * Los [limit] últimos ajustes de un bucket **con observación** —`observedWpm` no nulo: la
+     * sesión se midió y entró en la curva—, el más reciente primero. Son las observaciones que el
+     * controlador vio (docs/04 §6.2), que es lo que cuenta como historial del bucket: una sesión
+     * medida antes de la v6 no dejó fila y no entra, o `curveActive` y `observationCount` se
+     * contradirían desde el primer cierre.
+     */
+    @Query(
+        "SELECT * FROM adaptive_update " +
+            "WHERE profileId = :profileId AND modeFamily = :modeFamily AND genreFamily = :genreFamily " +
+            "AND observedWpm IS NOT NULL ORDER BY recordedAt DESC LIMIT :limit",
+    )
+    suspend fun observedUpdatesOf(
+        profileId: String,
+        modeFamily: ModeFamily,
+        genreFamily: GenreFamily,
+        limit: Int,
+    ): List<AdaptiveUpdateEntity>
+
+    /**
+     * Los [limit] últimos ajustes de un bucket que dejaron un punto en la serie de la velocidad
+     * sostenible —con observación, con la curva activa y con sostenible—, el más reciente primero.
+     * La meseta es una regresión sobre la sostenible de las últimas ocho sesiones (docs/04 §6.5),
+     * y una sesión sin medir no tiene sostenible: no ocupa sitio en esa ventana. Pedir las ocho
+     * últimas filas y filtrar después dejaba siete puntos con dos sin medir entre ellas, y la
+     * meseta —y con ella el sondeo y los consejos de §6.5— no se decidía.
+     */
+    @Query(
+        "SELECT * FROM adaptive_update " +
+            "WHERE profileId = :profileId AND modeFamily = :modeFamily AND genreFamily = :genreFamily " +
+            "AND observedWpm IS NOT NULL AND curveActive = 1 AND sustainableWpm IS NOT NULL " +
+            "ORDER BY recordedAt DESC LIMIT :limit",
+    )
+    suspend fun sustainableUpdatesOf(
         profileId: String,
         modeFamily: ModeFamily,
         genreFamily: GenreFamily,

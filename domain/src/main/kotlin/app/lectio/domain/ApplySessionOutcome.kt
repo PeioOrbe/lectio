@@ -63,10 +63,21 @@ data class LevelOutcome(
  *
  * Es **idempotente**: si la sesión ya dejó su ajuste en el bucket (`adaptive_update` lo garantiza
  * con su índice único), devuelve el guardado sin recalcular nada, y la pantalla puede volver a
- * pedirlo tras una muerte del proceso. Los pasos que quedan después del registro —los máximos del
- * perfil y el nivel— son idempotentes por construcción: máximos y fechas que solo se escriben si
- * faltan. Lo que no hay es transacción entre repositorios: si el proceso muere entre el registro
- * y el perfil, la racha de fatiga de esa sesión no se recupera.
+ * pedirlo tras una muerte del proceso. El estado del bucket y el ajuste se escriben **en una sola
+ * transacción** ([AdaptiveRepository.commit]): sueltos, una muerte entre las dos escrituras dejaba
+ * el estado avanzado sin ajuste, `updateOf` no encontraba nada y el siguiente cierre aplicaba la
+ * misma sesión otra vez sobre él, con `observationCount`, las rachas y el objetivo movidos dos
+ * veces por una sesión, en silencio y sin arreglo posible. Los pasos que quedan después —los
+ * máximos del perfil y el nivel— son idempotentes por construcción: máximos y fechas que solo se
+ * escriben si faltan. Lo que no hay es transacción entre repositorios: si el proceso muere entre el
+ * registro y el perfil, la racha de fatiga de esa sesión no se recupera.
+ *
+ * **La fatiga de la sesión tiene que estar guardada antes de invocarlo** (`FatigueRepository.save`):
+ * en docs/07 §7.1 el bloque 10 es la fatiga y el 11 el resumen con el ajuste, y ese orden no es
+ * decorativo. El informe entra congelado en el ajuste —la racha, el tope y el consejo salen de él—,
+ * y la decisión no se rehace después: el índice único de `adaptive_update` hace que una segunda
+ * llamada devuelva lo guardado. Invocarlo antes de guardar la fatiga deja un ajuste sin la fatiga
+ * de su sesión para siempre.
  *
  * Lo que entra al controlador, y de dónde sale:
  * - **El estado del bucket**, o uno de partida ([initialAdaptiveState]) si no lo hay; en los dos
@@ -75,9 +86,10 @@ data class LevelOutcome(
  * - **La observación** de la sesión ([SessionObservations]), o ninguna si no se midió o quedó fuera
  *   del análisis: entonces el motivo es `NOT_MEASURED`, pero la sesión pasa igual por el
  *   controlador, porque su fatiga cuenta.
- * - **El historial**: las últimas *K* observaciones del bucket con la de esta sesión al final; la
- *   serie de velocidades sostenibles de los ajustes anteriores con curva activa y observación, en
- *   orden; y los informes de fatiga recientes con el de esta sesión al final si existe.
+ * - **El historial** ([history]): las últimas *K* observaciones **que el controlador vio** —las
+ *   sesiones con ajuste observado en el bucket— con la de esta sesión al final; la serie de
+ *   velocidades sostenibles, en orden; y los informes de fatiga recientes con el de esta sesión al
+ *   final si existe.
  *
  * La observación es la de una sesión de **un solo bloque**: la capa F traerá varios.
  */
@@ -143,30 +155,41 @@ class ApplySessionOutcome(
             comprehensionRaw = observation?.let { session.comprehension },
             fatigue = own?.toSample(),
         )
-        val history = history(session, bucket, config, observation, own)
+        val history = history(bucket, config, observation, own)
         val outcome = AdaptiveController(config).update(state, report, history)
-        adaptive.upsert(outcome.state.toRecord(bucket, now))
-        adaptive.recordUpdate(updateRecord(session, bucket, observation, outcome, now))
+        adaptive.commit(outcome.state.toRecord(bucket, now), updateRecord(session, bucket, observation, outcome, now))
         return AdaptiveStep(outcome.adjustment, now, outcome.state.fatigueStreak)
     }
 
     /**
      * Lo que el bucket recuerda, en la forma que el controlador exige: la observación nueva al final
      * y solo una vez, la serie de sostenibles en orden y el informe de fatiga de la sesión el último.
+     *
+     * El historial del bucket es **lo que el controlador vio**: las sesiones que dejaron ajuste con
+     * observación en él (`observedUpdatesOf`), en el orden en que lo dejaron. No todas las medidas
+     * del bucket: las cerradas antes de que existiera el adaptativo —las de la fase 3 en una base
+     * anterior a la v6— no pasaron por él, y contarlas aquí y no en `observationCount` hacía que el
+     * primer cierre dijera «curva» con una observación y el siguiente sin medir dijera «reglas».
+     * `ReconstructAdaptiveState` repite ese mismo conjunto; si esto cambia, aquello también.
+     *
+     * La ventana de la meseta cuenta **sesiones con velocidad sostenible**, no filas: la regresión de
+     * docs/04 §6.5 va sobre la sostenible de las últimas ocho, y una sesión sin medir, con la curva
+     * aún por activar o con el objetivo inalcanzable no tiene sostenible ni ocupa sitio en ellas
+     * (`sustainableUpdatesOf`). La de esta sesión la añade el controlador.
      */
     private suspend fun history(
-        session: SessionRecord,
         bucket: AdaptiveBucket,
         config: AdaptiveConfig,
         observation: Observation?,
         own: FatigueReportRecord?,
     ): BucketHistory {
-        val previous = sessions.measuredForAnalysis()
-            .filter { it.id != session.id && it.adaptiveBucket() == bucket }
-            .takeLast(config.window)
+        // la sesión que se cierra no está entre las vistas: si hubiera dejado ajuste, no se habría recalculado
+        val seen = adaptive.observedUpdatesOf(bucket, config.window).asReversed()
+        val measured = sessions.measuredForAnalysis().associateBy { it.id }
+        val previous = seen
+            .mapNotNull { measured[it.sessionId] }
             .mapNotNull { observations.of(it, bucket.modeFamily) }
-        val sustainables = adaptive.updatesOf(bucket, config.plateauWindow).asReversed()
-            .filter { it.curveActive && it.observedWpm != null }
+        val sustainables = adaptive.sustainableUpdatesOf(bucket, config.plateauWindow).asReversed()
             .mapNotNull { it.sustainableWpm }
         val recent = fatigue.latest(FATIGUE_HISTORY).asReversed()
         return BucketHistory(

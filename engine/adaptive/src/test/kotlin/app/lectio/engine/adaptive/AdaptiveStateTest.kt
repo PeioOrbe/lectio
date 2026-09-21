@@ -43,6 +43,13 @@ class AdaptiveStateTest : StringSpec({
         s.sustainableWpmError shouldBeGreaterThan 0
     }
 
+    "desde un prior y un objetivo ya decididos: lo mismo que initial y fromBaseline construyen" {
+        AdaptiveState.from(config.prior, 250, 0.85, config) shouldBe AdaptiveState.initial(250, 0.85, config)
+        val baseline = AdaptiveState.fromBaseline(280, 0.85, config)
+        AdaptiveState.from(baseline.prior, 280, 0.85, config) shouldBe baseline
+        shouldThrow<IllegalArgumentException> { AdaptiveState.from(config.prior, 50, 0.85, config) }
+    }
+
     "un objetivo de partida por debajo del suelo o una línea base sin velocidad se rechazan" {
         shouldThrow<IllegalArgumentException> { AdaptiveState.initial(50, 0.85, config) }
         shouldThrow<IllegalArgumentException> { AdaptiveState.fromBaseline(0, 0.85, config) }

@@ -85,11 +85,17 @@ data class AdaptiveState(
             return from(prior, baselineWpm, comprehensionTarget, config)
         }
 
-        private fun from(
+        /**
+         * Un bucket desde un [prior] y un objetivo de partida ya decididos: es lo que construyen
+         * [initial] y [fromBaseline], y lo que el dominio rehace al reconstruir un bucket desde el
+         * prior guardado en su estado y el `targetBefore` de su primer ajuste, en vez de volver a
+         * elegirlos con el perfil de hoy. Falla con un objetivo por debajo de `minTargetWpm`.
+         */
+        fun from(
             prior: CurveParams,
             startTargetWpm: Int,
             comprehensionTarget: Double,
-            config: AdaptiveConfig,
+            config: AdaptiveConfig = AdaptiveConfig(),
         ): AdaptiveState {
             require(startTargetWpm >= config.minTargetWpm) {
                 "el objetivo de partida ($startTargetWpm) no baja de ${config.minTargetWpm}"

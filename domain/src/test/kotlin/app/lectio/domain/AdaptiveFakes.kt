@@ -59,6 +59,15 @@ class FakeAdaptiveRepository : AdaptiveRepository {
         updates.value += update
     }
 
+    /** Como la transacción de Room: si el ajuste no entra, el estado no se toca. */
+    override suspend fun commit(
+        state: AdaptiveStateRecord,
+        update: AdaptiveUpdateRecord,
+    ) {
+        recordUpdate(update)
+        upsert(state)
+    }
+
     override suspend fun updateOf(
         sessionId: String,
         bucket: AdaptiveBucket,
@@ -68,6 +77,18 @@ class FakeAdaptiveRepository : AdaptiveRepository {
         bucket: AdaptiveBucket,
         limit: Int,
     ): List<AdaptiveUpdateRecord> = ofBucket(bucket).take(limit)
+
+    override suspend fun observedUpdatesOf(
+        bucket: AdaptiveBucket,
+        limit: Int,
+    ): List<AdaptiveUpdateRecord> = ofBucket(bucket).filter { it.observedWpm != null }.take(limit)
+
+    override suspend fun sustainableUpdatesOf(
+        bucket: AdaptiveBucket,
+        limit: Int,
+    ): List<AdaptiveUpdateRecord> = ofBucket(bucket)
+        .filter { it.observedWpm != null && it.curveActive && it.sustainableWpm != null }
+        .take(limit)
 
     override fun observeUpdates(bucket: AdaptiveBucket): Flow<List<AdaptiveUpdateRecord>> =
         updates.map { ofBucket(bucket) }

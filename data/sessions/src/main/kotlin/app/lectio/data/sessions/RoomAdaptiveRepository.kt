@@ -27,6 +27,12 @@ class RoomAdaptiveRepository(private val adaptive: AdaptiveDao) : AdaptiveReposi
 
     override suspend fun recordUpdate(update: AdaptiveUpdateRecord) = adaptive.insertUpdate(update.toEntity())
 
+    /** Una transacción de Room (`AdaptiveDao.applyOutcome`): el ajuste primero, el estado después, o nada. */
+    override suspend fun commit(
+        state: AdaptiveStateRecord,
+        update: AdaptiveUpdateRecord,
+    ) = adaptive.applyOutcome(state.toEntity(), update.toEntity())
+
     override suspend fun updateOf(
         sessionId: String,
         bucket: AdaptiveBucket,
@@ -38,6 +44,20 @@ class RoomAdaptiveRepository(private val adaptive: AdaptiveDao) : AdaptiveReposi
         limit: Int,
     ): List<AdaptiveUpdateRecord> =
         adaptive.updatesOf(bucket.profileId, bucket.modeFamily, bucket.genreFamily, limit).map { it.toRecord() }
+
+    override suspend fun observedUpdatesOf(
+        bucket: AdaptiveBucket,
+        limit: Int,
+    ): List<AdaptiveUpdateRecord> =
+        adaptive.observedUpdatesOf(bucket.profileId, bucket.modeFamily, bucket.genreFamily, limit)
+            .map { it.toRecord() }
+
+    override suspend fun sustainableUpdatesOf(
+        bucket: AdaptiveBucket,
+        limit: Int,
+    ): List<AdaptiveUpdateRecord> =
+        adaptive.sustainableUpdatesOf(bucket.profileId, bucket.modeFamily, bucket.genreFamily, limit)
+            .map { it.toRecord() }
 
     override fun observeUpdates(bucket: AdaptiveBucket): Flow<List<AdaptiveUpdateRecord>> =
         adaptive.observeUpdates(bucket.profileId, bucket.modeFamily, bucket.genreFamily).map { list ->

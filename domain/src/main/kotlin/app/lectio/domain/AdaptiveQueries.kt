@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.AdaptiveStateRecord
+import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
@@ -11,9 +12,11 @@ import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.UserProfileRecord
+import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.adaptive.AdaptiveController
 import app.lectio.engine.adaptive.AdaptiveState
 import app.lectio.engine.adaptive.BucketHistory
+import app.lectio.engine.adaptive.CurveParams
 import app.lectio.engine.adaptive.Observation
 import app.lectio.engine.adaptive.SessionReport
 import kotlinx.coroutines.flow.first
@@ -76,21 +79,29 @@ class SuggestedStart(
 }
 
 /**
- * Rehace el estado de un bucket desde el de partida, repitiendo `update` sobre sus sesiones medidas
- * en orden, con la fatiga que había en cada momento: es la prueba de que el controlador es una
- * función del historial (docs/04 §6) y lo que permite auditar un estado guardado.
+ * Rehace el estado de un bucket desde el de partida, repitiendo `update` sobre las sesiones que
+ * dejaron ajuste en él, en el orden en que lo dejaron y con la fatiga que había en cada momento: es
+ * la prueba de que el controlador es una función del historial (docs/04 §6) y lo que permite
+ * auditar un estado guardado.
  *
- * Limitaciones admitidas: `minWpm` y `defaultWpm` se toman de las preferencias de **hoy**, no de las
- * del día de cada sesión, así que un suelo o un WPM por defecto cambiados después mueven la
- * reconstrucción; y solo se repiten las sesiones medidas del bucket, así que la racha de fatiga
- * —que cuenta también las sesiones sin medir y las de otros buckets— no es la del perfil, y una
- * sesión sin medir intercalada, que en `ApplySessionOutcome` ocupa una fila de la serie de
- * sostenibles, aquí no la ocupa. La fatiga «que había» es la registrada hasta el informe de la
- * sesión, o hasta su cierre si no lo tuvo.
+ * Parte de donde partió el bucket: del prior guardado en su estado (docs/04 §6.2) y del
+ * `targetBefore` de su primer ajuste, no del perfil de hoy. El orden real es «bucket primero, línea
+ * base después» mientras el entrenamiento no espere a A5 (CLAUDE.md «Estado», docs/10 §83b), y una
+ * línea base medida después de abrir el bucket cambiaría el prior de partida sin que nada estuviera
+ * mal. El perfil solo decide cuando el bucket no tiene estado, que es el de partida sin sesiones.
+ *
+ * Las sesiones que se repiten son las que tienen fila en `adaptive_update`, medidas o no: las mismas
+ * que `ApplySessionOutcome` vio, y por eso una medida antes de que existiera el adaptativo no cuenta
+ * ni aquí ni allí, y una sin medir intercalada mueve aquí el tope de fatiga como lo movió allí.
+ * Limitaciones admitidas: `minWpm` se toma de las preferencias de **hoy**, no de las del día de
+ * cada sesión, así que un suelo cambiado después mueve la reconstrucción; y la racha de fatiga
+ * —que cuenta también las sesiones de otros buckets— no es la del perfil. La fatiga «que había» es
+ * la registrada hasta el informe de la sesión, o hasta su cierre si no lo tuvo.
  */
 class ReconstructAdaptiveState(
     private val sessions: SessionRepository,
     questions: QuestionRepository,
+    private val adaptive: AdaptiveRepository,
     private val fatigue: FatigueRepository,
     private val profiles: ProfileRepository,
     private val settings: SettingsRepository,
@@ -100,15 +111,17 @@ class ReconstructAdaptiveState(
     suspend operator fun invoke(bucket: AdaptiveBucket): AdaptiveState {
         val prefs = settings.preferences.first()
         val config = adaptiveConfigOf(prefs)
-        val profile = profiles.get(bucket.profileId)
-            ?: error("el perfil ${bucket.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)")
-        val measured = sessions.measuredForAnalysis().filter { it.adaptiveBucket() == bucket }
+        val updates = adaptive.observeUpdates(bucket).first().asReversed()
+        val closed = updates.map { update ->
+            sessions.get(update.sessionId)
+                ?: error("la sesión ${update.sessionId} dejó ajuste en $bucket y no tiene fila")
+        }
         val reports = fatigue.observeAll().first().asReversed()
-        val target = measured.firstOrNull()?.config?.comprehensionTarget ?: prefs.comprehensionTarget
+        val target = closed.firstOrNull()?.config?.comprehensionTarget ?: prefs.comprehensionTarget
         val controller = AdaptiveController(config)
         val replay = Replay(config.window, config.plateauWindow)
-        var state = initialAdaptiveState(profile, prefs, target, config)
-        for (session in measured) {
+        var state = startingState(bucket, updates.firstOrNull(), target, prefs, config)
+        for (session in closed) {
             val observation = observations.of(session, bucket.modeFamily)
             val own = reports.firstOrNull { it.sessionId == session.id }
             val report = SessionReport(
@@ -125,6 +138,30 @@ class ReconstructAdaptiveState(
         return state
     }
 
+    /**
+     * De dónde partió el bucket: si tiene estado, de su prior guardado y del objetivo con el que
+     * empezó —el `targetBefore` de su primer ajuste, [first], que el estado no conserva—, subido al
+     * suelo de hoy como lo sube [initialAdaptiveState]; sin estado no hay sesiones, y el de partida
+     * es el del perfil, línea base incluida si la hay.
+     */
+    private suspend fun startingState(
+        bucket: AdaptiveBucket,
+        first: AdaptiveUpdateRecord?,
+        comprehensionTarget: Double,
+        prefs: UserPreferences,
+        config: AdaptiveConfig,
+    ): AdaptiveState {
+        val stored = adaptive.get(bucket)
+        if (stored == null || first == null) {
+            val profile = profiles.get(bucket.profileId)
+                ?: error("el perfil ${bucket.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)")
+            return initialAdaptiveState(profile, prefs, comprehensionTarget, config)
+        }
+        val prior = CurveParams(asymptote = stored.priorAsymptote, w50 = stored.priorW50, slope = stored.priorSlope)
+        val startTarget = first.targetBefore.coerceAtLeast(config.minTargetWpm)
+        return AdaptiveState.from(prior, startTarget, comprehensionTarget, config)
+    }
+
     /** Los informes que había al cerrar la sesión: hasta el suyo, o hasta su cierre si no lo tuvo. */
     private fun recentFatigue(
         reports: List<FatigueReportRecord>,
@@ -135,15 +172,18 @@ class ReconstructAdaptiveState(
         return reports.filter { !it.recordedAt.isAfter(cutoff) }.takeLast(FATIGUE_HISTORY)
     }
 
-    /** Lo que `ApplySessionOutcome` lee de la base en cada cierre, acumulado aquí sesión a sesión. */
+    /**
+     * Lo que `ApplySessionOutcome.history` lee de la base en cada cierre, acumulado aquí sesión a
+     * sesión: las observaciones vistas y la serie de sostenibles, que solo cuenta los ajustes con
+     * observación, curva activa y sostenible, como `sustainableUpdatesOf`. Una sesión sin nada de
+     * eso no ocupa sitio en la ventana de la meseta ni aquí ni allí.
+     */
     private class Replay(
         private val window: Int,
         private val plateauWindow: Int,
     ) {
         private val observations = mutableListOf<Observation>()
-
-        /** Por ajuste: si tuvo observación y curva activa, su sostenible; si no, nada, como el filtro de la serie. */
-        private val sustainables = mutableListOf<Int?>()
+        private val sustainables = mutableListOf<Int>()
 
         fun history(
             observation: Observation?,
@@ -151,7 +191,7 @@ class ReconstructAdaptiveState(
             own: FatigueReportRecord?,
         ): BucketHistory = BucketHistory(
             observations = (observations + listOfNotNull(observation)).takeLast(window),
-            sustainableWpms = sustainables.takeLast(plateauWindow).filterNotNull(),
+            sustainableWpms = sustainables.takeLast(plateauWindow),
             fatigue = fatigueSamples(recent, own),
         )
 
@@ -161,7 +201,7 @@ class ReconstructAdaptiveState(
             sustainableWpm: Int?,
         ) {
             observation?.let { observations += it }
-            sustainables += sustainableWpm?.takeIf { observation != null && curveActive }
+            if (observation != null && curveActive && sustainableWpm != null) sustainables += sustainableWpm
         }
     }
 }
