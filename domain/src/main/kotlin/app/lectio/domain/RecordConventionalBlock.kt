@@ -2,10 +2,13 @@ package app.lectio.domain
 
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.BlockRecord
+import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionRecord
+import app.lectio.engine.rsvp.RsvpItems
+import app.lectio.engine.scheduling.TimingRecorder
 import app.lectio.engine.scheduling.TimingReport
 import java.time.Clock
 import java.time.Instant
@@ -36,6 +39,18 @@ data class PacerOutcome(
     val itemsShown: Int,
     val nominalNanosShown: Long,
     val timing: TimingReport,
+    /**
+     * Su línea temporal y lo que registró, para las muestras de timing (docs/03 §2.4). Si el
+     * marcapasos deja la sesión fuera del análisis, es lo que dice por qué.
+     */
+    val timeline: PacerTimeline? = null,
+)
+
+/** Lo que hace falta para muestrear el timing del marcapasos igual que el del lector. */
+class PacerTimeline(
+    val items: RsvpItems,
+    val recorder: TimingRecorder,
+    val anchors: AnchorTrace,
 )
 
 /**
@@ -54,6 +69,10 @@ data class PacerOutcome(
  * - **Con marcapasos**, la velocidad pedida es la suya y el timing es el de su resalte, que se
  *   temporiza con la misma línea temporal que el RSVP y se puede auditar igual.
  * - **Las marcas no suman a los retrocesos** ([SessionProgress.count] explica por qué).
+ * - **Un segmento, el 0**, siempre: las marcas lo nombran (`segmentIndex = 0`), y sin su fila
+ *   apuntaban a un tramo que no existía. Con marcapasos lleva además sus muestras de timing, las
+ *   mismas que el lector ([presentationSamples]); sin él no hay nada que muestrear (auditoría de
+ *   datos de la fase 4).
  */
 class RecordConventionalBlock(
     private val sessions: SessionRepository,
@@ -105,23 +124,51 @@ class RecordConventionalBlock(
                 valueAfter = null,
             )
         }
-        // La sesión dice lo mismo que su único bloque: la velocidad pedida (0 sin marcapasos) y, con
-        // él, su timing. Si no lo heredara, una lectura con el marcapasos a saltos pasaría por válida
-        // y entraría en el análisis (revisión de E).
-        val updated = session.copy(
-            nominalWpm = block.nominalWpm,
-            wordsPresented = reading.words,
-            charsPresented = reading.chars,
-            syllablesPresented = reading.syllables,
-            activeMillis = block.activeMillis,
-            nominalMillis = block.nominalMillis,
-            achievedWpm = block.achievedWpm,
-            timingJitterP95Nanos = block.timingJitterP95Nanos,
-            timingValid = block.timingValid,
-        )
-        sessions.saveBlock(updated, block, segments = emptyList(), samples = emptyList(), events = events)
+        val updated = session.inheriting(block, reading)
+        val segment = segmentOf(blockId, block, reading.words)
+        val samples = pacer?.timeline?.let {
+            presentationSamples(blockId, it.items, it.recorder, it.anchors, session.config.timingSampleRate)
+        }.orEmpty()
+        sessions.saveBlock(updated, block, segments = listOf(segment), samples = samples, events = events)
         return updated
     }
+
+    /** El único segmento del bloque, el 0: el que nombran las marcas. */
+    private fun segmentOf(
+        blockId: String,
+        block: BlockRecord,
+        words: Int,
+    ) = BlockSegmentRecord(
+        blockId = blockId,
+        segmentIndex = 0,
+        nominalWpm = block.nominalWpm,
+        startItem = 0,
+        wordsPresented = words,
+        activeMillis = block.activeMillis,
+        nominalMillis = block.nominalMillis,
+        timingErrorMeanNanos = block.timingErrorMeanNanos,
+        timingJitterP95Nanos = block.timingJitterP95Nanos,
+    )
+
+    /**
+     * La sesión dice lo mismo que su único bloque: la velocidad pedida (0 sin marcapasos) y, con él,
+     * su timing. Si no lo heredara, una lectura con el marcapasos a saltos pasaría por válida y
+     * entraría en el análisis (revisión de E).
+     */
+    private fun SessionRecord.inheriting(
+        block: BlockRecord,
+        reading: ConventionalReading,
+    ) = copy(
+        nominalWpm = block.nominalWpm,
+        wordsPresented = reading.words,
+        charsPresented = reading.chars,
+        syllablesPresented = reading.syllables,
+        activeMillis = block.activeMillis,
+        nominalMillis = block.nominalMillis,
+        achievedWpm = block.achievedWpm,
+        timingJitterP95Nanos = block.timingJitterP95Nanos,
+        timingValid = block.timingValid,
+    )
 
     private companion object {
         /** El modo 1 sin marcapasos no pide ninguna velocidad: la pone quien lee. */

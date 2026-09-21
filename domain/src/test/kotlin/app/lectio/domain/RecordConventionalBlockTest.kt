@@ -3,11 +3,21 @@ package app.lectio.domain
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
+import app.lectio.engine.rsvp.NaturalParams
+import app.lectio.engine.rsvp.RsvpItems
+import app.lectio.engine.rsvp.RsvpPlan
+import app.lectio.engine.rsvp.TimingMode
+import app.lectio.engine.scheduling.PresentationClock
+import app.lectio.engine.scheduling.PresentationScheduler
+import app.lectio.engine.scheduling.TimingRecorder
 import app.lectio.engine.scheduling.TimingReport
+import app.lectio.engine.tokenizer.Tokenizer
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import java.time.Clock
 import java.time.Instant
@@ -63,6 +73,14 @@ class RecordConventionalBlockTest : StringSpec({
             sessions.events.map { it.type } shouldContainExactly
                 listOf(InteractionType.REREAD_MARK, InteractionType.REREAD_MARK)
             sessions.events.map { it.wordIndex } shouldContainExactly listOf(0, 62)
+            // las marcas nombran el segmento 0, y el segmento 0 existe: sin velocidad pedida y con el
+            // tiempo y las palabras de quien lee (auditoría de datos de la fase 4)
+            val segment = sessions.segments.single()
+            segment.segmentIndex shouldBe 0
+            segment.nominalWpm shouldBe 0
+            segment.wordsPresented shouldBe 120
+            segment.activeMillis shouldBe 30_000L
+            sessions.samples.shouldBeEmpty()
             updated.wordsPresented shouldBe 120
             updated.achievedWpm shouldBe 240.0
             // y la sesión dice lo mismo que su bloque: sin velocidad pedida, no el tope de los ajustes
@@ -99,9 +117,51 @@ class RecordConventionalBlockTest : StringSpec({
             block.timingJitterP95Nanos shouldBe 4_000_000L
             block.itemsPresented shouldBe 18
             block.nominalMillis shouldBe 24_000L
+            sessions.segments.single().nominalWpm shouldBe 300
+            sessions.segments.single().timingJitterP95Nanos shouldBe 4_000_000L
             updated.nominalWpm shouldBe 300
             updated.nominalMillis shouldBe 24_000L
             updated.timingJitterP95Nanos shouldBe 4_000_000L
+        }
+    }
+
+    "con marcapasos se guardan sus muestras de timing, como las del lector, en el segmento 0" {
+        // Si el marcapasos deja la sesión fuera del análisis, sus muestras son lo que dice por qué
+        // (auditoría de datos de la fase 4). Aquí se presenta con fotogramas perfectos.
+        runTest {
+            val tokens = Tokenizer().tokenize((1..45).joinToString(" ") { "palabra" } + ".")
+            val items = RsvpItems.layout(tokens, TimingMode.Constant, NaturalParams())
+            val frame = 16_666_667L
+            val plan = RsvpPlan.build(tokens, items, 300)
+            val recorder = TimingRecorder(items.size, frame)
+            val pacerClock = PresentationClock(recorder)
+            pacerClock.startTramo(PresentationScheduler(plan.durationsNanos(), frame, 0))
+            var t = 0L
+            while (pacerClock.onFrame(t) >= 0) t += frame
+            val anchors = AnchorTrace(IntArray(items.size) { -1 }, arrayOfNulls(items.size), BooleanArray(items.size))
+
+            val sessions = FakeSessionRepository()
+            val session = TestRecords.session("s1", "t1", null, 30_000, completed = false, open = true)
+                .copy(mode = ReadingMode.CONVENTIONAL_PACED)
+            sessions.create(session)
+            RecordConventionalBlock(sessions, CountingIds("b"), clock)(
+                session,
+                reading(
+                    PacerOutcome(
+                        wpm = 300,
+                        itemsShown = items.size,
+                        nominalNanosShown = recorder.nominalNanosShown(),
+                        timing = recorder.report(),
+                        timeline = PacerTimeline(items, recorder, anchors),
+                    ),
+                ),
+                ReadingMode.CONVENTIONAL_PACED,
+            )
+
+            val expected = recorder.samples(session.config.timingSampleRate)
+            expected.shouldNotBeEmpty()
+            sessions.samples.map { it.itemIndex } shouldContainExactly expected.map { it.item }
+            sessions.samples.all { it.segmentIndex == 0 && it.blockId == sessions.blocks.single().id }.shouldBeTrue()
         }
     }
 

@@ -186,30 +186,8 @@ class RecordBlock(
         blockId: String,
         outcome: BlockOutcome,
         sampleRate: Int,
-    ): List<PresentationSampleRecord> {
-        val items = outcome.items
-        return outcome.recorder.samples(sampleRate).map { s ->
-            PresentationSampleRecord(
-                blockId = blockId,
-                segmentIndex = s.segmentIndex,
-                itemIndex = s.item,
-                wordIndex = items.wordIndex[s.item],
-                itemChars = items.itemChars(s.item),
-                // las palabras que empiezan en el ítem: n en un grupo. Un 1 fijo aquí haría que cada
-                // muestra de un grupo declarara una palabra, y el análisis de timing por palabra de
-                // docs/08 §7 quedaría sesgado sin que ningún test lo notara.
-                itemWords = items.wordsIn[s.item],
-                nominalDurationNanos = s.nominalDurationNanos,
-                // el motor marca con -1 lo que no midió; la fila lo guarda como null
-                actualDurationNanos = s.actualDurationNanos.takeIf { it >= 0 },
-                nominalOnsetNanos = s.nominalOnsetNanos,
-                onsetOffsetNanos = s.onsetOffsetNanos,
-                orpIndex = outcome.anchors.indexByItem[s.item].takeIf { it != OrpResolver.CENTERED },
-                orpStrategyId = outcome.anchors.strategyIdByItem[s.item],
-                anchorRelaxed = outcome.anchors.relaxedByItem[s.item],
-            )
-        }
-    }
+    ): List<PresentationSampleRecord> =
+        presentationSamples(blockId, outcome.items, outcome.recorder, outcome.anchors, sampleRate)
 
     companion object {
         const val NANOS_PER_MILLI = 1_000_000L
@@ -265,4 +243,37 @@ class RecordBlock(
             timingJitterP95Nanos = progress.timingJitterP95Nanos,
         )
     }
+}
+
+/**
+ * Las muestras de timing de un bloque (docs/03 §2.4): cada ítem cuyo índice es múltiplo de
+ * [sampleRate] en cada aparición, más todas las que se desviaron. La comparten el lector y el
+ * marcapasos del modo 1, que se audita igual.
+ */
+internal fun presentationSamples(
+    blockId: String,
+    items: RsvpItems,
+    recorder: TimingRecorder,
+    anchors: AnchorTrace,
+    sampleRate: Int,
+): List<PresentationSampleRecord> = recorder.samples(sampleRate).map { s ->
+    PresentationSampleRecord(
+        blockId = blockId,
+        segmentIndex = s.segmentIndex,
+        itemIndex = s.item,
+        wordIndex = items.wordIndex[s.item],
+        itemChars = items.itemChars(s.item),
+        // las palabras que empiezan en el ítem: n en un grupo. Un 1 fijo aquí haría que cada
+        // muestra de un grupo declarara una palabra, y el análisis de timing por palabra de
+        // docs/08 §7 quedaría sesgado sin que ningún test lo notara.
+        itemWords = items.wordsIn[s.item],
+        nominalDurationNanos = s.nominalDurationNanos,
+        // el motor marca con -1 lo que no midió; la fila lo guarda como null
+        actualDurationNanos = s.actualDurationNanos.takeIf { it >= 0 },
+        nominalOnsetNanos = s.nominalOnsetNanos,
+        onsetOffsetNanos = s.onsetOffsetNanos,
+        orpIndex = anchors.indexByItem[s.item].takeIf { it != OrpResolver.CENTERED },
+        orpStrategyId = anchors.strategyIdByItem[s.item],
+        anchorRelaxed = anchors.relaxedByItem[s.item],
+    )
 }

@@ -39,9 +39,9 @@ fun pageGeometry(
     val margin = horizontalMarginDp.dp.toPx()
     val width = minOf(widthPx - 2 * margin, MEASURE_DP.dp.toPx())
     val top = TOP_DP.dp.toPx()
-    // lo de abajo es texto, y crece con la letra del sistema: con un hueco fijo, al 150 % tapaba el
-    // último renglón (revisión de E)
-    val bottom = heightPx - BOTTOM_DP.dp.toPx() * fontScale.coerceAtLeast(1f)
+    // fijo: dentro del lector la letra no sigue la escala del sistema (ReaderDensity), así que la barra
+    // de abajo mide siempre lo mismo. Con la escala, al 150 % tapaba el último renglón (revisión de E)
+    val bottom = heightPx - BOTTOM_DP.dp.toPx()
     PageGeometry(
         columnLeft = (widthPx - width) / 2f,
         columnWidth = width,
@@ -93,6 +93,6 @@ private const val TOP_DP = 40
 
 /**
  * El carril de progreso y la línea del WPM, como en el RSVP (`ReaderGeometry.railY`), o la barra del
- * modo 1: su contador y «He terminado», en un solo renglón. A escala de letra 1; se multiplica por ella.
+ * modo 1: su contador y «He terminado», en un solo renglón.
  */
 private const val BOTTOM_DP = 96

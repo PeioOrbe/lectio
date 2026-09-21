@@ -57,8 +57,15 @@ sealed interface ChunkTiming {
 }
 
 /**
- * Cómo quedó resuelta la temporización de un bloque agrupado. Se guarda porque es lo que permite
- * responder, dos años después, por qué aquel grupo duró lo que duró.
+ * Cómo quedó resuelta la temporización de un bloque agrupado: lo que permite responder, dos años
+ * después, por qué aquel grupo duró lo que duró.
+ *
+ * **No se guarda en ninguna tabla, y no hace falta**: es determinista. Sale del texto, del snapshot
+ * congelado —la disposición y `chunkTimingId`, que versiona la fórmula—, del WPM y el ítem inicial de
+ * cada segmento (`block_segment`) y de los saltos, que abren tramo (`interaction_event`, con la palabra
+ * de destino): todo eso se guarda. El análisis de la fase 8 la recalcula con
+ * `RsvpPlan.build`; lo que no puede cambiar sin cambiar de identificador es la fórmula (docs/09 §11,
+ * G93). Lo encontró la auditoría de datos de la fase 4: este comentario decía que se guardaba.
  */
 data class ChunkFit(
     /** La `a` de `msGrupo = a + b·c`, en milisegundos. 0 en [ChunkTiming.Proportional]. */

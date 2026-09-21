@@ -128,13 +128,15 @@ private fun ReaderHost(
     val theme = (state as? ReaderUiState.Reading)?.theme ?: material?.snapshot?.readerTheme ?: ReaderTheme.DARK
     LectioTheme(darkTheme = theme == ReaderTheme.DARK || theme == ReaderTheme.HIGH_CONTRAST, dynamicColor = false) {
         CompositionLocalProvider(LocalReaderColors provides theme.colors()) {
-            val m = material
-            if (state == ReaderUiState.Loading && m != null) {
-                MeasureAndCompile(m, guided) { compiled ->
-                    viewModel.onCompiled(compiled, deviceContext(context), animationsDisabled(context))
+            ReaderDensity {
+                val m = material
+                if (state == ReaderUiState.Loading && m != null) {
+                    MeasureAndCompile(m, guided) { compiled ->
+                        viewModel.onCompiled(compiled, deviceContext(context), animationsDisabled(context))
+                    }
+                } else {
+                    ReaderScreen(state, viewModel::onIntent, onOpenSettings)
                 }
-            } else {
-                ReaderScreen(state, viewModel::onIntent, onOpenSettings)
             }
         }
     }

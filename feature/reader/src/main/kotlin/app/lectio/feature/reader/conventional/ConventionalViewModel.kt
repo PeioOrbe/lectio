@@ -11,6 +11,7 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.domain.ConventionalReading
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.PacerOutcome
+import app.lectio.domain.PacerTimeline
 import app.lectio.domain.PrepareReading
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordConventionalBlock
@@ -321,6 +322,7 @@ class ConventionalViewModel @Inject constructor(
                         itemsShown = (0 until runner.items.size).count { runner.recorder.wasShown(it) },
                         nominalNanosShown = runner.recorder.nominalNanosShown(),
                         timing = runner.recorder.report(),
+                        timeline = PacerTimeline(runner.items, runner.recorder, s.block.anchorTrace()),
                     )
                 },
             )

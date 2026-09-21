@@ -20,7 +20,8 @@ class RsvpPlan private constructor(
     val durationsMillis: DoubleArray,
     /**
      * Cómo se resolvió la temporización de los grupos (docs/04 §4.3), o `null` si la disposición
-     * no agrupa. Es lo que permite auditar después qué `b` salió y si el bloque cuadró.
+     * no agrupa. Es lo que permite auditar después qué `b` salió y si el bloque cuadró; no se guarda
+     * porque se recalcula igual desde lo guardado ([ChunkFit]).
      */
     val fit: ChunkFit?,
 ) {

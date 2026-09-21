@@ -25,6 +25,7 @@ import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionOrigin
 import app.lectio.domain.ReadingMaterial
+import app.lectio.feature.reader.ReaderDensity
 import app.lectio.feature.reader.ReaderWindowEffects
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.deviceContext
@@ -78,11 +79,13 @@ fun ConventionalRoute(
         else -> ReaderTheme.DARK
     }
     LectioReaderTheme(theme) {
-        when (val s = state) {
-            is ConventionalUiState.Measuring -> MeasurePages(s.material) { block ->
-                viewModel.onMeasured(block, deviceContext(context))
+        ReaderDensity {
+            when (val s = state) {
+                is ConventionalUiState.Measuring -> MeasurePages(s.material) { block ->
+                    viewModel.onMeasured(block, deviceContext(context))
+                }
+                else -> ConventionalScreen(state = state, onIntent = viewModel::onIntent)
             }
-            else -> ConventionalScreen(state = state, onIntent = viewModel::onIntent)
         }
     }
 }

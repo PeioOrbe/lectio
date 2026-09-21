@@ -40,7 +40,7 @@ data class SessionRow(
  * Y las medias van **por modo** ([byMode]). Leer palabra a palabra, en grupos, con zonas sobre una
  * página o una página sin ritmo impuesto son condiciones distintas —las que comparan los
  * experimentos de docs/08 §3—, y una media que las mezclara no describiría ninguna: subiría o
- * bajaría con la proporción de sesiones de cada modo, no con cómo se lee. Desde la fase 4 hay cinco.
+ * bajaría con la proporción de sesiones de cada modo, no con cómo se lee. Desde la fase 4 hay seis.
  */
 data class StatsSummary(
     val total: Int = 0,
