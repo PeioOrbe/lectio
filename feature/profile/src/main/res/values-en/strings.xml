@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Las mismas claves que values/strings.xml, en inglés (docs/07 §10).
+-->
+<resources>
+    <string name="profile_title">Profile and levels</string>
+    <string name="profile_current_level">Current level</string>
+    <string name="profile_criterion">For level %1$d: %2$s; you have %3$d.</string>
+    <plurals name="profile_criterion_sessions">
+        <item quantity="one">%1$d session with comprehension of at least %2$d%%</item>
+        <item quantity="other">%1$d sessions with comprehension of at least %2$d%%</item>
+    </plurals>
+    <string name="profile_criterion_genres">In %1$d different genres; you have %2$d.</string>
+    <string name="profile_criterion_transfer">Plus a passed transfer test, which comes in a later phase.</string>
+    <string name="profile_criterion_none">No end: you stay here and keep measuring.</string>
+    <string name="profile_demotion">The last three sessions were below 70%% comprehension: you can go back to level %1$d. It is a suggestion, not a requirement.</string>
+    <string name="profile_levels_title">The nine levels</string>
+    <string name="profile_level_locked">Locked</string>
+    <string name="profile_level_unlocked">Unlocked</string>
+    <string name="profile_level_completed">Completed</string>
+    <string name="profile_level_current">Current</string>
+    <string name="profile_level_progress">%1$s · %2$d of %3$d sessions</string>
+    <string name="profile_choose_level">Choose</string>
+    <string name="profile_levels_note">No skipping: you can only move to a level that is already unlocked. Free mode is always available from the library, and its sessions count for the statistics but not for the levels.</string>
+    <string name="profile_baseline_title">Baseline</string>
+    <string name="profile_baseline_not_done">Not done. It is measured in conventional reading with texts from the reviewed corpus, which is not available yet.</string>
+    <string name="profile_baseline_measured">%1$d WPM with %2$s comprehension, measured on %3$s.</string>
+    <string name="profile_totals_title">Totals</string>
+    <string name="profile_total_sessions">Closed sessions</string>
+    <string name="profile_total_minutes">Minutes read</string>
+    <string name="profile_total_words">Words read</string>
+    <string name="profile_best_comprehension">Best comprehension</string>
+    <string name="profile_percent">%1$d%%</string>
+    <string name="profile_error">The profile could not be read: %1$s</string>
+    <string name="profile_change_failed">The level could not be changed: %1$s</string>
+
+    <string name="train_mode">Mode 5 · guided fixations on the page · guide %1$d · %2$s</string>
+    <plurals name="train_fixations">
+        <item quantity="one">%1$d fixation per line</item>
+        <item quantity="other">%1$d fixations per line</item>
+    </plurals>
+    <string name="train_chunk">Chunk %1$d of %2$d</string>
+    <string name="train_chunk_chapter">%1$s · chunk %2$d of %3$d</string>
+    <string name="train_whole_text">Whole text · %1$s</string>
+    <string name="train_start_wpm_adaptive">Starts at %1$d WPM, the adaptive target for this mode and genre.</string>
+    <string name="train_start_wpm_settings">Starts at %1$d WPM, the initial WPM from settings: the adaptive controller will set one once it has measured sessions in this mode and genre.</string>
+    <string name="train_probe">Probe session: slightly above the sustainable speed, on purpose, to check whether the ceiling moved.</string>
+    <string name="train_questionnaire_note">When you finish reading, the comprehension questions are part of the session.</string>
+    <string name="train_start">Start</string>
+    <string name="train_no_text_chunk">There is no text with unread chunks. Import or paste a text to go on with the programme.</string>
+    <string name="train_no_text_range">This level asks for a whole text of %1$d to %2$d words, and the library has none unread. Import one.</string>
+    <string name="train_no_text_long">This level asks for a whole text of %1$,d words or more, and the library has none unread. Import one.</string>
+    <string name="train_no_text_complex">This level asks for a whole text of %1$,d words or more with a difficulty of at least %2$.2f, and the library has none unread. Import one.</string>
+    <string name="train_go_library">Go to the library</string>
+    <string name="train_import">Import a file</string>
+    <string name="train_error">The session could not be prepared: %1$s</string>
+</resources>

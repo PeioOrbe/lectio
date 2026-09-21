@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadenas del perfil, los niveles y «Entrenar» (docs/07 §6 y §7, fase 5). Las mismas claves están en
+  values-en (TranslationsTest) y ninguna hace las afirmaciones de docs/00 §4 (ForbiddenClaimsTest).
+  Describen lo que hace cada cosa, sin prometer nada (P2). Ningún WPM de resultado: el único WPM es
+  el de partida de una sesión, que es una consigna (docs/10 §179a).
+-->
+<resources>
+    <!-- perfil -->
+    <string name="profile_title">Perfil y niveles</string>
+    <string name="profile_current_level">Nivel actual</string>
+    <string name="profile_criterion">Para el nivel %1$d: %2$s; llevas %3$d.</string>
+    <plurals name="profile_criterion_sessions">
+        <item quantity="one">%1$d sesión con comprensión de al menos %2$d %%</item>
+        <item quantity="other">%1$d sesiones con comprensión de al menos %2$d %%</item>
+    </plurals>
+    <string name="profile_criterion_genres">En %1$d géneros distintos; llevas %2$d.</string>
+    <string name="profile_criterion_transfer">Y una prueba de transferencia superada, que llega en una fase posterior.</string>
+    <string name="profile_criterion_none">Sin final: se mantiene y se mide.</string>
+    <string name="profile_demotion">Las tres últimas sesiones quedaron por debajo del 70 %% de comprensión: puedes volver al nivel %1$d. Es una propuesta, no una obligación.</string>
+    <string name="profile_levels_title">Los nueve niveles</string>
+    <string name="profile_level_locked">Bloqueado</string>
+    <string name="profile_level_unlocked">Desbloqueado</string>
+    <string name="profile_level_completed">Superado</string>
+    <string name="profile_level_current">Vigente</string>
+    <string name="profile_level_progress">%1$s · %2$d de %3$d sesiones</string>
+    <string name="profile_choose_level">Elegir</string>
+    <string name="profile_levels_note">No se salta: solo se puede pasar a un nivel ya desbloqueado. El modo libre está siempre disponible desde la biblioteca, y sus sesiones cuentan para las estadísticas pero no para los niveles.</string>
+    <string name="profile_baseline_title">Línea base</string>
+    <string name="profile_baseline_not_done">Sin hacer. Se mide en lectura convencional con textos del corpus revisado, que todavía no está disponible.</string>
+    <string name="profile_baseline_measured">%1$d WPM con %2$s de comprensión, medida el %3$s.</string>
+    <string name="profile_totals_title">Totales</string>
+    <string name="profile_total_sessions">Sesiones cerradas</string>
+    <string name="profile_total_minutes">Minutos de lectura</string>
+    <string name="profile_total_words">Palabras leídas</string>
+    <string name="profile_best_comprehension">Mejor comprensión</string>
+    <string name="profile_percent">%1$d %%</string>
+    <string name="profile_error">No se pudo leer el perfil: %1$s</string>
+    <string name="profile_change_failed">No se pudo cambiar de nivel: %1$s</string>
+
+    <!-- entrenar -->
+    <string name="train_mode">Modo 5 · fijaciones guiadas sobre la página · guía %1$d · %2$s</string>
+    <plurals name="train_fixations">
+        <item quantity="one">%1$d fijación por renglón</item>
+        <item quantity="other">%1$d fijaciones por renglón</item>
+    </plurals>
+    <string name="train_chunk">Trozo %1$d de %2$d</string>
+    <string name="train_chunk_chapter">%1$s · trozo %2$d de %3$d</string>
+    <string name="train_whole_text">Texto entero · %1$s</string>
+    <string name="train_start_wpm_adaptive">Empieza a %1$d WPM, el objetivo del adaptativo para este modo y este género.</string>
+    <string name="train_start_wpm_settings">Empieza a %1$d WPM, el WPM inicial de los ajustes: el adaptativo fijará uno en cuanto tenga sesiones medidas en este modo y este género.</string>
+    <string name="train_probe">Sesión de sondeo: un poco por encima de la velocidad sostenible, para comprobar si el techo se movió.</string>
+    <string name="train_questionnaire_note">Al terminar de leer, el cuestionario de comprensión forma parte de la sesión.</string>
+    <string name="train_start">Empezar</string>
+    <string name="train_no_text_chunk">No hay ningún texto con trozos sin leer. Importa o pega un texto para seguir con el programa.</string>
+    <string name="train_no_text_range">Este nivel pide un texto entero de entre %1$d y %2$d palabras, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
+    <string name="train_no_text_long">Este nivel pide un texto entero de %1$,d palabras o más, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
+    <string name="train_no_text_complex">Este nivel pide un texto entero de %1$,d palabras o más y dificultad de al menos %2$.2f, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
+    <string name="train_go_library">Ir a la biblioteca</string>
+    <string name="train_import">Importar un archivo</string>
+    <string name="train_error">No se pudo preparar la sesión: %1$s</string>
+</resources>
