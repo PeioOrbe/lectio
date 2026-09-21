@@ -7,6 +7,7 @@ import app.lectio.engine.tokenizer.Tokenizer
 import app.lectio.engine.tokenizer.testing.SpanishText
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.ints.shouldBeLessThan
@@ -116,6 +117,56 @@ class LineZonerTest : StringSpec({
     "un renglón vacío no tiene zonas" {
         val zoner = LineZoner(Geometric) { _, _ -> 0f }
         zoner.zones("", emptyList(), IntRange.EMPTY, 100f, fixations = 3) shouldBe emptyList()
+    }
+
+    // Un texto maquetado en renglones de unas nueve palabras, sin cruzar un salto de párrafo. Los
+    // saltos quedan fuera de los renglones, como los deja el TextMeasurer.
+    fun linesOf(tokens: List<Token>): List<IntRange> {
+        val lines = ArrayList<IntRange>()
+        var start = 0
+        while (start < tokens.size) {
+            if (tokens[start].kind == Token.Kind.PARAGRAPH_BREAK) {
+                start++
+                continue
+            }
+            var end = start
+            while (end < tokens.size &&
+                end - start < LINE_TOKENS &&
+                tokens[end].kind != Token.Kind.PARAGRAPH_BREAK
+            ) {
+                end++
+            }
+            lines += start until end
+            start = end
+        }
+        return lines
+    }
+
+    // Lo que hace de una zona del modo 5 un grupo del modo 4: cubre el texto entero, en orden, y
+    // se puede disponer con RsvpItems.layoutGroups tal cual.
+    "las zonas de un texto maquetado cubren todos sus tokens en orden, saltos incluidos" {
+        checkAll(
+            SpanishText.config,
+            SpanishText.text(),
+            Arb.int(LineZoner.MIN_FIXATIONS_PER_LINE..LineZoner.MAX_FIXATIONS_PER_LINE),
+        ) { text, fixations ->
+            val tokens = tokenizer.tokenize(text)
+            val width = measurerOf(tokens)
+            val lines = linesOf(tokens)
+            val widths = FloatArray(lines.size) { width(lines[it].first, lines[it].last + 1) }
+            val zones = LineZoner(Geometric, widthOf = width).zonesOf(text, tokens, lines, widths, fixations)
+
+            var next = 0
+            for (z in zones) {
+                z.range.first shouldBe next
+                next = z.range.last + 1
+            }
+            next shouldBe tokens.size
+            // ninguna zona cruza de un renglón a otro
+            zones.filter { z -> lines.none { l -> z.range.first in l && z.range.last in l } }
+                .filter { z -> z.range.first != z.range.last }
+                .shouldBeEmpty()
+        }
     }
 
     "pedir cuatro fijaciones por renglón es un error" {

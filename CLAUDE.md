@@ -171,7 +171,35 @@ Decidido sobre la marcha en A y B, para `docs/09` §11 al cerrar la fase:
 - El coste fijo de aparición **no se expone en Ajustes**, aunque el ajuste exista: §49d dice que se
   estime de los datos a partir de la fase 7.
 
-Siguiente: **C** (modo 4 en el lector), **D** (modo 5), **E** (modo 1 entero) y **F** (cierre).
+Hecha **C**, el modo 4 en el lector, en tres commits y con el CI entero en verde. La decisión que
+más arrastra: **los grupos viven en `RsvpItems` y `RsvpPlan`**, la misma línea temporal que consume
+todo el lector, y no en una propia de `:engine:chunking`. Así `BlockRunner`, el registro del timing,
+los tramos y el retomar no tienen dos caminos, y el experimento D compara dos disposiciones y no dos
+implementaciones. El `ChunkTimer` de A2 se integró ahí; `:engine:chunking` vuelve a hacer solo la
+partición. La disposición sin grupos queda idéntica bit a bit, con un test que lo fija.
+
+Decidido sobre la marcha en C, para `docs/09` §11 junto a los de A y B:
+- `wordIndex` de un ítem sin palabras es el del ítem anterior, no «la última palabra que empezó»:
+  así la pausa tras un grupo apunta al grupo. Sin grupos es lo mismo de siempre.
+- `firstItemOf` y `firstItemOfWord` devuelven el ítem que **contiene** el token o la palabra; la
+  búsqueda anterior devolvía -1 para el interior de un grupo y retroceder saltaba al principio.
+- `presentation_sample.itemWords` son las palabras que empiezan en el ítem (n en un grupo), e
+  `itemChars` de un grupo son sus letras y cifras. `orpIndex` de un grupo es la letra dentro del grupo
+  sin sus signos de apertura; con A/B manda la frase de su primer token.
+- En `FIXED_PLUS_LINEAR` las pausas conservan su duración y no se escalan; en `PROPORTIONAL` se
+  escalan como en el modo 2.
+- El máximo de palabras de un grupo es el pedido, así que «3 palabras/fijación» es un tope; el
+  objetivo en píxeles es ese número por el ancho medio de una palabra **de ese texto**.
+- El ancho máximo de un grupo es el que deja el lado más corto del ancla, con la proporción del ORP
+  y con el centro; un test con `TextMeasurer` real comprueba que ningún grupo se relaja.
+- La sesión es `CHUNKED` lleve ORP o no.
+- El punto tenue del modo 4 sale con guía **2 o más**, como dice `docs/07` §2.2. La tabla de §4.4 es
+  del modo 5 y con guía 1 pone un punto: en el modo 4, con guía 1 no hay punto. Es una incoherencia
+  del documento que se deja escrita, no se resuelve.
+- `G` cicla el nivel **hacia abajo**, que es la dirección del entrenamiento.
+
+Siguiente: **D** (modo 5), **E** (modo 1 entero) y **F** (cierre). D reutiliza la línea temporal:
+una zona es un grupo, así que su duración y su registro ya existen.
 
 La fase 3 queda **en revisión**, en la rama `fase-3-comprension` y con el PR #6 abierto. Lo que
 sigue:

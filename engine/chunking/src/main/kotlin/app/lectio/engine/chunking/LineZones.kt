@@ -65,6 +65,37 @@ class LineZoner(
         return ranges.map { LineZone(it, anchorOf(text, tokens, it)) }
     }
 
+    /**
+     * Las zonas de un texto entero ya maquetado: las de cada renglón de [lines] —los tokens de cada
+     * línea que devolvió el `TextMeasurer`, en orden—, con su ancho en [lineWidthsPx], y los tokens
+     * que no caen en ningún renglón —los saltos de párrafo entre dos— como zonas sueltas centradas.
+     *
+     * El resultado cubre `0 until tokens.size` en orden y sin huecos, que es lo que pide
+     * `RsvpItems.layoutGroups`: así una zona del modo 5 es un grupo del modo 4, con la misma línea
+     * temporal, el mismo reparto del tiempo y el mismo registro. Un salto de párrafo suelto no da
+     * ítem al disponerse, igual que en cualquier otra disposición.
+     */
+    fun zonesOf(
+        text: String,
+        tokens: List<Token>,
+        lines: List<IntRange>,
+        lineWidthsPx: FloatArray,
+        fixations: Int,
+    ): List<LineZone> {
+        require(lines.size == lineWidthsPx.size) { "un ancho por renglón: ${lineWidthsPx.size} para ${lines.size}" }
+        val zones = ArrayList<LineZone>()
+        var next = 0
+        lines.forEachIndexed { i, line ->
+            require(line.isEmpty() || line.first >= next) { "los renglones van en orden: $line tras el token $next" }
+            if (line.isEmpty()) return@forEachIndexed
+            while (next < line.first) zones += LineZone(next..next, OrpResolver.CENTERED).also { next++ }
+            zones += zones(text, tokens, line, lineWidthsPx[i], fixations)
+            next = line.last + 1
+        }
+        while (next < tokens.size) zones += LineZone(next..next, OrpResolver.CENTERED).also { next++ }
+        return zones
+    }
+
     private fun split(
         tokens: List<Token>,
         line: IntRange,
