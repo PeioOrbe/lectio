@@ -120,9 +120,15 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 ## Estado
 
 Fase actual: **4 — grupos y fijaciones, arrancada el 20-09-2026, con su trabajo hecho el 21-09-2026**,
-en la rama `fase-4-grupos`, que sale de `fase-3-comprension` porque la fase 3 aún no está fusionada: su
-PR, el **#6**, sigue abierto y **A5 —tu revisión de los 168 ítems— sigue pendiente**. La rama no se ha
-subido ni tiene PR: conviene abrirlo cuando #6 entre en `main`, para que su diff sea solo el de la fase 4.
+en la rama `fase-4-grupos` y **en revisión con el PR #10**. Salió de `fase-3-comprension` antes de que la
+fase 3 se fusionara; el 21-09-2026 se le trajo `main`, ya con la fase 3 (PR #6) y tres subidas de
+Dependabot (AGP 9.4.1, protobuf 4.36.2 y junit-vintage 6.1.3), y el CI pasa igual. **A5 —tu revisión de
+los 168 ítems— sigue pendiente.**
+
+junit-vintage 6 arrastra la plataforma de JUnit entera a la 6.1.3, también bajo kotest, que pedía la
+1.13.4. Se comprobó por el **recuento** y no por el color: con él se descubren y pasan las mismas 137
+suites y 1.201 pruebas. Si una subida deja de descubrir las de JUnit 4 (Room, Robolectric, Roborazzi),
+el CI sale verde con menos pruebas.
 
 La fase 4 **no está en el camino corto** de la v1 (0 → 1 → 2 → 3 → 5, `docs/10` §166d): es una
 ampliación, y hacerla ahora retrasó el adaptativo de la fase 5. Se hizo porque tú lo pediste.
@@ -178,8 +184,8 @@ mutación. Ningún módulo nuevo: 37 en total. El CI pasa entero: 137 suites y 1
 - La incoherencia entre `docs/07` §2.2 y `docs/04` §4.4 sobre el punto con guía 1 (G73), y el aviso de
   TalkBack de `docs/07` §10.
 
-La fase 3 queda **en revisión**, en la rama `fase-3-comprension` y con el PR #6 abierto. Lo que
-sigue:
+La fase 3 está fusionada en `main` con el PR #6 (20-09-2026), **sin A5**: el corpus viaja como
+calidad B. La rama `fase-3-comprension` se conserva. Lo que dejó:
 
 Fase anterior: **3 — comprensión, arrancada el 20-09-2026**, en la rama `fase-3-comprension`, que sale
 de `main` con la fase 2 ya fusionada (PR #5). Su trabajo dominante es el **corpus curado** —doce textos
