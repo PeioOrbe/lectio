@@ -43,10 +43,10 @@ data class FatigueDecision(
 enum class FatigueAdvice {
     NONE,
 
-    /** Tres sesiones seguidas con fatiga visual alta: acortar la sesión antes que bajar la velocidad. */
+    /** Tres sesiones seguidas con fatiga visual por encima de 7: acortar la sesión antes que bajar la velocidad. */
     SHORTEN_SESSION,
 
-    /** Seis: dos días sin entrenar. */
+    /** Seis (🟦: §137 dice «si continúa», sin cifra): dos días sin entrenar. */
     REST_TWO_DAYS,
 }
 
@@ -87,15 +87,15 @@ object FatigueCap {
     }
 
     /**
-     * La racha de sesiones seguidas con fatiga visual ≥ `fatigueBrakeAt` tras [sample]. Una sesión
-     * sin muestra la corta: tres sesiones seguidas con fatiga alta tienen que estar medidas, no
-     * supuestas.
+     * La racha de sesiones seguidas cuya fatiga visual **supera** `fatigueStreakAbove` tras
+     * [sample] (docs/10 §137: «supera 7», así que un 7 no cuenta). Una sesión sin muestra la
+     * corta: tres sesiones seguidas con fatiga alta tienen que estar medidas, no supuestas.
      */
     fun nextStreak(
         previousStreak: Int,
         sample: FatigueSample?,
         config: AdaptiveConfig,
-    ): Int = if (sample != null && sample.visualFatigue >= config.fatigueBrakeAt) previousStreak + 1 else 0
+    ): Int = if (sample != null && sample.visualFatigue > config.fatigueStreakAbove) previousStreak + 1 else 0
 
     /** docs/10 §137: a las tres, acortar; a las seis, descansar. */
     fun advice(

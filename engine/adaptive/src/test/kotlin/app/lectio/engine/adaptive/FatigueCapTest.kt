@@ -60,9 +60,10 @@ class FatigueCapTest : StringSpec({
         }
     }
 
-    "la racha cuenta sesiones seguidas con fatiga visual ≥ 7, y una sesión sin muestra la corta" {
-        FatigueCap.nextStreak(2, f(7, 0), config) shouldBe 3
-        FatigueCap.nextStreak(2, f(6, 10), config) shouldBe 0
+    "la racha cuenta sesiones seguidas cuya fatiga visual supera 7 (docs/10 §137), y una sesión sin muestra la corta" {
+        FatigueCap.nextStreak(2, f(8, 0), config) shouldBe 3
+        withClue("un 7 no «supera 7»") { FatigueCap.nextStreak(2, f(7, 0), config) shouldBe 0 }
+        withClue("la mental no cuenta para la racha") { FatigueCap.nextStreak(2, f(6, 10), config) shouldBe 0 }
         FatigueCap.nextStreak(2, null, config) shouldBe 0
     }
 

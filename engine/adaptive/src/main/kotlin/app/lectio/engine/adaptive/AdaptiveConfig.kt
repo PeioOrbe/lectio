@@ -109,7 +109,15 @@ data class AdaptiveConfig(
     val fatigueBrakeAt: Int = 7,
     /** §6.4: frenar es bajar al 90 % de la velocidad actual. */
     val fatigueBrakeFactor: Double = 0.90,
-    /** docs/10 §137c: fatiga visual ≥ [fatigueBrakeAt] tres sesiones seguidas → proponer acortar la sesión. */
+    /**
+     * docs/10 §137 y docs/04 §6.4: una sesión cuenta para la racha de fatiga si su fatiga visual
+     * **supera** este valor (> 7, no ≥ 7). 🟦 Se mira la muestra de cada sesión, no la media de
+     * tres: §6.4 dice «la fatiga visual media supera 7 en tres sesiones seguidas» y §137 «supera 7
+     * tres sesiones seguidas»; con la media, (6, 8, 8) contaría racha y (8, 8, 6) la cortaría, y
+     * «seguidas» pierde su sentido. Es distinto de [fatigueBrakeAt], que frena con la media ≥ 7.
+     */
+    val fatigueStreakAbove: Int = 7,
+    /** docs/10 §137c: fatiga visual > [fatigueStreakAbove] tres sesiones seguidas → proponer acortar la sesión. */
     val fatigueShortenStreak: Int = 3,
     /** docs/10 §137d: si la racha llega a seis → proponer dos días de descanso. */
     val fatigueRestStreak: Int = 6,
@@ -139,6 +147,7 @@ data class AdaptiveConfig(
         require(fatigueHoldAt <= fatigueBrakeAt) {
             "frenar ($fatigueBrakeAt) empieza donde acaba no subir ($fatigueHoldAt)"
         }
+        require(fatigueStreakAbove in 0..MAX_FATIGUE) { "la fatiga va de 0 a 10: $fatigueStreakAbove" }
         require(fatigueBrakeFactor > 0.0 && fatigueBrakeFactor <= 1.0) {
             "el freno está en (0, 1]: $fatigueBrakeFactor"
         }
@@ -152,5 +161,8 @@ data class AdaptiveConfig(
     companion object {
         /** Con menos de tres puntos no hay grados de libertad para el error típico de la pendiente. */
         const val MIN_PLATEAU_WINDOW = 3
+
+        /** El tope de las escalas de fatiga (docs/03 §2.6). */
+        private const val MAX_FATIGUE = 10
     }
 }
