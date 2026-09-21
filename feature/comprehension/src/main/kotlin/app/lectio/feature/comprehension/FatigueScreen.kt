@@ -84,6 +84,13 @@ private fun FormBody(
                 minLines = 2,
             )
         }
+        if (form.saveFailed) {
+            Text(
+                stringResource(R.string.fatigue_save_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         // Activo solo con todas las escalas tocadas: un registro a medias no es un registro.
         Button(
             onClick = { onIntent(FatigueIntent.Save) },
@@ -97,8 +104,9 @@ private fun FormBody(
 }
 
 /**
- * Salir sin guardar, en una frase honesta y corta: la sesión ya está cerrada y medida, y su
- * ajuste lo hará más tarde el barrido de pendientes, sin la fatiga.
+ * Salir sin guardar, en una frase honesta y corta: la sesión ya está cerrada, y su ajuste lo hará
+ * más tarde el barrido de pendientes, sin la fatiga. «Cerrada» y no «cerrada y medida»: a esta
+ * pantalla también se llega con la comprensión sin medir, y decir lo contrario sería P1 al revés.
  */
 @Composable
 private fun ExitDialog(

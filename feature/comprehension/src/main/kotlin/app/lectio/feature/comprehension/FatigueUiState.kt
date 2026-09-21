@@ -12,7 +12,7 @@ enum class FatigueScale {
     PERCEIVED_DIFFICULTY,
     CONCENTRATION,
 
-    /** Solo en los modos de una palabra o un grupo cada vez (docs/01 §2.8, docs/10 §135d). */
+    /** Solo en los modos de una palabra o un grupo cada vez: por qué también en el modo 4, en [scalesFor]. */
     SUBVOCALIZATION,
 }
 
@@ -30,6 +30,8 @@ sealed interface FatigueUiState {
      * @property ratings lo tocado, 0..10 por escala. **Ausente = sin responder**: las escalas no
      *   tienen posición inicial (docs/10 §136b), y un 5 que nadie tocó no es un dato.
      * @property confirmingExit atrás preguntó y espera respuesta.
+     * @property saveFailed el último intento de guardar falló: lo respondido sigue ahí y se puede
+     *   volver a guardar (docs/07 §8).
      */
     data class Form(
         val scales: List<FatigueScale>,
@@ -37,6 +39,7 @@ sealed interface FatigueUiState {
         val note: String = "",
         val confirmingExit: Boolean = false,
         val saving: Boolean = false,
+        val saveFailed: Boolean = false,
     ) : FatigueUiState {
         /**
          * Todas las escalas que se piden están tocadas, la subvocalización incluida cuando se pide:
@@ -69,9 +72,19 @@ sealed interface FatigueIntent {
 }
 
 /**
- * Qué escalas se piden según el modo de la sesión (docs/10 §135d): las cuatro siempre, y la
- * subvocalización solo donde se lee una palabra o un grupo cada vez, que es donde tiene sentido
- * preguntarla (docs/03 §2.6: «solo en sesiones RSVP»). Sobre una página, con o sin ritmo, no.
+ * Qué escalas se piden según el modo de la sesión (docs/10 §135d).
+ *
+ * **Las cuatro, mientras no exista la sesión corta de docs/07 §7.2**: §135d pide dos en ella
+ * —la visual y la mental— y cuatro en la larga, y hoy una sesión es un bloque, sin corta ni larga.
+ * Cuando la corta llegue (fase 6), esta función tendrá que saber de qué sesión se trata, y
+ * `FatigueReportRecord` ya deja la dificultad y la concentración anulables para decir «no se
+ * preguntó».
+ *
+ * **La subvocalización, en las familias palabra a palabra y grupos** (`WORD_BY_WORD` y `CHUNKED`),
+ * como dice la línea ✅ de docs/10 §135d. docs/03 §2.6 dice todavía «solo en sesiones RSVP»: se
+ * extiende al modo 4 porque presenta un grupo cada vez en la misma línea temporal que el RSVP
+ * (docs/09 G67), con el ritmo impuesto igual, que es lo que hace la pregunta pertinente. Sobre una
+ * página, con o sin ritmo —las zonas del modo 5 incluidas—, no.
  */
 fun scalesFor(mode: ReadingMode): List<FatigueScale> {
     val base = listOf(

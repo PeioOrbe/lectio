@@ -64,8 +64,9 @@
     <string name="fatigue_rated">%1$d de 10</string>
     <string name="fatigue_note">Nota (opcional)</string>
     <string name="fatigue_save">Guardar</string>
+    <string name="fatigue_save_failed">No se pudo guardar. Lo respondido sigue aquí: vuelve a intentarlo.</string>
     <string name="fatigue_exit_title">¿Salir sin guardar?</string>
-    <string name="fatigue_exit_body">La sesión ya está cerrada y medida. Su ajuste se hará más tarde, al abrir la app, sin el dato de fatiga.</string>
+    <string name="fatigue_exit_body">La sesión ya está cerrada. Su ajuste se hará más tarde, sin el dato de fatiga.</string>
     <string name="fatigue_exit_confirm">Salir</string>
     <string name="fatigue_exit_cancel">Seguir</string>
 

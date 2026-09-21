@@ -1,5 +1,6 @@
 package app.lectio.feature.comprehension
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,13 +64,29 @@ class FatigueViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Guarda el informe. Si falla —la escritura en Room, o una sesión sin cierre—, el formulario
+     * vuelve con lo respondido y lo dice (docs/07 §8): una excepción en un hijo de `viewModelScope`
+     * se llevaría el proceso, y con él lo que se acababa de responder.
+     */
     private suspend fun save(form: FatigueUiState.Form) {
-        _state.value = form.copy(saving = true)
-        val now = clock.instant()
-        // La pantalla se abre sobre una sesión cerrada (docs/02 §4); sin cierre no hay desde cuándo contar.
-        val closedAt =
-            checkNotNull(endedAt) { "la sesión $sessionId sigue abierta: la fatiga es de una sesión cerrada" }
-        fatigue.save(form.toReport(sessionId, now, Duration.between(closedAt, now).seconds.coerceAtLeast(0)))
+        _state.value = form.copy(saving = true, saveFailed = false)
+        runCatching {
+            val now = clock.instant()
+            // La pantalla se abre sobre una sesión cerrada (docs/02 §4); sin cierre no hay desde cuándo contar.
+            val closedAt =
+                checkNotNull(endedAt) { "la sesión $sessionId sigue abierta: la fatiga es de una sesión cerrada" }
+            fatigue.save(form.toReport(sessionId, now, Duration.between(closedAt, now).seconds.coerceAtLeast(0)))
+        }.onFailure {
+            if (it is CancellationException) throw it
+            Log.w(TAG, "no se pudo guardar la fatiga de la sesión $sessionId", it)
+            _state.value = form.copy(saving = false, saveFailed = true)
+            return
+        }
         _state.value = FatigueUiState.Saved
+    }
+
+    private companion object {
+        const val TAG = "Lectio"
     }
 }

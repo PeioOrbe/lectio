@@ -28,7 +28,9 @@ class FatigueUiStateTest : StringSpec({
     )
 
     "la subvocalización solo se pregunta donde se lee una palabra o un grupo cada vez" {
-        // docs/03 §2.6: «solo en sesiones RSVP», y los grupos son la misma manera de leer (docs/10 §92b)
+        // La línea ✅ de docs/10 §135d: en las familias palabra a palabra y grupos. docs/03 §2.6 dice
+        // «solo en sesiones RSVP»; el modo 4 entra porque presenta un grupo cada vez en la misma línea
+        // temporal que el RSVP (docs/09 G67). Las zonas del modo 5 van sobre una página, y no.
         scalesFor(ReadingMode.RSVP) shouldContainExactly four + FatigueScale.SUBVOCALIZATION
         scalesFor(ReadingMode.RSVP_ORP) shouldContainExactly four + FatigueScale.SUBVOCALIZATION
         scalesFor(ReadingMode.CHUNKED) shouldContainExactly four + FatigueScale.SUBVOCALIZATION
@@ -37,7 +39,9 @@ class FatigueUiStateTest : StringSpec({
         scalesFor(ReadingMode.GUIDED_FIXATIONS) shouldContainExactly four
     }
 
-    "las cuatro de docs/07 §7.3 se piden en todos los modos, en su orden" {
+    "mientras no exista la sesión corta, las cuatro escalas se piden en todos los modos, en su orden" {
+        // docs/10 §135d pide cuatro en la sesión larga y dos en la corta (docs/07 §7.2), que llega en
+        // la fase 6: hoy una sesión es un bloque, y la diferencia es de duración, no de modo.
         checkAll(Exhaustive.enum<ReadingMode>()) { mode ->
             scalesFor(mode).take(four.size) shouldContainExactly four
         }
@@ -77,6 +81,14 @@ class FatigueUiStateTest : StringSpec({
         report.subvocalization.shouldBeNull()
         withClue("una nota en blanco no es una nota") { report.note.shouldBeNull() }
         report.secondsSinceSessionEnd shouldBe 42
+    }
+
+    "tras un fallo al guardar, lo respondido sigue ahí y se puede volver a guardar" {
+        // docs/07 §8: la acción que falla lo dice en pantalla, y no se pierde lo que se respondió
+        val answered = FatigueUiState.Form(scales = four, ratings = four.associateWith { 4 })
+        val failed = answered.copy(saving = false, saveFailed = true)
+        failed.canSave.shouldBeTrue()
+        failed.toReport("s1", Instant.EPOCH, 0).visualFatigue shouldBe 4
     }
 
     "la fila no se construye a medias" {

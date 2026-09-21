@@ -25,7 +25,12 @@ data class FatigueReportRecord(
     val perceivedDifficulty: Int?,
     /** 0..10; null = no se preguntó (sesión corta, docs/07 §7.2). */
     val concentration: Int?,
-    /** 0..10, solo en sesiones RSVP (docs/01 §2.8, docs/10 §135d); null en las demás. */
+    /**
+     * 0..10, solo en los modos de una palabra o un grupo cada vez —las familias `WORD_BY_WORD` y
+     * `CHUNKED`— (docs/01 §2.8, docs/10 §135d); null en las demás, «no se preguntó». docs/03 §2.6
+     * dice «solo en sesiones RSVP»: el modo 4 entra porque presenta un grupo cada vez en la misma
+     * línea temporal que el RSVP (docs/09 G67).
+     */
     val subvocalization: Int?,
     val note: String?,
     val recordedAt: Instant,
