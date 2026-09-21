@@ -1,0 +1,144 @@
+package app.lectio.engine.adaptive
+
+/**
+ * Los tres parámetros de la curva psicométrica de docs/04 §6.2: `C(w) = A / (1 + exp((w − w50) / s))`.
+ *
+ * Sirve tanto para un ajuste como para el prior desde el que se ajusta, y para las **escalas** del
+ * prior, que son la misma terna leída como «cuánto vale alejarse una unidad» de cada parámetro.
+ */
+data class CurveParams(
+    /** Asíntota: la mejor comprensión que alcanza este lector en este género, aunque lea lentísimo. */
+    val asymptote: Double,
+    /** WPM en el que la comprensión cae a `A/2`. */
+    val w50: Double,
+    /** Anchura de la transición: pequeña, una velocidad límite muy definida. */
+    val slope: Double,
+) {
+    init {
+        require(asymptote.isFinite() && w50.isFinite() && slope.isFinite()) {
+            "los parámetros de la curva tienen que ser números: $this"
+        }
+        require(slope > 0.0) { "la anchura de la transición tiene que ser positiva: $slope" }
+    }
+}
+
+/**
+ * La escalera ponderada de docs/04 §6.1 (Kaernbach, 1991).
+ *
+ * @property stepWpm cuánto sube un bloque perfecto. Es el paso de partida: se va reduciendo con las
+ *   reversiones.
+ * @property minStep el paso no baja de aquí, para que la escalera siga moviéndose.
+ * @property decay por cuánto se multiplica el paso cada dos reversiones.
+ */
+data class StaircaseConfig(
+    val stepWpm: Double = 25.0,
+    val minStep: Double = 5.0,
+    val decay: Double = 0.7,
+) {
+    init {
+        require(stepWpm > 0.0 && minStep > 0.0) { "los pasos tienen que ser positivos: $stepWpm, $minStep" }
+        require(minStep <= stepWpm) { "el paso mínimo ($minStep) no puede superar al de partida ($stepWpm)" }
+        require(decay > 0.0 && decay <= 1.0) { "la reducción del paso tiene que estar en (0, 1]: $decay" }
+    }
+}
+
+/**
+ * Los parámetros del controlador adaptativo (docs/04 §6), en una sola `data class` como piden las
+ * reglas de los motores. **Los umbrales de comprensión no están aquí**: el objetivo, los umbrales
+ * de subir y bajar, los porcentajes y `sessionsBeforeIncrease` se leen del `SessionConfigSnapshot`
+ * de la sesión que acaba de terminar (§6.3), y con ellos `wpmStep` y `maxWpm`. Así cada ajuste se
+ * puede reproducir con la configuración que lo produjo, no con la de hoy.
+ *
+ * Los valores marcados 🟦 son conjeturas de la app (docs/01): no salen de ningún dato.
+ */
+data class AdaptiveConfig(
+    /** docs/10 §87b: la curva gobierna a partir de aquí; antes, las reglas de §6.3. */
+    val minObservationsForCurve: Int = 8,
+    /** docs/10 §88b: tope de variación entre sesiones consecutivas, en las dos direcciones. */
+    val maxStepFraction: Double = 0.15,
+    /** Las últimas *K* observaciones sobre las que se reajusta la curva (§6.2). */
+    val window: Int = 40,
+    /** Peso del prior en el ajuste: la penalización cuadrática de [PsychometricFit] va multiplicada por él. */
+    val priorWeight: Double = 3.0,
+    /** El prior de §6.2 sin línea base: (A = 0,92, w50 = 450, s = 90). */
+    val prior: CurveParams = CurveParams(asymptote = 0.92, w50 = 450.0, slope = 90.0),
+    /**
+     * 🟦 Escalas del prior: la penalización es `priorWeight · Σ((θ − θ0) / escala)²`, así que una
+     * escala es «alejarse esto del prior cuesta lo mismo que `priorWeight` unidades de residuo
+     * ponderado». Leída como distribución previa, con el ruido de un ítem en escala corregida
+     * (σ² ≈ 0,23 por unidad de peso) cada escala equivale a una desviación típica previa de
+     * `escala · σ / √priorWeight ≈ 0,28 · escala`: **0,03 en A**, que es la banda 0,90–0,95 en la
+     * que el documento sitúa la asíntota; **70 WPM en w50**, la incertidumbre razonable sobre
+     * dónde está el codo de un lector del que solo se conoce la línea base; y **27 en s**, con la
+     * que el ejemplo de §6.2 (s = 25) queda a poco más de dos desviaciones del prior (90).
+     *
+     * Las tres son conjeturas calibradas con lectores simulados, no medidas: con ellas la curva
+     * recupera w50 dentro del 8 % con 25 bloques de seis ítems (`PsychometricFitTest`), que es el
+     * criterio (a) de §6.5. Con escalas de 100 en w50 y 50 en s el prior pesaba demasiado y un
+     * lector con el codo en 590 se quedaba en 540 tras cuarenta bloques.
+     */
+    val priorScale: CurveParams = CurveParams(asymptote = 0.1, w50 = 250.0, slope = 100.0),
+    /**
+     * 🟦 Varianza mínima por unidad de peso que se admite en la covarianza del ajuste. Un ítem se
+     * acierta o se falla, así que con probabilidad de acierto entre 0,85 y 0,92 su varianza está
+     * entre 0,07 y 0,13, y llevada a la escala corregida con k = 4 (× 16/9) entre 0,13 y 0,23. Por
+     * debajo de eso, unos residuos pequeños son casualidad de pocos puntos, no precisión: sin este
+     * suelo, las cinco sesiones sintéticas de §6.2 darían una velocidad sostenible «±2».
+     */
+    val unitNoiseVariance: Double = 0.15,
+    /** Un sondeo lee al 115 % de la velocidad sostenible (§6.5). */
+    val probeFactor: Double = 1.15,
+    /** docs/10 §89b: con meseta, una sesión de cada cinco es de sondeo. */
+    val probeEvery: Int = 5,
+    /** Sesiones del bucket sobre las que se busca la meseta (§6.5). */
+    val plateauWindow: Int = 8,
+    /** §6.4: fatiga visual o mental media ≥ 5 en las tres últimas → no subir. */
+    val fatigueHoldAt: Int = 5,
+    /** §6.4: ≥ 7 → frenar. */
+    val fatigueBrakeAt: Int = 7,
+    /** §6.4: frenar es bajar al 90 % de la velocidad actual. */
+    val fatigueBrakeFactor: Double = 0.90,
+    /** docs/10 §137c: fatiga visual ≥ [fatigueBrakeAt] tres sesiones seguidas → proponer acortar la sesión. */
+    val fatigueShortenStreak: Int = 3,
+    /** docs/10 §137d: si la racha llega a seis → proponer dos días de descanso. */
+    val fatigueRestStreak: Int = 6,
+    /** La *k* con la que se convierte el objetivo bruto a corregido (docs/10 §175a, docs/04 §7.1). */
+    val optionCount: Int = 4,
+    /** Suelo del objetivo: el snapshot congela `maxWpm` pero no `minWpm`. */
+    val minTargetWpm: Int = 100,
+    val staircase: StaircaseConfig = StaircaseConfig(),
+) {
+    init {
+        require(minObservationsForCurve >= 1) { "la curva necesita al menos una observación: $minObservationsForCurve" }
+        require(maxStepFraction > 0.0 && maxStepFraction < 1.0) {
+            "el tope tiene que estar en (0, 1): $maxStepFraction"
+        }
+        require(window >= minObservationsForCurve) {
+            "la ventana ($window) no puede ser menor que lo que activa la curva ($minObservationsForCurve)"
+        }
+        require(priorWeight >= 0.0) { "el peso del prior no puede ser negativo: $priorWeight" }
+        require(priorScale.asymptote > 0.0 && priorScale.w50 > 0.0) { "las escalas del prior tienen que ser positivas" }
+        require(unitNoiseVariance > 0.0) { "el suelo de ruido tiene que ser positivo: $unitNoiseVariance" }
+        require(probeFactor > 1.0) { "un sondeo lee por encima del techo: $probeFactor" }
+        require(probeEvery >= 1) { "un sondeo cada N sesiones, con N ≥ 1: $probeEvery" }
+        require(plateauWindow >= MIN_PLATEAU_WINDOW) {
+            "la regresión de la meseta necesita al menos $MIN_PLATEAU_WINDOW puntos: $plateauWindow"
+        }
+        require(fatigueHoldAt <= fatigueBrakeAt) {
+            "frenar ($fatigueBrakeAt) empieza donde acaba no subir ($fatigueHoldAt)"
+        }
+        require(fatigueBrakeFactor > 0.0 && fatigueBrakeFactor <= 1.0) {
+            "el freno está en (0, 1]: $fatigueBrakeFactor"
+        }
+        require(fatigueShortenStreak in 1..fatigueRestStreak) {
+            "acortar ($fatigueShortenStreak) va antes que descansar ($fatigueRestStreak)"
+        }
+        require(optionCount >= 2) { "hacen falta al menos dos opciones: $optionCount" }
+        require(minTargetWpm >= 1) { "el suelo del objetivo tiene que ser positivo: $minTargetWpm" }
+    }
+
+    companion object {
+        /** Con menos de tres puntos no hay grados de libertad para el error típico de la pendiente. */
+        const val MIN_PLATEAU_WINDOW = 3
+    }
+}
