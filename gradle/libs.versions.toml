@@ -48,7 +48,7 @@ androidxHiltNavigation = "1.4.0"
 coroutines = "1.11.0"
 serialization = "1.11.0"
 datetime = "0.8.0"
-protobuf = "4.36.1"
+protobuf = "4.36.2"
 
 # ── Ingesta (fase 2, comprobadas en Maven Central el 19-09-2026) ─────────────────────
 # PdfBox-Android: la última es de enero de 2023, sobre PDFBox 2.0.27 (docs/10 §59d). Apache-2.0.
