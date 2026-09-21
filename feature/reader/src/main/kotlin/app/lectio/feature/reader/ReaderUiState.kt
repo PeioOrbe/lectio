@@ -157,6 +157,21 @@ sealed interface ReaderIntent {
 
     data class SetTheme(val theme: ReaderTheme) : ReaderIntent
 
+    /**
+     * Palabras por fijación (docs/07 §2.7, fase 4). Lo congela el snapshot, así que abre sesión
+     * nueva (G12). Se acota a los límites del modelo: las teclas `1`–`9` piden más de los que hay.
+     */
+    data class SetWordsPerFixation(val words: Int) : ReaderIntent
+
+    /** Nivel de guía (docs/04 §4.4), desde el panel. También lo congela el snapshot. */
+    data class SetGuideLevel(val level: Int) : ReaderIntent
+
+    /**
+     * La tecla `G` (docs/07 §2.6): el nivel siguiente **hacia abajo**, y del 0 vuelta al 3. Hacia
+     * abajo porque es la dirección del entrenamiento: la guía es un andamio, no el destino.
+     */
+    data object CycleGuideLevel : ReaderIntent
+
     data object ToggleShortcuts : ReaderIntent
 
     data object RequestExit : ReaderIntent

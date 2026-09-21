@@ -55,6 +55,7 @@ fun RsvpSurface(
     modifier: Modifier = Modifier,
     showContent: Boolean = true,
     marker: Boolean = false,
+    fixationPoint: Boolean = false,
 ) {
     val index = remember(runner) { mutableIntStateOf(runner.currentItem) }
     // sin presentar (pausa, panel) se ve lo que haya; al empezar a presentar, nada hasta que el reloj arranca
@@ -82,13 +83,27 @@ fun RsvpSurface(
         drawProgressRail(compiled, i, colors, geometry)
         if (orpEnabled && guidesVisible) drawGuides(colors, geometry)
         if (showContent && started.value) {
-            if (compiled.isPause(i)) {
-                drawPause(compiled.isParagraphPause(i), colors, geometry)
-            } else {
-                drawWord(compiled, i, colors, orpEnabled, geometry)
-            }
+            drawItem(compiled, i, colors, orpEnabled, geometry, fixationPoint)
             if (marker) drawMarker(i, geometry)
         }
+    }
+}
+
+/** El ítem [i]: una pausa con su punto, o una palabra o un grupo con su ancla y, si toca, su punto de guía. */
+@Suppress("LongParameterList") // lo que decide cómo se dibuja un ítem, sin estado propio
+private fun DrawScope.drawItem(
+    compiled: CompiledBlock,
+    i: Int,
+    colors: ReaderColors,
+    orpEnabled: Boolean,
+    g: ReaderGeometry,
+    fixationPoint: Boolean,
+) {
+    if (compiled.isPause(i)) {
+        drawPause(compiled.isParagraphPause(i), colors, g)
+    } else {
+        drawWord(compiled, i, colors, orpEnabled, g)
+        if (fixationPoint) drawFixationPoint(compiled, i, colors, g)
     }
 }
 
@@ -110,6 +125,22 @@ private fun DrawScope.drawWord(
             drawText(layout, color = colors.anchor, topLeft = topLeft)
         }
     }
+}
+
+/**
+ * El punto tenue que marca dónde mirar en un grupo (docs/07 §2.2, modo 4 con guía 2 o más). Va
+ * encima del texto, en la vertical del ancla: el grupo se desplazó para que su letra ancla —o su
+ * centro, sin ORP— caiga ahí. Es el mismo punto de la pausa, para que el ojo no aprenda dos señales.
+ */
+private fun DrawScope.drawFixationPoint(
+    compiled: CompiledBlock,
+    i: Int,
+    colors: ReaderColors,
+    g: ReaderGeometry,
+) {
+    val top = g.baselineY - compiled.layouts[i].firstBaseline
+    val dot = colors.onBackground.copy(alpha = PAUSE_DOT_ALPHA)
+    drawCircle(dot, radius = g.dotRadius, center = Offset(g.anchorX, top - g.dotRadius * FIXATION_POINT_GAP))
 }
 
 /** Punto de fijación tenue en la pausa (docs/10 §37c); tras un párrafo, además una raya (§36b). */
@@ -171,5 +202,8 @@ private fun DrawScope.drawMarker(
 }
 
 private const val PAUSE_DOT_ALPHA = 0.45f
+
+/** Separación entre el punto y el texto, en radios del punto. */
+private const val FIXATION_POINT_GAP = 3f
 private const val RAIL_ALPHA = 0.6f
 private const val MARKER_SIDE_DP = 48

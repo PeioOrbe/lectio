@@ -3,6 +3,8 @@ package app.lectio.feature.reader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.BlockKind
+import app.lectio.core.model.FixationLimits
+import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
@@ -23,6 +25,7 @@ import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionProgress
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
+import app.lectio.domain.groupsWords
 import app.lectio.domain.restore
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.CompiledBlock
@@ -294,7 +297,7 @@ constructor(
         }
         val wpm = (startWpm ?: prefs.defaultWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
         startWpm = null
-        session = lifecycle.start(m, modeFor(m.snapshot.orpEnabled), device, wpm)
+        session = lifecycle.start(m, modeFor(m.snapshot), device, wpm)
         progress = p
         return wpm
     }
@@ -397,6 +400,20 @@ constructor(
                 if (sp != s.snapshot.fontSizeSp) reconfigure(s) { it.copy(fontSizeSp = sp) }
             }
             is ReaderIntent.SetTheme -> reconfigure(s) { it.copy(readerTheme = intent.theme) }
+            // como con el tamaño de letra: en el tope no cambia nada, y reabrir la sesión por eso
+            // la cerraría como incompleta sin motivo (la tecla 9 con seis ya puestas)
+            is ReaderIntent.SetWordsPerFixation -> intent.words.coerceIn(
+                FixationLimits.MIN_WORDS_PER_FIXATION,
+                FixationLimits.MAX_WORDS_PER_FIXATION,
+            ).let { w -> if (w != s.snapshot.wordsPerFixation) reconfigure(s) { it.copy(wordsPerFixation = w) } }
+            is ReaderIntent.SetGuideLevel -> GuideLevel.of(intent.level).level.let { level ->
+                if (level != s.snapshot.guideLevel) reconfigure(s) { it.copy(guideLevel = level) }
+            }
+            ReaderIntent.CycleGuideLevel -> {
+                val next = GuideLevel.of(s.snapshot.guideLevel).level - 1
+                val level = if (next < GuideLevel.MIN_LEVEL) GuideLevel.MAX_LEVEL else next
+                reconfigure(s) { it.copy(guideLevel = level) }
+            }
             // los diálogos paran el bucle (Reading.presenting); al cerrarse, cuenta atrás como tras el panel
             ReaderIntent.ToggleShortcuts -> {
                 val opening = !s.showShortcuts
@@ -615,7 +632,8 @@ constructor(
         val r = s.runner
         val items = s.compiled.items
         val report = r.recorder.report()
-        val words = (0 until items.size).count { r.recorder.wasShown(it) && items.startsWord(it) }
+        // las palabras de los ítems vistos, todas las de cada grupo
+        val words = (0 until items.size).filter { r.recorder.wasShown(it) }.sumOf { items.wordsIn[it] }
         CalibrationReport.log(device, r)
         _uiState.value = ReaderUiState.Finished(
             BlockSummary(
@@ -658,7 +676,7 @@ constructor(
         if (current == null || p == null || !r.hasUnsavedEvents) return
         r.closed = true
         val outcome = BlockOutcome(
-            spec = BlockSpec(modeFor(s.snapshot.orpEnabled), kindFor(s.snapshot.orpEnabled)),
+            spec = BlockSpec(modeFor(s.snapshot), kindFor(s.snapshot)),
             items = s.compiled.items,
             recorder = r.recorder,
             startedAt = r.startedAt,
@@ -679,9 +697,22 @@ constructor(
         const val MAX_SP = 64f
         const val NANOS_PER_SECOND = 1_000_000_000.0
 
-        fun modeFor(orp: Boolean): ReadingMode = if (orp) ReadingMode.RSVP_ORP else ReadingMode.RSVP
+        /**
+         * El modo de la sesión según lo congelado. Con grupos es el modo 4 lleve ORP o no: si una
+         * sesión de grupos se guardara como RSVP, la fase 8 no podría separar las dos condiciones
+         * del experimento D. Que lleve ORP ya lo dice el snapshot.
+         */
+        fun modeFor(snapshot: SessionConfigSnapshot): ReadingMode = when {
+            snapshot.groupsWords -> ReadingMode.CHUNKED
+            snapshot.orpEnabled -> ReadingMode.RSVP_ORP
+            else -> ReadingMode.RSVP
+        }
 
-        fun kindFor(orp: Boolean): BlockKind = if (orp) BlockKind.RSVP_ORP else BlockKind.RSVP
+        fun kindFor(snapshot: SessionConfigSnapshot): BlockKind = when {
+            snapshot.groupsWords -> BlockKind.CHUNKED
+            snapshot.orpEnabled -> BlockKind.RSVP_ORP
+            else -> BlockKind.RSVP
+        }
 
         fun frameNanosOf(device: DeviceContext): Long = (NANOS_PER_SECOND / device.displayRefreshHz).toLong()
     }

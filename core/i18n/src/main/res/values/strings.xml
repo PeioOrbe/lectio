@@ -93,6 +93,7 @@
     <string name="common_close">Cerrar</string>
     <string name="reader_wpm">%d WPM</string>
     <string name="reader_wpm_resulting">%1$d WPM, real %2$d</string>
+    <string name="reader_wpm_per_fixation">%1$s · %2$d palabras/fijación</string>
     <string name="reader_font_size_sp">%d sp</string>
     <string name="reader_paused">En pausa · toca para seguir</string>
     <string name="reader_panel_speed">Velocidad</string>
@@ -110,7 +111,14 @@
     <string name="reader_theme_light">Claro</string>
     <string name="reader_theme_sepia">Sepia</string>
     <string name="reader_theme_high_contrast">Alto contraste</string>
-    <string name="reader_panel_snapshot_note">ORP, guía, temporización, tamaño y tema se guardan con cada sesión: cambiarlos aquí cierra la sesión y abre otra en el mismo punto.</string>
+    <string name="reader_panel_snapshot_note">ORP, guía central, temporización, palabras por fijación, nivel de guía, tamaño y tema se guardan con cada sesión: cambiarlos aquí cierra la sesión y abre otra en el mismo punto.</string>
+    <string name="reader_panel_words_per_fixation">Palabras/fijación</string>
+    <string name="reader_panel_fewer_words">Menos palabras por fijación</string>
+    <string name="reader_panel_more_words">Más palabras por fijación</string>
+    <string name="reader_panel_arrow_fewer">◀</string>
+    <string name="reader_panel_arrow_more">▶</string>
+    <string name="reader_panel_guide_level">Nivel de guía</string>
+    <string name="reader_panel_grouping_claim">Agrupar palabras es una propuesta del método de Campayo. La aplicación mide cuántas por fijación sostienes sin perder comprensión.</string>
     <string name="reader_panel_full_settings">Ajustes completos</string>
     <string name="reader_panel_finish">Terminar</string>
     <string name="reader_exit_title">¿Salir de la lectura?</string>
@@ -118,7 +126,7 @@
     <string name="reader_exit_confirm">Salir</string>
     <string name="reader_exit_cancel">Seguir leyendo</string>
     <string name="reader_shortcuts_title">Atajos de teclado</string>
-    <string name="reader_shortcuts_body">Espacio: pausa y reanudar\n← →: frase anterior y siguiente\n↑ ↓: velocidad\nR: reiniciar el bloque\nO: alternar ORP\n+ −: tamaño de letra\nEsc: salir\n?: esta lista</string>
+    <string name="reader_shortcuts_body">Espacio: pausa y reanudar\n← →: frase anterior y siguiente\n↑ ↓: velocidad\nR: reiniciar el bloque\nO: alternar ORP\n1–6: palabras por fijación\nG: nivel de guía\n+ −: tamaño de letra\nEsc: salir\n?: esta lista</string>
     <string name="reader_warning_title">Antes de empezar</string>
     <string name="reader_warning_power_save">El ahorro de batería está activo. Limita la tasa de refresco de la pantalla, así que esta sesión cuenta como entrenamiento pero no vale para análisis.</string>
     <string name="reader_warning_animations">Las animaciones están desactivadas en Opciones de desarrollador. Puede afectar a la medición del tiempo de cada palabra.</string>

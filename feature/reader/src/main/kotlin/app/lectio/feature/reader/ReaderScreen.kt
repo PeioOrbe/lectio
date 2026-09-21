@@ -46,6 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.colors
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.GuideLevel
+import app.lectio.domain.groupsWords
 import app.lectio.feature.reader.components.BlockSummaryScreen
 import app.lectio.feature.reader.components.ChunkPositionLabel
 import app.lectio.feature.reader.components.ControlSheet
@@ -122,6 +124,8 @@ private fun ReadingSurface(
             onFrame = { frame -> feedback.onFrame(frame, state.runner.remainingNanos) },
             showContent = state.phase != Phase.COUNTDOWN && state.phase != Phase.FIXATION,
             marker = state.calibration,
+            // docs/07 §2.2: en el modo 4, con guía 2 o más, un punto tenue marca dónde mirar
+            fixationPoint = state.snapshot.groupsWords && state.snapshot.guideLevel >= GuideLevel.ZONE.level,
         )
         Readout(state, feedback, colors.onBackground, Modifier.align(Alignment.BottomCenter))
         FeedbackFlash(feedback, colors.onBackground)
@@ -212,7 +216,7 @@ private fun Readout(
             .alpha(if (feedback.dimmed) DIMMED_ALPHA else 1f),
     ) {
         Text(
-            wpmLabel(state),
+            readoutLabel(state),
             color = color,
             style = MaterialTheme.typography.labelLarge,
         )
@@ -223,6 +227,18 @@ private fun Readout(
             style = MaterialTheme.typography.labelLarge,
         )
     }
+}
+
+/**
+ * Lo que dice abajo la pantalla de lectura: el WPM y, en el modo 4, las palabras por fijación, como
+ * el dibujo de docs/07 §2.2 («380 WPM · 3 palabras/fijación»). Es un tope y no una media: un grupo
+ * puede llevar menos si sus palabras son largas, nunca más.
+ */
+@Composable
+private fun readoutLabel(state: ReaderUiState.Reading): String = if (state.snapshot.groupsWords) {
+    stringResource(I18nR.string.reader_wpm_per_fixation, wpmLabel(state), state.snapshot.wordsPerFixation)
+} else {
+    wpmLabel(state)
 }
 
 /** El WPM pedido y, si la renormalización no llega a él (§32c, límite de G2), también el que resulta. */
@@ -319,7 +335,7 @@ private fun swipeIntent(
     }
 }
 
-/** Atajos de docs/07 §2.6 con `onPreviewKeyEvent`; G y 1–9 son de la fase 4. */
+/** Atajos de docs/07 §2.6 con `onPreviewKeyEvent`, los de la fase 4 incluidos (G y 1–9). */
 @Composable
 private fun Modifier.readerKeys(
     state: ReaderUiState.Reading,

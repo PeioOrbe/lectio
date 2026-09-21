@@ -6,8 +6,11 @@ import androidx.compose.ui.input.key.Key
  * Atajos de teclado de docs/07 §2.6. Los imprimibles (`+`, `-`, `?`) se resuelven por el carácter
  * que produce la tecla, no por su código: en la distribución española «?» sale de Shift+MINUS y
  * «+» de RIGHT_BRACKET, y decidir por código haría que pedir la lista de atajos cambiara el tamaño
- * de letra y, por G12, la sesión. Las demás son teclas sin carácter y van por código. G y 1–9 son
- * de la fase 4.
+ * de letra y, por G12, la sesión. Las demás son teclas sin carácter y van por código.
+ *
+ * Fase 4: `G` va por código, como `R` y `O`. Los dígitos van por carácter, porque son imprimibles y
+ * en un teclado numérico o con otra distribución la tecla no es la misma. De `1` a `9`, aunque el
+ * tope de palabras por fijación sea 6 (docs/10 §52b): pedir más da el tope, no deja la tecla muerta.
  */
 internal object ReaderShortcuts {
     const val FONT_STEP = 2f
@@ -21,6 +24,7 @@ internal object ReaderShortcuts {
         '+' -> ReaderIntent.SetFontSize(fontSizeSp + FONT_STEP)
         '-' -> ReaderIntent.SetFontSize(fontSizeSp - FONT_STEP)
         '?' -> ReaderIntent.ToggleShortcuts
+        in '1'..'9' -> ReaderIntent.SetWordsPerFixation(char - '0')
         else -> byKey(key, volumeKeysAdjustWpm)
     }
 
@@ -28,16 +32,22 @@ internal object ReaderShortcuts {
         key: Key,
         volumeKeysAdjustWpm: Boolean,
     ): ReaderIntent? = when (key) {
-        Key.Spacebar -> ReaderIntent.TogglePause
-        Key.DirectionLeft -> ReaderIntent.BackSentence
-        Key.DirectionRight -> ReaderIntent.ForwardSentence
-        Key.DirectionUp -> ReaderIntent.SpeedUp
-        Key.DirectionDown -> ReaderIntent.SpeedDown
-        Key.Escape -> ReaderIntent.RequestExit
-        Key.R -> ReaderIntent.RestartBlock
-        Key.O -> ReaderIntent.ToggleOrp
-        Key.VolumeUp -> if (volumeKeysAdjustWpm) ReaderIntent.SpeedUp else null
-        Key.VolumeDown -> if (volumeKeysAdjustWpm) ReaderIntent.SpeedDown else null
-        else -> null
+        // los botones de volumen solo si el ajuste lo permite (docs/10 §100b); los demás, siempre
+        Key.VolumeUp -> ReaderIntent.SpeedUp.takeIf { volumeKeysAdjustWpm }
+        Key.VolumeDown -> ReaderIntent.SpeedDown.takeIf { volumeKeysAdjustWpm }
+        else -> BY_KEY[key]
     }
+
+    /** Las teclas sin carácter y sin condición: una tabla, porque es lo que son. */
+    private val BY_KEY: Map<Key, ReaderIntent> = mapOf(
+        Key.Spacebar to ReaderIntent.TogglePause,
+        Key.DirectionLeft to ReaderIntent.BackSentence,
+        Key.DirectionRight to ReaderIntent.ForwardSentence,
+        Key.DirectionUp to ReaderIntent.SpeedUp,
+        Key.DirectionDown to ReaderIntent.SpeedDown,
+        Key.Escape to ReaderIntent.RequestExit,
+        Key.R to ReaderIntent.RestartBlock,
+        Key.O to ReaderIntent.ToggleOrp,
+        Key.G to ReaderIntent.CycleGuideLevel,
+    )
 }
