@@ -85,8 +85,11 @@ object Cli {
                 "--sesiones" -> sessions = positive(value(args, at, arg), arg)
                 "--ventana" -> window = positive(value(args, at, arg), arg)
                 "--vida-media" -> halfLife = halfLife(value(args, at, arg))
+                // El peso del prior admite 0 (AdaptiveConfig.priorWeight ≥ 0: sin prior); la escala de
+                // s no (CurveParams exige slope > 0), y si pasara de aquí reventaría en Simulate, fuera
+                // del código de salida 2.
                 "--peso-prior" -> priorWeight = nonNegative(value(args, at, arg), arg)
-                "--escala-s" -> priorSlopeScale = nonNegative(value(args, at, arg), arg)
+                "--escala-s" -> priorSlopeScale = positiveDouble(value(args, at, arg), arg)
                 "--lector" -> profiles.add(profile(value(args, at, arg)))
                 else -> throw IllegalArgumentException("opción desconocida: $arg")
             }
@@ -114,6 +117,15 @@ object Cli {
         ): Double {
             val x = requireNotNull(value.toDoubleOrNull()) { "«$value» no es un número ($option)" }
             require(x >= 0.0) { "$option no puede ser negativo: $x" }
+            return x
+        }
+
+        private fun positiveDouble(
+            value: String,
+            option: String,
+        ): Double {
+            val x = requireNotNull(value.toDoubleOrNull()) { "«$value» no es un número ($option)" }
+            require(x > 0.0) { "$option tiene que ser positivo: $x" }
             return x
         }
 

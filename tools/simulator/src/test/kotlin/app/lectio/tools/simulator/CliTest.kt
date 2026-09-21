@@ -43,6 +43,12 @@ class CliTest : StringSpec({
         Cli.parse(arrayOf("--semillas", "tres")).isFailure shouldBe true
         Cli.parse(arrayOf("--semillas", "0")).isFailure shouldBe true
         Cli.parse(arrayOf("--csv")).isFailure shouldBe true
+        // La escala de s tiene que ser positiva (CurveParams); el peso del prior sí admite 0, que es
+        // «sin prior». Si el 0 pasara el parseo, reventaría en Simulate fuera del código de salida 2.
+        Cli.parse(arrayOf("--escala-s", "0")).isFailure shouldBe true
+        Cli.parse(arrayOf("--escala-s", "-1")).isFailure shouldBe true
+        Cli.parse(arrayOf("--peso-prior", "0")).getOrThrow().priorWeight shouldBe 0.0
+        Cli.parse(arrayOf("--peso-prior", "-1")).isFailure shouldBe true
         Cli.parse(arrayOf("--lector", "lento")).exceptionOrNull()!!.message!! shouldContain "techo-bajo"
     }
 
