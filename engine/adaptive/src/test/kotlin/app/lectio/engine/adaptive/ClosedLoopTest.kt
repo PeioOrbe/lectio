@@ -150,27 +150,33 @@ class ClosedLoopTest : StringSpec({
     "con la exploración y el sondeo por racha apagados, el motor es bit a bit el de antes de que existieran" {
         // La huella se grabó el 21-09-2026 con el motor anterior a `exploreOnHighStreak` y
         // `probeOnHighStreak`, sobre este mismo lazo: tres lectores × tres semillas × 60 sesiones,
-        // objetivo tras cada sesión (T), sostenible estimada (S) y motivo con «!» si programó
-        // sondeo (R). Si cambia algo con los dos apagados, no es una mejora del mecanismo nuevo:
-        // es una regresión del motor de siempre.
+        // objetivo tras cada sesión (T), sostenible estimada (S) y motivo por su nombre entero, con
+        // «!» si programó sondeo (R). El nombre entero y no la inicial: con la inicial, CURVE,
+        // CURVE_CAPPED y CURVE_EXPLORE eran la misma «C», y una propuesta de la curva que saliera
+        // etiquetada como exploración con el mismo objetivo pasaba sin ruido. Si cambia algo con los
+        // dos apagados, no es una mejora del mecanismo nuevo: es una regresión del motor de siempre.
         val off = config.copy(exploreOnHighStreak = false, probeOnHighStreak = false)
         readers.forEachIndexed { r, curve ->
             (1..3).forEach { seed ->
                 val steps = simulate(curve, seed, engine = off)
                 val targets = steps.joinToString(" ") { it.targetAfter.toString() }
                 val sustainables = steps.joinToString(" ") { it.sustainable.toString() }
-                val reasons = steps.joinToString("") { "${it.reason.name.first()}${if (it.probeNext) '!' else ' '}" }
+                val reasons = steps.joinToString(" ") { it.reason.name + if (it.probeNext) "!" else "" }
                 withClue("lector $r, semilla $seed") {
                     targets shouldBe LegacyTrace.targets[r * 3 + seed - 1]
                     sustainables shouldBe LegacyTrace.sustainables[r * 3 + seed - 1]
-                    reasons.trim() shouldBe LegacyTrace.reasons[r * 3 + seed - 1]
+                    reasons shouldBe LegacyTrace.reasons[r * 3 + seed - 1]
                 }
             }
         }
     }
 })
 
-/** La huella del motor sin exploración (21-09-2026): por lector (0, 1, 2) y semilla (1, 2, 3), en ese orden. */
+/**
+ * La huella del motor sin exploración (21-09-2026): por lector (0, 1, 2) y semilla (1, 2, 3), en ese
+ * orden. Los motivos se regrabaron el mismo día con su nombre entero, sobre el mismo motor: las
+ * iniciales de antes coinciden con ellos una a una, y los objetivos y las sostenibles no cambiaron.
+ */
 private object LegacyTrace {
     val targets = listOf(
         "280 280 280 280 280 280 280 303 319 335 333 348 363 378 360 372 384 383 394 393 404 415 414 402 410 " +
@@ -231,23 +237,50 @@ private object LegacyTrace {
             "491 490 492 488 489 492 494 495 497 497",
     )
     val reasons = listOf(
-        "R R R R R R R C C C C C C C C C C C C C C C C C C C!P C C C C!P C C C C!P C C C C!P C C C C!P C C C " +
-            "C!P C C C C!P C C C",
-        "R R R R R R R C C C C C C C C!P C C C C!P C C C C C C C C C C C!P C C C C C C C C C C!P C C C C C " +
-            "C!P C C C C!P C C C C",
-        "R R R R R R R C C C C C C C C C C C!P C C C C C C C C C C C C C!P C C C C!P C C C C!P C C C C!P C C " +
-            "C C!P C C C C!P C C",
-        "R R R R R R R C C C C C C C C C C C C!P C C C C!P C C C C!P C C C C C C!P C C C C C C!P C C C C!P C " +
-            "C C C!P C C C C!P C",
-        "R R R R R R R C C C C C C C C!P C C C C C!P C C C C C C C C C!P C C C C!P C C C C C C!P C C C C C!P " +
-            "C C C C!P C C C C C",
-        "R R R R R R R C C C C C C C C C C C!P C C C C C C C C C C C C C C C C C C!P C C C C!P C C C C!P C C " +
-            "C C!P C C C C!P C C",
-        "R R R R R R R C C C C C C C C C C C C!P C C C C!P C C C C!P C C C C C C!P C C C C!P C C C C!P C C C " +
-            "C!P C C C C C C!P C",
-        "R R R R R R R C C C C C C C C!P C C C C!P C C C C C C C C C C C C!P C C C C C C C C C C!P C C C C!P " +
-            "C C C C!P C C C C C!",
-        "R R R R R R R C C C C C C C C C C!P C C C C!P C C C C C C C C C C C!P C C C C!P C C C C!P C C C C!P " +
-            "C C C C!P C C C C!P",
+        "RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD CURVE CURVE CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE " +
+            "CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT " +
+            "CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! " +
+            "PROBE_RESULT CURVE CURVE CURVE",
+        "RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_INCREASE RULE_HOLD CURVE_CAPPED CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! " +
+            "PROBE_RESULT CURVE CURVE CURVE CURVE",
+        "RULE_DECREASE RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_INCREASE RULE_HOLD CURVE CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! " +
+            "PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE " +
+            "CURVE CURVE! PROBE_RESULT CURVE CURVE",
+        "RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD CURVE CURVE CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE " +
+            "CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT " +
+            "CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE",
+        "RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_INCREASE RULE_HOLD CURVE_CAPPED CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE " +
+            "CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE",
+        "RULE_DECREASE RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD CURVE CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! " +
+            "PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE " +
+            "CURVE CURVE! PROBE_RESULT CURVE CURVE",
+        "RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_INCREASE CURVE_CAPPED CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT " +
+            "CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE " +
+            "CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE",
+        "RULE_HOLD RULE_HOLD RULE_INCREASE RULE_HOLD RULE_HOLD RULE_INCREASE RULE_HOLD CURVE_CAPPED CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! " +
+            "PROBE_RESULT CURVE CURVE CURVE CURVE CURVE!",
+        "RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_HOLD RULE_INCREASE RULE_HOLD CURVE CURVE CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE " +
+            "CURVE CURVE CURVE CURVE CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT " +
+            "CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT CURVE CURVE CURVE CURVE! " +
+            "PROBE_RESULT CURVE CURVE CURVE CURVE! PROBE_RESULT",
     )
 }
