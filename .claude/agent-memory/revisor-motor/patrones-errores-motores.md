@@ -71,6 +71,15 @@ constantes de docs/04 estaban bien copiadas en los cuatro lotes; los fallos esta
    criterios de `ClosedLoopTest` a `:tools:simulator` con lectores nuevos, dos aserciones que
    pasaban desaparecieron y sus sucesoras quedaron `enabled = false`. Al revisar un movimiento de
    tests, listar qué se afirmaba antes y dónde se afirma ahora.
+16. **El simulador honra una salida del motor que el dominio ignora (NUEVO, exploración por
+   racha).** `ClosedLoop` lee `adjustment.probeNext`; `:domain` (`AdaptiveQueries`) solo lanza el
+   sondeo si además `state.probeDue` lo dice. La rejilla mide así un comportamiento que la app no
+   tendría. Comprobar siempre cómo consume el dominio cada campo nuevo del `Adjustment`.
+17. **Huella «bit a bit» comprimida (NUEVO).** La huella de regresión guardaba el motivo por su
+   primera letra: CURVE/CURVE_CAPPED/CURVE_EXPLORE → «C». Leer qué codifica una huella antes de
+   aceptar que prueba identidad.
+   Lote 5 (exploración por racha, 21-09-2026): lógica bien, refactor sin cambio de flujo; los
+   fallos, otra vez alrededor (docs sin actualizar, integración con el dominio).
 
 **Why:** el usuario pidió anotar lo que se repite entre motores; un parámetro o regla desviada
 no rompe tests y falsea medidas.

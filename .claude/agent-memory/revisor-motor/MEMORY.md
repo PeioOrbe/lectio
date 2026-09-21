@@ -1,2 +1,2 @@
-- [Patrones de error entre motores](patrones-errores-motores.md) — 15 patrones: tautologías, % aplicado a la magnitud equivocada, criterios sin su plazo, tests verdes perdidos
+- [Patrones de error entre motores](patrones-errores-motores.md) — 17 patrones: tautologías, % aplicado a la magnitud equivocada, criterios sin su plazo, tests verdes perdidos
 - [Sonda Java sin editar el repo](sonda-java-sin-editar.md) — probar entradas contra las clases compiladas de los :engine:* y buscar asignaciones con javap
