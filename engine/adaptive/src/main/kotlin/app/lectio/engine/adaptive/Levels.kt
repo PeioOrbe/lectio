@@ -56,7 +56,10 @@ data class LevelDefinition(
 
 /**
  * Cuándo se propone bajar (docs/07 §6, docs/10 §91b): comprensión bruta por debajo de
- * [thresholdRaw] en [streak] sesiones **seguidas** del nivel actual. Propone; no obliga.
+ * [thresholdRaw] en [streak] sesiones del nivel actual. Propone; no obliga. 🟦 Que sean
+ * **seguidas** es decisión de la fase 5, no del documento, que dice «en tres sesiones del nivel
+ * actual» sin más: acumuladas, tres sesiones malas en todo un nivel de cuarenta propondrían
+ * bajar a casi cualquiera, y la propuesta perdería su sentido de aviso.
  */
 data class DemotionRule(
     val thresholdRaw: Double = 0.70,

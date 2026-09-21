@@ -119,11 +119,25 @@ data class AdaptiveConfig(
     val fatigueStreakAbove: Int = 7,
     /** docs/10 §137c: fatiga visual > [fatigueStreakAbove] tres sesiones seguidas → proponer acortar la sesión. */
     val fatigueShortenStreak: Int = 3,
-    /** docs/10 §137d: si la racha llega a seis → proponer dos días de descanso. */
+    /**
+     * 🟦 docs/10 §137d dice «escalando a d si continúa», sin cifra: seis es el doble de tres, dos
+     * rachas enteras de acortar sin efecto antes de proponer dos días de descanso.
+     */
     val fatigueRestStreak: Int = 6,
-    /** La *k* con la que se convierte el objetivo bruto a corregido (docs/10 §175a, docs/04 §7.1). */
+    /**
+     * La *k* con la que se convierte el objetivo bruto a corregido (docs/10 §175a, docs/04 §7.1),
+     * **solo para el estado de partida** ([AdaptiveState.initial] y [AdaptiveState.fromBaseline]),
+     * donde todavía no hay sesión. En cada actualización la *k* es la que congeló la sesión
+     * (`SessionConfigSnapshot.optionCount`): las observaciones se corrigieron con la de su sesión y
+     * el objetivo tiene que convertirse con la misma, o el ajuste no se reproduce después (§6.3).
+     */
     val optionCount: Int = 4,
-    /** Suelo del objetivo: el snapshot congela `maxWpm` pero no `minWpm`. */
+    /**
+     * Suelo del objetivo. El snapshot congela `maxWpm` pero no `minWpm`, que se aplica en vivo sin
+     * cambiar de sesión (docs/07 §2.7, G22), así que el motor no puede leerlo de la sesión:
+     * `:domain` construye el controlador con `AdaptiveConfig(minTargetWpm = prefs.minWpm)`, o un
+     * mínimo bajado a 60 en Ajustes dejaría al adaptativo sin bajar de 100.
+     */
     val minTargetWpm: Int = 100,
     val staircase: StaircaseConfig = StaircaseConfig(),
 ) {

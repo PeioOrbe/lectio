@@ -46,7 +46,7 @@ data class AdaptiveState(
     val sessionsSinceProbe: Int,
     /** Tope que impuso la fatiga en la última actualización, si impuso alguno (docs/04 §6.4). */
     val fatigueCap: Int?,
-    /** Sesiones seguidas con fatiga visual ≥ `fatigueBrakeAt` (docs/10 §137). */
+    /** Sesiones seguidas con fatiga visual por encima de `fatigueStreakAbove` (docs/10 §137). */
     val fatigueStreak: Int,
 ) {
     /**
@@ -59,7 +59,9 @@ data class AdaptiveState(
         /**
          * Un bucket que empieza sin línea base: la curva es el prior de la configuración y el
          * objetivo, [startTargetWpm], lo pone quien llama (el WPM por defecto de los ajustes).
-         * [comprehensionTarget] es el objetivo **bruto** con el que se estima la velocidad sostenible.
+         * [comprehensionTarget] es el objetivo **bruto** con el que se estima la velocidad
+         * sostenible, convertido con la *k* de [AdaptiveConfig.optionCount]: aquí todavía no hay
+         * sesión de la que leerla; desde la primera, el controlador usa la del snapshot.
          */
         fun initial(
             startTargetWpm: Int,
