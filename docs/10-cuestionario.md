@@ -12,6 +12,8 @@
 >
 > **Decisiones de la fase 2 (19-09-2026):** con la propuesta de la fase se aprobaron §59 a §72, cada una con su línea ✅: §59d, §62b, §63b, §64b, §65b, §66d, §67b, §68d, §69b, §70d, §71b y §72a. §60 queda en detectar el PDF escaneado sin OCR, y §61 espera al OCR. Se aprobaron también la definición de `SpanishSyllables.isPlausible`, que cierra el hueco H6 (doc. 09 §4), y el léxico para unir palabras cortadas (doc. 05 §3.4).
 >
+> **Decisiones de la fase 5 (21-09-2026):** con la propuesta de la fase se aprobaron las dos compuestas que la bloqueaban, **§89** (sondeos, leídos como doc. 04 §6.5) y **§137** (c escalando a d), y dos que este documento no tiene —qué es una sesión del programa en esta fase, y que el nivel 7 mantiene su prueba de transferencia aunque llegue en la fase 8—; y se aplicaron con su recomendación §87b, §88b, §90b, §91b, §92b (con las familias escritas), §118b, §125b, §135d, §136b y §159a. Cada una lleva su línea ✅. §159a se cumple en la forma —el simulador bloquea— y no todavía en el fondo: ver su estado.
+>
 > **Decisiones de la fase 3 (20-09-2026):** con la propuesta de la fase se aprobaron las dos 🟠 que bloqueaban la fase —**§76b** y **§122d**— y **§123**, cuya recomendación era compuesta; y se aplicaron con su recomendación §74b, §75b, §77d, §78b, §79b, §80b, §81d, §82d, §85b, §86b, §126b y §128d. Cada una lleva su línea ✅. §85 se aplica sin bloquear el entrenamiento una semana, y §78 se resuelve con un campo en vez de con un séptimo tipo de pregunta. La **línea base entra parcial** en esta fase (nota en §84), así que §54 sigue abierta y pasa a la fase 4.
 
 ---
@@ -933,6 +935,8 @@
 
 → *Recomiendo **b**, con las reglas simples gobernando hasta entonces.*
 
+✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)). Ocho observaciones **en la ventana del bucket**, contadas en bruto también con la vida media del ajuste (doc. 04 §6.2).
+
 **88. Tope de variación entre sesiones consecutivas**
 - a) 10 %
 - b) **15 %**
@@ -940,6 +944,8 @@
 - d) Sin tope
 
 → *Recomiendo **b**. Si el modelo propone más, el modelo se ha equivocado.*
+
+✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)). El 15 % se mide sobre el objetivo anterior, en las dos direcciones, y se aplica antes del tope de fatiga; solo lo incumplen los límites del lector (`minWpm`, `maxWpm`), que mandan (doc. 04 §6.3).
 
 **89. Sesiones de sondeo por encima del techo**
 - a) Nunca
@@ -949,6 +955,8 @@
 
 → *Recomiendo **b + d**.*
 
+✅ **Decidido: b + d, leídos como doc. 04 §6.5** (21-09-2026, al abrir la fase 5, preguntado por ser compuesta): solo con meseta detectada, una de cada cinco sesiones del bucket, al 115 % de la velocidad sostenible, por contador determinista (`sessionsSinceProbe`) y nunca por sorteo. El sondeo es un **papel de la sesión** (`session.role = PROBE`, doc. 03 §2.3); su observación entra en la curva y no toca las rachas de §6.3 ni cuenta para los niveles.
+
 **90. ¿Se puede saltar de nivel?**
 - a) No, nunca
 - b) **No en el programa estructurado, pero el modo libre siempre está disponible**
@@ -956,6 +964,8 @@
 - d) Sí, tras superar una prueba de nivel
 
 → *Recomiendo **b**, que es lo que ya asume el diseño. **d** es una buena adición para la fase 6.*
+
+✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)). «Cambiar de nivel» solo entre los desbloqueados (`ChangeCurrentLevel`); el modo libre sigue siempre disponible y sus sesiones no cuentan para desbloquear.
 
 **91. Si la comprensión cae por debajo del 70 % tres sesiones**
 - a) Se baja de nivel automáticamente
@@ -965,6 +975,8 @@
 
 → *Recomiendo **b**.*
 
+✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)). Tres sesiones del programa **seguidas** por debajo del 70 % bruto (🟦: el documento no dice «seguidas»); la app propone y no baja sola, y tras bajar no vuelve a subir por sí misma aunque el nivel superior siga superado: se sube a mano (doc. 07 §6).
+
 **92. ¿Cuántos buckets (modo × género)?**
 - a) Uno por combinación: 10 modos × 10 géneros = 100, casi todos vacíos
 - b) **Agrupados: 4 familias de modo × 4 familias de género = 16**
@@ -972,6 +984,8 @@
 - d) Solo uno global
 
 → *Recomiendo **b**. Con 100 buckets ninguno llegaría nunca a las 8 observaciones que necesita la curva.*
+
+✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)). Las familias, que este documento no fijaba (`ModeFamily` y `GenreFamily` en `:core:model`, con un test que rompe al añadir un valor sin mapear): modo → **palabra a palabra** (`RSVP`, `RSVP_ORP`), **grupos** (`CHUNKED`), **página con ritmo** (`GUIDED_FIXATIONS`, `CONVENTIONAL_PACED`) y **página sin ritmo** (`CONVENTIONAL`, `SPEED_TEST`); `PERIPHERAL_DRILL`, `COMPREHENSION_TEST`, `ADAPTIVE` y `SKIMMING` no tienen bucket. Género → **narrativa** (`NARRATIVA_SENCILLA`, `LITERATURA`), **informativo** (`DIVULGACION`, `NOTICIAS`), **argumentativo** (`ENSAYO`, `FILOSOFIA`) y **especializado** (`ACADEMICO`, `TECNICO`, `CIENTIFICO`, `JURIDICO`). Los buckets son solo del controlador: las estadísticas y los experimentos siguen separando por modo.
 
 ---
 
@@ -1221,6 +1235,8 @@
 
 → *Recomiendo **b**.*
 
+✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)): solo las sesiones del programa con comprensión medida cuentan (doc. 07 §6).
+
 **119. Ejercicio de lectura en columnas: con palabras sueltas o texto continuo**
 - a) Solo palabras sueltas (como en el encargo)
 - b) Solo texto continuo en dos columnas
@@ -1284,6 +1300,8 @@
 - d) Opcionales
 
 → *Recomiendo **b**. "435 ±38" es más honesto y más informativo que "435".*
+
+✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)). El «±» es el error típico de la velocidad sostenible por el método delta sobre la covarianza del ajuste, con un suelo de ruido por ítem (doc. 04 §6.2); se guarda en cada estado y en cada ajuste (`sustainableWpmError`, doc. 03 §2.7) y la sostenible no sale nunca sin él.
 
 **126. Mínimo de puntos para dibujar una tendencia**
 - a) 3
@@ -1381,6 +1399,8 @@
 
 → *Recomiendo **d**.*
 
+✅ **Decidido: d** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)). `fatigue_report` nace con la dificultad percibida y la concentración nulables para que la sesión corta de la fase 6 pueda decir «no se preguntó» (doc. 03 §2.6); la subvocalización solo en las familias palabra a palabra y grupos.
+
 **136. Valor inicial de los deslizadores**
 - a) En 5
 - b) **Vacíos: hay que tocarlos**
@@ -1389,6 +1409,8 @@
 
 → *Recomiendo **b**. Un valor por defecto en 5 hace que la mitad de los registros sean 5 sin que nadie lo piense.*
 
+✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)).
+
 **137. Si la fatiga visual supera 7 tres sesiones seguidas**
 - a) Nada
 - b) Se baja la velocidad
@@ -1396,6 +1418,8 @@
 - d) Se propone descansar dos días
 
 → *Recomiendo **c**, escalando a **d** si continúa.*
+
+✅ **Decidido: c, escalando a d** (21-09-2026, al abrir la fase 5, preguntado por ser compuesta). La racha cuenta sesiones **seguidas** cuya fatiga visual **supera** 7 (> 7, la muestra de cada sesión y no una media; una sesión sin informe la corta) y es de la persona, no del bucket (`user_profile.fatigueStreak`, doc. 03 §2.8): con tres, la app propone acortar la sesión antes que bajar la velocidad, con el dato de Benedetto et al. (2015); con seis (🟦: «si continúa» no daba cifra, y se tomó el doble), dos días de descanso. Propone, no bloquea. El freno de doc. 04 §6.4 es otra cosa y sigue sobre la media de las tres últimas (≥ 7).
 
 **138. Límite diario de entrenamiento**
 - a) Ninguno
@@ -1590,6 +1614,8 @@
 - d) Más adelante
 
 → *Recomiendo **a**. Un adaptativo que oscila es peor que uno fijo, y sin simulador no se detecta hasta llevar veinte sesiones perdidas.*
+
+✅ **Decidido: a** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)). `:tools:simulator` (módulo 38) existe y sus nueve pares lector × criterio son tests del CI con los umbrales de doc. 04 §6.5 tal cual. *Estado (21-09-2026): con el motor de la oleada 1 solo se cumplían tres de los nueve —(a) y (b) en el lector de transición estrecha y (b) en el ancho—, (c) en ninguno, y el diagnóstico es que el lazo no explora tras un cambio del techo; los seis que no se cumplen están desactivados con su cifra. La oleada 3 hace que el lazo explore y remide; lo que quede sin cumplirse es una decisión tuya: cambiar la lectura de los criterios, más ítems por sesión, o que el algoritmo no entre. Ver doc. 08 §8 y doc. 09 §12.*
 
 ---
 

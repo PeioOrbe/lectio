@@ -339,6 +339,15 @@ Reglas del sistema de niveles:
 - **Cada nivel sube una sola palanca.** Nunca WPM y palabras por fijación y menos guía a la vez: si todo cambia, no se sabe qué produjo la caída. Esto es, además, buen diseño experimental.
 - El criterio es siempre comprensión, nunca WPM. No hay ningún nivel que se desbloquee por velocidad.
 
+**Lo que fijó la fase 5** (doc. 09 §12). La tabla vive como datos en `LevelTable` (`:engine:adaptive`), y cada nivel acumula las palancas de los anteriores: el 3 es «grupos de 2 y guía 2», el 5 «grupos de 3 y guía 1», y así hasta el 9. Las reglas que la tabla no decía:
+
+- **Cuentan solo las sesiones del programa** (`plannedBy = LEVEL_PROGRAM`) con comprensión medida y dentro del análisis. Una sesión libre del mismo nivel no cuenta (doc. 10 §90b y §118b), y un sondeo del adaptativo (doc. 04 §6.5) tampoco: lee al 115 % del techo a propósito, y contarlo castigaría al lector por un experimento del controlador.
+- **El criterio se acumula dentro del nivel; no pide sesiones seguidas.** Con el adaptativo apuntando al 85 % y seis ítems por sesión, «≥ 85 %» es seis de seis, que ocurre en un 38 % de las sesiones en el objetivo: exigir cinco seguidas costaría unas sesenta sesiones por nivel. El simulador de doc. 04 §6.5 lo mide (🟦, lectores sintéticos): de mediana, 5 · 5 · 6 · 7 · 5 · 6 · 6 · 7 sesiones por nivel desde el primer día —unas 47 hasta el nivel 9— y 7 · 6 · 7 · 12 · 5 · 7 · 6 · 6 en régimen, unas 56.
+- **Bajar** (doc. 10 §91b): tres sesiones del programa **seguidas** por debajo del 70 % bruto, y solo como propuesta. La app no baja sola; y tras bajar no vuelve a subir sola aunque el nivel superior siga superado: se sube a mano, solo a niveles ya desbloqueados.
+- El nivel 6 cuenta géneros distintos del texto (`TextGenre`, no la familia del bucket). El nivel 7 exige una prueba de transferencia, que llega en la fase 8: hasta entonces el veredicto dice qué falta y el 8 no se abre; no se salta.
+- Los umbrales se comparan con la comprensión **bruta** (doc. 10 §175a).
+- «Palabras frecuentes» del nivel 1 no está modelada: el nivel 1 es el punto de partida y no filtra los textos por su léxico.
+
 ### 6.1 Qué cambió al adoptar esta tabla
 
 La tabla anterior movía dos o tres palancas a la vez en los niveles 2, 5 y 7, contra su propia regla, y fijaba el WPM en los niveles 2 y 5, donde chocaba con el adaptativo (doc. 09 §7.5, hueco H11). Respecto a ella se pierden dos cosas:
