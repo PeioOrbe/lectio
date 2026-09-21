@@ -36,7 +36,10 @@ data class Options(
      * disparador —tres 6/6 seguidos— y cuánto es la memoria del ajuste.
      */
     val streakSessions: Int? = null,
-    /** El umbral de sesión alta (`comprehensionIncreaseThreshold`, bruto); `null`, el 0,90 por defecto. */
+    /**
+     * El umbral de sesión alta (`comprehensionIncreaseThreshold`, bruto); `null`, el 0,90 por
+     * defecto. No baja del umbral de bajada del snapshot: lo comprueba [Simulate.simulationConfig].
+     */
     val increaseThreshold: Double? = null,
     /** Solo estos lectores; vacío, los tres. */
     val profiles: List<ReaderProfile> = ReaderProfiles.STANDARD,
@@ -66,19 +69,26 @@ object Cli {
           --sondear-racha si|no  el sondeo por racha (AdaptiveConfig.probeOnHighStreak)
           --sesiones-racha N  sesiones altas seguidas que disparan la subida de §6.3 y la exploración
                               (SessionConfigSnapshot.sessionsBeforeIncrease, ajuste del usuario); por defecto 3
-          --umbral-subida X   comprensión bruta de sesión alta (comprehensionIncreaseThreshold); por defecto 0,90
+          --umbral-subida X   comprensión bruta de sesión alta (comprehensionIncreaseThreshold); por defecto 0,90,
+                              y no por debajo del umbral de bajada (0,80)
           --lector ID         solo ese lector (estrecha, ancha, techo-bajo); se puede repetir
 
         códigos: 0 los tres criterios se cumplen · 1 alguno no · 2 argumentos mal
     """.trimIndent()
 
+    /**
+     * Las opciones, y la configuración que salga de ellas ya construida una vez: lo que
+     * [Simulate.simulationConfig] rechaza —un umbral de subida por debajo del de bajada, o lo que
+     * no admitan `AdaptiveConfig` o `CurveParams`, como una ventana menor que lo que activa la
+     * curva— es uso incorrecto, con el uso y el código 2, y no una traza desde `Simulate.run`.
+     */
     fun parse(args: Array<String>): Result<Options> = runCatching {
         val parsed = Parsed()
         var i = 0
         while (i < args.size) {
             i += parsed.accept(args, i)
         }
-        parsed.toOptions()
+        parsed.toOptions().also { Simulate.simulationConfig(it) }
     }
 
     /** El estado mientras se leen los argumentos. Cada `accept` devuelve cuántos consumió. */

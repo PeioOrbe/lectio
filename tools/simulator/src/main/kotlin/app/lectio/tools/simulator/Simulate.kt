@@ -44,6 +44,15 @@ object Simulate {
             sessionsBeforeIncrease = options.streakSessions ?: base.snapshot.sessionsBeforeIncrease,
             comprehensionIncreaseThreshold = options.increaseThreshold ?: base.snapshot.comprehensionIncreaseThreshold,
         )
+        // Ni el snapshot ni UserPreferences relacionan los dos umbrales, y Ajustes no los expone:
+        // ningún usuario puede tener uno de subida por debajo del de bajada. Con él, una sesión entre
+        // los dos cuenta como alta y como baja a la vez (`withMeasurement` del controlador), las dos
+        // rachas suben juntas y la rejilla mediría una configuración imposible sin decirlo. Iguales
+        // sí valen: alta es ≥ el de subida y baja es < el de bajada, dos bandas que no se tocan.
+        require(snapshot.comprehensionIncreaseThreshold >= snapshot.comprehensionDecreaseThreshold) {
+            "--umbral-subida (${snapshot.comprehensionIncreaseThreshold}) no puede quedar por debajo del umbral " +
+                "de bajada (${snapshot.comprehensionDecreaseThreshold}): la misma sesión contaría como alta y como baja"
+        }
         return base.copy(adaptive = adaptive, snapshot = snapshot, seeds = 1..options.seeds)
     }
 

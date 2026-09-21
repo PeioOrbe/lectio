@@ -72,6 +72,20 @@ class CliTest : StringSpec({
         Cli.parse(arrayOf("--lector", "lento")).exceptionOrNull()!!.message!! shouldContain "techo-bajo"
     }
 
+    "un umbral de subida por debajo del de bajada es uso incorrecto: la misma sesión contaría como alta y baja" {
+        // Con 0,5 de subida y 0,80 de bajada, una sesión al 0,7 bruto sumaba a las dos rachas a la
+        // vez. Se rechaza al parsear, que es lo que da el código 2 (Main.kt), y en Simulate, que es
+        // donde está el snapshot. Iguales valen: alta es ≥ 0,80 y baja es < 0,80.
+        SimulationConfig.DEFAULT_SNAPSHOT.comprehensionDecreaseThreshold shouldBe 0.80
+        Cli.parse(arrayOf("--umbral-subida", "0.5")).exceptionOrNull()!!.message!! shouldContain "umbral de bajada"
+        Cli.parse(arrayOf("--umbral-subida", "0.79")).isFailure shouldBe true
+        Cli.parse(arrayOf("--umbral-subida", "0.80")).getOrThrow().increaseThreshold shouldBe 0.80
+        runCatching { Simulate.simulationConfig(Options(increaseThreshold = 0.5)) }.isFailure shouldBe true
+        withClue("lo que AdaptiveConfig rechaza también es uso incorrecto, no una traza: ventana 5 < 8 observaciones") {
+            Cli.parse(arrayOf("--ventana", "5")).isFailure shouldBe true
+        }
+    }
+
     "la configuración de la simulación sale de las opciones" {
         val adaptive = Simulate.simulationConfig(
             Options(window = 20, halfLife = HalfLifeOption.Of(8), priorWeight = 1.0),
