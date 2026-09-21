@@ -34,7 +34,7 @@ enum class ModeFamily {
          * llevan cada uno su modo.
          *
          * El `when` es exhaustivo a propósito: un modo nuevo no compila hasta que diga su familia, y
-         * `ModeFamilyTest` comprueba además que la tabla cubre todos los valores.
+         * `AdaptiveFamiliesTest` comprueba además que la tabla cubre todos los valores.
          */
         fun of(mode: ReadingMode): ModeFamily? = when (mode) {
             ReadingMode.RSVP, ReadingMode.RSVP_ORP -> WORD_BY_WORD

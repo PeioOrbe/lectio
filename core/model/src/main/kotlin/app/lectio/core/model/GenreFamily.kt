@@ -25,8 +25,8 @@ enum class GenreFamily {
     companion object {
         /**
          * La familia de un género. Todo género tiene una: un texto siempre se lee con alguna clase de
-         * esfuerzo. El `when` es exhaustivo a propósito, y `GenreFamilyTest` comprueba que la tabla
-         * cubre todos los valores.
+         * esfuerzo. El `when` es exhaustivo a propósito, y `AdaptiveFamiliesTest` comprueba que la
+         * tabla cubre todos los valores.
          */
         fun of(genre: TextGenre): GenreFamily = when (genre) {
             TextGenre.NARRATIVA_SENCILLA, TextGenre.LITERATURA -> NARRATIVE
