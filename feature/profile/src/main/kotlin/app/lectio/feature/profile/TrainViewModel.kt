@@ -32,7 +32,12 @@ class TrainViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<TrainUiState>(TrainUiState.Loading)
     val uiState: StateFlow<TrainUiState> = _uiState.asStateFlow()
 
+    /**
+     * Vuelve a planificar. Pasa antes por [TrainUiState.Loading]: mientras se replanifica, el
+     * «Empezar» del plan viejo no debe poder abrir un trozo que la sesión que acaba de cerrarse ya leyó.
+     */
     fun refresh() {
+        _uiState.value = TrainUiState.Loading
         viewModelScope.launch {
             // un fallo se dice; la cancelación no es un fallo y sigue su camino
             _uiState.value = runCatching { load() }
