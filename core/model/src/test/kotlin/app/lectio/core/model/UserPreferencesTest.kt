@@ -146,6 +146,8 @@ class UserPreferencesTest : StringSpec({
         GuideLevel.ZONE.highlightsZone shouldBe true
         GuideLevel.POINT.highlightsZone shouldBe false
         GuideLevel.POINT.showsFixationPoint shouldBe true
+        GuideLevel.ZONE.showsFixationPoint shouldBe false
+        GuideLevel.ZONE_AND_DIM.showsFixationPoint shouldBe true
         GuideLevel.NONE.showsFixationPoint shouldBe false
     }
 

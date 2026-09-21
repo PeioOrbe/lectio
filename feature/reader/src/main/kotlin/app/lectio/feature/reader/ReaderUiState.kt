@@ -4,7 +4,7 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TimingModeId
 import app.lectio.feature.reader.block.BlockRunner
-import app.lectio.feature.reader.block.CompiledBlock
+import app.lectio.feature.reader.block.Presented
 
 /**
  * Lo que cambia despacio. La presentación en sí —qué ítem se ve en cada fotograma— vive en
@@ -20,7 +20,7 @@ sealed interface ReaderUiState {
     ) : ReaderUiState
 
     data class Reading(
-        val compiled: CompiledBlock,
+        val compiled: Presented,
         val runner: BlockRunner,
         val phase: Phase,
         /** El WPM pedido. */
@@ -162,6 +162,12 @@ sealed interface ReaderIntent {
      * nueva (G12). Se acota a los límites del modelo: las teclas `1`–`9` piden más de los que hay.
      */
     data class SetWordsPerFixation(val words: Int) : ReaderIntent
+
+    /**
+     * Fijaciones por renglón en el modo 5 (docs/07 §2.3). Lo congela el snapshot. Las teclas `1`–`9`
+     * piden esto en el modo 5 y palabras por fijación en el 4: cada modo, su palanca.
+     */
+    data class SetFixationsPerLine(val fixations: Int) : ReaderIntent
 
     /** Nivel de guía (docs/04 §4.4), desde el panel. También lo congela el snapshot. */
     data class SetGuideLevel(val level: Int) : ReaderIntent

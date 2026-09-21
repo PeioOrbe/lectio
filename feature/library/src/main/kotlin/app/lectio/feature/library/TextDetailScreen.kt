@@ -314,6 +314,13 @@ private fun ReadingActions(
                 stringResource(R.string.library_read_conventional_hint),
                 style = MaterialTheme.typography.bodySmall,
             )
+            // Modo 5 (docs/07 §2.3): la página de siempre con una zona que avanza. Lleva su etiqueta
+            // de P2: fijar la mirada en zonas del renglón es una propuesta del método (docs/01 §2.1).
+            OutlinedButton(
+                onClick = { onIntent(TextDetailIntent.ReadGuided(target.segmentId)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.library_read_guided)) }
+            ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(R.string.library_read_guided_hint))
         }
     }
 }

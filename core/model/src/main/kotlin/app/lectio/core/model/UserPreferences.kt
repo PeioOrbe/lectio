@@ -214,8 +214,11 @@ enum class GuideLevel {
      */
     val level: Int get() = ordinal
 
-    /** Si se dibuja el punto donde mirar. */
-    val showsFixationPoint: Boolean get() = this != NONE
+    /**
+     * Si se dibuja el punto donde mirar: marcado en el 3 y tenue en el 1, y **no en el 2**, que la
+     * tabla de docs/04 §4.4 describe como «zona activa resaltada, resto legible» y nada más.
+     */
+    val showsFixationPoint: Boolean get() = this == ZONE_AND_DIM || this == POINT
 
     /** Si la zona activa lleva resalte. */
     val highlightsZone: Boolean get() = this == ZONE || this == ZONE_AND_DIM

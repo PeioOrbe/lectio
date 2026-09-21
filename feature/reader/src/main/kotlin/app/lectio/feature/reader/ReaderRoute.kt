@@ -40,10 +40,13 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.ReadingMaterial
 import app.lectio.feature.reader.block.BlockCompiler
-import app.lectio.feature.reader.block.CompiledBlock
+import app.lectio.feature.reader.block.Presented
 import app.lectio.feature.reader.components.readerGeometry
 import app.lectio.feature.reader.components.readerTextStyle
 import app.lectio.feature.reader.components.textBounds
+import app.lectio.feature.reader.paged.PageCompiler
+import app.lectio.feature.reader.paged.pageGeometry
+import app.lectio.feature.reader.paged.pagedTextStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -63,13 +66,15 @@ fun ReaderRoute(
     textId: String,
     segmentId: String?,
     sessionId: String?,
+    /** El modo 5 (docs/07 §2.3) en vez del RSVP; al retomar una sesión manda la sesión. */
+    guided: Boolean,
     onExit: () -> Unit,
     onOpenSettings: () -> Unit,
     onReadChunk: (textId: String, segmentId: String) -> Unit,
     onMeasure: (sessionId: String) -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(textId, segmentId, sessionId) { viewModel.start(textId, segmentId, sessionId) }
+    LaunchedEffect(textId, segmentId, sessionId, guided) { viewModel.start(textId, segmentId, sessionId, guided) }
     ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure)
 }
 
@@ -104,6 +109,7 @@ private fun ReaderHost(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val material by viewModel.material.collectAsStateWithLifecycle()
+    val guided by viewModel.guided.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LaunchedEffect(viewModel) {
@@ -124,7 +130,7 @@ private fun ReaderHost(
         CompositionLocalProvider(LocalReaderColors provides theme.colors()) {
             val m = material
             if (state == ReaderUiState.Loading && m != null) {
-                MeasureAndCompile(m) { compiled ->
+                MeasureAndCompile(m, guided) { compiled ->
                     viewModel.onCompiled(compiled, deviceContext(context), animationsDisabled(context))
                 }
             } else {
@@ -141,7 +147,8 @@ private fun ReaderHost(
 @Composable
 private fun MeasureAndCompile(
     material: ReadingMaterial,
-    onCompiled: (CompiledBlock) -> Unit,
+    guided: Boolean,
+    onCompiled: (Presented) -> Unit,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
@@ -152,9 +159,16 @@ private fun MeasureAndCompile(
             .background(LocalReaderColors.current.background)
             .onSizeChanged { size = it },
     )
-    LaunchedEffect(material, size) {
+    LaunchedEffect(material, size, guided) {
         if (size == IntSize.Zero) return@LaunchedEffect
         val snapshot = material.snapshot
+        if (guided) {
+            // modo 5: la página, a la anchura de la columna y con la letra de la lectura convencional
+            val page = pageGeometry(size.width.toFloat(), size.height.toFloat(), density, snapshot.horizontalMarginDp)
+            val compiler = PageCompiler(measurer, pagedTextStyle(), page)
+            onCompiled(withContext(Dispatchers.Default) { compiler.compile(material) })
+            return@LaunchedEffect
+        }
         val geometry =
             readerGeometry(
                 size.width.toFloat(),

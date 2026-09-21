@@ -22,6 +22,7 @@ fun TextDetailRoute(
     textId: String,
     onRead: (textId: String, segmentId: String) -> Unit,
     onReadConventional: (textId: String, segmentId: String) -> Unit,
+    onReadGuided: (textId: String, segmentId: String) -> Unit,
     onBack: () -> Unit,
     viewModel: TextDetailViewModel = hiltViewModel(),
 ) {
@@ -39,6 +40,7 @@ fun TextDetailRoute(
         when (intent) {
             is TextDetailIntent.OpenChunk -> onRead(textId, intent.segmentId)
             is TextDetailIntent.ReadConventional -> onReadConventional(textId, intent.segmentId)
+            is TextDetailIntent.ReadGuided -> onReadGuided(textId, intent.segmentId)
             TextDetailIntent.Back -> onBack()
             else -> Unit
         }

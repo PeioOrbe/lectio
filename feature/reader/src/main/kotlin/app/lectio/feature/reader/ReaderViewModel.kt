@@ -11,7 +11,6 @@ import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
-import app.lectio.domain.AnchorTrace
 import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
 import app.lectio.domain.CalibrationText
@@ -28,7 +27,7 @@ import app.lectio.domain.SettingsRepository
 import app.lectio.domain.groupsWords
 import app.lectio.domain.restore
 import app.lectio.feature.reader.block.BlockRunner
-import app.lectio.feature.reader.block.CompiledBlock
+import app.lectio.feature.reader.block.Presented
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
@@ -113,6 +112,15 @@ constructor(
     private val _material = MutableStateFlow<ReadingMaterial?>(null)
     val material: StateFlow<ReadingMaterial?> = _material.asStateFlow()
 
+    /**
+     * Si se lee sobre la página con zonas (modo 5, docs/07 §2.3) en vez de en el centro de la
+     * pantalla. Lo pide la navegación al empezar; al retomar lo dice la sesión, que guardó su modo.
+     * La pantalla lo lee para saber con qué compilador medir el texto.
+     */
+    private val _guided = MutableStateFlow(false)
+    val guided: StateFlow<Boolean> = _guided.asStateFlow()
+    private var requestedGuided = false
+
     private var textId: String? = null
 
     /** El trozo que pidió la navegación, el ya elegido y el que se lee de verdad, una vez preparado. */
@@ -150,9 +158,11 @@ constructor(
         textId: String,
         segmentId: String?,
         sessionId: String?,
+        guided: Boolean = false,
     ) {
         if (startedOnce) return
         startedOnce = true
+        this.requestedGuided = guided
         this.textId = textId
         this.requestedSegmentId = segmentId
         this.resumeSessionId = sessionId
@@ -177,6 +187,8 @@ constructor(
         val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen }
         resumeSessionId = null
         resumedSession = resumed
+        // la sesión que se retoma manda: se lee como se empezó a leer
+        _guided.value = !calibration && (resumed?.mode?.let { it == ReadingMode.GUIDED_FIXATIONS } ?: requestedGuided)
         val m = withContext(Dispatchers.Default) {
             if (calibration) {
                 prepareReading.calibration()
@@ -223,7 +235,7 @@ constructor(
 
     /** La pantalla ya midió el texto con la geometría real; ahora sí hay sesión y bloque. */
     fun onCompiled(
-        compiled: CompiledBlock,
+        compiled: Presented,
         device: DeviceContext,
         animationsDisabled: Boolean,
     ) {
@@ -273,7 +285,7 @@ constructor(
      */
     private suspend fun openSession(
         m: ReadingMaterial,
-        compiled: CompiledBlock,
+        compiled: Presented,
         device: DeviceContext,
     ): Int {
         val prefs = m.preferences.coherent()
@@ -297,7 +309,7 @@ constructor(
         }
         val wpm = (startWpm ?: prefs.defaultWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
         startWpm = null
-        session = lifecycle.start(m, modeFor(m.snapshot), device, wpm)
+        session = lifecycle.start(m, modeFor(m.snapshot, _guided.value), device, wpm)
         progress = p
         return wpm
     }
@@ -406,6 +418,10 @@ constructor(
                 FixationLimits.MIN_WORDS_PER_FIXATION,
                 FixationLimits.MAX_WORDS_PER_FIXATION,
             ).let { w -> if (w != s.snapshot.wordsPerFixation) reconfigure(s) { it.copy(wordsPerFixation = w) } }
+            is ReaderIntent.SetFixationsPerLine -> intent.fixations.coerceIn(
+                FixationLimits.MIN_FIXATIONS_PER_LINE,
+                FixationLimits.MAX_FIXATIONS_PER_LINE,
+            ).let { f -> if (f != s.snapshot.fixationsPerLine) reconfigure(s) { it.copy(fixationsPerLine = f) } }
             is ReaderIntent.SetGuideLevel -> GuideLevel.of(intent.level).level.let { level ->
                 if (level != s.snapshot.guideLevel) reconfigure(s) { it.copy(guideLevel = level) }
             }
@@ -677,14 +693,14 @@ constructor(
         if (current == null || p == null || !r.hasUnsavedEvents) return
         r.closed = true
         val outcome = BlockOutcome(
-            spec = BlockSpec(modeFor(s.snapshot), kindFor(s.snapshot)),
+            spec = BlockSpec(modeFor(s.snapshot, _guided.value), kindFor(s.snapshot, _guided.value)),
             items = s.compiled.items,
             recorder = r.recorder,
             startedAt = r.startedAt,
             activeNanos = r.clock.elapsedNanos,
             segments = r.segments.toList(),
             interactions = r.interactions.toList(),
-            anchors = AnchorTrace(s.compiled.anchorCoreIndex, s.compiled.anchorStrategyId, s.compiled.anchorRelaxed),
+            anchors = s.compiled.anchorTrace(),
         )
         session = recordBlock(current, p, outcome)
     }
@@ -703,13 +719,22 @@ constructor(
          * sesión de grupos se guardara como RSVP, la fase 8 no podría separar las dos condiciones
          * del experimento D. Que lleve ORP ya lo dice el snapshot.
          */
-        fun modeFor(snapshot: SessionConfigSnapshot): ReadingMode = when {
+        fun modeFor(
+            snapshot: SessionConfigSnapshot,
+            guided: Boolean,
+        ): ReadingMode = when {
+            guided -> ReadingMode.GUIDED_FIXATIONS
             snapshot.groupsWords -> ReadingMode.CHUNKED
             snapshot.orpEnabled -> ReadingMode.RSVP_ORP
             else -> ReadingMode.RSVP
         }
 
-        fun kindFor(snapshot: SessionConfigSnapshot): BlockKind = when {
+        /** El modo 5 es texto real: el `BlockKind` que docs/03 §2.4 reserva para eso. */
+        fun kindFor(
+            snapshot: SessionConfigSnapshot,
+            guided: Boolean,
+        ): BlockKind = when {
+            guided -> BlockKind.REAL_TEXT
             snapshot.groupsWords -> BlockKind.CHUNKED
             snapshot.orpEnabled -> BlockKind.RSVP_ORP
             else -> BlockKind.RSVP

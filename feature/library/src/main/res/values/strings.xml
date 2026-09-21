@@ -119,4 +119,6 @@
     <string name="library_error_bibliography">No se pudo abrir la bibliografía.</string>
     <string name="library_read_conventional">Leer sin ritmo impuesto</string>
     <string name="library_read_conventional_hint">Texto normal, cronometrado. Es la condición de control con la que se comparan los demás modos.</string>
+    <string name="library_read_guided">Leer con fijaciones guiadas</string>
+    <string name="library_read_guided_hint">Texto normal con una zona que avanza por cada renglón, para fijar la mirada en ella. Es una propuesta del método de Campayo: la aplicación mide con qué comprensión lo lees.</string>
 </resources>

@@ -3,11 +3,6 @@ package app.lectio.feature.reader.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,16 +16,9 @@ import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.CompiledBlock
 
 /**
- * La palabra en su sitio, fotograma a fotograma (docs/02 §2.3 y §5). Un `withFrameNanos` por
- * fotograma pregunta al reloj qué ítem toca; el índice va en un `mutableIntStateOf` que solo
- * lee la fase de dibujo, así que cambiar de palabra redibuja el lienzo y no recompone nada. El
- * texto se dibuja con `drawText` sobre el `TextLayoutResult` cacheado en [CompiledBlock].
- *
- * El índice se escribe **dentro** de la lambda de `withFrameNanos`, como hace `Animatable`: así el
- * cambio se dibuja en el mismo fotograma en que el reloj lo registra. Escrito después, en la
- * continuación, salía un fotograma más tarde. Y al empezar a presentar no se dibuja nada hasta el
- * primer fotograma del bucle: si no, el primer ítem salía en el fotograma de la recomposición,
- * antes del origen del reloj, y la verificación con cámara lo veía adelantado.
+ * La palabra en su sitio, fotograma a fotograma (docs/02 §2.3 y §5), con el bucle de
+ * [rememberShownItem]: cambiar de palabra redibuja el lienzo y no recompone nada. El texto se
+ * dibuja con `drawText` sobre el `TextLayoutResult` cacheado en [CompiledBlock].
  *
  * [onFrame] recibe la marca de cada fotograma mientras se presenta, para el marcador de tiempo
  * y la atenuación; quien lo implemente no debe escribir estado en cada llamada. Con [marker], el
@@ -57,32 +45,13 @@ fun RsvpSurface(
     marker: Boolean = false,
     fixationPoint: Boolean = false,
 ) {
-    val index = remember(runner) { mutableIntStateOf(runner.currentItem) }
-    // sin presentar (pausa, panel) se ve lo que haya; al empezar a presentar, nada hasta que el reloj arranca
-    val started = remember(runner, presenting) { mutableStateOf(!presenting) }
-
-    LaunchedEffect(runner, presenting) {
-        if (!presenting) return@LaunchedEffect
-        while (true) {
-            val i = withFrameNanos { frameTime ->
-                val shown = runner.clock.onFrame(frameTime)
-                onFrame(frameTime)
-                if (shown >= 0 && shown != index.intValue) index.intValue = shown
-                if (!started.value) started.value = true
-                shown
-            }
-            if (i < 0) {
-                onBlockEnded()
-                break
-            }
-        }
-    }
+    val shown = rememberShownItem(runner, presenting, onFrame, onBlockEnded)
 
     Canvas(modifier.fillMaxSize()) {
-        val i = index.intValue.coerceIn(0, compiled.size - 1)
-        drawProgressRail(compiled, i, colors, geometry)
+        val i = shown.index.intValue.coerceIn(0, compiled.size - 1)
+        drawProgressRail(compiled.size, i, colors, geometry)
         if (orpEnabled && guidesVisible) drawGuides(colors, geometry)
-        if (showContent && started.value) {
+        if (showContent && shown.started.value) {
             drawItem(compiled, i, colors, orpEnabled, geometry, fixationPoint)
             if (marker) drawMarker(i, geometry)
         }
@@ -173,22 +142,6 @@ private fun DrawScope.drawGuides(
 }
 
 /** Progreso de 2 dp (docs/07 §2.1): por ítems, que es lo que avanza. */
-private fun DrawScope.drawProgressRail(
-    compiled: CompiledBlock,
-    i: Int,
-    colors: ReaderColors,
-    g: ReaderGeometry,
-) {
-    val width = g.railRight - g.railLeft
-    drawRect(colors.guide, Offset(g.railLeft, g.railY), Size(width, g.railHeight))
-    val fraction = if (compiled.size == 0) 1f else (i + 1).toFloat() / compiled.size
-    drawRect(
-        colors.onBackground.copy(alpha = RAIL_ALPHA),
-        Offset(g.railLeft, g.railY),
-        Size(width * fraction, g.railHeight),
-    )
-}
-
 /**
  * La marca del bloque de calibración (docs/08 §7): un cuadrado arriba a la izquierda, blanco en
  * los ítems pares y negro en los impares, para que la cámara a 240 fps vea cada cambio.
@@ -205,5 +158,4 @@ private const val PAUSE_DOT_ALPHA = 0.45f
 
 /** Separación entre el punto y el texto, en radios del punto. */
 private const val FIXATION_POINT_GAP = 3f
-private const val RAIL_ALPHA = 0.6f
 private const val MARKER_SIDE_DP = 48

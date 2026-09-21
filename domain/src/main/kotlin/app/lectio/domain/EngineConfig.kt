@@ -65,9 +65,15 @@ val SessionConfigSnapshot.groupsWords: Boolean get() = wordsPerFixation > 1
  * de todas formas no agrupaba— no llega aquí: sin grupos se devuelve `null` antes de mirarlo, y con
  * grupos lo corrigió `UserPreferences.coherent()` antes de congelarlo.
  */
-fun SessionConfigSnapshot.chunkTiming(): ChunkTiming? = when {
-    !groupsWords -> null
-    chunkTimingId == ChunkingDefaults.TIMING_PROPORTIONAL -> ChunkTiming.Proportional
+fun SessionConfigSnapshot.chunkTiming(): ChunkTiming? = if (groupsWords) groupTiming() else null
+
+/**
+ * Cómo se reparte el tiempo entre grupos, agrupe la sesión palabras o no. Lo necesita el modo 5
+ * (docs/07 §2.3), donde las zonas de cada renglón son grupos aunque haya una palabra por fijación:
+ * su temporización es la misma que la del modo 4, con el mismo coste fijo congelado.
+ */
+fun SessionConfigSnapshot.groupTiming(): ChunkTiming = when (chunkTimingId) {
+    ChunkingDefaults.TIMING_PROPORTIONAL -> ChunkTiming.Proportional
     else -> ChunkTiming.FixedPlusLinear(chunkFixedCostMillis)
 }
 

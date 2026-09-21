@@ -113,6 +113,9 @@ fun LectioNavHost(
                 onReadConventional = { textId, segmentId ->
                     navController.navigate(Conventional(textId, segmentId))
                 },
+                onReadGuided = { textId, segmentId ->
+                    navController.navigate(Reader(textId, segmentId, guided = true))
+                },
                 onBack = { navController.popBackStack() },
             )
         }
@@ -122,11 +125,15 @@ fun LectioNavHost(
                 textId = route.textId,
                 segmentId = route.segmentId,
                 sessionId = route.sessionId,
+                guided = route.guided,
                 onExit = { navController.popBackStack() },
                 onOpenSettings = { navController.navigate(Settings) },
-                // el trozo siguiente sustituye al leído: atrás vuelve a donde se empezó a leer
+                // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
+                // empezó a leer
                 onReadChunk = { textId, segmentId ->
-                    navController.navigate(Reader(textId, segmentId)) { popUpTo<Reader> { inclusive = true } }
+                    navController.navigate(Reader(textId, segmentId, guided = route.guided)) {
+                        popUpTo<Reader> { inclusive = true }
+                    }
                 },
                 // El cuestionario sustituye al lector: al terminarlo, atrás vuelve a donde se
                 // empezó a leer y no a un resumen que ya no dice la verdad, porque la comprensión

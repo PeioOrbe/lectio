@@ -107,4 +107,6 @@
     <string name="library_error_bibliography">The bibliography could not be opened.</string>
     <string name="library_read_conventional">Read at your own pace</string>
     <string name="library_read_conventional_hint">Plain text, timed. It is the control condition the other modes are compared against.</string>
+    <string name="library_read_guided">Read with guided fixations</string>
+    <string name="library_read_guided_hint">Plain text with a zone that moves along each line, to fix your gaze on it. It is a proposal from the Campayo method: the app measures the comprehension you read it with.</string>
 </resources>

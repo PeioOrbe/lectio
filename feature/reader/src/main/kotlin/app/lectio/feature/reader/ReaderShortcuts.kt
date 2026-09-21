@@ -20,11 +20,19 @@ internal object ReaderShortcuts {
         key: Key,
         fontSizeSp: Float,
         volumeKeysAdjustWpm: Boolean,
+        guided: Boolean = false,
     ): ReaderIntent? = when (char) {
         '+' -> ReaderIntent.SetFontSize(fontSizeSp + FONT_STEP)
         '-' -> ReaderIntent.SetFontSize(fontSizeSp - FONT_STEP)
         '?' -> ReaderIntent.ToggleShortcuts
-        in '1'..'9' -> ReaderIntent.SetWordsPerFixation(char - '0')
+        // cada modo, su palanca: fijaciones por renglón en el 5, palabras por fijación en el 4
+        in '1'..'9' -> if (guided) {
+            ReaderIntent.SetFixationsPerLine(char - '0')
+        } else {
+            ReaderIntent.SetWordsPerFixation(
+                char - '0',
+            )
+        }
         else -> byKey(key, volumeKeysAdjustWpm)
     }
 

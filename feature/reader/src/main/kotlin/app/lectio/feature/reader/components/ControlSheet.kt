@@ -34,6 +34,7 @@ import app.lectio.core.model.TimingModeId
 import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.feature.reader.ReaderIntent
 import app.lectio.feature.reader.ReaderUiState
+import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.wpmLabel
 
 /**
@@ -78,7 +79,11 @@ internal fun ControlSheetContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SpeedRow(state, onIntent)
-        WordsPerFixationRow(state.snapshot.wordsPerFixation, onIntent)
+        if (state.compiled is PagedBlock) {
+            FixationsPerLineRow(state.snapshot.fixationsPerLine, onIntent)
+        } else {
+            WordsPerFixationRow(state.snapshot.wordsPerFixation, onIntent)
+        }
         ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(I18nR.string.reader_panel_grouping_claim))
         SwitchRow(stringResource(I18nR.string.reader_panel_orp), state.snapshot.orpEnabled) {
             onIntent(ReaderIntent.ToggleOrp)
@@ -193,6 +198,30 @@ private fun WordsPerFixationRow(
         TextButton(
             onClick = { onIntent(ReaderIntent.SetWordsPerFixation(words + 1)) },
             enabled = words < FixationLimits.MAX_WORDS_PER_FIXATION,
+            modifier = Modifier.semantics { contentDescription = more },
+        ) { Text(stringResource(I18nR.string.reader_panel_arrow_more)) }
+    }
+}
+
+/** «Fijaciones/renglón ◀ n ▶» en el modo 5: de 3 a 1 (docs/07 §2.3). El ViewModel acota. */
+@Composable
+private fun FixationsPerLineRow(
+    fixations: Int,
+    onIntent: (ReaderIntent) -> Unit,
+) {
+    val fewer = stringResource(I18nR.string.reader_panel_fewer_fixations)
+    val more = stringResource(I18nR.string.reader_panel_more_fixations)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(I18nR.string.reader_panel_fixations_per_line), modifier = Modifier.weight(1f))
+        TextButton(
+            onClick = { onIntent(ReaderIntent.SetFixationsPerLine(fixations - 1)) },
+            enabled = fixations > FixationLimits.MIN_FIXATIONS_PER_LINE,
+            modifier = Modifier.semantics { contentDescription = fewer },
+        ) { Text(stringResource(I18nR.string.reader_panel_arrow_fewer)) }
+        Text(fixations.toString())
+        TextButton(
+            onClick = { onIntent(ReaderIntent.SetFixationsPerLine(fixations + 1)) },
+            enabled = fixations < FixationLimits.MAX_FIXATIONS_PER_LINE,
             modifier = Modifier.semantics { contentDescription = more },
         ) { Text(stringResource(I18nR.string.reader_panel_arrow_more)) }
     }
