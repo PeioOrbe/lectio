@@ -13,4 +13,20 @@
     <string name="stats_empty">No finished sessions yet.</string>
     <string name="stats_caveat">A single reader, with no control group. A change in these numbers may come from the training, from the practice of taking these tests, or from both. The most informative comparison is with your own baseline, and even that is an observation, not a demonstration.</string>
     <string name="stats_effective_note">Combining speed and comprehension into a single number is this app’s own idea, not an established measure: it compares your own sessions with each other.</string>
+    <plurals name="stats_mode_heading">
+        <item quantity="one">%1$s · %2$d measured session</item>
+        <item quantity="other">%1$s · %2$d measured sessions</item>
+    </plurals>
+    <string name="stats_mode_conventional">Conventional reading</string>
+    <string name="stats_mode_conventional_paced">Conventional with pacer</string>
+    <string name="stats_mode_rsvp">RSVP</string>
+    <string name="stats_mode_rsvp_orp">RSVP with ORP</string>
+    <string name="stats_mode_chunked">Word groups</string>
+    <string name="stats_mode_guided">Guided fixations</string>
+    <string name="stats_mode_peripheral">Peripheral training</string>
+    <string name="stats_mode_speed_test">Speed test</string>
+    <string name="stats_mode_comprehension_test">Comprehension test</string>
+    <string name="stats_mode_adaptive">Adaptive training</string>
+    <string name="stats_mode_skimming">Skimming</string>
+    <string name="stats_by_mode_note">One average per mode: reading word by word, in groups or on a page are different conditions, and an average of all of them together would describe none.</string>
 </resources>

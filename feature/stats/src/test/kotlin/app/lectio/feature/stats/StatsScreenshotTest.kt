@@ -31,11 +31,12 @@ class StatsScreenshotTest {
         wpm: Double,
         comprehension: Double?,
         excluded: Boolean = false,
+        mode: ReadingMode = ReadingMode.RSVP,
     ) = SessionRow(
         id = id,
         title = "El suelo que baja",
         startedAt = Instant.parse("2026-09-20T09:00:00Z"),
-        mode = ReadingMode.RSVP,
+        mode = mode,
         achievedWpm = wpm,
         comprehension = comprehension,
         effectiveWpm = comprehension?.let { wpm * ((it - 0.25) / 0.75) },
@@ -67,7 +68,7 @@ class StatsScreenshotTest {
             "stats_with_sessions",
             listOf(
                 row("a", 420.0, 0.83),
-                row("b", 380.0, 0.92),
+                row("b", 260.0, 0.92, mode = ReadingMode.CONVENTIONAL),
                 row("c", 760.0, null),
                 row("d", 300.0, 0.75, excluded = true),
             ),
