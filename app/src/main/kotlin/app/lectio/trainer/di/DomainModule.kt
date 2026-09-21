@@ -4,6 +4,7 @@ import app.lectio.domain.IdSource
 import app.lectio.domain.ImportPastedText
 import app.lectio.domain.NanoTimeSeedSource
 import app.lectio.domain.PrepareReading
+import app.lectio.domain.ProfileRepository
 import app.lectio.domain.RecordBlock
 import app.lectio.domain.RecordConventionalBlock
 import app.lectio.domain.SeedSource
@@ -84,7 +85,8 @@ object DomainModule {
     @Provides
     fun sessionLifecycle(
         sessions: SessionRepository,
+        profiles: ProfileRepository,
         clock: Clock,
         ids: IdSource,
-    ): SessionLifecycle = SessionLifecycle(sessions, clock, ids)
+    ): SessionLifecycle = SessionLifecycle(sessions, profiles, clock, ids)
 }

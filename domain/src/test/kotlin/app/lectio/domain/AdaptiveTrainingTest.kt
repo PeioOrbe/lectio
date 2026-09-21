@@ -1,0 +1,505 @@
+package app.lectio.domain
+
+import app.lectio.core.model.AdaptiveBucket
+import app.lectio.core.model.AnswerRecord
+import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.FatigueReportRecord
+import app.lectio.core.model.GenreFamily
+import app.lectio.core.model.ModeFamily
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.UserPreferences
+import app.lectio.engine.adaptive.AdjustmentReason
+import app.lectio.engine.adaptive.FatigueAdvice
+import app.lectio.engine.adaptive.Lever
+import app.lectio.engine.adaptive.PlateauAdvice
+import app.lectio.engine.metrics.corrected
+import app.lectio.engine.tokenizer.SpanishProfile
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.test.runTest
+
+/**
+ * El cableado del adaptativo en el dominio (docs/04 §6, docs/07 §6): lo que `ApplySessionOutcome`
+ * guarda al cerrar cada sesión, de dónde parte, qué es idempotente, el sondeo, la fatiga, los
+ * niveles, los totales del perfil y que un estado guardado se reconstruye desde el historial.
+ */
+class AdaptiveTrainingTest : StringSpec({
+
+    val bucket = AdaptiveBucket(SessionLifecycle.LOCAL_PROFILE, ModeFamily.WORD_BY_WORD, GenreFamily.INFORMATIVE)
+
+    /** Todo en memoria, con un reloj que avanza dos minutos por sesión. */
+    class Harness(
+        prefs: UserPreferences = UserPreferences(),
+        baselineWpm: Int? = null,
+    ) {
+        val clock = MutableClock(Instant.ofEpochMilli(1_000_000_000))
+        val sessions = FakeSessionRepository()
+        val questions = FakeQuestionRepository()
+        val adaptive = FakeAdaptiveRepository()
+        val fatigue = FakeFatigueRepository()
+        val levels = FakeLevelRepository()
+        val profiles = FakeProfileRepository(baselineWpm = baselineWpm)
+        val settings = FakeSettingsRepository(prefs)
+        val ids = CountingIds("u")
+        val apply = ApplySessionOutcome(sessions, questions, adaptive, fatigue, levels, profiles, settings, clock, ids)
+        val suggest = SuggestedStart(adaptive, profiles, settings)
+        val reconstruct = ReconstructAdaptiveState(sessions, questions, fatigue, profiles, settings)
+        val changeLevel = ChangeCurrentLevel(levels, profiles)
+        private var count = 0
+
+        /**
+         * Una sesión cerrada y guardada, con [items] respuestas que puntúan si se midió y su informe
+         * de fatiga si lo hay; el reloj avanza después, para que la siguiente cierre más tarde.
+         */
+        @Suppress("LongParameterList") // cada hecho de la sesión con su nombre; el test pone solo los suyos
+        suspend fun closed(
+            raw: Double?,
+            mode: ReadingMode = ReadingMode.RSVP,
+            genre: TextGenre = TextGenre.DIVULGACION,
+            nominal: Int = 300,
+            achieved: Double = 310.0,
+            excluded: Boolean = false,
+            role: SessionRole = SessionRole.STANDARD,
+            origin: SessionOrigin = SessionOrigin.FREE,
+            levelId: Int? = null,
+            fatigue: Pair<Int, Int>? = null,
+            items: Int = 6,
+        ): SessionRecord {
+            val id = "s${++count}"
+            val startedAt = clock.instant()
+            val record = TestRecords.session(id, "t1", null, startedAt.toEpochMilli(), completed = true).copy(
+                mode = mode, textGenre = genre, nominalWpm = nominal, achievedWpm = achieved,
+                comprehension = raw, comprehensionCorrected = raw?.let { corrected(it, 4) },
+                excludedFromAnalysis = excluded, role = role.name, plannedBy = origin, levelId = levelId,
+                wordsPresented = 500, activeMillis = 90_000,
+            )
+            sessions.create(record)
+            if (raw != null) {
+                questions.saveAnswers(
+                    List(items) { AnswerRecord(id, null, "q$it", 0, true, 1_000, null, DelayBucket.IMMEDIATE) },
+                )
+            }
+            fatigue?.let { (visual, mental) ->
+                this.fatigue.save(
+                    FatigueReportRecord(id, visual, mental, null, null, null, null, startedAt.plusSeconds(70), 10),
+                )
+            }
+            clock.advance(Duration.ofMinutes(2))
+            return record
+        }
+
+        /** Lee a la velocidad que el adaptativo propone, cierra la sesión y la pasa por él. */
+        suspend fun train(
+            raw: Double?,
+            fatigue: Pair<Int, Int>? = null,
+            role: SessionRole = SessionRole.STANDARD,
+            nominal: Int? = null,
+        ): SessionOutcome {
+            val wpm = nominal ?: suggest(TextGenre.DIVULGACION, ReadingMode.RSVP).wpm
+            return apply(closed(raw, nominal = wpm, role = role, fatigue = fatigue).id)
+        }
+    }
+
+    "diez sesiones medidas: siete por reglas, la octava ya por curva, y un ajuste por sesión con la serie en orden" {
+        runTest {
+            val h = Harness()
+            // sin línea base se parte del WPM por defecto de los ajustes, 250. docs/04 §6.3 con un 92 % en
+            // cada una: mantener, mantener, subir un 5 % (que consume la racha), mantener, mantener,
+            // subir, mantener; a la octava observación gobierna la curva (§87b)
+            val rules = listOf(
+                AdjustmentReason.RULE_HOLD to 250,
+                AdjustmentReason.RULE_HOLD to 250,
+                AdjustmentReason.RULE_INCREASE to 263,
+                AdjustmentReason.RULE_HOLD to 263,
+                AdjustmentReason.RULE_HOLD to 263,
+                AdjustmentReason.RULE_INCREASE to 276,
+                AdjustmentReason.RULE_HOLD to 276,
+            )
+            rules.forEachIndexed { i, (reason, target) ->
+                val adjustment = h.train(0.92).adjustment.shouldNotBeNull()
+                withClue("sesión ${i + 1}") {
+                    adjustment.reason shouldBe reason
+                    adjustment.targetAfter shouldBe target
+                    adjustment.curveActive.shouldBeFalse()
+                    adjustment.sustainable.shouldBeNull()
+                }
+            }
+            val byCurve = (8..10).map { h.train(0.92).adjustment!! }
+            byCurve.forEachIndexed { i, adjustment ->
+                withClue("sesión ${i + 8}") {
+                    adjustment.curveActive.shouldBeTrue()
+                    adjustment.reason shouldNotBe AdjustmentReason.RULE_HOLD
+                    adjustment.reason shouldNotBe AdjustmentReason.RULE_INCREASE
+                    adjustment.sustainable.shouldNotBeNull()
+                }
+            }
+
+            val state = h.adaptive.get(bucket)!!
+            state.observationCount shouldBe 10
+            state.lastComprehension shouldBe 0.92
+            withClue("el prior guardado es el de la configuración: no hay línea base") {
+                state.priorAsymptote shouldBe 0.92
+                state.priorW50 shouldBe 450.0
+                state.priorSlope shouldBe 90.0
+            }
+            // un ajuste por sesión, con lo observado y en orden; la serie de sostenibles sale de los de curva
+            val updates = h.adaptive.updatesOf(bucket, 20).asReversed()
+            updates.map { it.sessionId } shouldContainExactly (1..10).map { "s$it" }
+            updates.map { it.observedWpm } shouldContainExactly
+                listOf(250.0, 250.0, 250.0, 263.0, 263.0, 263.0, 276.0) + byCurve.map { it.targetBefore.toDouble() }
+            updates.map { it.observationWeight }.distinct() shouldContainExactly listOf(6.0)
+            updates.map { it.curveActive } shouldContainExactly List(7) { false } + List(3) { true }
+            updates.takeLast(3).map { it.sustainableWpm } shouldContainExactly byCurve.map { it.sustainable!!.wpm }
+            updates.take(7).map { it.sustainableWpm }.distinct() shouldContainExactly listOf(null)
+            updates.map { it.targetBefore to it.targetAfter }.zipWithNext().forEach { (a, b) ->
+                withClue("cada ajuste parte de donde dejó el anterior") { b.first shouldBe a.second }
+            }
+            // el perfil: máximos de las sesiones medidas y dentro del análisis
+            h.profiles.local().maxWpmEverRecorded shouldBe 310
+            h.profiles.local().bestComprehension shouldBe 0.92
+        }
+    }
+
+    "cerrar dos veces la misma sesión devuelve lo guardado: un solo ajuste y el mismo resultado" {
+        runTest {
+            val h = Harness()
+            repeat(8) { h.train(0.9) }
+            val session = h.closed(0.88)
+            val first = h.apply(session.id)
+            val stateAfter = h.adaptive.get(bucket)
+            val second = h.apply(session.id)
+            second shouldBe first
+            h.adaptive.allUpdates().count { it.sessionId == session.id } shouldBe 1
+            h.adaptive.get(bucket) shouldBe stateAfter
+            withClue("el ajuste guardado vuelve con su estimación, que es la que se enseña") {
+                val replayed = second.adjustment.shouldNotBeNull()
+                replayed.curveActive.shouldBeTrue()
+                replayed.sustainable shouldBe first.adjustment?.sustainable
+            }
+        }
+    }
+
+    "una sesión abierta o inexistente no pasa por el adaptativo" {
+        runTest {
+            val h = Harness()
+            val open = TestRecords.session("abierta", "t1", null, 5_000, completed = false, open = true)
+            h.sessions.create(open)
+            shouldThrow<IllegalStateException> { h.apply("abierta") }
+            shouldThrow<IllegalArgumentException> { h.apply("no-existe") }
+        }
+    }
+
+    "sin comprensión medida: NOT_MEASURED, el objetivo no se mueve y el perfil no sube sus máximos" {
+        runTest {
+            val h = Harness()
+            val out = h.train(null)
+            val adjustment = out.adjustment.shouldNotBeNull()
+            adjustment.reason shouldBe AdjustmentReason.NOT_MEASURED
+            adjustment.targetAfter shouldBe 250
+            val update = h.adaptive.allUpdates().single()
+            update.observedWpm.shouldBeNull()
+            update.observedComprehensionRaw.shouldBeNull()
+            update.observationWeight shouldBe 0.0
+            h.profiles.local().maxWpmEverRecorded shouldBe 0
+            h.profiles.local().bestComprehension.shouldBeNull()
+            h.adaptive.get(bucket)!!.observationCount shouldBe 0
+        }
+    }
+
+    "una sesión excluida del análisis no es observación, ni ahora ni en el historial de la siguiente" {
+        runTest {
+            val h = Harness()
+            val excluded = h.apply(h.closed(0.9, excluded = true).id)
+            excluded.adjustment!!.reason shouldBe AdjustmentReason.NOT_MEASURED
+            h.adaptive.allUpdates().single().observedWpm.shouldBeNull()
+            h.profiles.local().maxWpmEverRecorded shouldBe 0
+            h.train(0.9)
+            h.adaptive.get(bucket)!!.observationCount shouldBe 1
+        }
+    }
+
+    "el eje de la observación es el de la familia: nominal con ritmo impuesto, real en la página libre" {
+        runTest {
+            val h = Harness()
+            h.apply(h.closed(0.9, mode = ReadingMode.RSVP, nominal = 300, achieved = 287.5).id)
+            h.apply(h.closed(0.9, mode = ReadingMode.CONVENTIONAL, nominal = 0, achieved = 212.4).id)
+            h.apply(h.closed(0.9, mode = ReadingMode.CONVENTIONAL_PACED, nominal = 260, achieved = 251.0).id)
+            h.adaptive.allUpdates().map { it.bucket.modeFamily to it.observedWpm } shouldContainExactly listOf(
+                ModeFamily.WORD_BY_WORD to 300.0,
+                ModeFamily.FREE_PAGE to 212.4,
+                ModeFamily.PACED_PAGE to 260.0,
+            )
+        }
+    }
+
+    "un modo sin familia no tiene bucket: sin ajuste, y la sesión cuenta igual para el perfil" {
+        runTest {
+            val h = Harness()
+            val out = h.apply(h.closed(0.9, mode = ReadingMode.PERIPHERAL_DRILL).id)
+            out.adjustment.shouldBeNull()
+            h.adaptive.allUpdates().shouldBeEmpty()
+            out.profile.bestComprehension shouldBe 0.9
+            h.suggest(TextGenre.DIVULGACION, ReadingMode.PERIPHERAL_DRILL) shouldBe
+                StartSuggestion(250, SessionRole.STANDARD, fromAdaptive = false)
+        }
+    }
+
+    "con línea base en el perfil, el bucket parte de ella y el prior guardado es el suyo" {
+        runTest {
+            val h = Harness(baselineWpm = 240)
+            val out = h.train(0.9)
+            out.adjustment!!.targetBefore shouldBe 240
+            val state = h.adaptive.get(bucket)!!
+            // docs/04 §6.2 con la conjetura de AdaptiveState.fromBaseline: el codo a baselineWpm + 2·s
+            state.priorW50 shouldBe 240.0 + 2 * 90.0
+            state.priorAsymptote shouldBe 0.92
+            state.priorSlope shouldBe 90.0
+        }
+    }
+
+    "el WPM de partida: el de los ajustes sin estado, el objetivo del bucket con él, y el de sondeo cuando toca" {
+        runTest {
+            val h = Harness()
+            h.suggest(TextGenre.DIVULGACION, ReadingMode.RSVP) shouldBe
+                StartSuggestion(250, SessionRole.STANDARD, fromAdaptive = false)
+            repeat(8) { h.train(0.92) }
+            val state = h.adaptive.get(bucket)!!
+            h.suggest(TextGenre.DIVULGACION, ReadingMode.RSVP_ORP) shouldBe
+                StartSuggestion(state.currentTargetWpm, SessionRole.STANDARD, fromAdaptive = true)
+            withClue("otro género es otro bucket, sin estado todavía") {
+                h.suggest(TextGenre.LITERATURA, ReadingMode.RSVP).fromAdaptive.shouldBeFalse()
+            }
+
+            // meseta detectada y el contador a punto (docs/04 §6.5, docs/10 §89b): el último ajuste
+            // anunció el sondeo con su velocidad
+            h.adaptive.upsert(state.copy(plateauDetected = true, sessionsSinceProbe = 4))
+            val last = h.adaptive.updatesOf(bucket, 1).single()
+            h.clock.advance(Duration.ofMinutes(1))
+            h.adaptive.recordUpdate(
+                last.copy(
+                    id = "anuncio",
+                    sessionId = "anuncio",
+                    probeNext = true,
+                    probeWpm = 500,
+                    recordedAt = h.clock.instant(),
+                ),
+            )
+            h.suggest(TextGenre.NOTICIAS, ReadingMode.RSVP) shouldBe
+                StartSuggestion(500, SessionRole.PROBE, fromAdaptive = true)
+
+            // el sondeo entra en la curva, vuelve el objetivo a la sostenible y no toca las rachas
+            val before = h.adaptive.get(bucket)!!
+            val probeSession = h.closed(0.5, role = SessionRole.PROBE, nominal = 500)
+            val probe = h.apply(probeSession.id)
+            probe.adjustment!!.reason shouldBe AdjustmentReason.PROBE_RESULT
+            val after = h.adaptive.get(bucket)!!
+            after.consecutiveHighComprehension shouldBe before.consecutiveHighComprehension
+            after.consecutiveLowComprehension shouldBe before.consecutiveLowComprehension
+            after.lastComprehension shouldBe before.lastComprehension
+            after.sessionsSinceProbe shouldBe 0
+            after.observationCount shouldBe before.observationCount + 1
+            h.adaptive.updateOf(probeSession.id, bucket)!!.observedWpm shouldBe 500.0
+            withClue("ya no toca sondear: el turno pasó") {
+                h.suggest(TextGenre.DIVULGACION, ReadingMode.RSVP).role shouldBe SessionRole.STANDARD
+            }
+        }
+    }
+
+    "fatiga visual por encima de 7 tres sesiones seguidas: frenar, acortar la sesión y la racha en el perfil" {
+        runTest {
+            val h = Harness()
+            // docs/04 §6.4: con la media ≥ 7 se frena al 90 % de la actual, desde los 250 de partida:
+            // 225, 203 y, con la subida de la regla ya recortada, 183; docs/10 §137c: a la tercera, acortar
+            val expected = listOf(
+                Triple(225, FatigueAdvice.NONE, 1),
+                Triple(203, FatigueAdvice.NONE, 2),
+                Triple(183, FatigueAdvice.SHORTEN_SESSION, 3),
+            )
+            expected.forEachIndexed { i, (target, advice, streak) ->
+                val out = h.train(0.92, fatigue = 8 to 8)
+                val adjustment = out.adjustment.shouldNotBeNull()
+                withClue("sesión ${i + 1}") {
+                    adjustment.reason shouldBe AdjustmentReason.FATIGUE_BRAKE
+                    adjustment.targetAfter shouldBe target
+                    adjustment.fatigueAdvice shouldBe advice
+                    out.profile.fatigueStreak shouldBe streak
+                    h.adaptive.get(bucket)!!.fatigueCap shouldBe target
+                }
+            }
+            h.adaptive.allUpdates().last().fatigueAdvice shouldContainExactly listOf("SHORTEN_SESSION")
+            withClue("una sesión sin informe corta la racha: tres seguidas tienen que estar medidas") {
+                h.train(0.92).profile.fatigueStreak shouldBe 0
+            }
+        }
+    }
+
+    "niveles: tres del programa al 85 % en el 1 abren el 2 y suben el vigente; una libre no cuenta; bajar se propone" {
+        runTest {
+            val h = Harness()
+            suspend fun program(level: Int) = h.closed(0.9, origin = SessionOrigin.LEVEL_PROGRAM, levelId = level)
+            h.apply(h.closed(0.9, origin = SessionOrigin.FREE, levelId = 1).id).level.shouldBeNull()
+            h.apply(program(1).id).level!!.let {
+                it.verdict.qualifying shouldBe 1
+                it.progress.sessionsCompleted shouldBe 1
+                it.unlockedLevelId.shouldBeNull()
+            }
+            h.apply(program(1).id).level!!.verdict.unlockNext.shouldBeFalse()
+            val thirdSession = program(1)
+            val unlockedAt = h.clock.instant()
+            val third = h.apply(thirdSession.id)
+            val level = third.level.shouldNotBeNull()
+            level.verdict.unlockNext.shouldBeTrue()
+            level.unlockedLevelId shouldBe 2
+            level.progress.sessionsCompleted shouldBe 3
+            level.progress.bestComprehension shouldBe 0.9
+            level.progress.completedAt shouldBe unlockedAt
+            h.levels.get(2)!!.unlockedAt shouldBe unlockedAt
+            h.levels.get(3)!!.unlockedAt.shouldBeNull()
+            third.profile.currentLevel shouldBe 2
+            withClue("pedirlo otra vez dice lo mismo y no lo desbloquea otra vez") {
+                h.apply(thirdSession.id) shouldBe third
+                h.levels.get(1)!!.completedAt shouldBe unlockedAt
+            }
+
+            // docs/07 §6, docs/10 §91b: tres seguidas por debajo del 70 % proponen bajar; no bajan
+            repeat(2) { h.apply(h.closed(0.5, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 2).id) }
+            val demotion = h.apply(h.closed(0.5, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 2).id)
+            demotion.level!!.verdict.proposeDemotion.shouldBeTrue()
+            demotion.profile.currentLevel shouldBe 2
+            h.profiles.local().currentLevel shouldBe 2
+
+            shouldThrow<IllegalArgumentException> { h.changeLevel(3) }
+            shouldThrow<IllegalArgumentException> { h.changeLevel(10) }
+            h.changeLevel(1).currentLevel shouldBe 1
+            h.profiles.local().currentLevel shouldBe 1
+        }
+    }
+
+    "el nivel 7 no se abre sin la prueba de transferencia, y el veredicto lo dice" {
+        runTest {
+            val h = Harness()
+            h.levels.update(h.levels.get(7)!!.copy(unlockedAt = Instant.EPOCH))
+            h.changeLevel(7)
+            val out = List(5) { h.apply(h.closed(0.9, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 7).id) }.last()
+            val verdict = out.level.shouldNotBeNull().verdict
+            verdict.qualifying shouldBe 5
+            verdict.needed shouldBe 5
+            verdict.transferMissing.shouldBeTrue()
+            verdict.unlockNext.shouldBeFalse()
+            h.levels.get(8)!!.unlockedAt.shouldBeNull()
+            out.profile.currentLevel shouldBe 7
+        }
+    }
+
+    "un sondeo no cuenta para el nivel: lee por encima del techo a propósito" {
+        runTest {
+            val h = Harness()
+            h.apply(h.closed(0.3, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 1, role = SessionRole.PROBE).id)
+                .level!!.progress.sessionsCompleted shouldBe 0
+        }
+    }
+
+    "al cerrar, el perfil suma sesiones, tiempo activo y palabras; sin fila del perfil, falla" {
+        runTest {
+            val profiles = FakeProfileRepository()
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, profiles, fixedClock(60_000), CountingIds("s"))
+            val texts = FakeTextRepository(sessions)
+            texts.put(TestRecords.text("t1"), "Uno dos tres.")
+            val material = PrepareReading(texts, FakeSettingsRepository(), SpanishProfile(), CountingSeeds())("t1")
+            val device = DeviceContext("test", 1, 60f, powerSaveActive = false)
+            val started = lifecycle.start(material, ReadingMode.RSVP, device, 300)
+            val read = started.copy(activeMillis = 90_000, wordsPresented = 500)
+            val closed = lifecycle.finish(read, completed = true)
+            profiles.local().let {
+                it.totalSessions shouldBe 1
+                it.totalActiveMillis shouldBe 90_000
+                it.totalWordsProcessed shouldBe 500
+            }
+            withClue("una incompleta cuenta igual: son sesiones cerradas, completas o no") {
+                lifecycle.finish(lifecycle.start(material, ReadingMode.RSVP, device, 300), completed = false)
+                profiles.local().totalSessions shouldBe 2
+            }
+            withClue("cerrar otra vez una ya cerrada no suma") {
+                lifecycle.finish(closed, completed = true)
+                profiles.local().totalSessions shouldBe 2
+            }
+            val unseeded =
+                SessionLifecycle(sessions, FakeProfileRepository(seeded = false), fixedClock(0), CountingIds("x"))
+            val orphan = unseeded.start(material, ReadingMode.RSVP, device, 300)
+            shouldThrow<IllegalStateException> { unseeded.finish(orphan, completed = true) }
+        }
+    }
+
+    "los consejos de meseta van y vuelven por su nombre, la palanca con sus datos" {
+        val advice = listOf(
+            PlateauAdvice.Probe,
+            PlateauAdvice.ChangeLever(Lever.WORDS_PER_FIXATION, from = 1, to = 2),
+            PlateauAdvice.ChangeLever(Lever.GUIDE_LEVEL, from = 2, to = 1),
+            PlateauAdvice.ChangeGenre,
+            PlateauAdvice.Rest,
+        )
+        val names = advice.map(PlateauAdviceNames::encode)
+        names shouldContainExactly listOf(
+            "PROBE",
+            "CHANGE_LEVER:WORDS_PER_FIXATION:1:2",
+            "CHANGE_LEVER:GUIDE_LEVEL:2:1",
+            "CHANGE_GENRE",
+            "REST",
+        )
+        names.map(PlateauAdviceNames::decode) shouldContainExactly advice
+        shouldThrow<IllegalArgumentException> { PlateauAdviceNames.decode("CHANGE_LEVER:GUIDE_LEVEL") }
+        shouldThrow<IllegalArgumentException> { PlateauAdviceNames.decode("OTRA_COSA") }
+    }
+
+    "el estado de un bucket se reconstruye desde el historial y coincide campo a campo con el guardado" {
+        runTest {
+            val h = Harness()
+            val raws = listOf(0.92, 0.88, 0.95, 0.7, 0.9, 0.92, 0.85, 0.93, 0.6, 0.9, 0.92, 0.88)
+            val fatigues =
+                listOf(null, 3 to 2, 8 to 4, 8 to 5, null, 2 to 2, 6 to 6, 8 to 8, 8 to 8, 8 to 8, 4 to 4, 5 to 5)
+            raws.zip(fatigues).forEachIndexed { i, (raw, fatigue) ->
+                val role = if (i == 8) SessionRole.PROBE else SessionRole.STANDARD
+                h.train(raw, fatigue = fatigue, role = role, nominal = if (i == 8) 420 else 300)
+            }
+            // otra sesión de otro bucket y una sin medir, que no deben estorbar
+            h.apply(h.closed(0.9, genre = TextGenre.LITERATURA).id)
+            val stored = h.adaptive.get(bucket)!!
+            stored.observationCount shouldBe 12
+            stored.updatedAt shouldBe h.adaptive.allUpdates().filter { it.bucket == bucket }.last().recordedAt
+
+            val rebuilt = h.reconstruct(bucket)
+            rebuilt.toRecord(bucket, stored.updatedAt) shouldBe stored
+            withClue("la racha de fatiga reconstruida es la del bucket; la del perfil cuenta todas las sesiones") {
+                rebuilt.fatigueStreak shouldBe 0
+                h.profiles.local().fatigueStreak shouldBe 0
+            }
+        }
+    }
+
+    "un bucket sin sesiones se reconstruye como el estado de partida" {
+        runTest {
+            val h = Harness(baselineWpm = 200)
+            val rebuilt = h.reconstruct(bucket)
+            rebuilt.currentTargetWpm shouldBe 200
+            rebuilt.observationCount shouldBe 0
+            h.adaptive.allUpdates() shouldHaveSize 0
+        }
+    }
+})

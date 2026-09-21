@@ -12,9 +12,13 @@ import java.time.Duration
  * Abrir, cerrar y retomar sesiones (docs/03 §2.3, docs/10 §103): una sesión interrumpida se
  * puede retomar durante [RESUME_WINDOW]; pasado ese tiempo se cierra como incompleta y no cuenta
  * para las estadísticas. Una sesión abandonada a propósito se cierra en el momento.
+ *
+ * Por [finish] pasa cada cierre, y por eso es aquí donde el perfil suma sus totales (docs/03 §2.8,
+ * fase 5): sesiones cerradas, completas o no, su tiempo activo y sus palabras.
  */
 class SessionLifecycle(
     private val sessions: SessionRepository,
+    private val profiles: ProfileRepository,
     private val clock: Clock,
     private val ids: IdSource,
 ) {
@@ -85,7 +89,14 @@ class SessionLifecycle(
         return session
     }
 
-    /** Cierra la sesión. [completed] es que el texto se leyó entero; si no, es abandono o interrupción. */
+    /**
+     * Cierra la sesión. [completed] es que el texto se leyó entero; si no, es abandono o interrupción.
+     *
+     * Suma la sesión a los totales del perfil (docs/03 §2.8), solo si estaba abierta: cerrar dos
+     * veces la misma no la cuenta dos veces. Sin fila del perfil —una base sin sembrar— falla en
+     * vez de callar: los totales son lo que el inicio enseña, y un silencio aquí los dejaría a cero
+     * para siempre.
+     */
     suspend fun finish(
         session: SessionRecord,
         completed: Boolean,
@@ -99,6 +110,17 @@ class SessionLifecycle(
                 session.powerSaveActive,
         )
         sessions.update(closed)
+        if (session.isOpen) {
+            val profile = profiles.get(session.profileId)
+                ?: error("el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)")
+            profiles.update(
+                profile.copy(
+                    totalSessions = profile.totalSessions + 1,
+                    totalActiveMillis = profile.totalActiveMillis + closed.activeMillis,
+                    totalWordsProcessed = profile.totalWordsProcessed + closed.wordsPresented,
+                ),
+            )
+        }
         return closed
     }
 

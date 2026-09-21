@@ -284,7 +284,9 @@ class MigrationTest {
             // reproduce, y el WPM del sondeo, que la sesión siguiente necesita. Room ya valida el
             // esquema contra 6.json; esto dice con nombres qué se completó y que no admite nulos
             v6.columns("adaptive_state") shouldContainAll listOf(
-                "priorAsymptote" to true, "priorW50" to true, "priorSlope" to true,
+                "priorAsymptote" to true,
+                "priorW50" to true,
+                "priorSlope" to true,
             )
             v6.columns("adaptive_update") shouldContain ("probeWpm" to false)
             v6.columns("user_profile") shouldContain ("fatigueStreak" to true)

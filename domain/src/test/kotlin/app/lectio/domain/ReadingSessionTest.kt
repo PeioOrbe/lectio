@@ -112,7 +112,7 @@ class ReadingSessionTest : StringSpec({
     "una sesión guarda su bloque con agregados, muestras y eventos, y se cierra completa" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(60_000), CountingIds("s"))
             val m = material(UserPreferences(orpEnabled = true, timingSampleRate = 4))
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP_ORP, device, initialWpm = 300)
@@ -190,7 +190,7 @@ class ReadingSessionTest : StringSpec({
             val sessions = FakeSessionRepository()
             val m = material(content = content)
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
-            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val session = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
                 .start(m, ReadingMode.RSVP, device, 300)
             val progress = SessionProgress(m.tokens, items, m.content)
             val updated = recordBlock(sessions)(session, progress, present(m, items, 300))
@@ -214,7 +214,7 @@ class ReadingSessionTest : StringSpec({
             val groups = listOf(0 until 3, 3 until 6, 6 until 7, 7 until 9, 9 until 11)
             val grouping = Grouping(groups, ChunkTiming.FixedPlusLinear(), m.content)
             val items = RsvpItems.layoutGroups(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams(), grouping)
-            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val session = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
                 .start(m, ReadingMode.CHUNKED, device, 300)
             val progress = SessionProgress(m.tokens, items, m.content)
             val updated = recordBlock(sessions)(session, progress, present(m, items, 300))
@@ -246,7 +246,7 @@ class ReadingSessionTest : StringSpec({
     "releer no suma palabras: dos bloques sobre el mismo tramo cuentan las mismas diez" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
@@ -272,7 +272,7 @@ class ReadingSessionTest : StringSpec({
     "cambiar la velocidad abre un segmento en el bloque, con sus propios instantes" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
             // con todas las apariciones muestreadas se ve el segundo segmento
             val m = material(UserPreferences(timingSampleRate = 1))
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
@@ -336,7 +336,7 @@ class ReadingSessionTest : StringSpec({
     "retroceder dentro de un bloque cuesta tiempo y no suma palabras, y el WPM nominal sigue siendo el pedido" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
@@ -379,7 +379,7 @@ class ReadingSessionTest : StringSpec({
     "un tramo que empieza en la pausa final no cuenta ninguna palabra ni cubre ningún pasaje" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
@@ -399,7 +399,7 @@ class ReadingSessionTest : StringSpec({
     "retomar repone lo visto y los agregados sin contarlos dos veces, y sigue por la palabra siguiente" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
@@ -461,7 +461,7 @@ class ReadingSessionTest : StringSpec({
     "una sesión nace corriente, y un sondeo guarda su papel por el nombre (docs/04 §6.5)" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
             val standard = lifecycle.start(material(), ReadingMode.RSVP, device, 300)
             standard.role shouldBe "STANDARD"
             SessionRole.of(standard.role) shouldBe SessionRole.STANDARD
@@ -475,7 +475,7 @@ class ReadingSessionTest : StringSpec({
     "retomar con otra tasa de refresco cierra la sesión; con el ahorro de batería activo la marca" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
             val session = lifecycle.start(material(), ReadingMode.RSVP, device, 300)
             lifecycle.resume(session, DeviceContext("test", 1, 120f, powerSaveActive = false)).shouldBeNull()
             sessions.get("s1")!!.isOpen.shouldBeFalse()
@@ -493,11 +493,15 @@ class ReadingSessionTest : StringSpec({
             val sessions = FakeSessionRepository()
             val m = material()
             val t0 = Instant.ofEpochMilli(0)
-            SessionLifecycle(sessions, Clock.fixed(t0, ZoneOffset.UTC), CountingIds("s"))
+            SessionLifecycle(sessions, FakeProfileRepository(), Clock.fixed(t0, ZoneOffset.UTC), CountingIds("s"))
                 .start(m, ReadingMode.RSVP, device, 300)
 
-            fun at(minutes: Long) =
-                SessionLifecycle(sessions, Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC), CountingIds("x"))
+            fun at(minutes: Long) = SessionLifecycle(
+                sessions,
+                FakeProfileRepository(),
+                Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC),
+                CountingIds("x"),
+            )
             at(20).resumable()!!.id shouldBe "s1"
             at(40).resumable().shouldBeNull()
             val stale = sessions.get("s1")!!
@@ -515,8 +519,12 @@ class ReadingSessionTest : StringSpec({
             val m = material()
             val t0 = Instant.ofEpochMilli(0)
             val ids = CountingIds("s")
-            fun at(minutes: Long) =
-                SessionLifecycle(sessions, Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC), ids)
+            fun at(minutes: Long) = SessionLifecycle(
+                sessions,
+                FakeProfileRepository(),
+                Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC),
+                ids,
+            )
             val rsvp = at(0).start(m, ReadingMode.RSVP, device, 300)
             val conventional = at(1).start(m, ReadingMode.CONVENTIONAL, device, 0)
             val paced = at(2).start(m, ReadingMode.CONVENTIONAL_PACED, device, 250)
@@ -534,7 +542,7 @@ class ReadingSessionTest : StringSpec({
     "con el ahorro de batería activo la sesión queda fuera del análisis aunque termine bien" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(0), CountingIds("s"))
             val session = lifecycle.start(material(), ReadingMode.RSVP, device.copy(powerSaveActive = true), 300)
             lifecycle.finish(session, completed = true).excludedFromAnalysis.shouldBeTrue()
         }

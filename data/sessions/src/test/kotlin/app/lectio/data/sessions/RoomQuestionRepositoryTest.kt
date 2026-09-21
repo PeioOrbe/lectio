@@ -179,12 +179,20 @@ class RoomQuestionRepositoryTest {
             session: String = "ses-1",
             bucket: DelayBucket = DelayBucket.IMMEDIATE,
         ) = AnswerRecord(
-            sessionId = session, blockId = null, questionId = guardado.questions[question].id, selectedIndex = 0,
-            isCorrect = true, responseMillis = 1_000, confidence = null, delayBucket = bucket,
+            sessionId = session,
+            blockId = null,
+            questionId = guardado.questions[question].id,
+            selectedIndex = 0,
+            isCorrect = true,
+            responseMillis = 1_000,
+            confidence = null,
+            delayBucket = bucket,
         )
         repository.saveAnswers(
             listOf(
-                answer(0), answer(1), answer(2),
+                answer(0),
+                answer(1),
+                answer(2),
                 answer(3), // la trampa no puntúa
                 answer(0, bucket = DelayBucket.HOURS_24), // una sonda de retención no dice cómo se leyó
                 answer(0, session = "ses-2"), // otra sesión

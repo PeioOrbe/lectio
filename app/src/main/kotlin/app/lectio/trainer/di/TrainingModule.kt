@@ -1,0 +1,65 @@
+package app.lectio.trainer.di
+
+import app.lectio.domain.AdaptiveRepository
+import app.lectio.domain.ApplySessionOutcome
+import app.lectio.domain.ChangeCurrentLevel
+import app.lectio.domain.FatigueRepository
+import app.lectio.domain.IdSource
+import app.lectio.domain.LevelRepository
+import app.lectio.domain.ProfileRepository
+import app.lectio.domain.QuestionRepository
+import app.lectio.domain.ReconstructAdaptiveState
+import app.lectio.domain.SessionRepository
+import app.lectio.domain.SettingsRepository
+import app.lectio.domain.SuggestedStart
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import java.time.Clock
+
+/**
+ * Los casos de uso del adaptativo y los niveles (fase 5, docs/04 §6 y docs/07 §6), construidos
+ * como los de [DomainModule]: Kotlin puro sin anotaciones, con sus puertos ya resueltos por los
+ * módulos de data/.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object TrainingModule {
+    @Provides
+    @Suppress("LongParameterList") // los puertos que el cierre de una sesión toca, cada uno con su nombre
+    fun applySessionOutcome(
+        sessions: SessionRepository,
+        questions: QuestionRepository,
+        adaptive: AdaptiveRepository,
+        fatigue: FatigueRepository,
+        levels: LevelRepository,
+        profiles: ProfileRepository,
+        settings: SettingsRepository,
+        clock: Clock,
+        ids: IdSource,
+    ): ApplySessionOutcome =
+        ApplySessionOutcome(sessions, questions, adaptive, fatigue, levels, profiles, settings, clock, ids)
+
+    @Provides
+    fun suggestedStart(
+        adaptive: AdaptiveRepository,
+        profiles: ProfileRepository,
+        settings: SettingsRepository,
+    ): SuggestedStart = SuggestedStart(adaptive, profiles, settings)
+
+    @Provides
+    fun reconstructAdaptiveState(
+        sessions: SessionRepository,
+        questions: QuestionRepository,
+        fatigue: FatigueRepository,
+        profiles: ProfileRepository,
+        settings: SettingsRepository,
+    ): ReconstructAdaptiveState = ReconstructAdaptiveState(sessions, questions, fatigue, profiles, settings)
+
+    @Provides
+    fun changeCurrentLevel(
+        levels: LevelRepository,
+        profiles: ProfileRepository,
+    ): ChangeCurrentLevel = ChangeCurrentLevel(levels, profiles)
+}

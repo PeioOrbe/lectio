@@ -17,6 +17,9 @@ dependencies {
     api(project(":engine:chunking"))
     // La comprensión en sus dos escalas y la velocidad efectiva (docs/04 §7).
     api(project(":engine:metrics"))
+    // El controlador adaptativo y los niveles (docs/04 §6, docs/07 §6): el cierre de cada sesión
+    // pasa por él, y el resumen enseña su ajuste.
+    api(project(":engine:adaptive"))
     api(project(":engine:ingest"))
     // El contrato de los generadores de preguntas (docs/06 §1). Es el único módulo de qgen que
     // :domain puede nombrar, y la guarda de lectio.jvm.engine lo dice por su ruta exacta: el
