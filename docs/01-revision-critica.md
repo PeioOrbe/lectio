@@ -139,6 +139,21 @@ La ingesta añade tres cifras que no vienen de la literatura de la lectura, sino
 
 Las tres separan el género y la dificultad de los resultados del entrenamiento: agrupar sesiones por un género adivinado y sacar conclusiones de la comparación sería construir sobre una conjetura sin decirlo. Mientras el género sea el propuesto, la ficha del texto lo dice.
 
+### 2.12 Lo que el adaptativo supone (fase 5)
+
+El controlador de doc. 04 §6 tiene forma de la literatura —la escalera de Kaernbach, una curva logística, un contraste de pendiente— y números que no vienen de ninguna parte más que de hacerlo funcionar sobre lectores simulados. Son **🟦 hipótesis de esta app**, cada una con lo que la sostiene y con lo que la cambiaría:
+
+| Cifra | Etiqueta | Qué es y qué la sostiene |
+|---|---|---|
+| **Escalas del prior** (A 0,1; w50 250; s 100) y **suelo de ruido** 0,15 (doc. 04 §6.2) | 🟦 **HIPÓTESIS DE ESTA APP** | Cuánto tira el prior de la curva y cuánta incertidumbre mínima lleva el «±». Calibradas con lectores sintéticos de curva conocida: con escalas más estrechas el ajuste no seguía a un lector con el codo lejos del prior, y sin el suelo cinco puntos daban un «±2» inventado. Con el prior por defecto la asíntota casi no baja aunque los datos sean planos: «objetivo inalcanzable» solo aparece con un prior bajo. Los datos de este usuario pueden recalibrarlas. |
+| **Prior con línea base**: w50 = WPM basal + 2·s (doc. 04 §6.2) | 🟦 **HIPÓTESIS DE ESTA APP** | Una lectura cómoda con comprensión alta se sitúa unas dos anchuras por debajo del codo. Es una lectura de la forma de la logística, no una medida. |
+| **Tolerancia de la meseta**, 3 % en ocho sesiones, y **15 observaciones** antes de buscarla (doc. 04 §6.5) | 🟦 **HIPÓTESIS DE ESTA APP** | La serie de la velocidad sostenible es suave por construcción y el contraste de la *t* declaraba tendencia con un +0,1 % por sesión: sin la tolerancia no había mesetas. El 3 % es lo que en la simulación separa una deriva real de una serie que ya no se mueve. |
+| **Racha de fatiga**: > 7 por sesión, tres para acortar, seis para descansar (doc. 04 §6.4, doc. 10 §137) | 🟦 **HIPÓTESIS DE ESTA APP** | El documento decía «media» en un sitio y «supera 7» en otro, y «si continúa» sin cifra. Se eligió la muestra de cada sesión, y el doble de tres. Benedetto et al. (2015) justifican que la fatiga sea variable de control, no estos números. |
+| **Criterio de los niveles acumulado**, bajar por tres seguidas (doc. 07 §6) | 🟦 **HIPÓTESIS DE ESTA APP** | Con el adaptativo apuntando al 85 % y seis ítems, «≥ 85 %» ocurre en un 38 % de las sesiones: cinco seguidas costarían sesenta sesiones. El simulador da 5 · 5 · 6 · 7 · 5 · 6 · 6 · 7 sesiones de mediana por nivel, unas 47 hasta el 9; ese número no describe a ningún lector real. |
+| **Lectores del simulador y lectura de sus criterios** (doc. 04 §6.5, `:tools:simulator`) | 🟦 **HIPÓTESIS DE ESTA APP** | Tres curvas (estrecha 0,92/450/30; ancha 0,92/500/90; techo bajo 0,85/300/40), línea base al 75 % de la sostenible, seis ítems binomiales por sesión, y la operacionalización de «converge», «oscila» y «sigue una deriva» (ventana 25–50, banda del 8 % mantenida cinco sesiones, escalón en la sesión 60, cuota del 90 % por lector). Cambiar cualquiera cambia el veredicto. La cota de Cramér–Rao del cruce (8,8 / 26,5 / 26,1 WPM con 240 ítems leídos en la sostenible) sí es matemática: dice que con seis ítems por sesión un lector de transición ancha no puede estimarse al 8 % leyendo solo en su velocidad sostenible. |
+
+Ninguna de estas cifras se enseña como medida. Lo que la app enseña es la velocidad sostenible **con su ±** y el porqué de cada ajuste; lo que supone para calcularla está aquí.
+
 ---
 
 ## 3. Lo que esta revisión implica para el producto
