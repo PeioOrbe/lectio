@@ -6,8 +6,9 @@ metadata:
 ---
 
 Patrones vistos en revisiones de motores. Primera: `engine/tokenizer` (18-09-2026). Segunda: `rsvp`,
-`orp`, `scheduling`, `difficulty` (18-09-2026, rama fase-1-lector). Las constantes de docs/04
-estaban bien copiadas en todos; los fallos estaban alrededor.
+`orp`, `scheduling`, `difficulty` (18-09-2026, rama fase-1-lector). Tercera: `engine/adaptive`
+(21-09-2026, fase 5). Las constantes de docs/04 estaban bien copiadas en los tres lotes; los fallos
+estaban alrededor.
 
 1. **Heurísticas añadidas que no están en docs/04.** El código "mejora" la regla (tokenizador:
    abreviaturas; ORP: el ancla se calcula sin los signos finales, no solo sin los de apertura de
@@ -34,6 +35,23 @@ estaban bien copiadas en todos; los fallos estaban alrededor.
    índice fuera de rango. Probar siempre: terminar, retroceder, cortar; y bloque con `firstItem > 0`.
 7. **Consecuencias de una decisión con números mal estimados.** "Sin solución exacta a más de ~850
    WPM" era falso para diálogo (tope 500–667). Calcular el umbral con la fórmula, no aceptarlo.
+8. **Un paso posterior deshace la regla anterior (NUEVO, adaptive).** El redondeo al `wpmStep` se
+   aplica después de la regla «mantener» de docs/04 §6.3 y mueve el objetivo medio paso (410 → 400,
+   420 → 425) aunque el motivo siga siendo RULE_HOLD. Comprobar siempre la rama «no cambiar»
+   de una regla contra la salida final, no contra la propuesta intermedia.
+9. **Literal al fragmento de código de docs/, contrario a la prosa que lo rodea (NUEVO, adaptive).**
+   El fragmento de §6.3 no reinicia `consecutiveHighComprehension` tras subir, así que con seis
+   sesiones ≥ 90 % el objetivo sube seis veces (400 → 500) en vez de dos. Cuando el documento trae
+   código, leer también el párrafo y la pantalla que lo explica (docs/07 §7.4).
+10. **Un parámetro que el snapshot ya congela leído de la configuración del motor (NUEVO,
+   adaptive).** `optionCount` sale de `AdaptiveConfig` y no de `SessionConfigSnapshot`, que lo
+   congela justo para que la corrección por azar se repita (docs/03 §2.3, docs/04 §6.3). Hoy es
+   inerte porque los dos valen 4. Buscar cada valor que el motor lee de su config teniendo el
+   snapshot delante.
+11. **Lo que sí funcionó (repetir).** Reproducir los goldens del documento como filas con ±
+   (docs/04 §6.2: A 0,927 · w50 466 · s 25,2 · 420 WPM) y probar la convergencia con un lector
+   simulado de curva conocida y semilla fija, midiendo la tasa real: eso no es tautológico y
+   distingue el motor de sí mismo.
 
 **Why:** el usuario pidió anotar lo que se repite entre motores; un parámetro o regla desviada
 no rompe tests y falsea medidas.
