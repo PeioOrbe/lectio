@@ -31,7 +31,9 @@ El esquema **v2** (fase 2) añade a `lectio.db` la columna `text.removedAt`, que
 
 El esquema **v3** (fase 2, tras la auditoría del modelo de datos del 20-09-2026) añade a `text` la **procedencia de la importación** —qué limpiadores se apagaron, cuántas uniones se aplicaron, se confirmaron y se rechazaron, si pasó por el editor, con qué versión de la cadena, qué páginas se eligieron, con qué fórmulas se midieron la calidad y la dificultad, y qué género propuso la heurística—, a `text_segment` la columna `charCount`, y un índice a `session.segmentId`. El salto va con `MIGRATION_2_3` (§4). El motivo es que el fichero original no se copia (doc. 10 §28a): sin estas columnas, dos años después no se podría decir por qué un texto quedó como quedó, y el principio rector de este documento se cumpliría para la sesión pero no para el texto que leyó.
 
-Así queda `lectio.db` en la v3, con las tablas que ya existen:
+El esquema **v4** (fase 3) añade a `lectio.db` las tres tablas de la comprensión —`question_set`, `question` y `answer` (§2.5)— y tres columnas a `session`: `difficultyFormulaId` (§2.3) y las dos del snapshot que hacen recalculable la corrección por azar, `cfg_questionsPerBlock` y `cfg_optionCount`. El salto va con `MIGRATION_3_4`. El esquema **v5** (fase 3) añade `text.reservedFor` (§2.1, doc. 06 §2.2), con `MIGRATION_4_5`, para que una sesión de entrenamiento no gaste las preguntas de un texto que la línea base necesita virgen. `retention_probe` (§2.5) espera a la fase 7.
+
+Así queda `lectio.db` en la v5, con las tablas que ya existen:
 
 | Tabla | Filas por | Novedad de la fase 2 |
 |---|---|---|
@@ -41,8 +43,11 @@ Así queda `lectio.db` en la v3, con las tablas que ya existen:
 | `session_block` | un bloque de una sesión | — |
 | `block_segment` | un tramo de un bloque a WPM constante | — |
 | `interaction_event` | una pausa, un retroceso, un cambio de WPM | — |
+| `question_set` | un conjunto de preguntas sobre un trozo | tabla nueva (v4, fase 3) |
+| `question` | una pregunta de un conjunto | tabla nueva (v4) |
+| `answer` | una respuesta de una sesión | tabla nueva (v4) |
 
-`timing.db` sigue en la v1: la ingesta no la toca.
+`timing.db` sigue en la v1: ni la ingesta ni la comprensión la tocan.
 
 ---
 
@@ -233,6 +238,8 @@ data class SessionEntity(
     val experimentArm: String?,
     val textGenre: TextGenre,               // el género del texto al empezar: el de `text` puede corregirse
     val textDifficultyScore: Double,        // la dificultad del texto al empezar (doc. 04 §5.3)
+    val difficultyFormulaId: String,        // con qué fórmula se midió (v4, fase 3): "DIFFICULTY_1" en
+                                            // las filas anteriores, que es la única que ha existido
 
     // --- resultados agregados (desnormalizados a propósito: el dashboard los lee mil veces) ---
     val wordsPresented: Int,                // palabras distintas que llegaron a verse (G1)
@@ -350,10 +357,16 @@ data class SessionConfigSnapshot(
     val hapticsEnabled: Boolean,
     val sessionMinutes: Int,
     val confidenceRatingEnabled: Boolean,
+
+    // --- comprensión (fase 3, v4): sin la k no se recalcula la corregida por azar (doc. 04 §7.1) ---
+    val questionsPerBlock: Int,             // 6 (doc. 10 §77d); -1 en las filas anteriores a la v4
+    val optionCount: Int,                   // 4 (doc. 10 §75b); -1 en las filas anteriores a la v4
 )
 ```
 
 **Qué añadió la fase 1 al snapshot.** Todo está desde la primera versión del esquema, sin migración. Del hueco G4: `numberExtraMillis`, `lexiconId`, la estrategia configurable (`orpCustomOffset`, `orpCustomMaxIndex`), el par A/B (`orpAbStrategyA`, `orpAbStrategyB`) y `readerTheme`. Del 18-09-2026: `anchorColorArgb` y `guideColorArgb`. De la auditoría del modelo de datos (19-09-2026): `maxWpm`, `wpmStep`, `hapticsEnabled`, `sessionMinutes` y `confidenceRatingEnabled`. Los parámetros de las estrategias que no están en uso se guardan igual: definen lo que la sesión *habría* hecho con ellas.
+
+**Qué añadió la fase 3** (v4): `questionsPerBlock` y `optionCount`, con centinela `-1` en las filas anteriores, porque una sesión de la v3 no tenía preguntas y por tanto **no** tenía cuatro opciones: escribir un 4 sería afirmar una *k* que nadie usó, y con ella se corrige por azar (§4).
 
 - **Colores.** `textColorArgb` y `backgroundColorArgb` ya no son ajustes: los cuatro colores se copian del tema del lector (`ReaderTheme`) al congelar. Cada tema tiene su ancla, ajustada a su fondo para pasar de 4,5:1; un color único no pasa de ~3,8:1 en el peor fondo.
 - **A/B por frase (G4, G20).** Una frase entera se lee con la misma estrategia. Las frases van por pares, cada par tiene una de cada, y el orden dentro del par lo sortea `SplitMix64Random` con `orpAbSeed`. La estrategia de una frase depende de su índice de frase y de la semilla, no del orden de presentación, que un retroceso cambia; cada muestra guarda la suya (§2.4). El generador es del motor, porque la secuencia de `kotlin.random.Random` no está garantizada entre versiones de Kotlin. `orpAbSeed` solo tiene valor con el ORP activo y la estrategia `AB`; si no, es nulo.
@@ -762,7 +775,8 @@ message UserSettings {
   optional double increase_percent = 54;   // 0.05
   optional double decrease_percent = 55;   // 0.075
   optional int32 sessions_before_increase = 56; // 3
-  optional string score_formula_id = 57;   // NONE: sin decidir (doc. 10 §122)
+  optional string score_formula_id = 57;   // chance_corrected_v1 (doc. 10 §122d); la sesión guarda la suya,
+                                           // y NONE cuando no midió comprensión
   map<string, double> question_type_weights = 58; // LITERAL 1.0, MAIN_IDEA 1.5… (doc. 06 §6)
 
   // privacidad / avanzado
@@ -770,7 +784,11 @@ message UserSettings {
   optional bool ondevice_llm_enabled = 61;
   optional bool gaze_tracking_enabled = 62;
   optional int32 timing_sample_rate = 63;  // 20: 1 de cada N
-  optional bool confidence_rating_enabled = 64; // false
+  optional bool confidence_rating_enabled = 64; // true (doc. 10 §79b): distingue saber de acertar
+
+  // comprensión (fase 3): los dos se congelan en la sesión
+  optional int32 questions_per_block = 65; // 6 (doc. 10 §77d)
+  optional int32 option_count = 66;        // 4 (doc. 10 §75b): la k de la corrección por azar (doc. 04 §7.1)
 
   // controles
   optional bool volume_keys_adjust_wpm = 70; // false: las teclas de volumen cambian el WPM (doc. 10 §100b)
@@ -796,7 +814,7 @@ message NaturalTiming {
 }
 ```
 
-**Todos los umbrales del punto 10 y 26 del encargo son ajustables desde aquí**, y todos viajan congelados dentro de `SessionConfigSnapshot`: temporización completa, agrupación, umbrales del adaptativo y pesos de las preguntas. Cambiar un umbral hoy no reescribe la historia. No se congelan `min_wpm`, `default_wpm`, `theme_mode`, las teclas de volumen, `score_formula_id` (que va en la sesión) ni los tres de privacidad (`remote_llm_enabled`, `ondevice_llm_enabled`, `gaze_tracking_enabled`). De estos, el lector aplica en vivo `min_wpm` y las teclas de volumen (§2.3, G12). Los otros dos del grupo «privacidad / avanzado», `timing_sample_rate` y `confidence_rating_enabled`, sí se congelan.
+**Todos los umbrales del punto 10 y 26 del encargo son ajustables desde aquí**, y todos viajan congelados dentro de `SessionConfigSnapshot`: temporización completa, agrupación, umbrales del adaptativo y pesos de las preguntas. Cambiar un umbral hoy no reescribe la historia. No se congelan `min_wpm`, `default_wpm`, `theme_mode`, las teclas de volumen, `score_formula_id` (que va en la sesión) ni los tres de privacidad (`remote_llm_enabled`, `ondevice_llm_enabled`, `gaze_tracking_enabled`). De estos, el lector aplica en vivo `min_wpm` y las teclas de volumen (§2.3, G12). Los otros dos del grupo «privacidad / avanzado», `timing_sample_rate` y `confidence_rating_enabled`, sí se congelan, y los dos de la comprensión, `questions_per_block` y `option_count`, también (fase 3).
 
 Tampoco se congelan `chunk_min_words` ni `chunk_max_words` (fase 2), y por una razón distinta de las demás: **no cambian la presentación**. El tamaño del trozo decide dónde se corta el texto, no cómo se muestra, y cada segmento guarda ya sus propias palabras (`text_segment.wordCount`), que es lo que el análisis compara. Además, un libro conserva el tamaño con que se troceó mientras tenga trozos leídos (§2.1), así que la sesión no podría prometer que el suyo es el de sus ajustes. Por eso la pantalla de Ajustes tampoco les pone el aviso de comparabilidad (doc. 07 §9).
 
@@ -814,12 +832,16 @@ Desde la fase 2, `coherent()` mantiene también el **tamaño del trozo**. El mí
 - `MigrationTest` crea la base real de cada versión anterior desde su esquema exportado (`core/database/schemas/` entra en los assets de las pruebas), la llena, migra y comprueba que las sesiones antiguas siguen leyéndose, con centinela en las columnas nuevas. Cada base lleva su propio `MigrationTestHelper`; los dos van con `AndroidSQLiteDriver`, porque el de `SupportSQLiteDriver` falla en Windows. En la v1 comprueba que cada base se crea desde su esquema y Room la abre sin migrar, y que cada salto de versión de las dos tiene su `Migration`.
 - Al añadir un ajuste a `SessionConfigSnapshot`, la migración rellena las filas antiguas con un **centinela explícito** (`-1`, `"UNKNOWN"`), nunca con el valor por defecto actual: hay que poder distinguir "estaba a 0,35" de "no lo sabemos".
 
-**Las migraciones que hay** (fase 2), las dos de `lectio.db`:
+**Las migraciones que hay** (fase 3), las cuatro de `lectio.db`:
 
 | Salto | Qué hace | Centinelas |
 |---|---|---|
 | `MIGRATION_1_2` | `ALTER TABLE text ADD COLUMN removedAt`, y crea `text_segment` con sus dos índices | ninguno: ver abajo |
 | `MIGRATION_2_3` | once columnas de procedencia en `text`, `charCount` en `text_segment`, e `index_session_segmentId` | `"UNKNOWN"` y `-1` (§2.1) |
+| `MIGRATION_3_4` | crea `question_set`, `question` y `answer` con sus seis índices; `difficultyFormulaId`, `cfg_questionsPerBlock` y `cfg_optionCount` en `session` | `"DIFFICULTY_1"` y `-1` (§2.3): ver abajo |
+| `MIGRATION_4_5` | `text.reservedFor` (§2.1) | `"UNKNOWN"`: ver abajo |
+
+En la v3 → v4, `difficultyFormulaId` llega como `"DIFFICULTY_1"` y no como `"UNKNOWN"`, y es el único caso del proyecto en que eso es correcto: es la única fórmula de dificultad que ha existido nunca, así que en una fila de la v3 no hay nada que no sepamos. `cfg_questionsPerBlock` y `cfg_optionCount` sí llevan centinela de verdad, `-1`: una sesión de la v3 no midió comprensión, no tenía preguntas y por tanto **no** tenía cuatro opciones. En la v4 → v5, `reservedFor` llega como `"UNKNOWN"` aunque se pudiera deducir que ninguna reserva existía —el corpus se carga desde esa misma fase—, porque escribir `"NONE"` sería afirmar algo que la v4 no guardó; para elegir texto los dos valores cuentan como no reservado.
 
 En la v1 → v2 el nulo de `removedAt` **no** es un «no lo sabemos» que pida centinela, y es la excepción que conviene explicar: la v1 no quitaba textos de la biblioteca, así que todos estaban en ella, que es exactamente lo que dice un nulo en esa columna. `text_segment` nace vacía porque los textos de la v1 son pegados y no tienen ni capítulos ni trozos; se trocean al abrirlos (§2.1).
 
@@ -830,6 +852,8 @@ El SQL de cada migración es el que Room genera para la versión de destino, cop
 - una base vacía de la v1 migra hasta la última y Room la abre;
 - la v1 con un texto pegado y su sesión —las 91 columnas de entonces— migra a la v2 sin perder nada campo a campo, `removedAt` llega nulo, `text_segment` se puede usar con su clave ajena y su `CASCADE`, y ese texto, que tiene una sesión, no se borra: se quita;
 - la v2 con un texto, un trozo y una sesión que lo leyó migra a la v3 y cada columna nueva trae **su** centinela, comprobado uno a uno, con `index_session_segmentId` creado y los segmentos de ese texto ya protegidos porque su trozo se leyó;
+- la v3 con una sesión migra a la v4: las tres tablas de la comprensión nacen vacías con sus índices, `difficultyFormulaId` llega como `"DIFFICULTY_1"` y `cfg_questionsPerBlock` y `cfg_optionCount` como `-1`;
+- la v4 con un texto migra a la v5 con `reservedFor = "UNKNOWN"`, que al elegir texto cuenta como no reservado;
 - `timing.db` se crea en su v1 desde su esquema y Room la abre sin migrar;
 - cada salto de versión de las dos bases tiene su `Migration`, que es la guarda que falla cuando alguien sube `VERSION` y se olvida del resto.
 
