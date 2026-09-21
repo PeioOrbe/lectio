@@ -66,14 +66,37 @@ class ComprehensionStaircaseTest : StringSpec({
         withClue("el paso no baja del mínimo") { escalera.currentStep shouldBe 5.0 }
     }
 
-    "el umbral descarta las dos primeras reversiones y necesita cuatro más" {
+    "el umbral descarta las dos primeras reversiones, necesita cuatro más y es su media" {
+        // Bloques alternos perfecto/en blanco desde 1.000: cada uno a partir del segundo es una
+        // reversión, anotada en el WPM al que se llegó. Un bloque perfecto sube el paso; uno en
+        // blanco baja 0,85/0,15 = 5,6667 pasos; y el paso se multiplica por 0,7 cada dos
+        // reversiones, **para el bloque siguiente**: el desplazamiento de un bloque se calcula con
+        // el paso vigente al empezarlo, como en el fragmento de docs/04 §6.1.
+        val bajada = 0.85 / 0.15
+        val r1 = 1_025.0 // tras +25
+        val r2 = r1 - 25.0 * bajada // 883,33; segunda reversión: el paso baja a 17,5 desde el bloque siguiente
+        val r3 = r2 + 25.0 // 908,33
+        val r4 = r3 - 17.5 * bajada // 809,17; cuarta: el paso baja a 12,25
+        val r5 = r4 + 17.5 // 826,67
+        val r6 = r5 - 12.25 * bajada // 757,25; sexta: el paso baja a 8,575
         val escalera = ComprehensionStaircase(objetivo)
-        var wpm = 300.0
-        repeat(5) { i -> wpm = escalera.next(wpm, if (i % 2 == 0) 6.0 else 0.0, 6.0) }
-        withClue("cuatro reversiones: las dos de calentamiento y dos más") { escalera.threshold().shouldBeNull() }
+        var wpm = 1_000.0
+        fun bloque(perfecto: Boolean) {
+            wpm = escalera.next(wpm, if (perfecto) 6.0 else 0.0, 6.0)
+        }
 
-        repeat(3) { i -> wpm = escalera.next(wpm, if (i % 2 == 1) 6.0 else 0.0, 6.0) }
-        escalera.threshold().shouldNotBeNull()
+        repeat(6) { i -> bloque(perfecto = i % 2 == 0) }
+        withClue("cinco reversiones: las dos de calentamiento y tres más, que no llegan a cuatro") {
+            escalera.reversalCount shouldBe 5
+            escalera.threshold().shouldBeNull()
+        }
+
+        bloque(perfecto = true)
+        escalera.reversalCount shouldBe 6
+        withClue("la media de las reversiones 3 a 6: (908,33 + 809,17 + 826,67 + 757,25) / 4") {
+            escalera.threshold().shouldNotBeNull() shouldBe ((r3 + r4 + r5 + r6) / 4 plusOrMinus 1e-9)
+            escalera.threshold()!! shouldBe (825.354 plusOrMinus 0.001)
+        }
     }
 
     "un bloque sin preguntas o con más aciertos que preguntas no es un ensayo" {
