@@ -1,6 +1,7 @@
 package app.lectio.feature.profile
 
 import app.lectio.domain.LevelOverview
+import app.lectio.engine.adaptive.DemotionRule
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -59,19 +60,41 @@ class ProfileMappingTest : StringSpec({
     "quien bajó a un nivel ya superado lo ve como vigente" {
         val level = Samples.status(1, current = true, unlocked = true, completed = true, qualifying = 3)
         ProfileMapping.stateOf(level) shouldBe LevelState.CURRENT
-        ProfileMapping.row(level).selectable.shouldBeFalse()
+        ProfileMapping.row(level, Samples.table.demotion).selectable.shouldBeFalse()
     }
 
     "un desbloqueado que no es el vigente ni está superado se puede elegir" {
-        val row = ProfileMapping.row(Samples.status(2, unlocked = true))
+        val row = ProfileMapping.row(Samples.status(2, unlocked = true), Samples.table.demotion)
         row.state shouldBe LevelState.UNLOCKED
         row.selectable.shouldBeTrue()
     }
 
     "bajar se propone solo en el vigente, y nunca en el 1, que no tiene anterior" {
-        ProfileMapping.row(Samples.status(2, current = true, proposeDemotion = true)).proposeDemotion.shouldBeTrue()
-        ProfileMapping.row(Samples.status(2, unlocked = true, proposeDemotion = true)).proposeDemotion.shouldBeFalse()
-        ProfileMapping.row(Samples.status(1, current = true, proposeDemotion = true)).proposeDemotion.shouldBeFalse()
+        val rule = Samples.table.demotion
+        ProfileMapping.row(Samples.status(2, current = true, proposeDemotion = true), rule).demotion shouldBe
+            DemotionProposal(toLevel = 1, streak = 3, thresholdPercent = 70)
+        ProfileMapping.row(Samples.status(2, unlocked = true, proposeDemotion = true), rule).demotion.shouldBeNull()
+        ProfileMapping.row(Samples.status(1, current = true, proposeDemotion = true), rule).demotion.shouldBeNull()
+    }
+
+    "la propuesta de bajar dice la racha y el umbral de la regla, no unos escritos en la cadena" {
+        val rule = DemotionRule(thresholdRaw = 0.65, streak = 4)
+        ProfileMapping.row(Samples.status(5, current = true, proposeDemotion = true), rule).demotion shouldBe
+            DemotionProposal(toLevel = 4, streak = 4, thresholdPercent = 65)
+        val atLevel3 = Samples.atLevel3()
+        val overview = atLevel3.copy(
+            levels = atLevel3.levels.map {
+                if (it.current) Samples.status(3, current = true, proposeDemotion = true) else it
+            },
+            demotion = rule,
+        )
+        ProfileMapping.state(overview).current.shouldNotBeNull().demotion shouldBe
+            DemotionProposal(toLevel = 2, streak = 4, thresholdPercent = 65)
+    }
+
+    "los niveles de grupos (2 y 4) dicen que su palanca no la aplica la sesión de hoy; los demás, no" {
+        ProfileMapping.state(Samples.fresh()).levels.map { it.definition.id to it.groupsPending } shouldContainExactly
+            (1..9).map { it to (it == 2 || it == 4) }
     }
 
     "la línea base está sin hacer mientras el perfil no tenga WPM y fecha" {
@@ -100,6 +123,7 @@ class ProfileMappingTest : StringSpec({
         val overview = LevelOverview(
             profile = Samples.profile(bestComprehension = 0.9).copy(maxWpmEverRecorded = 812),
             levels = Samples.fresh().levels,
+            demotion = Samples.table.demotion,
         )
         val state = ProfileMapping.state(overview)
         state.toString().contains("812").shouldBeFalse()

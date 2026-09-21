@@ -3,6 +3,8 @@ package app.lectio.feature.profile
 import app.lectio.core.model.UserProfileRecord
 import app.lectio.domain.LevelOverview
 import app.lectio.domain.LevelStatus
+import app.lectio.domain.programAppliesLever
+import app.lectio.engine.adaptive.DemotionRule
 import kotlin.math.roundToInt
 
 /**
@@ -12,18 +14,26 @@ import kotlin.math.roundToInt
 internal object ProfileMapping {
     fun state(overview: LevelOverview): ProfileUiState = ProfileUiState(
         loading = false,
-        levels = overview.levels.map(::row),
+        levels = overview.levels.map { row(it, overview.demotion) },
         baseline = baseline(overview.profile),
         totals = totals(overview.profile),
     )
 
-    fun row(level: LevelStatus): LevelRow = LevelRow(
+    fun row(
+        level: LevelStatus,
+        demotion: DemotionRule,
+    ): LevelRow = LevelRow(
         definition = level.definition,
         state = stateOf(level),
         criterion = criterion(level),
         selectable = level.unlocked && !level.current,
         // bajar es volver al anterior: en el nivel 1 no hay a dónde
-        proposeDemotion = level.current && level.verdict.proposeDemotion && level.definition.id > 1,
+        demotion = DemotionProposal(
+            toLevel = level.definition.id - 1,
+            streak = demotion.streak,
+            thresholdPercent = percent(demotion.thresholdRaw),
+        ).takeIf { level.current && level.verdict.proposeDemotion && level.definition.id > 1 },
+        groupsPending = !level.definition.programAppliesLever,
     )
 
     /** El vigente manda: quien bajó a un nivel ya superado lo ve como vigente, no como superado. */

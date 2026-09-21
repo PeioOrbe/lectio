@@ -1,9 +1,11 @@
 package app.lectio.domain
 
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.engine.adaptive.LevelDefinition
 import app.lectio.engine.adaptive.LevelLever
@@ -20,15 +22,18 @@ import kotlinx.coroutines.flow.first
  * Lo que el nivel pide del texto, en datos, para que «Entrenar» diga qué falta cuando no lo hay en
  * la biblioteca («importa un texto de entre 600 y 900 palabras») en vez de inventar uno.
  *
- * @property chunk un trozo sin leer de un texto troceado (niveles 1–5); si no, un texto entero.
+ * @property chunk un trozo sin leer de un texto troceado (niveles 1–5); si no, un **texto completo**:
+ *   un texto cuyo cuerpo entero es un solo trozo (niveles 6–9). Las palabras y la dificultad se miden
+ *   sobre ese trozo.
  * @property maxWords `null` es «sin tope»: 1.500 palabras o más.
- * @property minDifficulty `null` es cualquiera.
+ * @property difficultyAbove la dificultad tiene que quedar **por encima** de este valor —docs/07 §6
+ *   dice «dificultad > 0,65»—, así que un texto de 0,65 justos no la cumple. `null` es cualquiera.
  */
 data class TextRequirement(
     val chunk: Boolean,
     val minWords: Int,
     val maxWords: Int?,
-    val minDifficulty: Double?,
+    val difficultyAbove: Double?,
 )
 
 /** El plan de la próxima sesión del programa: un texto que cumple, o qué falta para que lo haya. */
@@ -40,17 +45,19 @@ sealed interface ProgramPlan {
      * del programa es **un solo bloque en el modo 5** (fijaciones guiadas sobre página, docs/07
      * §2.3, «el más cercano a la lectura real»), con la guía del nivel.
      *
-     * @property segmentId el trozo (niveles 1–5); `null` en el texto entero (6–9), que se lee como
-     *   se leían los textos de la fase 1.
-     * @property chunkPosition dónde cae el trozo entre los del texto, para decirlo antes de empezar.
-     * @property wordCount las palabras de lo que se va a leer: del trozo o del texto entero.
+     * @property segmentId el trozo que se lee, siempre uno: el que toca de un texto troceado (niveles
+     *   1–5), o el único trozo de un texto completo (6–9). El lector y el cuestionario trabajan sobre
+     *   un trozo, y así el texto completo no les pide nada distinto.
+     * @property chunkPosition dónde cae el trozo entre los del texto, para decirlo antes de empezar;
+     *   `null` en un texto completo, que se enseña como «texto entero» y no como «trozo 1 de 1».
+     * @property wordCount las palabras del trozo, que en un texto completo son las del texto.
      */
     data class Ready(
         override val level: LevelDefinition,
         val textId: String,
         val title: String,
         val genre: TextGenre,
-        val segmentId: String?,
+        val segmentId: String,
         val chunkPosition: ChunkPosition?,
         val wordCount: Int,
         val mode: ReadingMode,
@@ -79,24 +86,42 @@ fun LevelPresentation.applyTo(snapshot: SessionConfigSnapshot): SessionConfigSna
     snapshot.copy(guideLevel = guideLevel, wordsPerFixation = wordsPerFixation)
 
 /**
+ * Si la sesión del programa de hoy aplica la palanca propia del nivel. No la aplica cuando es la de
+ * grupos (niveles 2 y 4): la sesión es un solo bloque en el modo 5, donde las zonas las decide
+ * `fixationsPerLine`, y las palabras por fijación actuarán en el bloque de grupos de la sesión de
+ * varios bloques de docs/07 §7.1, que es de la capa F. Hasta entonces las pantallas lo dicen, y no
+ * anuncian como aplicada una palanca que no lo está: esta sesión aplica la guía y el texto del nivel.
+ */
+val LevelDefinition.programAppliesLever: Boolean
+    get() = lever != LevelLever.WORDS_PER_FIXATION
+
+/**
  * Qué toca leer en un nivel (docs/07 §6). Por defecto, en el nivel vigente del perfil.
  *
  * **El material, por nivel.** La tabla dice trozos de 400–600 palabras en el nivel 1 y «textos
  * completos» desde el 6, y `LevelPresentation` solo trae el rango de palabras: que se lea un trozo o
- * el texto entero lo decide aquí la primera palanca `TEXT_LENGTH` de la tabla, porque cada nivel
+ * un texto completo lo decide aquí la primera palanca `TEXT_LENGTH` de la tabla, porque cada nivel
  * acumula las palancas de los anteriores. Así:
  * - **Niveles 1–5**: un trozo (`CHUNK`) sin leer entero de un texto troceado de la biblioteca, el
  *   que propone la ficha del texto (`ReadingSuggestion.continueWith`, docs/10 §70d). El tamaño del
  *   trozo es el de los ajustes (docs/10 §68d), que por defecto es el 400–600 de la tabla; no se
  *   filtra por él, porque el último trozo de un texto es casi siempre más corto y un nivel que lo
  *   saltara no terminaría nunca ningún texto.
- * - **Niveles 6 y 7**: un texto entero de 600–900 palabras; **8**: uno de 1.500 o más; **9**: uno de
- *   1.500 o más con dificultad ≥ 0,65 (`minDifficulty`, docs/04 §5.3). Se lee sin trozo, como los
- *   textos de la fase 1.
+ * - **Niveles 6 y 7**: un texto completo de 600–900 palabras; **8**: uno de 1.500 o más; **9**: uno
+ *   de 1.500 o más con dificultad **por encima** de 0,65 (docs/07 §6, docs/04 §5.3).
+ *
+ * **Texto completo es un texto de un solo trozo.** El lector y el cuestionario trabajan sobre un
+ * trozo —una sesión sin trozo no se puede medir—, así que un texto completo es uno ya troceado cuyo
+ * cuerpo entero quedó en **exactamente un** trozo, y el plan pasa ese trozo. Las palabras y la
+ * dificultad se miden sobre él. Un texto de dos trozos no es completo aunque sumen las palabras del
+ * rango, y uno sin trozos (de la fase 1) tampoco: trocearlo aquí escribiría en la base al planificar.
+ * Los textos del corpus curado tienen un trozo por texto y valen tal cual si su longitud cae en el
+ * rango; uno propio lo es si al trocearlo el máximo de palabras por trozo de Ajustes era mayor que él.
  *
  * **Qué se excluye.** Los textos quitados de la biblioteca y los reservados para la línea base o la
  * prueba de transferencia (`reservedFor`, docs/06 §2.2): entrenar con uno de esos gasta lo que no se
- * puede reponer. Y los terminados: por trozos (todos leídos) o entero (una sesión completa sin trozo).
+ * puede reponer. Y los terminados: con todos sus trozos leídos, o leídos enteros en la fase 1, antes
+ * de tener trozos (`readWholeBeforeChunks`), que como texto completo ya no son nuevos.
  *
  * **Preferencia.** El texto leído más recientemente sin terminar, como «Seguir leyendo» (docs/10
  * §70d), y después los no empezados, el importado más recientemente primero. En los niveles que
@@ -109,7 +134,7 @@ fun LevelPresentation.applyTo(snapshot: SessionConfigSnapshot): SessionConfigSna
  * esa medida como filtro —`rareWordRatio` describe, no elige—, y el nivel 1 lee cualquier trozo.
  */
 class PlanProgramSession(
-    texts: TextRepository,
+    private val texts: TextRepository,
     private val sessions: SessionRepository,
     private val profiles: ProfileRepository,
     private val table: LevelTable = LevelTable(),
@@ -133,14 +158,14 @@ class PlanProgramSession(
     }
 
     /**
-     * Trozo o texto entero, y el rango del nivel. Es texto entero desde la primera palanca
+     * Trozo o texto completo, y el rango del nivel. Es texto completo desde la primera palanca
      * `TEXT_LENGTH` de la tabla, incluida: los niveles siguientes la heredan (docs/07 §6).
      */
     fun requirementOf(level: LevelDefinition): TextRequirement = TextRequirement(
         chunk = table.levels.none { it.id <= level.id && it.lever == LevelLever.TEXT_LENGTH },
         minWords = level.presentation.chunkWordsMin,
         maxWords = level.presentation.chunkWordsMax,
-        minDifficulty = level.presentation.minDifficulty,
+        difficultyAbove = level.presentation.minDifficulty,
     )
 
     /**
@@ -186,29 +211,41 @@ class PlanProgramSession(
         return overview(entry.text.id).first()?.let { text -> text.suggestion.continueWith?.let { text to it } }
     }
 
-    private fun wholePlan(
+    /**
+     * El primer texto completo que cumple: de exactamente un trozo, sin leer entero en la fase 1, y
+     * con las palabras y la dificultad de ese trozo en el rango. Un trozo empezado y sin terminar se
+     * vuelve a proponer, como en «Seguir leyendo»: no está terminado.
+     */
+    private suspend fun wholePlan(
         level: LevelDefinition,
         requirement: TextRequirement,
         candidates: List<LibraryEntry>,
     ): ProgramPlan {
-        val entry = candidates.firstOrNull { !it.readWholeBeforeChunks && it.text.fits(requirement) }
+        val (entry, only) = candidates
+            .filter { it.chunkCount == 1 && !it.readWholeBeforeChunks }
+            .firstNotNullOfOrNull { entry -> onlyChunkOf(entry)?.takeIf { it.fits(requirement) }?.let { entry to it } }
             ?: return ProgramPlan.NoText(level, requirement)
         return ProgramPlan.Ready(
             level = level,
             textId = entry.text.id,
             title = entry.text.title,
             genre = entry.text.genre,
-            segmentId = null,
+            segmentId = only.id,
             chunkPosition = null,
-            wordCount = entry.text.wordCount,
+            wordCount = only.wordCount,
             mode = PROGRAM_MODE,
             presentation = level.presentation,
         )
     }
 
-    private fun TextRecord.fits(requirement: TextRequirement): Boolean = wordCount >= requirement.minWords &&
+    /** El único trozo de [entry]; null si tiene otro número de trozos, aunque la biblioteca contara uno. */
+    private suspend fun onlyChunkOf(entry: LibraryEntry): TextSegmentRecord? =
+        texts.segments(entry.text.id, SegmentKind.CHUNK).singleOrNull()
+
+    /** El rango del nivel sobre el único trozo; la dificultad, estrictamente por encima (docs/07 §6). */
+    private fun TextSegmentRecord.fits(requirement: TextRequirement): Boolean = wordCount >= requirement.minWords &&
         (requirement.maxWords == null || wordCount <= requirement.maxWords) &&
-        (requirement.minDifficulty == null || difficultyScore >= requirement.minDifficulty)
+        (requirement.difficultyAbove == null || difficultyScore > requirement.difficultyAbove)
 
     /** Con qué se puede entrenar: lo que no está reservado para una medida que no se puede repetir. */
     private val TextRecord.trainable: Boolean

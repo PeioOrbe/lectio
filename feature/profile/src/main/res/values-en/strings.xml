@@ -13,7 +13,12 @@
     <string name="profile_criterion_genres">In %1$d different genres; you have %2$d.</string>
     <string name="profile_criterion_transfer">Plus a passed transfer test, which comes in a later phase.</string>
     <string name="profile_criterion_none">No end: you stay here and keep measuring.</string>
-    <string name="profile_demotion">The last three sessions were below 70%% comprehension: you can go back to level %1$d. It is a suggestion, not a requirement.</string>
+    <plurals name="profile_demotion">
+        <item quantity="one">The last session was below %2$d%% comprehension: you can go back to level %3$d. It is a suggestion, not a requirement.</item>
+        <item quantity="other">The last %1$d sessions were below %2$d%% comprehension: you can go back to level %3$d. It is a suggestion, not a requirement.</item>
+    </plurals>
+    <string name="profile_groups_pending">Groups of %1$d apply in the groups block of the full session, which does not exist yet. This level\'s “Train” session applies guide %2$d and the level\'s text.</string>
+    <string name="profile_level_groups_pending">Groups apply in the full session, which does not exist yet.</string>
     <string name="profile_levels_title">The nine levels</string>
     <string name="profile_level_locked">Locked</string>
     <string name="profile_level_unlocked">Unlocked</string>
@@ -41,16 +46,18 @@
     </plurals>
     <string name="train_chunk">Chunk %1$d of %2$d</string>
     <string name="train_chunk_chapter">%1$s · chunk %2$d of %3$d</string>
-    <string name="train_whole_text">Whole text · %1$s</string>
+    <string name="train_whole_text">Whole text, in a single chunk · %1$s</string>
+    <string name="train_groups_pending">Groups of %1$d apply in the groups block of the full session, which does not exist yet. This session applies guide %2$d and the level\'s text.</string>
     <string name="train_start_wpm_adaptive">Starts at %1$d WPM, the adaptive target for this mode and genre.</string>
     <string name="train_start_wpm_settings">Starts at %1$d WPM, the initial WPM from settings: the adaptive controller will set one once it has measured sessions in this mode and genre.</string>
     <string name="train_probe">Probe session: slightly above the sustainable speed, on purpose, to check whether the ceiling moved.</string>
     <string name="train_questionnaire_note">When you finish reading, the comprehension questions are part of the session.</string>
     <string name="train_start">Start</string>
     <string name="train_no_text_chunk">There is no text with unread chunks. Import or paste a text to go on with the programme.</string>
-    <string name="train_no_text_range">This level asks for a whole text of %1$d to %2$d words, and the library has none unread. Import one.</string>
-    <string name="train_no_text_long">This level asks for a whole text of %1$,d words or more, and the library has none unread. Import one.</string>
-    <string name="train_no_text_complex">This level asks for a whole text of %1$,d words or more with a difficulty of at least %2$.2f, and the library has none unread. Import one.</string>
+    <string name="train_no_text_range">This level asks for a whole text, in a single chunk, of %1$d to %2$d words, and the library has none unread. Import one.</string>
+    <string name="train_no_text_long">This level asks for a whole text, in a single chunk, of %1$,d words or more, and the library has none unread. Import one.</string>
+    <string name="train_no_text_complex">This level asks for a whole text, in a single chunk, of %1$,d words or more with a difficulty above %2$.2f, and the library has none unread. Import one.</string>
+    <string name="train_no_text_whole_note">A text of your own stays in a single chunk if, when it is split, the maximum words per chunk in Settings › Training is larger than the text. Texts are split when imported, and one already split keeps its chunks.</string>
     <string name="train_go_library">Go to the library</string>
     <string name="train_import">Import a file</string>
     <string name="train_error">The session could not be prepared: %1$s</string>

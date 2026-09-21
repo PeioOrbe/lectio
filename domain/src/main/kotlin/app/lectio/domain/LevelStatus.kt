@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.LevelProgressRecord
 import app.lectio.core.model.UserProfileRecord
+import app.lectio.engine.adaptive.DemotionRule
 import app.lectio.engine.adaptive.LevelDefinition
 import app.lectio.engine.adaptive.LevelProgression
 import app.lectio.engine.adaptive.LevelTable
@@ -38,10 +39,16 @@ data class LevelStatus(
     val completed: Boolean get() = progress.completedAt != null
 }
 
-/** El perfil y sus nueve niveles, por número. */
+/**
+ * El perfil y sus nueve niveles, por número.
+ *
+ * @property demotion cuándo se propone bajar (docs/10 §91b): la racha y el umbral de la tabla, para
+ *   que la pantalla diga los números de la regla que decidió y no unos escritos en la cadena.
+ */
 data class LevelOverview(
     val profile: UserProfileRecord,
     val levels: List<LevelStatus>,
+    val demotion: DemotionRule,
 ) {
     val current: LevelStatus get() = levels.first { it.current }
 }
@@ -82,6 +89,7 @@ class ObserveLevelStatus(
                 )
                 LevelStatus(definition, row, verdict, current = profile.currentLevel == definition.id)
             },
+            demotion = table.demotion,
         )
     }
 }

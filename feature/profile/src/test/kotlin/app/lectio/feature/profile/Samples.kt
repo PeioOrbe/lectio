@@ -71,6 +71,7 @@ internal object Samples {
     fun fresh(): LevelOverview = LevelOverview(
         profile = profile(),
         levels = (1..LEVELS).map { status(it, current = it == 1) },
+        demotion = table.demotion,
     )
 
     /** En el nivel 3 con una sesión que cuenta; el 1 y el 2 superados. */
@@ -89,6 +90,29 @@ internal object Samples {
                 else -> status(it)
             }
         },
+        demotion = table.demotion,
+    )
+
+    /**
+     * En el nivel 2, el de grupos, con la propuesta de bajar: el 1 superado y las tres últimas
+     * sesiones del 2 por debajo del umbral de la regla.
+     */
+    fun atLevel2Demoting(): LevelOverview = LevelOverview(
+        profile = profile(
+            currentLevel = 2,
+            sessions = 6,
+            activeMillis = 1_080_000,
+            words = 3_000,
+            bestComprehension = 0.9,
+        ),
+        levels = (1..LEVELS).map {
+            when (it) {
+                1 -> status(it, unlocked = true, completed = true, qualifying = 3)
+                2 -> status(it, current = true, qualifying = 0, proposeDemotion = true)
+                else -> status(it)
+            }
+        },
+        demotion = table.demotion,
     )
 
     private const val LEVELS = 9

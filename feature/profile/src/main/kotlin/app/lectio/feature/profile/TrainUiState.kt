@@ -23,9 +23,14 @@ sealed interface TrainUiState {
 
     /**
      * Hay texto: el nivel y su palanca, el modo 5 con la guía del nivel y las fijaciones por renglón
-     * de las preferencias, el texto y su trozo (o el texto entero, con sus palabras), y el WPM de
-     * partida con su procedencia. El WPM es una consigna, no un resultado (docs/10 §179a).
+     * de las preferencias, el texto y su trozo (o el texto completo, de un solo trozo, con sus
+     * palabras), y el WPM de partida con su procedencia. El WPM es una consigna, no un resultado
+     * (docs/10 §179a).
      *
+     * @property segmentId el trozo que abre «Empezar»: en un texto completo, su único trozo.
+     * @property chunk la posición del trozo; null en un texto completo, que se enseña como tal.
+     * @property groupsPending la palanca del nivel son los grupos, y esta sesión no la aplica
+     *   (`programAppliesLever`): se dice, con lo que sí aplica.
      * @property startFromAdaptive lo fijó el adaptativo del bucket; si no, es el WPM inicial de los ajustes.
      * @property probe la sesión es un sondeo (docs/04 §6.5): por encima de la velocidad sostenible, a propósito.
      */
@@ -35,19 +40,21 @@ sealed interface TrainUiState {
         val textId: String,
         val title: String,
         val genre: TextGenre,
-        val segmentId: String?,
+        val segmentId: String,
         val chunk: ChunkLabel?,
         val wordCount: Int,
         val fixationsPerLine: Int,
         val startWpm: Int,
         val startFromAdaptive: Boolean,
         val probe: Boolean,
+        val groupsPending: Boolean = false,
     ) : TrainUiState
 
     /** No hay texto que cumpla: el requisito y las salidas para conseguirlo. */
     data class NoText(
         val level: LevelDefinition,
         val requirement: TextRequirement,
+        val groupsPending: Boolean = false,
     ) : TrainUiState
 
     /** No se pudo preparar el plan: se dice en lugar de quedarse cargando (docs/07 §8). */

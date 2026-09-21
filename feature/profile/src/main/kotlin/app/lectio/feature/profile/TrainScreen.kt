@@ -34,6 +34,10 @@ import app.lectio.engine.adaptive.LevelDefinition
  * texto, el nivel y su palanca, el modo 5 con la guía del nivel, el texto y su trozo, el WPM de
  * partida con su procedencia —una consigna, no un resultado (docs/10 §179a)— y «Empezar». Sin
  * texto, qué pide el nivel y por dónde conseguirlo.
+ *
+ * En un nivel cuya palanca son los grupos (el 2 y el 4) se dice que esa palanca es del bloque de
+ * grupos de la sesión completa, que todavía no existe, y qué aplica esta sesión: ninguna pantalla
+ * anuncia como aplicada una palanca que no lo está.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +83,7 @@ private fun ReadyPlan(
     state: TrainUiState.Ready,
     onIntent: (TrainIntent) -> Unit,
 ) {
-    LevelCard(state.level) {
+    LevelCard(state.level, state.groupsPending) {
         Text(
             stringResource(
                 R.string.train_mode,
@@ -125,7 +129,7 @@ private fun ReadyPlan(
     }
 }
 
-/** «Capítulo 3 · trozo 2 de 5», «Trozo 2 de 12» o «Texto entero · 720 palabras». */
+/** «Capítulo 3 · trozo 2 de 5», «Trozo 2 de 12» o «Texto completo, en un solo trozo · 720 palabras». */
 @Composable
 private fun materialLabel(state: TrainUiState.Ready): String {
     val chunk = state.chunk
@@ -144,8 +148,11 @@ private fun NoTextPlan(
     state: TrainUiState.NoText,
     onIntent: (TrainIntent) -> Unit,
 ) {
-    LevelCard(state.level) {
+    LevelCard(state.level, state.groupsPending) {
         Text(requirementText(state.requirement), style = MaterialTheme.typography.bodyMedium)
+        if (!state.requirement.chunk) {
+            Text(stringResource(R.string.train_no_text_whole_note), style = MaterialTheme.typography.bodySmall)
+        }
     }
     Button(
         onClick = { onIntent(TrainIntent.OpenLibrary) },
@@ -165,23 +172,30 @@ private fun NoTextPlan(
     }
 }
 
-/** Qué falta, con los números del nivel: la pantalla no inventa un texto. */
+/**
+ * Qué falta, con los números del nivel: la pantalla no inventa un texto. Un texto completo es uno de
+ * un solo trozo, y la nota de debajo dice cómo se consigue uno propio.
+ */
 @Composable
 private fun requirementText(requirement: TextRequirement): String {
-    val minDifficulty = requirement.minDifficulty
+    val difficultyAbove = requirement.difficultyAbove
     val maxWords = requirement.maxWords
     return when {
         requirement.chunk -> stringResource(R.string.train_no_text_chunk)
-        minDifficulty != null -> stringResource(R.string.train_no_text_complex, requirement.minWords, minDifficulty)
+        difficultyAbove != null -> stringResource(R.string.train_no_text_complex, requirement.minWords, difficultyAbove)
         maxWords == null -> stringResource(R.string.train_no_text_long, requirement.minWords)
         else -> stringResource(R.string.train_no_text_range, requirement.minWords, maxWords)
     }
 }
 
-/** El nivel y su palanca, con lo que cada estado añade debajo. */
+/**
+ * El nivel y su palanca, con lo que cada estado añade debajo. Si la palanca son los grupos y esta
+ * sesión no la aplica ([groupsPending]), se dice debajo del nombre, con lo que sí aplica.
+ */
 @Composable
 private fun LevelCard(
     level: LevelDefinition,
+    groupsPending: Boolean,
     body: @Composable () -> Unit,
 ) {
     Card(
@@ -190,6 +204,16 @@ private fun LevelCard(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(levelLabel(level), style = MaterialTheme.typography.headlineSmall)
+            if (groupsPending) {
+                Text(
+                    stringResource(
+                        R.string.train_groups_pending,
+                        level.presentation.wordsPerFixation,
+                        level.presentation.guideLevel,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             body()
         }
     }

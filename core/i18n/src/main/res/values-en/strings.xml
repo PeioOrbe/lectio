@@ -64,14 +64,13 @@
     <string name="quality_extraction_low">The extraction of this document looks low quality. Speed measurements may not be reliable.</string>
 
     <!-- the nine levels (docs/07 §6): each one's name and its single lever, as home and profile show them -->
-    <string name="level_name">Level %1$d</string>
     <string name="level_with_lever">Level %1$d · %2$s</string>
     <string name="level_lever_start">Starting point</string>
     <string name="level_lever_words">Groups of %1$d</string>
     <string name="level_lever_guide">Guide %1$d</string>
     <string name="level_lever_full_texts">Whole texts (%1$d–%2$d words)</string>
     <string name="level_lever_long_texts">Long texts (%1$,d words or more)</string>
-    <string name="level_lever_complex_texts">Complex texts (difficulty %1$.2f or higher)</string>
+    <string name="level_lever_complex_texts">Complex texts (difficulty above %1$.2f)</string>
 
     <!-- home -->
     <string name="home_paste_text">Paste a text</string>

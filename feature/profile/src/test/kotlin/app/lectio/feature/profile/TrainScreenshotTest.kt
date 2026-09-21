@@ -67,7 +67,29 @@ class TrainScreenshotTest {
             "train_no_text",
             TrainUiState.NoText(
                 level = Samples.table[6],
-                requirement = TextRequirement(chunk = false, minWords = 600, maxWords = 900, minDifficulty = null),
+                requirement = TextRequirement(chunk = false, minWords = 600, maxWords = 900, difficultyAbove = null),
+            ),
+        )
+    }
+
+    /** El nivel 2: su palanca son los grupos, que esta sesión no aplica, y se dice qué aplica. */
+    @Test
+    fun nivelDeGruposConPlan() {
+        capture(
+            "train_ready_groups",
+            TrainUiState.Ready(
+                level = Samples.table[2],
+                textId = "t",
+                title = "Sobre la memoria",
+                genre = TextGenre.DIVULGACION,
+                segmentId = "k0",
+                chunk = ChunkLabel(chapter = "", number = 1, of = 4),
+                wordCount = 480,
+                fixationsPerLine = 3,
+                startWpm = 250,
+                startFromAdaptive = false,
+                probe = false,
+                groupsPending = true,
             ),
         )
     }

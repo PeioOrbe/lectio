@@ -39,18 +39,32 @@ data class Criterion(
 )
 
 /**
+ * La propuesta de bajar (docs/10 §91b) con los números de la regla que la hizo (`DemotionRule`):
+ * «las 3 últimas sesiones por debajo del 70 %», dichos desde la regla y no escritos en la cadena.
+ * Propone; no obliga.
+ */
+data class DemotionProposal(
+    val toLevel: Int,
+    val streak: Int,
+    val thresholdPercent: Int,
+)
+
+/**
  * Un nivel en la lista.
  *
  * @property selectable se puede pasar a él: está desbloqueado y no es el vigente (docs/10 §90b: no se salta).
- * @property proposeDemotion tres sesiones seguidas por debajo del 70 % en el vigente: se propone
- *   volver al anterior. Propone; no obliga (docs/10 §91b).
+ * @property demotion en el vigente, la racha de sesiones por debajo del umbral de la regla: se propone
+ *   volver al anterior. `null` si no hay propuesta.
+ * @property groupsPending la palanca del nivel son los grupos, que la sesión del programa de hoy no
+ *   aplica (`programAppliesLever`): la pantalla lo dice en vez de darla por aplicada.
  */
 data class LevelRow(
     val definition: LevelDefinition,
     val state: LevelState,
     val criterion: Criterion?,
     val selectable: Boolean,
-    val proposeDemotion: Boolean,
+    val demotion: DemotionProposal?,
+    val groupsPending: Boolean,
 )
 
 /** La línea base (docs/10 §83b): sin hacer hasta que el corpus revisado la haga posible. */

@@ -42,7 +42,10 @@ class ProgramPlanTest : StringSpec({
             profiles.update(profiles.local().copy(currentLevel = currentLevel))
         }
 
-        /** Un texto troceado en [chunks] trozos de 100 caracteres, `<id>k0`, `<id>k1`… */
+        /**
+         * Un texto troceado en [chunks] trozos de 100 caracteres, `<id>k0`, `<id>k1`…, que se reparten
+         * sus [words] palabras a partes iguales.
+         */
         @Suppress("LongParameterList") // cada hecho del texto con su nombre; el test pone solo los suyos
         fun chunked(
             id: String,
@@ -58,21 +61,47 @@ class ProgramPlanTest : StringSpec({
                 .copy(wordCount = words, reservedFor = reservedFor)
             val segments = List(chunks) { i ->
                 segment("${id}k$i", id, SegmentKind.CHUNK, i, i * 100, (i + 1) * 100, label)
+                    .copy(wordCount = words / chunks)
             }
             texts.put(record, "x".repeat(chunks * 100), segments)
             return record
         }
 
-        /** Un texto sin trozos, como los de la fase 1, con [words] palabras y [difficulty]. */
+        /**
+         * Un texto completo: su cuerpo entero en un solo trozo, `<id>k0`, con [words] palabras y
+         * [difficulty]. [textDifficulty] es la del texto, que por defecto es la misma.
+         */
+        @Suppress("LongParameterList") // cada hecho del texto con su nombre; el test pone solo los suyos
         fun whole(
             id: String,
             words: Int,
             difficulty: Double = 0.5,
             genre: TextGenre = TextGenre.DIVULGACION,
             importedAt: Instant = Instant.EPOCH,
+            reservedFor: String = ImportProvenance.NO_RESERVATION,
+            removedAt: Instant? = null,
+            textDifficulty: Double = difficulty,
         ): TextRecord {
-            val record = text(id, title = "Texto $id", genre = genre, difficulty = difficulty, importedAt = importedAt)
-                .copy(wordCount = words)
+            val record = text(
+                id,
+                title = "Texto $id",
+                genre = genre,
+                difficulty = textDifficulty,
+                importedAt = importedAt,
+                removedAt = removedAt,
+            ).copy(wordCount = words, reservedFor = reservedFor)
+            val only = segment("${id}k0", id, SegmentKind.CHUNK, 0, 0, 600)
+                .copy(wordCount = words, difficultyScore = difficulty)
+            texts.put(record, "x".repeat(600), listOf(only))
+            return record
+        }
+
+        /** Un texto sin trozos, como los de la fase 1, con [words] palabras. */
+        fun unchunked(
+            id: String,
+            words: Int,
+        ): TextRecord {
+            val record = text(id, title = "Texto $id").copy(wordCount = words)
             texts.put(record, "x".repeat(600))
             return record
         }
@@ -134,7 +163,7 @@ class ProgramPlanTest : StringSpec({
             ready.title shouldBe "Texto b"
             ready.segmentId shouldBe "bk1"
             ready.chunkPosition shouldBe ChunkPosition(index = 1, total = 3, label = "Dos")
-            ready.wordCount shouldBe 100
+            ready.wordCount shouldBe 500
             ready.mode shouldBe PlanProgramSession.PROGRAM_MODE
             ready.presentation shouldBe LevelTable()[1].presentation
         }
@@ -173,7 +202,7 @@ class ProgramPlanTest : StringSpec({
             h.chunked("base", reservedFor = CorpusReservation.BASELINE.name)
             h.chunked("transfer", reservedFor = CorpusReservation.TRANSFER.name)
             h.chunked("quitado", removedAt = Instant.ofEpochMilli(10))
-            h.whole("fase1", words = 500)
+            h.unchunked("fase1", words = 500)
 
             val plan = h.plan().shouldBeInstanceOf<ProgramPlan.NoText>()
             plan.level.id shouldBe 1
@@ -187,19 +216,49 @@ class ProgramPlanTest : StringSpec({
         }
     }
 
-    "nivel 6: un texto entero de 600–900 palabras, sin trozo, aunque esté troceado" {
+    "nivel 6: un texto de un solo trozo de 700 palabras sirve, y se lee ese trozo" {
         runTest {
             val h = Harness().atLevel(6)
             h.whole("corto", words = 500)
             h.whole("largo", words = 1_000)
-            h.chunked("justo", chunks = 2, words = 700)
+            h.whole("justo", words = 700)
 
             val ready = h.plan().ready()
             ready.level.id shouldBe 6
             ready.textId shouldBe "justo"
-            ready.segmentId.shouldBeNull()
-            ready.chunkPosition.shouldBeNull()
+            withClue("el trozo único: el lector y el cuestionario trabajan sobre él") {
+                ready.segmentId shouldBe "justok0"
+            }
+            withClue("un texto completo no se enseña como «trozo 1 de 1»") { ready.chunkPosition.shouldBeNull() }
             ready.wordCount shouldBe 700
+        }
+    }
+
+    "un texto de dos trozos que suman 700 palabras no es un texto completo" {
+        runTest {
+            val h = Harness().atLevel(6)
+            h.chunked("partido", chunks = 2, words = 700)
+            val none = h.plan().shouldBeInstanceOf<ProgramPlan.NoText>()
+            none.requirement shouldBe TextRequirement(chunk = false, 600, 900, null)
+        }
+    }
+
+    "texto completo: fuera los sin trozos, los reservados, los quitados y el ya leído; el empezado sigue" {
+        runTest {
+            val h = Harness().atLevel(6)
+            h.unchunked("fase1", words = 700)
+            h.whole("base", words = 700, reservedFor = CorpusReservation.BASELINE.name)
+            h.whole("transfer", words = 700, reservedFor = CorpusReservation.TRANSFER.name)
+            h.whole("quitado", words = 700, removedAt = Instant.ofEpochMilli(10))
+            h.whole("leido", words = 700)
+            h.read("leido", "leidok0", at = 1_000)
+            h.plan().shouldBeInstanceOf<ProgramPlan.NoText>()
+
+            h.whole("empezado", words = 700)
+            h.read("empezado", "empezadok0", at = 2_000, completed = false)
+            withClue("a medias no está terminado: se vuelve a proponer, como «Seguir leyendo»") {
+                h.plan().ready().segmentId shouldBe "empezadok0"
+            }
         }
     }
 
@@ -208,7 +267,7 @@ class ProgramPlanTest : StringSpec({
             val h = Harness().atLevel(6)
             h.whole("div", words = 700, genre = TextGenre.DIVULGACION)
             h.whole("nar", words = 700, genre = TextGenre.NARRATIVA_SENCILLA)
-            h.read("div", null, at = 5_000, completed = false)
+            h.read("div", "divk0", at = 5_000, completed = false)
 
             withClue("sin sesiones que cuenten manda la lectura reciente") { h.plan().ready().textId shouldBe "div" }
 
@@ -227,7 +286,7 @@ class ProgramPlanTest : StringSpec({
             val h = Harness().atLevel(6)
             h.whole("div", words = 700, genre = TextGenre.DIVULGACION)
             h.whole("nar", words = 700, genre = TextGenre.NARRATIVA_SENCILLA)
-            h.read("div", null, at = 5_000, completed = false)
+            h.read("div", "divk0", at = 5_000, completed = false)
             h.program(level = 6, raw = 0.5, genre = TextGenre.DIVULGACION, at = 6_000)
             h.program(level = 6, raw = 0.9, genre = TextGenre.DIVULGACION, at = 6_500, role = SessionRole.PROBE)
             h.program(level = 5, raw = 0.9, genre = TextGenre.DIVULGACION, at = 7_000)
@@ -235,7 +294,7 @@ class ProgramPlanTest : StringSpec({
         }
     }
 
-    "un texto leído entero en la fase 1 no se vuelve a proponer entero" {
+    "un texto leído entero en la fase 1 y troceado después en un trozo no se vuelve a proponer entero" {
         runTest {
             val h = Harness().atLevel(6)
             h.whole("leido", words = 700)
@@ -244,19 +303,53 @@ class ProgramPlanTest : StringSpec({
         }
     }
 
-    "nivel 8 pide 1.500 palabras o más y el 9, además, dificultad de 0,65" {
+    "nivel 8: un texto de un solo trozo de 1.600 palabras; uno de 900 no llega" {
         runTest {
             val h = Harness().atLevel(8)
-            h.whole("facil", words = 1_600, difficulty = 0.4, importedAt = Instant.ofEpochMilli(2))
-            h.whole("dificil", words = 1_600, difficulty = 0.7, importedAt = Instant.ofEpochMilli(1))
-            h.whole("corto", words = 900, difficulty = 0.9)
-
-            h.plan().ready().textId shouldBe "facil"
-            h.plan(levelId = 9).ready().textId shouldBe "dificil"
-            h.texts.markRemoved("dificil", Instant.ofEpochMilli(10))
-            val none = h.plan(levelId = 9).shouldBeInstanceOf<ProgramPlan.NoText>()
-            none.requirement shouldBe TextRequirement(chunk = false, 1_500, null, 0.65)
+            h.whole("corto", words = 900, importedAt = Instant.ofEpochMilli(2))
+            h.whole("largo", words = 1_600, importedAt = Instant.ofEpochMilli(1))
+            val ready = h.plan().ready()
+            ready.textId shouldBe "largo"
+            ready.segmentId shouldBe "largok0"
+            ready.wordCount shouldBe 1_600
         }
+    }
+
+    "nivel 9: dificultad por encima de 0,65 —0,65 justos no entra, 0,66 sí— y medida sobre el trozo" {
+        runTest {
+            val h = Harness().atLevel(9)
+            h.whole("justo", words = 1_600, difficulty = 0.65, importedAt = Instant.ofEpochMilli(3))
+            h.whole(
+                "texto",
+                words = 1_600,
+                difficulty = 0.5,
+                textDifficulty = 0.9,
+                importedAt = Instant.ofEpochMilli(2),
+            )
+            h.whole("corto", words = 900, difficulty = 0.9, importedAt = Instant.ofEpochMilli(4))
+            val none = h.plan().shouldBeInstanceOf<ProgramPlan.NoText>()
+            none.requirement shouldBe TextRequirement(chunk = false, 1_500, null, 0.65)
+
+            h.whole("dificil", words = 1_600, difficulty = 0.66, importedAt = Instant.ofEpochMilli(1))
+            h.plan().ready().textId shouldBe "dificil"
+            withClue("el 8 no pide dificultad: el importado más recientemente de los que llegan a 1.500") {
+                h.plan(levelId = 8).ready().textId shouldBe "justo"
+            }
+        }
+    }
+
+    "la palanca de grupos (niveles 2 y 4) no la aplica la sesión del programa de hoy; las demás, sí" {
+        LevelTable().levels.map { it.id to it.programAppliesLever } shouldBe listOf(
+            1 to true,
+            2 to false,
+            3 to true,
+            4 to false,
+            5 to true,
+            6 to true,
+            7 to true,
+            8 to true,
+            9 to true,
+        )
     }
 
     "por defecto planifica el nivel vigente del perfil, y con nivel explícito ese" {

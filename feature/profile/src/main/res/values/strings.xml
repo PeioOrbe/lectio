@@ -17,7 +17,14 @@
     <string name="profile_criterion_genres">En %1$d géneros distintos; llevas %2$d.</string>
     <string name="profile_criterion_transfer">Y una prueba de transferencia superada, que llega en una fase posterior.</string>
     <string name="profile_criterion_none">Sin final: se mantiene y se mide.</string>
-    <string name="profile_demotion">Las tres últimas sesiones quedaron por debajo del 70 %% de comprensión: puedes volver al nivel %1$d. Es una propuesta, no una obligación.</string>
+    <!-- la racha y el umbral son los de DemotionRule, no se escriben aquí -->
+    <plurals name="profile_demotion">
+        <item quantity="one">La última sesión quedó por debajo del %2$d %% de comprensión: puedes volver al nivel %3$d. Es una propuesta, no una obligación.</item>
+        <item quantity="other">Las %1$d últimas sesiones quedaron por debajo del %2$d %% de comprensión: puedes volver al nivel %3$d. Es una propuesta, no una obligación.</item>
+    </plurals>
+    <!-- los niveles 2 y 4: su palanca no la aplica la sesión de un bloque de hoy (capa F), y se dice -->
+    <string name="profile_groups_pending">Los grupos de %1$d se aplican en el bloque de grupos de la sesión completa, que todavía no existe. La sesión de «Entrenar» de este nivel aplica la guía %2$d y el texto del nivel.</string>
+    <string name="profile_level_groups_pending">Los grupos se aplican en la sesión completa, que todavía no existe.</string>
     <string name="profile_levels_title">Los nueve niveles</string>
     <string name="profile_level_locked">Bloqueado</string>
     <string name="profile_level_unlocked">Desbloqueado</string>
@@ -46,16 +53,18 @@
     </plurals>
     <string name="train_chunk">Trozo %1$d de %2$d</string>
     <string name="train_chunk_chapter">%1$s · trozo %2$d de %3$d</string>
-    <string name="train_whole_text">Texto entero · %1$s</string>
+    <string name="train_whole_text">Texto completo, en un solo trozo · %1$s</string>
+    <string name="train_groups_pending">Los grupos de %1$d se aplican en el bloque de grupos de la sesión completa, que todavía no existe. Esta sesión aplica la guía %2$d y el texto del nivel.</string>
     <string name="train_start_wpm_adaptive">Empieza a %1$d WPM, el objetivo del adaptativo para este modo y este género.</string>
     <string name="train_start_wpm_settings">Empieza a %1$d WPM, el WPM inicial de los ajustes: el adaptativo fijará uno en cuanto tenga sesiones medidas en este modo y este género.</string>
     <string name="train_probe">Sesión de sondeo: un poco por encima de la velocidad sostenible, para comprobar si el techo se movió.</string>
     <string name="train_questionnaire_note">Al terminar de leer, el cuestionario de comprensión forma parte de la sesión.</string>
     <string name="train_start">Empezar</string>
     <string name="train_no_text_chunk">No hay ningún texto con trozos sin leer. Importa o pega un texto para seguir con el programa.</string>
-    <string name="train_no_text_range">Este nivel pide un texto entero de entre %1$d y %2$d palabras, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
-    <string name="train_no_text_long">Este nivel pide un texto entero de %1$,d palabras o más, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
-    <string name="train_no_text_complex">Este nivel pide un texto entero de %1$,d palabras o más y dificultad de al menos %2$.2f, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
+    <string name="train_no_text_range">Este nivel pide un texto completo, de un solo trozo, de entre %1$d y %2$d palabras, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
+    <string name="train_no_text_long">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
+    <string name="train_no_text_complex">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más y dificultad por encima de %2$.2f, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
+    <string name="train_no_text_whole_note">Un texto propio queda en un solo trozo si, al trocearlo, el máximo de palabras por trozo de Ajustes › Entrenamiento es mayor que el texto. Se trocea al importarlo, y uno ya troceado conserva sus trozos.</string>
     <string name="train_go_library">Ir a la biblioteca</string>
     <string name="train_import">Importar un archivo</string>
     <string name="train_error">No se pudo preparar la sesión: %1$s</string>

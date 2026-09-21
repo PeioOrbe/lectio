@@ -49,4 +49,10 @@ class ProfileScreenshotTest {
     fun nivelTresConProgreso() {
         capture("profile_level3_progress", ProfileMapping.state(Samples.atLevel3()))
     }
+
+    /** El nivel 2: los grupos que su sesión todavía no aplica y la propuesta de bajar, con los números de la regla. */
+    @Test
+    fun nivelDosDeGruposProponiendoBajar() {
+        capture("profile_level2_demotion", ProfileMapping.state(Samples.atLevel2Demoting()))
+    }
 }

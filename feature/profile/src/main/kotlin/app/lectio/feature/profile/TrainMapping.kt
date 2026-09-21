@@ -4,6 +4,7 @@ import app.lectio.core.model.SessionRole
 import app.lectio.domain.ChunkPosition
 import app.lectio.domain.ProgramPlan
 import app.lectio.domain.StartSuggestion
+import app.lectio.domain.programAppliesLever
 
 /**
  * Del plan del dominio a lo que pinta «Entrenar». Es una función pura: se prueba sin dominio ni
@@ -26,9 +27,11 @@ internal object TrainMapping {
         startWpm = suggestion.wpm,
         startFromAdaptive = suggestion.fromAdaptive,
         probe = suggestion.role == SessionRole.PROBE,
+        groupsPending = !plan.level.programAppliesLever,
     )
 
-    fun noText(plan: ProgramPlan.NoText): TrainUiState.NoText = TrainUiState.NoText(plan.level, plan.requirement)
+    fun noText(plan: ProgramPlan.NoText): TrainUiState.NoText =
+        TrainUiState.NoText(plan.level, plan.requirement, groupsPending = !plan.level.programAppliesLever)
 
     /**
      * La posición del trozo en valores de presentación: null en el texto entero y también si el
