@@ -50,7 +50,8 @@ internal object ReaderShortcuts {
     /** Las teclas sin carácter y sin condición: una tabla, porque es lo que son. */
     private val BY_KEY: Map<Key, ReaderIntent> = mapOf(
         Key.Spacebar to ReaderIntent.TogglePause,
-        Key.DirectionLeft to ReaderIntent.BackSentence,
+        // ← no está aquí: una pulsación corta es una frase y una larga un párrafo (docs/10 §39d), y eso
+        // no se sabe al bajar la tecla. La lleva `BackKeyPress`, con la bajada y la subida
         Key.DirectionRight to ReaderIntent.ForwardSentence,
         Key.DirectionUp to ReaderIntent.SpeedUp,
         Key.DirectionDown to ReaderIntent.SpeedDown,

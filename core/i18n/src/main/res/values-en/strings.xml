@@ -90,6 +90,7 @@
     <string name="reader_wpm_per_line">%1$s · %2$d fixations/line</string>
     <string name="reader_font_size_sp">%d sp</string>
     <string name="reader_paused">Paused · tap to continue</string>
+    <string name="reader_paused_panel">Open the panel</string>
     <string name="reader_panel_speed">Speed</string>
     <string name="reader_panel_slower">−%d</string>
     <string name="reader_panel_faster">+%d</string>
@@ -123,7 +124,7 @@
     <string name="reader_exit_confirm">Leave</string>
     <string name="reader_exit_cancel">Keep reading</string>
     <string name="reader_shortcuts_title">Keyboard shortcuts</string>
-    <string name="reader_shortcuts_body">Space: pause and resume\n← →: previous and next sentence\n↑ ↓: speed\nR: restart the block\nO: toggle ORP\n1–6: words per fixation (in guided fixations, 1–3: fixations per line)\nG: guide level\n+ −: font size\nEsc: leave\n?: this list</string>
+    <string name="reader_shortcuts_body">Space: pause and resume\n← →: previous and next sentence (hold ←: previous paragraph)\n↑ ↓: speed\nR: restart the block\nO: toggle ORP\n1–6: words per fixation (in guided fixations, 1–3: fixations per line)\nG: guide level\n+ −: font size (not in guided fixations)\nEsc: leave\n?: this list</string>
     <string name="reader_warning_title">Before you start</string>
     <string name="reader_warning_power_save">Battery saver is on. It limits the screen refresh rate, so this session counts as training but not for analysis.</string>
     <string name="reader_warning_animations">Animations are disabled in Developer options. This may affect the timing measurement of each word.</string>

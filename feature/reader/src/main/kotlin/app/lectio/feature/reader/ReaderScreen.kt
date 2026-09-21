@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -42,6 +44,7 @@ import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.ReaderColors
@@ -143,7 +146,7 @@ private fun ReadingSurface(
                     onFinished = { onIntent(ReaderIntent.CountdownFinished) },
                     showDot = state.compiled !is PagedBlock,
                 )
-                Phase.PAUSED -> PausedLabel(colors.onBackground)
+                Phase.PAUSED -> PausedLabel(colors.onBackground) { onIntent(ReaderIntent.OpenPanel) }
                 Phase.PANEL -> ControlSheet(state, onIntent, onOpenSettings)
                 Phase.PRESENTING -> Unit
             }
@@ -310,15 +313,28 @@ private fun FeedbackFlash(
     }
 }
 
+/**
+ * La pausa: «toca para seguir» y, debajo, el panel (docs/10 §107d). La «d» es la pulsación larga,
+ * que sigue, **y** abrir el panel al pausar; se lee como un botón que aparece con la pausa y no
+ * como abrirlo solo, porque un panel abierto se cierra con la cuenta atrás de 3·2·1 y §38c deja a
+ * propósito un punto de 1 s tras un toque: cada pausa costaría tres segundos.
+ */
 @Composable
-private fun PausedLabel(color: Color) {
+private fun PausedLabel(
+    color: Color,
+    onOpenPanel: () -> Unit,
+) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Text(
-            stringResource(I18nR.string.reader_paused),
-            color = color.copy(alpha = DIMMED_ALPHA),
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(bottom = 100.dp),
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 100.dp)) {
+            Text(
+                stringResource(I18nR.string.reader_paused),
+                color = color.copy(alpha = DIMMED_ALPHA),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            TextButton(onClick = onOpenPanel) {
+                Text(stringResource(I18nR.string.reader_paused_panel), color = color)
+            }
+        }
     }
 }
 
@@ -380,12 +396,33 @@ private fun Modifier.readerKeys(
 ): Modifier {
     val requester = remember { FocusRequester() }
     LaunchedEffect(requester) { requester.requestFocus() }
+    val longPress = LocalViewConfiguration.current.longPressTimeoutMillis
+    val back = remember(longPress) { BackKeyPress(longPress) }
     return this
         .focusRequester(requester)
         .focusable()
         .onPreviewKeyEvent { event ->
-            event.type == KeyEventType.KeyDown && keyIntent(event, state)?.let(act) != null
+            if (event.key == Key.DirectionLeft) {
+                // ← se decide al soltar o al hacerse larga (docs/10 §39d): se queda con las dos mitades
+                backKeyIntent(event, back)?.let(act)
+                true
+            } else {
+                event.type == KeyEventType.KeyDown && keyIntent(event, state)?.let(act) != null
+            }
         }
+}
+
+/** La flecha izquierda, con su pulsación corta y su pulsación larga: [BackKeyPress]. */
+private fun backKeyIntent(
+    event: KeyEvent,
+    back: BackKeyPress,
+): ReaderIntent? {
+    val native = event.nativeKeyEvent
+    return when (event.type) {
+        KeyEventType.KeyDown -> back.onDown(native.repeatCount, native.eventTime - native.downTime, native.isLongPress)
+        KeyEventType.KeyUp -> back.onUp()
+        else -> null
+    }
 }
 
 /** Por carácter los imprimibles y por código el resto: [ReaderShortcuts]. */

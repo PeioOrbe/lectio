@@ -97,6 +97,7 @@
     <string name="reader_wpm_per_line">%1$s · %2$d fijaciones/renglón</string>
     <string name="reader_font_size_sp">%d sp</string>
     <string name="reader_paused">En pausa · toca para seguir</string>
+    <string name="reader_paused_panel">Abrir el panel</string>
     <string name="reader_panel_speed">Velocidad</string>
     <string name="reader_panel_slower">−%d</string>
     <string name="reader_panel_faster">+%d</string>
@@ -130,7 +131,7 @@
     <string name="reader_exit_confirm">Salir</string>
     <string name="reader_exit_cancel">Seguir leyendo</string>
     <string name="reader_shortcuts_title">Atajos de teclado</string>
-    <string name="reader_shortcuts_body">Espacio: pausa y reanudar\n← →: frase anterior y siguiente\n↑ ↓: velocidad\nR: reiniciar el bloque\nO: alternar ORP\n1–6: palabras por fijación (en fijaciones guiadas, 1–3: fijaciones por renglón)\nG: nivel de guía\n+ −: tamaño de letra\nEsc: salir\n?: esta lista</string>
+    <string name="reader_shortcuts_body">Espacio: pausa y reanudar\n← →: frase anterior y siguiente (← mantenida: párrafo anterior)\n↑ ↓: velocidad\nR: reiniciar el bloque\nO: alternar ORP\n1–6: palabras por fijación (en fijaciones guiadas, 1–3: fijaciones por renglón)\nG: nivel de guía\n+ −: tamaño de letra (no en fijaciones guiadas)\nEsc: salir\n?: esta lista</string>
     <string name="reader_warning_title">Antes de empezar</string>
     <string name="reader_warning_power_save">El ahorro de batería está activo. Limita la tasa de refresco de la pantalla, así que esta sesión cuenta como entrenamiento pero no vale para análisis.</string>
     <string name="reader_warning_animations">Las animaciones están desactivadas en Opciones de desarrollador. Puede afectar a la medición del tiempo de cada palabra.</string>
