@@ -21,6 +21,7 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.feature.comprehension.BlockResult
 import app.lectio.feature.comprehension.R
+import app.lectio.feature.comprehension.ResultFigures
 import kotlin.math.roundToInt
 
 /**
@@ -39,22 +40,29 @@ import kotlin.math.roundToInt
 fun BlockResultCard(
     result: BlockResult,
     modifier: Modifier = Modifier,
+) = BlockResultCard(result.figures, modifier)
+
+/** La misma tarjeta desde los tres números sueltos: es como la pinta el resumen de la sesión (docs/07 §7.4). */
+@Composable
+fun BlockResultCard(
+    figures: ResultFigures,
+    modifier: Modifier = Modifier,
 ) {
     Card(modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Headline(result)
+            Headline(figures)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Figure(
                     label = stringResource(I18nR.string.reader_summary_wpm_real),
-                    value = result.achievedWpm.roundToInt().toString(),
+                    value = figures.achievedWpm.roundToInt().toString(),
                 )
                 Figure(
                     label = stringResource(I18nR.string.reader_summary_comprehension),
-                    value = result.comprehension
-                        ?.let { stringResource(R.string.comprehension_percent, (it.raw * PERCENT).roundToInt()) }
+                    value = figures.comprehensionRaw
+                        ?.let { stringResource(R.string.comprehension_percent, (it * PERCENT).roundToInt()) }
                         ?: stringResource(I18nR.string.reader_summary_comprehension_unmeasured),
                 )
             }
@@ -67,8 +75,8 @@ fun BlockResultCard(
  * dice es que no se midió: inventar un número aquí sería exactamente lo que docs/00 P1 prohíbe.
  */
 @Composable
-private fun Headline(result: BlockResult) {
-    val effective = result.effectiveWpm
+private fun Headline(figures: ResultFigures) {
+    val effective = figures.effectiveWpm
     Column {
         Text(
             text = if (effective == null) {

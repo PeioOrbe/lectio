@@ -54,7 +54,8 @@ class ComprehensionViewModel @Inject constructor(
     private val settings: SettingsRepository,
 ) : ViewModel() {
 
-    private val sessionId: String = checkNotNull(savedState["sessionId"])
+    /** La sesión que se mide; la ruta lo pasa a la fatiga y al resumen al terminar. */
+    val sessionId: String = checkNotNull(savedState["sessionId"])
     private val blockId: String? = savedState["blockId"]
 
     /**
