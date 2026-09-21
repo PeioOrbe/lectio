@@ -423,7 +423,7 @@
 
 → *Recomiendo **d**. Una palabra atrás es inútil: cuando pierdes el hilo, lo pierdes en la frase.*
 
-✅ **Decidido: d** (17-09-2026).
+✅ **Decidido: d** (17-09-2026). *Estado (21-09-2026): el deslizamiento largo lo tenía desde la fase 1; el teclado, desde la fase 4 (doc. 09 §11, G92).*
 
 ---
 
@@ -509,6 +509,8 @@
 
 → *Recomiendo **c**. "Tres palabras" son 9 caracteres o 34 según cuáles; lo que limita de verdad es el ancho, que es lo que se corresponde con la amplitud perceptiva.*
 
+✅ **Decidido: c** (20-09-2026, al abrir la fase 4). *Estado (21-09-2026): el objetivo de un grupo son las palabras por fijación por el ancho medio de una palabra de **ese** texto con **esa** letra, en píxeles medidos, y el máximo de palabras es el pedido: un tope, no una cuenta (doc. 09 §11, G70).*
+
 **48. Duración de un grupo**
 - a) Suma de las duraciones individuales
 - b) **Coste fijo más lineal en caracteres (`a + b·c`)**
@@ -516,6 +518,8 @@
 - d) Configurable con **a** y **b** comparables
 
 → *Recomiendo **b** con **d**: es lo que hace comparables el modo grupos y el modo palabra a palabra al mismo WPM.*
+
+✅ **Decidido: b + d** (20-09-2026, al abrir la fase 4). *Estado (21-09-2026): `FIXED_PLUS_LINEAR` por defecto y `PROPORTIONAL` disponible, congelada en `chunkTimingId`. Los dos modos apuntan al mismo objetivo, así que duran lo mismo al mismo WPM **cuando cabe**; si no, el bloque sale más lento, nunca más rápido (G63–G66).*
 
 **49. Coste fijo de aparición de un grupo (el `a` de la fórmula)**
 - a) 50 ms
@@ -525,6 +529,8 @@
 
 → *Recomiendo **b** de partida y **d** a partir de la fase 7: es exactamente el tipo de parámetro que los datos pueden estimar.*
 
+✅ **Decidido: b** (20-09-2026, al abrir la fase 4; **d** a partir de la fase 7). *Estado (21-09-2026): 80 ms, sin exponer en Ajustes aunque el ajuste exista: se estimará de los datos (G82).*
+
 **50. ¿Se permite partir una frase entre dos grupos?**
 - a) Sí, sin penalización
 - b) **Sí, con penalización en el coste**
@@ -532,6 +538,8 @@
 - d) No cruzan el final de párrafo, sí el de frase
 
 → *Recomiendo **b + d**.*
+
+✅ **Decidido: b + d** (20-09-2026, al abrir la fase 4). *Estado (21-09-2026): cruzar un final de frase cuesta 4,0 por cada uno, una conjetura 🟦 de la fase; el de párrafo es una frontera dura (G62).*
 
 **51. Palabras funcionales al final de grupo** (`de`, `y`, `la`…)
 - a) Se penaliza fuerte: quedan feas colgando
@@ -541,6 +549,8 @@
 
 → *Recomiendo **b**. Prohibirlo fuerza cortes peores en otro sitio.*
 
+✅ **Decidido: b** (20-09-2026, al abrir la fase 4, sin preguntar (§180c)). *Estado (21-09-2026): `functionWordPenalty` = 3,0, el valor de doc. 04 §4.2.*
+
 **52. Máximo de palabras por fijación**
 - a) 4
 - b) **6**
@@ -549,6 +559,8 @@
 
 → *Recomiendo **b**. Pasar de ahí contradice lo que sabemos de la amplitud perceptiva (doc. 01 §1) y el propio encargo pide no asumir capacidades arbitrarias.*
 
+✅ **Decidido: b** (20-09-2026, al abrir la fase 4, sin preguntar (§180c)). *Estado (21-09-2026): 6, en `FixationLimits`, el mismo tope que aplican `coherent()` y el `Chunker`.*
+
 **53. Progresión de fijaciones por línea en el modo 5**
 - a) 3 → 2 → 1
 - b) **3 → 2, y 1 solo si la comprensión aguanta**
@@ -556,6 +568,8 @@
 - d) Adaptativo, sin números fijos
 
 → *Recomiendo **b**. Una fijación por línea en un móvil vertical es prácticamente lectura normal, y está bien que lo sea.*
+
+✅ **Decidido: b** (20-09-2026, al abrir la fase 4, sin preguntar (§180c)). *Estado (21-09-2026): de 1 a 3 fijaciones por renglón, a mano. La progresión la propondrá el adaptativo de la fase 5, que es el que sabe si la comprensión aguanta.*
 
 ---
 
@@ -571,6 +585,8 @@
 
 *Estado (20-09-2026): la fase 3 estrena un modo 1 mínimo para la línea base, **sin** marcapasos. La decisión sigue abierta y es de la fase 4, que es la que trae la lectura convencional entera.*
 
+✅ **Decidido: d** (20-09-2026, al abrir la fase 4). *Estado (21-09-2026): `CONVENTIONAL_PACED` es un modo propio en la sesión y en el bloque, con su botón en la ficha y su etiqueta de P2; la línea base no lo admite, y las estadísticas lo promedian aparte (doc. 09 §11, G86 y G90).*
+
 **55. Aspecto del marcapasos**
 - a) Línea horizontal que desciende
 - b) Resalte que avanza por la línea
@@ -578,6 +594,8 @@
 - d) Barra lateral de progreso de la página
 
 → *Recomiendo **b**, que es el mismo mecanismo del modo 5 y ahorra código.*
+
+✅ **Decidido: b** (20-09-2026, al abrir la fase 4, sin preguntar (§180c)). *Estado (21-09-2026): el marcapasos es el resalte del modo 5 con una fijación por renglón, al WPM de partida de los ajustes hasta que el adaptativo de la fase 5 fije un objetivo. No pasa la página (G86).*
 
 **56. Medida de línea en lectura convencional**
 - a) Todo el ancho disponible
@@ -587,6 +605,8 @@
 
 → *Recomiendo **b**, que es donde converge la tipografía de lectura.*
 
+✅ **Decidido: b** (20-09-2026, al abrir la fase 4, sin preguntar (§180c)). *Estado (21-09-2026): tope de 620 dp, que es para tablets: en un móvil manda la pantalla y salen unos 45 caracteres (doc. 09 §10, G58).*
+
 **57. Paginación**
 - a) Desplazamiento continuo
 - b) **Páginas con transición instantánea**
@@ -595,6 +615,8 @@
 
 → *Recomiendo **b**. El desplazamiento continuo introduce una variable de control motor que no queremos medir.*
 
+✅ **Decidido: b** (20-09-2026, al abrir la fase 4, sin preguntar (§180c)). *Estado (21-09-2026): páginas sin animación en los modos 1 y 5, con la misma maquetación; en el 1 se pasan deslizando (G83).*
+
 **58. ¿Se registra dónde está mirando el usuario en el modo convencional?**
 - a) No se puede sin eye tracking
 - b) Se estima por la página visible
@@ -602,6 +624,8 @@
 - d) Nada: solo tiempo total y comprensión
 
 → *Recomiendo **c**. Un toque para marcar "he releído esto" es la versión barata de una regresión, y es el dato que el doc. 01 §2.4 dice que más importa.*
+
+✅ **Decidido: c** (20-09-2026, al abrir la fase 4, sin preguntar (§180c)). *Estado (21-09-2026): un toque es un `REREAD_MARK` con la primera palabra de la página a la vista, y no suma a los retrocesos (G85).*
 
 ---
 
@@ -1088,6 +1112,8 @@
 → *Recomiendo **d**.*
 
 *Estado (19-09-2026): la fase 1 solo tiene **a**; abrir el panel también al pausar queda pendiente (doc. 07 §2.7).*
+
+✅ **Decidido: d** (20-09-2026, al abrir la fase 4, sin preguntar). *Estado (21-09-2026): la pausa enseña un botón «Abrir el panel», además de la pulsación larga. No se abre solo en cada pausa: el panel se cierra con 3 · 2 · 1 y cada pausa costaría tres segundos (doc. 09 §11, G91).*
 
 ---
 

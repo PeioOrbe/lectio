@@ -81,6 +81,8 @@ class TextDetailViewModel @Inject constructor(
             // Los resuelve la navegación.
             is TextDetailIntent.OpenChunk,
             is TextDetailIntent.ReadConventional,
+            is TextDetailIntent.ReadGuided,
+            is TextDetailIntent.ReadPaced,
             TextDetailIntent.Back,
             -> Unit
             // Lo demás solo abre o cierra algo, y va junto en [showOrHide]: son ocho ramas que no

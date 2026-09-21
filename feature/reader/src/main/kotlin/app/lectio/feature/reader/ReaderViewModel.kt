@@ -3,13 +3,14 @@ package app.lectio.feature.reader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.BlockKind
+import app.lectio.core.model.FixationLimits
+import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
-import app.lectio.domain.AnchorTrace
 import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
 import app.lectio.domain.CalibrationText
@@ -20,12 +21,16 @@ import app.lectio.domain.PrepareReading
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordBlock
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.SessionLifecycle.Companion.canResume
 import app.lectio.domain.SessionProgress
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
+import app.lectio.domain.groupsWords
 import app.lectio.domain.restore
 import app.lectio.feature.reader.block.BlockRunner
-import app.lectio.feature.reader.block.CompiledBlock
+import app.lectio.feature.reader.block.PagedBlock
+import app.lectio.feature.reader.block.Presented
+import app.lectio.feature.reader.paged.asPaged
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
@@ -54,6 +59,8 @@ sealed interface ReaderEvent {
     data class ReadChunk(
         val textId: String,
         val segmentId: String,
+        /** El trozo siguiente se lee en el mismo modo que este, venga de donde venga la lectura. */
+        val guided: Boolean,
     ) : ReaderEvent
 
     /**
@@ -110,6 +117,15 @@ constructor(
     private val _material = MutableStateFlow<ReadingMaterial?>(null)
     val material: StateFlow<ReadingMaterial?> = _material.asStateFlow()
 
+    /**
+     * Si se lee sobre la página con zonas (modo 5, docs/07 §2.3) en vez de en el centro de la
+     * pantalla. Lo pide la navegación al empezar; al retomar lo dice la sesión, que guardó su modo.
+     * La pantalla lo lee para saber con qué compilador medir el texto.
+     */
+    private val _guided = MutableStateFlow(false)
+    val guided: StateFlow<Boolean> = _guided.asStateFlow()
+    private var requestedGuided = false
+
     private var textId: String? = null
 
     /** El trozo que pidió la navegación, el ya elegido y el que se lee de verdad, una vez preparado. */
@@ -147,9 +163,11 @@ constructor(
         textId: String,
         segmentId: String?,
         sessionId: String?,
+        guided: Boolean = false,
     ) {
         if (startedOnce) return
         startedOnce = true
+        this.requestedGuided = guided
         this.textId = textId
         this.requestedSegmentId = segmentId
         this.resumeSessionId = sessionId
@@ -171,9 +189,15 @@ constructor(
      * (docs/02 §5), como la medida del bloque en `MeasureAndCompile`; el estado se publica ya de vuelta.
      */
     private suspend fun load() {
-        val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen }
+        // solo una sesión de este lector: una del modo 1 abierta no se retoma aquí (SessionLifecycle.resumable)
+        val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen && it.mode.canResume }
         resumeSessionId = null
         resumedSession = resumed
+        // La sesión que se retoma manda: se lee como se empezó a leer. Y lo que decide se queda para
+        // las cargas siguientes —reconfigurar, repetir el trozo—, que ya no tienen sesión retomada:
+        // sin esto, una sesión del modo 5 retomada desde Inicio volvía al RSVP al primer ajuste.
+        _guided.value = !calibration && (resumed?.mode?.let { it == ReadingMode.GUIDED_FIXATIONS } ?: requestedGuided)
+        requestedGuided = _guided.value
         val m = withContext(Dispatchers.Default) {
             if (calibration) {
                 prepareReading.calibration()
@@ -196,7 +220,7 @@ constructor(
         when {
             m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
-            else -> _material.value = m
+            else -> _material.value = if (_guided.value) m.withSnapshot(m.snapshot.asPaged()) else m
         }
     }
 
@@ -220,7 +244,7 @@ constructor(
 
     /** La pantalla ya midió el texto con la geometría real; ahora sí hay sesión y bloque. */
     fun onCompiled(
-        compiled: CompiledBlock,
+        compiled: Presented,
         device: DeviceContext,
         animationsDisabled: Boolean,
     ) {
@@ -237,7 +261,7 @@ constructor(
             }
             closing = false
             val first = compiled.items.firstItemOfWord(startWord).coerceAtLeast(0)
-            val runner = BlockRunner(compiled, m.tokens, wpm, frameNanosOf(device), first, clock.instant())
+            val runner = BlockRunner(compiled.items, m.tokens, wpm, frameNanosOf(device), first, clock.instant())
             val reading = ReaderUiState.Reading(
                 compiled = compiled,
                 runner = runner,
@@ -270,7 +294,7 @@ constructor(
      */
     private suspend fun openSession(
         m: ReadingMaterial,
-        compiled: CompiledBlock,
+        compiled: Presented,
         device: DeviceContext,
     ): Int {
         val prefs = m.preferences.coherent()
@@ -294,7 +318,7 @@ constructor(
         }
         val wpm = (startWpm ?: prefs.defaultWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
         startWpm = null
-        session = lifecycle.start(m, modeFor(m.snapshot.orpEnabled), device, wpm)
+        session = lifecycle.start(m, modeFor(m.snapshot, _guided.value), device, wpm)
         progress = p
         return wpm
     }
@@ -329,7 +353,7 @@ constructor(
     private fun readChunk(segmentId: String?) {
         val id = textId ?: return
         val segment = segmentId ?: return
-        emit(ReaderEvent.ReadChunk(id, segment))
+        emit(ReaderEvent.ReadChunk(id, segment, _guided.value))
     }
 
     /** Lo que mueve la presentación: pausas, velocidad, saltos, panel y segundo plano. */
@@ -388,15 +412,41 @@ constructor(
         when (intent) {
             // se niega lo que el panel enseña (el snapshot), no lo guardado, que puede haber cambiado en Ajustes
             ReaderIntent.ToggleOrp -> reconfigure(s) { it.copy(orpEnabled = !s.snapshot.orpEnabled) }
-            ReaderIntent.ToggleCenterGuide -> reconfigure(s) {
-                it.copy(centerGuideVisible = !s.snapshot.centerGuideVisible)
+            // sobre una página no hay guía central ni otro tamaño de letra: cerrar la sesión por ello
+            // no cambiaría nada de lo que se ve
+            ReaderIntent.ToggleCenterGuide -> if (s.compiled !is PagedBlock) {
+                reconfigure(s) {
+                    it.copy(centerGuideVisible = !s.snapshot.centerGuideVisible)
+                }
             }
             is ReaderIntent.SetTimingMode -> reconfigure(s) { it.copy(timingMode = intent.mode) }
             // en el límite no cambia nada: reabrir la sesión por eso la cerraría como incompleta sin motivo
             is ReaderIntent.SetFontSize -> intent.sp.coerceIn(MIN_SP, MAX_SP).let { sp ->
-                if (sp != s.snapshot.fontSizeSp) reconfigure(s) { it.copy(fontSizeSp = sp) }
+                if (sp != s.snapshot.fontSizeSp &&
+                    s.compiled !is PagedBlock
+                ) {
+                    reconfigure(s) { it.copy(fontSizeSp = sp) }
+                }
             }
             is ReaderIntent.SetTheme -> reconfigure(s) { it.copy(readerTheme = intent.theme) }
+            // como con el tamaño de letra: en el tope no cambia nada, y reabrir la sesión por eso
+            // la cerraría como incompleta sin motivo (la tecla 9 con seis ya puestas)
+            is ReaderIntent.SetWordsPerFixation -> intent.words.coerceIn(
+                FixationLimits.MIN_WORDS_PER_FIXATION,
+                FixationLimits.MAX_WORDS_PER_FIXATION,
+            ).let { w -> if (w != s.snapshot.wordsPerFixation) reconfigure(s) { it.copy(wordsPerFixation = w) } }
+            is ReaderIntent.SetFixationsPerLine -> intent.fixations.coerceIn(
+                FixationLimits.MIN_FIXATIONS_PER_LINE,
+                FixationLimits.MAX_FIXATIONS_PER_LINE,
+            ).let { f -> if (f != s.snapshot.fixationsPerLine) reconfigure(s) { it.copy(fixationsPerLine = f) } }
+            is ReaderIntent.SetGuideLevel -> GuideLevel.of(intent.level).level.let { level ->
+                if (level != s.snapshot.guideLevel) reconfigure(s) { it.copy(guideLevel = level) }
+            }
+            ReaderIntent.CycleGuideLevel -> {
+                val next = GuideLevel.of(s.snapshot.guideLevel).level - 1
+                val level = if (next < GuideLevel.MIN_LEVEL) GuideLevel.MAX_LEVEL else next
+                reconfigure(s) { it.copy(guideLevel = level) }
+            }
             // los diálogos paran el bucle (Reading.presenting); al cerrarse, cuenta atrás como tras el panel
             ReaderIntent.ToggleShortcuts -> {
                 val opening = !s.showShortcuts
@@ -457,7 +507,8 @@ constructor(
             val m = _material.value
             val d = device
             if (m != null && d != null) {
-                val fresh = BlockRunner(s.compiled, m.tokens, s.wpm, frameNanosOf(d), r.currentItem, clock.instant())
+                val fresh =
+                    BlockRunner(s.compiled.items, m.tokens, s.wpm, frameNanosOf(d), r.currentItem, clock.instant())
                 updateReading { it.copy(runner = fresh, resultingWpm = fresh.resultingWpm) }
             }
             closing = false
@@ -541,8 +592,12 @@ constructor(
             val m = _material.value ?: return@launch
             val lexicon = s.snapshot.lexiconId
             val seed = s.snapshot.orpAbSeed
-            val prepared = SessionConfigSnapshot.of(m.preferences, lexicon, seed)
-            if (SessionConfigSnapshot.of(prefs, lexicon, seed) != prepared) {
+
+            // se comparan como se congelarían: sobre una página, la letra del RSVP, la guía central y las
+            // palabras por fijación no cuentan, y cambiarlas en Ajustes no debe reabrir la sesión (revisión de E)
+            fun frozen(p: UserPreferences) =
+                SessionConfigSnapshot.of(p, lexicon, seed).let { if (_guided.value) it.asPaged() else it }
+            if (frozen(prefs) != frozen(m.preferences)) {
                 reconfigure(s) { it }
             } else {
                 // tope, paso y vibración están en el snapshot: si cambiaron, ya se pasó por G12
@@ -615,7 +670,8 @@ constructor(
         val r = s.runner
         val items = s.compiled.items
         val report = r.recorder.report()
-        val words = (0 until items.size).count { r.recorder.wasShown(it) && items.startsWord(it) }
+        // las palabras de los ítems vistos, todas las de cada grupo
+        val words = (0 until items.size).filter { r.recorder.wasShown(it) }.sumOf { items.wordsIn[it] }
         CalibrationReport.log(device, r)
         _uiState.value = ReaderUiState.Finished(
             BlockSummary(
@@ -658,14 +714,14 @@ constructor(
         if (current == null || p == null || !r.hasUnsavedEvents) return
         r.closed = true
         val outcome = BlockOutcome(
-            spec = BlockSpec(modeFor(s.snapshot.orpEnabled), kindFor(s.snapshot.orpEnabled)),
+            spec = BlockSpec(modeFor(s.snapshot, _guided.value), kindFor(s.snapshot, _guided.value)),
             items = s.compiled.items,
             recorder = r.recorder,
             startedAt = r.startedAt,
             activeNanos = r.clock.elapsedNanos,
             segments = r.segments.toList(),
             interactions = r.interactions.toList(),
-            anchors = AnchorTrace(s.compiled.anchorCoreIndex, s.compiled.anchorStrategyId, s.compiled.anchorRelaxed),
+            anchors = s.compiled.anchorTrace(),
         )
         session = recordBlock(current, p, outcome)
     }
@@ -679,9 +735,31 @@ constructor(
         const val MAX_SP = 64f
         const val NANOS_PER_SECOND = 1_000_000_000.0
 
-        fun modeFor(orp: Boolean): ReadingMode = if (orp) ReadingMode.RSVP_ORP else ReadingMode.RSVP
+        /**
+         * El modo de la sesión según lo congelado. Con grupos es el modo 4 lleve ORP o no: si una
+         * sesión de grupos se guardara como RSVP, la fase 8 no podría separar las dos condiciones
+         * del experimento D. Que lleve ORP ya lo dice el snapshot.
+         */
+        fun modeFor(
+            snapshot: SessionConfigSnapshot,
+            guided: Boolean,
+        ): ReadingMode = when {
+            guided -> ReadingMode.GUIDED_FIXATIONS
+            snapshot.groupsWords -> ReadingMode.CHUNKED
+            snapshot.orpEnabled -> ReadingMode.RSVP_ORP
+            else -> ReadingMode.RSVP
+        }
 
-        fun kindFor(orp: Boolean): BlockKind = if (orp) BlockKind.RSVP_ORP else BlockKind.RSVP
+        /** El modo 5 es texto real: el `BlockKind` que docs/03 §2.4 reserva para eso. */
+        fun kindFor(
+            snapshot: SessionConfigSnapshot,
+            guided: Boolean,
+        ): BlockKind = when {
+            guided -> BlockKind.REAL_TEXT
+            snapshot.groupsWords -> BlockKind.CHUNKED
+            snapshot.orpEnabled -> BlockKind.RSVP_ORP
+            else -> BlockKind.RSVP
+        }
 
         fun frameNanosOf(device: DeviceContext): Long = (NANOS_PER_SECOND / device.displayRefreshHz).toLong()
     }

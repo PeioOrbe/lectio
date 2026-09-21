@@ -36,6 +36,11 @@ data class SessionRow(
  * El resumen de arriba. **Ningún promedio de WPM sale sin decir sobre cuántas sesiones medidas se
  * calculó** (CLAUDE.md, regla 2): una media de velocidad sobre sesiones sin comprensión es el
  * número decorativo que el proyecto no enseña.
+ *
+ * Y las medias van **por modo** ([byMode]). Leer palabra a palabra, en grupos, con zonas sobre una
+ * página o una página sin ritmo impuesto son condiciones distintas —las que comparan los
+ * experimentos de docs/08 §3—, y una media que las mezclara no describiría ninguna: subiría o
+ * bajaría con la proporción de sesiones de cada modo, no con cómo se lee. Desde la fase 4 hay seis.
  */
 data class StatsSummary(
     val total: Int = 0,
@@ -46,16 +51,24 @@ data class StatsSummary(
     val measured: Int = 0,
     /** Medidas pero fuera del análisis (docs/03 §2.3). Se enseñan en la lista y no en las medias. */
     val excluded: Int = 0,
-    /** Media de WPM real **sobre las medidas**; null si no hay ninguna. */
-    val meanWpm: Double? = null,
-    /** Media de comprensión bruta sobre las mismas; null si no hay ninguna. */
-    val meanComprehension: Double? = null,
-    /** Media de velocidad efectiva sobre las mismas; null si no hay ninguna. */
-    val meanEffectiveWpm: Double? = null,
+    /** Las medias de cada modo con alguna sesión medida, en el orden de [ReadingMode]. */
+    val byMode: List<ModeSummary> = emptyList(),
 ) {
     /** Las que no entran en las medias, por lo que sea. Se dicen: son parte de lo que pasó. */
     val unmeasured: Int get() = total - measured
 }
+
+/** Las medias de un modo, sobre sus sesiones medidas y dentro del análisis. */
+data class ModeSummary(
+    val mode: ReadingMode,
+    /** Sobre cuántas sesiones se calcularon: nunca cero, o el modo no saldría. */
+    val measured: Int,
+    val meanWpm: Double,
+    /** Comprensión bruta media. */
+    val meanComprehension: Double,
+    /** Velocidad efectiva media; null si ninguna de sus sesiones la tiene. */
+    val meanEffectiveWpm: Double?,
+)
 
 /**
  * Construye el resumen. Está fuera del ViewModel para poder probarlo en la JVM, y sobre todo para
@@ -71,9 +84,15 @@ fun summaryOf(sessions: List<SessionRow>): StatsSummary {
         // comprensión subiría la media de WPM sin que nada la respalde, que es el número que la
         // regla 2 prohíbe; y mezclar una excluida contradiría lo que `excludedFromAnalysis`
         // significa, que es exactamente «esta no entra en las series que se analizan».
-        meanWpm = measured.map { it.achievedWpm }.averageOrNull(),
-        meanComprehension = measured.mapNotNull { it.comprehension }.averageOrNull(),
-        meanEffectiveWpm = measured.mapNotNull { it.effectiveWpm }.averageOrNull(),
+        byMode = measured.groupBy { it.mode }.toSortedMap().map { (mode, rows) ->
+            ModeSummary(
+                mode = mode,
+                measured = rows.size,
+                meanWpm = rows.map { it.achievedWpm }.average(),
+                meanComprehension = rows.mapNotNull { it.comprehension }.average(),
+                meanEffectiveWpm = rows.mapNotNull { it.effectiveWpm }.averageOrNull(),
+            )
+        },
     )
 }
 

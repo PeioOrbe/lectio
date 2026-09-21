@@ -113,6 +113,12 @@ fun LectioNavHost(
                 onReadConventional = { textId, segmentId ->
                     navController.navigate(Conventional(textId, segmentId))
                 },
+                onReadGuided = { textId, segmentId ->
+                    navController.navigate(Reader(textId, segmentId, guided = true))
+                },
+                onReadPaced = { textId, segmentId ->
+                    navController.navigate(Conventional(textId, segmentId, paced = true))
+                },
                 onBack = { navController.popBackStack() },
             )
         }
@@ -122,11 +128,15 @@ fun LectioNavHost(
                 textId = route.textId,
                 segmentId = route.segmentId,
                 sessionId = route.sessionId,
+                guided = route.guided,
                 onExit = { navController.popBackStack() },
                 onOpenSettings = { navController.navigate(Settings) },
-                // el trozo siguiente sustituye al leído: atrás vuelve a donde se empezó a leer
-                onReadChunk = { textId, segmentId ->
-                    navController.navigate(Reader(textId, segmentId)) { popUpTo<Reader> { inclusive = true } }
+                // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
+                // empezó a leer
+                onReadChunk = { textId, segmentId, guided ->
+                    navController.navigate(Reader(textId, segmentId, guided = guided)) {
+                        popUpTo<Reader> { inclusive = true }
+                    }
                 },
                 // El cuestionario sustituye al lector: al terminarlo, atrás vuelve a donde se
                 // empezó a leer y no a un resumen que ya no dice la verdad, porque la comprensión
@@ -142,6 +152,7 @@ fun LectioNavHost(
                 textId = route.textId,
                 segmentId = route.segmentId,
                 origin = SessionOrigin.entries.firstOrNull { it.name == route.origin } ?: SessionOrigin.FREE,
+                paced = route.paced,
                 onExit = { navController.popBackStack() },
                 // Igual que en el lector: el cuestionario sustituye a la lectura en la pila, para
                 // que atrás vuelva a la ficha del texto y no a un texto que ya se leyó.

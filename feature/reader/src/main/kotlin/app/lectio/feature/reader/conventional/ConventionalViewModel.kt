@@ -2,13 +2,27 @@ package app.lectio.feature.reader.conventional
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lectio.core.model.FixationLimits
+import app.lectio.core.model.GuideLevel
+import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionRecord
+import app.lectio.domain.ConventionalReading
 import app.lectio.domain.DeviceContext
+import app.lectio.domain.PacerOutcome
+import app.lectio.domain.PacerTimeline
 import app.lectio.domain.PrepareReading
-import app.lectio.domain.RecordBlock
+import app.lectio.domain.ReadingMaterial
+import app.lectio.domain.RecordConventionalBlock
+import app.lectio.domain.RereadMark
 import app.lectio.domain.SessionLifecycle
+import app.lectio.engine.difficulty.TextMetrics
+import app.lectio.feature.reader.block.BlockRunner
+import app.lectio.feature.reader.block.PagedBlock
+import app.lectio.feature.reader.paged.asPaged
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +30,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Lo que la pantalla del modo 1 puede hacer. */
@@ -23,7 +38,27 @@ sealed interface ConventionalIntent {
     /** «He terminado»: cierra la sesión con el tiempo que llevaba el cronómetro. */
     data object Finish : ConventionalIntent
 
-    data object Leave : ConventionalIntent
+    /** Atrás: pregunta antes de tirar la lectura, como el lector (docs/07 §2.5). */
+    data object RequestExit : ConventionalIntent
+
+    data object CancelExit : ConventionalIntent
+
+    /** Salir sin terminar: la sesión se cierra como incompleta, que es lo que es. */
+    data object ConfirmExit : ConventionalIntent
+
+    /** La app pasa a segundo plano (docs/10 §104b): el cronómetro y el marcapasos se paran. */
+    data object WentToBackground : ConventionalIntent
+
+    data object CameToForeground : ConventionalIntent
+
+    /** Pasar a la página siguiente (+1) o a la anterior (−1). Sin animación (docs/10 §57b). */
+    data class TurnPage(val delta: Int) : ConventionalIntent
+
+    /** Un toque: «aquí he releído» (docs/10 §58c), en la página que está a la vista. */
+    data object RereadMark : ConventionalIntent
+
+    /** El marcapasos llegó al final del texto; quien lee puede seguir, él ya no avanza. */
+    data object PacerEnded : ConventionalIntent
 }
 
 sealed interface ConventionalEvent {
@@ -36,11 +71,31 @@ sealed interface ConventionalEvent {
 sealed interface ConventionalUiState {
     data object Loading : ConventionalUiState
 
+    /** Preparado y sin medir: la pantalla lo maqueta en páginas con su tamaño real. */
+    data class Measuring(val material: ReadingMaterial) : ConventionalUiState
+
     data class Reading(
-        val title: String,
-        val content: String,
-        val wordCount: Int,
-    ) : ConventionalUiState
+        val block: PagedBlock,
+        /** El tema del lector congelado en la sesión: la página se lee como el resto de modos. */
+        val theme: ReaderTheme,
+        val page: Int,
+        /** El marcapasos (docs/07 §2.4), o null en el modo 1 sin él. */
+        val pacer: BlockRunner?,
+        /** Si el marcapasos sigue avanzando: llega al final antes o después que quien lee. */
+        val pacerRunning: Boolean,
+        val marks: Int,
+        /**
+         * Si quien lee ha llegado ya a la última página. «He terminado» no sale antes: terminar en la
+         * primera de tres guardaba el trozo entero en el tiempo de una página, un WPM tres veces más
+         * alto dado por completo (revisión de E). Salir antes es abandonar, y se pregunta.
+         */
+        val reachedEnd: Boolean,
+        /** La vibración de los ajustes, congelada en la sesión (docs/03 §2.3). */
+        val hapticsEnabled: Boolean,
+        val exitRequested: Boolean = false,
+    ) : ConventionalUiState {
+        val pageCount: Int get() = block.paged.pageCount
+    }
 
     data class Failed(val reason: String) : ConventionalUiState
 }
@@ -48,20 +103,29 @@ sealed interface ConventionalUiState {
 /**
  * **Modo 1 — lectura convencional** (docs/07 §2.4): texto maquetado, **sin ritmo impuesto**, y
  * cronometrado. Es la condición de control de todos los experimentos de docs/08 §3 y lo que la
- * línea base lee (docs/10 §84d).
+ * línea base lee (docs/10 §84d). Con marcapasos es **otro modo**, `CONVENTIONAL_PACED` (§54d): una
+ * sesión de control con marcapasos no es una sesión de control.
  *
- * Mínimo a propósito, que es lo que la fase 3 necesita: no lleva el marcapasos opcional de §2.4,
- * que cambia la naturaleza de la condición de control y por eso tiene su propio ajuste; ese queda
- * para la fase 4, con el resto de modos.
+ * Lo que la fase 4 le añade, cada cosa con su decisión:
+ * - **Páginas en vez de desplazamiento** (§57b): el desplazamiento continuo mete una variable de
+ *   control motor que no se quiere medir. Las pasa quien lee, deslizando.
+ * - **Un toque marca «aquí he releído»** (§58c), la versión barata de una regresión. Se guarda con la
+ *   primera palabra de la página a la vista, que es todo lo que se sabe sin eye tracking.
+ * - **El marcapasos se puede seguir o ignorar** (docs/07 §2.4): es un resalte que avanza por los
+ *   renglones al WPM objetivo (§55b), con el mismo mecanismo del modo 5, pero **no pasa la página**.
+ *   Si quien lee va por otra página, no se ve; si va más despacio, sigue leyendo. Por eso lo que mide
+ *   este modo es el tiempo de quien lee hasta que dice «he terminado», con marcapasos o sin él.
  *
- * El cronómetro es `System.nanoTime` y no el reloj de pared (`CLAUDE.md`, regla 4): el tiempo de
- * lectura es **la medida** de este modo —no hay presentación que temporizar—, y un ajuste de hora
- * a mitad de la lectura le metería minutos.
+ * El cronómetro es `System.nanoTime` y no el reloj de pared (`CLAUDE.md`, regla 4), y descuenta el
+ * tiempo en segundo plano ([ReadingStopwatch]): el tiempo de lectura es **la medida** de este modo.
  */
 @HiltViewModel
 class ConventionalViewModel @Inject constructor(
     private val prepare: PrepareReading,
     private val lifecycle: SessionLifecycle,
+    private val record: RecordConventionalBlock,
+    /** Reloj de pared para `startedAt`; el tiempo de lectura no lo usa (regla 4). */
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ConventionalUiState>(ConventionalUiState.Loading)
@@ -70,67 +134,222 @@ class ConventionalViewModel @Inject constructor(
     private val _events = MutableSharedFlow<ConventionalEvent>(extraBufferCapacity = 1)
     val events: SharedFlow<ConventionalEvent> = _events.asSharedFlow()
 
-    private var startedAtNanos: Long = 0
-    private var session: app.lectio.core.model.SessionRecord? = null
-    private var words: Int = 0
+    private var material: ReadingMaterial? = null
+    private var paced = false
+    private var origin = SessionOrigin.FREE
+    private var session: SessionRecord? = null
+
+    /** La medida de este modo, sin el tiempo en segundo plano (docs/10 §104b). */
+    private val stopwatch = ReadingStopwatch()
+    private val marks = ArrayList<RereadMark>()
+
+    /** La primera palabra de cada página, para las marcas de relectura. */
+    private var firstWordOfPage = IntArray(0)
 
     fun start(
         textId: String,
         segmentId: String?,
-        device: DeviceContext,
         origin: SessionOrigin,
+        paced: Boolean,
     ) {
-        if (session != null || _uiState.value is ConventionalUiState.Reading) return
+        if (_uiState.value !is ConventionalUiState.Loading || material != null) return
+        this.origin = origin
+        // la línea base lee el modo 1 puro, pida lo que pida la navegación: es la condición de control
+        this.paced = paced && origin != SessionOrigin.BASELINE
         viewModelScope.launch {
-            val material = runCatching { prepare(textId, segmentId) }.getOrElse {
+            val prepared = runCatching { prepare(textId, segmentId) }.getOrElse {
                 _uiState.value = ConventionalUiState.Failed(it.message.orEmpty())
                 return@launch
             }
-            words = material.segment?.wordCount ?: material.text.wordCount
+            val m = asConventional(prepared)
+            material = m
+            _uiState.value = ConventionalUiState.Measuring(m)
+        }
+    }
+
+    /**
+     * El snapshot congela lo que el modo **aplica**, no lo que diga el ajuste: una fijación por
+     * renglón y una palabra por fijación siempre; guía 0 sin marcapasos y el renglón resaltado con él
+     * (docs/10 §55b); y el marcapasos activado y a su velocidad, o desactivado. Congelar el nivel de guía
+     * del usuario diría «guía 3» de una sesión que no la tuvo, que es la misma columna con dos sentidos
+     * que no se puede analizar después. Así el modo 1 es, en sus datos, lo que docs/07 §2.3 dice que es:
+     * el modo 5 con una fijación por renglón y guía 0.
+     *
+     * La velocidad del marcapasos es la inicial de los ajustes si no se guardó otra: docs/07 §2.4 dice
+     * «el WPM objetivo», y hasta que el adaptativo de la fase 5 fije uno, el objetivo es el que cada
+     * lectura toma de partida.
+     */
+    private fun asConventional(m: ReadingMaterial): ReadingMaterial {
+        val snapshot = m.snapshot
+        val wpm = (m.preferences.pacerWpm ?: m.preferences.defaultWpm).coerceIn(m.preferences.minWpm, snapshot.maxWpm)
+        val frozen = snapshot.copy(
+            wordsPerFixation = FixationLimits.MIN_WORDS_PER_FIXATION,
+            fixationsPerLine = FixationLimits.MIN_FIXATIONS_PER_LINE,
+            guideLevel = if (paced) GuideLevel.ZONE.level else GuideLevel.NONE.level,
+            pacerEnabled = paced,
+            pacerWpm = if (paced) wpm else null,
+        )
+        return m.withSnapshot(frozen.asPaged())
+    }
+
+    /**
+     * La pantalla ya maquetó el texto en páginas; ahora sí hay sesión y empieza el cronómetro. El
+     * marcapasos, si lo hay, arranca a la vez.
+     */
+    fun onMeasured(
+        block: PagedBlock,
+        device: DeviceContext,
+    ) {
+        val m = material ?: return
+        if (session != null) return
+        firstWordOfPage = IntArray(block.paged.pageCount) { page -> firstWordOn(block, page) }
+        viewModelScope.launch {
+            val pacerWpm = m.snapshot.pacerWpm
             session = lifecycle.start(
-                material = material,
-                mode = ReadingMode.CONVENTIONAL,
+                material = m,
+                mode = if (paced) ReadingMode.CONVENTIONAL_PACED else ReadingMode.CONVENTIONAL,
                 device = device,
-                // En el modo 1 no hay velocidad pedida: la impone el lector, no la app. Se guarda
-                // la de los ajustes solo como contexto de la sesión, y el WPM que cuenta es el real.
-                initialWpm = material.snapshot.maxWpm,
+                // sin marcapasos no hay velocidad pedida, la pone quien lee: 0, como su bloque; con él,
+                // la pedida es la suya. Guardar el tope de los ajustes ponía todas las lecturas de
+                // control a 900 WPM pedidos en la curva (revisión de E)
+                initialWpm = pacerWpm ?: NO_REQUESTED_SPEED,
                 origin = origin,
             )
-            startedAtNanos = System.nanoTime()
+            stopwatch.start()
+            val pacer = pacerWpm?.let {
+                BlockRunner(block.items, m.tokens, it, frameNanosOf(device), firstItem = 0, clock.instant())
+            }
             _uiState.value = ConventionalUiState.Reading(
-                title = material.text.title,
-                content = material.content,
-                wordCount = words,
+                block = block,
+                theme = m.snapshot.readerTheme,
+                page = 0,
+                pacer = pacer,
+                pacerRunning = pacer != null,
+                marks = 0,
+                reachedEnd = block.paged.pageCount == 1,
+                hapticsEnabled = m.snapshot.hapticsEnabled,
             )
         }
     }
 
     fun onIntent(intent: ConventionalIntent) {
         when (intent) {
-            ConventionalIntent.Leave -> _events.tryEmit(ConventionalEvent.Exit)
             ConventionalIntent.Finish -> finish()
+            ConventionalIntent.RequestExit -> if (_uiState.value is ConventionalUiState.Reading) {
+                reading { it.copy(exitRequested = true) }
+            } else {
+                // sin lectura en marcha no hay nada que perder: ni sesión ni cronómetro
+                leave()
+            }
+            ConventionalIntent.CancelExit -> reading { it.copy(exitRequested = false) }
+            ConventionalIntent.ConfirmExit -> leave()
+            is ConventionalIntent.TurnPage -> reading { s ->
+                val page = (s.page + intent.delta).coerceIn(0, s.pageCount - 1)
+                // las páginas se pasan de una en una: llegar a la última es haberlas visto todas
+                s.copy(page = page, reachedEnd = s.reachedEnd || page == s.pageCount - 1)
+            }
+            ConventionalIntent.RereadMark -> reading { s ->
+                marks += RereadMark(stopwatch.activeNanos(), firstWordOfPage.getOrElse(s.page) { 0 })
+                s.copy(marks = marks.size)
+            }
+            ConventionalIntent.PacerEnded -> reading { it.copy(pacerRunning = false) }
+            ConventionalIntent.WentToBackground -> wentToBackground()
+            ConventionalIntent.CameToForeground -> cameToForeground()
         }
     }
 
     /**
-     * Cierra la sesión con lo único que este modo mide: cuántas palabras y cuánto tardó. El resto
-     * de agregados se quedan a cero **porque no los hubo**, no porque no se sepan: en el modo 1 no
-     * hay retrocesos ni cambios de velocidad que contar, y el timing de presentación no existe.
+     * Segundo plano (docs/10 §104b): el tiempo fuera no es lectura, y el marcapasos se para donde
+     * estaba. Sin esto, una llamada de cinco minutos en mitad de un trozo de dos guardaba 71 WPM como
+     * lectura de control, y al volver el resalte saltaba los renglones que no había marcado (revisión
+     * de E). Aquí no hay 3·2·1: el texto no se mueve y quien lee sigue donde lo dejó.
+     */
+    private fun wentToBackground() {
+        if (stopwatch.wentAway()) (_uiState.value as? ConventionalUiState.Reading)?.pacer?.clock?.pause()
+    }
+
+    private fun cameToForeground() {
+        if (stopwatch.cameBack()) (_uiState.value as? ConventionalUiState.Reading)?.pacer?.clock?.resume()
+    }
+
+    /**
+     * Salir sin terminar: la sesión, si ya había, se cierra como incompleta y queda fuera del
+     * análisis. Dejarla abierta hacía que Inicio la ofreciera para retomar, y el cronómetro de este
+     * modo no se retoma (SessionLifecycle.resumable).
+     */
+    private fun leave() {
+        val open = session
+        session = null
+        if (open == null) {
+            _events.tryEmit(ConventionalEvent.Exit)
+        } else {
+            viewModelScope.launch {
+                lifecycle.finish(open, completed = false)
+                _events.tryEmit(ConventionalEvent.Exit)
+            }
+        }
+    }
+
+    private inline fun reading(change: (ConventionalUiState.Reading) -> ConventionalUiState.Reading) {
+        _uiState.update { (it as? ConventionalUiState.Reading)?.let(change) ?: it }
+    }
+
+    /**
+     * Cierra la sesión con lo que este modo mide —palabras y tiempo de quien lee— y guarda la lectura
+     * como un bloque con sus marcas de relectura ([RecordConventionalBlock]).
      */
     private fun finish() {
-        val open = session ?: return
+        val open = session
+        val m = material
+        // antes de la última página no hay «he terminado»: lo que hay es salir (RequestExit)
+        val s = (_uiState.value as? ConventionalUiState.Reading)?.takeIf { it.reachedEnd }
+        if (open == null || m == null || s == null) return
         session = null
-        val elapsed = System.nanoTime() - startedAtNanos
+        val elapsed = stopwatch.activeNanos()
         viewModelScope.launch {
-            val closed = lifecycle.finish(
-                open.copy(
-                    wordsPresented = words,
-                    activeMillis = elapsed / RecordBlock.NANOS_PER_MILLI,
-                    achievedWpm = RecordBlock.wpm(words, elapsed),
-                ),
-                completed = true,
+            val metrics = TextMetrics.of(m.content, m.tokens)
+            val words = m.segment?.wordCount ?: m.text.wordCount
+            val reading = ConventionalReading(
+                startedAt = open.startedAt,
+                elapsedNanos = elapsed,
+                words = words,
+                chars = metrics.charCount,
+                syllables = metrics.syllableCount,
+                marks = marks.toList(),
+                pacer = s.pacer?.let { runner ->
+                    PacerOutcome(
+                        wpm = runner.wpm,
+                        itemsShown = (0 until runner.items.size).count { runner.recorder.wasShown(it) },
+                        nominalNanosShown = runner.recorder.nominalNanosShown(),
+                        timing = runner.recorder.report(),
+                        timeline = PacerTimeline(runner.items, runner.recorder, s.block.anchorTrace()),
+                    )
+                },
             )
+            val recorded = record(open, reading, open.mode)
+            val closed = lifecycle.finish(recorded, completed = true)
             _events.tryEmit(ConventionalEvent.Measure(closed.id))
+        }
+    }
+
+    private companion object {
+        const val NANOS_PER_SECOND = 1_000_000_000.0
+
+        /** Sin marcapasos no hay velocidad pedida: la del bloque (RecordConventionalBlock) y la de la sesión. */
+        const val NO_REQUESTED_SPEED = 0
+
+        fun frameNanosOf(device: DeviceContext): Long = (NANOS_PER_SECOND / device.displayRefreshHz).toLong()
+
+        /** La primera palabra de la página [page]: la del primer renglón que no es una pausa. */
+        fun firstWordOn(
+            block: PagedBlock,
+            page: Int,
+        ): Int {
+            val items = block.items
+            for (i in 0 until items.size) {
+                if (block.zones.page[i] == page && items.wordsIn[i] > 0) return items.wordIndex[i]
+            }
+            return 0
         }
     }
 }

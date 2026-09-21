@@ -3,6 +3,7 @@ package app.lectio.feature.reader.block
 import app.lectio.core.model.InteractionType
 import app.lectio.domain.InteractionDraft
 import app.lectio.domain.SegmentDraft
+import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.rsvp.RsvpPlan
 import app.lectio.engine.scheduling.PresentationClock
 import app.lectio.engine.scheduling.PresentationScheduler
@@ -18,12 +19,13 @@ import kotlin.math.roundToInt
  * el mismo registro y el mismo reloj. Retroceder, avanzar o reiniciar solo abren tramo.
  *
  * Objeto plano, fuera del estado de Compose: el bucle de fotograma lo lee y escribe sin
- * recomponer nada.
+ * recomponer nada. Solo necesita la línea temporal ([items]), no cómo se dibuja: el mismo sirve
+ * para el RSVP, para los grupos y para las zonas de una página.
  *
  * @param startedAt reloj de pared al abrir el bloque: va a `session_block.startedAt`.
  */
 class BlockRunner(
-    val compiled: CompiledBlock,
+    val items: RsvpItems,
     private val tokens: List<Token>,
     initialWpm: Int,
     val frameNanos: Long,
@@ -33,10 +35,10 @@ class BlockRunner(
     var wpm: Int = initialWpm
         private set
 
-    var plan: RsvpPlan = RsvpPlan.build(tokens, compiled.items, initialWpm, firstItem)
+    var plan: RsvpPlan = RsvpPlan.build(tokens, items, initialWpm, firstItem)
         private set
 
-    val recorder = TimingRecorder(compiled.size, frameNanos)
+    val recorder = TimingRecorder(items.size, frameNanos)
     val clock = PresentationClock(recorder)
     val interactions = ArrayList<InteractionDraft>()
     val segments = ArrayList<SegmentDraft>().apply { add(SegmentDraft(0, initialWpm, firstItem, 0L)) }
@@ -65,10 +67,10 @@ class BlockRunner(
     val currentItem: Int
         get() = clock.pendingFirstItem.takeIf { it >= 0 } ?: clock.shownItem.takeIf { it >= 0 } ?: scheduler.firstItem
 
-    val currentWord: Int get() = compiled.items.wordIndex[currentItem].coerceAtLeast(0)
+    val currentWord: Int get() = items.wordIndex[currentItem].coerceAtLeast(0)
 
     /** Fracción del texto ya cubierta, por ítems: para la barra de progreso. */
-    val progress: Float get() = if (compiled.size == 0) 1f else (currentItem + 1).toFloat() / compiled.size
+    val progress: Float get() = if (items.size == 0) 1f else (currentItem + 1).toFloat() / items.size
 
     /** Nanosegundos nominales que quedan desde el ítem actual hasta el final del texto, a la velocidad vigente. */
     val remainingNanos: Long get() = remainingFrom[currentItem]
@@ -86,8 +88,8 @@ class BlockRunner(
         item: Int,
         type: InteractionType,
     ) {
-        val target = item.coerceIn(0, compiled.size - 1)
-        record(type, valueAfter = compiled.items.wordIndex[target].coerceAtLeast(0))
+        val target = item.coerceIn(0, items.size - 1)
+        record(type, valueAfter = items.wordIndex[target].coerceAtLeast(0))
         scheduler = scheduler.from(target)
         clock.startTramo(scheduler)
     }
@@ -104,7 +106,7 @@ class BlockRunner(
         val item = currentItem
         record(type, valueAfter = newWpm)
         wpm = newWpm
-        plan = RsvpPlan.build(tokens, compiled.items, newWpm, item)
+        plan = RsvpPlan.build(tokens, items, newWpm, item)
         durations = plan.durationsNanos()
         remainingFrom = suffixSums(durations)
         val start = clock.elapsedNanos
@@ -142,7 +144,7 @@ class BlockRunner(
         back: Int,
         starts: (Int) -> Boolean,
     ): Int {
-        var t = compiled.items.tokenIndex[item]
+        var t = items.tokenIndex[item]
         var remaining = back
         while (t > 0) {
             if (starts(t) && tokens[t].isWord) {
@@ -151,16 +153,23 @@ class BlockRunner(
             }
             t--
         }
-        return compiled.items.firstItemOf(t).coerceAtLeast(0)
+        return items.firstItemOf(t).coerceAtLeast(0)
     }
 
+    /**
+     * El primer ítem de la unidad siguiente a la del ítem [item]. Se busca desde el token que sigue
+     * al **último** del ítem, no al primero: un grupo puede llevarse por delante un comienzo de
+     * frase (docs/10 §50b), y buscar desde dentro del grupo encontraba ese comienzo, cuyo ítem es
+     * el mismo grupo, así que avanzar frase repetía el grupo una y otra vez. Sin grupos, el token
+     * siguiente al último es el siguiente al primero.
+     */
     private inline fun nextUnitStart(
         item: Int,
         starts: (Int) -> Boolean,
     ): Int {
-        var t = compiled.items.tokenIndex[item] + 1
+        var t = items.tokenEnd[item]
         while (t < tokens.size && !(starts(t) && tokens[t].isWord)) t++
-        return if (t >= tokens.size) compiled.size - 1 else compiled.items.firstItemOf(t).coerceAtLeast(0)
+        return if (t >= tokens.size) items.size - 1 else items.firstItemOf(t).coerceAtLeast(0)
     }
 
     private companion object {

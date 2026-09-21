@@ -139,6 +139,18 @@ sealed interface TextDetailIntent {
      */
     data class ReadConventional(val segmentId: String) : TextDetailIntent
 
+    /**
+     * Abrir un trozo en el **modo 5**, fijaciones guiadas (docs/07 §2.3): texto real que no se mueve
+     * y una zona que avanza por cada renglón. Lo resuelve la navegación, como [ReadConventional].
+     */
+    data class ReadGuided(val segmentId: String) : TextDetailIntent
+
+    /**
+     * Abrir un trozo en el modo 1 **con marcapasos** (docs/07 §2.4): otro modo, `CONVENTIONAL_PACED`
+     * (docs/10 §54d), y no un ajuste del modo 1. Lo resuelve la navegación.
+     */
+    data class ReadPaced(val segmentId: String) : TextDetailIntent
+
     /** Un texto sin trozos: se trocea y se abre el primero. */
     data object ReadWholeText : TextDetailIntent
 

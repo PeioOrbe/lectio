@@ -1,5 +1,6 @@
 package app.lectio.domain
 
+import app.lectio.core.model.FixationLimits
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
@@ -48,6 +49,14 @@ class ReadingMaterial(
             "el trozo ${segment?.id} no es del texto ${text.id}"
         }
     }
+
+    /**
+     * El mismo material con otra configuración congelada. Lo usan los modos que presentan algo
+     * distinto de lo que dicen los ajustes —la página del modo 5 y del modo 1, que no usan la letra
+     * del RSVP—, para que la sesión congele lo que de verdad se aplicó (regla 6).
+     */
+    fun withSnapshot(snapshot: SessionConfigSnapshot): ReadingMaterial =
+        ReadingMaterial(text, content, tokens, snapshot, preferences, segment, chunkPosition)
 
     val sentenceIndices: IntArray = OrpResolver.sentenceIndices(tokens)
     val sentenceCount: Int = if (tokens.isEmpty()) 0 else sentenceIndices.last() + 1
@@ -121,8 +130,12 @@ class PrepareReading(
     /**
      * El material del bloque de calibración (docs/08 §7): el texto fijo de [CalibrationText] con
      * los ajustes vigentes forzados a lo que la medición necesita: modo constante, sin ORP, tema
-     * oscuro (donde la marca blanca contrasta) y 400 WPM. No hay sesión que congelar, pero el
-     * snapshot se construye igual porque el lector lo lee.
+     * oscuro (donde la marca blanca contrasta), 400 WPM y **una palabra por ítem**. No hay sesión
+     * que congelar, pero el snapshot se construye igual porque el lector lo lee.
+     *
+     * Lo de una palabra por ítem llegó con la fase 4: sin forzarlo, quien tuviera grupos en sus
+     * ajustes calibraría un bloque del modo 4, con menos ítems y duraciones de grupo, y el informe
+     * de docs/08 §7 ya no mediría lo mismo que mide en cualquier otro móvil.
      */
     suspend fun calibration(): ReadingMaterial {
         val prefs = settings.preferences.first().coherent().copy(
@@ -130,6 +143,7 @@ class PrepareReading(
             orpEnabled = false,
             readerTheme = ReaderTheme.DARK,
             defaultWpm = CalibrationText.WPM,
+            wordsPerFixation = FixationLimits.MIN_WORDS_PER_FIXATION,
         )
         val content = CalibrationText.CONTENT
         return ReadingMaterial(

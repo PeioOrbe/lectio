@@ -116,14 +116,31 @@ class SessionLifecycle(
     /**
      * La sesión que se ofrece retomar, si la hay: abierta y empezada hace menos de
      * [RESUME_WINDOW]. Las más antiguas se cierran aquí como incompletas (§103b+d).
+     *
+     * Una del modo 1 no se ofrece nunca, con o sin marcapasos: lo que mide es el tiempo de un tirón
+     * hasta «he terminado», y ese cronómetro no se puede retomar. Si quedó abierta —la app murió a
+     * media lectura—, se cierra como incompleta. Ofrecerla la abría en el lector RSVP, que guardaba
+     * bloques RSVP bajo el modo de control (revisión de la fase 4).
      */
     suspend fun resumable(): SessionRecord? {
         val limit = clock.instant().minus(RESUME_WINDOW)
         sessions.openBefore(limit).forEach { finish(it, completed = false) }
-        return sessions.latestOpenSince(limit)
+        var open = sessions.latestOpenSince(limit)
+        while (open != null && !open.mode.canResume) {
+            finish(open, completed = false)
+            open = sessions.latestOpenSince(limit)
+        }
+        return open
     }
 
     companion object {
+        /** Los modos cuyo lector sabe retomar una sesión: el del RSVP, que lleva los modos 2 a 5. */
+        val ReadingMode.canResume: Boolean
+            get() = this == ReadingMode.RSVP ||
+                this == ReadingMode.RSVP_ORP ||
+                this == ReadingMode.CHUNKED ||
+                this == ReadingMode.GUIDED_FIXATIONS
+
         /** Hasta la fase 5 no hay perfil de usuario (hueco G7). */
         const val LOCAL_PROFILE = "local"
 

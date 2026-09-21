@@ -22,19 +22,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.lectio.core.designsystem.theme.ClaimKind
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.FixationLimits
+import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.TimingModeId
+import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.feature.reader.ReaderIntent
 import app.lectio.feature.reader.ReaderUiState
+import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.wpmLabel
 
 /**
  * El panel de control (docs/07 §2.7): deslizante desde abajo; mientras está abierto la
- * presentación está en pausa y al cerrarse hay cuenta atrás. Palabras por fijación y nivel de
- * guía llegan en la fase 4. Lo que congela el snapshot (ORP, guía, temporización, tamaño, tema)
- * abre sesión nueva en el mismo punto (hueco G12), y el panel lo dice.
+ * presentación está en pausa y al cerrarse hay cuenta atrás. Lo que congela el snapshot (ORP, guía
+ * central, temporización, palabras por fijación, nivel de guía, tamaño y tema) abre sesión nueva
+ * en el mismo punto (hueco G12), y el panel lo dice.
+ *
+ * Las dos filas de la fase 4 van donde las pone el dibujo del documento: palabras por fijación
+ * tras la velocidad, nivel de guía tras la temporización. Junto a la primera, la etiqueta de P2:
+ * agrupar es 🟨 una propuesta del método, y lo que la aplicación aporta es la medida.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,32 +58,54 @@ fun ControlSheet(
         onDismissRequest = { onIntent(ReaderIntent.ClosePanel) },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SpeedRow(state, onIntent)
-            SwitchRow(stringResource(I18nR.string.reader_panel_orp), state.snapshot.orpEnabled) {
-                onIntent(ReaderIntent.ToggleOrp)
+        ControlSheetContent(state, onIntent, onOpenSettings)
+    }
+}
+
+/**
+ * Lo que va dentro de la hoja, sin la hoja: se puede previsualizar y capturar sin abrir una ventana
+ * modal, que Robolectric dibuja fuera de la raíz.
+ */
+@Composable
+internal fun ControlSheetContent(
+    state: ReaderUiState.Reading,
+    onIntent: (ReaderIntent) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SpeedRow(state, onIntent)
+        if (state.compiled is PagedBlock) {
+            FixationsPerLineRow(state.snapshot.fixationsPerLine, onIntent)
+        } else {
+            WordsPerFixationRow(state.snapshot.wordsPerFixation, onIntent)
+        }
+        ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(I18nR.string.reader_panel_grouping_claim))
+        SwitchRow(stringResource(I18nR.string.reader_panel_orp), state.snapshot.orpEnabled) {
+            onIntent(ReaderIntent.ToggleOrp)
+        }
+        val paged = state.compiled is PagedBlock
+        // sobre una página no hay guía central ni tamaño de letra que elegir (asPaged)
+        if (state.snapshot.orpEnabled && !paged) {
+            SwitchRow(stringResource(I18nR.string.reader_panel_center_guide), state.snapshot.centerGuideVisible) {
+                onIntent(ReaderIntent.ToggleCenterGuide)
             }
-            if (state.snapshot.orpEnabled) {
-                SwitchRow(stringResource(I18nR.string.reader_panel_center_guide), state.snapshot.centerGuideVisible) {
-                    onIntent(ReaderIntent.ToggleCenterGuide)
-                }
+        }
+        TimingRow(state.snapshot.timingMode, onIntent)
+        GuideLevelRow(state.snapshot.guideLevel, onIntent)
+        if (!paged) FontSizeRow(state.snapshot.fontSizeSp, onIntent)
+        ThemeRow(state.snapshot.readerTheme, onIntent)
+        Text(stringResource(I18nR.string.reader_panel_snapshot_note), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
+                Text(stringResource(I18nR.string.reader_panel_full_settings))
             }
-            TimingRow(state.snapshot.timingMode, onIntent)
-            FontSizeRow(state.snapshot.fontSizeSp, onIntent)
-            ThemeRow(state.snapshot.readerTheme, onIntent)
-            Text(stringResource(I18nR.string.reader_panel_snapshot_note), style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(I18nR.string.reader_panel_full_settings))
-                }
-                OutlinedButton(onClick = { onIntent(ReaderIntent.RequestExit) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(I18nR.string.reader_panel_finish))
-                }
+            OutlinedButton(onClick = { onIntent(ReaderIntent.RequestExit) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(I18nR.string.reader_panel_finish))
             }
         }
     }
@@ -143,6 +176,75 @@ private fun TimingRow(
                         ),
                     )
                 }
+            }
+        }
+    }
+}
+
+/** «Palabras/fijación ◀ n ▶» (docs/07 §2.7). Los extremos no hacen nada: el ViewModel acota. */
+@Composable
+private fun WordsPerFixationRow(
+    words: Int,
+    onIntent: (ReaderIntent) -> Unit,
+) {
+    val fewer = stringResource(I18nR.string.reader_panel_fewer_words)
+    val more = stringResource(I18nR.string.reader_panel_more_words)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(I18nR.string.reader_panel_words_per_fixation), modifier = Modifier.weight(1f))
+        TextButton(
+            onClick = { onIntent(ReaderIntent.SetWordsPerFixation(words - 1)) },
+            enabled = words > FixationLimits.MIN_WORDS_PER_FIXATION,
+            modifier = Modifier.semantics { contentDescription = fewer },
+        ) { Text(stringResource(I18nR.string.reader_panel_arrow_fewer)) }
+        Text(words.toString())
+        TextButton(
+            onClick = { onIntent(ReaderIntent.SetWordsPerFixation(words + 1)) },
+            enabled = words < FixationLimits.MAX_WORDS_PER_FIXATION,
+            modifier = Modifier.semantics { contentDescription = more },
+        ) { Text(stringResource(I18nR.string.reader_panel_arrow_more)) }
+    }
+}
+
+/** «Fijaciones/renglón ◀ n ▶» en el modo 5: de 3 a 1 (docs/07 §2.3). El ViewModel acota. */
+@Composable
+private fun FixationsPerLineRow(
+    fixations: Int,
+    onIntent: (ReaderIntent) -> Unit,
+) {
+    val fewer = stringResource(I18nR.string.reader_panel_fewer_fixations)
+    val more = stringResource(I18nR.string.reader_panel_more_fixations)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(I18nR.string.reader_panel_fixations_per_line), modifier = Modifier.weight(1f))
+        TextButton(
+            onClick = { onIntent(ReaderIntent.SetFixationsPerLine(fixations - 1)) },
+            enabled = fixations > FixationLimits.MIN_FIXATIONS_PER_LINE,
+            modifier = Modifier.semantics { contentDescription = fewer },
+        ) { Text(stringResource(I18nR.string.reader_panel_arrow_fewer)) }
+        Text(fixations.toString())
+        TextButton(
+            onClick = { onIntent(ReaderIntent.SetFixationsPerLine(fixations + 1)) },
+            enabled = fixations < FixationLimits.MAX_FIXATIONS_PER_LINE,
+            modifier = Modifier.semantics { contentDescription = more },
+        ) { Text(stringResource(I18nR.string.reader_panel_arrow_more)) }
+    }
+}
+
+/** El nivel de guía de docs/04 §4.4, de 0 a 3. Qué es cada uno lo explica Ajustes. */
+@Composable
+private fun GuideLevelRow(
+    level: Int,
+    onIntent: (ReaderIntent) -> Unit,
+) {
+    val current = GuideLevel.of(level)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(I18nR.string.reader_panel_guide_level), modifier = Modifier.weight(1f))
+        SingleChoiceSegmentedButtonRow {
+            GuideLevel.entries.forEachIndexed { index, g ->
+                SegmentedButton(
+                    selected = g == current,
+                    onClick = { if (g != current) onIntent(ReaderIntent.SetGuideLevel(g.level)) },
+                    shape = SegmentedButtonDefaults.itemShape(index, GuideLevel.entries.size),
+                ) { Text(g.level.toString()) }
             }
         }
     }

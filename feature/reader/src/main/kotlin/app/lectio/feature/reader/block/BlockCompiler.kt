@@ -5,11 +5,13 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import app.lectio.domain.ReadingMaterial
+import app.lectio.domain.chunkTiming
 import app.lectio.domain.naturalParams
 import app.lectio.domain.orpConfig
 import app.lectio.domain.timingMode
 import app.lectio.engine.orp.AnchorPlacement
 import app.lectio.engine.orp.OrpResolver
+import app.lectio.engine.rsvp.Grouping
 import app.lectio.engine.rsvp.ItemKind
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.tokenizer.SpanishSyllables
@@ -29,20 +31,29 @@ class BlockCompiler(
     private val rightPx: Float,
     private val anchorXPx: Float,
 ) {
+    private val planner =
+        GroupPlanner(::measure, { layout, i -> placementOf(layout, i).relaxed }, leftPx, rightPx, anchorXPx)
+
     fun compile(material: ReadingMaterial): CompiledBlock {
         val text = material.content
         val tokens = material.tokens
         val snapshot = material.snapshot
         val resolver = OrpResolver(snapshot.orpConfig(), material.sentenceCount)
-        val items = RsvpItems.layout(tokens, snapshot.timingMode(), snapshot.naturalParams()) { t ->
-            splitsFor(material, resolver, t)
+        val splits: (Int) -> IntArray? = { t -> splitsFor(material, resolver, t) }
+        val timing = snapshot.chunkTiming()
+        val items = if (timing == null) {
+            RsvpItems.layout(tokens, snapshot.timingMode(), snapshot.naturalParams(), splits)
+        } else {
+            // modo 4: primero medir para agrupar, luego disponer los grupos (docs/04 §4.2)
+            val grouping = Grouping(planner.groupsOf(material, resolver), timing, text)
+            RsvpItems.layoutGroups(tokens, snapshot.timingMode(), snapshot.naturalParams(), grouping, splits)
         }
         val n = items.size
         val display = Array(n) { i -> displayOf(text, tokens, items, i) }
         val layouts = Array(n) { i -> measure(display[i]) }
         val placements = Placements(n)
         for (i in 0 until n) {
-            placements.set(i, anchorOf(material, items, resolver, i), layouts[i])
+            placements.set(i, anchorOf(material, items, resolver, i, display[i]), layouts[i])
         }
         return CompiledBlock(
             items = items,
@@ -74,8 +85,10 @@ class BlockCompiler(
         items: RsvpItems,
         resolver: OrpResolver,
         i: Int,
+        display: String,
     ): ItemAnchor {
         val kind = items.kinds[i]
+        if (kind == ItemKind.GROUP) return groupAnchorOf(material, items, resolver, i, display)
         val token = material.tokens[items.tokenIndex[i]]
         val sentence = material.sentenceIndices[items.tokenIndex[i]]
         val core = material.content.substring(items.charStart[i], items.charEnd[i])
@@ -91,6 +104,40 @@ class BlockCompiler(
         } else {
             ItemAnchor(
                 coreIndex = coreIndex + (items.charStart[i] - token.start),
+                displayIndex = lead + coreIndex,
+                strategyId = resolver.strategyIdFor(sentence),
+            )
+        }
+    }
+
+    /**
+     * El ancla de un grupo: «se calcula igual que el de una palabra» (docs/07 §2.2), aplicando la
+     * estrategia al grupo tratado como unidad (docs/04 §4.4, punto 3); centrado con el ORP apagado.
+     *
+     * Dos cosas que un grupo no tiene como una palabra, y lo que se decide sobre ellas:
+     * - El índice que se guarda para auditar (`presentation_sample.orpIndex`) es la letra dentro del
+     *   grupo **sin sus signos de apertura**, no dentro del núcleo de uno de sus tokens: es lo que se
+     *   ancló, y con el índice del ítem y el texto el grupo se reconstruye.
+     * - La estrategia de A/B se resuelve por frase, y un grupo puede estar a caballo de dos (docs/10
+     *   §50b lo permite). Manda la frase de su **primer** token, que es la que se estaba leyendo al
+     *   aparecer el grupo.
+     */
+    private fun groupAnchorOf(
+        material: ReadingMaterial,
+        items: RsvpItems,
+        resolver: OrpResolver,
+        i: Int,
+        display: String,
+    ): ItemAnchor {
+        val first = items.tokenIndex[i]
+        val lead = material.tokens[first].leadingPunct.length
+        val sentence = material.sentenceIndices[first]
+        val coreIndex = groupCoreIndex(material, resolver, first, display)
+        return if (coreIndex == OrpResolver.CENTERED) {
+            ItemAnchor.CENTERED
+        } else {
+            ItemAnchor(
+                coreIndex = coreIndex,
                 displayIndex = lead + coreIndex,
                 strategyId = resolver.strategyIdFor(sentence),
             )
@@ -225,6 +272,9 @@ class BlockCompiler(
                     (if (last) token.trailingPunct else hyphenAfter(part))
             }
             ItemKind.SENTENCE_PAUSE, ItemKind.PARAGRAPH_PAUSE -> ""
+            // cada token con sus signos y un espacio, NUNCA el tramo del original: `leadingPunct`
+            // puede haberse quedado con signos anteriores, y el original trae saltos de línea
+            ItemKind.GROUP -> groupDisplay(text, tokens, items.tokenIndex[i] until items.tokenEnd[i])
         }
     }
 

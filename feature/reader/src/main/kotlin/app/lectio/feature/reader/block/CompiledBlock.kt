@@ -1,6 +1,7 @@
 package app.lectio.feature.reader.block
 
 import androidx.compose.ui.text.TextLayoutResult
+import app.lectio.domain.AnchorTrace
 import app.lectio.engine.rsvp.ItemKind
 import app.lectio.engine.rsvp.RsvpItems
 
@@ -16,7 +17,7 @@ import app.lectio.engine.rsvp.RsvpItems
  */
 @Suppress("LongParameterList") // una estructura plana a propósito (docs/02 §5): un array por dato, sin objetos por ítem
 class CompiledBlock(
-    val items: RsvpItems,
+    override val items: RsvpItems,
     /** Lo que se dibuja: signos de apertura, núcleo (o trozo con guion) y signos de cierre. */
     val display: Array<String>,
     val layouts: Array<TextLayoutResult>,
@@ -32,8 +33,8 @@ class CompiledBlock(
     /** Borde izquierdo del glifo ancla, en px desde el borde izquierdo del texto; -1 si se centra. */
     val anchorGlyphLeftPx: FloatArray,
     val anchorGlyphRightPx: FloatArray,
-) {
-    val size: Int get() = items.size
+) : Presented {
+    override fun anchorTrace(): AnchorTrace = AnchorTrace(anchorCoreIndex, anchorStrategyId, anchorRelaxed)
 
     fun isPause(i: Int): Boolean =
         items.kinds[i] == ItemKind.SENTENCE_PAUSE || items.kinds[i] == ItemKind.PARAGRAPH_PAUSE

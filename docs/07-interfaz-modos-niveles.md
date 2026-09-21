@@ -100,6 +100,8 @@ Tamaño por defecto 34 sp en RSVP, 19 sp en lectura convencional, ambos ajustabl
 
 El ancla del grupo se calcula igual que el de una palabra (doc. 04 §4.4). Con `guideLevel ≥ 2`, un punto tenue marca dónde mirar.
 
+**Lo que fijó la fase 4** (doc. 09 §11): el grupo se compone token a token con sus signos y se ancla como una palabra, con la estrategia aplicada al grupo entero; su ancho máximo lo pone el lado más corto de su ancla real, y el que no cabe se vuelve a partir (G71). «3 palabras/fijación» es un tope, no una cuenta (G70). Con guía 1 no hay punto, aunque la tabla de doc. 04 §4.4 lo ponga: esa tabla es del modo 5 (G73). La sesión es `CHUNKED` lleve ORP o no (G72).
+
 ### 2.3 Modo 5 — Fijaciones guiadas sobre texto real
 
 Aquí el texto **no se mueve**: es una página normal y lo que se mueve es el resalte. Es el modo más cercano a lo que propone Campayo y, no por casualidad, el que menos se aleja de la lectura real.
@@ -121,11 +123,27 @@ Aquí el texto **no se mueve**: es una página normal y lo que se mueve es el re
 
 Progresión: 3 fijaciones por línea → 2 → 1, y en paralelo `guideLevel` de 3 a 0. Al llegar a 1 fijación y guía 0, el modo 5 **es** lectura convencional con marcapasos, que es exactamente el destino que persigue el entrenamiento.
 
+**Lo que fijó la fase 4** (doc. 09 §11):
+- **La página es la del modo 1**, la misma maquetación a 18 sp e interlineado 1,55, y no la letra del RSVP (G79). Si no, la frase de arriba no sería cierta. La sesión congela esa letra (`asPaged`), y el panel y los atajos no ofrecen ni tamaño de letra ni guía central sobre una página.
+- **Una zona es un grupo del modo 4**, con la misma línea temporal, el mismo reparto del tiempo y el mismo registro (G75). Las páginas cambian sin animación (doc. 10 §57b), en el fotograma en que aparece la primera zona de la siguiente.
+- **Los niveles de guía siguen la tabla de doc. 04 §4.4** (G74): el nivel 2 no lleva punto. En una pausa de frase la zona anterior sigue marcada. Al reanudar tras un toque, la pausa de 1 s enseña la página con su zona, no el punto del RSVP.
+- En el teclado, `1`–`9` piden fijaciones por renglón (G81). Al retomar manda la sesión, que guardó su modo, y el trozo siguiente se lee en el mismo modo (G80).
+
 ### 2.4 Modo 1 — Lectura convencional
 
 Texto maquetado, sin ritmo impuesto, cronometrado. Es la condición de control y la referencia de todo lo demás. Se le dedica el mismo cuidado tipográfico que a los demás modos: medida de línea de 60–70 caracteres, interlineado 1,55, márgenes generosos.
 
-Opcional: un marcapasos discreto (línea que avanza al WPM objetivo) que el usuario puede seguir o ignorar. Tiene un ajuste propio porque cambia la naturaleza de la condición de control; queda registrado en la sesión.
+Opcional: un marcapasos discreto (línea que avanza al WPM objetivo) que el usuario puede seguir o ignorar. Es **un modo propio**, `CONVENTIONAL_PACED`, y no un ajuste (doc. 10 §54d, fase 4): cambia la naturaleza de la condición de control, y así las dos no se pueden mezclar en el análisis.
+
+**Cómo quedó en la fase 4** (doc. 09 §11, G83–G89):
+- **Páginas, no desplazamiento** (doc. 10 §57b): se pasan deslizando, sin animación. Es la misma página que la del modo 5, con la misma letra.
+- **Un toque marca «he releído»** (doc. 10 §58c), con un destello de 120 ms y, si está activada, una vibración. Se guarda la primera palabra de la página a la vista (doc. 03 §2.4). La explicación de los dos gestos va en la ficha del texto, junto al botón que abre el modo: en la pantalla de lectura tapaba el último renglón con la letra del sistema grande.
+- **El marcapasos es el resalte del modo 5 con una fijación por renglón** (doc. 10 §55b), al WPM de partida de los ajustes hasta que el adaptativo de la fase 5 fije uno. No pasa la página: si quien lee va por otra, no se ve. La línea base no lo admite.
+- **Lo que se mide es el tiempo de quien lee** hasta «he terminado», con o sin marcapasos, con `nanoTime` y sin el tiempo en segundo plano (doc. 10 §104b). Al volver no hay 3 · 2 · 1: el texto no se mueve.
+- **«He terminado» sale al llegar a la última página.** Antes, terminar en la primera de tres guardaba el trozo entero en el tiempo de una página. Atrás pregunta, y salir sin terminar cierra la sesión como incompleta. **Una sesión del modo 1 no se retoma**: su cronómetro no se puede reanudar.
+- La sesión congela lo que el modo aplica: una fijación por renglón, una palabra por fijación, guía 0, o el renglón resaltado con marcapasos, y el marcapasos con su velocidad. Así el modo 1 es, en sus datos, el modo 5 con una fijación y guía 0.
+- Con TalkBack, la página se lee como texto y tiene sus acciones: pasar página y marcar relectura.
+- La medida de 60–70 caracteres no se cumple en un móvil: en 411 dp a 18 sp salen unos 45 (G58, fase 3).
 
 ### 2.5 Controles táctiles
 
@@ -154,7 +172,7 @@ Exactamente los del punto 25 del encargo, más algunos:
 | Tecla | Acción |
 |---|---|
 | `ESPACIO` | Pausa / reanudar |
-| `←` | Retroceder una frase |
+| `←` | Retroceder una frase; mantenida, un párrafo (doc. 10 §39d) |
 | `→` | Avanzar una frase |
 | `↑` | Aumentar velocidad |
 | `↓` | Disminuir velocidad |
@@ -162,11 +180,11 @@ Exactamente los del punto 25 del encargo, más algunos:
 | `R` | Reiniciar el bloque (§2.5) |
 | `O` | Alternar ORP |
 | `G` | Ciclar nivel de guía |
-| `+` / `-` | Tamaño de fuente, de 2 en 2 sp |
-| `1`–`9` | Palabras por fijación |
+| `+` / `-` | Tamaño de fuente, de 2 en 2 sp (no en el modo 5: la página tiene su letra) |
+| `1`–`9` | Palabras por fijación; en el modo 5, fijaciones por renglón |
 | `?` | Lista de atajos |
 
-Implementado con `onPreviewKeyEvent` en el contenedor del lector. Los atajos de símbolo (`+`, `-`, `?`) se resuelven por el carácter que produce la tecla, no por su código; los demás (flechas, espacio, `ESC`, `R`, `O` y los botones de volumen), por código. En la distribución española `?` es Shift más la tecla que Android llama `MINUS` (la del apóstrofo) y `+` sale de `RIGHT_BRACKET`: decidir por código hacía que pedir la lista de atajos cambiara el tamaño de letra y, con él, la sesión (G15, fase 1). `G` y `1`–`9` llegan con la fase 4. `O` y `+`/`-` cambian ajustes que congela el snapshot, así que abren sesión nueva como el panel (§2.7). *Pendiente:* doc. 10 §39d pide que una pulsación larga de `←` retroceda un párrafo; en la fase 1 el teclado solo retrocede frase, y el párrafo solo lo da el deslizamiento largo (§2.5).
+Implementado con `onPreviewKeyEvent` en el contenedor del lector. Los atajos de símbolo (`+`, `-`, `?`) se resuelven por el carácter que produce la tecla, no por su código; los demás (flechas, espacio, `ESC`, `R`, `O` y los botones de volumen), por código. En la distribución española `?` es Shift más la tecla que Android llama `MINUS` (la del apóstrofo) y `+` sale de `RIGHT_BRACKET`: decidir por código hacía que pedir la lista de atajos cambiara el tamaño de letra y, con él, la sesión (G15, fase 1). `G` y `1`–`9` llegan con la fase 4. `O` y `+`/`-` cambian ajustes que congela el snapshot, así que abren sesión nueva como el panel (§2.7). `←` se decide al soltarla o al hacerse larga, no al pulsarla (doc. 10 §39d, fase 4): corta retrocede una frase y larga, en cuanto lo es, un párrafo, una sola vez por mucho que se repita. Larga es el tiempo de pulsación larga del sistema, o la marca `FLAG_LONG_PRESS` que Android pone a la repetición que lo cruza.
 
 ### 2.7 Panel de control
 
@@ -194,8 +212,8 @@ Deslizante desde abajo con pulsación larga. Mientras está abierto, la presenta
 - Cambiar el WPM no cambia de sesión ni de bloque: abre un tramo dentro del bloque (G1 revisado, §7).
 - ORP, guía central, temporización, tamaño y tema los congela el snapshot. Se pueden cambiar desde aquí, pero hacerlo cierra la sesión como incompleta y abre otra en la misma palabra y a la misma velocidad, con el texto medido de nuevo; el panel lo avisa (G12, fase 1).
 - **Ajustes completos** abre §9. Al volver, lo que congela el snapshot, incluidos el tope de WPM, el paso y la vibración, pasa por G12; el WPM mínimo y las teclas de volumen se aplican sin cambiar de sesión (G22, fase 1). **Terminar** pide la misma confirmación que el botón atrás.
-- La guía central solo sale con ORP activo. Palabras por fijación y nivel de guía llegan con la fase 4.
-- *Pendiente:* doc. 10 §107, sin marcar como decidida, recomienda (d) abrir el panel también al pausar; en la fase 1 solo se abre con la pulsación larga, y la pausa enseña abajo, atenuado, «En pausa · toca para seguir».
+- La guía central solo sale con ORP activo. Palabras por fijación y nivel de guía llegan con la fase 4. Sobre una página (modo 5) salen fijaciones por renglón en vez de palabras por fijación, y no salen ni la guía central ni el tamaño (G79).
+- **También se abre al pausar** (doc. 10 §107d, fase 4): la pausa enseña, bajo «En pausa · toca para seguir», un botón «Abrir el panel». La «d» se leyó como la pulsación larga **y** un botón que aparece con la pausa, no como abrir el panel en cada pausa: un panel se cierra con la cuenta atrás de 3 · 2 · 1, y §2.1 deja a propósito un punto de 1 s tras un toque, así que cada pausa costaría tres segundos (G91).
 
 ---
 
@@ -203,7 +221,7 @@ Deslizante desde abajo con pulsación larga. Mientras está abierto, la presenta
 
 | # | Modo | Qué hace | Mide |
 |---|---|---|---|
-| 1 | **Lectura convencional** | Texto maquetado, cronometrado, con marcapasos opcional | WPM real, comprensión, retrocesos |
+| 1 | **Lectura convencional** | Texto maquetado, cronometrado, con marcapasos opcional (otro modo, §2.4) | WPM real, comprensión, marcas de relectura (no son retrocesos: no hay ←, doc. 03 §2.4) |
 | 2 | **RSVP** | Palabra a palabra en posición fija | WPM nominal y real, comprensión |
 | 3 | **RSVP + ORP** | Igual, con ancla | Lo mismo + estrategia ORP usada |
 | 4 | **Grupos de palabras** | 2–6 palabras por presentación | Lo mismo + palabras por fijación |

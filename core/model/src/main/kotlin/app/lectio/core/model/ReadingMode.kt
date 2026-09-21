@@ -36,4 +36,15 @@ enum class ReadingMode {
 
     /** Modo 10. Exploración declarada: se lee en diagonal y se dice que es eso (docs/01 §3). */
     SKIMMING,
+
+    /**
+     * Lectura convencional **con marcapasos**: el texto no se mueve y un resalte avanza al WPM
+     * objetivo, que el lector puede seguir o ignorar (docs/07 §2.4, docs/10 §55b).
+     *
+     * Es un modo propio y no un ajuste de [CONVENTIONAL] por decisión de docs/10 §54d: una sesión
+     * de control con marcapasos **no es** una sesión de control, y tenerlas bajo el mismo modo
+     * obligaría a filtrar por la configuración congelada en cada consulta del análisis. Va al
+     * final del enum porque los nombres se guardan tal cual y reordenar invalida lo ya escrito.
+     */
+    CONVENTIONAL_PACED,
 }

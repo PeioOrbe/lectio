@@ -63,15 +63,19 @@ fun FixationHold(
     geometry: ReaderGeometry,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Sin punto en el modo 5: allí la señal de dónde volver es la zona, que ya está en la página. */
+    showDot: Boolean = true,
 ) {
     LaunchedEffect(key) {
         val start = withFrameNanos { it }
         while (withFrameNanos { it } - start < HOLD_NANOS) Unit
         onFinished()
     }
-    Canvas(modifier.fillMaxSize()) {
-        val center = Offset(geometry.anchorX, geometry.baselineY - geometry.dotRadius * 2)
-        drawCircle(color, radius = geometry.dotRadius * 2, center = center)
+    if (showDot) {
+        Canvas(modifier.fillMaxSize()) {
+            val center = Offset(geometry.anchorX, geometry.baselineY - geometry.dotRadius * 2)
+            drawCircle(color, radius = geometry.dotRadius * 2, center = center)
+        }
     }
 }
 

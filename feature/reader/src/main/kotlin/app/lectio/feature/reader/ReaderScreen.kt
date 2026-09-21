@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -42,15 +44,23 @@ import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.lectio.core.designsystem.theme.ReaderColors
 import app.lectio.core.designsystem.theme.colors
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.GuideLevel
+import app.lectio.domain.groupsWords
+import app.lectio.feature.reader.block.CompiledBlock
+import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.components.BlockSummaryScreen
 import app.lectio.feature.reader.components.ChunkPositionLabel
 import app.lectio.feature.reader.components.ControlSheet
 import app.lectio.feature.reader.components.Countdown
 import app.lectio.feature.reader.components.FixationHold
+import app.lectio.feature.reader.components.PagedSurface
+import app.lectio.feature.reader.components.ReaderGeometry
 import app.lectio.feature.reader.components.RsvpSurface
 import app.lectio.feature.reader.components.readerGeometry
 import app.lectio.feature.reader.components.readerTextStyle
@@ -110,19 +120,7 @@ private fun ReadingSurface(
                 )
             }
         }
-        RsvpSurface(
-            compiled = state.compiled,
-            runner = state.runner,
-            presenting = state.presenting,
-            colors = colors,
-            orpEnabled = state.orpEnabled,
-            guidesVisible = state.snapshot.centerGuideVisible,
-            geometry = geometry,
-            onBlockEnded = { onIntent(ReaderIntent.BlockEnded) },
-            onFrame = { frame -> feedback.onFrame(frame, state.runner.remainingNanos) },
-            showContent = state.phase != Phase.COUNTDOWN && state.phase != Phase.FIXATION,
-            marker = state.calibration,
-        )
+        PresentedSurface(state, colors, geometry, feedback, onIntent)
         Readout(state, feedback, colors.onBackground, Modifier.align(Alignment.BottomCenter))
         FeedbackFlash(feedback, colors.onBackground)
         // con un diálogo encima no corre ni la cuenta atrás ni la fijación: al cerrarlo, empiezan de cero
@@ -146,8 +144,9 @@ private fun ReadingSurface(
                     color = colors.onBackground,
                     geometry = geometry,
                     onFinished = { onIntent(ReaderIntent.CountdownFinished) },
+                    showDot = state.compiled !is PagedBlock,
                 )
-                Phase.PAUSED -> PausedLabel(colors.onBackground)
+                Phase.PAUSED -> PausedLabel(colors.onBackground) { onIntent(ReaderIntent.OpenPanel) }
                 Phase.PANEL -> ControlSheet(state, onIntent, onOpenSettings)
                 Phase.PRESENTING -> Unit
             }
@@ -196,6 +195,48 @@ private class InteractionFeedback {
  * WPM y tiempo que queda, al 30 % tras 4 s sin tocar. No desaparecen: saber a qué velocidad vas es
  * parte del entrenamiento (docs/07 §2.1).
  */
+/**
+ * La superficie de lo que se presenta: el RSVP y los grupos en el centro de la pantalla, o la página
+ * del modo 5 con su zona. Las dos corren con el mismo bucle de fotograma y la misma línea temporal.
+ */
+@Composable
+private fun PresentedSurface(
+    state: ReaderUiState.Reading,
+    colors: ReaderColors,
+    geometry: ReaderGeometry,
+    feedback: InteractionFeedback,
+    onIntent: (ReaderIntent) -> Unit,
+) {
+    when (val presented = state.compiled) {
+        is CompiledBlock -> RsvpSurface(
+            compiled = presented,
+            runner = state.runner,
+            presenting = state.presenting,
+            colors = colors,
+            orpEnabled = state.orpEnabled,
+            guidesVisible = state.snapshot.centerGuideVisible,
+            geometry = geometry,
+            onBlockEnded = { onIntent(ReaderIntent.BlockEnded) },
+            onFrame = { frame -> feedback.onFrame(frame, state.runner.remainingNanos) },
+            showContent = state.phase != Phase.COUNTDOWN && state.phase != Phase.FIXATION,
+            marker = state.calibration,
+            // docs/07 §2.2: en el modo 4, con guía 2 o más, un punto tenue marca dónde mirar
+            fixationPoint = state.snapshot.groupsWords && state.snapshot.guideLevel >= GuideLevel.ZONE.level,
+        )
+        // en la pausa de 1 s al reanudar la página sigue: la zona es la señal de dónde volver
+        is PagedBlock -> PagedSurface(
+            block = presented,
+            runner = state.runner,
+            presenting = state.presenting,
+            colors = colors,
+            geometry = geometry,
+            onBlockEnded = { onIntent(ReaderIntent.BlockEnded) },
+            onFrame = { frame -> feedback.onFrame(frame, state.runner.remainingNanos) },
+            showContent = state.phase != Phase.COUNTDOWN,
+        )
+    }
+}
+
 @Composable
 private fun Readout(
     state: ReaderUiState.Reading,
@@ -212,7 +253,7 @@ private fun Readout(
             .alpha(if (feedback.dimmed) DIMMED_ALPHA else 1f),
     ) {
         Text(
-            wpmLabel(state),
+            readoutLabel(state),
             color = color,
             style = MaterialTheme.typography.labelLarge,
         )
@@ -223,6 +264,21 @@ private fun Readout(
             style = MaterialTheme.typography.labelLarge,
         )
     }
+}
+
+/**
+ * Lo que dice abajo la pantalla de lectura: el WPM y, en el modo 4, las palabras por fijación, como
+ * el dibujo de docs/07 §2.2 («380 WPM · 3 palabras/fijación»). Es un tope y no una media: un grupo
+ * puede llevar menos si sus palabras son largas, nunca más.
+ */
+@Composable
+private fun readoutLabel(state: ReaderUiState.Reading): String = when {
+    // docs/07 §2.3: «340 WPM · 3 fijaciones/línea»
+    state.compiled is PagedBlock ->
+        stringResource(I18nR.string.reader_wpm_per_line, wpmLabel(state), state.snapshot.fixationsPerLine)
+    state.snapshot.groupsWords ->
+        stringResource(I18nR.string.reader_wpm_per_fixation, wpmLabel(state), state.snapshot.wordsPerFixation)
+    else -> wpmLabel(state)
 }
 
 /** El WPM pedido y, si la renormalización no llega a él (§32c, límite de G2), también el que resulta. */
@@ -257,15 +313,28 @@ private fun FeedbackFlash(
     }
 }
 
+/**
+ * La pausa: «toca para seguir» y, debajo, el panel (docs/10 §107d). La «d» es la pulsación larga,
+ * que sigue, **y** abrir el panel al pausar; se lee como un botón que aparece con la pausa y no
+ * como abrirlo solo, porque un panel abierto se cierra con la cuenta atrás de 3·2·1 y §38c deja a
+ * propósito un punto de 1 s tras un toque: cada pausa costaría tres segundos.
+ */
 @Composable
-private fun PausedLabel(color: Color) {
+private fun PausedLabel(
+    color: Color,
+    onOpenPanel: () -> Unit,
+) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Text(
-            stringResource(I18nR.string.reader_paused),
-            color = color.copy(alpha = DIMMED_ALPHA),
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(bottom = 100.dp),
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 100.dp)) {
+            Text(
+                stringResource(I18nR.string.reader_paused),
+                color = color.copy(alpha = DIMMED_ALPHA),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            TextButton(onClick = onOpenPanel) {
+                Text(stringResource(I18nR.string.reader_paused_panel), color = color)
+            }
+        }
     }
 }
 
@@ -319,7 +388,7 @@ private fun swipeIntent(
     }
 }
 
-/** Atajos de docs/07 §2.6 con `onPreviewKeyEvent`; G y 1–9 son de la fase 4. */
+/** Atajos de docs/07 §2.6 con `onPreviewKeyEvent`, los de la fase 4 incluidos (G y 1–9). */
 @Composable
 private fun Modifier.readerKeys(
     state: ReaderUiState.Reading,
@@ -327,12 +396,33 @@ private fun Modifier.readerKeys(
 ): Modifier {
     val requester = remember { FocusRequester() }
     LaunchedEffect(requester) { requester.requestFocus() }
+    val longPress = LocalViewConfiguration.current.longPressTimeoutMillis
+    val back = remember(longPress) { BackKeyPress(longPress) }
     return this
         .focusRequester(requester)
         .focusable()
         .onPreviewKeyEvent { event ->
-            event.type == KeyEventType.KeyDown && keyIntent(event, state)?.let(act) != null
+            if (event.key == Key.DirectionLeft) {
+                // ← se decide al soltar o al hacerse larga (docs/10 §39d): se queda con las dos mitades
+                backKeyIntent(event, back)?.let(act)
+                true
+            } else {
+                event.type == KeyEventType.KeyDown && keyIntent(event, state)?.let(act) != null
+            }
         }
+}
+
+/** La flecha izquierda, con su pulsación corta y su pulsación larga: [BackKeyPress]. */
+private fun backKeyIntent(
+    event: KeyEvent,
+    back: BackKeyPress,
+): ReaderIntent? {
+    val native = event.nativeKeyEvent
+    return when (event.type) {
+        KeyEventType.KeyDown -> back.onDown(native.repeatCount, native.eventTime - native.downTime, native.isLongPress)
+        KeyEventType.KeyUp -> back.onUp()
+        else -> null
+    }
 }
 
 /** Por carácter los imprimibles y por código el resto: [ReaderShortcuts]. */
@@ -344,6 +434,7 @@ private fun keyIntent(
     key = event.key,
     fontSizeSp = state.snapshot.fontSizeSp,
     volumeKeysAdjustWpm = state.volumeKeysAdjustWpm,
+    guided = state.compiled is PagedBlock,
 )
 
 @Composable

@@ -63,4 +63,26 @@ class SettingsScreenshotTest {
             roborazziOptions = LectioScreenshots.options,
         )
     }
+
+    /**
+     * La sección de Agrupación de la fase 4 (docs/07 §9, sección 4): los cuatro ajustes con su
+     * aviso de comparabilidad —los congela el snapshot— y, encima, la etiqueta de P2 que dice que
+     * agrupar por fijaciones es una propuesta del método y no un resultado (docs/01 §2.1).
+     */
+    @Test
+    fun agrupacionDesplegada() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                SettingsScreen(
+                    SettingsUiState(loading = false, expanded = setOf(SettingsSection.GROUPING)),
+                    onIntent = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/settings_grouping.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
 }

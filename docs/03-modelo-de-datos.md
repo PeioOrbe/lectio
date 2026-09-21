@@ -201,13 +201,14 @@ enum class ReadingMode {
     CONVENTIONAL,        // modo 1 — control experimental
     RSVP,                // modo 2
     RSVP_ORP,            // modo 3
-    CHUNKED,             // modo 4
+    CHUNKED,             // modo 4, lleve ORP o no: guardado como RSVP, el experimento D no se separaría (G72)
     GUIDED_FIXATIONS,    // modo 5
     PERIPHERAL_DRILL,    // modo 6
     SPEED_TEST,          // modo 7: lectura convencional cronometrada con 10 preguntas (doc. 07 §3)
     COMPREHENSION_TEST,  // modo 8
     ADAPTIVE,            // modo 9
     SKIMMING,            // modo 10: exploración declarada (doc. 01 §3)
+    CONVENTIONAL_PACED,  // modo 1 con marcapasos (fase 4): otra condición, no un ajuste (doc. 10 §54d)
 }
 ```
 
@@ -358,6 +359,8 @@ data class SessionConfigSnapshot(
 - **A/B por frase (G4, G20).** Una frase entera se lee con la misma estrategia. Las frases van por pares, cada par tiene una de cada, y el orden dentro del par lo sortea `SplitMix64Random` con `orpAbSeed`. La estrategia de una frase depende de su índice de frase y de la semilla, no del orden de presentación, que un retroceso cambia; cada muestra guarda la suya (§2.4). El generador es del motor, porque la secuencia de `kotlin.random.Random` no está garantizada entre versiones de Kotlin. `orpAbSeed` solo tiene valor con el ORP activo y la estrategia `AB`; si no, es nulo.
 - **Fuente.** Por defecto, Atkinson Hyperlegible Next, empaquetada con la app el 19-09-2026. La Mono es la condición de doc. 10 §110b. `SYSTEM` queda como opción y es la que guardaron las sesiones anteriores a esa fecha. Ajustes solo ofrece fuentes que están en el APK: una sin fichero congelaría en la sesión una fuente que no se dibujó.
 
+**Lo que congela una lectura sobre página (fase 4, G79 y G83 de doc. 09 §11).** El snapshot describe lo que se presentó, no lo que dicen los ajustes. En los modos 1 y 5, `asPaged` congela la letra de la página —Atkinson Hyperlegible Next a 18 sp, con su espaciado— y no la del RSVP, la guía central apagada y una palabra por fijación, que sobre una página no se usa. En el modo 1, además, una fijación por renglón, guía 0 —o `ZONE`, el renglón resaltado, con marcapasos— y el marcapasos activado con su velocidad, o desactivado. El ORP se congela como está: sobre una página solo dice dónde iría un punto, y el nivel de guía ya dice si se pintó. Al volver de Ajustes, los dos snapshots se comparan ya pasados por `asPaged`, así que cambiar algo que no se ve no cierra la sesión. La letra del lector no sigue la escala del sistema (doc. 07 §10, G94): lo congelado es lo pintado.
+
 **Una sesión, una configuración (G12 y G18, fase 1).** El lector presenta a partir del snapshot, nunca de los ajustes en vivo: lo que se guarda es, por construcción, lo que se presentó.
 
 - **G12.** Cambiar un ajuste que el snapshot congela (ORP, temporización, fuente, tema, tope, paso, vibración…) cierra la sesión como incompleta y abre otra en la misma palabra y a la misma velocidad. Da igual que el cambio se haga desde el panel o en Ajustes: al volver al lector pasa por aquí. Cambiar el WPM no abre sesión, solo un segmento (§2.4). En vivo solo se aplican `minWpm` y las teclas de volumen, que no se congelan.
@@ -452,13 +455,19 @@ data class PresentationSampleEntity(
     val itemIndex: Int,                     // índice del ítem en el texto entero
     val wordIndex: Int,                     // palabra a la que pertenece; -1 en un signo anterior a la primera
     val itemChars: Int,
-    val itemWords: Int,                     // 1 si el ítem empieza una palabra; 0 en pausas, signos y trozos
-                                            // que siguen al primero
+    val itemWords: Int,                     // palabras que empiezan en el ítem: 1 en una palabra, n en un
+                                            // grupo o una zona (G69); 0 en pausas, signos y trozos que
+                                            // siguen al primero. `itemChars`: en un grupo o una zona,
+                                            // sus letras y cifras (§7.3 de doc. 04); en los modos 2 y 3,
+                                            // el núcleo con sus signos internos («1.500» = 5), como desde
+                                            // la fase 1: unificarlo mezclaría unidades dentro del modo 2
     val nominalDurationNanos: Long,
     val actualDurationNanos: Long?,         // null si no se midió: la cortó un salto o seguía en pantalla
     val nominalOnsetNanos: Long,            // instante nominal sin cuantizar, desde el inicio del segmento
     val onsetOffsetNanos: Long,             // instante real, desde el inicio del segmento y sin pausas
-    val orpIndex: Int?,                     // qué letra se ancló, para auditar el algoritmo; null si se centró
+    val orpIndex: Int?,                     // qué letra se ancló, para auditar el algoritmo; null si se centró.
+                                            // En un grupo o una zona, la letra dentro de su texto sin los
+                                            // signos de apertura; en el modo 5, null si la guía no pinta punto
     val orpStrategyId: String?,             // con qué estrategia; con A/B, la de su frase; null si se centró
     val anchorRelaxed: Boolean,             // el ancla se desplazó porque la palabra no cabía — doc. 04 §3.2
 )
@@ -475,7 +484,8 @@ data class InteractionEventEntity(
     val blockId: String,
     val segmentIndex: Int,                  // el segmento en curso; un cambio de WPM va en el que termina
     val atOffsetNanos: Long,                // desde el inicio del segmento
-    val type: InteractionType,              // PAUSE, RESUME, BACK, FORWARD, SPEED_UP, SPEED_DOWN, RESTART
+    val type: InteractionType,              // PAUSE, RESUME, BACK, FORWARD, SPEED_UP, SPEED_DOWN, RESTART,
+                                            // REREAD_MARK (modo 1, doc. 10 §58c)
     val wordIndex: Int,                     // la palabra en curso al ocurrir
     val valueAfter: Int?,                   // SPEED_UP/DOWN: el WPM resultante; BACK, FORWARD y RESTART:
                                             // la palabra de destino (G19); null en PAUSE y RESUME
@@ -483,6 +493,8 @@ data class InteractionEventEntity(
 ```
 
 `valueAfter` tiene dos sentidos según el tipo. En un cambio de velocidad es un WPM; en un salto, un índice de palabra. Las pausas que cuentan son las del usuario y las de pasar a segundo plano; el panel y los diálogos paran el reloj, pero no son interacciones (G16, fase 1).
+
+**El modo 1 (fase 4, G84, G85 y G88 de doc. 09 §11).** Guarda un solo bloque `REAL_TEXT` por lectura, para que las marcas de relectura tengan de qué colgar. Sus palabras y su tiempo son los de quien lee hasta «he terminado», sin el tiempo en segundo plano (doc. 10 §104b), con o sin marcapasos. Lo que no se midió no se hace pasar por medido: **sin marcapasos** el bloque y la sesión guardan `nominalWpm = 0` —sin velocidad pedida— y `nominalMillis = 0`, el bloque `itemsPresented = 0` y `timingEventCount = 0`, y los dos `timingValid = true`, porque no hubo presentación que pudiera ir mal; el recuento de eventos a cero es lo que lo distingue de un timing medido y válido. **Con marcapasos** (`CONVENTIONAL_PACED`), el bloque lleva su velocidad, lo que resaltó y su informe de timing, y la sesión hereda la velocidad, el tiempo nominal, el p95 y `timingValid`: un marcapasos a saltos deja la sesión fuera del análisis. El bloque tiene **siempre un segmento, el 0**, que es el que nombran las marcas; con marcapasos lleva además sus muestras de `presentation_sample`, las mismas que el lector, para poder auditar por qué quedó fuera. Los retrocesos, las pausas y los cambios de velocidad no se aplican: el modo no los tiene. Una marca es un `REREAD_MARK` con `wordIndex` = la primera palabra de la página a la vista, que es todo lo que se sabe sin eye tracking, y `valueAfter = null`; no suma a `backtrackCount`, que significaría dos cosas según el modo. Una sesión del modo 1 **no se retoma**: salir sin terminar la cierra como incompleta, y la que quedó abierta al morir la app se cierra en `SessionLifecycle.resumable`.
 
 **Dos bases, escritura no atómica (fase 1).** `presentation_sample` vive en su propia base, `timing.db`, y no en `lectio.db` (§5.1). `RoomSessionRepository.saveBlock` escribe primero, en una transacción de `lectio.db`, la sesión al día, el bloque, sus segmentos y sus eventos. Después escribe las muestras en `timing.db`. Dos bases no comparten transacción: si la app muere entre las dos escrituras, el bloque queda sin muestras, nunca al revés. Perder las muestras no pierde el timing del bloque: el error medio, el jitter y su validez van en `session_block`.
 
@@ -724,10 +736,11 @@ message UserSettings {
 
   // agrupación (fase 4; ya se congelan)
   optional int32 words_per_fixation = 30;  // 1
-  optional string chunking_strategy_id = 31; // NONE
+  optional string chunking_strategy_id = 31; // DP_V1; coherent() corrige un id que no conozca (G82)
   optional int32 fixations_per_line = 32;  // 3 → 2 → 1
   optional int32 guide_level = 33;         // 3
-  optional string chunk_timing_id = 34;    // PROPORTIONAL | FIXED_PLUS_LINEAR; NONE hasta la fase 4
+  optional string chunk_timing_id = 34;    // FIXED_PLUS_LINEAR | PROPORTIONAL; las filas de antes de
+                                           // la fase 4 conservan su NONE, que ya no se admite como ajuste
   optional int32 chunk_fixed_cost_millis = 35; // 80
 
   // apariencia
@@ -855,6 +868,7 @@ Al restaurar en un dispositivo distinto (§25d) se marca una **discontinuidad** 
 |---|---|---|
 | ¿Cómo evoluciona mi velocidad sostenible? | `AdaptiveState` por bucket, serie temporal desde `Session` | `session(startedAt)` |
 | ¿Dónde está mi curva WPM×comprensión? | `SELECT nominalWpm, comprehensionCorrected FROM session WHERE mode=? AND timingValid=1 AND comprehension IS NOT NULL` | `session(mode)` |
+| | *En el modo 1 no vale tal cual (auditoría de la fase 4):* sin marcapasos `nominalWpm` es 0 y `timingValid` es verdadero por construcción, así que todos los puntos caerían en x = 0 y el filtro no filtraría nada. Su eje es `achievedWpm`; qué va en `CONVENTIONAL_PACED` y el filtro por `excludedFromAnalysis` se deciden con la curva, en la fase 5 | |
 | ¿RSVP me funciona mejor que leer normal? | Agregado por `mode` con textos equiparados por `difficultyScore` | `session(mode)`, `text(difficultyScore)` |
 | ¿Se me transfiere la mejora? | Sesiones con `plannedBy = TRANSFER_TEST`, serie temporal | `session(plannedBy)` |
 | ¿La fatiga me limita? | `JOIN fatigue_report` sobre `nominalWpm` | clave primaria |

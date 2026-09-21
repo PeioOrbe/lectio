@@ -119,7 +119,75 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **3 — comprensión, arrancada el 20-09-2026**, en la rama `fase-3-comprension`, que sale
+Fase actual: **4 — grupos y fijaciones, arrancada el 20-09-2026, con su trabajo hecho el 21-09-2026**,
+en la rama `fase-4-grupos` y **en revisión con el PR #10**. Salió de `fase-3-comprension` antes de que la
+fase 3 se fusionara; el 21-09-2026 se le trajo `main`, ya con la fase 3 (PR #6) y tres subidas de
+Dependabot (AGP 9.4.1, protobuf 4.36.2 y junit-vintage 6.1.3), y el CI pasa igual. **A5 —tu revisión de
+los 168 ítems— sigue pendiente.**
+
+junit-vintage 6 arrastra la plataforma de JUnit entera a la 6.1.3, también bajo kotest, que pedía la
+1.13.4. Se comprobó por el **recuento** y no por el color: con él se descubren y pasan las mismas 137
+suites y 1.201 pruebas. Si una subida deja de descubrir las de JUnit 4 (Room, Robolectric, Roborazzi),
+el CI sale verde con menos pruebas.
+
+La fase 4 **no está en el camino corto** de la v1 (0 → 1 → 2 → 3 → 5, `docs/10` §166d): es una
+ampliación, y hacerla ahora retrasó el adaptativo de la fase 5. Se hizo porque tú lo pediste.
+
+Decidido al abrir la fase, las cuatro que bloqueaban: **§47c** (el ancho objetivo de un grupo se
+mide en píxeles), **§48b+d** (`msGrupo = a + b·caracteres` por defecto, con `PROPORTIONAL`
+disponible y guardada, y **§49b**: `a` = 80 ms de partida, estimarlo de los datos espera a la fase
+7), **§50b+d** (un grupo cruza el final de frase penalizado y **nunca** el de párrafo) y **§54d**
+(el marcapasos es un modo propio, `CONVENTIONAL_PACED`). Aplicadas con su recomendación, sin preguntar
+(`docs/10` §180c): §51b, §52b, §53b, §55b, §56b, §57b, §58c y §107d. **§8** se queda en **a**: solo
+vertical también en los modos 4 y 5.
+
+Hecho, en seis capas con el CI entero en verde tras cada una. Cada decisión tomada sobre la marcha está
+en `docs/09` §11 (**G62–G95**), y los documentos que implementa —`docs/03`, `docs/04` §4, `docs/07` §2 y
+el estado de sus preguntas en `docs/10`— están al día:
+
+- **A y B.** `:engine:chunking`, vacío desde la fase 0: el `Chunker` por programación dinámica con el
+  ancho en píxeles y el párrafo como frontera dura, y el `LineZoner` de las zonas por renglón. La capa
+  de datos: `FixationLimits`, `GuideLevel`, los dos valores de enum y la sección de Ajustes con su P2.
+- **C, el modo 4.** Los grupos viven en `RsvpItems` y `RsvpPlan`, la línea temporal de todo el lector,
+  y no en una propia: el experimento D compara dos disposiciones y no dos implementaciones.
+- **D, el modo 5.** Una zona es un grupo del modo 4, sobre la página del modo 1.
+- **E, el modo 1 entero.** Páginas, marcas de relectura (`REREAD_MARK`) y el marcapasos como modo aparte.
+- **F, el cierre.** La revisión de E, las estadísticas por modo, §107d y §39d, la documentación, el
+  barrido de honestidad y la auditoría de datos, que encontró que la letra del lector seguía la escala
+  del sistema —una sesión congelada a 18 sp se pintaba a 27 con la letra al 150 %— y que el bloque del
+  modo 1 no guardaba su segmento (G93–G95).
+
+Lo que de verdad importa de la fase, en tres cosas:
+- **El modo 4 y el modo 2 duran lo mismo al mismo WPM nominal** —la condición del experimento D—
+  porque los dos apuntan al mismo objetivo, `palabras × 60 000 / WPM`, no porque se afine una
+  fórmula. Tiene una precondición y el código no finge lo contrario: a 900 WPM con grupos de dos el
+  coste fijo puede no caber, y entonces el bloque sale más lento, nunca más rápido (G63).
+- **El modo 1 es la condición de control y ahora mide lo que dice**: el tiempo de quien lee hasta «he
+  terminado», sin el segundo plano; «he terminado» sale al llegar a la última página; salir pregunta
+  y cierra la sesión como incompleta; y una sesión del modo 1 no se retoma nunca, ni se abre en el
+  RSVP (G83–G89). Lo encontró la revisión adversarial de E, que confirmó 19 hallazgos, todos arreglados.
+- **Las estadísticas promedian por modo** (G90): con seis condiciones de lectura, una media de todas
+  no describía ninguna.
+
+Tres revisiones adversariales en la fase (C, D y E), y cada arreglo que tiene test se probó con
+mutación. Ningún módulo nuevo: 37 en total. El CI pasa entero: 137 suites y 1.201 tests.
+
+**Abierto al cerrar**, por orden de urgencia (el detalle, en `docs/09` §11):
+- **Tu parte:** probar los modos 4, 5 y 1 en tu móvil. Esta fase **no** se ha comprobado en el
+  emulador ni en un dispositivo: todo sale de tests JVM, de capturas de Robolectric y de revisiones.
+  Además siguen A5 (fase 3), leer un PDF tuyo (fase 2) y `docs/10` §168–170.
+- `ReaderViewModel` y `ConventionalViewModel` no tienen arnés de tests: lo que vive en ellos lo han
+  comprobado las revisiones, no un test. Lo que se pudo sacar a una pieza pura sí lo tiene.
+- Los números de la fase son conjeturas 🟦 (`docs/01`): los 80 ms del coste fijo, la penalización de
+  4,0 por cruzar una frase y el ancho medio de palabra como unidad del objetivo.
+- La fase 8 tiene que filtrar por la precondición del experimento D (`fit.exact`) o decir que no lo hace.
+- La incoherencia entre `docs/07` §2.2 y `docs/04` §4.4 sobre el punto con guía 1 (G73), y el aviso de
+  TalkBack de `docs/07` §10.
+
+La fase 3 está fusionada en `main` con el PR #6 (20-09-2026), **sin A5**: el corpus viaja como
+calidad B. La rama `fase-3-comprension` se conserva. Lo que dejó:
+
+Fase anterior: **3 — comprensión, arrancada el 20-09-2026**, en la rama `fase-3-comprension`, que sale
 de `main` con la fase 2 ya fusionada (PR #5). Su trabajo dominante es el **corpus curado** —doce textos
 × dos variantes—, que es el riesgo principal del proyecto (`docs/08` §9) y lo único que no puede
 cerrarse sin ti: un ítem que no hayas revisado no es calidad A (`docs/06` §2.4).
@@ -219,8 +287,7 @@ Abierto al cerrar, por orden de urgencia:
   (`difficultyFormulaId`): decidir si la sesión lo guarda también, antes de que las sesiones cuenten.
 - La ventana de 30 minutos para retomar sigue contando desde `startedAt`, no desde la última lectura.
   Con trozos de 400–600 palabras el caso es más raro, pero la decisión sigue pendiente.
-- De `docs/07`, sin implementar: §39d (pulsación larga de ← para retroceder un párrafo), §107d (abrir
-  el panel también al pausar) y el aviso de TalkBack de §10.
+- De `docs/07`, sin implementar: el aviso de TalkBack de §10. §39d y §107d los hizo la fase 4.
 - `displayRefreshHz` se lee después de pedir el modo de más refresco.
 - `MIN_STEM = 3` se queda como está: cambiarlo movería la dificultad ya guardada de los textos.
 - Los umbrales de la calidad de extracción, del troceo y de la heurística de género son conjeturas

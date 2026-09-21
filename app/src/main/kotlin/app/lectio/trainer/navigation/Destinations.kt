@@ -35,6 +35,11 @@ data class Reader(
     val textId: String,
     val segmentId: String? = null,
     val sessionId: String? = null,
+    /**
+     * **Modo 5 — fijaciones guiadas** (docs/07 §2.3): el mismo lector, sobre una página que no se
+     * mueve y con una zona que avanza. Al retomar una sesión no hace falta: manda la sesión.
+     */
+    val guided: Boolean = false,
 )
 
 /**
@@ -50,6 +55,8 @@ data class Conventional(
     val textId: String,
     val segmentId: String? = null,
     val origin: String = "FREE",
+    /** Con marcapasos (docs/07 §2.4): otro modo, `CONVENTIONAL_PACED` (docs/10 §54d). */
+    val paced: Boolean = false,
 )
 
 /**

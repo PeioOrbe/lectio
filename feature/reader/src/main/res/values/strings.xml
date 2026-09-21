@@ -17,4 +17,16 @@
     <string name="reader_summary_repeat_chunk">Repetir este trozo</string>
     <string name="reader_summary_measure">Responder las preguntas</string>
     <string name="conventional_finish">He terminado</string>
+    <string name="conventional_page">Página %1$d de %2$d</string>
+    <plurals name="conventional_marks">
+        <item quantity="one">%1$s · %2$d relectura</item>
+        <item quantity="other">%1$s · %2$d relecturas</item>
+    </plurals>
+    <string name="conventional_exit_title">¿Salir sin terminar?</string>
+    <string name="conventional_exit_body">Esta lectura se mide de un tirón y no se puede retomar: la sesión se guardará como incompleta y no contará en las medias.</string>
+    <string name="conventional_exit_confirm">Salir</string>
+    <string name="conventional_exit_cancel">Seguir leyendo</string>
+    <string name="conventional_a11y_next_page">Página siguiente</string>
+    <string name="conventional_a11y_previous_page">Página anterior</string>
+    <string name="conventional_a11y_mark">Marcar que he releído</string>
 </resources>

@@ -13,4 +13,20 @@
     <string name="stats_empty">Aún no hay sesiones terminadas.</string>
     <string name="stats_caveat">Un solo lector y sin grupo de control. Un cambio en estos números puede deberse al entrenamiento, a la práctica de hacer estas pruebas, o a las dos cosas. La comparación más informativa es con tu propia línea base, y aun así es una observación, no una demostración.</string>
     <string name="stats_effective_note">Combinar velocidad y comprensión en un solo número es una idea de esta aplicación, no una medida reconocida: sirve para comparar tus sesiones entre sí.</string>
+    <plurals name="stats_mode_heading">
+        <item quantity="one">%1$s · %2$d sesión medida</item>
+        <item quantity="other">%1$s · %2$d sesiones medidas</item>
+    </plurals>
+    <string name="stats_mode_conventional">Lectura convencional</string>
+    <string name="stats_mode_conventional_paced">Convencional con marcapasos</string>
+    <string name="stats_mode_rsvp">RSVP</string>
+    <string name="stats_mode_rsvp_orp">RSVP con ORP</string>
+    <string name="stats_mode_chunked">Grupos de palabras</string>
+    <string name="stats_mode_guided">Fijaciones guiadas</string>
+    <string name="stats_mode_peripheral">Entrenamiento periférico</string>
+    <string name="stats_mode_speed_test">Test de velocidad</string>
+    <string name="stats_mode_comprehension_test">Test de comprensión</string>
+    <string name="stats_mode_adaptive">Entrenamiento adaptativo</string>
+    <string name="stats_mode_skimming">Exploración</string>
+    <string name="stats_by_mode_note">Una media por modo: leer palabra a palabra, en grupos o sobre una página son condiciones distintas, y una media de todas juntas no describiría ninguna.</string>
 </resources>

@@ -14,6 +14,12 @@ enum class SettingsSection {
     SPEED,
     TIMING,
     ORP,
+
+    /**
+     * La sección 4 de docs/07 §9, que llega con la fase 4: palabras por fijación, cómo se reparte
+     * el tiempo del grupo, fijaciones por renglón y nivel de guía.
+     */
+    GROUPING,
     APPEARANCE,
 
     /**

@@ -9,6 +9,9 @@ import app.lectio.core.model.UserPreferences
 import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.engine.orp.OrpResolver
 import app.lectio.engine.orp.OrpStrategyId
+import app.lectio.engine.rsvp.ChunkTiming
+import app.lectio.engine.rsvp.Grouping
+import app.lectio.engine.rsvp.ItemKind
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.rsvp.RsvpPlan
 import app.lectio.engine.scheduling.PresentationClock
@@ -196,6 +199,46 @@ class ReadingSessionTest : StringSpec({
             sessions.blocks.single().charsPresented shouldBe 39
             updated.charsPresented shouldBe TextMetrics.of(m.content, m.tokens).charCount
             m.text.charCount shouldBe 39 // el mismo recuento que el texto guardado
+        }
+    }
+
+    // Lo que pidió la revisión de la fase 4 con la regla 2 en la mano: hasta aquí, cada ítem valía
+    // una palabra por construcción, y un bloque agrupado de diez palabras en cuatro grupos habría
+    // registrado cuatro. Con él, el WPM conseguido y todo lo que se enseña al lado de una comprensión.
+    "un bloque agrupado cuenta todas sus palabras y las mismas letras que TextMetrics" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val m = material(UserPreferences(timingSampleRate = 1))
+            // Uno dos tres. | Cuatro cinco seis. | ¶ | Siete ocho | nueve diez.
+            val groups = listOf(0 until 3, 3 until 6, 6 until 7, 7 until 9, 9 until 11)
+            val grouping = Grouping(groups, ChunkTiming.FixedPlusLinear(), m.content)
+            val items = RsvpItems.layoutGroups(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams(), grouping)
+            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+                .start(m, ReadingMode.CHUNKED, device, 300)
+            val progress = SessionProgress(m.tokens, items, m.content)
+            val updated = recordBlock(sessions)(session, progress, present(m, items, 300))
+
+            items.kinds.count { it == ItemKind.GROUP } shouldBe 4
+            val block = sessions.blocks.single()
+            block.wordsPresented shouldBe 10
+            block.charsPresented shouldBe text.count { it.isLetter() }
+            block.charsPresented shouldBe TextMetrics.of(m.content, m.tokens).charCount
+            block.syllablesPresented shouldBe 16
+            block.startWordIndex shouldBe 0
+            block.endWordIndex shouldBe 9
+            block.itemsPresented shouldBe items.size
+            // diez palabras a 300 WPM son 2 s aunque solo haya cuatro grupos: el experimento D
+            block.nominalMillis shouldBe 2_000L
+            block.achievedWpm shouldBe (300.0 plusOrMinus 3.0)
+            sessions.segments.single().wordsPresented shouldBe 10
+            updated.wordsPresented shouldBe 10
+
+            // cada muestra de un grupo declara sus palabras y sus letras, no una y el tramo del original
+            val groupSamples = sessions.samples.filter { items.kinds[it.itemIndex] == ItemKind.GROUP }
+            groupSamples.map { it.itemWords } shouldContainExactly listOf(3, 3, 2, 2)
+            groupSamples.map { it.itemChars } shouldContainExactly
+                listOf("Unodostres", "Cuatrocincoseis", "Sieteocho", "nuevediez").map { it.length }
+            sessions.samples.sumOf { it.itemWords } shouldBe 10
         }
     }
 
@@ -446,6 +489,30 @@ class ReadingSessionTest : StringSpec({
             stale.isOpen.shouldBeFalse()
             stale.completed.shouldBeFalse()
             stale.excludedFromAnalysis.shouldBeTrue()
+        }
+    }
+
+    "una sesión del modo 1 abierta no se ofrece para retomar: se cierra incompleta y sale la anterior" {
+        // El modo 1 mide un tirón hasta «he terminado», y ese cronómetro no se retoma. Ofrecerla abría
+        // la sesión de control en el lector RSVP (revisión de la fase 4).
+        runTest {
+            val sessions = FakeSessionRepository()
+            val m = material()
+            val t0 = Instant.ofEpochMilli(0)
+            val ids = CountingIds("s")
+            fun at(minutes: Long) =
+                SessionLifecycle(sessions, Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC), ids)
+            val rsvp = at(0).start(m, ReadingMode.RSVP, device, 300)
+            val conventional = at(1).start(m, ReadingMode.CONVENTIONAL, device, 0)
+            val paced = at(2).start(m, ReadingMode.CONVENTIONAL_PACED, device, 250)
+
+            at(3).resumable()!!.id shouldBe rsvp.id
+            for (id in listOf(conventional.id, paced.id)) {
+                val closed = sessions.get(id)!!
+                closed.isOpen.shouldBeFalse()
+                closed.completed.shouldBeFalse()
+                closed.excludedFromAnalysis.shouldBeTrue()
+            }
         }
     }
 

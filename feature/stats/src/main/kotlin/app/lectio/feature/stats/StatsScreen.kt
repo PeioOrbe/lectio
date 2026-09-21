@@ -15,10 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.ClaimKind
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.ui.claim.ClaimNote
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -31,7 +33,7 @@ import kotlin.math.roundToInt
  * Es la pantalla donde más fácil sería incumplir la **regla 2** de `CLAUDE.md`, porque una lista
  * de sesiones invita a poner una columna de WPM y ordenarla. No hay tal columna: cada fila enseña
  * su WPM **con** su comprensión al lado, y cuando no se midió lo dice. Las medias de arriba van
- * solo sobre las sesiones medidas, y debajo se dice cuántas son.
+ * solo sobre las sesiones medidas, **una por modo**, y cada una dice sobre cuántas.
  */
 @Composable
 fun StatsScreen(
@@ -79,11 +81,14 @@ private fun SummaryCard(summary: StatsSummary) {
                 Text(stringResource(R.string.stats_nothing_measured), style = MaterialTheme.typography.bodyMedium)
                 return@Column
             }
-            Figure(R.string.stats_mean_effective, summary.meanEffectiveWpm?.roundToInt()?.toString())
             // P2: la velocidad efectiva es una hipótesis de esta app, y aquí es la cifra grande.
             ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(R.string.stats_effective_note))
-            Figure(R.string.stats_mean_wpm, summary.meanWpm?.roundToInt()?.toString())
-            Figure(R.string.stats_mean_comprehension, summary.meanComprehension?.asPercent())
+            summary.byMode.forEach { ModeFigures(it) }
+            Text(
+                stringResource(R.string.stats_by_mode_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (summary.unmeasured > 0) {
                 Text(
                     stringResource(
@@ -104,7 +109,7 @@ private fun SessionCard(row: SessionRow) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                "${row.startedAt.asDate()} · ${row.title}",
+                "${row.startedAt.asDate()} · ${stringResource(row.mode.label())} · ${row.title}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -128,6 +133,42 @@ private fun SessionCard(row: SessionRow) {
             }
         }
     }
+}
+
+/**
+ * Las tres medias de un modo, con sobre cuántas sesiones van: en cada modo, no en el total, porque
+ * es a cada modo a lo que se refieren.
+ */
+@Composable
+private fun ModeFigures(mode: ModeSummary) {
+    Text(
+        pluralStringResource(
+            R.plurals.stats_mode_heading,
+            mode.measured,
+            stringResource(mode.mode.label()),
+            mode.measured,
+        ),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    Figure(R.string.stats_mean_effective, mode.meanEffectiveWpm?.roundToInt()?.toString())
+    Figure(R.string.stats_mean_wpm, mode.meanWpm.roundToInt().toString())
+    Figure(R.string.stats_mean_comprehension, mode.meanComprehension.asPercent())
+}
+
+/** El nombre de cada modo de docs/07 §3, con el marcapasos aparte (docs/10 §54d). */
+private fun ReadingMode.label(): Int = when (this) {
+    ReadingMode.CONVENTIONAL -> R.string.stats_mode_conventional
+    ReadingMode.CONVENTIONAL_PACED -> R.string.stats_mode_conventional_paced
+    ReadingMode.RSVP -> R.string.stats_mode_rsvp
+    ReadingMode.RSVP_ORP -> R.string.stats_mode_rsvp_orp
+    ReadingMode.CHUNKED -> R.string.stats_mode_chunked
+    ReadingMode.GUIDED_FIXATIONS -> R.string.stats_mode_guided
+    ReadingMode.PERIPHERAL_DRILL -> R.string.stats_mode_peripheral
+    ReadingMode.SPEED_TEST -> R.string.stats_mode_speed_test
+    ReadingMode.COMPREHENSION_TEST -> R.string.stats_mode_comprehension_test
+    ReadingMode.ADAPTIVE -> R.string.stats_mode_adaptive
+    ReadingMode.SKIMMING -> R.string.stats_mode_skimming
 }
 
 @Composable

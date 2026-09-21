@@ -3,3 +3,16 @@
 plugins {
     id("lectio.jvm.engine")
 }
+
+dependencies {
+    api(project(":engine:tokenizer"))
+
+    // FixationLimits: el tope de palabras por fijación de docs/10 §52b lo fija el modelo, que es
+    // quien lo aplica en UserPreferences.coherent(). Aquí se usa el mismo número, no otro igual.
+    api(project(":core:model"))
+
+    // El punto de fijación de una zona es el ORP de la zona tratada como unidad (docs/04 §4.4).
+    api(project(":engine:orp"))
+
+    testImplementation(testFixtures(project(":engine:tokenizer")))
+}
