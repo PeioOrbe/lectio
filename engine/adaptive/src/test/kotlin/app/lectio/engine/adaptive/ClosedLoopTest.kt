@@ -3,79 +3,77 @@ package app.lectio.engine.adaptive
 import app.lectio.engine.metrics.corrected
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.matchers.doubles.shouldBeLessThan
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
+import io.kotest.matchers.ints.shouldBeInRange
+import io.kotest.matchers.shouldBe
 import kotlin.math.abs
-import kotlin.math.ln
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.random.Random
 
 /**
- * Un lector sintético con curva conocida (docs/04 §6.5): acierta cada ítem con la probabilidad
- * bruta `0,25 + 0,75·C(w)`, que es el ruido real de la app con cuatro opciones (docs/04 §6.1).
+ * Un lector sintético mínimo, solo para encadenar el motor: acierta cada ítem con la probabilidad
+ * bruta `0,25 + 0,75·C(w)` (docs/04 §6.1). El de verdad, con perfiles, deriva y los criterios de
+ * §6.5, vive en `:tools:simulator`.
  */
 private class SimulatedReader(
-    var curve: CurveParams,
+    private val curve: CurveParams,
     private val random: Random,
-    private val items: Int = 6,
 ) {
     fun read(
         wpm: Int,
         probe: Boolean,
     ): Pair<Observation, Double> {
         val p = 0.25 + 0.75 * CurveSolver.predict(curve, wpm.toDouble())
-        val hits = (1..items).count { random.nextDouble() < p }
-        val raw = hits.toDouble() / items
-        return Observation(wpm.toDouble(), corrected(raw, 4), items.toDouble(), probe) to raw
+        val hits = (1..ITEMS).count { random.nextDouble() < p }
+        val raw = hits.toDouble() / ITEMS
+        return Observation(wpm.toDouble(), corrected(raw, 4), ITEMS.toDouble(), probe) to raw
     }
 
-    /** La velocidad sostenible verdadera: la fórmula de §6.2 sobre la curva conocida. */
-    fun trueSustainable(targetCorrected: Double): Double =
-        curve.w50 + curve.slope * ln(curve.asymptote / targetCorrected - 1.0)
+    companion object {
+        const val ITEMS = 6
+    }
 }
 
-/** Lo que deja cada sesión simulada: objetivo, estimación y verdad, para medir los criterios. */
+/** Lo que deja cada sesión encadenada: el objetivo antes y después, el motivo y si la curva gobernaba. */
 private data class Step(
-    val target: Int,
-    val estimate: Int,
-    val truth: Double,
+    val targetBefore: Int,
+    val targetAfter: Int,
+    val reason: AdjustmentReason,
+    val curveActive: Boolean,
 )
 
 /**
- * El lazo cerrado de docs/04 §6.5: lectores sintéticos con curva conocida, seis ítems por sesión
- * en el bucket y 200 sesiones encadenando `update`, con semillas fijas. El documento sitúa esta
- * validación en `tools/simulator`, que no existe; hasta entonces vive aquí, y los tres criterios
- * de aceptación van cada uno con su test y con lo que se midió.
- *
- * Cada sesión lee al objetivo que dejó la anterior —o al WPM de sondeo cuando toca—, y por eso
- * las lecturas se concentran alrededor de la velocidad sostenible: es el diseño que el
- * controlador produce, no el reparto uniforme de `PsychometricFitTest`, que identifica mejor
- * `w50` y `s`.
+ * El motor en lazo cerrado, como lo encadenará `:domain`: cada sesión lee al objetivo que dejó la
+ * anterior —o al WPM de sondeo cuando toca— y `update` recibe el historial con la observación nueva
+ * al final. Aquí solo se prueban las invariantes **del motor** en ese encadenamiento; los tres
+ * criterios de aceptación de docs/04 §6.5 —converge, no oscila, sigue la deriva— los mide
+ * `SimulatorAcceptanceTest` en `:tools:simulator`, sobre lectores con perfil y deriva, y es el que
+ * bloquea (docs/10 §159a). Antes de que existiera el simulador, esa medida vivía en este fichero.
  */
 class ClosedLoopTest : StringSpec({
 
     val config = AdaptiveConfig()
     val controller = AdaptiveController(config)
     val snapshot = Fixtures.snapshot
-    val targetCorrected = corrected(snapshot.comprehensionTarget, snapshot.optionCount)
-    val sessions = 200
-    val convergence = 25
-    val seeds = 1..10
+    val sessions = 60
 
-    /** Tres lectores: transición media, estrecha y ancha; el primero es el del ejemplo de §6.2 en escala. */
+    /** Tres lectores: transición media, estrecha y ancha. */
     val readers = listOf(CurveParams(0.92, 500.0, 40.0), CurveParams(0.90, 450.0, 25.0), CurveParams(0.95, 600.0, 60.0))
 
     fun simulate(
-        reader: SimulatedReader,
-        baseline: Int,
-        drift: (Int) -> CurveParams? = { null },
+        curve: CurveParams,
+        seed: Int,
+        baseline: Int = 280,
     ): List<Step> {
+        val reader = SimulatedReader(curve, Random(seed))
         var state = AdaptiveState.fromBaseline(baseline, snapshot.comprehensionTarget, config)
         val observations = mutableListOf<Observation>()
         val sustainables = mutableListOf<Int>()
         var probeNext = false
         var probeWpm: Int? = null
-        return List(sessions) { t ->
-            drift(t)?.let { reader.curve = it }
+        return List(sessions) {
             val wpm = if (probeNext) probeWpm!! else state.currentTargetWpm
             val (obs, raw) = reader.read(wpm, probe = probeNext)
             observations += obs
@@ -88,79 +86,59 @@ class ClosedLoopTest : StringSpec({
             sustainables += state.sustainableWpm
             probeNext = out.adjustment.probeNext
             probeWpm = out.adjustment.probeWpm
-            Step(state.currentTargetWpm, state.sustainableWpm, reader.trueSustainable(targetCorrected))
+            Step(
+                out.adjustment.targetBefore,
+                out.adjustment.targetAfter,
+                out.adjustment.reason,
+                out.adjustment.curveActive,
+            )
         }
     }
 
-    fun relativeErrors(steps: List<Step>): List<Double> = steps.map { abs(it.estimate - it.truth) / it.truth }
-
-    fun median(values: List<Double>): Double {
-        val sorted = values.sorted()
-        return (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
-    }
-
-    "(a) la velocidad sostenible converge a menos del 8 % del valor verdadero en 25 sesiones" {
-        // Con seis ítems por sesión el estimador es ruidoso, así que «converge» se lee sobre la
-        // mediana de diez semillas a la sesión 25 y sobre el error medio de cada semilla desde
-        // ahí hasta la 200. Por realización no se cumple siempre: a la sesión 25, 19 de las 30
-        // ejecuciones están a menos del 8 % y las otras 11 entre el 9 % y el 17 %, y la primera
-        // racha de diez sesiones seguidas por debajo del 8 % empieza entre la 13 y la 55 (mediana
-        // 22). Después hay excursiones de hasta un 20 % que duran decenas de sesiones: leyendo
-        // solo a la velocidad sostenible, los datos no separan «A alta en el hombro» de «A baja
-        // en la meseta», y la sostenible es muy sensible a A cerca del objetivo.
+    "encadenado, el objetivo nunca se aleja más del 15 % del anterior ni sale de los límites del lector" {
+        // docs/10 §88b, sesión a sesión y venga de donde venga la propuesta: reglas, curva o sondeo.
         readers.forEach { curve ->
-            val runs = seeds.map { seed -> relativeErrors(simulate(SimulatedReader(curve, Random(seed)), 280)) }
-            val at25 = runs.map { it[convergence - 1] }
-            withClue("lector $curve, error a la sesión $convergence por semilla: $at25") {
-                median(at25) shouldBeLessThan 0.08
-            }
-            runs.forEachIndexed { i, errors ->
-                withClue("lector $curve, semilla ${i + 1}, error medio de la ${convergence + 1} a la $sessions") {
-                    errors.drop(convergence).average() shouldBeLessThan 0.08
+            (1..3).forEach { seed ->
+                simulate(curve, seed).forEach { step ->
+                    withClue(
+                        "lector $curve, semilla $seed, ${step.targetBefore} → ${step.targetAfter} (${step.reason})",
+                    ) {
+                        val low =
+                            maxOf(ceil(step.targetBefore * (1 - config.maxStepFraction)).toInt(), config.minTargetWpm)
+                        val high =
+                            minOf(floor(step.targetBefore * (1 + config.maxStepFraction)).toInt(), snapshot.maxWpm)
+                        step.targetAfter shouldBeInRange low..high
+                        (
+                            abs(
+                                step.targetAfter - step.targetBefore,
+                            ).toDouble() / step.targetBefore
+                            ) shouldBeLessThanOrEqual
+                            config.maxStepFraction
+                    }
                 }
             }
         }
     }
 
-    "(b) el objetivo no oscila más del 10 % entre sesiones consecutivas" {
-        // Medido desde la sesión 25, cuando ya ha convergido: antes, la subida desde una línea
-        // base baja va al tope del 15 % (docs/10 §88b), que es aproximación y no oscilación. El
-        // máximo medido es un 5,5 %.
-        readers.forEach { curve ->
-            seeds.forEach { seed ->
-                val targets = simulate(SimulatedReader(curve, Random(seed)), baseline = 280).map { it.target }
-                val jumps = targets.zipWithNext { a, b -> abs(b - a).toDouble() / a }.drop(convergence - 1)
-                withClue("lector $curve, semilla $seed, objetivos $targets") {
-                    jumps.max() shouldBeLessThanOrEqual 0.10
-                }
+    "la curva gobierna desde la octava observación, y antes las reglas" {
+        // docs/10 §87b. Con una observación por sesión, la octava sesión es la primera con curva.
+        val steps = simulate(readers.first(), seed = 1)
+        val rules = setOf(AdjustmentReason.RULE_INCREASE, AdjustmentReason.RULE_HOLD, AdjustmentReason.RULE_DECREASE)
+
+        steps.take(config.minObservationsForCurve - 1).forEach { step ->
+            step.curveActive shouldBe false
+            rules shouldContain step.reason
+        }
+        steps.drop(config.minObservationsForCurve - 1).forEach { step ->
+            withClue("con la curva activa el motivo es de curva o de sondeo: ${step.reason}") {
+                step.curveActive shouldBe true
+                (step.reason in rules) shouldBe false
             }
         }
     }
 
-    // NO SE CUMPLE, y se deja escrito con el valor del documento en vez de ajustarlo al código
-    // (.claude/rules/tests.md). Medido: con una deriva verdadera del +15 % en w50 repartida en las
-    // sesiones 100 a 140, la estimación va entre 12 y 36 sesiones por detrás de la verdad
-    // (semillas 1–6: 36,5 · 13,6 · 12,2 · 15,8 · 12,6 · 36,2), y alcanza el valor final entre 8 y
-    // 16 sesiones después de que la deriva termine. Es estructural: la curva se reajusta sobre
-    // las últimas 40 observaciones con el mismo peso, y su centro está unas 20 sesiones atrás.
-    // Con el criterio del documento este test falla; queda desactivado hasta que se decida si el
-    // criterio cambia o cambia el ajuste (docs/08 §8).
-    "(c) sigue una deriva verdadera del +15 % con menos de 6 sesiones de retraso".config(enabled = false) {
-        val base = readers.first()
-        val driftStart = 100
-        val driftSessions = 40
-        seeds.forEach { seed ->
-            val steps = simulate(SimulatedReader(base, Random(seed)), baseline = 280) { t ->
-                if (t in driftStart until driftStart + driftSessions) {
-                    base.copy(w50 = base.w50 * (1 + 0.15 * (t - driftStart + 1) / driftSessions))
-                } else {
-                    null
-                }
-            }
-            val driftEnd = driftStart + driftSessions
-            val ratePerSession = (steps[driftEnd - 1].truth - steps[driftStart - 1].truth) / driftSessions
-            val lag = (driftStart + 10 until driftEnd).map { (steps[it].truth - steps[it].estimate) / ratePerSession }
-            withClue("semilla $seed, retraso medio en sesiones") { lag.average() shouldBeLessThan 6.0 }
-        }
+    "el lazo es determinista: misma semilla, misma trayectoria; otra semilla, otra" {
+        simulate(readers.first(), seed = 7) shouldBe simulate(readers.first(), seed = 7)
+        (simulate(readers.first(), seed = 7) == simulate(readers.first(), seed = 8)) shouldBe false
     }
 })
