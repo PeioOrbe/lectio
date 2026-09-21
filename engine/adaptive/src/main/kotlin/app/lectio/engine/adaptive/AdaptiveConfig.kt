@@ -159,9 +159,19 @@ data class AdaptiveConfig(
      * un 5/6 corta la racha; la sesión explorada lee una vez al +5 % y la siguiente vuelve a la
      * estimación (CURVE) o al sondeo (PROBE_RESULT); y aunque se dispare cada sesión ≥ 5/6
      * (`--sesiones-racha 1 --umbral-subida 0.83`, dos ajustes del usuario) el retraso al 90 % se
-     * queda en 35 / 36 / 41: lo que manda es la memoria del ajuste, que promedia 40 observaciones
-     * con pesos iguales y tarda ~40 sesiones en olvidar las de antes del escalón. Lo que (c) pide
-     * no lo da explorar, sino olvidar cuando hay motivo, y eso espera una decisión.
+     * queda en 35 / 36 / 41.
+     *
+     * 🟦 Por qué, como hipótesis y no como conclusión: la memoria del ajuste, que promedia 40
+     * observaciones con pesos iguales y tarda ~40 sesiones en olvidar las de antes del escalón. Lo
+     * medido no la confirma: con el mismo disparador y vida media 16 el retraso da 37 / 38 / 121,
+     * peor en el techo bajo. Pero la vida media arrastra el confundido de [recencyHalfLife]: el
+     * prior pesa fijo, y con unas 19 observaciones efectivas de 40 pesa el doble en relación. La
+     * prueba sin él, con el mismo disparador y [priorWeight] a 1,5 para que pese lo mismo en
+     * relación (21-09-2026, diez semillas): ventana 20, 15 / 23 / 44, a costa de (b), que sube a
+     * 15,5 / 16,9 / 31,1 % y no se cumple en ningún lector; vida media 16, 34 / 37 / 72. Cortar la
+     * ventana recorta el retraso y ponderarla no, y ninguna de las dos se acerca a las 6 sesiones:
+     * explorar no da lo que (c) pide, olvidar lo da solo en parte y a cambio de (b), y qué hacer con
+     * eso espera una decisión.
      */
     val exploreOnHighStreak: Boolean = false,
     /**

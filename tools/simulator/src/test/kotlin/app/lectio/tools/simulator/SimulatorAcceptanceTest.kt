@@ -51,10 +51,14 @@ import kotlin.time.measureTimedValue
  * 44 / 50 / 72 (explorar) y 44 / 71 / 73 (sondear) frente a 38 / 77 / 72 sin nada, y explorar sube
  * el salto de (b) en el estrecho al 10,2 %; con los dos, el sondeo devuelve el objetivo a la
  * sostenible y borra la exploración. Con el disparador en cada sesión ≥ 5/6 (`--sesiones-racha 1
- * --umbral-subida 0.83`) el retraso se queda en 35 / 36 / 41: lo que manda es la memoria de la
- * ventana, que tarda ~40 sesiones en olvidar las observaciones de antes del escalón. Los dos
- * quedan apagados por la regla de la rejilla, y este test mide el motor de siempre; la tabla
- * entera está en el KDoc de `AdaptiveConfig.exploreOnHighStreak`.
+ * --umbral-subida 0.83`) el retraso se queda en 35 / 36 / 41. 🟦 La hipótesis es la memoria de la
+ * ventana, que tarda ~40 sesiones en olvidar las observaciones de antes del escalón, y lo medido
+ * no la confirma: con el mismo disparador y vida media 16, 37 / 38 / 121. La vida media arrastra el
+ * confundido del prior de peso fijo, que con menos peso efectivo pesa más en relación
+ * (`AdaptiveConfig.recencyHalfLife`); sin él, con el prior a 1,5, la ventana 20 baja a 15 / 23 / 44
+ * rompiendo (b) en los tres lectores y la vida media 16 se queda en 34 / 37 / 72. Los dos
+ * mecanismos quedan apagados por la regla de la rejilla, y este test mide el motor de siempre; la
+ * tabla entera está en el KDoc de `AdaptiveConfig.exploreOnHighStreak`.
  */
 class SimulatorAcceptanceTest : StringSpec({
 
