@@ -60,6 +60,9 @@ import kotlinx.coroutines.withContext
  * devolución de llamada tiene que crear una entrada nueva del lector —lo natural es sustituir esta,
  * con `popUpTo(<ruta del lector>) { inclusive = true }` y sin `launchSingleTop`—: reutilizar la
  * entrada conservaría este ViewModel, que ya está arrancado, y el trozo nuevo no llegaría a leerse.
+ *
+ * Con [levelId] la lectura es una sesión del programa de niveles (docs/07 §6, fase 5): modo 5 con la
+ * presentación del nivel, y al terminar va derecha al cuestionario por [onMeasure], sin resumen.
  */
 @Composable
 fun ReaderRoute(
@@ -72,9 +75,13 @@ fun ReaderRoute(
     onOpenSettings: () -> Unit,
     onReadChunk: (textId: String, segmentId: String, guided: Boolean) -> Unit,
     onMeasure: (sessionId: String) -> Unit,
+    /** El nivel que planificó la sesión (`PlanProgramSession`); null en una lectura libre. */
+    levelId: Int? = null,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(textId, segmentId, sessionId, guided) { viewModel.start(textId, segmentId, sessionId, guided) }
+    LaunchedEffect(textId, segmentId, sessionId, guided, levelId) {
+        viewModel.start(textId, segmentId, sessionId, guided, levelId)
+    }
     ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure)
 }
 

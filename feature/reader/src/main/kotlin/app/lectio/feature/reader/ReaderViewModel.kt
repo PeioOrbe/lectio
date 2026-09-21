@@ -8,7 +8,9 @@ import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
 import app.lectio.domain.BlockOutcome
@@ -25,8 +27,12 @@ import app.lectio.domain.SessionLifecycle.Companion.canResume
 import app.lectio.domain.SessionProgress
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
+import app.lectio.domain.SuggestedStart
+import app.lectio.domain.applyTo
 import app.lectio.domain.groupsWords
 import app.lectio.domain.restore
+import app.lectio.engine.adaptive.LevelDefinition
+import app.lectio.engine.adaptive.LevelTable
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.block.Presented
@@ -88,6 +94,12 @@ sealed interface ReaderEvent {
  * Desde la fase 2 cada sesión lee un trozo (docs/05 §5, docs/10 §68d): el que pide la navegación, el
  * que guardó la sesión que se retoma, o el primero de los que tenga el texto, troceándolo si viene
  * de la fase 1 sin trozos. Al acabar, el resumen ofrece el siguiente o repetir este (§70d).
+ *
+ * Desde la fase 5 el WPM y el papel de partida los sugiere el adaptativo del bucket cuando tiene
+ * estado ([SuggestedStart], docs/07 §2.4); y una lectura con nivel es una **sesión del programa**
+ * (docs/07 §6): modo 5 con la presentación del nivel congelada, `origin = LEVEL_PROGRAM`, y al
+ * terminar el trozo va derecha al cuestionario, que es parte de la sesión (docs/07 §7.1), sin pasar
+ * por el resumen. Salir sin terminar la cierra incompleta, como a cualquier otra.
  */
 @Suppress("TooManyFunctions") // una función por transición del lector; repartirlas separaría un estado que es uno
 @HiltViewModel
@@ -104,6 +116,10 @@ constructor(
     private val ensureSegments: EnsureSegments,
     /** Qué trozo toca después, para el resumen (docs/10 §70d). */
     private val observeTextOverview: ObserveTextOverview,
+    /** El WPM y el papel de partida de cada sesión (docs/07 §2.4): del adaptativo cuando lo tiene. */
+    private val suggestedStart: SuggestedStart,
+    /** La tabla de niveles (docs/07 §6): la presentación del nivel de una sesión del programa. */
+    private val levelTable: LevelTable,
     /** Reloj de pared para `startedAt` de cada bloque; la presentación no lo usa (regla 4). */
     private val clock: Clock,
 ) : ViewModel() {
@@ -141,6 +157,16 @@ constructor(
     private var resumedSession: SessionRecord? = null
     private var startWord = 0
     private var startWpm: Int? = null
+
+    /**
+     * El papel de la sesión (docs/04 §6.5), fijado con la primera sugerencia de esta lectura y
+     * conservado al reabrir la sesión en la misma palabra (G12): un sondeo interrumpido por un
+     * ajuste sigue siendo el mismo sondeo. «Leer otra vez» lo vuelve a pedir.
+     */
+    private var startRole: SessionRole? = null
+
+    /** El nivel del programa que planificó esta lectura (docs/07 §6); null en una sesión libre. */
+    private var programLevel: LevelDefinition? = null
     private var warningsShown = false
     private var startedOnce = false
 
@@ -158,16 +184,21 @@ constructor(
     /** El bloque se está guardando: hasta que termine, ningún intent toca el mismo runner. */
     private var closing = false
 
-    /** [segmentId] es el trozo que se quiere leer; sin él, el primero del texto (docs/05 §5). */
+    /**
+     * [segmentId] es el trozo que se quiere leer; sin él, el primero del texto (docs/05 §5). Con
+     * [levelId], una sesión del programa de ese nivel (docs/07 §6): siempre en el modo 5.
+     */
     fun start(
         textId: String,
         segmentId: String?,
         sessionId: String?,
         guided: Boolean = false,
+        levelId: Int? = null,
     ) {
         if (startedOnce) return
         startedOnce = true
-        this.requestedGuided = guided
+        this.programLevel = levelId?.let { levelTable[it] }
+        this.requestedGuided = guided || levelId != null
         this.textId = textId
         this.requestedSegmentId = segmentId
         this.resumeSessionId = sessionId
@@ -212,7 +243,9 @@ constructor(
                         firstChunk = { firstChunkOf(id) },
                     )
                     chosenSegment = chosen
-                    tolerantly { prepareReading(id, chosen.segmentId, frozen = resumed?.config) }
+                    tolerantly {
+                        prepareReading(id, chosen.segmentId, frozen = resumed?.config, adjust = programAdjust)
+                    }
                 }
             }
         }
@@ -220,9 +253,20 @@ constructor(
         when {
             m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
-            else -> _material.value = if (_guided.value) m.withSnapshot(m.snapshot.asPaged()) else m
+            else -> _material.value = if (_guided.value) m.withSnapshot(programAdjust(m.snapshot.asPaged())) else m
         }
     }
+
+    /**
+     * La presentación del nivel sobre el snapshot (docs/07 §6, `LevelPresentation.applyTo`), o nada
+     * en una sesión libre. Entra al congelar (`PrepareReading.adjust`) y otra vez **después** de
+     * `asPaged`, que deja una palabra por fijación porque sobre una página no se usa (G79): la
+     * sesión del programa guarda la palanca de su nivel aunque el modo 5 no la mueva, para que la
+     * fase 8 pueda separar los niveles por su fila. Una sesión retomada no pasa por aquí: llega sin
+     * nivel, y su snapshot es el que guardó.
+     */
+    private val programAdjust: (SessionConfigSnapshot) -> SessionConfigSnapshot
+        get() = programLevel?.let { level -> { snapshot -> level.presentation.applyTo(snapshot) } } ?: { it }
 
     /**
      * El primer trozo del texto, troceándolo si hace falta (los de la fase 1 se guardaron sin
@@ -316,11 +360,38 @@ constructor(
             startWpm = wpm
             p = SessionProgress(m.tokens, compiled.items, m.content)
         }
+        val mode = modeFor(m.snapshot, _guided.value)
+        val role = startRole ?: suggest(m, mode)
         val wpm = (startWpm ?: prefs.defaultWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
         startWpm = null
-        session = lifecycle.start(m, modeFor(m.snapshot, _guided.value), device, wpm)
+        val level = programLevel
+        session = lifecycle.start(
+            material = m,
+            mode = mode,
+            device = device,
+            initialWpm = wpm,
+            origin = if (level == null) SessionOrigin.FREE else SessionOrigin.LEVEL_PROGRAM,
+            role = role,
+            levelId = level?.id,
+        )
         progress = p
         return wpm
+    }
+
+    /**
+     * El WPM y el papel de partida (docs/07 §2.4: «hasta que el adaptativo fije uno»): los del bucket
+     * del modo y el género cuando el adaptativo tiene estado, y si no el WPM inicial de los ajustes
+     * con papel corriente, que es lo que había hasta la fase 5. Solo pone el WPM si nadie lo puso
+     * antes: una sesión retomada y reabierta arranca a la velocidad que llevaba. Si la consulta
+     * falla, se lee igual, con los ajustes.
+     */
+    private suspend fun suggest(
+        m: ReadingMaterial,
+        mode: ReadingMode,
+    ): SessionRole {
+        val suggestion = tolerantly { suggestedStart(m.text.genre, mode) }
+        if (startWpm == null && suggestion?.fromAdaptive == true) startWpm = suggestion.wpm
+        return (suggestion?.role ?: SessionRole.STANDARD).also { startRole = it }
     }
 
     fun onIntent(intent: ReaderIntent) {
@@ -640,6 +711,12 @@ constructor(
                 canMeasure = allSeen,
             ),
         )
+        if (programLevel != null && allSeen) {
+            // la sesión del programa no se queda en el resumen: el cuestionario es parte de ella
+            // (docs/07 §7.1), y la navegación sustituye al lector por él
+            emit(ReaderEvent.Measure(closed.id))
+            return
+        }
         if (segmentId != null) offerNextChunk(closed.textId, segmentId)
     }
 
@@ -698,6 +775,7 @@ constructor(
     private fun readAgain() {
         startWord = 0
         startWpm = null
+        startRole = null
         session = null
         closing = false
         presented = false
