@@ -61,6 +61,9 @@ class AdjustmentTextsTest : StringSpec({
         reasonLine(change(AdjustmentReason.CURVE)) shouldBe UiLine(R.string.adjustment_reason_curve, listOf(85))
         reasonLine(change(AdjustmentReason.CURVE_CAPPED)) shouldBe
             UiLine(R.string.adjustment_reason_curve_capped, listOf(15))
+        // la exploración de la oleada 3, apagada por defecto: si se enciende, dice su disparador
+        reasonLine(change(AdjustmentReason.CURVE_EXPLORE)) shouldBe
+            UiLine(R.string.adjustment_reason_curve_explore, listOf(3, 90))
         reasonLine(change(AdjustmentReason.FATIGUE_HOLD)) shouldBe UiLine(R.string.adjustment_reason_fatigue_hold)
         reasonLine(change(AdjustmentReason.FATIGUE_BRAKE)) shouldBe
             UiLine(R.string.adjustment_reason_fatigue_brake, listOf(90))

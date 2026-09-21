@@ -87,6 +87,7 @@
     <string name="adjustment_reason_rule_decrease">Comprensión por debajo del %1$d %%: el objetivo baja.</string>
     <string name="adjustment_reason_curve">Lo fija la curva ajustada a tus observaciones: es la velocidad a la que predice una comprensión del %1$d %%.</string>
     <string name="adjustment_reason_curve_capped">La curva proponía más, pero ningún ajuste se aleja más de un %1$d %% del objetivo anterior de una sesión a otra.</string>
+    <string name="adjustment_reason_curve_explore">La curva todavía no ha visto leer más deprisa y llevas %1$d sesiones seguidas con la comprensión en el %2$d %% o más: el objetivo sube lo que marcan las reglas, para que la curva lo vea.</string>
     <string name="adjustment_reason_fatigue_hold">La fatiga de las últimas sesiones impide subir: el objetivo no pasa del anterior.</string>
     <string name="adjustment_reason_fatigue_brake">La fatiga de las últimas sesiones frena: el objetivo no pasa del %1$d %% del anterior.</string>
     <string name="adjustment_reason_probe_result">Tras el sondeo, el objetivo vuelve a la velocidad sostenible estimada.</string>

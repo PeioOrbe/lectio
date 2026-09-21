@@ -75,6 +75,7 @@
     <string name="adjustment_reason_rule_decrease">Comprehension below %1$d %%: the target goes down.</string>
     <string name="adjustment_reason_curve">Set by the curve fitted to your observations: the speed at which it predicts %1$d %% comprehension.</string>
     <string name="adjustment_reason_curve_capped">The curve proposed more, but no adjustment moves further than %1$d %% from the previous target between one session and the next.</string>
+    <string name="adjustment_reason_curve_explore">The curve has not yet seen you read faster, and you have had %1$d sessions in a row with comprehension at %2$d %% or more: the target rises by what the rules set, so the curve can see it.</string>
     <string name="adjustment_reason_fatigue_hold">Fatigue in the last sessions prevents an increase: the target does not go above the previous one.</string>
     <string name="adjustment_reason_fatigue_brake">Fatigue in the last sessions brakes: the target does not go above %1$d %% of the previous one.</string>
     <string name="adjustment_reason_probe_result">After the probe, the target returns to the estimated sustainable speed.</string>

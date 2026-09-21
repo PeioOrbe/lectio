@@ -52,6 +52,8 @@ fun reasonLine(change: TargetChange): UiLine {
         AdjustmentReason.RULE_DECREASE -> line(R.string.adjustment_reason_rule_decrease, pct(t.decreaseThreshold))
         AdjustmentReason.CURVE -> line(R.string.adjustment_reason_curve, pct(t.comprehensionTarget))
         AdjustmentReason.CURVE_CAPPED -> line(R.string.adjustment_reason_curve_capped, pct(t.maxStepFraction))
+        AdjustmentReason.CURVE_EXPLORE ->
+            line(R.string.adjustment_reason_curve_explore, t.sessionsBeforeIncrease, pct(t.increaseThreshold))
         AdjustmentReason.FATIGUE_HOLD -> line(R.string.adjustment_reason_fatigue_hold)
         AdjustmentReason.FATIGUE_BRAKE -> line(R.string.adjustment_reason_fatigue_brake, pct(t.fatigueBrakeFactor))
         AdjustmentReason.PROBE_RESULT -> line(R.string.adjustment_reason_probe_result)
