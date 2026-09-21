@@ -53,13 +53,14 @@ data class AdaptiveStateRecord(
      * §6.5): un contador, y no la fecha que ponía docs/03 §2.7.
      */
     val sessionsSinceProbe: Int,
-    /** Tope impuesto por fatiga alta reiterada (docs/04 §6.4); null sin tope. */
-    val fatigueCap: Int?,
     /**
-     * Sesiones seguidas con la fatiga visual media por encima de 7: a la tercera se propone acortar
-     * la sesión antes que bajar la velocidad (docs/04 §6.4, docs/10 §137).
+     * Tope impuesto por fatiga alta reiterada (docs/04 §6.4); null sin tope. Es lo único de la
+     * fatiga que vive en el bucket, porque el tope se aplica a un objetivo que es del bucket. La
+     * racha de tres sesiones seguidas por encima de 7 (docs/10 §137) no se guarda aquí ni en ningún
+     * sitio: la fatiga es una sola serie por sesión, sin bucket, y el controlador la calcula sobre
+     * `FatigueRepository.latest(3)`, como hace docs/04 §6.4.
      */
-    val fatigueStreak: Int,
+    val fatigueCap: Int?,
     val updatedAt: Instant,
 )
 
@@ -74,6 +75,16 @@ data class AdaptiveUpdateRecord(
     val bucket: AdaptiveBucket,
 
     // --- lo observado en la sesión; nulo cuando no aportó observación (sin comprensión medida) ---
+    /**
+     * El WPM de la observación, en el eje de su familia de modo (docs/03 §6). En las tres familias
+     * con ritmo impuesto —[ModeFamily.WORD_BY_WORD], [ModeFamily.CHUNKED] y [ModeFamily.PACED_PAGE],
+     * con el marcapasos del modo `CONVENTIONAL_PACED` dentro— es el **nominal** de la sesión, que es
+     * la palanca que el controlador mueve y lo que la curva relaciona con la comprensión. En
+     * [ModeFamily.FREE_PAGE] es el **real** (`achievedWpm`): nadie impone ritmo y el nominal es 0,
+     * así que todos los puntos caerían en x = 0. Las dos magnitudes conviven en la misma columna,
+     * pero cada fila lleva su familia y la regla es función de ella: no hace falta un identificador
+     * de eje aparte, como `scoreFormulaId` sí necesita `session`.
+     */
     val observedWpm: Double?,
     val observedComprehensionRaw: Double?,
     val observedComprehensionCorrected: Double?,

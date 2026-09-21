@@ -48,6 +48,17 @@ class RoomFatigueRepositoryTest {
     }
 
     @Test
+    fun laSesionCortaGuardaSoloDosEscalasYLasOtrasDosVuelvenComoNoPreguntadas() = runTest {
+        // la corta pregunta la visual y la mental (docs/07 §7.2, docs/10 §135d); las otras dos no se
+        // preguntaron, y null es lo único honesto con deslizadores que nadie tocó
+        val short = report.copy(sessionId = "corta", perceivedDifficulty = null, concentration = null)
+        repository.save(short)
+        repository.get("corta") shouldBe short
+        repository.get("corta")!!.perceivedDifficulty.shouldBeNull()
+        repository.get("corta")!!.concentration.shouldBeNull()
+    }
+
+    @Test
     fun lasUltimasSalenPorCuandoSeRellenaronLaMasRecientePrimero() = runTest {
         repository.latest(3).shouldBeEmpty()
         repository.save(report.copy(sessionId = "a", recordedAt = Instant.ofEpochMilli(1_000)))

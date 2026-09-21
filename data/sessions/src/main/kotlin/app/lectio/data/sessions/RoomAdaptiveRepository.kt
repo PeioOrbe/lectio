@@ -46,7 +46,7 @@ internal fun AdaptiveStateRecord.toEntity() = AdaptiveStateEntity(
     sustainableWpmError = sustainableWpmError, plateauDetected = plateauDetected, plateauWpm = plateauWpm,
     lastComprehension = lastComprehension, consecutiveHighComprehension = consecutiveHighComprehension,
     consecutiveLowComprehension = consecutiveLowComprehension, sessionsSinceProbe = sessionsSinceProbe,
-    fatigueCap = fatigueCap, fatigueStreak = fatigueStreak, updatedAt = updatedAt,
+    fatigueCap = fatigueCap, updatedAt = updatedAt,
 )
 
 internal fun AdaptiveStateEntity.toRecord() = AdaptiveStateRecord(
@@ -56,7 +56,7 @@ internal fun AdaptiveStateEntity.toRecord() = AdaptiveStateRecord(
     sustainableWpmError = sustainableWpmError, plateauDetected = plateauDetected, plateauWpm = plateauWpm,
     lastComprehension = lastComprehension, consecutiveHighComprehension = consecutiveHighComprehension,
     consecutiveLowComprehension = consecutiveLowComprehension, sessionsSinceProbe = sessionsSinceProbe,
-    fatigueCap = fatigueCap, fatigueStreak = fatigueStreak, updatedAt = updatedAt,
+    fatigueCap = fatigueCap, updatedAt = updatedAt,
 )
 
 internal fun AdaptiveUpdateRecord.toEntity() = AdaptiveUpdateEntity(

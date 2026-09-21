@@ -10,14 +10,21 @@ import java.time.Instant
 /**
  * Lo que el lector dijo al terminar una sesión (docs/03 §2.6, docs/07 §7.3). No es un adorno del
  * cuestionario: es una variable de control del adaptativo (docs/04 §6.4). Una por sesión.
+ *
+ * La sesión corta pregunta solo la visual y la mental (docs/07 §7.2, docs/10 §135d), que son las
+ * dos que lee la modulación por fatiga; las otras dos quedan a null, «no se preguntó». Con los
+ * deslizadores vacíos hasta que se tocan no hay número honesto que poner ahí, como no lo hay en
+ * [subvocalization] fuera del RSVP.
  */
 data class FatigueReportRecord(
     val sessionId: String,
     /** 0..10. Los deslizadores empiezan vacíos y hay que tocarlos (docs/10 §136b). */
     val visualFatigue: Int,
     val mentalFatigue: Int,
-    val perceivedDifficulty: Int,
-    val concentration: Int,
+    /** 0..10; null = no se preguntó (sesión corta, docs/07 §7.2). */
+    val perceivedDifficulty: Int?,
+    /** 0..10; null = no se preguntó (sesión corta, docs/07 §7.2). */
+    val concentration: Int?,
     /** 0..10, solo en sesiones RSVP (docs/01 §2.8, docs/10 §135d); null en las demás. */
     val subvocalization: Int?,
     val note: String?,

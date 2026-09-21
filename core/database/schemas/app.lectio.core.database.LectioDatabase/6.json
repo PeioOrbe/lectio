@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 6,
-    "identityHash": "14ca5fc4cdc892d6dc1d00366f0da4e4",
+    "identityHash": "2da9034e0b8a68ba48bd2e674209c1be",
     "entities": [
       {
         "tableName": "text",
@@ -1644,7 +1644,7 @@
       },
       {
         "tableName": "fatigue_report",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `visualFatigue` INTEGER NOT NULL, `mentalFatigue` INTEGER NOT NULL, `perceivedDifficulty` INTEGER NOT NULL, `concentration` INTEGER NOT NULL, `subvocalization` INTEGER, `note` TEXT, `recordedAt` INTEGER NOT NULL, `secondsSinceSessionEnd` INTEGER NOT NULL, PRIMARY KEY(`sessionId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `visualFatigue` INTEGER NOT NULL, `mentalFatigue` INTEGER NOT NULL, `perceivedDifficulty` INTEGER, `concentration` INTEGER, `subvocalization` INTEGER, `note` TEXT, `recordedAt` INTEGER NOT NULL, `secondsSinceSessionEnd` INTEGER NOT NULL, PRIMARY KEY(`sessionId`))",
         "fields": [
           {
             "fieldPath": "sessionId",
@@ -1667,14 +1667,12 @@
           {
             "fieldPath": "perceivedDifficulty",
             "columnName": "perceivedDifficulty",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "concentration",
             "columnName": "concentration",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "subvocalization",
@@ -1708,7 +1706,7 @@
       },
       {
         "tableName": "adaptive_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileId` TEXT NOT NULL, `modeFamily` TEXT NOT NULL, `genreFamily` TEXT NOT NULL, `w50` REAL NOT NULL, `slope` REAL NOT NULL, `asymptote` REAL NOT NULL, `fitConfidence` REAL NOT NULL, `observationCount` INTEGER NOT NULL, `currentTargetWpm` INTEGER NOT NULL, `sustainableWpm` INTEGER NOT NULL, `sustainableWpmError` INTEGER NOT NULL, `plateauDetected` INTEGER NOT NULL, `plateauWpm` INTEGER, `lastComprehension` REAL, `consecutiveHighComprehension` INTEGER NOT NULL, `consecutiveLowComprehension` INTEGER NOT NULL, `sessionsSinceProbe` INTEGER NOT NULL, `fatigueCap` INTEGER, `fatigueStreak` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `modeFamily`, `genreFamily`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileId` TEXT NOT NULL, `modeFamily` TEXT NOT NULL, `genreFamily` TEXT NOT NULL, `w50` REAL NOT NULL, `slope` REAL NOT NULL, `asymptote` REAL NOT NULL, `fitConfidence` REAL NOT NULL, `observationCount` INTEGER NOT NULL, `currentTargetWpm` INTEGER NOT NULL, `sustainableWpm` INTEGER NOT NULL, `sustainableWpmError` INTEGER NOT NULL, `plateauDetected` INTEGER NOT NULL, `plateauWpm` INTEGER, `lastComprehension` REAL, `consecutiveHighComprehension` INTEGER NOT NULL, `consecutiveLowComprehension` INTEGER NOT NULL, `sessionsSinceProbe` INTEGER NOT NULL, `fatigueCap` INTEGER, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `modeFamily`, `genreFamily`))",
         "fields": [
           {
             "fieldPath": "profileId",
@@ -1814,12 +1812,6 @@
             "fieldPath": "fatigueCap",
             "columnName": "fatigueCap",
             "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "fatigueStreak",
-            "columnName": "fatigueStreak",
-            "affinity": "INTEGER",
-            "notNull": true
           },
           {
             "fieldPath": "updatedAt",
@@ -1977,13 +1969,16 @@
         },
         "indices": [
           {
-            "name": "index_adaptive_update_sessionId",
-            "unique": false,
+            "name": "index_adaptive_update_sessionId_profileId_modeFamily_genreFamily",
+            "unique": true,
             "columnNames": [
-              "sessionId"
+              "sessionId",
+              "profileId",
+              "modeFamily",
+              "genreFamily"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_adaptive_update_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_adaptive_update_sessionId_profileId_modeFamily_genreFamily` ON `${TABLE_NAME}` (`sessionId`, `profileId`, `modeFamily`, `genreFamily`)"
           },
           {
             "name": "index_adaptive_update_profileId_modeFamily_genreFamily_recordedAt",
@@ -2131,7 +2126,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '14ca5fc4cdc892d6dc1d00366f0da4e4')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2da9034e0b8a68ba48bd2e674209c1be')"
     ]
   }
 }

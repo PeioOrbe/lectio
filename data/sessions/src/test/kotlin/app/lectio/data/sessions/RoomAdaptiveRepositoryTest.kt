@@ -70,6 +70,10 @@ class RoomAdaptiveRepositoryTest {
         repository.observeUpdates(paced).first().map { it.id } shouldContainExactly listOf("otro")
         // un ajuste es un registro: no se reescribe
         shouldThrowAny { repository.recordUpdate(update("u1", recordedAt = 5_000)) }
+        // y una fila por sesión y bucket lo garantiza la tabla, no el KDoc: cerrar dos veces la
+        // misma sesión —la app muere entre guardar y volver— no mete un punto duplicado en la serie
+        shouldThrowAny { repository.recordUpdate(update("u1-otra-vez", recordedAt = 6_000).copy(sessionId = "s-u1")) }
+        repository.updatesOf(narrative, limit = 8).map { it.id } shouldContainExactly listOf("u3", "u2", "u1")
     }
 
     @Test
@@ -92,7 +96,7 @@ class RoomAdaptiveRepositoryTest {
         bucket = narrative, w50 = 410.0, slope = 0.012, asymptote = 0.93, fitConfidence = 0.4, observationCount = 3,
         currentTargetWpm = 300, sustainableWpm = 335, sustainableWpmError = 38, plateauDetected = false,
         plateauWpm = null, lastComprehension = 0.85, consecutiveHighComprehension = 1, consecutiveLowComprehension = 0,
-        sessionsSinceProbe = 2, fatigueCap = null, fatigueStreak = 0, updatedAt = Instant.ofEpochMilli(7_000),
+        sessionsSinceProbe = 2, fatigueCap = null, updatedAt = Instant.ofEpochMilli(7_000),
     )
 
     private fun update(

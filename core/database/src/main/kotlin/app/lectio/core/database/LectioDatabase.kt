@@ -400,8 +400,8 @@ private val CREATE_V6 = listOf(
         `sessionId` TEXT NOT NULL,
         `visualFatigue` INTEGER NOT NULL,
         `mentalFatigue` INTEGER NOT NULL,
-        `perceivedDifficulty` INTEGER NOT NULL,
-        `concentration` INTEGER NOT NULL,
+        `perceivedDifficulty` INTEGER,
+        `concentration` INTEGER,
         `subvocalization` INTEGER,
         `note` TEXT,
         `recordedAt` INTEGER NOT NULL,
@@ -429,7 +429,6 @@ private val CREATE_V6 = listOf(
         `consecutiveLowComprehension` INTEGER NOT NULL,
         `sessionsSinceProbe` INTEGER NOT NULL,
         `fatigueCap` INTEGER,
-        `fatigueStreak` INTEGER NOT NULL,
         `updatedAt` INTEGER NOT NULL,
         PRIMARY KEY(`profileId`, `modeFamily`, `genreFamily`)
     )
@@ -492,9 +491,14 @@ private val CREATE_V6 = listOf(
     """.trimIndent(),
 )
 
-/** Los índices de `adaptive_update`: por sesión, y el de la serie por bucket y fecha (docs/03 §6). */
+/**
+ * Los índices de `adaptive_update`: el único que hace verdad «una fila por sesión y bucket» —y que
+ * sirve para buscar por sesión, porque empieza por ella—, y el de la serie por bucket y fecha
+ * (docs/03 §6).
+ */
 private val INDEX_V6 = listOf(
-    "CREATE INDEX IF NOT EXISTS `index_adaptive_update_sessionId` ON `adaptive_update` (`sessionId`)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_adaptive_update_sessionId_profileId_modeFamily_genreFamily` " +
+        "ON `adaptive_update` (`sessionId`, `profileId`, `modeFamily`, `genreFamily`)",
     "CREATE INDEX IF NOT EXISTS `index_adaptive_update_profileId_modeFamily_genreFamily_recordedAt` " +
         "ON `adaptive_update` (`profileId`, `modeFamily`, `genreFamily`, `recordedAt`)",
 )
