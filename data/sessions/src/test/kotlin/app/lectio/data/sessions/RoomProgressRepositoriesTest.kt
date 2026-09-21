@@ -75,6 +75,7 @@ class RoomProgressRepositoriesTest {
             baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 0, bestComprehension = null,
             totalSessions = 0, totalActiveMillis = 0, totalWordsProcessed = 0,
             preferredWordsPerFixation = UserProfileRecord.WORDS_PER_FIXATION_NOT_ASKED,
+            fatigueStreak = 0,
         )
         val measured = profiles.get("local")!!.copy(
             baselineWpm = 240,
@@ -85,6 +86,7 @@ class RoomProgressRepositoriesTest {
             totalWordsProcessed = 812,
             maxWpmEverRecorded = 271,
             bestComprehension = 0.85,
+            fatigueStreak = 3,
         )
         profiles.update(measured)
         profiles.get("local") shouldBe measured

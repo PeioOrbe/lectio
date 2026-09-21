@@ -59,6 +59,22 @@ class RoomAdaptiveRepositoryTest {
         val plateaued = state.copy(plateauDetected = true, plateauWpm = 380, fatigueCap = 290, lastComprehension = null)
         repository.upsert(plateaued)
         repository.get(narrative) shouldBe plateaued
+        // el prior es del bucket y vuelve tal cual: el de una línea base no es el de la configuración
+        val fromBaseline = plateaued.copy(priorAsymptote = 0.9, priorW50 = 380.0, priorSlope = 75.0)
+        repository.upsert(fromBaseline)
+        repository.get(narrative) shouldBe fromBaseline
+    }
+
+    @Test
+    fun elAjusteDeUnaSesionEnUnBucketSeEncuentraPorLosDosYLlevaElWpmDelSondeo() = runTest {
+        repository.updateOf("s-u1", narrative).shouldBeNull()
+        val probing = update("u1", recordedAt = 1_000).copy(probeNext = true, probeWpm = 500)
+        repository.recordUpdate(probing)
+        repository.recordUpdate(update("u2", recordedAt = 2_000))
+        repository.updateOf("s-u1", narrative) shouldBe probing
+        repository.updateOf("s-u2", narrative)!!.probeWpm.shouldBeNull()
+        // la misma sesión en otro bucket es otro ajuste, que aquí no existe
+        repository.updateOf("s-u1", paced).shouldBeNull()
     }
 
     @Test
@@ -114,7 +130,8 @@ class RoomAdaptiveRepositoryTest {
     private val paced = AdaptiveBucket("local", ModeFamily.PACED_PAGE, GenreFamily.NARRATIVE)
 
     private val state = AdaptiveStateRecord(
-        bucket = narrative, w50 = 410.0, slope = 0.012, asymptote = 0.93, fitConfidence = 0.4, observationCount = 3,
+        bucket = narrative, priorAsymptote = 0.92, priorW50 = 420.0, priorSlope = 90.0,
+        w50 = 410.0, slope = 0.012, asymptote = 0.93, fitConfidence = 0.4, observationCount = 3,
         currentTargetWpm = 300, sustainableWpm = 335, sustainableWpmError = 38, plateauDetected = false,
         plateauWpm = null, lastComprehension = 0.85, consecutiveHighComprehension = 1, consecutiveLowComprehension = 0,
         sessionsSinceProbe = 2, fatigueCap = null, updatedAt = Instant.ofEpochMilli(7_000),
@@ -128,7 +145,7 @@ class RoomAdaptiveRepositoryTest {
         id = id, sessionId = "s-$id", bucket = bucket, observedWpm = 298.0, observedComprehensionRaw = 0.85,
         observedComprehensionCorrected = 0.8, observationWeight = 1.0, reason = "CONSECUTIVE_HIGH", targetBefore = 300,
         targetAfter = 315, sustainableWpm = 335, sustainableWpmError = 38, fitConfidence = 0.4, observationCount = 3,
-        curveActive = false, plateauDetected = false, probeNext = false, fatigueAdvice = emptyList(),
+        curveActive = false, plateauDetected = false, probeNext = false, probeWpm = null, fatigueAdvice = emptyList(),
         plateauAdvice = emptyList(), recordedAt = Instant.ofEpochMilli(recordedAt),
     )
 }

@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.QuestionEntity
 import app.lectio.core.database.entity.QuestionSetEntity
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QualityTier
 
 /**
@@ -101,4 +102,22 @@ interface AnswerDao {
 
     @Query("SELECT * FROM answer WHERE blockId = :blockId")
     suspend fun answersOfBlock(blockId: String): List<AnswerEntity>
+
+    /**
+     * Cuántas respuestas de una sesión **puntúan**: sin la trampa (docs/06 §3.1) y solo las de la
+     * ventana [bucket], la inmediata por defecto, que es la que mide la comprensión de la sesión.
+     * Es el peso con que su observación entra en la curva (docs/04 §6.2): seis ítems dicen más que
+     * tres, y una sonda de retención de la fase 7 no diría nada de cómo se leyó.
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM answer AS a
+        JOIN question AS q ON q.id = a.questionId
+        WHERE a.sessionId = :sessionId AND q.isTrap = 0 AND a.delayBucket = :bucket
+        """,
+    )
+    suspend fun scoringAnswerCount(
+        sessionId: String,
+        bucket: DelayBucket = DelayBucket.IMMEDIATE,
+    ): Int
 }

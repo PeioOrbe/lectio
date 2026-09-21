@@ -69,6 +69,22 @@ interface AdaptiveDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertUpdate(update: AdaptiveUpdateEntity)
 
+    /**
+     * El ajuste que dejó una sesión en un bucket, si lo dejó: hay uno como mucho, por el índice
+     * único. Es lo que hace idempotente cerrar una sesión: si la app muere entre guardar el ajuste
+     * y volver, la pantalla vuelve a pedirlo y recibe el guardado en vez de recalcular.
+     */
+    @Query(
+        "SELECT * FROM adaptive_update WHERE sessionId = :sessionId " +
+            "AND profileId = :profileId AND modeFamily = :modeFamily AND genreFamily = :genreFamily",
+    )
+    suspend fun updateOf(
+        sessionId: String,
+        profileId: String,
+        modeFamily: ModeFamily,
+        genreFamily: GenreFamily,
+    ): AdaptiveUpdateEntity?
+
     /** Los [limit] últimos ajustes de un bucket, el más reciente primero. */
     @Query(
         "SELECT * FROM adaptive_update " +

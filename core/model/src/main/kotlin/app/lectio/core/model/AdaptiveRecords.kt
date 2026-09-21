@@ -19,9 +19,22 @@ data class AdaptiveBucket(
     val genreFamily: GenreFamily,
 )
 
-/** El estado de un bucket: lo que sobrevive entre sesiones (docs/03 §2.7). */
+/**
+ * El estado de un bucket: lo que sobrevive entre sesiones (docs/03 §2.7).
+ *
+ * Lleva el **prior** desde el que se ajusta la curva ([priorAsymptote], [priorW50] y [priorSlope]):
+ * el motor reajusta desde él en cada actualización, sobre las últimas *K* observaciones, y sin él
+ * una actualización no sería reproducible, porque el prior de un bucket con línea base no es el de
+ * la configuración (docs/04 §6.2, `AdaptiveState.fromBaseline`). Lo que no lleva es la racha de
+ * fatiga: es de la persona y vive en [UserProfileRecord.fatigueStreak].
+ */
 data class AdaptiveStateRecord(
     val bucket: AdaptiveBucket,
+
+    // --- el prior desde el que se ajusta la curva en cada actualización (docs/04 §6.2) ---
+    val priorAsymptote: Double,
+    val priorW50: Double,
+    val priorSlope: Double,
 
     // --- la curva psicométrica ajustada, comprensión ≈ f(wpm) (docs/04 §6.2) ---
     /** WPM al que la comprensión predicha está en el punto medio. */
@@ -56,9 +69,9 @@ data class AdaptiveStateRecord(
     /**
      * Tope impuesto por fatiga alta reiterada (docs/04 §6.4); null sin tope. Es lo único de la
      * fatiga que vive en el bucket, porque el tope se aplica a un objetivo que es del bucket. La
-     * racha de tres sesiones seguidas por encima de 7 (docs/10 §137) no se guarda aquí ni en ningún
-     * sitio: la fatiga es una sola serie por sesión, sin bucket, y el controlador la calcula sobre
-     * `FatigueRepository.latest(3)`, como hace docs/04 §6.4.
+     * racha de sesiones seguidas por encima de 7 (docs/10 §137) es de la persona, no del bucket, y
+     * está en [UserProfileRecord.fatigueStreak]: el dominio la lee de ahí antes de cada
+     * actualización y la escribe después.
      */
     val fatigueCap: Int?,
     val updatedAt: Instant,
@@ -105,6 +118,12 @@ data class AdaptiveUpdateRecord(
     val plateauDetected: Boolean,
     /** La siguiente sesión del bucket será de sondeo. */
     val probeNext: Boolean,
+    /**
+     * A qué WPM va ese sondeo, el 115 % de la velocidad sostenible (docs/04 §6.5); null si no toca.
+     * Lo calcula el motor con la sesión que acaba de cerrarse y lo necesita la siguiente, que se
+     * abre desde otra pantalla y en otro momento: sin guardarlo aquí no habría de dónde leerlo.
+     */
+    val probeWpm: Int?,
     /**
      * Lo que se propuso por la fatiga (docs/04 §6.4), por el nombre de cada enum del motor; vacío si
      * nada. En la base va como nombres separados por coma, como `text.cleanersDisabled`: los nombres

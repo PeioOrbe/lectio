@@ -48,6 +48,15 @@ interface AdaptiveRepository {
     /** Un ajuste se escribe una vez y no se toca: es el registro que hace reconstruible cada decisión. */
     suspend fun recordUpdate(update: AdaptiveUpdateRecord)
 
+    /**
+     * El ajuste que dejó una sesión en un bucket, o null si no lo dejó. Hay uno como mucho: es lo
+     * que hace idempotente a `ApplySessionOutcome`, que devuelve el guardado en vez de recalcular.
+     */
+    suspend fun updateOf(
+        sessionId: String,
+        bucket: AdaptiveBucket,
+    ): AdaptiveUpdateRecord?
+
     /** Los [limit] últimos ajustes de un bucket, el más reciente primero: las 8 de la meseta (docs/04 §6.5). */
     suspend fun updatesOf(
         bucket: AdaptiveBucket,

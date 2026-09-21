@@ -50,17 +50,28 @@ data class FatigueReportEntity(
  * umbrales se comparan en bruta (docs/10 §175a); y [sessionsSinceProbe] sustituye a `lastProbeAt`,
  * porque el sondeo es «una de cada cinco sesiones» (docs/04 §6.5), un contador y no una fecha.
  *
+ * Lleva el **prior** desde el que se ajusta la curva ([priorAsymptote], [priorW50] y
+ * [priorSlope]): el motor reajusta desde él en cada actualización, sobre las últimas *K*
+ * observaciones, y sin él el estado no es reproducible, porque el prior de un bucket con línea
+ * base no es el de la configuración (docs/04 §6.2). Se completó en la v6 antes de publicarla, así
+ * que no hay v7 ni centinela: la tabla nace vacía.
+ *
  * La racha de sesiones con la fatiga visual por encima de 7 (docs/10 §137) **no** está aquí a
- * propósito: la fatiga se declara por sesión y es una sola serie sin bucket, y docs/04 §6.4 la
- * calcula sobre las tres últimas declaraciones, que es lo que `FatigueDao.latest(3)` devuelve.
- * Guardada por bucket sería un hecho global replicado en dieciséis filas que nadie mantiene
- * coherentes. [fatigueCap] sí es del bucket: el tope se aplica a un objetivo que lo es.
+ * propósito: la fatiga se declara por sesión y es una sola serie sin bucket, así que la racha es de
+ * la persona y va en `user_profile.fatigueStreak`. Guardada por bucket sería un hecho global
+ * replicado en dieciséis filas que nadie mantiene coherentes. [fatigueCap] sí es del bucket: el
+ * tope se aplica a un objetivo que lo es.
  */
 @Entity(tableName = "adaptive_state", primaryKeys = ["profileId", "modeFamily", "genreFamily"])
 data class AdaptiveStateEntity(
     val profileId: String,
     val modeFamily: ModeFamily,
     val genreFamily: GenreFamily,
+
+    // --- el prior desde el que se ajusta la curva en cada actualización (docs/04 §6.2) ---
+    val priorAsymptote: Double,
+    val priorW50: Double,
+    val priorSlope: Double,
 
     // --- la curva psicométrica ajustada, comprensión ≈ f(wpm) (docs/04 §6.2) ---
     val w50: Double,
@@ -141,6 +152,8 @@ data class AdaptiveUpdateEntity(
     val curveActive: Boolean,
     val plateauDetected: Boolean,
     val probeNext: Boolean,
+    /** A qué WPM va el sondeo que [probeNext] anuncia (docs/04 §6.5); null si no toca. La sesión siguiente lo lee. */
+    val probeWpm: Int?,
     /**
      * Consejos de fatiga (docs/04 §6.4), nombres de enum separados por coma y `""` si ninguno, como
      * `text.cleanersDisabled`: un nombre de enum no lleva comas y una lista corta no necesita JSON.

@@ -26,7 +26,7 @@ internal fun UserProfileRecord.toEntity() = UserProfileEntity(
     baselineComprehension = baselineComprehension, baselineMeasuredAt = baselineMeasuredAt, currentLevel = currentLevel,
     maxWpmEverRecorded = maxWpmEverRecorded, bestComprehension = bestComprehension, totalSessions = totalSessions,
     totalActiveMillis = totalActiveMillis, totalWordsProcessed = totalWordsProcessed,
-    preferredWordsPerFixation = preferredWordsPerFixation,
+    preferredWordsPerFixation = preferredWordsPerFixation, fatigueStreak = fatigueStreak,
 )
 
 internal fun UserProfileEntity.toRecord() = UserProfileRecord(
@@ -34,5 +34,5 @@ internal fun UserProfileEntity.toRecord() = UserProfileRecord(
     baselineComprehension = baselineComprehension, baselineMeasuredAt = baselineMeasuredAt, currentLevel = currentLevel,
     maxWpmEverRecorded = maxWpmEverRecorded, bestComprehension = bestComprehension, totalSessions = totalSessions,
     totalActiveMillis = totalActiveMillis, totalWordsProcessed = totalWordsProcessed,
-    preferredWordsPerFixation = preferredWordsPerFixation,
+    preferredWordsPerFixation = preferredWordsPerFixation, fatigueStreak = fatigueStreak,
 )

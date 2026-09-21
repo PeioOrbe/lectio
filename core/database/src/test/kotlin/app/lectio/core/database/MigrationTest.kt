@@ -26,6 +26,8 @@ import app.lectio.core.model.TimingModeId
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -278,6 +280,14 @@ class MigrationTest {
                     it.getLong(0) shouldBe 0L
                 }
             }
+            // lo que la v6 ganó antes de congelarse: el prior del bucket, sin el que el estado no se
+            // reproduce, y el WPM del sondeo, que la sesión siguiente necesita. Room ya valida el
+            // esquema contra 6.json; esto dice con nombres qué se completó y que no admite nulos
+            v6.columns("adaptive_state") shouldContainAll listOf(
+                "priorAsymptote" to true, "priorW50" to true, "priorSlope" to true,
+            )
+            v6.columns("adaptive_update") shouldContain ("probeWpm" to false)
+            v6.columns("user_profile") shouldContain ("fatigueStreak" to true)
         }
 
         val db = openLectio()
@@ -292,6 +302,8 @@ class MigrationTest {
             bestComprehension = 0.85, totalSessions = 2, totalActiveMillis = 300_000, totalWordsProcessed = 1_312,
             // centinela: la migración no ve los ajustes, y un 1 sería el valor por defecto de hoy
             preferredWordsPerFixation = -1,
+            // un hecho, no un centinela: antes de la v6 no había informes de fatiga que contar
+            fatigueStreak = 0,
         )
         db.levelDao().observeAll().first().map { it.levelId to (it.unlockedAt != null) } shouldContainExactly
             (1..LectioDatabase.LEVEL_COUNT).map { it to (it == 1) }
@@ -317,6 +329,7 @@ class MigrationTest {
             baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 0, bestComprehension = null,
             // una instalación nueva tampoco ha dicho cuántas palabras por fijación prefiere
             totalSessions = 0, totalActiveMillis = 0, totalWordsProcessed = 0, preferredWordsPerFixation = -1,
+            fatigueStreak = 0,
         )
         db.close()
     }
@@ -354,11 +367,20 @@ class MigrationTest {
             .addMigrations(*LectioDatabase.MIGRATIONS)
             .build()
 
+    /** Las columnas de una tabla con si admiten nulo o no: `(nombre, NOT NULL)`, por `PRAGMA table_info`. */
+    private fun SQLiteConnection.columns(table: String): List<Pair<String, Boolean>> = prepare(
+        "PRAGMA table_info(`$table`)",
+    ).use {
+        buildList {
+            while (it.step()) add(it.getText(1) to (it.getLong(3) == 1L))
+        }
+    }
+
     /** La fila `local` que deja la v5 → v6 sobre [V5_MEASURED_SESSION], [V5_EXCLUDED_SESSION] y [V5_OPEN_SESSION]. */
     private fun SQLiteConnection.assertLocalProfileSummedFromSessions() = prepare(
         "SELECT id, createdAt, displayName IS NULL, baselineWpm IS NULL, baselineComprehension IS NULL, " +
             "baselineMeasuredAt IS NULL, currentLevel, maxWpmEverRecorded, bestComprehension, totalSessions, " +
-            "totalActiveMillis, totalWordsProcessed, preferredWordsPerFixation FROM user_profile",
+            "totalActiveMillis, totalWordsProcessed, preferredWordsPerFixation, fatigueStreak FROM user_profile",
     ).use {
         it.step().shouldBeTrue()
         it.getText(0) shouldBe "local"
@@ -378,6 +400,8 @@ class MigrationTest {
         it.getLong(11) shouldBe 1_312L
         // no se preguntó: lo que el usuario tiene está en los ajustes, que la migración no ve
         it.getLong(12) shouldBe -1L
+        // sin informes de fatiga antes de la v6, la racha es 0: un hecho, no un centinela
+        it.getLong(13) shouldBe 0L
         it.step().shouldBeFalse() // una sola fila
     }
 

@@ -77,6 +77,14 @@ data class UserProfileRecord(
      * rellena desde ahí.
      */
     val preferredWordsPerFixation: Int,
+    /**
+     * Sesiones seguidas con la fatiga visual por encima de 7 (docs/10 §137, docs/04 §6.4). Es de la
+     * persona y no del bucket —la fatiga se declara por sesión, sin modo ni género—, así que vive
+     * aquí y no en `AdaptiveStateRecord`: el dominio la pone en el estado del motor antes de cada
+     * actualización y la vuelve a guardar después. Nace a 0, que es un hecho y no un centinela:
+     * antes de la v6 no había informes de fatiga, así que no había racha.
+     */
+    val fatigueStreak: Int,
 ) {
     companion object {
         /**

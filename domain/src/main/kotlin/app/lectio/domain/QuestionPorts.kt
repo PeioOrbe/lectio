@@ -51,6 +51,13 @@ interface QuestionRepository {
     suspend fun answersOf(sessionId: String): List<AnswerRecord>
 
     suspend fun answersOfBlock(blockId: String): List<AnswerRecord>
+
+    /**
+     * Cuántas respuestas de una sesión **puntúan**: sin la trampa (docs/06 §3.1) y solo las de la
+     * ventana inmediata, que es la que mide la comprensión de la sesión. Es el peso con que su
+     * observación entra en la curva (docs/04 §6.2).
+     */
+    suspend fun scoringAnswerCount(sessionId: String): Int
 }
 
 /**

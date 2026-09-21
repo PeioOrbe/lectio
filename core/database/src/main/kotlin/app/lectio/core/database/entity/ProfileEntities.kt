@@ -58,4 +58,10 @@ data class UserProfileEntity(
      * un 1 aquí sería el valor por defecto de hoy y no un hecho (docs/03 §4).
      */
     val preferredWordsPerFixation: Int,
+    /**
+     * Sesiones seguidas con la fatiga visual por encima de 7 (docs/10 §137). Es de la persona, no
+     * del bucket, por eso está aquí y no en `adaptive_state`. Nace a 0 en la migración y en `seed`,
+     * y ese 0 es un hecho, no un centinela: antes de la v6 no había informes de fatiga.
+     */
+    val fatigueStreak: Int,
 )

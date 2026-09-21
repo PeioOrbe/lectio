@@ -256,11 +256,12 @@ abstract class LectioDatabase : RoomDatabase() {
          * hay ninguna; sus totales se suman en SQL sobre las sesiones **cerradas**; y su mejor WPM
          * sale solo de las sesiones con comprensión medida y dentro del análisis, porque un WPM sin
          * su comprensión no es un resultado (CLAUDE.md, regla 2): es 0 si no hay ninguna, y la
-         * mejor comprensión es nula. La excepción es `preferredWordsPerFixation`, que no se deduce
-         * de ninguna sesión y llega con -1: lo que el usuario tiene está en los ajustes, y el 1 por
-         * defecto sería justo «el valor por defecto actual» que docs/03 §4 prohíbe. Los `DEFAULT`
-         * del `ALTER TABLE` están solo para añadir una columna NOT NULL a una tabla con filas, como
-         * en la v2 → v3.
+         * mejor comprensión es nula; y su racha de fatiga (docs/10 §137) es 0 porque antes de la v6
+         * no había informes de fatiga que contar. La excepción es `preferredWordsPerFixation`, que
+         * no se deduce de ninguna sesión y llega con -1: lo que el usuario tiene está en los ajustes,
+         * y el 1 por defecto sería justo «el valor por defecto actual» que docs/03 §4 prohíbe. Los
+         * `DEFAULT` del `ALTER TABLE` están solo para añadir una columna NOT NULL a una tabla con
+         * filas, como en la v2 → v3.
          */
         @Suppress("MagicNumber") // la versión de origen y la de destino, como en las demás migraciones
         fun migration5To6(clock: Clock): Migration = object : Migration(5, 6) {
@@ -419,6 +420,9 @@ private val CREATE_V6 = listOf(
         `profileId` TEXT NOT NULL,
         `modeFamily` TEXT NOT NULL,
         `genreFamily` TEXT NOT NULL,
+        `priorAsymptote` REAL NOT NULL,
+        `priorW50` REAL NOT NULL,
+        `priorSlope` REAL NOT NULL,
         `w50` REAL NOT NULL,
         `slope` REAL NOT NULL,
         `asymptote` REAL NOT NULL,
@@ -459,6 +463,7 @@ private val CREATE_V6 = listOf(
         `curveActive` INTEGER NOT NULL,
         `plateauDetected` INTEGER NOT NULL,
         `probeNext` INTEGER NOT NULL,
+        `probeWpm` INTEGER,
         `fatigueAdvice` TEXT NOT NULL,
         `plateauAdvice` TEXT NOT NULL,
         `recordedAt` INTEGER NOT NULL,
@@ -491,6 +496,7 @@ private val CREATE_V6 = listOf(
         `totalActiveMillis` INTEGER NOT NULL,
         `totalWordsProcessed` INTEGER NOT NULL,
         `preferredWordsPerFixation` INTEGER NOT NULL,
+        `fatigueStreak` INTEGER NOT NULL,
         PRIMARY KEY(`id`)
     )
     """.trimIndent(),
@@ -520,16 +526,17 @@ private const val INSERT_LEVEL =
  * (CLAUDE.md, regla 2), y el WPM se redondea porque la columna es entera. Con la tabla vacía, los
  * agregados dan nulo y `COALESCE` los deja a cero.
  *
- * `preferredWordsPerFixation` es la única columna que no es ni suma ni nulo, y lleva centinela, -1
- * (`UserProfileRecord.WORDS_PER_FIXATION_NOT_ASKED`): lo que el usuario tiene está en los ajustes,
- * que esta consulta no ve, y sembrar el 1 por defecto de `UserSettings` afirmaría una preferencia
- * de alguien que desde la fase 4 puede entrenar con tres (docs/03 §4, «nunca el valor por defecto
- * actual»).
+ * `preferredWordsPerFixation` es la única columna que no es ni suma ni nulo ni hecho, y lleva
+ * centinela, -1 (`UserProfileRecord.WORDS_PER_FIXATION_NOT_ASKED`): lo que el usuario tiene está en
+ * los ajustes, que esta consulta no ve, y sembrar el 1 por defecto de `UserSettings` afirmaría una
+ * preferencia de alguien que desde la fase 4 puede entrenar con tres (docs/03 §4, «nunca el valor
+ * por defecto actual»). `fatigueStreak` nace a 0 y ese 0 sí es un hecho: la racha cuenta informes
+ * de fatiga (docs/10 §137) y antes de la v6 no había ninguno.
  */
 private val INSERT_PROFILE = """
     INSERT INTO `user_profile` (`id`, `createdAt`, `displayName`, `baselineWpm`, `baselineComprehension`,
         `baselineMeasuredAt`, `currentLevel`, `maxWpmEverRecorded`, `bestComprehension`, `totalSessions`,
-        `totalActiveMillis`, `totalWordsProcessed`, `preferredWordsPerFixation`)
+        `totalActiveMillis`, `totalWordsProcessed`, `preferredWordsPerFixation`, `fatigueStreak`)
     SELECT ?1,
         COALESCE((SELECT MIN(startedAt) FROM session), ?2),
         NULL, NULL, NULL, NULL,
@@ -541,5 +548,6 @@ private val INSERT_PROFILE = """
         (SELECT COUNT(*) FROM session WHERE endedAt IS NOT NULL),
         COALESCE((SELECT SUM(activeMillis) FROM session WHERE endedAt IS NOT NULL), 0),
         COALESCE((SELECT SUM(wordsPresented) FROM session WHERE endedAt IS NOT NULL), 0),
-        -1
+        -1,
+        0
 """.trimIndent()

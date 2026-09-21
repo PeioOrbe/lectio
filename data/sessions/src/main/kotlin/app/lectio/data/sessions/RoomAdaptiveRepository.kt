@@ -27,6 +27,12 @@ class RoomAdaptiveRepository(private val adaptive: AdaptiveDao) : AdaptiveReposi
 
     override suspend fun recordUpdate(update: AdaptiveUpdateRecord) = adaptive.insertUpdate(update.toEntity())
 
+    override suspend fun updateOf(
+        sessionId: String,
+        bucket: AdaptiveBucket,
+    ): AdaptiveUpdateRecord? =
+        adaptive.updateOf(sessionId, bucket.profileId, bucket.modeFamily, bucket.genreFamily)?.toRecord()
+
     override suspend fun updatesOf(
         bucket: AdaptiveBucket,
         limit: Int,
@@ -41,6 +47,7 @@ class RoomAdaptiveRepository(private val adaptive: AdaptiveDao) : AdaptiveReposi
 
 internal fun AdaptiveStateRecord.toEntity() = AdaptiveStateEntity(
     profileId = bucket.profileId, modeFamily = bucket.modeFamily, genreFamily = bucket.genreFamily,
+    priorAsymptote = priorAsymptote, priorW50 = priorW50, priorSlope = priorSlope,
     w50 = w50, slope = slope, asymptote = asymptote, fitConfidence = fitConfidence,
     observationCount = observationCount, currentTargetWpm = currentTargetWpm, sustainableWpm = sustainableWpm,
     sustainableWpmError = sustainableWpmError, plateauDetected = plateauDetected, plateauWpm = plateauWpm,
@@ -51,6 +58,7 @@ internal fun AdaptiveStateRecord.toEntity() = AdaptiveStateEntity(
 
 internal fun AdaptiveStateEntity.toRecord() = AdaptiveStateRecord(
     bucket = AdaptiveBucket(profileId, modeFamily, genreFamily),
+    priorAsymptote = priorAsymptote, priorW50 = priorW50, priorSlope = priorSlope,
     w50 = w50, slope = slope, asymptote = asymptote, fitConfidence = fitConfidence,
     observationCount = observationCount, currentTargetWpm = currentTargetWpm, sustainableWpm = sustainableWpm,
     sustainableWpmError = sustainableWpmError, plateauDetected = plateauDetected, plateauWpm = plateauWpm,
@@ -65,7 +73,7 @@ internal fun AdaptiveUpdateRecord.toEntity() = AdaptiveUpdateEntity(
     observedComprehensionCorrected = observedComprehensionCorrected, observationWeight = observationWeight,
     reason = reason, targetBefore = targetBefore, targetAfter = targetAfter, sustainableWpm = sustainableWpm,
     sustainableWpmError = sustainableWpmError, fitConfidence = fitConfidence, observationCount = observationCount,
-    curveActive = curveActive, plateauDetected = plateauDetected, probeNext = probeNext,
+    curveActive = curveActive, plateauDetected = plateauDetected, probeNext = probeNext, probeWpm = probeWpm,
     fatigueAdvice = fatigueAdvice.joinNames(), plateauAdvice = plateauAdvice.joinNames(), recordedAt = recordedAt,
 )
 
@@ -75,7 +83,7 @@ internal fun AdaptiveUpdateEntity.toRecord() = AdaptiveUpdateRecord(
     observedComprehensionCorrected = observedComprehensionCorrected, observationWeight = observationWeight,
     reason = reason, targetBefore = targetBefore, targetAfter = targetAfter, sustainableWpm = sustainableWpm,
     sustainableWpmError = sustainableWpmError, fitConfidence = fitConfidence, observationCount = observationCount,
-    curveActive = curveActive, plateauDetected = plateauDetected, probeNext = probeNext,
+    curveActive = curveActive, plateauDetected = plateauDetected, probeNext = probeNext, probeWpm = probeWpm,
     fatigueAdvice = fatigueAdvice.splitNames(), plateauAdvice = plateauAdvice.splitNames(), recordedAt = recordedAt,
 )
 

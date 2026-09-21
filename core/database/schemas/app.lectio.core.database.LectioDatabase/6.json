@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 6,
-    "identityHash": "2da9034e0b8a68ba48bd2e674209c1be",
+    "identityHash": "964df49c9e8bfd3add07100649ec994f",
     "entities": [
       {
         "tableName": "text",
@@ -1706,7 +1706,7 @@
       },
       {
         "tableName": "adaptive_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileId` TEXT NOT NULL, `modeFamily` TEXT NOT NULL, `genreFamily` TEXT NOT NULL, `w50` REAL NOT NULL, `slope` REAL NOT NULL, `asymptote` REAL NOT NULL, `fitConfidence` REAL NOT NULL, `observationCount` INTEGER NOT NULL, `currentTargetWpm` INTEGER NOT NULL, `sustainableWpm` INTEGER NOT NULL, `sustainableWpmError` INTEGER NOT NULL, `plateauDetected` INTEGER NOT NULL, `plateauWpm` INTEGER, `lastComprehension` REAL, `consecutiveHighComprehension` INTEGER NOT NULL, `consecutiveLowComprehension` INTEGER NOT NULL, `sessionsSinceProbe` INTEGER NOT NULL, `fatigueCap` INTEGER, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `modeFamily`, `genreFamily`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileId` TEXT NOT NULL, `modeFamily` TEXT NOT NULL, `genreFamily` TEXT NOT NULL, `priorAsymptote` REAL NOT NULL, `priorW50` REAL NOT NULL, `priorSlope` REAL NOT NULL, `w50` REAL NOT NULL, `slope` REAL NOT NULL, `asymptote` REAL NOT NULL, `fitConfidence` REAL NOT NULL, `observationCount` INTEGER NOT NULL, `currentTargetWpm` INTEGER NOT NULL, `sustainableWpm` INTEGER NOT NULL, `sustainableWpmError` INTEGER NOT NULL, `plateauDetected` INTEGER NOT NULL, `plateauWpm` INTEGER, `lastComprehension` REAL, `consecutiveHighComprehension` INTEGER NOT NULL, `consecutiveLowComprehension` INTEGER NOT NULL, `sessionsSinceProbe` INTEGER NOT NULL, `fatigueCap` INTEGER, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `modeFamily`, `genreFamily`))",
         "fields": [
           {
             "fieldPath": "profileId",
@@ -1724,6 +1724,24 @@
             "fieldPath": "genreFamily",
             "columnName": "genreFamily",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priorAsymptote",
+            "columnName": "priorAsymptote",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priorW50",
+            "columnName": "priorW50",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priorSlope",
+            "columnName": "priorSlope",
+            "affinity": "REAL",
             "notNull": true
           },
           {
@@ -1831,7 +1849,7 @@
       },
       {
         "tableName": "adaptive_update",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `profileId` TEXT NOT NULL, `modeFamily` TEXT NOT NULL, `genreFamily` TEXT NOT NULL, `observedWpm` REAL, `observedComprehensionRaw` REAL, `observedComprehensionCorrected` REAL, `observationWeight` REAL NOT NULL, `reason` TEXT NOT NULL, `targetBefore` INTEGER NOT NULL, `targetAfter` INTEGER NOT NULL, `sustainableWpm` INTEGER, `sustainableWpmError` INTEGER, `fitConfidence` REAL NOT NULL, `observationCount` INTEGER NOT NULL, `curveActive` INTEGER NOT NULL, `plateauDetected` INTEGER NOT NULL, `probeNext` INTEGER NOT NULL, `fatigueAdvice` TEXT NOT NULL, `plateauAdvice` TEXT NOT NULL, `recordedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `profileId` TEXT NOT NULL, `modeFamily` TEXT NOT NULL, `genreFamily` TEXT NOT NULL, `observedWpm` REAL, `observedComprehensionRaw` REAL, `observedComprehensionCorrected` REAL, `observationWeight` REAL NOT NULL, `reason` TEXT NOT NULL, `targetBefore` INTEGER NOT NULL, `targetAfter` INTEGER NOT NULL, `sustainableWpm` INTEGER, `sustainableWpmError` INTEGER, `fitConfidence` REAL NOT NULL, `observationCount` INTEGER NOT NULL, `curveActive` INTEGER NOT NULL, `plateauDetected` INTEGER NOT NULL, `probeNext` INTEGER NOT NULL, `probeWpm` INTEGER, `fatigueAdvice` TEXT NOT NULL, `plateauAdvice` TEXT NOT NULL, `recordedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -1943,6 +1961,11 @@
             "notNull": true
           },
           {
+            "fieldPath": "probeWpm",
+            "columnName": "probeWpm",
+            "affinity": "INTEGER"
+          },
+          {
             "fieldPath": "fatigueAdvice",
             "columnName": "fatigueAdvice",
             "affinity": "TEXT",
@@ -2040,7 +2063,7 @@
       },
       {
         "tableName": "user_profile",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `displayName` TEXT, `baselineWpm` INTEGER, `baselineComprehension` REAL, `baselineMeasuredAt` INTEGER, `currentLevel` INTEGER NOT NULL, `maxWpmEverRecorded` INTEGER NOT NULL, `bestComprehension` REAL, `totalSessions` INTEGER NOT NULL, `totalActiveMillis` INTEGER NOT NULL, `totalWordsProcessed` INTEGER NOT NULL, `preferredWordsPerFixation` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `displayName` TEXT, `baselineWpm` INTEGER, `baselineComprehension` REAL, `baselineMeasuredAt` INTEGER, `currentLevel` INTEGER NOT NULL, `maxWpmEverRecorded` INTEGER NOT NULL, `bestComprehension` REAL, `totalSessions` INTEGER NOT NULL, `totalActiveMillis` INTEGER NOT NULL, `totalWordsProcessed` INTEGER NOT NULL, `preferredWordsPerFixation` INTEGER NOT NULL, `fatigueStreak` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -2114,6 +2137,12 @@
             "columnName": "preferredWordsPerFixation",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "fatigueStreak",
+            "columnName": "fatigueStreak",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -2126,7 +2155,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2da9034e0b8a68ba48bd2e674209c1be')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '964df49c9e8bfd3add07100649ec994f')"
     ]
   }
 }
