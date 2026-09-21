@@ -1,0 +1,179 @@
+package app.lectio.engine.adaptive
+
+import app.lectio.engine.metrics.corrected
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.doubles.shouldBeGreaterThan
+import io.kotest.matchers.doubles.shouldBeLessThan
+import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.double
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.map
+import io.kotest.property.checkAll
+import kotlin.math.abs
+import kotlin.random.Random
+
+/**
+ * La curva de docs/04 §6.2: el golden del documento en las dos escalas, la robustez del ajuste y
+ * la recuperación de una logística conocida con el ruido de seis ítems por bloque.
+ */
+class PsychometricFitTest : StringSpec({
+
+    val config = AdaptiveConfig()
+    val sinPrior = config.copy(priorWeight = 0.0)
+    val items = 6.0
+
+    /** La tabla de docs/04 §6.2, en la escala que se pida. */
+    fun tabla(vararg comprensiones: Double): List<Observation> =
+        listOf(350.0, 370.0, 390.0, 410.0, 430.0).zip(comprensiones.toList()) { w, c -> Observation(w, c, items) }
+
+    val corregida = tabla(0.92, 0.9067, 0.88, 0.84, 0.7467)
+    val bruta = tabla(0.94, 0.93, 0.91, 0.88, 0.81)
+
+    "el golden del documento sobre la corregida: A = 0,927, w50 = 466, s = 25,2" {
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        fit.asymptote shouldBe (0.927 plusOrMinus 0.003)
+        fit.w50 shouldBe (465.9 plusOrMinus 1.0)
+        fit.slope shouldBe (25.18 plusOrMinus 0.3)
+    }
+
+    "y sus predicciones: 0,918 · 0,907 · 0,884 · 0,836 · 0,748" {
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        listOf(0.918, 0.907, 0.884, 0.836, 0.748).forEachIndexed { i, esperada ->
+            fit.predict(corregida[i].wpm) shouldBe (esperada plusOrMinus 0.002)
+        }
+    }
+
+    "objetivo 0,85 bruto (0,80 corregido) → 420 WPM sostenibles; 0,80 bruto (0,733) → 432" {
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        fit.sustainableWpm(corrected(0.85, 4)) shouldBe (420.0 plusOrMinus 1.0)
+        fit.sustainableWpm(corrected(0.80, 4)) shouldBe (432.0 plusOrMinus 1.0)
+    }
+
+    "sobre la bruta salen otros parámetros y la misma velocidad sostenible" {
+        // La transformación por azar es afín y la logística la absorbe casi entera (docs/04 §6.2):
+        // lo que cambia es la interpretación de A, no la velocidad.
+        val fit = PsychometricFit.fit(bruta, config.prior, sinPrior)
+
+        fit.asymptote shouldBe (0.946 plusOrMinus 0.003)
+        fit.w50 shouldBe (477.1 plusOrMinus 1.0)
+        fit.slope shouldBe (26.4 plusOrMinus 0.3)
+        fit.sustainableWpm(0.85) shouldBe (420.0 plusOrMinus 1.0)
+    }
+
+    "el resultado no depende del peso común de las observaciones" {
+        val conPesoUno = PsychometricFit.fit(corregida.map { it.copy(weight = 1.0) }, config.prior, sinPrior)
+        val conPesoSeis = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        conPesoUno.w50 shouldBe (conPesoSeis.w50 plusOrMinus 0.01)
+        conPesoUno.slope shouldBe (conPesoSeis.slope plusOrMinus 0.01)
+    }
+
+    "sin observaciones, la curva es el prior" {
+        val fit = PsychometricFit.fit(emptyList(), config.prior, config)
+
+        fit.params shouldBe config.prior
+        fit.observationCount shouldBe 0
+        fit.fitConfidence shouldBe 0.0
+    }
+
+    "con todas las observaciones al mismo WPM, el prior sostiene w50 y s" {
+        // Los datos solo dicen cuánto se entiende a 400: eso fija una combinación de los tres
+        // parámetros, y las otras dos direcciones las sujeta el prior, cada una dentro de su escala.
+        val mismoWpm = List(10) { Observation(400.0, 0.7 + 0.02 * (it % 3), items) }
+
+        val fit = PsychometricFit.fit(mismoWpm, config.prior, config)
+        fit.predict(400.0) shouldBe (0.72 plusOrMinus 0.05)
+        fit.w50 shouldBe (config.prior.w50 plusOrMinus config.priorScale.w50)
+        fit.slope shouldBe (config.prior.slope plusOrMinus config.priorScale.slope)
+        fit.sustainableWpmError(corrected(0.85, 4)) shouldBeLessThan PsychometricFit.MAX_ERROR
+    }
+
+    "sin prior y con datos degenerados no hay NaN ni infinito, y el error sale al tope" {
+        val mismoWpm = List(6) { Observation(400.0, 0.8, items) }
+
+        val fit = PsychometricFit.fit(mismoWpm, config.prior, sinPrior)
+        fit.params.let { (it.asymptote.isFinite() && it.w50.isFinite() && it.slope.isFinite()) shouldBe true }
+        fit.sustainableWpm(0.5).isFinite() shouldBe true
+        withClue("sin prior, una sola velocidad no determina la curva: el error no puede fingir que sí") {
+            fit.sustainableWpmError(0.5) shouldBe PsychometricFit.MAX_ERROR
+        }
+    }
+
+    "un objetivo por encima de la asíntota no se sostiene a ninguna velocidad: 0, y sin error" {
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        fit.sustainableWpm(0.95) shouldBe 0.0
+        fit.sustainableWpmError(0.95) shouldBe 0.0
+    }
+
+    "el error típico de la velocidad sostenible es finito, positivo y del orden de decenas de WPM" {
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        val error = fit.sustainableWpmError(corrected(0.85, 4))
+        withClue("con cinco sesiones sintéticas, sin el suelo de ruido saldría «±2», que es mentira") {
+            error shouldBeGreaterThan 5.0
+            error shouldBeLessThan 200.0
+        }
+    }
+
+    "la confianza sube con las observaciones y vale 0,5 cuando la curva empieza a gobernar" {
+        val ocho = List(8) { Observation(300.0 + 20 * it, 0.9 - 0.03 * it, items) }
+
+        PsychometricFit.fit(ocho, config.prior, config).fitConfidence shouldBe (0.5 plusOrMinus 1e-9)
+        PsychometricFit.fit(ocho.take(4), config.prior, config).fitConfidence shouldBeLessThan 0.5
+        PsychometricFit.fit(ocho + ocho, config.prior, config).fitConfidence shouldBeGreaterThan 0.5
+    }
+
+    "los parámetros nunca salen de sus recortes, se le dé lo que se le dé" {
+        checkAll(PropTestConfig(iterations = 60), Arb.int(1..12), Arb.double(0.0, 1.0)) { n, level ->
+            val obs = List(n) { Observation(50.0 + 300.0 * it, level, items) }
+            val fit = PsychometricFit.fit(obs, config.prior, sinPrior)
+            (fit.asymptote in CurveSolver.BOUNDS[0]) shouldBe true
+            (fit.w50 in CurveSolver.BOUNDS[1]) shouldBe true
+            (fit.slope in CurveSolver.BOUNDS[2]) shouldBe true
+            fit.sustainableWpmError(0.8).isFinite() shouldBe true
+        }
+    }
+
+    "la curva recupera w50 dentro del 8 % con 25 observaciones de una logística conocida" {
+        // Cada observación es un bloque de seis ítems: se acierta cada uno con la probabilidad bruta
+        // 0,25 + 0,75·C(w) y se corrige por azar, que es el ruido real de la app (docs/04 §6.1).
+        // Los parámetros verdaderos salen de enteros: el reductor de `Arb.double` se sale del rango.
+        checkAll(
+            PropTestConfig(iterations = 40),
+            Arb.int(85..98).map { it / 100.0 },
+            Arb.int(380..620).map { it.toDouble() },
+            Arb.int(30..80).map { it.toDouble() },
+            Arb.int(25..40),
+            Arb.int(1..100_000),
+        ) { a, w50, s, n, seed ->
+            val verdadera = CurveParams(a, w50, s)
+            val random = Random(seed)
+            val obs = List(n) {
+                val wpm = w50 - 3 * s + random.nextDouble() * 4.5 * s
+                val p = 0.25 + 0.75 * CurveSolver.predict(verdadera, wpm)
+                val aciertos = (1..items.toInt()).count { random.nextDouble() < p }
+                Observation(wpm, corrected(aciertos / items, 4), items)
+            }
+            val fit = PsychometricFit.fit(obs, config.prior, config)
+            withClue("verdadera $verdadera, ajustada ${fit.params} con $n observaciones") {
+                abs(fit.w50 - w50) / w50 shouldBeLessThan 0.08
+            }
+        }
+    }
+
+    "el ajuste es determinista: las mismas observaciones dan los mismos parámetros" {
+        val a = PsychometricFit.fit(corregida, config.prior, config)
+        val b = PsychometricFit.fit(corregida, config.prior, config)
+
+        a.params shouldBe b.params
+        a.sustainableWpmError(0.8) shouldBe b.sustainableWpmError(0.8)
+    }
+})

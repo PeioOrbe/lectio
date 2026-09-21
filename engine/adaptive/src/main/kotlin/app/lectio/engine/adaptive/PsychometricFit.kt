@@ -1,0 +1,129 @@
+package app.lectio.engine.adaptive
+
+import kotlin.math.ln
+import kotlin.math.sqrt
+
+/**
+ * Capa MESO: la curva psicométrica de un bucket (docs/04 §6.2), `C(w) = A / (1 + exp((w − w50) / s))`,
+ * ajustada por mínimos cuadrados amortiguados sobre las últimas *K* observaciones con el prior como
+ * penalización cuadrática ([CurveSolver]).
+ *
+ * Es **inmutable y se reajusta desde el prior** en cada actualización: así el estado de un bucket
+ * se reconstruye rehaciendo el historial, sin guardar las observaciones. Con cero observaciones
+ * devuelve el prior tal cual; con todas al mismo WPM, los datos solo hablan de `A` y el prior
+ * sostiene `w50` y `s`.
+ *
+ * Trabaja en comprensión **corregida por azar**: el modelo tiende a 0 y la bruta tiende al nivel
+ * de azar, así que quien pregunta por la velocidad sostenible convierte antes el objetivo con
+ * `corrected(objetivo, k)` (docs/10 §175a): 0,85 bruto son 0,80 corregidos con cuatro opciones.
+ */
+class PsychometricFit private constructor(
+    val params: CurveParams,
+    /** Observaciones que entraron en el ajuste: las de la ventana, no las del bucket entero. */
+    val observationCount: Int,
+    /**
+     * 🟦 Confianza en 0..1 que sube con las observaciones: `n / (n + minObservationsForCurve)`. Vale
+     * 0,5 justo cuando la curva empieza a gobernar (docs/10 §87b), que es lo que significa «a
+     * medias»: no es una probabilidad, es una escala para el dashboard.
+     */
+    val fitConfidence: Double,
+    /** `(JᵀWJ + P)⁻¹ · σ²`, 3 × 3 por filas en el orden (A, w50, s). */
+    private val covariance: DoubleArray,
+) {
+    val asymptote: Double get() = params.asymptote
+    val w50: Double get() = params.w50
+    val slope: Double get() = params.slope
+
+    /** Comprensión corregida que la curva predice a [wpm]. */
+    fun predict(wpm: Double): Double = CurveSolver.predict(params, wpm)
+
+    /**
+     * Máximo WPM con comprensión predicha ≥ [targetCorrected]: `w50 + s · ln(A / objetivo − 1)`.
+     * **0 si el objetivo no baja de la asíntota**: ninguna velocidad lo alcanza, y ese cero no es
+     * una velocidad sino la ausencia de una; la interfaz lo tiene que decir así.
+     */
+    fun sustainableWpm(targetCorrected: Double): Double {
+        require(targetCorrected.isFinite()) { "el objetivo tiene que ser un número: $targetCorrected" }
+        if (targetCorrected >= asymptote) return 0.0
+        // Un objetivo en el nivel de azar o por debajo se sostiene a cualquier velocidad; el suelo
+        // deja un número finito, que el controlador recorta después a `maxWpm`.
+        return w50 + slope * ln(asymptote / targetCorrected.coerceAtLeast(MIN_TARGET) - 1.0)
+    }
+
+    /**
+     * Error típico de [sustainableWpm] por el método delta sobre la covarianza del ajuste: el
+     * «±38» de docs/07 §7.4 y docs/10 §125b. Es 0 cuando el objetivo no se alcanza —no hay
+     * velocidad de la que dar el error— y nunca pasa de [MAX_ERROR]: una banda más ancha que la
+     * escala entera no dice más que «no se sabe».
+     */
+    fun sustainableWpmError(targetCorrected: Double): Double {
+        require(targetCorrected.isFinite()) { "el objetivo tiene que ser un número: $targetCorrected" }
+        if (targetCorrected >= asymptote) return 0.0
+        val variance = sustainableWpmVariance(targetCorrected.coerceAtLeast(MIN_TARGET))
+        // Una varianza negativa o no finita es una covarianza que no lo es —una matriz casi
+        // singular—, y eso es «no se sabe», no «±0».
+        return if (variance.isFinite() && variance >= 0.0) sqrt(variance).coerceAtMost(MAX_ERROR) else MAX_ERROR
+    }
+
+    /**
+     * `∇ᵀ · Cov · ∇`, con el gradiente de la velocidad sostenible respecto a (A, w50, s):
+     * `s / (A − t)`, `1` y `ln(A / t − 1)`.
+     */
+    private fun sustainableWpmVariance(t: Double): Double {
+        val gradient = doubleArrayOf(slope / (asymptote - t), 1.0, ln(asymptote / t - 1.0))
+        var variance = 0.0
+        for (i in 0 until Linear3.DIM) {
+            for (j in 0 until Linear3.DIM) {
+                variance += gradient[i] * covariance[i * Linear3.DIM + j] * gradient[j]
+            }
+        }
+        return variance
+    }
+
+    companion object {
+        /** Tope de la banda de error, en WPM: el ancho de la escala de velocidades del lector. */
+        const val MAX_ERROR = 2000.0
+
+        private const val MIN_TARGET = 1e-6
+
+        /**
+         * Ajusta la curva a [observations] desde [prior]. Con `priorWeight = 0` reproduce el ajuste por
+         * mínimos cuadrados del ejemplo de docs/04 §6.2 (`PsychometricFitTest`); con más de
+         * `config.window` observaciones se queda con las últimas.
+         */
+        fun fit(
+            observations: List<Observation>,
+            prior: CurveParams,
+            config: AdaptiveConfig,
+        ): PsychometricFit {
+            val window = observations.takeLast(config.window)
+            val solution = CurveSolver.solve(window, prior, config)
+            val n = window.size
+            return PsychometricFit(
+                params = solution.params,
+                observationCount = n,
+                fitConfidence = n.toDouble() / (n + config.minObservationsForCurve),
+                covariance = covarianceOf(solution, n, config),
+            )
+        }
+
+        /**
+         * `(JᵀWJ + P)⁻¹ · σ²`, con σ² la varianza por unidad de peso: la de los residuos cuando hay
+         * grados de libertad (`n − 3 ≥ 1`) y nunca por debajo de `config.unitNoiseVariance`, que es lo
+         * que un ítem que se acierta o se falla puede dar de sí. Si la matriz es singular —sin prior y
+         * con datos degenerados— la covarianza es infinita en esa dirección, y el error sale al tope.
+         */
+        private fun covarianceOf(
+            solution: CurveSolver.Solution,
+            n: Int,
+            config: AdaptiveConfig,
+        ): DoubleArray {
+            val dof = n - Linear3.DIM
+            val residualVariance = if (dof >= 1) solution.weightedResidualSum / dof else 0.0
+            val sigma2 = maxOf(residualVariance, config.unitNoiseVariance)
+            val inverse = Linear3.invert(solution.normalMatrix)
+                ?: return DoubleArray(Linear3.DIM * Linear3.DIM) { Double.POSITIVE_INFINITY }
+            return DoubleArray(inverse.size) { inverse[it] * sigma2 }
+        }
+    }
+}

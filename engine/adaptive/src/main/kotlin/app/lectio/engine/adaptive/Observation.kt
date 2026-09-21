@@ -1,0 +1,28 @@
+package app.lectio.engine.adaptive
+
+/**
+ * Lo que un bloque con preguntas aporta a la curva psicométrica (docs/04 §6.2): a qué WPM se leyó
+ * y qué comprensión dio. Es la unidad de la capa meso; el estado no las guarda, se le pasan las
+ * últimas *K* del bucket en cada actualización y la curva se reajusta desde el prior.
+ *
+ * @property wpm el WPM **real** del bloque, no el pedido: es lo que el lector leyó de verdad.
+ * @property comprehensionCorrected la comprensión **corregida por azar** (docs/04 §7.1), que es la
+ *   escala en la que trabaja la curva: el modelo tiende a 0 y la bruta tiende al nivel de azar
+ *   (docs/10 §175a).
+ * @property weight cuánto pesa la observación en el ajuste: los ítems que puntuaron. Un bloque de
+ *   seis preguntas dice más que uno de tres, y la trampa no cuenta (docs/06 §3.1).
+ * @property probe si el bloque fue un sondeo por encima del techo (§6.5). Entra en la curva como
+ *   cualquier otra observación y **no toca las rachas** de §6.3.
+ */
+data class Observation(
+    val wpm: Double,
+    val comprehensionCorrected: Double,
+    val weight: Double,
+    val probe: Boolean = false,
+) {
+    init {
+        require(wpm.isFinite() && wpm > 0.0) { "el WPM de una observación tiene que ser positivo: $wpm" }
+        require(comprehensionCorrected in 0.0..1.0) { "la comprensión corregida está en 0..1: $comprehensionCorrected" }
+        require(weight.isFinite() && weight > 0.0) { "una observación sin ítems no pesa nada: $weight" }
+    }
+}
