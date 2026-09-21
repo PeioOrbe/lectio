@@ -40,6 +40,11 @@ data class Reader(
      * mueve y con una zona que avanza. Al retomar una sesión no hace falta: manda la sesión.
      */
     val guided: Boolean = false,
+    /**
+     * Una sesión del programa de niveles (docs/07 §6, fase 5): el nivel que la planificó desde
+     * «Entrenar». Impone el modo 5 con la presentación del nivel y, al terminar, el cuestionario.
+     */
+    val levelId: Int? = null,
 )
 
 /**

@@ -44,6 +44,7 @@ dependencies {
     implementation(project(":feature:comprehension"))
     implementation(project(":feature:import"))
     implementation(project(":feature:library"))
+    implementation(project(":feature:profile"))
     implementation(project(":feature:reader"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:stats"))

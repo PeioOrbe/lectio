@@ -80,6 +80,8 @@ include(":feature:comprehension")
 include(":feature:reader")
 // Fase 3: las estadísticas básicas (docs/08 §8); el dashboard entero es de la fase 7.
 include(":feature:stats")
+// Fase 5: el perfil con los nueve niveles y «Entrenar», el plan de la sesión del programa (docs/07 §6).
+include(":feature:profile")
 include(":feature:settings")
 
 // Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de

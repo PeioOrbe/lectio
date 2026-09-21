@@ -30,6 +30,8 @@ import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
 import app.lectio.feature.library.LibraryRoute
 import app.lectio.feature.library.TextDetailRoute
+import app.lectio.feature.profile.ProfileRoute
+import app.lectio.feature.profile.TrainRoute
 import app.lectio.feature.reader.CalibrationRoute
 import app.lectio.feature.reader.ReaderRoute
 import app.lectio.feature.reader.conventional.ConventionalRoute
@@ -64,6 +66,8 @@ fun LectioNavHost(
     NavHost(navController = navController, startDestination = Home) {
         composable<Home> {
             HomeRoute(
+                onTrain = { navController.navigate(Train) },
+                onOpenProfile = { navController.navigate(Profile) },
                 onOpenLibrary = { navController.navigate(Library) },
                 onImportFile = { navController.navigate(ImportFile()) },
                 onPasteText = { navController.navigate(Import()) },
@@ -131,6 +135,7 @@ fun LectioNavHost(
                 segmentId = route.segmentId,
                 sessionId = route.sessionId,
                 guided = route.guided,
+                levelId = route.levelId,
                 onExit = { navController.popBackStack() },
                 onOpenSettings = { navController.navigate(Settings) },
                 // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
@@ -196,11 +201,22 @@ fun LectioNavHost(
                 onOpenTimingCheck = { navController.navigate(Calibration) },
             )
         }
-        composable<Train> { PendingScreen(I18nR.string.nav_train) }
+        composable<Train> {
+            // «Entrenar» → el lector con el nivel (docs/02 §4): al terminar, el cuestionario sustituye
+            // al lector y atrás vuelve aquí, donde el plan ya es el trozo siguiente
+            TrainRoute(
+                onStart = { textId, segmentId, levelId ->
+                    navController.navigate(Reader(textId, segmentId, levelId = levelId))
+                },
+                onOpenLibrary = { navController.navigate(Library) },
+                onImportFile = { navController.navigate(ImportFile()) },
+                onBack = { navController.popBackStack() },
+            )
+        }
         composable<Drills> { PendingScreen(I18nR.string.nav_drills) }
         composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
         composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
-        composable<Profile> { PendingScreen(I18nR.string.nav_profile) }
+        composable<Profile> { ProfileRoute(onBack = { navController.popBackStack() }) }
     }
 }
 
