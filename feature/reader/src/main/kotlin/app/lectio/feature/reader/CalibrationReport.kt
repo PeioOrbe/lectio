@@ -19,7 +19,7 @@ internal object CalibrationReport {
         device: DeviceContext?,
         runner: BlockRunner,
     ) {
-        val items = runner.compiled.items
+        val items = runner.items
         val recorder = runner.recorder
         val r = recorder.report()
         Log.i(

@@ -102,7 +102,7 @@ class ChunkedReaderScreenshotTest {
             val (left, right) = textBounds(widthPx, density, margin)
             val compiled = BlockCompiler(measurer, readerTextStyle(material.snapshot), left, right, geometry.anchorX)
                 .compile(material)
-            val runner = BlockRunner(compiled, material.tokens, WPM, FRAME_NANOS, firstItem = 0, Instant.EPOCH)
+            val runner = BlockRunner(compiled.items, material.tokens, WPM, FRAME_NANOS, firstItem = 0, Instant.EPOCH)
             ReaderUiState.Reading(
                 compiled = compiled,
                 runner = runner,

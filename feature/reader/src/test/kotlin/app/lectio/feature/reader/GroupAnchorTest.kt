@@ -71,6 +71,32 @@ class GroupAnchorTest {
 
     @Test
     fun cadaGrupoCaeConSuAnclaEnElPixelDelAnclaYNingunoSeRelaja() {
+        assertGroupsAnchored(material, capture = "src/test/screenshots/group_anchor.png")
+    }
+
+    /**
+     * Lo que encontró la revisión de la fase 4: las estrategias de ORP ponen un tope al índice del
+     * ancla —cinco letras en la proporcional—, así que en un grupo largo el ancla cae mucho más a la
+     * izquierda que el 35 % que suponía el ancho máximo, y el grupo se sale por la derecha. A 34 sp y
+     * con tres palabras no se veía; a 18 sp y con seis, sí.
+     */
+    @Test
+    fun conLetraPequenaYSeisPalabrasTampocoSeRelajaNinguno() {
+        val small = UserPreferences(
+            orpEnabled = true,
+            timingMode = TimingModeId.CONSTANT,
+            wordsPerFixation = 6,
+            fontSizeSp = 18f,
+        )
+            .coherent()
+        assertGroupsAnchored(materialOf(small), capture = null, wordsPerFixation = 6)
+    }
+
+    private fun assertGroupsAnchored(
+        material: ReadingMaterial,
+        capture: String?,
+        wordsPerFixation: Int = WORDS_PER_FIXATION,
+    ) {
         var compiled: CompiledBlock? = null
         var anchorX = 0f
         compose.setContent {
@@ -78,7 +104,7 @@ class GroupAnchorTest {
             val density = LocalDensity.current
             val widthPx = WIDTH_DP * density.density
             val heightPx = HEIGHT_DP * density.density
-            val margin = prefs.horizontalMarginDp
+            val margin = material.preferences.horizontalMarginDp
             val geometry = readerGeometry(widthPx, heightPx, density, orpEnabled = true, horizontalMarginDp = margin)
             val (left, right) = textBounds(widthPx, density, margin)
             val block =
@@ -95,8 +121,8 @@ class GroupAnchorTest {
         val groups = (0 until block.size).filter { block.items.kinds[it] == ItemKind.GROUP }
 
         groups.size shouldBeGreaterThan 0
-        groups.filter { block.items.wordsIn[it] > WORDS_PER_FIXATION }.shouldBeEmpty()
-        groups.filter { block.anchorRelaxed[it] }.shouldBeEmpty()
+        groups.filter { block.items.wordsIn[it] > wordsPerFixation }.shouldBeEmpty()
+        groups.filter { block.anchorRelaxed[it] }.map { block.display[it] }.shouldBeEmpty()
         val offCenter = groups.filter { i ->
             abs(block.offsetPx[i] + (block.anchorGlyphLeftPx[i] + block.anchorGlyphRightPx[i]) / 2f - anchorX) > 1f
         }
@@ -104,10 +130,9 @@ class GroupAnchorTest {
         // todas las palabras del texto están en algún ítem, y ninguna dos veces
         block.items.wordCount() shouldBe material.tokens.count { it.isWord }
 
-        compose.onRoot().captureRoboImage(
-            "src/test/screenshots/group_anchor.png",
-            roborazziOptions = LectioScreenshots.options,
-        )
+        if (capture != null) {
+            compose.onRoot().captureRoboImage(capture, roborazziOptions = LectioScreenshots.options)
+        }
     }
 
     /** Los ítems apilados, cada uno en su desplazamiento, la letra ancla en color y una guía en el ancla. */
@@ -154,7 +179,9 @@ class GroupAnchorTest {
         /** Palabras cortas, largas, funcionales y una frase que termina: lo que el coste tiene que sopesar. */
         const val CONTENT = "La amplitud perceptiva es real pero limitada. Los lectores rápidos la aprovechan mejor " +
             "que los lentos, y eso no se consigue de un día para otro."
-        val material = ReadingMaterial(
+        val material = materialOf(prefs)
+
+        fun materialOf(prefs: UserPreferences) = ReadingMaterial(
             text = TextRecord(
                 id = "t", title = "grupos", author = null, source = TextSource.PASTED, originalUri = null,
                 contentPath = "", contentHash = "h", language = "es", genre = TextGenre.DIVULGACION,

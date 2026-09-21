@@ -9,12 +9,8 @@ import app.lectio.domain.chunkTiming
 import app.lectio.domain.naturalParams
 import app.lectio.domain.orpConfig
 import app.lectio.domain.timingMode
-import app.lectio.engine.chunking.ChunkConfig
-import app.lectio.engine.chunking.Chunker
-import app.lectio.engine.chunking.charsIn
 import app.lectio.engine.orp.AnchorPlacement
 import app.lectio.engine.orp.OrpResolver
-import app.lectio.engine.orp.Proportional
 import app.lectio.engine.rsvp.Grouping
 import app.lectio.engine.rsvp.ItemKind
 import app.lectio.engine.rsvp.RsvpItems
@@ -35,6 +31,9 @@ class BlockCompiler(
     private val rightPx: Float,
     private val anchorXPx: Float,
 ) {
+    private val planner =
+        GroupPlanner(::measure, { layout, i -> placementOf(layout, i).relaxed }, leftPx, rightPx, anchorXPx)
+
     fun compile(material: ReadingMaterial): CompiledBlock {
         val text = material.content
         val tokens = material.tokens
@@ -46,7 +45,7 @@ class BlockCompiler(
             RsvpItems.layout(tokens, snapshot.timingMode(), snapshot.naturalParams(), splits)
         } else {
             // modo 4: primero medir para agrupar, luego disponer los grupos (docs/04 §4.2)
-            val grouping = Grouping(groupsOf(material), timing) { tokens.charsIn(text, it) }
+            val grouping = Grouping(planner.groupsOf(material, resolver), timing, text)
             RsvpItems.layoutGroups(tokens, snapshot.timingMode(), snapshot.naturalParams(), grouping, splits)
         }
         val n = items.size
@@ -133,7 +132,7 @@ class BlockCompiler(
         val first = items.tokenIndex[i]
         val lead = material.tokens[first].leadingPunct.length
         val sentence = material.sentenceIndices[first]
-        val coreIndex = resolver.anchorIndex(display.substring(lead), Token.Kind.WORD, sentence)
+        val coreIndex = groupCoreIndex(material, resolver, first, display)
         return if (coreIndex == OrpResolver.CENTERED) {
             ItemAnchor.CENTERED
         } else {
@@ -142,86 +141,6 @@ class BlockCompiler(
                 displayIndex = lead + coreIndex,
                 strategyId = resolver.strategyIdFor(sentence),
             )
-        }
-    }
-
-    /**
-     * Los grupos del modo 4 (docs/04 §4.2), con el ancho medido en píxeles (docs/10 §47c).
-     *
-     * El objetivo sale de las palabras por fijación y del ancho medio de una palabra **de este
-     * texto** con esta letra: «tres palabras» son 9 caracteres o 34 según cuáles, y lo que limita es
-     * el ancho. El máximo de palabras es el que se pidió, así que la cifra de la pantalla —«3
-     * palabras/fijación»— es un tope honesto: un grupo puede llevar menos si sus palabras son largas,
-     * nunca más.
-     *
-     * El ancho de un rango se suma token a token más los espacios, en vez de medir cada candidato:
-     * entre dos palabras hay un espacio y el interletraje no lo cruza, así que la suma es la medida
-     * salvo por redondeos, y cuesta una medición por token en vez de seis.
-     */
-    private fun groupsOf(material: ReadingMaterial): List<IntRange> {
-        val tokens = material.tokens
-        val widths = TokenWidths(material)
-        val perFixation = material.snapshot.wordsPerFixation
-        val maxPx = maxGroupPx(material)
-        if (widths.meanWordPx <= 0f || maxPx <= 0f) return tokens.indices.map { it..it }
-        val target = (perFixation * widths.meanWordPx).coerceAtMost(maxPx)
-        return Chunker(ChunkConfig(targetPx = target, maxPx = maxPx, maxSpan = perFixation), widths::of).chunk(tokens)
-    }
-
-    /**
-     * El grupo más ancho que se puede anclar sin desplazar el ancla (docs/04 §3.2). No es el ancho
-     * del texto: con el ancla a la izquierda del centro y la letra ancla a un 35 % del grupo, lo que
-     * limita es el lado más corto. Se calcula con la proporción del ORP y con el centro, y se toma el
-     * menor; si aun así un grupo no cabe, el compilador relaja su ancla y lo deja registrado, igual
-     * que con una palabra.
-     */
-    private fun maxGroupPx(material: ReadingMaterial): Float {
-        val snapshot = material.snapshot
-        val left = anchorXPx - leftPx
-        val right = rightPx - anchorXPx
-        val fractions = if (snapshot.orpEnabled) {
-            listOf((snapshot.orpProportion ?: Proportional.DEFAULT_PROPORTION).toFloat(), CENTER)
-        } else {
-            listOf(CENTER)
-        }
-        return fractions
-            .filter { it > 0f && it < 1f }
-            .minOf { f -> minOf(left / f, right / (1f - f)) }
-    }
-
-    /** El ancho de cada token tal y como se pinta, con sumas acumuladas para medir un rango sin medirlo. */
-    private inner class TokenWidths(material: ReadingMaterial) {
-        private val tokens = material.tokens
-        private val prefixWidth = FloatArray(tokens.size + 1)
-        private val prefixShown = IntArray(tokens.size + 1)
-        private val space: Float = measure("x x").size.width - 2f * measure("x").size.width
-
-        /** El ancho medio de una palabra de este texto, con el espacio que la separa de la siguiente. */
-        val meanWordPx: Float
-
-        init {
-            var wordWidth = 0f
-            var words = 0
-            for (t in tokens.indices) {
-                val token = tokens[t]
-                val shown = token.kind != Token.Kind.PARAGRAPH_BREAK
-                val w = if (shown) measure(token.display(material.content)).size.width.toFloat() else 0f
-                prefixWidth[t + 1] = prefixWidth[t] + w
-                prefixShown[t + 1] = prefixShown[t] + if (shown) 1 else 0
-                if (token.isWord) {
-                    wordWidth += w
-                    words++
-                }
-            }
-            meanWordPx = if (words == 0) 0f else wordWidth / words + space
-        }
-
-        fun of(
-            start: Int,
-            end: Int,
-        ): Float {
-            val shown = prefixShown[end] - prefixShown[start]
-            return prefixWidth[end] - prefixWidth[start] + (shown - 1).coerceAtLeast(0) * space
         }
     }
 
@@ -355,9 +274,7 @@ class BlockCompiler(
             ItemKind.SENTENCE_PAUSE, ItemKind.PARAGRAPH_PAUSE -> ""
             // cada token con sus signos y un espacio, NUNCA el tramo del original: `leadingPunct`
             // puede haberse quedado con signos anteriores, y el original trae saltos de línea
-            ItemKind.GROUP -> (items.tokenIndex[i] until items.tokenEnd[i])
-                .filter { tokens[it].kind != Token.Kind.PARAGRAPH_BREAK }
-                .joinToString(" ") { tokens[it].display(text) }
+            ItemKind.GROUP -> groupDisplay(text, tokens, items.tokenIndex[i] until items.tokenEnd[i])
         }
     }
 
@@ -366,9 +283,6 @@ class BlockCompiler(
 
     private companion object {
         const val HYPHEN = "-"
-
-        /** El ancla en el centro del grupo: la letra de en medio. */
-        const val CENTER = 0.5f
 
         /** El guion de corte, salvo si el trozo ya acaba en el guion de una palabra compuesta («teórico-»). */
         fun hyphenAfter(part: String): String = if (part.endsWith(HYPHEN)) "" else HYPHEN

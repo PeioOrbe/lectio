@@ -30,7 +30,7 @@ class GroupedItemsTest : StringSpec({
         groups: List<IntRange>,
     ): RsvpItems {
         val tokens = tokenizer.tokenize(text)
-        return RsvpItems.layoutGroups(tokens, natural, p, Grouping(groups, timing, lettersOf(text, tokens)))
+        return RsvpItems.layoutGroups(tokens, natural, p, Grouping(groups, timing, text))
     }
 
     fun naive(
@@ -67,6 +67,23 @@ class GroupedItemsTest : StringSpec({
     "una frase que termina dentro de un grupo no tiene pausa propia" {
         val items = layout("Uno dos. Tres cuatro.", listOf(0 until 3, 3 until 4))
         items.kinds.toList() shouldBe listOf(ItemKind.GROUP, ItemKind.WORD, ItemKind.PARAGRAPH_PAUSE)
+    }
+
+    // Lo encontró la revisión de la fase 4: una palabra suelta contaba su longitud y un grupo sus
+    // letras y cifras, y la `b` se resolvía sobre la mezcla. «1.500» son cuatro cifras, sola o no.
+    "una palabra suelta y un grupo cuentan sus caracteres igual: letras y cifras" {
+        val text = "Costó 1.500 euros franco-alemanes"
+        val tokens = tokenizer.tokenize(text)
+        val grouped = RsvpItems.layoutGroups(
+            tokens,
+            natural,
+            p,
+            Grouping(listOf(0 until 1, 1 until 2, 2 until 4), timing, text),
+        )
+
+        grouped.groupChars[1] shouldBe 4 // «1.500», sola
+        grouped.groupChars[2] shouldBe "eurosfrancoalemanes".length // un grupo
+        grouped.itemChars(1) shouldBe 4
     }
 
     "un grupo de un solo token se dispone como sin agrupar" {

@@ -28,16 +28,31 @@ enum class ItemKind {
 
 /**
  * Cómo se agrupa un texto: los rangos de tokens que eligió el agrupador (docs/04 §4.2) o las zonas
- * de un renglón (§4.4), cómo se reparte el tiempo entre ellos (§4.3) y cómo se cuentan las letras
- * de un rango. Las letras las cuenta quien tiene el texto, porque aquí solo están los tokens.
+ * de un renglón (§4.4), cómo se reparte el tiempo entre ellos (§4.3) y el texto al que apuntan los
+ * tokens, que hace falta para contar letras.
  */
 data class Grouping(
     /** Los rangos, que deben cubrir los tokens en orden y sin huecos. */
     val groups: List<IntRange>,
     val timing: ChunkTiming,
-    /** Letras y cifras de las palabras de un rango, las de `TextMetrics.charCount`. */
-    val charsOf: (IntRange) -> Int,
-)
+    /** El texto original: los offsets de los tokens apuntan a él. */
+    val text: String,
+) {
+    /**
+     * Letras y cifras del tramo `[start, end)` del texto: la `c` de `a + b·c`, con la definición de
+     * `TextMetrics.charCount`. Se cuenta sobre el **tramo**, y no token a token, para que un grupo,
+     * una palabra suelta y un trozo de palabra partida se midan igual: entre dos palabras no hay
+     * letras ni cifras, así que para un grupo da lo mismo que sumar las de sus palabras.
+     */
+    fun lettersBetween(
+        start: Int,
+        end: Int,
+    ): Int {
+        var n = 0
+        for (i in start until end) if (text[i].isLetterOrDigit()) n++
+        return n
+    }
+}
 
 /**
  * La secuencia de ítems de un texto, en arrays planos para que el bucle de fotograma no asigne
@@ -95,9 +110,10 @@ class RsvpItems private constructor(b: Builder) {
     val wordsIn: IntArray = b.words.toIntArray()
 
     /**
-     * Letras y cifras de un [ItemKind.GROUP] —las de `TextMetrics.charCount`—, que es la `c` de
-     * `msGrupo = a + b·c`. En un trozo de palabra partida dentro de una disposición agrupada, su
-     * longitud. 0 en el resto, donde el modelo lineal no se aplica.
+     * En una disposición agrupada, las letras y cifras de cada ítem que se presenta —grupo, palabra
+     * suelta o trozo de palabra—, con la definición de `TextMetrics.charCount`: es la `c` de
+     * `msGrupo = a + b·c`, y tiene que ser la misma cuenta en todos o la `b` se resolvería sobre una
+     * mezcla. 0 en las pausas y en una disposición sin grupos, donde el modelo lineal no se aplica.
      */
     val groupChars: IntArray = b.chars.toIntArray()
 
@@ -132,12 +148,13 @@ class RsvpItems private constructor(b: Builder) {
     fun wordsOf(i: Int): IntRange = if (wordsIn[i] > 0) wordIndex[i] until wordIndex[i] + wordsIn[i] else IntRange.EMPTY
 
     /**
-     * Los caracteres del ítem [i] que van a `presentation_sample.itemChars`: el núcleo de la
-     * palabra o del trozo —sin signos—, y en un grupo sus letras y cifras ([groupChars]). En un
-     * grupo `charEnd - charStart` metería los espacios y los signos del medio, y la misma columna
-     * contaría cosas distintas según el modo.
+     * Los caracteres del ítem [i] que van a `presentation_sample.itemChars`. En una disposición
+     * agrupada, sus letras y cifras ([groupChars]), las mismas en un grupo que en una palabra suelta:
+     * en un grupo `charEnd - charStart` metería los espacios y los signos del medio. Sin grupos, el
+     * núcleo de la palabra o del trozo, como desde la fase 1; las dos cuentas solo difieren en los
+     * tokens con signos por dentro («1.500», «franco-alemán»).
      */
-    fun itemChars(i: Int): Int = if (kinds[i] == ItemKind.GROUP) groupChars[i] else charEnd[i] - charStart[i]
+    fun itemChars(i: Int): Int = if (chunkTiming != null) groupChars[i] else charEnd[i] - charStart[i]
 
     /** Palabras que empiezan en `[from, to)`: el denominador del WPM de un tramo. */
     fun wordCount(
@@ -202,7 +219,7 @@ class RsvpItems private constructor(b: Builder) {
             p: NaturalParams,
             splits: (Int) -> IntArray? = { null },
         ): RsvpItems {
-            val b = Builder(mode, p, tokens.size, chunkTiming = null)
+            val b = Builder(mode, p, tokens.size, grouping = null)
             tokens.forEachIndexed { t, token ->
                 if (token.kind == Token.Kind.PARAGRAPH_BREAK) return@forEachIndexed
                 b.addToken(t, token, splits(t))
@@ -228,7 +245,7 @@ class RsvpItems private constructor(b: Builder) {
             grouping: Grouping,
             splits: (Int) -> IntArray? = { null },
         ): RsvpItems {
-            val b = Builder(mode, p, tokens.size, chunkTiming = grouping.timing)
+            val b = Builder(mode, p, tokens.size, grouping = grouping)
             var expected = 0
             for (g in grouping.groups) {
                 require(g.first == expected) { "los grupos tienen que cubrir el texto en orden: $g tras $expected" }
@@ -237,7 +254,7 @@ class RsvpItems private constructor(b: Builder) {
                 when {
                     shown.isEmpty() -> Unit
                     shown.size == 1 -> b.addToken(shown[0], tokens[shown[0]], splits(shown[0]))
-                    else -> b.addGroup(tokens, shown.first(), shown.last() + 1, grouping.charsOf(g))
+                    else -> b.addGroup(tokens, shown.first(), shown.last() + 1)
                 }
                 if (shown.isNotEmpty()) b.addPauseAfter(shown.last(), tokens[shown.last()])
             }
@@ -250,8 +267,10 @@ class RsvpItems private constructor(b: Builder) {
         val mode: TimingMode,
         val params: NaturalParams,
         capacity: Int,
-        val chunkTiming: ChunkTiming?,
+        val grouping: Grouping?,
     ) {
+        val chunkTiming: ChunkTiming? = grouping?.timing
+
         val token = ArrayList<Int>(capacity)
         val tokenEnd = ArrayList<Int>(capacity)
         val kind = ArrayList<ItemKind>(capacity)
@@ -275,7 +294,15 @@ class RsvpItems private constructor(b: Builder) {
                 ?.takeIf { it.isNotEmpty() && tok.kind == Token.Kind.WORD }
             when {
                 cuts != null -> addParts(t, tok, cuts)
-                tok.isWord -> add(t, t + 1, ItemKind.WORD, tok.start, tok.end, words = 1, chars = groupCharsOfWord(tok))
+                tok.isWord -> add(
+                    t,
+                    t + 1,
+                    ItemKind.WORD,
+                    tok.start,
+                    tok.end,
+                    words = 1,
+                    chars = letters(tok.start, tok.end),
+                )
                 else -> add(t, t + 1, ItemKind.SYMBOL, tok.start, tok.end, words = 0, chars = 0)
             }
         }
@@ -284,10 +311,11 @@ class RsvpItems private constructor(b: Builder) {
             tokens: List<Token>,
             first: Int,
             endExclusive: Int,
-            chars: Int,
         ) {
             val w = (first until endExclusive).count { tokens[it].isWord }
-            add(first, endExclusive, ItemKind.GROUP, tokens[first].start, tokens[endExclusive - 1].end, w, chars)
+            val s = tokens[first].start
+            val e = tokens[endExclusive - 1].end
+            add(first, endExclusive, ItemKind.GROUP, s, e, w, letters(s, e))
         }
 
         fun addPauseAfter(
@@ -308,16 +336,17 @@ class RsvpItems private constructor(b: Builder) {
             for (k in 0 until bounds.size - 1) {
                 val s = tok.start + bounds[k]
                 val e = tok.start + bounds[k + 1]
-                add(t, t + 1, ItemKind.WORD_PART, s, e, words = if (k == 0) 1 else 0, chars = partChars(e - s))
+                add(t, t + 1, ItemKind.WORD_PART, s, e, words = if (k == 0) 1 else 0, chars = letters(s, e))
                 part[part.lastIndex] = k
                 parts[parts.lastIndex] = bounds.size - 1
             }
         }
 
-        /** En una disposición agrupada, una palabra sola es un grupo de uno: su `c` es su longitud. */
-        private fun groupCharsOfWord(tok: Token): Int = if (chunkTiming != null) tok.length else 0
-
-        private fun partChars(length: Int): Int = if (chunkTiming != null) length else 0
+        /** La `c` de un tramo en una disposición agrupada; 0 sin grupos, donde no se usa. */
+        private fun letters(
+            start: Int,
+            end: Int,
+        ): Int = grouping?.lettersBetween(start, end) ?: 0
 
         @Suppress("LongParameterList") // una columna por array: agruparlas solo movería el problema
         private fun add(

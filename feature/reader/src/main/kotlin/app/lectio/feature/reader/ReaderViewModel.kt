@@ -240,7 +240,7 @@ constructor(
             }
             closing = false
             val first = compiled.items.firstItemOfWord(startWord).coerceAtLeast(0)
-            val runner = BlockRunner(compiled, m.tokens, wpm, frameNanosOf(device), first, clock.instant())
+            val runner = BlockRunner(compiled.items, m.tokens, wpm, frameNanosOf(device), first, clock.instant())
             val reading = ReaderUiState.Reading(
                 compiled = compiled,
                 runner = runner,
@@ -474,7 +474,8 @@ constructor(
             val m = _material.value
             val d = device
             if (m != null && d != null) {
-                val fresh = BlockRunner(s.compiled, m.tokens, s.wpm, frameNanosOf(d), r.currentItem, clock.instant())
+                val fresh =
+                    BlockRunner(s.compiled.items, m.tokens, s.wpm, frameNanosOf(d), r.currentItem, clock.instant())
                 updateReading { it.copy(runner = fresh, resultingWpm = fresh.resultingWpm) }
             }
             closing = false

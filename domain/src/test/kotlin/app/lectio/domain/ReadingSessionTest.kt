@@ -6,7 +6,6 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
-import app.lectio.engine.chunking.charsIn
 import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.engine.orp.OrpResolver
 import app.lectio.engine.orp.OrpStrategyId
@@ -212,7 +211,7 @@ class ReadingSessionTest : StringSpec({
             val m = material(UserPreferences(timingSampleRate = 1))
             // Uno dos tres. | Cuatro cinco seis. | ¶ | Siete ocho | nueve diez.
             val groups = listOf(0 until 3, 3 until 6, 6 until 7, 7 until 9, 9 until 11)
-            val grouping = Grouping(groups, ChunkTiming.FixedPlusLinear()) { m.tokens.charsIn(m.content, it) }
+            val grouping = Grouping(groups, ChunkTiming.FixedPlusLinear(), m.content)
             val items = RsvpItems.layoutGroups(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams(), grouping)
             val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
                 .start(m, ReadingMode.CHUNKED, device, 300)

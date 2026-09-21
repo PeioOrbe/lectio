@@ -46,4 +46,22 @@ class CalibrationTextTest : StringSpec({
             m.tokens.wordCount() shouldBe CalibrationText.WORDS
         }
     }
+
+    // Lo encontró la revisión de la fase 4: la calibración copiaba los ajustes vigentes, y con
+    // grupos en ellos el bloque de docs/08 §7 se convertía en un bloque del modo 4.
+    "con grupos en los ajustes, la calibración sigue siendo palabra a palabra" {
+        runTest {
+            val prefs = UserPreferences(wordsPerFixation = 3)
+            val m = PrepareReading(
+                FakeTextRepository(),
+                FakeSettingsRepository(prefs),
+                SpanishProfile(),
+                CountingSeeds(),
+            )
+                .calibration()
+            m.snapshot.wordsPerFixation shouldBe 1
+            m.snapshot.groupsWords.shouldBeFalse()
+            m.snapshot.chunkTiming() shouldBe null
+        }
+    }
 })
