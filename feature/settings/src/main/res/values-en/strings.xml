@@ -24,7 +24,7 @@
     <string name="settings_words_per_fixation">Words per fixation</string>
     <string name="settings_words_per_fixation_desc">How many words are shown together. With one, they are shown one at a time. Groups are chosen by looking for natural breaks, not every N words.</string>
     <string name="settings_chunk_timing">Group duration</string>
-    <string name="settings_chunk_timing_desc">How time is shared out between groups. With either one, a block lasts as long as the same block shown one word at a time.</string>
+    <string name="settings_chunk_timing_desc">How time is shared out between groups. With either one, a block lasts as long as the same block shown one word at a time; if at high speed there is not enough time for the groups, it lasts longer, never less.</string>
     <string name="settings_chunk_timing_proportional">Proportional</string>
     <string name="settings_chunk_timing_fixed_linear">Fixed plus linear</string>
     <string name="settings_fixations_per_line">Fixations per line</string>

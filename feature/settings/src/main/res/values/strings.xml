@@ -28,7 +28,7 @@
     <string name="settings_words_per_fixation">Palabras por fijación</string>
     <string name="settings_words_per_fixation_desc">Cuántas palabras se presentan juntas. Con una, se presenta palabra a palabra. El grupo se elige buscando cortes naturales, no cada N palabras.</string>
     <string name="settings_chunk_timing">Duración del grupo</string>
-    <string name="settings_chunk_timing_desc">Cómo se reparte el tiempo entre los grupos. Con cualquiera de las dos, un bloque dura lo mismo que el mismo bloque palabra a palabra.</string>
+    <string name="settings_chunk_timing_desc">Cómo se reparte el tiempo entre los grupos. Con cualquiera de las dos, un bloque dura lo mismo que el mismo bloque palabra a palabra; si a mucha velocidad el tiempo no da para los grupos, dura más, nunca menos.</string>
     <string name="settings_chunk_timing_proportional">Proporcional</string>
     <string name="settings_chunk_timing_fixed_linear">Fijo más lineal</string>
     <string name="settings_fixations_per_line">Fijaciones por renglón</string>
