@@ -118,7 +118,9 @@
     <string name="library_error_notes">No se pudieron abrir las notas al pie.</string>
     <string name="library_error_bibliography">No se pudo abrir la bibliografía.</string>
     <string name="library_read_conventional">Leer sin ritmo impuesto</string>
-    <string name="library_read_conventional_hint">Texto normal, cronometrado. Es la condición de control con la que se comparan los demás modos.</string>
+    <string name="library_read_conventional_hint">Texto normal, cronometrado. Es la condición de control con la que se comparan los demás modos. Toca la pantalla cuando tengas que releer algo: la aplicación lo anota.</string>
+    <string name="library_read_paced">Leer con marcapasos</string>
+    <string name="library_read_paced_hint">Texto normal con un resalte que avanza por los renglones a tu velocidad de partida; puedes seguirlo o no. Si ayuda o no es algo que la aplicación no da por hecho: se guarda como una condición aparte, no como lectura de control.</string>
     <string name="library_read_guided">Leer con fijaciones guiadas</string>
     <string name="library_read_guided_hint">Texto normal con una zona que avanza por cada renglón, para fijar la mirada en ella. Es una propuesta del método de Campayo: la aplicación mide con qué comprensión lo lees.</string>
 </resources>

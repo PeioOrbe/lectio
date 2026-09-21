@@ -55,6 +55,8 @@ data class Conventional(
     val textId: String,
     val segmentId: String? = null,
     val origin: String = "FREE",
+    /** Con marcapasos (docs/07 §2.4): otro modo, `CONVENTIONAL_PACED` (docs/10 §54d). */
+    val paced: Boolean = false,
 )
 
 /**

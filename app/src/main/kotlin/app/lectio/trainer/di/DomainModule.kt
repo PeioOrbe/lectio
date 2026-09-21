@@ -5,6 +5,7 @@ import app.lectio.domain.ImportPastedText
 import app.lectio.domain.NanoTimeSeedSource
 import app.lectio.domain.PrepareReading
 import app.lectio.domain.RecordBlock
+import app.lectio.domain.RecordConventionalBlock
 import app.lectio.domain.SeedSource
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
@@ -72,6 +73,13 @@ object DomainModule {
         ids: IdSource,
         clock: Clock,
     ): RecordBlock = RecordBlock(sessions, ids, clock)
+
+    @Provides
+    fun recordConventionalBlock(
+        sessions: SessionRepository,
+        ids: IdSource,
+        clock: Clock,
+    ): RecordConventionalBlock = RecordConventionalBlock(sessions, ids, clock)
 
     @Provides
     fun sessionLifecycle(

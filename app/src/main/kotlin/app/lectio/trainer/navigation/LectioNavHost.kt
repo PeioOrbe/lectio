@@ -116,6 +116,9 @@ fun LectioNavHost(
                 onReadGuided = { textId, segmentId ->
                     navController.navigate(Reader(textId, segmentId, guided = true))
                 },
+                onReadPaced = { textId, segmentId ->
+                    navController.navigate(Conventional(textId, segmentId, paced = true))
+                },
                 onBack = { navController.popBackStack() },
             )
         }
@@ -149,6 +152,7 @@ fun LectioNavHost(
                 textId = route.textId,
                 segmentId = route.segmentId,
                 origin = SessionOrigin.entries.firstOrNull { it.name == route.origin } ?: SessionOrigin.FREE,
+                paced = route.paced,
                 onExit = { navController.popBackStack() },
                 // Igual que en el lector: el cuestionario sustituye a la lectura en la pila, para
                 // que atrás vuelva a la ficha del texto y no a un texto que ya se leyó.

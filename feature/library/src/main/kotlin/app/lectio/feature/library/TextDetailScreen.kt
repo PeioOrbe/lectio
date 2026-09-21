@@ -314,6 +314,12 @@ private fun ReadingActions(
                 stringResource(R.string.library_read_conventional_hint),
                 style = MaterialTheme.typography.bodySmall,
             )
+            // El marcapasos es otra condición (docs/10 §54d): va aparte y dice que no es la de control.
+            OutlinedButton(
+                onClick = { onIntent(TextDetailIntent.ReadPaced(target.segmentId)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.library_read_paced)) }
+            ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(R.string.library_read_paced_hint))
             // Modo 5 (docs/07 §2.3): la página de siempre con una zona que avanza. Lleva su etiqueta
             // de P2: fijar la mirada en zonas del renglón es una propuesta del método (docs/01 §2.1).
             OutlinedButton(

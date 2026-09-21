@@ -17,4 +17,7 @@
     <string name="reader_summary_repeat_chunk">Repetir este trozo</string>
     <string name="reader_summary_measure">Responder las preguntas</string>
     <string name="conventional_finish">He terminado</string>
+    <string name="conventional_page">Página %1$d de %2$d</string>
+    <string name="conventional_marks">%1$s · %2$d relecturas</string>
+    <string name="conventional_mark_hint">Toca la pantalla cuando tengas que releer algo; desliza para pasar la página.</string>
 </resources>

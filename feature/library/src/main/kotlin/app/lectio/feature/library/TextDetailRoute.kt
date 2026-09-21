@@ -23,6 +23,7 @@ fun TextDetailRoute(
     onRead: (textId: String, segmentId: String) -> Unit,
     onReadConventional: (textId: String, segmentId: String) -> Unit,
     onReadGuided: (textId: String, segmentId: String) -> Unit,
+    onReadPaced: (textId: String, segmentId: String) -> Unit,
     onBack: () -> Unit,
     viewModel: TextDetailViewModel = hiltViewModel(),
 ) {
@@ -41,6 +42,7 @@ fun TextDetailRoute(
             is TextDetailIntent.OpenChunk -> onRead(textId, intent.segmentId)
             is TextDetailIntent.ReadConventional -> onReadConventional(textId, intent.segmentId)
             is TextDetailIntent.ReadGuided -> onReadGuided(textId, intent.segmentId)
+            is TextDetailIntent.ReadPaced -> onReadPaced(textId, intent.segmentId)
             TextDetailIntent.Back -> onBack()
             else -> Unit
         }

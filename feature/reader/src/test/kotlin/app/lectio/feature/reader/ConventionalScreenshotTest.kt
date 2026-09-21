@@ -1,13 +1,34 @@
 package app.lectio.feature.reader
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.GuideLevel
+import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSource
+import app.lectio.core.model.UserPreferences
 import app.lectio.core.testing.LectioScreenshots
+import app.lectio.domain.ReadingMaterial
+import app.lectio.engine.tokenizer.Tokenizer
+import app.lectio.feature.reader.block.BlockRunner
+import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.conventional.ConventionalScreen
 import app.lectio.feature.reader.conventional.ConventionalUiState
+import app.lectio.feature.reader.paged.PageCompiler
+import app.lectio.feature.reader.paged.asPaged
+import app.lectio.feature.reader.paged.pageGeometry
+import app.lectio.feature.reader.paged.pagedTextStyle
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,9 +36,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * El modo 1 (docs/07 §2.4). Lo que la captura vigila no es el estilo: es que el texto tenga la
- * medida de línea corta y el interlineado ancho que el documento pide, porque una maquetación
- * mala se mediría como lectura lenta y este modo es la referencia de todos los demás.
+ * El modo 1 (docs/07 §2.4), ya en páginas (docs/10 §57b). Lo que la captura vigila no es el estilo:
+ * es que el texto tenga la medida de línea corta y el interlineado ancho que el documento pide,
+ * porque una maquetación mala se mediría como lectura lenta y este modo es la referencia de todos los
+ * demás. La segunda captura es el mismo texto **con marcapasos**, que es otro modo (§54d): un renglón
+ * resaltado y nada más, porque el marcapasos se puede ignorar.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -29,26 +52,70 @@ class ConventionalScreenshotTest {
 
     @Test
     fun elTextoMaquetadoYCronometradoSinNadaQueSeMueva() {
+        capture(paced = false, "src/test/screenshots/conventional_reading.png")
+    }
+
+    @Test
+    fun conMarcapasosSoloSeResaltaUnRenglon() {
+        capture(paced = true, "src/test/screenshots/conventional_paced.png")
+    }
+
+    private fun capture(
+        paced: Boolean,
+        path: String,
+    ) {
+        // el reloj de Compose a mano: un solo fotograma, y el marcapasos se queda en su tercer renglón
+        compose.mainClock.autoAdvance = false
         compose.setContent {
-            LectioTheme(dynamicColor = false) {
+            LectioTheme(darkTheme = true, dynamicColor = false) {
+                val block = pagedBlock(paced)
+                val pacer = remember(block) {
+                    if (paced) BlockRunner(block.items, TOKENS, WPM, FRAME, THIRD_LINE, Instant.EPOCH) else null
+                }
                 ConventionalScreen(
                     state = ConventionalUiState.Reading(
-                        title = "El suelo que baja",
-                        content = PASSAGE,
-                        wordCount = 96,
+                        block = block,
+                        theme = ReaderTheme.DARK,
+                        page = 0,
+                        pacer = pacer,
+                        pacerRunning = paced,
+                        marks = if (paced) 0 else 2,
                     ),
                     onIntent = {},
                 )
             }
         }
-        compose.waitForIdle()
-        compose.onRoot().captureRoboImage(
-            "src/test/screenshots/conventional_reading.png",
-            roborazziOptions = LectioScreenshots.options,
-        )
+        compose.mainClock.advanceTimeByFrame()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = LectioScreenshots.options)
+    }
+
+    @Composable
+    private fun pagedBlock(paced: Boolean): PagedBlock {
+        val measurer = rememberTextMeasurer(cacheSize = 0)
+        val density = LocalDensity.current
+        return remember(paced) {
+            val guide = if (paced) GuideLevel.ZONE else GuideLevel.NONE
+            val prefs = UserPreferences(fixationsPerLine = 1, guideLevel = guide.level)
+            val material = ReadingMaterial(
+                text = RECORD,
+                content = PASSAGE,
+                tokens = TOKENS,
+                snapshot = SessionConfigSnapshot.of(prefs, "NONE", null).asPaged(),
+                preferences = prefs,
+            )
+            val page = pageGeometry(WIDTH_DP * density.density, HEIGHT_DP * density.density, density, MARGIN_DP)
+            PageCompiler(measurer, pagedTextStyle(), page).compile(material)
+        }
     }
 
     private companion object {
+        const val WIDTH_DP = 411f
+        const val HEIGHT_DP = 891f
+        const val MARGIN_DP = 24
+        const val WPM = 250
+        const val FRAME = 16_666_667L
+        const val THIRD_LINE = 2
+
         val PASSAGE = listOf(
             "En algunas llanuras de regadío ocurre algo que desconcierta a quien lo ve por primera " +
                 "vez: la tubería de un pozo sobresale del suelo más de lo que sobresalía hace " +
@@ -57,5 +124,15 @@ class ConventionalScreenshotTest {
                 "alrededor ha bajado. Cuando se extrae agua de un acuífero más deprisa de lo que " +
                 "se repone, las capas de arcilla que había entre la arena se compactan.",
         ).joinToString("\n\n")
+        val TOKENS = Tokenizer().tokenize(PASSAGE)
+        val RECORD = TextRecord(
+            id = "t", title = "El suelo que baja", author = null, source = TextSource.PASTED, originalUri = null,
+            contentPath = "", contentHash = "h", language = "es", genre = TextGenre.DIVULGACION,
+            genreAssignedBy = AssignedBy.USER, wordCount = 96, charCount = 0, syllableCount = 0, sentenceCount = 4,
+            paragraphCount = 2, inflesz = null, fernandezHuerta = null, meanWordLength = 0.0,
+            meanSentenceLength = 0.0, rareWordRatio = null, lexiconId = "NONE", difficultyScore = 0.0,
+            ocrUsed = false, extractionQuality = 1.0, importedAt = Instant.EPOCH, lastOpenedAt = null,
+            isCurated = false,
+        )
     }
 }
