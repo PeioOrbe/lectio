@@ -13,6 +13,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  */
 @Composable
 fun HomeRoute(
+    onTrain: () -> Unit,
+    onOpenProfile: () -> Unit,
     onOpenLibrary: () -> Unit,
     onImportFile: () -> Unit,
     onPasteText: () -> Unit,
@@ -26,6 +28,8 @@ fun HomeRoute(
     LaunchedEffect(Unit) { viewModel.refreshResumable() }
     HomeScreen(state) { intent ->
         when (intent) {
+            HomeIntent.Train -> onTrain()
+            HomeIntent.OpenProfile -> onOpenProfile()
             HomeIntent.OpenLibrary -> onOpenLibrary()
             HomeIntent.ImportFile -> onImportFile()
             HomeIntent.PasteText -> onPasteText()

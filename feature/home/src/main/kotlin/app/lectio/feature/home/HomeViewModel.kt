@@ -6,8 +6,11 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.domain.LibraryEntry
 import app.lectio.domain.ObserveLibrary
 import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.ProfileRepository
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.TextOverview
+import app.lectio.engine.adaptive.LevelDefinition
+import app.lectio.engine.adaptive.LevelTable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,15 +28,18 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * El inicio (docs/07 §8): la sesión que se puede retomar, el trozo con el que seguir y los textos
- * más recientes. La lógica está en [HomeMapping], que es lo que se prueba; aquí solo se juntan los
- * flujos. La ficha de cada texto y la biblioteca entera son de `:feature:library`.
+ * El inicio (docs/07 §8): la sesión que se puede retomar, el trozo con el que seguir, los textos
+ * más recientes y, desde la fase 5, el nivel vigente del perfil para la entrada «Entrenar». La
+ * lógica está en [HomeMapping], que es lo que se prueba; aquí solo se juntan los flujos. La ficha de
+ * cada texto y la biblioteca entera son de `:feature:library`; el plan del programa, de `:feature:profile`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     observeLibrary: ObserveLibrary,
     observeTextOverview: ObserveTextOverview,
+    profiles: ProfileRepository,
+    levelTable: LevelTable,
     private val lifecycle: SessionLifecycle,
 ) : ViewModel() {
     private val resumable = MutableStateFlow<SessionRecord?>(null)
@@ -57,9 +63,14 @@ class HomeViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { textId -> if (textId == null) flowOf(null) else observeTextOverview(textId) }
 
+    /** El nivel vigente del perfil (docs/07 §6), para el subtítulo de «Entrenar»; null sin fila. */
+    private val currentLevel: Flow<LevelDefinition?> = profiles.observe(SessionLifecycle.LOCAL_PROFILE)
+        .map { profile -> profile?.let { p -> levelTable.levels.firstOrNull { it.id == p.currentLevel } } }
+        .distinctUntilChanged()
+
     val uiState: StateFlow<HomeUiState> =
-        combine(library, continueOverview, resumable) { entries, overview, session ->
-            HomeMapping.state(entries, overview, session)
+        combine(library, continueOverview, resumable, currentLevel) { entries, overview, session, level ->
+            HomeMapping.state(entries, overview, session, level)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState())
 
     init {

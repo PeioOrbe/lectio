@@ -3,6 +3,7 @@
   Las mismas claves que values/strings.xml, en inglés (docs/07 §10).
 -->
 <resources>
+    <string name="home_profile">Profile and levels</string>
     <string name="home_library">Library</string>
     <string name="home_import_file">Import a file</string>
     <string name="home_import_file_formats">PDF, TXT or Markdown</string>
