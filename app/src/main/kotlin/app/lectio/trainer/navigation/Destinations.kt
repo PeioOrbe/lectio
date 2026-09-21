@@ -73,6 +73,20 @@ data class Comprehension(
     val purpose: String = "TRAINING",
 )
 
+/**
+ * La fatiga de una sesión ya cerrada (docs/07 §7.3), después del cuestionario y antes del
+ * resumen (docs/02 §4): el ajuste lee el informe, y el orden no es decorativo.
+ */
+@Serializable
+data class Fatigue(val sessionId: String)
+
+/**
+ * El resumen de la sesión con «Qué cambia» (docs/07 §7.4): el ajuste del adaptativo explicado y
+ * el nivel. Es el último paso del flujo; «Terminar» vuelve a donde se empezó a leer.
+ */
+@Serializable
+data class Adjustment(val sessionId: String)
+
 /** El bloque de calibración de docs/08 §7; también por el deep link `lectio://calibration`, que usa `/timing`. */
 @Serializable
 data object Calibration

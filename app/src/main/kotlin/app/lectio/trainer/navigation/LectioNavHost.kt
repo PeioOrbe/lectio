@@ -22,7 +22,9 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.SessionOrigin
+import app.lectio.feature.comprehension.AdjustmentRoute
 import app.lectio.feature.comprehension.ComprehensionRoute
+import app.lectio.feature.comprehension.FatigueRoute
 import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
@@ -163,8 +165,27 @@ fun LectioNavHost(
                 },
             )
         }
+        // El cierre de una sesión en tres pantallas (docs/02 §2.2 y §4): cuestionario → fatiga →
+        // resumen. Cada una sustituye a la anterior en la pila, para que atrás desde cualquiera
+        // vuelva a donde se empezó a leer y no a una medida que ya se hizo.
         composable<Comprehension> {
-            ComprehensionRoute(onDone = { navController.popBackStack() })
+            ComprehensionRoute(
+                onDone = { sessionId ->
+                    navController.navigate(Fatigue(sessionId)) { popUpTo<Comprehension> { inclusive = true } }
+                },
+            )
+        }
+        composable<Fatigue> {
+            FatigueRoute(
+                onSaved = { sessionId ->
+                    navController.navigate(Adjustment(sessionId)) { popUpTo<Fatigue> { inclusive = true } }
+                },
+                // salir sin guardar: la sesión sigue cerrada y medida, y su ajuste lo hará el barrido del arranque
+                onExit = { navController.popBackStack() },
+            )
+        }
+        composable<Adjustment> {
+            AdjustmentRoute(onDone = { navController.popBackStack() })
         }
         composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
             CalibrationRoute(onExit = { navController.popBackStack() })
