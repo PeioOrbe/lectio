@@ -159,4 +159,34 @@ class AdjustmentTextsTest : StringSpec({
             UiLine(R.string.adjustment_demotion_declined, listOf(4))
         demotionLine(level.copy(demotion = null)).shouldBeNull()
     }
+
+    "los retrocesos van con su tasa por cada 100 palabras, y nada donde el modo no los registra" {
+        backtrackLine(Backtracks(count = 4, per100Words = 0.9)) shouldBe
+            UiLine(R.string.adjustment_backtracks, listOf(4, 0.9))
+        backtrackLine(null).shouldBeNull()
+    }
+
+    "la fatiga declarada lleva las escalas que se preguntaron, en el orden de la pantalla de fatiga" {
+        // docs/07 §7.4: «Fatiga visual 3 · mental 5»
+        declaredFatigueParts(DeclaredFatigue(3, 5, 6, 7, 2)) shouldContainExactly listOf(
+            UiLine(R.string.adjustment_declared_visual, listOf(3)),
+            UiLine(R.string.adjustment_declared_mental, listOf(5)),
+            UiLine(R.string.adjustment_declared_difficulty, listOf(6)),
+            UiLine(R.string.adjustment_declared_concentration, listOf(7)),
+            UiLine(R.string.adjustment_declared_subvocalization, listOf(2)),
+        )
+        withClue("una escala que no se preguntó no sale, ni como cero") {
+            declaredFatigueParts(DeclaredFatigue(3, 5, 6, 7, null)).map { it.res } shouldContainExactly listOf(
+                R.string.adjustment_declared_visual,
+                R.string.adjustment_declared_mental,
+                R.string.adjustment_declared_difficulty,
+                R.string.adjustment_declared_concentration,
+            )
+            declaredFatigueParts(DeclaredFatigue(3, 5, null, null, null)).map { it.res } shouldContainExactly
+                listOf(R.string.adjustment_declared_visual, R.string.adjustment_declared_mental)
+        }
+        withClue("sin informe se dice, y no se deja un hueco") {
+            declaredFatigueParts(null) shouldContainExactly listOf(UiLine(R.string.adjustment_declared_none))
+        }
+    }
 })

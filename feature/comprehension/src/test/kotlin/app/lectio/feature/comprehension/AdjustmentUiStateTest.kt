@@ -1,5 +1,6 @@
 package app.lectio.feature.comprehension
 
+import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.LevelProgressRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
@@ -10,6 +11,7 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.UserProfileRecord
 import app.lectio.domain.LevelOutcome
+import app.lectio.domain.PendingOutcomeException
 import app.lectio.domain.SessionOutcome
 import app.lectio.engine.adaptive.Adjustment
 import app.lectio.engine.adaptive.AdjustmentReason
@@ -24,7 +26,8 @@ import java.time.Instant
 
 /**
  * De lo que dejó cerrar la sesión a lo que el resumen enseña (docs/07 §7.4): qué se calla cuando
- * no hay adaptativo, cuándo hay sondeo que anunciar, y cuándo se propone bajar.
+ * no hay adaptativo, cuándo hay sondeo que anunciar, cuándo se propone bajar, los retrocesos y la
+ * fatiga declarada, y qué fallo se dice cuando el ajuste no se pudo calcular.
  */
 class AdjustmentUiStateTest : StringSpec({
 
@@ -90,7 +93,7 @@ class AdjustmentUiStateTest : StringSpec({
     )
 
     "sin bucket no hay «qué cambia», y se dice: change es null, no un ajuste vacío" {
-        val ready = readyStateOf(session(), "El suelo que baja", SessionOutcome(null, null, profile), 0)
+        val ready = readyStateOf(session(), "El suelo que baja", SessionOutcome(null, null, profile), 0, null)
         ready.change.shouldBeNull()
         ready.level.shouldBeNull()
         ready.title shouldBe "El suelo que baja"
@@ -98,7 +101,8 @@ class AdjustmentUiStateTest : StringSpec({
     }
 
     "los tres números salen de la fila: sin comprensión, sin medir y sin efectiva" {
-        val ready = readyStateOf(session(comprehension = null), "", SessionOutcome(adjustment(), null, profile), 1)
+        val ready =
+            readyStateOf(session(comprehension = null), "", SessionOutcome(adjustment(), null, profile), 1, null)
         ready.figures shouldBe ResultFigures(420.0, null, null)
         withClue("el WPM se sigue viendo: lo que la regla 2 prohíbe es enseñarlo solo") {
             ready.figures.achievedWpm shouldBe 420.0
@@ -133,9 +137,41 @@ class AdjustmentUiStateTest : StringSpec({
 
     "una sesión del programa lleva su nivel en la cabecera" {
         val outcome = SessionOutcome(adjustment(), levelOutcome(3), profile)
-        val ready = readyStateOf(session(levelId = 3), "", outcome, 2)
+        val ready = readyStateOf(session(levelId = 3), "", outcome, 2, null)
         ready.levelId shouldBe 3
         ready.level.shouldNotBeNull().levelId shouldBe 3
         ready.change.shouldNotBeNull().reason shouldBe AdjustmentReason.RULE_HOLD
+    }
+
+    "los retrocesos, con su tasa por cada 100 palabras, solo en los modos del lector RSVP" {
+        // docs/07 §7.4: «Retrocesos: 4 (0,9 por 100 palabras)»
+        backtracksOf(session().copy(backtrackCount = 4, wordsPresented = 440)) shouldBe Backtracks(4, 4 * 100.0 / 440)
+        listOf(ReadingMode.RSVP, ReadingMode.RSVP_ORP, ReadingMode.CHUNKED, ReadingMode.GUIDED_FIXATIONS).forEach {
+            withClue("$it registra «atrás»") { backtracksOf(session(mode = it)).shouldNotBeNull() }
+        }
+        withClue("el modo 1 no tiene «atrás» y guarda cero: enseñar ese cero sería enseñar un dato que no se midió") {
+            backtracksOf(session(mode = ReadingMode.CONVENTIONAL)).shouldBeNull()
+            backtracksOf(session(mode = ReadingMode.CONVENTIONAL_PACED)).shouldBeNull()
+        }
+        withClue("sin palabras presentadas no hay tasa") {
+            backtracksOf(session().copy(wordsPresented = 0)).shouldBeNull()
+        }
+    }
+
+    "el resumen lleva la fatiga declarada, con las escalas que se preguntaron y sin inventar las demás" {
+        val report = FatigueReportRecord("s1", 3, 5, 6, 7, null, null, Instant.EPOCH, 30)
+        val ready = readyStateOf(session(), "", SessionOutcome(adjustment(), null, profile), 1, report)
+        ready.fatigue shouldBe DeclaredFatigue(3, 5, 6, 7, subvocalization = null)
+        ready.backtracks shouldBe Backtracks(0, 0.0)
+        readyStateOf(session(), "", SessionOutcome(adjustment(), null, profile), 1, null).fatigue.shouldBeNull()
+    }
+
+    "si falla una anterior, el resumen dice que esta espera; si falla esta, que falló esta" {
+        val cause = IllegalStateException("el perfil no tiene fila")
+        failedStateOf("s1", PendingOutcomeException("s0", cause)) shouldBe
+            AdjustmentUiState.Failed(blockedByEarlier = true)
+        failedStateOf("s1", cause) shouldBe AdjustmentUiState.Failed(blockedByEarlier = false)
+        failedStateOf("s1", PendingOutcomeException("s1", cause)) shouldBe
+            AdjustmentUiState.Failed(blockedByEarlier = false)
     }
 })

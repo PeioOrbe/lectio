@@ -52,7 +52,7 @@ fun AdjustmentScreen(
         ) {
             when (state) {
                 AdjustmentUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                AdjustmentUiState.Failed -> FailedBody(onDone)
+                is AdjustmentUiState.Failed -> FailedBody(state, onDone)
                 is AdjustmentUiState.Ready -> ReadyBody(state, onIntent, onDone)
             }
         }
@@ -60,10 +60,14 @@ fun AdjustmentScreen(
 }
 
 @Composable
-private fun FailedBody(onDone: () -> Unit) {
+private fun FailedBody(
+    state: AdjustmentUiState.Failed,
+    onDone: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
         Text(stringResource(R.string.adjustment_title), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.adjustment_failed), style = MaterialTheme.typography.bodyLarge)
+        val message = if (state.blockedByEarlier) R.string.adjustment_failed_earlier else R.string.adjustment_failed
+        Text(stringResource(message), style = MaterialTheme.typography.bodyLarge)
         Box(Modifier.weight(1f))
         Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.adjustment_done))
@@ -87,6 +91,7 @@ private fun ReadyBody(
         ) {
             Header(state)
             BlockResultCard(state.figures)
+            SessionDetails(state)
             Text(stringResource(R.string.adjustment_section_change), style = MaterialTheme.typography.titleMedium)
             val change = state.change
             if (change == null) {
@@ -121,6 +126,24 @@ private fun Header(state: AdjustmentUiState.Ready) {
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Debajo de los tres números, lo demás de la sesión que docs/07 §7.4 pone ahí: los retrocesos por
+ * cada 100 palabras, donde el modo los registra, y la fatiga que se declaró, con las escalas que se
+ * preguntaron. La fatiga va aquí, antes de «Qué cambia», porque es una variable de control del
+ * ajuste (docs/04 §6.4): se lee el dato antes que lo que el ajuste hizo con él.
+ */
+@Composable
+private fun SessionDetails(state: AdjustmentUiState.Ready) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        backtrackLine(state.backtracks)?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium) }
+        val separator = stringResource(R.string.adjustment_separator)
+        Text(
+            declaredFatigueParts(state.fatigue).map { it.text() }.joinToString(separator),
+            style = MaterialTheme.typography.bodyMedium,
         )
     }
 }
@@ -180,6 +203,13 @@ private fun LevelSection(
         levelLines(level).forEach { Text(it.text(), style = MaterialTheme.typography.bodyMedium) }
         val proposal = level.demotion ?: return@Column
         demotionLine(level)?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium) }
+        if (proposal.choice == DemotionChoice.PENDING && proposal.failed) {
+            Text(
+                stringResource(R.string.adjustment_demotion_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         if (proposal.choice == DemotionChoice.PENDING) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(

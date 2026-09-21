@@ -1,11 +1,13 @@
 package app.lectio.feature.comprehension
 
 import androidx.annotation.StringRes
+import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.domain.LevelOutcome
+import app.lectio.domain.PendingOutcomeException
 import app.lectio.domain.SessionOutcome
 import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.adaptive.Adjustment
@@ -25,12 +27,19 @@ sealed interface AdjustmentUiState {
 
     /**
      * El ajuste no se pudo calcular. Se dice, en vez de enseñar un resumen sin él: el barrido de
-     * pendientes lo vuelve a intentar al arrancar la app (`ApplyPendingOutcomes`).
+     * pendientes lo vuelve a intentar más tarde (`ApplyPendingOutcomes` dice cuándo).
+     *
+     * @property blockedByEarlier lo que falló fue una sesión anterior, y esta espera su turno: los
+     *   ajustes van en el orden de las sesiones. Se dice así porque un «se volverá a intentar» a
+     *   secas, sobre esta sesión, promete un reintento que fallará igual mientras la otra falle.
      */
-    data object Failed : AdjustmentUiState
+    data class Failed(val blockedByEarlier: Boolean) : AdjustmentUiState
 
     /**
      * @property levelId el nivel del programa que planificó la sesión; `null` en una sesión libre.
+     * @property backtracks `null` donde el modo no los registra ([backtracksOf]).
+     * @property fatigue lo que se declaró en la pantalla de fatiga; `null` si no hay informe, y se
+     *   dice «sin declarar».
      * @property change `null` cuando el modo no tiene familia (docs/10 §92b): entonces no hay
      *   adaptativo que explicar, y se dice.
      * @property level `null` cuando la sesión no la planificó el programa de niveles.
@@ -41,10 +50,22 @@ sealed interface AdjustmentUiState {
         val genre: TextGenre,
         val levelId: Int?,
         val figures: ResultFigures,
+        val backtracks: Backtracks?,
+        val fatigue: DeclaredFatigue?,
         val change: TargetChange?,
         val level: LevelStatus?,
     ) : AdjustmentUiState
 }
+
+/**
+ * Qué [AdjustmentUiState.Failed] toca: si la excepción es de una sesión anterior que detuvo el
+ * barrido (`PendingOutcomeException`), esta no llegó a aplicarse y espera; si no, falló esta.
+ */
+fun failedStateOf(
+    sessionId: String,
+    failure: Throwable,
+): AdjustmentUiState.Failed =
+    AdjustmentUiState.Failed(blockedByEarlier = failure is PendingOutcomeException && failure.sessionId != sessionId)
 
 /**
  * Una cadena con sus argumentos, sin resolver: lo que las funciones de `AdjustmentTexts.kt`
@@ -161,12 +182,18 @@ data class LevelStatus(
     val demotion: DemotionProposal?,
 )
 
-/** Propone; no obliga (docs/07 §6): bajar lo decide el lector, y aquí queda lo que decidió. */
+/**
+ * Propone; no obliga (docs/07 §6): bajar lo decide el lector, y aquí queda lo que decidió.
+ *
+ * @property failed el último intento de bajar falló: la propuesta sigue pendiente, con sus dos
+ *   botones, y se dice (docs/07 §8).
+ */
 data class DemotionProposal(
     val toLevelId: Int,
     val thresholdRaw: Double,
     val streak: Int,
     val choice: DemotionChoice = DemotionChoice.PENDING,
+    val failed: Boolean = false,
 )
 
 enum class DemotionChoice {
@@ -207,12 +234,15 @@ fun readyStateOf(
     title: String,
     outcome: SessionOutcome,
     observationCount: Int,
+    fatigue: FatigueReportRecord?,
 ): AdjustmentUiState.Ready = AdjustmentUiState.Ready(
     title = title,
     mode = session.mode,
     genre = session.textGenre,
     levelId = session.levelId,
     figures = ResultFigures(session.achievedWpm, session.comprehension, session.effectiveWpm),
+    backtracks = backtracksOf(session),
+    fatigue = fatigue?.let { declaredFatigueOf(it) },
     change = outcome.adjustment?.let { targetChangeOf(it, session.config, observationCount) },
     level = outcome.level?.let { levelStatusOf(it) },
 )

@@ -77,7 +77,16 @@
     <string name="adjustment_title">Resumen y ajuste</string>
     <string name="adjustment_header">%1$s · %2$s</string>
     <string name="adjustment_header_level">%1$s · %2$s · Nivel %3$d</string>
-    <string name="adjustment_failed">No se pudo calcular el ajuste de esta sesión. Se volverá a intentar al abrir la app.</string>
+    <string name="adjustment_failed">No se pudo calcular el ajuste de esta sesión; se volverá a intentar.</string>
+    <string name="adjustment_failed_earlier">Una sesión anterior no se pudo ajustar; se volverá a intentar. Esta espera su turno: los ajustes van en el orden de las sesiones.</string>
+    <string name="adjustment_separator">" · "</string>
+    <string name="adjustment_backtracks">Retrocesos: %1$d (%2$.1f por 100 palabras)</string>
+    <string name="adjustment_declared_none">Fatiga: sin declarar</string>
+    <string name="adjustment_declared_visual">Fatiga visual %1$d</string>
+    <string name="adjustment_declared_mental">mental %1$d</string>
+    <string name="adjustment_declared_difficulty">dificultad percibida %1$d</string>
+    <string name="adjustment_declared_concentration">concentración %1$d</string>
+    <string name="adjustment_declared_subvocalization">subvocalización %1$d</string>
     <string name="adjustment_section_change">Qué cambia</string>
     <string name="adjustment_no_adaptive">Este modo no tiene ajuste adaptativo.</string>
     <string name="adjustment_target_changed">Velocidad objetivo: %1$d → %2$d WPM</string>
@@ -92,7 +101,7 @@
     <string name="adjustment_reason_fatigue_hold">La fatiga de las últimas sesiones impide subir: el objetivo no pasa del anterior.</string>
     <string name="adjustment_reason_fatigue_brake">La fatiga de las últimas sesiones frena: el objetivo no pasa del %1$d %% del anterior.</string>
     <string name="adjustment_reason_probe_result">Tras el sondeo, el objetivo vuelve a la velocidad sostenible estimada.</string>
-    <string name="adjustment_reason_target_unreachable">La curva ajustada no alcanza el %1$d %% de comprensión a ninguna velocidad de este modo y género; mandan las reglas sencillas sobre la comprensión de esta sesión.</string>
+    <string name="adjustment_reason_target_unreachable">La curva ajustada no alcanza el %1$d %% de comprensión a ninguna velocidad de este modo y género, así que no es ella la que fija el objetivo.</string>
     <string name="adjustment_reason_unknown">Este ajuste se guardó con un motivo que esta versión no interpreta.</string>
     <string name="adjustment_sustainable_label">Velocidad sostenible estimada</string>
     <string name="adjustment_sustainable_value">%1$d WPM (±%2$d) con comprensión ≥ %3$d %%</string>
@@ -100,13 +109,13 @@
     <string name="adjustment_sustainable_pending">La curva se ajusta a partir de %1$d observaciones; llevas %2$d.</string>
     <string name="adjustment_probe">La próxima sesión de este modo y género será un sondeo a %1$d WPM, un %2$d %% por encima de tu velocidad sostenible, para comprobar si el techo se ha movido.</string>
     <string name="adjustment_fatigue_shorten">Fatiga visual por encima de %2$d en %1$d sesiones seguidas: antes que bajar la velocidad, acorta la sesión.</string>
-    <string name="adjustment_fatigue_evidence">Benedetto et al. (2015) midieron que al leer en RSVP la tasa de parpadeo cae respecto a la lectura sobre página.</string>
+    <string name="adjustment_fatigue_evidence">Benedetto et al. (2015) midieron que, al leer en RSVP en lugar de sobre página, la tasa de parpadeo cayó de 8,5 a 4,67 por minuto.</string>
     <string name="adjustment_fatigue_rest">Fatiga visual por encima de %2$d en %1$d sesiones seguidas: dos días sin entrenar.</string>
     <string name="adjustment_plateau_header">Meseta: la velocidad sostenible no se ha movido en las últimas %1$d sesiones. En este orden:</string>
     <string name="adjustment_plateau_probe">Una sesión de sondeo, un %1$d %% por encima de la sostenible, para ver si el techo se ha movido.</string>
     <string name="adjustment_plateau_words">Subir de %1$d a %2$d palabras por fijación en lugar de subir el WPM.</string>
     <string name="adjustment_plateau_guide">Bajar la guía del nivel %1$d al %2$d en lugar de subir el WPM.</string>
-    <string name="adjustment_plateau_genre">Entrenar un tiempo en otro género y volver: las mesetas de un género son frecuentes.</string>
+    <string name="adjustment_plateau_genre">Entrenar un tiempo en otro género y volver.</string>
     <string name="adjustment_plateau_rest">La fatiga además sube: dos días sin entrenar.</string>
     <string name="adjustment_section_level">Nivel</string>
     <string name="adjustment_level_progress">Nivel %1$d: %2$d de %3$d sesiones con comprensión ≥ %4$d %%.</string>
@@ -119,6 +128,7 @@
     <string name="adjustment_demotion_decline">Seguir en el nivel %1$d</string>
     <string name="adjustment_demotion_accepted">Nivel vigente: %1$d.</string>
     <string name="adjustment_demotion_declined">Sigues en el nivel %1$d.</string>
+    <string name="adjustment_demotion_failed">No se pudo cambiar el nivel. Vuelve a intentarlo.</string>
     <string name="adjustment_done">Terminar</string>
 
     <!-- el nombre de cada modo de docs/07 §3, con el marcapasos aparte (docs/10 §54d) -->

@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Las caras del resumen con «Qué cambia» (docs/07 §7.4): por reglas, con la curva y su
  * sostenible «±», sin medir, con un nivel desbloqueado y con la propuesta de bajar. En todas, los
- * tres números juntos y el motivo en una frase.
+ * tres números juntos, los retrocesos y la fatiga declarada debajo, y el motivo en una frase.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -53,6 +53,10 @@ class AdjustmentScreenshotTest {
         fatigueAdvice = fatigue, plateauAdvice = plateau, thresholds = thresholds,
     )
 
+    /**
+     * Una sesión del RSVP: con retrocesos, y con las cinco escalas de fatiga porque en el RSVP se
+     * pregunta también la subvocalización (`scalesFor`).
+     */
     private fun ready(
         change: TargetChange?,
         figures: ResultFigures = ResultFigures(420.0, 0.83, 300.0),
@@ -63,6 +67,14 @@ class AdjustmentScreenshotTest {
         genre = TextGenre.DIVULGACION,
         levelId = level?.levelId,
         figures = figures,
+        backtracks = Backtracks(count = 4, per100Words = 4 * 100.0 / 440),
+        fatigue = DeclaredFatigue(
+            visual = 3,
+            mental = 5,
+            perceivedDifficulty = 6,
+            concentration = 7,
+            subvocalization = 2,
+        ),
         change = change,
         level = level,
     )
