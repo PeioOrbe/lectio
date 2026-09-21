@@ -355,8 +355,13 @@ data class ChunkCost(
     val punctuationBonus: Double = -2.5,  // cortar tras coma/punto es bueno
     val paragraphBonus: Double = -8.0,
     val overflowPenalty: Double = 50.0,   // no cabe en pantalla: casi prohibido
+    val sentenceCrossPenalty: Double = 4.0,// llevarse por delante un final de frase (doc. 10 §50b), una vez por cada uno
 )
 ```
+
+**Frase sí, párrafo nunca (doc. 10 §50b+d, fase 4).** Un grupo puede cruzar un final de frase pagando `sentenceCrossPenalty` por cada uno que quede dentro; un final de **párrafo** no tiene peso porque no se cruza nunca: es una frontera dura del `Chunker`, que descarta cualquier candidato que la lleve dentro (el esbozo de arriba solo la premiaba, y un premio se puede pagar), y un salto de párrafo es siempre un ítem suelto. El 4,0 está entre la palabra funcional (3,0) y la huérfana (6,0), de forma que un ajuste de ancho muy bueno pueda pagarlo y uno mediocre no; es 🟦 una conjetura de la fase 4 (doc. 09 §11, G62).
+
+**Los anchos son píxeles medidos (doc. 10 §47c).** `widthOf` es el ancho de los tokens tal y como se pintan, con sus espacios, medido con la letra del lector. En el modo 4, `targetPx` es el número de palabras por fijación por el ancho medio de una palabra **de ese texto con esa letra**, y `maxSpan` es ese mismo número: «3 palabras/fijación» es un tope, no una cuenta (G70). `maxPx` lo pone el lado más corto del ancla real del grupo, no un 35 % supuesto: las estrategias de ORP ponen tope al índice, así que cada grupo elegido se mide una vez con su ancla y el que no cabe se vuelve a partir (G71).
 
 ```kotlin
 data class ChunkConfig(
@@ -420,13 +425,20 @@ Se ofrecen dos variantes y se guarda cuál se usó:
 - `ChunkTiming.Proportional`: `msGrupo = Σ duraciones individuales` (más lento, más conservador).
 - `ChunkTiming.FixedPlusLinear`: el modelo `a + b·c` de arriba (la recomendada).
 
+**Lo que fijó la fase 4** (doc. 09 §11):
+- **La igualdad con el modo 2 sale del objetivo, no de la fórmula** (G63). Los dos modos apuntan al mismo total, `palabras × 60 000 / WPM`, que no depende de cuántos ítems haya. La igualdad tiene una precondición: a 900 WPM con grupos de dos, el coste fijo de 80 ms puede no caber. Entonces `fit.exact` es falso y el bloque sale **más lento, nunca más rápido** (doc. 10 §32c).
+- **`b` no se vuelve negativa para cuadrar** (G64): recortarle tiempo al contenido sería inventarse velocidad. El techo de un grupo es `maxFactor × base × palabras del grupo`, no el de una palabra.
+- **`c` son letras y cifras** (G65), con la definición de `TextMetrics.charCount` (§7.3), para una palabra, un trozo o un grupo: la `b` se resuelve sobre una sola unidad.
+- **En `FixedPlusLinear` las pausas conservan su duración** y no entran en el reparto; en `Proportional` se escalan como en el modo 2 (G66).
+- **Los grupos viven en `RsvpItems` y `RsvpPlan`** (G67), la línea temporal del modo 2, y no en una propia: el experimento D compara dos disposiciones y no dos implementaciones. Con grupos, `wordsIn` cuenta las palabras que **empiezan** en cada ítem (n en un grupo), `firstItemOf` y `firstItemOfWord` devuelven el ítem que **contiene** el token o la palabra, y `wordIndex` de un ítem sin palabras es el del anterior (G68).
+
 ### 4.4 Modo "2 y 3 fotos por renglón"
 
 Variante que trabaja sobre **líneas ya maquetadas**, no sobre el flujo de palabras:
 
 1. Se maqueta el párrafo con el `TextMeasurer` y se obtienen las líneas reales.
-2. Cada línea se parte en *k* zonas (k = 3, luego 2, luego 1) con el mismo coste de arriba, pero con `targetPx = anchoLinea / k` y `maxSpan = palabras de la línea`.
-3. El punto de fijación de cada zona se coloca en el OVP de la zona: se aplica la estrategia elegida al grupo tratado como unidad, o simplemente en su centro si `orpEnabled = false`.
+2. Cada línea se parte en *k* zonas (k = 3, luego 2, luego 1) con el mismo coste de arriba, pero con `targetPx = anchoColumna / k` y `maxSpan = palabras de la línea`. Con el ancho de la **columna** y no el del texto de la línea (G76): con el segundo, el último renglón corto de un párrafo saldría en tres zonas de una palabra. Con k = 1 la zona es el renglón entero por construcción; con k ≥ 2 el número de zonas puede no ser exactamente k, porque el coste es un objetivo de ancho y no una cuenta.
+3. El punto de fijación de cada zona se coloca en el OVP de la zona: se aplica la estrategia elegida al grupo tratado como unidad, con el mismo resolutor que el modo 4 (la estrategia A/B incluida), o simplemente en su centro si `orpEnabled = false`. Las estrategias cuentan sobre el texto de la zona con sus signos, así que pueden señalar un signo o un espacio: un signo de cierre o el espacio llevan el punto a la última letra de la palabra anterior, y uno de apertura a la primera de la siguiente (G78).
 4. La guía visual resalta la zona activa y se **atenúa progresivamente** según `guideLevel`:
 
 | guideLevel | Qué se ve |
@@ -435,6 +447,10 @@ Variante que trabaja sobre **líneas ya maquetadas**, no sobre el flujo de palab
 | 2 | Zona activa resaltada, resto legible |
 | 1 | Solo un punto de fijación tenue, sin resalte de zona |
 | 0 | Nada. Solo el ritmo temporal |
+
+La tabla es la del modo 5 y así se implementó en la fase 4 (G74): el nivel 2 no lleva punto. El modo 4 no la sigue al pie de la letra: doc. 07 §2.2 pone su punto tenue con `guideLevel ≥ 2`, y con guía 1 no hay punto. La incoherencia entre los dos documentos se deja escrita, no se resuelve (G73).
+
+**Una zona es un grupo del modo 4** (G75): la misma línea temporal, el mismo reparto del tiempo de §4.3, el mismo registro y los mismos tramos. La maquetación no pone guiones de corte, pero sí parte palabras —tras el guion de un compuesto, o una más ancha que la columna—: el token es del renglón donde empieza y su zona se corta en el borde de ese renglón (G77).
 
 La bajada de nivel de guía la propone el sistema adaptativo cuando la comprensión se mantiene tres sesiones en el nivel actual. Responde a "no hacer que el usuario dependa permanentemente de una guía".
 

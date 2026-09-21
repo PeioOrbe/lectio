@@ -119,87 +119,64 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **4 — grupos y fijaciones, arrancada el 20-09-2026**, en la rama `fase-4-grupos`, que
-sale de `fase-3-comprension` porque la fase 3 aún no está fusionada: su PR, el **#6**, sigue abierto
-y **A5 —tu revisión de los 168 ítems— sigue pendiente**. Hasta que #6 entre en `main`, esta rama
-lleva encima los commits de la fase 3.
+Fase actual: **4 — grupos y fijaciones, arrancada el 20-09-2026, con su trabajo hecho el 21-09-2026**,
+en la rama `fase-4-grupos`, que sale de `fase-3-comprension` porque la fase 3 aún no está fusionada: su
+PR, el **#6**, sigue abierto y **A5 —tu revisión de los 168 ítems— sigue pendiente**. La rama no se ha
+subido ni tiene PR: conviene abrirlo cuando #6 entre en `main`, para que su diff sea solo el de la fase 4.
 
 La fase 4 **no está en el camino corto** de la v1 (0 → 1 → 2 → 3 → 5, `docs/10` §166d): es una
-ampliación, y hacerla ahora retrasa el adaptativo de la fase 5. Se arranca porque tú lo pediste.
+ampliación, y hacerla ahora retrasó el adaptativo de la fase 5. Se hizo porque tú lo pediste.
 
 Decidido al abrir la fase, las cuatro que bloqueaban: **§47c** (el ancho objetivo de un grupo se
 mide en píxeles), **§48b+d** (`msGrupo = a + b·caracteres` por defecto, con `PROPORTIONAL`
 disponible y guardada, y **§49b**: `a` = 80 ms de partida, estimarlo de los datos espera a la fase
 7), **§50b+d** (un grupo cruza el final de frase penalizado y **nunca** el de párrafo) y **§54d**
-(el marcapasos es un modo propio, `CONVENTIONAL_PACED`, y no un ajuste, para que una sesión de
-control con marcapasos no se mezcle con una sin él). Se aplican con su recomendación, sin preguntar
-(`docs/10` §180c): **§51b**, **§52b** (6 palabras por fijación como tope), **§53b** (3 → 2, y 1 solo
-si la comprensión aguanta), **§55b**, **§56b**, **§57b**, **§58c** y **§107d**. **§8** se queda en
-**a**: solo vertical también en los modos 4 y 5, contra lo que sugería su `→` para esta fase.
+(el marcapasos es un modo propio, `CONVENTIONAL_PACED`). Aplicadas con su recomendación, sin preguntar
+(`docs/10` §180c): §51b, §52b, §53b, §55b, §56b, §57b, §58c y §107d. **§8** se queda en **a**: solo
+vertical también en los modos 4 y 5.
 
-Hechas **A y B**. `:engine:chunking` —vacío desde la fase 0— ya tiene las tres piezas de
-`docs/04` §4: el **Chunker** por programación dinámica con el ancho en píxeles, el **ChunkTimer**
-con `msGrupo = a + b·caracteres`, y el **LineZoner** con las zonas por renglón de §4.4 y su punto de
-fijación. Y la capa de datos: los dos valores nuevos de enum, `FixationLimits` y `GuideLevel` en
-`:core:model` con sus topes aplicados en `coherent()`, y la sección 4 de Ajustes con su etiqueta de
-P2. El CI pasa entero: 127 suites y 1.151 tests.
+Hecho, en seis capas con el CI entero en verde tras cada una. Cada decisión tomada sobre la marcha está
+en `docs/09` §11 (**G62–G95**), y los documentos que implementa —`docs/03`, `docs/04` §4, `docs/07` §2 y
+el estado de sus preguntas en `docs/10`— están al día:
 
-Lo que de verdad importa de A2: **el modo 4 y el modo 2 duran lo mismo al mismo WPM nominal** —la
-condición del experimento D— y eso no sale de afinar una fórmula, sino de que los dos apunten al
-mismo objetivo, `palabras × 60 000 / WPM`, que no depende de cuántos ítems haya. La igualdad tiene
-una precondición y el código no finge lo contrario: los dos modos la alcanzan en regiones distintas,
-y a 900 WPM con grupos de dos el coste fijo de 80 ms puede no caber. Entonces `fit.exact` es false y
-el bloque sale más lento, nunca más rápido (§32c). Lo encontró una revisión adversarial de tres
-lentes, no la lectura del código.
+- **A y B.** `:engine:chunking`, vacío desde la fase 0: el `Chunker` por programación dinámica con el
+  ancho en píxeles y el párrafo como frontera dura, y el `LineZoner` de las zonas por renglón. La capa
+  de datos: `FixationLimits`, `GuideLevel`, los dos valores de enum y la sección de Ajustes con su P2.
+- **C, el modo 4.** Los grupos viven en `RsvpItems` y `RsvpPlan`, la línea temporal de todo el lector,
+  y no en una propia: el experimento D compara dos disposiciones y no dos implementaciones.
+- **D, el modo 5.** Una zona es un grupo del modo 4, sobre la página del modo 1.
+- **E, el modo 1 entero.** Páginas, marcas de relectura (`REREAD_MARK`) y el marcapasos como modo aparte.
+- **F, el cierre.** La revisión de E, las estadísticas por modo, §107d y §39d, la documentación, el
+  barrido de honestidad y la auditoría de datos, que encontró que la letra del lector seguía la escala
+  del sistema —una sesión congelada a 18 sp se pintaba a 27 con la letra al 150 %— y que el bloque del
+  modo 1 no guardaba su segmento (G93–G95).
 
-Decidido sobre la marcha en A y B, para `docs/09` §11 al cerrar la fase:
-- La penalización por cruzar un final de frase es **4,0**, entre la palabra funcional y la
-  huérfana: `docs/04` §4.2 no la preveía y el valor es 🟦 una conjetura de esta fase.
-- El techo de un grupo es `maxFactor × base × palabras del grupo`, no el de una palabra, o un grupo
-  de seis duraría menos que lo que contiene.
-- La **`b` no se vuelve negativa** para cuadrar: recortarle tiempo al contenido sería inventarse
-  velocidad.
-- `charsIn` cuenta lo mismo que `TextMetrics.charCount` —letras y cifras de palabras—, no el tramo
-  del original con espacios y signos dentro.
-- Con **k = 1 la zona es el renglón entero por construcción**; con k ≥ 2 el número de zonas puede no
-  ser exactamente k, porque el coste es un objetivo de ancho y no una cuenta.
-- Una **marca de relectura no suma a los retrocesos**: `backtrackCount` significaría dos cosas
-  distintas según el modo. Queda en `interaction_event` con su tipo.
-- `chunkTimingId` y `chunkingStrategyId` dejan de admitir el centinela `"NONE"` de antes de la fase
-  4, y `coherent()` corrige cualquier identificador que no conozca. Lo destapó una captura: la fila
-  de Ajustes enseñaba «Proporcional» mientras la sesión congelaba «NONE».
-- El coste fijo de aparición **no se expone en Ajustes**, aunque el ajuste exista: §49d dice que se
-  estime de los datos a partir de la fase 7.
+Lo que de verdad importa de la fase, en tres cosas:
+- **El modo 4 y el modo 2 duran lo mismo al mismo WPM nominal** —la condición del experimento D—
+  porque los dos apuntan al mismo objetivo, `palabras × 60 000 / WPM`, no porque se afine una
+  fórmula. Tiene una precondición y el código no finge lo contrario: a 900 WPM con grupos de dos el
+  coste fijo puede no caber, y entonces el bloque sale más lento, nunca más rápido (G63).
+- **El modo 1 es la condición de control y ahora mide lo que dice**: el tiempo de quien lee hasta «he
+  terminado», sin el segundo plano; «he terminado» sale al llegar a la última página; salir pregunta
+  y cierra la sesión como incompleta; y una sesión del modo 1 no se retoma nunca, ni se abre en el
+  RSVP (G83–G89). Lo encontró la revisión adversarial de E, que confirmó 19 hallazgos, todos arreglados.
+- **Las estadísticas promedian por modo** (G90): con seis condiciones de lectura, una media de todas
+  no describía ninguna.
 
-Hecha **C**, el modo 4 en el lector, en tres commits y con el CI entero en verde. La decisión que
-más arrastra: **los grupos viven en `RsvpItems` y `RsvpPlan`**, la misma línea temporal que consume
-todo el lector, y no en una propia de `:engine:chunking`. Así `BlockRunner`, el registro del timing,
-los tramos y el retomar no tienen dos caminos, y el experimento D compara dos disposiciones y no dos
-implementaciones. El `ChunkTimer` de A2 se integró ahí; `:engine:chunking` vuelve a hacer solo la
-partición. La disposición sin grupos queda idéntica bit a bit, con un test que lo fija.
+Tres revisiones adversariales en la fase (C, D y E), y cada arreglo que tiene test se probó con
+mutación. Ningún módulo nuevo: 37 en total. El CI pasa entero: 137 suites y 1.201 tests.
 
-Decidido sobre la marcha en C, para `docs/09` §11 junto a los de A y B:
-- `wordIndex` de un ítem sin palabras es el del ítem anterior, no «la última palabra que empezó»:
-  así la pausa tras un grupo apunta al grupo. Sin grupos es lo mismo de siempre.
-- `firstItemOf` y `firstItemOfWord` devuelven el ítem que **contiene** el token o la palabra; la
-  búsqueda anterior devolvía -1 para el interior de un grupo y retroceder saltaba al principio.
-- `presentation_sample.itemWords` son las palabras que empiezan en el ítem (n en un grupo), e
-  `itemChars` de un grupo son sus letras y cifras. `orpIndex` de un grupo es la letra dentro del grupo
-  sin sus signos de apertura; con A/B manda la frase de su primer token.
-- En `FIXED_PLUS_LINEAR` las pausas conservan su duración y no se escalan; en `PROPORTIONAL` se
-  escalan como en el modo 2.
-- El máximo de palabras de un grupo es el pedido, así que «3 palabras/fijación» es un tope; el
-  objetivo en píxeles es ese número por el ancho medio de una palabra **de ese texto**.
-- El ancho máximo de un grupo es el que deja el lado más corto del ancla, con la proporción del ORP
-  y con el centro; un test con `TextMeasurer` real comprueba que ningún grupo se relaja.
-- La sesión es `CHUNKED` lleve ORP o no.
-- El punto tenue del modo 4 sale con guía **2 o más**, como dice `docs/07` §2.2. La tabla de §4.4 es
-  del modo 5 y con guía 1 pone un punto: en el modo 4, con guía 1 no hay punto. Es una incoherencia
-  del documento que se deja escrita, no se resuelve.
-- `G` cicla el nivel **hacia abajo**, que es la dirección del entrenamiento.
-
-Siguiente: **D** (modo 5), **E** (modo 1 entero) y **F** (cierre). D reutiliza la línea temporal:
-una zona es un grupo, así que su duración y su registro ya existen.
+**Abierto al cerrar**, por orden de urgencia (el detalle, en `docs/09` §11):
+- **Tu parte:** probar los modos 4, 5 y 1 en tu móvil. Esta fase **no** se ha comprobado en el
+  emulador ni en un dispositivo: todo sale de tests JVM, de capturas de Robolectric y de revisiones.
+  Además siguen A5 (fase 3), leer un PDF tuyo (fase 2) y `docs/10` §168–170.
+- `ReaderViewModel` y `ConventionalViewModel` no tienen arnés de tests: lo que vive en ellos lo han
+  comprobado las revisiones, no un test. Lo que se pudo sacar a una pieza pura sí lo tiene.
+- Los números de la fase son conjeturas 🟦 (`docs/01`): los 80 ms del coste fijo, la penalización de
+  4,0 por cruzar una frase y el ancho medio de palabra como unidad del objetivo.
+- La fase 8 tiene que filtrar por la precondición del experimento D (`fit.exact`) o decir que no lo hace.
+- La incoherencia entre `docs/07` §2.2 y `docs/04` §4.4 sobre el punto con guía 1 (G73), y el aviso de
+  TalkBack de `docs/07` §10.
 
 La fase 3 queda **en revisión**, en la rama `fase-3-comprension` y con el PR #6 abierto. Lo que
 sigue:
@@ -304,8 +281,7 @@ Abierto al cerrar, por orden de urgencia:
   (`difficultyFormulaId`): decidir si la sesión lo guarda también, antes de que las sesiones cuenten.
 - La ventana de 30 minutos para retomar sigue contando desde `startedAt`, no desde la última lectura.
   Con trozos de 400–600 palabras el caso es más raro, pero la decisión sigue pendiente.
-- De `docs/07`, sin implementar: §39d (pulsación larga de ← para retroceder un párrafo), §107d (abrir
-  el panel también al pausar) y el aviso de TalkBack de §10.
+- De `docs/07`, sin implementar: el aviso de TalkBack de §10. §39d y §107d los hizo la fase 4.
 - `displayRefreshHz` se lee después de pedir el modo de más refresco.
 - `MIN_STEM = 3` se queda como está: cambiarlo movería la dificultad ya guardada de los textos.
 - Los umbrales de la calidad de extracción, del troceo y de la heurística de género son conjeturas

@@ -101,7 +101,7 @@ class ExperimentRunner(private val seed: Long) {
 
 ### 3.2 El informe
 
-Al terminar, la app presenta los resultados y **no dice cuál es mejor**:
+Al terminar, la app presenta los resultados y **no dice cuál es mejor**. *Una nota de la fase 4:* la fila de retrocesos solo compara dos condiciones que tengan ←. Contra el modo 1 —el experimento B— no la hay: lo que el modo 1 guarda son marcas de relectura (doc. 03 §2.4), que van en su propia fila y no al lado de los retrocesos.
 
 ```
 ┌────────────────────────────────────────┐
@@ -399,7 +399,7 @@ Qué queda abierto al cerrarla, por orden de urgencia:
 4. **La heurística de género** no se ha comparado con ningún género corregido a mano todavía; `genreSuggested` guarda desde ahora lo que hace falta para hacerlo (doc. 03 §2.1).
 5. **El salto entre dos páginas que no son seguidas** (doc. 05 §3.4 y §5.1): el flujo del cuerpo encadena las líneas sin mirar el número de página, así que con un rango con huecos («12-18, 25») la última palabra cortada de la 18 se une con la primera de la 25, y el salto de párrafo se decide como si fueran seguidas. La especificación prometía lo contrario desde antes de escribir el código; lo que falta es que el flujo lo sepa, en un solo sitio para §3.4 y §3.5.
 6. **El compuesto cortado por una sílaba solo se recorta por la izquierda** (doc. 05 §3.4): `franco-ale-` / `mán` sale bien y `teó-` / `rico-práctico` deja «teó-rico-práctico», porque la unión se juzga con la segunda parte entera y ninguna regla reconoce una cadena con guion. Es raro y no rompe nada más que esa palabra.
-7. De la fase 1 siguen pendientes la poda de las muestras de timing (doc. 10 §29b), la ventana de 30 minutos para retomar, que cuenta desde el comienzo de la sesión y no desde la última lectura (§103d), y abrir el panel al pausar (§107d).
+7. De la fase 1 siguen pendientes la poda de las muestras de timing (doc. 10 §29b), la ventana de 30 minutos para retomar, que cuenta desde el comienzo de la sesión y no desde la última lectura (§103d), y abrir el panel al pausar (§107d). *La poda la cerró la fase 2 y §107d la fase 4.*
 8. La búsqueda en el texto completo, que espera a tener más de treinta textos (doc. 05 §6), y `MIN_STEM = 3` en los sufijos de abstracción, que deja fuera «acción» y «nación» (doc. 04 §5.2).
 
 Las decisiones que la fase tomó sobre la marcha están en doc. 09 §9.
@@ -414,6 +414,8 @@ Falta **A5**, la revisión humana de los 168 ítems, que es lo único que los su
 
 ### Fase 4 — Grupos y fijaciones (2 semanas)
 Agrupación por programación dinámica · modo grupos · modo fijaciones guiadas · 2 y 3 fijaciones por línea · niveles de guía · lectura convencional cronometrada.
+**Estado (21-09-2026):** hecha en la rama `fase-4-grupos`, que sale de la de la fase 3 porque su PR no está fusionado. No estaba en el camino corto de la v1 (doc. 10 §166d) y se hizo porque la pidió el usuario. Hecho: `:engine:chunking` con el `Chunker` por programación dinámica en píxeles y el `LineZoner`; el modo 4, con los grupos en la misma línea temporal que el RSVP, así que el modo 4 y el 2 duran lo mismo al mismo WPM cuando el tiempo da para los grupos; el modo 5, con las zonas como grupos sobre la página del modo 1; de 1 a 3 fijaciones por renglón y los cuatro niveles de guía; y el modo 1 entero —páginas, marcas de relectura y el marcapasos como modo aparte—, que mide el tiempo de quien lee sin el segundo plano. Además, las estadísticas por modo y dos pendientes de la fase 1 (doc. 10 §39d y §107d). Tres revisiones adversariales, y el CI entero en verde con 137 suites y 1.201 tests.
+Falta **probarlo en el móvil**: nada de la fase se ha visto fuera de los tests y de las capturas de Robolectric. Lo que queda abierto, y las 34 decisiones tomadas sobre la marcha (G62–G95), están en doc. 09 §11. La auditoría de datos del cierre añadió las tres últimas: la letra del lector ya no sigue la escala del sistema (G94), el bloque del modo 1 guarda su segmento y sus muestras, y el reparto del tiempo de los grupos se recalcula en vez de guardarse (G93).
 
 ### Fase 5 — Adaptativo y niveles (2–3 semanas)
 Escalera micro · ajuste psicométrico meso · detección de meseta y sondeos · modulación por fatiga · 9 niveles con desbloqueo · pantalla de fatiga · perfil de usuario · `tools/simulator` con sus criterios de aceptación.
