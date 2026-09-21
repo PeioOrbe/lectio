@@ -145,9 +145,9 @@ class ExplorationTest : StringSpec({
 
     "el suelo respeta el tope del 15 %: un increasePercent del 20 % se recorta y el motivo sigue siendo CURVE_EXPLORE" {
         // 390 × 1,20 = 468, por encima de la curva (≈ 443) y del tope, que deja ⌊390 × 1,15⌋ = ⌊448,5⌋
-        // = 448 (con 400 el producto en coma flotante queda en 459,99… y el tope da 459: el motor
-        // recorta así desde la fase 5, y este test no lo juzga). Como una subida por regla que pase
-        // del tope, conserva su motivo: CURVE_CAPPED es de la curva.
+        // = 448. Que el tope no pierda un WPM cuando el producto es entero (400 → 460) lo fija
+        // `AdaptiveControllerTest`. Como una subida por regla que pase del tope, conserva su motivo:
+        // CURVE_CAPPED es de la curva.
         val (estado, nueva, obs) = tercera(current = 390)
         val veinte = snapshot.copy(increasePercent = 0.20)
 

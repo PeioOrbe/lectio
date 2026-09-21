@@ -195,6 +195,33 @@ class AdaptiveControllerTest : StringSpec({
         withClue("300 + 15 % = 345") { out.adjustment.targetAfter shouldBe 345 }
     }
 
+    "el tope del 15 % no pierde un WPM por la coma flotante: 400 → 460, 440 → 506 y 380 → 437" {
+        // docs/10 §88b: el tope es ⌊actual × 1,15⌋ hacia arriba y ⌈actual × 0,85⌉ hacia abajo. En
+        // coma flotante 1,15 es 1,149999…, 400 × 1,15 daba 459,99999999999994 y el tope se quedaba
+        // en 459 (y en 505 y 436). Una subida por regla del 20 % pide más que el tope en las tres
+        // filas y una bajada del 20 % menos, y las dos conservan su motivo al recortarse.
+        val veinte = snapshot.copy(increasePercent = 0.20, decreasePercent = 0.20)
+        listOf(400 to 460, 440 to 506, 380 to 437).forEach { (actual, tope) ->
+            val alta = Fixtures.observation(actual.toDouble(), corrected(0.92, 4))
+            val racha =
+                inicial.copy(currentTargetWpm = actual, consecutiveHighComprehension = 2, lastComprehension = 0.92)
+            val out = controller.update(racha, report(alta, raw = 0.92, snap = veinte), bucket(listOf(alta)))
+            withClue("$actual × 1,20 recortado a ⌊$actual × 1,15⌋") {
+                out.adjustment.reason shouldBe AdjustmentReason.RULE_INCREASE
+                out.adjustment.targetAfter shouldBe tope
+            }
+        }
+        listOf(400 to 340, 440 to 374, 380 to 323).forEach { (actual, tope) ->
+            val baja = Fixtures.observation(actual.toDouble(), corrected(0.50, 4))
+            val estado = inicial.copy(currentTargetWpm = actual)
+            val out = controller.update(estado, report(baja, raw = 0.50, snap = veinte), bucket(listOf(baja)))
+            withClue("$actual × 0,80 recortado a ⌈$actual × 0,85⌉") {
+                out.adjustment.reason shouldBe AdjustmentReason.RULE_DECREASE
+                out.adjustment.targetAfter shouldBe tope
+            }
+        }
+    }
+
     "si la asíntota queda por debajo del objetivo, la curva no manda: TARGET_UNREACHABLE y las reglas de §6.3" {
         // Un lector con A = 0,5 no llega al 0,80 corregido a ninguna velocidad: `sustainableWpm`
         // es 0 (docs/04 §6.2). Tomado como propuesta de la curva, ese 0 recortado al −15 % bajaba
@@ -266,7 +293,8 @@ class AdaptiveControllerTest : StringSpec({
             )
             val after = out.adjustment.targetAfter
             withClue("de $actual a $after por ${out.adjustment.reason}") {
-                (abs(after - actual) <= actual * config.maxStepFraction + 1e-9) shouldBe true
+                // En enteros, sin margen: |después − antes| ≤ 15 % de antes (config.maxStepFraction).
+                (abs(after - actual) * 100 <= actual * 15) shouldBe true
                 (after in config.minTargetWpm..snapshot.maxWpm) shouldBe true
             }
         }

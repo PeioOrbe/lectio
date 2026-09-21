@@ -2,8 +2,8 @@ package app.lectio.engine.adaptive
 
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.engine.metrics.corrected
-import kotlin.math.ceil
-import kotlin.math.floor
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.math.roundToInt
 
 /**
@@ -409,6 +409,31 @@ private class Bounded(
 /** Los pasos 4, 5 y 6 de [AdaptiveController]: el tope entre sesiones, la fatiga contra la actual y los límites. */
 private class TargetBounds(private val config: AdaptiveConfig) {
 
+    private val stepUp: BigDecimal = BigDecimal.ONE + BigDecimal.valueOf(config.maxStepFraction)
+    private val stepDown: BigDecimal = BigDecimal.ONE - BigDecimal.valueOf(config.maxStepFraction)
+
+    /**
+     * Los extremos del tope entre sesiones (docs/10 §88b) alrededor de [current]:
+     * `⌈actual · (1 − maxStepFraction)⌉` y `⌊actual · (1 + maxStepFraction)⌋`, **en decimal
+     * exacto**. En coma flotante 1,15 no se representa —el doble más cercano es 1,1499999…—,
+     * 400 × 1,15 daba 459,99999999999994 y el redondeo hacia abajo se comía un WPM: 400 → 459,
+     * 440 → 505, 380 → 436, y así 22 objetivos entre 1 y 1.200, todos múltiplos de 20 (el extremo
+     * de abajo no fallaba con ninguno). `BigDecimal.valueOf` lee la fracción por su representación
+     * decimal más corta, «0.15», que es la que se escribió, y el producto de un entero por ella es
+     * exacto.
+     *
+     * Descartados: los enteros (`actual · 115 / 100`), que obligarían a `maxStepFraction` a ser un
+     * porcentaje entero, una restricción que la configuración no tiene y que `:feature:comprehension`
+     * no espera al leerla como fracción; y un épsilon (`⌊x + 1e-9⌋`), que acierta con estos
+     * números pero deja una cifra mágica cuyo margen alguien tendría que volver a justificar.
+     */
+    private fun stepLow(current: Int): Int =
+        (current.toBigDecimal() * stepDown).setScale(0, RoundingMode.CEILING).intValueExact()
+
+    /** El extremo de arriba del tope; por qué en decimal, en [stepLow]. */
+    private fun stepHigh(current: Int): Int =
+        (current.toBigDecimal() * stepUp).setScale(0, RoundingMode.FLOOR).intValueExact()
+
     /** Los tres pasos en ese orden sobre [proposal], desde el objetivo [current]. */
     fun apply(
         proposal: RuleDecision,
@@ -445,9 +470,7 @@ private class TargetBounds(private val config: AdaptiveConfig) {
         current: Int,
         proposal: RuleDecision,
     ): RuleDecision {
-        val low = ceil(current * (1 - config.maxStepFraction)).toInt()
-        val high = floor(current * (1 + config.maxStepFraction)).toInt()
-        val capped = proposal.targetWpm.coerceIn(low, high)
+        val capped = proposal.targetWpm.coerceIn(stepLow(current), stepHigh(current))
         val reason = if (capped != proposal.targetWpm && proposal.reason == AdjustmentReason.CURVE) {
             AdjustmentReason.CURVE_CAPPED
         } else {
@@ -472,12 +495,8 @@ private class TargetBounds(private val config: AdaptiveConfig) {
         fatigueCap: Int?,
         snapshot: SessionConfigSnapshot,
     ): Int {
-        val low = maxOf(ceil(current * (1 - config.maxStepFraction)).toInt(), config.minTargetWpm)
-        val high = minOf(
-            floor(current * (1 + config.maxStepFraction)).toInt(),
-            snapshot.maxWpm,
-            fatigueCap ?: Int.MAX_VALUE,
-        )
+        val low = maxOf(stepLow(current), config.minTargetWpm)
+        val high = minOf(stepHigh(current), snapshot.maxWpm, fatigueCap ?: Int.MAX_VALUE)
         if (high < low) return wpm.coerceIn(config.minTargetWpm, maxOf(config.minTargetWpm, snapshot.maxWpm))
         return wpm.coerceIn(low, high)
     }

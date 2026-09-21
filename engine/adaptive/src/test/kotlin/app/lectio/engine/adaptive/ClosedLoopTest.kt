@@ -4,12 +4,9 @@ import app.lectio.engine.metrics.corrected
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContain
-import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.shouldBe
 import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.random.Random
 
 /**
@@ -102,23 +99,22 @@ class ClosedLoopTest : StringSpec({
 
     "encadenado, el objetivo nunca se aleja más del 15 % del anterior ni sale de los límites del lector" {
         // docs/10 §88b, sesión a sesión y venga de donde venga la propuesta: reglas, curva o sondeo.
+        // Los extremos, en enteros y no con la cuenta del motor: ⌈antes × 85 / 100⌉ y
+        // ⌊antes × 115 / 100⌋. En coma flotante, como estaba aquí, el test repetía la del motor
+        // —⌊400 × 1,15⌋ = 459 en los dos— y no era un oráculo. Un rango solo ve lo que se pasa, no
+        // lo que se queda corto: que el tope no pierda un WPM lo fijan las filas de
+        // `AdaptiveControllerTest` (400 → 460, 440 → 506, 380 → 437).
+        config.maxStepFraction shouldBe 0.15
         readers.forEach { curve ->
             (1..3).forEach { seed ->
                 simulate(curve, seed).forEach { step ->
                     withClue(
                         "lector $curve, semilla $seed, ${step.targetBefore} → ${step.targetAfter} (${step.reason})",
                     ) {
-                        val low =
-                            maxOf(ceil(step.targetBefore * (1 - config.maxStepFraction)).toInt(), config.minTargetWpm)
-                        val high =
-                            minOf(floor(step.targetBefore * (1 + config.maxStepFraction)).toInt(), snapshot.maxWpm)
+                        val low = maxOf((step.targetBefore * 85 + 99) / 100, config.minTargetWpm)
+                        val high = minOf(step.targetBefore * 115 / 100, snapshot.maxWpm)
                         step.targetAfter shouldBeInRange low..high
-                        (
-                            abs(
-                                step.targetAfter - step.targetBefore,
-                            ).toDouble() / step.targetBefore
-                            ) shouldBeLessThanOrEqual
-                            config.maxStepFraction
+                        (abs(step.targetAfter - step.targetBefore) * 100 <= step.targetBefore * 15) shouldBe true
                     }
                 }
             }
@@ -176,6 +172,9 @@ class ClosedLoopTest : StringSpec({
  * La huella del motor sin exploración (21-09-2026): por lector (0, 1, 2) y semilla (1, 2, 3), en ese
  * orden. Los motivos se regrabaron el mismo día con su nombre entero, sobre el mismo motor: las
  * iniciales de antes coinciden con ellos una a una, y los objetivos y las sostenibles no cambiaron.
+ * El tope en decimal exacto (`AdaptiveController`, también del 21-09-2026) no la movió: ninguna de
+ * sus 540 sesiones topa hacia arriba desde uno de los 22 objetivos en los que la coma flotante
+ * perdía un WPM, así que no hubo que regrabarla.
  */
 private object LegacyTrace {
     val targets = listOf(
