@@ -85,3 +85,7 @@ include(":feature:settings")
 // Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de
 // consola en JVM puro: no entra en el APK, y `lectio.quality` impide que nadie la enlace.
 include(":tools:corpus-authoring")
+// Fase 5: el simulador del adaptativo (docs/02 §2.1, docs/04 §6.5). Lectores sintéticos con curva
+// conocida, el motor real en lazo cerrado y los tres criterios de aceptación, que bloquean
+// (docs/10 §159a). Consola en JVM puro, como el validador: no entra en el APK.
+include(":tools:simulator")

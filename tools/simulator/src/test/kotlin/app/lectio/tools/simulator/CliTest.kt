@@ -1,0 +1,102 @@
+package app.lectio.tools.simulator
+
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import java.nio.file.Paths
+
+/** Los argumentos, el código de salida y que el informe dice lo que tiene que decir. */
+class CliTest : StringSpec({
+
+    "sin argumentos, la evaluación por defecto: tres lectores, diez semillas, 200 sesiones" {
+        val options = Cli.parse(emptyArray()).getOrThrow()
+
+        options shouldBe Options()
+        options.seeds shouldBe 10
+        options.sessions shouldBe 200
+        options.profiles shouldBe ReaderProfiles.STANDARD
+    }
+
+    "cada opción llega a su sitio" {
+        val options = Cli.parse(
+            arrayOf(
+                "--csv", "build/x.csv", "--rejilla", "--semillas", "3", "--sesiones", "120", "--ventana", "20",
+                "--vida-media", "12", "--peso-prior", "1", "--escala-s", "300",
+                "--lector", "ancha", "--lector", "estrecha",
+            ),
+        ).getOrThrow()
+
+        options.csv shouldBe Paths.get("build/x.csv")
+        options.grid shouldBe true
+        options.seeds shouldBe 3
+        options.sessions shouldBe 120
+        options.window shouldBe 20
+        options.halfLife shouldBe HalfLifeOption.Of(12)
+        options.priorWeight shouldBe 1.0
+        options.priorSlopeScale shouldBe 300.0
+        options.profiles shouldBe listOf(ReaderProfiles.WIDE, ReaderProfiles.NARROW)
+        Cli.parse(arrayOf("--vida-media", "igual")).getOrThrow().halfLife shouldBe HalfLifeOption.Equal
+    }
+
+    "una opción desconocida, un número que no lo es o un lector que no existe no se tragan en silencio" {
+        Cli.parse(arrayOf("--rejillas")).isFailure shouldBe true
+        Cli.parse(arrayOf("--semillas", "tres")).isFailure shouldBe true
+        Cli.parse(arrayOf("--semillas", "0")).isFailure shouldBe true
+        Cli.parse(arrayOf("--csv")).isFailure shouldBe true
+        Cli.parse(arrayOf("--lector", "lento")).exceptionOrNull()!!.message!! shouldContain "techo-bajo"
+    }
+
+    "la configuración de la simulación sale de las opciones" {
+        val adaptive = Simulate.simulationConfig(
+            Options(window = 20, halfLife = HalfLifeOption.Of(8), priorWeight = 1.0),
+        ).adaptive
+
+        adaptive.window shouldBe 20
+        adaptive.recencyHalfLife shouldBe 8
+        adaptive.priorWeight shouldBe 1.0
+        Simulate.simulationConfig(Options(halfLife = HalfLifeOption.Equal)).adaptive.recencyHalfLife shouldBe null
+        Simulate.simulationConfig(Options(seeds = 4)).seeds shouldBe 1..4
+    }
+
+    "una pasada corta imprime los tres criterios por lector, los niveles, y sale con 1 si algo no se cumple" {
+        val options =
+            Options(
+                seeds = 1,
+                sessions = Evaluation.minimumSessions(CriteriaConfig()),
+                profiles = listOf(ReaderProfiles.NARROW),
+            )
+        val result = Simulate.run(options)
+
+        result.output shouldContain "Lector estrecha"
+        result.output shouldContain "(a) converge"
+        result.output shouldContain "(b) no oscila"
+        result.output shouldContain "(c) escalón +15 %"
+        result.output shouldContain "cota de información"
+        result.output shouldContain "Niveles (docs/07 §6)"
+        result.output shouldContain "Veredicto:"
+        result.exitCode shouldBe SimulationResult.CRITERIA_NOT_MET
+        result.csv shouldBe null
+    }
+
+    "con --csv, el resultado lleva el CSV de los tres escenarios" {
+        val options = Options(
+            csv = Paths.get("build/no-se-escribe-aqui.csv"),
+            seeds = 1,
+            sessions = Evaluation.minimumSessions(CriteriaConfig()),
+            profiles = listOf(ReaderProfiles.NARROW),
+        )
+        val csv = Simulate.run(options).csv!!
+
+        csv.lines().first() shouldBe Csv.HEADER
+        csv shouldContain ",estable,"
+        csv shouldContain ",escalon,"
+        csv shouldContain ",gradual,"
+    }
+
+    "menos sesiones de las que caben los escenarios es uso incorrecto" {
+        val tooFew = Evaluation.minimumSessions(CriteriaConfig()) - 1
+
+        runCatching { Simulate.run(Options(seeds = 1, sessions = tooFew, profiles = listOf(ReaderProfiles.NARROW))) }
+            .isFailure shouldBe true
+    }
+})
