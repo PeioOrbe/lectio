@@ -252,8 +252,9 @@ data class AdaptiveConfig(
      * ventana recorta el retraso y ponderarla no, y ninguna de las dos se acerca a las 6 sesiones:
      * explorar no da lo que (c) pide, olvidar lo da solo en parte y a cambio de (b), y qué hacer con
      * eso espera una decisión. El encargo 2c la puso a prueba olvidando con motivo, con un detector
-     * de cambio ([changeDetection]), y la descarta como causa principal: el límite es la información
-     * que dan las lecturas a la sostenible, no la memoria del ajuste.
+     * de cambio ([changeDetection]), y con este diseño de lecturas la descarta como causa principal:
+     * lo que frena la detección es lo poco que informan las lecturas a la sostenible, no la memoria
+     * del ajuste. Hasta dónde llega esa cifra, y que no es un límite de (c), lo dice [changeDetection].
      */
     val exploreOnHighStreak: Boolean = false,
     /**
@@ -303,6 +304,13 @@ data class AdaptiveConfig(
      *   1,7–2,8 / nunca / 1/9; 32,4 % / 79 / 0,6 / nunca / 1/9; con peso 30, 66–67 % / 125–135 / 8,0 /
      *   94 / 1/9; 65 % / 86 / 1,7–2,3 / nunca / 1/9; y *h* = 8, el mismo empate a 3/9.
      *
+     * La columna de la primera alarma cuenta también las falsas (`ChangeAlarms.detectionDelay`), y
+     * en el ancho y el de techo bajo es sobre todo eso: en sus realizaciones **sin** escalón, desde
+     * la misma sesión, salta una alarma hacia arriba en el mismo plazo en el 70–100 % de ellas con
+     * diez semillas y en el 77–93 % con treinta, según el detector con *h* = 3. Solo el estrecho ve
+     * el escalón: 11–18 sesiones al 90 %, frente a un 10–40 % de realizaciones estables con alarma
+     * en ese plazo (9–18 y 13–30 % con treinta).
+     *
      * Lo mejor que el detector consigue en (c) es el lector estrecho con *h* = 3, *m* = 5 y el prior
      * de antes del cambio: 12 sesiones de retraso al 90 % (15 con treinta semillas), 6/10 por debajo
      * de 6, frente a 38; en el ancho, 62 frente a 77, y en el de techo bajo 51 (*h* = 5, peso 30)
@@ -316,18 +324,33 @@ data class AdaptiveConfig(
      * +15 % en el lector estrecho se detecta en la sesión 15 con *h* = 3 —contra la curva de antes
      * serían 9— y con *h* = 5 u 8 no se detecta nunca, mientras que uno del −15 % se ve en la 3, la 5
      * y la 9 (`ChangeDetectorTest`): subir deja la lectura en la meseta de la curva nueva, y bajar la
-     * pone en su parte empinada. La segunda no depende del estadístico, y es la que manda: leyendo a
-     * la sostenible, seis ítems separan la curva de antes del escalón de la de después con 0,161
-     * nats de información por sesión en el lector estrecho, 0,031 en el ancho y 0,008 en el de techo
-     * bajo, y un sondeo al 115 % con 1,00 / 0,055 / 0,025. Con un sondeo de cada cinco, la cota
-     * asintótica de Lorden para **cualquier** detector —retraso medio ≥ ln(sesiones entre falsas
-     * alarmas) / información por sesión— pide, con una falsa alarma cada 100 sesiones, 14 sesiones
-     * en el estrecho, 129 en el ancho y 396 en el de techo bajo; y detectar en 5 pediría una falsa
-     * alarma cada 5 sesiones en el estrecho y cada 1,1–1,2 en los otros dos. 🟦 Así que la hipótesis
-     * de la memoria queda descartada como causa principal: no es que el ajuste tarde en olvidar, es
-     * que lo que el lazo lee a la sostenible casi no distingue un techo del otro, y (c) con menos de
-     * 6 sesiones está por debajo de lo que esas lecturas pueden decir. Qué hacer con el criterio o
-     * con el diseño de lecturas espera una decisión (docs/10 §159a).
+     * pone en su parte empinada. La segunda no depende del estadístico sino de dónde lee el lazo:
+     * leyendo a la sostenible, seis ítems separan la curva de antes del escalón de la de después con
+     * 0,161 nats de información por sesión en el lector estrecho, 0,031 en el ancho y 0,008 en el de
+     * techo bajo (la divergencia de Kullback-Leibler entre las dos binomiales), y un sondeo al 115 %
+     * con 1,00 / 0,055 / 0,025. Con **este** diseño de lecturas —cuatro sesiones a la sostenible y un
+     * sondeo al 115 %, que además solo sale con meseta, así que uno de cada cinco es lo más que hay—,
+     * la aproximación asintótica de Lorden para el retraso de **detección**, `(1 + o(1)) · ln(sesiones
+     * entre falsas alarmas) / información por sesión` cuando ese intervalo crece, da con una falsa
+     * alarma cada 100 sesiones unas 14 sesiones en el estrecho, 129 en el ancho y 396 en el de techo
+     * bajo; y detectar en 5 admitiría una falsa alarma cada 5 sesiones en el estrecho y cada 1,1–1,2
+     * en los otros dos.
+     *
+     * Hasta dónde llegan esas cifras, en tres límites. Son una aproximación para intervalos largos
+     * entre falsas alarmas, no un mínimo exacto con 100. Valen para esta forma de leer y no para
+     * cualquier detector: leyendo siempre al 115 %, la misma cuenta da 4,6 sesiones en el estrecho
+     * —o detectar en 5 con una falsa alarma cada 150—, 84 en el ancho y 186 en el de techo bajo, a
+     * costa de leer por debajo del objetivo, a un 58 % bruto en el estrecho frente al 85 %. Y acotan
+     * la detección, no (c): (c) mide cuándo la estimación entra en la banda del ±8 % y se queda, y una
+     * estimación que ya iba sesgada hacia arriba puede quedar dentro sin haber detectado nada —sin
+     * detector, el techo bajo tiene semillas con retraso 0, 0 y 3, donde la cuenta da 396—.
+     *
+     * 🟦 Con esos límites, y con este diseño de lecturas, la hipótesis de la memoria queda descartada
+     * como causa principal del retraso: no es que el ajuste tarde en olvidar —el detector olvida y no
+     * llega—, es que lo que el lazo lee a la sostenible casi no distingue un techo del otro. En el
+     * estrecho el límite lo pone la forma de leer y no el criterio, así que quedan abiertas dos
+     * salidas, tocar el criterio (c) o cambiar el diseño de lecturas —leer más a menudo por encima de
+     * la sostenible, con lo que cuesta en comprensión—, y las dos esperan la decisión de docs/10 §159a.
      */
     val changeDetection: ChangeDetection? = null,
     /** Un sondeo lee al 115 % de la velocidad sostenible (§6.5). */

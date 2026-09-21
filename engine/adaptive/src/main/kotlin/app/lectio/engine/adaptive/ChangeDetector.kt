@@ -64,8 +64,9 @@ internal class ChangeAwareFit(
  * u 8 el ajuste lo absorbe antes de que el CUSUM llegue (`ChangeDetectorTest`). Medirlos contra la
  * curva de antes de cada punto de cambio candidato pediría un ajuste por candidato, cuarenta por
  * actualización, y tampoco bastaría: aun sin dilución, nueve sesiones sin ruido quedan lejos de las
- * cinco del criterio (c), y con ruido la cota la pone la información que dan las lecturas, no el
- * estadístico (KDoc de [AdaptiveConfig.changeDetection]). Por eso está apagado.
+ * cinco del criterio (c), y con ruido y las lecturas que hace el lazo lo que frena la detección es lo
+ * poco que informan, no el estadístico (KDoc de [AdaptiveConfig.changeDetection], con el alcance de
+ * esa cifra). Por eso está apagado.
  */
 object ChangeDetector {
 

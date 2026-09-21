@@ -67,10 +67,17 @@ import kotlin.time.measureTimedValue
  * y treinta semillas). Lo mejor que da en (c) es el estrecho con *h* = 3: 12 sesiones al 90 %, 6/10
  * por debajo de 6, rompiendo (b) en los tres lectores (30,9 / 39,4 / 300 %) con 7–8 falsas alarmas
  * por 100 sesiones estables; con un prior del reajuste más pesado y *h* = 8, (b) se salva y (c)
- * vuelve a donde estaba. La causa es de información y no de memoria: leyendo a la sostenible, seis ítems
- * distinguen el techo de antes del de después del escalón con 0,161 / 0,031 / 0,008 nats por sesión
- * en los tres lectores, y la cota de Lorden para cualquier detector pide, con una falsa alarma cada
- * 100 sesiones, 14 / 129 / 396 sesiones de retraso. El detector queda apagado; la tabla, en su KDoc.
+ * vuelve a donde estaba. Con las lecturas de este lazo, lo que frena la detección es la información
+ * y no la memoria: leyendo a la sostenible, seis ítems distinguen el techo de antes del de después
+ * del escalón con 0,161 / 0,031 / 0,008 nats por sesión en los tres lectores, y con este diseño de
+ * lecturas —cuatro sesiones a la sostenible y, como mucho, un sondeo al 115 %— la aproximación
+ * asintótica de Lorden para el retraso de **detección** da, con una falsa alarma cada 100 sesiones,
+ * 14 / 129 / 396 sesiones. No es un límite de cualquier detector ni de (c): leyendo siempre al
+ * 115 %, el estrecho bajaría a 4,6, a costa de leer al 58 % bruto (la otra salida que queda abierta
+ * para docs/10 §159a), y (c) se mide sobre una banda, no sobre la detección —sin detector, el techo
+ * bajo tiene semillas con retraso 0, 0 y 3—. Y la «detección» que el detector consigue en el ancho
+ * y el de techo bajo es sobre todo falsas alarmas: sin escalón salta una en el mismo plazo en el
+ * 70–100 % de las realizaciones. El detector queda apagado; la tabla y las cuentas, en su KDoc.
  */
 class SimulatorAcceptanceTest : StringSpec({
 
@@ -127,7 +134,8 @@ class SimulatorAcceptanceTest : StringSpec({
     // con vida media ≥ 8. Sobre la rampa del documento, informativo: 30 sesiones de retraso mediano.
     // Explorando por racha, 44; sondeando por racha, 44; con el disparador en cada sesión ≥ 5/6, 35.
     // Con el detector de cambio, 12 en el mejor caso (h = 3, m = 5), rompiendo (b) con un salto del
-    // 30,9 %; la cota de información pide 14 con una falsa alarma cada 100 sesiones.
+    // 30,9 %. Con estas lecturas, la aproximación de Lorden para la detección da 14 sesiones con una
+    // falsa alarma cada 100, y 4,6 leyendo siempre al 115 %: aquí el límite lo pone la forma de leer.
     "(c) estrecha: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
         enabled = false,
     ) {
@@ -149,7 +157,8 @@ class SimulatorAcceptanceTest : StringSpec({
 
     // NO SE CUMPLE: 2/10; al 90 %, 77 sesiones. Rampa: 36 de retraso mediano. Explorando por racha,
     // 50; sondeando, 71; con el disparador en cada sesión ≥ 5/6, 36; con el detector de cambio, 62 en
-    // el mejor caso, rompiendo (b). La cota de información pide 129 con una falsa alarma cada 100.
+    // el mejor caso, rompiendo (b). Con estas lecturas, la aproximación de Lorden para la detección
+    // da 129 sesiones con una falsa alarma cada 100 (84 leyendo siempre al 115 %).
     "(c) ancha: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
         enabled = false,
     ) {
@@ -170,7 +179,9 @@ class SimulatorAcceptanceTest : StringSpec({
 
     // NO SE CUMPLE: 3/10; al 90 %, 72 sesiones. Rampa: 63 de retraso mediano. Explorando o sondeando
     // por racha, 72–73; con el disparador en cada sesión ≥ 5/6, 41; con el detector de cambio, 51 en
-    // el mejor caso, sin arreglar (b). La cota de información pide 396 con una falsa alarma cada 100.
+    // el mejor caso, sin arreglar (b). Con estas lecturas, la aproximación de Lorden para la detección
+    // da 396 sesiones con una falsa alarma cada 100 (186 leyendo siempre al 115 %), y aun así hay
+    // semillas con retraso 0, 0 y 3: (c) se mide sobre una banda, no sobre la detección.
     "(c) techo bajo: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
         enabled = false,
     ) {
