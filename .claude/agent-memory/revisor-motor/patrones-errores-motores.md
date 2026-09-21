@@ -7,8 +7,8 @@ metadata:
 
 Patrones vistos en revisiones de motores. Primera: `engine/tokenizer` (18-09-2026). Segunda: `rsvp`,
 `orp`, `scheduling`, `difficulty` (18-09-2026, rama fase-1-lector). Tercera: `engine/adaptive`
-(21-09-2026, fase 5). Las constantes de docs/04 estaban bien copiadas en los tres lotes; los fallos
-estaban alrededor.
+(21-09-2026, fase 5). Cuarta: `recencyHalfLife` y `:tools:simulator` (21-09-2026, fase 5). Las
+constantes de docs/04 estaban bien copiadas en los cuatro lotes; los fallos estaban alrededor.
 
 1. **Heurísticas añadidas que no están en docs/04.** El código "mejora" la regla (tokenizador:
    abreviaturas; ORP: el ancla se calcula sin los signos finales, no solo sin los de apertura de
@@ -52,6 +52,25 @@ estaban alrededor.
    (docs/04 §6.2: A 0,927 · w50 466 · s 25,2 · 420 WPM) y probar la convergencia con un lector
    simulado de curva conocida y semilla fija, midiendo la tasa real: eso no es tautológico y
    distingue el motor de sí mismo.
+
+12. **El porcentaje del documento aplicado a la magnitud equivocada (NUEVO, simulador).** «Deriva
+   verdadera del +15 %» (docs/04 §6.5) implementada como `w50 × 1,15`, cuando lo que se sigue y se
+   compara es la **velocidad sostenible**: como `sostenible = w50 + s·ln(A/t − 1)`, sumar el 15 %
+   de `w50` mueve la sostenible un +17 % a +24 % según el lector. El número está bien copiado y la
+   magnitud no. Comprobar siempre a qué serie se refiere el porcentaje de un criterio.
+13. **Operacionalizar un criterio y perder su plazo (NUEVO, simulador).** «Converge a menos del 8 %
+   en ≤ 25 sesiones» se midió como error medio de las sesiones 25–50: el 8 % se conserva y el
+   plazo desaparece (una realización mala hasta la 30 y buena después pasa). Cuando el documento
+   da umbral **y** plazo, mirar que el código compruebe los dos.
+14. **Una cota teórica presentada como universal cuando depende del diseño (NUEVO, simulador).** La
+   cota de Cramér-Rao se calculó con todos los ítems leídos **en el cruce**, que es donde lee el
+   lazo, y se citó como «ningún estimador lo consigue». Leyendo en `w50` la información por ítem es
+   ~2,5 veces mayor. Si una cota se usa para pedir que se afloje un criterio, comprobar sobre qué
+   diseño se calculó.
+15. **Tests verdes borrados al mover un criterio de módulo (NUEVO, simulador).** Al llevar los
+   criterios de `ClosedLoopTest` a `:tools:simulator` con lectores nuevos, dos aserciones que
+   pasaban desaparecieron y sus sucesoras quedaron `enabled = false`. Al revisar un movimiento de
+   tests, listar qué se afirmaba antes y dónde se afirma ahora.
 
 **Why:** el usuario pidió anotar lo que se repite entre motores; un parámetro o regla desviada
 no rompe tests y falsea medidas.
