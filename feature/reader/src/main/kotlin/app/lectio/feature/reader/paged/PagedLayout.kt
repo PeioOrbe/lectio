@@ -61,9 +61,10 @@ class PagedLayout(
     }
 
     /**
-     * Los tokens de cada renglón, en orden: los que **empiezan** en él. Una palabra no se parte entre
-     * dos renglones —no hay guiones de corte en la maquetación—, así que el renglón en el que empieza
-     * es el suyo. Los saltos de párrafo no caen en ninguno: son los huecos entre renglones.
+     * Los tokens de cada renglón, en orden: los que **empiezan** en él. La maquetación no pone guiones
+     * de corte, pero sí puede partir una palabra —tras el guion de un compuesto, o una más ancha que la
+     * columna—, y entonces el token es del renglón donde empieza; quien dibuje su zona la corta en el
+     * borde de ese renglón. Los saltos de párrafo no caen en ninguno: son los huecos entre renglones.
      */
     fun tokenLines(tokens: List<Token>): List<IntRange> {
         val ranges = ArrayList<IntRange>(layout.lineCount)

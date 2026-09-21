@@ -130,8 +130,8 @@ fun LectioNavHost(
                 onOpenSettings = { navController.navigate(Settings) },
                 // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
                 // empezó a leer
-                onReadChunk = { textId, segmentId ->
-                    navController.navigate(Reader(textId, segmentId, guided = route.guided)) {
+                onReadChunk = { textId, segmentId, guided ->
+                    navController.navigate(Reader(textId, segmentId, guided = guided)) {
                         popUpTo<Reader> { inclusive = true }
                     }
                 },

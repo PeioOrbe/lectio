@@ -22,8 +22,9 @@ internal object ReaderShortcuts {
         volumeKeysAdjustWpm: Boolean,
         guided: Boolean = false,
     ): ReaderIntent? = when (char) {
-        '+' -> ReaderIntent.SetFontSize(fontSizeSp + FONT_STEP)
-        '-' -> ReaderIntent.SetFontSize(fontSizeSp - FONT_STEP)
+        // sobre una página el tamaño de letra no se cambia: es el de la lectura convencional
+        '+' -> if (guided) null else ReaderIntent.SetFontSize(fontSizeSp + FONT_STEP)
+        '-' -> if (guided) null else ReaderIntent.SetFontSize(fontSizeSp - FONT_STEP)
         '?' -> ReaderIntent.ToggleShortcuts
         // cada modo, su palanca: fijaciones por renglón en el 5, palabras por fijación en el 4
         in '1'..'9' -> if (guided) {

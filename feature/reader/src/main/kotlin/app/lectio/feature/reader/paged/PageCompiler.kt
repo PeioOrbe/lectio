@@ -54,7 +54,8 @@ class PageCompiler(
         val widths = FloatArray(lines.size) { geometry.columnWidth }
         // dentro de un renglón, el ancho de un tramo se lee de la maquetación
         val widthOf: (Int, Int) -> Float = { s, e ->
-            visualRight(material, layout, e - 1) - visualLeft(material, layout, s)
+            val line = layout.getLineForOffset(tokens[s].start)
+            visualRight(material, layout, e - 1, line) - visualLeft(material, layout, s)
         }
         val zoner = LineZoner(strategy = null, widthOf = widthOf)
         val zones = zoner.zonesOf(text, tokens, lines, widths, snapshot.fixationsPerLine)
@@ -62,6 +63,7 @@ class PageCompiler(
         val grouping = Grouping(zones.map { it.range }, snapshot.groupTiming(), text)
         val items = RsvpItems.layoutGroups(tokens, snapshot.timingMode(), snapshot.naturalParams(), grouping)
         val resolver = OrpResolver(snapshot.orpConfig(), material.sentenceCount)
+        val guide = GuideLevel.of(snapshot.guideLevel)
         val geometryOfZones = ZoneGeometry(items.size)
         val coreIndex = IntArray(items.size) { OrpResolver.CENTERED }
         val strategy = arrayOfNulls<String>(items.size)
@@ -72,9 +74,12 @@ class PageCompiler(
             }
             val range = items.tokenIndex[i] until items.tokenEnd[i]
             val core = anchorOf(material, resolver, items, i)
-            coreIndex[i] = core
-            val anchored = core != OrpResolver.CENTERED
-            if (anchored) strategy[i] = resolver.strategyIdFor(material.sentenceIndices[range.first])
+            // lo que se registra es el ancla que se marcó: en los niveles de guía que no dibujan punto,
+            // ninguna (lo encontró la revisión de la fase 4); el ancla sigue sirviendo para situar el punto
+            if (core != OrpResolver.CENTERED && guide.showsFixationPoint) {
+                coreIndex[i] = core
+                strategy[i] = resolver.strategyIdFor(material.sentenceIndices[range.first])
+            }
             place(material, layout, paged, range, core, geometryOfZones, i)
         }
 
@@ -82,7 +87,7 @@ class PageCompiler(
             items = items,
             paged = paged,
             geometry = geometry,
-            guide = GuideLevel.of(snapshot.guideLevel),
+            guide = guide,
             zones = geometryOfZones,
             anchors = AnchorTrace(coreIndex, strategy, BooleanArray(items.size)),
         )
@@ -115,42 +120,17 @@ class PageCompiler(
         val line = layout.getLineForOffset(first.start)
         out.page[i] = paged.pageOfLine(line)
         out.left[i] = visualLeft(material, layout, range.first)
-        out.right[i] = visualRight(material, layout, range.last)
+        out.right[i] = visualRight(material, layout, range.last, line)
         out.top[i] = layout.getLineTop(line)
         out.bottom[i] = layout.getLineBottom(line)
         out.pointY[i] = layout.getLineBaseline(line)
         out.pointX[i] = if (core == OrpResolver.CENTERED) {
             (out.left[i] + out.right[i]) / 2f
         } else {
-            val box = layout.getBoundingBox(offsetOfCore(material, range, core))
-            (box.left + box.right) / 2f
+            val box = layout.getBoundingBox(offsetOfCore(material.tokens, range, core))
+            // si la letra quedó en el renglón siguiente (una palabra partida), el punto se queda en este
+            ((box.left + box.right) / 2f).coerceIn(out.left[i], out.right[i])
         }
-    }
-
-    /**
-     * El offset en el texto de la letra [core] del texto de la zona sin sus signos de apertura, que
-     * es como la cuentan las estrategias de ORP: los tokens con sus signos, separados por un espacio.
-     * Si cae en un signo, se lleva a la letra más cercana de su palabra.
-     */
-    private fun offsetOfCore(
-        material: ReadingMaterial,
-        range: IntRange,
-        core: Int,
-    ): Int {
-        var pos = 0
-        var first = true
-        var last = material.tokens[range.first]
-        for (t in range) {
-            val token = material.tokens[t]
-            if (token.kind == Token.Kind.PARAGRAPH_BREAK) continue
-            val start = pos + if (first) 0 else token.leadingPunct.length
-            val end = start + token.length
-            if (core < end) return token.start + (core - start).coerceIn(0, token.length - 1)
-            pos = end + token.trailingPunct.length + 1
-            first = false
-            last = token
-        }
-        return last.end - 1
     }
 
     /** Donde empieza a verse el token [t]: sus signos de apertura, si están pegados a él en el texto. */
@@ -167,17 +147,63 @@ class PageCompiler(
         return layout.getBoundingBox(if (glued) token.start - lead else token.start).left
     }
 
-    /** Donde acaba de verse el token [t]: sus signos de cierre, si están pegados a él en el texto. */
+    /**
+     * Donde acaba de verse el token [t] **en el renglón [line]**: sus signos de cierre, si están pegados
+     * a él en el texto. La maquetación puede partir una palabra entre dos renglones aunque el
+     * tokenizador la deje entera —«teórico-práctico» tras el guion, una dirección más ancha que la
+     * columna—, y entonces su final está en el renglón siguiente: la zona acaba en el borde de este.
+     * Sin esto el rectángulo salía invertido y el agrupador medía anchos negativos (revisión de la fase 4).
+     */
     private fun visualRight(
         material: ReadingMaterial,
         layout: TextLayoutResult,
         t: Int,
+        line: Int,
     ): Float {
         val token = material.tokens[t]
         val trail = token.trailingPunct.length
         val glued = trail > 0 &&
             token.end + trail <= material.content.length &&
             material.content.regionMatches(token.end, token.trailingPunct, 0, trail)
-        return layout.getBoundingBox((if (glued) token.end + trail else token.end) - 1).right
+        val last = (if (glued) token.end + trail else token.end) - 1
+        return if (layout.getLineForOffset(last) ==
+            line
+        ) {
+            layout.getBoundingBox(last).right
+        } else {
+            layout.getLineRight(line)
+        }
     }
+}
+
+/**
+ * El offset en el texto de la letra [core] del texto de la zona sin sus signos de apertura, que es
+ * como la cuentan las estrategias de ORP: los tokens con sus signos, separados por un espacio. Las
+ * estrategias cuentan sobre esa cadena tal cual, así que el ancla puede caer en una coma o en el
+ * espacio entre dos palabras: entonces se lleva a la última letra de la palabra **anterior**, que es
+ * la más cercana. Antes seguía hasta la palabra siguiente (revisión de la fase 4).
+ */
+internal fun offsetOfCore(
+    tokens: List<Token>,
+    range: IntRange,
+    core: Int,
+): Int {
+    var pos = 0
+    var previous: Token? = null
+    var found = -1
+    // al compilar, no por fotograma: la secuencia no cuesta nada que se note
+    for (token in range.asSequence().map { tokens[it] }.filter { it.kind != Token.Kind.PARAGRAPH_BREAK }) {
+        val start = pos + if (previous == null) 0 else token.leadingPunct.length
+        val gap = previous
+        val end = start + token.length
+        found = when {
+            core < start && gap != null -> gap.end - 1
+            core < end -> token.start + (core - start).coerceIn(0, token.length - 1)
+            else -> -1
+        }
+        if (found >= 0) break
+        pos = end + token.trailingPunct.length + 1
+        previous = token
+    }
+    return if (found >= 0) found else (previous ?: tokens[range.first]).end - 1
 }

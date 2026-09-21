@@ -70,7 +70,7 @@ fun ReaderRoute(
     guided: Boolean,
     onExit: () -> Unit,
     onOpenSettings: () -> Unit,
-    onReadChunk: (textId: String, segmentId: String) -> Unit,
+    onReadChunk: (textId: String, segmentId: String, guided: Boolean) -> Unit,
     onMeasure: (sessionId: String) -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
@@ -90,7 +90,7 @@ fun CalibrationRoute(
 ) {
     LaunchedEffect(viewModel) { viewModel.startCalibration() }
     // no hay texto ni trozos: la calibración no pide nunca otro trozo
-    ReaderHost(viewModel, onExit, onOpenSettings = onExit, onReadChunk = { _, _ -> }, onMeasure = {})
+    ReaderHost(viewModel, onExit, onOpenSettings = onExit, onReadChunk = { _, _, _ -> }, onMeasure = {})
 }
 
 /**
@@ -104,7 +104,7 @@ private fun ReaderHost(
     viewModel: ReaderViewModel,
     onExit: () -> Unit,
     onOpenSettings: () -> Unit,
-    onReadChunk: (textId: String, segmentId: String) -> Unit,
+    onReadChunk: (textId: String, segmentId: String, guided: Boolean) -> Unit,
     onMeasure: (sessionId: String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -116,7 +116,7 @@ private fun ReaderHost(
         viewModel.events.collect { event ->
             when (event) {
                 ReaderEvent.Exit -> onExit()
-                is ReaderEvent.ReadChunk -> onReadChunk(event.textId, event.segmentId)
+                is ReaderEvent.ReadChunk -> onReadChunk(event.textId, event.segmentId, event.guided)
                 is ReaderEvent.Measure -> onMeasure(event.sessionId)
             }
         }
@@ -186,7 +186,7 @@ private fun MeasureAndCompile(
 
 /** Pantalla encendida, barras ocultas y el modo de pantalla de mayor refresco mientras dure el lector. */
 @Composable
-private fun ReaderWindowEffects() {
+internal fun ReaderWindowEffects() {
     val activity = LocalActivity.current
     val view = LocalView.current
     DisposableEffect(activity, view) {

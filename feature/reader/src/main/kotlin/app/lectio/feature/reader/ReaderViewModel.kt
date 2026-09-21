@@ -27,7 +27,9 @@ import app.lectio.domain.SettingsRepository
 import app.lectio.domain.groupsWords
 import app.lectio.domain.restore
 import app.lectio.feature.reader.block.BlockRunner
+import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.block.Presented
+import app.lectio.feature.reader.paged.asPaged
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
@@ -56,6 +58,8 @@ sealed interface ReaderEvent {
     data class ReadChunk(
         val textId: String,
         val segmentId: String,
+        /** El trozo siguiente se lee en el mismo modo que este, venga de donde venga la lectura. */
+        val guided: Boolean,
     ) : ReaderEvent
 
     /**
@@ -187,8 +191,11 @@ constructor(
         val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen }
         resumeSessionId = null
         resumedSession = resumed
-        // la sesión que se retoma manda: se lee como se empezó a leer
+        // La sesión que se retoma manda: se lee como se empezó a leer. Y lo que decide se queda para
+        // las cargas siguientes —reconfigurar, repetir el trozo—, que ya no tienen sesión retomada:
+        // sin esto, una sesión del modo 5 retomada desde Inicio volvía al RSVP al primer ajuste.
         _guided.value = !calibration && (resumed?.mode?.let { it == ReadingMode.GUIDED_FIXATIONS } ?: requestedGuided)
+        requestedGuided = _guided.value
         val m = withContext(Dispatchers.Default) {
             if (calibration) {
                 prepareReading.calibration()
@@ -211,7 +218,7 @@ constructor(
         when {
             m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
-            else -> _material.value = m
+            else -> _material.value = if (_guided.value) m.withSnapshot(m.snapshot.asPaged()) else m
         }
     }
 
@@ -344,7 +351,7 @@ constructor(
     private fun readChunk(segmentId: String?) {
         val id = textId ?: return
         val segment = segmentId ?: return
-        emit(ReaderEvent.ReadChunk(id, segment))
+        emit(ReaderEvent.ReadChunk(id, segment, _guided.value))
     }
 
     /** Lo que mueve la presentación: pausas, velocidad, saltos, panel y segundo plano. */
@@ -403,13 +410,21 @@ constructor(
         when (intent) {
             // se niega lo que el panel enseña (el snapshot), no lo guardado, que puede haber cambiado en Ajustes
             ReaderIntent.ToggleOrp -> reconfigure(s) { it.copy(orpEnabled = !s.snapshot.orpEnabled) }
-            ReaderIntent.ToggleCenterGuide -> reconfigure(s) {
-                it.copy(centerGuideVisible = !s.snapshot.centerGuideVisible)
+            // sobre una página no hay guía central ni otro tamaño de letra: cerrar la sesión por ello
+            // no cambiaría nada de lo que se ve
+            ReaderIntent.ToggleCenterGuide -> if (s.compiled !is PagedBlock) {
+                reconfigure(s) {
+                    it.copy(centerGuideVisible = !s.snapshot.centerGuideVisible)
+                }
             }
             is ReaderIntent.SetTimingMode -> reconfigure(s) { it.copy(timingMode = intent.mode) }
             // en el límite no cambia nada: reabrir la sesión por eso la cerraría como incompleta sin motivo
             is ReaderIntent.SetFontSize -> intent.sp.coerceIn(MIN_SP, MAX_SP).let { sp ->
-                if (sp != s.snapshot.fontSizeSp) reconfigure(s) { it.copy(fontSizeSp = sp) }
+                if (sp != s.snapshot.fontSizeSp &&
+                    s.compiled !is PagedBlock
+                ) {
+                    reconfigure(s) { it.copy(fontSizeSp = sp) }
+                }
             }
             is ReaderIntent.SetTheme -> reconfigure(s) { it.copy(readerTheme = intent.theme) }
             // como con el tamaño de letra: en el tope no cambia nada, y reabrir la sesión por eso

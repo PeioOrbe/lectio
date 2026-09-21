@@ -6,6 +6,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.lectio.core.designsystem.theme.LectioTypography
+import app.lectio.core.model.FontFamilyId
+import app.lectio.core.model.SessionConfigSnapshot
 
 /**
  * Dónde va la página en la pantalla, en px: la columna de texto y la franja vertical que ocupa.
@@ -52,10 +54,30 @@ fun pageGeometry(
  * cierto si la página es la misma. No va al snapshot porque no es un ajuste: es una constante del
  * código, congelada por construcción.
  */
-fun pagedTextStyle(): TextStyle = LectioTypography.bodyLarge.copy(fontSize = FONT_SP.sp, lineHeight = LINE_HEIGHT_EM.em)
+fun pagedTextStyle(): TextStyle = LectioTypography.bodyLarge.copy(
+    fontSize = PAGED_FONT_SP.sp,
+    lineHeight = LINE_HEIGHT_EM.em,
+    letterSpacing = PAGED_LETTER_SPACING_EM.em,
+)
 
-private const val FONT_SP = 18
+/**
+ * La configuración congelada de una lectura sobre página, con la letra que **de verdad** se usa: la
+ * de [pagedTextStyle], no la del RSVP que traen los ajustes. Sin esto la sesión guardaría 34 sp de una
+ * página pintada a 18, y la configuración congelada dejaría de describir lo que se vio (regla 6). La
+ * guía central tampoco existe sobre una página. Lo encontró la revisión de la fase 4.
+ */
+fun SessionConfigSnapshot.asPaged(): SessionConfigSnapshot = copy(
+    fontFamily = FontFamilyId.ATKINSON_HYPERLEGIBLE_NEXT,
+    fontSizeSp = PAGED_FONT_SP.toFloat(),
+    letterSpacingEm = PAGED_LETTER_SPACING_EM,
+    centerGuideVisible = false,
+)
+
+private const val PAGED_FONT_SP = 18
 private const val LINE_HEIGHT_EM = 1.55
+
+/** El espaciado de `bodyLarge` (0,5 sp a 18 sp) en em, que es como lo guarda la sesión. */
+private const val PAGED_LETTER_SPACING_EM = 0.5f / PAGED_FONT_SP
 
 /** Unos 65 caracteres a 18 sp: más allá, el ojo pierde el renglón al volver. */
 private const val MEASURE_DP = 620

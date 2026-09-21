@@ -50,6 +50,14 @@ class ReadingMaterial(
         }
     }
 
+    /**
+     * El mismo material con otra configuración congelada. Lo usan los modos que presentan algo
+     * distinto de lo que dicen los ajustes —la página del modo 5 y del modo 1, que no usan la letra
+     * del RSVP—, para que la sesión congele lo que de verdad se aplicó (regla 6).
+     */
+    fun withSnapshot(snapshot: SessionConfigSnapshot): ReadingMaterial =
+        ReadingMaterial(text, content, tokens, snapshot, preferences, segment, chunkPosition)
+
     val sentenceIndices: IntArray = OrpResolver.sentenceIndices(tokens)
     val sentenceCount: Int = if (tokens.isEmpty()) 0 else sentenceIndices.last() + 1
 }

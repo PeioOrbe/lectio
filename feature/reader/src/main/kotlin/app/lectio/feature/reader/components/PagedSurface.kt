@@ -48,22 +48,30 @@ fun PagedSurface(
     Canvas(modifier.fillMaxSize()) {
         val i = shown.index.intValue.coerceIn(0, block.size - 1)
         drawProgressRail(block.size, i, colors, geometry)
-        if (showContent && shown.started.value) drawPage(block, i, colors, geometry)
+        // El texto no se mueve: se dibuja siempre, también en el primer fotograma de una reanudación.
+        // Lo que espera al reloj es solo el resalte. Esperar con la página entera la hacía parpadear.
+        if (showContent) drawPage(block, i, block.zones.page[i], colors, geometry, highlight = shown.started.value)
     }
 }
 
-/** La página del ítem [i] con su zona, en la columna de la pantalla. */
-private fun DrawScope.drawPage(
+/**
+ * La página [page] en la columna de la pantalla, con la zona del ítem [i] si [highlight] y si la zona
+ * está en esa página. En el modo 5 la página es la de la zona; en el modo 1 con marcapasos es la que
+ * pasa quien lee, y el resalte solo se ve cuando coinciden (docs/07 §2.4: se puede ignorar).
+ */
+@Suppress("LongParameterList") // lo que decide qué se pinta, sin estado propio
+internal fun DrawScope.drawPage(
     block: PagedBlock,
     i: Int,
+    page: Int,
     colors: ReaderColors,
     g: ReaderGeometry,
+    highlight: Boolean,
 ) {
     val z = block.zones
-    val page = z.page[i]
     val top = block.paged.pageTop(page)
     val guide = block.guide
-    val hasZone = !z.left[i].isNaN()
+    val hasZone = highlight && !z.left[i].isNaN() && z.page[i] == page
     val layout = block.paged.layout
     translate(left = block.geometry.columnLeft, top = block.geometry.pageTop - top) {
         clipRect(left = -size.width, top = top, right = size.width * 2, bottom = top + block.geometry.pageHeight) {

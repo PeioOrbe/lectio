@@ -88,14 +88,16 @@ internal fun ControlSheetContent(
         SwitchRow(stringResource(I18nR.string.reader_panel_orp), state.snapshot.orpEnabled) {
             onIntent(ReaderIntent.ToggleOrp)
         }
-        if (state.snapshot.orpEnabled) {
+        val paged = state.compiled is PagedBlock
+        // sobre una página no hay guía central ni tamaño de letra que elegir (asPaged)
+        if (state.snapshot.orpEnabled && !paged) {
             SwitchRow(stringResource(I18nR.string.reader_panel_center_guide), state.snapshot.centerGuideVisible) {
                 onIntent(ReaderIntent.ToggleCenterGuide)
             }
         }
         TimingRow(state.snapshot.timingMode, onIntent)
         GuideLevelRow(state.snapshot.guideLevel, onIntent)
-        FontSizeRow(state.snapshot.fontSizeSp, onIntent)
+        if (!paged) FontSizeRow(state.snapshot.fontSizeSp, onIntent)
         ThemeRow(state.snapshot.readerTheme, onIntent)
         Text(stringResource(I18nR.string.reader_panel_snapshot_note), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

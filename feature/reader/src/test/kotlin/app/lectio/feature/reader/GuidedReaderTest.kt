@@ -85,6 +85,49 @@ class GuidedReaderTest {
         (0 until items.size).count { !block.isPause(it) } shouldBe shownLines
     }
 
+    // Lo encontró la revisión de la fase 4: el tokenizador deja «teórico-práctico» entero, pero la
+    // maquetación puede partirlo tras el guion, y una palabra más ancha que la columna la parte a la
+    // fuerza. La zona tiene que acabar en el borde de su renglón, no con el rectángulo invertido.
+    @Test
+    fun unaPalabraQueLaMaquetacionParteSeCortaEnElBordeDeSuRenglon() {
+        val content = (1..6).joinToString(" ") { "el análisis teórico-práctico del problema franco-alemán" } +
+            " anticonstitucionalísimamenteelectroencefalográficamente fin."
+        var blocks: List<PagedBlock> = emptyList()
+        compose.setContent {
+            blocks =
+                (1..3).map { fixations -> pagedBlock(material(prefsOf(fixations, GuideLevel.ZONE_AND_DIM), content)) }
+        }
+        compose.waitForIdle()
+        blocks.size shouldBe 3
+        for (block in blocks) {
+            val z = block.zones
+            (0 until block.size).filter { !block.isPause(it) }
+                .filter { !(z.left[it] < z.right[it] && z.pointX[it] in z.left[it]..z.right[it]) }
+                .shouldBeEmpty()
+            // y la zona cubre cada letra suya que cae en su renglón, también la parte de la palabra
+            // partida que se queda en él: acabar en la letra del renglón siguiente la dejaría corta
+            (0 until block.size).filter { !block.isPause(it) }
+                .filter { lettersOutsideZone(block, it, content) > 0 }
+                .shouldBeEmpty()
+        }
+    }
+
+    private fun lettersOutsideZone(
+        block: PagedBlock,
+        i: Int,
+        content: String,
+    ): Int {
+        val layout = block.paged.layout
+        val items = block.items
+        val line = layout.getLineForOffset(items.charStart[i])
+        return (items.charStart[i] until items.charEnd[i])
+            .filter { content[it].isLetterOrDigit() && layout.getLineForOffset(it) == line }
+            .count {
+                val box = layout.getBoundingBox(it)
+                box.left < block.zones.left[i] - EDGE_PX || box.right > block.zones.right[i] + EDGE_PX
+            }
+    }
+
     @Test
     fun lecturaGuiadaConGuia3() {
         capture(
@@ -98,9 +141,12 @@ class GuidedReaderTest {
         capture(prefsOf(fixations = 2, guide = GuideLevel.POINT), "src/test/screenshots/guided_reading_guide1.png")
     }
 
-    private fun compile(prefs: UserPreferences): PagedBlock {
+    private fun compile(
+        prefs: UserPreferences,
+        content: String = CONTENT,
+    ): PagedBlock {
         var block: PagedBlock? = null
-        compose.setContent { block = pagedBlock(material(prefs)) }
+        compose.setContent { block = pagedBlock(material(prefs, content)) }
         compose.waitForIdle()
         return requireNotNull(block)
     }
@@ -158,6 +204,9 @@ class GuidedReaderTest {
         const val FRAME_NANOS = 16_666_667L
         const val FOURTH_ITEM = 3
 
+        /** Lo que se tolera en el borde de una zona: el redondeo de la maquetación, no una letra. */
+        const val EDGE_PX = 1f
+
         fun prefsOf(
             fixations: Int,
             guide: GuideLevel,
@@ -168,7 +217,10 @@ class GuidedReaderTest {
             "largos.\n\nLa amplitud perceptiva es real pero limitada. Los lectores rápidos la aprovechan " +
             "mejor que los lentos, y eso no se consigue de un día para otro."
 
-        fun material(prefs: UserPreferences) = ReadingMaterial(
+        fun material(
+            prefs: UserPreferences,
+            content: String = CONTENT,
+        ) = ReadingMaterial(
             text = TextRecord(
                 id = "t", title = "guiada", author = null, source = TextSource.PASTED, originalUri = null,
                 contentPath = "", contentHash = "h", language = "es", genre = TextGenre.DIVULGACION,
@@ -178,8 +230,8 @@ class GuidedReaderTest {
                 ocrUsed = false, extractionQuality = 1.0, importedAt = Instant.EPOCH, lastOpenedAt = null,
                 isCurated = false,
             ),
-            content = CONTENT,
-            tokens = Tokenizer().tokenize(CONTENT),
+            content = content,
+            tokens = Tokenizer().tokenize(content),
             snapshot = SessionConfigSnapshot.of(prefs, "NONE", null),
             preferences = prefs,
         )
