@@ -59,6 +59,18 @@ import kotlin.time.measureTimedValue
  * rompiendo (b) en los tres lectores y la vida media 16 se queda en 34 / 37 / 72. Los dos
  * mecanismos quedan apagados por la regla de la rejilla, y este test mide el motor de siempre; la
  * tabla entera está en el KDoc de `AdaptiveConfig.exploreOnHighStreak`.
+ *
+ * Ni «olvidar con motivo» (encargo 2c, 21-09-2026): el detector de cambio de
+ * `AdaptiveConfig.changeDetection` —un CUSUM sobre los residuos de la ventana que, si pasa del
+ * umbral, reajusta solo con lo posterior al cambio— no cumple ningún par más que el motor sin él en
+ * la rejilla de `GridSearch` (*h* ∈ {3, 5, 8} × *m* ∈ {5, 10} × prior del reajuste × su peso, diez
+ * y treinta semillas). Lo mejor que da en (c) es el estrecho con *h* = 3: 12 sesiones al 90 %, 6/10
+ * por debajo de 6, rompiendo (b) en los tres lectores (30,9 / 39,4 / 300 %) con 7–8 falsas alarmas
+ * por 100 sesiones estables; con un prior del reajuste más pesado y *h* = 8, (b) se salva y (c)
+ * vuelve a donde estaba. La causa es de información y no de memoria: leyendo a la sostenible, seis ítems
+ * distinguen el techo de antes del de después del escalón con 0,161 / 0,031 / 0,008 nats por sesión
+ * en los tres lectores, y la cota de Lorden para cualquier detector pide, con una falsa alarma cada
+ * 100 sesiones, 14 / 129 / 396 sesiones de retraso. El detector queda apagado; la tabla, en su KDoc.
  */
 class SimulatorAcceptanceTest : StringSpec({
 
@@ -114,6 +126,8 @@ class SimulatorAcceptanceTest : StringSpec({
     // sesiones de retraso al 90 % (la peor semilla), o con 21–23 con ventana 20 y sin vida media o
     // con vida media ≥ 8. Sobre la rampa del documento, informativo: 30 sesiones de retraso mediano.
     // Explorando por racha, 44; sondeando por racha, 44; con el disparador en cada sesión ≥ 5/6, 35.
+    // Con el detector de cambio, 12 en el mejor caso (h = 3, m = 5), rompiendo (b) con un salto del
+    // 30,9 %; la cota de información pide 14 con una falsa alarma cada 100 sesiones.
     "(c) estrecha: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
         enabled = false,
     ) {
@@ -134,7 +148,8 @@ class SimulatorAcceptanceTest : StringSpec({
     }
 
     // NO SE CUMPLE: 2/10; al 90 %, 77 sesiones. Rampa: 36 de retraso mediano. Explorando por racha,
-    // 50; sondeando, 71; con el disparador en cada sesión ≥ 5/6, 36.
+    // 50; sondeando, 71; con el disparador en cada sesión ≥ 5/6, 36; con el detector de cambio, 62 en
+    // el mejor caso, rompiendo (b). La cota de información pide 129 con una falsa alarma cada 100.
     "(c) ancha: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
         enabled = false,
     ) {
@@ -154,7 +169,8 @@ class SimulatorAcceptanceTest : StringSpec({
     }
 
     // NO SE CUMPLE: 3/10; al 90 %, 72 sesiones. Rampa: 63 de retraso mediano. Explorando o sondeando
-    // por racha, 72–73; con el disparador en cada sesión ≥ 5/6, 41.
+    // por racha, 72–73; con el disparador en cada sesión ≥ 5/6, 41; con el detector de cambio, 51 en
+    // el mejor caso, sin arreglar (b). La cota de información pide 396 con una falsa alarma cada 100.
     "(c) techo bajo: sigue una deriva del +15 % con menos de 6 sesiones de retraso, medida sobre un escalón".config(
         enabled = false,
     ) {
