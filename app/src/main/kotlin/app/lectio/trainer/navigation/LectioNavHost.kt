@@ -185,7 +185,8 @@ fun LectioNavHost(
                 onSaved = { sessionId ->
                     navController.navigate(Adjustment(sessionId)) { popUpTo<Fatigue> { inclusive = true } }
                 },
-                // salir sin guardar: la sesión sigue cerrada y medida, y su ajuste lo hará el barrido del arranque
+                // salir sin guardar: la sesión sigue cerrada, y su ajuste lo hará más tarde el barrido de
+                // pendientes, sin la fatiga (ApplyPendingOutcomes dice cuándo corre)
                 onExit = { navController.popBackStack() },
             )
         }

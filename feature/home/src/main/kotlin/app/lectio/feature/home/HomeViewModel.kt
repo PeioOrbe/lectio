@@ -1,11 +1,14 @@
 package app.lectio.feature.home
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.SessionRecord
+import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.LibraryEntry
 import app.lectio.domain.ObserveLibrary
 import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.PendingOutcomeException
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.TextOverview
@@ -13,7 +16,11 @@ import app.lectio.engine.adaptive.LevelDefinition
 import app.lectio.engine.adaptive.LevelTable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,22 +33,65 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * El inicio (docs/07 §8): la sesión que se puede retomar, el trozo con el que seguir, los textos
  * más recientes y, desde la fase 5, el nivel vigente del perfil para la entrada «Entrenar». La
  * lógica está en [HomeMapping], que es lo que se prueba; aquí solo se juntan los flujos. La ficha de
  * cada texto y la biblioteca entera son de `:feature:library`; el plan del programa, de `:feature:profile`.
+ *
+ * **Al crearse, barre las sesiones que el adaptativo no ha leído** ([ApplyPendingOutcomes]). Vive
+ * aquí y no en el arranque de la app porque es uno de los pocos momentos en que ningún cierre puede
+ * estar en curso: el lector cierra la sesión antes del cuestionario, el cuestionario y la fatiga se
+ * restauran tras una muerte del proceso, y un barrido en `Application.onCreate` aplicaba esa sesión
+ * sin la comprensión o sin la fatiga que se guardaban un momento después, para siempre (el resumen
+ * recibe la fila ya guardada, y la curva no vuelve a ver la sesión). El cuestionario, la fatiga y el
+ * resumen se apilan encima del inicio, y restaurados no lo dejan componerse hasta que se sale de
+ * ellos; lo que el barrido encuentra entonces es lo que de verdad quedó atrás: la fatiga que se dejó
+ * sin guardar, el cuestionario abandonado, las sesiones de antes de la v6.
+ *
+ * Una excepción: con el gesto de atrás predictivo, la vista previa compone el destino de debajo
+ * antes de soltar el dedo. Si el cuestionario se restauró encima del inicio y el gesto se cancela, el
+ * barrido ya corrió. Lo cerraría lanzarlo desde la ruta al pasar a `RESUMED`, que la vista previa no
+ * alcanza.
+ *
+ * El barrido corre **sin cancelación** y fuera del hilo principal ([sweepDispatcher]): la primera
+ * vez que corre en la v6 ajusta la curva de cada sesión anterior, y salir del inicio a mitad no debe
+ * dejarlo a medias. Si falla, se registra con la sesión que lo detuvo y el inicio sigue: lo vuelve a
+ * intentar el barrido siguiente (docs/07 §8: un fallo en un hijo de `viewModelScope` se llevaría el
+ * proceso).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class HomeViewModel @Inject constructor(
+@Suppress("LongParameterList") // las cinco dependencias del inicio, el barrido y dónde corre, cada una con su nombre
+class HomeViewModel internal constructor(
     observeLibrary: ObserveLibrary,
     observeTextOverview: ObserveTextOverview,
     profiles: ProfileRepository,
     levelTable: LevelTable,
     private val lifecycle: SessionLifecycle,
+    private val applyPending: ApplyPendingOutcomes,
+    /** Donde corre el barrido: [Dispatchers.Default] en la app; el del test en las pruebas. */
+    private val sweepDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
+    @Inject internal constructor(
+        observeLibrary: ObserveLibrary,
+        observeTextOverview: ObserveTextOverview,
+        profiles: ProfileRepository,
+        levelTable: LevelTable,
+        lifecycle: SessionLifecycle,
+        applyPending: ApplyPendingOutcomes,
+    ) : this(
+        observeLibrary = observeLibrary,
+        observeTextOverview = observeTextOverview,
+        profiles = profiles,
+        levelTable = levelTable,
+        lifecycle = lifecycle,
+        applyPending = applyPending,
+        sweepDispatcher = Dispatchers.Default,
+    )
+
     private val resumable = MutableStateFlow<SessionRecord?>(null)
 
     /**
@@ -75,6 +125,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         refreshResumable()
+        viewModelScope.launch { applyPendingOutcomes() }
     }
 
     /** Vuelve a mirar si hay sesión que retomar: al volver del lector, la que había puede haberse cerrado. */
@@ -82,7 +133,35 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { resumable.value = lifecycle.resumable() }
     }
 
+    /**
+     * El barrido de pendientes, entero aunque se limpie el ViewModel. Lo que haga se registra dentro
+     * del bloque sin cancelación, para que un fallo después de salir del inicio también quede dicho.
+     */
+    private suspend fun applyPendingOutcomes() {
+        withContext(NonCancellable + sweepDispatcher) {
+            runCatching { applyPending() }
+                .onSuccess { applied ->
+                    if (applied.isNotEmpty()) Log.i(TAG, "aplicadas ${applied.size} sesiones pendientes")
+                }
+                .onFailure { failure ->
+                    if (failure is CancellationException) throw failure
+                    Log.w(TAG, sweepFailureMessage(failure), failure)
+                }
+        }
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val TAG = "Lectio"
     }
+}
+
+/**
+ * Qué dice el registro cuando el barrido falla: la sesión que lo detuvo, si fue una, porque las que
+ * vienen detrás esperan a que esa se pueda aplicar y sin su identificador no hay por dónde empezar.
+ */
+internal fun sweepFailureMessage(failure: Throwable): String = when (failure) {
+    is PendingOutcomeException ->
+        "el barrido de pendientes se detuvo en la sesión ${failure.sessionId}; las siguientes esperan"
+    else -> "el barrido de pendientes falló antes de aplicar ninguna sesión"
 }
