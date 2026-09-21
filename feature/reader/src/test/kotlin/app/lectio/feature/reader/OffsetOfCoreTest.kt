@@ -31,6 +31,15 @@ class OffsetOfCoreTest : StringSpec({
         offsetOfCore(tokens, zone, core = 3) shouldBe text.indexOf('í')
     }
 
+    "un ancla en un signo de apertura va a la primera letra de su palabra, no a la anterior" {
+        // «dijo ¿qué pasa»: d0 i1 j2 o3 ␠4 ¿5 q6. La «¿» es de «qué»: la letra de al lado es la «q»
+        val question = "dijo ¿qué pasa"
+        val qTokens = tokenizer.tokenize(question)
+        offsetOfCore(qTokens, qTokens.indices, core = 5) shouldBe question.indexOf('q')
+        // y el espacio de antes sigue yendo a la anterior
+        offsetOfCore(qTokens, qTokens.indices, core = 4) shouldBe question.indexOf('o')
+    }
+
     "más allá del final, la última letra de la zona" {
         offsetOfCore(tokens, zone, core = 40) shouldBe text.lastIndex
     }

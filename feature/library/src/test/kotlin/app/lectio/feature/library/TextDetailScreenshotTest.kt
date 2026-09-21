@@ -1,8 +1,11 @@
 package app.lectio.feature.library
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.testing.LectioScreenshots
@@ -35,7 +38,9 @@ class TextDetailScreenshotTest {
 
     @Test
     fun fichaConCapitulos() {
-        capture("detail_chapters") { TextDetailScreen(LibrarySamples.detailWithChapters(), onIntent = {}) }
+        capture("detail_chapters", scrollTo = "Capítulos") {
+            TextDetailScreen(LibrarySamples.detailWithChapters(), onIntent = {})
+        }
     }
 
     @Test
@@ -55,12 +60,16 @@ class TextDetailScreenshotTest {
 
     @Test
     fun fichaConNotas() {
-        capture("detail_notes") { TextDetailScreen(LibrarySamples.detailWithNotes(), onIntent = {}) }
+        capture("detail_notes", scrollTo = "Notas al pie") {
+            TextDetailScreen(LibrarySamples.detailWithNotes(), onIntent = {})
+        }
     }
 
     @Test
     fun fichaConBibliografia() {
-        capture("detail_bibliography") { TextDetailScreen(LibrarySamples.detailWithBibliography(), onIntent = {}) }
+        capture("detail_bibliography", scrollTo = "Bibliografía (") {
+            TextDetailScreen(LibrarySamples.detailWithBibliography(), onIntent = {})
+        }
     }
 
     /** Leída entera antes de los trozos: lo dice con esas palabras, no «0 de 5 trozos». */
@@ -118,11 +127,19 @@ class TextDetailScreenshotTest {
         }
     }
 
+    /**
+     * [scrollTo] lleva a la vista la sección que la captura tiene que enseñar. Los botones de la fase 4
+     * empujaron las notas y la bibliografía fuera de los 891 dp, y esas dos capturas dejaron de vigilar
+     * lo que dicen sus nombres (revisión de la fase 4).
+     */
     private fun capture(
         name: String,
+        scrollTo: String? = null,
         content: @Composable () -> Unit,
     ) {
         compose.setContent { LectioTheme(dynamicColor = false) { content() } }
+        compose.waitForIdle()
+        scrollTo?.let { compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(it, substring = true)) }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(
             "src/test/screenshots/$name.png",

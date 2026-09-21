@@ -492,6 +492,30 @@ class ReadingSessionTest : StringSpec({
         }
     }
 
+    "una sesión del modo 1 abierta no se ofrece para retomar: se cierra incompleta y sale la anterior" {
+        // El modo 1 mide un tirón hasta «he terminado», y ese cronómetro no se retoma. Ofrecerla abría
+        // la sesión de control en el lector RSVP (revisión de la fase 4).
+        runTest {
+            val sessions = FakeSessionRepository()
+            val m = material()
+            val t0 = Instant.ofEpochMilli(0)
+            val ids = CountingIds("s")
+            fun at(minutes: Long) =
+                SessionLifecycle(sessions, Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC), ids)
+            val rsvp = at(0).start(m, ReadingMode.RSVP, device, 300)
+            val conventional = at(1).start(m, ReadingMode.CONVENTIONAL, device, 0)
+            val paced = at(2).start(m, ReadingMode.CONVENTIONAL_PACED, device, 250)
+
+            at(3).resumable()!!.id shouldBe rsvp.id
+            for (id in listOf(conventional.id, paced.id)) {
+                val closed = sessions.get(id)!!
+                closed.isOpen.shouldBeFalse()
+                closed.completed.shouldBeFalse()
+                closed.excludedFromAnalysis.shouldBeTrue()
+            }
+        }
+    }
+
     "con el ahorro de batería activo la sesión queda fuera del análisis aunque termine bien" {
         runTest {
             val sessions = FakeSessionRepository()

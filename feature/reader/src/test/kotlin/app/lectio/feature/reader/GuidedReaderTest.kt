@@ -112,6 +112,32 @@ class GuidedReaderTest {
         }
     }
 
+    // Lo encontró la revisión de E: la maquetación puede cortar tras una raya y dejarla al final del
+    // renglón anterior. La zona del renglón siguiente empezaba en la caja de esa raya, casi en el borde
+    // derecho, y con el ORP activado compilar lanzaba (`coerceIn` con un rango vacío).
+    @Test
+    fun unaRayaQueSeQuedaEnElRenglonAnteriorNoInvierteLaZona() {
+        val speakers = listOf("dijo", "respondió Marta", "añadió", "murmuró el viejo", "gritó")
+        val content = (1..60).joinToString(" ") { n ->
+            "ya " + "voy ".repeat(n % 5) + "a" + "a".repeat(n % 9) + " —${speakers[n % speakers.size]}"
+        }
+        var blocks: List<PagedBlock> = emptyList()
+        compose.setContent {
+            blocks = (1..3).map { k -> pagedBlock(material(prefsOf(k, GuideLevel.ZONE_AND_DIM), content)) }
+        }
+        compose.waitForIdle()
+        blocks.size shouldBe 3
+        val layout = blocks.first().paged.layout
+        // la condición del caso: algún renglón empieza justo después de una raya
+        (1 until layout.lineCount).count { content[layout.getLineStart(it) - 1] == '—' } shouldBeGreaterThan 0
+        for (block in blocks) {
+            val z = block.zones
+            (0 until block.size).filter { !block.isPause(it) }
+                .filter { !(z.left[it] <= z.right[it] && z.pointX[it] in z.left[it]..z.right[it]) }
+                .shouldBeEmpty()
+        }
+    }
+
     private fun lettersOutsideZone(
         block: PagedBlock,
         i: Int,

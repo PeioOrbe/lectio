@@ -21,6 +21,7 @@ import app.lectio.domain.PrepareReading
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordBlock
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.SessionLifecycle.Companion.canResume
 import app.lectio.domain.SessionProgress
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
@@ -188,7 +189,8 @@ constructor(
      * (docs/02 §5), como la medida del bloque en `MeasureAndCompile`; el estado se publica ya de vuelta.
      */
     private suspend fun load() {
-        val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen }
+        // solo una sesión de este lector: una del modo 1 abierta no se retoma aquí (SessionLifecycle.resumable)
+        val resumed = resumeSessionId?.let { sessions.get(it) }?.takeIf { it.isOpen && it.mode.canResume }
         resumeSessionId = null
         resumedSession = resumed
         // La sesión que se retoma manda: se lee como se empezó a leer. Y lo que decide se queda para
@@ -590,8 +592,12 @@ constructor(
             val m = _material.value ?: return@launch
             val lexicon = s.snapshot.lexiconId
             val seed = s.snapshot.orpAbSeed
-            val prepared = SessionConfigSnapshot.of(m.preferences, lexicon, seed)
-            if (SessionConfigSnapshot.of(prefs, lexicon, seed) != prepared) {
+
+            // se comparan como se congelarían: sobre una página, la letra del RSVP, la guía central y las
+            // palabras por fijación no cuentan, y cambiarlas en Ajustes no debe reabrir la sesión (revisión de E)
+            fun frozen(p: UserPreferences) =
+                SessionConfigSnapshot.of(p, lexicon, seed).let { if (_guided.value) it.asPaged() else it }
+            if (frozen(prefs) != frozen(m.preferences)) {
                 reconfigure(s) { it }
             } else {
                 // tope, paso y vibración están en el snapshot: si cambiaron, ya se pasó por G12

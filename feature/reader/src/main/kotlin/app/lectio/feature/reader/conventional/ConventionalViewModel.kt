@@ -37,7 +37,18 @@ sealed interface ConventionalIntent {
     /** «He terminado»: cierra la sesión con el tiempo que llevaba el cronómetro. */
     data object Finish : ConventionalIntent
 
-    data object Leave : ConventionalIntent
+    /** Atrás: pregunta antes de tirar la lectura, como el lector (docs/07 §2.5). */
+    data object RequestExit : ConventionalIntent
+
+    data object CancelExit : ConventionalIntent
+
+    /** Salir sin terminar: la sesión se cierra como incompleta, que es lo que es. */
+    data object ConfirmExit : ConventionalIntent
+
+    /** La app pasa a segundo plano (docs/10 §104b): el cronómetro y el marcapasos se paran. */
+    data object WentToBackground : ConventionalIntent
+
+    data object CameToForeground : ConventionalIntent
 
     /** Pasar a la página siguiente (+1) o a la anterior (−1). Sin animación (docs/10 §57b). */
     data class TurnPage(val delta: Int) : ConventionalIntent
@@ -72,6 +83,15 @@ sealed interface ConventionalUiState {
         /** Si el marcapasos sigue avanzando: llega al final antes o después que quien lee. */
         val pacerRunning: Boolean,
         val marks: Int,
+        /**
+         * Si quien lee ha llegado ya a la última página. «He terminado» no sale antes: terminar en la
+         * primera de tres guardaba el trozo entero en el tiempo de una página, un WPM tres veces más
+         * alto dado por completo (revisión de E). Salir antes es abandonar, y se pregunta.
+         */
+        val reachedEnd: Boolean,
+        /** La vibración de los ajustes, congelada en la sesión (docs/03 §2.3). */
+        val hapticsEnabled: Boolean,
+        val exitRequested: Boolean = false,
     ) : ConventionalUiState {
         val pageCount: Int get() = block.paged.pageCount
     }
@@ -95,8 +115,8 @@ sealed interface ConventionalUiState {
  *   Si quien lee va por otra página, no se ve; si va más despacio, sigue leyendo. Por eso lo que mide
  *   este modo es el tiempo de quien lee hasta que dice «he terminado», con marcapasos o sin él.
  *
- * El cronómetro es `System.nanoTime` y no el reloj de pared (`CLAUDE.md`, regla 4): el tiempo de
- * lectura es **la medida** de este modo, y un ajuste de hora a mitad de la lectura le metería minutos.
+ * El cronómetro es `System.nanoTime` y no el reloj de pared (`CLAUDE.md`, regla 4), y descuenta el
+ * tiempo en segundo plano ([ReadingStopwatch]): el tiempo de lectura es **la medida** de este modo.
  */
 @HiltViewModel
 class ConventionalViewModel @Inject constructor(
@@ -117,7 +137,9 @@ class ConventionalViewModel @Inject constructor(
     private var paced = false
     private var origin = SessionOrigin.FREE
     private var session: SessionRecord? = null
-    private var startedAtNanos: Long = 0
+
+    /** La medida de este modo, sin el tiempo en segundo plano (docs/10 §104b). */
+    private val stopwatch = ReadingStopwatch()
     private val marks = ArrayList<RereadMark>()
 
     /** La primera palabra de cada página, para las marcas de relectura. */
@@ -186,12 +208,13 @@ class ConventionalViewModel @Inject constructor(
                 material = m,
                 mode = if (paced) ReadingMode.CONVENTIONAL_PACED else ReadingMode.CONVENTIONAL,
                 device = device,
-                // sin marcapasos no hay velocidad pedida: la impone quien lee, y se guarda la de los
-                // ajustes solo como contexto; con él, la pedida es la suya
-                initialWpm = pacerWpm ?: m.snapshot.maxWpm,
+                // sin marcapasos no hay velocidad pedida, la pone quien lee: 0, como su bloque; con él,
+                // la pedida es la suya. Guardar el tope de los ajustes ponía todas las lecturas de
+                // control a 900 WPM pedidos en la curva (revisión de E)
+                initialWpm = pacerWpm ?: NO_REQUESTED_SPEED,
                 origin = origin,
             )
-            startedAtNanos = System.nanoTime()
+            stopwatch.start()
             val pacer = pacerWpm?.let {
                 BlockRunner(block.items, m.tokens, it, frameNanosOf(device), firstItem = 0, clock.instant())
             }
@@ -202,22 +225,67 @@ class ConventionalViewModel @Inject constructor(
                 pacer = pacer,
                 pacerRunning = pacer != null,
                 marks = 0,
+                reachedEnd = block.paged.pageCount == 1,
+                hapticsEnabled = m.snapshot.hapticsEnabled,
             )
         }
     }
 
     fun onIntent(intent: ConventionalIntent) {
         when (intent) {
-            ConventionalIntent.Leave -> _events.tryEmit(ConventionalEvent.Exit)
             ConventionalIntent.Finish -> finish()
+            ConventionalIntent.RequestExit -> if (_uiState.value is ConventionalUiState.Reading) {
+                reading { it.copy(exitRequested = true) }
+            } else {
+                // sin lectura en marcha no hay nada que perder: ni sesión ni cronómetro
+                leave()
+            }
+            ConventionalIntent.CancelExit -> reading { it.copy(exitRequested = false) }
+            ConventionalIntent.ConfirmExit -> leave()
             is ConventionalIntent.TurnPage -> reading { s ->
-                s.copy(page = (s.page + intent.delta).coerceIn(0, s.pageCount - 1))
+                val page = (s.page + intent.delta).coerceIn(0, s.pageCount - 1)
+                // las páginas se pasan de una en una: llegar a la última es haberlas visto todas
+                s.copy(page = page, reachedEnd = s.reachedEnd || page == s.pageCount - 1)
             }
             ConventionalIntent.RereadMark -> reading { s ->
-                marks += RereadMark(System.nanoTime() - startedAtNanos, firstWordOfPage.getOrElse(s.page) { 0 })
+                marks += RereadMark(stopwatch.activeNanos(), firstWordOfPage.getOrElse(s.page) { 0 })
                 s.copy(marks = marks.size)
             }
             ConventionalIntent.PacerEnded -> reading { it.copy(pacerRunning = false) }
+            ConventionalIntent.WentToBackground -> wentToBackground()
+            ConventionalIntent.CameToForeground -> cameToForeground()
+        }
+    }
+
+    /**
+     * Segundo plano (docs/10 §104b): el tiempo fuera no es lectura, y el marcapasos se para donde
+     * estaba. Sin esto, una llamada de cinco minutos en mitad de un trozo de dos guardaba 71 WPM como
+     * lectura de control, y al volver el resalte saltaba los renglones que no había marcado (revisión
+     * de E). Aquí no hay 3·2·1: el texto no se mueve y quien lee sigue donde lo dejó.
+     */
+    private fun wentToBackground() {
+        if (stopwatch.wentAway()) (_uiState.value as? ConventionalUiState.Reading)?.pacer?.clock?.pause()
+    }
+
+    private fun cameToForeground() {
+        if (stopwatch.cameBack()) (_uiState.value as? ConventionalUiState.Reading)?.pacer?.clock?.resume()
+    }
+
+    /**
+     * Salir sin terminar: la sesión, si ya había, se cierra como incompleta y queda fuera del
+     * análisis. Dejarla abierta hacía que Inicio la ofreciera para retomar, y el cronómetro de este
+     * modo no se retoma (SessionLifecycle.resumable).
+     */
+    private fun leave() {
+        val open = session
+        session = null
+        if (open == null) {
+            _events.tryEmit(ConventionalEvent.Exit)
+        } else {
+            viewModelScope.launch {
+                lifecycle.finish(open, completed = false)
+                _events.tryEmit(ConventionalEvent.Exit)
+            }
         }
     }
 
@@ -232,10 +300,11 @@ class ConventionalViewModel @Inject constructor(
     private fun finish() {
         val open = session
         val m = material
-        val s = _uiState.value as? ConventionalUiState.Reading
+        // antes de la última página no hay «he terminado»: lo que hay es salir (RequestExit)
+        val s = (_uiState.value as? ConventionalUiState.Reading)?.takeIf { it.reachedEnd }
         if (open == null || m == null || s == null) return
         session = null
-        val elapsed = System.nanoTime() - startedAtNanos
+        val elapsed = stopwatch.activeNanos()
         viewModelScope.launch {
             val metrics = TextMetrics.of(m.content, m.tokens)
             val words = m.segment?.wordCount ?: m.text.wordCount
@@ -263,6 +332,9 @@ class ConventionalViewModel @Inject constructor(
 
     private companion object {
         const val NANOS_PER_SECOND = 1_000_000_000.0
+
+        /** Sin marcapasos no hay velocidad pedida: la del bloque (RecordConventionalBlock) y la de la sesión. */
+        const val NO_REQUESTED_SPEED = 0
 
         fun frameNanosOf(device: DeviceContext): Long = (NANOS_PER_SECOND / device.displayRefreshHz).toLong()
 

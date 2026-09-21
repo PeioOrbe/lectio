@@ -80,6 +80,9 @@ class ConventionalScreenshotTest {
                         pacer = pacer,
                         pacerRunning = paced,
                         marks = if (paced) 0 else 2,
+                        // el pasaje cabe en una página: «He terminado» ya está a la vista
+                        reachedEnd = true,
+                        hapticsEnabled = true,
                     ),
                     onIntent = {},
                 )

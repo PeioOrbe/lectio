@@ -105,12 +105,19 @@ class RecordConventionalBlock(
                 valueAfter = null,
             )
         }
+        // La sesión dice lo mismo que su único bloque: la velocidad pedida (0 sin marcapasos) y, con
+        // él, su timing. Si no lo heredara, una lectura con el marcapasos a saltos pasaría por válida
+        // y entraría en el análisis (revisión de E).
         val updated = session.copy(
+            nominalWpm = block.nominalWpm,
             wordsPresented = reading.words,
             charsPresented = reading.chars,
             syllablesPresented = reading.syllables,
             activeMillis = block.activeMillis,
+            nominalMillis = block.nominalMillis,
             achievedWpm = block.achievedWpm,
+            timingJitterP95Nanos = block.timingJitterP95Nanos,
+            timingValid = block.timingValid,
         )
         sessions.saveBlock(updated, block, segments = emptyList(), samples = emptyList(), events = events)
         return updated

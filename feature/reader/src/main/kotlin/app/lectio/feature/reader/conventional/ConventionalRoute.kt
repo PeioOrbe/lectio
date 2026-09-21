@@ -1,5 +1,7 @@
 package app.lectio.feature.reader.conventional
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -15,7 +17,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lectio.core.designsystem.theme.LectioReaderTheme
+import app.lectio.core.designsystem.theme.LocalReaderColors
+import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionOrigin
 import app.lectio.domain.ReadingMaterial
 import app.lectio.feature.reader.ReaderWindowEffects
@@ -57,11 +64,26 @@ fun ConventionalRoute(
     }
     // pantalla encendida y barras ocultas, como en el lector: aquí también se mide un tiempo
     ReaderWindowEffects()
-    when (val s = state) {
-        is ConventionalUiState.Measuring -> MeasurePages(s.material) { block ->
-            viewModel.onMeasured(block, deviceContext(context))
+    // atrás pregunta: salir tira una lectura que no se puede retomar (revisión de E)
+    BackHandler { viewModel.onIntent(ConventionalIntent.RequestExit) }
+    // el tiempo en segundo plano no es lectura (docs/10 §104b), como en el lector
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onIntent(ConventionalIntent.WentToBackground) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onIntent(ConventionalIntent.CameToForeground) }
+
+    // el tema del lector, congelado en la sesión, desde que hay material: el botón no toma el color
+    // dinámico del sistema y la página no salta de claro a oscuro al maquetarse
+    val theme = when (val s = state) {
+        is ConventionalUiState.Reading -> s.theme
+        is ConventionalUiState.Measuring -> s.material.snapshot.readerTheme
+        else -> ReaderTheme.DARK
+    }
+    LectioReaderTheme(theme) {
+        when (val s = state) {
+            is ConventionalUiState.Measuring -> MeasurePages(s.material) { block ->
+                viewModel.onMeasured(block, deviceContext(context))
+            }
+            else -> ConventionalScreen(state = state, onIntent = viewModel::onIntent)
         }
-        else -> ConventionalScreen(state = state, onIntent = viewModel::onIntent)
     }
 }
 
@@ -77,7 +99,7 @@ private fun MeasurePages(
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
-    Box(Modifier.fillMaxSize().onSizeChanged { size = it })
+    Box(Modifier.fillMaxSize().background(LocalReaderColors.current.background).onSizeChanged { size = it })
     LaunchedEffect(material, size) {
         if (size == IntSize.Zero) return@LaunchedEffect
         val page =

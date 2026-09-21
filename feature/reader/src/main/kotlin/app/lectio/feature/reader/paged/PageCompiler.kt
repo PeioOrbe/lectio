@@ -55,7 +55,7 @@ class PageCompiler(
         // dentro de un renglón, el ancho de un tramo se lee de la maquetación
         val widthOf: (Int, Int) -> Float = { s, e ->
             val line = layout.getLineForOffset(tokens[s].start)
-            visualRight(material, layout, e - 1, line) - visualLeft(material, layout, s)
+            visualRight(material, layout, e - 1, line) - visualLeft(material, layout, s, line)
         }
         val zoner = LineZoner(strategy = null, widthOf = widthOf)
         val zones = zoner.zonesOf(text, tokens, lines, widths, snapshot.fixationsPerLine)
@@ -119,8 +119,9 @@ class PageCompiler(
         val first = material.tokens[range.first]
         val line = layout.getLineForOffset(first.start)
         out.page[i] = paged.pageOfLine(line)
-        out.left[i] = visualLeft(material, layout, range.first)
-        out.right[i] = visualRight(material, layout, range.last, line)
+        out.left[i] = visualLeft(material, layout, range.first, line)
+        // nunca invertida, pase lo que pase con la maquetación: `coerceIn` lanza con un rango vacío
+        out.right[i] = maxOf(out.left[i], visualRight(material, layout, range.last, line))
         out.top[i] = layout.getLineTop(line)
         out.bottom[i] = layout.getLineBottom(line)
         out.pointY[i] = layout.getLineBaseline(line)
@@ -133,17 +134,25 @@ class PageCompiler(
         }
     }
 
-    /** Donde empieza a verse el token [t]: sus signos de apertura, si están pegados a él en el texto. */
+    /**
+     * Donde empieza a verse el token [t] **en el renglón [line]**: sus signos de apertura, si están
+     * pegados a él en el texto y en el mismo renglón. La maquetación puede cortar tras una raya
+     * —«hablaba—dijo»— y dejarla al final del renglón anterior: su caja está entonces casi en el
+     * borde derecho del otro, y la zona salía invertida. Lo encontró la revisión de E, con una
+     * excepción al compilar si el ORP estaba activado.
+     */
     private fun visualLeft(
         material: ReadingMaterial,
         layout: TextLayoutResult,
         t: Int,
+        line: Int,
     ): Float {
         val token = material.tokens[t]
         val lead = token.leadingPunct.length
         val glued = lead > 0 &&
             token.start >= lead &&
-            material.content.regionMatches(token.start - lead, token.leadingPunct, 0, lead)
+            material.content.regionMatches(token.start - lead, token.leadingPunct, 0, lead) &&
+            layout.getLineForOffset(token.start - lead) == line
         return layout.getBoundingBox(if (glued) token.start - lead else token.start).left
     }
 
@@ -179,9 +188,10 @@ class PageCompiler(
 /**
  * El offset en el texto de la letra [core] del texto de la zona sin sus signos de apertura, que es
  * como la cuentan las estrategias de ORP: los tokens con sus signos, separados por un espacio. Las
- * estrategias cuentan sobre esa cadena tal cual, así que el ancla puede caer en una coma o en el
- * espacio entre dos palabras: entonces se lleva a la última letra de la palabra **anterior**, que es
- * la más cercana. Antes seguía hasta la palabra siguiente (revisión de la fase 4).
+ * estrategias cuentan sobre esa cadena tal cual, así que el ancla puede caer en un signo o en un
+ * espacio: se lleva a la letra más cercana del mismo lado. Un signo de cierre o el espacio que sigue
+ * van a la última letra de la palabra **anterior**; un signo de apertura —«¿», «(», la raya—, a la
+ * primera de la **siguiente**, que es la suya (revisiones de D y de E).
  */
 internal fun offsetOfCore(
     tokens: List<Token>,
@@ -197,7 +207,9 @@ internal fun offsetOfCore(
         val gap = previous
         val end = start + token.length
         found = when {
-            core < start && gap != null -> gap.end - 1
+            // `pos` es donde empiezan los signos de apertura de este token: antes, los de cierre del
+            // anterior y el espacio
+            core < pos && gap != null -> gap.end - 1
             core < end -> token.start + (core - start).coerceIn(0, token.length - 1)
             else -> -1
         }

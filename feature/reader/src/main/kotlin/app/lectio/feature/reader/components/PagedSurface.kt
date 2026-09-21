@@ -3,6 +3,8 @@ package app.lectio.feature.reader.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -45,13 +47,27 @@ fun PagedSurface(
     showContent: Boolean = true,
 ) {
     val shown = rememberShownItem(runner, presenting, onFrame, onBlockEnded)
+    // Si la página ya estaba a la vista con su zona —la fijación de 1 s tras un toque—, la zona no se
+    // apaga un fotograma al arrancar el reloj: el ítem es el mismo. Tras la cuenta atrás, que no
+    // enseña la página, la zona sí espera a su primer fotograma, que es cuando empieza a contar.
+    // Un campo sin estado, no un `State`: escribirlo no debe recomponer (revisión de E).
+    val previous = remember { VisibleBefore() }
+    val zoneWasVisible = previous.visible && showContent
+    SideEffect { previous.visible = showContent }
     Canvas(modifier.fillMaxSize()) {
         val i = shown.index.intValue.coerceIn(0, block.size - 1)
         drawProgressRail(block.size, i, colors, geometry)
         // El texto no se mueve: se dibuja siempre, también en el primer fotograma de una reanudación.
-        // Lo que espera al reloj es solo el resalte. Esperar con la página entera la hacía parpadear.
-        if (showContent) drawPage(block, i, block.zones.page[i], colors, geometry, highlight = shown.started.value)
+        // Esperar con la página entera la hacía parpadear.
+        if (showContent) {
+            drawPage(block, i, block.zones.page[i], colors, geometry, highlight = shown.started.value || zoneWasVisible)
+        }
     }
+}
+
+/** Si la página se veía en la composición anterior: ver [PagedSurface]. */
+private class VisibleBefore {
+    var visible = false
 }
 
 /**
@@ -76,12 +92,15 @@ internal fun DrawScope.drawPage(
     translate(left = block.geometry.columnLeft, top = block.geometry.pageTop - top) {
         clipRect(left = -size.width, top = top, right = size.width * 2, bottom = top + block.geometry.pageHeight) {
             if (hasZone && guide.highlightsZone) drawZone(block, i, colors, g)
-            val dimmed = hasZone && guide.dimsRest
+            // Con guía 3 la página se atenúa también mientras la zona espera al reloj: si no, el primer
+            // fotograma tras la cuenta atrás salía a plena luz y la página destellaba (revisión de E).
+            // Lo que no se atenúa es una página cuya zona está en otra, la del marcapasos del modo 1.
+            val dimmed = guide.dimsRest && (hasZone || !highlight)
             drawText(
                 layout,
                 color = if (dimmed) colors.onBackground.copy(alpha = DIMMED_ALPHA) else colors.onBackground,
             )
-            if (dimmed) {
+            if (dimmed && hasZone) {
                 clipRect(left = z.left[i], top = z.top[i], right = z.right[i], bottom = z.bottom[i]) {
                     drawText(layout, color = colors.onBackground)
                 }
