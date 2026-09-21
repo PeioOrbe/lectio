@@ -239,6 +239,21 @@ interface SessionDao {
         origin: SessionOrigin = SessionOrigin.LEVEL_PROGRAM,
     ): List<SessionEntity>
 
+    /**
+     * Las sesiones cerradas que ningún ajuste del adaptativo ha leído todavía —sin fila en
+     * `adaptive_update`—, de la más antigua a la más reciente. Es lo que el barrido de pendientes
+     * (`ApplyPendingOutcomes`) aplica en orden al arrancar la app y antes de cerrar una sesión nueva.
+     * Salen también las que no tienen familia de modo, porque la familia no está en la fila: quien
+     * llama las deja fuera con `ModeFamily.of`. `NOT EXISTS` y no un `LEFT JOIN`: una sesión deja
+     * como mucho un ajuste por bucket y solo tiene un bucket, pero la consulta no depende de ello.
+     */
+    @Query(
+        "SELECT * FROM session WHERE endedAt IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM adaptive_update WHERE adaptive_update.sessionId = session.id) " +
+            "ORDER BY startedAt",
+    )
+    suspend fun closedWithoutOutcome(): List<SessionEntity>
+
     // --- por texto: biblioteca y progreso (docs/10 §70d) ---
 
     /** Las sesiones de un texto, la más reciente primero. */

@@ -175,6 +175,13 @@ interface SessionRepository {
     /** Las que planificó el programa de un nivel (`plannedBy = LEVEL_PROGRAM`), de la más antigua a la más reciente. */
     suspend fun ofLevel(levelId: Int): List<SessionRecord>
 
+    /**
+     * Las sesiones cerradas que todavía no dejaron ajuste en `adaptive_update`, de la más antigua a
+     * la más reciente: lo que `ApplyPendingOutcomes` pasa por el adaptativo en orden. Vienen también
+     * las de un modo sin familia (docs/10 §92b), que nunca dejan ajuste: quien llama las filtra.
+     */
+    suspend fun closedWithoutOutcome(): List<SessionRecord>
+
     // --- por texto: biblioteca y progreso (docs/10 §70d, fase 2) ---
 
     /** Las sesiones de un texto, la más reciente primero. */

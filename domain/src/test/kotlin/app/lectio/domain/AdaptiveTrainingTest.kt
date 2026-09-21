@@ -62,9 +62,9 @@ class AdaptiveTrainingTest : StringSpec({
         baselineWpm: Int? = null,
     ) {
         val clock = MutableClock(Instant.ofEpochMilli(1_000_000_000))
-        val sessions = FakeSessionRepository()
-        val questions = FakeQuestionRepository()
         val adaptive = FakeAdaptiveRepository()
+        val sessions = FakeSessionRepository(adaptive)
+        val questions = FakeQuestionRepository()
         val fatigue = FakeFatigueRepository()
         val levels = FakeLevelRepository()
         val profiles = FakeProfileRepository(baselineWpm = baselineWpm)

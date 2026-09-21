@@ -143,6 +143,8 @@ internal class FakeSessionRepository : SessionRepository {
 
     override suspend fun ofLevel(levelId: Int): List<SessionRecord> = unused()
 
+    override suspend fun closedWithoutOutcome(): List<SessionRecord> = unused()
+
     override fun observeOfText(textId: String): Flow<List<SessionRecord>> = unused()
 
     override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = unused()

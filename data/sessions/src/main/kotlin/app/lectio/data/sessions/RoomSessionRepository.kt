@@ -116,6 +116,10 @@ class RoomSessionRepository(
     }
 
     override suspend fun ofLevel(levelId: Int): List<SessionRecord> = sessions.ofLevel(levelId).map { it.toRecord() }
+
+    override suspend fun closedWithoutOutcome(): List<SessionRecord> = sessions.closedWithoutOutcome().map {
+        it.toRecord()
+    }
 }
 
 internal fun SessionRecord.toEntity() = SessionEntity(

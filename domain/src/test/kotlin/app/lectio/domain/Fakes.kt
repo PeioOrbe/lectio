@@ -178,7 +178,13 @@ class FakeTextRepository(
     fun stored(id: String): TextRecord? = records.value[id]
 }
 
-class FakeSessionRepository : SessionRepository {
+/**
+ * Con [adaptive], `closedWithoutOutcome` sabe qué sesiones dejaron ajuste, como la consulta de Room
+ * mira `adaptive_update`; sin él, ninguna lo dejó.
+ */
+class FakeSessionRepository(
+    private val adaptive: FakeAdaptiveRepository? = null,
+) : SessionRepository {
     private val sessions = MutableStateFlow<Map<String, SessionRecord>>(emptyMap())
     val blocks = mutableListOf<BlockRecord>()
     val segments = mutableListOf<BlockSegmentRecord>()
@@ -230,6 +236,11 @@ class FakeSessionRepository : SessionRepository {
     override suspend fun ofLevel(levelId: Int): List<SessionRecord> = sessions.value.values
         .filter { it.plannedBy == SessionOrigin.LEVEL_PROGRAM && it.levelId == levelId }
         .sortedBy { it.startedAt }
+
+    override suspend fun closedWithoutOutcome(): List<SessionRecord> {
+        val applied = adaptive?.allUpdates().orEmpty().map { it.sessionId }.toSet()
+        return sessions.value.values.filter { !it.isOpen && it.id !in applied }.sortedBy { it.startedAt }
+    }
 
     override fun observeOfText(textId: String): Flow<List<SessionRecord>> = sessions.map { all ->
         all.values.filter { it.textId == textId }.sortedByDescending { it.startedAt }

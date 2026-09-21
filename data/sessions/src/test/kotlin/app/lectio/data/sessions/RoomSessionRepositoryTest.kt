@@ -6,11 +6,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
+import app.lectio.core.model.AdaptiveBucket
+import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.InteractionType
+import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
@@ -209,6 +213,32 @@ class RoomSessionRepositoryTest {
         repository.create(session.copy(id = "libre", levelId = 1))
         repository.ofLevel(1).map { it.id } shouldContainExactly listOf("a", "b")
         repository.ofLevel(2).map { it.id } shouldContainExactly listOf("otroNivel")
+    }
+
+    @Test
+    fun lasCerradasSinAjusteSonLasQueElBarridoAplicaDeAntiguaAReciente() = runTest {
+        repository.closedWithoutOutcome().shouldBeEmpty()
+        val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), completed = true)
+        repository.create(closed.copy(id = "b", startedAt = Instant.ofEpochMilli(3_000)))
+        repository.create(closed.copy(id = "a", startedAt = Instant.ofEpochMilli(1_000)))
+        // sin medir también: su fatiga cuenta para el adaptativo (docs/04 §6.4), y NOT_MEASURED es un ajuste
+        repository.create(closed.copy(id = "sinMedir", startedAt = Instant.ofEpochMilli(2_000), comprehension = null))
+        // abierta no: el adaptativo lee sesiones cerradas
+        repository.create(session.copy(id = "abierta"))
+        repository.closedWithoutOutcome().map { it.id } shouldContainExactly listOf("a", "sinMedir", "b")
+        // la que ya dejó su ajuste en cualquier bucket sale de la lista
+        db.adaptiveDao().insertUpdate(
+            AdaptiveUpdateRecord(
+                id = "u1", sessionId = "sinMedir",
+                bucket = AdaptiveBucket("local", ModeFamily.WORD_BY_WORD, GenreFamily.NARRATIVE),
+                observedWpm = null, observedComprehensionRaw = null, observedComprehensionCorrected = null,
+                observationWeight = 0.0, reason = "NOT_MEASURED", targetBefore = 300, targetAfter = 300,
+                sustainableWpm = null, sustainableWpmError = null, fitConfidence = 0.0, observationCount = 0,
+                curveActive = false, plateauDetected = false, probeNext = false, probeWpm = null,
+                fatigueAdvice = emptyList(), plateauAdvice = emptyList(), recordedAt = Instant.ofEpochMilli(9_500),
+            ).toEntity(),
+        )
+        repository.closedWithoutOutcome().map { it.id } shouldContainExactly listOf("a", "b")
     }
 
     @Test
