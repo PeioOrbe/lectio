@@ -45,6 +45,30 @@ class PlateauDetectorTest : StringSpec({
         PlateauDetector.detect(List(8) { 400 + 5 * it }, config).detected shouldBe false
     }
 
+    "una serie suave con deriva despreciable es una meseta: la t de Student sola diría que no" {
+        // La serie real sale de reajustes sobre ventanas que se solapan casi enteras: sus puntos
+        // son casi iguales, no independientes. Aquí la pendiente es 0,52 WPM por sesión (un 0,1 %)
+        // con t ≈ 12 sobre 2,447, y ganar 3,7 WPM en ocho sesiones no es una tendencia.
+        val suave = listOf(430, 431, 431, 432, 432, 433, 433, 434)
+
+        val r = PlateauDetector.detect(suave, config)
+        r.detected shouldBe true
+        r.plateauWpm shouldBe 432
+        r.slopePerSession!! shouldBe (0.524 plusOrMinus 0.001)
+
+        PlateauDetector.detect(listOf(440, 440, 441, 441, 441, 442, 442, 442), config).detected shouldBe true
+    }
+
+    "la tolerancia práctica es del 3 % del nivel en toda la ventana: +3 WPM por sesión ya es tendencia" {
+        // 21 WPM en ocho sesiones sobre un nivel de 410 son un 5 %.
+        PlateauDetector.detect(List(8) { 400 + 3 * it }, config).detected shouldBe false
+        withClue("y con tolerancia cero solo queda el criterio estadístico") {
+            val soloEstadistico = config.copy(plateauSlopeTolerance = 0.0)
+            val suave = listOf(430, 431, 431, 432, 432, 433, 433, 434)
+            PlateauDetector.detect(suave, soloEstadistico).detected shouldBe false
+        }
+    }
+
     "con menos de ocho puntos no se decide" {
         PlateauDetector.detect(List(7) { 420 }, config) shouldBe PlateauResult.NONE
         PlateauDetector.detect(emptyList(), config) shouldBe PlateauResult.NONE

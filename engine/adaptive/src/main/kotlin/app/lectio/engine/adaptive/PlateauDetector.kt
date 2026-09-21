@@ -22,10 +22,19 @@ data class PlateauResult(
  * velocidad sostenible de las últimas [AdaptiveConfig.plateauWindow] sesiones del bucket; si la
  * pendiente no difiere significativamente de 0 —con la dispersión propia del histórico—, meseta.
  *
- * «Significativamente» es la *t* de Student bilateral al 95 % con `n − 2` grados de libertad:
- * `|pendiente / SE(pendiente)| < t crítico`. Una serie exactamente plana no tiene error típico
- * y es una meseta por definición; una exactamente lineal con pendiente, tampoco lo tiene y no
- * lo es. Con menos puntos que la ventana no se decide: sin ocho sesiones no hay meseta.
+ * Dos criterios, y basta con uno:
+ * - **Estadístico**, el del documento: la *t* de Student bilateral al 95 % con `n − 2` grados de
+ *   libertad, `|pendiente / SE(pendiente)| < t crítico`. Una serie exactamente plana no tiene
+ *   error típico y es una meseta por definición; una exactamente lineal con pendiente, tampoco lo
+ *   tiene y no lo es.
+ * - **Práctico** (🟦 [AdaptiveConfig.plateauSlopeTolerance]): la ganancia en toda la ventana,
+ *   `|pendiente| · (n − 1)`, no llega a una fracción de la media. Hace falta porque la serie que
+ *   entra no es ruidosa sino **suave**: cada punto es la velocidad sostenible de una curva
+ *   reajustada sobre una ventana de observaciones que se solapa casi entera con la anterior, así
+ *   que los residuos son minúsculos y la *t* declara tendencia con derivas de un 0,1 % por
+ *   sesión, que no son ninguna. Sin él, la meseta no se detectaría cuando de verdad la hay.
+ *
+ * Con menos puntos que la ventana no se decide: sin ocho sesiones no hay meseta.
  */
 object PlateauDetector {
 
@@ -51,12 +60,14 @@ object PlateauDetector {
             val r = y[i] - (yMean + slope * (i - xMean))
             sse += r * r
         }
-        val flat = if (sse <= EXACT_FIT) {
+        val statisticallyFlat = if (sse <= EXACT_FIT) {
             slope == 0.0
         } else {
             val standardError = sqrt(sse / (n - 2) / sxx)
             abs(slope / standardError) < criticalT(n - 2)
         }
+        val practicallyFlat = abs(slope) * (n - 1) <= config.plateauSlopeTolerance * abs(yMean)
+        val flat = statisticallyFlat || practicallyFlat
         return PlateauResult(
             detected = flat,
             slopePerSession = slope,

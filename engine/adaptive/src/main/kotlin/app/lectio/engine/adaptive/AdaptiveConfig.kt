@@ -92,6 +92,17 @@ data class AdaptiveConfig(
     val probeEvery: Int = 5,
     /** Sesiones del bucket sobre las que se busca la meseta (§6.5). */
     val plateauWindow: Int = 8,
+    /**
+     * 🟦 Tolerancia práctica de la meseta: si en toda la ventana la velocidad sostenible gana
+     * menos de esta fracción de su nivel —`|pendiente| · (ventana − 1) ≤ tolerancia · media`—, es
+     * meseta aunque la *t* de Student diga que la pendiente no es cero. La serie que entra sale de
+     * reajustes sobre ventanas de 40 observaciones que se solapan en 39, así que sus puntos son
+     * casi iguales entre sí y no independientes: sobre ella, la *t* declara tendencia con un
+     * +0,1 % por sesión, y la meseta —el caso para el que existen sondeo, palanca y género— no se
+     * detectaría nunca. Un 3 % en ocho sesiones queda muy por debajo del error del estimador
+     * (±38 sobre 435 en docs/07 §7.4, un 9 %), que es lo que hace que no se distinga de plano.
+     */
+    val plateauSlopeTolerance: Double = 0.03,
     /** §6.4: fatiga visual o mental media ≥ 5 en las tres últimas → no subir. */
     val fatigueHoldAt: Int = 5,
     /** §6.4: ≥ 7 → frenar. */
@@ -124,6 +135,7 @@ data class AdaptiveConfig(
         require(plateauWindow >= MIN_PLATEAU_WINDOW) {
             "la regresión de la meseta necesita al menos $MIN_PLATEAU_WINDOW puntos: $plateauWindow"
         }
+        require(plateauSlopeTolerance >= 0.0) { "la tolerancia de la meseta no es negativa: $plateauSlopeTolerance" }
         require(fatigueHoldAt <= fatigueBrakeAt) {
             "frenar ($fatigueBrakeAt) empieza donde acaba no subir ($fatigueHoldAt)"
         }
