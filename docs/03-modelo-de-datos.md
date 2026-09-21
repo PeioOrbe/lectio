@@ -601,7 +601,8 @@ data class FatigueReportEntity(
     val mentalFatigue: Int,
     val perceivedDifficulty: Int?,          // null = no se preguntó: la sesión corta pide dos escalas (doc. 07 §7.2)
     val concentration: Int?,
-    val subvocalization: Int?,              // 0..10, solo en sesiones RSVP — doc. 01 §2.8; null en las demás
+    val subvocalization: Int?,              // 0..10, en los modos de una palabra o un grupo cada vez (palabra a
+                                            // palabra y grupos: el modo 4 es RSVP de grupos, G67) — doc. 01 §2.8
     val note: String?,
     val recordedAt: Instant,
     val secondsSinceSessionEnd: Long,       // si se rellena 3 h después, el dato vale menos

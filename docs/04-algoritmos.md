@@ -712,6 +712,24 @@ Y una regla más dura: **si la fatiga visual media supera 7 en tres sesiones seg
 
 **Validación del controlador.** `tools/simulator` genera usuarios sintéticos con curva psicométrica conocida, ruido en las respuestas y deriva lenta del techo, y ejecuta 200 sesiones simuladas. Criterios de aceptación: (a) la velocidad sostenible estimada converge a menos del 8 % del valor verdadero en ≤ 25 sesiones; (b) no oscila más del 10 % entre sesiones consecutivas; (c) sigue una deriva verdadera del +15 % con menos de 6 sesiones de retraso. Si no cumple, el algoritmo no entra en la app.
 
+**Lo que midió la fase 5** (`:tools:simulator`, 21-09-2026; decisiones en doc. 09 §12, hipótesis en doc. 01 §2.12). El simulador corre el controlador de verdad, en lazo cerrado, sobre tres lectores sintéticos 🟦 —transición **estrecha** (A 0,92, w50 450, s 30), **ancha** (0,92 / 500 / 90) y **techo bajo** (0,85 / 300 / 40)—, con seis ítems binomiales por sesión, la línea base al 75 % de la sostenible verdadera, diez semillas fijas y 200 sesiones. Los tres criterios, que el documento no operacionalizaba, se leen así 🟦: (a) la estimada entra en el ±8 % y se mantiene cinco sesiones **antes de la 25**, y el error medio de las sesiones 25–50 no pasa del 8 %; (b) ningún salto de la estimada de una sesión a la siguiente pasa del 10 % desde la 25, en todas las realizaciones; (c) tras un escalón del +15 % **de la sostenible** en la sesión 60, la estimada vuelve a la banda del ±8 % y se mantiene en menos de 6 sesiones; (a) y (c) en el 90 % de las realizaciones de cada lector. Los nueve pares lector × criterio son tests del CI con estos umbrales tal cual (doc. 10 §159a); los que no se cumplen están desactivados con su cifra.
+
+| Lector | (a) converge | (b) oscila | (c) sigue la deriva |
+|---|---|---|---|
+| Estrecha | **sí**: sesión 15, error 5,2 % | **sí**: 4,7 % | no: 38 sesiones al 90 % |
+| Ancha | no: sesión 67, error 12,7 % | **sí**: 7,0 % | no: 77 |
+| Techo bajo | no: sesión 99, error 27,6 % | no: 18,1 % | no: 72 |
+
+**Tres de nueve.** Lo que se probó para mejorarlo, y por qué no cambió nada, que es lo que la decisión de §159a necesita saber:
+
+- **Olvidar antes** —peso por recencia (`recencyHalfLife`), ventana de 20— recorta algo el retraso de (c) y rompe (b): con menos observaciones la estimada salta más.
+- **Explorar** —subir el objetivo como las reglas de §6.3 aunque mande la curva (`exploreOnHighStreak`), o sondear tras una racha alta (`probeOnHighStreak`)— no mueve (c): el disparador (tres sesiones de 6/6 seguidas) salta cada 30–40 sesiones y la sesión explorada lee una sola vez un 5 % más deprisa. Los dos interruptores existen y están **apagados**, con el motivo `CURVE_EXPLORE` preparado.
+- **Detectar el cambio** —un CUSUM sin estado sobre los residuos de la ventana que, si salta, reajusta solo con lo posterior (`changeDetection`)— tampoco: con un umbral que no dispara con el ruido no detecta el escalón a tiempo, y con uno que sí lo detecta dispara de 7 a 8 veces por cada 100 sesiones estables y rompe (b). Existe y está **apagado**.
+
+La causa, con los números: con este diseño de lecturas —cuatro sesiones a la sostenible y como mucho un sondeo al 115 %—, seis ítems por sesión dan muy poca información sobre dónde está el cruce. La cota de Cramér–Rao del cruce, con 240 ítems leídos a la sostenible, es de 8,8 / 26,5 / 26,1 WPM (2,2 / 8,1 / 13,8 %): ningún estimador insesgado alcanza el 8 % de (a) en el lector de techo bajo leyendo así. Y la aproximación asintótica de Lorden para el retraso de **detección** de un cambio, con una falsa alarma cada 100 sesiones, da unas 14 / 129 / 396 sesiones. Son cotas **de este diseño**, no del criterio: leyendo siempre al 115 % de la sostenible el lector estrecho bajaría a unas 4,6 sesiones —al precio de leer con un 58 % de comprensión bruta en cada sesión—, y con más ítems por sesión las cotas bajan con la raíz de su número. Lo que queda es una decisión, no un arreglo: cambiar la lectura de los criterios, cambiar el diseño de lecturas o de preguntas, o que el algoritmo no entre (doc. 10 §159a).
+
+**Arreglado por el camino:** el tope del 15 % se calcula en decimal exacto; en coma flotante, 400 × 1,15 daba 459,99… y el tope recortaba un WPM de más en veintidós objetivos entre 100 y 880.
+
 ---
 
 ## 7. Métricas
