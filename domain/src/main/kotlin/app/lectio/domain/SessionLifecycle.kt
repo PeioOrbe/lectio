@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
 import app.lectio.engine.ingest.QualityConfig
 import java.time.Clock
 import java.time.Duration
@@ -23,13 +24,19 @@ class SessionLifecycle(
      * [origin] dice **por qué** existe (docs/03 §2.3) y separa lo que cuenta de lo que no: una
      * sesión libre sirve para entrenar y para probar la app, y una de línea base o de experimento
      * entra en las series que se analizan y solo admite preguntas del corpus curado.
+     *
+     * [role] dice qué papel tiene para el adaptativo (docs/04 §6.5): corriente, o un sondeo por
+     * encima de la velocidad sostenible. Se guarda por su nombre, que es lo que `session.role`
+     * admite junto al centinela de las filas anteriores a la v6.
      */
+    @Suppress("LongParameterList") // seis hechos de la sesión, cada uno con su nombre; un objeto los escondería
     suspend fun start(
         material: ReadingMaterial,
         mode: ReadingMode,
         device: DeviceContext,
         initialWpm: Int,
         origin: SessionOrigin = SessionOrigin.FREE,
+        role: SessionRole = SessionRole.STANDARD,
     ): SessionRecord {
         val session = SessionRecord(
             id = ids.newId(),
@@ -41,6 +48,7 @@ class SessionLifecycle(
             segmentId = material.segment?.id, // el trozo que se lee; null en el texto entero (fase 1)
             levelId = null,
             plannedBy = origin,
+            role = role.name,
             experimentRunId = null,
             experimentArm = null,
             // el texto puede cambiar de género o de dificultad después: la sesión recuerda los de ahora

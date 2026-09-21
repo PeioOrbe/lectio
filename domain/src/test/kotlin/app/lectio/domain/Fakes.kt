@@ -6,6 +6,7 @@ import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
@@ -221,6 +222,14 @@ class FakeSessionRepository : SessionRepository {
 
     override fun observeAll(): Flow<List<SessionRecord>> =
         sessions.map { it.values.sortedByDescending { s -> s.startedAt } }
+
+    override suspend fun measuredForAnalysis(): List<SessionRecord> = sessions.value.values
+        .filter { !it.isOpen && it.comprehension != null && !it.excludedFromAnalysis }
+        .sortedBy { it.startedAt }
+
+    override suspend fun ofLevel(levelId: Int): List<SessionRecord> = sessions.value.values
+        .filter { it.plannedBy == SessionOrigin.LEVEL_PROGRAM && it.levelId == levelId }
+        .sortedBy { it.startedAt }
 
     override fun observeOfText(textId: String): Flow<List<SessionRecord>> = sessions.map { all ->
         all.values.filter { it.textId == textId }.sortedByDescending { it.startedAt }

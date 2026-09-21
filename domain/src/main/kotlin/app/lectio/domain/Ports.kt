@@ -163,6 +163,18 @@ interface SessionRepository {
 
     fun observeAll(): Flow<List<SessionRecord>>
 
+    // --- para el adaptativo y los niveles (fase 5) ---
+
+    /**
+     * Las sesiones que son una observación: cerradas, con comprensión medida y no excluidas del
+     * análisis, de la más antigua a la más reciente. El reparto por bucket (docs/10 §92b) se hace en
+     * Kotlin con `ModeFamily.of` y `GenreFamily.of` sobre `mode` y `textGenre`.
+     */
+    suspend fun measuredForAnalysis(): List<SessionRecord>
+
+    /** Las que planificó el programa de un nivel (`plannedBy = LEVEL_PROGRAM`), de la más antigua a la más reciente. */
+    suspend fun ofLevel(levelId: Int): List<SessionRecord>
+
     // --- por texto: biblioteca y progreso (docs/10 §70d, fase 2) ---
 
     /** Las sesiones de un texto, la más reciente primero. */

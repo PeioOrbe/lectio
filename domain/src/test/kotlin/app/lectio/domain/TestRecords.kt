@@ -6,6 +6,7 @@ import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -61,7 +62,8 @@ object TestRecords {
         id = id, profileId = SessionLifecycle.LOCAL_PROFILE, startedAt = Instant.ofEpochMilli(startedAtMillis),
         endedAt = if (open) null else Instant.ofEpochMilli(startedAtMillis + 60_000), mode = ReadingMode.RSVP,
         textId = textId, segmentId = segmentId, levelId = null, plannedBy = SessionOrigin.FREE,
-        experimentRunId = null, experimentArm = null, textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.5,
+        role = SessionRole.STANDARD.name, experimentRunId = null, experimentArm = null,
+        textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.5,
         difficultyFormulaId = "DIFFICULTY_1",
         wordsPresented = 0, charsPresented = 0, syllablesPresented = 0, activeMillis = 0, nominalWpm = 300,
         nominalMillis = 0, achievedWpm = 0.0, comprehension = null, comprehensionCorrected = null,

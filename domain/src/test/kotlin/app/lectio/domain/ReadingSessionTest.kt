@@ -4,6 +4,7 @@ import app.lectio.core.model.BlockKind
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.engine.difficulty.TextMetrics
@@ -455,6 +456,20 @@ class ReadingSessionTest : StringSpec({
         resumed.snapshot shouldBe frozen
         resumed.preferences shouldBe live // lo que no se congela sigue vivo: WPM inicial, mínimo, teclas de volumen
         prepare("t1").snapshot.orpAbSeed shouldBe 1L // la primera semilla: la retomada no consumió ninguna
+    }
+
+    "una sesión nace corriente, y un sondeo guarda su papel por el nombre (docs/04 §6.5)" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val standard = lifecycle.start(material(), ReadingMode.RSVP, device, 300)
+            standard.role shouldBe "STANDARD"
+            SessionRole.of(standard.role) shouldBe SessionRole.STANDARD
+            val probe = lifecycle.start(material(), ReadingMode.RSVP, device, 345, role = SessionRole.PROBE)
+            sessions.get(probe.id)!!.role shouldBe "PROBE"
+            // lo que la v5 guardó no es ningún papel: se lee como «no se preguntó», no como STANDARD
+            SessionRole.of(SessionRole.NOT_RECORDED).shouldBeNull()
+        }
     }
 
     "retomar con otra tasa de refresco cierra la sesión; con el ahorro de batería activo la marca" {
