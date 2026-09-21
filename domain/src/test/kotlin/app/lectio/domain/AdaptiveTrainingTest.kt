@@ -6,6 +6,9 @@ import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
+import app.lectio.core.model.QualityTier
+import app.lectio.core.model.QuestionRecord
+import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
@@ -18,6 +21,9 @@ import app.lectio.engine.adaptive.Lever
 import app.lectio.engine.adaptive.PlateauAdvice
 import app.lectio.engine.metrics.corrected
 import app.lectio.engine.tokenizer.SpanishProfile
+import app.lectio.qgen.api.GeneratedQuestion
+import app.lectio.qgen.api.GeneratedQuestionSet
+import app.lectio.qgen.api.GeneratorIds
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -30,6 +36,10 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.enum
+import io.kotest.property.arbitrary.int
+import io.kotest.property.checkAll
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
@@ -42,6 +52,9 @@ import kotlinx.coroutines.test.runTest
 class AdaptiveTrainingTest : StringSpec({
 
     val bucket = AdaptiveBucket(SessionLifecycle.LOCAL_PROFILE, ModeFamily.WORD_BY_WORD, GenreFamily.INFORMATIVE)
+
+    /** Los ítems que puntúan de cada sesión medida del arnés; el peso de su observación. */
+    val scoringItems = 6
 
     /** Todo en memoria, con un reloj que avanza dos minutos por sesión. */
     class Harness(
@@ -62,10 +75,34 @@ class AdaptiveTrainingTest : StringSpec({
         val reconstruct = ReconstructAdaptiveState(sessions, questions, adaptive, fatigue, profiles, settings)
         val changeLevel = ChangeCurrentLevel(levels, profiles)
         private var count = 0
+        private var questionSet: StoredQuestionSet? = null
 
         /**
-         * Una sesión cerrada y guardada, con [items] respuestas que puntúan si se midió y su informe
-         * de fatiga si lo hay; el reloj avanza después, para que la siguiente cierre más tarde.
+         * Seis ítems que puntúan y una trampa (docs/06 §3.1), guardados una vez: las respuestas del
+         * arnés apuntan a preguntas de verdad, y así el peso de una observación —los ítems que
+         * puntúan— se distingue de «cuántas respuestas hay».
+         */
+        private suspend fun questionSet(): StoredQuestionSet = questionSet ?: questions.persist(
+            GeneratedQuestionSet(
+                segmentHash = "hash-t1",
+                generatorId = GeneratorIds.LOCAL_HEURISTIC,
+                generatorVersion = "LOCAL_1",
+                qualityTier = QualityTier.C,
+                language = "es",
+                questions = List(scoringItems) { question("Ítem ${it + 1}") } + question("Trampa", trap = true),
+            ),
+            segmentId = null,
+        ).also { questionSet = it }
+
+        private fun question(
+            stem: String,
+            trap: Boolean = false,
+        ) = GeneratedQuestion(QuestionType.LITERAL, stem, listOf("a", "b", "c", "d"), correctIndex = 0, isTrap = trap)
+
+        /**
+         * Una sesión cerrada y guardada, con [items] respuestas que puntúan si se midió —más una a la
+         * trampa y una sonda de retención, que no puntúan— y su informe de fatiga si lo hay; el reloj
+         * avanza después, para que la siguiente cierre más tarde.
          */
         @Suppress("LongParameterList") // cada hecho de la sesión con su nombre; el test pone solo los suyos
         suspend fun closed(
@@ -79,7 +116,7 @@ class AdaptiveTrainingTest : StringSpec({
             origin: SessionOrigin = SessionOrigin.FREE,
             levelId: Int? = null,
             fatigue: Pair<Int, Int>? = null,
-            items: Int = 6,
+            items: Int = scoringItems,
         ): SessionRecord {
             val id = "s${++count}"
             val startedAt = clock.instant()
@@ -91,8 +128,16 @@ class AdaptiveTrainingTest : StringSpec({
             )
             sessions.create(record)
             if (raw != null) {
+                val set = questionSet()
+                val scoring = set.scoring.take(items)
+                fun answer(
+                    question: QuestionRecord,
+                    delay: DelayBucket = DelayBucket.IMMEDIATE,
+                ) = AnswerRecord(id, null, question.id, 0, true, 1_000, null, delay)
+                // la trampa y la sonda de retención se responden y no puntúan (docs/06 §3.1): el peso
+                // de la observación son los ítems que puntúan, no las respuestas que hay
                 questions.saveAnswers(
-                    List(items) { AnswerRecord(id, null, "q$it", 0, true, 1_000, null, DelayBucket.IMMEDIATE) },
+                    scoring.map { answer(it) } + answer(set.trap!!) + answer(scoring.first(), DelayBucket.HOURS_24),
                 )
             }
             fatigue?.let { (visual, mental) ->
@@ -163,7 +208,9 @@ class AdaptiveTrainingTest : StringSpec({
             updates.map { it.sessionId } shouldContainExactly (1..10).map { "s$it" }
             updates.map { it.observedWpm } shouldContainExactly
                 listOf(250.0, 250.0, 250.0, 263.0, 263.0, 263.0, 276.0) + byCurve.map { it.targetBefore.toDouble() }
-            updates.map { it.observationWeight }.distinct() shouldContainExactly listOf(6.0)
+            withClue("el peso son los seis ítems que puntúan, no la trampa ni la sonda de retención") {
+                updates.map { it.observationWeight }.distinct() shouldContainExactly listOf(6.0)
+            }
             updates.map { it.curveActive } shouldContainExactly List(7) { false } + List(3) { true }
             updates.takeLast(3).map { it.sustainableWpm } shouldContainExactly byCurve.map { it.sustainable!!.wpm }
             updates.take(7).map { it.sustainableWpm }.distinct() shouldContainExactly listOf(null)
@@ -508,25 +555,26 @@ class AdaptiveTrainingTest : StringSpec({
         }
     }
 
-    "los consejos de meseta van y vuelven por su nombre, la palanca con sus datos" {
-        val advice = listOf(
-            PlateauAdvice.Probe,
-            PlateauAdvice.ChangeLever(Lever.WORDS_PER_FIXATION, from = 1, to = 2),
-            PlateauAdvice.ChangeLever(Lever.GUIDE_LEVEL, from = 2, to = 1),
-            PlateauAdvice.ChangeGenre,
-            PlateauAdvice.Rest,
-        )
-        val names = advice.map(PlateauAdviceNames::encode)
-        names shouldContainExactly listOf(
-            "PROBE",
-            "CHANGE_LEVER:WORDS_PER_FIXATION:1:2",
-            "CHANGE_LEVER:GUIDE_LEVEL:2:1",
-            "CHANGE_GENRE",
-            "REST",
-        )
-        names.map(PlateauAdviceNames::decode) shouldContainExactly advice
+    "los consejos de meseta van y vuelven por su nombre: los tres objetos como filas, la palanca con cualquier dato" {
+        listOf(
+            PlateauAdvice.Probe to "PROBE",
+            PlateauAdvice.ChangeGenre to "CHANGE_GENRE",
+            PlateauAdvice.Rest to "REST",
+        ).forEach { (advice, name) ->
+            PlateauAdviceNames.encode(advice) shouldBe name
+            PlateauAdviceNames.decode(name) shouldBe advice
+        }
+        PlateauAdviceNames.encode(PlateauAdvice.ChangeLever(Lever.WORDS_PER_FIXATION, from = 1, to = 2)) shouldBe
+            "CHANGE_LEVER:WORDS_PER_FIXATION:1:2"
+        // la ida y vuelta es un invariante: cualquier palanca y cualquier par, negativos y de varios dígitos incluidos
+        checkAll(Arb.enum<Lever>(), Arb.int(), Arb.int()) { lever, from, to ->
+            val advice = PlateauAdvice.ChangeLever(lever, from, to)
+            PlateauAdviceNames.decode(PlateauAdviceNames.encode(advice)) shouldBe advice
+        }
         shouldThrow<IllegalArgumentException> { PlateauAdviceNames.decode("CHANGE_LEVER:GUIDE_LEVEL") }
         shouldThrow<IllegalArgumentException> { PlateauAdviceNames.decode("OTRA_COSA") }
+        PlateauAdviceNames.decodeOrNull("CHANGE_LEVER:GUIDE_LEVEL:2:x").shouldBeNull()
+        PlateauAdviceNames.decodeOrNull("OTRA_COSA").shouldBeNull()
     }
 
     "releer un ajuste guardado con nombres que esta versión no conoce no lanza: el par de objetivos sí se entiende" {
