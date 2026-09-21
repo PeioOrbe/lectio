@@ -31,9 +31,10 @@ import kotlinx.coroutines.withContext
  * [ApplySessionOutcome]), y como el historial del bucket solo lee las sesiones que dejaron ajuste
  * observado, la comprensión que se midió después no entraba nunca en la curva. Se llama en tres
  * sitios, y en ninguno puede haber un cierre a medias:
- * - **Al componerse el inicio** (`HomeViewModel`): el cuestionario, la fatiga y el resumen se apilan
- *   encima del inicio, y restaurados tras una muerte del proceso el inicio no se compone hasta que
- *   se sale de ellos.
+ * - **Cada vez que el inicio pasa a primer plano** (`HomeViewModel.onResumed`, en `ON_RESUME`): el
+ *   cuestionario, la fatiga y el resumen se apilan encima del inicio, y restaurados tras una muerte
+ *   del proceso el inicio no llega a primer plano hasta que se sale de ellos; tampoco con la vista
+ *   previa del atrás predictivo, que solo lo lleva a `STARTED`.
  * - **Al empezar una lectura nueva** (`SuggestedStart`): antes de otra lectura, el cierre de la
  *   anterior ya terminó o se abandonó.
  * - **Antes del ajuste de una sesión recién cerrada** ([upTo]): las anteriores primero, y después

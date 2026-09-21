@@ -77,19 +77,40 @@ class HomeViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun alCrearseBarreLasPendientesUnaVez() = runTest(dispatcher) {
+    fun crearloNoBarreYCadaVezQuePasaAPrimerPlanoBarreDeNuevo() = runTest(dispatcher) {
+        // Crear el ViewModel no basta: la vista previa del atrás predictivo lo crea sin pasar a
+        // RESUMED, y con un cuestionario restaurado encima el barrido no debe correr.
         val sessions = HomeSessions()
-        viewModel(sessions)
+        val home = viewModel(sessions)
+        advanceUntilIdle()
+        sessions.sweeps shouldBe 0
+
+        home.onResumed()
+        advanceUntilIdle()
+        sessions.sweeps shouldBe 1
+
+        // al volver de una fatiga abandonada el ViewModel es el mismo: el barrido corre otra vez
+        home.onResumed()
+        advanceUntilIdle()
+        sessions.sweeps shouldBe 2
+    }
+
+    @Test
+    fun primeroMiraSiHaySesionQueRetomarYDespuesBarre() = runTest(dispatcher) {
+        // las dos escriben el perfil: mirar cierra las caducadas y suma sus totales, y el barrido
+        // aplica sus ajustes; a la vez, una podía pisar a la otra
+        val sessions = HomeSessions()
+        viewModel(sessions).onResumed()
         advanceUntilIdle()
 
-        sessions.sweeps shouldBe 1
+        sessions.calls shouldContainExactly listOf("openBefore", "latestOpenSince", "closedWithoutOutcome")
     }
 
     @Test
     fun unBarridoQueFallaNoTumbaLaAppYElRegistroDiceQueSesionLoDetuvo() = runTest(dispatcher) {
         // la sesión no existe cuando ApplySessionOutcome la busca: un fallo como cualquier otro
         val sessions = HomeSessions(pending = listOf(closed("rota")))
-        viewModel(sessions)
+        viewModel(sessions).onResumed()
         advanceUntilIdle()
 
         sessions.lookedUp shouldContainExactly listOf("rota")
@@ -106,6 +127,7 @@ class HomeViewModelTest {
         val sessions = HomeSessions(pending = listOf(closed("pendiente")), gate = gate)
         val store = ViewModelStore()
         ViewModelProvider(store, viewModelFactory { initializer { viewModel(sessions) } })[HomeViewModel::class.java]
+            .onResumed()
         runCurrent()
 
         store.clear()
@@ -167,8 +189,12 @@ private class HomeSessions(
         private set
     val lookedUp = mutableListOf<String>()
 
+    /** Las consultas de sesiones en el orden en que llegan: el inicio mira y después barre. */
+    val calls = mutableListOf<String>()
+
     override suspend fun closedWithoutOutcome(): List<SessionRecord> {
         sweeps++
+        calls += "closedWithoutOutcome"
         gate?.await()
         return pending
     }
@@ -178,9 +204,15 @@ private class HomeSessions(
         return null
     }
 
-    override suspend fun openBefore(before: Instant): List<SessionRecord> = emptyList()
+    override suspend fun openBefore(before: Instant): List<SessionRecord> {
+        calls += "openBefore"
+        return emptyList()
+    }
 
-    override suspend fun latestOpenSince(since: Instant): SessionRecord? = null
+    override suspend fun latestOpenSince(since: Instant): SessionRecord? {
+        calls += "latestOpenSince"
+        return null
+    }
 
     override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = flowOf(emptyMap())
 }

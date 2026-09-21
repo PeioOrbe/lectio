@@ -1,9 +1,9 @@
 package app.lectio.feature.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
@@ -25,7 +25,12 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.refreshResumable() }
+    // En RESUMED y no al componerse: la vista previa del atrás predictivo compone el inicio sin pasar
+    // de STARTED, y el barrido no debe correr con un cierre restaurado encima (KDoc de HomeViewModel).
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResumed()
+        onPauseOrDispose { }
+    }
     HomeScreen(state) { intent ->
         when (intent) {
             HomeIntent.Train -> onTrain()

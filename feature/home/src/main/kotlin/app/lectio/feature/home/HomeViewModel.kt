@@ -41,20 +41,27 @@ import kotlinx.coroutines.withContext
  * lógica está en [HomeMapping], que es lo que se prueba; aquí solo se juntan los flujos. La ficha de
  * cada texto y la biblioteca entera son de `:feature:library`; el plan del programa, de `:feature:profile`.
  *
- * **Al crearse, barre las sesiones que el adaptativo no ha leído** ([ApplyPendingOutcomes]). Vive
- * aquí y no en el arranque de la app porque es uno de los pocos momentos en que ningún cierre puede
- * estar en curso: el lector cierra la sesión antes del cuestionario, el cuestionario y la fatiga se
- * restauran tras una muerte del proceso, y un barrido en `Application.onCreate` aplicaba esa sesión
- * sin la comprensión o sin la fatiga que se guardaban un momento después, para siempre (el resumen
- * recibe la fila ya guardada, y la curva no vuelve a ver la sesión). El cuestionario, la fatiga y el
- * resumen se apilan encima del inicio, y restaurados no lo dejan componerse hasta que se sale de
- * ellos; lo que el barrido encuentra entonces es lo que de verdad quedó atrás: la fatiga que se dejó
- * sin guardar, el cuestionario abandonado, las sesiones de antes de la v6.
+ * **Cada vez que el inicio pasa a primer plano, barre las sesiones que el adaptativo no ha leído**
+ * ([ApplyPendingOutcomes], con [onResumed]). Vive aquí y no en el arranque de la app porque es uno de
+ * los pocos momentos en que ningún cierre puede estar en curso: el lector cierra la sesión antes del
+ * cuestionario, el cuestionario y la fatiga se restauran tras una muerte del proceso, y un barrido en
+ * `Application.onCreate` aplicaba esa sesión sin la comprensión o sin la fatiga que se guardaban un
+ * momento después, para siempre (el resumen recibe la fila ya guardada, y la curva no vuelve a ver
+ * la sesión). El cuestionario, la fatiga y el resumen se apilan encima del inicio, y restaurados no lo
+ * dejan pasar a primer plano hasta que se sale de ellos; lo que el barrido encuentra entonces es lo
+ * que de verdad quedó atrás: la fatiga que se dejó sin guardar, el cuestionario abandonado, las
+ * sesiones de antes de la v6.
  *
- * Una excepción: con el gesto de atrás predictivo, la vista previa compone el destino de debajo
- * antes de soltar el dedo. Si el cuestionario se restauró encima del inicio y el gesto se cancela, el
- * barrido ya corrió. Lo cerraría lanzarlo desde la ruta al pasar a `RESUMED`, que la vista previa no
- * alcanza.
+ * Se lanza desde la ruta al pasar a `RESUMED` y no al crear el ViewModel, por dos motivos. El gesto
+ * de atrás predictivo compone el destino de debajo antes de soltar el dedo: si el cuestionario se
+ * restauró encima del inicio y el gesto se cancela, un barrido lanzado al crearse ya habría aplicado
+ * esa sesión; la vista previa solo llega a `STARTED`. Y el ViewModel del inicio sobrevive mientras se
+ * lee, así que al volver de una fatiga abandonada no se crea otro: al crearse, el barrido solo habría
+ * corrido una vez por arranque.
+ *
+ * [onResumed] mira primero si hay sesión que retomar y después barre, en ese orden y en la misma
+ * corrutina: mirar cierra las sesiones abiertas caducadas —y con ellas suma los totales del perfil—,
+ * y el barrido también escribe el perfil; a la vez, uno podía pisar al otro.
  *
  * El barrido corre **sin cancelación** y fuera del hilo principal ([sweepDispatcher]): la primera
  * vez que corre en la v6 ajusta la curva de cada sesión anterior, y salir del inicio a mitad no debe
@@ -123,14 +130,16 @@ class HomeViewModel internal constructor(
             HomeMapping.state(entries, overview, session, level)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState())
 
-    init {
-        refreshResumable()
-        viewModelScope.launch { applyPendingOutcomes() }
-    }
-
-    /** Vuelve a mirar si hay sesión que retomar: al volver del lector, la que había puede haberse cerrado. */
-    fun refreshResumable() {
-        viewModelScope.launch { resumable.value = lifecycle.resumable() }
+    /**
+     * El inicio ha pasado a primer plano: vuelve a mirar si hay sesión que retomar —al volver del
+     * lector, la que había puede haberse cerrado— y después barre las pendientes. Lo llama la ruta en
+     * cada `ON_RESUME`; ver el KDoc de la clase.
+     */
+    fun onResumed() {
+        viewModelScope.launch {
+            resumable.value = lifecycle.resumable()
+            applyPendingOutcomes()
+        }
     }
 
     /**
