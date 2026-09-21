@@ -11,30 +11,34 @@ import androidx.compose.ui.input.key.Key
  * Fase 4: `G` va por código, como `R` y `O`. Los dígitos van por carácter, porque son imprimibles y
  * en un teclado numérico o con otra distribución la tecla no es la misma. De `1` a `9`, aunque el
  * tope de palabras por fijación sea 6 (docs/10 §52b): pedir más da el tope, no deja la tecla muerta.
+ *
+ * Fase 5: en una sesión del programa ([program]) la guía y las palabras por fijación las fija el
+ * nivel, y ni `G` ni los dígitos del modo 4 las piden (`ReaderProgram.lockedByLevel`). Los dígitos
+ * del modo 5 sí: las fijaciones por renglón son de las preferencias, no del nivel.
  */
 internal object ReaderShortcuts {
     const val FONT_STEP = 2f
 
+    @Suppress("LongParameterList") // la tecla y lo que decide qué pide, cada cosa con su nombre
     fun intentFor(
         char: Char,
         key: Key,
         fontSizeSp: Float,
         volumeKeysAdjustWpm: Boolean,
         guided: Boolean = false,
+        program: Boolean = false,
     ): ReaderIntent? = when (char) {
         // sobre una página el tamaño de letra no se cambia: es el de la lectura convencional
         '+' -> if (guided) null else ReaderIntent.SetFontSize(fontSizeSp + FONT_STEP)
         '-' -> if (guided) null else ReaderIntent.SetFontSize(fontSizeSp - FONT_STEP)
         '?' -> ReaderIntent.ToggleShortcuts
         // cada modo, su palanca: fijaciones por renglón en el 5, palabras por fijación en el 4
-        in '1'..'9' -> if (guided) {
-            ReaderIntent.SetFixationsPerLine(char - '0')
-        } else {
-            ReaderIntent.SetWordsPerFixation(
-                char - '0',
-            )
+        in '1'..'9' -> when {
+            guided -> ReaderIntent.SetFixationsPerLine(char - '0')
+            program -> null
+            else -> ReaderIntent.SetWordsPerFixation(char - '0')
         }
-        else -> byKey(key, volumeKeysAdjustWpm)
+        else -> byKey(key, volumeKeysAdjustWpm)?.takeUnless { program && ReaderProgram.lockedByLevel(it) }
     }
 
     private fun byKey(

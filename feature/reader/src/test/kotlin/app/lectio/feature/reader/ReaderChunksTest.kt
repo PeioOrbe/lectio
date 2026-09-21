@@ -3,6 +3,7 @@ package app.lectio.feature.reader
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.domain.ChunkPosition
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -48,6 +49,26 @@ class ReaderChunksTest : StringSpec({
             requested = "trozo-3",
             firstChunk = { error("el trozo ya venía dado") },
         ) shouldBe ReaderChunks.Chosen("trozo-3")
+    }
+
+    "una sesión del programa lee el trozo que pidió el plan, también el único de un texto completo, sin trocear" {
+        // docs/07 §6: PlanProgramSession pasa siempre un trozo; en los niveles 6–9, el único del texto
+        ReaderChunks.choose(
+            previous = null,
+            resuming = false,
+            resumedSegmentId = null,
+            requested = "unico-del-texto",
+            firstChunk = { error("el plan ya eligió el trozo: no se trocea") },
+        ) shouldBe ReaderChunks.Chosen("unico-del-texto")
+        withClue("reabierta por un ajuste (G12), el mismo trozo") {
+            ReaderChunks.choose(
+                previous = ReaderChunks.Chosen("unico-del-texto"),
+                resuming = false,
+                resumedSegmentId = null,
+                requested = "unico-del-texto",
+                firstChunk = { error("el trozo ya estaba elegido") },
+            ) shouldBe ReaderChunks.Chosen("unico-del-texto")
+        }
     }
 
     "sin sesión y sin trozo pedido se lee el primero de los del texto" {

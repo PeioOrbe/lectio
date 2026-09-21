@@ -32,6 +32,7 @@ import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.ui.claim.ClaimNote
+import app.lectio.feature.reader.R
 import app.lectio.feature.reader.ReaderIntent
 import app.lectio.feature.reader.ReaderUiState
 import app.lectio.feature.reader.block.PagedBlock
@@ -46,6 +47,10 @@ import app.lectio.feature.reader.wpmLabel
  * Las dos filas de la fase 4 van donde las pone el dibujo del documento: palabras por fijación
  * tras la velocidad, nivel de guía tras la temporización. Junto a la primera, la etiqueta de P2:
  * agrupar es 🟨 una propuesta del método, y lo que la aplicación aporta es la medida.
+ *
+ * En una sesión del programa (docs/07 §6) la guía y las palabras por fijación las fija el nivel:
+ * no se ofrecen, y en el sitio de la guía se dice qué nivel la fija. Cambiarlas cerraría la sesión
+ * y el nivel las volvería a imponer al reabrirla.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,9 +84,10 @@ internal fun ControlSheetContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SpeedRow(state, onIntent)
+        val program = state.programLevel
         if (state.compiled is PagedBlock) {
             FixationsPerLineRow(state.snapshot.fixationsPerLine, onIntent)
-        } else {
+        } else if (program == null) {
             WordsPerFixationRow(state.snapshot.wordsPerFixation, onIntent)
         }
         ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(I18nR.string.reader_panel_grouping_claim))
@@ -96,7 +102,14 @@ internal fun ControlSheetContent(
             }
         }
         TimingRow(state.snapshot.timingMode, onIntent)
-        GuideLevelRow(state.snapshot.guideLevel, onIntent)
+        if (program == null) {
+            GuideLevelRow(state.snapshot.guideLevel, onIntent)
+        } else {
+            Text(
+                stringResource(R.string.reader_panel_guide_by_level, state.snapshot.guideLevel, program),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         if (!paged) FontSizeRow(state.snapshot.fontSizeSp, onIntent)
         ThemeRow(state.snapshot.readerTheme, onIntent)
         Text(stringResource(I18nR.string.reader_panel_snapshot_note), style = MaterialTheme.typography.bodySmall)
