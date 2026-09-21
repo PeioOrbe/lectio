@@ -68,13 +68,24 @@ data class AdaptiveConfig(
      * Existe por el criterio (c) de §6.5: con pesos iguales sobre 40 observaciones el centro de
      * masa de la ventana está unas 20 sesiones atrás, y la hipótesis era que olvidar antes
      * seguiría antes un techo que se mueve. **Se queda en `null`** porque la rejilla de
-     * `:tools:simulator` (ventana ∈ {20, 40} × vida media ∈ {ninguna, 6, 8, 12, 16, 24}, tres
-     * lectores × diez y treinta semillas) no lo confirmó: con vida media de 6 a 24 el retraso ante
-     * un escalón del +15 % se queda en 23–43 sesiones al 90 % de las realizaciones, igual que sin
-     * ella, y el salto máximo entre sesiones de (b) sube del 4,7 % al 7–12 % en el lector estrecho.
-     * El cuello de botella no es cuánto pesa cada observación sino qué se observa: el lazo lee a la
-     * sostenible estimada, que tras el escalón cae en la meseta de la curva nueva, donde seis ítems
-     * dicen poco sobre dónde está el cruce. La tabla entera está en el informe de la fase 5.
+     * `:tools:simulator` (`GridSearch`: ventana ∈ {20, 40} × vida media ∈ {ninguna, 6, 8, 12, 16,
+     * 24}, tres lectores × diez semillas; `./gradlew simulate -Popts="--rejilla"` la reproduce
+     * entera) no lo confirmó: con vida media de 6 a 24 el retraso ante un escalón del +15 % de la
+     * sostenible se queda en 21–43 sesiones al 90 % de las realizaciones en el lector estrecho,
+     * igual que sin ella (38), y el salto máximo entre sesiones de (b) sube del 4,7 % al 6–13 %.
+     *
+     * La rejilla se corrió con el peso del prior fijo en [priorWeight], y eso confunde dos cosas:
+     * la penalización del prior no se escala con la suma de los pesos ([CurveSolver]), así que con
+     * vida media 6 en una ventana de 40 —unas 9 observaciones efectivas de 40— el prior pesa
+     * cuatro veces más en relación, y la rejilla compara «olvidar» y «más prior» a la vez.
+     * Aligerar el prior a la vez sí recorta (c): con peso 1 y vida media 12 el retraso al 90 %
+     * baja a 22 en el estrecho y a 39 en el ancho (peso 1 solo: 58 y 44; vida media 12 sola: 39 y
+     * 60), a costa de (b), que sube al 9,3 % y al 12,7 % y deja de cumplirse en el ancho. Sigue
+     * lejos de las 6 sesiones. El cuello de botella no es solo cuánto pesa cada observación sino
+     * qué se observa: el lazo lee a la sostenible estimada, que tras el escalón cae en la meseta
+     * de la curva nueva, donde seis ítems dicen poco sobre dónde está el cruce. Lo medido, con su
+     * fecha, está en la cabecera de `SimulatorAcceptanceTest`; escalar la penalización por la suma
+     * de los pesos cambiaría lo que [priorWeight] significa y espera una decisión.
      */
     val recencyHalfLife: Int? = null,
     /** Peso del prior en el ajuste: la penalización cuadrática de [PsychometricFit] va multiplicada por él. */

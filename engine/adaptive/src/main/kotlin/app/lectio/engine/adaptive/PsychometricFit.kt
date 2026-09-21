@@ -21,12 +21,22 @@ import kotlin.math.sqrt
  */
 class PsychometricFit private constructor(
     val params: CurveParams,
-    /** Observaciones que entraron en el ajuste: las de la ventana, no las del bucket entero. */
+    /**
+     * Observaciones que entraron en el ajuste: las de la ventana, no las del bucket entero. Es el
+     * recuento **bruto** a propósito, también con vida media: docs/10 §87b fija «8 observaciones»
+     * como recuento, y con él decide `AdaptiveController` que la curva gobierna. El número
+     * efectivo —la suma de los factores de [recencyFactors]: 5,5 con vida media 6 y ocho
+     * observaciones— entra solo en los grados de libertad de la covarianza; mover el umbral de la
+     * curva al efectivo se apartaría del documento sin decisión.
+     */
     val observationCount: Int,
     /**
-     * 🟦 Confianza en 0..1 que sube con las observaciones: `n / (n + minObservationsForCurve)`. Vale
-     * 0,5 justo cuando la curva empieza a gobernar (docs/10 §87b), que es lo que significa «a
-     * medias»: no es una probabilidad, es una escala para el dashboard.
+     * 🟦 Confianza en 0..1 que sube con las observaciones: `n / (n + minObservationsForCurve)`, con
+     * *n* el recuento bruto de [observationCount], por la misma razón. Vale 0,5 justo cuando la
+     * curva empieza a gobernar (docs/10 §87b), que es lo que significa «a medias»: no es una
+     * probabilidad, es una escala para el dashboard. Con vida media ese 0,5 representa menos
+     * información de la que el recuento dice —5,5 observaciones efectivas de 8 con vida media 6—;
+     * la banda de error, que sí cuenta las efectivas, es la que lo enseña.
      */
     val fitConfidence: Double,
     /** `(JᵀWJ + P)⁻¹ · σ²`, 3 × 3 por filas en el orden (A, w50, s). */

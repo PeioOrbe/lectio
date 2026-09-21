@@ -150,6 +150,8 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
         val targetCorrected = corrected(snapshot.comprehensionTarget, snapshot.optionCount)
         val sustainable = fit.sustainableWpm(targetCorrected).roundToInt()
         val sustainableError = fit.sustainableWpmError(targetCorrected).roundToInt()
+        // Recuento bruto también con vida media: §87b fija «8 observaciones» como recuento, no como
+        // número efectivo (PsychometricFit.observationCount).
         val curveActive = fit.observationCount >= config.minObservationsForCurve
         val unreachable = sustainable <= 0
         val measured = state.withMeasurement(probe, session.comprehensionRaw!!, snapshot)
