@@ -70,6 +70,19 @@
     <string name="quality_extraction_note">Fórmula propia de la app, sin calibrar con documentos reales: cuenta palabras fuera del léxico, líneas sin terminar, fragmentos de un carácter y longitud de párrafo.</string>
     <string name="quality_extraction_low">La extracción de este documento parece de baja calidad. Las mediciones de velocidad pueden no ser fiables.</string>
 
+    <!--
+      Los nueve niveles (docs/07 §6): el nombre de cada uno y su única palanca, tal como los enseñan
+      el inicio y el perfil (`leverLabel` en :core:ui). El WPM no es una palanca: lo fija el adaptativo.
+    -->
+    <string name="level_name">Nivel %1$d</string>
+    <string name="level_with_lever">Nivel %1$d · %2$s</string>
+    <string name="level_lever_start">Punto de partida</string>
+    <string name="level_lever_words">Grupos de %1$d</string>
+    <string name="level_lever_guide">Guía %1$d</string>
+    <string name="level_lever_full_texts">Textos completos (%1$d–%2$d palabras)</string>
+    <string name="level_lever_long_texts">Textos largos (%1$,d palabras o más)</string>
+    <string name="level_lever_complex_texts">Textos complejos (dificultad de %1$.2f o más)</string>
+
     <!-- inicio -->
     <string name="home_paste_text">Pegar un texto</string>
     <string name="home_empty">Todavía no hay textos. Pega uno para empezar a leer.</string>
