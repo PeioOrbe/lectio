@@ -55,6 +55,10 @@ class RoomAdaptiveRepositoryTest {
         // en un orden fijo, el del nombre guardado: no es un orden con significado, solo uno que no baila
         repository.observeStates().first().map { it.bucket to it.currentTargetWpm } shouldContainExactly
             listOf(paced to 250, narrative to 325)
+        // los nulables en su otra forma: meseta con su WPM, tope de fatiga, y sin comprensión aún
+        val plateaued = state.copy(plateauDetected = true, plateauWpm = 380, fatigueCap = 290, lastComprehension = null)
+        repository.upsert(plateaued)
+        repository.get(narrative) shouldBe plateaued
     }
 
     @Test
@@ -74,6 +78,23 @@ class RoomAdaptiveRepositoryTest {
         // misma sesión —la app muere entre guardar y volver— no mete un punto duplicado en la serie
         shouldThrowAny { repository.recordUpdate(update("u1-otra-vez", recordedAt = 6_000).copy(sessionId = "s-u1")) }
         repository.updatesOf(narrative, limit = 8).map { it.id } shouldContainExactly listOf("u3", "u2", "u1")
+    }
+
+    @Test
+    fun unaSesionSinObservacionSeGuardaConSusNulosYVuelveIgual() = runTest {
+        // sin comprensión medida no hay observación: los cinco observados a null y peso cero
+        val unobserved = update("u1", recordedAt = 1_000).copy(
+            observedWpm = null,
+            observedComprehensionRaw = null,
+            observedComprehensionCorrected = null,
+            sustainableWpm = null,
+            sustainableWpmError = null,
+            observationWeight = 0.0,
+            reason = "NO_OBSERVATION",
+            targetAfter = 300,
+        )
+        repository.recordUpdate(unobserved)
+        repository.updatesOf(narrative, limit = 1).single() shouldBe unobserved
     }
 
     @Test
