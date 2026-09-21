@@ -58,6 +58,25 @@ data class AdaptiveConfig(
     val maxStepFraction: Double = 0.15,
     /** Las últimas *K* observaciones sobre las que se reajusta la curva (§6.2). */
     val window: Int = 40,
+    /**
+     * 🟦 Vida media del peso de una observación dentro de la ventana, en observaciones contadas
+     * desde la más reciente: el peso de cada una se multiplica por `0,5^(edad / vida media)`, así
+     * que la última pesa entera, la que está a una vida media pesa la mitad y la ventana deja de
+     * ser un promedio uniforme de las últimas *K*. `null` son pesos iguales, que es el ajuste de
+     * docs/04 §6.2 tal cual (el golden de `PsychometricFitTest` se mide así).
+     *
+     * Existe por el criterio (c) de §6.5: con pesos iguales sobre 40 observaciones el centro de
+     * masa de la ventana está unas 20 sesiones atrás, y la hipótesis era que olvidar antes
+     * seguiría antes un techo que se mueve. **Se queda en `null`** porque la rejilla de
+     * `:tools:simulator` (ventana ∈ {20, 40} × vida media ∈ {ninguna, 6, 8, 12, 16, 24}, tres
+     * lectores × diez y treinta semillas) no lo confirmó: con vida media de 6 a 24 el retraso ante
+     * un escalón del +15 % se queda en 23–43 sesiones al 90 % de las realizaciones, igual que sin
+     * ella, y el salto máximo entre sesiones de (b) sube del 4,7 % al 7–12 % en el lector estrecho.
+     * El cuello de botella no es cuánto pesa cada observación sino qué se observa: el lazo lee a la
+     * sostenible estimada, que tras el escalón cae en la meseta de la curva nueva, donde seis ítems
+     * dicen poco sobre dónde está el cruce. La tabla entera está en el informe de la fase 5.
+     */
+    val recencyHalfLife: Int? = null,
     /** Peso del prior en el ajuste: la penalización cuadrática de [PsychometricFit] va multiplicada por él. */
     val priorWeight: Double = 3.0,
     /** El prior de §6.2 sin línea base: (A = 0,92, w50 = 450, s = 90). */
@@ -148,6 +167,9 @@ data class AdaptiveConfig(
         }
         require(window >= minObservationsForCurve) {
             "la ventana ($window) no puede ser menor que lo que activa la curva ($minObservationsForCurve)"
+        }
+        require(recencyHalfLife == null || recencyHalfLife >= 1) {
+            "la vida media se cuenta en observaciones, una como poco: $recencyHalfLife"
         }
         require(priorWeight >= 0.0) { "el peso del prior no puede ser negativo: $priorWeight" }
         require(priorScale.asymptote > 0.0 && priorScale.w50 > 0.0) { "las escalas del prior tienen que ser positivas" }

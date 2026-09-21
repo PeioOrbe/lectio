@@ -1,6 +1,7 @@
 package app.lectio.engine.adaptive
 
 import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
@@ -11,7 +12,8 @@ import kotlin.math.sqrt
  * Es **inmutable y se reajusta desde el prior** en cada actualización: así el estado de un bucket
  * se reconstruye rehaciendo el historial, sin guardar las observaciones. Con cero observaciones
  * devuelve el prior tal cual; con todas al mismo WPM, los datos solo hablan de `A` y el prior
- * sostiene `w50` y `s`.
+ * sostiene `w50` y `s`. Con [AdaptiveConfig.recencyHalfLife] las observaciones antiguas de la
+ * ventana pesan menos que las recientes, para que la curva siga un techo que se mueve (§6.5 c).
  *
  * Trabaja en comprensión **corregida por azar**: el modelo tiende a 0 y la bruta tiende al nivel
  * de azar, así que quien pregunta por la velocidad sostenible convierte antes el objetivo con
@@ -91,9 +93,10 @@ class PsychometricFit private constructor(
         private const val MIN_TARGET = 1e-6
 
         /**
-         * Ajusta la curva a [observations] desde [prior]. Con `priorWeight = 0` reproduce el ajuste por
-         * mínimos cuadrados del ejemplo de docs/04 §6.2 (`PsychometricFitTest`); con más de
-         * `config.window` observaciones se queda con las últimas.
+         * Ajusta la curva a [observations] desde [prior]. Con `priorWeight = 0` y `recencyHalfLife = null`
+         * reproduce el ajuste por mínimos cuadrados del ejemplo de docs/04 §6.2 (`PsychometricFitTest`);
+         * con más de `config.window` observaciones se queda con las últimas, y con vida media cada una
+         * entra con su peso multiplicado por [recencyFactors].
          */
         fun fit(
             observations: List<Observation>,
@@ -101,29 +104,48 @@ class PsychometricFit private constructor(
             config: AdaptiveConfig,
         ): PsychometricFit {
             val window = observations.takeLast(config.window)
-            val solution = CurveSolver.solve(window, prior, config)
             val n = window.size
+            val factors = recencyFactors(n, config.recencyHalfLife)
+            val weighted = window.mapIndexed { i, o -> o.copy(weight = o.weight * factors[i]) }
+            val solution = CurveSolver.solve(weighted, prior, config)
             return PsychometricFit(
                 params = solution.params,
                 observationCount = n,
                 fitConfidence = n.toDouble() / (n + config.minObservationsForCurve),
-                covariance = covarianceOf(solution, n, config),
+                covariance = covarianceOf(solution, factors.sum(), config),
             )
         }
 
         /**
+         * El factor de cada observación de una ventana de [n] por su edad: `0,5^(edad / halfLife)`,
+         * con la edad contada desde la última (0) hacia atrás. Con [halfLife] nulo, todos 1. La suma
+         * de los factores es el **número efectivo** de observaciones: cuántas de peso entero
+         * equivalen a las que hay, que es lo que los grados de libertad de la covarianza cuentan.
+         */
+        internal fun recencyFactors(
+            n: Int,
+            halfLife: Int?,
+        ): DoubleArray = DoubleArray(n) { i ->
+            if (halfLife == null) 1.0 else HALF.pow((n - 1 - i).toDouble() / halfLife)
+        }
+
+        private const val HALF = 0.5
+
+        /**
          * `(JᵀWJ + P)⁻¹ · σ²`, con σ² la varianza por unidad de peso: la de los residuos cuando hay
-         * grados de libertad (`n − 3 ≥ 1`) y nunca por debajo de `config.unitNoiseVariance`, que es lo
-         * que un ítem que se acierta o se falla puede dar de sí. Si la matriz es singular —sin prior y
-         * con datos degenerados— la covarianza es infinita en esa dirección, y el error sale al tope.
+         * grados de libertad (`n − 3 ≥ 1`, con *n* el número efectivo de observaciones) y nunca por
+         * debajo de `config.unitNoiseVariance`, que es lo que un ítem que se acierta o se falla puede
+         * dar de sí. Si la matriz es singular —sin prior y con datos degenerados— la covarianza es
+         * infinita en esa dirección, y el error sale al tope. Con vida media, `JᵀWJ` lleva los pesos
+         * ya reducidos: olvidar lo antiguo es tener menos información, y la banda se ensancha sola.
          */
         private fun covarianceOf(
             solution: CurveSolver.Solution,
-            n: Int,
+            effectiveN: Double,
             config: AdaptiveConfig,
         ): DoubleArray {
-            val dof = n - Linear3.DIM
-            val residualVariance = if (dof >= 1) solution.weightedResidualSum / dof else 0.0
+            val dof = effectiveN - Linear3.DIM
+            val residualVariance = if (dof >= 1.0) solution.weightedResidualSum / dof else 0.0
             val sigma2 = maxOf(residualVariance, config.unitNoiseVariance)
             val inverse = Linear3.invert(solution.normalMatrix)
                 ?: return DoubleArray(Linear3.DIM * Linear3.DIM) { Double.POSITIVE_INFINITY }

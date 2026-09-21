@@ -23,7 +23,11 @@ import kotlin.random.Random
 class PsychometricFitTest : StringSpec({
 
     val config = AdaptiveConfig()
-    val sinPrior = config.copy(priorWeight = 0.0)
+
+    // El golden de docs/04 §6.2 es el ajuste por mínimos cuadrados a secas: sin prior y con las
+    // cinco sesiones pesando igual. La vida media es un parámetro del motor, no del documento, y
+    // aquí se apaga explícitamente para que el golden no dependa del valor por defecto.
+    val sinPrior = config.copy(priorWeight = 0.0, recencyHalfLife = null)
     val items = 6.0
 
     /** La tabla de docs/04 §6.2, en la escala que se pida. */
@@ -193,5 +197,68 @@ class PsychometricFitTest : StringSpec({
 
         a.params shouldBe b.params
         a.sustainableWpmError(0.8) shouldBe b.sustainableWpmError(0.8)
+    }
+
+    "sin vida media, todos los factores valen 1 y el orden de las observaciones no cambia el ajuste" {
+        PsychometricFit.recencyFactors(5, null).toList() shouldBe List(5) { 1.0 }
+
+        val sinVidaMedia = config.copy(recencyHalfLife = null)
+        val enOrden = PsychometricFit.fit(corregida, config.prior, sinVidaMedia)
+        val alReves = PsychometricFit.fit(corregida.reversed(), config.prior, sinVidaMedia)
+        enOrden.w50 shouldBe (alReves.w50 plusOrMinus 1e-6)
+
+        // Con vida media el orden sí importa: la última observación es la que más pesa.
+        val conVidaMedia = config.copy(recencyHalfLife = 2)
+        val ultimaLenta = PsychometricFit.fit(corregida.reversed(), config.prior, conVidaMedia)
+        val ultimaRapida = PsychometricFit.fit(corregida, config.prior, conVidaMedia)
+        abs(ultimaLenta.w50 - ultimaRapida.w50) shouldBeGreaterThan 1e-3
+    }
+
+    "los factores de recencia: la última pesa 1, a una vida media la mitad, a dos un cuarto" {
+        val factores = PsychometricFit.recencyFactors(9, 4)
+
+        factores[8] shouldBe 1.0
+        factores[4] shouldBe (0.5 plusOrMinus 1e-12)
+        factores[0] shouldBe (0.25 plusOrMinus 1e-12)
+    }
+
+    "los factores están en (0, 1] y nunca decrecen hacia la observación más reciente" {
+        checkAll(PropTestConfig(iterations = 60), Arb.int(1..60), Arb.int(1..40)) { n, halfLife ->
+            val factores = PsychometricFit.recencyFactors(n, halfLife)
+            factores.all { it > 0.0 && it <= 1.0 } shouldBe true
+            factores.toList().zipWithNext().all { (older, newer) -> newer >= older } shouldBe true
+            factores.last() shouldBe 1.0
+        }
+    }
+
+    "con vida media, tras un cambio de curva el ajuste se acerca a la nueva más que con pesos iguales" {
+        // Veinte lecturas de una curva y veinte de la misma con el codo 70 WPM más arriba, sin
+        // ruido: con pesos iguales el ajuste se queda entre las dos; con vida media de seis, las
+        // últimas mandan y el codo ajustado está más cerca del nuevo. Es lo que el criterio (c) de
+        // docs/04 §6.5 le pide al motor.
+        val antes = CurveParams(0.92, 450.0, 40.0)
+        val despues = antes.copy(w50 = 520.0)
+        val wpms = List(20) { 330.0 + 10.0 * it }
+        val obs = wpms.map { Observation(it, CurveSolver.predict(antes, it), items) } +
+            wpms.map { Observation(it, CurveSolver.predict(despues, it), items) }
+
+        val iguales = PsychometricFit.fit(obs, config.prior, config.copy(recencyHalfLife = null))
+        val recientes = PsychometricFit.fit(obs, config.prior, config.copy(recencyHalfLife = 6))
+
+        withClue("pesos iguales ${iguales.params}, vida media 6 ${recientes.params}") {
+            abs(recientes.w50 - despues.w50) shouldBeLessThan abs(iguales.w50 - despues.w50)
+            abs(recientes.w50 - despues.w50) shouldBeLessThan 20.0
+        }
+    }
+
+    "con vida media la banda de error no se estrecha: olvidar es tener menos información" {
+        val curva = CurveParams(0.92, 450.0, 40.0)
+        val obs = List(30) { 330.0 + 6.0 * it }.map { Observation(it, CurveSolver.predict(curva, it), items) }
+
+        val iguales = PsychometricFit.fit(obs, config.prior, config.copy(recencyHalfLife = null))
+        val recientes = PsychometricFit.fit(obs, config.prior, config.copy(recencyHalfLife = 8))
+
+        recientes.sustainableWpmError(0.8) shouldBeGreaterThan iguales.sustainableWpmError(0.8) - 1e-9
+        recientes.observationCount shouldBe iguales.observationCount
     }
 })
