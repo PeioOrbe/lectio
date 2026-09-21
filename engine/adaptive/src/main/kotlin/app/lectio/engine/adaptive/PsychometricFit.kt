@@ -114,14 +114,30 @@ class PsychometricFit private constructor(
             config: AdaptiveConfig,
         ): PsychometricFit {
             val window = observations.takeLast(config.window)
-            val n = window.size
-            val factors = recencyFactors(n, config.recencyHalfLife)
-            val weighted = window.mapIndexed { i, o -> o.copy(weight = o.weight * factors[i]) }
+            return fitSegment(window, prior, config, countedAs = window.size)
+        }
+
+        /**
+         * El ajuste sobre [segment] tal cual —sin recortarlo a la ventana—, con el recuento y la
+         * confianza de [countedAs] observaciones. [fit] lo llama con la ventana entera y su tamaño;
+         * [ChangeDetector], con las observaciones posteriores a un cambio y el tamaño de la ventana
+         * de la que salen: el bucket sigue teniendo esas observaciones y la curva sigue gobernando
+         * (docs/10 §87b cuenta observaciones, no las que el ajuste decide creer). La covarianza sí
+         * cuenta solo las del segmento: olvidar es tener menos información, y la banda lo enseña.
+         */
+        internal fun fitSegment(
+            segment: List<Observation>,
+            prior: CurveParams,
+            config: AdaptiveConfig,
+            countedAs: Int,
+        ): PsychometricFit {
+            val factors = recencyFactors(segment.size, config.recencyHalfLife)
+            val weighted = segment.mapIndexed { i, o -> o.copy(weight = o.weight * factors[i]) }
             val solution = CurveSolver.solve(weighted, prior, config)
             return PsychometricFit(
                 params = solution.params,
-                observationCount = n,
-                fitConfidence = n.toDouble() / (n + config.minObservationsForCurve),
+                observationCount = countedAs,
+                fitConfidence = countedAs.toDouble() / (countedAs + config.minObservationsForCurve),
                 covariance = covarianceOf(solution, factors.sum(), config),
             )
         }

@@ -58,6 +58,36 @@ class AdaptiveConfigTest : StringSpec({
             "descansar antes que acortar" to { config.copy(fatigueShortenStreak = 7, fatigueRestStreak = 6) },
             "una sola opción" to { config.copy(optionCount = 1) },
             "suelo del objetivo a 0" to { config.copy(minTargetWpm = 0) },
+            "reajuste tras un cambio con más observaciones que la ventana" to {
+                config.copy(changeDetection = ChangeDetection(3.0, minObservations = config.window + 1))
+            },
+        )
+        invalid.forEach { (name, build) ->
+            withClue(name) { shouldThrow<IllegalArgumentException> { build() } }
+        }
+    }
+
+    "el detector de cambio nace apagado, y cada require de ChangeDetection rechaza su valor fuera de rango" {
+        // Apagado por la rejilla 2c de `:tools:simulator` (KDoc de AdaptiveConfig.changeDetection).
+        config.changeDetection shouldBe null
+        val detector = ChangeDetection(threshold = 3.0)
+        detector.minObservations shouldBe ChangeDetection.DEFAULT_MIN_OBSERVATIONS
+        detector.reference shouldBe ChangeDetection.DEFAULT_REFERENCE
+        detector.prior shouldBe ChangePrior.PRE_CHANGE_FIT
+        detector.priorWeight shouldBe null
+        config.copy(changeDetection = detector.copy(minObservations = config.window)).changeDetection shouldBe
+            detector.copy(minObservations = config.window)
+        ChangeDetection(threshold = 3.0, reference = 0.0, priorWeight = 0.0).reference shouldBe 0.0
+        val invalid: List<Pair<String, () -> ChangeDetection>> = listOf(
+            "umbral 0" to { detector.copy(threshold = 0.0) },
+            "umbral negativo" to { detector.copy(threshold = -1.0) },
+            "umbral infinito" to { detector.copy(threshold = Double.POSITIVE_INFINITY) },
+            "umbral NaN" to { detector.copy(threshold = Double.NaN) },
+            "reajuste sin observaciones" to { detector.copy(minObservations = 0) },
+            "referencia negativa" to { detector.copy(reference = -0.1) },
+            "referencia NaN" to { detector.copy(reference = Double.NaN) },
+            "peso del prior del reajuste negativo" to { detector.copy(priorWeight = -1.0) },
+            "peso del prior del reajuste infinito" to { detector.copy(priorWeight = Double.POSITIVE_INFINITY) },
         )
         invalid.forEach { (name, build) ->
             withClue(name) { shouldThrow<IllegalArgumentException> { build() } }

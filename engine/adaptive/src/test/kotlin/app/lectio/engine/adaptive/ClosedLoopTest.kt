@@ -143,15 +143,17 @@ class ClosedLoopTest : StringSpec({
         (simulate(readers.first(), seed = 7) == simulate(readers.first(), seed = 8)) shouldBe false
     }
 
-    "con la exploración y el sondeo por racha apagados, el motor es bit a bit el de antes de que existieran" {
+    "con la exploración, el sondeo por racha y el detector de cambio apagados, el motor es bit a bit el de antes" {
         // La huella se grabó el 21-09-2026 con el motor anterior a `exploreOnHighStreak` y
         // `probeOnHighStreak`, sobre este mismo lazo: tres lectores × tres semillas × 60 sesiones,
         // objetivo tras cada sesión (T), sostenible estimada (S) y motivo por su nombre entero, con
         // «!» si programó sondeo (R). El nombre entero y no la inicial: con la inicial, CURVE,
         // CURVE_CAPPED y CURVE_EXPLORE eran la misma «C», y una propuesta de la curva que saliera
         // etiquetada como exploración con el mismo objetivo pasaba sin ruido. Si cambia algo con los
-        // dos apagados, no es una mejora del mecanismo nuevo: es una regresión del motor de siempre.
-        val off = config.copy(exploreOnHighStreak = false, probeOnHighStreak = false)
+        // dos apagados, no es una mejora del mecanismo nuevo: es una regresión del motor de siempre. El
+        // detector de cambio (`changeDetection`, del mismo día) tampoco la mueve a null: la huella es
+        // anterior a él y pasa igual.
+        val off = config.copy(exploreOnHighStreak = false, probeOnHighStreak = false, changeDetection = null)
         readers.forEachIndexed { r, curve ->
             (1..3).forEach { seed ->
                 val steps = simulate(curve, seed, engine = off)

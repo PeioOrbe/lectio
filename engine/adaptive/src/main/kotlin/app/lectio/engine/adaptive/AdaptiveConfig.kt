@@ -42,6 +42,84 @@ data class StaircaseConfig(
     }
 }
 
+/** Desde dónde se reajusta la curva cuando [ChangeDetection] ve un cambio en la ventana. */
+enum class ChangePrior {
+    /**
+     * El ajuste de las observaciones de **antes** del cambio, desde el prior del bucket: los datos
+     * viejos dejan de contar uno a uno, pero lo que decían se queda como punto de partida. La nueva
+     * curva se busca cerca de la vieja, con la penalización de siempre ([AdaptiveConfig.priorWeight]
+     * y [AdaptiveConfig.priorScale]) alrededor de ella.
+     */
+    PRE_CHANGE_FIT,
+
+    /**
+     * El prior del bucket ([AdaptiveState.prior]), el de la configuración o el de la línea base:
+     * olvida los datos viejos y también lo que decían.
+     */
+    BUCKET_PRIOR,
+}
+
+/**
+ * 🟦 Detector de cambio en el ajuste, para el criterio (c) de docs/04 §6.5. **No guarda estado**:
+ * se deriva de la ventana de observaciones en cada actualización, así que un bucket se reconstruye
+ * rehaciendo su historial igual que sin él. Lo usa [ChangeDetector]; la regla, entera, está allí.
+ *
+ * En corto: cada observación de la ventana se compara con la curva ajustada con todas ellas, en
+ * desviaciones típicas del ruido de sus ítems; un CUSUM hacia arriba y otro hacia abajo, sumados
+ * desde la observación más reciente hacia atrás, dicen si lo último se aparta de la curva en una
+ * dirección más de lo que el ruido explica. Si alguno pasa de [threshold], la curva se reajusta
+ * solo con las observaciones posteriores al punto de cambio —[minObservations] como poco— y desde
+ * el prior que diga [prior].
+ *
+ * @property threshold el umbral *h* del CUSUM, en desviaciones típicas acumuladas. Alto, pocas
+ *   falsas alarmas y una detección lenta; bajo, lo contrario. Una falsa alarma no es gratis: el
+ *   reajuste sobre pocas observaciones mueve la estimación, y eso es justo lo que el criterio (b)
+ *   de §6.5 mide.
+ * @property minObservations *m*: el reajuste tras un cambio usa al menos estas observaciones,
+ *   aunque el punto de cambio estimado deje menos detrás: con una o dos, seis ítems cada una, la
+ *   curva no se sostiene sola.
+ * @property reference el valor de referencia *κ* del CUSUM: lo que cada observación tiene que
+ *   apartarse de la curva, en desviaciones típicas, para sumar hacia la alarma. La regla habitual es
+ *   la mitad del desplazamiento que se quiere detectar; el escalón del +15 % de (c), leído en la
+ *   sostenible del lector estrecho, desplaza cada sesión unas 0,5 desviaciones típicas
+ *   (0,80 → 0,90 corregido, con una desviación de 0,19 para seis ítems), y de ahí el 0,25.
+ * @property prior desde dónde se reajusta tras el cambio: [ChangePrior].
+ * @property priorWeight el peso del prior en ese reajuste; `null`, el de [AdaptiveConfig.priorWeight].
+ *   No estaba en la propuesta de partida: en la primera pasada de la rejilla 2c, con el de la
+ *   configuración (3), cada alarma movía la estimación de golpe —con *h* = 5, el salto máximo de (b)
+ *   fue del 28,9 % en el lector estrecho, del 55,8 % en el ancho y de más del 1.000 % en el de techo
+ *   bajo—. Con 30 el reajuste se queda más cerca del ajuste de antes y el salto se contiene, pero el
+ *   detector deja de mover (c).
+ */
+data class ChangeDetection(
+    val threshold: Double,
+    val minObservations: Int = DEFAULT_MIN_OBSERVATIONS,
+    val reference: Double = DEFAULT_REFERENCE,
+    val prior: ChangePrior = ChangePrior.PRE_CHANGE_FIT,
+    val priorWeight: Double? = null,
+) {
+    init {
+        require(threshold.isFinite() && threshold > 0.0) { "el umbral del CUSUM tiene que ser positivo: $threshold" }
+        require(priorWeight == null || (priorWeight.isFinite() && priorWeight >= 0.0)) {
+            "el peso del prior del reajuste no puede ser negativo: $priorWeight"
+        }
+        require(minObservations >= 1) { "el reajuste tras un cambio necesita una observación: $minObservations" }
+        require(reference.isFinite() && reference >= 0.0) { "la referencia del CUSUM no es negativa: $reference" }
+    }
+
+    companion object {
+        /** La mitad del desplazamiento por sesión del escalón de (c) en el lector estrecho; el porqué, arriba. */
+        const val DEFAULT_REFERENCE = 0.25
+
+        /**
+         * El menor *m* de la rejilla 2c: con 10 no se cumple ningún par más (KDoc de
+         * [AdaptiveConfig.changeDetection]), y menos observaciones obligadas dejan que el reajuste
+         * crea antes lo posterior al cambio.
+         */
+        const val DEFAULT_MIN_OBSERVATIONS = 5
+    }
+}
+
 /**
  * Los parámetros del controlador adaptativo (docs/04 §6), en una sola `data class` como piden las
  * reglas de los motores. **Los umbrales de comprensión no están aquí**: el objetivo, los umbrales
@@ -173,7 +251,9 @@ data class AdaptiveConfig(
      * 15,5 / 16,9 / 31,1 % y no se cumple en ningún lector; vida media 16, 34 / 37 / 72. Cortar la
      * ventana recorta el retraso y ponderarla no, y ninguna de las dos se acerca a las 6 sesiones:
      * explorar no da lo que (c) pide, olvidar lo da solo en parte y a cambio de (b), y qué hacer con
-     * eso espera una decisión.
+     * eso espera una decisión. El encargo 2c la puso a prueba olvidando con motivo, con un detector
+     * de cambio ([changeDetection]), y la descarta como causa principal: el límite es la información
+     * que dan las lecturas a la sostenible, no la memoria del ajuste.
      */
     val exploreOnHighStreak: Boolean = false,
     /**
@@ -192,6 +272,64 @@ data class AdaptiveConfig(
      * [AdaptiveState.probeDue] también lo dice, que es el de meseta: encenderlo pide ese cambio.
      */
     val probeOnHighStreak: Boolean = false,
+    /**
+     * 🟦 El detector de cambio en el ajuste ([ChangeDetection], [ChangeDetector]): si lo reciente ya
+     * no casa con la curva, el ajuste deja de creer lo antiguo. `null` es el motor de siempre, bit a
+     * bit (la huella de `ClosedLoopTest` lo vigila). No sale de docs/04, cuyo §6.2 ajusta sobre las
+     * últimas *K* a peso igual: es un añadido de la app para el criterio (c) de §6.5, y la hipótesis
+     * que pone a prueba es la de [exploreOnHighStreak], que la memoria del ajuste es lo que retrasa
+     * el seguimiento.
+     *
+     * **Se queda apagado (21-09-2026)**: lo eligió la rejilla de `:tools:simulator` (`GridSearch`,
+     * `./gradlew simulate -Popts="--rejilla"`, encargo 2c: *h* ∈ {3, 5, 8} × *m* ∈ {5, 10} × prior
+     * del reajuste ∈ {el ajuste de antes del cambio, el del bucket} × peso de ese prior ∈ {el de
+     * [priorWeight], 30}, sobre el motor por defecto, tres lectores, diez semillas y otra pasada con
+     * treinta) por la regla de siempre. Ningún detector cumple más pares que el motor sin él —3/9,
+     * holgura 0,30; con treinta semillas, 0,22—, y los únicos que empatan, *h* = 8 con peso 30 y
+     * cualquiera de los dos priores, lo hacen porque casi no disparan: 0,6 falsas alarmas por 100
+     * sesiones estables y el escalón sin detectar en el 90 % de las realizaciones. El empate lo gana
+     * el primero de la rejilla, que es el de siempre. Resumida, con el peor lector de cada columna:
+     * (b) salto máximo / (c) retraso al 90 % / arranques de falsa alarma por 100 sesiones estables
+     * en la peor realización / primera alarma hacia arriba tras el escalón, al 90 % / pares; diez
+     * semillas y, entre paréntesis, treinta:
+     * - sin detector: 18,1 % / 77 / – / – / **3/9** (18,1 % / 83 / 3/9).
+     * - *h* = 3, prior de antes del cambio: 300 % / 125–130 / 8,0 / 93–94 / 1/9 (300 % / 76–98 / 9,1
+     *   / 93–100 / 1/9); con peso 30, 25,9 % / 124 / 8,5–10,2 / 78 / 1–2/9 (39–40 % / 101–120 / 1/9).
+     * - *h* = 5: 1.143 % / 75–83 / 2,8 / nunca / 1/9 (1.143 % / 67–71 / 3,4 / nunca / 1/9); con peso
+     *   30, 18,1–19,5 % / 80–85 / 2,3 / nunca / 2/9 (31–32 % / 83 / 2,8 / nunca / 1–2/9).
+     * - *h* = 8: 27,6 % / 79 / 1,1 / nunca / 1/9 (igual con treinta, y 83 de (c)); con peso 30,
+     *   18,1 % / 77 / 0,6 / nunca / 3/9 (18,1 % / 83 / 3/9): el motor sin detector.
+     * - prior del bucket, en el mismo orden: 500 % / 78–124 / 8,5–9,7 / 72–78 / 1/9; 867 % / 72 /
+     *   1,7–2,8 / nunca / 1/9; 32,4 % / 79 / 0,6 / nunca / 1/9; con peso 30, 66–67 % / 125–135 / 8,0 /
+     *   94 / 1/9; 65 % / 86 / 1,7–2,3 / nunca / 1/9; y *h* = 8, el mismo empate a 3/9.
+     *
+     * Lo mejor que el detector consigue en (c) es el lector estrecho con *h* = 3, *m* = 5 y el prior
+     * de antes del cambio: 12 sesiones de retraso al 90 % (15 con treinta semillas), 6/10 por debajo
+     * de 6, frente a 38; en el ancho, 62 frente a 77, y en el de techo bajo 51 (*h* = 5, peso 30)
+     * frente a 72. Siempre rompiendo (b) en algún lector: cada alarma, verdadera o falsa, reajusta la
+     * curva sobre pocas observaciones. En el estable no todas son ruido —con *h* = 8, la semilla 1 del
+     * estrecho lleva de la sesión 105 a la 120 la estimación un 12–20 % por debajo de la verdad, y el
+     * detector lo ve—, pero la corrección llega de golpe, un 24 % en una sesión, y (b) mide eso.
+     *
+     * Por qué no llega, en dos cifras. La primera es del estadístico: el residuo se mide contra la
+     * curva ajustada **con** las observaciones nuevas, que las absorbe; sin ruido, un escalón del
+     * +15 % en el lector estrecho se detecta en la sesión 15 con *h* = 3 —contra la curva de antes
+     * serían 9— y con *h* = 5 u 8 no se detecta nunca, mientras que uno del −15 % se ve en la 3, la 5
+     * y la 9 (`ChangeDetectorTest`): subir deja la lectura en la meseta de la curva nueva, y bajar la
+     * pone en su parte empinada. La segunda no depende del estadístico, y es la que manda: leyendo a
+     * la sostenible, seis ítems separan la curva de antes del escalón de la de después con 0,161
+     * nats de información por sesión en el lector estrecho, 0,031 en el ancho y 0,008 en el de techo
+     * bajo, y un sondeo al 115 % con 1,00 / 0,055 / 0,025. Con un sondeo de cada cinco, la cota
+     * asintótica de Lorden para **cualquier** detector —retraso medio ≥ ln(sesiones entre falsas
+     * alarmas) / información por sesión— pide, con una falsa alarma cada 100 sesiones, 14 sesiones
+     * en el estrecho, 129 en el ancho y 396 en el de techo bajo; y detectar en 5 pediría una falsa
+     * alarma cada 5 sesiones en el estrecho y cada 1,1–1,2 en los otros dos. 🟦 Así que la hipótesis
+     * de la memoria queda descartada como causa principal: no es que el ajuste tarde en olvidar, es
+     * que lo que el lazo lee a la sostenible casi no distingue un techo del otro, y (c) con menos de
+     * 6 sesiones está por debajo de lo que esas lecturas pueden decir. Qué hacer con el criterio o
+     * con el diseño de lecturas espera una decisión (docs/10 §159a).
+     */
+    val changeDetection: ChangeDetection? = null,
     /** Un sondeo lee al 115 % de la velocidad sostenible (§6.5). */
     val probeFactor: Double = 1.15,
     /** docs/10 §89b: con meseta, una sesión de cada cinco es de sondeo. */
@@ -257,6 +395,10 @@ data class AdaptiveConfig(
         }
         require(recencyHalfLife == null || recencyHalfLife >= 1) {
             "la vida media se cuenta en observaciones, una como poco: $recencyHalfLife"
+        }
+        require(changeDetection == null || changeDetection.minObservations <= window) {
+            "el reajuste tras un cambio no puede pedir más observaciones (${changeDetection?.minObservations}) " +
+                "que la ventana ($window)"
         }
         require(priorWeight >= 0.0) { "el peso del prior no puede ser negativo: $priorWeight" }
         require(priorScale.asymptote > 0.0 && priorScale.w50 > 0.0) { "las escalas del prior tienen que ser positivas" }

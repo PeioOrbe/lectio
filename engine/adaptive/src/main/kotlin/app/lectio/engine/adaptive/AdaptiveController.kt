@@ -111,7 +111,9 @@ data class AdaptiveOutcome(
  *    no hay base para moverlo (§6.3).
  * 2. **Reajuste**: la curva se ajusta desde el prior sobre las últimas *K* observaciones, y la
  *    sesión entra en `lastComprehension` y en las rachas de §6.3, salvo que sea un sondeo, que
- *    entra en la curva y **no toca las rachas**.
+ *    entra en la curva y **no toca las rachas**. Con `AdaptiveConfig.changeDetection` (🟦), si lo
+ *    reciente se aparta de la curva más de lo que el ruido explica, se reajusta solo con lo
+ *    posterior al cambio ([ChangeDetector]).
  * 3. **Propuesta**: tras un sondeo, la velocidad sostenible ([AdjustmentReason.PROBE_RESULT]); con
  *    `minObservationsForCurve` observaciones o más en la ventana, la velocidad sostenible de la
  *    curva ([AdjustmentReason.CURVE]); si no, las reglas de §6.3. Una subida por regla **consume
@@ -241,13 +243,18 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
         val shown: Boolean get() = curveActive && !unreachable
     }
 
-    /** Paso 2: la curva desde el prior sobre la ventana, y la sostenible con la *k* que congeló la sesión. */
+    /**
+     * Paso 2: la curva desde el prior sobre la ventana, y la sostenible con la *k* que congeló la
+     * sesión. Con [AdaptiveConfig.changeDetection], si lo reciente ya no casa con la curva, el
+     * reajuste de [ChangeDetector] sobre las observaciones posteriores al cambio; sin él, el ajuste
+     * de siempre.
+     */
     private fun refit(
         history: BucketHistory,
         prior: CurveParams,
         snapshot: SessionConfigSnapshot,
     ): Refit {
-        val fit = PsychometricFit.fit(history.observations, prior, config)
+        val fit = ChangeDetector.refit(history.observations, prior, snapshot.optionCount, config).fit
         val targetCorrected = corrected(snapshot.comprehensionTarget, snapshot.optionCount)
         return Refit(
             fit = fit,
