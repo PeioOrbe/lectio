@@ -265,7 +265,52 @@ class CriteriaTest : StringSpec({
             none.worstFalseAlarmRate shouldBe null
             none.worstAlarmShare shouldBe null
             none.detectionDelayAtQuota shouldBe null
+            none.steadyUpAlarmShareAtQuota shouldBe null
         }
+    }
+
+    "la detección al 90 % se lee junto a lo que da el estable en el mismo plazo, porque cuenta las falsas" {
+        val verdict = ProfileVerdict(
+            profile = ReaderProfiles.NARROW,
+            criteria = criteria,
+            convergenceSessions = List(10) { 20 },
+            convergenceErrors = List(10) { 0.04 },
+            maxJumps = List(10) { 0.05 },
+            lags = List(10) { 2 },
+            maxMeasurableLag = 140,
+            steadySessions = 200,
+            detectionDelays = listOf(3, 9, 4, 12, 5, 7, 6, 8, 10, null),
+            steadyUpAlarmDelays = listOf(null, 12, 13, 0, null, 30, 5, null, 11, 40),
+        )
+
+        // Detección al 90 %: 12. Sin escalón, en las sesiones 0–12 desde la del escalón saltan la
+        // del 0, la del 5, la del 11 y la del 12, que está en el plazo; la del 13 ya no.
+        verdict.detectionDelayAtQuota shouldBe 12
+        verdict.steadyUpAlarmShareAtQuota shouldBe (0.4 plusOrMinus 1e-12)
+        withClue("sin estable medido, o sin detección al 90 %, no hay con qué comparar: nulo") {
+            verdict.copy(steadyUpAlarmDelays = emptyList()).steadyUpAlarmShareAtQuota shouldBe null
+            verdict.copy(detectionDelays = List(10) { null }).steadyUpAlarmShareAtQuota shouldBe null
+        }
+    }
+
+    "el veredicto mide la primera alarma hacia arriba también en el estable, desde la sesión del escalón" {
+        fun withAlarms(
+            scenario: Scenario,
+            alarms: Map<Int, ChangeDirection>,
+        ) = Run(
+            ReaderProfiles.NARROW,
+            seed = 1,
+            scenario = scenario,
+            rows = (1..Scenarios.SESSIONS).map { s -> row(s, estimate = 400, truth = 400.0, change = alarms[s]) },
+        )
+        // Con escalón, la primera hacia arriba desde la 60 es la de la 63; en el estable, la de la
+        // 70, y la de la 50, anterior al escalón, no cuenta en ninguno de los dos.
+        val step = withAlarms(Scenarios.STEP, mapOf(50 to ChangeDirection.UP, 63 to ChangeDirection.UP))
+        val steady = withAlarms(Scenarios.STEADY, mapOf(50 to ChangeDirection.UP, 70 to ChangeDirection.UP))
+        val verdict = ProfileVerdict.of(ReaderProfiles.NARROW, criteria, steady = listOf(steady), step = listOf(step))
+
+        verdict.detectionDelays shouldBe listOf(3)
+        verdict.steadyUpAlarmDelays shouldBe listOf(10)
     }
 
     "la holgura de (a) en la rejilla es la menor de la del error y la del plazo" {

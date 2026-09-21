@@ -135,6 +135,7 @@ class CliTest : StringSpec({
         output shouldContain "detector (informativo): en el estable"
         output shouldContain "falsas alarmas por 100 sesiones"
         output shouldContain "primera alarma hacia arriba al 90 %"
+        output shouldContain "sin escalón, desde la misma sesión"
         withClue("sin detector, la línea no sale") {
             val off = Simulate.run(options.copy(change = ChangeOption.Off)).output
             off.contains("detector (informativo)") shouldBe false

@@ -241,6 +241,16 @@ object ChangeAlarms {
      * Informativo, junto a (c): sesiones desde la primera leída con la curva nueva ([stepAt]) hasta la
      * primera que cierra con una alarma hacia arriba; `null` si no llega. Es el retraso del
      * detector, no el de la estimación: tras detectar, la curva todavía tiene que llegar a la banda.
+     *
+     * **Cuenta la primera alarma hacia arriba, verdadera o falsa**: no hay forma de distinguirlas
+     * mirando solo la realización con escalón. Con *h* = 3 salen unos 8 arranques por 100 sesiones
+     * estables, y entonces un retraso largo mide sobre todo la tasa de falsas alarmas y no lo que el
+     * detector ve del escalón: en el techo bajo sale una «detección» al 90 % en 93–94 sesiones,
+     * cuando la aproximación de información con una falsa alarma cada 12,5 sesiones da unas 217
+     * (KDoc de `AdaptiveConfig.changeDetection`), y sin escalón salta una en ese mismo plazo en las
+     * diez realizaciones. Por eso se lee junto a la misma medida sobre la realización estable de la
+     * misma semilla y desde la misma sesión ([ProfileVerdict.steadyUpAlarmDelays]), que es lo que da
+     * el detector cuando no hay nada que detectar.
      */
     fun detectionDelay(
         run: Run,
@@ -288,6 +298,12 @@ data class ProfileVerdict(
     val alarmShares: List<Double> = emptyList(),
     /** Sesiones del escalón a la primera alarma hacia arriba, por realización ([ChangeAlarms.detectionDelay]). */
     val detectionDelays: List<Int?> = emptyList(),
+    /**
+     * La misma medida sobre la realización **estable** de cada semilla, desde la sesión del escalón:
+     * la primera alarma hacia arriba cuando no hay nada que detectar. Es la referencia sin la que
+     * [detectionDelays] no se lee, porque también cuenta las falsas ([ChangeAlarms.detectionDelay]).
+     */
+    val steadyUpAlarmDelays: List<Int?> = emptyList(),
 ) {
     init {
         require(convergenceSessions.size == convergenceErrors.size) { "una sesión de convergencia por realización" }
@@ -348,6 +364,19 @@ data class ProfileVerdict(
             ?.let { d -> Criteria.atQuota(d.map { it ?: Int.MAX_VALUE }, criteria.trackingQuota) }
             ?.takeIf { it != Int.MAX_VALUE }
 
+    /**
+     * Fracción de las realizaciones **sin escalón** en las que salta una alarma hacia arriba en el
+     * plazo de [detectionDelayAtQuota] —las mismas sesiones desde la del escalón, ambas incluidas—;
+     * `null` sin medir o sin detección al 90 %. Cerca de 1, esa «detección» es la tasa de falsas
+     * alarmas y no el escalón.
+     */
+    val steadyUpAlarmShareAtQuota: Double?
+        get() {
+            val delay = detectionDelayAtQuota ?: return null
+            if (steadyUpAlarmDelays.isEmpty()) return null
+            return steadyUpAlarmDelays.count { it != null && it <= delay }.toDouble() / steadyUpAlarmDelays.size
+        }
+
     /** La mediana del retraso durante la rampa, en sesiones; `null` sin rampa. */
     val gradualLagMedian: Double?
         get() = gradualLags.takeIf { it.isNotEmpty() }?.let { g -> Criteria.median(g.map { it.duringRamp }) }
@@ -384,6 +413,7 @@ data class ProfileVerdict(
                 falseAlarmRates = steady.map { ChangeAlarms.falseAlarmsPer100(it, criteria) },
                 alarmShares = steady.map { ChangeAlarms.alarmShare(it, criteria) },
                 detectionDelays = step.map { ChangeAlarms.detectionDelay(it, stepAt) },
+                steadyUpAlarmDelays = steady.map { ChangeAlarms.detectionDelay(it, stepAt) },
             )
         }
     }

@@ -67,13 +67,15 @@ object Report {
             "Sin ser criterio: el salto máximo del objetivo que ve el lector, la suma de las medianas de " +
                 "sesiones por nivel desde la sesión 1 («no llega» si algún nivel no se alcanza en la mitad de las " +
                 "realizaciones) y, con detector, sus arranques de falsa alarma por 100 sesiones estables (peor " +
-                "realización) y la primera alarma hacia arriba tras el escalón, al 90 %.",
+                "realización) y la primera alarma hacia arriba tras el escalón, al 90 %, que cuenta también las " +
+                "falsas: entre paréntesis, en qué fracción de las realizaciones sin escalón salta una en el " +
+                "mismo plazo.",
         )
         appendLine()
         val header = listOf(
             "configuración", "(a) err. al 90 % · sesión al 90 %", "(b) salto máx.", "objetivo: salto máx.",
             "(c) retraso al 90 %", "rampa: retraso mediano", "niveles: suma de medianas", "falsas alarmas /100",
-            "detección al 90 %", "holgura a", "b", "c", "pares que cumplen",
+            "detección al 90 % (sin escalón)", "holgura a", "b", "c", "pares que cumplen",
         )
         appendLine(header.joinToString(" | "))
         rows.forEach { row -> appendLine(GridLines.row(row)) }
@@ -248,11 +250,17 @@ private object ProfileBlock {
     private fun changeDetector(v: ProfileVerdict): String {
         val rates = v.falseAlarmRates.joinToString(" ") { Fmt.n(it, 1) }
         val delays = v.detectionDelays.joinToString(" ") { it?.toString() ?: "nunca" }
+        val steadyDelays = v.steadyUpAlarmDelays.joinToString(" ") { it?.toString() ?: "nunca" }
         val worstRate = v.worstFalseAlarmRate?.let { Fmt.n(it, 1) } ?: "-"
         val worstShare = v.worstAlarmShare?.let { Fmt.pct(it) } ?: "-"
+        val steadyShare = v.steadyUpAlarmShareAtQuota?.let {
+            " (sin escalón, salta una en ese plazo en el ${Fmt.pct(it, 0)} de las realizaciones: la cifra cuenta " +
+                "también las falsas)"
+        } ?: ""
         return "  detector (informativo): en el estable, $worstRate falsas alarmas por 100 sesiones y $worstShare de " +
             "sesiones con alarma en la peor realización · por semilla: $rates · tras el escalón, primera alarma " +
-            "hacia arriba al 90 %: ${v.detectionDelayAtQuota ?: "nunca"} · por semilla: $delays"
+            "hacia arriba al 90 %: ${v.detectionDelayAtQuota ?: "nunca"}$steadyShare · por semilla: $delays · " +
+            "sin escalón, desde la misma sesión: $steadyDelays"
     }
 
     private fun tracking(v: ProfileVerdict): String {
@@ -276,7 +284,7 @@ private object GridLines {
         val target = v.worstTargetJump?.let { " (objetivo ${Fmt.pct(it)})" } ?: ""
         val levelSum = levels?.let { levelSumText(it) } ?: "-"
         val detector = v.worstFalseAlarmRate?.takeIf { v.detectionDelays.any { it != null } || it > 0.0 }?.let {
-            " · falsas alarmas ${Fmt.n(it, 1)} · detección ${v.detectionDelayAtQuota ?: "nunca"}"
+            " · falsas alarmas ${Fmt.n(it, 1)} · detección ${detectionText(v)}"
         } ?: ""
         return "${Fmt.pad(v.profile.id, PROFILE_WIDTH)} ${Fmt.pct(v.convergenceAtQuota)} · $session / " +
             "${Fmt.pct(v.worstJump)}$target / $lag / $ramp · niveles $levelSum$detector · cumple " +
@@ -306,10 +314,20 @@ private object GridLines {
         ).joinToString(" | ")
     }
 
-    /** La peor primera alarma hacia arriba al 90 % entre los lectores, o «nunca». */
+    /**
+     * La peor primera alarma hacia arriba al 90 % entre los lectores, con la fracción de realizaciones
+     * sin escalón de **ese** lector en las que salta una en el mismo plazo; o «nunca».
+     */
     private fun worstDetection(row: GridRow): String {
-        val delays = row.verdicts.map { it.detectionDelayAtQuota }
-        return if (delays.any { it == null }) "nunca" else delays.maxOf { it!! }.toString()
+        if (row.verdicts.any { it.detectionDelayAtQuota == null }) return "nunca"
+        return detectionText(row.verdicts.maxBy { it.detectionDelayAtQuota ?: 0 })
+    }
+
+    /** «93 (sin escalón 80 %)»: la detección al 90 % y cuánto de ella daría el estable; «nunca» sin detección. */
+    private fun detectionText(v: ProfileVerdict): String {
+        val delay = v.detectionDelayAtQuota ?: return "nunca"
+        val steady = v.steadyUpAlarmShareAtQuota?.let { " (sin escalón ${Fmt.pct(it, 0)})" } ?: ""
+        return "$delay$steady"
     }
 
     /** La suma de medianas por nivel, o «no llega»; «-» si no se midieron. */
