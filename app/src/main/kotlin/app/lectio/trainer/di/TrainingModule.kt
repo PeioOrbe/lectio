@@ -1,6 +1,7 @@
 package app.lectio.trainer.di
 
 import app.lectio.domain.AdaptiveRepository
+import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.ApplySessionOutcome
 import app.lectio.domain.ChangeCurrentLevel
 import app.lectio.domain.FatigueRepository
@@ -17,6 +18,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.time.Clock
+import javax.inject.Singleton
 
 /**
  * Los casos de uso del adaptativo y los niveles (fase 5, docs/04 §6 y docs/07 §6), construidos
@@ -40,6 +42,17 @@ object TrainingModule {
         ids: IdSource,
     ): ApplySessionOutcome =
         ApplySessionOutcome(sessions, questions, adaptive, fatigue, levels, profiles, settings, clock, ids)
+
+    /**
+     * Uno solo en el proceso: su cerrojo es lo que impide que el barrido del arranque y el del
+     * resumen apliquen la misma sesión a la vez.
+     */
+    @Provides
+    @Singleton
+    fun applyPendingOutcomes(
+        sessions: SessionRepository,
+        apply: ApplySessionOutcome,
+    ): ApplyPendingOutcomes = ApplyPendingOutcomes(sessions, apply)
 
     @Provides
     fun suggestedStart(
