@@ -6,6 +6,7 @@ import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.UserPreferences
@@ -19,6 +20,7 @@ import app.lectio.engine.adaptive.Estimate
 import app.lectio.engine.adaptive.FatigueAdvice
 import app.lectio.engine.adaptive.FatigueCap
 import app.lectio.engine.adaptive.FatigueSample
+import app.lectio.engine.adaptive.LevelSession
 import app.lectio.engine.adaptive.Lever
 import app.lectio.engine.adaptive.Observation
 import app.lectio.engine.adaptive.PlateauAdvice
@@ -56,6 +58,21 @@ val SessionRecord.isMeasuredForAnalysis: Boolean
 /** Si la sesión fue un sondeo (docs/04 §6.5). Las filas anteriores a la v6 no lo fueron: el sondeo no existía. */
 val SessionRecord.isProbe: Boolean
     get() = SessionRole.of(role) == SessionRole.PROBE
+
+/**
+ * Si la sesión cuenta para el nivel que la planificó (docs/07 §6, docs/10 §118b): del programa, con
+ * su nivel, medida y dentro del análisis, y no un sondeo, que lee por encima del techo a propósito
+ * y no mide el nivel. Es **el** filtro, escrito una vez: lo aplican `ApplySessionOutcome` al
+ * cerrar cada sesión, `ObserveLevelStatus` para la pantalla de niveles y `PlanProgramSession`
+ * para los géneros que ya cuentan; si uno de los tres contara sesiones distintas, el perfil y el
+ * resumen dirían dos cosas del mismo nivel.
+ */
+val SessionRecord.countsForLevel: Boolean
+    get() = plannedBy == SessionOrigin.LEVEL_PROGRAM && levelId != null && isMeasuredForAnalysis && !isProbe
+
+/** Las sesiones que cuentan para un nivel, tal como las lee `LevelProgression`: en orden, la más reciente al final. */
+fun List<SessionRecord>.toLevelSessions(): List<LevelSession> =
+    filter { it.countsForLevel }.sortedBy { it.startedAt }.map { LevelSession(it.comprehension!!, it.textGenre) }
 
 /**
  * La observación que una sesión de un solo bloque aporta a su bucket (docs/04 §6.2), o `null` si

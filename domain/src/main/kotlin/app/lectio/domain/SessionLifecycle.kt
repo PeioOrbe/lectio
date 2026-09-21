@@ -35,9 +35,8 @@ class SessionLifecycle(
      *
      * [levelId] es el nivel del programa que la planificó (docs/07 §6) y va con [origin]
      * `LEVEL_PROGRAM`: una sesión del programa sin nivel contaría para los totales del perfil y
-     * ningún `ofLevel` la devolvería, así que no puede nacer. Hoy ningún lector lo pasa —cablear el
-     * programa en el lector es de la oleada siguiente—, y hasta entonces `level_progress` no se
-     * mueve desde la app.
+     * ningún `ofLevel` la devolvería, así que no puede nacer. Lo pasa el lector cuando la sesión
+     * viene de «Entrenar» (`PlanProgramSession`, capa E de la fase 5).
      */
     @Suppress("LongParameterList") // siete hechos de la sesión, cada uno con su nombre; un objeto los escondería
     suspend fun start(

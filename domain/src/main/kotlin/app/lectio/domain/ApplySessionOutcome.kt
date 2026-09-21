@@ -15,7 +15,6 @@ import app.lectio.engine.adaptive.Adjustment
 import app.lectio.engine.adaptive.BucketHistory
 import app.lectio.engine.adaptive.FatigueAdvice
 import app.lectio.engine.adaptive.LevelProgression
-import app.lectio.engine.adaptive.LevelSession
 import app.lectio.engine.adaptive.LevelTable
 import app.lectio.engine.adaptive.LevelVerdict
 import app.lectio.engine.adaptive.Observation
@@ -247,9 +246,9 @@ class ApplySessionOutcome(
      * [ChangeCurrentLevel]. Decidido en la revisión del dominio (fase 5): para volver a subir tras
      * bajar no se exige repetir el criterio; el nivel superado sigue superado.
      *
-     * Hoy ninguna sesión que abra la app lleva nivel: `SessionLifecycle.start` lo admite, pero el
-     * lector no lo pasa, así que todo esto solo lo recorren los tests hasta que la oleada siguiente
-     * cablee el programa. Mientras tanto `level_progress` no se mueve.
+     * Las sesiones con nivel las abre «Entrenar» (`PlanProgramSession` y el lector con `levelId`,
+     * capa E): las que cuentan son las de [countsForLevel], el mismo filtro que lee la pantalla de
+     * niveles (`ObserveLevelStatus`), para que el resumen y el perfil digan lo mismo del mismo nivel.
      *
      * TODO (fase 8): el nivel 7 pide además una prueba de transferencia superada (docs/07 §6) y
      * aquí entra siempre como no superada; hará falta un puerto `transferTests()` sobre las
@@ -264,11 +263,11 @@ class ApplySessionOutcome(
     ): Pair<LevelOutcome?, UserProfileRecord> {
         val levelId = session.levelId
         if (session.plannedBy != SessionOrigin.LEVEL_PROGRAM || levelId == null) return null to profile
-        val counted = sessions.ofLevel(levelId).filter { it.isMeasuredForAnalysis && !it.isProbe }
+        val counted = sessions.ofLevel(levelId).filter { it.countsForLevel }
         val verdict = progression.evaluate(
             levelId = levelId,
-            sessions = counted.map { LevelSession(it.comprehension!!, it.textGenre) },
-            transferTestPassed = false,
+            sessions = counted.toLevelSessions(),
+            transferTestPassed = TRANSFER_TEST_PASSED,
         )
         val stored = levels.get(levelId)
             ?: error("el nivel $levelId no tiene fila: la base no se sembró (docs/03 §2.8)")
