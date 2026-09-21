@@ -123,12 +123,31 @@ Fase actual: **5 — adaptativo y niveles, abierta el 21-09-2026** en la rama `f
 sale de `main` con la fase 4 ya fusionada (PR #10). Es la última del camino corto de la v1 (`docs/08`
 §8.1): escalera micro, ajuste psicométrico meso, mesetas y sondeos, modulación por fatiga, los nueve
 niveles con su desbloqueo, la pantalla de fatiga, el perfil y `tools/simulator` con sus tres criterios
-de `docs/04` §6.5, que bloquean (`docs/10` §159a). **Propuesta de tareas enviada, a la espera de tu
-visto bueno**: no hay código todavía. Preguntadas antes de empezar, por ser compuestas o no tener
-recomendación: §89 (sondeos), §137 (fatiga alta reiterada), qué es una sesión del programa en esta fase
-y qué hace el nivel 7 sin pruebas de transferencia, que son de la fase 8. **A5 —tu revisión de los 168
-ítems— sigue pendiente**, y con ella la línea base: el programa de niveles arranca sin ella, con el
-prior por defecto de la curva, como el entrenamiento arrancó sin ella en la fase 3.
+de `docs/04` §6.5, que bloquean (`docs/10` §159a). Aprobada con «empieza» (todas las recomendaciones:
+§89 leído como `docs/04` §6.5, §137 c→d, la sesión del programa como la parte de lectura de `docs/07`
+§7.1, el nivel 7 conserva su prueba de transferencia). **A5 sigue pendiente**, y con ella la línea base:
+el programa arranca sin ella, con el prior por defecto de la curva.
+
+Hecho el 21-09-2026, en tres oleadas de agentes con revisión adversarial y el CI entero en verde tras
+cada integración (las decisiones, G96–G140, en `docs/09` §12; las hipótesis, en `docs/01` §2.12):
+- **`:engine:adaptive`**: la escalera, la curva con su prior y su ±, las reglas, la fatiga, la meseta y
+  el sondeo, los nueve niveles como datos, y el controlador que compone y explica cada ajuste.
+- **`lectio.db` v6**: `session.role`, `fatigue_report`, `adaptive_state` (por familias, con el prior),
+  `adaptive_update` (un registro por sesión y bucket), `level_progress` y `user_profile`.
+- **`:domain`**: `ApplySessionOutcome` (idempotente y transaccional), el barrido de pendientes, que **no
+  corre al arrancar** (G124), `SuggestedStart`, `PlanProgramSession`, la reconstrucción del estado.
+- **Pantallas**: la fatiga (once celdas), el resumen con «Qué cambia», `:feature:profile` (módulo 39:
+  perfil y «Entrenar») y la tarjeta «Entrenar» en el inicio. La sesión del programa es por ahora **un
+  bloque en el modo 5**; «texto completo» (niveles 6–9) es un texto de un solo trozo (G132).
+- **`:tools:simulator`** (módulo 38) con los tres criterios de `docs/04` §6.5 como tests del CI.
+
+**Dos cosas tuyas antes de cerrar la fase:**
+1. **Los criterios de aceptación del adaptativo no se cumplen: 3 de 9 pares** (tabla en `docs/04` §6.5).
+   Ni olvidar antes, ni explorar, ni un detector de cambio lo arreglan (existen, medidos y apagados): con
+   seis ítems por sesión leídos a la velocidad sostenible no hay información para más. `docs/10` §159a
+   dice que entonces el algoritmo no entra; está integrado y hay que decidir.
+2. **La sesión de varios bloques** (capa F de P1a) cuesta más de lo previsto: el `ReaderViewModel` tiene
+   861 líneas y no sabe leer un bloque dentro de una sesión ya abierta. Hay que decidir cómo o cuándo.
 
 Fase anterior: **4 — grupos y fijaciones, arrancada el 20-09-2026 y fusionada en `main` con el PR #10 el
 21-09-2026**; la rama `fase-4-grupos` se conserva. Salió de `fase-3-comprension` antes de que la
