@@ -1,9 +1,11 @@
 package app.lectio.domain
 
+import app.lectio.core.model.ChunkingDefaults
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TimingModeId
 import app.lectio.engine.orp.OrpConfig
 import app.lectio.engine.orp.OrpStrategyId
+import app.lectio.engine.rsvp.ChunkTiming
 import app.lectio.engine.rsvp.NaturalParams
 import app.lectio.engine.rsvp.TimingMode
 
@@ -46,6 +48,27 @@ fun SessionConfigSnapshot.orpConfig(): OrpConfig {
         abStrategyB = orpAbStrategyB ?: defaults.abStrategyB,
         abSeed = orpAbSeed ?: defaults.abSeed,
     )
+}
+
+/**
+ * Si la sesión agrupa palabras (modo 4, docs/04 §4). Con una palabra por fijación no hay grupos: es
+ * el modo palabra a palabra, y la temporización de los grupos no se aplica aunque esté congelada.
+ */
+val SessionConfigSnapshot.groupsWords: Boolean get() = wordsPerFixation > 1
+
+/**
+ * Cómo se reparte el tiempo entre los grupos (docs/04 §4.3), o `null` si la sesión no agrupa. El
+ * coste fijo es el congelado, no el de por defecto: si un día se estima de los datos (docs/10
+ * §49d), las sesiones anteriores tienen que seguir midiéndose con el suyo.
+ *
+ * Un identificador que no se reconozca —el centinela `NONE` de antes de la fase 4 en una sesión que
+ * de todas formas no agrupaba— no llega aquí: sin grupos se devuelve `null` antes de mirarlo, y con
+ * grupos lo corrigió `UserPreferences.coherent()` antes de congelarlo.
+ */
+fun SessionConfigSnapshot.chunkTiming(): ChunkTiming? = when {
+    !groupsWords -> null
+    chunkTimingId == ChunkingDefaults.TIMING_PROPORTIONAL -> ChunkTiming.Proportional
+    else -> ChunkTiming.FixedPlusLinear(chunkFixedCostMillis)
 }
 
 /** Si la sesión usa la estrategia A/B y necesita una semilla que sortear y guardar. */

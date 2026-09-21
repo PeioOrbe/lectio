@@ -135,25 +135,11 @@ class SessionProgress(
         jitterP95Nanos: Long,
         valid: Boolean,
     ): BlockTally {
-        var wordsInBlock = 0
-        var charsInBlock = 0
-        var syllablesInBlock = 0
-        val seenInBlock = BooleanArray(words.size)
+        val tally = TallyBuilder(BooleanArray(words.size))
+        // un grupo trae todas sus palabras, no solo la primera: si no, un bloque de quinientas
+        // palabras agrupadas de cinco en cinco registraría cien (y con él el WPM de la regla 2)
         for (i in 0 until items.size) {
-            val w = items.wordIndex[i]
-            if (w < 0 || !items.startsWord(i)) continue
-            if (recorder.wasShown(i) && !seenInBlock[w]) {
-                seenInBlock[w] = true
-                wordsInBlock++
-                charsInBlock += wordChars[w]
-                syllablesInBlock += words[w].syllables
-                if (!shown[w]) {
-                    shown[w] = true
-                    newWords++
-                    newChars += wordChars[w]
-                    newSyllables += words[w].syllables
-                }
-            }
+            if (recorder.wasShown(i)) items.wordsOf(i).forEach { tally.see(it) }
         }
         this.activeNanos += activeNanos
         for (seg in segments) {
@@ -164,7 +150,28 @@ class SessionProgress(
         blockCount++
         timingValid = timingValid && valid
         timingJitterP95Nanos = maxOf(timingJitterP95Nanos, jitterP95Nanos)
-        return BlockTally(wordsInBlock, charsInBlock, syllablesInBlock)
+        return BlockTally(tally.words, tally.chars, tally.syllables)
+    }
+
+    /** Las palabras distintas que vio un bloque, y las que la sesión aún no había visto. */
+    private inner class TallyBuilder(private val seenInBlock: BooleanArray) {
+        var words = 0
+        var chars = 0
+        var syllables = 0
+
+        fun see(w: Int) {
+            if (w < 0 || seenInBlock[w]) return
+            seenInBlock[w] = true
+            words++
+            chars += wordChars[w]
+            syllables += this@SessionProgress.words[w].syllables
+            if (!shown[w]) {
+                shown[w] = true
+                newWords++
+                newChars += wordChars[w]
+                newSyllables += this@SessionProgress.words[w].syllables
+            }
+        }
     }
 }
 

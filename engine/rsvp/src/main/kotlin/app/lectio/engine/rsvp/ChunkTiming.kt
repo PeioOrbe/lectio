@@ -1,4 +1,4 @@
-package app.lectio.engine.chunking
+package app.lectio.engine.rsvp
 
 import app.lectio.core.model.ChunkingDefaults
 
@@ -27,7 +27,7 @@ sealed interface ChunkTiming {
     /**
      * `msGrupo = a + b · caracteres`, la recomendada (docs/10 §48b). [fixedCostMillis] es la `a`:
      * lo que cuesta que el grupo aparezca, independientemente de lo que traiga dentro. La `b` no
-     * se configura —se resuelve para que el bloque cuadre con el WPM pedido (ver [ChunkPlan])—,
+     * se configura —se resuelve para que el bloque cuadre con el WPM pedido (ver [RsvpPlan])—,
      * que es precisamente lo que hace comparables el modo agrupado y el palabra a palabra al mismo
      * WPM nominal, como exige el experimento D.
      */
@@ -55,3 +55,22 @@ sealed interface ChunkTiming {
         }
     }
 }
+
+/**
+ * Cómo quedó resuelta la temporización de un bloque agrupado. Se guarda porque es lo que permite
+ * responder, dos años después, por qué aquel grupo duró lo que duró.
+ */
+data class ChunkFit(
+    /** La `a` de `msGrupo = a + b·c`, en milisegundos. 0 en [ChunkTiming.Proportional]. */
+    val fixedCostMillis: Double,
+    /** La `b` resuelta, en milisegundos por carácter. 0 en [ChunkTiming.Proportional]. */
+    val linearMillisPerChar: Double,
+    /** El factor que escala las duraciones individuales. 1 en [ChunkTiming.FixedPlusLinear]. */
+    val scale: Double,
+    /**
+     * Si la renormalización llegó al WPM pedido. Cuando es `false`, el bloque dura **más** de lo
+     * que pedía la velocidad —el coste fijo de aparición no cabía en el presupuesto— y lo que se
+     * enseña es el WPM que resulta, junto al pedido (docs/10 §32c): «420 WPM, real 400».
+     */
+    val exact: Boolean,
+)

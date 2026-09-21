@@ -39,9 +39,9 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.ui.claim.ClaimNote
-import app.lectio.engine.chunking.ChunkTiming
 import app.lectio.engine.metrics.ScoreFormula
 import app.lectio.engine.orp.OrpStrategyId
+import app.lectio.engine.rsvp.ChunkTiming
 import java.util.Locale
 
 private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
