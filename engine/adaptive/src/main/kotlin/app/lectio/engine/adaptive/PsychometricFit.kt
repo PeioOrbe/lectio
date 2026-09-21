@@ -40,14 +40,18 @@ class PsychometricFit private constructor(
     /**
      * Máximo WPM con comprensión predicha ≥ [targetCorrected]: `w50 + s · ln(A / objetivo − 1)`.
      * **0 si el objetivo no baja de la asíntota**: ninguna velocidad lo alcanza, y ese cero no es
-     * una velocidad sino la ausencia de una; la interfaz lo tiene que decir así.
+     * una velocidad sino la ausencia de una; la interfaz lo tiene que decir así. Y 0 también
+     * cuando la fórmula sale negativa —A apenas por encima del objetivo y una transición ancha:
+     * con A = 0,81, w50 = 300 y s = 100, `300 + 100 · ln(0,0125)` son −138 WPM—, con la misma
+     * lectura: una velocidad negativa tampoco es una velocidad, y guardada y enseñada como
+     * «sostenible −138» sería un absurdo.
      */
     fun sustainableWpm(targetCorrected: Double): Double {
         require(targetCorrected.isFinite()) { "el objetivo tiene que ser un número: $targetCorrected" }
         if (targetCorrected >= asymptote) return 0.0
         // Un objetivo en el nivel de azar o por debajo se sostiene a cualquier velocidad; el suelo
         // deja un número finito, que el controlador recorta después a `maxWpm`.
-        return w50 + slope * ln(asymptote / targetCorrected.coerceAtLeast(MIN_TARGET) - 1.0)
+        return (w50 + slope * ln(asymptote / targetCorrected.coerceAtLeast(MIN_TARGET) - 1.0)).coerceAtLeast(0.0)
     }
 
     /**
@@ -58,7 +62,7 @@ class PsychometricFit private constructor(
      */
     fun sustainableWpmError(targetCorrected: Double): Double {
         require(targetCorrected.isFinite()) { "el objetivo tiene que ser un número: $targetCorrected" }
-        if (targetCorrected >= asymptote) return 0.0
+        if (sustainableWpm(targetCorrected) <= 0.0) return 0.0
         val variance = sustainableWpmVariance(targetCorrected.coerceAtLeast(MIN_TARGET))
         // Una varianza negativa o no finita es una covarianza que no lo es —una matriz casi
         // singular—, y eso es «no se sabe», no «±0».

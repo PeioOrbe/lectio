@@ -11,7 +11,10 @@ enum class AdjustmentReason {
     /** Sin comprensión medida no hay base para mover nada (docs/04 §6.3); solo se actualiza la fatiga. */
     NOT_MEASURED,
 
-    /** Reglas de §6.3: comprensión alta en `sessionsBeforeIncrease` sesiones seguidas. */
+    /**
+     * Reglas de §6.3: comprensión alta en `sessionsBeforeIncrease` sesiones seguidas. La subida
+     * consume la racha: la cuarta sesión alta seguida vuelve a contar desde una.
+     */
     RULE_INCREASE,
 
     /** Reglas de §6.3: entre los dos umbrales. */
@@ -34,6 +37,15 @@ enum class AdjustmentReason {
 
     /** Tras un sondeo, el objetivo vuelve a la velocidad sostenible (§6.5). */
     PROBE_RESULT,
+
+    /**
+     * La curva gobierna pero su asíntota queda por debajo del objetivo: ninguna velocidad lo
+     * alcanza (`sustainableWpm` = 0, docs/04 §6.2), y leer más despacio tampoco. El objetivo lo
+     * mueven las reglas de §6.3 con la comprensión bruta de la sesión —`targetBefore` y
+     * `targetAfter` dicen qué hicieron— y, tras un sondeo, se mantiene. No hay velocidad
+     * sostenible que enseñar.
+     */
+    TARGET_UNREACHABLE,
 }
 
 /** Lo que proponen las reglas: el objetivo y su motivo. */
@@ -52,7 +64,10 @@ object FallbackRules {
     /**
      * El objetivo siguiente a partir de [state], que ya lleva la sesión recién terminada en
      * [AdaptiveState.lastComprehension] y en las rachas. Sin ninguna comprensión medida en el
-     * bucket, no hay base para mover nada.
+     * bucket, no hay base para mover nada. Es una función pura: quien aplica una subida pone la
+     * racha alta a cero ([AdaptiveController]), porque el fragmento de docs/04 §6.3 devuelve un
+     * entero y no puede consumirla, y sin consumirla «≥ 90 % en 3 sesiones» subiría un 5 % en
+     * cada sesión a partir de la tercera.
      */
     fun adjust(
         state: AdaptiveState,

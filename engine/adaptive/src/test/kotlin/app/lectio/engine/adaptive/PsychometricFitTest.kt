@@ -113,6 +113,24 @@ class PsychometricFitTest : StringSpec({
         fit.sustainableWpmError(0.95) shouldBe 0.0
     }
 
+    "una velocidad sostenible negativa es 0, con la misma lectura: no hay velocidad" {
+        // A apenas por encima del objetivo y una transición ancha: con A = 0,81, w50 = 300 y
+        // s = 100, `300 + 100 · ln(0,81/0,80 − 1)` son −138 WPM. La curva se recupera de once
+        // lecturas sin ruido entre 100 y 600, porque el constructor es privado y el 0 tiene que
+        // salir de un ajuste, no de unos parámetros puestos a mano.
+        val ancha = CurveParams(0.81, 300.0, 100.0)
+        val obs = List(11) { 100.0 + 50.0 * it }.map { Observation(it, CurveSolver.predict(ancha, it), items) }
+
+        val fit = PsychometricFit.fit(obs, config.prior, sinPrior)
+        withClue("recuperada ${fit.params}") {
+            fit.asymptote shouldBe (0.81 plusOrMinus 0.005)
+            fit.w50 shouldBe (300.0 plusOrMinus 3.0)
+            fit.slope shouldBe (100.0 plusOrMinus 3.0)
+        }
+        fit.sustainableWpm(0.80) shouldBe 0.0
+        fit.sustainableWpmError(0.80) shouldBe 0.0
+    }
+
     "el error típico de la velocidad sostenible es finito, positivo y del orden de decenas de WPM" {
         val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
 

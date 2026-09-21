@@ -46,7 +46,7 @@ class AdaptiveControllerTest : StringSpec({
         raw: Double? = obs?.let { 0.25 + 0.75 * it.comprehensionCorrected },
         fatigue: FatigueSample? = null,
         snap: app.lectio.core.model.SessionConfigSnapshot = snapshot,
-    ) = SessionReport(snap, obs, raw, fatigue)
+    ) = SessionReport(snap, listOfNotNull(obs), raw, fatigue)
 
     fun bucket(
         obs: List<Observation>,
@@ -80,35 +80,81 @@ class AdaptiveControllerTest : StringSpec({
         }
     }
 
-    "con pocas observaciones gobiernan las reglas: tres sesiones ≥ 90 % suben un 5 % y se redondea al paso" {
+    "con pocas observaciones gobiernan las reglas: tres sesiones ≥ 90 % suben un 5 %, y la subida consume la racha" {
+        // docs/04 §6.3: 400 × 1,05 = 420, sin redondear a ningún paso. Y docs/07 §7.4 explica la
+        // subida como «tres sesiones seguidas por encima»: la cuarta sesión alta vuelve a contar
+        // desde una, o el objetivo subiría un 5 % en cada sesión a partir de la tercera.
         var estado = inicial
         val obs = mutableListOf<Observation>()
-        repeat(3) {
-            val o = Fixtures.observation(400.0, corrected(0.92, 4))
+        val esperado = listOf(
+            AdjustmentReason.RULE_HOLD to 400,
+            AdjustmentReason.RULE_HOLD to 400,
+            AdjustmentReason.RULE_INCREASE to 420,
+            AdjustmentReason.RULE_HOLD to 420,
+            AdjustmentReason.RULE_HOLD to 420,
+            AdjustmentReason.RULE_INCREASE to 441,
+        )
+        esperado.forEachIndexed { i, (motivo, objetivo) ->
+            val o = Fixtures.observation(estado.currentTargetWpm.toDouble(), corrected(0.92, 4))
             obs += o
             val out = controller.update(estado, report(o, raw = 0.92), bucket(obs))
             estado = out.state
-            if (it < 2) {
-                withClue("sesión ${it + 1}: todavía no") { out.adjustment.reason shouldBe AdjustmentReason.RULE_HOLD }
-            } else {
-                out.adjustment.reason shouldBe AdjustmentReason.RULE_INCREASE
-                withClue("400 × 1,05 = 420, al paso de 25: 425") { out.adjustment.targetAfter shouldBe 425 }
+            withClue("sesión ${i + 1}") {
+                out.adjustment.reason shouldBe motivo
+                out.adjustment.targetAfter shouldBe objetivo
                 out.adjustment.curveActive shouldBe false
                 out.adjustment.sustainable.shouldBeNull()
             }
         }
-        estado.consecutiveHighComprehension shouldBe 3
+        withClue("la segunda subida acaba de consumir la racha") { estado.consecutiveHighComprehension shouldBe 0 }
         estado.lastComprehension shouldBe 0.92
-        estado.observationCount shouldBe 3
+        estado.observationCount shouldBe 6
     }
 
-    "por debajo del 80 %: −7,5 %, al paso" {
+    "por debajo del 80 %: −7,5 %" {
         val o = Fixtures.observation(400.0, corrected(0.70, 4))
 
         val out = controller.update(inicial, report(o, raw = 0.70), bucket(listOf(o)))
         out.adjustment.reason shouldBe AdjustmentReason.RULE_DECREASE
-        withClue("400 × 0,925 = 370, al paso: 375") { out.adjustment.targetAfter shouldBe 375 }
+        withClue("400 × 0,925 = 370") { out.adjustment.targetAfter shouldBe 370 }
         out.state.consecutiveLowComprehension shouldBe 1
+    }
+
+    "las reglas valen igual por debajo de 250 WPM: 200 sube a 210, 289 se mantiene en 289 y 150 baja a 139" {
+        // Redondeando al paso de 25, el 5 % de 200 no llegaba a medio paso y RULE_INCREASE
+        // devolvía 200; RULE_HOLD movía 289 a 300, y RULE_DECREASE devolvía 150 a 150. Un lector
+        // que parte de una línea base de 200 —lo normal en modo 1— no recibía ninguna regla.
+        val alto = Fixtures.observation(200.0, corrected(0.92, 4))
+        val sube = controller.update(
+            inicial.copy(currentTargetWpm = 200, consecutiveHighComprehension = 2, lastComprehension = 0.92),
+            report(alto, raw = 0.92),
+            bucket(listOf(alto)),
+        )
+        sube.adjustment.reason shouldBe AdjustmentReason.RULE_INCREASE
+        sube.adjustment.targetAfter shouldBe 210
+
+        val medio = Fixtures.observation(289.0, corrected(0.85, 4))
+        val mantiene =
+            controller.update(inicial.copy(currentTargetWpm = 289), report(medio, raw = 0.85), bucket(listOf(medio)))
+        mantiene.adjustment.reason shouldBe AdjustmentReason.RULE_HOLD
+        mantiene.adjustment.targetAfter shouldBe 289
+
+        val bajo = Fixtures.observation(150.0, corrected(0.70, 4))
+        val baja =
+            controller.update(inicial.copy(currentTargetWpm = 150), report(bajo, raw = 0.70), bucket(listOf(bajo)))
+        baja.adjustment.reason shouldBe AdjustmentReason.RULE_DECREASE
+        withClue("150 × 0,925 = 138,75") { baja.adjustment.targetAfter shouldBe 139 }
+    }
+
+    "la k del objetivo es la que congeló la sesión, no la de la configuración" {
+        // 0,85 bruto son 0,80 corregidos con cuatro opciones y 0,8125 con cinco: mismo ajuste,
+        // objetivo corregido más alto, velocidad sostenible más baja. Con la k del config los dos
+        // darían lo mismo, y el ajuste no se reproduciría con la sesión que lo produjo (§6.3).
+        val obs = historial(20)
+        val cuatro = controller.update(inicial, report(obs.last()), bucket(obs))
+        val cinco = controller.update(inicial, report(obs.last(), snap = snapshot.copy(optionCount = 5)), bucket(obs))
+
+        (cinco.adjustment.sustainable!!.wpm < cuatro.adjustment.sustainable!!.wpm) shouldBe true
     }
 
     "con ocho observaciones gobierna la curva: el objetivo va a la velocidad sostenible, con su error" {
@@ -123,9 +169,8 @@ class AdaptiveControllerTest : StringSpec({
             sostenible.wpm shouldBeLessThanOrEqual 460
         }
         sostenible.error shouldBeGreaterThan 0
-        withClue("al paso de 25 y dentro del ±15 % de 400") {
-            out.adjustment.targetAfter shouldBe
-                ((sostenible.wpm / 25.0).let { kotlin.math.round(it) } * 25).toInt().coerceIn(340, 460)
+        withClue("la sostenible tal cual, dentro del ±15 % de 400") {
+            out.adjustment.targetAfter shouldBe sostenible.wpm.coerceIn(340, 460)
         }
         out.state.sustainableWpm shouldBe sostenible.wpm
         out.state.fitConfidence shouldBe 0.5
@@ -147,7 +192,53 @@ class AdaptiveControllerTest : StringSpec({
 
         val out = controller.update(lento, report(obs.last()), bucket(obs))
         out.adjustment.reason shouldBe AdjustmentReason.CURVE_CAPPED
-        withClue("300 + 15 % = 345, y el múltiplo de 25 que cabe es 325") { out.adjustment.targetAfter shouldBe 325 }
+        withClue("300 + 15 % = 345") { out.adjustment.targetAfter shouldBe 345 }
+    }
+
+    "si la asíntota queda por debajo del objetivo, la curva no manda: TARGET_UNREACHABLE y las reglas de §6.3" {
+        // Un lector con A = 0,5 no llega al 0,80 corregido a ninguna velocidad: `sustainableWpm`
+        // es 0 (docs/04 §6.2). Tomado como propuesta de la curva, ese 0 recortado al −15 % bajaba
+        // el objetivo un 15 % por sesión hasta el suelo, con motivo CURVE. Leer a 100 WPM tampoco
+        // lo alcanza: gobiernan las reglas con la bruta de la sesión, y no hay sostenible que enseñar.
+        // El bucket parte de un prior con el techo ya bajo (A = 0,7): con el prior por defecto, la
+        // escala de 0,1 sobre A pesa tanto que cuarenta bloques planos a 0,5 dejan la asíntota
+        // ajustada en 0,90 con una transición ancha, y el objetivo sigue siendo alcanzable.
+        val techoBajo = config.copy(prior = CurveParams(0.7, 500.0, 30.0))
+        val controlador = AdaptiveController(techoBajo)
+        val partida = AdaptiveState.initial(startTargetWpm = 400, comprehensionTarget = objetivo, config = techoBajo)
+        val bajo = CurveParams(0.5, 500.0, 30.0)
+        val obs = List(40) { i -> 150.0 + 10.0 * i }.map { Fixtures.observation(it, CurveSolver.predict(bajo, it)) }
+        val ultima = obs.last()
+        val raw = 0.25 + 0.75 * ultima.comprehensionCorrected
+
+        val out = controlador.update(partida, report(ultima, raw = raw), bucket(obs, sustainable = List(7) { 0 }))
+        withClue("la última lectura, a 540, dio un ${(raw * 100).toInt()} % bruto: por debajo del 80 %") {
+            (raw < 0.80) shouldBe true
+        }
+        withClue("la asíntota ajustada ${out.state.asymptote} queda por debajo del 0,80 corregido") {
+            (out.state.asymptote < 0.80) shouldBe true
+        }
+        out.adjustment.curveActive shouldBe true
+        out.adjustment.reason shouldBe AdjustmentReason.TARGET_UNREACHABLE
+        withClue("−7,5 % de la regla, no −15 % del tope") { out.adjustment.targetAfter shouldBe 370 }
+        out.adjustment.sustainable.shouldBeNull()
+        out.state.sustainableWpm shouldBe 0
+        withClue("una serie de ceros no es una meseta a 0 WPM") {
+            out.state.plateauDetected shouldBe false
+            out.adjustment.probeNext shouldBe false
+        }
+
+        withClue("tras un sondeo, sin sostenible a la que volver, el objetivo se mantiene") {
+            val sondeo = Fixtures.observation(600.0, CurveSolver.predict(bajo, 600.0), probe = true)
+            val out2 = controlador.update(
+                partida.copy(observationCount = 40),
+                report(sondeo, raw = 0.30),
+                bucket(obs + sondeo),
+            )
+            out2.adjustment.reason shouldBe AdjustmentReason.TARGET_UNREACHABLE
+            out2.adjustment.targetAfter shouldBe 400
+            out2.state.sessionsSinceProbe shouldBe 0
+        }
     }
 
     "el recorte del 15 % no se supera nunca, venga de donde venga la propuesta" {
@@ -199,11 +290,33 @@ class AdaptiveControllerTest : StringSpec({
 
         val brake = controller.update(lento, report(obs.last(), fatigue = alta.last()), bucket(obs, fatigue = alta))
         brake.adjustment.reason shouldBe AdjustmentReason.FATIGUE_BRAKE
-        withClue("el 90 % de 350 son 315, y el múltiplo de 25 que no lo pasa es 300") {
-            brake.adjustment.targetAfter shouldBe
-                300
+        withClue("el 90 % de 350 son 315 (docs/04 §6.4), sin redondear a ningún paso") {
+            brake.adjustment.targetAfter shouldBe 315
         }
         brake.state.fatigueCap shouldBe 315
+    }
+
+    "la muestra de fatiga de la sesión tiene que ser la última del historial" {
+        // Entra por dos puertas —la racha por `session.fatigue`, la modulación por
+        // `history.fatigue`— y si el dominio olvida añadirla al historial, la racha avanza y el
+        // tope no muerde, en silencio. Como con la observación, se comprueba.
+        val o = Fixtures.observation(400.0, corrected(0.85, 4))
+
+        shouldThrow<IllegalArgumentException> {
+            controller.update(inicial, report(o, fatigue = Fixtures.fatigue(8)), bucket(listOf(o)))
+        }
+        shouldThrow<IllegalArgumentException> {
+            controller.update(
+                inicial,
+                report(o, fatigue = Fixtures.fatigue(8)),
+                bucket(listOf(o), fatigue = listOf(Fixtures.fatigue(8), Fixtures.fatigue(2))),
+            )
+        }
+        withClue("sin muestra en la sesión no hay nada que casar: la racha se corta y el historial sigue modulando") {
+            val out = controller.update(inicial, report(o), bucket(listOf(o), fatigue = listOf(Fixtures.fatigue(8))))
+            out.state.fatigueStreak shouldBe 0
+            out.adjustment.reason shouldBe AdjustmentReason.FATIGUE_BRAKE
+        }
     }
 
     "un tope de fatiga que no muerde no cambia el motivo" {
@@ -313,25 +426,80 @@ class AdaptiveControllerTest : StringSpec({
         }
     }
 
-    "el objetivo respeta el paso y los límites del snapshot" {
-        val obs = historial(8)
-        val cerca = inicial.copy(currentTargetWpm = 875)
-        val tope = snapshot.copy(maxWpm = 900, wpmStep = 25)
+    "el objetivo no pasa del maxWpm del snapshot" {
+        val alto = Fixtures.observation(880.0, corrected(0.92, 4))
+        val cerca = inicial.copy(currentTargetWpm = 880, consecutiveHighComprehension = 2, lastComprehension = 0.92)
 
-        val out = controller.update(cerca, report(obs.last(), snap = tope), bucket(obs))
-        out.adjustment.targetAfter % 25 shouldBe 0
-        (out.adjustment.targetAfter <= 900) shouldBe true
+        val out = controller.update(cerca, report(alto, raw = 0.92), bucket(listOf(alto)))
+        out.adjustment.reason shouldBe AdjustmentReason.RULE_INCREASE
+        withClue("880 × 1,05 = 924, y el lector no pasa de 900") { out.adjustment.targetAfter shouldBe 900 }
     }
 
-    "el historial tiene que incluir la observación nueva" {
+    "si el objetivo anterior está por encima del maxWpm de hoy, mandan los límites del lector" {
+        // Con 1.100 el −15 % pide como poco 935 y el snapshot no deja pasar de 900: los dos topes
+        // se contradicen, y el que gana es el del lector.
+        val obs = historial(8)
+        val fuera = inicial.copy(currentTargetWpm = 1_100)
+
+        val out = controller.update(fuera, report(obs.last()), bucket(obs))
+        out.adjustment.reason shouldBe AdjustmentReason.CURVE_CAPPED
+        out.adjustment.targetAfter shouldBe 900
+    }
+
+    "el historial tiene que terminar con las observaciones nuevas, en su orden" {
         val obs = historial(3)
 
         shouldThrow<IllegalArgumentException> { controller.update(inicial, report(lectura(999.0)), bucket(obs)) }
+        withClue("dos bloques en la sesión, y el historial los trae al revés") {
+            val dos = listOf(lectura(400.0), lectura(410.0))
+            shouldThrow<IllegalArgumentException> {
+                controller.update(inicial, SessionReport(snapshot, dos, 0.9, null), bucket(obs + dos.reversed()))
+            }
+        }
+    }
+
+    "dos bloques con preguntas en la misma sesión cuentan una sesión y dos observaciones" {
+        // docs/07 §7.1: los bloques 4 y 5 —RSVP sin y con ORP— son del mismo bucket. Llamar dos
+        // veces contaría dos sesiones en las rachas, el sondeo y la fatiga.
+        val previas = historial(5)
+        val dos = listOf(0.92, 0.88).map { Fixtures.observation(400.0, corrected(it, 4)) }
+        val estado = inicial.copy(observationCount = 5, sessionsSinceProbe = 2, consecutiveHighComprehension = 1)
+
+        val out = controller.update(estado, SessionReport(snapshot, dos, 0.90, null), bucket(previas + dos))
+        out.state.observationCount shouldBe 7
+        out.state.sessionsSinceProbe shouldBe 3
+        out.state.consecutiveHighComprehension shouldBe 2
+        out.state.lastComprehension shouldBe 0.90
+        out.adjustment.reason shouldBe AdjustmentReason.RULE_HOLD
+
+        withClue("una sesión es de sondeo entera o no lo es") {
+            shouldThrow<IllegalArgumentException> {
+                SessionReport(snapshot, listOf(lectura(400.0), lectura(460.0, probe = true)), 0.8, null)
+            }
+        }
+    }
+
+    "sin medida con la curva ya activa: la estimación se repite y el sondeo pendiente sigue pendiente" {
+        val estado = inicial.copy(
+            observationCount = 10,
+            sustainableWpm = 430,
+            sustainableWpmError = 20,
+            plateauDetected = true,
+            sessionsSinceProbe = 4,
+        )
+
+        val out = controller.update(estado, report(null), bucket(emptyList()))
+        out.adjustment.reason shouldBe AdjustmentReason.NOT_MEASURED
+        out.adjustment.curveActive shouldBe true
+        out.adjustment.sustainable shouldBe Estimate(430, 20)
+        out.adjustment.probeNext shouldBe true
+        withClue("430 × 1,15 = 494,5, al paso de 25") { out.adjustment.probeWpm shouldBe 500 }
+        out.state.sessionsSinceProbe shouldBe 4
     }
 
     "la observación y la comprensión bruta van juntas" {
-        shouldThrow<IllegalArgumentException> { SessionReport(snapshot, lectura(400.0), null, null) }
-        shouldThrow<IllegalArgumentException> { SessionReport(snapshot, null, 0.8, null) }
+        shouldThrow<IllegalArgumentException> { SessionReport(snapshot, listOf(lectura(400.0)), null, null) }
+        shouldThrow<IllegalArgumentException> { SessionReport(snapshot, emptyList(), 0.8, null) }
     }
 
     "es determinista: dos llamadas iguales dan el mismo resultado, sin aleatoriedad en el motor" {
