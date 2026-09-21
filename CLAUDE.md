@@ -119,11 +119,21 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **4 — grupos y fijaciones, arrancada el 20-09-2026, con su trabajo hecho el 21-09-2026**,
-en la rama `fase-4-grupos` y **en revisión con el PR #10**. Salió de `fase-3-comprension` antes de que la
+Fase actual: **5 — adaptativo y niveles, abierta el 21-09-2026** en la rama `fase-5-adaptativo`, que
+sale de `main` con la fase 4 ya fusionada (PR #10). Es la última del camino corto de la v1 (`docs/08`
+§8.1): escalera micro, ajuste psicométrico meso, mesetas y sondeos, modulación por fatiga, los nueve
+niveles con su desbloqueo, la pantalla de fatiga, el perfil y `tools/simulator` con sus tres criterios
+de `docs/04` §6.5, que bloquean (`docs/10` §159a). **Propuesta de tareas enviada, a la espera de tu
+visto bueno**: no hay código todavía. Preguntadas antes de empezar, por ser compuestas o no tener
+recomendación: §89 (sondeos), §137 (fatiga alta reiterada), qué es una sesión del programa en esta fase
+y qué hace el nivel 7 sin pruebas de transferencia, que son de la fase 8. **A5 —tu revisión de los 168
+ítems— sigue pendiente**, y con ella la línea base: el programa de niveles arranca sin ella, con el
+prior por defecto de la curva, como el entrenamiento arrancó sin ella en la fase 3.
+
+Fase anterior: **4 — grupos y fijaciones, arrancada el 20-09-2026 y fusionada en `main` con el PR #10 el
+21-09-2026**; la rama `fase-4-grupos` se conserva. Salió de `fase-3-comprension` antes de que la
 fase 3 se fusionara; el 21-09-2026 se le trajo `main`, ya con la fase 3 (PR #6) y tres subidas de
-Dependabot (AGP 9.4.1, protobuf 4.36.2 y junit-vintage 6.1.3), y el CI pasa igual. **A5 —tu revisión de
-los 168 ítems— sigue pendiente.**
+Dependabot (AGP 9.4.1, protobuf 4.36.2 y junit-vintage 6.1.3), y el CI pasa igual.
 
 junit-vintage 6 arrastra la plataforma de JUnit entera a la 6.1.3, también bajo kotest, que pedía la
 1.13.4. Se comprobó por el **recuento** y no por el color: con él se descubren y pasan las mismas 137
