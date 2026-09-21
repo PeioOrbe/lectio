@@ -290,7 +290,8 @@ class MigrationTest {
             id = "local", createdAt = Instant.ofEpochMilli(1_758_050_000_000), displayName = null, baselineWpm = null,
             baselineComprehension = null, baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 271,
             bestComprehension = 0.85, totalSessions = 2, totalActiveMillis = 300_000, totalWordsProcessed = 1_312,
-            preferredWordsPerFixation = 1,
+            // centinela: la migración no ve los ajustes, y un 1 sería el valor por defecto de hoy
+            preferredWordsPerFixation = -1,
         )
         db.levelDao().observeAll().first().map { it.levelId to (it.unlockedAt != null) } shouldContainExactly
             (1..LectioDatabase.LEVEL_COUNT).map { it to (it == 1) }
@@ -314,7 +315,8 @@ class MigrationTest {
         db.profileDao().get("local") shouldBe UserProfileEntity(
             id = "local", createdAt = MIGRATED_AT, displayName = null, baselineWpm = null, baselineComprehension = null,
             baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 0, bestComprehension = null,
-            totalSessions = 0, totalActiveMillis = 0, totalWordsProcessed = 0, preferredWordsPerFixation = 1,
+            // una instalación nueva tampoco ha dicho cuántas palabras por fijación prefiere
+            totalSessions = 0, totalActiveMillis = 0, totalWordsProcessed = 0, preferredWordsPerFixation = -1,
         )
         db.close()
     }
@@ -367,7 +369,8 @@ class MigrationTest {
         it.getLong(9) shouldBe 2L
         it.getLong(10) shouldBe 300_000L
         it.getLong(11) shouldBe 1_312L
-        it.getLong(12) shouldBe 1L
+        // no se preguntó: lo que el usuario tiene está en los ajustes, que la migración no ve
+        it.getLong(12) shouldBe -1L
         it.step().shouldBeFalse() // una sola fila
     }
 

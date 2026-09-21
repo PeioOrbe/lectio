@@ -70,5 +70,21 @@ data class UserProfileRecord(
     val totalSessions: Int,
     val totalActiveMillis: Long,
     val totalWordsProcessed: Long,
+    /**
+     * La palanca que el adaptativo mueve contra una meseta (docs/04 §6.5, punto 2). Nace con
+     * [WORDS_PER_FIXATION_NOT_ASKED]: la fila no sabe lo que el usuario tenía, que está en
+     * `UserSettings.wordsPerFixation`, y quien la lea por primera vez para el controlador la
+     * rellena desde ahí.
+     */
     val preferredWordsPerFixation: Int,
-)
+) {
+    companion object {
+        /**
+         * Centinela de [preferredWordsPerFixation] (docs/03 §4): la migración a la v6 y
+         * `LectioDatabase.seed` escriben la fila sin preguntar. Sembrar el 1 por defecto de los
+         * ajustes afirmaría «prefiere una palabra por fijación» de alguien que puede entrenar con
+         * tres desde la fase 4, y haría retroceder la palanca sin que nadie lo decidiera.
+         */
+        const val WORDS_PER_FIXATION_NOT_ASKED = -1
+    }
+}

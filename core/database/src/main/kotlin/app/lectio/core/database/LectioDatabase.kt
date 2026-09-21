@@ -246,7 +246,7 @@ abstract class LectioDatabase : RoomDatabase() {
          * no se preguntó. La columna es texto y no el enum para que ese valor quepa
          * (`SessionRole.of` devuelve null con él).
          *
-         * Las tablas nuevas **no llevan centinela**, y no por descuido: `fatigue_report`,
+         * Las tablas nuevas **casi no llevan centinela**, y no por descuido: `fatigue_report`,
          * `adaptive_state` y `adaptive_update` nacen vacías, que es la verdad —nadie declaró fatiga
          * ni hubo controlador antes de la v6—; y `level_progress` y `user_profile` nacen con **hechos
          * calculados, no conjeturas**. Los nueve niveles existen desde el primer día, y el 1 quedó
@@ -256,8 +256,11 @@ abstract class LectioDatabase : RoomDatabase() {
          * hay ninguna; sus totales se suman en SQL sobre las sesiones **cerradas**; y su mejor WPM
          * sale solo de las sesiones con comprensión medida y dentro del análisis, porque un WPM sin
          * su comprensión no es un resultado (CLAUDE.md, regla 2): es 0 si no hay ninguna, y la
-         * mejor comprensión es nula. Los `DEFAULT` del `ALTER TABLE` están solo para añadir una
-         * columna NOT NULL a una tabla con filas, como en la v2 → v3.
+         * mejor comprensión es nula. La excepción es `preferredWordsPerFixation`, que no se deduce
+         * de ninguna sesión y llega con -1: lo que el usuario tiene está en los ajustes, y el 1 por
+         * defecto sería justo «el valor por defecto actual» que docs/03 §4 prohíbe. Los `DEFAULT`
+         * del `ALTER TABLE` están solo para añadir una columna NOT NULL a una tabla con filas, como
+         * en la v2 → v3.
          */
         @Suppress("MagicNumber") // la versión de origen y la de destino, como en las demás migraciones
         fun migration5To6(clock: Clock): Migration = object : Migration(5, 6) {
@@ -514,6 +517,12 @@ private const val INSERT_LEVEL =
  * **cerradas**; el mejor WPM y la mejor comprensión, solo las medidas y dentro del análisis
  * (CLAUDE.md, regla 2), y el WPM se redondea porque la columna es entera. Con la tabla vacía, los
  * agregados dan nulo y `COALESCE` los deja a cero.
+ *
+ * `preferredWordsPerFixation` es la única columna que no es ni suma ni nulo, y lleva centinela, -1
+ * (`UserProfileRecord.WORDS_PER_FIXATION_NOT_ASKED`): lo que el usuario tiene está en los ajustes,
+ * que esta consulta no ve, y sembrar el 1 por defecto de `UserSettings` afirmaría una preferencia
+ * de alguien que desde la fase 4 puede entrenar con tres (docs/03 §4, «nunca el valor por defecto
+ * actual»).
  */
 private val INSERT_PROFILE = """
     INSERT INTO `user_profile` (`id`, `createdAt`, `displayName`, `baselineWpm`, `baselineComprehension`,
@@ -530,5 +539,5 @@ private val INSERT_PROFILE = """
         (SELECT COUNT(*) FROM session WHERE endedAt IS NOT NULL),
         COALESCE((SELECT SUM(activeMillis) FROM session WHERE endedAt IS NOT NULL), 0),
         COALESCE((SELECT SUM(wordsPresented) FROM session WHERE endedAt IS NOT NULL), 0),
-        1
+        -1
 """.trimIndent()

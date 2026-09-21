@@ -73,7 +73,8 @@ class RoomProgressRepositoriesTest {
         profiles.observe("local").first() shouldBe UserProfileRecord(
             id = "local", createdAt = CREATED_AT, displayName = null, baselineWpm = null, baselineComprehension = null,
             baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 0, bestComprehension = null,
-            totalSessions = 0, totalActiveMillis = 0, totalWordsProcessed = 0, preferredWordsPerFixation = 1,
+            totalSessions = 0, totalActiveMillis = 0, totalWordsProcessed = 0,
+            preferredWordsPerFixation = UserProfileRecord.WORDS_PER_FIXATION_NOT_ASKED,
         )
         val measured = profiles.get("local")!!.copy(
             baselineWpm = 240,

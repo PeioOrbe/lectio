@@ -52,5 +52,10 @@ data class UserProfileEntity(
     val totalSessions: Int,
     val totalActiveMillis: Long,
     val totalWordsProcessed: Long,
+    /**
+     * -1 = no se preguntó (`UserProfileRecord.WORDS_PER_FIXATION_NOT_ASKED`): así nace la fila, en
+     * la migración y en `seed`. Lo que el usuario tenía está en `UserSettings.wordsPerFixation`, y
+     * un 1 aquí sería el valor por defecto de hoy y no un hecho (docs/03 §4).
+     */
     val preferredWordsPerFixation: Int,
 )
