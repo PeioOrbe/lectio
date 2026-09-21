@@ -116,6 +116,32 @@ data class AdaptiveConfig(
      * suelo, las cinco sesiones sintéticas de §6.2 darían una velocidad sostenible «±2».
      */
     val unitNoiseVariance: Double = 0.15,
+    /**
+     * 🟦 Exploración por racha con la curva activa. Cuando la racha de sesiones con comprensión
+     * **bruta** ≥ `comprehensionIncreaseThreshold` llega a `sessionsBeforeIncrease` —el disparador
+     * de la subida de §6.3, leído del snapshot de la sesión—, la propuesta es el máximo de lo que
+     * la curva dice y de `objetivo · (1 + increasePercent)`; si gana el suelo, el motivo es
+     * [AdjustmentReason.CURVE_EXPLORE] y la racha se consume, como en una subida por regla. Sigue
+     * bajo el tope entre sesiones ([maxStepFraction]), el de fatiga y `[minTargetWpm, maxWpm]`, en
+     * ese orden, y no explora con el objetivo inalcanzable ni tras un sondeo.
+     *
+     * Existe por el criterio (c) de §6.5. El lazo lee a la sostenible estimada, y cuando el techo
+     * verdadero sube esa velocidad cae en la meseta de la curva nueva, donde seis ítems por sesión
+     * dicen «casi todo bien» y nada sobre dónde está ahora el cruce: el ajuste solo puede
+     * moverse si alguien lee más deprisa. La racha alta es justo la señal de que se está leyendo
+     * por debajo del cruce.
+     */
+    val exploreOnHighStreak: Boolean = false,
+    /**
+     * 🟦 Sondeo por racha: con el mismo disparador que [exploreOnHighStreak], la sesión siguiente es
+     * de sondeo al [probeFactor] de la sostenible estimada —al paso y sin pasar de `maxWpm`, como
+     * el sondeo por meseta— aunque no haya meseta, y la racha se consume. El contador
+     * `sessionsSinceProbe` se pone a cero cuando esa sesión de sondeo entra, igual que con el de
+     * meseta (docs/10 §89b), así que la cadencia de uno de cada cinco cuenta desde él. El sondeo por
+     * meseta no cambia. Un sondeo lee donde la curva es más empinada que en la meseta, y es la
+     * lectura que más informa sobre el cruce (`TrueCurve.crossingStandardError` en el simulador).
+     */
+    val probeOnHighStreak: Boolean = false,
     /** Un sondeo lee al 115 % de la velocidad sostenible (§6.5). */
     val probeFactor: Double = 1.15,
     /** docs/10 §89b: con meseta, una sesión de cada cinco es de sondeo. */

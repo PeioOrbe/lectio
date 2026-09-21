@@ -36,12 +36,14 @@ private class SimulatedReader(
     }
 }
 
-/** Lo que deja cada sesión encadenada: el objetivo antes y después, el motivo y si la curva gobernaba. */
+/** Lo que deja cada sesión encadenada: el objetivo antes y después, el motivo, la curva y el sondeo. */
 private data class Step(
     val targetBefore: Int,
     val targetAfter: Int,
     val reason: AdjustmentReason,
     val curveActive: Boolean,
+    val sustainable: Int,
+    val probeNext: Boolean,
 )
 
 /**
@@ -55,7 +57,6 @@ private data class Step(
 class ClosedLoopTest : StringSpec({
 
     val config = AdaptiveConfig()
-    val controller = AdaptiveController(config)
     val snapshot = Fixtures.snapshot
     val sessions = 60
 
@@ -66,9 +67,11 @@ class ClosedLoopTest : StringSpec({
         curve: CurveParams,
         seed: Int,
         baseline: Int = 280,
+        engine: AdaptiveConfig = config,
     ): List<Step> {
+        val controller = AdaptiveController(engine)
         val reader = SimulatedReader(curve, Random(seed))
-        var state = AdaptiveState.fromBaseline(baseline, snapshot.comprehensionTarget, config)
+        var state = AdaptiveState.fromBaseline(baseline, snapshot.comprehensionTarget, engine)
         val observations = mutableListOf<Observation>()
         val sustainables = mutableListOf<Int>()
         var probeNext = false
@@ -80,7 +83,7 @@ class ClosedLoopTest : StringSpec({
             val out = controller.update(
                 state,
                 SessionReport(snapshot, listOf(obs), raw, null),
-                BucketHistory(observations.takeLast(config.window), sustainables.toList(), emptyList()),
+                BucketHistory(observations.takeLast(engine.window), sustainables.toList(), emptyList()),
             )
             state = out.state
             sustainables += state.sustainableWpm
@@ -91,6 +94,8 @@ class ClosedLoopTest : StringSpec({
                 out.adjustment.targetAfter,
                 out.adjustment.reason,
                 out.adjustment.curveActive,
+                state.sustainableWpm,
+                probeNext,
             )
         }
     }
@@ -130,7 +135,7 @@ class ClosedLoopTest : StringSpec({
             rules shouldContain step.reason
         }
         steps.drop(config.minObservationsForCurve - 1).forEach { step ->
-            withClue("con la curva activa el motivo es de curva o de sondeo: ${step.reason}") {
+            withClue("con la curva activa el motivo es de curva, de exploración o de sondeo: ${step.reason}") {
                 step.curveActive shouldBe true
                 (step.reason in rules) shouldBe false
             }
@@ -141,4 +146,108 @@ class ClosedLoopTest : StringSpec({
         simulate(readers.first(), seed = 7) shouldBe simulate(readers.first(), seed = 7)
         (simulate(readers.first(), seed = 7) == simulate(readers.first(), seed = 8)) shouldBe false
     }
+
+    "con la exploración y el sondeo por racha apagados, el motor es bit a bit el de antes de que existieran" {
+        // La huella se grabó el 21-09-2026 con el motor anterior a `exploreOnHighStreak` y
+        // `probeOnHighStreak`, sobre este mismo lazo: tres lectores × tres semillas × 60 sesiones,
+        // objetivo tras cada sesión (T), sostenible estimada (S) y motivo con «!» si programó
+        // sondeo (R). Si cambia algo con los dos apagados, no es una mejora del mecanismo nuevo:
+        // es una regresión del motor de siempre.
+        val off = config.copy(exploreOnHighStreak = false, probeOnHighStreak = false)
+        readers.forEachIndexed { r, curve ->
+            (1..3).forEach { seed ->
+                val steps = simulate(curve, seed, engine = off)
+                val targets = steps.joinToString(" ") { it.targetAfter.toString() }
+                val sustainables = steps.joinToString(" ") { it.sustainable.toString() }
+                val reasons = steps.joinToString("") { "${it.reason.name.first()}${if (it.probeNext) '!' else ' '}" }
+                withClue("lector $r, semilla $seed") {
+                    targets shouldBe LegacyTrace.targets[r * 3 + seed - 1]
+                    sustainables shouldBe LegacyTrace.sustainables[r * 3 + seed - 1]
+                    reasons.trim() shouldBe LegacyTrace.reasons[r * 3 + seed - 1]
+                }
+            }
+        }
+    }
 })
+
+/** La huella del motor sin exploración (21-09-2026): por lector (0, 1, 2) y semilla (1, 2, 3), en ese orden. */
+private object LegacyTrace {
+    val targets = listOf(
+        "280 280 280 280 280 280 280 303 319 335 333 348 363 378 360 372 384 383 394 393 404 415 414 402 410 " +
+            "409 399 405 399 398 398 397 392 396 396 399 400 404 407 403 407 412 415 415 411 412 408 411 411 410 " +
+            "413 412 406 398 404 405 404 401 402 405",
+        "280 280 280 280 280 294 294 338 340 356 372 388 386 370 346 339 346 352 345 350 353 359 364 370 369 " +
+            "368 373 373 378 383 377 376 386 386 390 395 395 394 399 404 403 402 402 392 391 390 394 386 389 390 " +
+            "391 388 388 391 400 411 406 404 407 409",
+        "259 259 259 259 259 272 272 272 287 301 316 332 348 364 381 344 355 366 373 383 394 405 416 415 414 " +
+            "413 421 430 419 427 426 425 421 421 421 424 417 417 420 419 422 425 425 424 424 419 421 421 423 425 " +
+            "427 427 427 425 424 426 428 427 429 427",
+        "280 280 280 280 280 280 280 303 319 335 333 348 363 378 360 372 384 369 379 370 378 386 385 376 379 " +
+            "385 391 398 390 384 384 378 373 377 377 380 381 384 388 384 388 390 392 393 390 390 388 390 390 390 " +
+            "392 389 382 383 387 388 386 386 384 386",
+        "280 280 280 280 280 294 294 338 340 356 372 388 386 370 346 331 331 336 330 335 334 342 347 351 351 " +
+            "350 354 354 358 362 357 359 363 362 366 370 373 372 376 380 379 378 378 370 369 369 372 366 369 366 " +
+            "366 364 363 365 372 380 378 376 379 380",
+        "259 259 259 259 259 259 259 237 249 248 247 257 268 279 291 265 273 282 284 293 302 311 321 331 342 " +
+            "340 351 362 361 372 370 369 379 378 387 397 375 368 374 380 391 398 390 390 393 386 389 389 392 395 " +
+            "397 397 396 394 396 396 398 397 399 397",
+        "280 280 280 280 280 280 294 338 379 398 417 435 451 467 449 460 470 458 466 465 471 477 477 470 477 " +
+            "477 482 488 481 477 477 472 467 471 471 474 476 480 483 479 482 488 491 491 487 487 486 489 488 487 " +
+            "489 488 477 468 474 475 472 475 476 482",
+        "280 280 294 294 294 309 309 355 356 372 387 403 401 385 373 378 386 394 384 391 396 403 410 417 416 " +
+            "415 421 421 427 433 425 425 430 436 442 447 453 453 458 464 464 463 462 456 454 453 458 448 450 453 " +
+            "456 454 455 458 463 467 466 465 467 470",
+        "280 280 280 280 280 294 294 338 356 374 392 410 428 445 443 412 421 428 427 435 442 450 461 460 468 " +
+            "467 474 481 480 487 486 486 485 484 480 484 479 479 483 483 486 490 489 489 491 484 487 486 489 488 " +
+            "491 490 492 488 489 492 494 495 497 497",
+    )
+    val sustainables = listOf(
+        "283 312 331 323 317 312 307 303 319 335 333 348 363 378 360 372 384 383 394 393 404 415 414 402 410 " +
+            "409 399 405 399 398 398 397 392 396 396 399 400 404 407 403 407 412 415 415 411 412 408 411 411 410 " +
+            "413 412 406 398 404 405 404 401 402 405",
+        "321 339 331 344 354 363 356 364 340 356 372 388 386 370 346 339 346 352 345 350 353 359 364 370 369 " +
+            "368 373 373 378 383 377 376 386 386 390 395 395 394 399 404 403 402 402 392 391 390 394 386 389 390 " +
+            "391 388 388 391 400 411 406 404 407 409",
+        "188 199 206 236 258 276 274 272 287 301 316 332 348 364 381 344 355 366 373 383 394 405 416 415 414 " +
+            "413 421 430 419 427 426 425 421 421 421 424 417 417 420 419 422 425 425 424 424 419 421 421 423 425 " +
+            "427 427 427 425 424 426 428 427 429 427",
+        "283 312 331 323 317 312 307 303 319 335 333 348 363 378 360 372 384 369 379 370 378 386 385 376 379 " +
+            "385 391 398 390 384 384 378 373 377 377 380 381 384 388 384 388 390 392 393 390 390 388 390 390 390 " +
+            "392 389 382 383 387 388 386 386 384 386",
+        "321 339 331 344 354 363 356 364 340 356 372 388 386 370 346 331 331 336 330 335 334 342 347 351 351 " +
+            "350 354 354 358 362 357 359 363 362 366 370 373 372 376 380 379 378 378 370 369 369 372 366 369 366 " +
+            "366 364 363 365 372 380 378 376 379 380",
+        "188 199 206 210 236 237 237 237 249 248 247 257 268 279 291 265 273 282 284 293 302 311 321 331 342 " +
+            "340 351 362 361 372 370 369 379 378 387 397 375 368 374 380 391 398 390 390 393 386 389 389 392 395 " +
+            "397 397 396 394 396 396 398 397 399 397",
+        "283 312 331 323 337 347 356 365 379 398 417 435 451 467 449 460 470 458 466 465 471 477 477 470 477 " +
+            "477 482 488 481 477 477 472 467 471 471 474 476 480 483 479 482 488 491 491 487 487 486 489 488 487 " +
+            "489 488 477 468 474 475 472 475 476 482",
+        "321 339 352 364 373 380 373 381 356 372 387 403 401 385 373 378 386 394 384 391 396 403 410 417 416 " +
+            "415 421 421 427 433 425 425 430 436 442 447 453 453 458 464 464 463 462 456 454 453 458 448 450 453 " +
+            "456 454 455 458 463 467 466 465 467 470",
+        "283 279 276 300 317 330 325 338 356 374 392 410 428 445 443 412 421 428 427 435 442 450 461 460 468 " +
+            "467 474 481 480 487 486 486 485 484 480 484 479 479 483 483 486 490 489 489 491 484 487 486 489 488 " +
+            "491 490 492 488 489 492 494 495 497 497",
+    )
+    val reasons = listOf(
+        "R R R R R R R C C C C C C C C C C C C C C C C C C C!P C C C C!P C C C C!P C C C C!P C C C C!P C C C " +
+            "C!P C C C C!P C C C",
+        "R R R R R R R C C C C C C C C!P C C C C!P C C C C C C C C C C C!P C C C C C C C C C C!P C C C C C " +
+            "C!P C C C C!P C C C C",
+        "R R R R R R R C C C C C C C C C C C!P C C C C C C C C C C C C C!P C C C C!P C C C C!P C C C C!P C C " +
+            "C C!P C C C C!P C C",
+        "R R R R R R R C C C C C C C C C C C C!P C C C C!P C C C C!P C C C C C C!P C C C C C C!P C C C C!P C " +
+            "C C C!P C C C C!P C",
+        "R R R R R R R C C C C C C C C!P C C C C C!P C C C C C C C C C!P C C C C!P C C C C C C!P C C C C C!P " +
+            "C C C C!P C C C C C",
+        "R R R R R R R C C C C C C C C C C C!P C C C C C C C C C C C C C C C C C C!P C C C C!P C C C C!P C C " +
+            "C C!P C C C C!P C C",
+        "R R R R R R R C C C C C C C C C C C C!P C C C C!P C C C C!P C C C C C C!P C C C C!P C C C C!P C C C " +
+            "C!P C C C C C C!P C",
+        "R R R R R R R C C C C C C C C!P C C C C!P C C C C C C C C C C C C!P C C C C C C C C C C!P C C C C!P " +
+            "C C C C!P C C C C C!",
+        "R R R R R R R C C C C C C C C C C!P C C C C!P C C C C C C C C C C C!P C C C C!P C C C C!P C C C C!P " +
+            "C C C C!P C C C C!P",
+    )
+}

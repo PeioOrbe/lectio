@@ -19,6 +19,20 @@ class AdaptiveConfigTest : StringSpec({
         config.copy(priorWeight = 0.0).priorWeight shouldBe 0.0
     }
 
+    "los dos mecanismos de exploración por racha son interruptores, con el valor por defecto que eligió la rejilla" {
+        // Un Boolean no tiene rango que un `require` pueda rechazar: la fila comprueba el valor por
+        // defecto (el de la rejilla de `:tools:simulator`, en el KDoc de AdaptiveConfig) y que los
+        // dos se apagan y se encienden por separado.
+        config.exploreOnHighStreak shouldBe false
+        config.probeOnHighStreak shouldBe false
+        config.copy(exploreOnHighStreak = true).exploreOnHighStreak shouldBe true
+        config.copy(probeOnHighStreak = true).probeOnHighStreak shouldBe true
+        config.copy(exploreOnHighStreak = false, probeOnHighStreak = false).let {
+            it.exploreOnHighStreak shouldBe false
+            it.probeOnHighStreak shouldBe false
+        }
+    }
+
     "cada require de AdaptiveConfig rechaza su valor fuera de rango" {
         val invalid: List<Pair<String, () -> AdaptiveConfig>> = listOf(
             "curva desde 0 observaciones" to { config.copy(minObservationsForCurve = 0) },

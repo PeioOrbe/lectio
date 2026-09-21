@@ -76,7 +76,10 @@ data class Estimate(
  *   gobierna ([curveActive]) **y el objetivo se alcanza**; antes, la estimación la sostiene el
  *   prior y no se enseña como medida, y con [AdjustmentReason.TARGET_UNREACHABLE] no hay
  *   velocidad que enseñar: un 0 no es una velocidad, es la ausencia de una.
- * @property probeNext si la próxima sesión del bucket es de sondeo, a [probeWpm].
+ * @property probeNext si la próxima sesión del bucket es de sondeo, a [probeWpm]: por meseta y
+ *   contador (docs/10 §89b) o por racha alta (`AdaptiveConfig.probeOnHighStreak`). El de racha vive
+ *   solo aquí, no en el estado: es para la sesión siguiente, y si esa no se mide, se pierde y la
+ *   racha vuelve a contar desde cero.
  * @property plateauAdvice vacía sin meseta; con ella, los consejos en el orden de §6.5.
  */
 data class Adjustment(
@@ -117,6 +120,12 @@ data class AdaptiveOutcome(
  *    —la asíntota ajustada queda por debajo del objetivo corregido—, leer más despacio tampoco
  *    lo alcanza: gobiernan las reglas de §6.3 con la comprensión bruta de la sesión, y el motivo
  *    lo dice ([AdjustmentReason.TARGET_UNREACHABLE]).
+ *    **3b. Exploración por racha** (`AdaptiveConfig.exploreOnHighStreak`, 🟦): con la curva activa
+ *    y el objetivo alcanzable, si la racha alta llega a `sessionsBeforeIncrease` la propuesta es el
+ *    máximo de la curva y de `objetivo · (1 + increasePercent)`; si gana el suelo, el motivo es
+ *    [AdjustmentReason.CURVE_EXPLORE]. La racha se consume gane quien gane: el disparador es el
+ *    mismo de §6.3 y dispara una vez por racha, o desde la cuarta sesión alta el suelo empujaría un
+ *    `increasePercent` por sesión encima de la curva, que es lo que [FallbackRules] evita.
  * 4. **Tope entre sesiones** (docs/10 §88b): la propuesta no se aleja más de `maxStepFraction` del
  *    objetivo anterior, en las dos direcciones. Si recorta a la curva, [AdjustmentReason.CURVE_CAPPED].
  * 5. **Fatiga** (§6.4): no subir o frenar, contra la velocidad actual. Si limita de verdad,
@@ -129,6 +138,9 @@ data class AdaptiveOutcome(
  *    plana sería la ausencia de datos, no una meseta. Con el objetivo inalcanzable tampoco: una
  *    serie de ceros no es una meseta a 0 WPM.
  * 8. **Sondeo y consejos**: el contador de sondeos, el consejo de fatiga y, con meseta, los de §6.5.
+ *    Con `AdaptiveConfig.probeOnHighStreak` (🟦), el disparador de 3b programa además un sondeo
+ *    para la sesión siguiente aunque no haya meseta, y consume la racha; el contador se pone a cero
+ *    cuando ese sondeo entra, como con el de meseta.
  */
 class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) {
 
@@ -146,61 +158,51 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
         val probe = session.probe
 
         // 2. reajuste
-        val fit = PsychometricFit.fit(history.observations, state.prior, config)
-        val targetCorrected = corrected(snapshot.comprehensionTarget, snapshot.optionCount)
-        val sustainable = fit.sustainableWpm(targetCorrected).roundToInt()
-        val sustainableError = fit.sustainableWpmError(targetCorrected).roundToInt()
-        // Recuento bruto también con vida media: §87b fija «8 observaciones» como recuento, no como
-        // número efectivo (PsychometricFit.observationCount).
-        val curveActive = fit.observationCount >= config.minObservationsForCurve
-        val unreachable = sustainable <= 0
+        val refit = refit(history, state.prior, snapshot)
         val measured = state.withMeasurement(probe, session.comprehensionRaw!!, snapshot)
         val current = state.currentTargetWpm
 
-        // 3, 4, 5 y 6: propuesta, tope entre sesiones, fatiga y límites
-        val proposal = propose(measured, snapshot, sustainable, probe, curveActive)
-        val consumed = if (proposal.consumesStreak) measured.copy(consecutiveHighComprehension = 0) else measured
-        val capped = capBetweenSessions(current, proposal.decision)
-        val fatigue = FatigueCap.apply(history.fatigue, current, capped.targetWpm, config)
-        val reason = reasonAfterFatigue(capped, fatigue)
-        val targetAfter = bound(fatigue.wpm, current, fatigue.cap, snapshot)
+        // 3 y 3b: propuesta y exploración por racha, que comparte disparador con el sondeo por racha
+        val proposed = propose(measured, snapshot, refit, probe)
+        val streakProbe = proposed.streakProbe
+        val consumed = if (proposed.consumesStreak) measured.copy(consecutiveHighComprehension = 0) else measured
 
-        // 7 y 8: meseta, sondeo y consejos. 🟦 Hacen falta ocho sostenibles salidas de una curva activa.
-        val plateauEligible = fit.observationCount >= config.minObservationsForCurve + config.plateauWindow - 1
-        val plateau = if (plateauEligible && !unreachable) {
-            PlateauDetector.detect(history.sustainableWpms + sustainable, config)
-        } else {
-            PlateauResult.NONE
-        }
+        // 4, 5 y 6: tope entre sesiones, fatiga y límites
+        val bounded = bounds.apply(proposed.decision, current, history, snapshot)
+
+        // 7 y 8: meseta, sondeo y consejos
+        val plateau = plateauOf(refit, history)
         val newState = consumed.copy(
-            w50 = fit.w50,
-            slope = fit.slope,
-            asymptote = fit.asymptote,
-            fitConfidence = fit.fitConfidence,
+            w50 = refit.fit.w50,
+            slope = refit.fit.slope,
+            asymptote = refit.fit.asymptote,
+            fitConfidence = refit.fit.fitConfidence,
             observationCount = state.observationCount + observations.size,
-            currentTargetWpm = targetAfter,
-            sustainableWpm = sustainable,
-            sustainableWpmError = sustainableError,
+            currentTargetWpm = bounded.targetAfter,
+            sustainableWpm = refit.sustainable,
+            sustainableWpmError = refit.sustainableError,
             plateauDetected = plateau.detected,
             plateauWpm = plateau.plateauWpm,
             sessionsSinceProbe = if (probe) 0 else state.sessionsSinceProbe + 1,
-            fatigueCap = fatigue.cap,
+            fatigueCap = bounded.fatigueCap,
             fatigueStreak = fatigueStreak,
         )
-        val probeNext = newState.probeDue(config)
+        val probeNext = newState.probeDue(config) || streakProbe
         val adjustment = Adjustment(
-            reason = reason,
+            reason = bounded.reason,
             targetBefore = current,
-            targetAfter = targetAfter,
-            sustainable = if (curveActive && !unreachable) Estimate(sustainable, sustainableError) else null,
+            targetAfter = bounded.targetAfter,
+            sustainable = if (refit.shown) Estimate(refit.sustainable, refit.sustainableError) else null,
             probeNext = probeNext,
-            probeWpm = if (probeNext) probeWpm(sustainable, snapshot) else null,
+            probeWpm = if (probeNext) probeWpm(refit.sustainable, snapshot, config) else null,
             fatigueAdvice = fatigueAdvice,
             plateauAdvice = plateauAdvice(plateau, probeNext, snapshot, history),
-            curveActive = curveActive,
+            curveActive = refit.curveActive,
         )
         return AdaptiveOutcome(newState, adjustment)
     }
+
+    private val bounds = TargetBounds(config)
 
     /**
      * Lo que la sesión aporta entra por dos puertas y tiene que ser lo mismo en las dos: las
@@ -218,6 +220,51 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
         }
         require(session.fatigue == null || history.fatigue.lastOrNull() == session.fatigue) {
             "la muestra de fatiga de la sesión tiene que ser la última del historial"
+        }
+    }
+
+    /** Lo que deja el reajuste del paso 2: la curva, la sostenible con su error y si la curva gobierna. */
+    private class Refit(
+        val fit: PsychometricFit,
+        val sustainable: Int,
+        val sustainableError: Int,
+        config: AdaptiveConfig,
+    ) {
+        // Recuento bruto también con vida media: §87b fija «8 observaciones» como recuento, no como
+        // número efectivo (PsychometricFit.observationCount).
+        val curveActive: Boolean = fit.observationCount >= config.minObservationsForCurve
+        val unreachable: Boolean = sustainable <= 0
+
+        /** Si la estimación se enseña como medida: curva activa y objetivo alcanzable. */
+        val shown: Boolean get() = curveActive && !unreachable
+    }
+
+    /** Paso 2: la curva desde el prior sobre la ventana, y la sostenible con la *k* que congeló la sesión. */
+    private fun refit(
+        history: BucketHistory,
+        prior: CurveParams,
+        snapshot: SessionConfigSnapshot,
+    ): Refit {
+        val fit = PsychometricFit.fit(history.observations, prior, config)
+        val targetCorrected = corrected(snapshot.comprehensionTarget, snapshot.optionCount)
+        return Refit(
+            fit = fit,
+            sustainable = fit.sustainableWpm(targetCorrected).roundToInt(),
+            sustainableError = fit.sustainableWpmError(targetCorrected).roundToInt(),
+            config = config,
+        )
+    }
+
+    /** Paso 7: la meseta, solo con ocho sostenibles salidas de una curva activa (🟦) y el objetivo alcanzable. */
+    private fun plateauOf(
+        refit: Refit,
+        history: BucketHistory,
+    ): PlateauResult {
+        val eligible = refit.fit.observationCount >= config.minObservationsForCurve + config.plateauWindow - 1
+        return if (eligible && !refit.unreachable) {
+            PlateauDetector.detect(history.sustainableWpms + refit.sustainable, config)
+        } else {
+            PlateauResult.NONE
         }
     }
 
@@ -252,7 +299,7 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
                 targetAfter = current,
                 sustainable = if (shown) Estimate(state.sustainableWpm, state.sustainableWpmError) else null,
                 probeNext = probeNext,
-                probeWpm = if (probeNext) probeWpm(state.sustainableWpm, snapshot) else null,
+                probeWpm = if (probeNext) probeWpm(state.sustainableWpm, snapshot, config) else null,
                 fatigueAdvice = fatigueAdvice,
                 plateauAdvice = emptyList(),
                 curveActive = curveActive,
@@ -260,37 +307,79 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
         )
     }
 
-    /** Lo que propone el paso 3, y si fue una subida por regla, que consume la racha alta. */
+    /**
+     * Lo que propone el paso 3, si consume la racha alta —una subida por regla, una exploración o
+     * un sondeo por racha— y si programa ese sondeo.
+     */
     private class Proposal(
         val decision: RuleDecision,
         val consumesStreak: Boolean,
+        val streakProbe: Boolean = false,
     )
 
     /**
      * Paso 3: la velocidad sostenible tras un sondeo o con la curva activa; las reglas de §6.3
      * si no, y también cuando la curva dice que el objetivo no se alcanza a ninguna velocidad
-     * ([sustainable] = 0): entonces el motivo es [AdjustmentReason.TARGET_UNREACHABLE], y tras un
-     * sondeo, sin sostenible a la que volver, el objetivo se mantiene.
+     * (`sustainable` = 0): entonces el motivo es [AdjustmentReason.TARGET_UNREACHABLE], y tras un
+     * sondeo, sin sostenible a la que volver, el objetivo se mantiene. Con la curva activa y el
+     * objetivo alcanzable, [withCurve] aplica encima el disparador de la racha.
      */
     private fun propose(
         measured: AdaptiveState,
         snapshot: SessionConfigSnapshot,
-        sustainable: Int,
+        refit: Refit,
         probe: Boolean,
-        curveActive: Boolean,
-    ): Proposal {
-        val unreachable = sustainable <= 0
-        if (!probe && (!curveActive || unreachable)) {
+    ): Proposal = when {
+        !probe && (!refit.curveActive || refit.unreachable) -> {
             val rules = FallbackRules.adjust(measured, snapshot)
-            val decision = if (unreachable) rules.copy(reason = AdjustmentReason.TARGET_UNREACHABLE) else rules
-            return Proposal(decision, consumesStreak = rules.reason == AdjustmentReason.RULE_INCREASE)
+            val decision = if (refit.unreachable) rules.copy(reason = AdjustmentReason.TARGET_UNREACHABLE) else rules
+            Proposal(decision, consumesStreak = rules.reason == AdjustmentReason.RULE_INCREASE)
         }
-        val decision = when {
-            unreachable -> RuleDecision(measured.currentTargetWpm, AdjustmentReason.TARGET_UNREACHABLE)
-            probe -> RuleDecision(sustainable, AdjustmentReason.PROBE_RESULT)
-            else -> RuleDecision(sustainable, AdjustmentReason.CURVE)
+        probe && refit.unreachable -> {
+            val hold = RuleDecision(measured.currentTargetWpm, AdjustmentReason.TARGET_UNREACHABLE)
+            Proposal(hold, consumesStreak = false)
         }
-        return Proposal(decision, consumesStreak = false)
+        probe -> Proposal(RuleDecision(refit.sustainable, AdjustmentReason.PROBE_RESULT), consumesStreak = false)
+        else -> withCurve(measured, snapshot, refit)
+    }
+
+    /**
+     * La propuesta con la curva activa, el objetivo alcanzable y sin sondeo: [AdjustmentReason.CURVE],
+     * y si la racha alta ha llegado a `sessionsBeforeIncrease` ([FallbackRules.highStreakReached]),
+     * encima el paso 3b y el sondeo por racha, cada uno si su interruptor está encendido. La racha
+     * se consume si alguno de los dos actúa; con los dos apagados no se toca, como siempre.
+     */
+    private fun withCurve(
+        measured: AdaptiveState,
+        snapshot: SessionConfigSnapshot,
+        refit: Refit,
+    ): Proposal {
+        val curve = RuleDecision(refit.sustainable, AdjustmentReason.CURVE)
+        if (!FallbackRules.highStreakReached(measured, snapshot)) return Proposal(curve, consumesStreak = false)
+        val decision = if (config.exploreOnHighStreak) explored(curve, measured.currentTargetWpm, snapshot) else curve
+        return Proposal(
+            decision,
+            consumesStreak = config.exploreOnHighStreak || config.probeOnHighStreak,
+            streakProbe = config.probeOnHighStreak,
+        )
+    }
+
+    /**
+     * Paso 3b: el suelo de exploración sobre lo que la curva propone, `actual · (1 + increasePercent)`
+     * con la misma fórmula que la subida de §6.3 ([FallbackRules.increased]). Solo llega aquí una
+     * propuesta [AdjustmentReason.CURVE]: el disparador excluye el sondeo, la curva inactiva y el
+     * objetivo inalcanzable. Si el suelo supera a la curva, el motivo es
+     * [AdjustmentReason.CURVE_EXPLORE]; si no, la curva ya sube más y el motivo sigue siendo el
+     * suyo. La racha se consume en los dos casos: el disparador es «la racha llegó a N», y dispara
+     * una vez por racha.
+     */
+    private fun explored(
+        curve: RuleDecision,
+        current: Int,
+        snapshot: SessionConfigSnapshot,
+    ): RuleDecision {
+        val floor = FallbackRules.increased(current, snapshot)
+        return if (floor > curve.targetWpm) RuleDecision(floor, AdjustmentReason.CURVE_EXPLORE) else curve
     }
 
     /** Paso 2: la sesión entra en `lastComprehension` y en las rachas, salvo que sea un sondeo. */
@@ -308,6 +397,33 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
             consecutiveLowComprehension = if (low) consecutiveLowComprehension + 1 else 0,
         )
     }
+}
+
+/** Lo que dejan los pasos 4, 5 y 6 sobre una propuesta: el objetivo, su motivo y el tope de fatiga que había. */
+private class Bounded(
+    val targetAfter: Int,
+    val reason: AdjustmentReason,
+    val fatigueCap: Int?,
+)
+
+/** Los pasos 4, 5 y 6 de [AdaptiveController]: el tope entre sesiones, la fatiga contra la actual y los límites. */
+private class TargetBounds(private val config: AdaptiveConfig) {
+
+    /** Los tres pasos en ese orden sobre [proposal], desde el objetivo [current]. */
+    fun apply(
+        proposal: RuleDecision,
+        current: Int,
+        history: BucketHistory,
+        snapshot: SessionConfigSnapshot,
+    ): Bounded {
+        val capped = capBetweenSessions(current, proposal)
+        val fatigue = FatigueCap.apply(history.fatigue, current, capped.targetWpm, config)
+        return Bounded(
+            targetAfter = bound(fatigue.wpm, current, fatigue.cap, snapshot),
+            reason = reasonAfterFatigue(capped, fatigue),
+            fatigueCap = fatigue.cap,
+        )
+    }
 
     /** Paso 5: la fatiga solo cambia el motivo si recortó de verdad la propuesta, no si el tope estaba y no mordió. */
     private fun reasonAfterFatigue(
@@ -319,7 +435,12 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
         else -> AdjustmentReason.FATIGUE_HOLD
     }
 
-    /** Paso 4: nadie mejora un 30 % de un día para otro; si el modelo lo dice, el modelo se ha equivocado. */
+    /**
+     * Paso 4: nadie mejora un 30 % de un día para otro; si el modelo lo dice, el modelo se ha
+     * equivocado. El motivo solo cambia para la curva ([AdjustmentReason.CURVE_CAPPED]): una
+     * subida por regla o por exploración que pase del tope —un `increasePercent` mayor que
+     * `maxStepFraction`— se recorta y conserva su motivo, como hoy [AdjustmentReason.RULE_INCREASE].
+     */
     private fun capBetweenSessions(
         current: Int,
         proposal: RuleDecision,
@@ -360,14 +481,15 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
         if (high < low) return wpm.coerceIn(config.minTargetWpm, maxOf(config.minTargetWpm, snapshot.maxWpm))
         return wpm.coerceIn(low, high)
     }
+}
 
-    /** El WPM del sondeo: el 115 % de la sostenible, al paso y sin pasar de `maxWpm`. */
-    private fun probeWpm(
-        sustainable: Int,
-        snapshot: SessionConfigSnapshot,
-    ): Int {
-        val step = snapshot.wpmStep.coerceAtLeast(1)
-        val raw = (sustainable * config.probeFactor / step).roundToInt() * step
-        return raw.coerceIn(config.minTargetWpm, snapshot.maxWpm)
-    }
+/** El WPM del sondeo: el 115 % de la sostenible, al paso y sin pasar de `maxWpm`. */
+private fun probeWpm(
+    sustainable: Int,
+    snapshot: SessionConfigSnapshot,
+    config: AdaptiveConfig,
+): Int {
+    val step = snapshot.wpmStep.coerceAtLeast(1)
+    val raw = (sustainable * config.probeFactor / step).roundToInt() * step
+    return raw.coerceIn(config.minTargetWpm, snapshot.maxWpm)
 }

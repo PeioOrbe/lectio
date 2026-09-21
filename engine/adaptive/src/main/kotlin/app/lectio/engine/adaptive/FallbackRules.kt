@@ -29,6 +29,15 @@ enum class AdjustmentReason {
     /** La curva propuso más del tope entre sesiones (docs/10 §88b) y se recortó. */
     CURVE_CAPPED,
 
+    /**
+     * La curva gobierna, pero no ha visto leer más deprisa y el lector lleva `sessionsBeforeIncrease`
+     * sesiones con comprensión bruta por encima del umbral de subida: el objetivo sube el
+     * `increasePercent` de §6.3 por encima de lo que la curva propone, para que la curva vea esa
+     * velocidad y pueda moverse (`AdaptiveConfig.exploreOnHighStreak`). Como [RULE_INCREASE],
+     * consume la racha. Sigue bajo el tope entre sesiones, el de fatiga y `maxWpm`.
+     */
+    CURVE_EXPLORE,
+
     /** La fatiga impidió subir (§6.4). */
     FATIGUE_HOLD,
 
@@ -85,12 +94,30 @@ object FallbackRules {
         val current = state.currentTargetWpm
         val last = state.lastComprehension ?: return RuleDecision(current, AdjustmentReason.NOT_MEASURED)
         return when {
-            state.consecutiveHighComprehension >= snapshot.sessionsBeforeIncrease ->
-                RuleDecision((current * (1 + snapshot.increasePercent)).roundToInt(), AdjustmentReason.RULE_INCREASE)
+            highStreakReached(state, snapshot) ->
+                RuleDecision(increased(current, snapshot), AdjustmentReason.RULE_INCREASE)
             last >= snapshot.comprehensionDecreaseThreshold ->
                 RuleDecision(current, AdjustmentReason.RULE_HOLD)
             else ->
                 RuleDecision((current * (1 - snapshot.decreasePercent)).roundToInt(), AdjustmentReason.RULE_DECREASE)
         }
     }
+
+    /**
+     * El disparador de la subida de §6.3: la racha de sesiones con comprensión **bruta** ≥
+     * `comprehensionIncreaseThreshold` —que es lo que [AdaptiveState.consecutiveHighComprehension]
+     * cuenta— ha llegado a `sessionsBeforeIncrease`. Es el mismo disparador de la exploración con
+     * la curva activa ([AdjustmentReason.CURVE_EXPLORE]): una sola definición, para que las dos
+     * capas lean la misma racha con el mismo umbral.
+     */
+    fun highStreakReached(
+        state: AdaptiveState,
+        snapshot: SessionConfigSnapshot,
+    ): Boolean = state.consecutiveHighComprehension >= snapshot.sessionsBeforeIncrease
+
+    /** La subida de §6.3, `actual · (1 + increasePercent)`, redondeada y sin llevar al paso. */
+    fun increased(
+        current: Int,
+        snapshot: SessionConfigSnapshot,
+    ): Int = (current * (1 + snapshot.increasePercent)).roundToInt()
 }
