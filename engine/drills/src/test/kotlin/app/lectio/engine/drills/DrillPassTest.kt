@@ -260,22 +260,34 @@ class DrillPassTest : StringSpec({
 
     "el campo visual: tres de cada cuatro a la derecha, y los de la izquierda no mueven la escalera" {
         val pass = pass(DrillType.VISUAL_FIELD)
+        val floor = pass.staircaseParams.floor
+        val ceiling = pass.staircaseParams.ceiling
         val sides = ArrayList<Side>()
-        var lastRight: Double? = null
+        var rights = 0
+        var lefts = 0
         repeat(40) {
             val trial = pass.nextTrial() ?: return@repeat
             sides += trial.side!!
             val before = pass.currentValue
-            pass.submit(trial, Fixtures.present(trial).second, Fixtures.wrongAnswer(trial.answer), 500L)
             if (trial.side == Side.LEFT) {
+                // un fallo facilita al menos una casilla (el paso mínimo es un cuarto y un fallo pesa
+                // cuatro): si moviera la escalera, el valor presentado cambiaría, salvo en el suelo
+                withClue("la escalera está lejos de los extremos antes del ensayo ${trial.index}") {
+                    (before > floor && before < ceiling).shouldBeTrue()
+                }
+                pass.submit(trial, Fixtures.present(trial).second, Fixtures.wrongAnswer(trial.answer), 500L)
                 trial.drivesStaircase.shouldBeFalse()
                 pass.currentValue shouldBe before
                 trial.eccentricityDeg!! shouldBeLessThanOrEqual 2.31
+                lefts++
             } else {
-                lastRight = trial.eccentricityDeg
+                // cuatro de cada cinco a la derecha: la escalera oscila entre el suelo y el tope
+                val given = if (rights % 5 == 4) Fixtures.wrongAnswer(trial.answer) else trial.answer.expected
+                pass.submit(trial, Fixtures.present(trial).second, given, 500L)
+                rights++
             }
         }
-        lastRight.shouldNotBeNull()
+        lefts shouldBeInRange 5..15
         sides.chunked(4).filter { it.size == 4 }.forAll { block -> block.count { it == Side.LEFT } shouldBe 1 }
         pass.result().let {
             it.eccentricityDeg shouldBe 5.5 // el tope de la pantalla
