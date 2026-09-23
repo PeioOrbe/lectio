@@ -250,6 +250,42 @@ class TrainingPlanTest : StringSpec({
         }
     }
 
+    "en los niveles 1–5 el paso del nivel sigue en el texto del paso 7, aunque otro vaya antes en «Seguir leyendo»" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 4)
+            h.own("y", chunks = 6)
+            val now = h.clock.instant().toEpochMilli()
+            h.sessions.create(TestRecords.session("a", "x", "xk0", now - 120_000, completed = true))
+            h.sessions.create(TestRecords.session("b", "x", "xk1", now, completed = true))
+
+            h.ready(SessionPlanKind.FULL).segments().filterNotNull() shouldContainExactly
+                listOf("xk2", "yk0", "yk1", "yk2", "yk3")
+        }
+    }
+
+    "el WPM de cada paso sale del bucket del género de su texto, aunque compartan la familia del modo" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 3, genre = TextGenre.NARRATIVA_SENCILLA)
+            h.own("y", chunks = 6, genre = TextGenre.DIVULGACION)
+            h.bucketWith(ReadingMode.GUIDED_FIXATIONS, TextGenre.DIVULGACION, target = 300, probeWpm = null)
+            val now = h.clock.instant().toEpochMilli()
+            h.sessions.create(TestRecords.session("a", "x", "xk0", now - 120_000, completed = true))
+            h.sessions.create(TestRecords.session("b", "x", "xk1", now, completed = true))
+            val steps = h.ready(SessionPlanKind.FULL).steps
+
+            withClue("fijaciones, sobre la narrativa de x: su bucket no tiene estado") {
+                steps[1].reading!!.text.id shouldBe "x"
+                (steps[1].targetWpm to steps[1].wpmFromAdaptive) shouldBe (250 to false)
+            }
+            withClue("el texto del nivel, sobre la divulgación de y: el objetivo de su bucket") {
+                steps[8].reading!!.text.id shouldBe "y"
+                (steps[8].targetWpm to steps[8].wpmFromAdaptive) shouldBe (300 to true)
+            }
+        }
+    }
+
     "sin nada que leer, el plan dice qué falta al paso del nivel y a los demás" {
         runTest {
             val h = TrainingHarness()

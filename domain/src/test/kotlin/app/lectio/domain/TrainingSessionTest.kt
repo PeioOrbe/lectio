@@ -146,6 +146,8 @@ class TrainingSessionTest : StringSpec({
                             comprehensionCorrected = 0.78,
                             effectiveWpm = 187.0,
                             scoreFormulaId = "chance_corrected_v1",
+                            // quien lee subió la velocidad a mitad del paso: el nominal final no es el de partida
+                            nominalWpm = 275,
                             achievedWpm = 240.0,
                         )
                     } else {
@@ -171,7 +173,9 @@ class TrainingSessionTest : StringSpec({
                 closed.activeMillis shouldBe 6 * TrainingHarness.ACTIVE_MILLIS
             }
             closed.achievedWpm shouldBe 240.0
-            closed.nominalWpm shouldBe 250
+            withClue("el WPM nominal, el del paso del nivel al terminarlo, no el de partida de la fila") {
+                closed.nominalWpm shouldBe 275
+            }
             closed.comprehension shouldBe 5.0 / 6
             closed.comprehensionCorrected shouldBe 0.78
             closed.effectiveWpm shouldBe 187.0
@@ -326,6 +330,88 @@ class TrainingSessionTest : StringSpec({
 
             h.ready(SessionPlanKind.FULL).steps.mapNotNull { it.reading?.segment?.id } shouldContainExactly
                 listOf("xk5", "xk6", "xk7", "xk8", "xk9")
+        }
+    }
+
+    "un ejercicio a medias o saltado deja incompleta la sesión, como una lectura" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val full = h.started(SessionPlanKind.FULL)
+            h.warmup(full, 0, skipped = false)
+            for (index in 1..10) h.done(full, index) { if (index == 2) it.copy(completed = false) else it }
+            h.finish(full).let { closed ->
+                closed.completed.shouldBeFalse()
+                closed.excludedFromAnalysis.shouldBeTrue()
+            }
+
+            // la segunda corta es la del ejercicio de procesamiento, y quien entrena lo salta
+            h.abandon(h.started(SessionPlanKind.SHORT))
+            val short = h.started(SessionPlanKind.SHORT)
+            val drill = h.sessions.step(short, 1).shouldNotBeNull()
+            drill.drillType shouldBe DrillType.ODD_ONE_OUT
+            h.warmup(short, 0, skipped = false)
+            h.sessions.updateStep(
+                drill.copy(
+                    status = StepStatus.SKIPPED,
+                    skipReason = StepSkipReason.SKIPPED_BY_READER,
+                    completedAt = h.clock.instant(),
+                ),
+            )
+            h.done(short, 2)
+            h.done(short, 3)
+            h.finish(short).let { closed ->
+                closed.completed.shouldBeFalse()
+                closed.excludedFromAnalysis.shouldBeTrue()
+            }
+        }
+    }
+
+    "un texto mal extraído en un paso que no es el del nivel también deja la sesión fuera del análisis" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 2, extractionQuality = 0.2)
+            listOf("c1", "c2", "c3").forEach { h.single(it) }
+            val plan = h.ready(SessionPlanKind.FULL)
+            withClue("el par lee x, mal extraído; el paso del nivel, un curado bien extraído") {
+                plan.steps[3].reading!!.text.id shouldBe "x"
+                plan.levelStep.reading!!.text.id shouldBe "c3"
+            }
+            val id = h.start(plan, h.device)
+            h.sessions.get(id)!!.extractionQualityLow.shouldBeFalse()
+            h.warmup(id, 0, skipped = false)
+            for (index in 1..10) h.done(id, index)
+
+            val closed = h.finish(id)
+            closed.extractionQualityLow.shouldBeTrue()
+            closed.excludedFromAnalysis.shouldBeTrue()
+        }
+    }
+
+    "abandonar una sesión ya terminada la devuelve tal cual: ni cambia su final ni la hace incompleta" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val id = h.started(SessionPlanKind.FULL)
+            h.warmup(id, 0, skipped = false)
+            for (index in 1..10) h.done(id, index)
+            val closed = h.finish(id)
+            closed.completed.shouldBeTrue()
+
+            h.clock.advance(Duration.ofMinutes(1))
+            h.abandon(id) shouldBe closed
+            h.sessions.get(id) shouldBe closed
+        }
+    }
+
+    "el calentamiento de una sesión ya cerrada no se marca" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val id = h.started(SessionPlanKind.FULL)
+            h.abandon(id)
+            h.warmup(id, 0, skipped = false).shouldBeFalse()
+            h.sessions.step(id, 0)!!.status shouldBe StepStatus.PENDING
         }
     }
 
