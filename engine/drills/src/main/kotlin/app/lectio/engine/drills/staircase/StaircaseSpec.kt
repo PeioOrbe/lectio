@@ -35,7 +35,9 @@ enum class ParameterUnit {
  *   casilla y cuatro aciertos endurecen una.
  * @property stepDecay por cuánto se multiplica el paso cada dos reversiones (½ 🟦: de un paso
  *   inicial de una casilla al mínimo en cuatro reversiones, y de casilla y media —25 ms a 60 Hz—
- *   en seis).
+ *   en seis). No es el 0,7 de la escalera de comprensión (docs/04 §6.1): con él, los 25 ms del
+ *   paso inicial —3,6 fotogramas a 144 Hz— no llegarían al mínimo hasta la reversión 16, la
+ *   última, y casi todas las que se promedian caerían con el paso grande.
  * @property minTrialsAtBound ensayos en un extremo que hacen falta, como poco, para declarar el
  *   umbral censurado (5 🟦). La prueba binomial ya pide más: en el extremo difícil, con
  *   [censoringAlpha] = 0,05, 14 de 14, 21 de 22 o 28 de 30.
