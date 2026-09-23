@@ -144,8 +144,10 @@ class SessionLifecycle(
     }
 
     /**
-     * La sesión que se ofrece retomar, si la hay: abierta y empezada hace menos de
-     * [RESUME_WINDOW]. Las más antiguas se cierran aquí como incompletas (§103b+d).
+     * La sesión que se ofrece retomar, si la hay: abierta y con actividad guardada hace menos de
+     * [RESUME_WINDOW] —su comienzo, el cierre de un fragmento o el final de un paso, no solo
+     * `startedAt` (docs/10 §103, precisado al abrir la fase 6)—. Las que llevan más sin actividad se
+     * cierran aquí como incompletas (§103b+d), por [finish], que cierra con ellas su paso 0.
      *
      * Una del modo 1 no se ofrece nunca, con o sin marcapasos: lo que mide es el tiempo de un tirón
      * hasta «he terminado», y ese cronómetro no se puede retomar. Si quedó abierta —la app murió a
