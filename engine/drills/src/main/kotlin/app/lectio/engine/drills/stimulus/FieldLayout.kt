@@ -16,7 +16,11 @@ internal class FieldLayout(
     private val level: VisualFieldLevel,
     private val geometry: FieldGeometry,
 ) {
-    /** El estímulo de un ensayo con la sonda a [eccentricityDeg] grados hacia [side]. */
+    /**
+     * El estímulo de un ensayo con la sonda a [eccentricityDeg] grados hacia [side]. La sonda tiene
+     * que caber entera dentro de los márgenes: quien pide una excentricidad que no cabe —un tope
+     * mal calculado— recibe una excepción, no una palabra dibujada fuera de la pantalla.
+     */
     fun place(
         side: Side,
         eccentricityDeg: Double,
@@ -25,7 +29,12 @@ internal class FieldLayout(
     ): FieldStimulus {
         val placer = Placer(level, geometry, candidates, draws)
         val sign = if (side == Side.RIGHT) 1.0 else -1.0
-        val probe = placer.add(draws.pick(candidates), sign * geometry.pxFor(eccentricityDeg))
+        val probeText = draws.pick(candidates)
+        val probeOffset = sign * geometry.pxFor(eccentricityDeg)
+        require(placer.fits(probeText, probeOffset, slackPx = FIT_SLACK_PX)) {
+            "«$probeText» no cabe a $eccentricityDeg° hacia $side en esta pantalla"
+        }
+        val probe = placer.add(probeText, probeOffset)
         if (level.fullLine) {
             placer.fillLine(probe)
         } else {
@@ -44,6 +53,9 @@ internal class FieldLayout(
 
     companion object {
         private const val MAX_LINE_WORDS = 64
+
+        /** El redondeo de ida y vuelta entre grados y píxeles en el tope exacto: una millonésima de píxel. */
+        private const val FIT_SLACK_PX = 1e-6
 
         /**
          * La excentricidad más pequeña a la que la sonda —y su grupo, en D— no pisa la palabra que
@@ -78,7 +90,8 @@ internal class FieldLayout(
         fun fits(
             text: String,
             offset: Double,
-        ): Boolean = offset - width(text) / 2 >= leftLimit && offset + width(text) / 2 <= rightLimit
+            slackPx: Double = 0.0,
+        ): Boolean = offset - width(text) / 2 >= leftLimit - slackPx && offset + width(text) / 2 <= rightLimit + slackPx
 
         fun add(
             text: String,

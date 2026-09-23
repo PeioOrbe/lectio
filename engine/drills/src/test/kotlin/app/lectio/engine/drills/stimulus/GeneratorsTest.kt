@@ -322,6 +322,21 @@ class GeneratorsTest : StringSpec({
         )
     }
 
+    "una sonda que no cabe en la pantalla no se dibuja fuera: se rechaza" {
+        val geometry = Fixtures.PHONE
+        val level = DrillLevels.params(DrillType.VISUAL_FIELD, 1) as VisualFieldLevel
+        val right = geometry.maxEccentricityDeg(Side.RIGHT, level.maxWordLength)
+        val left = geometry.maxEccentricityDeg(Side.LEFT, level.maxWordLength)
+        generator(DrillType.VISUAL_FIELD).generate(right, Side.RIGHT, SeededDraws(1L)) // en el tope exacto, sí
+        generator(DrillType.VISUAL_FIELD).generate(left, Side.LEFT, SeededDraws(1L))
+        shouldThrow<IllegalArgumentException> {
+            generator(DrillType.VISUAL_FIELD).generate(right + 1.0, Side.RIGHT, SeededDraws(1L))
+        }
+        shouldThrow<IllegalArgumentException> {
+            generator(DrillType.VISUAL_FIELD).generate(left + 1.0, Side.LEFT, SeededDraws(1L))
+        }
+    }
+
     "un conjunto sin bastantes palabras no genera ensayos a medias" {
         val tiny = WordPool("diminuto", listOf("sol", "mar", "luz"))
         shouldThrow<IllegalArgumentException> {

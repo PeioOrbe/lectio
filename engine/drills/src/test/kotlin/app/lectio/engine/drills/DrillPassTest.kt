@@ -4,6 +4,7 @@ import app.lectio.core.model.DrillType
 import app.lectio.engine.drills.field.Side
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
+import app.lectio.engine.drills.stimulus.FieldStimulus
 import app.lectio.engine.drills.trial.TrialRun
 import app.lectio.engine.drills.trial.TrialTiming
 import io.kotest.assertions.throwables.shouldThrow
@@ -295,6 +296,34 @@ class DrillPassTest : StringSpec({
             it.trials.map { record -> record.side }.toSet() shouldBe setOf("LEFT", "RIGHT")
             it.thresholdUnit shouldBe "DEGREES"
             it.thresholdMillis.shouldBeNull()
+        }
+    }
+
+    "con la escalera en el tope, los ensayos de la izquierda siguen cabiendo en la pantalla" {
+        val geometry = Fixtures.PHONE
+        val pass = pass(DrillType.VISUAL_FIELD)
+        val lefts = ArrayList<DrillTrial>()
+        repeat(60) {
+            val trial = pass.nextTrial() ?: return@repeat
+            if (trial.side == Side.LEFT) lefts += trial
+            // todo bien: la escalera de la derecha sube hasta el tope (5,5°), muy por encima de lo que
+            // cabe a la izquierda (unos 2,3°)
+            pass.submit(trial, Fixtures.present(trial).second, trial.answer.expected, 500L)
+        }
+        pass.currentValue shouldBe pass.staircaseParams.ceiling
+        withClue("los de la izquierda llegan a su tope, no al de la derecha") {
+            lefts.maxOf { it.eccentricityDeg!! } shouldBe 2.0
+        }
+        lefts.forAll { trial ->
+            val stimulus = trial.stimulus as FieldStimulus
+            stimulus.words.forAll { word ->
+                val half = geometry.wordWidthPx(word.text.length) / 2
+                withClue("«${word.text}» a ${word.offsetPx} px del punto, en el ensayo ${trial.index}") {
+                    (geometry.fixationXPx + word.offsetPx - half >= geometry.marginPx - 1e-6).shouldBeTrue()
+                    (geometry.fixationXPx + word.offsetPx + half <= geometry.widthPx - geometry.marginPx + 1e-6)
+                        .shouldBeTrue()
+                }
+            }
         }
     }
 
