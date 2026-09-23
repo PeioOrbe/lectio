@@ -120,19 +120,17 @@ class ConvergenceTest : StringSpec({
         pass.result().threshold
     }
 
-    /** Una logística decreciente cuyo 80 % cae en [x80]. */
     fun logisticAt(
         x80: Double,
         sigma: Double,
         guess: Double,
-    ) = Observer.decreasing(x80 - Observer.decreasingThreshold(0.0, sigma, guess, lapse), sigma)
+    ) = Observer.decreasingAt(x80, sigma, guess, lapse)
 
-    /** Una Weibull sobre los ms cuyo 80 % cae en [x80] fotogramas de 60 Hz. */
     fun weibullAt(
         x80: Double,
         beta: Double,
         guess: Double,
-    ) = Observer.weibullFrames(x80 / Observer.weibullThresholdFrames(1.0, beta, frame60, guess, lapse), beta, frame60)
+    ) = Observer.weibullAtFrames(x80, beta, frame60, guess, lapse)
 
     fun staircaseOf(
         type: DrillType,

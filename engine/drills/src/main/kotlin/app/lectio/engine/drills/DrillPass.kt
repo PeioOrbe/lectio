@@ -198,6 +198,14 @@ class DrillPass(
         val answered = counted.filter { it.given != null }
         val estimate = staircase.estimate()
         val framesUnit = config.staircase.unit == ParameterUnit.FRAMES
+        val threshold = DrillThreshold(
+            value = estimate.value,
+            unit = config.staircase.unit,
+            millis = estimate.value?.takeIf { framesUnit }?.let { TrialTimeline.millisOf(it, frameNanos) },
+            censoring = estimate.censoring,
+            censoredAtHardEnd = estimate.censoredAtHardEnd,
+            countedReversals = estimate.countedReversals,
+        )
         val period = FramePeriodCheck.evaluate(
             fixationIntervals,
             frameNanos,
@@ -217,14 +225,7 @@ class DrillPass(
             correctCount = correct,
             flaggedCount = flagged,
             meanResponseMillis = if (answered.isEmpty()) 0.0 else answered.map { it.responseMillis }.average(),
-            threshold = DrillThreshold(
-                value = estimate.value,
-                unit = config.staircase.unit,
-                millis = estimate.value?.takeIf { framesUnit }?.let { TrialTimeline.millisOf(it, frameNanos) },
-                censoring = estimate.censoring,
-                censoredAtHardEnd = estimate.censoredAtHardEnd,
-                countedReversals = estimate.countedReversals,
-            ),
+            threshold = threshold,
             accuracy = if (counted.isEmpty()) 0.0 else correct.toDouble() / counted.size,
             timingValid = period.valid,
             framePeriod = period,
@@ -232,6 +233,7 @@ class DrillPass(
             eyeDistanceCm = geometry?.eyeDistanceCm?.takeIf { usesGeometry() },
             stopReason = checkNotNull(stopReason),
             trials = trialRecords.toList(),
+            reachesAdvance = config.reachesAdvance(threshold),
         )
     }
 

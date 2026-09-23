@@ -112,10 +112,15 @@ class DrillPassTest : StringSpec({
         result.trialCount shouldBe 17
         result.thresholdEstimate.shouldNotBeNull()
         result.thresholdMillis!! shouldBe (result.thresholdEstimate!! * frame60 / 1e6 plusOrMinus 1e-9)
+        result.reachesAdvance shouldBe
+            DrillConfig.fromJson(result.configJson).reachesAdvance(result.threshold)
         result.levelOutcome().let {
             it.level shouldBe 1
             it.accuracy shouldBe result.accuracy
-            it.censoredAtHardEnd shouldBe result.threshold.censoredAtHardEnd
+            it.reachesAdvance shouldBe result.reachesAdvance
+            it.timingValid.shouldBeTrue()
+            it.tooManyFlagged.shouldBeFalse()
+            it.counts.shouldBeTrue()
         }
         result.trials.forAll { record ->
             record.stimulus.startsWith("words=").shouldBeTrue()
@@ -161,6 +166,8 @@ class DrillPassTest : StringSpec({
                 it.meanResponseMillis shouldBe 0.0
                 it.thresholdEstimate.shouldBeNull()
                 withClue("sin fijaciones enteras no hay periodo que afirmar") { it.timingValid.shouldBeFalse() }
+                it.levelOutcome().tooManyFlagged.shouldBeTrue()
+                it.levelOutcome().counts.shouldBeFalse()
             }
         }
         // se para al llegar al máximo de marcados, y solo un marcado lo alcanza: con 1, los buenos siguen
@@ -394,7 +401,8 @@ class DrillPassTest : StringSpec({
             it.threshold.censoring shouldBe Censoring.AT_CEILING
             it.threshold.censoredAtHardEnd.shouldBeTrue()
             it.thresholdEstimate shouldBe 8.0
-            it.levelOutcome().censoredAtHardEnd.shouldBeTrue()
+            it.reachesAdvance.shouldBeTrue() // «≥ 8 palabras»: más allá del corte de 4
+            it.levelOutcome().reachesAdvance.shouldBeTrue()
             it.accuracy shouldBe 1.0
         }
     }

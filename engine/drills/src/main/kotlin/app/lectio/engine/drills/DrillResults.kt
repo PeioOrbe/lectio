@@ -95,6 +95,8 @@ data class DrillThreshold(
  * @property eccentricityDeg en el campo visual, la excentricidad máxima que cabía a la derecha (el
  *   tope de la escalera); en las columnas, la separación entre ellas en grados; null en los demás.
  * @property eyeDistanceCm la distancia ojo-pantalla con que se calcularon los grados, si se usó.
+ * @property reachesAdvance el umbral alcanza el de subir de nivel (`DrillConfig.reachesAdvance`). No
+ *   tiene columna: sale de `configJson` y del umbral.
  */
 data class DrillPassResult(
     val drillType: DrillType,
@@ -117,6 +119,7 @@ data class DrillPassResult(
     val eyeDistanceCm: Double?,
     val stopReason: StopReason,
     val trials: List<DrillTrialRecord>,
+    val reachesAdvance: Boolean,
 ) {
     /** `drill_result.thresholdEstimate`. */
     val thresholdEstimate: Double? get() = threshold.value
@@ -128,5 +131,11 @@ data class DrillPassResult(
     val thresholdMillis: Double? get() = threshold.millis
 
     /** Lo que la regla de niveles lee de esta pasada. */
-    fun levelOutcome(): PassOutcome = PassOutcome(level, accuracy, threshold.censoredAtHardEnd)
+    fun levelOutcome(): PassOutcome = PassOutcome(
+        level = level,
+        accuracy = accuracy,
+        reachesAdvance = reachesAdvance,
+        timingValid = timingValid,
+        tooManyFlagged = stopReason == StopReason.TOO_MANY_FLAGGED,
+    )
 }

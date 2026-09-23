@@ -4,6 +4,7 @@ import app.lectio.core.model.DrillType
 import app.lectio.engine.drills.field.FieldGeometry
 import app.lectio.engine.drills.levels.DrillLevels
 import app.lectio.engine.drills.levels.LevelParams
+import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.HarderWhen
 import app.lectio.engine.drills.staircase.ParameterUnit
 import app.lectio.engine.drills.staircase.StaircaseSpec
@@ -33,6 +34,9 @@ import kotlinx.serialization.json.Json
  *   estímulos con que se hizo la pasada. La semilla y el `wordPoolId` solo reproducen los
  *   estímulos con los mismos algoritmos y los mismos alfabetos: quien cambie uno sube
  *   [GENERATOR_VERSION]. Un JSON sin el campo es de la versión 1, la primera.
+ * @property advanceAt el umbral con que se sube de nivel (🟦, [defaultAdvanceAt]), en las unidades
+ *   naturales de la escalera: milisegundos si es de fotogramas, las del parámetro si no. Ver
+ *   [reachesAdvance]. Null: solo sube un umbral censurado en el extremo difícil.
  */
 @Serializable
 data class DrillConfig(
@@ -48,6 +52,7 @@ data class DrillConfig(
     val leftTrialEvery: Int = LEFT_TRIAL_EVERY,
     val geometry: FieldGeometry? = null,
     val generatorVersion: Int = FIRST_GENERATOR_VERSION,
+    val advanceAt: Double? = null,
 ) {
     init {
         require(level in 1..DrillLevels.count(drillType)) { "$drillType no tiene nivel $level" }
@@ -58,10 +63,29 @@ data class DrillConfig(
         require(targetAccuracy > 0.0 && targetAccuracy < 1.0) { "tasa objetivo fuera de (0, 1)" }
         require(leftTrialEvery >= 2) { "con menos de uno de cada dos a la izquierda no hay asimetría" }
         require(generatorVersion >= FIRST_GENERATOR_VERSION) { "versión de generadores no válida: $generatorVersion" }
+        require(advanceAt == null || advanceAt > 0.0) { "corte de subida no positivo: $advanceAt" }
     }
 
     /** El JSON estable de `drill_result.configJson`. */
     fun toJson(): String = JSON.encodeToString(serializer(), this)
+
+    /**
+     * Si el umbral [threshold] de una pasada con esta configuración alcanza el de subir de nivel
+     * (docs/04 §8.1): censurado en el extremo difícil —más allá de lo que el nivel permite—, o un
+     * número al menos tan difícil como [advanceAt]: en milisegundos si la escalera es de fotogramas
+     * (así el corte no cambia con el refresco), igual o menor si endurecer es bajar, igual o mayor
+     * si es subir. Un umbral censurado en el extremo fácil, o «sin umbral», no lo alcanza.
+     */
+    fun reachesAdvance(threshold: DrillThreshold): Boolean {
+        val cut = advanceAt
+        val natural = if (staircase.unit == ParameterUnit.FRAMES) threshold.millis else threshold.value
+        return when {
+            threshold.censoredAtHardEnd -> true
+            threshold.censoring != Censoring.NONE || cut == null || natural == null -> false
+            staircase.harderWhen == HarderWhen.LOWER -> natural <= cut + CUT_EPSILON
+            else -> natural >= cut - CUT_EPSILON
+        }
+    }
 
     companion object {
         const val FIXATION_MILLIS = 500
@@ -73,6 +97,9 @@ data class DrillConfig(
         const val GENERATOR_VERSION = 1
 
         private const val FIRST_GENERATOR_VERSION = 1
+
+        /** Que un umbral de 6,5 cuente como 6,5 aunque salga de una media con redondeo binario. */
+        private const val CUT_EPSILON = 1e-9
 
         private val JSON = Json {
             encodeDefaults = true
@@ -98,6 +125,31 @@ data class DrillConfig(
             staircase = defaultStaircase(type),
             geometry = geometry,
             generatorVersion = GENERATOR_VERSION,
+            advanceAt = defaultAdvanceAt(type),
+        )
+
+        /**
+         * 🟦 El umbral con que se sube de nivel en cada ejercicio (docs/04 §8.1), el mismo en todos
+         * sus niveles: el nivel endurece la tarea y hay que volver a llegar a él. No es el extremo
+         * de la rejilla —un fotograma, doce cifras—, que nadie alcanza al 80 %: es algo más difícil
+         * que el umbral del adulto conjeturado de los tests (`ConvergenceTest`), para que subir pida
+         * mejorar sin pedir lo imposible. En las exposiciones y el ritmo, un cuarto más rápido (90 →
+         * 70 ms, 136 → 100, 290 → 220); en las cantidades y el campo visual, un elemento o un grado
+         * más, redondeado a la media unidad (5,6 → 6,5 cifras, 4,6 → 5,5 letras, 9,2 → 10,5
+         * palabras de la serie, 3,1 → 4 del grupo, 3,1° → 4°). Conjeturas todas, a revisar con los
+         * umbrales de verdad.
+         */
+        fun defaultAdvanceAt(type: DrillType): Double = DEFAULT_ADVANCE_AT.getValue(type)
+
+        private val DEFAULT_ADVANCE_AT: Map<DrillType, Double> = mapOf(
+            DrillType.ODD_ONE_OUT to 70.0, // ms
+            DrillType.TARGET_DETECTION to 100.0, // ms
+            DrillType.NUMBER_FLASH to 6.5, // cifras
+            DrillType.LETTER_FLASH to 5.5, // letras
+            DrillType.COUNTING to 10.5, // palabras de la serie
+            DrillType.WORD_GROUP_FLASH to 4.0, // palabras del grupo
+            DrillType.VISUAL_FIELD to 4.0, // grados
+            DrillType.COLUMN_SWITCH to 220.0, // ms por salto
         )
 
         /**

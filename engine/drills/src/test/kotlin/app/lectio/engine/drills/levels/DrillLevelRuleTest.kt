@@ -21,29 +21,45 @@ class DrillLevelRuleTest : StringSpec({
 
     fun pass(
         accuracy: Double,
-        censored: Boolean,
+        reaches: Boolean,
         level: Int = 2,
-    ) = PassOutcome(level, accuracy, censored)
+        timingValid: Boolean = true,
+        tooManyFlagged: Boolean = false,
+    ) = PassOutcome(level, accuracy, reaches, timingValid, tooManyFlagged)
 
-    "filas: sube solo si la última pasada se quedó corta con al menos el 80 %" {
+    "filas: sube cuando la última pasada que cuenta alcanzó el umbral de subida, con el acierto que sea" {
         data class Row(val passes: List<PassOutcome>, val level: Int, val advanced: Boolean, val stalled: Boolean)
         listOf(
-            // umbral censurado en el extremo difícil y 0,84: el nivel se quedó corto
-            Row(listOf(pass(0.84, censored = true)), 3, advanced = true, stalled = false),
-            // censurado pero por debajo del 80 %: se queda
-            Row(listOf(pass(0.78, censored = true)), 2, advanced = false, stalled = false),
-            // 80 % justo, sí
-            Row(listOf(pass(0.80, censored = true)), 3, advanced = true, stalled = false),
-            // un umbral normal no sube, por alto que sea el acierto
-            Row(listOf(pass(0.95, censored = false)), 2, advanced = false, stalled = false),
+            // el umbral llegó al corte (o quedó censurado en el extremo difícil): sube
+            Row(listOf(pass(0.84, reaches = true)), 3, advanced = true, stalled = false),
+            // el acierto no entra: una escalera al 80 % da el 80 % por construcción
+            Row(listOf(pass(0.78, reaches = true)), 3, advanced = true, stalled = false),
+            // sin llegar al corte no sube, por alto que sea el acierto
+            Row(listOf(pass(0.95, reaches = false)), 2, advanced = false, stalled = false),
             // cuenta la última, no una anterior
-            Row(listOf(pass(0.9, censored = true), pass(0.81, censored = false)), 2, advanced = false, stalled = false),
+            Row(listOf(pass(0.9, reaches = true), pass(0.81, reaches = false)), 2, advanced = false, stalled = false),
             // dos por debajo del 70 %: detenida
-            Row(listOf(pass(0.65, censored = false), pass(0.6, censored = false)), 2, advanced = false, stalled = true),
+            Row(listOf(pass(0.65, reaches = false), pass(0.6, reaches = false)), 2, advanced = false, stalled = true),
             // una sola por debajo no es «de forma sostenida»
-            Row(listOf(pass(0.9, censored = false), pass(0.6, censored = false)), 2, advanced = false, stalled = false),
+            Row(listOf(pass(0.9, reaches = false), pass(0.6, reaches = false)), 2, advanced = false, stalled = false),
             // sin pasadas en el nivel, nada
             Row(emptyList(), 2, advanced = false, stalled = false),
+            // una pasada con el timing no válido no cuenta: ni para subir…
+            Row(listOf(pass(0.82, reaches = true, timingValid = false)), 2, advanced = false, stalled = false),
+            // …ni tapa la última que sí cuenta
+            Row(
+                listOf(pass(0.82, reaches = true), pass(0.4, reaches = false, tooManyFlagged = true)),
+                3,
+                advanced = true,
+                stalled = false,
+            ),
+            // ni para detener: la parada por marcados no es un mal día de quien entrena
+            Row(
+                listOf(pass(0.6, reaches = false), pass(0.3, reaches = false, tooManyFlagged = true)),
+                2,
+                advanced = false,
+                stalled = false,
+            ),
         ).forAll { row ->
             val verdict = DrillLevelRule.evaluate(currentLevel = 2, levelCount = 4, passes = row.passes)
             verdict.level shouldBe row.level
@@ -53,13 +69,13 @@ class DrillLevelRuleTest : StringSpec({
     }
 
     "solo cuentan las pasadas del nivel actual" {
-        val older = listOf(pass(0.6, censored = false, level = 1), pass(0.6, censored = false, level = 1))
+        val older = listOf(pass(0.6, reaches = false, level = 1), pass(0.6, reaches = false, level = 1))
         DrillLevelRule.evaluate(2, 4, older).stalled.shouldBeFalse()
-        DrillLevelRule.evaluate(2, 4, listOf(pass(0.9, censored = true, level = 1))).advanced.shouldBeFalse()
+        DrillLevelRule.evaluate(2, 4, listOf(pass(0.9, reaches = true, level = 1))).advanced.shouldBeFalse()
     }
 
     "del último no se pasa" {
-        DrillLevelRule.evaluate(4, 4, listOf(pass(0.9, censored = true, level = 4))).let {
+        DrillLevelRule.evaluate(4, 4, listOf(pass(0.9, reaches = true, level = 4))).let {
             it.level shouldBe 4
             it.advanced.shouldBeFalse()
         }
@@ -67,8 +83,8 @@ class DrillLevelRuleTest : StringSpec({
     }
 
     "nunca baja solo, pase lo que pase" {
-        val outcomes = Arb.bind(Arb.double(0.0, 1.0), Arb.boolean()) { accuracy, censored ->
-            pass(accuracy, censored, 3)
+        val outcomes = Arb.bind(Arb.double(0.0, 1.0), Arb.boolean(), Arb.boolean()) { accuracy, reaches, valid ->
+            pass(accuracy, reaches, 3, timingValid = valid)
         }
         checkAll(Arb.list(outcomes, 0..10), Arb.int(3..7)) { passes, count ->
             val verdict = DrillLevelRule.evaluate(3, count, passes)

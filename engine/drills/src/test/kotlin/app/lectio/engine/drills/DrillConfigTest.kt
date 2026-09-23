@@ -4,10 +4,15 @@ import app.lectio.core.model.DrillType
 import app.lectio.engine.drills.levels.DrillLevels
 import app.lectio.engine.drills.levels.OddOneOutLevel
 import app.lectio.engine.drills.levels.SymbolFlashLevel
+import app.lectio.engine.drills.staircase.Censoring
+import app.lectio.engine.drills.staircase.ParameterUnit
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 
 /**
@@ -25,7 +30,7 @@ class DrillConfigTest : StringSpec({
             """"minCountedReversals":4,"minTrialsAtBound":5,"maxTrials":70,"maxReversals":16,""" +
             """"maxFlaggedTrials":20,"censoringAlpha":0.05},""" +
             """"fixationMillis":500,"maskMillis":100,"targetAccuracy":0.8,"framePeriodTolerance":0.02,""" +
-            """"minFrameIntervals":20,"leftTrialEvery":4,"geometry":null,"generatorVersion":1}"""
+            """"minFrameIntervals":20,"leftTrialEvery":4,"geometry":null,"generatorVersion":1,"advanceAt":70.0}"""
     }
 
     "toda configuración por defecto se lee de vuelta igual, con su geometría" {
@@ -40,9 +45,11 @@ class DrillConfigTest : StringSpec({
     }
 
     "un JSON guardado sin los campos que se añadan al final se lee con sus valores por defecto" {
-        val saved = DrillConfig.defaultFor(DrillType.NUMBER_FLASH).toJson()
-            .replace(""","leftTrialEvery":4,"geometry":null,"generatorVersion":1}""", "}")
-        DrillConfig.fromJson(saved) shouldBe DrillConfig.defaultFor(DrillType.NUMBER_FLASH)
+        val full = DrillConfig.defaultFor(DrillType.NUMBER_FLASH).toJson()
+        val saved = full.replace(""","leftTrialEvery":4,"geometry":null,"generatorVersion":1,"advanceAt":6.5}""", "}")
+        saved shouldNotBe full
+        // sin corte de subida guardado, solo sube un umbral censurado en el extremo difícil
+        DrillConfig.fromJson(saved) shouldBe DrillConfig.defaultFor(DrillType.NUMBER_FLASH).copy(advanceAt = null)
     }
 
     "el nivel tiene que existir y ser del tipo de su ejercicio" {
@@ -60,6 +67,42 @@ class DrillConfigTest : StringSpec({
         shouldThrow<IllegalArgumentException> {
             DrillConfig.defaultFor(DrillType.ODD_ONE_OUT).copy(generatorVersion = 0)
         }
+    }
+
+    "el corte de subida: en ms en las exposiciones, el mismo a cualquier refresco; censurado, según el extremo" {
+        fun frames(
+            value: Double,
+            frameNanos: Long,
+            censoring: Censoring = Censoring.NONE,
+        ) = DrillThreshold(
+            value = value,
+            unit = ParameterUnit.FRAMES,
+            millis = value * frameNanos / 1e6,
+            censoring = censoring,
+            censoredAtHardEnd = censoring == Censoring.AT_FLOOR,
+            countedReversals = 14,
+        )
+        val odd = DrillConfig.defaultFor(DrillType.ODD_ONE_OUT) // 70 ms, menos es más difícil
+        odd.advanceAt shouldBe 70.0
+        odd.reachesAdvance(frames(4.0, Fixtures.frameNanosOf(60))).shouldBeTrue() // 66,7 ms
+        odd.reachesAdvance(frames(10.0, Fixtures.frameNanosOf(144))).shouldBeTrue() // 69,4 ms
+        odd.reachesAdvance(frames(4.3, Fixtures.frameNanosOf(60))).shouldBeFalse() // 71,7 ms
+        odd.reachesAdvance(frames(11.0, Fixtures.frameNanosOf(144))).shouldBeFalse() // 76,4 ms
+        // un fotograma ya no es el criterio: 1 a 60 Hz son 16,7 ms, 1 a 144, 6,9
+        odd.reachesAdvance(frames(1.0, Fixtures.frameNanosOf(60), Censoring.AT_FLOOR)).shouldBeTrue()
+        odd.reachesAdvance(frames(30.0, Fixtures.frameNanosOf(60), Censoring.AT_CEILING)).shouldBeFalse()
+        odd.reachesAdvance(frames(4.0, Fixtures.frameNanosOf(60)).copy(value = null, millis = null)).shouldBeFalse()
+
+        fun digits(value: Double) = DrillThreshold(value, ParameterUnit.DIGITS, null, Censoring.NONE, false, 14)
+        val numbers = DrillConfig.defaultFor(DrillType.NUMBER_FLASH) // 6,5 cifras, más es más difícil
+        numbers.reachesAdvance(digits(6.5)).shouldBeTrue()
+        numbers.reachesAdvance(digits(6.49)).shouldBeFalse()
+        // sin corte, solo el extremo difícil
+        numbers.copy(advanceAt = null).reachesAdvance(digits(11.0)).shouldBeFalse()
+        numbers.copy(advanceAt = null)
+            .reachesAdvance(DrillThreshold(12.0, ParameterUnit.DIGITS, null, Censoring.AT_CEILING, true, 3))
+            .shouldBeTrue()
+        shouldThrow<IllegalArgumentException> { numbers.copy(advanceAt = 0.0) }
     }
 
     "la versión de los generadores se congela, y una pasada solo se hace con la de este código" {

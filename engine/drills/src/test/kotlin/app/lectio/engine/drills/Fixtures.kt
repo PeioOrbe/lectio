@@ -141,5 +141,23 @@ class Observer(
             guess: Double,
             lapse: Double,
         ): Double = mu + sigma * ln(1 / easeAt80(guess, lapse) - 1)
+
+        /** Una logística decreciente cuyo 80 % cae en [x80], con azar [guess] y lapsus [lapse]. */
+        fun decreasingAt(
+            x80: Double,
+            sigma: Double,
+            guess: Double,
+            lapse: Double = 0.03,
+        ): (Double) -> Double = decreasing(x80 - decreasingThreshold(0.0, sigma, guess, lapse), sigma)
+
+        /** Una Weibull sobre los ms cuyo 80 % cae en [x80Frames] fotogramas de [frameNanos]. */
+        fun weibullAtFrames(
+            x80Frames: Double,
+            beta: Double,
+            frameNanos: Long,
+            guess: Double,
+            lapse: Double = 0.03,
+        ): (Double) -> Double =
+            weibullFrames(x80Frames / weibullThresholdFrames(1.0, beta, frameNanos, guess, lapse), beta, frameNanos)
     }
 }
