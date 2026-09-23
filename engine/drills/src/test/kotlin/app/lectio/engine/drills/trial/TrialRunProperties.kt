@@ -17,6 +17,7 @@ import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.long
 import io.kotest.property.checkAll
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -131,6 +132,35 @@ class TrialRunProperties : StringSpec({
         }
     }
 
+    "si el display va a otro ritmo que el declarado, se marca justo cuando una exposición no dura lo pedido" {
+        // (declarado, real): cambios de modo con razón no entera, en los dos sentidos
+        val pairs = Arb.element(60 to 90, 60 to 50, 60 to 48, 120 to 144, 90 to 60, 144 to 120)
+        checkAll(PropTestConfig(iterations = 1_000), pairs, series) { (declared, real), frames ->
+            val t = timeline(declared, frames)
+            val refresh = 1_000_000_000L / real
+            val sim = simulate(t, refreshNanos = refresh)
+            val tolerance = TrialRun.CADENCE_TOLERANCE_NANOS
+            val stimulusOff = sim.truth.stimulus.zip(frames).any { (seen, asked) ->
+                abs(seen * refresh - asked * t.frameNanos) > tolerance
+            }
+            val maskShort = sim.truth.mask * refresh < t.maskFrames * t.frameNanos - tolerance
+            val seen = sim.truth.stimulus
+            withClue("a $real Hz declarado a $declared: pedido $frames, visto $seen; midió ${sim.timing}") {
+                sim.timing.flagged shouldBe (stimulusOff || maskShort)
+                if (stimulusOff) sim.timing.flags shouldContain TrialFlag.STIMULUS_DURATION
+                if (maskShort) sim.timing.flags shouldContain TrialFlag.SHORT_MASK
+            }
+        }
+    }
+
+    "declarado a 60 Hz y yendo a 90, 3 fotogramas redondean a 3 pero duran 44,4 ms: se marca" {
+        val t = timeline(60, listOf(3))
+        val sim = simulate(t, refreshNanos = 1_000_000_000L / 90)
+        sim.timing.stimulusShownFrames shouldBe listOf(3) // el redondeo no lo ve
+        sim.timing.stimulusNanos shouldBe 4 * (1_000_000_000L / 90)
+        sim.timing.flags shouldContain TrialFlag.STIMULUS_DURATION
+    }
+
     "una pausa marca el ensayo aunque se reanude y todo dure lo pedido; no deja intervalos falsos" {
         checkAll(config, rates, single, Arb.long()) { hz, frames, seed ->
             val t = timeline(hz, listOf(frames))
@@ -211,8 +241,9 @@ class TrialRunProperties : StringSpec({
         ) = TrialTimeline.of(1_000_000_000L / hz, 500, stimuli, 100)
 
         /**
-         * Corre el ensayo en un display cuyo refresco k llega en `START + k·F` (más ruido de hasta
-         * ±0,5 ms si hay [noise]); los refrescos de [dropped] no llegan a la app. Con [pauseAtTick],
+         * Corre el ensayo en un display cuyo refresco k llega en `START + k·R` (más ruido de hasta
+         * ±0,5 ms si hay [noise]), con R = [refreshNanos], el periodo declarado si no se dice otro;
+         * los refrescos de [dropped] no llegan a la app. Con [pauseAtTick],
          * el ensayo se pausa en ese refresco y se reanuda dos segundos después; con [stopAfterTick],
          * se abandona; con [spuriousResumeAtTick], se llama a `resume()` sin haber pausado. La verdad
          * sale de los refrescos que llegaron, no del registro.
@@ -225,9 +256,10 @@ class TrialRunProperties : StringSpec({
             pauseAtTick: Long? = null,
             stopAfterTick: Long? = null,
             spuriousResumeAtTick: Long? = null,
+            refreshNanos: Long = timeline.frameNanos,
         ): Sim {
             val run = TrialRun(timeline)
-            val f = timeline.frameNanos
+            val f = refreshNanos
             val shownAt = ArrayList<Pair<Long, Int>>() // (refresco, ítem) de cada fotograma que llegó
             var pausedFor = 0L
             var k = 0L

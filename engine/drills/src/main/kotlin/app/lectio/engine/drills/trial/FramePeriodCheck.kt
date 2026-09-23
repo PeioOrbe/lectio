@@ -6,13 +6,18 @@ import kotlin.math.abs
  * Si el periodo real del display, medido durante los puntos de fijación de una pasada, es el
  * declarado (`drill_result.timingValid`, docs/fase-6-diseno.md §6).
  *
- * La comprobación por ensayo ([TrialRun.evaluate]) cuenta fotogramas con el periodo **declarado**:
- * si el display va de verdad a otro ritmo —refresco adaptativo, ahorro de batería, el
- * `displayRefreshHz` leído antes de que el modo pedido se aplique—, un estímulo de 3 fotogramas
- * declarados a 60 Hz puede verse 6 a 120 Hz y durar lo pedido en tiempo, y ningún ensayo sale
- * marcado; pero todos los milisegundos de la pasada estarían mal. Esto lo detecta con la mediana
- * de los intervalos entre fotogramas de las fijaciones, que resiste los fotogramas perdidos
- * sueltos (un intervalo de dos periodos) mientras sean menos de la mitad.
+ * La comprobación por ensayo ([TrialRun.evaluate]) cuenta fotogramas con el periodo **declarado** y
+ * mira además que cada exposición dure lo pedido en tiempo, con [TrialRun.CADENCE_TOLERANCE_NANOS]
+ * de tolerancia; un display que va a otro ritmo con una razón no entera —declarado a 60 Hz y
+ * yendo a 90, 50 o 48— deja exposiciones que no duran lo pedido, y esos ensayos salen marcados.
+ * Lo que la comprobación por ensayo no ve es un ritmo que cuadra: a 120 Hz declarado a 60, un
+ * estímulo de 3 fotogramas son 6 refrescos y dura exactamente lo pedido, así que ningún ensayo se
+ * marca y los milisegundos son correctos, pero la rejilla de la escalera —un fotograma declarado
+ * por casilla— no es la del display, y `frameNanos` y los fotogramas guardados no describen los
+ * refrescos que hubo. Ni un desvío más pequeño que la tolerancia: a 96 Hz declarado a 90, un
+ * fotograma se separa 0,7 ms. Esto lo detecta con la mediana de los intervalos entre fotogramas
+ * de las fijaciones, que resiste los fotogramas perdidos sueltos (un intervalo de dos periodos)
+ * mientras sean menos de la mitad.
  *
  * @property medianIntervalNanos la mediana medida, o null si no hubo ningún intervalo.
  * @property tolerance la desviación relativa admitida (🟦, ver [DEFAULT_TOLERANCE]).

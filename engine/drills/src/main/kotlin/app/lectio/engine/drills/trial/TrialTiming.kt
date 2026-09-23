@@ -3,7 +3,8 @@ package app.lectio.engine.drills.trial
 /**
  * Por qué un ensayo queda marcado (`drill_trial.flagReason`). Un ensayo marcado no cuenta: no mueve
  * la escalera y se repite con otro estímulo (docs/fase-6-diseno.md §6), así que ningún ensayo que
- * cuenta tuvo una exposición distinta de la pedida. El orden de las constantes es el de
+ * cuenta tuvo una exposición distinta de la pedida: ni en fotogramas ni, más allá de
+ * [TrialRun.CADENCE_TOLERANCE_NANOS], en tiempo. El orden de las constantes es el de
  * [TrialTiming.flagReason].
  */
 enum class TrialFlag {
@@ -16,10 +17,17 @@ enum class TrialFlag {
     /** Algún estímulo no llegó a verse: se perdió el fotograma que lo mostraba. */
     STIMULUS_NOT_SHOWN,
 
-    /** Algún estímulo se vio un número de fotogramas distinto del pedido, por uno que sea. */
+    /**
+     * Algún estímulo se vio un número de fotogramas distinto del pedido, por uno que sea, o duró en
+     * tiempo más de [TrialRun.CADENCE_TOLERANCE_NANOS] más o menos de lo pedido: el display no iba
+     * al periodo declarado.
+     */
     STIMULUS_DURATION,
 
-    /** La máscara no se vio, o se vio menos fotogramas de los pedidos. Más larga no importa. */
+    /**
+     * La máscara no se vio, o se vio menos fotogramas de los pedidos, o duró en tiempo menos de lo
+     * pedido por más de [TrialRun.CADENCE_TOLERANCE_NANOS]. Más larga no importa.
+     */
     SHORT_MASK,
 }
 
@@ -27,7 +35,8 @@ enum class TrialFlag {
  * Lo que duró de verdad cada fase de un ensayo, medido entre marcas de fotograma
  * ([TrialRun.evaluate]). Los fotogramas mostrados salen de redondear la duración medida al periodo
  * declarado: el ruido de vsync (décimas de milisegundo) no cambia el redondeo, y un fotograma de más
- * o de menos sí.
+ * o de menos sí. Si el display va a otro ritmo, el redondeo puede cuadrar y la duración no: por eso
+ * el ensayo se marca también por el tiempo medido, no solo por los fotogramas.
  *
  * @property plannedStimulusFrames fotogramas pedidos de todos los estímulos (`plannedStimulusFrames`).
  * @property shownStimulusFrames fotogramas vistos de todos los estímulos, contando 0 los que no se vieron.

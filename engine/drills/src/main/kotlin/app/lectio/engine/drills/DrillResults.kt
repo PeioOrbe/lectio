@@ -88,8 +88,10 @@ data class DrillThreshold(
  * @property meanResponseMillis la media del tiempo de respuesta de los ensayos que cuentan y se
  *   respondieron; 0 si no hubo ninguno.
  * @property timingValid el periodo de fotograma medido en las fijaciones es el declarado
- *   ([framePeriod]); si no, todos los milisegundos de la pasada están mal. Los ensayos marcados no
- *   lo invalidan: no cuentan y se repitieron.
+ *   ([framePeriod]). Si no, la rejilla de la escalera —un fotograma declarado por casilla— no es la
+ *   del display y los fotogramas guardados no son los refrescos que hubo; los ensayos cuya
+ *   exposición no duró lo pedido en tiempo ya van marcados. Los ensayos marcados no lo invalidan:
+ *   no cuentan y se repitieron.
  * @property eccentricityDeg en el campo visual, la excentricidad máxima que cabía a la derecha (el
  *   tope de la escalera); en las columnas, la separación entre ellas en grados; null en los demás.
  * @property eyeDistanceCm la distancia ojo-pantalla con que se calcularon los grados, si se usó.

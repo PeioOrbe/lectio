@@ -2,6 +2,7 @@ package app.lectio.engine.drills.trial
 
 import app.lectio.engine.scheduling.PresentationClock
 import app.lectio.engine.scheduling.TimingRecorder
+import kotlin.math.abs
 
 /**
  * Un ensayo en marcha: el reloj, el registro y la línea temporal de un solo ensayo, como el
@@ -15,6 +16,14 @@ import app.lectio.engine.scheduling.TimingRecorder
  * puede haberse detenido. El `report()` del registro no sirve para esto —su umbral es de 1,5
  * fotogramas, excluye la primera aparición y se calcula sobre instantes— y aquí se lee cada
  * aparición por su ítem ([TimingRecorder.itemOf]).
+ *
+ * Contar fotogramas redondeando lo medido al periodo declarado solo es exacto mientras los
+ * fotogramas llegan a ese periodo: si el display cambia de ritmo a mitad de pasada (limitación
+ * térmica, ahorro de batería, refresco adaptativo), el redondeo tolera medio fotograma —declarado a
+ * 60 Hz y yendo a 90, un estímulo de 3 fotogramas (50 ms) se ve 44,4 ms y redondea a 3—. Por eso
+ * cada estímulo tiene que durar además, **en tiempo**, lo pedido con [CADENCE_TOLERANCE_NANOS] de
+ * tolerancia, y la máscara no menos de lo pedido con esa misma tolerancia. Con el ritmo declarado,
+ * lo medido se separa de un múltiplo del periodo solo por el ruido de las marcas de vsync.
  *
  * Lo que el reloj de fotogramas no ve, tampoco lo ve esto: que el compositor pierda su plazo después
  * de que la app entregó el fotograma (docs/02 §2.3).
@@ -112,13 +121,18 @@ class TrialRun(val timeline: TrialTimeline) {
         if (clock.pauseCount > 0) flags += TrialFlag.PAUSED
         if (!clock.finished) flags += TrialFlag.INTERRUPTED
 
+        val tolerance = CADENCE_TOLERANCE_NANOS
         val stimulusItems = timeline.stimulusFrames.indices.map(timeline::stimulusItem)
         val stimulusShown = stimulusItems.map(seen::frames)
         stimulusItems.forEachIndexed { index, item ->
             val shown = stimulusShown[index]
+            val requested = timeline.stimulusFrames[index]
             when {
                 shown == 0 -> flags += TrialFlag.STIMULUS_NOT_SHOWN
-                seen.count[item] > 1 || shown != timeline.stimulusFrames[index] -> flags += TrialFlag.STIMULUS_DURATION
+                seen.count[item] > 1 || shown != requested -> flags += TrialFlag.STIMULUS_DURATION
+                // los fotogramas cuadran por redondeo, pero en tiempo no: el display va a otro ritmo
+                abs(seen.nanos(item) - requested * timeline.frameNanos) > tolerance ->
+                    flags += TrialFlag.STIMULUS_DURATION
             }
         }
         val stimulusNanos = if (stimulusShown.any { it == TrialTiming.UNKNOWN }) {
@@ -127,7 +141,10 @@ class TrialRun(val timeline: TrialTimeline) {
             stimulusItems.sumOf(seen::nanos)
         }
         val maskShown = seen.frames(timeline.maskItem)
-        if (maskShown < timeline.maskFrames) flags += TrialFlag.SHORT_MASK
+        val maskNanos = seen.nanos(timeline.maskItem)
+        if (maskShown < timeline.maskFrames || maskNanos < timeline.maskFrames * timeline.frameNanos - tolerance) {
+            flags += TrialFlag.SHORT_MASK
+        }
 
         return TrialTiming(
             plannedStimulusFrames = timeline.plannedStimulusFrames,
@@ -136,7 +153,7 @@ class TrialRun(val timeline: TrialTimeline) {
             stimulusNanos = stimulusNanos,
             plannedMaskFrames = timeline.maskFrames,
             shownMaskFrames = maskShown,
-            maskNanos = seen.nanos(timeline.maskItem),
+            maskNanos = maskNanos,
             flags = flags,
             fixationIntervalsNanos = intervals.copyOf(intervalCount).toList(),
         )
@@ -172,6 +189,18 @@ class TrialRun(val timeline: TrialTimeline) {
 
         private const val NO_TICK = Long.MIN_VALUE
         private const val NANOS_PER_MILLI = 1_000_000L
+
+        /**
+         * 🟦 Cuánto puede separarse en tiempo una exposición de la pedida: 1,25 ms. Por encima del
+         * peor ruido que suponen los tests (±0,5 ms en cada marca de vsync, ±1 ms en una duración;
+         * en un móvil son microsegundos, docs/02 §2.3) y por debajo de medio fotograma a cualquier
+         * refresco de móvil (2,1 ms a 240 Hz), donde el redondeo ya marca. Un cambio de ritmo lo
+         * supera en las exposiciones cortas, donde está el umbral: un fotograma declarado a 60 Hz
+         * se separa 5,6 ms a 90 Hz, 3,3 a 50 y 4,2 a 48; declarado a 120, 1,4 ms a 144. Lo que
+         * queda dentro —un fotograma declarado a 90 y visto a 96 Hz, 0,7 ms— no se marca; si el
+         * ritmo dura, lo ve la comprobación del periodo de la pasada ([FramePeriodCheck]).
+         */
+        const val CADENCE_TOLERANCE_NANOS = 1_250_000L
 
         /** Un display que vaya hasta cuatro veces más rápido que el declarado sigue cabiendo. */
         private const val INTERVAL_CAPACITY_FACTOR = 4
