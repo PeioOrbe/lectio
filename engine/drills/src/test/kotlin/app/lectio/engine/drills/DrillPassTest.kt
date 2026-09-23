@@ -161,6 +161,25 @@ class DrillPassTest : StringSpec({
                 withClue("sin fijaciones enteras no hay periodo que afirmar") { it.timingValid.shouldBeFalse() }
             }
         }
+        // se para al llegar al máximo de marcados, y solo un marcado lo alcanza: con 1, los buenos siguen
+        pass(DrillType.NUMBER_FLASH) { it.copy(staircase = it.staircase.copy(maxFlaggedTrials = 1)) }.let { pass ->
+            repeat(3) {
+                val trial = pass.nextTrial()!!
+                pass.submit(trial, Fixtures.present(trial).second, trial.answer.expected, 100L)
+            }
+            pass.isFinished.shouldBeFalse()
+            val trial = pass.nextTrial()!!
+            val run = trial.newRun()
+            run.onFrame(0L)
+            pass.submit(trial, run.evaluate(), null, 0L) // abandonado a mitad: marcado
+            pass.stopReason shouldBe StopReason.TOO_MANY_FLAGGED
+            pass.result().flaggedCount shouldBe 1
+        }
+        withClue("sin admitir ningún marcado, la pasada acabaría con el primer ensayo, fuera bueno o no") {
+            shouldThrow<IllegalArgumentException> {
+                DrillConfig.defaultFor(DrillType.NUMBER_FLASH).staircase.copy(maxFlaggedTrials = 0)
+            }
+        }
         pass(DrillType.COUNTING).let { pass ->
             val trial = pass.nextTrial()!!
             pass.submit(trial, Fixtures.present(trial).second, trial.answer.expected, 900L)

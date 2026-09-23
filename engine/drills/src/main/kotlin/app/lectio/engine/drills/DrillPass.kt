@@ -177,7 +177,7 @@ class DrillPass(
         stopReason = when {
             staircase.trialCount >= staircaseParams.maxTrials -> StopReason.MAX_TRIALS
             staircase.reversalCount >= staircaseParams.maxReversals -> StopReason.MAX_REVERSALS
-            flagged >= config.staircase.maxFlaggedTrials -> StopReason.TOO_MANY_FLAGGED
+            timing.flagged && flagged >= config.staircase.maxFlaggedTrials -> StopReason.TOO_MANY_FLAGGED
             else -> null
         }
         return record

@@ -45,8 +45,8 @@ enum class ParameterUnit {
  *   el observador simulado de los tests (400 pasadas por ejercicio a 60 Hz), pasar de 12 a 16 baja
  *   la desviación típica del umbral entre un 6 y un 16 % —en el elemento distinto, de 0,99 a 0,85
  *   fotogramas— a cambio de unos 12 ensayos; de 16 a 18, menos de un 5 % por otros 6.
- * @property maxFlaggedTrials ensayos marcados que se toleran antes de dar la pasada por perdida (20 🟦):
- *   un display que no puede presentar los estímulos no debe repetir ensayos para siempre.
+ * @property maxFlaggedTrials la pasada se para al llegar a este número de ensayos marcados (20 🟦,
+ *   al menos 1): un display que no puede presentar los estímulos no debe repetir ensayos para siempre.
  */
 @Serializable
 data class StaircaseSpec(
@@ -69,7 +69,7 @@ data class StaircaseSpec(
     init {
         require(floor <= ceiling) { "suelo $floor por encima del tope $ceiling" }
         require(gridStep > 0.0 && initialStep > 0.0 && minStepGrids > 0.0) { "pasos no positivos" }
-        require(maxFlaggedTrials >= 0) { "máximo de marcados negativo: $maxFlaggedTrials" }
+        require(maxFlaggedTrials >= 1) { "la pasada tiene que admitir algún marcado: $maxFlaggedTrials" }
     }
 
     /**
