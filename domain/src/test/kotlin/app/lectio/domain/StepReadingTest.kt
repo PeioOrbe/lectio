@@ -1,0 +1,254 @@
+package app.lectio.domain
+
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.InteractionType
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRole
+import app.lectio.core.model.StepStatus
+import app.lectio.core.model.UserPreferences
+import app.lectio.engine.rsvp.RsvpItems
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.test.runTest
+
+/**
+ * Leer un paso de una sesión con plan (docs/fase-6-diseno.md §3 y §4): el material congelado del paso,
+ * retomar con los fragmentos **de ese paso** solos, los agregados del paso y de la sesión a la vez, y
+ * cerrarlo con su exclusión del análisis (§5).
+ */
+class StepReadingTest : StringSpec({
+
+    fun items(m: ReadingMaterial) = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+
+    /** Lee el paso [index] desde donde lo dejó, hasta [untilWord] o hasta el final, y guarda el fragmento. */
+    suspend fun StepWorld.read(
+        index: Int,
+        untilWord: Int? = null,
+        wpm: Int? = null,
+        interactions: List<InteractionDraft> = emptyList(),
+    ): RecordedStepBlock {
+        val reading = prepareStep()(StepPlans.SESSION, index)
+        val laid = items(reading.material)
+        val outcome = presentStep(
+            reading.material,
+            laid,
+            wpm ?: reading.wpm,
+            fromWord = reading.startWord,
+            untilWord = untilWord,
+            interactions = interactions,
+        )
+        return recordStep()(StepPlans.SESSION, index, reading.progress(laid), outcome)
+    }
+
+    "el material de un paso es su trozo con su configuración congelada, no la de los ajustes de hoy" {
+        runTest {
+            // los ajustes de hoy llevan ORP; el primero del par se congeló sin él
+            val world = StepWorld(prefs = UserPreferences(orpEnabled = true, fontSizeSp = 40f))
+            world.plan()
+            val reading = world.prepareStep()(StepPlans.SESSION, StepPlans.RSVP)
+            reading.material.content shouldBe StepPlans.CHUNK_A1
+            reading.material.segment?.id shouldBe "a1"
+            reading.material.snapshot shouldBe StepPlans.config(orp = false)
+            reading.startWord shouldBe 0
+            reading.resuming.shouldBeFalse()
+            reading.role shouldBe SessionRole.STANDARD
+            world.prepareStep()(StepPlans.SESSION, StepPlans.LEVEL).role shouldBe SessionRole.PROBE
+        }
+    }
+
+    "retomar un paso sigue en su palabra con sus fragmentos, sin marcar palabras de otro paso ni de otro texto" {
+        runTest {
+            val world = StepWorld()
+            world.plan()
+            // el primero del par, interrumpido tras la palabra 3 (cuatro palabras vistas)
+            world.read(StepPlans.RSVP, untilWord = 3)
+            // la lectura del nivel, de otro texto, también empezada: sus índices no son de este trozo
+            world.read(StepPlans.LEVEL, untilWord = 8)
+
+            val resumed = world.prepareStep()(StepPlans.SESSION, StepPlans.RSVP)
+            resumed.resuming.shouldBeTrue()
+            resumed.fragments.map { it.stepIndex } shouldContainExactly listOf(StepPlans.RSVP)
+            resumed.startWord shouldBe 4
+            val progress = resumed.progress(items(resumed.material))
+            progress.firstUnseenWord shouldBe 4
+            progress.wordsPresented shouldBe 4
+
+            // el segundo del par lee el trozo siguiente del mismo texto: empieza de cero
+            val second = world.prepareStep()(StepPlans.SESSION, StepPlans.RSVP_ORP)
+            second.fragments.shouldBeEmpty()
+            second.startWord shouldBe 0
+            val fresh = second.progress(items(second.material))
+            withClue("ninguna palabra del trozo siguiente se vio, aunque el trozo anterior llegara a la 3") {
+                fresh.firstUnseenWord shouldBe 0
+                fresh.wordsPresented shouldBe 0
+            }
+        }
+    }
+
+    "los agregados del paso son los de su texto y los de la sesión, la suma de sus pasos" {
+        runTest {
+            val world = StepWorld()
+            world.plan()
+            val back = InteractionDraft(0, 100_000_000L, InteractionType.BACK, wordIndex = 1, valueAfter = 0)
+            val pause = InteractionDraft(0, 200_000_000L, InteractionType.PAUSE, wordIndex = 2)
+            // el primero del par en dos fragmentos (un punto de guardado a mitad) y la lectura del nivel entera
+            world.read(StepPlans.RSVP, untilWord = 2, interactions = listOf(back, pause))
+            world.read(StepPlans.RSVP)
+            world.read(StepPlans.LEVEL)
+
+            val pair = world.step(StepPlans.RSVP)
+            val level = world.step(StepPlans.LEVEL)
+            withClue("las palabras distintas del trozo: releer el fragmento no las cuenta dos veces") {
+                pair.wordsPresented shouldBe 6
+                level.wordsPresented shouldBe 10
+            }
+            pair.backtrackCount shouldBe 1
+            pair.nominalWpm shouldBe StepPlans.PAIR_WPM
+            level.nominalWpm shouldBe StepPlans.LEVEL_WPM
+            pair.startedAt shouldBe Instant.ofEpochMilli(30_000)
+            pair.status shouldBe StepStatus.PENDING
+
+            val session = world.sessions.get(StepPlans.SESSION)!!
+            withClue("la sesión no se queda con los agregados de un texto: suma los de sus pasos") {
+                session.wordsPresented shouldBe pair.wordsPresented + level.wordsPresented
+                session.charsPresented shouldBe pair.charsPresented + level.charsPresented
+                session.syllablesPresented shouldBe pair.syllablesPresented + level.syllablesPresented
+                session.activeMillis shouldBe pair.activeMillis + level.activeMillis
+                session.nominalMillis shouldBe pair.nominalMillis + level.nominalMillis
+                session.backtrackCount shouldBe 1
+            }
+            session.pauseCount shouldBe 1
+            val weighted = (
+                pair.nominalWpm * pair.nominalMillis + level.nominalWpm * level.nominalMillis
+                ).toDouble() / (pair.nominalMillis + level.nominalMillis)
+            session.nominalWpm shouldBe Math.round(weighted).toInt()
+            session.timingValid.shouldBeTrue()
+            session.isOpen.shouldBeTrue()
+
+            // los fragmentos, de sus pasos y en un solo orden para toda la sesión
+            world.sessions.blocksOf(StepPlans.SESSION).map { it.stepIndex to it.orderIndex } shouldContainExactly
+                listOf(StepPlans.RSVP to 0, StepPlans.RSVP to 1, StepPlans.LEVEL to 2)
+            world.sessions.blocks.map { it.kind } shouldContainExactly
+                listOf(BlockKind.RSVP, BlockKind.RSVP, BlockKind.REAL_TEXT)
+            world.sessions.blocks.last().mode shouldBe ReadingMode.GUIDED_FIXATIONS
+        }
+    }
+
+    "un progreso que no es el del paso guardado no se guarda: sustituiría lo leído por lo de una pasada" {
+        runTest {
+            val world = StepWorld()
+            world.plan()
+            world.read(StepPlans.RSVP, untilWord = 3)
+            val before = world.step(StepPlans.RSVP)
+            val reading = world.prepareStep()(StepPlans.SESSION, StepPlans.RSVP)
+            val laid = items(reading.material)
+            val unrestored = SessionProgress(reading.material.tokens, laid, reading.material.content)
+            val outcome = presentStep(reading.material, laid, reading.wpm, fromWord = reading.startWord)
+            shouldThrow<IllegalStateException> {
+                world.recordStep()(StepPlans.SESSION, StepPlans.RSVP, unrestored, outcome)
+            }
+            world.step(StepPlans.RSVP) shouldBe before
+            world.sessions.blocks shouldHaveSize 1
+        }
+    }
+
+    "el WPM: el del plan, el del último tramo al retomar, y en el par, siempre el del plan" {
+        runTest {
+            val world = StepWorld()
+            world.plan()
+            val prepare = world.prepareStep()
+            prepare(StepPlans.SESSION, StepPlans.LEVEL).let {
+                it.wpm shouldBe StepPlans.LEVEL_WPM
+                it.speedLocked.shouldBeFalse()
+            }
+            world.read(StepPlans.LEVEL, untilWord = 4, wpm = 275)
+            prepare(StepPlans.SESSION, StepPlans.LEVEL).wpm shouldBe 275
+
+            // el par es la condición de docs/07 §7.1: mismo WPM y sin cambiarlo
+            listOf(StepPlans.RSVP, StepPlans.RSVP_ORP).forEach { index ->
+                prepare(StepPlans.SESSION, index).let {
+                    it.wpm shouldBe StepPlans.PAIR_WPM
+                    it.speedLocked.shouldBeTrue()
+                }
+            }
+            world.read(StepPlans.RSVP, untilWord = 2, wpm = 325)
+            prepare(StepPlans.SESSION, StepPlans.RSVP).wpm shouldBe StepPlans.PAIR_WPM
+            comparedPair(world.sessions.stepsOf(StepPlans.SESSION)) shouldBe setOf(StepPlans.RSVP, StepPlans.RSVP_ORP)
+            withClue("sin uno de los dos no hay par") {
+                comparedPair(world.sessions.stepsOf(StepPlans.SESSION).filterNot { it.stepIndex == StepPlans.RSVP_ORP })
+                    .shouldBeEmpty()
+            }
+        }
+    }
+
+    "cerrar un paso lo deja DONE con su exclusión: incompleto, timing o ahorro de batería lo dejan fuera" {
+        runTest {
+            val world = StepWorld()
+            world.plan()
+            world.read(StepPlans.RSVP)
+            val done = world.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = true)
+            done.status shouldBe StepStatus.DONE
+            done.completed.shouldBeTrue()
+            done.completedAt shouldBe world.clock.instant()
+            done.excludedFromAnalysis.shouldBeFalse()
+            done.wordsPresented shouldBe 6
+
+            world.clock.advance(Duration.ofMinutes(1))
+            withClue("cerrar otra vez uno cerrado lo deja como estaba") {
+                world.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = false) shouldBe done
+            }
+            world.read(StepPlans.LEVEL, untilWord = 3)
+            val incomplete = world.completeStep()(StepPlans.SESSION, StepPlans.LEVEL, completed = false)
+            incomplete.excludedFromAnalysis.shouldBeTrue()
+            withClue("un paso cerrado no admite más fragmentos ni se vuelve a leer") {
+                shouldThrow<IllegalArgumentException> { world.prepareStep()(StepPlans.SESSION, StepPlans.RSVP) }
+            }
+
+            val saving = StepWorld()
+            saving.plan(StepPlans.session(powerSave = true))
+            saving.read(StepPlans.RSVP)
+            val saved = saving.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = true)
+            withClue("el ahorro de batería de la sesión deja fuera sus pasos (docs/10 §106d)") {
+                saved.excludedFromAnalysis.shouldBeTrue()
+            }
+
+            val badText = StepWorld()
+            badText.texts.put(
+                TestRecords.text("a").copy(extractionQuality = 0.1),
+                StepPlans.CONTENT_A,
+                listOf(StepPlans.a1),
+            )
+            badText.plan()
+            badText.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = true).let {
+                it.extractionQualityLow.shouldBeTrue()
+                it.excludedFromAnalysis.shouldBeTrue()
+            }
+        }
+    }
+
+    "una sesión de un texto no se lee ni se guarda por pasos: su paso 0 es su espejo" {
+        runTest {
+            val world = StepWorld()
+            val reading = TestRecords.session("r", "a", "a1", startedAtMillis = 0, completed = false, open = true)
+            reading.planKind shouldBe SessionPlanKind.READING
+            world.sessions.create(reading)
+            shouldThrow<IllegalArgumentException> { world.prepareStep()("r", 0) }
+            val m = world.prepareReading("a", "a1")
+            val laid = items(m)
+            shouldThrow<IllegalArgumentException> {
+                world.recordStep()("r", 0, SessionProgress(m.tokens, laid, m.content), presentStep(m, laid, 300))
+            }
+            world.sessions.blocks.shouldBeEmpty()
+        }
+    }
+})

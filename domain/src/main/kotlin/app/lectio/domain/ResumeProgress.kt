@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 
 /**
  * Reconstruye el [SessionProgress] de una sesión que se retoma (docs/10 §103d) a partir de lo
@@ -17,6 +18,9 @@ import app.lectio.core.model.SessionRecord
  * base de datos sin publicar solo afecta a las sesiones de la fase 1 del móvil del usuario, y solo si
  * se retoman dentro de los 30 minutos (docs/10 §103d); el desajuste se acepta hasta la fase 3, que es
  * cuando las sesiones cuentan (CLAUDE.md). Queda anotado en docs/03 §2.3 con el commit del cambio.
+ *
+ * Es la de una sesión de un texto, cuyos bloques son todos de su paso 0. La de un paso de una sesión
+ * con plan es [restoreStep].
  */
 fun SessionProgress.restore(
     session: SessionRecord,
@@ -39,6 +43,53 @@ fun SessionProgress.restore(
             jitterP95Nanos = session.timingJitterP95Nanos,
         ),
     )
+    return nextWordAfter(blocks, wordCount)
+}
+
+/**
+ * Reconstruye el progreso de **un paso** de lectura de una sesión con plan que se retoma
+ * (docs/fase-6-diseno.md §4): el progreso es del texto del paso, así que solo cuentan los
+ * fragmentos de ese paso —los de [fragments] que no lo sean se ignoran— y los recuentos son los del
+ * paso, no los de la sesión, que suma varios textos. Marcar vistas las palabras de otro paso sería
+ * marcar palabras de otro trozo con los índices de este.
+ *
+ * Las pausas y los cambios de velocidad empiezan en cero: el paso no los guarda (docs/03 §2.4), y
+ * `RecordStepBlock` los suma a la sesión fragmento a fragmento, desde los eventos de cada uno.
+ * Devuelve la palabra por la que seguir, como [restore].
+ */
+fun SessionProgress.restoreStep(
+    step: SessionStepRecord,
+    fragments: List<BlockRecord>,
+): Int {
+    val own = fragments.filter { it.sessionId == step.sessionId && it.stepIndex == step.stepIndex }
+    own.forEach { markSeen(it.startWordIndex, it.endWordIndex) }
+    restoreAggregates(
+        ProgressAggregates(
+            activeNanos = step.activeMillis * RecordBlock.NANOS_PER_MILLI,
+            words = step.wordsPresented,
+            chars = step.charsPresented,
+            syllables = step.syllablesPresented,
+            nominalWpm = step.nominalWpm,
+            weightNanos = step.nominalMillis * RecordBlock.NANOS_PER_MILLI,
+            backtracks = step.backtrackCount,
+            pauses = 0,
+            speedAdjusts = 0,
+            blocks = own.size,
+            timingValid = step.timingValid,
+            jitterP95Nanos = step.timingJitterP95Nanos,
+        ),
+    )
+    return nextWordAfter(own, wordCount)
+}
+
+/**
+ * La palabra por la que sigue una lectura que se retoma: la siguiente a la mayor que llegó a verse
+ * en [blocks], dentro del texto de [wordCount] palabras; 0 sin bloques.
+ */
+internal fun nextWordAfter(
+    blocks: List<BlockRecord>,
+    wordCount: Int,
+): Int {
     val next = blocks.maxOfOrNull { it.endWordIndex + 1 } ?: 0
     return next.coerceIn(0, (wordCount - 1).coerceAtLeast(0))
 }
