@@ -12,6 +12,7 @@ import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.corpus.CorpusReservation
+import app.lectio.core.model.corpus.CorpusSchema
 import app.lectio.engine.adaptive.LevelTable
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -312,6 +313,19 @@ class TrainingPlanTest : StringSpec({
             withClue("el texto del nivel, sobre la divulgación de y: el objetivo de su bucket") {
                 steps[8].reading!!.text.id shouldBe "y"
                 (steps[8].targetWpm to steps[8].wpmFromAdaptive) shouldBe (300 to true)
+            }
+        }
+    }
+
+    "la corta con un texto del corpus en el paso del nivel pide las seis de su variante" {
+        runTest {
+            val h = TrainingHarness()
+            h.single("c1")
+            val plan = h.ready(SessionPlanKind.SHORT)
+            plan.levelStep.reading!!.curated shouldBe true
+            withClue("con cuatro, dos ítems del conjunto curado se gastarían sin preguntar (§3.2)") {
+                plan.steps[3].questionCount shouldBe CorpusSchema.SCORING_QUESTIONS_PER_SET
+                CorpusSchema.SCORING_QUESTIONS_PER_SET shouldBe 6
             }
         }
     }

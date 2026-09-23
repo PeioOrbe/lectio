@@ -243,8 +243,15 @@ object CorpusSchema {
      */
     const val MIN_WORDS = 200
 
+    /**
+     * Seis que puntúan por conjunto, uno de cada tipo. Una sesión corta que lee un texto del corpus
+     * pregunta estas seis y no cuatro (docs/fase-6-diseno.md §3.2): con cuatro, la variante quedaría
+     * gastada con dos ítems sin preguntar.
+     */
+    const val SCORING_QUESTIONS_PER_SET = 6
+
     /** Siete por conjunto: seis que puntúan y una trampa (docs/10 §77d y §78b). */
-    const val QUESTIONS_PER_SET = 7
+    const val QUESTIONS_PER_SET = SCORING_QUESTIONS_PER_SET + 1
 
     /** Cuatro opciones (docs/10 §75b). */
     const val OPTIONS_PER_QUESTION = 4

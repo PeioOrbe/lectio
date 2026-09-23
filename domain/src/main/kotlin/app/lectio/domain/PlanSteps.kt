@@ -10,6 +10,7 @@ import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.asPaged
+import app.lectio.core.model.corpus.CorpusSchema
 import app.lectio.engine.adaptive.LevelDefinition
 import java.time.Duration
 
@@ -55,7 +56,9 @@ internal object PlanSteps {
 
     /**
      * Los cuatro pasos de la corta, con el paso que rota [rotation]. [others] es el texto de las
-     * fijaciones, si le tocan, y [level] el del nivel.
+     * fijaciones, si le tocan, y [level] el del nivel. Sus preguntas son cuatro, o las seis que puntúan
+     * de la variante si el texto del nivel es del corpus (docs/fase-6-diseno.md §3.2): con cuatro, medio
+     * conjunto curado se gastaría sin preguntar.
      */
     fun short(
         rotation: ShortRotation,
@@ -75,7 +78,8 @@ internal object PlanSteps {
             }
         }
         val levelIndex = steps.add { levelStep(it, SHORT_LEVEL_READING, level, configs) }
-        steps.add { questions(it, levelIndex, DelayBucket.IMMEDIATE, SHORT_QUESTIONS, SHORT_TEST, session) }
+        val count = if (level.curated) CorpusSchema.SCORING_QUESTIONS_PER_SET else SHORT_QUESTIONS
+        steps.add { questions(it, levelIndex, DelayBucket.IMMEDIATE, count, SHORT_TEST, session) }
         return steps.all
     }
 
@@ -179,7 +183,7 @@ internal object PlanSteps {
     /** Tres preguntas tras cada paso del par, y tres guardadas para la retención (docs/10, 23-09-2026). */
     private const val PAIR_QUESTIONS = 3
 
-    /** Cuatro en la corta (docs/07 §7.2). */
+    /** Cuatro en la corta con un texto propio (docs/07 §7.2). */
     private const val SHORT_QUESTIONS = 4
 
     // Los minutos orientativos de docs/07 §7.1 (la completa) y §7.2 (la corta).
