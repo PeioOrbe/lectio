@@ -58,7 +58,13 @@ class TrialRun(val timeline: TrialTimeline) {
     /**
      * Avanza al fotograma de marca [frameTimeNanos] (la de `withFrameNanos`) y devuelve el ítem que
      * debe verse —0 la fijación, luego los estímulos, luego la máscara— o -1 si el ensayo terminó.
-     * La pantalla sigue mostrando la máscara hasta la respuesta.
+     *
+     * La máscara **no** sigue en pantalla hasta la respuesta: con el -1 la pantalla pasa a la pregunta.
+     * En la de los ejercicios (`TrialSurface`, de `:feature:drills`), el fotograma que devuelve -1 aún
+     * dibuja la máscara y la pregunta sale en el siguiente, un fotograma después del final medido
+     * ([endFrameNanos]). Ese fotograma de más no cambia la comprobación de [evaluate], que solo exige que
+     * la máscara no dure menos de lo pedido; y el tiempo de respuesta ([responseMillis]) cuenta desde
+     * [endFrameNanos], así que incluye ese fotograma, igual en todos los ensayos.
      */
     fun onFrame(frameTimeNanos: Long): Int {
         val item = clock.onFrame(frameTimeNanos)
