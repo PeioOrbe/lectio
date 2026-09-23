@@ -313,7 +313,7 @@ Abiertos **nuevos**, los tres que deja la fase: el editor de la revisión con un
 **Lo que la fase 3 deja abierto**, por orden de urgencia:
 
 1. **A5, la revisión de los 168 ítems.** Es tuya y no la puede hacer nadie más: el filtro 1 mide una propiedad de **este** lector (doc. 06 §2.3). Empieza por los cuatro textos de la línea base —`div-004`, `nar-004`, `div-002` y `nar-005`—, que no admiten una segunda oportunidad.
-2. **La línea base no puede completarse hasta A5.** El código está: modo 1, `Purpose.BASELINE`, textos reservados y su protección. Pero `findUnused` solo admite calidad A, y todo lo que viaja en el APK es B, así que hoy una sesión de línea base diría «sin medir» con su motivo. **Por eso el entrenamiento no está bloqueado** (doc. 10 §83b pide que lo esté): bloquearlo hoy dejaría la app inservible hasta que el corpus esté firmado. Se cierra al promover los ficheros a `docs/corpus/aceptados`.
+2. **La línea base no puede completarse hasta A5.** El código está: modo 1, `Purpose.BASELINE`, textos reservados y su protección. Pero `findUnused` solo admite calidad A, y todo lo que viaja en el APK es B, así que hoy una sesión de línea base diría «sin medir» con su motivo. **Por eso el entrenamiento no está bloqueado** (doc. 10 §83b pide que lo esté): bloquearlo hoy dejaría la app inservible hasta que el corpus esté firmado. Se cierra al promover los ficheros a `docs/corpus/aceptados`, **y no solo**: la revisión de cierre de la fase 5 encontró que ninguna navegación abre todavía una sesión de línea base (el modo 1 con `origin = BASELINE` y el cuestionario con `purpose = BASELINE`) y que ningún caso de uso escribe la línea base en el perfil (`baselineWpm`, `baselineComprehension`, `baselineMeasuredAt`) al cerrarla medida. Sin eso, tras A5 el perfil seguiría en «sin hacer» y el prior con línea base de doc. 04 §6.2 no correría. Va con la orquestación del punto 3.
 3. **La orquestación de las dos rondas** (doc. 10 §85b): qué texto toca, cuándo se propone la segunda a los siete días y cómo se marca contaminada si se entrenó entre medias. Nada de eso se puede probar sin corpus de calidad A.
 4. **Los umbrales del validador siguen medidos sobre dos textos** (doc. 01 🟦). Al llegar al cuarto revisado hay que volver a imprimir las tablas antes de darlos por fijados.
 5. **Los dos ejercicios de la línea base de doc. 10 §84d** —campo visual y procesamiento— esperan a la fase 6, que es cuando existen.
@@ -375,7 +375,7 @@ Abiertos **nuevos**, los tres que deja la fase: el editor de la revisión con un
 
 ## 12. Huecos resueltos en la fase 5
 
-> Escrito el 21-09-2026, con la fase **abierta**: faltan la decisión de doc. 10 §159a —los criterios de aceptación del adaptativo se cumplen en tres pares de nueve— y la sesión de varios bloques de doc. 07 §7.1. Al abrirla se preguntaron §89 y §137, por compuestas, y dos que el cuestionario no tiene (qué es una sesión del programa en esta fase, y que el nivel 7 conserva su prueba de transferencia); el resto se aplicó con su recomendación (doc. 10, cabecera). Lo de aquí es lo que decidió el código. Siguen la numeración de §11, de G96 en adelante.
+> Escrito el 21-09-2026 y cerrado el 23-09-2026. Las dos cosas que quedaban se decidieron al cerrar la fase: **el adaptativo entra** aunque sus criterios de aceptación se cumplan en tres pares de nueve (doc. 10 §159, doc. 04 §6.5), y **la sesión de varios bloques** de doc. 07 §7.1 pasa a la fase 6. Al abrirla se preguntaron §89 y §137, por compuestas, y dos que el cuestionario no tiene (qué es una sesión del programa en esta fase, y que el nivel 7 conserva su prueba de transferencia); el resto se aplicó con su recomendación (doc. 10, cabecera). Lo de aquí es lo que decidió el código. Siguen la numeración de §11, de G96 en adelante.
 
 | # | Qué decide | Dónde quedó escrito |
 |---|---|---|
@@ -424,3 +424,32 @@ Abiertos **nuevos**, los tres que deja la fase: el editor de la revisión con un
 | G138 | **`:tools:simulator`, el módulo 38**, con tres lectores sintéticos y los criterios de §6.5 leídos 🟦 como allí se dice; los nueve pares son tests del CI con los umbrales del documento, y los seis que no se cumplen están desactivados con su cifra | doc. 04 §6.5 |
 | G139 | **La vida media del ajuste, la exploración por racha y el detector de cambio** existen, están medidos y están **apagados**: ninguno cumple un par más sin romper otro | doc. 04 §6.5 |
 | G140 | **Las cotas de información son de este diseño de lecturas**, no del criterio ni de cualquier estimador: leyendo más por encima de la sostenible, o con más ítems, bajan | doc. 04 §6.5; doc. 01 §2.12 |
+
+**La revisión de cierre** (23-09-2026): seis lentes —honestidad, datos, integración del dominio, interfaz y flujo, motor y documentos— sobre el diff entero de la fase, un juez que confirmó 27 hallazgos y refutó 2, y dos agentes de arreglos. Uno grave, que ya no está: «Entrenar» barría al componerse, y con el atrás predictivo sobre el cuestionario de una sesión del programa aplicaba esa sesión sin su comprensión. Lo que decidió el código al arreglarlos:
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G141 | **«Entrenar» barre al pasar a primer plano** (`ON_RESUME`), como el inicio, y nunca en la vista previa del atrás predictivo; cualquier llamador nuevo de `SuggestedStart` barre con él y tiene que cumplir la misma condición | doc. 02 §2.2 |
+| G142 | **El perfil se escribe por columnas**, nunca la fila entera; cerrar una sesión y sumar sus totales van en una transacción, y abrir el nivel siguiente, guardar el progreso y subir el vigente en otra, con la subida como comparación en SQL | doc. 03 §2.8 |
+| G143 | **Solo las sesiones libres y las del programa son observación**: la línea base, los experimentos y la transferencia pasan por el controlador sin observación. Así G98 es cierto en el código y no solo en el documento | doc. 04 §6.2 |
+| G144 | **La página sin ritmo no anuncia sondeos** (`probesAllowed`, apagado en esa familia): sin marcapasos no se puede leer a una velocidad impuesta | doc. 04 §6.5 |
+| G145 | **El WPM del sondeo respeta los límites del lector** como el objetivo: un tope de sesión por debajo del mínimo de hoy hacía fallar el barrido en cada intento | doc. 04 §6.5 |
+| G146 | **Una sesión aplicada tarde ve la fatiga que había al cerrarla**, no la de las posteriores, con la misma regla que la reconstrucción | doc. 04 §6.2 |
+| G147 | **`bestSustainableWpm` del nivel solo recoge sesiones que cuentan** para él y dejaron observación | doc. 03 §2.8 |
+| G148 | **Cambiar en Ajustes lo que fija el nivel no cierra la sesión del programa**: la comparación de G12 se hace con la presentación del nivel aplicada, que es como se congelaría (`ReaderPresentation`) | doc. 07 §6 |
+| G149 | **El resumen y la fatiga dicen que no pudieron cargar la sesión** en vez de quedarse en blanco o tumbar el proceso, y las pantallas de la fase no enseñan mensajes de excepción: la cadena va traducida y la excepción, al registro | doc. 07 §7.3 y §7.4 |
+| G150 | **Con el objetivo ya en el mínimo, «Qué cambia» no dice que baja** | doc. 07 §7.4 |
+| G151 | **`adaptive_update` desempata por el orden de guardado** (`rowid`) a igual instante: la primera pasada de la v6 aplica muchas sesiones en el mismo milisegundo | doc. 03 §2.7 |
+| G152 | **El informe del simulador dice que el algoritmo entra** (doc. 10 §159) y cuántos pares se cumplen, en vez de lo contrario | doc. 04 §6.5 |
+
+**Lo que la fase 5 deja abierto**, por orden de urgencia:
+
+1. **Tu parte: probarla en el móvil.** Nada de la fase se ha visto fuera de los tests JVM, de las capturas de Robolectric y de las revisiones. Siguen A5 y doc. 10 §168–170.
+2. **La línea base**, que tras A5 no basta: falta la entrada que abre una sesión de línea base y el caso de uso que la escribe en el perfil (§10, punto 2), además de la orquestación de las dos rondas (punto 3).
+3. **La sesión de varios bloques** pasa a la fase 6 (doc. 07 §7.1): con ella llegan el par con y sin ORP, el bloque de grupos —la palanca de los niveles 2 y 4, que hoy no actúa— y un uso real de la escalera micro.
+4. **Los criterios de aceptación del adaptativo** se cumplen en tres pares de nueve (doc. 04 §6.5). Quedan abiertos, sin decidir, más sondeos por encima de la sostenible o más ítems por sesión.
+5. **El ajuste del objetivo por dificultad** de doc. 04 §5.4 no está hecho y no tiene fase.
+6. **Los ViewModels del lector, «Entrenar» y el perfil no tienen arnés de tests**: lo que se pudo sacar a una pieza pura (el programa en el lector, su presentación, el plan, los estados) sí lo tiene.
+7. **La racha de fatiga se escribe aparte del ajuste**: si el proceso muere entre las dos escrituras, la de esa sesión se pierde. Y un fallo determinista en el barrido bloquea los siguientes: saltarlo tras varios intentos no está decidido.
+8. **Las sesiones sin familia de modo** (llegan en la fase 6): el barrido no las aplica y `upTo` sí.
+9. **Menores:** las etiquetas de modo están duplicadas entre el resumen y las estadísticas (deberían subir a `:core:i18n`); el modo 1 y la importación de ficheros enseñan todavía el mensaje de una excepción, de antes de la fase; la prueba de transferencia del nivel 7 espera a la fase 8, con su consulta `transferTests()`; y los números 🟦 de la fase están en doc. 01 §2.12.
