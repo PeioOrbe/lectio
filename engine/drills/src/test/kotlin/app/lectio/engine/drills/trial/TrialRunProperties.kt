@@ -141,6 +141,20 @@ class TrialRunProperties : StringSpec({
         }
     }
 
+    "un resume() sin pause() antes no cambia lo que se ve ni lo que se mide" {
+        checkAll(config, rates, single, Arb.long()) { hz, frames, seed ->
+            val t = timeline(hz, listOf(frames))
+            // con el estímulo en pantalla: un efecto de ciclo de vida que reanuda sin haber pausado
+            val at = t.fixationFrames + Random(seed).nextLong(0L, frames.toLong())
+            val sim = simulate(t, spuriousResumeAtTick = at)
+            withClue("resume suelto en el refresco $at; vio ${sim.truth.stimulus}, midió ${sim.timing}") {
+                sim.truth.stimulus shouldBe listOf(frames)
+                sim.timing.flagged.shouldBeFalse()
+                sim.timing.stimulusShownFrames shouldBe listOf(frames)
+            }
+        }
+    }
+
     "un ensayo abandonado a mitad queda marcado como interrumpido" {
         checkAll(config, rates, single, Arb.long()) { hz, frames, seed ->
             val t = timeline(hz, listOf(frames))
@@ -200,7 +214,8 @@ class TrialRunProperties : StringSpec({
          * Corre el ensayo en un display cuyo refresco k llega en `START + k·F` (más ruido de hasta
          * ±0,5 ms si hay [noise]); los refrescos de [dropped] no llegan a la app. Con [pauseAtTick],
          * el ensayo se pausa en ese refresco y se reanuda dos segundos después; con [stopAfterTick],
-         * se abandona. La verdad sale de los refrescos que llegaron, no del registro.
+         * se abandona; con [spuriousResumeAtTick], se llama a `resume()` sin haber pausado. La verdad
+         * sale de los refrescos que llegaron, no del registro.
          */
         @Suppress("LongParameterList") // cada avería del display con su nombre; el test pone solo las suyas
         fun simulate(
@@ -209,6 +224,7 @@ class TrialRunProperties : StringSpec({
             dropped: Set<Long> = emptySet(),
             pauseAtTick: Long? = null,
             stopAfterTick: Long? = null,
+            spuriousResumeAtTick: Long? = null,
         ): Sim {
             val run = TrialRun(timeline)
             val f = timeline.frameNanos
@@ -228,6 +244,7 @@ class TrialRunProperties : StringSpec({
                         pausedFor += 2_000_000_000L
                         run.resume()
                     }
+                    if (!ended && k == spuriousResumeAtTick) run.resume()
                 }
                 ended = ended || k == stopAfterTick
                 k++

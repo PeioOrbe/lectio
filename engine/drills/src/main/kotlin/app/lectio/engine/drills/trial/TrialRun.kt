@@ -77,8 +77,14 @@ class TrialRun(val timeline: TrialTimeline) {
         clock.pause()
     }
 
-    /** Reanuda el reloj donde estaba (el ensayo sigue marcado). */
+    /**
+     * Reanuda el reloj donde estaba (el ensayo sigue marcado). Sin un [pause] antes no hace nada:
+     * el reloj vuelve a fijar su origen al reanudar, y un `resume` suelto —un efecto de ciclo de
+     * vida que se relanza— repetiría el instante de un fotograma y dejaría el estímulo un refresco
+     * más en pantalla sin que el registro lo viera ni el ensayo quedara marcado.
+     */
     fun resume() {
+        if (!paused) return
         paused = false
         clock.resume()
     }
