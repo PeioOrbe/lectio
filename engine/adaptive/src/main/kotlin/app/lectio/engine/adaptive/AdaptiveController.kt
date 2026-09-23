@@ -511,7 +511,14 @@ private class TargetBounds(private val config: AdaptiveConfig) {
     }
 }
 
-/** El WPM del sondeo: el 115 % de la sostenible, al paso y sin pasar de `maxWpm`. */
+/**
+ * El WPM del sondeo: el 115 % de la sostenible, al paso y dentro de `[minTargetWpm, maxWpm]`. Si los
+ * dos límites se contradicen —el `maxWpm` que congeló la sesión por debajo del `minWpm` de hoy, que
+ * llega en vivo (G22): se sube el mínimo en Ajustes a media lectura y la sesión se cierra con su
+ * snapshot de antes—, manda el suelo, con la misma regla que el paso 6 de [TargetBounds]. Sin la
+ * guarda, `coerceIn` lanzaba con el rango vacío, y el barrido de pendientes se quedaba parado en esa
+ * sesión en cada intento.
+ */
 private fun probeWpm(
     sustainable: Int,
     snapshot: SessionConfigSnapshot,
@@ -519,5 +526,5 @@ private fun probeWpm(
 ): Int {
     val step = snapshot.wpmStep.coerceAtLeast(1)
     val raw = (sustainable * config.probeFactor / step).roundToInt() * step
-    return raw.coerceIn(config.minTargetWpm, snapshot.maxWpm)
+    return raw.coerceIn(config.minTargetWpm, maxOf(config.minTargetWpm, snapshot.maxWpm))
 }
