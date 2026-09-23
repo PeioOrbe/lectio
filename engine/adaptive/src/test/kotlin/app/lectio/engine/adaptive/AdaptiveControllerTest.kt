@@ -474,6 +474,41 @@ class AdaptiveControllerTest : StringSpec({
         out.adjustment.targetAfter shouldBe 900
     }
 
+    "con el maxWpm de la sesión por debajo del suelo de hoy, el sondeo va al suelo y no lanza" {
+        // Un mínimo subido a 400 en Ajustes a media lectura, con el snapshot congelado a 300: el
+        // controlador lo recibe en vivo (G22). Los dos límites se contradicen y manda el suelo, como
+        // en el objetivo. Antes, `coerceIn(400, 300)` lanzaba y el barrido se quedaba parado ahí.
+        val suelo = AdaptiveController(config.copy(minTargetWpm = 400))
+        val estrecho = snapshot.copy(maxWpm = 300)
+
+        withClue("por el camino sin medir, con el sondeo pendiente") {
+            val pendiente = inicial.copy(
+                currentTargetWpm = 450,
+                observationCount = 10,
+                sustainableWpm = 430,
+                sustainableWpmError = 20,
+                plateauDetected = true,
+                sessionsSinceProbe = 4,
+            )
+            val out = suelo.update(pendiente, report(null, snap = estrecho), bucket(emptyList()))
+            out.adjustment.probeNext shouldBe true
+            out.adjustment.probeWpm shouldBe 400
+            withClue("sin medir, el objetivo no se mueve") { out.adjustment.targetAfter shouldBe 450 }
+        }
+        withClue("por el camino medido, con la meseta y el contador que lo piden") {
+            val obs = historial(15)
+            val primera = controller.update(inicial.copy(currentTargetWpm = 450), report(obs.last()), bucket(obs))
+            val plana = List(7) { primera.state.sustainableWpm }
+            val estado = inicial.copy(currentTargetWpm = 450, sessionsSinceProbe = 3)
+
+            val out = suelo.update(estado, report(obs.last(), snap = estrecho), bucket(obs, plana))
+            out.state.plateauDetected shouldBe true
+            out.adjustment.probeNext shouldBe true
+            out.adjustment.probeWpm shouldBe 400
+            withClue("el objetivo, por la misma regla") { out.adjustment.targetAfter shouldBe 400 }
+        }
+    }
+
     "el historial tiene que terminar con las observaciones nuevas, en su orden" {
         val obs = historial(3)
 
