@@ -40,6 +40,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,8 +107,7 @@ sealed interface ReaderEvent {
 @HiltViewModel
 class ReaderViewModel
 @Suppress("LongParameterList") // un caso de uso por dependencia, inyectados por Hilt: agruparlos escondería cuáles son
-@Inject
-constructor(
+internal constructor(
     private val prepareReading: PrepareReading,
     private val lifecycle: SessionLifecycle,
     private val recordBlock: RecordBlock,
@@ -123,7 +123,27 @@ constructor(
     private val levelTable: LevelTable,
     /** Reloj de pared para `startedAt` de cada bloque; la presentación no lo usa (regla 4). */
     private val clock: Clock,
+    /** Donde se trocea y se tokeniza (docs/02 §5): [Dispatchers.Default] en la app; el del test en las pruebas. */
+    private val work: CoroutineDispatcher,
 ) : ViewModel() {
+    @Inject
+    @Suppress("LongParameterList") // los mismos, sin el despachador: Hilt no lo provee
+    constructor(
+        prepareReading: PrepareReading,
+        lifecycle: SessionLifecycle,
+        recordBlock: RecordBlock,
+        sessions: SessionRepository,
+        settings: SettingsRepository,
+        ensureSegments: EnsureSegments,
+        observeTextOverview: ObserveTextOverview,
+        suggestedStart: SuggestedStart,
+        levelTable: LevelTable,
+        clock: Clock,
+    ) : this(
+        prepareReading, lifecycle, recordBlock, sessions, settings, ensureSegments, observeTextOverview,
+        suggestedStart, levelTable, clock, Dispatchers.Default,
+    )
+
     private val _uiState = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
 
@@ -234,7 +254,7 @@ constructor(
         startRole = origin.role
         _guided.value = origin.guided
         requestedGuided = origin.guided
-        val m = withContext(Dispatchers.Default) {
+        val m = withContext(work) {
             if (calibration) {
                 prepareReading.calibration()
             } else {

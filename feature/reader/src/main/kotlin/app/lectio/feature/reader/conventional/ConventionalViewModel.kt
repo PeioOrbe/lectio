@@ -123,7 +123,7 @@ sealed interface ConventionalUiState {
  * tiempo en segundo plano ([ReadingStopwatch]): el tiempo de lectura es **la medida** de este modo.
  */
 @HiltViewModel
-class ConventionalViewModel @Inject constructor(
+class ConventionalViewModel internal constructor(
     private val prepare: PrepareReading,
     private val lifecycle: SessionLifecycle,
     private val record: RecordConventionalBlock,
@@ -131,7 +131,17 @@ class ConventionalViewModel @Inject constructor(
     private val suggestedStart: SuggestedStart,
     /** Reloj de pared para `startedAt`; el tiempo de lectura no lo usa (regla 4). */
     private val clock: Clock,
+    /** El reloj del cronómetro: `System.nanoTime` en la app (regla 4); uno de mentira en las pruebas. */
+    nanoTime: () -> Long,
 ) : ViewModel() {
+    @Inject
+    constructor(
+        prepare: PrepareReading,
+        lifecycle: SessionLifecycle,
+        record: RecordConventionalBlock,
+        suggestedStart: SuggestedStart,
+        clock: Clock,
+    ) : this(prepare, lifecycle, record, suggestedStart, clock, System::nanoTime)
 
     private val _uiState = MutableStateFlow<ConventionalUiState>(ConventionalUiState.Loading)
     val uiState: StateFlow<ConventionalUiState> = _uiState.asStateFlow()
@@ -151,7 +161,7 @@ class ConventionalViewModel @Inject constructor(
     private var session: SessionRecord? = null
 
     /** La medida de este modo, sin el tiempo en segundo plano (docs/10 §104b). */
-    private val stopwatch = ReadingStopwatch()
+    private val stopwatch = ReadingStopwatch(nanoTime)
     private val marks = ArrayList<RereadMark>()
 
     /** La primera palabra de cada página, para las marcas de relectura. */
