@@ -101,7 +101,13 @@ class FakeAdaptiveRepository : AdaptiveRepository {
     fun allUpdates(): List<AdaptiveUpdateRecord> = updates.value
 
     private fun ofBucket(bucket: AdaptiveBucket): List<AdaptiveUpdateRecord> =
-        updates.value.filter { it.bucket == bucket }.sortedByDescending { it.recordedAt }
+        // como la consulta de Room: la más reciente primero y, a igual instante, la última guardada
+        updates.value.withIndex().filter { it.value.bucket == bucket }
+            .sortedWith(
+                compareByDescending<IndexedValue<AdaptiveUpdateRecord>> { it.value.recordedAt }
+                    .thenByDescending { it.index },
+            )
+            .map { it.value }
 }
 
 /**
