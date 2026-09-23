@@ -585,7 +585,7 @@ Limitación honesta: cada bloque necesita su propia medida de comprensión, y co
 
 **Fase 5.** `ComprehensionStaircase` está en `:engine:adaptive` tal cual, con un test que la hace converger a 0,85 con tres y con seis preguntas por bloque sobre un lector simulado de semilla fija (doc. 08 §6.2). Mientras una sesión sea un solo bloque no tiene dónde mover el WPM: la observación de la sesión entra directamente en la capa meso, y la escalera espera a la sesión de varios bloques de doc. 07 §7.1.
 
-**Fase 6.** La sesión de varios bloques llega y la escalera **sigue sin mover el WPM dentro de la sesión**: el plan fija el WPM de cada paso al planificar, una vez, con el objetivo de su bucket (`SuggestedStart`), y el par de los bloques 4 y 5 tiene que ir al mismo WPM para ser la condición de doc. 07 §7.1. Cada lectura con preguntas es una observación de la capa meso (§6.6).
+**Fase 6.** La sesión de varios bloques llega y la escalera **sigue sin mover el WPM dentro de la sesión**: el plan fija el WPM de cada paso al planificar, una vez, con el objetivo de su bucket (`SuggestedStart`), y el par de los bloques 4 y 5 tiene que ir al mismo WPM para ser la condición de doc. 07 §7.1. Cada lectura con preguntas observa en la capa meso, y el par, una vez: sus dos pasos son una sola observación (§6.6).
 
 ### 6.2 Capa MESO — curva psicométrica por bucket
 
