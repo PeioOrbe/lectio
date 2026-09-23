@@ -26,9 +26,20 @@ import java.time.Instant
  *
  * La fila de la sesión es la del programa de niveles: `planKind` el del plan, modo `ADAPTIVE` —la
  * sesión compuesta, cuyos pasos llevan cada uno su modo (docs/03 §2.2)—, `plannedBy = LEVEL_PROGRAM`
- * con el nivel del plan, y como texto, trozo, configuración, WPM de partida y **papel** los del **paso
- * del nivel**, que son los «principales» de la sesión. El dispositivo se registra como en
+ * con el nivel del plan, y como género y dificultad del texto, configuración, WPM de partida y **papel**
+ * los del **paso del nivel**, que son los «principales» de la sesión. El dispositivo se registra como en
  * [SessionLifecycle.start]. Devuelve el id de la sesión.
+ *
+ * **La fila no nombra texto ni trozo** (`textId` y `segmentId` nulos; revisión de la tarea D1a): los
+ * nombran sus pasos, que leen varios. Si nombrara los del paso del nivel, las guardas de la biblioteca
+ * —que miran las filas de sesión además de los pasos— protegerían ese texto para siempre aunque la sesión
+ * se abandonara antes de leerlo: ni se podría borrar ni volver a trocear, justo lo que evita la regla de
+ * los pasos que no empezaron. Quien enseñe el texto de una sesión con plan lo saca de su paso `forLevel`.
+ * Por lo mismo, lo que lee las filas de sesión como lecturas de un texto tiene que tratar aparte las que
+ * tienen plan (`planKind != READING`) o leer sus pasos: la tarjeta «Retomar» del inicio no sale para
+ * ellas —pide `textId`—, así que el anfitrión de la sesión tiene que ofrecer la suya; y las estadísticas
+ * por modo las agruparían en `ADAPTIVE` con el WPM de una lectura del modo 5, que no entra en la media
+ * del modo 5 (G90).
  *
  * **El papel** es el del paso del nivel y no `STANDARD` fijo (revisión de la tarea D1a): la fila lleva el
  * WPM de ese paso —el del sondeo, si lo es— y al cerrarse su comprensión ([closedWithSteps]), y
@@ -52,7 +63,7 @@ class StartTrainingSession(
         val session = SessionOpening(
             mode = ReadingMode.ADAPTIVE,
             text = reading.text,
-            segmentId = reading.segment.id,
+            segmentId = null,
             config = level.config,
             initialWpm = checkNotNull(level.targetWpm) { "el paso del nivel lee con un WPM del plan" },
             origin = SessionOrigin.LEVEL_PROGRAM,
@@ -251,10 +262,11 @@ internal fun abandonedIn(steps: List<SessionStepRecord>): List<SessionStepRecord
  *   tiempo activo, tiempo nominal y retrocesos de todos los pasos.
  * - **Lo que no se suma**: la velocidad y la comprensión. Con modos distintos en una sesión, una media
  *   de WPM no describe ninguno (G90), así que la fila lleva los del **paso del nivel**, que es su paso
- *   «principal» —su texto y su configuración ya lo eran—: su WPM nominal y el conseguido, su comprensión
- *   en las dos escalas, su velocidad efectiva y su fórmula. Así la velocidad de la fila va siempre con la
- *   comprensión de la misma lectura (CLAUDE.md, regla 2). Si el paso del nivel no se leyó, WPM 0 y
- *   comprensión «sin medir»; el nominal se queda en el de partida. Lo de cada paso, en sus pasos.
+ *   «principal» —el género de su texto, su configuración y su papel ya lo eran—: su WPM nominal y el
+ *   conseguido, su comprensión en las dos escalas, su velocidad efectiva y su fórmula. Así la velocidad
+ *   de la fila va siempre con la comprensión de la misma lectura (CLAUDE.md, regla 2). Si el paso del
+ *   nivel no se leyó, WPM 0 y comprensión «sin medir»; el nominal se queda en el de partida. Lo de cada
+ *   paso, en sus pasos.
  * - **La validez**: el timing vale si vale en todos los pasos; la extracción es mala si lo es la de algún
  *   texto de los que lee; el jitter es el mayor de los pasos. La exclusión, con la regla de siempre
  *   ([withExclusion]).

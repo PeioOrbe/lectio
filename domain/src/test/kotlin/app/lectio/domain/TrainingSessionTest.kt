@@ -4,6 +4,7 @@ import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
@@ -30,7 +31,7 @@ import kotlinx.coroutines.test.runTest
  */
 class TrainingSessionTest : StringSpec({
 
-    "empezar escribe la sesión, con el texto y la configuración del paso del nivel, y todos sus pasos pendientes" {
+    "empezar escribe la sesión, con el género y la configuración del paso del nivel, y todos sus pasos pendientes" {
         runTest {
             val h = TrainingHarness()
             h.atLevel(2)
@@ -44,8 +45,11 @@ class TrainingSessionTest : StringSpec({
             session.plannedBy shouldBe SessionOrigin.LEVEL_PROGRAM
             session.levelId shouldBe 2
             session.role shouldBe SessionRole.STANDARD.name
-            session.textId shouldBe "x"
-            session.segmentId shouldBe "xk4"
+            withClue("la fila no nombra texto ni trozo: los nombran sus pasos") {
+                session.textId.shouldBeNull()
+                session.segmentId.shouldBeNull()
+            }
+            session.textGenre shouldBe h.texts.get("x")!!.genre
             session.config shouldBe plan.levelStep.config
             session.nominalWpm shouldBe plan.levelStep.targetWpm
             session.isOpen.shouldBeTrue()
@@ -308,8 +312,9 @@ class TrainingSessionTest : StringSpec({
             h.done(id, 1)
             h.sessions.updateStep(h.sessions.step(id, 3)!!.copy(startedAt = h.clock.instant(), wordsPresented = 100))
             h.abandon(id)
-            withClue("la fila de la sesión nombra el trozo del paso del nivel, que nadie empezó") {
-                h.sessions.get(id)!!.segmentId shouldBe "xk4"
+            withClue("la fila de la sesión no nombra trozo; el del paso del nivel, xk4, nadie lo empezó") {
+                h.sessions.get(id)!!.segmentId.shouldBeNull()
+                h.sessions.step(id, 8)!!.segmentId shouldBe "xk4"
             }
 
             val overview = ObserveTextOverview(h.texts, h.sessions)("x").first().shouldNotBeNull()
@@ -364,6 +369,33 @@ class TrainingSessionTest : StringSpec({
             withClue("la corta tampoco vuelve al trozo de la lectura libre") {
                 h.ready(SessionPlanKind.SHORT).levelStep.reading!!.segment.id shouldBe "xk5"
             }
+        }
+    }
+
+    "una corta abandonada antes del paso del nivel no protege su texto: se puede borrar y volver a trocear" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 6)
+            val id = h.started(SessionPlanKind.SHORT)
+            val session = h.sessions.get(id).shouldNotBeNull()
+            session.textId.shouldBeNull()
+            session.segmentId.shouldBeNull()
+            withClue("el género y la dificultad, los del texto del paso del nivel") {
+                session.textGenre shouldBe h.texts.get("x")!!.genre
+                session.textDifficultyScore shouldBe h.texts.get("x")!!.difficultyScore
+            }
+            withClue("abierta, su paso del nivel pendiente protege el texto: se leerá al retomar") {
+                h.sessions.hasSessions("x").shouldBeTrue()
+            }
+            h.warmup(id, 0, skipped = false)
+            h.abandon(id)
+
+            h.sessions.hasSessions("x").shouldBeFalse()
+            val rechunked = List(3) { i ->
+                TestRecords.segment("xn$i", "x", SegmentKind.CHUNK, i, i * 200, (i + 1) * 200)
+            }
+            h.texts.replaceSegments("x", rechunked).shouldBeTrue()
+            RemoveText(h.texts, h.sessions, h.clock)("x") shouldBe Removal.DELETED
         }
     }
 

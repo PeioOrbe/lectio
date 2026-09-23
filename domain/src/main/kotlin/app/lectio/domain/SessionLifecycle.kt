@@ -188,6 +188,13 @@ class SessionLifecycle(
  * adaptativo (docs/04 §6.5), por su nombre. [levelId] es el nivel del programa que la planificó y va
  * con [origin] `LEVEL_PROGRAM`: una sesión del programa sin nivel contaría para los totales del perfil y
  * ningún `ofLevel` la devolvería, así que no puede nacer.
+ *
+ * [text] da el género, la dificultad con su fórmula y la calidad de la extracción que la fila congela.
+ * Una sesión de un texto ([SessionPlanKind.READING]) lo nombra, con su trozo [segmentId]; una **con
+ * plan** no nombra texto ni trozo —los nombran sus pasos— y [segmentId] tiene que ser null: su fila
+ * nombraría uno de los varios que leen sus pasos, y las guardas de la biblioteca, que miran las filas de
+ * sesión además de los pasos, protegerían para siempre un texto del que no se leyó nada (revisión de la
+ * tarea D1a).
  */
 internal data class SessionOpening(
     val mode: ReadingMode,
@@ -204,6 +211,9 @@ internal data class SessionOpening(
         require(origin != SessionOrigin.LEVEL_PROGRAM || levelId != null) {
             "una sesión del programa de niveles nace con su nivel (docs/07 §6)"
         }
+        require(planKind == SessionPlanKind.READING || segmentId == null) {
+            "la fila de una sesión con plan no nombra trozo: lo nombran sus pasos"
+        }
     }
 
     /** La fila, abierta en [startedAt], con el dispositivo de ahora. */
@@ -217,7 +227,7 @@ internal data class SessionOpening(
         startedAt = startedAt,
         endedAt = null,
         mode = mode,
-        textId = text.id,
+        textId = text.id.takeIf { planKind == SessionPlanKind.READING },
         segmentId = segmentId,
         levelId = levelId,
         plannedBy = origin,
