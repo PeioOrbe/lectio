@@ -250,6 +250,22 @@ class TrainingPlanTest : StringSpec({
         }
     }
 
+    "una relectura a medias como última lectura: los pasos y el del nivel leen solo trozos sin leer, en orden" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 12)
+            h.sessions.create(TestRecords.session("s1", "x", "xk0", 1_000, completed = true))
+            h.sessions.create(TestRecords.session("s2", "x", "xk1", 2_000, completed = true))
+            h.sessions.create(TestRecords.session("s3", "x", "xk0", 3_000, completed = false)) // releer xk0, a medias
+
+            h.ready(SessionPlanKind.FULL).segments().filterNotNull() shouldContainExactly
+                listOf("xk2", "xk3", "xk4", "xk5", "xk6")
+            withClue("la corta tampoco relee xk0 en el paso del nivel") {
+                h.ready(SessionPlanKind.SHORT).levelStep.reading!!.segment.id shouldBe "xk2"
+            }
+        }
+    }
+
     "en los niveles 1–5 el paso del nivel sigue en el texto del paso 7, aunque otro vaya antes en «Seguir leyendo»" {
         runTest {
             val h = TrainingHarness()

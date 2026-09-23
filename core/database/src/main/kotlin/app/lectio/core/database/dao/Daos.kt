@@ -424,6 +424,19 @@ interface SessionDao {
     fun observeCompletedSegmentIds(textId: String): Flow<List<String>>
 
     /**
+     * Las lecturas de un texto, al día: los pasos que lo nombran y empezaron (`startedAt`), de
+     * cualquier sesión, el más reciente primero —por su comienzo y, dentro de una sesión, por su
+     * índice, como [latestCompletedOfText]—. De ellas sale proponer seguir o repetir (la regla, en
+     * `ReadingSuggestion`): la última lectura, acabada o no, y el último trozo leído entero, también
+     * los de los pasos de una sesión con plan, cuya fila no los nombra. Va por el índice `textId`.
+     */
+    @Query(
+        "SELECT * FROM session_step WHERE textId = :textId AND startedAt IS NOT NULL " +
+            "ORDER BY startedAt DESC, stepIndex DESC",
+    )
+    fun observeStartedStepsOfText(textId: String): Flow<List<SessionStepEntity>>
+
+    /**
      * Si el texto tiene alguna sesión, acabada o no, o algún paso que lo nombre y que empezó o puede
      * retomarse ([STEP_READ_OR_RESUMABLE]): decide entre quitarlo de la biblioteca o borrarlo, y es lo
      * mismo que mira `TextDao.delete`.

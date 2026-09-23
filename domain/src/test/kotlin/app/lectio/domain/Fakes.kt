@@ -287,6 +287,12 @@ class FakeSessionRepository(
         all.values.filter { it.textId == textId && it.completed }.mapNotNull { it.segmentId }.toSet()
     }.distinctUntilChanged()
 
+    /** Como `SessionDao.observeStartedStepsOfText`: los pasos empezados del texto, el más reciente primero. */
+    override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> = steps.map { all ->
+        all.values.filter { it.textId == textId && it.startedAt != null }
+            .sortedWith(compareByDescending<SessionStepRecord> { it.startedAt }.thenByDescending { it.stepIndex })
+    }.distinctUntilChanged()
+
     override suspend fun hasSessions(textId: String): Boolean =
         steps.value.values.any { it.textId == textId && protectsItsText(it) } ||
             sessions.value.values.any { it.textId == textId }

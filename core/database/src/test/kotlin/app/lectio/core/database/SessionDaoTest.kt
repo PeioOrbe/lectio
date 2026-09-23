@@ -318,6 +318,30 @@ class SessionDaoTest {
     }
 
     @Test
+    fun lasLecturasDeUnTextoSonSusPasosEmpezadosDeCualquierSesionLaMasRecientePrimero() = runTest {
+        // de ellas salen seguir y repetir: la lectura libre a medias en c0 ya no es la última
+        val dao = db.sessionDao()
+        dao.insertReading(sessionEntity(id = "r", segmentId = "c0", startedAt = ms(1_000)))
+        dao.insertWithSteps(
+            fullSessionEntity("f", startedAt = ms(2_000)),
+            listOf(
+                stepEntity("f", 0, textId = null, completed = true, startedAt = ms(2_000), completedAt = ms(2_100)),
+                stepEntity("f", 1, segmentId = "c0", completed = true, startedAt = ms(2_200), completedAt = ms(2_500)),
+                // dos pasos que empiezan en el mismo instante: el de índice mayor, primero
+                stepEntity("f", 3, segmentId = "c1", completed = true, startedAt = ms(2_600), completedAt = ms(2_900)),
+                stepEntity("f", 5, segmentId = "c2", startedAt = ms(2_600)),
+                // sin empezar: no es una lectura
+                stepEntity("f", 7, segmentId = "c3"),
+                stepEntity("f", 8, textId = "t2", segmentId = "d0", startedAt = ms(3_000)),
+            ),
+        )
+        dao.observeStartedStepsOfText("t1").first().map { it.sessionId to it.stepIndex } shouldContainExactly
+            listOf("f" to 5, "f" to 3, "f" to 1, "r" to 0)
+        dao.observeStartedStepsOfText("t2").first().map { it.segmentId } shouldContainExactly listOf("d0")
+        dao.observeStartedStepsOfText("t3").first().shouldBeEmpty()
+    }
+
+    @Test
     fun unaSesionConPlanNaceConTodosSusPasosONoNace() = runTest {
         val dao = db.sessionDao()
         val steps = listOf(stepEntity("f", 2, textId = null), stepEntity("f", 0, textId = null), stepEntity("f", 1))

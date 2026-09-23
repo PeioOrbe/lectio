@@ -1,8 +1,8 @@
 package app.lectio.domain
 
 import app.lectio.core.model.SegmentKind
-import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -148,23 +148,24 @@ data class ChapterEntry(
  * Seguir o repetir (docs/10 §70d: "releer lo de ayer es una prueba de retención gratis"). Esta es la
  * regla, y el único sitio donde se escribe:
  *
- * - [continueWith]: el trozo de la última sesión si quedó a medias (se recuerda dónde te quedaste);
+ * - [continueWith]: el trozo de la última lectura si quedó a medias (se recuerda dónde te quedaste);
  *   si se completó, el siguiente **sin leer** por `orderIndex` y, si detrás no queda ninguno, el
- *   primero sin leer desde el principio; sin sesiones con trozo, el primero. null cuando el texto está
+ *   primero sin leer desde el principio; sin lecturas con trozo, el primero. null cuando el texto está
  *   terminado.
- * - [repeat]: el trozo de la última sesión completada; null si no hay ninguna.
+ * - [repeat]: el último trozo leído entero; null si no hay ninguno.
  *
  * «Sin leer» en lugar de «el siguiente» sin más es la precisión que pide repetir: quien relee el trozo
- * de ayer deja esa relectura como última sesión completada, y proponerle entonces el siguiente a ella
+ * de ayer deja esa relectura como última lectura completada, y proponerle entonces el siguiente a ella
  * lo mandaría a un trozo que ya leyó en lugar de a donde se quedó. En una lectura en orden las dos
  * reglas dan lo mismo.
  *
- * **Las sesiones con plan no entran en «la última sesión»** (fase 6). Su fila nombra un solo texto y un
- * solo trozo —los del paso del nivel— y sus pasos leen varios: una sesión completa abandonada tras su
- * primer paso dejaría como trozo «a medias» el del paso del nivel, que nadie empezó, y se saltaría los
- * que quedaban por leer antes. Lo que sus pasos leyeron entero ya está en `read` (los trozos leídos
- * salen de los pasos), así que basta con no mirar su fila: el siguiente sin leer tras la última lectura
- * de un texto, o el primero sin leer, cae donde tiene que caer.
+ * **Una lectura es un paso que empezó** (`SessionRepository.observeReadingsOf`), no una sesión (fase 6,
+ * revisión de la tarea D1a). En una lectura libre es lo mismo —su paso 0 es espejo de la sesión—, pero
+ * una sesión con plan lee varios trozos en sus pasos y su fila no dice cuáles. Tomar solo las filas de
+ * las lecturas libres dejaba «Seguir leyendo» clavado en la última de ellas: una libre a medias en
+ * el trozo 0 seguía siendo «dónde te quedaste» después de que una sesión completa leyera del 0 al 4, y
+ * el paso del nivel de cada plan siguiente volvía a leer el 0. Un paso que no empezó —el del nivel de
+ * una completa abandonada en el calentamiento— no es una lectura: no dice dónde te quedaste.
  */
 data class ReadingSuggestion(
     val continueWith: ChunkEntry?,
@@ -206,14 +207,15 @@ class ObserveTextOverview(
                 texts.observe(textId),
                 texts.observeSegments(textId),
                 sessions.observeOfText(textId),
+                sessions.observeReadingsOf(textId),
                 sessions.observeCompletedSegmentIds(textId),
-            ) { text, segments, textSessions, completed ->
+            ) { text, segments, textSessions, readings, completed ->
                 text?.let {
                     val counts = apart ?: ApartCounts(
                         notes = texts.notes(textId).size,
                         bibliography = texts.bibliography(textId).size,
                     ).also { c -> apart = c }
-                    TextProgress.overview(it, segments, textSessions, completed, counts)
+                    TextProgress.overview(it, segments, TextHistory(textSessions, readings, completed), counts)
                 }
             },
         )
@@ -226,30 +228,41 @@ internal data class ApartCounts(
     val bibliography: Int,
 )
 
+/**
+ * Lo que se sabe de las lecturas de un texto: [sessions], sus sesiones (`session.textId`), para la
+ * última y para las de la fase 1; [readings], los pasos que empezaron a leerlo, el más reciente primero
+ * (`SessionRepository.observeReadingsOf`), para seguir o repetir; y [completedSegmentIds], sus trozos
+ * leídos enteros.
+ */
+internal class TextHistory(
+    val sessions: List<SessionRecord>,
+    val readings: List<SessionStepRecord>,
+    val completedSegmentIds: Set<String>,
+)
+
 /** El cálculo de la ficha, sin flujos: lo que [ObserveTextOverview] hace con cada cambio. */
 internal object TextProgress {
     fun overview(
         text: TextRecord,
         segments: List<TextSegmentRecord>,
-        textSessions: List<SessionRecord>,
-        completedSegmentIds: Set<String>,
+        history: TextHistory,
         apart: ApartCounts,
     ): TextOverview {
         val entries = segments.filter { it.kind == SegmentKind.CHUNK }
             .sortedBy { it.orderIndex }
-            .mapIndexed { i, s -> ChunkEntry(s, position = i, read = s.id in completedSegmentIds) }
+            .mapIndexed { i, s -> ChunkEntry(s, position = i, read = s.id in history.completedSegmentIds) }
         val chapters = segments.filter { it.kind == SegmentKind.CHAPTER }.sortedBy { it.orderIndex }
         return TextOverview(
             text = text,
             chapters = group(chapters, entries),
             chunkCount = entries.size,
             chunksRead = entries.count { it.read },
-            suggestion = suggest(entries, textSessions),
-            lastSession = textSessions.maxByOrNull { it.startedAt },
+            suggestion = suggest(entries, history.readings),
+            lastSession = history.sessions.maxByOrNull { it.startedAt },
             noteCount = apart.notes,
             bibliographyCount = apart.bibliography,
             // una sesión completada sin trozo: el texto entero, como en la fase 1
-            readWholeBeforeChunks = textSessions.any { it.completed && it.segmentId == null },
+            readWholeBeforeChunks = history.sessions.any { it.completed && it.segmentId == null },
         )
     }
 
@@ -284,36 +297,36 @@ internal object TextProgress {
         return if (orphans.isEmpty()) grouped else grouped + ChapterEntry(chapter = null, chunks = orphans)
     }
 
+    /** [readings]: los pasos que empezaron a leer el texto, en cualquier orden (ver [ReadingSuggestion]). */
     private fun suggest(
         entries: List<ChunkEntry>,
-        allSessions: List<SessionRecord>,
+        readings: List<SessionStepRecord>,
     ): ReadingSuggestion {
-        // las de un texto: la fila de una sesión con plan no dice qué leyeron sus pasos (ver ReadingSuggestion)
-        val textSessions = allSessions.filter { it.planKind == SessionPlanKind.READING }
+        val latestFirst = readings.sortedWith(LATEST_FIRST)
         val byId = entries.associateBy { it.segment.id }
-        val lastCompleted = textSessions.filter { it.completed && it.segmentId != null }
-            .maxByOrNull { it.startedAt }
+        val lastCompleted = latestFirst.firstOrNull { it.completed && it.segmentId != null }
             ?.segmentId
             ?.let { byId[it] }
         val finished = entries.isNotEmpty() && entries.all { it.read }
+        val latest = latestFirst.firstOrNull()
         return ReadingSuggestion(
-            continueWith = if (finished) null else continueWith(entries, byId, textSessions, lastCompleted),
+            continueWith = if (finished) null else continueWith(entries, byId, latest, lastCompleted),
             repeat = lastCompleted,
         )
     }
 
     /**
-     * La última sesión, si quedó a medias sobre un trozo, dice dónde te quedaste. Si no (completa, o
-     * sin trozo, como las de la fase 1), el siguiente sin leer tras la última completada; sin ninguna
-     * completada, el primero sin leer. La regla entera y por qué, en [ReadingSuggestion].
+     * La última lectura, si quedó a medias sobre un trozo, dice dónde te quedaste. Si no (completa, o
+     * sin trozo, como las de la fase 1), el siguiente sin leer tras el último leído entero; sin ninguno,
+     * el primero sin leer. La regla entera y por qué, en [ReadingSuggestion].
      */
     private fun continueWith(
         entries: List<ChunkEntry>,
         byId: Map<String, ChunkEntry>,
-        textSessions: List<SessionRecord>,
+        latest: SessionStepRecord?,
         lastCompleted: ChunkEntry?,
     ): ChunkEntry? {
-        val unfinished = textSessions.maxByOrNull { it.startedAt }
+        val unfinished = latest
             ?.takeIf { !it.completed }
             ?.segmentId
             ?.let { byId[it] }
@@ -322,6 +335,10 @@ internal object TextProgress {
         }
         return unfinished ?: afterLast ?: entries.firstOrNull { !it.read }
     }
+
+    /** La lectura más reciente primero: por su comienzo y, dentro de una sesión, por su índice, como en Room. */
+    private val LATEST_FIRST: Comparator<SessionStepRecord> =
+        compareByDescending<SessionStepRecord> { it.startedAt }.thenByDescending { it.stepIndex }
 }
 
 /** Los trozos del texto en su orden, de todos los capítulos. */
@@ -329,14 +346,15 @@ internal val TextOverview.chunks: List<ChunkEntry>
     get() = chapters.flatMap { it.chunks }.sortedBy { it.position }
 
 /**
- * El trozo que se propone leer ahora ([ReadingSuggestion.continueWith]) sin los de [reserved], que ya
- * leen otros pasos de la misma sesión con plan: si el propuesto está reservado, el siguiente sin leer ni
- * reservar tras él y, si detrás no queda ninguno, el primero desde el principio, como la regla de seguir.
- * Sin reservas es la propuesta de siempre.
+ * El trozo **sin leer** que se propone leer ahora ([ReadingSuggestion.continueWith]) sin los de
+ * [reserved], que ya leen otros pasos de la misma sesión con plan: si el propuesto está reservado o ya
+ * leído —una relectura que quedó a medias—, el siguiente sin leer ni reservar tras él y, si detrás no
+ * queda ninguno, el primero desde el principio, como la regla de seguir. Es lo que salta
+ * [unreadRun]: el paso del nivel y los demás pasos leen con la misma regla, y ninguno relee.
  */
 internal fun TextOverview.nextUnread(reserved: Set<String>): ChunkEntry? {
-    val start = suggestion.continueWith
-    if (start == null || start.segment.id !in reserved) return start
+    val start = suggestion.continueWith ?: return null
+    if (!start.read && start.segment.id !in reserved) return start
     val free = chunks.filter { !it.read && it.segment.id !in reserved }
     return free.firstOrNull { it.position > start.position } ?: free.firstOrNull()
 }

@@ -8,6 +8,7 @@ import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
@@ -163,6 +164,13 @@ internal class MemorySessions(
 
     override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = sessions.map { all ->
         all.values.filter { it.textId == textId && it.completed }.mapNotNull { it.segmentId }.toSet()
+    }.distinctUntilChanged()
+
+    /** Las del lector son de un texto: sus lecturas son sus pasos 0, espejos de ellas, la más reciente primero. */
+    override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> = sessions.map { all ->
+        all.values.filter { it.textId == textId }
+            .sortedByDescending { it.startedAt }
+            .map { SessionStepRecord.mirrorOf(it) }
     }.distinctUntilChanged()
 }
 

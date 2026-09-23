@@ -138,6 +138,9 @@ class RoomSessionRepository(
     override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> =
         sessions.observeCompletedSegmentIds(textId).map { it.toSet() }.distinctUntilChanged()
 
+    override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> =
+        sessions.observeStartedStepsOfText(textId).map { list -> list.map { it.toRecord() } }.distinctUntilChanged()
+
     override suspend fun hasSessions(textId: String): Boolean = sessions.hasSessions(textId)
 
     /**

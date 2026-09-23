@@ -333,6 +333,39 @@ class TrainingSessionTest : StringSpec({
         }
     }
 
+    "una lectura libre a medias no fija «Seguir leyendo»: tras una completa, se sigue tras lo que leyeron sus pasos" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 12)
+            val now = h.clock.instant().toEpochMilli()
+            h.sessions.create(TestRecords.session("libre", "x", "xk0", now, completed = false))
+            h.clock.advance(Duration.ofMinutes(5))
+            val id = h.started(SessionPlanKind.FULL)
+            withClue("la completa empieza por el trozo que quedó a medias") {
+                h.sessions.stepsOf(id).mapNotNull { it.segmentId } shouldContainExactly
+                    listOf("xk0", "xk1", "xk2", "xk3", "xk4")
+            }
+            h.warmup(id, 0, skipped = false)
+            for (index in 1..10) {
+                h.clock.advance(Duration.ofMinutes(2))
+                h.done(id, index)
+            }
+            h.finish(id)
+            h.clock.advance(Duration.ofMinutes(1))
+
+            val suggestion = ObserveTextOverview(h.texts, h.sessions)("x").first().shouldNotBeNull().suggestion
+            suggestion.continueWith?.segment?.id shouldBe "xk5"
+            withClue("repetir es el último trozo leído entero, aunque lo leyera un paso") {
+                suggestion.repeat?.segment?.id shouldBe "xk4"
+            }
+            h.ready(SessionPlanKind.FULL).steps.mapNotNull { it.reading?.segment?.id } shouldContainExactly
+                listOf("xk5", "xk6", "xk7", "xk8", "xk9")
+            withClue("la corta tampoco vuelve al trozo de la lectura libre") {
+                h.ready(SessionPlanKind.SHORT).levelStep.reading!!.segment.id shouldBe "xk5"
+            }
+        }
+    }
+
     "un ejercicio a medias o saltado deja incompleta la sesión, como una lectura" {
         runTest {
             val h = TrainingHarness()

@@ -153,6 +153,8 @@ internal class FakeSessionRepository : SessionRepository {
 
     override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = unused()
 
+    override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> = unused()
+
     override suspend fun hasSessions(textId: String): Boolean = unused()
 
     override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = unused()

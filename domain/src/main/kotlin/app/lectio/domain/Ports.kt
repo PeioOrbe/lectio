@@ -242,6 +242,15 @@ interface SessionRepository {
     fun observeCompletedSegmentIds(textId: String): Flow<Set<String>>
 
     /**
+     * Las lecturas de un texto, al día: los pasos que lo nombran (`textId`) y **empezaron** (`startedAt`
+     * no nulo), de cualquier sesión, el más reciente primero —por `startedAt` y, dentro de una sesión,
+     * por `stepIndex`—. En una sesión [SessionPlanKind.READING] es su paso 0, espejo de ella. De aquí
+     * sale seguir o repetir (`ReadingSuggestion`): una sesión con plan lee varios trozos en sus pasos,
+     * y su fila no dice cuáles (fase 6, revisión de la tarea D1a).
+     */
+    fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>>
+
+    /**
      * Si el texto tiene alguna sesión, o algún paso que lo nombre y que empezó o cuya sesión sigue
      * abierta: decide entre quitarlo de la biblioteca o borrarlo. El paso que no empezó de una sesión
      * cerrada no se leerá nunca y no cuenta.
