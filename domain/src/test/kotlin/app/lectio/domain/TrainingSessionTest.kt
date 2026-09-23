@@ -9,6 +9,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
+import app.lectio.core.model.TextGenre
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -363,6 +364,29 @@ class TrainingSessionTest : StringSpec({
             withClue("la corta tampoco vuelve al trozo de la lectura libre") {
                 h.ready(SessionPlanKind.SHORT).levelStep.reading!!.segment.id shouldBe "xk5"
             }
+        }
+    }
+
+    "la fila lleva el papel del paso del nivel: si es un sondeo, la sesión no cuenta para el nivel" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", genre = TextGenre.DIVULGACION)
+            h.bucketWith(ReadingMode.GUIDED_FIXATIONS, TextGenre.DIVULGACION, target = 300, probeWpm = 345)
+            val plan = h.ready(SessionPlanKind.FULL)
+            plan.levelStep.role shouldBe SessionRole.PROBE
+            val id = h.start(plan, h.device)
+            h.sessions.get(id)!!.let { (it.role to it.nominalWpm) shouldBe (SessionRole.PROBE.name to 345) }
+
+            h.warmup(id, 0, skipped = false)
+            for (index in 1..10) {
+                h.done(id, index) { step ->
+                    if (step.forLevel) step.copy(comprehension = 1.0, comprehensionCorrected = 1.0) else step
+                }
+            }
+            val closed = h.finish(id)
+            closed.isMeasuredForAnalysis.shouldBeTrue()
+            closed.isProbe.shouldBeTrue()
+            closed.countsForLevel.shouldBeFalse()
         }
     }
 

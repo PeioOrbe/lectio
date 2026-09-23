@@ -7,7 +7,6 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
-import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
@@ -27,9 +26,17 @@ import java.time.Instant
  *
  * La fila de la sesión es la del programa de niveles: `planKind` el del plan, modo `ADAPTIVE` —la
  * sesión compuesta, cuyos pasos llevan cada uno su modo (docs/03 §2.2)—, `plannedBy = LEVEL_PROGRAM`
- * con el nivel del plan, papel `STANDARD` —el sondeo, si lo hay, es de un paso—, y como texto, trozo,
- * configuración y WPM de partida los del **paso del nivel**, que son los «principales» de la sesión. El
- * dispositivo se registra como en [SessionLifecycle.start]. Devuelve el id de la sesión.
+ * con el nivel del plan, y como texto, trozo, configuración, WPM de partida y **papel** los del **paso
+ * del nivel**, que son los «principales» de la sesión. El dispositivo se registra como en
+ * [SessionLifecycle.start]. Devuelve el id de la sesión.
+ *
+ * **El papel** es el del paso del nivel y no `STANDARD` fijo (revisión de la tarea D1a): la fila lleva el
+ * WPM de ese paso —el del sondeo, si lo es— y al cerrarse su comprensión ([closedWithSteps]), y
+ * `countsForLevel` mira el papel de la fila. Con `STANDARD`, la comprensión de una lectura hecha adrede
+ * por encima de la sostenible contaba para desbloquear el nivel, y docs/07 §6 dice que un sondeo no
+ * cuenta. Cuando los niveles cuenten por el paso `forLevel` (tarea D2), lo que cuenta es el papel y la
+ * exclusión **del paso**: la de la fila es la de toda la sesión, y un campo visual con el timing
+ * inválido dejaría fuera una medida válida del paso del nivel.
  */
 class StartTrainingSession(
     private val sessions: SessionRepository,
@@ -49,7 +56,7 @@ class StartTrainingSession(
             config = level.config,
             initialWpm = checkNotNull(level.targetWpm) { "el paso del nivel lee con un WPM del plan" },
             origin = SessionOrigin.LEVEL_PROGRAM,
-            role = SessionRole.STANDARD,
+            role = level.role,
             levelId = plan.level.id,
             planKind = plan.kind,
         ).record(ids.newId(), clock.instant(), device)
