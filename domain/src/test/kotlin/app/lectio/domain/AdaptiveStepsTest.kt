@@ -12,6 +12,7 @@ import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
@@ -102,6 +103,34 @@ class AdaptiveStepsTest : StringSpec({
                 it.observedComprehensionRaw shouldBe 1.0
             }
             h.adaptive.get(paced)!!.observationCount shouldBe 1
+        }
+    }
+
+    "el par se junta con los pesos por tipo que congelaron sus pasos, no con los de por defecto (docs/10 §81d)" {
+        runTest {
+            val h = AdaptiveHarness()
+            val plans = Plans(h)
+            val defaults = TestRecords.session("x", "t", null, 0, completed = true).config
+            // el literal pesa 3 en esta sesión: 7,3 de 11,1 sus seis respuestas juntas; con los de por defecto, 5,3 de 7,1
+            val frozen = defaults.copy(
+                questionTypeWeights = defaults.questionTypeWeights + (QuestionType.LITERAL to 3.0),
+            )
+            val session = plans.full(
+                PlanReading(ReadingMode.RSVP, TextGenre.DIVULGACION, 350, items = firstOfPair, config = frozen),
+                PlanReading(ReadingMode.RSVP_ORP, TextGenre.DIVULGACION, 350, items = secondOfPair, config = frozen),
+                origin = SessionOrigin.FREE,
+            )
+            h.apply(session.id)
+            val joined = 7.3 / 11.1
+            h.adaptive.updateOf(session.id, wordByWord).shouldNotBeNull().let {
+                it.observedComprehensionRaw.shouldNotBeNull() shouldBe (joined plusOrMinus 1e-12)
+                it.observedComprehensionCorrected.shouldNotBeNull() shouldBe (corrected(joined, 4) plusOrMinus 1e-12)
+            }
+            withClue("y la reconstrucción, que junta el par por el mismo camino, dice lo mismo") {
+                val stored = h.adaptive.get(wordByWord)!!
+                stored.lastComprehension.shouldNotBeNull() shouldBe (joined plusOrMinus 1e-12)
+                h.reconstruct(wordByWord).toRecord(wordByWord, stored.updatedAt) shouldBe stored
+            }
         }
     }
 
@@ -384,6 +413,8 @@ private data class PlanReading(
     val forLevel: Boolean = false,
     val excluded: Boolean = false,
     val achieved: Double = nominal + 10.0,
+    /** La configuración congelada del paso; null, la de la sesión. */
+    val config: SessionConfigSnapshot? = null,
 )
 
 /** Las tres lecturas con preguntas de tres buckets: el par, un bloque de grupos con preguntas y la del nivel. */
@@ -480,8 +511,10 @@ private class Plans(private val h: AdaptiveHarness) {
         session: SessionRecord,
         index: Int,
     ): SessionStepRecord {
+        val frozen = config ?: session.config
+        // como la escribiría ScoreAnswers: con los pesos por tipo que congeló el paso
         val measured = items?.let { list ->
-            Comprehension.of(list.map { ScoredItem(it.first, it.second) }, OPTIONS.size)
+            Comprehension.of(list.map { ScoredItem(it.first, it.second) }, OPTIONS.size, frozen.questionTypeWeights)
         }
         return SessionStepRecord(
             sessionId = session.id,
@@ -497,7 +530,7 @@ private class Plans(private val h: AdaptiveHarness) {
             textDifficultyScore = 0.5,
             difficultyFormulaId = "DIFFICULTY_1",
             targetWpm = nominal,
-            config = session.config,
+            config = frozen,
             startedAt = session.startedAt,
             completedAt = session.startedAt.plusSeconds(index.toLong()),
             completed = true,

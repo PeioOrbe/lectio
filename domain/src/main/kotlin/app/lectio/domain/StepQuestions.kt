@@ -572,7 +572,8 @@ class ScoreStepQuestions(
             )
         }
         val optionCount = AnswerScoring.optionCountOf(shown)
-        val comprehension = AnswerScoring.comprehensionOf(answered, optionCount)
+        // los pesos por tipo que congeló la lectura que se mide (docs/10 §81d), como el par en el adaptativo
+        val comprehension = AnswerScoring.comprehensionOf(answered, optionCount, reading.config.questionTypeWeights)
         // la fórmula en vigor al medir, que se congela en la lectura (docs/04 §7.2, docs/10 §122d)
         val formula = ScoreFormula.byId(settings.preferences.first().scoreFormulaId) ?: ScoreFormula.ChanceCorrected
         val done = step.copy(
@@ -623,7 +624,11 @@ class ScoreStepQuestions(
         return StepScore(
             step = saved,
             reading = read,
-            comprehension = AnswerScoring.comprehensionOf(answered, AnswerScoring.optionCountOf(shown)),
+            comprehension = AnswerScoring.comprehensionOf(
+                answered,
+                AnswerScoring.optionCountOf(shown),
+                read.config.questionTypeWeights,
+            ),
             answers = answers,
             effectiveWpm = read.effectiveWpm.takeIf { immediate },
             scoreFormulaId = if (immediate) read.scoreFormulaId else ScoreFormula.NONE,

@@ -186,7 +186,9 @@ class ComprehensionViewModel @Inject constructor(
                 confidence = answering.confidence[question.id],
             )
         }
-        val scored = score(set, selections, sessionId, blockId, DelayBucket.IMMEDIATE)
+        // los pesos por tipo que congeló la sesión (docs/10 §81d), no los de hoy
+        val weights = session.config.questionTypeWeights
+        val scored = score(set, selections, sessionId, blockId, weights, DelayBucket.IMMEDIATE)
         // La fórmula en vigor cuando se mide, y se congela en la sesión: cambiarla mañana en
         // Ajustes recalcula el histórico en vez de invalidarlo (docs/04 §7.2, docs/10 §122d).
         val chosen = settings.preferences.first().scoreFormulaId

@@ -4,6 +4,7 @@ import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
+import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
@@ -213,13 +214,15 @@ class SessionObservations(private val questions: QuestionRepository) {
         steps: List<SessionStepRecord>,
     ): BucketObservations {
         val family = bucket.modeFamily
+        val snapshot = steps.first().config
+        val weights = snapshot.questionTypeWeights
         val measured = steps.takeIf { session.feedsCurve }.orEmpty().mapNotNull { measure(session, it, family) }
         val probe = measured.any { it.step.isProbe }
-        val observations = measured.groupBy { PairKey.of(it.step) }.values.map { it.toObservation(probe) }
-        val comprehension = measured.takeIf { it.isNotEmpty() }?.let(::comprehensionOf)
+        val observations = measured.groupBy { PairKey.of(it.step) }.values.map { it.toObservation(probe, weights) }
+        val comprehension = measured.takeIf { it.isNotEmpty() }?.let { comprehensionOf(it, weights) }
         return BucketObservations(
             bucket = bucket,
-            snapshot = steps.first().config,
+            snapshot = snapshot,
             observations = observations,
             observedSteps = measured.map { it.step.stepIndex }.toSet(),
             comprehensionRaw = comprehension?.raw,
@@ -269,10 +272,13 @@ class SessionObservations(private val questions: QuestionRepository) {
      * Una observación de unos pasos al mismo WPM: el suyo —con varios a WPM distintos, que el par no
      * es, la media ponderada—, su comprensión junta y la suma de sus pesos.
      */
-    private fun List<Measured>.toObservation(probe: Boolean): Observation {
+    private fun List<Measured>.toObservation(
+        probe: Boolean,
+        weights: Map<QuestionType, Double>,
+    ): Observation {
         val weight = sumOf { it.answers.size }
         val wpm = if (all { it.wpm == first().wpm }) first().wpm else sumOf { it.wpm * it.answers.size } / weight
-        return Observation(wpm, comprehensionOf(this).corrected, weight.toDouble(), probe)
+        return Observation(wpm, comprehensionOf(this, weights).corrected, weight.toDouble(), probe)
     }
 
     /**
@@ -280,15 +286,19 @@ class SessionObservations(private val questions: QuestionRepository) {
      * el resumen: en una sesión de un texto, la de la sesión, como siempre; en una con plan, la de sus
      * inmediatas, porque la retención no reescribe la lectura (`SessionWriteRules.requireQuestionStep`),
      * y así sale de las mismas respuestas que la del par. La de varios es la de sus
-     * respuestas juntas, puntuadas como las puntúa `ScoreAnswers` —con los pesos por tipo y la *k* de
-     * la primera—: ni la media de las brutas ni la de las corregidas, que pesarían cada paso por su
-     * recuento y no por sus tipos.
+     * respuestas juntas, puntuadas como las puntúa `ScoreAnswers` —con los pesos por tipo que congeló
+     * el bucket ([weights], los del snapshot de su primer paso, docs/10 §81d) y la *k* de la primera—:
+     * ni la media de las brutas ni la de las corregidas, que pesarían cada paso por su recuento y no
+     * por sus tipos.
      */
-    private fun comprehensionOf(measured: List<Measured>): StepComprehension {
+    private fun comprehensionOf(
+        measured: List<Measured>,
+        weights: Map<QuestionType, Double>,
+    ): StepComprehension {
         measured.singleOrNull()?.let { return it.comprehension }
         val answers = measured.flatMap { it.answers }
         val items = answers.map { ScoredItem(it.type, it.isCorrect) }
-        val joined = checkNotNull(Comprehension.of(items, answers.first().optionCount)) {
+        val joined = checkNotNull(Comprehension.of(items, answers.first().optionCount, weights)) {
             "unos pasos con respuestas que puntúan tienen comprensión"
         }
         return StepComprehension(joined.raw, joined.corrected)

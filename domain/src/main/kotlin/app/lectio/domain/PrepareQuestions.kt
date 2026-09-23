@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QuestionRecord
+import app.lectio.core.model.QuestionType
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.engine.metrics.Comprehension
@@ -83,6 +84,12 @@ data class ScoredBlock(
  * cuenta como fallo en el porcentaje —no saber es no saber— pero se distingue en la fila, porque
  * una tanda de blancos al final significa que se acabó el tiempo o la paciencia, y eso no es lo
  * mismo que haber elegido mal.
+ *
+ * Los tipos pesan lo que congeló la sesión, no lo de hoy (docs/06 §6, docs/10 §81d): [weights] es
+ * `SessionConfigSnapshot.questionTypeWeights` de la sesión —o del paso— que se mide, y no tiene valor
+ * por defecto a propósito. El adaptativo junta las respuestas del par con los mismos pesos
+ * (`SessionObservations`); si aquí se usaran otros, un paso solo y un par del mismo bucket quedarían en
+ * escalas distintas dentro de la misma curva.
  */
 class ScoreAnswers(private val questions: QuestionRepository) {
     suspend operator fun invoke(
@@ -90,6 +97,7 @@ class ScoreAnswers(private val questions: QuestionRepository) {
         selections: List<Selection>,
         sessionId: String,
         blockId: String?,
+        weights: Map<QuestionType, Double>,
         delayBucket: DelayBucket = DelayBucket.IMMEDIATE,
     ): ScoredBlock {
         val byId = stored.questions.associateBy { it.id }
@@ -111,7 +119,7 @@ class ScoreAnswers(private val questions: QuestionRepository) {
         }
         questions.saveAnswers(answers)
         val optionCount = AnswerScoring.optionCountOf(stored.questions)
-        return ScoredBlock(AnswerScoring.comprehensionOf(answered, optionCount), answers)
+        return ScoredBlock(AnswerScoring.comprehensionOf(answered, optionCount, weights), answers)
     }
 }
 
@@ -127,15 +135,20 @@ internal object AnswerScoring {
         selection: Selection,
     ): Boolean = selection.selectedIndex == question.correctIndex
 
-    /** La comprensión de lo respondido (docs/04 §7.1): la trampa fuera del porcentaje; null si nada puntúa. */
+    /**
+     * La comprensión de lo respondido (docs/04 §7.1): la trampa fuera del porcentaje; null si nada puntúa.
+     * [weights] son los pesos por tipo que congeló la sesión o el paso que se mide (docs/10 §81d).
+     */
     fun comprehensionOf(
         answered: List<Pair<QuestionRecord, Selection>>,
         optionCount: Int,
+        weights: Map<QuestionType, Double>,
     ): Comprehension? = Comprehension.of(
         answered.map { (question, selection) ->
             ScoredItem(type = question.type, isCorrect = isCorrect(question, selection), isTrap = question.isTrap)
         },
         optionCount,
+        weights,
     )
 
     /**
