@@ -20,6 +20,7 @@ import app.lectio.domain.RereadMark
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SuggestedStart
 import app.lectio.engine.difficulty.TextMetrics
+import app.lectio.engine.scheduling.frameNanosOf
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.paged.asPaged
@@ -257,7 +258,8 @@ class ConventionalViewModel internal constructor(
             )
             stopwatch.start()
             val pacer = pacerWpm?.let {
-                BlockRunner(block.items, m.tokens, it, frameNanosOf(device), firstItem = 0, clock.instant())
+                val frameNanos = frameNanosOf(device.displayRefreshHz)
+                BlockRunner(block.items, m.tokens, it, frameNanos, firstItem = 0, clock.instant())
             }
             _uiState.value = ConventionalUiState.Reading(
                 block = block,
@@ -373,12 +375,8 @@ class ConventionalViewModel internal constructor(
     }
 
     private companion object {
-        const val NANOS_PER_SECOND = 1_000_000_000.0
-
         /** Sin marcapasos no hay velocidad pedida: la del bloque (RecordConventionalBlock) y la de la sesión. */
         const val NO_REQUESTED_SPEED = 0
-
-        fun frameNanosOf(device: DeviceContext): Long = (NANOS_PER_SECOND / device.displayRefreshHz).toLong()
 
         /** La primera palabra de la página [page]: la del primer renglón que no es una pausa. */
         fun firstWordOn(

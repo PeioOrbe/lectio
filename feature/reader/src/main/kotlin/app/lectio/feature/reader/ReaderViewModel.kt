@@ -32,6 +32,7 @@ import app.lectio.domain.groupsWords
 import app.lectio.domain.restore
 import app.lectio.engine.adaptive.LevelDefinition
 import app.lectio.engine.adaptive.LevelTable
+import app.lectio.engine.scheduling.frameNanosOf
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.block.Presented
@@ -331,7 +332,8 @@ internal constructor(
             }
             closing = false
             val first = compiled.items.firstItemOfWord(startWord).coerceAtLeast(0)
-            val runner = BlockRunner(compiled.items, m.tokens, wpm, frameNanosOf(device), first, clock.instant())
+            val frameNanos = frameNanosOf(device.displayRefreshHz)
+            val runner = BlockRunner(compiled.items, m.tokens, wpm, frameNanos, first, clock.instant())
             val reading = ReaderUiState.Reading(
                 compiled = compiled,
                 runner = runner,
@@ -610,8 +612,8 @@ internal constructor(
             val m = _material.value
             val d = device
             if (m != null && d != null) {
-                val fresh =
-                    BlockRunner(s.compiled.items, m.tokens, s.wpm, frameNanosOf(d), r.currentItem, clock.instant())
+                val frameNanos = frameNanosOf(d.displayRefreshHz)
+                val fresh = BlockRunner(s.compiled.items, m.tokens, s.wpm, frameNanos, r.currentItem, clock.instant())
                 updateReading { it.copy(runner = fresh, resultingWpm = fresh.resultingWpm) }
             }
             closing = false
@@ -848,7 +850,6 @@ internal constructor(
     private companion object {
         const val MIN_SP = 18f
         const val MAX_SP = 64f
-        const val NANOS_PER_SECOND = 1_000_000_000.0
 
         /**
          * El modo de la sesión según lo congelado. Con grupos es el modo 4 lleve ORP o no: si una
@@ -875,7 +876,5 @@ internal constructor(
             snapshot.orpEnabled -> BlockKind.RSVP_ORP
             else -> BlockKind.RSVP
         }
-
-        fun frameNanosOf(device: DeviceContext): Long = (NANOS_PER_SECOND / device.displayRefreshHz).toLong()
     }
 }
