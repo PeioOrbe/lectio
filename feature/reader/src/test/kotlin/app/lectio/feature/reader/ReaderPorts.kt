@@ -24,6 +24,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -100,6 +101,13 @@ internal class MemorySessions : SessionRepository by untouched<SessionRepository
     val segments = mutableListOf<BlockSegmentRecord>()
     val events = mutableListOf<InteractionRecord>()
 
+    /**
+     * Con una compuerta, [saveBlock] la espera antes de escribir: un guardado que tarda, como en Room,
+     * para que el test pueda meter algo entre empezar a guardar un fragmento y terminar. Sin ella,
+     * guardar no suspende.
+     */
+    var gate: CompletableDeferred<Unit>? = null
+
     /** Todas, en el orden en que se abrieron. */
     val all: List<SessionRecord> get() = sessions.value.values.toList()
 
@@ -120,6 +128,7 @@ internal class MemorySessions : SessionRepository by untouched<SessionRepository
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     ) {
+        gate?.await()
         update(session)
         blocks += block
         this.segments += segments

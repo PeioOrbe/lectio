@@ -360,20 +360,34 @@ class ReaderViewModel internal constructor(
      * Se compara como se presenta la lectura ([FreeSession.reopensAfter]): lo que no cambia lo que se
      * ve —sobre una página, la letra y la guía central; en el programa, lo que impone el nivel— no la
      * reabre.
+     *
+     * Leer los ajustes suspende, y entretanto puede empezar un punto de guardado (G17): lo leído se
+     * aplica cuando termina, sobre la lectura con el runner que lo sigue ([ReadingPass.whenSaved]). Con
+     * el que se está guardando, un ajuste congelado cerraba la sesión sin el fragmento en vuelo —que
+     * después la reabría al guardarse— y uno que no congela cambiaba la velocidad de un runner ya
+     * guardado.
      */
     private fun syncSettings() {
         val b = binding ?: return
         viewModelScope.launch {
             val prefs = settings.preferences.first().coherent()
-            val s = _uiState.value as? Reading ?: return@launch
-            val m = _material.value ?: return@launch
-            when (b) {
-                is FreeSession -> if (b.reopensAfter(before = m.preferences, now = prefs, snapshot = s.snapshot)) {
-                    reconfigure(s) { it }
-                } else {
-                    // tope, paso y vibración están en el snapshot: si cambiaron, ya se pasó por G12
-                    pass.applyUnfrozen(s, prefs)
-                }
+            pass.whenSaved { applySettings(b, prefs) }
+        }
+    }
+
+    /** Los ajustes leídos al volver, sobre la lectura de ahora. */
+    private fun applySettings(
+        b: SessionBinding,
+        prefs: UserPreferences,
+    ) {
+        val s = _uiState.value as? Reading ?: return
+        val m = _material.value ?: return
+        when (b) {
+            is FreeSession -> if (b.reopensAfter(before = m.preferences, now = prefs, snapshot = s.snapshot)) {
+                reconfigure(s) { it }
+            } else {
+                // tope, paso y vibración están en el snapshot: si cambiaron, ya se pasó por G12
+                pass.applyUnfrozen(s, prefs)
             }
         }
     }

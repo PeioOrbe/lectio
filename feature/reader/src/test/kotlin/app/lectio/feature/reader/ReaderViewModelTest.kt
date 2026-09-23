@@ -8,6 +8,7 @@ import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.SessionLifecycle
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -19,6 +20,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * El lector de los modos 2 a 5 (`ReaderViewModel`) de punta a punta, con el arnés de [ReaderRig]: lo
@@ -593,6 +595,68 @@ class ReaderViewModelTest : StringSpec({
             rig.sessions.all.single().isOpen shouldBe true
             vm.reading().snapshot.guideLevel shouldBe LEVEL_GUIDE
             vm.reading().phase shouldBe Phase.COUNTDOWN
+        }
+    }
+
+    "volver de Ajustes justo cuando empieza un punto de guardado no toca el runner que se guarda (G17)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            val before = vm.reading().runner
+
+            // ON_RESUME y enseguida ON_PAUSE: los ajustes se leen con el fragmento ya guardándose
+            rig.settings.update { it.copy(minWpm = RAISED_MIN_WPM) }
+            vm.onIntent(ReaderIntent.CameToForeground)
+            vm.onIntent(ReaderIntent.WentToBackground)
+            rig.settle()
+
+            // lo guardado es lo que se leyó, y el mínimo nuevo se aplica al fragmento que sigue
+            val block = rig.sessions.blocks.single()
+            rig.sessions.segments.filter { it.blockId == block.id }.map { it.nominalWpm } shouldContainExactly
+                listOf(DEFAULT_WPM)
+            val after = vm.reading()
+            after.runner shouldNotBeSameInstanceAs before
+            after.minWpm shouldBe RAISED_MIN_WPM
+            after.wpm shouldBe RAISED_MIN_WPM
+            after.runner.wpm shouldBe RAISED_MIN_WPM
+            rig.sessions.all.single().isOpen shouldBe true
+        }
+    }
+
+    "un ajuste congelado que llega mientras se guarda un fragmento cierra la sesión con ese fragmento dentro (G12)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            val word = vm.reading().runner.currentWord
+
+            // guardar tarda, como en Room: el tema cambiado llega con el fragmento a medio escribir
+            rig.settings.update { it.copy(readerTheme = ReaderTheme.LIGHT) }
+            val gate = CompletableDeferred<Unit>()
+            rig.sessions.gate = gate
+            vm.onIntent(ReaderIntent.CameToForeground)
+            vm.onIntent(ReaderIntent.WentToBackground)
+            rig.settle()
+            gate.complete(Unit)
+            rig.settle()
+
+            val first = rig.sessions.all.single()
+            first.isOpen shouldBe false
+            first.completed shouldBe false
+            first.wordsPresented shouldBe rig.sessions.blocks.single().wordsPresented
+            rig.profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldNotBeNull().totalWordsProcessed shouldBe
+                first.wordsPresented
+
+            rig.compile(vm)
+            rig.sessions.all shouldHaveSize 2
+            rig.sessions.all.last().isOpen shouldBe true
+            vm.reading().runner.currentWord shouldBe word
+            vm.reading().snapshot.readerTheme shouldBe ReaderTheme.LIGHT
         }
     }
 

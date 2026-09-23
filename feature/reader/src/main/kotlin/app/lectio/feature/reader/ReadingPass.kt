@@ -32,7 +32,9 @@ import kotlinx.coroutines.launch
  *   presentaba, o estaba en la cuenta atrás o en el punto de fijación, se pausa, y al volver hay 3·2·1.
  *   Solo se guarda un fragmento que llegó a mostrar algo, y nunca dos veces (`BlockRunner.closed`).
  *   Sin [sink] —el bloque de calibración— no hay punto de guardado.
- * - **Mientras se guarda o se cierra** ([closing]) no se atiende ningún intent: nada toca el runner.
+ * - **Mientras se guarda o se cierra** ([closing]) no se atiende ningún intent: nada toca el runner. Lo
+ *   que llega de fuera mientras se guarda —los ajustes leídos al volver de Ajustes— espera a que termine
+ *   el punto de guardado ([whenSaved]).
  */
 @Suppress("TooManyFunctions") // una función por transición de la pasada; repartirlas separaría un estado que es uno
 internal class ReadingPass(
@@ -58,6 +60,12 @@ internal class ReadingPass(
     /** Lo que un ajuste congelado (G12) deja para la próxima vez que se mida el texto; null al empezar. */
     var carried: Carried? = null
 
+    /**
+     * Lo que espera a que termine el punto de guardado en curso ([whenSaved]). Si la pasada vuelve a
+     * empezar ([begin]) sobra: el texto se volvió a preparar con los ajustes de ese momento.
+     */
+    private var afterSaving: (() -> Unit)? = null
+
     private var pausedByBackground = false
     private var tokens: List<Token> = emptyList()
     private var frameNanos = 0L
@@ -73,6 +81,7 @@ internal class ReadingPass(
         this.frameNanos = frameNanos
         carried = null
         closing = false
+        afterSaving = null
         val first = compiled.items.firstItemOfWord(opening.word).coerceAtLeast(0)
         return runner(compiled.items, first, opening.wpm)
     }
@@ -148,6 +157,15 @@ internal class ReadingPass(
     }
 
     /**
+     * Hace [action] ya o, si hay un punto de guardado en curso, en cuanto termine: entonces la lectura
+     * lleva el runner que lo sigue, y el que se guardaba no se toca. Si lo que está en curso es cerrar
+     * la lectura o volver a medir el texto (G12), no se hace. Solo espera la última.
+     */
+    fun whenSaved(action: () -> Unit) {
+        if (closing) afterSaving = action else action()
+    }
+
+    /**
      * Lo que el snapshot no congela —el mínimo, las teclas de volumen— se aplica sin más, y la
      * velocidad se recorta al rango nuevo abriendo un segmento, como cualquier cambio de WPM.
      */
@@ -215,6 +233,10 @@ internal class ReadingPass(
             val fresh = runner(s.compiled.items, r.currentItem, s.wpm)
             update { it.copy(runner = fresh, resultingWpm = fresh.resultingWpm) }
             closing = false
+            afterSaving?.let { action ->
+                afterSaving = null
+                action()
+            }
         }
     }
 
