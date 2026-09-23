@@ -27,7 +27,6 @@ import app.lectio.domain.SessionProgress
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.SuggestedStart
-import app.lectio.domain.applyTo
 import app.lectio.domain.groupsWords
 import app.lectio.domain.restore
 import app.lectio.engine.adaptive.LevelDefinition
@@ -35,7 +34,6 @@ import app.lectio.engine.adaptive.LevelTable
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.block.Presented
-import app.lectio.feature.reader.paged.asPaged
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
@@ -258,21 +256,26 @@ constructor(
         when {
             m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
-            else -> _material.value = if (_guided.value) m.withSnapshot(programAdjust(m.snapshot.asPaged())) else m
+            else -> _material.value = if (_guided.value) {
+                m.withSnapshot(ReaderProgram.presented(m.snapshot, guided = true, programLevel))
+            } else {
+                m
+            }
         }
     }
 
     /**
      * La presentación del nivel sobre el snapshot (docs/07 §6, `LevelPresentation.applyTo`), o nada
      * en una sesión libre. Entra al congelar (`PrepareReading.adjust`) y otra vez **después** de
-     * `asPaged`, que deja una palabra por fijación porque sobre una página no se usa (G79): la
+     * `asPaged` ([ReaderProgram.presented]), que deja una palabra por fijación porque sobre una
+     * página no se usa (G79): la
      * sesión del programa guarda la palanca de su nivel aunque el modo 5 no la mueva, para que la
      * fase 8 pueda separar los niveles por su fila. Una sesión retomada del programa trae el nivel
      * que la congeló ([ReaderProgram.levelOf]): `PrepareReading` no toca su snapshot, y después de
      * `asPaged` esto le devuelve las palabras por fijación que guardó, así que se presenta con el suyo.
      */
     private val programAdjust: (SessionConfigSnapshot) -> SessionConfigSnapshot
-        get() = programLevel?.let { level -> { snapshot -> level.presentation.applyTo(snapshot) } } ?: { it }
+        get() = ReaderProgram.adjustFor(programLevel)
 
     /**
      * El primer trozo del texto, troceándolo si hace falta (los de la fase 1 se guardaron sin
@@ -673,14 +676,16 @@ constructor(
             val prefs = settings.preferences.first().coherent()
             val s = _uiState.value as? ReaderUiState.Reading ?: return@launch
             val m = _material.value ?: return@launch
-            val lexicon = s.snapshot.lexiconId
-            val seed = s.snapshot.orpAbSeed
-
-            // se comparan como se congelarían: sobre una página, la letra del RSVP, la guía central y las
-            // palabras por fijación no cuentan, y cambiarlas en Ajustes no debe reabrir la sesión (revisión de E)
-            fun frozen(p: UserPreferences) =
-                SessionConfigSnapshot.of(p, lexicon, seed).let { if (_guided.value) it.asPaged() else it }
-            if (frozen(prefs) != frozen(m.preferences)) {
+            // se comparan como se presentarían: ni lo que la página no usa ni lo que impone el nivel reabren
+            val reopen = ReaderProgram.reopensAfterSettings(
+                before = m.preferences,
+                now = prefs,
+                lexiconId = s.snapshot.lexiconId,
+                orpAbSeed = s.snapshot.orpAbSeed,
+                guided = _guided.value,
+                level = programLevel,
+            )
+            if (reopen) {
                 reconfigure(s) { it }
             } else {
                 // tope, paso y vibración están en el snapshot: si cambiaron, ya se pasó por G12
