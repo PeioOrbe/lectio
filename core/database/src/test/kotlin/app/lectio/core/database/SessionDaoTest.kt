@@ -406,6 +406,13 @@ class SessionDaoTest {
         // la sesión con plan no tiene espejo: su fila no se tocó y su paso 0 tampoco
         dao.step("f", 0) shouldBe stepEntity("f", 0, textId = null)
 
+        // el mismo fragmento otra vez, con el paso cambiado: la clave repetida deshace también el paso,
+        // que se escribe antes que el fragmento
+        shouldThrow<SQLiteConstraintException> {
+            dao.saveStepBlock(reading.copy(wordsPresented = 99), fragment, emptyList(), emptyList())
+        }
+        dao.step("f", 1) shouldBe reading
+
         // el fragmento de un paso que no está en el plan no entra
         shouldThrow<IllegalStateException> {
             dao.saveStepBlock(

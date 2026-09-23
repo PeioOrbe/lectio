@@ -7,11 +7,13 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.double
 import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.of
 import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
 import java.time.Instant
@@ -58,8 +60,11 @@ class SessionStepRecordTest : StringSpec({
         step.shouldMirror(session)
     }
 
+    // El papel varía también: STANDARD es el valor por defecto del paso, y un espejo que no copiara el
+    // de la sesión dejaría un sondeo (PROBE) contado como una observación normal.
     "cualquier sesión deja su paso 0 igual a ella campo a campo" {
         checkAll(
+            PropTestConfig(seed = 20_260_923),
             Arb.boolean(),
             Arb.boolean(),
             Arb.enum<SessionOrigin>(),
@@ -67,11 +72,13 @@ class SessionStepRecordTest : StringSpec({
             Arb.double(0.0, 1.0, includeNaNs = false).orNull(),
             Arb.int(0..5_000),
             Arb.long(0L..600_000L),
-        ) { closed, completed, origin, mode, comprehension, words, active ->
+            Arb.of(SessionRole.STANDARD.name, SessionRole.PROBE.name, SessionRole.NOT_RECORDED),
+        ) { closed, completed, origin, mode, comprehension, words, active, role ->
             val s = session.copy(
                 endedAt = if (closed) Instant.ofEpochMilli(9_000) else null,
                 completed = completed,
                 plannedBy = origin,
+                role = role,
                 levelId = if (origin == SessionOrigin.LEVEL_PROGRAM) 2 else null,
                 mode = mode,
                 comprehension = comprehension,

@@ -332,7 +332,9 @@ class MigrationTest {
             v6.insert("text", V5_TEXT + mapOf("id" to "t2", "title" to "Otro texto", "contentHash" to "hash-t2"))
             v6.insert("text_segment", V3_SEGMENT)
             v6.insert("text_segment", V3_SEGMENT + mapOf("id" to "g2", "orderIndex" to 1, "contentHash" to "hash-g2"))
-            listOf(V6_CLOSED_SESSION, V6_OPEN_SESSION, V6_WHOLE_TEXT_SESSION).forEach { v6.insert("session", it) }
+            listOf(V6_CLOSED_SESSION, V6_OPEN_SESSION, V6_WHOLE_TEXT_SESSION, V6_ABANDONED_SESSION).forEach {
+                v6.insert("session", it)
+            }
             // el segundo fragmento de s1 entra antes que el primero: el tipo lo decide el orden, no la fila
             listOf(V6_SECOND_BLOCK, V6_BLOCK, V6_OPEN_BLOCK).forEach { v6.insert("session_block", it) }
             V6_BLOCK_SEGMENTS.forEach { v6.insert("block_segment", it) }
@@ -356,6 +358,8 @@ class MigrationTest {
         sessions.stepsOf("s1") shouldContainExactly listOf(stepZeroOf(closed, kind = BlockKind.RSVP_ORP))
         sessions.stepsOf("s2") shouldContainExactly listOf(stepZeroOf(sessions.get("s2")!!, kind = BlockKind.CHUNKED))
         sessions.stepsOf("s3") shouldContainExactly listOf(stepZeroOf(sessions.get("s3")!!, kind = BlockKind.REAL_TEXT))
+        sessions.stepsOf("s4") shouldContainExactly listOf(stepZeroOf(sessions.get("s4")!!, kind = BlockKind.RSVP))
+        sessions.step("s4", 0)!!.status shouldBe StepStatus.DONE
         sessions.step("s1", 0)!!.forLevel.shouldBeTrue()
         sessions.step("s2", 0)!!.status shouldBe StepStatus.PENDING
         db.blockDao().blocksOf("s1").map { it.id to it.stepIndex } shouldContainExactly listOf("b1" to 0, "b2" to 0)
@@ -502,9 +506,9 @@ class MigrationTest {
      * perdido en cascada.
      */
     private fun SQLiteConnection.assertStepZeroOfEachSessionAndNothingLost() {
-        count("SELECT COUNT(*) FROM session WHERE planKind = 'READING'") shouldBe 3L
-        count("SELECT COUNT(*) FROM session_step WHERE stepIndex = 0") shouldBe 3L
-        count("SELECT COUNT(*) FROM session_step") shouldBe 3L
+        count("SELECT COUNT(*) FROM session WHERE planKind = 'READING'") shouldBe 4L
+        count("SELECT COUNT(*) FROM session_step WHERE stepIndex = 0") shouldBe 4L
+        count("SELECT COUNT(*) FROM session_step") shouldBe 4L
 
         // cada columna que el paso comparte con su sesión, las 25 de la lectura y el resultado y las
         // 56 de la configuración, igual en cada fila: la lista sale del esquema, no de la migración
@@ -559,6 +563,8 @@ class MigrationTest {
             StepZero("s2", "CHUNKED", "PENDING", forLevel = 0L),
             // sin fragmentos, el de su modo, CONVENTIONAL
             StepZero("s3", "REAL_TEXT", "DONE", forLevel = 0L),
+            // abandonada: cerrada e incompleta. El estado sale de endedAt, no de completed
+            StepZero("s4", "RSVP", "DONE", forLevel = 0L),
         ).forEach { expected ->
             it.step().shouldBeTrue()
             withClue(expected.sessionId) {
@@ -754,6 +760,9 @@ class MigrationTest {
         const val S2_STARTED_AT = 1_758_300_000_000L
         const val S3_STARTED_AT = 1_758_200_000_000L
 
+        /** Cuándo empezó la abandonada: antes que todas, para no mover la última lectura de t1. */
+        const val S4_STARTED_AT = 1_758_000_000_000L
+
         /** [V5_SESSION] en la v6, que ya dice su papel. */
         val V6_SESSION: Map<String, Any?> = V5_SESSION + ("role" to "STANDARD")
 
@@ -782,6 +791,18 @@ class MigrationTest {
             "id" to "s3", "textId" to "t2", "segmentId" to null, "mode" to "CONVENTIONAL", "role" to "UNKNOWN",
             "startedAt" to S3_STARTED_AT, "endedAt" to S3_STARTED_AT + 10 * MINUTE, "nominalWpm" to 0,
             "nominalMillis" to 0L,
+        )
+
+        /**
+         * Cerrada **incompleta**, sin fragmentos y fuera del análisis: una que se abandonó (salir del modo 1,
+         * o el barrido de los 30 minutos), un sondeo. Es la única en que `endedAt` y `completed` no dicen lo
+         * mismo, y su paso 0 tiene que salir `DONE` y con `completedAt` en su `endedAt`: la sesión ya no se
+         * escribe, así que nada lo corregiría después.
+         */
+        val V6_ABANDONED_SESSION: Map<String, Any?> = V6_SESSION + mapOf(
+            "id" to "s4", "mode" to "RSVP", "segmentId" to "g2", "role" to "PROBE",
+            "startedAt" to S4_STARTED_AT, "endedAt" to S4_STARTED_AT + 5 * MINUTE, "completed" to false,
+            "excludedFromAnalysis" to true, "wordsPresented" to 120, "activeMillis" to 25_000L,
         )
 
         /** Un fragmento de la v6: las 26 columnas de `session_block`, sin paso. El primero de s1. */

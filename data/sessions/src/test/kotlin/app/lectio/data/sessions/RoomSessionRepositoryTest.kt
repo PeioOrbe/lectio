@@ -113,10 +113,16 @@ class RoomSessionRepositoryTest {
     fun siElBloqueNoSeGuardaSusMuestrasTampoco() = runTest {
         repository.create(session)
         repository.saveBlock(session, block, listOf(segment), emptyList(), listOf(event))
-        // El mismo bloque otra vez: la clave repetida aborta la transacción de lectio.db antes de timing.db.
-        runCatching { repository.saveBlock(session, block, listOf(segment), listOf(sample), listOf(event)) }
+        val saved = repository.get("s1")
+        val savedStep = repository.step("s1", 0)
+        // El mismo bloque otra vez, con la sesión cambiada: la clave repetida aborta la transacción de
+        // lectio.db antes de timing.db, y con ella la sesión y su paso 0, que se escriben antes que el bloque.
+        val later = session.copy(wordsPresented = 999, endedAt = Instant.ofEpochMilli(9_000), completed = true)
+        runCatching { repository.saveBlock(later, block, listOf(segment), listOf(sample), listOf(event)) }
             .isFailure shouldBe true
         timingDb.timingDao().samplesOf("b1").shouldBeEmpty()
+        repository.get("s1") shouldBe saved
+        repository.step("s1", 0) shouldBe savedStep
     }
 
     @Test
@@ -291,6 +297,8 @@ class RoomSessionRepositoryTest {
             var current = ofText("p$run", "t1", segmentId = "c0").copy(
                 plannedBy = if (run % 2 == 0) SessionOrigin.LEVEL_PROGRAM else SessionOrigin.FREE,
                 levelId = if (run % 2 == 0) 1 else null,
+                // un sondeo también: STANDARD es el valor por defecto del paso y no probaría que se copia
+                role = if (run % 3 == 0) SessionRole.PROBE.name else SessionRole.STANDARD.name,
             )
             repository.create(current)
             repository.stepsOf(current.id).single().shouldMirror(current)

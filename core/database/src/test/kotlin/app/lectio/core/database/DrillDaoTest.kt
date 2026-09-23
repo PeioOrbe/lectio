@@ -91,6 +91,30 @@ class DrillDaoTest {
         db.blockDao().blocksOf("f").shouldBeEmpty()
     }
 
+    /**
+     * Si una escritura falla después de guardar el resultado —un ensayo repetido, o el fragmento de un
+     * reintento que ya existe—, no queda nada: sin la transacción quedaría un resultado huérfano con el
+     * paso todavía pendiente, y el reintento guardaría un segundo resultado del mismo ejercicio.
+     */
+    @Test
+    fun unaPasadaQueFallaAMitadNoDejaNada() = runTest {
+        shouldThrow<SQLiteConstraintException> {
+            dao.saveRun(result("r1"), trials("r1") + trials("r1").first(), block = null, step = null)
+        }
+        dao.get("r1").shouldBeNull()
+        dao.trialsOf("r1").shouldBeEmpty()
+
+        db.sessionDao().insertWithSteps(fullSessionEntity("f"), listOf(stepEntity("f", 2, textId = null)))
+        db.sessionDao().insertBlock(fragment)
+        val done = db.sessionDao().step("f", 2)!!.copy(status = StepStatus.DONE, completedAt = ms(90_000))
+        shouldThrow<SQLiteConstraintException> {
+            dao.saveRun(result("r2").copy(sessionId = "f", stepIndex = 2), trials("r2"), fragment, done)
+        }
+        dao.get("r2").shouldBeNull()
+        dao.trialsOf("r2").shouldBeEmpty()
+        db.sessionDao().step("f", 2)!!.status shouldBe StepStatus.PENDING
+    }
+
     @Test
     fun elHistorialDeUnEjercicioVaDelMasAntiguoAlMasReciente() = runTest {
         dao.saveRun(result("tarde").copy(completedAt = ms(9_000)), emptyList(), null, null)
