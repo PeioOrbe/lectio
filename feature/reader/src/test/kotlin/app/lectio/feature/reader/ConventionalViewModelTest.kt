@@ -222,6 +222,22 @@ class ConventionalViewModelTest {
         vm.reading().pacer.shouldBeNull()
     }
 
+    @Test
+    fun heTerminadoNoSePierdeSiNadieEscuchaEnEseMomento() = conventional { rig ->
+        val text = rig.import(PAGES)
+        // como tras recrearse la actividad: el ViewModel sigue y la ruta todavía no ha vuelto a escuchar
+        val vm = rig.viewModel(collect = false)
+        rig.open(vm, text.id)
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.send(vm, ConventionalIntent.Finish)
+        val session = rig.sessions.all.single()
+        session.completed shouldBe true
+
+        rig.collect(vm)
+        rig.settle()
+        rig.events shouldContainExactly listOf(ConventionalEvent.Measure(session.id))
+    }
+
     private fun conventional(body: suspend CoroutineScope.(ConventionalRig) -> Unit) =
         runTest(main) { body(ConventionalRig(this)) }
 

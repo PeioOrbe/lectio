@@ -27,12 +27,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -146,8 +146,14 @@ class ConventionalViewModel internal constructor(
     private val _uiState = MutableStateFlow<ConventionalUiState>(ConventionalUiState.Loading)
     val uiState: StateFlow<ConventionalUiState> = _uiState.asStateFlow()
 
-    private val _events = MutableSharedFlow<ConventionalEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<ConventionalEvent> = _events.asSharedFlow()
+    /**
+     * Por un canal y no por un flujo compartido: lo que llega sin nadie escuchando —«he terminado»
+     * justo cuando la actividad se recrea, o con la app ya en segundo plano— espera a que la ruta vuelva
+     * a escuchar. Con `tryEmit` sobre un flujo compartido se perdía, y la sesión quedaba cerrada y sin
+     * cuestionario.
+     */
+    private val _events = Channel<ConventionalEvent>(Channel.BUFFERED)
+    val events: Flow<ConventionalEvent> = _events.receiveAsFlow()
 
     private var material: ReadingMaterial? = null
     private var paced = false
@@ -315,11 +321,11 @@ class ConventionalViewModel internal constructor(
         val open = session
         session = null
         if (open == null) {
-            _events.tryEmit(ConventionalEvent.Exit)
+            _events.trySend(ConventionalEvent.Exit)
         } else {
             viewModelScope.launch {
                 lifecycle.finish(open, completed = false)
-                _events.tryEmit(ConventionalEvent.Exit)
+                _events.send(ConventionalEvent.Exit)
             }
         }
     }
@@ -362,7 +368,7 @@ class ConventionalViewModel internal constructor(
             )
             val recorded = record(open, reading, open.mode)
             val closed = lifecycle.finish(recorded, completed = true)
-            _events.tryEmit(ConventionalEvent.Measure(closed.id))
+            _events.send(ConventionalEvent.Measure(closed.id))
         }
     }
 
