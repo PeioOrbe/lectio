@@ -217,15 +217,16 @@ class StepQuestionsTest : StringSpec({
         runTest {
             // questionCount es nulable (docs/fase-6-diseno.md §2.1); la tabla de §3.1 da tres a los pasos del par
             val world = StepWorld()
-            world.plan(steps = StepPlans.steps().map { if (it.kind == BlockKind.TEST) it.copy(questionCount = null) else it })
+            val unsized = StepPlans.steps().map { if (it.kind == BlockKind.TEST) it.copy(questionCount = null) else it }
+            world.plan(steps = unsized)
             world.finishReading(StepPlans.RSVP)
             world.ready(StepPlans.TEST_RSVP).questions.map { it.id } shouldContainExactly ids(setA1, 0, 2, 4, 6)
             world.step(StepPlans.RETENTION).questionIds shouldContainExactly ids(setA1, 1, 3, 5)
             world.local.specs.single().count shouldBe 6
 
             world.finishReading(StepPlans.RSVP_ORP)
-            world.ready(StepPlans.TEST_RSVP_ORP).questions.filterNot { it.isTrap }.map { it.orderIndex } shouldContainExactly
-                listOf(0, 2, 4)
+            val second = world.ready(StepPlans.TEST_RSVP_ORP).questions.filterNot { it.isTrap }
+            second.map { it.orderIndex } shouldContainExactly listOf(0, 2, 4)
             withClue("fuera del par y sin retención, los ítems por bloque congelados en la lectura") {
                 world.finishReading(StepPlans.LEVEL)
                 world.ready(StepPlans.TEST_LEVEL).step.questionCount shouldBe StepPlans.config().questionsPerBlock

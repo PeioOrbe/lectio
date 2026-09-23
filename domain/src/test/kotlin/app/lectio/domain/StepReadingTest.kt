@@ -323,8 +323,9 @@ class StepReadingTest : StringSpec({
                 val laid = items(m)
                 val late = SessionProgress(m.tokens, laid, m.content)
                     .also { it.restoreStep(done, world.sessions.blocksOf(StepPlans.SESSION)) }
+                val outcome = presentStep(m, laid, StepPlans.PAIR_WPM)
                 shouldThrow<IllegalStateException> {
-                    world.recordStep()(StepPlans.SESSION, StepPlans.RSVP, late, presentStep(m, laid, StepPlans.PAIR_WPM))
+                    world.recordStep()(StepPlans.SESSION, StepPlans.RSVP, late, outcome)
                 }
                 world.step(StepPlans.RSVP) shouldBe done
                 world.sessions.get(StepPlans.SESSION) shouldBe session
