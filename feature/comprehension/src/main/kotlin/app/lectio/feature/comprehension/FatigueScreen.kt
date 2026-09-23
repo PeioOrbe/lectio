@@ -45,7 +45,20 @@ fun FatigueScreen(
                 FatigueUiState.Loading, FatigueUiState.Saved ->
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
                 is FatigueUiState.Form -> FormBody(state, onIntent, onExit)
+                FatigueUiState.Failed -> FailedBody(onExit)
             }
+        }
+    }
+}
+
+@Composable
+private fun FailedBody(onExit: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
+        Text(stringResource(R.string.fatigue_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.fatigue_load_failed), style = MaterialTheme.typography.bodyLarge)
+        Box(Modifier.weight(1f))
+        Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.fatigue_exit_confirm))
         }
     }
 }

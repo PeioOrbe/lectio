@@ -57,6 +57,7 @@
     <string name="fatigue_note">Note (optional)</string>
     <string name="fatigue_save">Save</string>
     <string name="fatigue_save_failed">It could not be saved. Your answers are still here: try again.</string>
+    <string name="fatigue_load_failed">The session could not be loaded, so its fatigue cannot be recorded now.</string>
     <string name="fatigue_exit_title">Leave without saving?</string>
     <string name="fatigue_exit_body">The session is already closed. Its adjustment will be made later, without the fatigue data.</string>
     <string name="fatigue_exit_confirm">Leave</string>
