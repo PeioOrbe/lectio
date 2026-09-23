@@ -257,7 +257,7 @@ constructor(
             m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
             else -> _material.value = if (_guided.value) {
-                m.withSnapshot(ReaderProgram.presented(m.snapshot, guided = true, programLevel))
+                m.withSnapshot(ReaderPresentation.presented(m.snapshot, guided = true, programLevel))
             } else {
                 m
             }
@@ -267,7 +267,7 @@ constructor(
     /**
      * La presentación del nivel sobre el snapshot (docs/07 §6, `LevelPresentation.applyTo`), o nada
      * en una sesión libre. Entra al congelar (`PrepareReading.adjust`) y otra vez **después** de
-     * `asPaged` ([ReaderProgram.presented]), que deja una palabra por fijación porque sobre una
+     * `asPaged` ([ReaderPresentation.presented]), que deja una palabra por fijación porque sobre una
      * página no se usa (G79): la
      * sesión del programa guarda la palanca de su nivel aunque el modo 5 no la mueva, para que la
      * fase 8 pueda separar los niveles por su fila. Una sesión retomada del programa trae el nivel
@@ -275,7 +275,7 @@ constructor(
      * `asPaged` esto le devuelve las palabras por fijación que guardó, así que se presenta con el suyo.
      */
     private val programAdjust: (SessionConfigSnapshot) -> SessionConfigSnapshot
-        get() = ReaderProgram.adjustFor(programLevel)
+        get() = ReaderPresentation.adjustFor(programLevel)
 
     /**
      * El primer trozo del texto, troceándolo si hace falta (los de la fase 1 se guardaron sin
@@ -677,7 +677,7 @@ constructor(
             val s = _uiState.value as? ReaderUiState.Reading ?: return@launch
             val m = _material.value ?: return@launch
             // se comparan como se presentarían: ni lo que la página no usa ni lo que impone el nivel reabren
-            val reopen = ReaderProgram.reopensAfterSettings(
+            val reopen = ReaderPresentation.reopensAfterSettings(
                 before = m.preferences,
                 now = prefs,
                 lexiconId = s.snapshot.lexiconId,
