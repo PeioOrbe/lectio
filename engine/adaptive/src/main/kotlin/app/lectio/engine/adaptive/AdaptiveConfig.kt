@@ -361,6 +361,17 @@ data class AdaptiveConfig(
     val probeFactor: Double = 1.15,
     /** docs/10 §89b: con meseta, una sesión de cada cinco es de sondeo. */
     val probeEvery: Int = 5,
+    /**
+     * Si el bucket admite sondeos (§6.5). Un sondeo es un ritmo impuesto por encima de la sostenible,
+     * y en la página libre —el modo 1 sin marcapasos, la familia `FREE_PAGE`— nadie impone ritmo: el
+     * lector abre la sesión sin sugerencia y con el papel corriente (G137), así que un sondeo
+     * anunciado no llegaría nunca, y el resumen lo prometería en cada sesión con meseta. Apagado,
+     * [Adjustment.probeNext] es siempre falso, ni el contador ni la racha lo programan, y la meseta
+     * no aconseja sondear; `sessionsSinceProbe` sigue contando, que es lo que es. `:domain` lo apaga
+     * para esa familia (`adaptiveConfigOf`). Encendido por defecto, que es el motor de siempre: la
+     * huella de `ClosedLoopTest` no se mueve.
+     */
+    val probesAllowed: Boolean = true,
     /** Sesiones del bucket sobre las que se busca la meseta (§6.5). */
     val plateauWindow: Int = 8,
     /**

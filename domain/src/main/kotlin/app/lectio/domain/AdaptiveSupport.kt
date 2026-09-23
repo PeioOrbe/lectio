@@ -55,6 +55,19 @@ fun SessionRecord.observedWpm(family: ModeFamily): Double = when (family) {
 val SessionRecord.isMeasuredForAnalysis: Boolean
     get() = !isOpen && comprehension != null && !excludedFromAnalysis
 
+/**
+ * Si la sesión alimenta la curva de su bucket (docs/09 §12, G98): las libres y las del programa. La
+ * línea base solo da el prior, que sale del perfil ([initialAdaptiveState]) y no de la curva; los
+ * experimentos y la transferencia no dan nada, porque miden una condición que el adaptativo no
+ * gobierna y contarlas movería en silencio las rachas, la curva y el objetivo del bucket.
+ *
+ * Estas sesiones pasan igual por el controlador, sin observación ([SessionObservations]): como
+ * `NOT_MEASURED` solo mueven la fatiga, que es de la persona (G111), y el barrido no necesita
+ * tratarlas aparte, ni dejarlas fuera y que `closedWithoutOutcome` las devuelva siempre.
+ */
+val SessionRecord.feedsCurve: Boolean
+    get() = plannedBy == SessionOrigin.FREE || plannedBy == SessionOrigin.LEVEL_PROGRAM
+
 /** Si la sesión fue un sondeo (docs/04 §6.5). Las filas anteriores a la v6 no lo fueron: el sondeo no existía. */
 val SessionRecord.isProbe: Boolean
     get() = SessionRole.of(role) == SessionRole.PROBE
@@ -82,7 +95,8 @@ fun List<SessionRecord>.toLevelSessions(): List<LevelSession> =
  */
 class SessionObservations(private val questions: QuestionRepository) {
     /**
-     * `null` cuando la sesión no es una observación ([isMeasuredForAnalysis]) y también, sin fingir
+     * `null` cuando la sesión no es una observación ([isMeasuredForAnalysis]), cuando su origen no
+     * alimenta la curva ([feedsCurve]: línea base, experimento, transferencia) y también, sin fingir
      * lo contrario, cuando no hay eje o no hay peso: un WPM que no es positivo —una página libre sin
      * tiempo activo— o ninguna respuesta que puntúe no describen cómo se leyó, y una observación
      * así el motor la rechaza. Es raro: con comprensión medida hay al menos cuatro ítems (docs/09
@@ -93,7 +107,7 @@ class SessionObservations(private val questions: QuestionRepository) {
         family: ModeFamily,
     ): Observation? {
         val corrected = session.comprehensionCorrected
-        if (!session.isMeasuredForAnalysis || corrected == null) return null
+        if (!session.isMeasuredForAnalysis || !session.feedsCurve || corrected == null) return null
         val wpm = session.observedWpm(family)
         val weight = questions.scoringAnswerCount(session.id)
         return if (wpm > 0.0 && weight > 0) Observation(wpm, corrected, weight.toDouble(), session.isProbe) else null
@@ -123,10 +137,20 @@ fun fatigueSamples(
 }
 
 /**
- * La configuración del controlador con lo que el snapshot no congela: `minWpm` se aplica en vivo
- * sin cambiar de sesión (docs/07 §2.7, G22), así que el motor lo recibe de los ajustes de hoy.
+ * La configuración del controlador para un bucket de [family], con lo que el snapshot no congela:
+ * `minWpm` se aplica en vivo sin cambiar de sesión (docs/07 §2.7, G22), así que el motor lo recibe
+ * de los ajustes de hoy.
+ *
+ * Y la página libre —el modo 1 sin marcapasos— no admite sondeos (`AdaptiveConfig.probesAllowed`):
+ * un sondeo es un ritmo impuesto, y ahí nadie lo impone; el lector la abre sin sugerencia y con el
+ * papel corriente (G137). Con los sondeos encendidos, cada resumen con meseta anunciaba «la próxima
+ * sesión será un sondeo» que no llegaba nunca, y la fila del ajuste lo guardaba. Lo leen el cierre
+ * y la reconstrucción, con la misma familia, para que decidan lo mismo.
  */
-fun adaptiveConfigOf(prefs: UserPreferences): AdaptiveConfig = AdaptiveConfig(minTargetWpm = prefs.minWpm)
+fun adaptiveConfigOf(
+    prefs: UserPreferences,
+    family: ModeFamily,
+): AdaptiveConfig = AdaptiveConfig(minTargetWpm = prefs.minWpm, probesAllowed = family != ModeFamily.FREE_PAGE)
 
 /**
  * De dónde parte un bucket sin estado (docs/04 §6.2): de la línea base del perfil si la hay

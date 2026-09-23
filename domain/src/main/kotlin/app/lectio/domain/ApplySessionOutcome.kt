@@ -81,9 +81,11 @@ data class LevelOutcome(
  * Lo que entra al controlador, y de dónde sale:
  * - **El estado del bucket**, o uno de partida ([initialAdaptiveState]) si no lo hay; en los dos
  *   casos con la racha de fatiga del perfil, que es de la persona y no del bucket.
- * - **La configuración** con el `minWpm` de los ajustes de hoy, que el snapshot no congela.
- * - **La observación** de la sesión ([SessionObservations]), o ninguna si no se midió o quedó fuera
- *   del análisis: entonces el motivo es `NOT_MEASURED`, pero la sesión pasa igual por el
+ * - **La configuración** con el `minWpm` de los ajustes de hoy, que el snapshot no congela, y sin
+ *   sondeos en la página libre ([adaptiveConfigOf]).
+ * - **La observación** de la sesión ([SessionObservations]), o ninguna si no se midió, quedó fuera
+ *   del análisis o su origen no alimenta la curva ([feedsCurve]: línea base, experimento,
+ *   transferencia): entonces el motivo es `NOT_MEASURED`, pero la sesión pasa igual por el
  *   controlador, porque su fatiga cuenta.
  * - **El historial** ([history]): las últimas *K* observaciones **que el controlador vio** —las
  *   sesiones con ajuste observado en el bucket— con la de esta sesión al final; la serie de
@@ -141,7 +143,7 @@ class ApplySessionOutcome(
         now: Instant,
     ): AdaptiveStep {
         adaptive.updateOf(session.id, bucket)?.let { return AdaptiveStep(it.toAdjustment(), it.recordedAt, null) }
-        val config = adaptiveConfigOf(prefs)
+        val config = adaptiveConfigOf(prefs, bucket.modeFamily)
         val state = (
             adaptive.get(bucket)?.toEngine(profile.fatigueStreak)
                 ?: initialAdaptiveState(profile, prefs, session.config.comprehensionTarget, config)

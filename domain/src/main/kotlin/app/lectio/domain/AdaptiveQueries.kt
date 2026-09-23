@@ -131,7 +131,7 @@ class ReconstructAdaptiveState(
 
     suspend operator fun invoke(bucket: AdaptiveBucket): AdaptiveState {
         val prefs = settings.preferences.first()
-        val config = adaptiveConfigOf(prefs)
+        val config = adaptiveConfigOf(prefs, bucket.modeFamily)
         val updates = adaptive.observeUpdates(bucket).first().asReversed()
         val closed = updates.map { update ->
             sessions.get(update.sessionId)
