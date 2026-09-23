@@ -1,7 +1,5 @@
 package app.lectio.domain
 
-import app.lectio.core.model.AdaptiveStateRecord
-import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.LevelProgressRecord
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRole
@@ -96,11 +94,8 @@ class ClosingWritesTest : StringSpec({
             // mientras el cierre de `session` corre —el barrido del inicio, fuera de su cerrojo—, el
             // lector baja de nivel a mano y otra sesión se cierra: los dos escriben la misma fila
             val meanwhile = object : AdaptiveRepository by h.adaptive {
-                override suspend fun commit(
-                    state: AdaptiveStateRecord,
-                    update: AdaptiveUpdateRecord,
-                ) {
-                    h.adaptive.commit(state, update)
+                override suspend fun commitSession(commit: AdaptiveCommit) {
+                    h.adaptive.commitSession(commit)
                     h.changeLevel(2)
                     SessionLifecycle(h.sessions, h.clock, CountingIds("l")).finish(open, completed = false)
                 }

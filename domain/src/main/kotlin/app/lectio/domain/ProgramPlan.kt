@@ -187,13 +187,13 @@ class PlanProgramSession(
 
     /**
      * Los géneros de las sesiones que ya cumplen el criterio del nivel: los mismos que cuenta
-     * `LevelVerdict.distinctGenres`.
+     * `LevelVerdict.distinctGenres`, del texto del paso que cuenta para el nivel ([countsForLevelIn]).
      */
     private suspend fun genresCounting(level: LevelDefinition): Set<TextGenre> {
         val threshold = level.criterion?.minComprehensionRaw ?: return emptySet()
-        return sessions.ofLevel(level.id)
-            .filter { it.countsForLevel && requireNotNull(it.comprehension) >= threshold }
-            .map { it.textGenre }
+        return sessions.levelStepsOf(level.id)
+            .filter { it.counts && requireNotNull(it.step.comprehension) >= threshold }
+            .mapNotNull { it.step.textGenre }
             .toSet()
     }
 

@@ -228,6 +228,10 @@ fun levelStatusOf(
 /**
  * El estado listo desde lo que dejó cerrar la sesión. Está fuera del ViewModel para probarlo en la
  * JVM: es donde se decide qué se enseña y qué se calla, y eso no puede depender de Android.
+ *
+ * «Qué cambia» enseña el ajuste del **primer** bucket de la sesión ([SessionOutcome.adjustments]), que
+ * en una sesión de un texto es el único. El resumen por pasos de una sesión con plan, con un ajuste
+ * por bucket, es de la oleada 3 (docs/fase-6-diseno.md §9, G1).
  */
 fun readyStateOf(
     session: SessionRecord,
@@ -243,6 +247,6 @@ fun readyStateOf(
     figures = ResultFigures(session.achievedWpm, session.comprehension, session.effectiveWpm),
     backtracks = backtracksOf(session),
     fatigue = fatigue?.let { declaredFatigueOf(it) },
-    change = outcome.adjustment?.let { targetChangeOf(it, session.config, observationCount) },
+    change = outcome.adjustments.firstOrNull()?.let { targetChangeOf(it.adjustment, session.config, observationCount) },
     level = outcome.level?.let { levelStatusOf(it) },
 )

@@ -186,8 +186,8 @@ class AdaptiveTrainingTest : StringSpec({
                 val session = h.closed(0.9, origin = origin, levelId = levelId, fatigue = 8 to 8)
                 val out = h.apply(session.id)
                 withClue("$origin, medida y dentro del análisis") {
-                    SessionObservations(h.questions).of(session, ModeFamily.WORD_BY_WORD)?.wpm shouldBe
-                        300.0.takeIf { feeds }
+                    SessionObservations(h.questions).of(session, h.sessions.stepsOf(session.id)).single()
+                        .observations.singleOrNull()?.wpm shouldBe 300.0.takeIf { feeds }
                     val update = h.adaptive.updateOf(session.id, bucket).shouldNotBeNull()
                     update.observedWpm shouldBe 300.0.takeIf { feeds }
                     h.adaptive.get(bucket)!!.observationCount shouldBe (if (feeds) 1 else 0)

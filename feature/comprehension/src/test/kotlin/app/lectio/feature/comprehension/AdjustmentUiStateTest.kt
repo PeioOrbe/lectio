@@ -1,7 +1,10 @@
 package app.lectio.feature.comprehension
 
+import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.FatigueReportRecord
+import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.LevelProgressRecord
+import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
@@ -10,6 +13,7 @@ import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.UserProfileRecord
+import app.lectio.domain.BucketAdjustment
 import app.lectio.domain.LevelOutcome
 import app.lectio.domain.PendingOutcomeException
 import app.lectio.domain.SessionOutcome
@@ -40,6 +44,11 @@ class AdjustmentUiStateTest : StringSpec({
     ) = Adjustment(
         reason = reason, targetBefore = 300, targetAfter = 300, sustainable = null, probeNext = probeNext,
         probeWpm = probeWpm, fatigueAdvice = FatigueAdvice.NONE, plateauAdvice = emptyList(), curveActive = false,
+    )
+
+    /** El ajuste del único bucket de una sesión de un texto: el RSVP con divulgación. */
+    fun adjusted(adjustment: Adjustment = adjustment()) = listOf(
+        BucketAdjustment(AdaptiveBucket("local", ModeFamily.WORD_BY_WORD, GenreFamily.INFORMATIVE), adjustment),
     )
 
     fun verdict(
@@ -93,7 +102,7 @@ class AdjustmentUiStateTest : StringSpec({
     )
 
     "sin bucket no hay «qué cambia», y se dice: change es null, no un ajuste vacío" {
-        val ready = readyStateOf(session(), "El suelo que baja", SessionOutcome(null, null, profile), 0, null)
+        val ready = readyStateOf(session(), "El suelo que baja", SessionOutcome(emptyList(), null, profile), 0, null)
         ready.change.shouldBeNull()
         ready.level.shouldBeNull()
         ready.title shouldBe "El suelo que baja"
@@ -102,7 +111,7 @@ class AdjustmentUiStateTest : StringSpec({
 
     "los tres números salen de la fila: sin comprensión, sin medir y sin efectiva" {
         val ready =
-            readyStateOf(session(comprehension = null), "", SessionOutcome(adjustment(), null, profile), 1, null)
+            readyStateOf(session(comprehension = null), "", SessionOutcome(adjusted(), null, profile), 1, null)
         ready.figures shouldBe ResultFigures(420.0, null, null)
         withClue("el WPM se sigue viendo: lo que la regla 2 prohíbe es enseñarlo solo") {
             ready.figures.achievedWpm shouldBe 420.0
@@ -136,7 +145,7 @@ class AdjustmentUiStateTest : StringSpec({
     }
 
     "una sesión del programa lleva su nivel en la cabecera" {
-        val outcome = SessionOutcome(adjustment(), levelOutcome(3), profile)
+        val outcome = SessionOutcome(adjusted(), levelOutcome(3), profile)
         val ready = readyStateOf(session(levelId = 3), "", outcome, 2, null)
         ready.levelId shouldBe 3
         ready.level.shouldNotBeNull().levelId shouldBe 3
@@ -160,10 +169,10 @@ class AdjustmentUiStateTest : StringSpec({
 
     "el resumen lleva la fatiga declarada, con las escalas que se preguntaron y sin inventar las demás" {
         val report = FatigueReportRecord("s1", 3, 5, 6, 7, null, null, Instant.EPOCH, 30)
-        val ready = readyStateOf(session(), "", SessionOutcome(adjustment(), null, profile), 1, report)
+        val ready = readyStateOf(session(), "", SessionOutcome(adjusted(), null, profile), 1, report)
         ready.fatigue shouldBe DeclaredFatigue(3, 5, 6, 7, subvocalization = null)
         ready.backtracks shouldBe Backtracks(0, 0.0)
-        readyStateOf(session(), "", SessionOutcome(adjustment(), null, profile), 1, null).fatigue.shouldBeNull()
+        readyStateOf(session(), "", SessionOutcome(adjusted(), null, profile), 1, null).fatigue.shouldBeNull()
     }
 
     "si falla una anterior, el resumen dice que esta espera; si falla esta, que falló esta" {

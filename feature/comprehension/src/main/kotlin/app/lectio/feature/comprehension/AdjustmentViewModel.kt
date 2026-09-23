@@ -11,7 +11,6 @@ import app.lectio.domain.FatigueRepository
 import app.lectio.domain.PendingOutcomeException
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.TextRepository
-import app.lectio.domain.adaptiveBucket
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -83,8 +82,9 @@ class AdjustmentViewModel @Inject constructor(
         val session = checkNotNull(sessions.get(sessionId)) { "no hay sesión $sessionId" }
         val title = session.textId?.let { texts.get(it)?.title }.orEmpty()
         val outcome = withContext(NonCancellable) { pending.upTo(sessionId) }
-        val observationCount = session.adaptiveBucket()
-            ?.let { adaptive.updateOf(sessionId, it)?.observationCount }
+        // el bucket que se enseña (readyStateOf): el único de una sesión de un texto
+        val observationCount = outcome.adjustments.firstOrNull()
+            ?.let { adaptive.updateOf(sessionId, it.bucket)?.observationCount }
             ?: 0
         return readyStateOf(session, title, outcome, observationCount, fatigue.get(sessionId))
     }

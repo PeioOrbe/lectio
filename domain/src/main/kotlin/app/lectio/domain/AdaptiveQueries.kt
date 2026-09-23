@@ -134,7 +134,9 @@ class SuggestedStart(
  *
  * Las sesiones que se repiten son las que tienen fila en `adaptive_update`, medidas o no: las mismas
  * que `ApplySessionOutcome` vio, y por eso una medida antes de que existiera el adaptativo no cuenta
- * ni aquí ni allí, y una sin medir intercalada mueve aquí el tope de fatiga como lo movió allí.
+ * ni aquí ni allí, y una sin medir intercalada mueve aquí el tope de fatiga como lo movió allí. Lo que
+ * cada una aporta al bucket sale de sus pasos, como en el cierre ([SessionObservations]): todas sus
+ * observaciones en él, el par como una, con la configuración y la comprensión bruta del bucket.
  * Limitaciones admitidas: `minWpm` se toma de las preferencias de **hoy**, no de las del día de
  * cada sesión, así que un suelo cambiado después mueve la reconstrucción; y la racha de fatiga
  * —que cuenta también las sesiones de otros buckets— no es la del perfil. La fatiga «que había» es
@@ -156,26 +158,26 @@ class ReconstructAdaptiveState(
         val config = adaptiveConfigOf(prefs, bucket.modeFamily)
         val updates = adaptive.observeUpdates(bucket).first().asReversed()
         val closed = updates.map { update ->
-            sessions.get(update.sessionId)
+            val session = sessions.get(update.sessionId)
                 ?: error("la sesión ${update.sessionId} dejó ajuste en $bucket y no tiene fila")
+            session to observations.of(session, sessions.stepsFor(session), bucket)
         }
         val reports = fatigue.observeAll().first().asReversed()
-        val target = closed.firstOrNull()?.config?.comprehensionTarget ?: prefs.comprehensionTarget
+        val target = closed.firstOrNull()?.second?.snapshot?.comprehensionTarget ?: prefs.comprehensionTarget
         val controller = AdaptiveController(config)
         val replay = Replay(config.window, config.plateauWindow)
         var state = startingState(bucket, updates.firstOrNull(), target, prefs, config)
-        for (session in closed) {
-            val observation = observations.of(session, bucket.modeFamily)
+        for ((session, observed) in closed) {
             val own = reports.firstOrNull { it.sessionId == session.id }
             val report = SessionReport(
-                snapshot = session.config,
-                observations = listOfNotNull(observation),
-                comprehensionRaw = observation?.let { session.comprehension },
+                snapshot = observed.snapshot,
+                observations = observed.observations,
+                comprehensionRaw = observed.comprehensionRaw,
                 fatigue = own?.toSample(),
             )
-            val history = replay.history(observation, recentFatigueAt(reports, session, own), own)
+            val history = replay.history(observed.observations, recentFatigueAt(reports, session, own), own)
             val outcome = controller.update(state, report, history)
-            replay.record(observation, outcome.adjustment.curveActive, outcome.adjustment.sustainable?.wpm)
+            replay.record(observed.observations, outcome.adjustment.curveActive, outcome.adjustment.sustainable?.wpm)
             state = outcome.state
         }
         return state
@@ -219,22 +221,22 @@ class ReconstructAdaptiveState(
         private val sustainables = mutableListOf<Int>()
 
         fun history(
-            observation: Observation?,
+            current: List<Observation>,
             recent: List<FatigueReportRecord>,
             own: FatigueReportRecord?,
         ): BucketHistory = BucketHistory(
-            observations = (observations + listOfNotNull(observation)).takeLast(window),
+            observations = (observations + current).takeLast(window),
             sustainableWpms = sustainables.takeLast(plateauWindow),
             fatigue = fatigueSamples(recent, own),
         )
 
         fun record(
-            observation: Observation?,
+            current: List<Observation>,
             curveActive: Boolean,
             sustainableWpm: Int?,
         ) {
-            observation?.let { observations += it }
-            if (observation != null && curveActive && sustainableWpm != null) sustainables += sustainableWpm
+            observations += current
+            if (current.isNotEmpty() && curveActive && sustainableWpm != null) sustainables += sustainableWpm
         }
     }
 }
