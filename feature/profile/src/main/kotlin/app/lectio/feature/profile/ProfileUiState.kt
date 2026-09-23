@@ -94,9 +94,9 @@ data class ProfileUiState(
     val baseline: BaselineStatus = BaselineStatus.NotDone,
     val totals: ProfileTotals? = null,
     /** El perfil entero no se pudo leer: se dice, en lugar de quedarse cargando (docs/07 §8). */
-    val failure: String? = null,
-    /** Lo que falló al cambiar de nivel, en un aviso cerrable. */
-    val notice: String? = null,
+    val failed: Boolean = false,
+    /** El nivel al que no se pudo pasar, en un aviso cerrable; `null` sin aviso. */
+    val levelChangeFailed: Int? = null,
 ) {
     val current: LevelRow? get() = levels.firstOrNull { it.state == LevelState.CURRENT }
 }

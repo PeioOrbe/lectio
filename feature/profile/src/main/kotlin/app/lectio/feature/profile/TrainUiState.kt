@@ -57,8 +57,11 @@ sealed interface TrainUiState {
         val groupsPending: Boolean = false,
     ) : TrainUiState
 
-    /** No se pudo preparar el plan: se dice en lugar de quedarse cargando (docs/07 §8). */
-    data class Failed(val reason: String) : TrainUiState
+    /**
+     * No se pudo preparar el plan: se dice en lugar de quedarse cargando (docs/07 §8). Sin el
+     * mensaje de la excepción, que va al registro: no está traducido ni es para quien lee.
+     */
+    data object Failed : TrainUiState
 }
 
 sealed interface TrainIntent {

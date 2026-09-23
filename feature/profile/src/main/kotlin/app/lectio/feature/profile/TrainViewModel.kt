@@ -1,5 +1,6 @@
 package app.lectio.feature.profile
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.coherent
@@ -22,6 +23,9 @@ import kotlinx.coroutines.launch
  * §2.4) y las fijaciones por renglón de las preferencias, que ningún nivel fija. Se vuelve a pedir
  * cada vez que la pantalla vuelve a estar delante ([refresh]): al terminar una sesión y su
  * cuestionario, el plan es otro trozo.
+ *
+ * Un fallo se dice con la cadena traducida y va al registro con su excepción: los mensajes del
+ * dominio están escritos para quien depura, en español y con referencias a la documentación.
  */
 @HiltViewModel
 class TrainViewModel @Inject constructor(
@@ -42,7 +46,10 @@ class TrainViewModel @Inject constructor(
             // un fallo se dice; la cancelación no es un fallo y sigue su camino
             _uiState.value = runCatching { load() }
                 .onFailure { if (it is CancellationException) throw it }
-                .getOrElse { TrainUiState.Failed(it.message.orEmpty()) }
+                .getOrElse {
+                    Log.w(TAG, "no se pudo planificar la sesión del programa", it)
+                    TrainUiState.Failed
+                }
         }
     }
 
@@ -53,5 +60,9 @@ class TrainViewModel @Inject constructor(
             suggestion = suggestedStart(planned.genre, planned.mode),
             fixationsPerLine = settings.preferences.first().coherent().fixationsPerLine,
         )
+    }
+
+    private companion object {
+        const val TAG = "Lectio"
     }
 }
