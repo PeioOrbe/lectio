@@ -58,9 +58,11 @@ import kotlinx.coroutines.withContext
  * dos que se solapan, y el índice único de `adaptive_update` haría fallar a la segunda.
  *
  * **Cada sesión se aplica entera aunque cancelen a quien barre** ([NonCancellable]): dentro de
- * [ApplySessionOutcome], los ajustes con la racha de fatiga son una transacción, pero los máximos del
- * perfil y el nivel van después, y una sesión que ya dejó su fila el barrido no la vuelve a pasar. La
- * cancelación sí se mira **entre** sesiones: la siguiente espera a otro barrido, con el orden intacto.
+ * [ApplySessionOutcome], los máximos del perfil y el nivel van antes que los ajustes con la racha de
+ * fatiga, que son una transacción y la marca de «aplicada», así que una sesión cortada a mitad —por
+ * una muerte del proceso o por un fallo— sigue pendiente y el siguiente barrido la repite entera sin
+ * daño; no cancelarla a mitad ahorra esa repetición. La cancelación sí se mira **entre** sesiones: la
+ * siguiente espera a otro barrido, con el orden intacto.
  *
  * Si una sesión falla, el barrido se detiene ahí y sube una [PendingOutcomeException] con su
  * identificador, para que quien la registre diga cuál fue: las siguientes esperan al próximo

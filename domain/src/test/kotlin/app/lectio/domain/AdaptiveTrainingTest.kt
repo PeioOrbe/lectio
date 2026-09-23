@@ -379,7 +379,8 @@ class AdaptiveTrainingTest : StringSpec({
             }
             h.apply(program(1).id).level!!.verdict.unlockNext.shouldBeFalse()
             val thirdSession = program(1)
-            val unlockedAt = h.clock.instant()
+            // el cierre de la sesión que lo cumple, no el momento de aplicarla: repetirla da el mismo
+            val unlockedAt = thirdSession.endedAt
             val third = h.apply(thirdSession.id)
             val level = third.level.shouldNotBeNull()
             level.verdict.unlockNext.shouldBeTrue()

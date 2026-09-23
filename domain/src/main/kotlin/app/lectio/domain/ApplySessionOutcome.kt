@@ -85,10 +85,18 @@ data class LevelOutcome(
  * por aplicada una sesión en cuanto tiene una fila en `adaptive_update`, así que por separado una
  * muerte tras el primer bucket dejaba los demás sin aplicar para siempre; y dentro de cada bucket, el
  * estado avanzado sin ajuste hacía que el siguiente cierre aplicara la misma sesión dos veces sobre él.
- * Los pasos que quedan después se pueden repetir: los máximos del perfil los toma la base con `MAX` y
- * no bajan, y el nivel —su fila, la del siguiente si esta sesión lo abre y el nivel vigente— va en una
- * sola transacción ([LevelRepository.commitProgress]), así que una muerte a mitad no deja el siguiente
- * abierto con el vigente sin subir.
+ *
+ * **Esa transacción es la marca de «aplicada», y va la última**: primero se decide todo —sin escribir
+ * nada—, después se suben los máximos del perfil y se cuenta la sesión en su nivel, y solo al final se
+ * escriben los ajustes. Si el proceso muere o algo falla antes, la sesión sigue sin fila en
+ * `adaptive_update` y el barrido la vuelve a pasar entera, que es el único camino de una sesión con plan
+ * abandonada (docs/fase-6-diseno.md §4); con la marca primero, lo que quedaba detrás no lo repetía nadie
+ * más que el resumen, y el nivel y el perfil dejaban de coincidir con el adaptativo para siempre. Lo que
+ * va antes se puede repetir sin daño: los máximos los toma la base con `MAX` y no bajan; el nivel
+ * vuelve a contar desde los pasos, con el cierre de la sesión como instante ([levelStep]), y su fila, la
+ * del siguiente si esta sesión lo abre y el nivel vigente van en una sola transacción
+ * ([LevelRepository.commitProgress]), así que una muerte a mitad no deja el siguiente abierto con el
+ * vigente sin subir.
  *
  * **El perfil se escribe por columnas** ([ProfileRepository]): la racha, los máximos y el nivel
  * vigente, cada uno solo lo suyo. El cierre de otra sesión (`SessionLifecycle.finish`) y el cambio de
@@ -143,26 +151,29 @@ class ApplySessionOutcome(
         val profile = profiles.get(session.profileId)
             ?: error("el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)")
         val prefs = settings.preferences.first()
-        val now = clock.instant()
+        val closedAt = checkNotNull(session.endedAt) { "la sesión $sessionId sigue abierta" }
 
         val steps = sessions.stepsFor(session)
         val observed = observations.of(session, steps)
-        val step = adaptiveStep(session, observed, profile, prefs, now)
+        val step = adaptiveStep(session, observed, profile, prefs, clock.instant())
         recordMaxima(profile, session, steps)
-        val level = levelStep(session, levelSustainable(session, steps, observed, step), step.recordedAt)
+        val level = levelStep(session, levelSustainable(session, steps, observed, step), closedAt)
+        // la marca de «aplicada», la última: lo de antes se repite entero si no llega a escribirse
+        step.commit?.let { adaptive.commitSession(it) }
         val updated = profiles.get(session.profileId)
             ?: error("el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)")
         return SessionOutcome(step.adjustments, level, updated)
     }
 
     /**
-     * Lo que dejaron los controladores: un ajuste por bucket, cuáles entraron en la curva con alguna
-     * observación ([observed]) y cuándo se decidió. Sin buckets, nada, con [recordedAt] en el ahora.
+     * Lo que dejaron los controladores: un ajuste por bucket y cuáles entraron en la curva con alguna
+     * observación ([observed]), y lo que queda por escribir ([commit]): `null` si ya estaba guardado
+     * —el camino idempotente— o si la sesión no toca ningún bucket.
      */
     private class AdaptiveStep(
         val adjustments: List<BucketAdjustment>,
         val observed: Set<AdaptiveBucket>,
-        val recordedAt: Instant,
+        val commit: AdaptiveCommit?,
     )
 
     private suspend fun adaptiveStep(
@@ -172,7 +183,7 @@ class ApplySessionOutcome(
         prefs: UserPreferences,
         now: Instant,
     ): AdaptiveStep {
-        if (buckets.isEmpty()) return AdaptiveStep(emptyList(), emptySet(), now)
+        if (buckets.isEmpty()) return AdaptiveStep(emptyList(), emptySet(), commit = null)
         // todos juntos o ninguno (commitSession): con uno guardado, la sesión ya se aplicó
         val stored = buckets.mapNotNull { adaptive.updateOf(session.id, it.bucket) }
         return if (stored.isNotEmpty()) storedStep(stored) else decideAll(session, buckets, profile, prefs, now)
@@ -182,10 +193,13 @@ class ApplySessionOutcome(
     private fun storedStep(stored: List<AdaptiveUpdateRecord>): AdaptiveStep = AdaptiveStep(
         adjustments = stored.map { BucketAdjustment(it.bucket, it.toAdjustment()) },
         observed = stored.filter { it.observedWpm != null }.map { it.bucket }.toSet(),
-        recordedAt = stored.first().recordedAt,
+        commit = null,
     )
 
-    /** Cada bucket por su controlador, y todo lo que dejan en una sola escritura. */
+    /**
+     * Cada bucket por su controlador, y todo lo que dejan en una sola escritura, que no se hace aquí:
+     * es la marca de «aplicada» y va la última ([invoke]).
+     */
     private suspend fun decideAll(
         session: SessionRecord,
         buckets: List<BucketObservations>,
@@ -200,8 +214,10 @@ class ApplySessionOutcome(
         val decided = buckets.map { decide(it, profile, prefs, own, recent) }
         // cada bucket parte de la racha del perfil con la misma muestra: la que dejan es una, la de la sesión
         val streak = decided.first().outcome.state.fatigueStreak
-        adaptive.commitSession(
-            AdaptiveCommit(
+        return AdaptiveStep(
+            adjustments = decided.map { BucketAdjustment(it.observed.bucket, it.outcome.adjustment) },
+            observed = decided.filter { it.observed.observations.isNotEmpty() }.map { it.observed.bucket }.toSet(),
+            commit = AdaptiveCommit(
                 profileId = session.profileId,
                 fatigueStreak = streak,
                 buckets = decided.map { (observed, outcome) ->
@@ -211,11 +227,6 @@ class ApplySessionOutcome(
                     )
                 },
             ),
-        )
-        return AdaptiveStep(
-            adjustments = decided.map { BucketAdjustment(it.observed.bucket, it.outcome.adjustment) },
-            observed = decided.filter { it.observed.observations.isNotEmpty() }.map { it.observed.bucket }.toSet(),
-            recordedAt = now,
         )
     }
 
@@ -371,6 +382,12 @@ class ApplySessionOutcome(
      * abierto, y abrirlo es lo único que sube el vigente. Subir cuando el siguiente se abrió en
      * [at] y el perfil sigue en este nivel no era la salida: repetir el cierre tras una bajada
      * aceptada a mano volvería a subir al lector contra su decisión (docs/10 §91b, G101).
+     *
+     * [at] es **el cierre de la sesión** (`endedAt`), no el momento de aplicarla: el nivel se escribe
+     * antes de la marca de «aplicada» y, si esta no llega, el barrido lo repite; con el mismo instante,
+     * la repetición deja el mismo `unlockedAt` y el mismo `completedAt` y reconoce que el siguiente lo
+     * abrió esta sesión ([LevelOutcome.unlockedLevelId]). Es además cuándo se cumplió el criterio, también
+     * para una sesión que el barrido aplica días después.
      *
      * Las sesiones con nivel las abre «Entrenar»: los pasos que cuentan son los de [countsForLevelIn], el
      * mismo filtro que lee la pantalla de niveles (`ObserveLevelStatus`), para que el resumen y el perfil

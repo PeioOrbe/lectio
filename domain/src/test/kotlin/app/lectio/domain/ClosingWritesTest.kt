@@ -9,9 +9,11 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -70,7 +72,10 @@ class ClosingWritesTest : StringSpec({
                 h.sessions, h.questions, h.adaptive, h.fatigue, dying, h.profiles, h.settings, h.clock, h.ids,
             )
             shouldThrow<IllegalStateException> { crashing(third.id) }
-            h.adaptive.updateOf(third.id, bucket).shouldNotBeNull()
+            withClue("sin la marca de «aplicada», que va la última: el barrido la sigue viendo pendiente") {
+                h.adaptive.updateOf(third.id, bucket).shouldBeNull()
+                h.sessions.closedWithoutOutcome().map { it.id } shouldContainExactly listOf(third.id)
+            }
             h.levels.get(2)!!.unlockedAt.shouldBeNull()
             h.profiles.local().currentLevel shouldBe 1
 
@@ -80,6 +85,87 @@ class ClosingWritesTest : StringSpec({
             h.levels.get(2)!!.unlockedAt.shouldNotBeNull()
             again.profile.currentLevel shouldBe 2
             h.profiles.local().currentLevel shouldBe 2
+        }
+    }
+
+    // Revisión de D2 (fase 6): una sesión con plan abandonada solo la aplica el barrido, y el barrido da
+    // por aplicada una sesión en cuanto tiene su fila en adaptive_update. Con esa fila escrita antes del
+    // nivel y de los máximos, un fallo entre medias los perdía para siempre.
+    "si el nivel falla en el barrido, el siguiente barrido vuelve a pasar la sesión y la cuenta" {
+        runTest {
+            val h = AdaptiveHarness()
+            repeat(2) { h.apply(h.closed(0.86, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 1).id) }
+            val third = h.closed(0.86, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 1, achieved = 333.0)
+            val full = object : LevelRepository by h.levels {
+                override suspend fun commitProgress(
+                    progress: LevelProgressRecord,
+                    unlock: LevelUnlock?,
+                ): Boolean = error("SQLiteFullException")
+            }
+            val failing = ApplySessionOutcome(
+                h.sessions, h.questions, h.adaptive, h.fatigue, full, h.profiles, h.settings, h.clock, h.ids,
+            )
+            shouldThrow<PendingOutcomeException> { ApplyPendingOutcomes(h.sessions, failing)() }.sessionId shouldBe
+                third.id
+
+            ApplyPendingOutcomes(h.sessions, h.apply)() shouldContainExactly listOf(third.id)
+            h.levels.get(1)!!.completedAt shouldBe third.endedAt
+            h.levels.get(2)!!.unlockedAt shouldBe third.endedAt
+            h.profiles.local().let {
+                it.currentLevel shouldBe 2
+                it.maxWpmEverRecorded shouldBe 333
+            }
+        }
+    }
+
+    "si el proceso muere justo después de la marca de «aplicada», el nivel y los máximos ya están escritos" {
+        runTest {
+            val h = AdaptiveHarness()
+            repeat(2) { h.apply(h.closed(0.86, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 1).id) }
+            val third = h.closed(0.86, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 1, achieved = 333.0)
+            val dyingAfter = object : AdaptiveRepository by h.adaptive {
+                override suspend fun commitSession(commit: AdaptiveCommit) {
+                    h.adaptive.commitSession(commit)
+                    error("el proceso muere")
+                }
+            }
+            val crashing = ApplySessionOutcome(
+                h.sessions, h.questions, dyingAfter, h.fatigue, h.levels, h.profiles, h.settings, h.clock, h.ids,
+            )
+            shouldThrow<PendingOutcomeException> { ApplyPendingOutcomes(h.sessions, crashing)() }
+            withClue("aplicada: ningún barrido la vuelve a pasar, así que lo demás tiene que estar ya") {
+                ApplyPendingOutcomes(h.sessions, h.apply)().shouldBeEmpty()
+                h.levels.get(2)!!.unlockedAt shouldBe third.endedAt
+                h.profiles.local().currentLevel shouldBe 2
+                h.profiles.local().maxWpmEverRecorded shouldBe 333
+            }
+        }
+    }
+
+    "si el proceso muere tras contar el nivel y antes de la marca, repetirla dice que esta sesión abrió el siguiente" {
+        runTest {
+            val h = AdaptiveHarness()
+            repeat(2) { h.apply(h.closed(0.86, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 1).id) }
+            val third = h.closed(0.86, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 1)
+            val dyingBefore = object : AdaptiveRepository by h.adaptive {
+                override suspend fun commitSession(commit: AdaptiveCommit): Unit = error("el proceso muere")
+            }
+            val crashing = ApplySessionOutcome(
+                h.sessions, h.questions, dyingBefore, h.fatigue, h.levels, h.profiles, h.settings, h.clock, h.ids,
+            )
+            shouldThrow<IllegalStateException> { crashing(third.id) }
+            h.levels.get(2)!!.unlockedAt shouldBe third.endedAt
+            h.adaptive.updateOf(third.id, bucket).shouldBeNull()
+
+            // el resumen la pide otra vez, más tarde: el mismo instante, y el siguiente sigue siendo suyo
+            h.clock.advance(Duration.ofMinutes(5))
+            val again = ApplyPendingOutcomes(h.sessions, h.apply).upTo(third.id)
+            again.level.shouldNotBeNull().let {
+                it.unlockedLevelId shouldBe 2
+                it.progress.completedAt shouldBe third.endedAt
+            }
+            h.levels.get(2)!!.unlockedAt shouldBe third.endedAt
+            h.adaptive.updateOf(third.id, bucket).shouldNotBeNull()
         }
     }
 

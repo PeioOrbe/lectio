@@ -25,7 +25,7 @@ import kotlinx.coroutines.test.runTest
  */
 class ApplyPendingOutcomesTest : StringSpec({
 
-    /** [gate] detiene el cierre tras los ajustes y antes de los máximos y el nivel, que la cancelación no parte. */
+    /** [gate] detiene el cierre justo antes de la marca de «aplicada», que la cancelación no parte. */
     class Harness(gate: CommitGate? = null) {
         val profiles = FakeProfileRepository()
         val adaptive = FakeAdaptiveRepository(profiles)
@@ -187,12 +187,12 @@ class ApplyPendingOutcomesTest : StringSpec({
             h.closed("b", 2_000)
 
             val sweep = launch { h.pending() }
-            gate.committed.await()
+            gate.reached.await()
             sweep.cancel()
             gate.release.complete(Unit)
             sweep.join()
 
-            withClue("el ajuste de «a» se guardó antes de cancelar, con su racha en la misma escritura: no se pierde") {
+            withClue("el ajuste de «a» se guarda aunque cancelaran a mitad, con su racha en la misma escritura") {
                 h.profiles.local().fatigueStreak shouldBe 1
             }
             h.applied() shouldContainExactly listOf("a")
@@ -231,19 +231,20 @@ class ApplyPendingOutcomesTest : StringSpec({
 })
 
 /**
- * Un [AdaptiveRepository] que se para justo después de guardar los ajustes, los estados y la racha,
- * antes de que [ApplySessionOutcome] siga con los máximos del perfil y el nivel: avisa en [committed] y
- * espera a [release].
+ * Un [AdaptiveRepository] que se para justo antes de guardar los ajustes, los estados y la racha —la
+ * marca de «aplicada», que [ApplySessionOutcome] escribe la última, con los máximos del perfil y el
+ * nivel ya escritos—: avisa en [reached] y espera a [release]. Cancelado ahí sin `NonCancellable`, la
+ * sesión se quedaría sin su marca.
  */
 private class CommitGate {
-    val committed = CompletableDeferred<Unit>()
+    val reached = CompletableDeferred<Unit>()
     val release = CompletableDeferred<Unit>()
 
     fun over(inner: FakeAdaptiveRepository): AdaptiveRepository = object : AdaptiveRepository by inner {
         override suspend fun commitSession(commit: AdaptiveCommit) {
-            inner.commitSession(commit)
-            committed.complete(Unit)
+            reached.complete(Unit)
             release.await()
+            inner.commitSession(commit)
         }
     }
 }
