@@ -12,6 +12,9 @@ import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import java.time.Clock
 import java.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /*
  * Una sesión con plan de principio a fin (docs/fase-6-diseno.md §3 y §4): empezarla con todos sus
@@ -48,13 +51,38 @@ import java.time.Instant
  * cuenta. Cuando los niveles cuenten por el paso `forLevel` (tarea D2), lo que cuenta es el papel y la
  * exclusión **del paso**: la de la fila es la de toda la sesión, y un campo visual con el timing
  * inválido dejaría fuera una medida válida del paso del nivel.
+ *
+ * **Empezar dos veces el mismo plan** —un doble toque en «Empezar»— devuelve la sesión del primero: si
+ * hay una sesión con plan abierta de la misma clase, empezada dentro de la ventana de retomar
+ * ([SessionLifecycle.RESUME_WINDOW]), cuyos pasos son, todavía sin tocar, los de ese plan, es esa
+ * (revisión de la tarea D1a). Una más antigua no se reaprovecha: caducaría a media sesión. Las llamadas
+ * se atienden de una en una, con un cerrojo, así que el segundo toque la encuentra aunque llegue
+ * mientras el primero escribe; para eso la instancia tiene que ser una sola en la app. Sin esto
+ * quedaban dos sesiones abiertas: la segunda protegía sus textos hasta caducar, sumaba al perfil una
+ * sesión que nadie hizo y movía los contadores que ordenan el par y hacen rotar la corta.
  */
 class StartTrainingSession(
     private val sessions: SessionRepository,
     private val clock: Clock,
     private val ids: IdSource,
 ) {
+    private val starting = Mutex()
+
     suspend operator fun invoke(
+        plan: TrainingPlan.Ready,
+        device: DeviceContext,
+    ): String = starting.withLock { alreadyStarted(plan) ?: start(plan, device) }
+
+    /** La sesión abierta de [plan], si se acaba de empezar y ninguno de sus pasos se ha tocado. */
+    private suspend fun alreadyStarted(plan: TrainingPlan.Ready): String? {
+        val since = clock.instant().minus(SessionLifecycle.RESUME_WINDOW)
+        return sessions.observeAll().first()
+            .filter { it.isOpen && it.planKind == plan.kind && !it.startedAt.isBefore(since) }
+            .firstOrNull { open -> sessions.stepsOf(open.id) == plan.steps.map { it.toRecord(open.id) } }
+            ?.id
+    }
+
+    private suspend fun start(
         plan: TrainingPlan.Ready,
         device: DeviceContext,
     ): String {

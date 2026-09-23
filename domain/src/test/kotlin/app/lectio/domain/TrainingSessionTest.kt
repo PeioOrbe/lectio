@@ -7,7 +7,9 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
@@ -17,11 +19,16 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Duration
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
@@ -29,6 +36,7 @@ import kotlinx.coroutines.test.runTest
  * Una sesión con plan de principio a fin (docs/fase-6-diseno.md §3 y §4): empezarla con todos sus pasos,
  * seguirla paso a paso, marcar el calentamiento, cerrarla terminada o a medias, y retomarla.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TrainingSessionTest : StringSpec({
 
     "empezar escribe la sesión, con el género y la configuración del paso del nivel, y todos sus pasos pendientes" {
@@ -419,6 +427,42 @@ class TrainingSessionTest : StringSpec({
                 h.warmup(other, 0, skipped = true)
                 for (index in 1..10) h.done(other, index)
                 h.abandon(other)!!.completed.shouldBeTrue()
+            }
+        }
+    }
+
+    "empezar dos veces el mismo plan no abre dos sesiones, ni seguido ni a la vez" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 12)
+            val plan = h.ready(SessionPlanKind.FULL)
+            val first = h.start(plan, h.device)
+            h.start(plan, h.device) shouldBe first
+
+            // un guardado que tarda, como en Room: el segundo toque llega mientras el primero escribe
+            val gate = CompletableDeferred<Unit>()
+            val slow = object : SessionRepository by h.sessions {
+                override suspend fun createWithSteps(
+                    session: SessionRecord,
+                    steps: List<SessionStepRecord>,
+                ) {
+                    gate.await()
+                    h.sessions.createWithSteps(session, steps)
+                }
+            }
+            val start = StartTrainingSession(slow, h.clock, CountingIds("g"))
+            val short = h.ready(SessionPlanKind.SHORT)
+            val a = async { start(short, h.device) }
+            val b = async { start(short, h.device) }
+            testScheduler.runCurrent()
+            gate.complete(Unit)
+            a.await() shouldBe b.await()
+
+            h.sessions.observeAll().first().map { it.planKind } shouldContainExactlyInAnyOrder
+                listOf(SessionPlanKind.FULL, SessionPlanKind.SHORT)
+            withClue("una abierta de hace más de la ventana de retomar no se reaprovecha: caducaría a media sesión") {
+                h.clock.advance(SessionLifecycle.RESUME_WINDOW.plusMinutes(1))
+                h.start(plan, h.device) shouldNotBe first
             }
         }
     }

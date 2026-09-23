@@ -20,6 +20,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.time.Clock
+import javax.inject.Singleton
 
 /**
  * Los casos de uso de la sesión con plan (fase 6, docs/07 §7.1–7.2 y docs/fase-6-diseno.md §3–§4):
@@ -42,7 +43,9 @@ object SessionPlanModule {
         seeds: SeedSource,
     ): PlanTrainingSession = PlanTrainingSession(texts, sessions, settings, program, suggestedStart, language, seeds)
 
+    /** Una sola en la app: su cerrojo es lo que hace que un doble toque en «Empezar» no abra dos sesiones. */
     @Provides
+    @Singleton
     fun startTrainingSession(
         sessions: SessionRepository,
         clock: Clock,

@@ -99,7 +99,8 @@ class TrainingPlanTest : StringSpec({
             h.own("x", chunks = 12)
             val orders = List(4) {
                 val plan = h.ready(SessionPlanKind.FULL)
-                h.start(plan, h.device)
+                // cada una se cierra antes de la siguiente: dos abiertas con el mismo plan son la misma
+                h.abandon(h.start(plan, h.device))
                 withClue("la retención pregunta por el primero del par") {
                     plan.steps[10].aboutStepIndex shouldBe 3
                 }
@@ -136,7 +137,7 @@ class TrainingPlanTest : StringSpec({
             h.own("x")
             val firsts = List(4) {
                 val plan = h.ready(SessionPlanKind.SHORT)
-                h.start(plan, h.device)
+                h.abandon(h.start(plan, h.device))
                 plan.steps[1]
             }
             firsts.map { it.kind } shouldContainExactly
