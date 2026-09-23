@@ -1,21 +1,28 @@
 package app.lectio.core.database
 
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.dao.TextReadingRow
+import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.SessionBlockEntity
+import app.lectio.core.database.entity.SessionStepEntity
 import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -101,11 +108,11 @@ class SessionDaoTest {
         val dao = db.sessionDao()
         dao.hasSessions("t1").shouldBeFalse()
         dao.latestOfText("t1").shouldBeNull()
-        dao.insert(sessionEntity(id = "a", startedAt = Instant.ofEpochMilli(1_000), completed = true))
-        dao.insert(sessionEntity(id = "b", startedAt = Instant.ofEpochMilli(3_000)))
-        dao.insert(sessionEntity(id = "c", startedAt = Instant.ofEpochMilli(2_000), completed = true))
-        dao.insert(sessionEntity(id = "otro", textId = "t2", startedAt = Instant.ofEpochMilli(9_000)))
-        dao.insert(sessionEntity(id = "drill", textId = null, startedAt = Instant.ofEpochMilli(9_500)))
+        dao.insertReading(sessionEntity(id = "a", startedAt = Instant.ofEpochMilli(1_000), completed = true))
+        dao.insertReading(sessionEntity(id = "b", startedAt = Instant.ofEpochMilli(3_000)))
+        dao.insertReading(sessionEntity(id = "c", startedAt = Instant.ofEpochMilli(2_000), completed = true))
+        dao.insertReading(sessionEntity(id = "otro", textId = "t2", startedAt = Instant.ofEpochMilli(9_000)))
+        dao.insertReading(sessionEntity(id = "drill", textId = null, startedAt = Instant.ofEpochMilli(9_500)))
         dao.hasSessions("t1").shouldBeTrue()
         dao.hasSessions("t3").shouldBeFalse()
         // la última lectura es la última empezada, acabada o no
@@ -118,19 +125,25 @@ class SessionDaoTest {
         // docs/10 §70d: repetir es el último trozo completado; la última sesión, a medias, es seguir
         val dao = db.sessionDao()
         dao.latestCompletedOfText("t1").shouldBeNull()
-        dao.insert(sessionEntity(id = "a", segmentId = "c0", completed = true, startedAt = Instant.ofEpochMilli(1_000)))
-        dao.insert(sessionEntity(id = "b", segmentId = "c1", completed = true, startedAt = Instant.ofEpochMilli(2_000)))
-        dao.insert(
+        dao.insertReading(
+            sessionEntity(id = "a", segmentId = "c0", completed = true, startedAt = Instant.ofEpochMilli(1_000)),
+        )
+        dao.insertReading(
+            sessionEntity(id = "b", segmentId = "c1", completed = true, startedAt = Instant.ofEpochMilli(2_000)),
+        )
+        dao.insertReading(
             sessionEntity(id = "c", segmentId = "c2", completed = false, startedAt = Instant.ofEpochMilli(3_000)),
         )
         dao.latestCompletedOfText("t1")!!.segmentId shouldBe "c1"
         dao.latestOfText("t1")!!.segmentId shouldBe "c2"
         // una sesión completada sin trozo (fase 1, el texto entero) no es un trozo que repetir
-        dao.insert(sessionEntity(id = "d", segmentId = null, completed = true, startedAt = Instant.ofEpochMilli(4_000)))
-        dao.latestCompletedOfText("t1")!!.id shouldBe "b"
+        dao.insertReading(
+            sessionEntity(id = "d", segmentId = null, completed = true, startedAt = Instant.ofEpochMilli(4_000)),
+        )
+        dao.latestCompletedOfText("t1")!!.sessionId shouldBe "b"
         dao.latestOfText("t1")!!.id shouldBe "d"
         // ni cuenta la de otro texto
-        dao.insert(
+        dao.insertReading(
             sessionEntity(
                 id = "e",
                 textId = "t2",
@@ -139,19 +152,19 @@ class SessionDaoTest {
                 startedAt = Instant.ofEpochMilli(5_000),
             ),
         )
-        dao.latestCompletedOfText("t1")!!.id shouldBe "b"
-        dao.latestCompletedOfText("t2")!!.id shouldBe "e"
+        dao.latestCompletedOfText("t1")!!.sessionId shouldBe "b"
+        dao.latestCompletedOfText("t2")!!.sessionId shouldBe "e"
     }
 
     @Test
     fun losTrozosLeidosSonLosDeSesionesCompletadasDelTextoSinRepetir() = runTest {
         val dao = db.sessionDao()
-        dao.insert(sessionEntity(id = "1", segmentId = "c0", completed = true))
-        dao.insert(sessionEntity(id = "2", segmentId = "c0", completed = true))
-        dao.insert(sessionEntity(id = "3", segmentId = "c1", completed = true))
-        dao.insert(sessionEntity(id = "4", segmentId = "c2", completed = false))
-        dao.insert(sessionEntity(id = "5", segmentId = null, completed = true))
-        dao.insert(sessionEntity(id = "6", textId = "t2", segmentId = "c3", completed = true))
+        dao.insertReading(sessionEntity(id = "1", segmentId = "c0", completed = true))
+        dao.insertReading(sessionEntity(id = "2", segmentId = "c0", completed = true))
+        dao.insertReading(sessionEntity(id = "3", segmentId = "c1", completed = true))
+        dao.insertReading(sessionEntity(id = "4", segmentId = "c2", completed = false))
+        dao.insertReading(sessionEntity(id = "5", segmentId = null, completed = true))
+        dao.insertReading(sessionEntity(id = "6", textId = "t2", segmentId = "c3", completed = true))
         dao.completedSegmentIds("t1") shouldContainExactlyInAnyOrder listOf("c0", "c1")
         dao.observeCompletedSegmentIds("t1").first() shouldContainExactlyInAnyOrder listOf("c0", "c1")
         dao.completedSegmentIds("t9").shouldBeEmpty()
@@ -170,7 +183,7 @@ class SessionDaoTest {
             run++
             val textIds = mapOf("t1" to "t1-$run", "t2" to "t2-$run")
             sessions.forEachIndexed { i, (textId, segmentId, completed) ->
-                db.sessionDao().insert(
+                db.sessionDao().insertReading(
                     sessionEntity(
                         id = "$run-$i",
                         textId = textIds.getValue(textId),
@@ -189,15 +202,21 @@ class SessionDaoTest {
     fun elResumenDeCadaTextoEsSuUltimaSesionYSusTrozosLeidosEnteros() = runTest {
         val dao = db.sessionDao()
         dao.observeReadingSummaries().first().shouldBeEmpty()
-        dao.insert(sessionEntity(id = "a", segmentId = "c0", completed = true, startedAt = Instant.ofEpochMilli(1_000)))
-        dao.insert(sessionEntity(id = "b", segmentId = "c0", completed = true, startedAt = Instant.ofEpochMilli(2_000)))
+        dao.insertReading(
+            sessionEntity(id = "a", segmentId = "c0", completed = true, startedAt = Instant.ofEpochMilli(1_000)),
+        )
+        dao.insertReading(
+            sessionEntity(id = "b", segmentId = "c0", completed = true, startedAt = Instant.ofEpochMilli(2_000)),
+        )
         // la última lectura cuenta aunque se quedara a medias, pero su trozo no está leído
-        dao.insert(
+        dao.insertReading(
             sessionEntity(id = "c", segmentId = "c1", completed = false, startedAt = Instant.ofEpochMilli(5_000)),
         )
         // una sesión completada sin trozo (fase 1, el texto entero) no es un trozo leído
-        dao.insert(sessionEntity(id = "d", segmentId = null, completed = true, startedAt = Instant.ofEpochMilli(3_000)))
-        dao.insert(
+        dao.insertReading(
+            sessionEntity(id = "d", segmentId = null, completed = true, startedAt = Instant.ofEpochMilli(3_000)),
+        )
+        dao.insertReading(
             sessionEntity(
                 id = "e",
                 textId = "t2",
@@ -207,7 +226,7 @@ class SessionDaoTest {
             ),
         )
         // un drill puro no es de ningún texto
-        dao.insert(
+        dao.insertReading(
             sessionEntity(id = "drill", textId = null, completed = true, startedAt = Instant.ofEpochMilli(9_000)),
         )
         dao.observeReadingSummaries().first().associateBy { it.textId } shouldBe mapOf(
@@ -241,7 +260,7 @@ class SessionDaoTest {
             run++
             val textIds = mapOf("t1" to "t1-$run", "t2" to "t2-$run")
             sessions.forEachIndexed { i, s ->
-                db.sessionDao().insert(
+                db.sessionDao().insertReading(
                     sessionEntity(
                         id = "$run-$i",
                         textId = textIds.getValue(s.textId),
@@ -263,6 +282,199 @@ class SessionDaoTest {
                 .filter { it.textId in textIds.values }
                 .associateBy { it.textId } shouldBe expected
         }
+    }
+
+    // --- v7: los pasos (docs/fase-6-diseno.md §2) ---
+
+    @Test
+    fun laBibliotecaCuentaLosTrozosQueUnaSesionConPlanLeeEnSusPasos() = runTest {
+        val dao = db.sessionDao()
+        // una lectura libre de t1, el trozo c0, entera
+        dao.insertReading(sessionEntity(id = "r", segmentId = "c0", completed = true, startedAt = ms(1_000)))
+        // una sesión completa sin texto propio: un calentamiento, c1 entero, c2 a medias y c3 de t2 sin empezar
+        dao.insertWithSteps(
+            fullSessionEntity("f", startedAt = ms(2_000)),
+            listOf(
+                stepEntity("f", 0, textId = null, completed = true, startedAt = ms(2_000), completedAt = ms(2_100)),
+                stepEntity("f", 1, segmentId = "c1", completed = true, startedAt = ms(2_200), completedAt = ms(2_500)),
+                stepEntity("f", 3, segmentId = "c2", startedAt = ms(2_600)),
+                stepEntity("f", 5, textId = "t2", segmentId = "c3"),
+            ),
+        )
+        dao.completedSegmentIds("t1") shouldContainExactlyInAnyOrder listOf("c0", "c1")
+        dao.observeCompletedSegmentIds("t1").first() shouldContainExactlyInAnyOrder listOf("c0", "c1")
+        dao.completedSegmentIds("t2").shouldBeEmpty()
+        // el trozo que se repite es el del paso, no el de la fila de la sesión, que no tiene
+        dao.latestCompletedOfText("t1")!!.let { (it.sessionId to it.segmentId) shouldBe ("f" to "c1") }
+        // un texto que solo está en el plan tiene sesiones: se quita de la biblioteca, no se borra
+        dao.hasSessions("t2").shouldBeTrue()
+        dao.hasSessions("t3").shouldBeFalse()
+        // la última lectura de t1 es la de c2, a medias; t2 no se ha empezado a leer y no sale
+        dao.observeReadingSummaries().first() shouldContainExactly listOf(
+            TextReadingRow("t1", lastReadAt = ms(2_600), completedSegments = 2, readWholeBeforeChunks = false),
+        )
+    }
+
+    @Test
+    fun unaSesionConPlanNaceConTodosSusPasosONoNace() = runTest {
+        val dao = db.sessionDao()
+        val steps = listOf(stepEntity("f", 2, textId = null), stepEntity("f", 0, textId = null), stepEntity("f", 1))
+        dao.insertWithSteps(fullSessionEntity("f"), steps)
+        dao.stepsOf("f").map { it.stepIndex } shouldContainExactly listOf(0, 1, 2)
+        dao.observeSteps("f").first() shouldBe steps.sortedBy { it.stepIndex }
+        dao.step("f", 1) shouldBe steps[2]
+        dao.step("f", 9).shouldBeNull()
+        dao.get("f")!!.planKind shouldBe SessionPlanKind.FULL
+
+        // dos pasos con el mismo índice: ni la sesión ni ningún paso
+        shouldThrow<SQLiteConstraintException> {
+            dao.insertWithSteps(fullSessionEntity("g"), listOf(stepEntity("g", 0), stepEntity("g", 0)))
+        }
+        dao.get("g").shouldBeNull()
+        dao.stepsOf("g").shouldBeEmpty()
+    }
+
+    @Test
+    fun variosPasosSeActualizanTodosONinguno() = runTest {
+        val dao = db.sessionDao()
+        dao.insertWithSteps(fullSessionEntity("f"), listOf(stepEntity("f", 0), stepEntity("f", 1)))
+        val prepared = dao.step("f", 0)!!.copy(questionSetId = "q", questionIds = listOf("q#0", "q#2"))
+        shouldThrow<IllegalStateException> { dao.updateSteps(listOf(prepared, stepEntity("f", 7))) }
+        dao.step("f", 0)!!.questionSetId.shouldBeNull()
+
+        dao.updateSteps(listOf(prepared, dao.step("f", 1)!!.copy(questionIds = listOf("q#1"))))
+        dao.step("f", 0) shouldBe prepared
+        dao.step("f", 1)!!.questionIds shouldContainExactly listOf("q#1")
+        dao.updateStep(stepEntity("f", 7)) shouldBe 0
+    }
+
+    @Test
+    fun escribirUnaSesionDeUnTextoDejaSuPasoCeroAlDiaEnLaMismaTransaccion() = runTest {
+        val dao = db.sessionDao()
+        val open = sessionEntity()
+        dao.insertReading(open)
+        val closed = open.copy(endedAt = ms(9_000), completed = true, wordsPresented = 400, comprehension = 0.75)
+        val seen = mutableListOf<SessionStepEntity?>()
+        dao.updateMirrored(closed) { previous ->
+            seen += previous
+            stepZeroOf(closed)
+        }
+        seen shouldContainExactly listOf(stepZeroOf(open))
+        dao.get("s1") shouldBe closed
+        dao.step("s1", 0) shouldBe stepZeroOf(closed)
+
+        // un paso 0 que falta se crea
+        dao.insert(sessionEntity(id = "sin-paso"))
+        dao.updateMirrored(sessionEntity(id = "sin-paso")) { previous ->
+            previous.shouldBeNull()
+            stepZeroOf(sessionEntity(id = "sin-paso"))
+        }
+        dao.step("sin-paso", 0) shouldBe stepZeroOf(sessionEntity(id = "sin-paso"))
+
+        // una sesión que no existe no escribe nada, como update
+        dao.updateMirrored(sessionEntity(id = "nadie")) { error("no se llega a pedir el espejo") }
+        dao.stepsOf("nadie").shouldBeEmpty()
+
+        // un espejo que no es el paso 0 de su sesión deshace también la sesión
+        shouldThrow<IllegalStateException> {
+            dao.updateMirrored(closed.copy(wordsPresented = 1)) { stepZeroOf(closed).copy(stepIndex = 1) }
+        }
+        dao.get("s1")!!.wordsPresented shouldBe 400
+    }
+
+    @Test
+    fun unFragmentoDeUnaSesionDeUnTextoGuardaTambienSuPasoCero() = runTest {
+        val dao = db.sessionDao()
+        dao.insertReading(session())
+        val updated = session().copy(wordsPresented = 10)
+        dao.saveBlockMirrored(updated, { stepZeroOf(updated) }, block, listOf(segment), listOf(event))
+        dao.get("s1") shouldBe updated
+        dao.step("s1", 0) shouldBe stepZeroOf(updated)
+        db.blockDao().blocksOf("s1") shouldContainExactly listOf(block)
+        db.blockDao().segmentsOf("b1") shouldContainExactly listOf(segment)
+    }
+
+    @Test
+    fun unFragmentoDeUnPasoSeGuardaConSuPasoAlDiaOSinNada() = runTest {
+        val dao = db.sessionDao()
+        dao.insertWithSteps(fullSessionEntity("f"), listOf(stepEntity("f", 0, textId = null), stepEntity("f", 1)))
+        val reading = dao.step("f", 1)!!.copy(startedAt = ms(1_200), wordsPresented = 10)
+        val fragment = block.copy(id = "fb", sessionId = "f", stepIndex = 1)
+        dao.saveStepBlock(reading, fragment, listOf(segment.copy(blockId = "fb")), emptyList())
+        dao.step("f", 1) shouldBe reading
+        db.blockDao().blocksOf("f") shouldContainExactly listOf(fragment)
+        // la sesión con plan no tiene espejo: su fila no se tocó y su paso 0 tampoco
+        dao.step("f", 0) shouldBe stepEntity("f", 0, textId = null)
+
+        // el fragmento de un paso que no está en el plan no entra
+        shouldThrow<IllegalStateException> {
+            dao.saveStepBlock(
+                stepEntity("f", 7),
+                block.copy(id = "otro", sessionId = "f", stepIndex = 7),
+                emptyList(),
+                emptyList(),
+            )
+        }
+        db.blockDao().blocksOf("f").map { it.id } shouldContainExactly listOf("fb")
+    }
+
+    @Test
+    fun unPasoDePreguntasSeCompletaConSusRespuestasYSusPasosUnaSolaVez() = runTest {
+        val dao = db.sessionDao()
+        dao.insertWithSteps(
+            fullSessionEntity("f"),
+            listOf(stepEntity("f", 3), stepEntity("f", 4, textId = null), stepEntity("f", 10, textId = null)),
+        )
+        val test = dao.step("f", 4)!!.copy(status = StepStatus.DONE, completedAt = ms(5_000))
+        val reading = dao.step("f", 3)!!.copy(comprehension = 2.0 / 3)
+        val retention = dao.step("f", 10)!!.copy(questionSetId = "q", questionIds = listOf("q#1", "q#3"))
+        val answers = listOf(answer("q#0"), answer("q#2"))
+
+        // un paso que no existe entre los que cambian: ni respuestas ni pasos
+        shouldThrow<IllegalStateException> { dao.completeQuestionStep(test, answers, listOf(stepEntity("f", 99))) }
+        db.answerDao().answersOf("f").shouldBeEmpty()
+        dao.step("f", 4)!!.status shouldBe StepStatus.PENDING
+
+        dao.completeQuestionStep(test, answers, listOf(reading, retention)).shouldBeTrue()
+        db.answerDao().answersOf("f").map { it.questionId to it.stepIndex } shouldContainExactlyInAnyOrder
+            listOf("q#0" to 3, "q#2" to 3)
+        dao.stepsOf("f") shouldContainExactly listOf(reading, test, retention)
+
+        // otra vez, tras morir la app entre guardar y seguir: no puntúa dos veces
+        dao.completeQuestionStep(test, answers, listOf(reading, retention)).shouldBeFalse()
+        db.answerDao().answersOf("f").size shouldBe 2
+    }
+
+    @Test
+    fun laVentanaDeRetomarCuentaDesdeLaUltimaActividadGuardada() = runTest {
+        // docs/10 §103, precisado el 23-09-2026: el mayor de startedAt, los fragmentos y los pasos
+        val dao = db.sessionDao()
+        dao.insertReading(sessionEntity(id = "a", startedAt = ms(1_000)))
+        dao.saveBlock(
+            sessionEntity(id = "a", startedAt = ms(1_000)),
+            block.copy(id = "ba", sessionId = "a", endedAt = ms(40_000)),
+            emptyList(),
+            emptyList(),
+        )
+        // empezó hace mucho, pero guardó un fragmento después de :since
+        dao.latestOpenSince(ms(30_000))!!.id shouldBe "a"
+        dao.latestOpenSince(ms(40_001)).shouldBeNull()
+        dao.openBefore(ms(40_000)).shouldBeEmpty()
+        dao.openBefore(ms(40_001)).map { it.id } shouldContainExactly listOf("a")
+
+        // una con plan, empezada antes, que terminó un paso más tarde: es la más reciente
+        dao.insertWithSteps(
+            fullSessionEntity("f", startedAt = ms(500)),
+            listOf(stepEntity("f", 0, textId = null, completedAt = ms(60_000)), stepEntity("f", 1)),
+        )
+        dao.latestOpenSince(ms(0))!!.id shouldBe "f"
+        dao.openBefore(ms(50_000)).map { it.id } shouldContainExactly listOf("a")
+        dao.openBefore(ms(70_000)).map { it.id } shouldContainExactlyInAnyOrder listOf("a", "f")
+
+        // sin fragmentos ni pasos terminados, la actividad es el comienzo, como antes de la v7
+        dao.insertReading(sessionEntity(id = "b", startedAt = ms(80_000)))
+        dao.latestOpenSince(ms(80_000))!!.id shouldBe "b"
+        dao.latestOpenSince(ms(80_001)).shouldBeNull()
     }
 
     @Test
@@ -287,7 +499,7 @@ class SessionDaoTest {
         activeMillis = 2_016, nominalMillis = 2_000, backtrackCount = 1, timingErrorMeanNanos = 4_000_000,
         timingJitterP95Nanos = 8_000_000, timingValid = true, timingErrorSignedNanos = -1_500_000,
         timingEventCount = 10, comprehension = null, comprehensionCorrected = null, accuracy = null,
-        startWordIndex = 0, endWordIndex = 9,
+        startWordIndex = 0, endWordIndex = 9, stepIndex = 0,
     )
 
     private val segment = BlockSegmentEntity(
@@ -309,6 +521,15 @@ class SessionDaoTest {
         type = InteractionType.BACK,
         wordIndex = 4,
         valueAfter = null,
+    )
+
+    private fun ms(millis: Long): Instant = Instant.ofEpochMilli(millis)
+
+    /** Una respuesta de la sesión "f" sobre su paso de lectura 3. */
+    private fun answer(questionId: String) = AnswerEntity(
+        sessionId = "f", blockId = null, questionId = questionId, selectedIndex = 1, isCorrect = true,
+        responseMillis = 4_000, confidence = null, delayBucket = DelayBucket.IMMEDIATE, stepIndex = 3,
+        answeredAt = ms(4_900),
     )
 
     /** Una sesión generada al azar para [losResumenesCoincidenConLosCalculadosAMano]. */

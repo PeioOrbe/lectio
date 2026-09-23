@@ -85,7 +85,10 @@ data class QuestionEntity(
 data class AnswerEntity(
     @PrimaryKey(autoGenerate = true) val rowId: Long = 0,
     val sessionId: String,
-    /** El bloque al que se refiere la pregunta; null en las pruebas diferidas, que van por su sonda. */
+    /**
+     * Un fragmento de la sesión, si quien responde lo sabe. Es null en todas las filas anteriores a la
+     * v7 —el cuestionario no lo recibía— y no es lo que ata una respuesta a su lectura: eso es [stepIndex].
+     */
     val blockId: String?,
     val questionId: String,
     /** null = sin responder. No es lo mismo que fallar. */
@@ -95,4 +98,13 @@ data class AnswerEntity(
     /** 1..4, opcional y desactivable (docs/10 §79b): un acierto con confianza baja es probablemente azar. */
     val confidence: Int?,
     val delayBucket: DelayBucket,
+    /**
+     * El paso de **lectura** del que pregunta (v7, docs/fase-6-diseno.md §2.1), no el paso de
+     * preguntas: la inmediata y la de diez minutos sobre la misma lectura llevan el mismo y las
+     * distingue [delayBucket]. 0 en las filas anteriores, que eran todas de sesiones de un solo paso:
+     * es un hecho, no un centinela. Nulable para una respuesta que no pregunte por ninguna lectura.
+     */
+    val stepIndex: Int?,
+    /** Reloj de pared: cuándo se respondió (v7). null en las filas anteriores: no se registró. */
+    val answeredAt: Instant?,
 )

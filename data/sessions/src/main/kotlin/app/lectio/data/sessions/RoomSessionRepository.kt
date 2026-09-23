@@ -8,11 +8,14 @@ import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.PresentationSampleEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
+import app.lectio.core.database.entity.SessionStepEntity
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.TextReadingSummary
 import java.time.Instant
@@ -24,6 +27,12 @@ import kotlinx.coroutines.flow.map
  * [SessionRepository] sobre Room, en dos bases: el histórico en `lectio.db` ([sessions],
  * [blocks]) y las muestras de timing en `timing.db` ([timing]), que queda fuera del respaldo en
  * la nube (docs/03 §5.1).
+ *
+ * **El espejo** (v7, docs/fase-6-diseno.md §2): en una sesión [SessionPlanKind.READING], [create],
+ * [update] y [saveBlock] escriben también su paso 0 en la misma transacción que la sesión
+ * (`SessionDao.insertWithSteps`, `updateMirrored`, `saveBlockMirrored`), así que ninguna escritura de
+ * la sesión deja el paso 0 desfasado. Lo que el paso 0 copia de la sesión y lo que conserva lo decide
+ * [SessionStepRecord.mirrorOf]; aquí solo se escribe. Las sesiones con plan no tienen espejo.
  */
 @Suppress("TooManyFunctions") // implementa SessionRepository entero: un repositorio por agregado
 class RoomSessionRepository(
@@ -31,16 +40,28 @@ class RoomSessionRepository(
     private val blocks: BlockDao,
     private val timing: TimingDao,
 ) : SessionRepository {
-    override suspend fun create(session: SessionRecord) = sessions.insert(session.toEntity())
+    override suspend fun create(session: SessionRecord) {
+        if (session.mirrored) {
+            sessions.insertWithSteps(session.toEntity(), listOf(SessionStepRecord.mirrorOf(session).toEntity()))
+        } else {
+            sessions.insert(session.toEntity())
+        }
+    }
 
-    override suspend fun update(session: SessionRecord) = sessions.update(session.toEntity())
+    override suspend fun update(session: SessionRecord) {
+        if (session.mirrored) {
+            sessions.updateMirrored(session.toEntity(), session.mirror())
+        } else {
+            sessions.update(session.toEntity())
+        }
+    }
 
     override suspend fun get(id: String): SessionRecord? = sessions.get(id)?.toRecord()
 
     /**
      * Primero la transacción de `lectio.db` (la sesión al día, el bloque, sus segmentos y
-     * eventos, que hace [SessionDao.saveBlock]); después las muestras en `timing.db`, fechadas con
-     * el `endedAt` del bloque para la poda.
+     * eventos, que hace [SessionDao.saveBlock], y en una sesión `READING` también su paso 0); después
+     * las muestras en `timing.db`, fechadas con el `endedAt` del bloque para la poda.
      *
      * **No es atómico entre las dos bases**: son dos bases de Room con conexiones propias y no
      * comparten transacción. Si la app muere entre las dos escrituras, el bloque queda guardado
@@ -55,12 +76,25 @@ class RoomSessionRepository(
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     ) {
-        sessions.saveBlock(
-            session.toEntity(),
-            block.toEntity(),
-            segments.map { it.toEntity() },
-            events.map { it.toEntity() },
-        )
+        if (session.mirrored) {
+            require(block.stepIndex == SessionStepRecord.MIRROR_STEP) {
+                "una sesión de un texto solo tiene el paso 0, y el bloque ${block.id} dice ${block.stepIndex}"
+            }
+            sessions.saveBlockMirrored(
+                session.toEntity(),
+                session.mirror(),
+                block.toEntity(),
+                segments.map { it.toEntity() },
+                events.map { it.toEntity() },
+            )
+        } else {
+            sessions.saveBlock(
+                session.toEntity(),
+                block.toEntity(),
+                segments.map { it.toEntity() },
+                events.map { it.toEntity() },
+            )
+        }
         if (samples.isNotEmpty()) timing.insertSamples(samples.map { it.toEntity(recordedAt = block.endedAt) })
     }
 
@@ -85,7 +119,7 @@ class RoomSessionRepository(
     override fun observeOfText(textId: String): Flow<List<SessionRecord>> =
         sessions.observeOfText(textId).map { list -> list.map { it.toRecord() } }
 
-    /** Room vuelve a emitir con cualquier cambio en `session`; solo pasa un conjunto que cambió. */
+    /** Room vuelve a emitir con cualquier cambio en `session_step`; solo pasa un conjunto que cambió. */
     override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> =
         sessions.observeCompletedSegmentIds(textId).map { it.toSet() }.distinctUntilChanged()
 
@@ -93,8 +127,8 @@ class RoomSessionRepository(
 
     /**
      * Una consulta agregada para todos los textos ([SessionDao.observeReadingSummaries]); un texto
-     * sin sesiones no está en el mapa. Como [observeCompletedSegmentIds], solo pasa lo que cambió:
-     * cada bloque guardado toca `session`, y la biblioteca no tiene por qué recomponerse con él.
+     * sin lecturas no está en el mapa. Como [observeCompletedSegmentIds], solo pasa lo que cambió:
+     * cada bloque guardado toca `session_step`, y la biblioteca no tiene por qué recomponerse con él.
      */
     override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = sessions
         .observeReadingSummaries()
@@ -120,13 +154,21 @@ class RoomSessionRepository(
     override suspend fun closedWithoutOutcome(): List<SessionRecord> = sessions.closedWithoutOutcome().map {
         it.toRecord()
     }
+
+    /** Una sesión `READING` tiene su paso 0 como espejo (docs/fase-6-diseno.md §2); las demás, no. */
+    private val SessionRecord.mirrored: Boolean get() = planKind == SessionPlanKind.READING
+
+    /** El paso 0 que tiene que quedar a partir del que hay: la regla es [SessionStepRecord.mirrorOf]. */
+    private fun SessionRecord.mirror(): (SessionStepEntity?) -> SessionStepEntity = { previous ->
+        SessionStepRecord.mirrorOf(this, previous?.toRecord()).toEntity()
+    }
 }
 
 internal fun SessionRecord.toEntity() = SessionEntity(
     id = id, profileId = profileId, startedAt = startedAt, endedAt = endedAt, mode = mode, textId = textId,
-    segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, role = role, experimentRunId = experimentRunId,
-    experimentArm = experimentArm, textGenre = textGenre, textDifficultyScore = textDifficultyScore,
-    difficultyFormulaId = difficultyFormulaId,
+    segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, role = role, planKind = planKind,
+    experimentRunId = experimentRunId, experimentArm = experimentArm, textGenre = textGenre,
+    textDifficultyScore = textDifficultyScore, difficultyFormulaId = difficultyFormulaId,
     wordsPresented = wordsPresented, charsPresented = charsPresented,
     syllablesPresented = syllablesPresented, activeMillis = activeMillis, nominalWpm = nominalWpm,
     nominalMillis = nominalMillis,
@@ -141,9 +183,9 @@ internal fun SessionRecord.toEntity() = SessionEntity(
 
 internal fun SessionEntity.toRecord() = SessionRecord(
     id = id, profileId = profileId, startedAt = startedAt, endedAt = endedAt, mode = mode, textId = textId,
-    segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, role = role, experimentRunId = experimentRunId,
-    experimentArm = experimentArm, textGenre = textGenre, textDifficultyScore = textDifficultyScore,
-    difficultyFormulaId = difficultyFormulaId,
+    segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, role = role, planKind = planKind,
+    experimentRunId = experimentRunId, experimentArm = experimentArm, textGenre = textGenre,
+    textDifficultyScore = textDifficultyScore, difficultyFormulaId = difficultyFormulaId,
     wordsPresented = wordsPresented, charsPresented = charsPresented,
     syllablesPresented = syllablesPresented, activeMillis = activeMillis, nominalWpm = nominalWpm,
     nominalMillis = nominalMillis,
@@ -164,7 +206,7 @@ internal fun BlockRecord.toEntity() = SessionBlockEntity(
     timingErrorMeanNanos = timingErrorMeanNanos, timingJitterP95Nanos = timingJitterP95Nanos,
     timingValid = timingValid, timingErrorSignedNanos = timingErrorSignedNanos, timingEventCount = timingEventCount,
     comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, accuracy = accuracy,
-    startWordIndex = startWordIndex, endWordIndex = endWordIndex,
+    startWordIndex = startWordIndex, endWordIndex = endWordIndex, stepIndex = stepIndex,
 )
 
 internal fun SessionBlockEntity.toRecord() = BlockRecord(
@@ -175,7 +217,37 @@ internal fun SessionBlockEntity.toRecord() = BlockRecord(
     timingErrorMeanNanos = timingErrorMeanNanos, timingJitterP95Nanos = timingJitterP95Nanos,
     timingValid = timingValid, timingErrorSignedNanos = timingErrorSignedNanos, timingEventCount = timingEventCount,
     comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, accuracy = accuracy,
-    startWordIndex = startWordIndex, endWordIndex = endWordIndex,
+    startWordIndex = startWordIndex, endWordIndex = endWordIndex, stepIndex = stepIndex,
+)
+
+internal fun SessionStepRecord.toEntity() = SessionStepEntity(
+    sessionId = sessionId, stepIndex = stepIndex, kind = kind, mode = mode, status = status,
+    plannedMillis = plannedMillis, forLevel = forLevel, role = role, textId = textId, segmentId = segmentId,
+    textGenre = textGenre, textDifficultyScore = textDifficultyScore, difficultyFormulaId = difficultyFormulaId,
+    targetWpm = targetWpm, drillType = drillType, aboutStepIndex = aboutStepIndex, delayBucket = delayBucket,
+    questionCount = questionCount, questionSetId = questionSetId, questionIds = questionIds, startedAt = startedAt,
+    completedAt = completedAt, completed = completed, wordsPresented = wordsPresented,
+    charsPresented = charsPresented, syllablesPresented = syllablesPresented, activeMillis = activeMillis,
+    nominalMillis = nominalMillis, nominalWpm = nominalWpm, achievedWpm = achievedWpm,
+    backtrackCount = backtrackCount, timingValid = timingValid, timingJitterP95Nanos = timingJitterP95Nanos,
+    extractionQualityLow = extractionQualityLow, excludedFromAnalysis = excludedFromAnalysis,
+    comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, effectiveWpm = effectiveWpm,
+    scoreFormulaId = scoreFormulaId, accuracy = accuracy, config = config,
+)
+
+internal fun SessionStepEntity.toRecord() = SessionStepRecord(
+    sessionId = sessionId, stepIndex = stepIndex, kind = kind, mode = mode, status = status,
+    plannedMillis = plannedMillis, forLevel = forLevel, role = role, textId = textId, segmentId = segmentId,
+    textGenre = textGenre, textDifficultyScore = textDifficultyScore, difficultyFormulaId = difficultyFormulaId,
+    targetWpm = targetWpm, drillType = drillType, aboutStepIndex = aboutStepIndex, delayBucket = delayBucket,
+    questionCount = questionCount, questionSetId = questionSetId, questionIds = questionIds, startedAt = startedAt,
+    completedAt = completedAt, completed = completed, wordsPresented = wordsPresented,
+    charsPresented = charsPresented, syllablesPresented = syllablesPresented, activeMillis = activeMillis,
+    nominalMillis = nominalMillis, nominalWpm = nominalWpm, achievedWpm = achievedWpm,
+    backtrackCount = backtrackCount, timingValid = timingValid, timingJitterP95Nanos = timingJitterP95Nanos,
+    extractionQualityLow = extractionQualityLow, excludedFromAnalysis = excludedFromAnalysis,
+    comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, effectiveWpm = effectiveWpm,
+    scoreFormulaId = scoreFormulaId, accuracy = accuracy, config = config,
 )
 
 internal fun BlockSegmentRecord.toEntity() = BlockSegmentEntity(

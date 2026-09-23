@@ -155,9 +155,34 @@ class RoomQuestionRepositoryTest {
         )
         repository.saveAnswers(listOf(answer))
 
-        repository.answersOf("ses-1") shouldBe listOf(answer)
-        repository.answersOfBlock("blk-1") shouldBe listOf(answer)
+        // sin answeredAt, la fecha de guardarla (v7): ninguna fila nueva queda sin ella
+        val saved = answer.copy(answeredAt = clock.instant())
+        repository.answersOf("ses-1") shouldBe listOf(saved)
+        repository.answersOfBlock("blk-1") shouldBe listOf(saved)
         repository.answersOfBlock("blk-2").shouldBeEmpty()
+    }
+
+    @Test
+    fun `una respuesta guarda el paso de lectura del que pregunta y cuando se respondio`() = runTest {
+        val guardado = repository.persist(set(), segmentId = "seg-1")
+        val answeredAt = Instant.parse("2026-09-20T09:58:30Z")
+        val answer = AnswerRecord(
+            sessionId = "ses-1",
+            blockId = null,
+            questionId = guardado.questions.first().id,
+            selectedIndex = 2,
+            isCorrect = false,
+            responseMillis = 5_100,
+            confidence = 2,
+            delayBucket = DelayBucket.MIN_10,
+            stepIndex = 3,
+            answeredAt = answeredAt,
+        )
+        repository.saveAnswers(listOf(answer))
+        // el instante que trae se respeta: solo se pone el de guardar cuando no trae ninguno
+        repository.answersOf("ses-1") shouldBe listOf(answer)
+        // por defecto, el paso 0: el único de una sesión de un texto
+        AnswerRecord("s", null, "q", 0, true, 1_000, null, DelayBucket.IMMEDIATE).stepIndex shouldBe 0
     }
 
     @Test

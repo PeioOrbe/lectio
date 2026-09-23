@@ -219,6 +219,30 @@ class TextDaoTest {
         dao.getSegment("t1-chunk-0").shouldNotBeNull()
     }
 
+    // v7 (docs/fase-6-diseno.md §2): una sesión con plan lee varios textos y varios trozos en sus pasos,
+    // y un paso pendiente es lo que se leerá al retomar. Sus textos y sus trozos se protegen igual.
+    @Test
+    fun unTextoOUnTrozoQueNombraUnPasoDeUnPlanNoSeBorraNiSeVuelveATrocear() = runTest {
+        dao.insertWithSegments(textEntity(), (0 until 3).map { segmentEntity("t1", SegmentKind.CHUNK, it) })
+        dao.insertWithSegments(textEntity("t2", "h2"), listOf(segmentEntity("t2", SegmentKind.CHUNK, 0)))
+        // una sesión completa sin texto propio; su paso 5, sin empezar, leerá el trozo 1 de t1
+        db.sessionDao().insertWithSteps(
+            fullSessionEntity("f"),
+            listOf(stepEntity("f", 0, textId = null), stepEntity("f", 5, segmentId = "t1-chunk-1")),
+        )
+        dao.hasReadSegments("t1") shouldBe true
+        dao.replaceSegments("t1", listOf(segmentEntity("t1", SegmentKind.CHUNK, 0, id = "nuevo"))) shouldBe false
+        dao.deleteSegmentsOf("t1") shouldBe 0
+        dao.delete("t1") shouldBe 0
+        dao.segmentsOf("t1", SegmentKind.CHUNK).size shouldBe 3
+
+        // un paso que lee t2 entero, sin trozo, impide borrarlo pero no volver a trocearlo
+        db.sessionDao().insertWithSteps(fullSessionEntity("g"), listOf(stepEntity("g", 0, textId = "t2")))
+        dao.delete("t2") shouldBe 0
+        dao.hasReadSegments("t2") shouldBe false
+        dao.replaceSegments("t2", listOf(segmentEntity("t2", SegmentKind.CHUNK, 0, id = "t2-nuevo"))) shouldBe true
+    }
+
     @Test
     fun unTextoSeObservaAlDiaAunqueEsteQuitado() = runTest {
         dao.observe("t1").first().shouldBeNull()

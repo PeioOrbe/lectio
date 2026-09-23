@@ -6,18 +6,39 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
+import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
+import app.lectio.core.database.entity.SessionStepEntity
 import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+
+/** El único paso de una sesión `READING`: el espejo de la sesión (`SessionStepRecord.MIRROR_STEP`). */
+private const val MIRROR_STEP = 0
+
+/**
+ * La última actividad **guardada** de una sesión (docs/10 §103, precisado el 23-09-2026): el mayor de
+ * su `startedAt`, el `endedAt` de sus fragmentos y el `completedAt` de sus pasos. Reloj de pared, en
+ * los milisegundos con que se guardan los instantes. Es el `max` escalar de SQLite, que da nulo si
+ * algún argumento lo es: de ahí los `COALESCE` a `startedAt` cuando no hay fragmentos o ningún paso
+ * terminó. Las dos subconsultas van por los índices `session_block(sessionId)` y la clave de `session_step`.
+ */
+private const val LAST_ACTIVITY =
+    "MAX(session.startedAt, " +
+        "COALESCE((SELECT MAX(b.endedAt) FROM session_block AS b WHERE b.sessionId = session.id), " +
+        "session.startedAt), " +
+        "COALESCE((SELECT MAX(st.completedAt) FROM session_step AS st WHERE st.sessionId = session.id), " +
+        "session.startedAt))"
 
 /**
  * El texto y sus segmentos, que son un solo agregado: un segmento no existe sin su texto (CASCADE)
@@ -93,10 +114,14 @@ interface TextDao {
      * texto curado o con alguna sesión, aunque quien llama se equivoque o una sesión empiece entre
      * su comprobación y el borrado: en los dos casos devuelve 0 y no toca nada. El fichero del
      * texto solo se borra si esto devolvió 1.
+     *
+     * Desde la v7 cuenta también cualquier **paso** que lo nombre (`session_step.textId`), empezado o
+     * no: una sesión con plan lee varios textos, y borrar el de un paso pendiente rompería el retomar.
      */
     @Query(
         "DELETE FROM text WHERE id = :id AND isCurated = 0 " +
-            "AND NOT EXISTS (SELECT 1 FROM session WHERE session.textId = :id)",
+            "AND NOT EXISTS (SELECT 1 FROM session WHERE session.textId = :id) " +
+            "AND NOT EXISTS (SELECT 1 FROM session_step WHERE session_step.textId = :id)",
     )
     suspend fun delete(id: String): Int
 
@@ -152,22 +177,29 @@ interface TextDao {
      * apuntando a nada, sin los offsets de lo que leyeron, sin sus palabras ni su dificultad, y con
      * el progreso del libro (docs/10 §70d) a cero sin avisar. Las sesiones sin trozo (fase 1, el
      * texto entero) no cuentan: no apuntan a ningún segmento.
+     *
+     * Desde la v7 cuenta también cualquier **paso** que nombre uno (`session_step.segmentId`),
+     * empezado o no: el trozo de un paso pendiente es el que se leerá al retomar.
      */
     @Query(
         "SELECT EXISTS (SELECT 1 FROM session WHERE session.segmentId IN " +
+            "(SELECT id FROM text_segment WHERE textId = :textId)) " +
+            "OR EXISTS (SELECT 1 FROM session_step WHERE session_step.segmentId IN " +
             "(SELECT id FROM text_segment WHERE textId = :textId))",
     )
     suspend fun hasReadSegments(textId: String): Boolean
 
     /**
      * Borra los segmentos de un texto, para volver a trocearlo, y devuelve cuántos borró. Como
-     * [delete], la consulta misma se niega si alguna sesión leyó uno de ellos ([hasReadSegments]),
-     * aunque quien llama no lo haya mirado: entonces devuelve 0 y no toca nada. Un 0 también es
-     * un texto sin segmentos; para distinguirlos está [hasReadSegments].
+     * [delete], la consulta misma se niega si alguna sesión o algún paso leyó o va a leer uno de
+     * ellos ([hasReadSegments]), aunque quien llama no lo haya mirado: entonces devuelve 0 y no toca
+     * nada. Un 0 también es un texto sin segmentos; para distinguirlos está [hasReadSegments].
      */
     @Query(
         "DELETE FROM text_segment WHERE textId = :textId AND NOT EXISTS " +
-            "(SELECT 1 FROM session WHERE session.segmentId IN (SELECT id FROM text_segment WHERE textId = :textId))",
+            "(SELECT 1 FROM session WHERE session.segmentId IN (SELECT id FROM text_segment WHERE textId = :textId)) " +
+            "AND NOT EXISTS (SELECT 1 FROM session_step WHERE session_step.segmentId IN " +
+            "(SELECT id FROM text_segment WHERE textId = :textId))",
     )
     suspend fun deleteSegmentsOf(textId: String): Int
 
@@ -176,7 +208,8 @@ interface TextDao {
      * antes. Se niega, y devuelve false sin tocar nada, si alguna sesión leyó uno de los de antes
      * ([hasReadSegments]): un texto con trozos leídos conserva los suyos, y un tamaño de trozo
      * nuevo en Ajustes (docs/10 §68d) solo vale para él mientras no se haya leído ninguno. Dentro de
-     * la transacción ninguna sesión puede empezar entre la comprobación y el borrado.
+     * la transacción ninguna sesión puede empezar entre la comprobación y el borrado. Desde la v7, un
+     * trozo que nombra un paso de un plan, empezado o no, cuenta como leído.
      */
     @Transaction
     suspend fun replaceSegments(
@@ -196,8 +229,9 @@ interface SessionDao {
     @Insert
     suspend fun insert(session: SessionEntity)
 
+    /** Devuelve las filas cambiadas: 0 si la sesión no existe. */
     @Update
-    suspend fun update(session: SessionEntity)
+    suspend fun update(session: SessionEntity): Int
 
     @Query("SELECT * FROM session WHERE id = :id")
     suspend fun get(id: String): SessionEntity?
@@ -205,15 +239,24 @@ interface SessionDao {
     @Query("SELECT * FROM session ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<SessionEntity>>
 
-    /** La última sesión sin terminar empezada después de [since]: la que se ofrece retomar (docs/10 §103). */
+    /**
+     * La sesión sin terminar con actividad más reciente, si esa actividad es de [since] o después: la
+     * que se ofrece retomar (docs/10 §103). La actividad es la última **guardada** ([LAST_ACTIVITY]):
+     * el comienzo, el cierre de un fragmento o el final de un paso, y no solo `startedAt` (precisado
+     * al abrir la fase 6: con la sesión completa de 27 minutos, contar desde el comienzo dejaba cinco
+     * minutos para retomar una interrumpida en el minuto 25).
+     */
     @Query(
-        "SELECT * FROM session WHERE completed = 0 AND endedAt IS NULL AND startedAt >= :since " +
-            "ORDER BY startedAt DESC LIMIT 1",
+        "SELECT * FROM session WHERE completed = 0 AND endedAt IS NULL AND " + LAST_ACTIVITY + " >= :since " +
+            "ORDER BY " + LAST_ACTIVITY + " DESC LIMIT 1",
     )
     suspend fun latestOpenSince(since: Instant): SessionEntity?
 
-    /** Sesiones sin cerrar empezadas antes de [before]: pasaron los 30 minutos y se cierran como incompletas. */
-    @Query("SELECT * FROM session WHERE endedAt IS NULL AND startedAt < :before")
+    /**
+     * Sesiones sin cerrar cuya última actividad guardada ([LAST_ACTIVITY]) es anterior a [before]:
+     * pasaron los 30 minutos y se cierran como incompletas.
+     */
+    @Query("SELECT * FROM session WHERE endedAt IS NULL AND " + LAST_ACTIVITY + " < :before")
     suspend fun openBefore(before: Instant): List<SessionEntity>
 
     // --- para el adaptativo y los niveles (fase 5) ---
@@ -255,6 +298,11 @@ interface SessionDao {
     suspend fun closedWithoutOutcome(): List<SessionEntity>
 
     // --- por texto: biblioteca y progreso (docs/10 §70d) ---
+    //
+    // Desde la v7, lo que se leyó de un texto lo dicen los **pasos** (`session_step`): una sesión con
+    // plan lee varios textos y varios trozos, y el `textId` de su fila no los nombra. En una sesión de
+    // un texto el paso 0 es espejo de la sesión (docs/fase-6-diseno.md §2), así que para ellas —las
+    // de antes de la v7, migradas, y las de hoy— estas consultas dan lo mismo que cuando leían `session`.
 
     /** Las sesiones de un texto, la más reciente primero. */
     @Query("SELECT * FROM session WHERE textId = :textId ORDER BY startedAt DESC")
@@ -273,47 +321,112 @@ interface SessionDao {
     suspend fun latestOfText(textId: String): SessionEntity?
 
     /**
-     * La última sesión completada de un texto que leyó un trozo: el que se propone repetir, y desde
-     * el que se busca el siguiente sin leer (docs/10 §70d; la regla, en `ReadingSuggestion`).
+     * El último **paso** completado de un texto que leyó un trozo: el que se propone repetir, y desde
+     * el que se busca el siguiente sin leer (docs/10 §70d; la regla, en `ReadingSuggestion`). Es un
+     * paso y no una sesión desde la v7: el trozo de una sesión con plan es el de cada paso, no el de
+     * su fila. El más reciente por su comienzo y, dentro de una sesión, el de índice mayor.
      */
     @Query(
-        "SELECT * FROM session WHERE textId = :textId AND completed = 1 AND segmentId IS NOT NULL " +
-            "ORDER BY startedAt DESC LIMIT 1",
+        "SELECT * FROM session_step WHERE textId = :textId AND completed = 1 AND segmentId IS NOT NULL " +
+            "ORDER BY startedAt DESC, stepIndex DESC LIMIT 1",
     )
-    suspend fun latestCompletedOfText(textId: String): SessionEntity?
+    suspend fun latestCompletedOfText(textId: String): SessionStepEntity?
 
-    /** Los trozos leídos enteros de un texto, sin repetir y sin orden: el progreso dentro del libro. */
+    /**
+     * Los trozos leídos enteros de un texto, sin repetir y sin orden: el progreso dentro del libro.
+     * Los de los pasos completados que los leyeron, sean de la sesión que sean.
+     */
     @Query(
-        "SELECT DISTINCT segmentId FROM session " +
+        "SELECT DISTINCT segmentId FROM session_step " +
             "WHERE textId = :textId AND completed = 1 AND segmentId IS NOT NULL",
     )
     suspend fun completedSegmentIds(textId: String): List<String>
 
     /** [completedSegmentIds], al día. */
     @Query(
-        "SELECT DISTINCT segmentId FROM session " +
+        "SELECT DISTINCT segmentId FROM session_step " +
             "WHERE textId = :textId AND completed = 1 AND segmentId IS NOT NULL",
     )
     fun observeCompletedSegmentIds(textId: String): Flow<List<String>>
 
-    /** Si el texto tiene alguna sesión, acabada o no: decide entre quitarlo de la biblioteca o borrarlo. */
-    @Query("SELECT EXISTS (SELECT 1 FROM session WHERE textId = :textId)")
+    /**
+     * Si el texto tiene alguna sesión, acabada o no, o algún paso que lo nombre, empezado o no: decide
+     * entre quitarlo de la biblioteca o borrarlo, y es lo mismo que mira `TextDao.delete`.
+     */
+    @Query(
+        "SELECT EXISTS (SELECT 1 FROM session_step WHERE textId = :textId) " +
+            "OR EXISTS (SELECT 1 FROM session WHERE textId = :textId)",
+    )
     suspend fun hasSessions(textId: String): Boolean
 
     /**
-     * Para la biblioteca, en una sola consulta: por cada texto con alguna sesión, cuándo empezó la
-     * última, acabada o no, cuántos trozos distintos se leyeron enteros ([completedSegmentIds]:
-     * sesiones completadas con `segmentId`) y si alguna sesión completada leyó el texto entero sin
-     * trozo (las de la fase 1). Un texto sin sesiones no sale; las sesiones sin texto (los drills
-     * puros) tampoco.
+     * Para la biblioteca, en una sola consulta: por cada texto que algún paso empezó a leer, cuándo
+     * empezó la última lectura, acabada o no, cuántos trozos distintos se leyeron enteros
+     * ([completedSegmentIds]: pasos completados con `segmentId`) y si algún paso completado leyó el
+     * texto entero sin trozo (las sesiones de la fase 1). Un texto sin pasos no sale; los pasos que
+     * no leen (sin `textId`) tampoco, ni los que todavía no han empezado (sin `startedAt`): un texto
+     * que solo está en el plan de una sesión no se ha leído.
      */
     @Query(
         "SELECT textId, MAX(startedAt) AS lastReadAt, " +
             "COUNT(DISTINCT CASE WHEN completed = 1 THEN segmentId END) AS completedSegments, " +
             "MAX(CASE WHEN completed = 1 AND segmentId IS NULL THEN 1 ELSE 0 END) AS readWholeBeforeChunks " +
-            "FROM session WHERE textId IS NOT NULL GROUP BY textId",
+            "FROM session_step WHERE textId IS NOT NULL AND startedAt IS NOT NULL GROUP BY textId",
     )
     fun observeReadingSummaries(): Flow<List<TextReadingRow>>
+
+    // --- pasos (v7, docs/fase-6-diseno.md §2) ---
+
+    @Insert
+    suspend fun insertSteps(steps: List<SessionStepEntity>)
+
+    /** El paso 0 del espejo: lo crea si no está (una fila escrita a mano en una prueba) y si no, lo sustituye. */
+    @Upsert
+    suspend fun upsertStep(step: SessionStepEntity)
+
+    /** Devuelve las filas cambiadas: 0 si el paso no existe. */
+    @Update
+    suspend fun updateStep(step: SessionStepEntity): Int
+
+    @Query("SELECT * FROM session_step WHERE sessionId = :sessionId ORDER BY stepIndex")
+    suspend fun stepsOf(sessionId: String): List<SessionStepEntity>
+
+    @Query("SELECT * FROM session_step WHERE sessionId = :sessionId AND stepIndex = :stepIndex")
+    suspend fun step(
+        sessionId: String,
+        stepIndex: Int,
+    ): SessionStepEntity?
+
+    @Query("SELECT * FROM session_step WHERE sessionId = :sessionId ORDER BY stepIndex")
+    fun observeSteps(sessionId: String): Flow<List<SessionStepEntity>>
+
+    /** Una sesión con todos sus pasos, o nada. */
+    @Transaction
+    suspend fun insertWithSteps(
+        session: SessionEntity,
+        steps: List<SessionStepEntity>,
+    ) {
+        insert(session)
+        insertSteps(steps)
+    }
+
+    /**
+     * La sesión al día y su paso 0 con ella, o nada: el espejo de una sesión `READING`
+     * (docs/fase-6-diseno.md §2). [mirror] recibe el paso 0 que hay —null si no hay ninguno— y
+     * devuelve el que tiene que quedar; se lee dentro de la transacción, así que ninguna otra
+     * escritura se cuela entre la lectura y la escritura. Si la sesión no existe no escribe nada,
+     * como `update`.
+     */
+    @Transaction
+    suspend fun updateMirrored(
+        session: SessionEntity,
+        mirror: (SessionStepEntity?) -> SessionStepEntity,
+    ) {
+        if (update(session) == 0) return
+        val step = mirror(step(session.id, MIRROR_STEP))
+        check(step.sessionId == session.id && step.stepIndex == MIRROR_STEP) { "el espejo es el paso 0 de su sesión" }
+        upsertStep(step)
+    }
 
     @Insert
     suspend fun insertBlock(block: SessionBlockEntity)
@@ -326,7 +439,8 @@ interface SessionDao {
 
     /**
      * Un bloque se guarda entero o no se guarda: con sus segmentos y eventos, y la sesión al día.
-     * Sus muestras de timing van a otra base, `timing.db` ([TimingDao.insertSamples]).
+     * Sus muestras de timing van a otra base, `timing.db` ([TimingDao.insertSamples]). Es la escritura
+     * de una sesión **con plan** que no toca sus pasos; la de una `READING` es [saveBlockMirrored].
      */
     @Transaction
     suspend fun saveBlock(
@@ -339,6 +453,67 @@ interface SessionDao {
         insertBlock(block)
         insertSegments(segments)
         insertEvents(events)
+    }
+
+    /** [saveBlock] de una sesión `READING`: además, su paso 0 al día ([updateMirrored]), en la misma transacción. */
+    @Transaction
+    suspend fun saveBlockMirrored(
+        session: SessionEntity,
+        mirror: (SessionStepEntity?) -> SessionStepEntity,
+        block: SessionBlockEntity,
+        segments: List<BlockSegmentEntity>,
+        events: List<InteractionEventEntity>,
+    ) {
+        updateMirrored(session, mirror)
+        insertBlock(block)
+        insertSegments(segments)
+        insertEvents(events)
+    }
+
+    /**
+     * Un fragmento de un paso, con sus segmentos y eventos, y el paso al día, o nada. Falla si el paso
+     * no existe: un fragmento de un paso que no está en el plan no tendría de qué colgar.
+     */
+    @Transaction
+    suspend fun saveStepBlock(
+        step: SessionStepEntity,
+        block: SessionBlockEntity,
+        segments: List<BlockSegmentEntity>,
+        events: List<InteractionEventEntity>,
+    ) {
+        check(updateStep(step) == 1) { "el paso ${step.stepIndex} de ${step.sessionId} no existe" }
+        insertBlock(block)
+        insertSegments(segments)
+        insertEvents(events)
+    }
+
+    /** Varios pasos al día, todos o ninguno. Falla si alguno no existe. */
+    @Transaction
+    suspend fun updateSteps(steps: List<SessionStepEntity>) {
+        steps.forEach { check(updateStep(it) == 1) { "el paso ${it.stepIndex} de ${it.sessionId} no existe" } }
+    }
+
+    @Insert
+    suspend fun insertAnswers(answers: List<AnswerEntity>)
+
+    /**
+     * Las respuestas de un paso de preguntas, el paso y los que cambian con él ([others]: la lectura
+     * con su comprensión, la retención con sus preguntas), todo o nada. Devuelve false sin escribir
+     * nada si el paso ya no está pendiente: completarlo dos veces —la app murió después de guardar y
+     * antes de seguir— puntuaría dos veces las mismas preguntas.
+     */
+    @Transaction
+    suspend fun completeQuestionStep(
+        step: SessionStepEntity,
+        answers: List<AnswerEntity>,
+        others: List<SessionStepEntity>,
+    ): Boolean {
+        val stored = step(step.sessionId, step.stepIndex)
+            ?: error("el paso ${step.stepIndex} de ${step.sessionId} no existe")
+        if (stored.status != StepStatus.PENDING) return false
+        insertAnswers(answers)
+        updateSteps(listOf(step) + others)
+        return true
     }
 }
 

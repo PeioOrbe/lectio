@@ -1,0 +1,100 @@
+package app.lectio.core.database.entity
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import app.lectio.core.model.DrillType
+import app.lectio.core.model.EyeDistanceMethod
+import java.time.Instant
+
+/**
+ * Una pasada de un ejercicio independiente del texto (v7; docs/07 §4–§5, docs/fase-6-diseno.md
+ * §2.1 y §6). Va en `lectio.db` y no en `timing.db`: es la medida, no una auditoría del timing.
+ *
+ * Se escribe **una vez, entera, al terminar**, con sus ensayos y —si es un paso de una sesión— su
+ * fragmento y el paso `DONE`, en una transacción (`DrillDao.saveRun`). Un ejercicio interrumpido no
+ * deja nada y se repite. Nace vacía: antes de la v7 no había ejercicios.
+ *
+ * [sessionId] no es clave ajena, como en `answer` y en `fatigue_report`: un resultado de la práctica
+ * libre no tiene sesión.
+ */
+@Entity(
+    tableName = "drill_result",
+    indices = [Index("completedAt"), Index("drillType"), Index("sessionId")],
+)
+data class DrillResultEntity(
+    @PrimaryKey val id: String,
+    /** La sesión con plan de la que es un paso; null en la práctica libre. */
+    val sessionId: String?,
+    val stepIndex: Int?,
+    val drillType: DrillType,
+    val level: Int,
+    /** La semilla de los estímulos (`SplitMix64Random`): con [wordPoolId], los reproduce. */
+    val seed: Long,
+    /** De qué lista salieron las palabras (P7). */
+    val wordPoolId: String,
+    /** El `DrillConfig` congelado, en JSON. */
+    val configJson: String,
+    /** El periodo de fotograma declarado con el que se contaron las exposiciones. */
+    val frameNanos: Long,
+    val displayRefreshHz: Float,
+    val fixationFrames: Int,
+    val maskFrames: Int,
+    /** Ensayos que cuentan; los marcados se repitieron y van en [flaggedCount]. */
+    val trialCount: Int,
+    val correctCount: Int,
+    val flaggedCount: Int,
+    val meanResponseMillis: Double,
+    /** El umbral de la escalera en las unidades de [thresholdUnit]; null = «sin umbral». */
+    val thresholdEstimate: Double?,
+    val thresholdUnit: String,
+    /** El umbral en milisegundos, si el parámetro es una exposición. */
+    val thresholdMillis: Double?,
+    val accuracy: Double,
+    /** El periodo de fotograma medido en las fijaciones coincidió con el declarado. */
+    val timingValid: Boolean,
+    val eccentricityDeg: Double?,
+    /** Las medidas con métodos distintos no se comparan en el mismo gráfico (docs/04 §8). */
+    val eyeDistanceMethod: EyeDistanceMethod?,
+    val eyeDistanceCm: Double?,
+    /** Reloj de pared. */
+    val startedAt: Instant,
+    val completedAt: Instant,
+)
+
+/**
+ * Un ensayo de una pasada (v7), marcado o no: un ensayo cuya exposición no fue exactamente la pedida
+ * queda [flagged], no mueve la escalera y se repite con otro estímulo (docs/fase-6-diseno.md §6).
+ * Cuelga de su pasada como `block_segment` de su fragmento.
+ */
+@Entity(
+    tableName = "drill_trial",
+    primaryKeys = ["drillResultId", "trialIndex"],
+    foreignKeys = [
+        ForeignKey(DrillResultEntity::class, ["id"], ["drillResultId"], onDelete = ForeignKey.CASCADE),
+    ],
+)
+data class DrillTrialEntity(
+    val drillResultId: String,
+    val trialIndex: Int,
+    /** El valor del parámetro de la escalera en este ensayo. */
+    val parameterValue: Double,
+    /** Descripción legible y reproducible del estímulo. */
+    val stimulus: String,
+    val expected: String,
+    /** null = sin respuesta. */
+    val given: String?,
+    val isCorrect: Boolean,
+    /** Medido con `nanoTime`, en milisegundos. */
+    val responseMillis: Long,
+    val plannedStimulusFrames: Int,
+    val shownStimulusFrames: Int,
+    val stimulusNanos: Long,
+    val maskNanos: Long,
+    val flagged: Boolean,
+    val flagReason: String?,
+    val eccentricityDeg: Double?,
+    /** `LEFT`, `RIGHT` o `CENTER`. */
+    val side: String?,
+)

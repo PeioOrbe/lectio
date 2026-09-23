@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 import java.time.Instant
 
@@ -49,6 +50,13 @@ data class SessionEntity(
      * enum justamente para que ese centinela quepa sin que Room falle al leer la fila.
      */
     val role: String,
+    /**
+     * Qué clase de sesión es (v7, docs/fase-6-diseno.md §2): `READING`, una lectura de un texto cuyo
+     * único paso, el 0, es espejo de la sesión; o `FULL`, `SHORT` y `BASELINE`, con el plan que
+     * escribe el dominio. `READING` en las filas anteriores, y no es un centinela sino un hecho: hasta
+     * la v7 toda sesión leía un texto con una configuración (G12).
+     */
+    val planKind: SessionPlanKind,
     val experimentRunId: String?,
     val experimentArm: String?,
     /** El género del texto al empezar la sesión: el de `text` puede corregirse después. */

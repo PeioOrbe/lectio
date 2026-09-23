@@ -21,13 +21,17 @@ import java.time.Instant
  * [syllablesPresented], [startedAt] y [endedAt], [nominalMillis], y el timing por bloque que
  * docs/02 §2.3 pide y el agregado de sesión no conserva: [timingValid], [timingErrorSignedNanos]
  * y [timingEventCount].
+ *
+ * Desde la v7 es un **fragmento** de un paso (docs/fase-6-diseno.md §1): lo leído en un paso de
+ * `session_step` entre dos puntos de guardado (G17), con el paso en [stepIndex]. El texto, el trozo y
+ * la configuración son los de su paso: el fragmento no los repite.
  */
 @Entity(
     tableName = "session_block",
     foreignKeys = [
         ForeignKey(SessionEntity::class, ["id"], ["sessionId"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index("sessionId")],
+    indices = [Index("sessionId"), Index("sessionId", "stepIndex")],
 )
 data class SessionBlockEntity(
     @PrimaryKey val id: String,
@@ -67,6 +71,11 @@ data class SessionBlockEntity(
     val startWordIndex: Int,
     /** Última palabra a la que llegó el bloque. */
     val endWordIndex: Int,
+    /**
+     * El paso de `session_step` del que es fragmento (v7). 0 en las filas anteriores, y no es un
+     * centinela: hasta la v7 toda sesión tenía un solo paso, el que la migración escribe como 0.
+     */
+    val stepIndex: Int,
 )
 
 /**

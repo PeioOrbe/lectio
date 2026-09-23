@@ -11,6 +11,7 @@ import androidx.sqlite.execSQL
 import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.DrillDao
 import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.dao.LevelDao
 import app.lectio.core.database.dao.ProfileDao
@@ -21,6 +22,8 @@ import app.lectio.core.database.entity.AdaptiveStateEntity
 import app.lectio.core.database.entity.AdaptiveUpdateEntity
 import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.BlockSegmentEntity
+import app.lectio.core.database.entity.DrillResultEntity
+import app.lectio.core.database.entity.DrillTrialEntity
 import app.lectio.core.database.entity.FatigueReportEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.LevelProgressEntity
@@ -28,6 +31,7 @@ import app.lectio.core.database.entity.QuestionEntity
 import app.lectio.core.database.entity.QuestionSetEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
+import app.lectio.core.database.entity.SessionStepEntity
 import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
 import app.lectio.core.database.entity.UserProfileEntity
@@ -58,6 +62,11 @@ import java.time.Clock
  * `adaptive_state`, `adaptive_update`, `level_progress` y `user_profile`— con [migration5To6]. Dos
  * de ellas nacen **con filas**: los nueve niveles y el perfil `"local"`; en una base nueva las
  * escribe [seed], que [build] registra.
+ *
+ * Versión 7 (fase 6): la sesión de varios pasos y los ejercicios. `session.planKind`,
+ * `session_block.stepIndex`, `answer.stepIndex` y `answer.answeredAt`, y tres tablas nuevas
+ * —`session_step`, `drill_result` y `drill_trial`—, con [MIGRATION_6_7], que escribe el paso 0 de
+ * cada sesión copiándolo de ella (docs/fase-6-diseno.md §2).
  */
 @Database(
     entities = [
@@ -75,6 +84,9 @@ import java.time.Clock
         AdaptiveUpdateEntity::class,
         LevelProgressEntity::class,
         UserProfileEntity::class,
+        SessionStepEntity::class,
+        DrillResultEntity::class,
+        DrillTrialEntity::class,
     ],
     version = LectioDatabase.VERSION,
     exportSchema = true,
@@ -99,8 +111,10 @@ abstract class LectioDatabase : RoomDatabase() {
 
     abstract fun profileDao(): ProfileDao
 
+    abstract fun drillDao(): DrillDao
+
     companion object {
-        const val VERSION = 6
+        const val VERSION = 7
         const val NAME = "lectio.db"
 
         /** El perfil que todas las sesiones llevan desde la v1 (hueco G7): `SessionLifecycle.LOCAL_PROFILE`. */
@@ -273,6 +287,41 @@ abstract class LectioDatabase : RoomDatabase() {
         }
 
         /**
+         * v6 → v7 (fase 6): la sesión de varios pasos (docs/fase-6-diseno.md §2) y los ejercicios.
+         *
+         * **Toda sesión pasa a tener pasos.** Se crea `session_step` y se escribe el paso 0 de cada
+         * sesión que ya había copiándolo de ella: su texto, su trozo, su género y su dificultad
+         * congelados, su papel, su configuración entera (las 56 columnas `cfg_`) y sus resultados.
+         * Eso no es un centinela sino un hecho: hasta la v7 toda sesión leía un texto con una
+         * configuración (G12). Lo que la sesión no tenía se escribe como lo que era: el tipo, el del
+         * primer fragmento de la sesión o, sin fragmentos, el que corresponde a su modo
+         * (`SessionStepRecord.kindFor`, la misma tabla en SQL); `DONE` si la sesión está cerrada y
+         * `PENDING` si no; `completedAt`, su `endedAt`; `forLevel`, si la planificó el programa de
+         * niveles; minutos 0, sin WPM del plan —la v6 no lo fijaba— y sin ejercicio ni preguntas.
+         *
+         * `session.planKind` llega como `READING`, `session_block.stepIndex` y `answer.stepIndex` como
+         * 0 —fragmentos y respuestas eran del único paso que tenía su sesión—, y `answer.answeredAt`
+         * nulo: no se registró. `drill_result` y `drill_trial` nacen vacías. Los `DEFAULT` del
+         * `ALTER TABLE` solo están para añadir columnas NOT NULL a una tabla con filas, como en la v2 → v3.
+         *
+         * Pensada para el SQLite de la API 26 (3.18): sin `UPDATE … FROM` (3.33), con `INSERT … SELECT`
+         * y subconsultas correlacionadas, y **sin recrear ninguna tabla**: `block_segment` e
+         * `interaction_event` cuelgan de `session_block` con CASCADE, y `session_step` de `session`,
+         * y un `DROP` con las claves ajenas activas se los llevaría.
+         */
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE `session` ADD COLUMN `planKind` TEXT NOT NULL DEFAULT 'READING'")
+                connection.execSQL("ALTER TABLE `session_block` ADD COLUMN `stepIndex` INTEGER NOT NULL DEFAULT 0")
+                connection.execSQL("ALTER TABLE `answer` ADD COLUMN `stepIndex` INTEGER")
+                connection.execSQL("ALTER TABLE `answer` ADD COLUMN `answeredAt` INTEGER")
+                connection.execSQL("UPDATE `answer` SET `stepIndex` = 0")
+                (CREATE_V7 + INDEX_V7).forEach(connection::execSQL)
+                connection.execSQL(INSERT_STEP_ZERO)
+            }
+        }
+
+        /**
          * Todas las migraciones, en orden, una por salto de versión, con la v5 → v6 sobre [clock].
          * Es la **única** lista: [build] registra esta y [MIGRATIONS] es esta con el reloj del
          * sistema. Hubo dos copias a mano y la guarda de la regla 3 (`cadaSaltoDeVersionTieneSuMigracion`)
@@ -280,7 +329,7 @@ abstract class LectioDatabase : RoomDatabase() {
          * fallaba al abrir en el dispositivo.
          */
         internal fun migrations(clock: Clock): Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, migration5To6(clock))
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, migration5To6(clock), MIGRATION_6_7)
 
         /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
         val MIGRATIONS: Array<Migration> = migrations(Clock.systemUTC())
@@ -551,3 +600,264 @@ private val INSERT_PROFILE = """
         -1,
         0
 """.trimIndent()
+
+/**
+ * Las tres tablas de la v7, como las genera Room (`schemas/…/7.json`): los pasos de cada sesión
+ * (docs/fase-6-diseno.md §2.1), las pasadas de los ejercicios y sus ensayos.
+ */
+private val CREATE_V7 = listOf(
+    """
+    CREATE TABLE IF NOT EXISTS `session_step` (
+        `sessionId` TEXT NOT NULL,
+        `stepIndex` INTEGER NOT NULL,
+        `kind` TEXT NOT NULL,
+        `mode` TEXT NOT NULL,
+        `status` TEXT NOT NULL,
+        `plannedMillis` INTEGER NOT NULL,
+        `forLevel` INTEGER NOT NULL,
+        `role` TEXT NOT NULL,
+        `textId` TEXT,
+        `segmentId` TEXT,
+        `textGenre` TEXT,
+        `textDifficultyScore` REAL,
+        `difficultyFormulaId` TEXT,
+        `targetWpm` INTEGER,
+        `drillType` TEXT,
+        `aboutStepIndex` INTEGER,
+        `delayBucket` TEXT,
+        `questionCount` INTEGER,
+        `questionSetId` TEXT,
+        `questionIds` TEXT NOT NULL,
+        `startedAt` INTEGER,
+        `completedAt` INTEGER,
+        `completed` INTEGER NOT NULL,
+        `wordsPresented` INTEGER NOT NULL,
+        `charsPresented` INTEGER NOT NULL,
+        `syllablesPresented` INTEGER NOT NULL,
+        `activeMillis` INTEGER NOT NULL,
+        `nominalMillis` INTEGER NOT NULL,
+        `nominalWpm` INTEGER NOT NULL,
+        `achievedWpm` REAL NOT NULL,
+        `backtrackCount` INTEGER NOT NULL,
+        `timingValid` INTEGER NOT NULL,
+        `timingJitterP95Nanos` INTEGER NOT NULL,
+        `extractionQualityLow` INTEGER NOT NULL,
+        `excludedFromAnalysis` INTEGER NOT NULL,
+        `comprehension` REAL,
+        `comprehensionCorrected` REAL,
+        `effectiveWpm` REAL,
+        `scoreFormulaId` TEXT NOT NULL,
+        `accuracy` REAL,
+        `cfg_timingMode` TEXT NOT NULL,
+        `cfg_minWordMillis` INTEGER NOT NULL,
+        `cfg_maxWordFactor` REAL NOT NULL,
+        `cfg_lengthWeight` REAL NOT NULL,
+        `cfg_referenceChars` REAL NOT NULL,
+        `cfg_syllableWeight` REAL NOT NULL,
+        `cfg_commaExtraMillis` INTEGER NOT NULL,
+        `cfg_semicolonExtraMillis` INTEGER NOT NULL,
+        `cfg_periodExtraMillis` INTEGER NOT NULL,
+        `cfg_paragraphExtraMillis` INTEGER NOT NULL,
+        `cfg_rareWordExtraMillis` INTEGER NOT NULL,
+        `cfg_numberExtraMillis` INTEGER NOT NULL,
+        `cfg_sentenceInitialFactor` REAL NOT NULL,
+        `cfg_lexiconId` TEXT NOT NULL,
+        `cfg_orpEnabled` INTEGER NOT NULL,
+        `cfg_orpStrategyId` TEXT NOT NULL,
+        `cfg_orpProportion` REAL,
+        `cfg_orpCustomOffset` INTEGER,
+        `cfg_orpCustomMaxIndex` INTEGER,
+        `cfg_orpAbStrategyA` TEXT,
+        `cfg_orpAbStrategyB` TEXT,
+        `cfg_orpAbSeed` INTEGER,
+        `cfg_wordsPerFixation` INTEGER NOT NULL,
+        `cfg_chunkingStrategyId` TEXT NOT NULL,
+        `cfg_chunkTimingId` TEXT NOT NULL,
+        `cfg_chunkFixedCostMillis` INTEGER NOT NULL,
+        `cfg_fixationsPerLine` INTEGER NOT NULL,
+        `cfg_guideLevel` INTEGER NOT NULL,
+        `cfg_comprehensionTarget` REAL NOT NULL,
+        `cfg_comprehensionIncreaseThreshold` REAL NOT NULL,
+        `cfg_comprehensionDecreaseThreshold` REAL NOT NULL,
+        `cfg_increasePercent` REAL NOT NULL,
+        `cfg_decreasePercent` REAL NOT NULL,
+        `cfg_sessionsBeforeIncrease` INTEGER NOT NULL,
+        `cfg_questionTypeWeights` TEXT NOT NULL,
+        `cfg_fontFamily` TEXT NOT NULL,
+        `cfg_fontSizeSp` REAL NOT NULL,
+        `cfg_letterSpacingEm` REAL NOT NULL,
+        `cfg_readerTheme` TEXT NOT NULL,
+        `cfg_textColorArgb` INTEGER NOT NULL,
+        `cfg_backgroundColorArgb` INTEGER NOT NULL,
+        `cfg_anchorColorArgb` INTEGER NOT NULL,
+        `cfg_guideColorArgb` INTEGER NOT NULL,
+        `cfg_horizontalMarginDp` INTEGER NOT NULL,
+        `cfg_centerGuideVisible` INTEGER NOT NULL,
+        `cfg_columnCount` INTEGER NOT NULL,
+        `cfg_pacerEnabled` INTEGER NOT NULL,
+        `cfg_pacerWpm` INTEGER,
+        `cfg_timingSampleRate` INTEGER NOT NULL,
+        `cfg_maxWpm` INTEGER NOT NULL,
+        `cfg_wpmStep` INTEGER NOT NULL,
+        `cfg_hapticsEnabled` INTEGER NOT NULL,
+        `cfg_sessionMinutes` INTEGER NOT NULL,
+        `cfg_confidenceRatingEnabled` INTEGER NOT NULL,
+        `cfg_questionsPerBlock` INTEGER NOT NULL,
+        `cfg_optionCount` INTEGER NOT NULL,
+        PRIMARY KEY(`sessionId`, `stepIndex`),
+        FOREIGN KEY(`sessionId`) REFERENCES `session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+    )
+    """.trimIndent(),
+    """
+    CREATE TABLE IF NOT EXISTS `drill_result` (
+        `id` TEXT NOT NULL,
+        `sessionId` TEXT,
+        `stepIndex` INTEGER,
+        `drillType` TEXT NOT NULL,
+        `level` INTEGER NOT NULL,
+        `seed` INTEGER NOT NULL,
+        `wordPoolId` TEXT NOT NULL,
+        `configJson` TEXT NOT NULL,
+        `frameNanos` INTEGER NOT NULL,
+        `displayRefreshHz` REAL NOT NULL,
+        `fixationFrames` INTEGER NOT NULL,
+        `maskFrames` INTEGER NOT NULL,
+        `trialCount` INTEGER NOT NULL,
+        `correctCount` INTEGER NOT NULL,
+        `flaggedCount` INTEGER NOT NULL,
+        `meanResponseMillis` REAL NOT NULL,
+        `thresholdEstimate` REAL,
+        `thresholdUnit` TEXT NOT NULL,
+        `thresholdMillis` REAL,
+        `accuracy` REAL NOT NULL,
+        `timingValid` INTEGER NOT NULL,
+        `eccentricityDeg` REAL,
+        `eyeDistanceMethod` TEXT,
+        `eyeDistanceCm` REAL,
+        `startedAt` INTEGER NOT NULL,
+        `completedAt` INTEGER NOT NULL,
+        PRIMARY KEY(`id`)
+    )
+    """.trimIndent(),
+    """
+    CREATE TABLE IF NOT EXISTS `drill_trial` (
+        `drillResultId` TEXT NOT NULL,
+        `trialIndex` INTEGER NOT NULL,
+        `parameterValue` REAL NOT NULL,
+        `stimulus` TEXT NOT NULL,
+        `expected` TEXT NOT NULL,
+        `given` TEXT,
+        `isCorrect` INTEGER NOT NULL,
+        `responseMillis` INTEGER NOT NULL,
+        `plannedStimulusFrames` INTEGER NOT NULL,
+        `shownStimulusFrames` INTEGER NOT NULL,
+        `stimulusNanos` INTEGER NOT NULL,
+        `maskNanos` INTEGER NOT NULL,
+        `flagged` INTEGER NOT NULL,
+        `flagReason` TEXT,
+        `eccentricityDeg` REAL,
+        `side` TEXT,
+        PRIMARY KEY(`drillResultId`, `trialIndex`),
+        FOREIGN KEY(`drillResultId`) REFERENCES `drill_result`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+    )
+    """.trimIndent(),
+)
+
+/**
+ * Los índices de la v7: el del fragmento por paso, los tres del paso —texto y trozo, que miran las
+ * guardas de `TextDao`, y el estado dentro de la sesión— y los tres de las pasadas.
+ */
+private val INDEX_V7 = listOf(
+    "CREATE INDEX IF NOT EXISTS `index_session_block_sessionId_stepIndex` " +
+        "ON `session_block` (`sessionId`, `stepIndex`)",
+    "CREATE INDEX IF NOT EXISTS `index_session_step_textId` ON `session_step` (`textId`)",
+    "CREATE INDEX IF NOT EXISTS `index_session_step_segmentId` ON `session_step` (`segmentId`)",
+    "CREATE INDEX IF NOT EXISTS `index_session_step_sessionId_status` ON `session_step` (`sessionId`, `status`)",
+    "CREATE INDEX IF NOT EXISTS `index_drill_result_completedAt` ON `drill_result` (`completedAt`)",
+    "CREATE INDEX IF NOT EXISTS `index_drill_result_drillType` ON `drill_result` (`drillType`)",
+    "CREATE INDEX IF NOT EXISTS `index_drill_result_sessionId` ON `drill_result` (`sessionId`)",
+)
+
+/**
+ * Las 56 columnas de `SessionConfigSnapshot`, con el prefijo `cfg_`: las mismas, en el mismo orden,
+ * en `session` y en `session_step` (7.json).
+ */
+private val SNAPSHOT_COLUMNS = listOf(
+    "cfg_timingMode", "cfg_minWordMillis", "cfg_maxWordFactor", "cfg_lengthWeight", "cfg_referenceChars",
+    "cfg_syllableWeight", "cfg_commaExtraMillis", "cfg_semicolonExtraMillis", "cfg_periodExtraMillis",
+    "cfg_paragraphExtraMillis", "cfg_rareWordExtraMillis", "cfg_numberExtraMillis", "cfg_sentenceInitialFactor",
+    "cfg_lexiconId", "cfg_orpEnabled", "cfg_orpStrategyId", "cfg_orpProportion", "cfg_orpCustomOffset",
+    "cfg_orpCustomMaxIndex", "cfg_orpAbStrategyA", "cfg_orpAbStrategyB", "cfg_orpAbSeed", "cfg_wordsPerFixation",
+    "cfg_chunkingStrategyId", "cfg_chunkTimingId", "cfg_chunkFixedCostMillis", "cfg_fixationsPerLine",
+    "cfg_guideLevel", "cfg_comprehensionTarget", "cfg_comprehensionIncreaseThreshold",
+    "cfg_comprehensionDecreaseThreshold", "cfg_increasePercent", "cfg_decreasePercent",
+    "cfg_sessionsBeforeIncrease", "cfg_questionTypeWeights", "cfg_fontFamily", "cfg_fontSizeSp",
+    "cfg_letterSpacingEm", "cfg_readerTheme", "cfg_textColorArgb", "cfg_backgroundColorArgb",
+    "cfg_anchorColorArgb", "cfg_guideColorArgb", "cfg_horizontalMarginDp", "cfg_centerGuideVisible",
+    "cfg_columnCount", "cfg_pacerEnabled", "cfg_pacerWpm", "cfg_timingSampleRate", "cfg_maxWpm", "cfg_wpmStep",
+    "cfg_hapticsEnabled", "cfg_sessionMinutes", "cfg_confidenceRatingEnabled", "cfg_questionsPerBlock",
+    "cfg_optionCount",
+)
+
+/**
+ * El tipo del paso 0 de una sesión migrada: el de su primer fragmento, en el orden en que se
+ * guardaron, o, si no llegó a guardar ninguno, el que corresponde a su modo. La tabla del `CASE` es
+ * `SessionStepRecord.kindFor` escrita en SQL, y `MigrationTest` comprueba que dicen lo mismo.
+ */
+private val STEP_ZERO_KIND = """
+    COALESCE(
+        (SELECT b.`kind` FROM `session_block` AS b WHERE b.`sessionId` = s.`id`
+            ORDER BY b.`orderIndex`, b.`startedAt`, b.`id` LIMIT 1),
+        CASE s.`mode`
+            WHEN 'RSVP' THEN 'RSVP'
+            WHEN 'RSVP_ORP' THEN 'RSVP_ORP'
+            WHEN 'CHUNKED' THEN 'CHUNKED'
+            WHEN 'PERIPHERAL_DRILL' THEN 'VISUAL_FIELD'
+            WHEN 'COMPREHENSION_TEST' THEN 'TEST'
+            ELSE 'REAL_TEXT'
+        END
+    )
+""".trimIndent()
+
+/**
+ * Las columnas del paso 0 que no son copia de una columna de su sesión con el mismo nombre, con lo que
+ * se escribe en cada una (el porqué, en el KDoc de `MIGRATION_6_7`).
+ */
+private val STEP_ZERO_COMPUTED: List<Pair<String, String>> = listOf(
+    "sessionId" to "s.`id`",
+    "stepIndex" to "0",
+    "kind" to STEP_ZERO_KIND,
+    "status" to "CASE WHEN s.`endedAt` IS NULL THEN 'PENDING' ELSE 'DONE' END",
+    "plannedMillis" to "0",
+    "forLevel" to "CASE WHEN s.`plannedBy` = 'LEVEL_PROGRAM' THEN 1 ELSE 0 END",
+    "targetWpm" to "NULL",
+    "drillType" to "NULL",
+    "aboutStepIndex" to "NULL",
+    "delayBucket" to "NULL",
+    "questionCount" to "NULL",
+    "questionSetId" to "NULL",
+    "questionIds" to "'[]'",
+    "completedAt" to "s.`endedAt`",
+    "accuracy" to "NULL",
+)
+
+/** Las columnas del paso 0 que se copian tal cual de la columna del mismo nombre de su sesión. */
+private val STEP_ZERO_COPIED: List<String> = listOf(
+    "mode", "role", "textId", "segmentId", "textGenre", "textDifficultyScore", "difficultyFormulaId",
+    "startedAt", "completed", "wordsPresented", "charsPresented", "syllablesPresented", "activeMillis",
+    "nominalMillis", "nominalWpm", "achievedWpm", "backtrackCount", "timingValid", "timingJitterP95Nanos",
+    "extractionQualityLow", "excludedFromAnalysis", "comprehension", "comprehensionCorrected", "effectiveWpm",
+    "scoreFormulaId",
+) + SNAPSHOT_COLUMNS
+
+/**
+ * El paso 0 de cada sesión, en una sola sentencia: `INSERT … SELECT`, que cualquier SQLite admite, y
+ * no un `UPDATE … FROM`, que la API 26 no tiene. Se construye con las dos listas de arriba para que
+ * cada una de las 96 columnas salga una sola vez.
+ */
+private val INSERT_STEP_ZERO: String = run {
+    val columns = STEP_ZERO_COMPUTED.map { it.first } + STEP_ZERO_COPIED
+    val values = STEP_ZERO_COMPUTED.map { it.second } + STEP_ZERO_COPIED.map { "s.`$it`" }
+    "INSERT INTO `session_step` (${columns.joinToString { "`$it`" }})\n" +
+        "SELECT ${values.joinToString(",\n    ")}\nFROM `session` AS s"
+}
