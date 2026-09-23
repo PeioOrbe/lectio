@@ -36,8 +36,8 @@
     <string name="profile_total_words">Words read</string>
     <string name="profile_best_comprehension">Best comprehension</string>
     <string name="profile_percent">%1$d%%</string>
-    <string name="profile_error">The profile could not be read: %1$s</string>
-    <string name="profile_change_failed">The level could not be changed: %1$s</string>
+    <string name="profile_error">The profile could not be read.</string>
+    <string name="profile_change_failed">Could not move to level %1$d.</string>
 
     <string name="train_mode">Mode 5 · guided fixations on the page · guide %1$d · %2$s</string>
     <plurals name="train_fixations">
@@ -60,5 +60,5 @@
     <string name="train_no_text_whole_note">A text of your own stays in a single chunk if it has no headings that divide it into chapters and the maximum words per chunk in Settings › Training is equal to or larger than the text. Texts are split when imported, and one already split keeps its chunks.</string>
     <string name="train_go_library">Go to the library</string>
     <string name="train_import">Import a file</string>
-    <string name="train_error">The session could not be prepared: %1$s</string>
+    <string name="train_error">The session could not be prepared. It is tried again every time you come back to this screen.</string>
 </resources>
