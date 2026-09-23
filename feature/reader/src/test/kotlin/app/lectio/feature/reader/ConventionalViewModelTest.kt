@@ -22,6 +22,7 @@ import app.lectio.engine.tokenizer.SpanishProfile
 import app.lectio.feature.reader.conventional.ConventionalEvent
 import app.lectio.feature.reader.conventional.ConventionalIntent
 import app.lectio.feature.reader.conventional.ConventionalUiState
+import app.lectio.feature.reader.conventional.ConventionalUseCases
 import app.lectio.feature.reader.conventional.ConventionalViewModel
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -271,14 +272,13 @@ private class ConventionalRig(
             sessions, untouched<QuestionRepository>(), NoAdaptiveState(), untouched<FatigueRepository>(),
             untouched<LevelRepository>(), profiles, settings, clock, CountingIds("u"),
         )
-        val vm = ConventionalViewModel(
+        val use = ConventionalUseCases(
             prepare = PrepareReading(texts, settings, profile, SeedSource { ReaderRig.SEED }),
             lifecycle = SessionLifecycle(sessions, profiles, clock, ids),
             record = RecordConventionalBlock(sessions, blockIds, clock),
             suggestedStart = SuggestedStart(NoAdaptiveState(), settings, ApplyPendingOutcomes(sessions, apply)),
-            clock = clock,
-            nanoTime = { nanos },
         )
+        val vm = ConventionalViewModel(use, clock, nanoTime = { nanos })
         if (collect) collect(vm)
         return vm
     }
