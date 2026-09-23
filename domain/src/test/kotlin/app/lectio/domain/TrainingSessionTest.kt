@@ -399,6 +399,30 @@ class TrainingSessionTest : StringSpec({
         }
     }
 
+    "una sesión con plan con todos sus pasos hechos que caduca sin cerrarse se cierra completa" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 12)
+            val id = h.started(SessionPlanKind.FULL)
+            h.warmup(id, 0, skipped = false)
+            for (index in 1..10) h.done(id, index)
+            // la app se cerró tras la retención, antes de FinishTrainingSession
+            h.clock.advance(Duration.ofMinutes(31))
+
+            h.lifecycle.resumable().shouldBeNull()
+            val closed = h.sessions.get(id).shouldNotBeNull()
+            closed.isOpen.shouldBeFalse()
+            closed.completed.shouldBeTrue()
+            closed.excludedFromAnalysis.shouldBeFalse()
+            withClue("abandonarla con todo hecho tampoco la hace incompleta") {
+                val other = h.started(SessionPlanKind.FULL)
+                h.warmup(other, 0, skipped = true)
+                for (index in 1..10) h.done(other, index)
+                h.abandon(other)!!.completed.shouldBeTrue()
+            }
+        }
+    }
+
     "la fila lleva el papel del paso del nivel: si es un sondeo, la sesión no cuenta para el nivel" {
         runTest {
             val h = TrainingHarness()

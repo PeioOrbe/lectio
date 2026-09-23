@@ -78,6 +78,11 @@ class SessionLifecycle(
      * guarda sale de sus pasos, leídos aquí ([closedWithSteps]): hasta el cierre, la fila de una sesión
      * con plan no sabe nada de lo que hicieron.
      *
+     * En una sesión con plan lo deciden además sus pasos: si ninguno quedó abandonado, es completa
+     * aunque quien cierra diga que no. Pasa cuando caduca ([resumable]) o se abandona con todo hecho
+     * —se respondió la retención y la app se cerró antes de [FinishTrainingSession]—: sin esto quedaba
+     * incompleta y fuera del análisis sin que quien entrena dejara nada a medias (revisión de la tarea D1a).
+     *
      * Suma la sesión a los totales del perfil (docs/03 §2.8), solo si la base la tenía abierta:
      * cerrar dos veces la misma no la cuenta dos veces. El cierre y la suma van juntos o no van
      * ([SessionRepository.close]), y la suma se hace en la base, sin reescribir el perfil que se
@@ -93,7 +98,8 @@ class SessionLifecycle(
         val closed = if (session.planKind == SessionPlanKind.READING) {
             session.copy(endedAt = now, completed = completed).withExclusion()
         } else {
-            session.closedWithSteps(sessions.stepsOf(session.id), now, completed)
+            val steps = sessions.stepsOf(session.id)
+            session.closedWithSteps(steps, now, completed || abandonedIn(steps).isEmpty())
         }
         sessions.close(closed)
         return closed

@@ -228,7 +228,8 @@ class FinishTrainingSession(
 
 /**
  * Abandona una sesión con plan a mitad: la cierra como incompleta (docs/fase-6-diseno.md §4), por
- * [SessionLifecycle.finish]. Lo hecho se conserva —sus pasos se quedan como están— y los pasos ya
+ * [SessionLifecycle.finish] —o completa, si en realidad no le quedaba ningún paso por hacer, que lo
+ * deciden sus pasos—. Lo hecho se conserva —sus pasos se quedan como están— y los pasos ya
  * medidos cuentan cada uno con su propia exclusión (§5); los pendientes no se leerán nunca, y como su
  * sesión ya no está abierta dejan de proteger su texto. Una ya cerrada se devuelve tal cual; null si no
  * existe.
