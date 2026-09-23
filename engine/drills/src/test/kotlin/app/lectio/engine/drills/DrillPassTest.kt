@@ -237,6 +237,23 @@ class DrillPassTest : StringSpec({
         }
     }
 
+    "un vector fijo: los lados del campo visual con la semilla 42, y el hueco de la izquierda cambia de sitio" {
+        // si cambia, cambian los lados —y con ellos los estímulos y la escalera— de todas las
+        // semillas guardadas: se sube GENERATOR_VERSION
+        val pass = pass(DrillType.VISUAL_FIELD, seed = 42L)
+        val sides = List(40) {
+            val trial = pass.nextTrial()!!
+            pass.submit(trial, Fixtures.present(trial).second, trial.answer.expected, 500L)
+            trial.side!!
+        }
+        sides.take(16).joinToString("") { it.name.take(1) } shouldBe "RRRLRRRLLRRRLRRR"
+        val leftSlots = sides.chunked(4).map { block -> block.indexOf(Side.LEFT) }
+        withClue("hueco de la izquierda en cada tanda: $leftSlots") {
+            leftSlots.forAll { it shouldBeInRange 0..3 }
+            leftSlots.toSet().size shouldBeInRange 2..4 // no es periódico: la izquierda no se anticipa
+        }
+    }
+
     "las columnas guardan su separación en grados y su ritmo en milisegundos por salto" {
         val result = pass(DrillType.COLUMN_SWITCH).runAlternating()
         result.eccentricityDeg!! shouldBe (Fixtures.PHONE.subtendedDegrees(0.40 * (1_080 - 48)) plusOrMinus 1e-9)
