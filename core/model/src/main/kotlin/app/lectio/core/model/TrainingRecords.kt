@@ -14,7 +14,7 @@ import java.time.Instant
  * La sesión corta pregunta solo la visual y la mental (docs/07 §7.2, docs/10 §135d), que son las
  * dos que lee la modulación por fatiga; las otras dos quedan a null, «no se preguntó». Con los
  * deslizadores vacíos hasta que se tocan no hay número honesto que poner ahí, como no lo hay en
- * [subvocalization] fuera del RSVP.
+ * [subvocalization] fuera de palabra a palabra y grupos.
  */
 data class FatigueReportRecord(
     val sessionId: String,

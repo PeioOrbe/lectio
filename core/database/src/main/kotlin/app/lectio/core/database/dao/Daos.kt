@@ -272,7 +272,9 @@ interface SessionDao {
     /**
      * Las sesiones cerradas que ningún ajuste del adaptativo ha leído todavía —sin fila en
      * `adaptive_update`—, de la más antigua a la más reciente. Es lo que el barrido de pendientes
-     * (`ApplyPendingOutcomes`) aplica en orden al arrancar la app y antes de cerrar una sesión nueva.
+     * (`ApplyPendingOutcomes`) aplica en orden al pasar el inicio o «Entrenar» a primer plano, al
+     * abrir una lectura y antes del ajuste de una sesión recién cerrada; nunca al arrancar la app
+     * (docs/09 G124).
      * Salen también las que no tienen familia de modo, porque la familia no está en la fila: quien
      * llama las deja fuera con `ModeFamily.of`. `NOT EXISTS` y no un `LEFT JOIN`: una sesión deja
      * como mucho un ajuste por bucket y solo tiene un bucket, pero la consulta no depende de ello.

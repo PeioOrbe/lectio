@@ -29,14 +29,21 @@ import kotlinx.coroutines.withContext
  * —cerrada y sin ajuste— y la aplicaba sin comprensión (`NOT_MEASURED`) o sin fatiga; el `upTo`
  * del resumen, un momento después, devolvía la fila guardada (el cortocircuito idempotente de
  * [ApplySessionOutcome]), y como el historial del bucket solo lee las sesiones que dejaron ajuste
- * observado, la comprensión que se midió después no entraba nunca en la curva. Se llama en tres
- * sitios, y en ninguno puede haber un cierre a medias:
+ * observado, la comprensión que se midió después no entraba nunca en la curva. Se llama desde
+ * estos sitios, y en ninguno puede haber un cierre a medias:
  * - **Cada vez que el inicio pasa a primer plano** (`HomeViewModel.onResumed`, en `ON_RESUME`): el
  *   cuestionario, la fatiga y el resumen se apilan encima del inicio, y restaurados tras una muerte
  *   del proceso el inicio no llega a primer plano hasta que se sale de ellos; tampoco con la vista
  *   previa del atrás predictivo, que solo lo lleva a `STARTED`.
- * - **Al empezar una lectura nueva** (`SuggestedStart`): antes de otra lectura, el cierre de la
- *   anterior ya terminó o se abandonó.
+ * - **Desde `SuggestedStart`**, que barre antes de sugerir, con tres llamadores:
+ *   - **el lector y el marcapasos del modo 1, al empezar una lectura nueva**: antes de otra
+ *     lectura, el cierre de la anterior ya terminó o se abandonó;
+ *   - **«Entrenar», al pasar a primer plano** (`ON_RESUME`, como el inicio, y nunca en la vista
+ *     previa del atrás predictivo): pide la sugerencia para pintar el plan, no para leer, y la
+ *     condición la cumple por el momento en que la pide, no por empezar nada.
+ *
+ *   Cualquier llamador nuevo de `SuggestedStart` barre con él, y tiene que cumplir la misma
+ *   condición.
  * - **Antes del ajuste de una sesión recién cerrada** ([upTo]): las anteriores primero, y después
  *   ella, para que el orden del historial sea el de las sesiones y no el de quién llegó antes al
  *   resumen. Es el único que aplica una sesión con su cierre recién terminado, porque lo pide el
