@@ -13,11 +13,12 @@ import app.lectio.core.database.entity.LevelProgressEntity
 import app.lectio.core.database.entity.UserProfileEntity
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /**
- * La fatiga declarada al cerrar cada sesión (docs/03 §2.6). El controlador lee las últimas tres
- * ([latest]) para modular la velocidad (docs/04 §6.4).
+ * La fatiga declarada al cerrar cada sesión (docs/03 §2.6). El controlador lee las últimas que había
+ * al cerrar cada sesión ([latest]) para modular la velocidad (docs/04 §6.4).
  */
 @Dao
 interface FatigueDao {
@@ -32,9 +33,16 @@ interface FatigueDao {
     @Query("SELECT * FROM fatigue_report WHERE sessionId = :sessionId")
     suspend fun get(sessionId: String): FatigueReportEntity?
 
-    /** Las [limit] más recientes, la más reciente primero, por cuándo se rellenaron. */
-    @Query("SELECT * FROM fatigue_report ORDER BY recordedAt DESC LIMIT :limit")
-    suspend fun latest(limit: Int): List<FatigueReportEntity>
+    /**
+     * Las [limit] más recientes rellenadas hasta [upTo] inclusive, la más reciente primero, por
+     * cuándo se rellenaron. [upTo] es el corte de la sesión que se cierra: los informes de las
+     * posteriores no existían entonces (`fatigueCutoff` en `:domain`).
+     */
+    @Query("SELECT * FROM fatigue_report WHERE recordedAt <= :upTo ORDER BY recordedAt DESC LIMIT :limit")
+    suspend fun latest(
+        upTo: Instant,
+        limit: Int,
+    ): List<FatigueReportEntity>
 
     /** Todas, la más reciente primero. */
     @Query("SELECT * FROM fatigue_report ORDER BY recordedAt DESC")

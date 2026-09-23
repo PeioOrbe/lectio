@@ -31,8 +31,11 @@ class FakeFatigueRepository : FatigueRepository {
 
     override suspend fun get(sessionId: String): FatigueReportRecord? = reports.value[sessionId]
 
-    override suspend fun latest(limit: Int): List<FatigueReportRecord> =
-        reports.value.values.sortedByDescending { it.recordedAt }.take(limit)
+    override suspend fun latest(
+        limit: Int,
+        upTo: Instant,
+    ): List<FatigueReportRecord> =
+        reports.value.values.filter { !it.recordedAt.isAfter(upTo) }.sortedByDescending { it.recordedAt }.take(limit)
 
     override fun observeAll(): Flow<List<FatigueReportRecord>> =
         reports.map { all -> all.values.sortedByDescending { it.recordedAt } }

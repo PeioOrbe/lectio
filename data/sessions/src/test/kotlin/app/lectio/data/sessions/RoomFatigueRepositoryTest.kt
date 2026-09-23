@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.model.FatigueReportRecord
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -60,14 +61,29 @@ class RoomFatigueRepositoryTest {
 
     @Test
     fun lasUltimasSalenPorCuandoSeRellenaronLaMasRecientePrimero() = runTest {
-        repository.latest(3).shouldBeEmpty()
+        val end = Instant.ofEpochMilli(4_000)
+        repository.latest(3, upTo = end).shouldBeEmpty()
         repository.save(report.copy(sessionId = "a", recordedAt = Instant.ofEpochMilli(1_000)))
         repository.save(report.copy(sessionId = "c", recordedAt = Instant.ofEpochMilli(3_000)))
         repository.save(report.copy(sessionId = "b", recordedAt = Instant.ofEpochMilli(2_000)))
-        repository.save(report.copy(sessionId = "d", recordedAt = Instant.ofEpochMilli(4_000)))
+        repository.save(report.copy(sessionId = "d", recordedAt = end))
         // las tres que mira la modulación por fatiga (docs/04 §6.4)
-        repository.latest(3).map { it.sessionId } shouldContainExactly listOf("d", "c", "b")
+        repository.latest(3, upTo = end).map { it.sessionId } shouldContainExactly listOf("d", "c", "b")
         repository.observeAll().first().map { it.sessionId } shouldContainExactly listOf("d", "c", "b", "a")
+    }
+
+    @Test
+    fun lasUltimasSonLasQueHabiaAlCorteNoLasRellenadasDespues() = runTest {
+        // una sesión aplicada tarde: los informes de las de después ya están, y no cuentan para ella
+        listOf("a" to 1_000L, "b" to 2_000L, "c" to 3_000L, "d" to 4_000L).forEach { (id, at) ->
+            repository.save(report.copy(sessionId = id, recordedAt = Instant.ofEpochMilli(at)))
+        }
+        withClue("el corte es inclusivo: el informe de la sesión que se cierra entra") {
+            repository.latest(3, upTo = Instant.ofEpochMilli(2_000)).map { it.sessionId } shouldContainExactly
+                listOf("b", "a")
+        }
+        repository.latest(3, upTo = Instant.ofEpochMilli(3_500)).map { it.sessionId } shouldContainExactly
+            listOf("c", "b", "a")
     }
 
     private val report = FatigueReportRecord(

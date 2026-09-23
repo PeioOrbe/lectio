@@ -6,6 +6,7 @@ import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.LevelProgressRecord
 import app.lectio.core.model.UserProfileRecord
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /*
@@ -22,10 +23,15 @@ interface FatigueRepository {
     suspend fun get(sessionId: String): FatigueReportRecord?
 
     /**
-     * Las [limit] más recientes, la más reciente primero, por `recordedAt`. Es lo que lee la
-     * modulación por fatiga (docs/04 §6.4), que mira las últimas tres.
+     * Las [limit] más recientes rellenadas hasta [upTo] inclusive, la más reciente primero, por
+     * `recordedAt`. Es lo que lee la modulación por fatiga (docs/04 §6.4) al cerrar una sesión, con
+     * [upTo] en su corte (`fatigueCutoff`): una sesión aplicada tarde no puede ver los informes de
+     * las sesiones de después, que cuando ella se cerró no existían.
      */
-    suspend fun latest(limit: Int): List<FatigueReportRecord>
+    suspend fun latest(
+        limit: Int,
+        upTo: Instant,
+    ): List<FatigueReportRecord>
 
     /** Todas, la más reciente primero. */
     fun observeAll(): Flow<List<FatigueReportRecord>>
