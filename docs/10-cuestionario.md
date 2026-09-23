@@ -14,6 +14,8 @@
 >
 > **Decisiones de la fase 5 (21-09-2026):** con la propuesta de la fase se aprobaron las dos compuestas que la bloqueaban, **§89** (sondeos, leídos como doc. 04 §6.5) y **§137** (c escalando a d), y dos que este documento no tiene —qué es una sesión del programa en esta fase, y que el nivel 7 mantiene su prueba de transferencia aunque llegue en la fase 8—; y se aplicaron con su recomendación §87b, §88b, §90b, §91b, §92b (con las familias escritas), §118b, §125b, §135d, §136b y §159a. Cada una lleva su línea ✅. §159a se cumple en la forma —el simulador bloquea— y no en el fondo: al cerrar la fase (23-09-2026) se decidió que el algoritmo entre igualmente, con lo que no se cumple escrito (ver su línea), y que la sesión de varios bloques de doc. 07 §7.1 pase a la fase 6.
 >
+> **Decisiones de la fase 6 (23-09-2026):** con la propuesta de la fase, aprobada con «empieza», se aprobaron las que la bloqueaban —**§115** (solo la distancia a mano en esta fase), **§119c**, **§120 b + d** y **§103** (la ventana de retomar cuenta desde el último bloque guardado)— y cuatro que este documento no tiene: qué es «Entrenar» (la sesión completa y la corta, con la de por defecto en Ajustes y la corta primero con la racha de fatiga ≥ 3), que **cada bloque de lectura lee un trozo entero** con los minutos de doc. 07 §7.1 como orientativos, que los bloques 4 y 5 leen dos trozos seguidos del mismo texto, **propio si lo hay**, sin gastar el corpus del MVP en el par, y que **el bloque 9 entra ya**: 4 y 5 generan 6 preguntas, enseñan 3 y guardan 3 para los 10 minutos. Se aplicaron con su recomendación §116b, §117b y §121d. Cada una lleva su línea ✅. §171b («a partir de la fase 6») no entra en esta fase: doc. 08 no la pone aquí y el modo exploración no tiene todavía criterio ni preguntas.
+>
 > **Decisiones de la fase 3 (20-09-2026):** con la propuesta de la fase se aprobaron las dos 🟠 que bloqueaban la fase —**§76b** y **§122d**— y **§123**, cuya recomendación era compuesta; y se aplicaron con su recomendación §74b, §75b, §77d, §78b, §79b, §80b, §81d, §82d, §85b, §86b, §126b y §128d. Cada una lleva su línea ✅. §85 se aplica sin bloquear el entrenamiento una semana, y §78 se resuelve con un campo en vez de con un séptimo tipo de pregunta. La **línea base entra parcial** en esta fase (nota en §84), así que §54 sigue abierta y pasa a la fase 4.
 
 ---
@@ -1093,6 +1095,8 @@
 
 ✅ **Decidido: b + d** (17-09-2026, por recomendación).
 
+✅ **Precisado el 23-09-2026, al abrir la fase 6:** los 30 minutos cuentan **desde el último bloque guardado**, no desde `startedAt`, en todas las sesiones. Con la sesión completa de 27 minutos (doc. 07 §7.1), contar desde el comienzo dejaba cinco minutos para retomar una sesión interrumpida en el minuto 25.
+
 **104. Si llega una llamada o la app pasa a segundo plano**
 - a) Pausa automática
 - b) **Pausa automática y, al volver, cuenta atrás de 3**
@@ -1211,6 +1215,8 @@
 
 ✅ **Decidido: d** (17-09-2026, por recomendación).
 
+✅ **En la fase 6, solo b** (23-09-2026, preguntado por ser 🟠): la distancia se introduce a mano, con un recordatorio antes de cada ejercicio de campo visual, y cada resultado guarda `eyeDistanceMethod = USER_ENTERED`. La **c** —cámara frontal con ML Kit, CameraX y el permiso de cámara, y la menos precisa— espera a la fase 10, con el eye tracking, que usa la misma cámara. La decisión **d** sigue en pie: el campo que distingue los métodos existe desde el primer resultado.
+
 **116. ¿Máscara tras el estímulo en los ejercicios de flash?**
 - a) No
 - b) **Sí, 100 ms**
@@ -1219,6 +1225,8 @@
 
 → *Recomiendo **b**. Sin máscara el ejercicio mide memoria icónica, no percepción.*
 
+✅ **Decidido: b** (23-09-2026, al abrir la fase 6, sin preguntar (§180c)): 100 ms de máscara tras cada estímulo, contados en fotogramas como el estímulo.
+
 **117. Asimetría del entrenamiento de campo visual**
 - a) Simétrico izquierda/derecha
 - b) **Asimétrico: más hacia la derecha** (doc. 01 §1)
@@ -1226,6 +1234,8 @@
 - d) Configurable
 
 → *Recomiendo **b**. Un ejercicio simétrico gasta la mitad del esfuerzo donde no hay nada que ganar.*
+
+✅ **Decidido: b** (23-09-2026, al abrir la fase 6, sin preguntar (§180c)): en vertical, el punto de fijación va a la izquierda del centro para que quepa más recorrido a la derecha, y la pantalla dice cuántos grados caben.
 
 **118. ¿Los ejercicios cuentan para desbloquear niveles?**
 - a) Sí
@@ -1245,6 +1255,8 @@
 
 → *Recomiendo **c/d**.*
 
+✅ **Decidido: c** (23-09-2026, al abrir la fase 6, preguntado por ser compuesta): las palabras sueltas son el ejercicio con escalera —ritmo y separación—, y el texto continuo en dos columnas estrechas es una variante cronometrada como el modo 1, con sus preguntas al final. Las dos están disponibles desde el principio.
+
 **120. Duración del calentamiento visual**
 - a) 1 min
 - b) **2 min**
@@ -1253,6 +1265,8 @@
 
 → *Recomiendo **b + d**.*
 
+✅ **Decidido: b + d** (23-09-2026, al abrir la fase 6, preguntado por ser compuesta): 2 minutos en la sesión completa y 1 en la corta (doc. 07 §7.2), saltable con un toque; el salto queda registrado.
+
 **121. ¿Qué incluye el calentamiento?**
 - a) Seguimiento suave de un punto
 - b) Cambios de foco cerca/lejos
@@ -1260,6 +1274,8 @@
 - d) **Los tres**
 
 → *Recomiendo **d**, sin afirmar que mejora el rendimiento: es higiene visual antes de forzar la vista, y así se presenta.*
+
+✅ **Decidido: d** (23-09-2026, al abrir la fase 6, sin preguntar (§180c)): seguimiento suave, cambios de foco y parpadeo consciente, presentados como higiene visual y sin decir que mejoren nada.
 
 ---
 

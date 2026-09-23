@@ -119,9 +119,35 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
-`fase-5-adaptativo`, que va a su PR. Sale de `main` con la fase 4 ya fusionada (PR #10). Es la última
-del camino corto de la v1 (`docs/08`
+Fase actual: **6 — ejercicios, abierta el 23-09-2026** en la rama `fase-6-ejercicios`, que sale de
+`fase-5-adaptativo` antes de que la fase 5 se fusione (PR #11), como la 4 salió de la 3. **Aprobada con
+«empieza»**, con todas las recomendaciones (las decisiones, en la cabecera de `docs/10`; el criterio de
+aceptación, en `docs/08` §8):
+- **§115**: solo la distancia introducida a mano; la cámara frontal espera a la fase 10.
+- **§119c**: columnas con palabras sueltas (el ejercicio con escalera) y con texto continuo en dos
+  columnas (cronometrado, con preguntas). **§120 b+d**: calentamiento de 2 min (1 en la corta), saltable.
+- **§103**: los 30 minutos para retomar cuentan desde el último bloque guardado, no desde `startedAt`.
+- **«Entrenar»** ofrece la completa (~27 min) y la corta (~8 min); la de por defecto, en Ajustes; con la
+  racha de fatiga ≥ 3, la corta primero. La sesión de un bloque de la fase 5 desaparece.
+- **Cada bloque de lectura lee un trozo entero**; los minutos de `docs/07` §7.1 son orientativos. Los
+  bloques 4 y 5 leen dos trozos seguidos del mismo texto, **propio si lo hay**: los curados no se gastan
+  en el par mientras el corpus sea el del MVP.
+- **El bloque 9 entra ya**: 4 y 5 generan 6 preguntas, enseñan 3 y guardan 3 para los 10 minutos.
+- Aplicadas sin preguntar: §116b, §117b, §121d, escaleras al 80 %, exposiciones en fotogramas,
+  `drill_trial`, `COUNTING` en lugar de `FLASH_RECALL`, orden 4/5 y rotación por contador, campo visual y
+  «elemento distinto» en la línea base, y nada congelado cambia a mitad de una sesión de varios bloques.
+
+Qué pide la fase (`docs/08` §8): campo visual con escalera, lectura en columnas, los seis ejercicios de
+procesamiento, calentamiento visual y las sesiones completa (27 min) y corta (8 min) de `docs/07` §7.1–7.2.
+Arrastra de la fase 5 la **sesión de varios bloques** —bloques con su texto y su snapshot, el par con y
+sin ORP del resumen, la palanca de grupos (G133)— y de la fase 3 los dos ejercicios de la línea base
+(`docs/10` §84d). No es del camino corto de la v1 (`docs/10` §166d): es la primera ampliación tras él.
+Fuera, a propósito: el modo exploración (§171), los ejercicios de retentiva de `docs/06` §8 y la tarjeta
+«Ejercicios» del dashboard (fase 7).
+
+Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
+`fase-5-adaptativo`, en revisión con el **PR #11**. Sale de `main` con la fase 4 ya fusionada (PR #10).
+Es la última del camino corto de la v1 (`docs/08`
 §8.1): escalera micro, ajuste psicométrico meso, mesetas y sondeos, modulación por fatiga, los nueve
 niveles con su desbloqueo, la pantalla de fatiga, el perfil y `tools/simulator` con sus tres criterios
 de `docs/04` §6.5, que bloquean (`docs/10` §159a). Aprobada con «empieza» (todas las recomendaciones:

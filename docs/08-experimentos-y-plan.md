@@ -425,6 +425,9 @@ Escalera micro · ajuste psicométrico meso · detección de meseta y sondeos ·
 
 ### Fase 6 — Ejercicios (2 semanas)
 Campo visual con escalera · lectura en columnas · los 6 ejercicios de procesamiento · calentamiento visual · sesiones completas de 27 min y cortas de 8 min.
+**Arrastra:** de la fase 5, la sesión de varios bloques —bloques con su texto y su configuración, el par con y sin ORP del resumen y la palanca de grupos de los niveles 2 y 4 (doc. 09 G133)—; de la fase 3, los dos ejercicios de la línea base (doc. 10 §84d).
+**Criterio de aceptación** (fijado al abrirla, el 23-09-2026): cada ejercicio converge a su umbral con un observador simulado y es reproducible por semilla; ningún estímulo que se desvía un fotograma pasa sin quedar marcado; una sesión completa y una corta de principio a fin en el emulador, y retomadas tras matar el proceso a mitad; el par con y sin ORP en el resumen; la migración v6 → v7 con su test y el CI entero en verde. Y del usuario, una sesión completa en su móvil.
+**Estado:** abierta el 23-09-2026 en la rama `fase-6-ejercicios`, que sale de `fase-5-adaptativo` antes de su fusión (PR #11). Las decisiones de la apertura, en la cabecera de doc. 10.
 
 ### Fase 7 — Retención y dashboard (2 semanas)
 Pruebas diferidas con WorkManager · variantes paralelas · dashboard completo con Vico · gráfico WPM×comprensión con curva ajustada · exportación CSV/JSON/paquete de investigación.
