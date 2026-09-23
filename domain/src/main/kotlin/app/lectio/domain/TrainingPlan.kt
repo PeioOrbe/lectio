@@ -133,6 +133,12 @@ data class PlannedStep(
  * leer en total, de los que [consecutive] tienen que ser seguidos del mismo texto (el par de la sesión
  * completa, docs/07 §7.1: «texto de dificultad equiparada», que un trozo seguido del mismo texto da por
  * construcción). La completa pide cuatro, dos seguidos; la corta con el paso de fijaciones, uno.
+ *
+ * Los textos del corpus son de un solo trozo, así que los [consecutive] solo los da hoy un texto
+ * propio, y es así como lo tiene que decir «Entrenar»: «dos trozos seguidos de un texto propio», no
+ * «cuatro trozos», que con ocho curados sin reservar engañaría. Que sin texto propio la completa no
+ * tenga plan es provisional: docs/fase-6-diseno.md §3.1 pide curados en ese caso, y cómo hacer el par
+ * con ellos está pendiente de decidir (docs/07 §7.1).
  */
 data class ReadingRequirement(
     val chunks: Int,
