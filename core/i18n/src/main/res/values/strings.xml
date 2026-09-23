@@ -267,4 +267,18 @@
     <string name="drill_type_word_group_flash">Flash de grupo</string>
     <string name="drill_type_visual_field">Campo visual</string>
     <string name="drill_type_column_switch">Columnas</string>
+
+    <!-- El umbral de un ejercicio en su unidad (docs/04 §8.1), como lo escriben el resumen de una sesión
+         con plan y las estadísticas (drillThresholdText, en :core:ui). El de las columnas es un ritmo, y
+         se da en milisegundos por salto, nunca en WPM (CLAUDE.md, regla 2). -->
+    <string name="drill_threshold_ms">%1$d ms</string>
+    <string name="drill_threshold_jump_ms">%1$d ms por salto</string>
+    <string name="drill_threshold_digits">%1$.1f cifras</string>
+    <string name="drill_threshold_letters">%1$.1f letras</string>
+    <string name="drill_threshold_series">series de %1$.1f palabras</string>
+    <string name="drill_threshold_words">%1$.1f palabras</string>
+    <string name="drill_threshold_degrees">%1$.1f°</string>
+    <string name="drill_threshold_at_most">≤ %1$s</string>
+    <string name="drill_threshold_at_least">≥ %1$s</string>
+    <string name="drill_threshold_none">sin umbral</string>
 </resources>

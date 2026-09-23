@@ -254,4 +254,16 @@
     <string name="drill_type_word_group_flash">Word group flash</string>
     <string name="drill_type_visual_field">Visual field</string>
     <string name="drill_type_column_switch">Columns</string>
+
+    <!-- A drill threshold in its unit (docs/04 §8.1). The columns one is a pace, in ms per jump, never WPM. -->
+    <string name="drill_threshold_ms">%1$d ms</string>
+    <string name="drill_threshold_jump_ms">%1$d ms per jump</string>
+    <string name="drill_threshold_digits">%1$.1f digits</string>
+    <string name="drill_threshold_letters">%1$.1f letters</string>
+    <string name="drill_threshold_series">series of %1$.1f words</string>
+    <string name="drill_threshold_words">%1$.1f words</string>
+    <string name="drill_threshold_degrees">%1$.1f°</string>
+    <string name="drill_threshold_at_most">≤ %1$s</string>
+    <string name="drill_threshold_at_least">≥ %1$s</string>
+    <string name="drill_threshold_none">no threshold</string>
 </resources>
