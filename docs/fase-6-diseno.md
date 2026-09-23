@@ -87,7 +87,9 @@ estadísticas, niveles) ven también las sesiones nuevas de un solo texto. Las s
   `shownStimulusFrames: Int`, `stimulusNanos: Long`, `maskNanos: Long`, `flagged: Boolean`,
   `flagReason: String?`, `eccentricityDeg: Double?`, `side: String?` (`LEFT`/`RIGHT`/`CENTER`).
 
-`drill_result` y `drill_trial` van en `lectio.db` (son la medida, no una auditoría del timing).
+`drill_result` y `drill_trial` van en `lectio.db` (son la medida, no una auditoría del timing). Las
+consultas del dashboard y el paquete de investigación leen los pasos (doc. 03 §5 y §6: `steps.csv` y
+`drill_trials.csv`, la curva y la comparación entre modos desde `session_step`).
 
 ### 2.2 Reglas de la migración 6 → 7
 
@@ -172,6 +174,11 @@ Pasos: texto 1 en el modo 1 → 10 preguntas (variantes A y B, `Purpose.BASELINE
   resolución que no hay. Para el adaptativo, el par es **una** observación (§5).
 - La comprensión del paso se escribe en el paso de **lectura** (`comprehension`, `comprehensionCorrected`,
   `effectiveWpm` con el `achievedWpm` de ese paso). Las respuestas y el paso, en una transacción.
+- **Se guardan con `completeQuestionStep`**, que exige el paso de preguntas ya `DONE` y respuestas con el
+  `stepIndex` de la lectura por la que pregunta, su `delayBucket` y una de sus `questionIds`
+  (`SessionWriteRules`, en Room y en los dobles). `ScoreAnswers` guarda por su cuenta (`saveAnswers`) y
+  sin `stepIndex`, que vale 0: quien lo reutilice para un paso no puede dejar que guarde, o quedarían
+  las respuestas dos veces y colgadas del paso 0 (revisión de la tarea B).
 
 ## 4. Flujo, pantallas y navegación
 

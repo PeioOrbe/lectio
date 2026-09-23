@@ -1091,7 +1091,7 @@ Tres formatos, desde Ajustes → Datos:
 |---|---|---|
 | `lectio-sessions.csv` | Una fila por sesión, columnas planas | Abrir en una hoja de cálculo |
 | `lectio-full.json` | Volcado completo, todas las tablas, con la versión de esquema de cada base (`lectio.db` y `timing.db`) | Copia de seguridad y restauración |
-| `lectio-research-bundle.zip` | `sessions.csv`, `blocks.csv`, `segments.csv` (los instantes de `timing.csv` y `events.csv` son relativos a su segmento), `events.csv`, `answers.csv`, `questions.csv`, `timing.csv`, `drills.csv`, `fatigue.csv`, `experiments.csv`, `README.md` con el diccionario de variables y `schema.json` | Análisis en R/Python |
+| `lectio-research-bundle.zip` | `sessions.csv`, `steps.csv` (una fila por paso, desde la v7: el modo, el texto, la configuración y el resultado de cada uno), `blocks.csv` (cada fragmento con su `stepIndex`), `segments.csv` (los instantes de `timing.csv` y `events.csv` son relativos a su segmento), `events.csv`, `answers.csv` (con el `stepIndex` de la lectura por la que preguntan), `questions.csv`, `timing.csv`, `drills.csv`, `drill_trials.csv` (cada ensayo, marcados incluidos), `fatigue.csv`, `experiments.csv`, `README.md` con el diccionario de variables y `schema.json` | Análisis en R/Python |
 
 El `README.md` del paquete se genera automáticamente e incluye el diccionario de cada columna, las unidades y una advertencia sobre `timingValid`. Sin diccionario, un CSV de 40 columnas es inútil dentro de seis meses.
 
@@ -1115,13 +1115,15 @@ Al restaurar en un dispositivo distinto (§25d) se marca una **discontinuidad** 
 | Pregunta del usuario | Consulta | Índice |
 |---|---|---|
 | ¿Cómo evoluciona mi velocidad sostenible? | `adaptive_update` por bucket, en orden de `recordedAt`: la serie se guarda con cada ajuste y no se recalcula (§2.7, fase 5) | `adaptive_update(profileId, modeFamily, genreFamily, recordedAt)` |
-| ¿Dónde está mi curva WPM×comprensión? | `SELECT nominalWpm, comprehensionCorrected FROM session WHERE mode=? AND excludedFromAnalysis=0 AND comprehension IS NOT NULL` | `session(mode)` |
+| ¿Dónde está mi curva WPM×comprensión? | `SELECT nominalWpm, comprehensionCorrected FROM session_step WHERE mode=? AND excludedFromAnalysis=0 AND comprehension IS NOT NULL` (desde la v7, de los **pasos**: en una sesión completa, el par RSVP y RSVP+ORP y los modos 4 y 5 solo existen en `session_step`, y la fila de la sesión no dice qué modo leyó cada uno) | ninguno por modo (ver abajo) |
 | | *Decidido en la fase 5, con la curva:* el eje es función de la familia de modo (doc. 10 §92b) y va en cada fila de `adaptive_update`: el WPM **nominal** en `WORD_BY_WORD`, `CHUNKED` y `PACED_PAGE` —`CONVENTIONAL_PACED` incluido, que guarda el del marcapasos—, y el **real** (`achievedWpm`) en `FREE_PAGE`, donde nadie impone ritmo y el nominal es 0. El filtro es `excludedFromAnalysis`, que ya recoge el timing inválido y lo demás, y no `timingValid` solo, que en el modo 1 es verdadero por construcción (auditoría de la fase 4) | |
-| ¿RSVP me funciona mejor que leer normal? | Agregado por `mode` con textos equiparados por `difficultyScore` | `session(mode)`, `text(difficultyScore)` |
+| ¿RSVP me funciona mejor que leer normal? | Agregado por `session_step.mode` con textos equiparados por la dificultad congelada del paso (`session_step.textDifficultyScore`, con su `difficultyFormulaId`) | ninguno por modo (ver abajo) |
 | ¿Se me transfiere la mejora? | Sesiones con `plannedBy = TRANSFER_TEST`, serie temporal | `session(plannedBy)` |
 | ¿La fatiga me limita? | `JOIN fatigue_report` sobre `nominalWpm` | clave primaria |
-| ¿Qué tal por género? | Agregado por `text.genre` | `text(genre)` |
+| ¿Qué tal por género? | Agregado por el género congelado del paso (`session_step.textGenre`) | ninguno (ver abajo) |
 
-Desde la fase 1 la sesión congela el género y la dificultad de su texto (`textGenre`, `textDifficultyScore`, §2.3). Para analizar sesiones mandan esos: los de `text` pueden haberse corregido o recalculado después. Las filas de género y de dificultad de la tabla deberían leerlos de `session`, que en la v1 no tiene índice sobre ellos: los de la v1 son `text(genre)` y `text(difficultyScore)`.
+Desde la fase 1 la sesión congela el género y la dificultad de su texto (`textGenre`, `textDifficultyScore`, §2.3), y desde la v7 los congela **cada paso** que lee (§2.4). Para analizar mandan esos: los de `text` pueden haberse corregido o recalculado después, y la fila de una sesión con plan no dice qué texto leyó cada paso. Las consultas de lectura de esta tabla —la curva, la comparación entre modos, el género— leen `session_step`; las de sesión entera —la transferencia, la fatiga— siguen en `session`, porque el tipo de sesión y la fatiga son de la sesión. En una sesión de un texto el paso 0 es espejo de ella, así que para las de antes de la v7 las dos lecturas dan lo mismo.
+
+**Sin índice por modo ni por género en `session_step`** (decidido al poner al día esta tabla, revisión de la tarea B de la fase 6): con un solo usuario son unos pocos miles de pasos al año, y el dashboard los recorre enteros en lo que tarda en pintar. Si la fase 7 mide que hace falta, el índice entra con su migración, como cualquier cambio de esquema.
 
 Todas devuelven `Flow<...>` desde el DAO y se combinan en el ViewModel. Los agregados pesados (curva psicométrica ajustada) se calculan en `:engine:metrics`, no en SQL: son ajustes iterativos, no sumas.
