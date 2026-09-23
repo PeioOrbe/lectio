@@ -16,6 +16,7 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.asPaged
 import app.lectio.core.testing.LectioScreenshots
 import app.lectio.domain.ReadingMaterial
 import app.lectio.engine.tokenizer.Tokenizer
@@ -24,7 +25,6 @@ import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.conventional.ConventionalScreen
 import app.lectio.feature.reader.conventional.ConventionalUiState
 import app.lectio.feature.reader.paged.PageCompiler
-import app.lectio.feature.reader.paged.asPaged
 import app.lectio.feature.reader.paged.pageGeometry
 import app.lectio.feature.reader.paged.pagedTextStyle
 import com.github.takahirom.roborazzi.captureRoboImage

@@ -6,6 +6,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.asPaged
 import app.lectio.domain.ConventionalReading
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.PrepareReading
@@ -13,7 +14,6 @@ import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordConventionalBlock
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SuggestedStart
-import app.lectio.feature.reader.paged.asPaged
 import kotlinx.coroutines.CancellationException
 
 /**
