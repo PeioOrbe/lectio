@@ -1,9 +1,5 @@
 package app.lectio.feature.reader
 
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.font.createFontFamilyResolver
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReadingMode
@@ -18,20 +14,15 @@ import app.lectio.domain.ImportPastedText
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.PrepareReading
 import app.lectio.domain.QuestionRepository
-import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordConventionalBlock
 import app.lectio.domain.SeedSource
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SuggestedStart
 import app.lectio.engine.tokenizer.SpanishProfile
-import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.conventional.ConventionalEvent
 import app.lectio.feature.reader.conventional.ConventionalIntent
 import app.lectio.feature.reader.conventional.ConventionalUiState
 import app.lectio.feature.reader.conventional.ConventionalViewModel
-import app.lectio.feature.reader.paged.PageCompiler
-import app.lectio.feature.reader.paged.pageGeometry
-import app.lectio.feature.reader.paged.pagedTextStyle
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeGreaterThan
@@ -55,7 +46,6 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -317,7 +307,7 @@ private class ConventionalRig(
     /** Lo que hace la ruta: maquetar el material en páginas con el tamaño de la pantalla y devolverlo. */
     fun measure(vm: ConventionalViewModel) {
         val m = vm.uiState.value.shouldBeInstanceOf<ConventionalUiState.Measuring>().material
-        vm.onMeasured(pagedBlockOf(m), device)
+        vm.onMeasured(measuredPages(m), device)
         settle()
     }
 
@@ -342,25 +332,6 @@ private class ConventionalRig(
     }
 
     fun settle() = test.advanceUntilIdle()
-
-    private fun pagedBlockOf(m: ReadingMaterial): PagedBlock {
-        val context = RuntimeEnvironment.getApplication()
-        val density = Density(context)
-        val measurer = TextMeasurer(createFontFamilyResolver(context), density, LayoutDirection.Ltr, cacheSize = 0)
-        val page =
-            pageGeometry(
-                WIDTH_DP * density.density,
-                HEIGHT_DP * density.density,
-                density,
-                m.snapshot.horizontalMarginDp,
-            )
-        return PageCompiler(measurer, pagedTextStyle(), page).compile(m)
-    }
-
-    private companion object {
-        const val WIDTH_DP = 411f
-        const val HEIGHT_DP = 891f
-    }
 }
 
 private fun ConventionalViewModel.reading(): ConventionalUiState.Reading = uiState.value.shouldBeInstanceOf()

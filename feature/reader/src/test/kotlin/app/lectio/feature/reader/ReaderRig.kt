@@ -24,6 +24,7 @@ import app.lectio.engine.adaptive.LevelTable
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.tokenizer.SpanishProfile
 import app.lectio.feature.reader.block.CompiledBlock
+import app.lectio.feature.reader.block.Presented
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -121,13 +122,16 @@ internal class ReaderRig(
         compile(vm)
     }
 
-    /** La pantalla mide el material publicado y se lo devuelve al ViewModel. */
+    /**
+     * La pantalla mide el material publicado y se lo devuelve al ViewModel: sin medir por defecto, o con
+     * [measure] (las páginas de verdad, bajo Robolectric).
+     */
     fun compile(
         vm: ReaderViewModel,
-        animationsDisabled: Boolean = false,
+        measure: (ReadingMaterial) -> Presented = ::compiledOf,
     ) {
         val m = checkNotNull(vm.material.value) { "no hay material que medir: ${vm.uiState.value}" }
-        vm.onCompiled(compiledOf(m), device, animationsDisabled)
+        vm.onCompiled(measure(m), device, animationsDisabled = false)
         settle()
     }
 
