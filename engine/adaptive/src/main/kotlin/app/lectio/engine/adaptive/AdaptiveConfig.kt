@@ -182,9 +182,11 @@ data class AdaptiveConfig(
      * que el ejemplo de §6.2 (s = 25) queda a poco más de dos desviaciones del prior (90).
      *
      * Las tres son conjeturas calibradas con lectores simulados, no medidas: con ellas la curva
-     * recupera w50 dentro del 8 % con 25 bloques de seis ítems (`PsychometricFitTest`), que es el
-     * criterio (a) de §6.5. Con escalas de 100 en w50 y 50 en s el prior pesaba demasiado y un
-     * lector con el codo en 590 se quedaba en 540 tras cuarenta bloques.
+     * recupera w50 dentro del 8 % con 25 bloques de seis ítems repartidos entre w50 − 3s y
+     * w50 + 1,5s, sin plazo ni lazo (`PsychometricFitTest`), con la misma tolerancia del 8 % del
+     * criterio (a) de §6.5; el criterio (a) en lazo cerrado lo mide `SimulatorAcceptanceTest`, y hoy
+     * solo se cumple en el lector estrecho (docs/04 §6.5). Con escalas de 100 en w50 y 50 en s el
+     * prior pesaba demasiado y un lector con el codo en 590 se quedaba en 540 tras cuarenta bloques.
      */
     val priorScale: CurveParams = CurveParams(asymptote = 0.1, w50 = 250.0, slope = 100.0),
     /**
@@ -348,9 +350,11 @@ data class AdaptiveConfig(
      * 🟦 Con esos límites, y con este diseño de lecturas, la hipótesis de la memoria queda descartada
      * como causa principal del retraso: no es que el ajuste tarde en olvidar —el detector olvida y no
      * llega—, es que lo que el lazo lee a la sostenible casi no distingue un techo del otro. En el
-     * estrecho el límite lo pone la forma de leer y no el criterio, así que quedan abiertas dos
-     * salidas, tocar el criterio (c) o cambiar el diseño de lecturas —leer más a menudo por encima de
-     * la sostenible, con lo que cuesta en comprensión—, y las dos esperan la decisión de docs/10 §159a.
+     * estrecho el límite lo pone la forma de leer y no el criterio. El 23-09-2026 se decidió (docs/10
+     * §159) que el algoritmo entre con los tres pares que cumple y que los criterios no se reescriban
+     * para que pasen; las salidas que docs/04 §6.5 deja abiertas, sin decidir, son cambiar el diseño
+     * de lecturas —leer más a menudo por encima de la sostenible, con lo que cuesta en comprensión— o
+     * el de preguntas —más ítems por sesión—.
      */
     val changeDetection: ChangeDetection? = null,
     /** Un sondeo lee al 115 % de la velocidad sostenible (§6.5). */
