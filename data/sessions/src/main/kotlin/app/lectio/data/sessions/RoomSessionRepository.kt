@@ -73,6 +73,9 @@ class RoomSessionRepository(
         sessions.close(closed.toEntity())
     }
 
+    /** La sesión y los totales del perfil en una transacción de `lectio.db` ([SessionDao.close]). */
+    override suspend fun close(closed: SessionRecord): Boolean = sessions.close(closed.toEntity())
+
     override suspend fun get(id: String): SessionRecord? = sessions.get(id)?.toRecord()
 
     /**
