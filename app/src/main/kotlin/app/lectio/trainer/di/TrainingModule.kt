@@ -44,9 +44,10 @@ object TrainingModule {
         ApplySessionOutcome(sessions, questions, adaptive, fatigue, levels, profiles, settings, clock, ids)
 
     /**
-     * Uno solo en el proceso: su cerrojo es lo que impide que los tres que lo llaman —el inicio al
-     * pasar a primer plano, `SuggestedStart` al empezar una lectura y el resumen con `upTo`— apliquen
-     * la misma sesión a la vez. No se llama al arrancar la app: ver el KDoc de `ApplyPendingOutcomes`.
+     * Uno solo en el proceso: su cerrojo es lo que impide que los que lo llaman —el inicio al pasar a
+     * primer plano, `SuggestedStart` (el lector y el marcapasos al empezar una lectura, «Entrenar» al
+     * pasar a primer plano) y el resumen con `upTo`— apliquen la misma sesión a la vez. No se llama
+     * al arrancar la app: ver el KDoc de `ApplyPendingOutcomes`.
      */
     @Provides
     @Singleton

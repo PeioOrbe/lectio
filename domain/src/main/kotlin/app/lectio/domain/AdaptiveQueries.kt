@@ -39,14 +39,24 @@ data class StartSuggestion(
  * El WPM de partida del lector y del marcapasos para un texto de [TextGenre] en un [ReadingMode]:
  * el objetivo del bucket si lo tiene, y el de sondeo cuando toca sondear (docs/04 §6.5); si el
  * bucket no tiene estado o el modo no tiene familia, el WPM por defecto de los ajustes. Lo piden
- * «Entrenar», el lector y el marcapasos del modo 1.
+ * el lector al empezar una lectura, el marcapasos del modo 1 al empezar la suya (el modo 1 sin
+ * marcapasos no: G137) y «Entrenar» para pintar el plan de la próxima sesión.
  *
- * **Antes, las sesiones pendientes** ([ApplyPendingOutcomes]). Al empezar una lectura nueva ningún
- * cierre puede estar en curso, así que lo que quede sin ajuste —el resumen que no se llegó a ver, el
- * proceso que murió antes— se aplica aquí, en orden, y el WPM de partida ya cuenta la sesión
- * anterior. Si el barrido falla, se sugiere igual con el estado como está: la sesión fallida y las
- * que van detrás esperan al próximo barrido, que vuelve a intentarlo en orden, y quedarse sin
- * sugerencia por ella dejaría al lector con el WPM de los ajustes, que cuenta todavía menos.
+ * **Antes, las sesiones pendientes** ([ApplyPendingOutcomes]), y por eso **solo se puede llamar
+ * donde ningún cierre esté en curso**: si la sesión anterior está entre su cuestionario y su
+ * resumen, el barrido la aplicaría sin comprensión o sin fatiga, y la que se midiera después no
+ * entraría nunca en la curva (docs/09 G124). El lector y el marcapasos lo cumplen porque piden la
+ * sugerencia al abrir una lectura nueva, cuando el cierre de la anterior ya terminó o se abandonó.
+ * «Entrenar» no empieza ninguna lectura: lo cumple porque pide el plan al pasar a primer plano
+ * (`ON_RESUME`), como el inicio, y nunca en la vista previa del atrás predictivo, que solo la lleva
+ * a `STARTED` mientras el cuestionario, la fatiga o el resumen siguen delante. **Un llamador nuevo
+ * tiene que cumplir la misma condición**, o barrer con él es el fallo que G124 quitó del arranque.
+ *
+ * Lo que quede sin ajuste —el resumen que no se llegó a ver, el proceso que murió antes— se aplica
+ * aquí, en orden, y el WPM de partida ya cuenta la sesión anterior. Si el barrido falla, se sugiere
+ * igual con el estado como está: la sesión fallida y las que van detrás esperan al próximo barrido,
+ * que vuelve a intentarlo en orden, y quedarse sin sugerencia por ella dejaría al lector con el WPM
+ * de los ajustes, que cuenta todavía menos.
  *
  * **El sondeo lo decide el último ajuste del bucket.** Si anunció uno (`probeNext` con su
  * `probeWpm`), toca, venga de la meseta o de la racha: el ajuste es posterior a la última sesión del
