@@ -81,19 +81,17 @@ internal class ReaderRig(
             sessions, untouched<QuestionRepository>(), NoAdaptiveState(), untouched<FatigueRepository>(),
             untouched<LevelRepository>(), profiles, settings, clock, CountingIds("u"),
         )
-        val vm = ReaderViewModel(
+        val use = ReaderUseCases(
             prepareReading = PrepareReading(texts, settings, profile, SeedSource { SEED }),
             lifecycle = SessionLifecycle(sessions, profiles, clock, sessionIds),
             recordBlock = RecordBlock(sessions, blockIds, clock),
             sessions = sessions,
-            settings = settings,
             ensureSegments = EnsureSegments(texts, settings, profile, textIds),
             observeTextOverview = ObserveTextOverview(texts, sessions),
             suggestedStart = SuggestedStart(NoAdaptiveState(), settings, ApplyPendingOutcomes(sessions, apply)),
             levelTable = LevelTable(),
-            clock = clock,
-            work = Dispatchers.Main,
         )
+        val vm = ReaderViewModel(use, settings, clock, work = Dispatchers.Main)
         // como la ruta: los eventos se recogen mientras el lector está en pantalla
         test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) {
             vm.events.collect { events += it }
