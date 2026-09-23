@@ -103,33 +103,45 @@ class ScoreAnswers(private val questions: QuestionRepository) {
                 blockId = blockId,
                 questionId = question.id,
                 selectedIndex = selection.selectedIndex,
-                isCorrect = isCorrect(question, selection),
+                isCorrect = AnswerScoring.isCorrect(question, selection),
                 responseMillis = selection.responseMillis,
                 confidence = selection.confidence,
                 delayBucket = delayBucket,
             )
         }
         questions.saveAnswers(answers)
-
-        val scored = answered.map { (question, selection) ->
-            ScoredItem(
-                type = question.type,
-                isCorrect = isCorrect(question, selection),
-                isTrap = question.isTrap,
-            )
-        }
-        // La *k* sale de la pregunta y no de los ajustes de hoy: si un ítem tuviera tres opciones,
-        // su corrección por azar tiene que seguir siendo la suya (docs/03 §2.5).
-        val optionCount = stored.scoring.firstOrNull()?.optionCount ?: DEFAULT_OPTIONS
-        return ScoredBlock(Comprehension.of(scored, optionCount), answers)
+        val optionCount = AnswerScoring.optionCountOf(stored.questions)
+        return ScoredBlock(AnswerScoring.comprehensionOf(answered, optionCount), answers)
     }
+}
 
-    private fun isCorrect(
+/**
+ * La corrección, sin guardar nada: la comparten [ScoreAnswers], que guarda por su cuenta, y
+ * `ScoreStepQuestions`, que guarda las respuestas con su paso (docs/fase-6-diseno.md §3.4).
+ */
+internal object AnswerScoring {
+    private const val DEFAULT_OPTIONS = 4
+
+    fun isCorrect(
         question: QuestionRecord,
         selection: Selection,
     ): Boolean = selection.selectedIndex == question.correctIndex
 
-    private companion object {
-        const val DEFAULT_OPTIONS = 4
-    }
+    /** La comprensión de lo respondido (docs/04 §7.1): la trampa fuera del porcentaje; null si nada puntúa. */
+    fun comprehensionOf(
+        answered: List<Pair<QuestionRecord, Selection>>,
+        optionCount: Int,
+    ): Comprehension? = Comprehension.of(
+        answered.map { (question, selection) ->
+            ScoredItem(type = question.type, isCorrect = isCorrect(question, selection), isTrap = question.isTrap)
+        },
+        optionCount,
+    )
+
+    /**
+     * La *k* sale de la pregunta y no de los ajustes de hoy: si un ítem tuviera tres opciones, su
+     * corrección por azar tiene que seguir siendo la suya (docs/03 §2.5).
+     */
+    fun optionCountOf(questions: List<QuestionRecord>): Int =
+        questions.firstOrNull { !it.isTrap }?.optionCount ?: DEFAULT_OPTIONS
 }
