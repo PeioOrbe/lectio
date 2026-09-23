@@ -576,6 +576,23 @@ interface SessionDao {
         insertEvents(events)
     }
 
+    /**
+     * [saveStepBlock] y la sesión al día, o nada: un fragmento de un paso de una sesión con plan suma
+     * a la vez a los agregados de su paso y a los de su sesión (`RecordStepBlock`, fase 6). Falla si
+     * la sesión o el paso no existen.
+     */
+    @Transaction
+    suspend fun saveStepBlockAndSession(
+        session: SessionEntity,
+        step: SessionStepEntity,
+        block: SessionBlockEntity,
+        segments: List<BlockSegmentEntity>,
+        events: List<InteractionEventEntity>,
+    ) {
+        check(update(session) == 1) { "la sesión ${session.id} no existe" }
+        saveStepBlock(step, block, segments, events)
+    }
+
     /** Varios pasos al día, todos o ninguno. Falla si alguno no existe. */
     @Transaction
     suspend fun updateSteps(steps: List<SessionStepEntity>) {

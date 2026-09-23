@@ -185,6 +185,7 @@ internal class FakeSessionRepository : SessionRepository {
         segments: List<BlockSegmentRecord>,
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
+        session: SessionRecord?,
     ) = unused()
 
     override suspend fun completeQuestionStep(

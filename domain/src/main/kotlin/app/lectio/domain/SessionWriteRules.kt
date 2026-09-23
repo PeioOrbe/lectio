@@ -55,13 +55,24 @@ object SessionWriteRules {
         }
     }
 
-    /** [SessionRepository.saveStepBlock]: el fragmento es de su paso. */
+    /**
+     * [SessionRepository.saveStepBlock]: el fragmento es de su paso y, si llega la sesión, es la del
+     * paso y tiene plan: una sesión `READING` guarda sus fragmentos con `saveBlock`, que escribe su
+     * paso 0 desde ella, y escribir los dos por separado los desfasaría.
+     */
     fun requireStepBlock(
         step: SessionStepRecord,
         block: BlockRecord,
+        session: SessionRecord? = null,
     ) {
         require(block.sessionId == step.sessionId && block.stepIndex == step.stepIndex) {
             "el bloque ${block.id} no es del paso ${step.stepIndex} de ${step.sessionId}"
+        }
+        if (session != null) {
+            require(session.id == step.sessionId) { "la sesión ${session.id} no es la del paso de ${step.sessionId}" }
+            require(session.planKind != SessionPlanKind.READING) {
+                "una sesión de un texto guarda sus fragmentos con saveBlock: su paso 0 es su espejo"
+            }
         }
     }
 

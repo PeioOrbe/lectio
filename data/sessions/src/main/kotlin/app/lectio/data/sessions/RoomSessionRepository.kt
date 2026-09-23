@@ -201,21 +201,28 @@ class RoomSessionRepository(
 
     override suspend fun updateSteps(steps: List<SessionStepRecord>) = sessions.updateSteps(steps.map { it.toEntity() })
 
-    /** Como [saveBlock]: primero la transacción de `lectio.db` y después las muestras en `timing.db`. */
+    /**
+     * Como [saveBlock]: primero la transacción de `lectio.db` —con la sesión, si llega, en la misma
+     * ([SessionDao.saveStepBlockAndSession])— y después las muestras en `timing.db`.
+     */
     override suspend fun saveStepBlock(
         step: SessionStepRecord,
         block: BlockRecord,
         segments: List<BlockSegmentRecord>,
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
+        session: SessionRecord?,
     ) {
-        SessionWriteRules.requireStepBlock(step, block)
-        sessions.saveStepBlock(
-            step.toEntity(),
-            block.toEntity(),
-            segments.map { it.toEntity() },
-            events.map { it.toEntity() },
-        )
+        SessionWriteRules.requireStepBlock(step, block, session)
+        val stepRow = step.toEntity()
+        val blockRow = block.toEntity()
+        val segmentRows = segments.map { it.toEntity() }
+        val eventRows = events.map { it.toEntity() }
+        if (session == null) {
+            sessions.saveStepBlock(stepRow, blockRow, segmentRows, eventRows)
+        } else {
+            sessions.saveStepBlockAndSession(session.toEntity(), stepRow, blockRow, segmentRows, eventRows)
+        }
         if (samples.isNotEmpty()) timing.insertSamples(samples.map { it.toEntity(recordedAt = block.endedAt) })
     }
 

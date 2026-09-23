@@ -515,6 +515,37 @@ class SessionDaoTest {
     }
 
     @Test
+    fun conLaSesionElFragmentoDeUnPasoLaPoneAlDiaEnLaMismaTransaccion() = runTest {
+        // RecordStepBlock, fase 6: los agregados del paso y los de su sesión, a la vez o ninguno
+        val dao = db.sessionDao()
+        dao.insertWithSteps(fullSessionEntity("f"), listOf(stepEntity("f", 0, textId = null), stepEntity("f", 1)))
+        val reading = dao.step("f", 1)!!.copy(startedAt = ms(1_200), wordsPresented = 10)
+        val session = fullSessionEntity("f").copy(wordsPresented = 10, activeMillis = 2_016)
+        val fragment = block.copy(id = "fb", sessionId = "f", stepIndex = 1)
+        dao.saveStepBlockAndSession(session, reading, fragment, listOf(segment.copy(blockId = "fb")), emptyList())
+        dao.get("f") shouldBe session
+        dao.step("f", 1) shouldBe reading
+
+        // el fragmento repetido deshace también la sesión, que se escribe la primera
+        shouldThrow<SQLiteConstraintException> {
+            dao.saveStepBlockAndSession(session.copy(wordsPresented = 99), reading, fragment, emptyList(), emptyList())
+        }
+        dao.get("f") shouldBe session
+
+        // sin la sesión no se escribe nada
+        shouldThrow<IllegalStateException> {
+            dao.saveStepBlockAndSession(
+                fullSessionEntity("otra"),
+                reading,
+                fragment.copy(id = "fc"),
+                emptyList(),
+                emptyList(),
+            )
+        }
+        db.blockDao().blocksOf("f").map { it.id } shouldContainExactly listOf("fb")
+    }
+
+    @Test
     fun unPasoDePreguntasSeCompletaConSusRespuestasYSusPasosUnaSolaVez() = runTest {
         val dao = db.sessionDao()
         dao.insertWithSteps(

@@ -344,14 +344,21 @@ class FakeSessionRepository(
         this.steps.value += steps.associateBy { it.sessionId to it.stepIndex }
     }
 
+    /** Como `SessionDao.saveStepBlockAndSession`: con la sesión, las dos filas o ninguna. */
     override suspend fun saveStepBlock(
         step: SessionStepRecord,
         block: BlockRecord,
         segments: List<BlockSegmentRecord>,
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
+        session: SessionRecord?,
     ) {
-        SessionWriteRules.requireStepBlock(step, block)
+        SessionWriteRules.requireStepBlock(step, block, session)
+        check((step.sessionId to step.stepIndex) in steps.value) { "el paso no existe: $step" }
+        if (session != null) {
+            check(session.id in sessions.value) { "la sesión no existe: ${session.id}" }
+            sessions.value += session.id to session
+        }
         updateStep(step)
         blocks += block
         this.segments += segments

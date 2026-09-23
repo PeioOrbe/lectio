@@ -130,6 +130,27 @@ class SessionWriteRulesTest : StringSpec({
         sessions.blocks.shouldBeEmpty()
     }
 
+    "con la sesión, el fragmento de un paso la pone al día a la vez, si es la suya y tiene plan" {
+        val sessions = FakeSessionRepository()
+        sessions.create(reading)
+        sessions.createWithSteps(full, plan)
+        val fragment = block("fb", "f", stepIndex = 0)
+        // la de otro paso no; una sesión de un texto tampoco: su paso 0 es su espejo y va por saveBlock
+        shouldThrow<IllegalArgumentException> {
+            sessions.saveStepBlock(plan[0], fragment, emptyList(), emptyList(), emptyList(), session = reading)
+        }
+        shouldThrow<IllegalArgumentException> {
+            SessionWriteRules.requireStepBlock(plan[0].copy(sessionId = "s1"), fragment.copy(sessionId = "s1"), reading)
+        }
+        sessions.blocks.shouldBeEmpty()
+        sessions.get("f") shouldBe full
+
+        val updated = full.copy(wordsPresented = 10, activeMillis = 1_000)
+        sessions.saveStepBlock(plan[0], fragment, emptyList(), emptyList(), emptyList(), session = updated)
+        sessions.get("f") shouldBe updated
+        sessions.blocks.single().id shouldBe "fb"
+    }
+
     "un paso de preguntas se completa hecho y con las respuestas de la lectura por la que pregunta" {
         val sessions = FakeSessionRepository()
         sessions.createWithSteps(full, plan)

@@ -315,14 +315,22 @@ interface SessionRepository {
      * Un fragmento de un paso de lectura con sus segmentos y eventos y el paso al día ([step], con sus
      * agregados), en una transacción, como [saveBlock]; las muestras de timing, después y en otra base.
      * `block.sessionId` y `block.stepIndex` tienen que ser los de [step]. Falla sin escribir nada si el
-     * paso no existe. No toca la fila de la sesión.
+     * paso no existe.
+     *
+     * Con [session], también la fila de la sesión al día, **en la misma transacción**: es como
+     * `RecordStepBlock` suma el fragmento a los agregados de la sesión con plan a la vez que a los de
+     * su paso, y una muerte del proceso entre las dos escrituras no puede dejar la sesión por detrás de
+     * sus pasos. Tiene que ser la sesión del paso y una sesión con plan: la de un texto guarda sus
+     * fragmentos con [saveBlock], que escribe su paso 0 desde ella. Sin [session] no la toca.
      */
+    @Suppress("LongParameterList") // todo lo que va en la misma transacción, cada cosa con su nombre
     suspend fun saveStepBlock(
         step: SessionStepRecord,
         block: BlockRecord,
         segments: List<BlockSegmentRecord>,
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
+        session: SessionRecord? = null,
     )
 
     /**
