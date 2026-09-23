@@ -17,9 +17,9 @@ enum class FatigueScale {
 }
 
 /**
- * La pantalla de fatiga (docs/07 §7.3): cargando, el formulario y guardado. Es la variable de
- * control del adaptativo (docs/04 §6.4), y por eso va entre el cuestionario y el resumen y no
- * después de él.
+ * La pantalla de fatiga (docs/07 §7.3): cargando, el formulario, guardado o la sesión que no se pudo
+ * cargar. Es la variable de control del adaptativo (docs/04 §6.4), y por eso va entre el
+ * cuestionario y el resumen y no después de él.
  */
 sealed interface FatigueUiState {
 
@@ -53,6 +53,12 @@ sealed interface FatigueUiState {
 
     /** Guardado: la ruta pasa al resumen. */
     data object Saved : FatigueUiState
+
+    /**
+     * La sesión no se pudo cargar —la lectura falló, o no aparece—: se dice en lugar de quedarse
+     * cargando (docs/07 §8), y solo queda salir, sin nada que guardar.
+     */
+    data object Failed : FatigueUiState
 }
 
 /** Lo que la pantalla puede hacer. Salir sin guardar no es una intención: lo hace la ruta al confirmar. */

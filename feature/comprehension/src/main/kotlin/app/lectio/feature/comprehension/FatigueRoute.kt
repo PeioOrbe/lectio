@@ -10,8 +10,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 /**
  * Conecta la pantalla de fatiga con su ViewModel. Con el formulario delante, atrás pregunta antes
  * de salir (docs/07 §7.3): salir sin guardar deja la sesión cerrada, y su ajuste lo hará más tarde
- * el barrido de pendientes, sin fatiga. Sin formulario —cargando, o si la sesión no aparece— atrás
- * sale sin preguntar: no hay nada que perder, y un atrás que nadie atiende dejaría al lector
+ * el barrido de pendientes, sin fatiga. Sin formulario —cargando, o si la sesión no se pudo cargar—
+ * atrás sale sin preguntar: no hay nada que perder, y un atrás que nadie atiende dejaría al lector
  * atrapado delante de un indicador de carga. Al guardar, [onSaved] lleva al resumen con el mismo
  * `sessionId`.
  */

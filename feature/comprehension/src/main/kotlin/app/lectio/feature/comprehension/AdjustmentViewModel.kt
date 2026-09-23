@@ -61,24 +61,32 @@ class AdjustmentViewModel @Inject constructor(
         viewModelScope.launch { load() }
     }
 
+    /**
+     * Carga el resumen, o dice que no se pudo. **Todo** lo que lee va dentro: una excepción de Room
+     * en un hijo de `viewModelScope` se llevaría el proceso (docs/07 §8), y una sesión que no aparece
+     * dejaría la pantalla cargando para siempre.
+     */
     private suspend fun load() {
-        val session = sessions.get(sessionId) ?: return
-        val title = session.textId?.let { texts.get(it)?.title }.orEmpty()
-        val outcome = runCatching { withContext(NonCancellable) { pending.upTo(sessionId) } }
+        _state.value = runCatching { ready() }
             .onFailure { if (it is CancellationException) throw it }
             .getOrElse {
                 // Se dice, y lo reintenta más tarde el barrido de pendientes; enseñar un resumen sin
                 // ajuste callaría que no lo hubo. El registro nombra la sesión que falló, que puede
                 // ser una anterior: sin ella no hay por dónde empezar a arreglarlo.
                 val blocking = (it as? PendingOutcomeException)?.sessionId ?: sessionId
-                Log.w(TAG, "no se pudo cerrar la sesión $sessionId en el adaptativo (falló la sesión $blocking)", it)
-                _state.value = failedStateOf(sessionId, it)
-                return
+                Log.w(TAG, "no se pudo preparar el resumen de la sesión $sessionId (falló la sesión $blocking)", it)
+                failedStateOf(sessionId, it)
             }
+    }
+
+    private suspend fun ready(): AdjustmentUiState.Ready {
+        val session = checkNotNull(sessions.get(sessionId)) { "no hay sesión $sessionId" }
+        val title = session.textId?.let { texts.get(it)?.title }.orEmpty()
+        val outcome = withContext(NonCancellable) { pending.upTo(sessionId) }
         val observationCount = session.adaptiveBucket()
             ?.let { adaptive.updateOf(sessionId, it)?.observationCount }
             ?: 0
-        _state.value = readyStateOf(session, title, outcome, observationCount, fatigue.get(sessionId))
+        return readyStateOf(session, title, outcome, observationCount, fatigue.get(sessionId))
     }
 
     fun onIntent(intent: AdjustmentIntent) {
