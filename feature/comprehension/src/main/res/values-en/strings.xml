@@ -83,6 +83,7 @@
     <string name="adjustment_reason_rule_increase">%1$d sessions in a row with comprehension at %2$d %% or more.</string>
     <string name="adjustment_reason_rule_hold">Comprehension at %1$d %% or more, and not yet %2$d sessions in a row at %3$d %% or more: it stays.</string>
     <string name="adjustment_reason_rule_decrease">Comprehension below %1$d %%: the target goes down.</string>
+    <string name="adjustment_reason_rule_decrease_floor">Comprehension below %1$d %%, but the target is already at the minimum in settings.</string>
     <string name="adjustment_reason_curve">Set by the curve fitted to your observations: the speed at which it predicts %1$d %% comprehension.</string>
     <string name="adjustment_reason_curve_capped">The curve proposed more, but no adjustment moves further than %1$d %% from the previous target between one session and the next.</string>
     <string name="adjustment_reason_curve_explore">The curve has not yet seen you read faster, and you have had %1$d sessions in a row with comprehension at %2$d %% or more: the target rises by what the rules set, so the curve can see it.</string>
