@@ -99,4 +99,27 @@ class DrillProgressTest : StringSpec({
             method = EyeDistanceMethod.USER_ENTERED,
         ).map { it.id } shouldBe listOf(a.id, b.id)
     }
+
+    "en las columnas el método de distancia no parte la serie: su umbral es un ritmo, no unos grados" {
+        // con la distancia en Ajustes la pasada guarda su método; sin ella, ninguno. Los ms por salto son los mismos
+        val withDistance = saved(DrillRuns.run(DrillType.COLUMN_SWITCH))
+        withDistance.eyeDistanceMethod shouldBe EyeDistanceMethod.USER_ENTERED
+        val without = saved(DrillRuns.run(DrillType.COLUMN_SWITCH, seed = 4L, geometry = null))
+        without.eyeDistanceMethod.shouldBeNull()
+        DrillProgress.series(
+            listOf(without, withDistance),
+            DrillType.COLUMN_SWITCH,
+            level = 1,
+            method = EyeDistanceMethod.USER_ENTERED,
+        ).map { it.id } shouldBe listOf(without.id, withDistance.id)
+        // en el campo visual, en cambio, sí: sus grados dependen de la distancia y de cómo se obtuvo
+        val field = saved(DrillRuns.run(DrillType.VISUAL_FIELD))
+        val fieldCamera = field.copy(id = "cam", eyeDistanceMethod = EyeDistanceMethod.FRONT_CAMERA)
+        DrillProgress.series(
+            listOf(field, fieldCamera),
+            DrillType.VISUAL_FIELD,
+            level = 1,
+            method = EyeDistanceMethod.FRONT_CAMERA,
+        ).map { it.id } shouldBe listOf("cam")
+    }
 })

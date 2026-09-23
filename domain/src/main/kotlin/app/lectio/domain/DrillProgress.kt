@@ -70,9 +70,11 @@ object DrillProgress {
     /**
      * Las pasadas de [history] que se comparan con una de [type] en el nivel [level] medida con
      * [method]: los umbrales de niveles distintos miden tareas distintas (docs/04 §8.1), y los grados
-     * obtenidos con métodos de distancia distintos no van en la misma serie (docs/04 §8). Solo las que
-     * cuentan para la regla —con el periodo de fotograma declarado y sin pararse por marcados—: las
-     * demás no midieron lo pedido.
+     * obtenidos con métodos de distancia distintos no van en la misma serie (docs/04 §8). El método solo
+     * parte la serie si el umbral son grados: el de las columnas es un ritmo, en ms por salto, y la
+     * distancia solo dice cuántos grados abarca el salto, no cambia lo que se mide. Solo las que cuentan
+     * para la regla —con el periodo de fotograma declarado y sin pararse por marcados—: las demás no
+     * midieron lo pedido.
      */
     fun series(
         history: List<DrillResultRecord>,
@@ -80,7 +82,10 @@ object DrillProgress {
         level: Int,
         method: EyeDistanceMethod?,
     ): List<DrillResultRecord> = history.filter {
-        it.drillType == type && it.level == level && it.eyeDistanceMethod == method && outcomeOf(it).counts
+        it.drillType == type &&
+            it.level == level &&
+            outcomeOf(it).counts &&
+            (it.thresholdUnit != ParameterUnit.DEGREES.name || it.eyeDistanceMethod == method)
     }
 
     private fun reachesAdvance(record: DrillResultRecord): Boolean {
