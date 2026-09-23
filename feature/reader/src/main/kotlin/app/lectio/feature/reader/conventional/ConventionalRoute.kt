@@ -24,11 +24,11 @@ import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.ui.presentation.PresentationWindowEffects
+import app.lectio.core.ui.presentation.deviceContext
 import app.lectio.domain.ReadingMaterial
 import app.lectio.feature.reader.ReaderDensity
-import app.lectio.feature.reader.ReaderWindowEffects
 import app.lectio.feature.reader.block.PagedBlock
-import app.lectio.feature.reader.deviceContext
 import app.lectio.feature.reader.paged.PageCompiler
 import app.lectio.feature.reader.paged.pageGeometry
 import app.lectio.feature.reader.paged.pagedTextStyle
@@ -64,7 +64,7 @@ fun ConventionalRoute(
         }
     }
     // pantalla encendida y barras ocultas, como en el lector: aquí también se mide un tiempo
-    ReaderWindowEffects()
+    PresentationWindowEffects()
     // atrás pregunta: salir tira una lectura que no se puede retomar (revisión de E)
     BackHandler { viewModel.onIntent(ConventionalIntent.RequestExit) }
     // el tiempo en segundo plano no es lectura (docs/10 §104b), como en el lector

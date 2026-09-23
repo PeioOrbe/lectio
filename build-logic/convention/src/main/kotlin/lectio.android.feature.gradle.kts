@@ -1,6 +1,6 @@
-import app.lectio.buildlogic.CheckPresentationTiming
 import app.lectio.buildlogic.forbidProjectDependencies
 import app.lectio.buildlogic.lib
+import app.lectio.buildlogic.registerPresentationTimingCheck
 
 // Módulo de pantalla: Compose, Hilt y capturas de Roborazzi (docs/10 §156b). La estructura
 // interna —Route, Screen sin estado, ViewModel, UiState e Intents— está en docs/02 §3.1.
@@ -45,14 +45,9 @@ forbidProjectDependencies(
     reason = "ningún :feature:* depende de otro :feature:*; lo común sube a :core:ui o baja a :domain (docs/02 §6)",
 )
 
-// El lector es donde se presenta y se mide: la misma verificación que en los motores
-// (CLAUDE.md, regla 4). Hoy no existe; entra en la fase 1.
-if (path == ":feature:reader") {
-    val checkPresentationTiming = tasks.register<CheckPresentationTiming>("checkPresentationTiming") {
-        group = "verification"
-        description = "Prohíbe delay, Thread.sleep y currentTimeMillis en el código del lector."
-        sources.from(fileTree("src/main/kotlin") { include("**/*.kt") })
-        marker.set(layout.buildDirectory.file("checks/presentation-timing.ok"))
-    }
-    tasks.named("check") { dependsOn(checkPresentationTiming) }
+// El lector y los ejercicios (fase 6) son donde se presenta y se mide: la misma verificación que en
+// los motores (CLAUDE.md, regla 4). El bucle de fotograma que comparten vive en :core:ui, que la
+// lleva en su build.gradle.kts.
+if (path == ":feature:reader" || path == ":feature:drills") {
+    registerPresentationTimingCheck("el código de $path")
 }

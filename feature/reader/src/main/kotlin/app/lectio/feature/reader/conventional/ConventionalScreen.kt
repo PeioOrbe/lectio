@@ -48,11 +48,11 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.designsystem.theme.ReaderColors
 import app.lectio.core.designsystem.theme.colors
+import app.lectio.core.ui.presentation.rememberShownItem
 import app.lectio.feature.reader.R
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.components.drawPage
 import app.lectio.feature.reader.components.readerGeometry
-import app.lectio.feature.reader.components.rememberShownItem
 
 /**
  * **Modo 1 — lectura convencional** (docs/07 §2.4), con o sin marcapasos: la página de texto real,
@@ -128,10 +128,11 @@ private fun ReadingPage(
             }
         } else {
             val shown = rememberShownItem(
-                runner = pacer,
+                clock = pacer.clock,
+                firstItem = pacer.currentItem,
                 presenting = state.pacerRunning,
                 onFrame = {},
-                onBlockEnded = { onIntent(ConventionalIntent.PacerEnded) },
+                onEnded = { onIntent(ConventionalIntent.PacerEnded) },
             )
             Canvas(Modifier.fillMaxSize()) {
                 val i = shown.index.intValue.coerceIn(0, state.block.size - 1)
