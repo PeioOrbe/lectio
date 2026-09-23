@@ -116,6 +116,18 @@ fórmulas y constantes; en especial 2 y 3, que ya salieron dos veces. Ver [[sond
    curvas del propio simulador, P(extremo) ≈ azar en 7 de 8 ejercicios. Cruzar la regla con los
    límites por defecto y con el observador simulado, no solo con filas sintéticas.
 
+24. **Dos fuentes para la misma magnitud (NUEVO, D2 fase 6, 23-09-2026).** La observación de un
+   paso solo usa la comprensión **guardada** en el paso; la del par la **recalcula** de las respuestas
+   inmediatas. Un escritor posterior (la retención que completa el paso de lectura) puede pisar la
+   guardada y solo una de las dos ramas lo nota. Buscar ramas que lean lo mismo de sitios distintos.
+25. **Patrón 10 SE REPITE en el dominio.** El snapshot congela `questionTypeWeights` (docs/06 §6: «se
+   guardan por sesión») y `ScoreAnswers` y la comprensión conjunta del par usan los pesos por defecto.
+26. **Sub-medidas con pocos ítems que se cuelan en un máximo mostrado (NUEVO).** El par son 3+3 ítems
+   (§3.4: un % de tres ítems finge resolución) y el adaptativo lo junta, pero `recordMaxima` toma el
+   mejor paso suelto → «mejor comprensión 100 %» del perfil con 3 ítems.
+   Lote 8 (D2, adaptativo por pasos): lógica de buckets, racha, par, historial y reconstrucción
+   conformes; otra vez los fallos alrededor (KDoc del motor caducado, patrón 20).
+
 18. **Métrica de retraso de detección contaminada por falsas alarmas (NUEVO, 2c).** «Primera
    alarma hacia arriba tras el escalón» cuenta también las falsas: con 8 arranques/100 sesiones,
    el techo bajo «detecta» en 93 cuando la cota de información pide >200. Restar o comparar con la
