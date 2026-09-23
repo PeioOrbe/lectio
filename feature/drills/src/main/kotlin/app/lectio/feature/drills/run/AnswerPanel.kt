@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -88,7 +89,13 @@ private fun Choices(
     }
 }
 
-/** Las posiciones «1»…«n», en los mismos renglones en que se vio la fila. */
+/**
+ * Las posiciones «1»…«n», en los mismos renglones en que se vio la fila. Cada botón mide 48 dp, con el
+ * relleno justo para su número: con el de Material (58 dp de mínimo), seis palabras cortas que se vieron en
+ * un renglón daban seis botones que no cabían en 360 dp, y el último salía aplastado. Si aun así un renglón
+ * no cabe, sigue en el siguiente, en el mismo orden de lectura.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Positions(
     options: List<String>,
@@ -108,10 +115,15 @@ private fun Positions(
     rows.forEach { size ->
         val row = options.subList(first, first + size)
         first += size
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             row.forEach { position ->
                 OutlinedButton(
                     onClick = { onIntent(DrillRunIntent.Answer(position)) },
+                    contentPadding = PaddingValues(horizontal = POSITION_PADDING_DP.dp),
                     modifier = Modifier
                         .heightIn(min = TOUCH_TARGET_DP.dp)
                         .widthIn(min = TOUCH_TARGET_DP.dp),
@@ -220,6 +232,9 @@ private fun Selection(
 internal fun passButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
     contentColor = LocalReaderColors.current.background,
 )
+
+/** El relleno a cada lado del número de una posición: el botón se queda en los 48 dp del toque. */
+private const val POSITION_PADDING_DP = 8
 
 private val DIGIT_KEYS = "1234567890".toList()
 private const val DIGIT_COLUMNS = 5

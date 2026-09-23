@@ -4,9 +4,11 @@ import app.lectio.core.model.DrillResultRecord
 import app.lectio.domain.DrillProgress
 import app.lectio.engine.drills.DrillConfig
 import app.lectio.engine.drills.DrillPassResult
+import app.lectio.engine.drills.DrillTrialRecord
 import app.lectio.engine.drills.StopReason
 import app.lectio.engine.drills.field.Side
 import app.lectio.engine.drills.levels.DrillLevels
+import app.lectio.engine.drills.trial.TrialFlag
 import app.lectio.feature.drills.ThresholdView
 import kotlin.math.roundToInt
 
@@ -25,6 +27,7 @@ internal object SummaryMapping {
         val type = pass.drillType
         val counted = pass.trials.filter { !it.flagged }
         val left = counted.filter { it.side == Side.LEFT.name }
+        val flagged = pass.trials.filter { it.flagged }
         val comparable = DrillProgress.series(history, type, pass.level, saved.eyeDistanceMethod)
         return DrillRunUiState.Summary(
             type = type,
@@ -34,7 +37,8 @@ internal object SummaryMapping {
             counted = counted.size,
             leftCorrect = left.count { it.isCorrect },
             leftCounted = left.size,
-            flagged = pass.flaggedCount,
+            flaggedByTiming = flagged.count { !stoppedHalfway(it) },
+            flaggedByPause = flagged.count(::stoppedHalfway),
             meanResponseMillis = pass.meanResponseMillis.takeIf { it > 0.0 }?.roundToInt(),
             stoppedByTime = pass.stopReason == StopReason.STOPPED_EARLY,
             stoppedByFlags = pass.stopReason == StopReason.TOO_MANY_FLAGGED,
@@ -47,6 +51,15 @@ internal object SummaryMapping {
             inSession = inSession,
         )
     }
+
+    /**
+     * El ensayo se marcó porque se detuvo a mitad (docs/04 §8.1: `PAUSED`, `INTERRUPTED`), no porque la
+     * pantalla no presentara lo pedido: detenido, lo que midió no dice nada de la exposición.
+     */
+    fun stoppedHalfway(trial: DrillTrialRecord): Boolean =
+        trial.flagged && trial.flagReason.orEmpty().split(',').any { it in HALFWAY }
+
+    private val HALFWAY = setOf(TrialFlag.PAUSED.name, TrialFlag.INTERRUPTED.name)
 
     /** El nivel después de esta pasada: sube, sigue con su corte, se detiene o ya es el último. */
     fun levelNews(

@@ -63,6 +63,9 @@ enum class ThresholdKind(@StringRes val format: Int) {
     /** Los milisegundos van enteros; lo demás, con un decimal. */
     val wholeNumber: Boolean get() = this == EXPOSURE_MS || this == JUMP_MS
 
+    /** Mejorar es bajar: una exposición más corta o un salto más rápido. En lo demás, mejorar es subir. */
+    val lowerIsBetter: Boolean get() = this == EXPOSURE_MS || this == JUMP_MS
+
     companion object {
         fun of(
             type: DrillType,

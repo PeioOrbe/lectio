@@ -133,7 +133,7 @@ private fun PassPhase(
                         run = state.run,
                         compiled = ready,
                         colors = colors,
-                        presenting = !state.confirmingExit,
+                        presenting = !state.confirmingExit && !state.held,
                         onEnded = { onIntent(DrillRunIntent.TrialEnded(state.trial.index)) },
                         frozenItem = state.frozenItem,
                     )

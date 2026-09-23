@@ -4,8 +4,10 @@ import app.lectio.core.model.DrillType
 import app.lectio.engine.drills.DrillConfig
 import app.lectio.engine.drills.DrillPass
 import app.lectio.engine.drills.DrillTrial
+import app.lectio.engine.drills.StopReason
 import app.lectio.engine.drills.field.Side
 import app.lectio.engine.drills.stimulus.WordRowStimulus
+import app.lectio.engine.drills.trial.TrialFlag
 import app.lectio.feature.drills.Bound
 import app.lectio.feature.drills.DrillFixtures
 import app.lectio.feature.drills.R
@@ -15,6 +17,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -36,13 +39,64 @@ class SummaryMappingTest : StringSpec({
         summary.leftCounted shouldBe pass.trials.count { it.side == Side.LEFT.name && !it.flagged }
         summary.leftCounted shouldBeGreaterThan 0
         summary.leftCorrect shouldBe pass.trials.count { it.side == Side.LEFT.name && it.isCorrect && !it.flagged }
-        summary.flagged shouldBe 0
+        summary.flaggedByTiming shouldBe 0
+        summary.flaggedByPause shouldBe 0
         summary.eyeDistanceCm shouldBe 35
         summary.threshold.kind shouldBe ThresholdKind.DEGREES
         summary.timingValid.shouldBeTrue()
         summary.stoppedByTime.shouldBeFalse()
         summary.series shouldHaveSize 1
         summary.inSession.shouldBeFalse()
+    }
+
+    "un umbral en un extremo llega al resumen como el límite que es, y el de la serie también" {
+        // acertarlo todo lleva las cifras al tope: «≥ 12 cifras», no «12 cifras»
+        val ceiling = DrillFixtures.pass(DrillType.NUMBER_FLASH)
+        val ceilingSaved = DrillFixtures.saved(ceiling, second = 10)
+        SummaryMapping.summary(ceiling, ceilingSaved, listOf(ceilingSaved), inSession = false).let {
+            it.threshold.value shouldBe 12.0
+            it.threshold.bound shouldBe Bound.AT_LEAST
+            it.threshold.censoredAtHardEnd.shouldBeTrue()
+            it.series.last().bound shouldBe Bound.AT_LEAST
+        }
+        // y la exposición del elemento distinto al suelo: «≤ 17 ms», el extremo difícil
+        val floor = DrillFixtures.pass(DrillType.ODD_ONE_OUT)
+        val floorSaved = DrillFixtures.saved(floor, second = 20)
+        SummaryMapping.summary(floor, floorSaved, listOf(floorSaved), inSession = false).let {
+            it.threshold.kind shouldBe ThresholdKind.EXPOSURE_MS
+            it.threshold.bound shouldBe Bound.AT_MOST
+            it.threshold.censoredAtHardEnd.shouldBeTrue()
+            it.series.last().bound shouldBe Bound.AT_MOST
+        }
+    }
+
+    "un ensayo detenido a mitad se cuenta aparte de los que la pantalla no presentó bien" {
+        val pass = DrillFixtures.pass(DrillType.ODD_ONE_OUT)
+        fun trial(reason: String?) = pass.trials.first().copy(flagged = reason != null, flagReason = reason)
+        val trials = listOf(
+            trial(TrialFlag.STIMULUS_DURATION.name),
+            trial("${TrialFlag.PAUSED.name},${TrialFlag.INTERRUPTED.name}"),
+            trial("${TrialFlag.PAUSED.name},${TrialFlag.STIMULUS_DURATION.name}"),
+            trial(TrialFlag.SHORT_MASK.name),
+            trial(null),
+        )
+        trials.map(SummaryMapping::stoppedHalfway) shouldBe listOf(false, true, true, false, false)
+        val mixed = pass.copy(trials = pass.trials + trials.take(4), flaggedCount = 4)
+        val saved = DrillFixtures.saved(pass, second = 10)
+        SummaryMapping.summary(mixed, saved, listOf(saved), inSession = false).let {
+            it.flaggedByTiming shouldBe 2
+            it.flaggedByPause shouldBe 2
+            it.stoppedByPauses.shouldBeFalse()
+        }
+        val stoppedByPauses = mixed.copy(
+            trials = mixed.trials + trial(TrialFlag.PAUSED.name),
+            flaggedCount = 5,
+            stopReason = StopReason.TOO_MANY_FLAGGED,
+        )
+        SummaryMapping.summary(stoppedByPauses, saved, listOf(saved), inSession = false).let {
+            it.stoppedByFlags.shouldBeTrue()
+            it.stoppedByPauses.shouldBeTrue()
+        }
     }
 
     "llegar al corte sube de nivel; si no, se sigue con el corte a la vista; con dos pasadas malas, detenido" {
@@ -72,6 +126,20 @@ class SummaryMappingTest : StringSpec({
         val invalid = savedA.copy(id = "x", timingValid = false)
         val otherLevel = savedA.copy(id = "y", level = 2)
         SummaryMapping.summary(b, savedB, listOf(savedA, invalid, otherLevel, savedB), false).series shouldHaveSize 2
+    }
+
+    "la serie se dibuja a escala desde cero, no estirada entre el menor y el mayor, y con lo mejor arriba" {
+        fun ms(vararg values: Double) = values.map { ThresholdView(ThresholdKind.EXPOSURE_MS, it) }
+        // 84 ms y 83 ms casi a la misma altura: un milisegundo no es un salto de toda la altura
+        val (worse, better) = seriesHeights(ms(84.0, 83.0)).map { it.shouldNotBeNull() }
+        (better - worse).toDouble() shouldBe (1.0 / 84 plusOrMinus 1e-6)
+        // en ms mejorar es bajar, y se dibuja arriba: la mitad del peor está a media altura
+        seriesHeights(ms(100.0, 50.0)) shouldBe listOf(0f, 0.5f)
+        // en cifras, grados o palabras mejorar es subir, y también arriba
+        val digits = listOf(3.5, 7.0).map { ThresholdView(ThresholdKind.DIGITS, it) }
+        seriesHeights(digits) shouldBe listOf(0.5f, 1f)
+        // un punto sin valor no se dibuja
+        seriesHeights(listOf(ThresholdView(ThresholdKind.DEGREES, null))) shouldBe listOf(null)
     }
 
     "cada ejercicio pregunta lo suyo" {

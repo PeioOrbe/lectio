@@ -9,10 +9,11 @@
     <string name="drills_section_field">Visual field and columns</string>
     <string name="drills_section_processing">Processing speed</string>
     <string name="drills_warmup_title">Visual warm-up</string>
-    <string name="drills_warmup_card">Visual hygiene before straining your eyes: following a dot, looking far and near, blinking. It measures nothing.</string>
+    <string name="drills_warmup_card">Following a dot, looking far and near, blinking. It measures nothing.</string>
     <string name="drills_level">Level %1$s of %2$d</string>
     <string name="drills_last_threshold">Last threshold (level %1$s): %2$s</string>
     <string name="drills_no_passes">No passes yet</string>
+    <string name="drills_no_valid_passes">No pass has measured what was asked yet: there is no threshold to show</string>
     <string name="drills_stalled_short">Progress stalled</string>
     <string name="drills_list_error">The drill history could not be read.</string>
     <string name="drills_desc_odd_one_out">A row of identical words and a different one: where was it?</string>
@@ -28,9 +29,10 @@
     <string name="drills_how">Look at the dot until the stimulus appears. Then comes a mask and the question. The staircase adjusts the difficulty to your answers and gives a threshold, not a percentage.</string>
     <string name="drills_how_target">Before each trial you are shown the word to look for.</string>
     <string name="drills_start">Start</string>
-    <string name="drills_field_notice">These drills train your ability to use information outside the centre of your gaze. They do not expand your visual field: the visual field does not change with practice.</string>
-    <string name="drills_processing_evidence">Improvement in these drills may be specific to the task: people usually get better at what they practise and not at different tasks.</string>
-    <string name="drills_processing_hypothesis">That your thresholds here and your reading improve together is what this app assumes and what your own data have to test. If the thresholds go up and your sustainable reading speed does not, the drill is training itself.</string>
+    <string name="drills_field_hypothesis">These drills train your ability to use information outside the centre of your gaze.</string>
+    <string name="drills_field_evidence">They do not expand your visual field: the visual field does not change with practice. What varies between readers is how much useful information each one extracts from what they see (Rayner, Slattery and Bélanger, 2010).</string>
+    <string name="drills_processing_evidence">Improvement in these drills may be specific to the task: people usually get better at what they practise and not at different tasks (Simons et al., 2016).</string>
+    <string name="drills_processing_hypothesis">That your thresholds here and your reading improve together is what this app assumes and what your own data have to test. If you improve at the drills and your sustainable reading speed does not, the drill is training itself.</string>
     <string name="drills_columns_proposal">Fixing your gaze on set positions and training the jump between them is a proposal of Campayo\'s method. At the end you are asked about what appeared: looking without reading does not count.</string>
     <string name="drills_columns_narrow">In portrait the width limits the separation: these are two narrow columns, and the jump spans the degrees that fit, no more.</string>
     <string name="drills_columns_degrees">At %1$d cm from your eyes, the jump between the columns spans %2$.1f°.</string>
@@ -104,10 +106,15 @@
         <item quantity="one">%1$d trial was repeated because its exposure did not last exactly as requested: one frame too many or too few.</item>
         <item quantity="other">%1$d trials were repeated because their exposure did not last exactly as requested: one frame too many or too few.</item>
     </plurals>
+    <plurals name="drills_flagged_paused">
+        <item quantity="one">%1$d trial was repeated because it stopped halfway: you asked to leave, or something covered the screen, such as the notification shade.</item>
+        <item quantity="other">%1$d trials were repeated because they stopped halfway: you asked to leave, or something covered the screen, such as the notification shade.</item>
+    </plurals>
     <string name="drills_flagged_none">No trial had to be repeated: every exposure lasted as requested.</string>
     <string name="drills_response_time">Mean response time: %1$d ms</string>
     <string name="drills_stop_time">The block ran out of time: the pass closed with what was done.</string>
     <string name="drills_stop_flagged">The pass stopped: the screen was not showing the stimuli for the requested time. It does not count towards the level.</string>
+    <string name="drills_stop_paused">The pass stopped: too many trials stopped halfway and had to be repeated. It does not count towards the level.</string>
     <string name="drills_timing_invalid">The measured refresh of the screen is not the declared one: the milliseconds of this pass are not reliable, and it does not count towards the level.</string>
     <string name="drills_measured_at">Measured at %1$d cm from the screen.</string>
     <string name="drills_series_title">Your thresholds at this level</string>

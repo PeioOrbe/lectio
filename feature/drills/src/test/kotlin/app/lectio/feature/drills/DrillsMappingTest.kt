@@ -1,8 +1,10 @@
 package app.lectio.feature.drills
 
 import app.lectio.core.model.DrillType
+import app.lectio.domain.DrillProgress
 import app.lectio.engine.drills.DrillConfig
 import app.lectio.engine.drills.DrillThreshold
+import app.lectio.engine.drills.StopReason
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
 import io.kotest.core.spec.style.StringSpec
@@ -11,6 +13,7 @@ import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 
 /**
  * La lista y los umbrales tal como se enseñan (docs/07 §4–§5, docs/04 §8.1): el orden, el nivel de la
@@ -48,6 +51,31 @@ class DrillsMappingTest : StringSpec({
         // acertarlo todo deja la escalera contra el tope: un límite, no un número
         last.threshold.bound shouldBe Bound.AT_LEAST
         last.threshold.censoredAtHardEnd.shouldBeTrue()
+    }
+
+    "el último umbral es el de la última pasada que midió lo pedido, no el de una que no cuenta" {
+        val good = DrillFixtures.saved(DrillFixtures.pass(DrillType.ODD_ONE_OUT), second = 10)
+        val wrong = DrillFixtures.pass(DrillType.ODD_ONE_OUT, seed = 9L) { DrillFixtures.wrong(it.answer) }
+        val later = DrillFixtures.saved(wrong, second = 20)
+        val expected = ThresholdView.of(DrillType.ODD_ONE_OUT, DrillProgress.thresholdOf(good).shouldNotBeNull())
+        expected shouldNotBe ThresholdView.of(DrillType.ODD_ONE_OUT, DrillProgress.thresholdOf(later).shouldNotBeNull())
+        // el refresco medido no era el declarado: sus milisegundos no valen
+        val invalid = later.copy(timingValid = false)
+        DrillsMapping.item(DrillType.ODD_ONE_OUT, listOf(good, invalid)).last.shouldNotBeNull().threshold shouldBe
+            expected
+        // la pantalla no presentaba los estímulos el tiempo pedido
+        val stopped = later.copy(stopReason = StopReason.TOO_MANY_FLAGGED.name)
+        DrillsMapping.item(DrillType.ODD_ONE_OUT, listOf(good, stopped)).last.shouldNotBeNull().threshold shouldBe
+            expected
+        // la que cuenta, aunque sea mala, sí es la última
+        DrillsMapping.item(DrillType.ODD_ONE_OUT, listOf(good, later)).last.shouldNotBeNull().threshold shouldNotBe
+            expected
+        // si ninguna cuenta no hay umbral que enseñar, pero sí hubo pasadas
+        DrillsMapping.item(DrillType.ODD_ONE_OUT, listOf(invalid, stopped)).let {
+            it.last.shouldBeNull()
+            it.hasPasses.shouldBeTrue()
+        }
+        DrillsMapping.item(DrillType.ODD_ONE_OUT, emptyList()).hasPasses shouldBe false
     }
 
     "dos pasadas por debajo del 70 % se ven como progresión detenida" {

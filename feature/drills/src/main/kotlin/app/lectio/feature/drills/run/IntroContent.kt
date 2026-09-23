@@ -80,17 +80,25 @@ internal fun IntroContent(
 }
 
 /**
- * Los avisos de cada familia (P2, docs/00 §3): en el campo visual y las columnas, el literal de docs/07
- * §4 como 🟩 —el campo visual no cambia con la práctica (docs/01 §2.3)—, y en las columnas además el
- * ejercicio como 🟨; en los de procesamiento, que la mejora puede ser específica de la tarea (docs/01 §2.6)
- * como 🟩 y la hipótesis de la app como 🟦, sin prometer la correlación, que es del dashboard.
+ * Los avisos de cada familia (P2, docs/00 §3). Cada 🟩 dice solo lo que respalda la literatura, con su
+ * referencia consultable:
+ * - en el campo visual, el literal de docs/07 §4 partido en dos: que el ejercicio entrena el aprovechamiento
+ *   de lo que queda fuera del centro de la mirada es lo que la app supone y mide (🟦), y que el campo visual
+ *   no se amplía es lo que respalda docs/01 §2.3 (🟩, Rayner et al., 2010);
+ * - en las columnas, solo la negación: ahí la palabra se lee en la fijación, en la casilla guiada, y la
+ *   frase afirmativa describiría un entrenamiento que el ejercicio no hace. El ejercicio va como 🟨;
+ * - en los de procesamiento, que la mejora puede ser específica de la tarea (docs/01 §2.6, 🟩 con Simons et
+ *   al., 2016) y la hipótesis de la app como 🟦, sin prometer la correlación, que es del dashboard.
  */
 @Composable
 internal fun FamilyNotes(family: DrillFamily) {
     when (family) {
-        DrillFamily.VISUAL_FIELD -> ClaimNote(ClaimKind.EVIDENCE, stringResource(R.string.drills_field_notice))
+        DrillFamily.VISUAL_FIELD -> {
+            ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(R.string.drills_field_hypothesis))
+            ClaimNote(ClaimKind.EVIDENCE, stringResource(R.string.drills_field_evidence))
+        }
         DrillFamily.COLUMNS -> {
-            ClaimNote(ClaimKind.EVIDENCE, stringResource(R.string.drills_field_notice))
+            ClaimNote(ClaimKind.EVIDENCE, stringResource(R.string.drills_field_evidence))
             ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(R.string.drills_columns_proposal))
             Text(stringResource(R.string.drills_columns_narrow), style = MaterialTheme.typography.bodyMedium)
         }

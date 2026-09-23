@@ -89,7 +89,7 @@ Estos son los números de referencia sobre los que se apoya todo lo demás. Son 
 |---|---|
 | 🟨 **Campayo propone** | Que la velocidad de procesamiento mental y la retentiva son entrenables por separado y sostienen la lectura rápida. Incluye ejercicios independientes del texto (detección de elementos distintos, recuerdo de series breves). |
 | 🟩 **La investigación muestra** | Que existen tareas psicofísicas clásicas de detección y de amplitud de memoria, y que mejoran con práctica. |
-| ⚠️ **El problema real** | La literatura sobre **transferencia** del entrenamiento cognitivo es notablemente decepcionante: lo habitual es mejorar en la tarea entrenada y no en tareas distintas. Es el mismo problema que el "brain training". |
+| ⚠️ **El problema real** | La literatura sobre **transferencia** del entrenamiento cognitivo es notablemente decepcionante: lo habitual es mejorar en la tarea entrenada y no en tareas distintas (Simons et al., 2016). Es el mismo problema que el "brain training". |
 | 🟦 **Nuestra hipótesis** | Que las mejoras en estos ejercicios correlacionan con mejoras en lectura real **para este usuario**. |
 | 🔬 **Cómo lo medimos** | Los ejercicios de procesamiento se registran como serie temporal aparte y se correlacionan con la serie de velocidad sostenible en lectura. Si las dos curvas suben pero no correlacionan, el ejercicio está entrenándose a sí mismo. La app **lo dirá**, con esas palabras. |
 
@@ -188,3 +188,4 @@ También hay un espacio legítimo que la propia literatura deja abierto: Rayner 
 14. Kaernbach, C. (1991). Simple adaptive testing with the weighted up-down method. *Perception & Psychophysics*, 49(3), 227–229.
 15. Barrio-Cantalejo, I. M., Simón-Lorda, P., Melguizo, M., Escalona, I., Marijuán, M. I., y Hernando, P. (2008). Validación de la Escala INFLESZ para evaluar la legibilidad de los textos dirigidos a pacientes. *Anales del Sistema Sanitario de Navarra*, 31(2), 135–152.
 16. Campayo, R. *Desarrolla una mente prodigiosa* y *Curso definitivo de lectura rápida*. Edaf. — Fuente de las propuestas etiquetadas 🟨 en este documento. Material divulgativo, no revisado por pares.
+17. Simons, D. J., Boot, W. R., Charness, N., Gathercole, S. E., Chabris, C. F., Hambrick, D. Z., y Stine-Morrow, E. A. L. (2016). Do "brain-training" programs work? *Psychological Science in the Public Interest*, 17(3), 103–186. — La referencia de la advertencia de §2.6 que los ejercicios de procesamiento enseñan como 🟩 (fase 6).

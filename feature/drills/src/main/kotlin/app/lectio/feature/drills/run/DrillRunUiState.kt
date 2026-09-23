@@ -74,6 +74,9 @@ sealed interface DrillRunUiState {
      * El ensayo en pantalla: fijación, estímulo y máscara con el bucle de fotograma. [frozenItem] fija el
      * ítem que se ve sin presentar —la fase del ensayo en el estado— para que las capturas sean
      * deterministas; en la pasada es null y lo decide el reloj de [run].
+     *
+     * @property held la ventana perdió el foco con el ensayo en pantalla (la cortina de notificaciones, un
+     *   diálogo del sistema): el reloj del ensayo está detenido y, al volver, el ensayo se repite.
      */
     data class Presenting(
         override val trial: DrillTrial,
@@ -81,6 +84,7 @@ sealed interface DrillRunUiState {
         override val trialNumber: Int,
         val frozenItem: Int? = null,
         override val confirmingExit: Boolean = false,
+        val held: Boolean = false,
     ) : InPass
 
     /** La pregunta, con lo tecleado o lo marcado hasta ahora. */
@@ -104,6 +108,10 @@ sealed interface DrillRunUiState {
      *
      * @property correct y [counted]: los aciertos entre los ensayos no marcados (docs/fase-6-diseno.md §2.1),
      *   de los dos lados en el campo visual; [leftCorrect] de [leftCounted] son los de la izquierda.
+     * @property flaggedByTiming los ensayos repetidos porque su exposición no duró lo pedido: dicen algo de
+     *   la pantalla (P3).
+     * @property flaggedByPause los repetidos porque se detuvieron a mitad —pedir salir, perder el foco—:
+     *   no dicen nada de la pantalla, y el resumen no los achaca a ella.
      * @property series los umbrales comparables con este, del más antiguo a este (docs/07 §8.3: sin
      *   tendencia con menos de 5).
      */
@@ -115,7 +123,8 @@ sealed interface DrillRunUiState {
         val counted: Int,
         val leftCorrect: Int,
         val leftCounted: Int,
-        val flagged: Int,
+        val flaggedByTiming: Int,
+        val flaggedByPause: Int,
         val meanResponseMillis: Int?,
         val stoppedByTime: Boolean,
         val stoppedByFlags: Boolean,
@@ -126,6 +135,9 @@ sealed interface DrillRunUiState {
         val inSession: Boolean,
     ) : DrillRunUiState {
         val family: DrillFamily get() = DrillFamily.of(type)
+
+        /** La pasada se paró por marcados, y la mayoría fueron paradas, no la pantalla. */
+        val stoppedByPauses: Boolean get() = stoppedByFlags && flaggedByPause > flaggedByTiming
     }
 
     companion object {
@@ -190,6 +202,12 @@ sealed interface DrillRunIntent {
     data object ConfirmExit : DrillRunIntent
 
     data object WentToBackground : DrillRunIntent
+
+    /**
+     * La ventana ganó o perdió el foco sin pasar a segundo plano: la cortina de notificaciones, un diálogo
+     * —el de salir también—. Sin foco, lo que hay en pantalla puede no verse.
+     */
+    data class FocusChanged(val focused: Boolean) : DrillRunIntent
 
     data object Retry : DrillRunIntent
 

@@ -7,12 +7,14 @@ import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.DeviceContext
 import app.lectio.domain.IdSource
 import app.lectio.domain.RecordDrillRun
 import app.lectio.domain.SeedSource
 import app.lectio.domain.WordPoolSource
 import app.lectio.engine.drills.StopReason
 import app.lectio.engine.drills.stimulus.WordRowStimulus
+import app.lectio.engine.drills.trial.TrialFlag
 import app.lectio.engine.drills.trial.TrialRun
 import app.lectio.feature.drills.DrillFixtures
 import app.lectio.feature.drills.FakeDrills
@@ -25,9 +27,12 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -83,14 +88,14 @@ class DrillRunViewModelTest : StringSpec({
 
         val state: DrillRunUiState get() = vm.uiState.value
 
-        fun begin() {
-            vm.onIntent(DrillRunIntent.Begin(DrillFixtures.DEVICE), now)
+        fun begin(device: DeviceContext = DrillFixtures.DEVICE) {
+            vm.onIntent(DrillRunIntent.Begin(device), now)
         }
 
-        /** Presenta el ensayo en pantalla fotograma a fotograma, hasta el final de la máscara. */
-        fun present() {
+        /** Presenta el ensayo en pantalla fotograma a fotograma, a [frameNanos], hasta el final de la máscara. */
+        fun present(frameNanos: Long = DrillFixtures.FRAME_NANOS) {
             val s = state.shouldBeInstanceOf<DrillRunUiState.Presenting>()
-            while (s.run.onFrame(now) >= 0) now += DrillFixtures.FRAME_NANOS
+            while (s.run.onFrame(now) >= 0) now += frameNanos
             vm.onIntent(DrillRunIntent.TrialEnded(s.trial.index), now)
         }
 
@@ -107,12 +112,13 @@ class DrillRunViewModelTest : StringSpec({
         /** Ensayos hasta que la pasada termina, con [each] antes de cada respuesta. */
         fun runToEnd(
             maxTrials: Int = 400,
+            frameNanos: Long = DrillFixtures.FRAME_NANOS,
             each: () -> Unit = {},
         ) {
             repeat(maxTrials) {
                 when (state) {
                     is DrillRunUiState.Target -> vm.onIntent(DrillRunIntent.TargetSeen, now)
-                    is DrillRunUiState.Presenting -> present()
+                    is DrillRunUiState.Presenting -> present(frameNanos)
                     is DrillRunUiState.Responding -> {
                         each()
                         answer()
@@ -247,6 +253,120 @@ class DrillRunViewModelTest : StringSpec({
         h.drills.all.single().stopReason shouldBe StopReason.STOPPED_EARLY.name
     }
 
+    "el tope de 3 minutos cuenta desde «Empezar», no desde la respuesta anterior" {
+        // ensayos de unos 20 s: ninguno por sí solo llega al tope, y la suma lo cruza hacia el noveno
+        val h = harness(listOf(step(DrillType.ODD_ONE_OUT)))
+        h.vm.start(DrillType.ODD_ONE_OUT, sessionId = "s", stepIndex = 2)
+        val begun = h.now
+        h.begin()
+        var answered = 0
+        while (h.state !is DrillRunUiState.Summary) {
+            check(answered < MAX_CAPPED_TRIALS) { "la pasada no se cerró por tiempo en $answered ensayos" }
+            // mientras la suma no llega al tope, la pasada sigue
+            (h.now - begun) shouldBeLessThan DrillRunViewModel.SESSION_LIMIT_NANOS
+            h.present()
+            h.answer(answerMillis = 20_000)
+            answered++
+        }
+        (h.now - begun) shouldBeGreaterThanOrEqual DrillRunViewModel.SESSION_LIMIT_NANOS
+        answered shouldBeGreaterThan 1
+        val summary = h.state.shouldBeInstanceOf<DrillRunUiState.Summary>()
+        summary.stoppedByTime.shouldBeTrue()
+        summary.counted shouldBe answered
+        h.drills.all.single().stopReason shouldBe StopReason.STOPPED_EARLY.name
+    }
+
+    "el tiempo con el diálogo de salir abierto no cuenta en el tiempo de respuesta" {
+        val h = harness()
+        h.vm.start(DrillType.COUNTING)
+        h.begin()
+        h.present()
+        h.now += 400 * NANOS_PER_MILLI
+        h.vm.onIntent(DrillRunIntent.RequestExit, h.now)
+        // el diálogo es otra ventana: la del ejercicio pierde el foco mientras está abierto
+        h.vm.onIntent(DrillRunIntent.FocusChanged(false), h.now + NANOS_PER_MILLI)
+        h.now += 8_000 * NANOS_PER_MILLI
+        h.vm.onIntent(DrillRunIntent.CancelExit, h.now)
+        h.vm.onIntent(DrillRunIntent.FocusChanged(true), h.now + NANOS_PER_MILLI)
+        h.state.shouldBeInstanceOf<DrillRunUiState.Responding>().confirmingExit.shouldBeFalse()
+        h.answer(answerMillis = 200)
+        h.runToEnd()
+        val first = h.drills.trials.first()
+        first.flagged.shouldBeFalse()
+        // 400 ms antes del diálogo y 200 después: los 8 s con el diálogo abierto no son de quien responde
+        first.responseMillis shouldBe 600L
+        h.state.shouldBeInstanceOf<DrillRunUiState.Summary>().meanResponseMillis shouldBe 600
+    }
+
+    "perder el foco con el ensayo en pantalla (la cortina de notificaciones) lo detiene, y al volver se repite" {
+        val h = harness()
+        h.vm.start(DrillType.WORD_GROUP_FLASH)
+        h.begin()
+        val first = h.state.shouldBeInstanceOf<DrillRunUiState.Presenting>()
+        first.run.onFrame(h.now) // un fotograma de la fijación
+        h.vm.onIntent(DrillRunIntent.FocusChanged(false), h.now)
+        h.state.shouldBeInstanceOf<DrillRunUiState.Presenting>().let {
+            it.held.shouldBeTrue()
+            it.trial shouldBe first.trial
+        }
+        h.vm.onIntent(DrillRunIntent.FocusChanged(true), h.now)
+        val second = h.state.shouldBeInstanceOf<DrillRunUiState.Presenting>()
+        second.held.shouldBeFalse()
+        second.trial.index shouldBe 1
+        second.trial.parameterValue shouldBe first.trial.parameterValue
+        h.runToEnd()
+        h.drills.trials.first().let {
+            it.flagged.shouldBeTrue()
+            it.flagReason.shouldNotBeNull() shouldContain TrialFlag.PAUSED.name
+        }
+        h.drills.trials.drop(1).none { it.flagged }.shouldBeTrue()
+    }
+
+    "sin foco en la pregunta, ese rato tampoco cuenta como respuesta" {
+        val h = harness()
+        h.vm.start(DrillType.LETTER_FLASH)
+        h.begin()
+        h.present()
+        h.now += 300 * NANOS_PER_MILLI
+        h.vm.onIntent(DrillRunIntent.FocusChanged(false), h.now)
+        h.now += 5_000 * NANOS_PER_MILLI
+        h.vm.onIntent(DrillRunIntent.FocusChanged(true), h.now)
+        h.answer(answerMillis = 300)
+        h.runToEnd()
+        h.drills.trials.first().responseMillis shouldBe 600L
+    }
+
+    "con el diálogo de salir abierto, recuperar el foco no repite el ensayo: lo decide el diálogo" {
+        val h = harness()
+        h.vm.start(DrillType.ODD_ONE_OUT)
+        h.begin()
+        val first = h.state.shouldBeInstanceOf<DrillRunUiState.Presenting>()
+        first.run.onFrame(h.now)
+        h.vm.onIntent(DrillRunIntent.RequestExit, h.now)
+        h.vm.onIntent(DrillRunIntent.FocusChanged(false), h.now)
+        h.vm.onIntent(DrillRunIntent.FocusChanged(true), h.now)
+        h.state.shouldBeInstanceOf<DrillRunUiState.Presenting>().let {
+            it.trial shouldBe first.trial
+            it.confirmingExit.shouldBeTrue()
+        }
+        h.vm.onIntent(DrillRunIntent.CancelExit, h.now)
+        h.state.shouldBeInstanceOf<DrillRunUiState.Presenting>().trial.index shouldBe 1
+    }
+
+    "a 120 Hz los fotogramas son de 8,3 ms: la pasada se mide y se guarda con el periodo de la pantalla" {
+        val h = harness()
+        h.vm.start(DrillType.ODD_ONE_OUT)
+        h.begin(DrillFixtures.DEVICE.copy(displayRefreshHz = 120f))
+        h.runToEnd(frameNanos = FRAME_NANOS_120_HZ)
+        val saved = h.drills.all.single()
+        saved.displayRefreshHz shouldBe 120f
+        saved.frameNanos shouldBe FRAME_NANOS_120_HZ
+        // 500 ms de fijación son 60 fotogramas de 8,3 ms, no 30 de 16,7
+        saved.fixationFrames shouldBe 60
+        saved.timingValid.shouldBeTrue()
+        saved.flaggedCount shouldBe 0
+    }
+
     "en la práctica libre no hay tope de tiempo: la pasada sigue" {
         val h = harness()
         h.vm.start(DrillType.ODD_ONE_OUT)
@@ -286,6 +406,11 @@ class DrillRunViewModelTest : StringSpec({
         val saved = h.drills.all.single()
         saved.flaggedCount shouldBe 1
         h.drills.trials.first().flagReason.shouldNotBeNull()
+        // y el resumen no se lo achaca a la pantalla
+        h.state.shouldBeInstanceOf<DrillRunUiState.Summary>().let {
+            it.flaggedByPause shouldBe 1
+            it.flaggedByTiming shouldBe 0
+        }
     }
 
     "confirmar la salida no guarda nada y sale" {
@@ -343,6 +468,10 @@ class DrillRunViewModelTest : StringSpec({
     private companion object {
         const val SEED = 20_260_923L
         const val NANOS_PER_MILLI = 1_000_000L
+        const val FRAME_NANOS_120_HZ = 8_333_333L
+
+        /** Más ensayos de 20 s de los que caben en 3 minutos. */
+        const val MAX_CAPPED_TRIALS = 30
 
         /** La pantalla del móvil de los tests del motor: 1080 px a 420 ppp. */
         val PHONE_SURFACE = SurfaceMetrics(

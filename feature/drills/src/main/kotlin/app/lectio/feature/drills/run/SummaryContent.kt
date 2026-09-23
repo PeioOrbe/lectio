@@ -53,19 +53,14 @@ internal fun SummaryContent(
             style = MaterialTheme.typography.bodyMedium,
         )
     }
-    Text(
-        if (state.flagged > 0) {
-            pluralStringResource(R.plurals.drills_flagged, state.flagged, state.flagged)
-        } else {
-            stringResource(R.string.drills_flagged_none)
-        },
-        style = MaterialTheme.typography.bodyMedium,
-    )
+    Repeated(state)
     state.meanResponseMillis?.let {
         Text(stringResource(R.string.drills_response_time, it), style = MaterialTheme.typography.bodyMedium)
     }
     if (state.stoppedByTime) Warning(R.string.drills_stop_time)
-    if (state.stoppedByFlags) Warning(R.string.drills_stop_flagged)
+    if (state.stoppedByFlags) {
+        Warning(if (state.stoppedByPauses) R.string.drills_stop_paused else R.string.drills_stop_flagged)
+    }
     if (!state.timingValid) Warning(R.string.drills_timing_invalid)
     if (state.family == DrillFamily.VISUAL_FIELD) {
         state.eyeDistanceCm?.let {
@@ -136,15 +131,39 @@ private fun ThresholdCard(threshold: ThresholdView) {
     }
 }
 
+/**
+ * Los ensayos repetidos, cada uno por lo que fue (P3): los que la pantalla no presentó el tiempo pedido y
+ * los que se detuvieron a mitad, que no dicen nada de ella.
+ */
+@Composable
+private fun Repeated(state: DrillRunUiState.Summary) {
+    val style = MaterialTheme.typography.bodyMedium
+    if (state.flaggedByTiming == 0 && state.flaggedByPause == 0) {
+        Text(stringResource(R.string.drills_flagged_none), style = style)
+    }
+    if (state.flaggedByTiming > 0) {
+        Text(
+            pluralStringResource(R.plurals.drills_flagged, state.flaggedByTiming, state.flaggedByTiming),
+            style = style,
+        )
+    }
+    if (state.flaggedByPause > 0) {
+        Text(
+            pluralStringResource(R.plurals.drills_flagged_paused, state.flaggedByPause, state.flaggedByPause),
+            style = style,
+        )
+    }
+}
+
 @Composable
 private fun Warning(text: Int) {
     Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
 }
 
 /**
- * Los umbrales comparables, del más antiguo al de ahora: los puntos, y los números al lado. Con menos de 5
- * no se dibuja tendencia y se dice (docs/07 §8.3). Un límite censurado va hueco: no es un número como los
- * demás.
+ * Los umbrales comparables, del más antiguo al de ahora: los puntos, a la escala de [seriesHeights], y los
+ * números debajo. Con menos de 5 no se dibuja tendencia y se dice (docs/07 §8.3). Un límite censurado va
+ * hueco: no es un número como los demás.
  */
 @Composable
 private fun Series(series: List<ThresholdView>) {
@@ -152,6 +171,7 @@ private fun Series(series: List<ThresholdView>) {
     Text(stringResource(R.string.drills_series_title), style = MaterialTheme.typography.titleSmall)
     val shown = series.takeLast(MAX_POINTS)
     val labels = shown.map { thresholdText(it) }
+    val heights = seriesHeights(shown)
     val color = MaterialTheme.colorScheme.primary
     Canvas(
         Modifier
@@ -159,16 +179,12 @@ private fun Series(series: List<ThresholdView>) {
             .height(SERIES_HEIGHT_DP.dp)
             .clearAndSetSemantics {},
     ) {
-        val values = shown.mapNotNull { it.value }
-        val low = values.minOrNull() ?: return@Canvas
-        val high = values.maxOrNull() ?: return@Canvas
-        val span = (high - low).takeIf { it > 0.0 } ?: 1.0
         val radius = POINT_RADIUS_DP.dp.toPx()
         val stepX = if (shown.size > 1) (size.width - 2 * radius) / (shown.size - 1) else 0f
         shown.forEachIndexed { i, point ->
-            val value = point.value ?: return@forEachIndexed
+            val height = heights[i] ?: return@forEachIndexed
             val x = radius + i * stepX + if (shown.size == 1) size.width / 2 - radius else 0f
-            val y = size.height - radius - ((value - low) / span).toFloat() * (size.height - 2 * radius)
+            val y = size.height - radius - height * (size.height - 2 * radius)
             if (point.bound == Bound.NONE) {
                 drawCircle(color, radius, Offset(x, y))
             } else {
@@ -183,6 +199,22 @@ private fun Series(series: List<ThresholdView>) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * La altura de cada punto de la serie, de 0 (abajo) a 1 (arriba); null si no tiene valor. **En proporción a
+ * su valor desde cero**, no estirada entre el menor y el mayor: sin eje ni escala a la vista, 84 ms y 83 ms
+ * se dibujaban uno arriba del todo y otro abajo del todo, y un milisegundo parecía un salto. Y **lo mejor,
+ * siempre arriba**: en las exposiciones y el ritmo mejorar es bajar, y se dibujan al revés, con 0 ms arriba.
+ */
+internal fun seriesHeights(series: List<ThresholdView>): List<Float?> {
+    val top = series.maxOfOrNull { it.value ?: 0.0 }?.takeIf { it > 0.0 } ?: return series.map { null }
+    return series.map { point ->
+        point.value?.let { value ->
+            val fraction = (value / top).toFloat().coerceIn(0f, 1f)
+            if (point.kind.lowerIsBetter) 1f - fraction else fraction
+        }
     }
 }
 

@@ -57,6 +57,11 @@ import kotlinx.coroutines.launch
  * **Salir o pasar a segundo plano abandona la pasada**: no se guarda nada y el ejercicio se repite entero
  * (docs/fase-6-diseno.md §6). Pedir salir detiene el ensayo en pantalla; si se sigue, ese ensayo queda
  * marcado por la pausa y se repite con otro estímulo, que es lo que el motor hace con un reloj detenido.
+ * Perder el foco de la ventana con el ensayo en pantalla —la cortina de notificaciones baja sin que la
+ * actividad se pause— hace lo mismo: el ensayo se detiene y, al volver, se repite.
+ *
+ * **El tiempo de respuesta es de quien responde**: el rato con el diálogo de salir abierto o sin el foco
+ * de la ventana, medido con las marcas de `nanoTime` de cada intención, se descuenta.
  */
 @HiltViewModel
 // una función por intención de la pasada, cada una corta; y los puertos que la pasada toca, cada uno con su nombre
@@ -92,6 +97,12 @@ class DrillRunViewModel @Inject constructor(
     private var lastNanos = 0L
     private var trialNumber = 0
     private var finished: DrillPassResult? = null
+
+    /** Desde cuándo está detenida la respuesta en curso (el diálogo de salir, sin foco); [NOT_HELD] si no. */
+    private var responseHeldSince = NOT_HELD
+
+    /** Lo que la respuesta en curso lleva detenida: no es tiempo de quien responde. */
+    private var responseHeldNanos = 0L
 
     /** Ya se avisó de salir o de que el paso está hecho: un segundo toque no navega otra vez. */
     private var left = false
@@ -137,10 +148,11 @@ class DrillRunViewModel @Inject constructor(
             DrillRunIntent.DeleteTyped -> deleteTyped()
             is DrillRunIntent.Toggle -> toggle(intent.option)
             is DrillRunIntent.Answer -> answer(intent.given, atNanos)
-            DrillRunIntent.RequestExit -> requestExit()
-            DrillRunIntent.CancelExit -> cancelExit()
+            DrillRunIntent.RequestExit -> requestExit(atNanos)
+            DrillRunIntent.CancelExit -> cancelExit(atNanos)
             DrillRunIntent.ConfirmExit -> abandon(DrillRunEvent.Exit)
             DrillRunIntent.WentToBackground -> wentToBackground()
+            is DrillRunIntent.FocusChanged -> focusChanged(intent.focused, atNanos)
             DrillRunIntent.Retry -> retry()
             DrillRunIntent.Again -> load()
             DrillRunIntent.Done -> done()
@@ -295,6 +307,8 @@ class DrillRunViewModel @Inject constructor(
         val s = state.value as? DrillRunUiState.Presenting ?: return
         if (s.trial.index != trialIndex || s.confirmingExit) return
         timing = s.run.evaluate()
+        responseHeldSince = NOT_HELD
+        responseHeldNanos = 0L
         state.value = DrillRunUiState.Responding(s.trial, s.trialNumber)
     }
 
@@ -322,8 +336,11 @@ class DrillRunViewModel @Inject constructor(
         val r = run
         val t = timing
         if (p == null || r == null || t == null) return
+        releaseResponse(atNanos)
+        // sin el rato detenido; nunca antes del final de la máscara
+        val answered = maxOf(atNanos - responseHeldNanos, r.endFrameNanos)
         val millis = if (r.endFrameNanos != TrialRun.NOT_ENDED && atNanos >= r.endFrameNanos) {
-            r.responseMillis(atNanos)
+            r.responseMillis(answered)
         } else {
             0L
         }
@@ -335,30 +352,72 @@ class DrillRunViewModel @Inject constructor(
 
     // --- salir, segundo plano ---
 
-    private fun requestExit() {
+    private fun requestExit(atNanos: Long) {
         state.value = when (val s = state.value) {
             is DrillRunUiState.Target -> s.copy(confirmingExit = true)
             is DrillRunUiState.Presenting -> {
                 s.run.pause() // lo que se vea detrás del diálogo no cuenta
                 s.copy(confirmingExit = true)
             }
-            is DrillRunUiState.Responding -> s.copy(confirmingExit = true)
+            is DrillRunUiState.Responding -> {
+                holdResponse(atNanos)
+                s.copy(confirmingExit = true)
+            }
             else -> return
         }
     }
 
-    private fun cancelExit() {
+    private fun cancelExit(atNanos: Long) {
         when (val s = state.value) {
             is DrillRunUiState.Target -> state.value = s.copy(confirmingExit = false)
-            is DrillRunUiState.Responding -> state.value = s.copy(confirmingExit = false)
-            is DrillRunUiState.Presenting -> {
-                // el ensayo se detuvo: queda marcado y se repite con otro estímulo, sin preguntar nada
-                val p = pass ?: return
-                p.submit(s.trial, s.run.evaluate(), null, 0L)
-                if (p.isFinished) finish() else nextTrial()
+            is DrillRunUiState.Responding -> {
+                releaseResponse(atNanos)
+                state.value = s.copy(confirmingExit = false)
             }
+            is DrillRunUiState.Presenting -> repeatTrial(s)
             else -> Unit
         }
+    }
+
+    /**
+     * La ventana perdió o recuperó el foco. Con el ensayo en pantalla, perderlo lo detiene —lo que haya
+     * encima tapa el estímulo— y recuperarlo lo repite; el diálogo de salir también quita el foco, y
+     * entonces decide él ([cancelExit]). En la pregunta, el rato sin foco no cuenta como respuesta.
+     */
+    private fun focusChanged(
+        focused: Boolean,
+        atNanos: Long,
+    ) {
+        when (val s = state.value) {
+            is DrillRunUiState.Presenting -> when {
+                !focused && !s.held -> {
+                    s.run.pause()
+                    state.value = s.copy(held = true)
+                }
+                focused && s.held && !s.confirmingExit -> repeatTrial(s)
+            }
+            is DrillRunUiState.Responding -> if (focused) releaseResponse(atNanos) else holdResponse(atNanos)
+            else -> Unit
+        }
+    }
+
+    /** El ensayo se detuvo: queda marcado y se repite con otro estímulo, sin preguntar nada. */
+    private fun repeatTrial(s: DrillRunUiState.Presenting) {
+        val p = pass ?: return
+        p.submit(s.trial, s.run.evaluate(), null, 0L)
+        if (p.isFinished) finish() else nextTrial()
+    }
+
+    /** Desde [atNanos] la respuesta está detenida; si ya lo estaba, sigue desde cuando empezó. */
+    private fun holdResponse(atNanos: Long) {
+        if (responseHeldSince == NOT_HELD) responseHeldSince = atNanos
+    }
+
+    /** La respuesta sigue en [atNanos]: el rato detenido se descuenta. */
+    private fun releaseResponse(atNanos: Long) {
+        if (responseHeldSince == NOT_HELD) return
+        responseHeldNanos += maxOf(atNanos - responseHeldSince, 0L)
+        responseHeldSince = NOT_HELD
     }
 
     private fun wentToBackground() {
@@ -444,5 +503,8 @@ class DrillRunViewModel @Inject constructor(
 
         /** Lo más que se teclea: el tope de las cifras (12) con holgura. */
         private const val MAX_TYPED = 16
+
+        /** La respuesta en curso no está detenida. */
+        private const val NOT_HELD = Long.MIN_VALUE
     }
 }

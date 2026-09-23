@@ -19,8 +19,9 @@ sealed interface DrillsUiState {
  * Un ejercicio de la lista.
  *
  * @property levelName el nivel de su próxima pasada: A–G en el campo visual, el número en los demás.
- * @property last la última pasada, con el nivel en que se hizo: los umbrales de niveles distintos no se
- *   comparan, así que el número va con el suyo.
+ * @property last la última pasada que midió lo pedido, con el nivel en que se hizo: los umbrales de niveles
+ *   distintos no se comparan, así que el número va con el suyo.
+ * @property hasPasses hay alguna pasada, aunque ninguna cuente: entonces no es «sin pasadas».
  */
 data class DrillItem(
     val type: DrillType,
@@ -28,6 +29,7 @@ data class DrillItem(
     val levelCount: Int,
     val stalled: Boolean,
     val last: LastPass?,
+    val hasPasses: Boolean = last != null,
 )
 
 data class LastPass(

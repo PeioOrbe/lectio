@@ -3,6 +3,7 @@ package app.lectio.feature.drills.run
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -35,7 +36,8 @@ class PlacedText(
 
 /**
  * La superficie en que se coloca un ensayo, en píxeles: su tamaño, el margen a cada lado, el hueco entre
- * dos palabras de una fila y entre dos renglones.
+ * dos palabras de una fila y entre dos renglones, lo que la máscara desborda el sitio de cada palabra, y el
+ * tamaño de la guía de las columnas y su hueco hasta la casilla.
  */
 data class TrialLayout(
     val widthPx: Float,
@@ -43,14 +45,20 @@ data class TrialLayout(
     val marginPx: Float,
     val wordGapPx: Float,
     val lineGapPx: Float,
+    val maskPaddingPx: Float,
+    val guideSizePx: Float,
+    val guideGapPx: Float,
 )
 
-/** Lo que se ve durante el estímulo *i* de la serie: sus textos, las máscaras que lo rodean y la guía. */
+/**
+ * Lo que se ve durante el estímulo *i* de la serie: sus textos, las áreas rayadas que lo rodean —ya con su
+ * margen— y la guía ya trazada, para que el fotograma no cree nada.
+ */
 class StimulusFrame(
     val texts: List<PlacedText>,
     val masks: List<Rect> = emptyList(),
-    /** Las columnas: la casilla guiada y lo opaca que es la guía (docs/07 §4.1). */
-    val guide: Rect? = null,
+    /** Las columnas: el triángulo a la izquierda de la casilla guiada y lo opaco que es (docs/07 §4.1). */
+    val guide: Path? = null,
     val guideAlpha: Float = 1f,
 )
 
@@ -60,6 +68,7 @@ class StimulusFrame(
  *
  * @property trial el ensayo del que es, por identidad: la ruta no presenta un ensayo con lo compilado de
  *   otro, tampoco con el del mismo índice de una pasada anterior.
+ * @property mask las áreas que raya la máscara, ya con su margen.
  * @property rowSizes cuántas palabras hay en cada renglón de una fila partida, para que las posiciones de
  *   la respuesta se lean igual que se vieron.
  */
@@ -74,7 +83,8 @@ class CompiledTrial(
 /**
  * Mide y coloca un ensayo con la geometría de la superficie (docs/04 §8.1, docs/07 §4–§5). Corre en
  * `Dispatchers.Default`, como el `BlockCompiler` del lector: medir texto en el fotograma del estímulo
- * provocaría un fotograma perdido, y el ensayo saldría marcado.
+ * provocaría un fotograma perdido, y el ensayo saldría marcado. Por lo mismo deja hechas las áreas de la
+ * máscara y la guía: crear objetos al dibujar un estímulo es basura en el fotograma que se mide.
  *
  * Todo va centrado en la vertical de la superficie. En el campo visual, cada palabra se coloca por su
  * centro a los píxeles que dio el motor desde el punto de fijación ([FieldStimulus.fixationXPx]); en los
@@ -89,6 +99,9 @@ class TrialCompiler(
     private val marginPx = layout.marginPx
     private val wordGapPx = layout.wordGapPx
     private val lineGapPx = layout.lineGapPx
+    private val maskPaddingPx = layout.maskPaddingPx
+    private val guideSizePx = layout.guideSizePx
+    private val guideGapPx = layout.guideGapPx
     private val centerY = layout.heightPx / 2
 
     fun compile(trial: DrillTrial): CompiledTrial = when (val stimulus = trial.stimulus) {
@@ -145,9 +158,23 @@ class TrialCompiler(
             trial = trial,
             fixation = Offset(widthPx / 2, centerY),
             stimuli = listOf(StimulusFrame(placed)),
-            mask = placed.map { it.bounds },
+            mask = placed.map { maskOver(it.bounds) },
             rowSizes = lines.map { it.size },
         )
+    }
+
+    /** El área que raya la máscara sobre [bounds]: un poco más, para que no asome ningún trazo. */
+    private fun maskOver(bounds: Rect): Rect = bounds.inflate(maskPaddingPx)
+
+    /** La guía de ritmo de las columnas (docs/07 §4.1, «▸ libro»): un triángulo a la izquierda de [slot]. */
+    private fun guideBefore(slot: Rect): Path {
+        val right = slot.left - guideGapPx
+        return Path().apply {
+            moveTo(right - guideSizePx, slot.center.y - guideSizePx / 2)
+            lineTo(right, slot.center.y)
+            lineTo(right - guideSizePx, slot.center.y + guideSizePx / 2)
+            close()
+        }
     }
 
     /** Un texto por estímulo, en el centro: las cifras o letras, o cada palabra de la serie del recuento. */
@@ -158,7 +185,7 @@ class TrialCompiler(
         val frames = texts.map { StimulusFrame(listOf(centered(measure(it), widthPx / 2, centerY))) }
         // la máscara tapa el sitio de la más ancha: cualquiera de la serie queda debajo
         val widest = frames.map { it.texts.single().bounds }.maxBy { it.width }
-        return CompiledTrial(trial, Offset(widthPx / 2, centerY), frames, listOf(widest), emptyList())
+        return CompiledTrial(trial, Offset(widthPx / 2, centerY), frames, listOf(maskOver(widest)), emptyList())
     }
 
     /** El campo visual: cada palabra por su centro, a los píxeles que dio el motor desde el punto. */
@@ -172,7 +199,7 @@ class TrialCompiler(
             trial = trial,
             fixation = Offset(fixationX, centerY),
             stimuli = listOf(StimulusFrame(placed)),
-            mask = placed.map { it.bounds },
+            mask = placed.map { maskOver(it.bounds) },
             rowSizes = emptyList(),
         )
     }
@@ -198,15 +225,16 @@ class TrialCompiler(
             val cy = top + (slot / 2) * rowStep
             Rect(Offset(cx - slotWidth / 2, cy - slotHeight / 2), Size(slotWidth, slotHeight))
         }
+        val areas = slots.map(::maskOver)
         val frames = stimulus.words.indices.map { slot ->
             val rect = slots[slot]
             StimulusFrame(
                 texts = listOf(centered(layouts[slot], rect.center.x, rect.center.y)),
-                masks = slots.filterIndexed { other, _ -> other != slot },
-                guide = rect,
+                masks = areas.filterIndexed { other, _ -> other != slot },
+                guide = guideBefore(rect),
                 guideAlpha = stimulus.guideAlpha.toFloat(),
             )
         }
-        return CompiledTrial(trial, Offset(widthPx / 2, centerY), frames, slots, emptyList())
+        return CompiledTrial(trial, Offset(widthPx / 2, centerY), frames, areas, emptyList())
     }
 }

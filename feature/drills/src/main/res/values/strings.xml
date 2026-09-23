@@ -2,8 +2,9 @@
 <!--
   Los ejercicios y el calentamiento (docs/07 §4, §4.1 y §5; fase 6). Mismas claves en values-en
   (TranslationsTest). Ninguna cadena hace las afirmaciones de docs/00 §4 (ForbiddenClaimsTest): el
-  aviso del campo visual es el literal de docs/07 §4, y los de los ejercicios de procesamiento, el de
-  docs/01 §2.6 sin prometer la correlación, que es del dashboard de la fase 7.
+  aviso del campo visual es el literal de docs/07 §4 partido en dos, lo que la app supone (🟦) y lo que
+  respalda la literatura (🟩, con su referencia de docs/01 §2.3); y los de los ejercicios de
+  procesamiento, el de docs/01 §2.6 con la suya, sin prometer la correlación, que es del dashboard.
 
   Regla 2 (CLAUDE.md): ningún umbral sale en WPM. El ritmo de las columnas va en milisegundos por salto.
   Los nombres de los ocho ejercicios están en :core:i18n (drill_type_*), porque los enseñan otras pantallas.
@@ -14,10 +15,11 @@
     <string name="drills_section_field">Campo visual y columnas</string>
     <string name="drills_section_processing">Velocidad de procesamiento</string>
     <string name="drills_warmup_title">Calentamiento visual</string>
-    <string name="drills_warmup_card">Higiene visual antes de forzar la vista: seguir un punto, mirar lejos y cerca, parpadear. No mide nada.</string>
+    <string name="drills_warmup_card">Seguir un punto, mirar lejos y cerca, parpadear. No mide nada.</string>
     <string name="drills_level">Nivel %1$s de %2$d</string>
     <string name="drills_last_threshold">Último umbral (nivel %1$s): %2$s</string>
     <string name="drills_no_passes">Sin pasadas todavía</string>
+    <string name="drills_no_valid_passes">Ninguna pasada ha medido todavía lo pedido: no hay umbral que enseñar</string>
     <string name="drills_stalled_short">Progresión detenida</string>
     <string name="drills_list_error">No se ha podido leer el historial de los ejercicios.</string>
     <string name="drills_desc_odd_one_out">Una fila de palabras iguales y una distinta: ¿dónde estaba?</string>
@@ -33,9 +35,10 @@
     <string name="drills_how">Mira el punto hasta que aparezca el estímulo. Después viene una máscara y la pregunta. La escalera ajusta la dificultad a tus aciertos y da un umbral, no un porcentaje.</string>
     <string name="drills_how_target">Antes de cada ensayo se enseña la palabra que hay que buscar.</string>
     <string name="drills_start">Empezar</string>
-    <string name="drills_field_notice">Estos ejercicios entrenan tu capacidad de aprovechar información fuera del centro de la mirada. No amplían tu campo visual: el campo visual no cambia con la práctica.</string>
-    <string name="drills_processing_evidence">La mejora en estos ejercicios puede ser específica de la tarea: lo habitual es mejorar en lo que se entrena y no en tareas distintas.</string>
-    <string name="drills_processing_hypothesis">Que tus umbrales aquí y tu lectura mejoren juntos es lo que esta app supone y lo que tus datos tienen que comprobar. Si los umbrales suben y tu velocidad sostenible en lectura no, el ejercicio se está entrenando a sí mismo.</string>
+    <string name="drills_field_hypothesis">Estos ejercicios entrenan tu capacidad de aprovechar información fuera del centro de la mirada.</string>
+    <string name="drills_field_evidence">No amplían tu campo visual: el campo visual no cambia con la práctica. Lo que varía entre lectores es cuánta información útil extrae cada uno de lo que ve (Rayner, Slattery y Bélanger, 2010).</string>
+    <string name="drills_processing_evidence">La mejora en estos ejercicios puede ser específica de la tarea: lo habitual es mejorar en lo que se entrena y no en tareas distintas (Simons et al., 2016).</string>
+    <string name="drills_processing_hypothesis">Que tus umbrales aquí y tu lectura mejoren juntos es lo que esta app supone y lo que tus datos tienen que comprobar. Si mejoras en los ejercicios y tu velocidad sostenible en lectura no, el ejercicio se está entrenando a sí mismo.</string>
     <string name="drills_columns_proposal">Fijar la mirada en posiciones predeterminadas y entrenar el salto entre ellas es una propuesta del método de Campayo. Al final se pregunta por lo que apareció: mirar sin leer no vale.</string>
     <string name="drills_columns_narrow">En vertical el ancho limita la separación: son dos columnas estrechas, y el salto abarca los grados que caben, no más.</string>
     <string name="drills_columns_degrees">A %1$d cm de los ojos, el salto entre las columnas abarca %2$.1f°.</string>
@@ -109,10 +112,15 @@
         <item quantity="one">%1$d ensayo se repitió porque su exposición no duró exactamente lo pedido: un fotograma de más o de menos.</item>
         <item quantity="other">%1$d ensayos se repitieron porque su exposición no duró exactamente lo pedido: un fotograma de más o de menos.</item>
     </plurals>
+    <plurals name="drills_flagged_paused">
+        <item quantity="one">%1$d ensayo se repitió porque se detuvo a mitad: pediste salir, o algo tapó la pantalla, como la cortina de notificaciones.</item>
+        <item quantity="other">%1$d ensayos se repitieron porque se detuvieron a mitad: pediste salir, o algo tapó la pantalla, como la cortina de notificaciones.</item>
+    </plurals>
     <string name="drills_flagged_none">Ningún ensayo tuvo que repetirse: todas las exposiciones duraron lo pedido.</string>
     <string name="drills_response_time">Tiempo medio de respuesta: %1$d ms</string>
     <string name="drills_stop_time">Se acabó el tiempo del bloque: la pasada se cerró con lo hecho.</string>
     <string name="drills_stop_flagged">La pasada se paró: la pantalla no presentaba los estímulos el tiempo pedido. No cuenta para el nivel.</string>
+    <string name="drills_stop_paused">La pasada se paró: demasiados ensayos se detuvieron a mitad y tuvieron que repetirse. No cuenta para el nivel.</string>
     <string name="drills_timing_invalid">El refresco medido de la pantalla no es el declarado: los milisegundos de esta pasada no son fiables, y no cuenta para el nivel.</string>
     <string name="drills_measured_at">Medido a %1$d cm de la pantalla.</string>
     <string name="drills_series_title">Tus umbrales en este nivel</string>

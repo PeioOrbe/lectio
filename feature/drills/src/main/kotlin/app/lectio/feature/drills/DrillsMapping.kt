@@ -16,12 +16,18 @@ internal object DrillsMapping {
         )
     }
 
+    /**
+     * El ejercicio [type] de la lista. Su último umbral es el de la última pasada **que cuenta** para la regla
+     * de niveles: una con el periodo de fotograma equivocado o parada por marcados no midió lo pedido, y la
+     * serie del resumen (`DrillProgress.series`) tampoco la enseña.
+     */
     fun item(
         type: DrillType,
         history: List<DrillResultRecord>,
     ): DrillItem {
         val verdict = DrillProgress.verdict(type, history)
-        val last = history.lastOrNull { it.drillType == type }
+        val own = history.filter { it.drillType == type }
+        val last = own.lastOrNull { DrillProgress.outcomeOf(it).counts }
         return DrillItem(
             type = type,
             levelName = DrillLevels.name(type, verdict.level),
@@ -35,6 +41,7 @@ internal object DrillsMapping {
                     )
                 }
             },
+            hasPasses = own.isNotEmpty(),
         )
     }
 }

@@ -134,10 +134,11 @@ private fun DrillCard(
             )
             val last = item.last
             Text(
-                if (last == null) {
-                    stringResource(R.string.drills_no_passes)
-                } else {
-                    stringResource(R.string.drills_last_threshold, last.levelName, thresholdText(last.threshold))
+                when {
+                    last != null ->
+                        stringResource(R.string.drills_last_threshold, last.levelName, thresholdText(last.threshold))
+                    item.hasPasses -> stringResource(R.string.drills_no_valid_passes)
+                    else -> stringResource(R.string.drills_no_passes)
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )

@@ -19,6 +19,7 @@ import app.lectio.engine.drills.field.FieldGeometry
 import app.lectio.feature.drills.run.CompiledTrial
 import app.lectio.feature.drills.run.DrillStimulusStyle
 import app.lectio.feature.drills.run.TrialCompiler
+import app.lectio.feature.drills.run.TrialLayout
 import app.lectio.feature.drills.run.trialLayout
 import com.github.takahirom.roborazzi.captureRoboImage
 
@@ -37,9 +38,11 @@ object Screenshots {
     private const val HEIGHT_DP = 891f
     private const val DPI = 420.0
 
+    /** Captura [content] como `name.png`; [before] es lo que se hace antes, como desplazar una lista. */
     fun ComposeContentTestRule.capture(
         name: String,
         fontScale: Float = 1f,
+        before: ComposeContentTestRule.() -> Unit = {},
         content: @Composable () -> Unit,
     ) {
         setContent {
@@ -49,8 +52,14 @@ object Screenshots {
             }
         }
         waitForIdle()
+        before()
+        waitForIdle()
         onRoot().captureRoboImage("src/test/screenshots/$name.png", roborazziOptions = LectioScreenshots.options)
     }
+
+    /** La superficie de un ensayo en esta pantalla, como la coloca la ruta. */
+    fun layout(density: Density): TrialLayout =
+        trialLayout(IntSize((WIDTH_DP * density.density).toInt(), (HEIGHT_DP * density.density).toInt()), density)
 
     /** La geometría del campo visual de esta pantalla a 35 cm: 420 ppp y el ancho de la «m» de 20 sp. */
     fun geometry(density: Float): FieldGeometry = FieldGeometry(
@@ -77,10 +86,7 @@ object Screenshots {
     fun compiled(trial: DrillTrial): CompiledTrial {
         val measurer = rememberTextMeasurer(cacheSize = 0)
         val density = LocalDensity.current
-        return remember(trial) {
-            val size = IntSize((WIDTH_DP * density.density).toInt(), (HEIGHT_DP * density.density).toInt())
-            TrialCompiler(measurer, DrillStimulusStyle, trialLayout(size, density)).compile(trial)
-        }
+        return remember(trial) { TrialCompiler(measurer, DrillStimulusStyle, layout(density)).compile(trial) }
     }
 
     private const val FRAME = 16_666_666L

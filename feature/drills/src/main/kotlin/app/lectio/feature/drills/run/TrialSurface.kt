@@ -7,8 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.drawText
@@ -23,7 +21,8 @@ import app.lectio.engine.drills.trial.TrialRun
  * Un ensayo fotograma a fotograma (docs/07 §4 y §5): fijación, estímulo y máscara con el bucle de
  * `:core:ui`, que pregunta a [run] qué ítem toca en cada `withFrameNanos`. Un solo `Canvas` que lee el
  * índice al dibujar: cambiar de fase redibuja el lienzo y no recompone nada, y todo sale de [compiled],
- * medido antes. Nada de animaciones ni esperas.
+ * medido y trazado antes —los textos, las áreas de la máscara, la guía—: dibujar no crea ningún objeto, y
+ * las listas se recorren por índice, sin iteradores. Nada de animaciones ni esperas.
  *
  * Con [frozenItem] no se presenta: se dibuja ese ítem quieto, que es como las capturas enseñan una fase
  * (docs/10 §156b). [onEnded] llega en cuanto el reloj del ensayo devuelve -1, al terminar la máscara, que
@@ -55,7 +54,7 @@ fun TrialSurface(
         when (timeline.phaseOf(item)) {
             TrialPhase.FIXATION -> drawFixation(compiled, colors)
             TrialPhase.STIMULUS -> drawStimulus(compiled.stimuli[item - 1], colors)
-            TrialPhase.MASK -> compiled.mask.forEach { drawMask(it, colors) }
+            TrialPhase.MASK -> drawMasks(compiled.mask, colors)
         }
     }
 }
@@ -75,22 +74,32 @@ private fun DrawScope.drawStimulus(
     frame: StimulusFrame,
     colors: ReaderColors,
 ) {
-    frame.masks.forEach { drawMask(it, colors) }
+    drawMasks(frame.masks, colors)
     // la guía se atenúa con el nivel (docs/07 §4.1): del texto entero a una cuarta parte
-    frame.guide?.let { drawGuide(it, colors.onBackground.copy(alpha = frame.guideAlpha)) }
-    frame.texts.forEach { drawText(it.layout, color = colors.onBackground, topLeft = it.topLeft) }
+    frame.guide?.let { drawPath(it, colors.onBackground.copy(alpha = frame.guideAlpha)) }
+    val texts = frame.texts
+    for (i in 0 until texts.size) {
+        val text = texts[i]
+        drawText(text.layout, color = colors.onBackground, topLeft = text.topLeft)
+    }
+}
+
+private fun DrawScope.drawMasks(
+    areas: List<Rect>,
+    colors: ReaderColors,
+) {
+    for (i in 0 until areas.size) drawMask(areas[i], colors)
 }
 
 /**
  * La máscara (`▨▨▨▨`, docs/07 §4): un rayado en dos direcciones que ocupa el sitio del estímulo y corta
  * el procesamiento de la imagen retiniana (docs/10 §116b). Dibujada, no escrita: un carácter de máscara
- * dependería de la fuente.
+ * dependería de la fuente. [area] ya lleva su margen ([TrialCompiler]).
  */
 private fun DrawScope.drawMask(
-    rect: Rect,
+    area: Rect,
     colors: ReaderColors,
 ) {
-    val area = rect.inflate(MASK_PADDING_DP.dp.toPx())
     val step = MASK_STEP_DP.dp.toPx()
     val stroke = MASK_STROKE_DP.dp.toPx()
     val color = colors.onBackground.copy(alpha = MASK_ALPHA)
@@ -104,26 +113,7 @@ private fun DrawScope.drawMask(
     }
 }
 
-/** La guía de ritmo de las columnas (docs/07 §4.1, «▸ libro»): un triángulo a la izquierda de la casilla. */
-private fun DrawScope.drawGuide(
-    slot: Rect,
-    color: Color,
-) {
-    val size = GUIDE_SIZE_DP.dp.toPx()
-    val right = slot.left - GUIDE_GAP_DP.dp.toPx()
-    val path = Path().apply {
-        moveTo(right - size, slot.center.y - size / 2)
-        lineTo(right, slot.center.y)
-        lineTo(right - size, slot.center.y + size / 2)
-        close()
-    }
-    drawPath(path, color)
-}
-
 private const val FIXATION_RADIUS_DP = 4
-private const val MASK_PADDING_DP = 4
 private const val MASK_STEP_DP = 5
 private const val MASK_STROKE_DP = 1.5f
 private const val MASK_ALPHA = 0.85f
-private const val GUIDE_SIZE_DP = 10
-private const val GUIDE_GAP_DP = 8

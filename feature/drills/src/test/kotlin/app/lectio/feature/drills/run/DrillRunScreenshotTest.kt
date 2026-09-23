@@ -6,11 +6,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.DrillType
+import app.lectio.engine.drills.DrillConfig
 import app.lectio.feature.drills.Bound
+import app.lectio.feature.drills.DrillFixtures
 import app.lectio.feature.drills.Screenshots
 import app.lectio.feature.drills.Screenshots.capture
 import app.lectio.feature.drills.ThresholdKind
 import app.lectio.feature.drills.ThresholdView
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,8 +24,9 @@ import org.robolectric.annotation.GraphicsMode
  * Una pasada tal como se ve (docs/07 §4–§5, docs/10 §156b): la introducción de cada familia con sus avisos
  * de P2 —el campo visual con la distancia y sin ella, las columnas, los de procesamiento en una sesión—, un
  * estímulo del campo visual y uno de las columnas, fijados por la fase del ensayo en el estado, la respuesta
- * de elegir, de teclear y de marcar, y el resumen normal, censurado y detenido. Las pantallas que no
- * presentan, también con la letra al 200 % (docs/07 §10).
+ * de elegir, de teclear, de marcar y de dar una posición —en una fila de un renglón y en una partida—, y el
+ * resumen normal, censurado —el de una pasada de verdad, pasado por `SummaryMapping`—, detenido y sin
+ * umbral. Las pantallas que no presentan, también con la letra al 200 % (docs/07 §10).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = Screenshots.QUALIFIERS)
@@ -97,6 +101,16 @@ class DrillRunScreenshotTest {
     }
 
     @Test
+    fun respuestaDePosicionEnUnRenglon() {
+        compose.capture("drills_response_positions_target") { Responding(DrillType.TARGET_DETECTION, level = 2) }
+    }
+
+    @Test
+    fun respuestaDePosicionEnVariosRenglones() {
+        compose.capture("drills_response_positions_odd") { Responding(DrillType.ODD_ONE_OUT, level = 4) }
+    }
+
+    @Test
     fun resumen() {
         compose.capture("drills_summary") { DrillRunScreen(SUMMARY, null, onIntent = {}) }
     }
@@ -109,6 +123,11 @@ class DrillRunScreenshotTest {
     @Test
     fun resumenDetenido() {
         compose.capture("drills_summary_stalled") { DrillRunScreen(STALLED, null, onIntent = {}) }
+    }
+
+    @Test
+    fun resumenSinUmbral() {
+        compose.capture("drills_summary_no_threshold") { DrillRunScreen(NO_THRESHOLD, null, onIntent = {}) }
     }
 
     @Test
@@ -183,7 +202,8 @@ class DrillRunScreenshotTest {
             counted = 52,
             leftCorrect = 0,
             leftCounted = 0,
-            flagged = 2,
+            flaggedByTiming = 2,
+            flaggedByPause = 0,
             meanResponseMillis = 812,
             stoppedByTime = false,
             stoppedByFlags = false,
@@ -194,16 +214,12 @@ class DrillRunScreenshotTest {
             inSession = false,
         )
 
-        val CENSORED = SUMMARY.copy(
-            type = DrillType.NUMBER_FLASH,
-            levelName = "1",
-            threshold = ThresholdView(ThresholdKind.DIGITS, 12.0, Bound.AT_LEAST, censoredAtHardEnd = true),
-            correct = 70,
-            counted = 70,
-            flagged = 0,
-            series = listOf(ThresholdView(ThresholdKind.DIGITS, 12.0, Bound.AT_LEAST, censoredAtHardEnd = true)),
-            level = LevelNews.Up("2"),
-        )
+        /** Una pasada de las cifras acertada entera, que acaba en el tope: la de verdad, no montada a mano. */
+        val CENSORED: DrillRunUiState.Summary = runBlocking {
+            val pass = DrillFixtures.pass(DrillType.NUMBER_FLASH)
+            val saved = DrillFixtures.saved(pass, second = 10)
+            SummaryMapping.summary(pass, saved, listOf(saved), inSession = false)
+        }
 
         val STALLED = SUMMARY.copy(
             type = DrillType.VISUAL_FIELD,
@@ -213,11 +229,32 @@ class DrillRunScreenshotTest {
             counted = 50,
             leftCorrect = 7,
             leftCounted = 13,
-            flagged = 1,
+            flaggedByTiming = 1,
+            flaggedByPause = 1,
             stoppedByTime = true,
             eyeDistanceCm = 35,
-            series = listOf(4.1, 3.9, 4.2, 3.6, 3.5, 3.5).map { ThresholdView(ThresholdKind.DEGREES, it) },
+            // la última es esta pasada: el mismo límite que el umbral de arriba
+            series = listOf(4.1, 3.9, 4.2, 3.6, 3.5).map { ThresholdView(ThresholdKind.DEGREES, it) } +
+                ThresholdView(ThresholdKind.DEGREES, 3.5, Bound.AT_MOST),
             level = LevelNews.Stalled,
+            inSession = true,
+        )
+
+        /** Pocas reversiones para un umbral: el bloque de una sesión se acabó antes. */
+        val NO_THRESHOLD = SUMMARY.copy(
+            type = DrillType.LETTER_FLASH,
+            levelName = "1",
+            threshold = ThresholdView(ThresholdKind.LETTERS, null, countedReversals = 2),
+            correct = 14,
+            counted = 18,
+            flaggedByTiming = 0,
+            meanResponseMillis = 1_430,
+            stoppedByTime = true,
+            series = emptyList(),
+            level = LevelNews.Stay(
+                levelName = "1",
+                cut = checkNotNull(ThresholdView.cutOf(DrillConfig.defaultFor(DrillType.LETTER_FLASH))),
+            ),
             inSession = true,
         )
     }
