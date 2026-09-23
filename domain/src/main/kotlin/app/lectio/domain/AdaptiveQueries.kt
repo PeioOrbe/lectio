@@ -221,6 +221,10 @@ class ReconstructAdaptiveState(
  * Cambiar el nivel vigente a mano (docs/07 §6): es lo que hace el lector cuando acepta la propuesta
  * de bajar (docs/10 §91b), o cuando quiere volver a uno ya superado. Solo admite un nivel
  * desbloqueado: no se salta (docs/10 §90b).
+ *
+ * Escribe solo el nivel vigente ([ProfileRepository.setCurrentLevel]): corre fuera del cerrojo del
+ * barrido del adaptativo, y con el perfil entero pisaba lo que el cierre de una sesión escribiera
+ * entretanto, o el cierre lo pisaba a él.
  */
 class ChangeCurrentLevel(
     private val levels: LevelRepository,
@@ -229,10 +233,8 @@ class ChangeCurrentLevel(
     suspend operator fun invoke(levelId: Int): UserProfileRecord {
         val level = requireNotNull(levels.get(levelId)) { "no hay nivel $levelId" }
         require(level.unlockedAt != null) { "el nivel $levelId no está desbloqueado: no se salta (docs/10 §90b)" }
-        val profile = profiles.get(SessionLifecycle.LOCAL_PROFILE)
+        profiles.setCurrentLevel(SessionLifecycle.LOCAL_PROFILE, levelId)
+        return profiles.get(SessionLifecycle.LOCAL_PROFILE)
             ?: error("el perfil ${SessionLifecycle.LOCAL_PROFILE} no tiene fila: la base no se sembró (docs/03 §2.8)")
-        val updated = profile.copy(currentLevel = levelId)
-        if (updated != profile) profiles.update(updated)
-        return updated
     }
 }

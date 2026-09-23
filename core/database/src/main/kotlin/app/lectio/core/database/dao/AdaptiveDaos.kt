@@ -179,7 +179,7 @@ interface AdaptiveDao {
 
 /**
  * Los nueve niveles (docs/03 §2.8, docs/07 §6). Sus filas existen desde que existe la tabla, así
- * que no hay inserción: solo se leen y se actualizan.
+ * que no hay inserción: solo se leen y se cuentan las sesiones en ellos ([commitProgress]).
  */
 @Dao
 interface LevelDao {
@@ -192,9 +192,53 @@ interface LevelDao {
     /** Devuelve las filas cambiadas: 0 si el nivel no existe, que con las nueve filas no debería pasar. */
     @Update
     suspend fun update(level: LevelProgressEntity): Int
+
+    /** Abre el nivel en [at] solo si seguía cerrado; devuelve las filas cambiadas, 1 si lo abrió esta escritura. */
+    @Query("UPDATE level_progress SET unlockedAt = :at WHERE levelId = :levelId AND unlockedAt IS NULL")
+    suspend fun unlock(
+        levelId: Int,
+        at: Instant,
+    ): Int
+
+    /** Sube el nivel vigente de [profileId] a [to] solo si seguía en [from]: un cambio a mano no se pisa. */
+    @Query("UPDATE user_profile SET currentLevel = :to WHERE id = :profileId AND currentLevel = :from")
+    suspend fun promote(
+        profileId: String,
+        from: Int,
+        to: Int,
+    ): Int
+
+    /**
+     * Cuenta una sesión en su nivel abriendo el siguiente, **entero o nada**: abre [nextLevelId] en
+     * [unlockedAt] si seguía cerrado, y si lo abre esta llamada sube el vigente de [profileId] si
+     * seguía en el de [progress]; después guarda [progress], y si su nivel no tiene fila falla y no
+     * queda nada de lo anterior. Devuelve si esta llamada abrió el siguiente.
+     *
+     * Eran tres escrituras sueltas desde el dominio, y una muerte del proceso tras abrir el
+     * siguiente dejaba el vigente sin subir para siempre: el cierre que se repetía lo encontraba ya
+     * abierto, y abrirlo es lo único que sube el vigente (revisión de cierre de la fase 5).
+     */
+    @Transaction
+    suspend fun commitProgress(
+        progress: LevelProgressEntity,
+        nextLevelId: Int,
+        unlockedAt: Instant,
+        profileId: String,
+    ): Boolean {
+        val opened = unlock(nextLevelId, unlockedAt) == 1
+        if (opened) promote(profileId, from = progress.levelId, to = nextLevelId)
+        check(update(progress) == 1) { "el nivel ${progress.levelId} no tiene fila" }
+        return opened
+    }
 }
 
-/** El perfil (docs/03 §2.8). Como los niveles, la fila `"local"` existe desde la tabla y solo se actualiza. */
+/**
+ * El perfil (docs/03 §2.8). Como los niveles, la fila `"local"` existe desde la tabla y solo se
+ * actualiza, y **por columnas**, con lo nuevo calculado aquí y no en quien llama: sin `@Update` de
+ * la fila entera, que reescribía con lo leído al empezar lo que otro hubiera escrito entretanto
+ * (revisión de cierre de la fase 5). Los totales los suma el cierre de la sesión
+ * ([SessionDao.close]). Cada una devuelve las filas cambiadas: 0 si el perfil no existe.
+ */
 @Dao
 interface ProfileDao {
     @Query("SELECT * FROM user_profile WHERE id = :id")
@@ -203,7 +247,30 @@ interface ProfileDao {
     @Query("SELECT * FROM user_profile WHERE id = :id")
     suspend fun get(id: String): UserProfileEntity?
 
-    /** Devuelve las filas cambiadas: 0 si el perfil no existe. */
-    @Update
-    suspend fun update(profile: UserProfileEntity): Int
+    @Query("UPDATE user_profile SET currentLevel = :levelId WHERE id = :id")
+    suspend fun setCurrentLevel(
+        id: String,
+        levelId: Int,
+    ): Int
+
+    @Query("UPDATE user_profile SET fatigueStreak = :streak WHERE id = :id")
+    suspend fun setFatigueStreak(
+        id: String,
+        streak: Int,
+    ): Int
+
+    /**
+     * Los máximos con una sesión medida: cada uno sube si esta lo supera y no baja nunca. El
+     * `COALESCE` es porque en SQLite `MAX(NULL, x)` es NULL, y sin ninguna comprensión todavía la
+     * primera tiene que quedar.
+     */
+    @Query(
+        "UPDATE user_profile SET maxWpmEverRecorded = MAX(maxWpmEverRecorded, :achievedWpm), " +
+            "bestComprehension = MAX(COALESCE(bestComprehension, :comprehension), :comprehension) WHERE id = :id",
+    )
+    suspend fun recordResult(
+        id: String,
+        achievedWpm: Int,
+        comprehension: Double,
+    ): Int
 }

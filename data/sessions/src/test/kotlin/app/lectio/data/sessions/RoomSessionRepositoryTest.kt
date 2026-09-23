@@ -31,7 +31,9 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -98,6 +100,38 @@ class RoomSessionRepositoryTest {
         runCatching { repository.saveBlock(session, block, listOf(segment), listOf(sample), listOf(event)) }
             .isFailure shouldBe true
         timingDb.timingDao().samplesOf("b1").shouldBeEmpty()
+    }
+
+    @Test
+    fun cerrarSumaAlPerfilUnaVezEnLaMismaTransaccionYSinPerfilNoTocaNada() = runTest {
+        // esta base nace sin el perfil sembrado: cerrar falla y la sesión se queda abierta
+        repository.create(session)
+        val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), activeMillis = 90_000, wordsPresented = 500)
+        runCatching { repository.close(closed) }.isFailure.shouldBeTrue()
+        repository.get("s1")!!.isOpen.shouldBeTrue()
+
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val seeded = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java)
+            .allowMainThreadQueries()
+            .addCallback(LectioDatabase.seed(Clock.fixed(Instant.ofEpochMilli(0), ZoneOffset.UTC)))
+            .build()
+        try {
+            val sessions = RoomSessionRepository(seeded.sessionDao(), seeded.blockDao(), timingDb.timingDao())
+            sessions.create(session)
+            sessions.close(closed).shouldBeTrue()
+            sessions.get("s1") shouldBe closed
+            seeded.profileDao().get("local")!!.let {
+                it.totalSessions shouldBe 1
+                it.totalActiveMillis shouldBe 90_000
+                it.totalWordsProcessed shouldBe 500
+            }
+            // otra vez, y con el registro de antes del cierre: lo decide la fila, que ya está cerrada
+            sessions.close(closed).shouldBeFalse()
+            sessions.close(session.copy(endedAt = Instant.ofEpochMilli(9_500))).shouldBeFalse()
+            seeded.profileDao().get("local")!!.totalSessions shouldBe 1
+        } finally {
+            seeded.close()
+        }
     }
 
     @Test

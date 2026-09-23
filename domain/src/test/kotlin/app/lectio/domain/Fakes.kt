@@ -180,10 +180,12 @@ class FakeTextRepository(
 
 /**
  * Con [adaptive], `closedWithoutOutcome` sabe qué sesiones dejaron ajuste, como la consulta de Room
- * mira `adaptive_update`; sin él, ninguna lo dejó.
+ * mira `adaptive_update`; sin él, ninguna lo dejó. [profiles] es la fila a la que `close` suma los
+ * totales, como la transacción de Room suma los de `user_profile`: el test que los mira pasa la suya.
  */
 class FakeSessionRepository(
     private val adaptive: FakeAdaptiveRepository? = null,
+    private val profiles: FakeProfileRepository = FakeProfileRepository(),
 ) : SessionRepository {
     private val sessions = MutableStateFlow<Map<String, SessionRecord>>(emptyMap())
     val blocks = mutableListOf<BlockRecord>()
@@ -197,6 +199,14 @@ class FakeSessionRepository(
 
     override suspend fun update(session: SessionRecord) {
         sessions.value += session.id to session
+    }
+
+    /** Como la transacción de Room: decide la fila guardada, y sin fila del perfil no se toca nada. */
+    override suspend fun close(closed: SessionRecord): Boolean {
+        val wasOpen = sessions.value[closed.id]?.isOpen == true
+        if (wasOpen) profiles.addClosedSession(closed)
+        update(closed)
+        return wasOpen
     }
 
     override suspend fun get(id: String): SessionRecord? = sessions.value[id]
