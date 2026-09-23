@@ -132,6 +132,11 @@ val LevelDefinition.programAppliesLever: Boolean
  *
  * **Lo que no se modela.** Las «palabras frecuentes» del nivel 1 de docs/07 §6: ningún texto lleva
  * esa medida como filtro —`rareWordRatio` describe, no elige—, y el nivel 1 lee cualquier trozo.
+ *
+ * **Dentro de una sesión con plan** (fase 6, [PlanTrainingSession]) el paso del nivel no es el único
+ * que lee: los trozos que ya leen los otros pasos ([invoke] `reserved`) no se proponen, y el texto que
+ * leen (`preferTextId`) se mira primero, porque en los niveles 1–5 el paso del nivel lee el trozo
+ * siguiente de ese mismo texto (docs/fase-6-diseno.md §3.1). Sin ellos, la regla es la de siempre.
  */
 class PlanProgramSession(
     private val texts: TextRepository,
@@ -142,7 +147,19 @@ class PlanProgramSession(
     private val library = ObserveLibrary(texts, sessions)
     private val overview = ObserveTextOverview(texts, sessions)
 
-    suspend operator fun invoke(levelId: Int? = null): ProgramPlan {
+    /**
+     * El plan del nivel [levelId], o del vigente del perfil.
+     *
+     * @param reserved trozos que ya leen otros pasos de la misma sesión: no se proponen. Si el que
+     *   tocaría está entre ellos, se propone el siguiente sin leer ni reservar del mismo texto
+     *   ([nextUnread]); un texto completo reservado no vale.
+     * @param preferTextId el texto que leen esos pasos, que se mira antes que los demás.
+     */
+    suspend operator fun invoke(
+        levelId: Int? = null,
+        reserved: Set<String> = emptySet(),
+        preferTextId: String? = null,
+    ): ProgramPlan {
         val id = levelId ?: profiles.get(SessionLifecycle.LOCAL_PROFILE)?.currentLevel
             ?: error("el perfil ${SessionLifecycle.LOCAL_PROFILE} no tiene fila: la base no se sembró (docs/03 §2.8)")
         val level = table[id]
@@ -150,10 +167,10 @@ class PlanProgramSession(
         val counted = if (level.presentation.requiresGenreVariety) genresCounting(level) else emptySet()
         val candidates = library().first()
             .filter { it.text.trainable && !it.finished }
-            .sortedWith(preference(counted))
+            .sortedWith(compareBy<LibraryEntry> { it.text.id != preferTextId }.then(libraryPreference(counted)))
         return when {
-            requirement.chunk -> chunkPlan(level, requirement, candidates)
-            else -> wholePlan(level, requirement, candidates)
+            requirement.chunk -> chunkPlan(level, requirement, candidates, reserved)
+            else -> wholePlan(level, requirement, candidates, reserved)
         }
     }
 
@@ -184,9 +201,10 @@ class PlanProgramSession(
         level: LevelDefinition,
         requirement: TextRequirement,
         candidates: List<LibraryEntry>,
+        reserved: Set<String>,
     ): ProgramPlan {
         for (entry in candidates) {
-            val (text, chunk) = nextChunk(entry) ?: continue
+            val (text, chunk) = nextChunk(entry, reserved) ?: continue
             return ProgramPlan.Ready(
                 level = level,
                 textId = entry.text.id,
@@ -203,12 +221,15 @@ class PlanProgramSession(
     }
 
     /**
-     * La ficha de [entry] y el trozo que propone; null sin trozos (un texto de la fase 1) o sin
-     * trozo que proponer (terminado).
+     * La ficha de [entry] y el trozo que propone sin los de [reserved] ([nextUnread]); null sin trozos
+     * (un texto de la fase 1) o sin trozo que proponer (terminado, o con lo que queda ya reservado).
      */
-    private suspend fun nextChunk(entry: LibraryEntry): Pair<TextOverview, ChunkEntry>? {
+    private suspend fun nextChunk(
+        entry: LibraryEntry,
+        reserved: Set<String>,
+    ): Pair<TextOverview, ChunkEntry>? {
         if (entry.chunkCount == 0) return null
-        return overview(entry.text.id).first()?.let { text -> text.suggestion.continueWith?.let { text to it } }
+        return overview(entry.text.id).first()?.let { text -> text.nextUnread(reserved)?.let { text to it } }
     }
 
     /**
@@ -220,10 +241,13 @@ class PlanProgramSession(
         level: LevelDefinition,
         requirement: TextRequirement,
         candidates: List<LibraryEntry>,
+        reserved: Set<String>,
     ): ProgramPlan {
         val (entry, only) = candidates
             .filter { it.chunkCount == 1 && !it.readWholeBeforeChunks }
-            .firstNotNullOfOrNull { entry -> onlyChunkOf(entry)?.takeIf { it.fits(requirement) }?.let { entry to it } }
+            .firstNotNullOfOrNull { entry ->
+                onlyChunkOf(entry)?.takeIf { it.id !in reserved && it.fits(requirement) }?.let { entry to it }
+            }
             ?: return ProgramPlan.NoText(level, requirement)
         return ProgramPlan.Ready(
             level = level,
@@ -247,20 +271,28 @@ class PlanProgramSession(
         (requirement.maxWords == null || wordCount <= requirement.maxWords) &&
         (requirement.difficultyAbove == null || difficultyScore > requirement.difficultyAbove)
 
-    /** Con qué se puede entrenar: lo que no está reservado para una medida que no se puede repetir. */
-    private val TextRecord.trainable: Boolean
-        get() = reservedFor != CorpusReservation.BASELINE.name && reservedFor != CorpusReservation.TRANSFER.name
-
-    /** Primero los géneros que aún no cuentan, después los empezados por lectura más reciente, después los nuevos. */
-    private fun preference(counted: Set<TextGenre>): Comparator<LibraryEntry> =
-        compareBy<LibraryEntry> { it.text.genre in counted }
-            .thenBy { it.lastReadAt == null }
-            .thenByDescending { it.lastReadAt ?: it.text.importedAt }
-            .thenBy { it.text.title }
-            .thenBy { it.text.id }
-
     companion object {
         /** Un solo bloque en el modo 5 hasta la capa F (docs/07 §2.3 y §7.1). */
         val PROGRAM_MODE: ReadingMode = ReadingMode.GUIDED_FIXATIONS
     }
 }
+
+/**
+ * Con qué se puede entrenar: lo que no está reservado para una medida que no se puede repetir (la
+ * línea base y la prueba de transferencia, docs/06 §2.2). Lo miran el paso del nivel y los demás pasos
+ * de una sesión con plan.
+ */
+internal val TextRecord.trainable: Boolean
+    get() = reservedFor != CorpusReservation.BASELINE.name && reservedFor != CorpusReservation.TRANSFER.name
+
+/**
+ * El orden en que el programa mira los textos: primero los géneros que aún no cuentan ([counted],
+ * vacío fuera de los niveles con variedad), después los empezados por lectura más reciente —«Seguir
+ * leyendo», docs/10 §70d—, después los nuevos, el importado más recientemente primero.
+ */
+internal fun libraryPreference(counted: Set<TextGenre> = emptySet()): Comparator<LibraryEntry> =
+    compareBy<LibraryEntry> { it.text.genre in counted }
+        .thenBy { it.lastReadAt == null }
+        .thenByDescending { it.lastReadAt ?: it.text.importedAt }
+        .thenBy { it.text.title }
+        .thenBy { it.text.id }

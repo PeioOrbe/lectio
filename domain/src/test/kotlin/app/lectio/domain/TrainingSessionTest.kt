@@ -1,0 +1,348 @@
+package app.lectio.domain
+
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.DrillType
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRole
+import app.lectio.core.model.StepSkipReason
+import app.lectio.core.model.StepStatus
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import java.time.Duration
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+
+/**
+ * Una sesión con plan de principio a fin (docs/fase-6-diseno.md §3 y §4): empezarla con todos sus pasos,
+ * seguirla paso a paso, marcar el calentamiento, cerrarla terminada o a medias, y retomarla.
+ */
+class TrainingSessionTest : StringSpec({
+
+    "empezar escribe la sesión, con el texto y la configuración del paso del nivel, y todos sus pasos pendientes" {
+        runTest {
+            val h = TrainingHarness()
+            h.atLevel(2)
+            h.own("x", chunks = 8)
+            val plan = h.ready(SessionPlanKind.FULL)
+            val id = h.start(plan, h.device.copy(powerSaveActive = true))
+
+            val session = h.sessions.get(id).shouldNotBeNull()
+            session.planKind shouldBe SessionPlanKind.FULL
+            session.mode shouldBe ReadingMode.ADAPTIVE
+            session.plannedBy shouldBe SessionOrigin.LEVEL_PROGRAM
+            session.levelId shouldBe 2
+            session.role shouldBe SessionRole.STANDARD.name
+            session.textId shouldBe "x"
+            session.segmentId shouldBe "xk4"
+            session.config shouldBe plan.levelStep.config
+            session.nominalWpm shouldBe plan.levelStep.targetWpm
+            session.isOpen.shouldBeTrue()
+            session.powerSaveActive.shouldBeTrue()
+            session.excludedFromAnalysis.shouldBeTrue()
+
+            val steps = h.sessions.stepsOf(id)
+            steps shouldBe plan.steps.map { it.toRecord(id) }
+            steps.all { it.status == StepStatus.PENDING && it.startedAt == null }.shouldBeTrue()
+            withClue("solo los pasos que leen nombran un texto (el contrato de SessionStepRecord.textId)") {
+                steps.map { it.textId } shouldContainExactly
+                    listOf(null, "x", null, "x", null, "x", null, "x", "x", null, null)
+            }
+            steps[8].forLevel.shouldBeTrue()
+            steps[8].targetWpm shouldBe 250
+            steps[1].textGenre shouldBe h.texts.get("x")!!.genre
+        }
+    }
+
+    "el paso siguiente es el primero pendiente, hasta que no queda ninguno" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val id = h.started(SessionPlanKind.FULL)
+
+            val visited = mutableListOf<StepDestination>()
+            while (true) {
+                val next = h.next(id)
+                if (next !is NextStepResult.Next) {
+                    next shouldBe NextStepResult.AllDone
+                    break
+                }
+                val destination = next.destination
+                destination.total shouldBe 11
+                visited += destination
+                if (destination is StepDestination.Warmup) {
+                    h.warmup(id, destination.step.stepIndex, skipped = false).shouldBeTrue()
+                } else {
+                    h.done(id, destination.step.stepIndex)
+                }
+            }
+            visited.map { it::class.simpleName } shouldContainExactly listOf(
+                "Warmup", "Reading", "Drill", "Reading", "Questions", "Reading", "Questions", "Reading", "Reading",
+                "Questions", "Questions",
+            )
+            val reading = visited[1].shouldBeInstanceOf<StepDestination.Reading>()
+            (reading.textId to reading.segmentId) shouldBe ("x" to "xk0")
+            reading.mode shouldBe ReadingMode.GUIDED_FIXATIONS
+            visited[2].shouldBeInstanceOf<StepDestination.Drill>().drillType shouldBe DrillType.VISUAL_FIELD
+            val retention = visited[10].shouldBeInstanceOf<StepDestination.Questions>()
+            listOf(retention.aboutStepIndex, retention.delayBucket, retention.questionCount) shouldBe
+                listOf(3, DelayBucket.MIN_10, 3)
+
+            h.finish(id)
+            h.next(id) shouldBe NextStepResult.Closed
+            h.next("no-existe") shouldBe NextStepResult.Closed
+        }
+    }
+
+    "el calentamiento se hace o se salta, y el salto queda registrado; marcarlo dos veces no cambia nada" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val skipped = h.started(SessionPlanKind.FULL)
+            h.warmup(skipped, 0, skipped = true).shouldBeTrue()
+            val step = h.sessions.step(skipped, 0).shouldNotBeNull()
+            step.status shouldBe StepStatus.SKIPPED
+            step.skipReason shouldBe StepSkipReason.SKIPPED_BY_READER
+            step.startedAt.shouldBeNull()
+            step.completedAt shouldBe h.clock.instant()
+            h.warmup(skipped, 0, skipped = false).shouldBeFalse()
+            h.sessions.step(skipped, 0)!!.status shouldBe StepStatus.SKIPPED
+
+            val done = h.started(SessionPlanKind.FULL)
+            val began = h.clock.instant()
+            h.clock.advance(Duration.ofMinutes(2))
+            h.warmup(done, 0, skipped = false, startedAt = began).shouldBeTrue()
+            val warm = h.sessions.step(done, 0).shouldNotBeNull()
+            warm.status shouldBe StepStatus.DONE
+            warm.completed.shouldBeTrue()
+            (warm.startedAt to warm.completedAt) shouldBe (began to h.clock.instant())
+            withClue("solo el calentamiento") {
+                shouldThrow<IllegalArgumentException> { h.warmup(done, 1, skipped = true) }
+            }
+        }
+    }
+
+    "terminar cierra la sesión con lo sumado de sus pasos y la velocidad y la comprensión del paso del nivel" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val id = h.started(SessionPlanKind.FULL)
+            h.warmup(id, 0, skipped = true)
+            for (index in 1..10) {
+                h.done(id, index) { step ->
+                    if (step.forLevel) {
+                        step.copy(
+                            comprehension = 5.0 / 6,
+                            comprehensionCorrected = 0.78,
+                            effectiveWpm = 187.0,
+                            scoreFormulaId = "chance_corrected_v1",
+                            achievedWpm = 240.0,
+                        )
+                    } else {
+                        step
+                    }
+                }
+            }
+            withClue("la retención sin preguntas bastantes no hace incompleta la sesión") {
+                val retention = h.sessions.step(id, 10)!!
+                h.sessions.updateStep(
+                    retention.copy(status = StepStatus.SKIPPED, skipReason = StepSkipReason.NOT_ENOUGH_ITEMS),
+                )
+            }
+            h.clock.advance(Duration.ofMinutes(27))
+
+            val closed = h.finish(id)
+            closed.isOpen.shouldBeFalse()
+            closed.endedAt shouldBe h.clock.instant()
+            closed.completed.shouldBeTrue()
+            closed.excludedFromAnalysis.shouldBeFalse()
+            closed.wordsPresented shouldBe 5 * TrainingHarness.WORDS
+            withClue("tiempo activo: las cinco lecturas y el campo visual") {
+                closed.activeMillis shouldBe 6 * TrainingHarness.ACTIVE_MILLIS
+            }
+            closed.achievedWpm shouldBe 240.0
+            closed.nominalWpm shouldBe 250
+            closed.comprehension shouldBe 5.0 / 6
+            closed.comprehensionCorrected shouldBe 0.78
+            closed.effectiveWpm shouldBe 187.0
+            closed.scoreFormulaId shouldBe "chance_corrected_v1"
+            h.sessions.get(id) shouldBe closed
+
+            val profile = h.profiles.local()
+            (profile.totalSessions to profile.totalWordsProcessed) shouldBe (1 to (5L * TrainingHarness.WORDS))
+            withClue("cerrar otra vez no cambia el final ni vuelve a sumar") {
+                h.clock.advance(Duration.ofMinutes(1))
+                h.finish(id) shouldBe closed
+                h.profiles.local().totalSessions shouldBe 1
+            }
+        }
+    }
+
+    "terminar con un paso pendiente falla; con una lectura que no llegó al final, la sesión queda incompleta" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val id = h.started(SessionPlanKind.FULL)
+            h.warmup(id, 0, skipped = false)
+            for (index in 1..9) h.done(id, index)
+            shouldThrow<IllegalStateException> { h.finish(id) }
+            h.sessions.get(id)!!.isOpen.shouldBeTrue()
+
+            h.done(id, 10)
+            h.done(id, 7) { it.copy(completed = false) } // un salto hacia delante en los grupos (G18)
+            val closed = h.finish(id)
+            closed.completed.shouldBeFalse()
+            closed.excludedFromAnalysis.shouldBeTrue()
+        }
+    }
+
+    "el timing inválido o un texto mal extraído en un paso dejan la sesión fuera del análisis" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8, extractionQuality = 0.2)
+            val id = h.started(SessionPlanKind.FULL)
+            withClue("la calidad de la extracción se congela en el paso al planificar") {
+                h.sessions.step(id, 1)!!.extractionQualityLow.shouldBeTrue()
+                h.sessions.step(id, 0)!!.extractionQualityLow.shouldBeFalse()
+            }
+            h.warmup(id, 0, skipped = false)
+            for (index in 1..10) h.done(id, index)
+            h.finish(id).excludedFromAnalysis.shouldBeTrue()
+
+            val other = TrainingHarness()
+            other.own("y", chunks = 8)
+            val valid = other.started(SessionPlanKind.FULL)
+            other.warmup(valid, 0, skipped = false)
+            for (index in 1..10) other.done(valid, index) { if (index == 3) it.copy(timingValid = false) else it }
+            val closed = other.finish(valid)
+            closed.timingValid.shouldBeFalse()
+            closed.excludedFromAnalysis.shouldBeTrue()
+        }
+    }
+
+    "abandonar cierra incompleta y conserva lo hecho: los pasos se quedan como están y se suman una vez" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val id = h.started(SessionPlanKind.FULL)
+            h.warmup(id, 0, skipped = false)
+            h.done(id, 1) { it.copy(excludedFromAnalysis = false) }
+            // el paso 3 a medias: sus fragmentos guardados, sin terminar
+            val half = h.sessions.step(id, 3)!!
+                .copy(startedAt = h.clock.instant(), wordsPresented = 200, activeMillis = 40_000)
+            h.sessions.updateStep(half)
+
+            val closed = h.abandon(id).shouldNotBeNull()
+            closed.isOpen.shouldBeFalse()
+            closed.completed.shouldBeFalse()
+            closed.excludedFromAnalysis.shouldBeTrue()
+            closed.wordsPresented shouldBe TrainingHarness.WORDS + 200
+            closed.comprehension.shouldBeNull()
+            closed.achievedWpm shouldBe 0.0
+            withClue("el WPM nominal de la fila se queda en el de partida: el paso del nivel no se leyó") {
+                closed.nominalWpm shouldBe 250
+            }
+            val steps = h.sessions.stepsOf(id)
+            steps[1].status shouldBe StepStatus.DONE
+            steps[1].excludedFromAnalysis.shouldBeFalse()
+            steps[3] shouldBe half
+            steps.drop(4).all { it.status == StepStatus.PENDING }.shouldBeTrue()
+            h.profiles.local().totalSessions shouldBe 1
+
+            h.abandon(id) shouldBe closed
+            h.profiles.local().totalSessions shouldBe 1
+            h.next(id) shouldBe NextStepResult.Closed
+            h.abandon("no-existe").shouldBeNull()
+        }
+    }
+
+    "una sesión con plan se ofrece para retomar aunque su modo no sea de lectura, y sigue por su paso pendiente" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val id = h.started(SessionPlanKind.FULL)
+            h.clock.advance(Duration.ofMinutes(20))
+            h.lifecycle.resumable()?.id shouldBe id
+            h.warmup(id, 0, skipped = false)
+            h.done(id, 1)
+
+            withClue("la ventana cuenta desde el último paso terminado, no desde el comienzo") {
+                h.clock.advance(Duration.ofMinutes(25))
+                h.lifecycle.resumable()?.id shouldBe id
+            }
+            h.next(id).shouldBeInstanceOf<NextStepResult.Next>().destination.step.stepIndex shouldBe 2
+
+            h.clock.advance(Duration.ofMinutes(31))
+            h.lifecycle.resumable().shouldBeNull()
+            val expired = h.sessions.get(id).shouldNotBeNull()
+            expired.isOpen.shouldBeFalse()
+            expired.completed.shouldBeFalse()
+            withClue("caducada, se cierra con lo sumado de sus pasos") {
+                expired.wordsPresented shouldBe TrainingHarness.WORDS
+            }
+            h.profiles.local().totalWordsProcessed shouldBe TrainingHarness.WORDS.toLong()
+        }
+    }
+
+    "«Seguir leyendo» no toma la fila de una sesión con plan: tras abandonarla sigue en el primer trozo sin leer" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 12)
+            val id = h.started(SessionPlanKind.FULL)
+            h.warmup(id, 0, skipped = false)
+            h.done(id, 1)
+            h.sessions.updateStep(h.sessions.step(id, 3)!!.copy(startedAt = h.clock.instant(), wordsPresented = 100))
+            h.abandon(id)
+            withClue("la fila de la sesión nombra el trozo del paso del nivel, que nadie empezó") {
+                h.sessions.get(id)!!.segmentId shouldBe "xk4"
+            }
+
+            val overview = ObserveTextOverview(h.texts, h.sessions)("x").first().shouldNotBeNull()
+            overview.suggestion.continueWith?.segment?.id shouldBe "xk1"
+            h.ready(SessionPlanKind.FULL).steps.mapNotNull { it.reading?.segment?.id } shouldContainExactly
+                listOf("xk1", "xk2", "xk3", "xk4", "xk5")
+        }
+    }
+
+    "tras una completa terminada, la siguiente sigue donde se quedó el texto" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 12)
+            val id = h.started(SessionPlanKind.FULL)
+            h.warmup(id, 0, skipped = false)
+            for (index in 1..10) h.done(id, index)
+            h.finish(id)
+            h.clock.advance(Duration.ofMinutes(1))
+
+            h.ready(SessionPlanKind.FULL).steps.mapNotNull { it.reading?.segment?.id } shouldContainExactly
+                listOf("xk5", "xk6", "xk7", "xk8", "xk9")
+        }
+    }
+
+    "una sesión de un texto del modo 1 sigue sin ofrecerse para retomar; una con plan no se toma por ella" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 8)
+            val plan = h.started(SessionPlanKind.SHORT)
+            h.clock.advance(Duration.ofMinutes(1))
+            val now = h.clock.instant().toEpochMilli()
+            val conventional = TestRecords.session("m1", "x", "xk0", now, completed = false, open = true)
+                .copy(mode = ReadingMode.CONVENTIONAL)
+            h.sessions.create(conventional)
+
+            h.lifecycle.resumable()?.id shouldBe plan
+            h.sessions.get("m1")!!.isOpen.shouldBeFalse()
+            h.sessions.stepsOf(plan).first().kind shouldBe BlockKind.WARMUP
+        }
+    }
+})

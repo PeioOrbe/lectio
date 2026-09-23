@@ -66,6 +66,12 @@ data class StartSuggestion(
  * **Dentro del rango de los ajustes.** El WPM sale acotado a `[minWpm, maxWpm]` de las preferencias
  * coherentes, que es como lo acotan el lector y el marcapasos al empezar: así «Entrenar» dice el
  * mismo número con el que después arranca la lectura.
+ *
+ * **Sin sondeo, cuando no puede serlo** (fase 6). Una sesión con plan pide la sugerencia una vez por
+ * bucket, y en un bucket que pide sondeo solo lo lleva un paso que tenga preguntas: los demás van al
+ * objetivo del bucket (docs/fase-6-diseno.md §3.1). Con `allowProbe = false` se devuelve ese objetivo
+ * con papel `STANDARD`, aunque el último ajuste anuncie un sondeo; el anuncio sigue en pie para el
+ * siguiente paso o la siguiente sesión que sí lo lleve.
  */
 class SuggestedStart(
     private val adaptive: AdaptiveRepository,
@@ -75,6 +81,7 @@ class SuggestedStart(
     suspend operator fun invoke(
         genre: TextGenre,
         mode: ReadingMode,
+        allowProbe: Boolean = true,
     ): StartSuggestion {
         applyPending()
         val prefs = settings.preferences.first().coherent()
@@ -84,7 +91,7 @@ class SuggestedStart(
         val suggestion = if (bucket == null || state == null) {
             StartSuggestion(prefs.defaultWpm, SessionRole.STANDARD, fromAdaptive = false)
         } else {
-            fromState(bucket, state)
+            fromState(bucket, state, allowProbe)
         }
         return suggestion.copy(wpm = suggestion.wpm.coerceIn(prefs.minWpm, prefs.maxWpm))
     }
@@ -98,8 +105,13 @@ class SuggestedStart(
     private suspend fun fromState(
         bucket: AdaptiveBucket,
         state: AdaptiveStateRecord,
+        allowProbe: Boolean,
     ): StartSuggestion {
-        val probeWpm = adaptive.updatesOf(bucket, limit = 1).firstOrNull()?.takeIf { it.probeNext }?.probeWpm
+        val probeWpm = if (allowProbe) {
+            adaptive.updatesOf(bucket, limit = 1).firstOrNull()?.takeIf { it.probeNext }?.probeWpm
+        } else {
+            null
+        }
         return if (probeWpm != null) {
             StartSuggestion(probeWpm, SessionRole.PROBE, fromAdaptive = true)
         } else {

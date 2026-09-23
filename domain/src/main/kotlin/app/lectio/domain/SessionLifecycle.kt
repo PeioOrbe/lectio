@@ -1,12 +1,16 @@
 package app.lectio.domain
 
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.TextRecord
 import app.lectio.engine.ingest.QualityConfig
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 
 /**
  * Abrir, cerrar y retomar sesiones (docs/03 §2.3, docs/10 §103): una sesión interrumpida se
@@ -16,6 +20,11 @@ import java.time.Duration
  * Por [finish] pasa cada cierre, y por eso es aquí donde el perfil suma sus totales (docs/03 §2.8,
  * fase 5): sesiones cerradas, completas o no, su tiempo activo y sus palabras, en la misma
  * transacción que cierra la sesión ([SessionRepository.close]).
+ *
+ * Desde la fase 6 también las sesiones con plan (`FULL`, `SHORT`): las abre [StartTrainingSession] con
+ * todos sus pasos, y se cierran por aquí igual —al terminar ([FinishTrainingSession]), al abandonarlas
+ * ([AbandonTrainingSession]) o al caducar ([resumable])—, con su fila sacada de sus pasos
+ * ([closedWithSteps]).
  */
 class SessionLifecycle(
     private val sessions: SessionRepository,
@@ -48,58 +57,26 @@ class SessionLifecycle(
         role: SessionRole = SessionRole.STANDARD,
         levelId: Int? = null,
     ): SessionRecord {
-        require(origin != SessionOrigin.LEVEL_PROGRAM || levelId != null) {
-            "una sesión del programa de niveles nace con su nivel (docs/07 §6)"
-        }
-        val session = SessionRecord(
-            id = ids.newId(),
-            profileId = LOCAL_PROFILE,
-            startedAt = clock.instant(),
-            endedAt = null,
+        val session = SessionOpening(
             mode = mode,
-            textId = material.text.id,
-            segmentId = material.segment?.id, // el trozo que se lee; null en el texto entero (fase 1)
-            levelId = levelId,
-            plannedBy = origin,
-            role = role.name,
-            experimentRunId = null,
-            experimentArm = null,
-            // el texto puede cambiar de género o de dificultad después: la sesión recuerda los de ahora
-            textGenre = material.text.genre,
-            textDifficultyScore = material.text.difficultyScore,
-            difficultyFormulaId = material.text.difficultyFormulaId,
-            wordsPresented = 0,
-            charsPresented = 0,
-            syllablesPresented = 0,
-            activeMillis = 0L,
-            nominalWpm = initialWpm,
-            nominalMillis = 0L,
-            achievedWpm = 0.0,
-            comprehension = null,
-            comprehensionCorrected = null,
-            effectiveWpm = null,
-            scoreFormulaId = NO_SCORE,
-            retentionImmediate = null,
-            backtrackCount = 0,
-            pauseCount = 0,
-            speedAdjustCount = 0,
-            completed = false,
-            timingValid = true,
-            extractionQualityLow = material.text.extractionQuality < LOW_EXTRACTION_QUALITY,
-            powerSaveActive = device.powerSaveActive,
-            excludedFromAnalysis = true, // hasta que se cierre completa y válida
-            timingJitterP95Nanos = 0L,
-            displayRefreshHz = device.displayRefreshHz,
-            deviceModel = device.deviceModel,
-            appVersionCode = device.appVersionCode,
+            text = material.text,
+            // el trozo que se lee; null en el texto entero (fase 1)
+            segmentId = material.segment?.id,
             config = material.snapshot,
-        )
+            initialWpm = initialWpm,
+            origin = origin,
+            role = role,
+            levelId = levelId,
+        ).record(ids.newId(), clock.instant(), device)
         sessions.create(session)
         return session
     }
 
     /**
      * Cierra la sesión. [completed] es que el texto se leyó entero; si no, es abandono o interrupción.
+     * En una sesión con plan es que ningún paso quedó abandonado ([abandonedIn]), y la fila que se
+     * guarda sale de sus pasos, leídos aquí ([closedWithSteps]): hasta el cierre, la fila de una sesión
+     * con plan no sabe nada de lo que hicieron.
      *
      * Suma la sesión a los totales del perfil (docs/03 §2.8), solo si la base la tenía abierta:
      * cerrar dos veces la misma no la cuenta dos veces. El cierre y la suma van juntos o no van
@@ -112,14 +89,12 @@ class SessionLifecycle(
         session: SessionRecord,
         completed: Boolean,
     ): SessionRecord {
-        val closed = session.copy(
-            endedAt = clock.instant(),
-            completed = completed,
-            excludedFromAnalysis = !completed ||
-                !session.timingValid ||
-                session.extractionQualityLow ||
-                session.powerSaveActive,
-        )
+        val now = clock.instant()
+        val closed = if (session.planKind == SessionPlanKind.READING) {
+            session.copy(endedAt = now, completed = completed).withExclusion()
+        } else {
+            session.closedWithSteps(sessions.stepsOf(session.id), now, completed)
+        }
         sessions.close(closed)
         return closed
     }
@@ -153,12 +128,15 @@ class SessionLifecycle(
      * hasta «he terminado», y ese cronómetro no se puede retomar. Si quedó abierta —la app murió a
      * media lectura—, se cierra como incompleta. Ofrecerla la abría en el lector RSVP, que guardaba
      * bloques RSVP bajo el modo de control (revisión de la fase 4).
+     *
+     * Una sesión con plan sí se ofrece, sea cual sea su modo —el de la sesión es `ADAPTIVE`, y cada paso
+     * lleva el suyo—: se retoma por su primer paso pendiente ([NextStep], docs/fase-6-diseno.md §4 y §7).
      */
     suspend fun resumable(): SessionRecord? {
         val limit = clock.instant().minus(RESUME_WINDOW)
         sessions.openBefore(limit).forEach { finish(it, completed = false) }
         var open = sessions.latestOpenSince(limit)
-        while (open != null && !open.mode.canResume) {
+        while (open != null && !open.canResume) {
             finish(open, completed = false)
             open = sessions.latestOpenSince(limit)
         }
@@ -172,6 +150,13 @@ class SessionLifecycle(
                 this == ReadingMode.RSVP_ORP ||
                 this == ReadingMode.CHUNKED ||
                 this == ReadingMode.GUIDED_FIXATIONS
+
+        /**
+         * Si la sesión se puede retomar: una de un texto, si su modo lo admite ([ReadingMode.canResume]);
+         * una con plan, siempre, porque sigue por su primer paso pendiente y no por su modo.
+         */
+        val SessionRecord.canResume: Boolean
+            get() = planKind != SessionPlanKind.READING || mode.canResume
 
         /** Hasta la fase 5 no hay perfil de usuario (hueco G7). */
         const val LOCAL_PROFILE = "local"
@@ -193,3 +178,88 @@ class SessionLifecycle(
         val LOW_EXTRACTION_QUALITY: Double = QualityConfig.DEFAULT_LOW_THRESHOLD
     }
 }
+
+/**
+ * Lo que dice de sí una sesión que empieza (docs/03 §2.3): la lee [SessionLifecycle.start] de un
+ * material y [StartTrainingSession] del paso del nivel de un plan, y las dos nacen igual —abiertas, con
+ * los agregados a cero y fuera del análisis hasta que se cierren completas y válidas—.
+ *
+ * [origin] dice **por qué** existe y separa lo que cuenta de lo que no. [role] es su papel para el
+ * adaptativo (docs/04 §6.5), por su nombre. [levelId] es el nivel del programa que la planificó y va
+ * con [origin] `LEVEL_PROGRAM`: una sesión del programa sin nivel contaría para los totales del perfil y
+ * ningún `ofLevel` la devolvería, así que no puede nacer.
+ */
+internal data class SessionOpening(
+    val mode: ReadingMode,
+    val text: TextRecord,
+    val segmentId: String?,
+    val config: SessionConfigSnapshot,
+    val initialWpm: Int,
+    val origin: SessionOrigin,
+    val role: SessionRole,
+    val levelId: Int?,
+    val planKind: SessionPlanKind = SessionPlanKind.READING,
+) {
+    init {
+        require(origin != SessionOrigin.LEVEL_PROGRAM || levelId != null) {
+            "una sesión del programa de niveles nace con su nivel (docs/07 §6)"
+        }
+    }
+
+    /** La fila, abierta en [startedAt], con el dispositivo de ahora. */
+    fun record(
+        id: String,
+        startedAt: Instant,
+        device: DeviceContext,
+    ): SessionRecord = SessionRecord(
+        id = id,
+        profileId = SessionLifecycle.LOCAL_PROFILE,
+        startedAt = startedAt,
+        endedAt = null,
+        mode = mode,
+        textId = text.id,
+        segmentId = segmentId,
+        levelId = levelId,
+        plannedBy = origin,
+        role = role.name,
+        experimentRunId = null,
+        experimentArm = null,
+        // el texto puede cambiar de género o de dificultad después: la sesión recuerda los de ahora
+        textGenre = text.genre,
+        textDifficultyScore = text.difficultyScore,
+        difficultyFormulaId = text.difficultyFormulaId,
+        wordsPresented = 0,
+        charsPresented = 0,
+        syllablesPresented = 0,
+        activeMillis = 0L,
+        nominalWpm = initialWpm,
+        nominalMillis = 0L,
+        achievedWpm = 0.0,
+        comprehension = null,
+        comprehensionCorrected = null,
+        effectiveWpm = null,
+        scoreFormulaId = SessionLifecycle.NO_SCORE,
+        retentionImmediate = null,
+        backtrackCount = 0,
+        pauseCount = 0,
+        speedAdjustCount = 0,
+        completed = false,
+        timingValid = true,
+        extractionQualityLow = text.extractionQuality < SessionLifecycle.LOW_EXTRACTION_QUALITY,
+        powerSaveActive = device.powerSaveActive,
+        excludedFromAnalysis = true, // hasta que se cierre completa y válida
+        timingJitterP95Nanos = 0L,
+        displayRefreshHz = device.displayRefreshHz,
+        deviceModel = device.deviceModel,
+        appVersionCode = device.appVersionCode,
+        config = config,
+        planKind = planKind,
+    )
+}
+
+/**
+ * Fuera del análisis si no se completó, si el timing no fue válido, si el texto se extrajo mal o si el
+ * ahorro de batería bajó el refresco (docs/10 §106d): la misma regla para la sesión y para cada paso.
+ */
+internal fun SessionRecord.withExclusion(): SessionRecord =
+    copy(excludedFromAnalysis = !completed || !timingValid || extractionQualityLow || powerSaveActive)

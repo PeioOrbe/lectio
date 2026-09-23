@@ -1,0 +1,280 @@
+package app.lectio.domain
+
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.DrillType
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepSkipReason
+import app.lectio.core.model.StepStatus
+import java.time.Clock
+import java.time.Instant
+
+/*
+ * Una sesión con plan de principio a fin (docs/fase-6-diseno.md §3 y §4): empezarla con todos sus
+ * pasos, saber cuál toca, marcar el calentamiento y cerrarla, terminada o a medias. Lo usa el
+ * anfitrión de la sesión (`TrainingSession`, en :feature:profile), que pregunta por el paso siguiente y
+ * navega a él; cada pantalla de paso escribe su paso y vuelve.
+ */
+
+/**
+ * Empieza una sesión con plan: la sesión y **todos** sus pasos, `PENDING`, en una transacción
+ * ([SessionRepository.createWithSteps]); el plan no cambia después (docs/fase-6-diseno.md §3).
+ *
+ * La fila de la sesión es la del programa de niveles: `planKind` el del plan, modo `ADAPTIVE` —la
+ * sesión compuesta, cuyos pasos llevan cada uno su modo (docs/03 §2.2)—, `plannedBy = LEVEL_PROGRAM`
+ * con el nivel del plan, papel `STANDARD` —el sondeo, si lo hay, es de un paso—, y como texto, trozo,
+ * configuración y WPM de partida los del **paso del nivel**, que son los «principales» de la sesión. El
+ * dispositivo se registra como en [SessionLifecycle.start]. Devuelve el id de la sesión.
+ */
+class StartTrainingSession(
+    private val sessions: SessionRepository,
+    private val clock: Clock,
+    private val ids: IdSource,
+) {
+    suspend operator fun invoke(
+        plan: TrainingPlan.Ready,
+        device: DeviceContext,
+    ): String {
+        val level = plan.levelStep
+        val reading = checkNotNull(level.reading)
+        val session = SessionOpening(
+            mode = ReadingMode.ADAPTIVE,
+            text = reading.text,
+            segmentId = reading.segment.id,
+            config = level.config,
+            initialWpm = checkNotNull(level.targetWpm) { "el paso del nivel lee con un WPM del plan" },
+            origin = SessionOrigin.LEVEL_PROGRAM,
+            role = SessionRole.STANDARD,
+            levelId = plan.level.id,
+            planKind = plan.kind,
+        ).record(ids.newId(), clock.instant(), device)
+        sessions.createWithSteps(session, plan.steps.map { it.toRecord(session.id) })
+        return session.id
+    }
+}
+
+/**
+ * A dónde lleva un paso pendiente: qué pantalla lo hace. [step] es el paso tal como está guardado, con
+ * su configuración, su texto y su WPM; [total] es cuántos pasos tiene el plan, para «3 de 11».
+ */
+sealed interface StepDestination {
+    val step: SessionStepRecord
+    val total: Int
+
+    /** El calentamiento visual (docs/10 §120 b+d, §121d): se hace o se salta, y se marca con [CompleteWarmup]. */
+    data class Warmup(
+        override val step: SessionStepRecord,
+        override val total: Int,
+    ) : StepDestination
+
+    /** Una lectura, en su modo, de su texto y su trozo; con fragmentos guardados, sigue en su palabra. */
+    data class Reading(
+        override val step: SessionStepRecord,
+        override val total: Int,
+    ) : StepDestination {
+        val textId: String get() = checkNotNull(step.textId)
+        val segmentId: String get() = checkNotNull(step.segmentId)
+        val mode: ReadingMode get() = step.mode
+    }
+
+    /** Un ejercicio, de su tipo: empieza de nuevo si se interrumpió (sus datos se guardan al terminar). */
+    data class Drill(
+        override val step: SessionStepRecord,
+        override val total: Int,
+    ) : StepDestination {
+        val drillType: DrillType get() = checkNotNull(step.drillType)
+    }
+
+    /** Unas preguntas sobre una lectura anterior: si ya se prepararon, las mismas (`questionIds`). */
+    data class Questions(
+        override val step: SessionStepRecord,
+        override val total: Int,
+    ) : StepDestination {
+        val aboutStepIndex: Int get() = checkNotNull(step.aboutStepIndex)
+        val delayBucket: DelayBucket get() = checkNotNull(step.delayBucket)
+        val questionCount: Int get() = checkNotNull(step.questionCount)
+    }
+
+    companion object {
+        /**
+         * La pantalla de [step]: el calentamiento y las preguntas por su tipo; un ejercicio por llevar
+         * [SessionStepRecord.drillType]; una lectura por nombrar un texto, que solo lo nombran los pasos
+         * que leen.
+         */
+        fun of(
+            step: SessionStepRecord,
+            total: Int,
+        ): StepDestination = when {
+            step.kind == BlockKind.WARMUP -> Warmup(step, total)
+            step.kind == BlockKind.TEST -> Questions(step, total)
+            step.drillType != null -> Drill(step, total)
+            step.textId != null -> Reading(step, total)
+            else -> error("el paso ${step.stepIndex} de ${step.sessionId} (${step.kind}) no dice qué hacer")
+        }
+    }
+}
+
+/** Lo que queda de una sesión con plan. */
+sealed interface NextStepResult {
+    /** Toca [destination]: el primer paso `PENDING`. */
+    data class Next(val destination: StepDestination) : NextStepResult
+
+    /** No queda ningún paso pendiente: se cierra con [FinishTrainingSession] y se va a la fatiga. */
+    data object AllDone : NextStepResult
+
+    /** La sesión ya está cerrada —terminada, abandonada o caducada— o no existe: no hay nada que seguir. */
+    data object Closed : NextStepResult
+}
+
+/**
+ * El paso que toca en una sesión con plan: el primero `PENDING`, por `stepIndex`, o que ya no queda
+ * ninguno (docs/fase-6-diseno.md §4). Solo lee. Retomar una sesión con plan es esto mismo: sigue por su
+ * primer paso pendiente, sea una lectura a medias o unas preguntas ya preparadas.
+ */
+class NextStep(private val sessions: SessionRepository) {
+    suspend operator fun invoke(sessionId: String): NextStepResult {
+        val session = sessions.get(sessionId)
+        if (session == null || !session.isOpen) return NextStepResult.Closed
+        val steps = sessions.stepsOf(sessionId)
+        return steps.firstOrNull { it.status == StepStatus.PENDING }
+            ?.let { NextStepResult.Next(StepDestination.of(it, steps.size)) }
+            ?: NextStepResult.AllDone
+    }
+}
+
+/**
+ * Marca el calentamiento: `DONE` si se hizo, `SKIPPED` con su motivo si se saltó (docs/10 §120d: «el
+ * salto queda registrado»). Su final cuenta como actividad para retomar (docs/10 §103).
+ *
+ * Devuelve false sin escribir nada si el paso ya no está pendiente —marcarlo dos veces no cambia el
+ * primero— o si la sesión ya se cerró. Falla si el paso no existe o no es un calentamiento.
+ */
+class CompleteWarmup(
+    private val sessions: SessionRepository,
+    private val clock: Clock,
+) {
+    /**
+     * @param startedAt cuándo empezó la guía, en reloj de pared; sin él, el instante de marcarlo. Un
+     *   calentamiento saltado no empezó y no lo lleva.
+     */
+    suspend operator fun invoke(
+        sessionId: String,
+        stepIndex: Int,
+        skipped: Boolean,
+        startedAt: Instant? = null,
+    ): Boolean {
+        val step = requireNotNull(sessions.step(sessionId, stepIndex)) { "no existe el paso $stepIndex de $sessionId" }
+        require(step.kind == BlockKind.WARMUP) { "el paso $stepIndex de $sessionId no es un calentamiento" }
+        val open = sessions.get(sessionId)?.isOpen == true
+        if (!open || step.status != StepStatus.PENDING) return false
+        val now = clock.instant()
+        sessions.updateStep(
+            if (skipped) {
+                step.copy(status = StepStatus.SKIPPED, skipReason = StepSkipReason.SKIPPED_BY_READER, completedAt = now)
+            } else {
+                step.copy(status = StepStatus.DONE, startedAt = startedAt ?: now, completedAt = now, completed = true)
+            },
+        )
+        return true
+    }
+}
+
+/**
+ * Cierra una sesión con plan terminada: cuando no le queda ningún paso `PENDING` (docs/fase-6-diseno.md
+ * §4), por [SessionLifecycle.finish], que suma la sesión al perfil una sola vez y saca su fila de sus
+ * pasos ([closedWithSteps]). Es completa si ningún paso quedó abandonado ([abandonedIn]).
+ *
+ * Una sesión ya cerrada se devuelve tal cual: repetir el cierre —el proceso murió entre el cierre y la
+ * fatiga— no cambia su final ni vuelve a sumar. Falla si todavía queda algún paso pendiente, o si no es
+ * una sesión con plan.
+ */
+class FinishTrainingSession(
+    private val sessions: SessionRepository,
+    private val lifecycle: SessionLifecycle,
+) {
+    suspend operator fun invoke(sessionId: String): SessionRecord {
+        val session = requireNotNull(sessions.get(sessionId)) { "no existe la sesión $sessionId" }
+        require(session.planKind != SessionPlanKind.READING) { "la sesión $sessionId no tiene plan" }
+        if (!session.isOpen) return session
+        val steps = sessions.stepsOf(sessionId)
+        val pending = steps.filter { it.status == StepStatus.PENDING }.map { it.stepIndex }
+        check(pending.isEmpty()) { "a la sesión $sessionId le quedan pasos pendientes: $pending" }
+        return lifecycle.finish(session, completed = abandonedIn(steps).isEmpty())
+    }
+}
+
+/**
+ * Abandona una sesión con plan a mitad: la cierra como incompleta (docs/fase-6-diseno.md §4), por
+ * [SessionLifecycle.finish]. Lo hecho se conserva —sus pasos se quedan como están— y los pasos ya
+ * medidos cuentan cada uno con su propia exclusión (§5); los pendientes no se leerán nunca, y como su
+ * sesión ya no está abierta dejan de proteger su texto. Una ya cerrada se devuelve tal cual; null si no
+ * existe.
+ */
+class AbandonTrainingSession(
+    private val sessions: SessionRepository,
+    private val lifecycle: SessionLifecycle,
+) {
+    suspend operator fun invoke(sessionId: String): SessionRecord? {
+        val session = sessions.get(sessionId) ?: return null
+        return if (session.isOpen) lifecycle.finish(session, completed = false) else session
+    }
+}
+
+/**
+ * Los pasos abandonados de un plan: los que se quedaron pendientes, y los que leen o hacen un ejercicio
+ * y no llegaron al final —una lectura con un salto hacia delante (G18), un ejercicio a medias, o uno de
+ * ellos saltado—. El calentamiento saltado no es un abandono (se puede saltar, docs/10 §120d), ni unas
+ * preguntas saltadas porque no había qué preguntar: lo que hizo quien entrena está entero.
+ */
+internal fun abandonedIn(steps: List<SessionStepRecord>): List<SessionStepRecord> = steps.filter { step ->
+    val doesWork = step.textId != null || step.drillType != null
+    step.status == StepStatus.PENDING || (doesWork && !(step.status == StepStatus.DONE && step.completed))
+}
+
+/**
+ * La fila de una sesión con plan al cerrarse en [endedAt], sacada de sus [steps]: hasta el cierre la
+ * fila no sabe nada de ellos, que los escribe cada pantalla por su lado.
+ *
+ * - **Lo que se suma** —lo que el perfil acumula y lo que dura la sesión—: palabras, caracteres, sílabas,
+ *   tiempo activo, tiempo nominal y retrocesos de todos los pasos.
+ * - **Lo que no se suma**: la velocidad y la comprensión. Con modos distintos en una sesión, una media
+ *   de WPM no describe ninguno (G90), así que la fila lleva los del **paso del nivel**, que es su paso
+ *   «principal» —su texto y su configuración ya lo eran—: su WPM nominal y el conseguido, su comprensión
+ *   en las dos escalas, su velocidad efectiva y su fórmula. Así la velocidad de la fila va siempre con la
+ *   comprensión de la misma lectura (CLAUDE.md, regla 2). Si el paso del nivel no se leyó, WPM 0 y
+ *   comprensión «sin medir»; el nominal se queda en el de partida. Lo de cada paso, en sus pasos.
+ * - **La validez**: el timing vale si vale en todos los pasos; la extracción es mala si lo es la de algún
+ *   texto de los que lee; el jitter es el mayor de los pasos. La exclusión, con la regla de siempre
+ *   ([withExclusion]).
+ */
+internal fun SessionRecord.closedWithSteps(
+    steps: List<SessionStepRecord>,
+    endedAt: Instant,
+    completed: Boolean,
+): SessionRecord {
+    val principal = steps.firstOrNull { it.forLevel }
+    return copy(
+        endedAt = endedAt,
+        completed = completed,
+        wordsPresented = steps.sumOf { it.wordsPresented },
+        charsPresented = steps.sumOf { it.charsPresented },
+        syllablesPresented = steps.sumOf { it.syllablesPresented },
+        activeMillis = steps.sumOf { it.activeMillis },
+        nominalMillis = steps.sumOf { it.nominalMillis },
+        backtrackCount = steps.sumOf { it.backtrackCount },
+        nominalWpm = principal?.nominalWpm?.takeIf { it > 0 } ?: nominalWpm,
+        achievedWpm = principal?.achievedWpm ?: 0.0,
+        comprehension = principal?.comprehension,
+        comprehensionCorrected = principal?.comprehensionCorrected,
+        effectiveWpm = principal?.effectiveWpm,
+        scoreFormulaId = principal?.scoreFormulaId ?: SessionLifecycle.NO_SCORE,
+        timingValid = timingValid && steps.all { it.timingValid },
+        timingJitterP95Nanos = maxOf(timingJitterP95Nanos, steps.maxOfOrNull { it.timingJitterP95Nanos } ?: 0L),
+        extractionQualityLow = extractionQualityLow || steps.any { it.textId != null && it.extractionQualityLow },
+    ).withExclusion()
+}
