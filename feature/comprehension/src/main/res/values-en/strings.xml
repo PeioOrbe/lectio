@@ -141,6 +141,59 @@
     <string name="adjustment_demotion_failed">The level could not be changed. Try again.</string>
     <string name="adjustment_done">Done</string>
 
+    <!--
+      The summary of a planned session (docs/07 §7.4). Rule 2: a reading without comprehension says it
+      was not measured, and its WPM is not shown. The pair and the retention are counts, not percentages.
+    -->
+    <string name="plan_kind_full">Full session</string>
+    <string name="plan_kind_short">Short session</string>
+    <string name="plan_kind_baseline">Baseline</string>
+    <string name="plan_kind_reading">Reading</string>
+    <string name="plan_header_level">%1$s · Level %2$d</string>
+    <string name="plan_incomplete">A step was left unfinished, so the session counts as incomplete. What was measured still counts, each step on its own.</string>
+    <string name="plan_principal">Level text · %1$s · %2$s</string>
+    <string name="plan_section_steps">Steps</string>
+    <string name="plan_step_warmup">Warm-up</string>
+    <string name="plan_step_done">done</string>
+    <string name="plan_step_skipped">skipped</string>
+    <string name="plan_step_level_reading">%1$s · level text</string>
+    <string name="plan_step_exercise_level">%1$s · level %2$s</string>
+    <string name="plan_step_wpm">%1$d WPM</string>
+    <string name="plan_comprehension_percent">%1$d %%</string>
+    <string name="plan_comprehension_count">%1$d of %2$d</string>
+    <string name="plan_step_not_done">not done</string>
+    <string name="plan_step_incomplete">unfinished: comprehension not measured</string>
+    <string name="plan_step_no_questions">no questions: comprehension not measured</string>
+    <string name="plan_step_unmeasured">comprehension not measured</string>
+    <string name="plan_step_excluded">excluded from analysis</string>
+    <string name="plan_step_threshold">threshold %1$s</string>
+    <string name="plan_step_threshold_missing">threshold not available</string>
+    <string name="plan_step_not_counted">does not count: the screen did not present what was asked</string>
+    <string name="plan_pair_without">RSVP without ORP %1$d of %2$d</string>
+    <string name="plan_pair_without_unmeasured">RSVP without ORP not measured</string>
+    <string name="plan_pair_with">with ORP %1$d of %2$d</string>
+    <string name="plan_pair_with_unmeasured">with ORP not measured</string>
+    <string name="plan_pair_wpm">both at %1$d WPM</string>
+    <string name="plan_pair_few_items">Three questions per block: a difference between the two says nothing on its own.</string>
+    <string name="plan_pair_not_experiment">This pair does not count for the experiment comparing RSVP with and without ORP: its texts are your own, and questions on your own texts are generated automatically.</string>
+    <string name="plan_retention">Retention (%1$s): %2$d of %3$d, after %4$d min</string>
+    <string name="plan_retention_no_delay">Retention (%1$s): %2$d of %3$d</string>
+    <string name="plan_retention_not_enough">Retention: not done; the question set was too small for it.</string>
+    <string name="plan_retention_no_questions">Retention: not done; there were no questions to keep.</string>
+    <string name="plan_retention_source">Retention: not done; the reading it asked about was not finished.</string>
+    <string name="plan_retention_not_done">Retention: not done.</string>
+    <string name="plan_reading_unknown">the reading</string>
+    <string name="plan_bucket">%1$s · %2$s</string>
+    <string name="plan_no_adaptive">No reading in this session has an adaptive adjustment.</string>
+    <string name="plan_family_word_by_word">Word by word</string>
+    <string name="plan_family_chunked">Word groups</string>
+    <string name="plan_family_paced_page">Paced page</string>
+    <string name="plan_family_free_page">Free page</string>
+    <string name="plan_genre_narrative">narrative texts</string>
+    <string name="plan_genre_informative">informative texts</string>
+    <string name="plan_genre_argumentative">argumentative texts</string>
+    <string name="plan_genre_specialized">specialised texts</string>
+
     <string name="adjustment_mode_conventional">Conventional reading</string>
     <string name="adjustment_mode_conventional_paced">Conventional with pacer</string>
     <string name="adjustment_mode_rsvp">RSVP</string>

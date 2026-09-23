@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.domain.LevelOutcome
@@ -55,6 +56,46 @@ sealed interface AdjustmentUiState {
         val change: TargetChange?,
         val level: LevelStatus?,
     ) : AdjustmentUiState
+
+    /**
+     * El resumen de una sesión con plan —completa, corta, línea base— ([planReadyStateOf]): la cabecera
+     * con su clase y su nivel, la lectura del nivel con sus tres números, los pasos, el par con y sin
+     * ORP, la retención, la fatiga, «Qué cambia» con **un apartado por bucket** y el nivel.
+     *
+     * @property completed ningún paso quedó abandonado (`FinishTrainingSession`): si no, se dice.
+     * @property principal el texto del nivel con los tres números de docs/10 §123; null si no se midió.
+     * @property pair el par de la completa; null en los planes que no lo tienen.
+     * @property retention la retención a los diez minutos; null en los planes que no la tienen.
+     * @property changes un ajuste por bucket que tocó la sesión, en su orden; vacía si ninguno.
+     * @property level `null` cuando la sesión no la planificó el programa de niveles.
+     */
+    data class PlanReady(
+        val kind: SessionPlanKind,
+        val completed: Boolean,
+        val levelId: Int?,
+        val principal: PrincipalReading?,
+        val steps: List<StepSummary>,
+        val pair: PairSummary?,
+        val retention: RetentionSummary?,
+        val fatigue: DeclaredFatigue?,
+        val changes: List<BucketChange>,
+        val level: LevelStatus?,
+    ) : AdjustmentUiState
+}
+
+/** El nivel que enseña un resumen listo, sea de una lectura de un texto o de una sesión con plan. */
+val AdjustmentUiState.levelStatus: LevelStatus?
+    get() = when (this) {
+        is AdjustmentUiState.Ready -> level
+        is AdjustmentUiState.PlanReady -> level
+        AdjustmentUiState.Loading, is AdjustmentUiState.Failed -> null
+    }
+
+/** El mismo resumen con [level] al día: lo que cambia al responder a la propuesta de bajar (docs/10 §91b). */
+fun AdjustmentUiState.withLevel(level: LevelStatus): AdjustmentUiState = when (this) {
+    is AdjustmentUiState.Ready -> copy(level = level)
+    is AdjustmentUiState.PlanReady -> copy(level = level)
+    AdjustmentUiState.Loading, is AdjustmentUiState.Failed -> this
 }
 
 /**
@@ -69,7 +110,8 @@ fun failedStateOf(
 
 /**
  * Una cadena con sus argumentos, sin resolver: lo que las funciones de `AdjustmentTexts.kt`
- * devuelven y la pantalla pasa por `stringResource`. Así lo que se dice se prueba en la JVM.
+ * devuelven y la pantalla pasa por `stringResource`. Así lo que se dice se prueba en la JVM. Un
+ * argumento que es a su vez un [UiLine] se resuelve antes —el nombre de un modo dentro de una frase—.
  */
 data class UiLine(
     @StringRes val res: Int,
@@ -230,8 +272,8 @@ fun levelStatusOf(
  * JVM: es donde se decide qué se enseña y qué se calla, y eso no puede depender de Android.
  *
  * «Qué cambia» enseña el ajuste del **primer** bucket de la sesión ([SessionOutcome.adjustments]), que
- * en una sesión de un texto es el único. El resumen por pasos de una sesión con plan, con un ajuste
- * por bucket, es de la oleada 3 (docs/fase-6-diseno.md §9, G1).
+ * en una sesión de un texto es el único. Una sesión con plan, con un ajuste por bucket, tiene su propio
+ * estado ([planReadyStateOf]).
  */
 fun readyStateOf(
     session: SessionRecord,

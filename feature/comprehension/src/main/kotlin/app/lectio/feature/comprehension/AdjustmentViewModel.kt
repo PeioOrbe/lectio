@@ -4,13 +4,22 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lectio.core.model.AnswerRecord
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.domain.AdaptiveRepository
 import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.ChangeCurrentLevel
+import app.lectio.domain.DrillRepository
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.PendingOutcomeException
+import app.lectio.domain.QuestionRepository
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.TextRepository
+import app.lectio.domain.questionSetIdOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -38,6 +47,10 @@ import kotlinx.coroutines.withContext
  * El «llevas n» de antes de que la curva se active sale de la fila del ajuste
  * (`AdaptiveUpdateRecord.observationCount`), no del estado del bucket: es el recuento en el
  * momento de decidir, y no cambia si otra sesión cierra después.
+ *
+ * Una sesión con plan (`planKind` distinto de `READING`) tiene su propio resumen ([planReadyStateOf]):
+ * lee además sus pasos, sus ejercicios (`DrillRepository.ofSession`) y sus respuestas, y enseña un
+ * ajuste por bucket. El de una lectura de un texto no cambia.
  */
 @HiltViewModel
 @Suppress("LongParameterList") // los puertos que el resumen lee y los dos casos de uso, cada uno con su nombre
@@ -49,6 +62,8 @@ class AdjustmentViewModel @Inject constructor(
     private val fatigue: FatigueRepository,
     private val pending: ApplyPendingOutcomes,
     private val changeLevel: ChangeCurrentLevel,
+    private val drills: DrillRepository,
+    private val questions: QuestionRepository,
 ) : ViewModel() {
 
     private val sessionId: String = checkNotNull(savedState["sessionId"])
@@ -78,8 +93,13 @@ class AdjustmentViewModel @Inject constructor(
             }
     }
 
-    private suspend fun ready(): AdjustmentUiState.Ready {
+    private suspend fun ready(): AdjustmentUiState {
         val session = checkNotNull(sessions.get(sessionId)) { "no hay sesión $sessionId" }
+        return if (session.planKind == SessionPlanKind.READING) reading(session) else plan(session)
+    }
+
+    /** El resumen de una lectura de un texto, como en la fase 5. */
+    private suspend fun reading(session: SessionRecord): AdjustmentUiState.Ready {
         val title = session.textId?.let { texts.get(it)?.title }.orEmpty()
         val outcome = withContext(NonCancellable) { pending.upTo(sessionId) }
         // el bucket que se enseña (readyStateOf): el único de una sesión de un texto
@@ -89,15 +109,59 @@ class AdjustmentViewModel @Inject constructor(
         return readyStateOf(session, title, outcome, observationCount, fatigue.get(sessionId))
     }
 
+    /**
+     * El resumen de una sesión con plan: el cierre en el adaptativo, como en [reading], y después lo que
+     * enseñan sus pasos —las respuestas inmediatas de cada lectura, la retención, los ejercicios y los
+     * textos— y el «llevas n» de cada bucket que tocó.
+     */
+    private suspend fun plan(session: SessionRecord): AdjustmentUiState.PlanReady {
+        val outcome = withContext(NonCancellable) { pending.upTo(sessionId) }
+        val steps = sessions.stepsOf(sessionId)
+        val readings = steps.filter { it.textId != null }
+        return planReadyStateOf(
+            PlanSources(
+                session = session,
+                steps = steps,
+                drills = drills.ofSession(sessionId),
+                immediate = readings.associate { it.stepIndex to questions.scoringAnswersOf(sessionId, it.stepIndex) },
+                retentionAnswers = steps.firstOrNull { it.isRetention }?.let { retentionAnswersOf(it) }.orEmpty(),
+                texts = readings.mapNotNull { it.textId }.distinct().mapNotNull { texts.get(it) }.associateBy { it.id },
+                outcome = outcome,
+                observationCounts = outcome.adjustments.associate { (bucket, _) ->
+                    bucket to (adaptive.updateOf(sessionId, bucket)?.observationCount ?: 0)
+                },
+                fatigue = fatigue.get(sessionId),
+            ),
+        )
+    }
+
+    /**
+     * Las respuestas de la retención (docs/fase-6-diseno.md §3.4): cuelgan de la lectura por la que
+     * pregunta, con su retraso, y son de sus preguntas; sin la trampa, que va con las inmediatas y aquí no
+     * puntuaría.
+     */
+    private suspend fun retentionAnswersOf(step: SessionStepRecord): List<AnswerRecord> {
+        val traps = step.questionIds.map(::questionSetIdOf).distinct()
+            .mapNotNull { questions.load(it) }
+            .flatMap { set -> set.questions.filter { it.isTrap }.map { it.id } }
+            .toSet()
+        return questions.answersOf(sessionId).filter {
+            it.stepIndex == step.aboutStepIndex &&
+                it.delayBucket == step.delayBucket &&
+                it.questionId in step.questionIds &&
+                it.questionId !in traps
+        }
+    }
+
     fun onIntent(intent: AdjustmentIntent) {
-        val ready = _state.value as? AdjustmentUiState.Ready ?: return
-        val level = ready.level
+        val ready = _state.value
+        val level = ready.levelStatus
         val proposal = level?.demotion?.takeIf { it.choice == DemotionChoice.PENDING } ?: return
         fun answered(
             choice: DemotionChoice,
             failed: Boolean = false,
         ) {
-            _state.value = ready.copy(level = level.copy(demotion = proposal.copy(choice = choice, failed = failed)))
+            _state.value = ready.withLevel(level.copy(demotion = proposal.copy(choice = choice, failed = failed)))
         }
         when (intent) {
             // Bajar lo decide el lector (docs/10 §91b): solo aquí se cambia el nivel vigente. Si
@@ -120,3 +184,7 @@ class AdjustmentViewModel @Inject constructor(
         const val TAG = "Lectio"
     }
 }
+
+/** El paso de la retención: unas preguntas con retraso sobre una lectura (docs/fase-6-diseno.md §3.4). */
+private val SessionStepRecord.isRetention: Boolean
+    get() = kind == BlockKind.TEST && delayBucket != null && delayBucket != DelayBucket.IMMEDIATE
