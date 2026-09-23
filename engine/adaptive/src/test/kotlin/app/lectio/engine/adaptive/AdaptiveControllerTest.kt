@@ -464,7 +464,11 @@ class AdaptiveControllerTest : StringSpec({
         val estado = inicial.copy(currentTargetWpm = 450, sessionsSinceProbe = 3)
         val fatigaSube = listOf(2, 2, 2, 5, 5, 5).map { Fixtures.fatigue(it, 1) }
 
-        val out = sinSondeos.update(estado, report(obs.last(), fatigue = fatigaSube.last()), bucket(obs, plana, fatigaSube))
+        val out = sinSondeos.update(
+            estado,
+            report(obs.last(), fatigue = fatigaSube.last()),
+            bucket(obs, plana, fatigaSube),
+        )
         out.state.plateauDetected shouldBe true
         out.adjustment.probeNext shouldBe false
         out.adjustment.probeWpm.shouldBeNull()
