@@ -9,6 +9,7 @@ import app.lectio.core.database.entity.PresentationSampleEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.SessionStepEntity
+import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
@@ -18,6 +19,7 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.TextReadingSummary
+import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -39,6 +41,8 @@ class RoomSessionRepository(
     private val sessions: SessionDao,
     private val blocks: BlockDao,
     private val timing: TimingDao,
+    /** Solo para fechar las respuestas que llegan sin `answeredAt` ([completeQuestionStep]). */
+    private val clock: Clock = Clock.systemUTC(),
 ) : SessionRepository {
     override suspend fun create(session: SessionRecord) {
         if (session.mirrored) {
@@ -153,6 +157,77 @@ class RoomSessionRepository(
 
     override suspend fun closedWithoutOutcome(): List<SessionRecord> = sessions.closedWithoutOutcome().map {
         it.toRecord()
+    }
+
+    // --- pasos (v7, docs/fase-6-diseno.md §2) ---
+
+    override suspend fun createWithSteps(
+        session: SessionRecord,
+        steps: List<SessionStepRecord>,
+    ) {
+        require(!session.mirrored) { "una sesión READING se crea con create: su paso 0 es su espejo" }
+        require(steps.all { it.sessionId == session.id }) { "todos los pasos son de la sesión ${session.id}" }
+        require(steps.map { it.stepIndex }.sorted() == steps.indices.toList()) {
+            "los pasos van de 0 a ${steps.size - 1}, sin huecos ni repetidos"
+        }
+        sessions.insertWithSteps(session.toEntity(), steps.map { it.toEntity() })
+    }
+
+    override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> = sessions.stepsOf(sessionId).map {
+        it.toRecord()
+    }
+
+    override suspend fun step(
+        sessionId: String,
+        stepIndex: Int,
+    ): SessionStepRecord? = sessions.step(sessionId, stepIndex)?.toRecord()
+
+    override fun observeSteps(sessionId: String): Flow<List<SessionStepRecord>> =
+        sessions.observeSteps(sessionId).map { list -> list.map { it.toRecord() } }
+
+    override suspend fun updateStep(step: SessionStepRecord) {
+        check(sessions.updateStep(step.toEntity()) == 1) { "el paso ${step.stepIndex} de ${step.sessionId} no existe" }
+    }
+
+    override suspend fun updateSteps(steps: List<SessionStepRecord>) = sessions.updateSteps(steps.map { it.toEntity() })
+
+    /** Como [saveBlock]: primero la transacción de `lectio.db` y después las muestras en `timing.db`. */
+    override suspend fun saveStepBlock(
+        step: SessionStepRecord,
+        block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
+        samples: List<PresentationSampleRecord>,
+        events: List<InteractionRecord>,
+    ) {
+        require(block.sessionId == step.sessionId && block.stepIndex == step.stepIndex) {
+            "el bloque ${block.id} no es del paso ${step.stepIndex} de ${step.sessionId}"
+        }
+        sessions.saveStepBlock(
+            step.toEntity(),
+            block.toEntity(),
+            segments.map { it.toEntity() },
+            events.map { it.toEntity() },
+        )
+        if (samples.isNotEmpty()) timing.insertSamples(samples.map { it.toEntity(recordedAt = block.endedAt) })
+    }
+
+    override suspend fun completeQuestionStep(
+        step: SessionStepRecord,
+        answers: List<AnswerRecord>,
+        readingStep: SessionStepRecord?,
+        retentionStep: SessionStepRecord?,
+    ): Boolean {
+        val others = listOfNotNull(readingStep, retentionStep)
+        require(others.all { it.sessionId == step.sessionId }) { "los pasos son de la sesión ${step.sessionId}" }
+        require(answers.all { it.sessionId == step.sessionId }) {
+            "las respuestas son de la sesión ${step.sessionId}"
+        }
+        val now = Instant.now(clock)
+        return sessions.completeQuestionStep(
+            step.toEntity(),
+            answers.map { it.toEntity(stampedAt = now) },
+            others.map { it.toEntity() },
+        )
     }
 
     /** Una sesión `READING` tiene su paso 0 como espejo (docs/fase-6-diseno.md §2); las demás, no. */

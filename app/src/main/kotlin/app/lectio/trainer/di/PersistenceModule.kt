@@ -9,6 +9,7 @@ import app.lectio.core.database.TimingDatabase
 import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.DrillDao
 import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.dao.LevelDao
 import app.lectio.core.database.dao.ProfileDao
@@ -71,6 +72,9 @@ object PersistenceModule {
 
     @Provides
     fun profileDao(db: LectioDatabase): ProfileDao = db.profileDao()
+
+    @Provides
+    fun drillDao(db: LectioDatabase): DrillDao = db.drillDao()
 
     @Provides
     @Singleton

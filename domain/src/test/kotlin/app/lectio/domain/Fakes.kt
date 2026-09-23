@@ -1,5 +1,6 @@
 package app.lectio.domain
 
+import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
@@ -7,7 +8,10 @@ import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -181,22 +185,36 @@ class FakeTextRepository(
 /**
  * Con [adaptive], `closedWithoutOutcome` sabe qué sesiones dejaron ajuste, como la consulta de Room
  * mira `adaptive_update`; sin él, ninguna lo dejó.
+ *
+ * Como Room desde la v7, una sesión `READING` lleva su paso 0 como espejo ([SessionStepRecord.mirrorOf]),
+ * la biblioteca y las guardas de los textos leen los pasos, y la ventana de retomar cuenta desde la
+ * última actividad guardada (docs/fase-6-diseno.md §2 y §7). Con [questions], las respuestas de
+ * [completeQuestionStep] van a sus respuestas, como en Room van a la misma tabla `answer`; sin él,
+ * a [answers].
  */
+@Suppress("TooManyFunctions") // el puerto los tiene; el doble los tiene todos
 class FakeSessionRepository(
     private val adaptive: FakeAdaptiveRepository? = null,
+    private val questions: FakeQuestionRepository? = null,
 ) : SessionRepository {
     private val sessions = MutableStateFlow<Map<String, SessionRecord>>(emptyMap())
+    private val steps = MutableStateFlow<Map<Pair<String, Int>, SessionStepRecord>>(emptyMap())
     val blocks = mutableListOf<BlockRecord>()
     val segments = mutableListOf<BlockSegmentRecord>()
     val samples = mutableListOf<PresentationSampleRecord>()
     val events = mutableListOf<InteractionRecord>()
 
+    /** Las respuestas de [completeQuestionStep] cuando no hay [questions]. */
+    val answers = mutableListOf<AnswerRecord>()
+
     override suspend fun create(session: SessionRecord) {
         sessions.value += session.id to session
+        mirror(session)
     }
 
     override suspend fun update(session: SessionRecord) {
         sessions.value += session.id to session
+        mirror(session)
     }
 
     override suspend fun get(id: String): SessionRecord? = sessions.value[id]
@@ -220,11 +238,12 @@ class FakeSessionRepository(
     override suspend fun segmentsOf(blockId: String): List<BlockSegmentRecord> =
         segments.filter { it.blockId == blockId }
 
-    override suspend fun latestOpenSince(since: Instant): SessionRecord? =
-        sessions.value.values.filter { it.isOpen && !it.startedAt.isBefore(since) }.maxByOrNull { it.startedAt }
+    override suspend fun latestOpenSince(since: Instant): SessionRecord? = sessions.value.values
+        .filter { it.isOpen && !it.completed && !lastActivity(it).isBefore(since) }
+        .maxByOrNull { lastActivity(it) }
 
     override suspend fun openBefore(before: Instant): List<SessionRecord> =
-        sessions.value.values.filter { it.isOpen && it.startedAt.isBefore(before) }
+        sessions.value.values.filter { it.isOpen && lastActivity(it).isBefore(before) }
 
     override fun observeAll(): Flow<List<SessionRecord>> =
         sessions.map { it.values.sortedByDescending { s -> s.startedAt } }
@@ -246,20 +265,22 @@ class FakeSessionRepository(
         all.values.filter { it.textId == textId }.sortedByDescending { it.startedAt }
     }.distinctUntilChanged()
 
-    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = sessions.map { all ->
+    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = steps.map { all ->
         all.values.filter { it.textId == textId && it.completed }.mapNotNull { it.segmentId }.toSet()
     }.distinctUntilChanged()
 
-    override suspend fun hasSessions(textId: String): Boolean = sessions.value.values.any { it.textId == textId }
+    override suspend fun hasSessions(textId: String): Boolean =
+        steps.value.values.any { it.textId == textId } || sessions.value.values.any { it.textId == textId }
 
-    override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = sessions.map { all ->
-        all.values.filter { it.textId != null }.groupBy { it.textId!! }.mapValues { (_, ofText) ->
-            TextReadingSummary(
-                lastReadAt = ofText.maxOf { it.startedAt },
-                completedChunks = ofText.filter { it.completed }.mapNotNull { it.segmentId }.distinct().size,
-                readWholeBeforeChunks = ofText.any { it.completed && it.segmentId == null },
-            )
-        }
+    override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = steps.map { all ->
+        all.values.filter { it.textId != null && it.startedAt != null }.groupBy { it.textId!! }
+            .mapValues { (_, ofText) ->
+                TextReadingSummary(
+                    lastReadAt = ofText.maxOf { it.startedAt!! },
+                    completedChunks = ofText.filter { it.completed }.mapNotNull { it.segmentId }.distinct().size,
+                    readWholeBeforeChunks = ofText.any { it.completed && it.segmentId == null },
+                )
+            }
     }
 
     /** Las muestras cuelgan de bloques: se poda por el cierre del bloque, como `recordedAt`. */
@@ -270,8 +291,77 @@ class FakeSessionRepository(
         return count
     }
 
-    /** Si alguna sesión leyó alguno de [segmentIds]: lo que hace negarse a `replaceSegments`. */
-    fun anyReadSegment(segmentIds: Set<String>): Boolean = sessions.value.values.any { it.segmentId in segmentIds }
+    override suspend fun createWithSteps(
+        session: SessionRecord,
+        steps: List<SessionStepRecord>,
+    ) {
+        sessions.value += session.id to session
+        this.steps.value += steps.associateBy { it.sessionId to it.stepIndex }
+    }
+
+    override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
+        steps.value.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }
+
+    override suspend fun step(
+        sessionId: String,
+        stepIndex: Int,
+    ): SessionStepRecord? = steps.value[sessionId to stepIndex]
+
+    override fun observeSteps(sessionId: String): Flow<List<SessionStepRecord>> = steps.map { all ->
+        all.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }
+    }.distinctUntilChanged()
+
+    override suspend fun updateStep(step: SessionStepRecord) = updateSteps(listOf(step))
+
+    override suspend fun updateSteps(steps: List<SessionStepRecord>) {
+        steps.forEach { check((it.sessionId to it.stepIndex) in this.steps.value) { "el paso no existe: $it" } }
+        this.steps.value += steps.associateBy { it.sessionId to it.stepIndex }
+    }
+
+    override suspend fun saveStepBlock(
+        step: SessionStepRecord,
+        block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
+        samples: List<PresentationSampleRecord>,
+        events: List<InteractionRecord>,
+    ) {
+        updateStep(step)
+        blocks += block
+        this.segments += segments
+        this.samples += samples
+        this.events += events
+    }
+
+    override suspend fun completeQuestionStep(
+        step: SessionStepRecord,
+        answers: List<AnswerRecord>,
+        readingStep: SessionStepRecord?,
+        retentionStep: SessionStepRecord?,
+    ): Boolean {
+        val stored = checkNotNull(steps.value[step.sessionId to step.stepIndex]) { "el paso no existe: $step" }
+        if (stored.status != StepStatus.PENDING) return false
+        updateSteps(listOfNotNull(step, readingStep, retentionStep))
+        questions?.saveAnswers(answers) ?: this.answers.addAll(answers)
+        return true
+    }
+
+    /** Si alguna sesión o algún paso leyó o leerá alguno de [segmentIds]: lo que hace negarse a `replaceSegments`. */
+    fun anyReadSegment(segmentIds: Set<String>): Boolean = sessions.value.values.any { it.segmentId in segmentIds } ||
+        steps.value.values.any { it.segmentId in segmentIds }
+
+    /** El paso 0 de una sesión `READING`, como lo escribe Room en la misma transacción que la sesión. */
+    private fun mirror(session: SessionRecord) {
+        if (session.planKind != SessionPlanKind.READING) return
+        val key = session.id to SessionStepRecord.MIRROR_STEP
+        steps.value += key to SessionStepRecord.mirrorOf(session, steps.value[key])
+    }
+
+    /** El mayor de su comienzo, el cierre de sus bloques y el final de sus pasos (docs/10 §103, precisado). */
+    private fun lastActivity(session: SessionRecord): Instant = (
+        listOf(session.startedAt) +
+            blocks.filter { it.sessionId == session.id }.map { it.endedAt } +
+            steps.value.values.filter { it.sessionId == session.id }.mapNotNull { it.completedAt }
+        ).max()
 }
 
 class FakeSettingsRepository(

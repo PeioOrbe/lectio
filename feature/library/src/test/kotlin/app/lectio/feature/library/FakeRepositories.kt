@@ -1,11 +1,13 @@
 package app.lectio.feature.library
 
+import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -154,6 +156,39 @@ internal class FakeSessionRepository : SessionRepository {
     override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = unused()
 
     override suspend fun pruneSamplesRecordedBefore(before: Instant): Int = unused()
+
+    override suspend fun createWithSteps(
+        session: SessionRecord,
+        steps: List<SessionStepRecord>,
+    ) = unused()
+
+    override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> = unused()
+
+    override suspend fun step(
+        sessionId: String,
+        stepIndex: Int,
+    ): SessionStepRecord? = unused()
+
+    override fun observeSteps(sessionId: String): Flow<List<SessionStepRecord>> = unused()
+
+    override suspend fun updateStep(step: SessionStepRecord) = unused()
+
+    override suspend fun updateSteps(steps: List<SessionStepRecord>) = unused()
+
+    override suspend fun saveStepBlock(
+        step: SessionStepRecord,
+        block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
+        samples: List<PresentationSampleRecord>,
+        events: List<InteractionRecord>,
+    ) = unused()
+
+    override suspend fun completeQuestionStep(
+        step: SessionStepRecord,
+        answers: List<AnswerRecord>,
+        readingStep: SessionStepRecord?,
+        retentionStep: SessionStepRecord?,
+    ): Boolean = unused()
 }
 
 internal class FakeSettingsRepository : SettingsRepository {

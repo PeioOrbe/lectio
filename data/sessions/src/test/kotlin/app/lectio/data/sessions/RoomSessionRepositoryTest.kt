@@ -8,9 +8,11 @@ import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
 import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.AdaptiveUpdateRecord
+import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.InteractionType
@@ -20,18 +22,33 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.TextReadingSummary
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.bind
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.double
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.orNull
+import io.kotest.property.checkAll
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -46,13 +63,14 @@ class RoomSessionRepositoryTest {
     private lateinit var db: LectioDatabase
     private lateinit var timingDb: TimingDatabase
     private lateinit var repository: RoomSessionRepository
+    private val clock = Clock.fixed(Instant.ofEpochMilli(77_000), ZoneOffset.UTC)
 
     @Before
     fun open() {
         val context: Context = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java).allowMainThreadQueries().build()
         timingDb = Room.inMemoryDatabaseBuilder(context, TimingDatabase::class.java).allowMainThreadQueries().build()
-        repository = RoomSessionRepository(db.sessionDao(), db.blockDao(), timingDb.timingDao())
+        repository = RoomSessionRepository(db.sessionDao(), db.blockDao(), timingDb.timingDao(), clock)
     }
 
     @After
@@ -248,6 +266,269 @@ class RoomSessionRepositoryTest {
         repository.get("sondeo")!!.role shouldBe "PROBE"
         repository.get("s1")!!.role shouldBe "STANDARD"
     }
+
+    // --- v7: el espejo y los pasos (docs/fase-6-diseno.md §2) ---
+
+    /**
+     * Toda vía por la que hoy se escribe una sesión de un texto —crearla, actualizarla, guardar un
+     * bloque, cerrarla— deja su paso 0 igual a ella, campo a campo, y sin ningún otro paso.
+     */
+    @Test
+    fun cadaEscrituraDeUnaSesionDeUnTextoDejaSuPasoCeroIgualAElla() = runTest {
+        val change = Arb.bind(
+            Arb.boolean(),
+            Arb.boolean(),
+            Arb.int(0..5_000),
+            Arb.double(0.0, 1.0, includeNaNs = false).orNull(),
+            Arb.boolean(),
+        ) { close, completed, words, comprehension, blockOrUpdate ->
+            Write(close, completed, words, comprehension, blockOrUpdate)
+        }
+        var run = 0
+        checkAll(PropTestConfig(seed = 20_260_923, iterations = 20), Arb.list(change, 1..5)) { writes ->
+            run++
+            var current = ofText("p$run", "t1", segmentId = "c0").copy(
+                plannedBy = if (run % 2 == 0) SessionOrigin.LEVEL_PROGRAM else SessionOrigin.FREE,
+                levelId = if (run % 2 == 0) 1 else null,
+            )
+            repository.create(current)
+            repository.stepsOf(current.id).single().shouldMirror(current)
+            writes.forEachIndexed { i, write ->
+                current = current.copy(
+                    endedAt = if (write.close) Instant.ofEpochMilli(9_000) else null,
+                    completed = write.completed,
+                    wordsPresented = write.words,
+                    comprehension = write.comprehension,
+                    comprehensionCorrected = write.comprehension?.let { it * 0.9 },
+                    effectiveWpm = write.comprehension?.let { it * 250 },
+                    scoreFormulaId = if (write.comprehension == null) "NONE" else "chance_corrected_v1",
+                    excludedFromAnalysis = !write.completed,
+                )
+                if (write.blockOrUpdate) {
+                    repository.saveBlock(
+                        current,
+                        block.copy(id = "p$run-b$i", sessionId = current.id, orderIndex = i),
+                        emptyList(),
+                        emptyList(),
+                        emptyList(),
+                    )
+                } else {
+                    repository.update(current)
+                }
+                repository.get(current.id) shouldBe current
+                repository.stepsOf(current.id).single().shouldMirror(current)
+            }
+            repository.blocksOf(current.id).forEach { it.stepIndex shouldBe 0 }
+        }
+    }
+
+    @Test
+    fun elPasoCeroConservaLoQueNoEsDeLaSesionAlEscribirla() = runTest {
+        repository.create(session)
+        val prepared = repository.step("s1", 0)!!.copy(questionSetId = "q", questionIds = listOf("q#0", "q#1"))
+        repository.updateStep(prepared)
+        val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), completed = true, comprehension = 0.5)
+        repository.update(closed)
+        repository.step("s1", 0)!!.let {
+            it.questionSetId shouldBe "q"
+            it.questionIds shouldContainExactly listOf("q#0", "q#1")
+            it.shouldMirror(closed)
+        }
+    }
+
+    @Test
+    fun unaSesionDeUnTextoSoloTieneElPasoCero() = runTest {
+        repository.create(session)
+        shouldThrow<IllegalArgumentException> {
+            repository.saveBlock(session, block.copy(stepIndex = 1), emptyList(), emptyList(), emptyList())
+        }
+        repository.blocksOf("s1").shouldBeEmpty()
+    }
+
+    @Test
+    fun unaSesionConPlanNaceConSusPasosYNoTieneEspejo() = runTest {
+        repository.createWithSteps(full, planSteps)
+        repository.get("f") shouldBe full
+        repository.stepsOf("f") shouldBe planSteps
+        repository.observeSteps("f").first() shouldBe planSteps
+        repository.step("f", 1) shouldBe planSteps[1]
+        repository.step("f", 9).shouldBeNull()
+
+        // escribir la sesión no toca sus pasos: los escribe el dominio
+        repository.update(full.copy(wordsPresented = 500))
+        repository.saveBlock(
+            full,
+            block.copy(id = "fb", sessionId = "f", stepIndex = 1),
+            emptyList(),
+            emptyList(),
+            emptyList(),
+        )
+        repository.stepsOf("f") shouldBe planSteps
+        // y una con plan creada sin pasos no tiene ninguno
+        repository.create(full.copy(id = "g"))
+        repository.stepsOf("g").shouldBeEmpty()
+    }
+
+    @Test
+    fun unaSesionConPlanMalFormadaNoSeCrea() = runTest {
+        // una de un texto tiene su paso 0 por espejo; los pasos van de 0 a n-1; todos son suyos
+        shouldThrow<IllegalArgumentException> { repository.createWithSteps(session, emptyList()) }
+        shouldThrow<IllegalArgumentException> { repository.createWithSteps(full, planSteps.drop(1)) }
+        shouldThrow<IllegalArgumentException> {
+            repository.createWithSteps(full, planSteps.map { it.copy(sessionId = "otra") })
+        }
+        repository.get("f").shouldBeNull()
+        repository.get("s1").shouldBeNull()
+    }
+
+    @Test
+    fun unFragmentoDeUnPasoGuardaElPasoYSusMuestras() = runTest {
+        repository.createWithSteps(full, planSteps)
+        val reading = planSteps[1].copy(startedAt = Instant.ofEpochMilli(1_200), wordsPresented = 10)
+        val fragment = block.copy(id = "fb", sessionId = "f", stepIndex = 1)
+        repository.saveStepBlock(
+            reading,
+            fragment,
+            listOf(segment.copy(blockId = "fb")),
+            listOf(sample.copy(blockId = "fb")),
+            emptyList(),
+        )
+        repository.step("f", 1) shouldBe reading
+        repository.blocksOf("f") shouldContainExactly listOf(fragment)
+        timingDb.timingDao().samplesOf("fb").single().recordedAt shouldBe fragment.endedAt
+        // un fragmento que no es de ese paso no entra
+        shouldThrow<IllegalArgumentException> {
+            repository.saveStepBlock(
+                reading,
+                fragment.copy(id = "otro", stepIndex = 2),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+            )
+        }
+        shouldThrow<IllegalStateException> { repository.updateStep(planSteps[1].copy(stepIndex = 7)) }
+    }
+
+    @Test
+    fun unPasoDePreguntasSeCompletaUnaSolaVezConSusRespuestasFechadas() = runTest {
+        repository.createWithSteps(full, planSteps)
+        val test = planSteps[2].copy(status = StepStatus.DONE, completedAt = Instant.ofEpochMilli(5_000))
+        val reading = planSteps[1].copy(comprehension = 2.0 / 3)
+        val given = Instant.ofEpochMilli(4_000)
+        val answers = listOf(answer("q#0", answeredAt = given), answer("q#2", answeredAt = null))
+
+        repository.completeQuestionStep(test, answers, reading).shouldBeTrue()
+        repository.step("f", 1) shouldBe reading
+        repository.step("f", 2) shouldBe test
+        db.answerDao().answersOf("f").map { Triple(it.questionId, it.stepIndex, it.answeredAt) }.toSet() shouldBe
+            setOf(Triple("q#0", 1, given), Triple("q#2", 1, clock.instant()))
+
+        repository.completeQuestionStep(test, answers, reading).shouldBeFalse()
+        db.answerDao().answersOf("f").size shouldBe 2
+    }
+
+    @Test
+    fun laBibliotecaLeeLosTrozosDeLosPasosDeUnaSesionConPlan() = runTest {
+        repository.create(ofText("r", "t1", segmentId = "c0", completed = true, startedAt = 1_000))
+        repository.createWithSteps(full, planSteps)
+        repository.updateStep(
+            planSteps[1].copy(completed = true, startedAt = Instant.ofEpochMilli(2_000), status = StepStatus.DONE),
+        )
+        repository.observeCompletedSegmentIds("t1").first() shouldBe setOf("c0", "c1")
+        repository.observeReadingSummaries().first() shouldBe mapOf(
+            "t1" to TextReadingSummary(lastReadAt = Instant.ofEpochMilli(2_000), completedChunks = 2),
+        )
+        // t2 solo está en el plan, sin empezar: tiene sesiones, pero no se ha leído
+        repository.hasSessions("t2").shouldBeTrue()
+    }
+
+    @Test
+    fun seRetomaDesdeElUltimoBloqueGuardadoYNoDesdeElComienzo() = runTest {
+        // docs/10 §103, precisado: la única diferencia deliberada con la v6
+        repository.create(session)
+        repository.saveBlock(session, block, emptyList(), emptyList(), emptyList())
+        repository.latestOpenSince(Instant.ofEpochMilli(2_000))!!.id shouldBe "s1"
+        repository.openBefore(Instant.ofEpochMilli(3_400)).shouldBeEmpty()
+        repository.openBefore(Instant.ofEpochMilli(3_401)).map { it.id } shouldContainExactly listOf("s1")
+    }
+
+    /** Cada campo que el paso 0 copia de su sesión, uno a uno. */
+    private fun SessionStepRecord.shouldMirror(s: SessionRecord) {
+        sessionId shouldBe s.id
+        stepIndex shouldBe 0
+        kind shouldBe SessionStepRecord.kindFor(s.mode)
+        mode shouldBe s.mode
+        status shouldBe if (s.isOpen) StepStatus.PENDING else StepStatus.DONE
+        forLevel shouldBe (s.plannedBy == SessionOrigin.LEVEL_PROGRAM)
+        role shouldBe s.role
+        textId shouldBe s.textId
+        segmentId shouldBe s.segmentId
+        textGenre shouldBe s.textGenre
+        textDifficultyScore shouldBe s.textDifficultyScore
+        difficultyFormulaId shouldBe s.difficultyFormulaId
+        config shouldBe s.config
+        startedAt shouldBe s.startedAt
+        completedAt shouldBe s.endedAt
+        completed shouldBe s.completed
+        wordsPresented shouldBe s.wordsPresented
+        charsPresented shouldBe s.charsPresented
+        syllablesPresented shouldBe s.syllablesPresented
+        activeMillis shouldBe s.activeMillis
+        nominalMillis shouldBe s.nominalMillis
+        nominalWpm shouldBe s.nominalWpm
+        achievedWpm shouldBe s.achievedWpm
+        backtrackCount shouldBe s.backtrackCount
+        timingValid shouldBe s.timingValid
+        timingJitterP95Nanos shouldBe s.timingJitterP95Nanos
+        extractionQualityLow shouldBe s.extractionQualityLow
+        excludedFromAnalysis shouldBe s.excludedFromAnalysis
+        comprehension shouldBe s.comprehension
+        comprehensionCorrected shouldBe s.comprehensionCorrected
+        effectiveWpm shouldBe s.effectiveWpm
+        scoreFormulaId shouldBe s.scoreFormulaId
+    }
+
+    /** Una escritura al azar de [cadaEscrituraDeUnaSesionDeUnTextoDejaSuPasoCeroIgualAElla]. */
+    private data class Write(
+        val close: Boolean,
+        val completed: Boolean,
+        val words: Int,
+        val comprehension: Double?,
+        val blockOrUpdate: Boolean,
+    )
+
+    private fun answer(
+        questionId: String,
+        answeredAt: Instant?,
+    ) = AnswerRecord(
+        sessionId = "f", blockId = null, questionId = questionId, selectedIndex = 0, isCorrect = true,
+        responseMillis = 3_000, confidence = null, delayBucket = DelayBucket.IMMEDIATE, stepIndex = 1,
+        answeredAt = answeredAt,
+    )
+
+    /** Una sesión completa, sin texto propio. Con `get()`: [session] se inicializa después. */
+    private val full get() = session.copy(id = "f", planKind = SessionPlanKind.FULL)
+
+    /** Tres pasos: un calentamiento, una lectura del trozo c1 de t1 y sus preguntas; y un cuarto de t2. */
+    private val planSteps get() = listOf(
+        SessionStepRecord("f", 0, BlockKind.WARMUP, ReadingMode.PERIPHERAL_DRILL, config = snapshot),
+        SessionStepRecord(
+            "f", 1, BlockKind.RSVP, ReadingMode.RSVP, textId = "t1", segmentId = "c1",
+            textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.4, difficultyFormulaId = "DIFFICULTY_1",
+            targetWpm = 300, config = snapshot,
+        ),
+        SessionStepRecord(
+            "f",
+            2,
+            BlockKind.TEST,
+            ReadingMode.COMPREHENSION_TEST,
+            aboutStepIndex = 1,
+            delayBucket = DelayBucket.IMMEDIATE,
+            questionCount = 3,
+            config = snapshot,
+        ),
+        SessionStepRecord("f", 3, BlockKind.REAL_TEXT, ReadingMode.GUIDED_FIXATIONS, textId = "t2", config = snapshot),
+    )
 
     /** Una sesión de un texto, con su trozo; el resto como [session]. */
     private fun ofText(
