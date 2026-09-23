@@ -266,6 +266,20 @@ class TrainingPlanTest : StringSpec({
         }
     }
 
+    "con un trozo leído en medio, los pasos siguen en el mismo texto tras él antes de gastar un curado" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 10)
+            listOf("c1", "c2").forEach { h.single(it) }
+            val now = h.clock.instant().toEpochMilli()
+            h.sessions.create(TestRecords.session("salto", "x", "xk3", now - 120_000, completed = true)) // desde la ficha
+            h.sessions.create(TestRecords.session("medias", "x", "xk0", now, completed = false))
+
+            h.ready(SessionPlanKind.FULL).segments().filterNotNull() shouldContainExactly
+                listOf("xk0", "xk1", "xk2", "xk4", "xk5")
+        }
+    }
+
     "en los niveles 1–5 el paso del nivel sigue en el texto del paso 7, aunque otro vaya antes en «Seguir leyendo»" {
         runTest {
             val h = TrainingHarness()

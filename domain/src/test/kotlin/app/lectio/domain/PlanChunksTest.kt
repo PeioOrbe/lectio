@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.SegmentKind
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeSortedWith
 import io.kotest.matchers.collections.shouldContainExactly
@@ -9,6 +10,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
@@ -20,17 +22,20 @@ import io.kotest.property.checkAll
  */
 class PlanChunksTest : StringSpec({
 
-    /** Rachas de [lengths] trozos, una por texto `t0`, `t1`…, en ese orden de preferencia. */
-    fun runs(lengths: List<Int>): List<ChunkRun> = lengths.mapIndexed { t, length ->
+    /**
+     * Un texto `t0`, `t1`… por lista, en ese orden de preferencia, con sus trozos sin leer en esas
+     * posiciones y en ese orden; los que faltan entre ellos están leídos.
+     */
+    fun queues(vararg unread: List<Int>): List<ChunkRun> = unread.mapIndexed { t, positions ->
         val text = TestRecords.text("t$t")
-        val chunks = List(length) { i ->
+        val chunks = positions.map { i ->
             val segment = TestRecords.segment("t${t}k$i", text.id, SegmentKind.CHUNK, i, i, i + 1)
             ChunkEntry(segment, position = i, read = false)
         }
         val overview = TextOverview(
             text = text,
             chapters = emptyList(),
-            chunkCount = length,
+            chunkCount = (positions.maxOrNull() ?: -1) + 1,
             chunksRead = 0,
             suggestion = ReadingSuggestion(chunks.firstOrNull(), null),
             lastSession = null,
@@ -38,6 +43,9 @@ class PlanChunksTest : StringSpec({
         )
         ChunkRun(text, overview, chunks)
     }
+
+    /** Rachas de [lengths] trozos seguidos desde el primero, una por texto. */
+    fun runs(lengths: List<Int>): List<ChunkRun> = queues(*lengths.map { (0 until it).toList() }.toTypedArray())
 
     fun List<PlanChunks.Picked>.ids(): List<String> = map { it.entry.segment.id }
 
@@ -49,6 +57,24 @@ class PlanChunksTest : StringSpec({
                 picked.shouldBeNull()
             } else {
                 requireNotNull(picked) { "con $lengths hay reparto y no lo encontró" } shouldHaveSize 4
+                picked.ids().toSet() shouldHaveSize 4
+                val (first, second) = picked[1] to picked[2]
+                first.run shouldBe second.run
+                second.entry.position shouldBe first.entry.position + 1
+                picked.groupBy { it.run }.values.forEach { ofText ->
+                    ofText.map { it.entry.position } shouldBeSortedWith naturalOrder()
+                }
+            }
+        }
+    }
+
+    "con trozos leídos en medio: el par, dos seguidos de verdad del mismo texto, y cada texto en su orden" {
+        val libraries = Arb.list(Arb.list(Arb.boolean(), 0..8), 0..4)
+        checkAll(PropTestConfig(seed = 20_260_924, iterations = 500), libraries) { texts ->
+            // por texto, qué trozos quedan sin leer: los demás se leyeron, en cualquier orden
+            val unread = texts.map { flags -> flags.indices.filter { flags[it] } }
+            val picked = PlanChunks.full(queues(*unread.toTypedArray()))
+            if (picked != null) {
                 picked.ids().toSet() shouldHaveSize 4
                 val (first, second) = picked[1] to picked[2]
                 first.run shouldBe second.run
@@ -74,6 +100,24 @@ class PlanChunksTest : StringSpec({
 
     "al primero le quedan tres: el paso 1 y el par son suyos, y el paso 7 del siguiente" {
         PlanChunks.full(runs(listOf(3, 4)))!!.ids() shouldContainExactly listOf("t0k0", "t0k1", "t0k2", "t1k0")
+    }
+
+    "con un trozo leído en medio, el texto sigue tras él; el par, solo con dos seguidos de verdad" {
+        withClue("t0 sin leer 0, 1, 2, 4 y 5: los cuatro de t0, y el curado t1 no se toca") {
+            PlanChunks.full(queues(listOf(0, 1, 2, 4, 5), listOf(0)))!!.ids() shouldContainExactly
+                listOf("t0k0", "t0k1", "t0k2", "t0k4")
+        }
+        withClue("t0 sin leer 0, 2 y 3: el par es 2 y 3, no 0 y 2") {
+            PlanChunks.full(queues(listOf(0, 2, 3), listOf(0)))!!.ids() shouldContainExactly
+                listOf("t0k0", "t0k2", "t0k3", "t1k0")
+        }
+        withClue("t0 sin leer 0, 1 y 3, t1 de un trozo: 1 y 3 no son par; el par es 0 y 1, y el paso 1 lee de t1") {
+            PlanChunks.full(queues(listOf(0, 1, 3), listOf(0)))!!.ids() shouldContainExactly
+                listOf("t1k0", "t0k0", "t0k1", "t0k3")
+        }
+        withClue("sin dos seguidos en ningún texto no hay par") {
+            PlanChunks.full(queues(listOf(0, 2, 4, 6), listOf(0))).shouldBeNull()
+        }
     }
 
     "la corta con fijaciones lee el primer trozo disponible" {

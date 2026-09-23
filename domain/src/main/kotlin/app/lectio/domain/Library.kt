@@ -349,8 +349,8 @@ internal val TextOverview.chunks: List<ChunkEntry>
  * El trozo **sin leer** que se propone leer ahora ([ReadingSuggestion.continueWith]) sin los de
  * [reserved], que ya leen otros pasos de la misma sesión con plan: si el propuesto está reservado o ya
  * leído —una relectura que quedó a medias—, el siguiente sin leer ni reservar tras él y, si detrás no
- * queda ninguno, el primero desde el principio, como la regla de seguir. Es lo que salta
- * [unreadRun]: el paso del nivel y los demás pasos leen con la misma regla, y ninguno relee.
+ * queda ninguno, el primero desde el principio, como la regla de seguir. Es el orden de
+ * [unreadQueue]: el paso del nivel y los demás pasos leen con la misma regla, y ninguno relee.
  */
 internal fun TextOverview.nextUnread(reserved: Set<String>): ChunkEntry? {
     val start = suggestion.continueWith ?: return null
@@ -360,14 +360,22 @@ internal fun TextOverview.nextUnread(reserved: Set<String>): ChunkEntry? {
 }
 
 /**
- * Los trozos sin leer **seguidos** desde el propuesto ([ReadingSuggestion.continueWith]), sin los de
- * [reserved]: los que una sesión con plan puede leer uno detrás de otro (docs/fase-6-diseno.md §3.1). Si
- * el propuesto ya está leído —una relectura que quedó a medias—, la racha empieza en el siguiente sin
- * leer. Se corta en el primero leído o reservado.
+ * Los trozos sin leer de un texto, sin los de [reserved], en el orden en que una sesión con plan los
+ * leería (docs/fase-6-diseno.md §3.1): desde el propuesto ([ReadingSuggestion.continueWith]) hasta el
+ * final y, detrás, los que quedaron sin leer antes de él, como la regla de seguir y [nextUnread]. Si el
+ * propuesto ya está leído —una relectura que quedó a medias—, la cola empieza en el siguiente sin leer.
+ *
+ * Un trozo leído en medio —uno que se leyó desde la ficha, fuera de orden— **no corta** la cola: los que
+ * siguen tras él también son de este texto, y los pasos los leen antes de pasar a otro, que puede ser del
+ * corpus (revisión de la tarea D1a). Si la cola se cortara, un texto propio con trozos de sobra dejaría
+ * al paso de grupos un curado, que queda leído sin una pregunta y ya no sirve para el nivel. Que dos
+ * trozos de la cola sean seguidos de verdad lo mira quien busca el par ([PlanChunks]).
  */
-internal fun TextOverview.unreadRun(reserved: Set<String>): List<ChunkEntry> {
+internal fun TextOverview.unreadQueue(reserved: Set<String>): List<ChunkEntry> {
     val start = suggestion.continueWith ?: return emptyList()
-    return chunks.drop(start.position).dropWhile { it.read }.takeWhile { !it.read && it.segment.id !in reserved }
+    val (before, from) = chunks.filter { !it.read && it.segment.id !in reserved }
+        .partition { it.position < start.position }
+    return from + before
 }
 
 /** Qué pasó al quitar un texto (docs/03 §2.1). */

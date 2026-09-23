@@ -31,11 +31,12 @@ import kotlinx.coroutines.flow.first
  * de procesamiento (docs/07 §5), uno detrás de otro.
  *
  * **Los textos.** El paso del nivel lee lo que pide el nivel ([PlanProgramSession]). Los demás pasos de
- * lectura leen trozos sin leer **seguidos**, propios mientras los haya (`source != CURATED`: el corpus
- * del MVP no se gasta en el par) y empezando por el de «Seguir leyendo»; el par, dos seguidos del mismo
- * texto ([PlanChunks]). En los niveles 1–5 esos pasos eligen primero y el del nivel lee el trozo
- * siguiente del mismo texto; en los 6–9 el nivel elige primero su texto completo y los demás leen de lo
- * que queda. Sin texto para alguno, el plan dice qué falta ([TrainingPlan.Missing]).
+ * lectura leen trozos sin leer en su orden, de un texto hasta agotarlo, propios mientras los haya
+ * (`source != CURATED`: el corpus del MVP no se gasta en el par) y empezando por el de «Seguir leyendo»;
+ * el par, dos seguidos del mismo texto ([PlanChunks]). En los niveles 1–5 esos pasos eligen primero y
+ * el del nivel lee el trozo siguiente del mismo texto; en los 6–9 el nivel elige primero su texto
+ * completo y los demás leen de lo que queda. Sin texto para alguno, el plan dice qué falta
+ * ([TrainingPlan.Missing]).
  *
  * **La configuración congelada** de cada paso sale de las preferencias coherentes con el nivel aplicado
  * (`LevelPresentation.applyTo`), con lo que cambia cada paso ([StepConfigs]); la de la sesión es la del
@@ -157,8 +158,9 @@ class PlanTrainingSession(
     /**
      * Los trozos de los pasos que no son del nivel: se van mirando los textos candidatos en su orden
      * —los propios antes que los del corpus, cada grupo por «Seguir leyendo» ([libraryPreference])— y
-     * se reparte ([split]) en cuanto sus rachas alcanzan. Los reservados para una medida que no se
-     * repite, los terminados y los que no tienen trozos no son candidatos, como en [PlanProgramSession].
+     * se reparte ([split]) en cuanto sus trozos sin leer ([unreadQueue]) alcanzan. Los reservados para una
+     * medida que no se repite, los terminados y los que no tienen trozos no son candidatos, como en
+     * [PlanProgramSession].
      */
     private suspend fun pick(
         split: Split,
@@ -170,9 +172,9 @@ class PlanTrainingSession(
         val runs = mutableListOf<ChunkRun>()
         for (entry in candidates) {
             val text = overview(entry.text.id).first()
-            val run = text?.unreadRun(reserved).orEmpty()
-            if (text != null && run.isNotEmpty()) {
-                runs += ChunkRun(entry.text, text, run)
+            val queue = text?.unreadQueue(reserved).orEmpty()
+            if (text != null && queue.isNotEmpty()) {
+                runs += ChunkRun(entry.text, text, queue)
                 split(runs)?.let { return it }
             }
         }
@@ -226,5 +228,5 @@ class PlanTrainingSession(
     }
 }
 
-/** Cómo se reparten los trozos de los pasos que no son del nivel entre las rachas de los candidatos ([PlanChunks]). */
+/** Cómo se reparten los trozos de los pasos que no son del nivel entre los textos candidatos ([PlanChunks]). */
 private typealias Split = (List<ChunkRun>) -> List<PlanChunks.Picked>?
