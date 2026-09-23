@@ -96,9 +96,10 @@ class DrillPassTest : StringSpec({
         result.maskFrames shouldBe 6
         result.trialCount shouldBe result.trials.size
         result.flaggedCount shouldBe 0
-        result.correctCount shouldBe result.trials.count { it.isCorrect }
-        result.accuracy shouldBe (result.correctCount.toDouble() / result.trialCount plusOrMinus 1e-12)
-        result.meanResponseMillis shouldBe (result.trials.map { it.responseMillis }.average() plusOrMinus 1e-9)
+        val counted = result.trials.filter { !it.flagged && it.drivesStaircase }
+        result.correctCount shouldBe counted.count { it.isCorrect }
+        result.accuracy shouldBe (result.correctCount.toDouble() / counted.size plusOrMinus 1e-12)
+        result.meanResponseMillis shouldBe (counted.map { it.responseMillis }.average() plusOrMinus 1e-9)
         result.thresholdUnit shouldBe "FRAMES"
         result.threshold.unit shouldBe ParameterUnit.FRAMES
         result.timingValid.shouldBeTrue()
@@ -191,6 +192,54 @@ class DrillPassTest : StringSpec({
                 it.trialCount shouldBe 1 // el pendiente se descarta
             }
         }
+    }
+
+    "los aciertos, la tasa y el tiempo de respuesta dejan fuera los ensayos marcados, aunque se acertaran" {
+        val pass = pass(DrillType.ODD_ONE_OUT)
+        while (true) {
+            val trial = pass.nextTrial() ?: break
+            val t = trial.timeline
+            if (trial.index % 3 == 0) {
+                // se pierde el fotograma que enseña el estímulo: marcado, y aun así se acierta, despacio
+                val (_, timing) = Fixtures.present(trial) { k ->
+                    Fixtures.START + (if (k >= t.fixationFrames) k + 1 else k) * t.frameNanos
+                }
+                timing.flagged.shouldBeTrue()
+                pass.submit(trial, timing, trial.answer.expected, 2_000L)
+            } else {
+                val given = if (trial.index % 3 == 1) trial.answer.expected else Fixtures.wrongAnswer(trial.answer)
+                pass.submit(trial, Fixtures.present(trial).second, given, 300L)
+            }
+        }
+        val result = pass.result()
+        val counted = result.trials.filter { !it.flagged }
+        withClue("hay marcados acertados que distinguen las dos cuentas") {
+            result.trials.count { it.flagged && it.isCorrect } shouldBeInRange 1..result.trialCount
+        }
+        result.flaggedCount shouldBe result.trials.count { it.flagged }
+        result.correctCount shouldBe counted.count { it.isCorrect }
+        result.accuracy shouldBe (counted.count { it.isCorrect }.toDouble() / counted.size plusOrMinus 1e-12)
+        result.meanResponseMillis shouldBe (300.0 plusOrMinus 1e-9)
+        result.levelOutcome().accuracy shouldBe result.accuracy
+    }
+
+    "en el campo visual, los aciertos y la tasa son de la derecha: la izquierda es otra condición" {
+        val pass = pass(DrillType.VISUAL_FIELD)
+        repeat(40) {
+            val trial = pass.nextTrial() ?: return@repeat
+            // la izquierda, bien y deprisa; la derecha, cuatro de cada cinco y despacio
+            val right = trial.side == Side.RIGHT
+            val miss = right && trial.index % 5 == 4
+            val given = if (miss) Fixtures.wrongAnswer(trial.answer) else trial.answer.expected
+            pass.submit(trial, Fixtures.present(trial).second, given, if (right) 600L else 200L)
+        }
+        val result = pass.result()
+        val rights = result.trials.filter { it.side == "RIGHT" }
+        result.trials.count { it.side == "LEFT" } shouldBeInRange 1..result.trialCount
+        result.correctCount shouldBe rights.count { it.isCorrect }
+        result.accuracy shouldBe (rights.count { it.isCorrect }.toDouble() / rights.size plusOrMinus 1e-12)
+        result.meanResponseMillis shouldBe (600.0 plusOrMinus 1e-9)
+        result.levelOutcome().accuracy shouldBe result.accuracy
     }
 
     "si el display va al doble de lo declarado, la pasada no vale aunque ningún ensayo se marque" {

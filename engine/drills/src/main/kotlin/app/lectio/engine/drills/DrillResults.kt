@@ -78,8 +78,12 @@ data class DrillThreshold(
  * (docs/fase-6-diseno.md §2.1) y sus ensayos. Los que no —`id`, `sessionId`, `stepIndex`,
  * `displayRefreshHz`, `eyeDistanceMethod`, `startedAt`, `completedAt`— los pone quien graba.
  *
+ * Los **ensayos que cuentan** son los no marcados que mueven la escalera: en el campo visual, los de
+ * la derecha. Los de la izquierda son otra condición (docs/10 §117b) y no se mezclan con ellos; su
+ * acierto se deduce de las filas de `drill_trial` con `side = LEFT`.
+ *
  * @property trialCount todos los ensayos, marcados incluidos (las filas de `drill_trial`).
- * @property correctCount los aciertos de los ensayos que cuentan (no marcados).
+ * @property correctCount los aciertos de los ensayos que cuentan.
  * @property accuracy [correctCount] entre los ensayos que cuentan; 0 si no hubo ninguno.
  * @property meanResponseMillis la media del tiempo de respuesta de los ensayos que cuentan y se
  *   respondieron; 0 si no hubo ninguno.
