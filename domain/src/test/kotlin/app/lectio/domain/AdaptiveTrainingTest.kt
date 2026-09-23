@@ -15,6 +15,7 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.adaptive.AdjustmentReason
 import app.lectio.engine.adaptive.FatigueAdvice
 import app.lectio.engine.adaptive.Lever
@@ -30,8 +31,10 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -292,6 +295,61 @@ class AdaptiveTrainingTest : StringSpec({
                 ModeFamily.FREE_PAGE to 212.4,
                 ModeFamily.PACED_PAGE to 260.0,
             )
+        }
+    }
+
+    "solo las libres y las del programa alimentan la curva; línea base, experimento y transferencia, no (G98)" {
+        runTest {
+            SessionOrigin.entries.forEach { origin ->
+                val h = Harness()
+                val feeds = origin == SessionOrigin.FREE || origin == SessionOrigin.LEVEL_PROGRAM
+                val levelId = 1.takeIf { origin == SessionOrigin.LEVEL_PROGRAM }
+                val session = h.closed(0.9, origin = origin, levelId = levelId, fatigue = 8 to 8)
+                val out = h.apply(session.id)
+                withClue("$origin, medida y dentro del análisis") {
+                    SessionObservations(h.questions).of(session, ModeFamily.WORD_BY_WORD)?.wpm shouldBe
+                        300.0.takeIf { feeds }
+                    val update = h.adaptive.updateOf(session.id, bucket).shouldNotBeNull()
+                    update.observedWpm shouldBe 300.0.takeIf { feeds }
+                    h.adaptive.get(bucket)!!.observationCount shouldBe (if (feeds) 1 else 0)
+                    if (!feeds) {
+                        out.adjustment!!.reason shouldBe AdjustmentReason.NOT_MEASURED
+                        h.adaptive.get(bucket)!!.lastComprehension.shouldBeNull()
+                    }
+                    withClue("la fatiga es de la persona: cuenta venga de donde venga la sesión (G111)") {
+                        out.profile.fatigueStreak shouldBe 1
+                    }
+                    withClue("y deja su fila, así que el barrido no vuelve a por ella") {
+                        h.sessions.closedWithoutOutcome().shouldBeEmpty()
+                    }
+                }
+            }
+        }
+    }
+
+    "la página libre no admite sondeos: con meseta y el contador a punto, ni el ajuste ni su fila anuncian uno" {
+        runTest {
+            val h = Harness()
+            val free = bucket.copy(modeFamily = ModeFamily.FREE_PAGE)
+            // el modo 1 sin marcapasos no pide sugerencia (G137): un sondeo anunciado no llegaría nunca
+            repeat(48) { h.apply(h.closed(0.92, mode = ReadingMode.CONVENTIONAL, nominal = 0, achieved = 300.0).id) }
+            val state = h.adaptive.get(free)!!
+            state.plateauDetected.shouldBeTrue()
+            withClue("con sondeos, el contador ya lo pediría") {
+                state.toEngine(fatigueStreak = 0).probeDue(AdaptiveConfig()).shouldBeTrue()
+            }
+            val updates = h.adaptive.allUpdates().filter { it.bucket == free }
+            updates.none { it.probeNext }.shouldBeTrue()
+            updates.all { it.probeWpm == null }.shouldBeTrue()
+            val last = updates.last()
+            last.plateauAdvice shouldNotContain PlateauAdviceNames.PROBE
+            last.plateauAdvice shouldContain PlateauAdviceNames.CHANGE_GENRE
+            withClue("el resumen, que lee el ajuste guardado, tampoco lo promete") {
+                h.apply(updates.last().sessionId).adjustment!!.probeNext.shouldBeFalse()
+            }
+            withClue("la reconstrucción decide con la misma configuración") {
+                h.reconstruct(free).toRecord(free, state.updatedAt) shouldBe state
+            }
         }
     }
 

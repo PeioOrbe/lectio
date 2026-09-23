@@ -246,6 +246,27 @@ class ExplorationTest : StringSpec({
         }
     }
 
+    "sin sondeos en el bucket (probesAllowed), la racha no programa ninguno ni se gasta en él" {
+        // La página libre no admite sondeos: el de racha no existe, y la racha sigue siendo la
+        // de §6.3 para lo que venga después.
+        val sinSondeos = AdaptiveController(base.copy(probeOnHighStreak = true, probesAllowed = false))
+        val (estado, nueva, obs) = tercera(current = 400)
+
+        val out = sinSondeos.update(estado, report(nueva, raw = 0.92), bucket(obs))
+        out.adjustment.reason shouldBe AdjustmentReason.CURVE
+        out.adjustment.probeNext shouldBe false
+        out.adjustment.probeWpm.shouldBeNull()
+        out.state.consecutiveHighComprehension shouldBe 3
+        withClue("con la exploración encendida, esa sí gasta la racha") {
+            val explora = AdaptiveController(base.copy(exploreOnHighStreak = true, probesAllowed = false))
+            val (e, n, o) = tercera(current = 440)
+            val explorado = explora.update(e, report(n, raw = 0.92), bucket(o))
+            explorado.adjustment.reason shouldBe AdjustmentReason.CURVE_EXPLORE
+            explorado.adjustment.probeNext shouldBe false
+            explorado.state.consecutiveHighComprehension shouldBe 0
+        }
+    }
+
     "el sondeo de la racha entra como uno cualquiera: contador a cero, PROBE_RESULT, y no dispara dos veces seguidas" {
         val (estado, nueva, obs) = tercera(current = 440)
         val programado = prober.update(estado, report(nueva, raw = 0.92), bucket(obs))

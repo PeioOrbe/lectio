@@ -454,6 +454,37 @@ class AdaptiveControllerTest : StringSpec({
         }
     }
 
+    "sin sondeos en el bucket (la página libre), la meseta ni anuncia ni aconseja uno, y el pendiente tampoco" {
+        // En el modo 1 sin marcapasos nadie impone ritmo (G137): un sondeo anunciado no llegaría
+        // nunca, y como el contador no vuelve a cero, el resumen lo prometería en cada sesión.
+        val sinSondeos = AdaptiveController(config.copy(probesAllowed = false))
+        val obs = historial(15)
+        val primera = controller.update(inicial.copy(currentTargetWpm = 450), report(obs.last()), bucket(obs))
+        val plana = List(7) { primera.state.sustainableWpm }
+        val estado = inicial.copy(currentTargetWpm = 450, sessionsSinceProbe = 3)
+        val fatigaSube = listOf(2, 2, 2, 5, 5, 5).map { Fixtures.fatigue(it, 1) }
+
+        val out = sinSondeos.update(estado, report(obs.last(), fatigue = fatigaSube.last()), bucket(obs, plana, fatigaSube))
+        out.state.plateauDetected shouldBe true
+        out.adjustment.probeNext shouldBe false
+        out.adjustment.probeWpm.shouldBeNull()
+        withClue("los demás consejos de la meseta, en su orden, sin el sondeo") {
+            out.adjustment.plateauAdvice shouldBe listOf(
+                PlateauAdvice.ChangeLever(Lever.WORDS_PER_FIXATION, from = 1, to = 2),
+                PlateauAdvice.ChangeGenre,
+                PlateauAdvice.Rest,
+            )
+        }
+        withClue("el contador sigue contando: no hubo sondeo") { out.state.sessionsSinceProbe shouldBe 4 }
+
+        withClue("sin medir, con el contador que lo pediría, tampoco") {
+            val pendiente = sinSondeos.update(out.state, report(null), bucket(emptyList()))
+            pendiente.state.probeDue(config) shouldBe true
+            pendiente.adjustment.probeNext shouldBe false
+            pendiente.adjustment.probeWpm.shouldBeNull()
+        }
+    }
+
     "el objetivo no pasa del maxWpm del snapshot" {
         val alto = Fixtures.observation(880.0, corrected(0.92, 4))
         val cerca = inicial.copy(currentTargetWpm = 880, consecutiveHighComprehension = 2, lastComprehension = 0.92)
