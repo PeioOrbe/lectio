@@ -89,9 +89,10 @@ class TrainRouteTest {
             untouched<LevelRepository>(), profiles, settings,
             Clock.fixed(Instant.parse("2026-09-21T09:00:00Z"), ZoneOffset.UTC), IdSource { "id" },
         )
+        val pending = ApplyPendingOutcomes(sessions, apply)
         return TrainViewModel(
             plan = PlanProgramSession(untouched<TextRepository>(), sessions, profiles),
-            suggestedStart = SuggestedStart(untouched<AdaptiveRepository>(), settings, ApplyPendingOutcomes(sessions, apply)),
+            suggestedStart = SuggestedStart(untouched<AdaptiveRepository>(), settings, pending),
             settings = settings,
         )
     }
