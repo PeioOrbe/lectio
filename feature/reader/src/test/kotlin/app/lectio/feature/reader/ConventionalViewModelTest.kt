@@ -26,6 +26,7 @@ import app.lectio.feature.reader.conventional.ConventionalUseCases
 import app.lectio.feature.reader.conventional.ConventionalViewModel
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
@@ -227,6 +228,41 @@ class ConventionalViewModelTest {
         rig.collect(vm)
         rig.settle()
         rig.events shouldContainExactly listOf(ConventionalEvent.Measure(session.id))
+    }
+
+    @Test
+    fun unHeTerminadoDobleCierraLaSesionUnaSolaVez() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+
+        // un doble toque: el segundo llega con el primero guardando
+        rig.send(vm, ConventionalIntent.Finish, ConventionalIntent.Finish)
+
+        val session = rig.sessions.all.single()
+        session.completed shouldBe true
+        rig.sessions.blocks shouldHaveSize 1
+        rig.events shouldContainExactly listOf(ConventionalEvent.Measure(session.id))
+        rig.profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldNotBeNull().totalSessions shouldBe 1
+    }
+
+    @Test
+    fun salirYTerminarALaVezEsSalir() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+
+        // «he terminado» llega con la salida ya confirmada: la sesión ya se está cerrando incompleta
+        rig.send(vm, ConventionalIntent.RequestExit, ConventionalIntent.ConfirmExit, ConventionalIntent.Finish)
+
+        val closed = rig.sessions.all.single()
+        closed.isOpen shouldBe false
+        closed.completed shouldBe false
+        rig.sessions.blocks.shouldBeEmpty()
+        rig.events shouldContainExactly listOf(ConventionalEvent.Exit)
+        rig.profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldNotBeNull().totalSessions shouldBe 1
     }
 
     private fun conventional(body: suspend CoroutineScope.(ConventionalRig) -> Unit) =
