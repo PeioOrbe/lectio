@@ -275,7 +275,8 @@ class FakeSessionRepository(
     }.distinctUntilChanged()
 
     override suspend fun hasSessions(textId: String): Boolean =
-        steps.value.values.any { it.textId == textId } || sessions.value.values.any { it.textId == textId }
+        steps.value.values.any { it.textId == textId && protectsItsText(it) } ||
+            sessions.value.values.any { it.textId == textId }
 
     override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = steps.map { all ->
         all.values.filter { it.textId != null && it.startedAt != null }.groupBy { it.textId!! }
@@ -355,7 +356,15 @@ class FakeSessionRepository(
 
     /** Si alguna sesión o algún paso leyó o leerá alguno de [segmentIds]: lo que hace negarse a `replaceSegments`. */
     fun anyReadSegment(segmentIds: Set<String>): Boolean = sessions.value.values.any { it.segmentId in segmentIds } ||
-        steps.value.values.any { it.segmentId in segmentIds }
+        steps.value.values.any { it.segmentId in segmentIds && protectsItsText(it) }
+
+    /**
+     * Como `STEP_READ_OR_RESUMABLE` en Room: un paso protege su texto y su trozo si empezó —`startedAt` o
+     * algún fragmento suyo— o si su sesión sigue abierta. El que no empezó de una sesión cerrada, no.
+     */
+    private fun protectsItsText(step: SessionStepRecord): Boolean = step.startedAt != null ||
+        blocks.any { it.sessionId == step.sessionId && it.stepIndex == step.stepIndex } ||
+        sessions.value[step.sessionId]?.isOpen == true
 
     /** El paso 0 de una sesión `READING`, como lo escribe Room en la misma transacción que la sesión. */
     private fun mirror(session: SessionRecord) {

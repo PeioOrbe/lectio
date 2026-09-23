@@ -224,8 +224,9 @@ interface SessionRepository {
     fun observeCompletedSegmentIds(textId: String): Flow<Set<String>>
 
     /**
-     * Si el texto tiene alguna sesión o algún paso que lo nombre, empezado o no: decide entre quitarlo
-     * de la biblioteca o borrarlo.
+     * Si el texto tiene alguna sesión, o algún paso que lo nombre y que empezó o cuya sesión sigue
+     * abierta: decide entre quitarlo de la biblioteca o borrarlo. El paso que no empezó de una sesión
+     * cerrada no se leerá nunca y no cuenta.
      */
     suspend fun hasSessions(textId: String): Boolean
 

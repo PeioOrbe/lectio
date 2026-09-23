@@ -41,6 +41,20 @@ private const val LAST_ACTIVITY =
         "session.startedAt))"
 
 /**
+ * Cuándo un paso protege el texto y el trozo que nombra (docs/fase-6-diseno.md §2, revisión de la tarea
+ * B): si empezó —tiene `startedAt` o algún fragmento suyo— o si su sesión sigue abierta y puede
+ * retomarlo. Un paso que nunca empezó de una sesión ya cerrada no se leerá nunca: contarlo dejaría el
+ * texto sin poder borrarse ni volver a trocearse para siempre, sin haber leído de él una palabra, y un
+ * plan se escribe entero al crear la sesión. Va sobre el alias `st` de `session_step`; las subconsultas,
+ * por los índices `session_block(sessionId, stepIndex)` y la clave de `session`.
+ */
+private const val STEP_READ_OR_RESUMABLE =
+    "(st.startedAt IS NOT NULL " +
+        "OR EXISTS (SELECT 1 FROM session_block AS b " +
+        "WHERE b.sessionId = st.sessionId AND b.stepIndex = st.stepIndex) " +
+        "OR EXISTS (SELECT 1 FROM session AS s WHERE s.id = st.sessionId AND s.endedAt IS NULL))"
+
+/**
  * El texto y sus segmentos, que son un solo agregado: un segmento no existe sin su texto (CASCADE)
  * y se guardan juntos, en una transacción, como la sesión y sus bloques en [SessionDao].
  *
@@ -115,13 +129,16 @@ interface TextDao {
      * su comprobación y el borrado: en los dos casos devuelve 0 y no toca nada. El fichero del
      * texto solo se borra si esto devolvió 1.
      *
-     * Desde la v7 cuenta también cualquier **paso** que lo nombre (`session_step.textId`), empezado o
-     * no: una sesión con plan lee varios textos, y borrar el de un paso pendiente rompería el retomar.
+     * Desde la v7 cuenta también un **paso** que lo nombre (`session_step.textId`) si empezó o si su
+     * sesión sigue abierta ([STEP_READ_OR_RESUMABLE]): una sesión con plan lee varios textos, y borrar
+     * el de un paso pendiente rompería el retomar; el de un paso que no empezó de una sesión cerrada,
+     * no.
      */
     @Query(
         "DELETE FROM text WHERE id = :id AND isCurated = 0 " +
             "AND NOT EXISTS (SELECT 1 FROM session WHERE session.textId = :id) " +
-            "AND NOT EXISTS (SELECT 1 FROM session_step WHERE session_step.textId = :id)",
+            "AND NOT EXISTS (SELECT 1 FROM session_step AS st WHERE st.textId = :id AND " +
+            STEP_READ_OR_RESUMABLE + ")",
     )
     suspend fun delete(id: String): Int
 
@@ -178,14 +195,15 @@ interface TextDao {
      * el progreso del libro (docs/10 §70d) a cero sin avisar. Las sesiones sin trozo (fase 1, el
      * texto entero) no cuentan: no apuntan a ningún segmento.
      *
-     * Desde la v7 cuenta también cualquier **paso** que nombre uno (`session_step.segmentId`),
-     * empezado o no: el trozo de un paso pendiente es el que se leerá al retomar.
+     * Desde la v7 cuenta también un **paso** que nombre uno (`session_step.segmentId`) si empezó o
+     * si su sesión sigue abierta ([STEP_READ_OR_RESUMABLE]): el trozo de un paso pendiente es el que se
+     * leerá al retomar, pero el de uno que no empezó de una sesión cerrada no se leerá nunca.
      */
     @Query(
         "SELECT EXISTS (SELECT 1 FROM session WHERE session.segmentId IN " +
             "(SELECT id FROM text_segment WHERE textId = :textId)) " +
-            "OR EXISTS (SELECT 1 FROM session_step WHERE session_step.segmentId IN " +
-            "(SELECT id FROM text_segment WHERE textId = :textId))",
+            "OR EXISTS (SELECT 1 FROM session_step AS st WHERE st.segmentId IN " +
+            "(SELECT id FROM text_segment WHERE textId = :textId) AND " + STEP_READ_OR_RESUMABLE + ")",
     )
     suspend fun hasReadSegments(textId: String): Boolean
 
@@ -198,8 +216,8 @@ interface TextDao {
     @Query(
         "DELETE FROM text_segment WHERE textId = :textId AND NOT EXISTS " +
             "(SELECT 1 FROM session WHERE session.segmentId IN (SELECT id FROM text_segment WHERE textId = :textId)) " +
-            "AND NOT EXISTS (SELECT 1 FROM session_step WHERE session_step.segmentId IN " +
-            "(SELECT id FROM text_segment WHERE textId = :textId))",
+            "AND NOT EXISTS (SELECT 1 FROM session_step AS st WHERE st.segmentId IN " +
+            "(SELECT id FROM text_segment WHERE textId = :textId) AND " + STEP_READ_OR_RESUMABLE + ")",
     )
     suspend fun deleteSegmentsOf(textId: String): Int
 
@@ -209,7 +227,7 @@ interface TextDao {
      * ([hasReadSegments]): un texto con trozos leídos conserva los suyos, y un tamaño de trozo
      * nuevo en Ajustes (docs/10 §68d) solo vale para él mientras no se haya leído ninguno. Dentro de
      * la transacción ninguna sesión puede empezar entre la comprobación y el borrado. Desde la v7, un
-     * trozo que nombra un paso de un plan, empezado o no, cuenta como leído.
+     * trozo que nombra un paso de un plan cuenta como leído si el paso empezó o su sesión sigue abierta.
      */
     @Transaction
     suspend fun replaceSegments(
@@ -350,11 +368,13 @@ interface SessionDao {
     fun observeCompletedSegmentIds(textId: String): Flow<List<String>>
 
     /**
-     * Si el texto tiene alguna sesión, acabada o no, o algún paso que lo nombre, empezado o no: decide
-     * entre quitarlo de la biblioteca o borrarlo, y es lo mismo que mira `TextDao.delete`.
+     * Si el texto tiene alguna sesión, acabada o no, o algún paso que lo nombre y que empezó o puede
+     * retomarse ([STEP_READ_OR_RESUMABLE]): decide entre quitarlo de la biblioteca o borrarlo, y es lo
+     * mismo que mira `TextDao.delete`.
      */
     @Query(
-        "SELECT EXISTS (SELECT 1 FROM session_step WHERE textId = :textId) " +
+        "SELECT EXISTS (SELECT 1 FROM session_step AS st WHERE st.textId = :textId AND " +
+            STEP_READ_OR_RESUMABLE + ") " +
             "OR EXISTS (SELECT 1 FROM session WHERE textId = :textId)",
     )
     suspend fun hasSessions(textId: String): Boolean

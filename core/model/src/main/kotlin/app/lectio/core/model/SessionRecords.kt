@@ -156,8 +156,9 @@ data class SessionStepRecord(
     // --- lectura: null en los pasos que no leen ---
     /**
      * El texto que lee el paso. **Solo lo llevan los pasos que leen**: la biblioteca cuenta como
-     * lectura de un texto todo paso que lo nombre, y las guardas de borrar y de volver a trocear
-     * protegen todo texto y todo trozo que un paso nombre, empezado o no (docs/fase-6-diseno.md §2).
+     * lectura de un texto todo paso empezado que lo nombre, y las guardas de borrar y de volver a
+     * trocear protegen el texto y el trozo de un paso que empezó o cuya sesión sigue abierta
+     * (docs/fase-6-diseno.md §2).
      */
     val textId: String? = null,
     val segmentId: String? = null,

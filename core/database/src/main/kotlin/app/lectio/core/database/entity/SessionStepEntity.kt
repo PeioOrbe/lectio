@@ -26,8 +26,9 @@ import java.time.Instant
  * 6): nada congelado cambia a mitad de una sesión de varios pasos.
  *
  * El texto y el trozo **no son claves ajenas**, como en `session`: las guardas de `TextDao` los miran
- * también aquí, y un texto o un trozo que nombra un paso, empezado o no, no se borra ni se vuelve a
- * trocear. Por eso llevan índice.
+ * también aquí, y un texto o un trozo que nombra un paso que empezó, o uno de una sesión que sigue
+ * abierta, no se borra ni se vuelve a trocear (el que no empezó de una sesión cerrada no se leerá
+ * nunca y no protege nada). Por eso llevan índice.
  */
 @Entity(
     tableName = "session_step",
