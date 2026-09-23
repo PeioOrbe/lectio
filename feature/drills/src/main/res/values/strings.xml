@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Los ejercicios y el calentamiento (docs/07 §4, §4.1 y §5; fase 6). Mismas claves en values-en
+  (TranslationsTest). Ninguna cadena hace las afirmaciones de docs/00 §4 (ForbiddenClaimsTest): el
+  aviso del campo visual es el literal de docs/07 §4, y los de los ejercicios de procesamiento, el de
+  docs/01 §2.6 sin prometer la correlación, que es del dashboard de la fase 7.
+
+  Regla 2 (CLAUDE.md): ningún umbral sale en WPM. El ritmo de las columnas va en milisegundos por salto.
+  Los nombres de los ocho ejercicios están en :core:i18n (drill_type_*), porque los enseñan otras pantallas.
+-->
+<resources>
+    <!-- Lista -->
+    <string name="drills_free_note">Aquí se practica por libre. Cada pasada se guarda y cuenta para el nivel de su ejercicio; no cuenta para los nueve niveles de lectura.</string>
+    <string name="drills_section_field">Campo visual y columnas</string>
+    <string name="drills_section_processing">Velocidad de procesamiento</string>
+    <string name="drills_warmup_title">Calentamiento visual</string>
+    <string name="drills_warmup_card">Higiene visual antes de forzar la vista: seguir un punto, mirar lejos y cerca, parpadear. No mide nada.</string>
+    <string name="drills_level">Nivel %1$s de %2$d</string>
+    <string name="drills_last_threshold">Último umbral (nivel %1$s): %2$s</string>
+    <string name="drills_no_passes">Sin pasadas todavía</string>
+    <string name="drills_stalled_short">Progresión detenida</string>
+    <string name="drills_list_error">No se ha podido leer el historial de los ejercicios.</string>
+    <string name="drills_desc_odd_one_out">Una fila de palabras iguales y una distinta: ¿dónde estaba?</string>
+    <string name="drills_desc_target_detection">Una palabra que buscar entre otras: ¿dónde estaba?</string>
+    <string name="drills_desc_number_flash">Cifras durante un instante: se teclean en orden.</string>
+    <string name="drills_desc_letter_flash">Letras durante un instante: se teclean en orden.</string>
+    <string name="drills_desc_counting">Una serie de palabras: ¿cuál salió tres veces?</string>
+    <string name="drills_desc_word_group_flash">Varias palabras a la vez: ¿cuáles viste?</string>
+    <string name="drills_desc_visual_field">Una palabra lejos del punto que miras: ¿cuál era?</string>
+    <string name="drills_desc_column_switch">Dos columnas y una guía que salta entre ellas: ¿qué palabra apareció?</string>
+
+    <!-- Introducción -->
+    <string name="drills_how">Mira el punto hasta que aparezca el estímulo. Después viene una máscara y la pregunta. La escalera ajusta la dificultad a tus aciertos y da un umbral, no un porcentaje.</string>
+    <string name="drills_how_target">Antes de cada ensayo se enseña la palabra que hay que buscar.</string>
+    <string name="drills_start">Empezar</string>
+    <string name="drills_field_notice">Estos ejercicios entrenan tu capacidad de aprovechar información fuera del centro de la mirada. No amplían tu campo visual: el campo visual no cambia con la práctica.</string>
+    <string name="drills_processing_evidence">La mejora en estos ejercicios puede ser específica de la tarea: lo habitual es mejorar en lo que se entrena y no en tareas distintas.</string>
+    <string name="drills_processing_hypothesis">Que tus umbrales aquí y tu lectura mejoren juntos es lo que esta app supone y lo que tus datos tienen que comprobar. Si los umbrales suben y tu velocidad sostenible en lectura no, el ejercicio se está entrenando a sí mismo.</string>
+    <string name="drills_columns_proposal">Fijar la mirada en posiciones predeterminadas y entrenar el salto entre ellas es una propuesta del método de Campayo. Al final se pregunta por lo que apareció: mirar sin leer no vale.</string>
+    <string name="drills_columns_narrow">En vertical el ancho limita la separación: son dos columnas estrechas, y el salto abarca los grados que caben, no más.</string>
+    <string name="drills_columns_degrees">A %1$d cm de los ojos, el salto entre las columnas abarca %2$.1f°.</string>
+    <string name="drills_distance_title">Distancia a la pantalla</string>
+    <string name="drills_distance_ask">Para pasar de grados a milímetros hace falta saber a cuántos centímetros tienes los ojos de la pantalla. Mídelo una vez, en la postura en que vas a hacer el ejercicio: se guarda en Ajustes.</string>
+    <string name="drills_distance_field">Centímetros, de %1$d a %2$d</string>
+    <string name="drills_distance_save">Guardar la distancia</string>
+    <string name="drills_distance_reminder">Mantén el móvil a %1$d cm de los ojos durante todo el ejercicio.</string>
+    <string name="drills_distance_change">Cambiar la distancia</string>
+    <string name="drills_field_fits">Con esta pantalla y esa distancia caben hasta %1$.1f° a la derecha del punto. Tres de cada cuatro ensayos van a la derecha.</string>
+    <string name="drills_field_too_narrow">Con esta pantalla y esa distancia no cabe el nivel %1$s: la palabra pisaría lo que hay en el centro o se saldría de la pantalla.</string>
+    <string name="drills_time_limit">El bloque dura como mucho %1$d minutos: si se acaba el tiempo, la pasada se cierra con lo hecho.</string>
+    <string name="drills_no_time_limit">Sin límite de tiempo: la pasada termina cuando la escalera tiene bastante, hacia los 50 ensayos.</string>
+    <string name="drills_leaving_note">Salir antes, o que la app pase a segundo plano, abandona la pasada: no se guarda nada y el ejercicio se repite entero.</string>
+
+    <!-- Ensayos y respuestas -->
+    <string name="drills_trial">Ensayo %1$d</string>
+    <string name="drills_target_prompt">Busca esta palabra</string>
+    <string name="drills_target_ready">Listo</string>
+    <string name="drills_question_odd">¿En qué posición estaba la distinta?</string>
+    <string name="drills_question_target">¿En qué posición estaba «%1$s»?</string>
+    <string name="drills_question_positions">Se cuenta de izquierda a derecha y de arriba abajo.</string>
+    <string name="drills_question_digits">Teclea las cifras en orden.</string>
+    <string name="drills_question_letters">Teclea las letras en orden.</string>
+    <string name="drills_question_counting">¿Cuál salió %1$d veces?</string>
+    <plurals name="drills_question_group">
+        <item quantity="one">¿Qué palabra viste? Marca %1$d.</item>
+        <item quantity="other">¿Qué palabras viste? Marca %1$d.</item>
+    </plurals>
+    <string name="drills_question_field_right">¿Qué palabra apareció a la derecha?</string>
+    <string name="drills_question_field_left">¿Qué palabra apareció a la izquierda?</string>
+    <string name="drills_question_columns">¿Cuál de estas palabras apareció?</string>
+    <string name="drills_answer">Responder</string>
+    <string name="drills_delete">Borrar</string>
+    <string name="drills_typed_empty">—</string>
+    <string name="drills_exit">Salir</string>
+    <string name="drills_exit_title">¿Abandonar la pasada?</string>
+    <string name="drills_exit_body">Lo hecho no se guarda: un ejercicio interrumpido se repite entero.</string>
+    <string name="drills_exit_confirm">Abandonar</string>
+    <string name="drills_exit_cancel">Seguir</string>
+
+    <!-- Abandonada, guardando, fallos -->
+    <string name="drills_abandoned_title">Pasada abandonada</string>
+    <string name="drills_abandoned_body">La app pasó a segundo plano en mitad de la pasada. No se ha guardado nada: un ejercicio interrumpido se repite entero.</string>
+    <string name="drills_again">Empezar de nuevo</string>
+    <string name="drills_saving">Guardando la pasada…</string>
+    <string name="drills_save_failed">No se ha podido guardar la pasada.</string>
+    <string name="drills_retry">Reintentar</string>
+    <string name="drills_load_failed">No se ha podido preparar el ejercicio.</string>
+
+    <!-- Resumen -->
+    <string name="drills_summary_title">%1$s · nivel %2$s</string>
+    <string name="drills_threshold">Umbral</string>
+    <string name="drills_threshold_meaning">Lo que la escalera estima que resuelves con un 80&#160;% de aciertos. No es un porcentaje: es comparable entre pasadas del mismo nivel.</string>
+    <string name="drills_threshold_ms">%1$d ms</string>
+    <string name="drills_threshold_jump_ms">%1$d ms por salto</string>
+    <string name="drills_threshold_digits">%1$.1f cifras</string>
+    <string name="drills_threshold_letters">%1$.1f letras</string>
+    <string name="drills_threshold_series">series de %1$.1f palabras</string>
+    <string name="drills_threshold_words">%1$.1f palabras</string>
+    <string name="drills_threshold_degrees">%1$.1f°</string>
+    <string name="drills_at_most">≤ %1$s</string>
+    <string name="drills_at_least">≥ %1$s</string>
+    <string name="drills_threshold_none">sin umbral</string>
+    <string name="drills_threshold_none_why">Hacen falta al menos cuatro cambios de sentido de la escalera, sin contar los dos primeros, y hubo %1$d.</string>
+    <string name="drills_threshold_censored_hard">Es el extremo más difícil que el nivel permite medir: tu umbral está ahí o más allá. Es un límite, no una medida.</string>
+    <string name="drills_threshold_censored_easy">Es el extremo más fácil del nivel, y ni ahí llegaste al 80&#160;% de aciertos. Es un límite, no una medida.</string>
+    <string name="drills_accuracy">Aciertos: %1$d de %2$d (%3$d&#160;%%)</string>
+    <string name="drills_accuracy_left">A la izquierda, que no mueve la escalera: %1$d de %2$d.</string>
+    <plurals name="drills_flagged">
+        <item quantity="one">%1$d ensayo se repitió porque su exposición no duró exactamente lo pedido: un fotograma de más o de menos.</item>
+        <item quantity="other">%1$d ensayos se repitieron porque su exposición no duró exactamente lo pedido: un fotograma de más o de menos.</item>
+    </plurals>
+    <string name="drills_flagged_none">Ningún ensayo tuvo que repetirse: todas las exposiciones duraron lo pedido.</string>
+    <string name="drills_response_time">Tiempo medio de respuesta: %1$d ms</string>
+    <string name="drills_stop_time">Se acabó el tiempo del bloque: la pasada se cerró con lo hecho.</string>
+    <string name="drills_stop_flagged">La pasada se paró: la pantalla no presentaba los estímulos el tiempo pedido. No cuenta para el nivel.</string>
+    <string name="drills_timing_invalid">El refresco medido de la pantalla no es el declarado: los milisegundos de esta pasada no son fiables, y no cuenta para el nivel.</string>
+    <string name="drills_measured_at">Medido a %1$d cm de la pantalla.</string>
+    <string name="drills_series_title">Tus umbrales en este nivel</string>
+    <string name="drills_series_few">Aún no hay datos suficientes para una tendencia: hacen falta 5 pasadas.</string>
+    <string name="drills_level_up">Sube al nivel %1$s: el umbral llegó al corte del nivel.</string>
+    <string name="drills_level_stay">Sigues en el nivel %1$s. Se sube cuando el umbral llega a %2$s.</string>
+    <string name="drills_level_stalled">La progresión está detenida: las dos últimas pasadas quedaron por debajo del 70&#160;% de aciertos. El nivel no baja solo.</string>
+    <string name="drills_level_last">Es el último nivel de este ejercicio.</string>
+    <string name="drills_done">Terminar</string>
+    <string name="drills_another">Otra pasada</string>
+    <string name="drills_continue">Continuar</string>
+
+    <!-- Calentamiento -->
+    <string name="drills_warmup_hygiene">Es higiene visual antes de forzar la vista: seguir un punto que se mueve despacio, mirar lejos y cerca, y parpadear a conciencia. No se mide nada, y no se dice que mejore tu lectura.</string>
+    <plurals name="drills_warmup_duration">
+        <item quantity="one">Dura %1$d minuto. Se puede saltar.</item>
+        <item quantity="other">Dura %1$d minutos. Se puede saltar.</item>
+    </plurals>
+    <string name="drills_warmup_skip">Saltar</string>
+    <string name="drills_warmup_cue_follow">Sigue el punto con la mirada, sin mover la cabeza.</string>
+    <string name="drills_warmup_cue_far">Mira algo lejano, a más de tres metros.</string>
+    <string name="drills_warmup_cue_near">Vuelve a mirar la pantalla.</string>
+    <string name="drills_warmup_cue_close">Cierra los ojos despacio.</string>
+    <string name="drills_warmup_cue_open">Ábrelos.</string>
+    <string name="drills_warmup_done">Calentamiento terminado.</string>
+    <string name="drills_warmup_save_failed">No se ha podido anotar el calentamiento en la sesión.</string>
+</resources>

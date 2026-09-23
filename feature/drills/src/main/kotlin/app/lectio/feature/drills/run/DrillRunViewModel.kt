@@ -1,0 +1,448 @@
+package app.lectio.feature.drills.run
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.lectio.core.model.DrillType
+import app.lectio.core.model.EyeDistanceLimits
+import app.lectio.core.model.StepStatus
+import app.lectio.core.model.coherent
+import app.lectio.domain.DeviceContext
+import app.lectio.domain.DrillProgress
+import app.lectio.domain.DrillRepository
+import app.lectio.domain.FinishedDrillRun
+import app.lectio.domain.RecordDrillRun
+import app.lectio.domain.SeedSource
+import app.lectio.domain.SessionRepository
+import app.lectio.domain.SettingsRepository
+import app.lectio.domain.WordPoolSource
+import app.lectio.engine.drills.DrillConfig
+import app.lectio.engine.drills.DrillPass
+import app.lectio.engine.drills.DrillPassResult
+import app.lectio.engine.drills.DrillTrial
+import app.lectio.engine.drills.field.FieldGeometry
+import app.lectio.engine.drills.levels.ColumnLevel
+import app.lectio.engine.drills.levels.DrillLevels
+import app.lectio.engine.drills.stimulus.WordPool
+import app.lectio.engine.drills.stimulus.WordRowStimulus
+import app.lectio.engine.drills.trial.TrialRun
+import app.lectio.engine.drills.trial.TrialTiming
+import app.lectio.engine.scheduling.frameNanosOf
+import app.lectio.feature.drills.DrillFamily
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.Instant
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Conduce una pasada de un ejercicio (docs/04 §8.1, docs/07 §4–§5) sin saber nada de Compose: el motor da
+ * el ensayo ([DrillPass.nextTrial]), la pantalla lo presenta con su [TrialRun] en el bucle de fotograma de
+ * `:core:ui` y avisa al terminar la máscara ([DrillRunIntent.TrialEnded]); la respuesta llega con la marca
+ * de `System.nanoTime` de quien la da, y el tiempo de respuesta se mide desde el fotograma en que terminó
+ * la máscara. Al final todo se graba de una vez ([RecordDrillRun]); lo interrumpido no deja nada.
+ *
+ * **El tiempo máximo del bloque** es de [SESSION_LIMIT_MINUTES] minutos en una sesión (docs/07 §7.1) y
+ * se mira al responder: la pasada se cierra con lo hecho, como una parada del motor. En la práctica libre
+ * no hay tope: la escalera para sola —a los 70 ensayos, a las 16 reversiones o a los 20 marcados—, hacia
+ * los 50 ensayos, y un tope la cortaría antes de tener bastantes reversiones para un umbral.
+ *
+ * **Salir o pasar a segundo plano abandona la pasada**: no se guarda nada y el ejercicio se repite entero
+ * (docs/fase-6-diseno.md §6). Pedir salir detiene el ensayo en pantalla; si se sigue, ese ensayo queda
+ * marcado por la pausa y se repite con otro estímulo, que es lo que el motor hace con un reloj detenido.
+ */
+@HiltViewModel
+// una función por intención de la pasada, cada una corta; y los puertos que la pasada toca, cada uno con su nombre
+@Suppress("TooManyFunctions", "LongParameterList")
+class DrillRunViewModel @Inject constructor(
+    private val drills: DrillRepository,
+    private val sessions: SessionRepository,
+    private val settings: SettingsRepository,
+    private val wordPools: WordPoolSource,
+    private val record: RecordDrillRun,
+    private val seeds: SeedSource,
+    private val clock: Clock,
+) : ViewModel() {
+    private val state = MutableStateFlow<DrillRunUiState>(DrillRunUiState.Loading)
+    val uiState: StateFlow<DrillRunUiState> = state.asStateFlow()
+
+    private val eventChannel = Channel<DrillRunEvent>(Channel.BUFFERED)
+    val events: Flow<DrillRunEvent> = eventChannel.receiveAsFlow()
+
+    private var args: Args? = null
+    private var level = 1
+    private var words: WordPool? = null
+    private var eyeDistanceCm = DrillRunUiState.NO_DISTANCE
+    private var editingDistance = false
+    private var surface: SurfaceMetrics? = null
+
+    private var pass: DrillPass? = null
+    private var run: TrialRun? = null
+    private var timing: TrialTiming? = null
+    private var device: DeviceContext? = null
+    private var startedAt: Instant = Instant.EPOCH
+    private var startNanos = 0L
+    private var lastNanos = 0L
+    private var trialNumber = 0
+    private var finished: DrillPassResult? = null
+
+    /** Ya se avisó de salir o de que el paso está hecho: un segundo toque no navega otra vez. */
+    private var left = false
+
+    private data class Args(
+        val type: DrillType,
+        val sessionId: String?,
+        val stepIndex: Int?,
+    ) {
+        val inSession: Boolean get() = sessionId != null
+    }
+
+    /**
+     * Abre la pasada de [type]; con [sessionId] y [stepIndex], la de ese paso de esa sesión. Solo la
+     * primera llamada cuenta: la ruta la repite en cada recomposición con las mismas claves.
+     */
+    fun start(
+        type: DrillType,
+        sessionId: String? = null,
+        stepIndex: Int? = null,
+    ) {
+        if (args != null) return
+        require((sessionId == null) == (stepIndex == null)) { "la sesión y el paso van juntos" }
+        args = Args(type, sessionId, stepIndex)
+        load()
+    }
+
+    /** Lo que decide la pantalla, con la marca de `System.nanoTime` en que llegó (la respuesta, «Empezar»). */
+    @Suppress("CyclomaticComplexMethod") // un `when` plano que reparte cada intención a su función
+    fun onIntent(
+        intent: DrillRunIntent,
+        atNanos: Long = System.nanoTime(),
+    ) {
+        when (intent) {
+            DrillRunIntent.Start -> Unit // la ruta lo convierte en Begin, con el dispositivo
+            is DrillRunIntent.Begin -> begin(intent.device, atNanos)
+            is DrillRunIntent.Measured -> measured(intent.surface)
+            DrillRunIntent.EditDistance -> editDistance()
+            is DrillRunIntent.SaveDistance -> saveDistance(intent.centimetres)
+            DrillRunIntent.TargetSeen -> targetSeen()
+            is DrillRunIntent.TrialEnded -> trialEnded(intent.trialIndex)
+            is DrillRunIntent.Type -> type(intent.symbol)
+            DrillRunIntent.DeleteTyped -> deleteTyped()
+            is DrillRunIntent.Toggle -> toggle(intent.option)
+            is DrillRunIntent.Answer -> answer(intent.given, atNanos)
+            DrillRunIntent.RequestExit -> requestExit()
+            DrillRunIntent.CancelExit -> cancelExit()
+            DrillRunIntent.ConfirmExit -> abandon(DrillRunEvent.Exit)
+            DrillRunIntent.WentToBackground -> wentToBackground()
+            DrillRunIntent.Retry -> retry()
+            DrillRunIntent.Again -> load()
+            DrillRunIntent.Done -> done()
+        }
+    }
+
+    // --- antes de empezar ---
+
+    private fun load() {
+        val a = args ?: return
+        state.value = DrillRunUiState.Loading
+        viewModelScope.launch {
+            attempt {
+                level = DrillProgress.verdict(a.type, drills.history(a.type)).level
+                eyeDistanceCm = settings.preferences.first().eyeDistanceCm
+                words = wordPools.wordPool()
+                a.sessionId != null &&
+                    sessions.step(a.sessionId, checkNotNull(a.stepIndex))?.status != StepStatus.PENDING
+            }.onSuccess { stepGone ->
+                // el paso ya se hizo (la app murió después de guardarlo): se sigue con la sesión
+                if (stepGone) leave(DrillRunEvent.StepDone(checkNotNull(a.sessionId))) else showIntro()
+            }.onFailure {
+                state.value = DrillRunUiState.Failed(FailureReason.LOAD)
+            }
+        }
+    }
+
+    private fun showIntro() {
+        val a = args ?: return
+        val family = DrillFamily.of(a.type)
+        val geometry = geometry()
+        val range = if (family == DrillFamily.VISUAL_FIELD && geometry != null) {
+            DrillPass.eccentricityRange(DrillConfig.defaultFor(a.type, level, geometry))
+        } else {
+            null
+        }
+        val columns = DrillLevels.params(a.type, level) as? ColumnLevel
+        state.value = DrillRunUiState.Intro(
+            type = a.type,
+            levelName = DrillLevels.name(a.type, level),
+            levelCount = DrillLevels.count(a.type),
+            inSession = a.inSession,
+            eyeDistanceCm = eyeDistanceCm,
+            editingDistance = editingDistance,
+            fieldMaxDeg = range?.endInclusive,
+            tooNarrow = family == DrillFamily.VISUAL_FIELD && geometry != null && range == null,
+            columnsDeg = if (columns != null && geometry != null) {
+                geometry.subtendedDegrees(columns.separationFraction * (geometry.widthPx - 2 * geometry.marginPx))
+            } else {
+                null
+            },
+            timeLimitMinutes = if (a.inSession) SESSION_LIMIT_MINUTES else null,
+        )
+    }
+
+    /**
+     * La geometría del campo visual con la pantalla medida y la distancia de Ajustes; null si falta una de
+     * las dos. La usan el campo visual (siempre) y las columnas (para decir la separación en grados).
+     */
+    private fun geometry(): FieldGeometry? {
+        val s = surface
+        if (s == null || eyeDistanceCm == DrillRunUiState.NO_DISTANCE) return null
+        return runCatching {
+            FieldGeometry(
+                pxPerMm = s.pxPerMm,
+                eyeDistanceCm = eyeDistanceCm.toDouble(),
+                widthPx = s.widthPx,
+                marginPx = s.marginPx,
+                charWidthPx = s.charWidthPx,
+            )
+        }.getOrNull()
+    }
+
+    private fun measured(metrics: SurfaceMetrics) {
+        if (metrics == surface) return
+        surface = metrics
+        if (state.value is DrillRunUiState.Intro) showIntro()
+    }
+
+    private fun editDistance() {
+        if (state.value !is DrillRunUiState.Intro) return
+        editingDistance = true
+        showIntro()
+    }
+
+    private fun saveDistance(centimetres: Int) {
+        if (state.value !is DrillRunUiState.Intro) return
+        if (centimetres !in EyeDistanceLimits.MIN_CM..EyeDistanceLimits.MAX_CM) return
+        eyeDistanceCm = centimetres
+        editingDistance = false
+        showIntro()
+        viewModelScope.launch { settings.update { it.copy(eyeDistanceCm = centimetres).coherent() } }
+    }
+
+    // --- la pasada ---
+
+    private fun begin(
+        device: DeviceContext,
+        atNanos: Long,
+    ) {
+        val a = args
+        val ready = (state.value as? DrillRunUiState.Intro)?.canStart == true
+        val pool = words
+        if (a == null || !ready || pool == null) return
+        val geometry = geometry().takeIf { DrillFamily.of(a.type) != DrillFamily.PROCESSING }
+        runCatching {
+            DrillPass(
+                DrillConfig.defaultFor(a.type, level, geometry),
+                seeds.nextSeed(),
+                pool,
+                frameNanosOf(device.displayRefreshHz),
+            )
+        }.onSuccess { started ->
+            pass = started
+            this.device = device
+            startedAt = clock.instant()
+            startNanos = atNanos
+            lastNanos = atNanos
+            trialNumber = 0
+            nextTrial()
+        }.onFailure {
+            state.value = DrillRunUiState.Failed(FailureReason.LOAD)
+        }
+    }
+
+    private fun nextTrial() {
+        val p = pass ?: return
+        val trial = p.nextTrial() ?: return finish()
+        trialNumber++
+        val stimulus = trial.stimulus
+        val target = (stimulus as? WordRowStimulus)?.target
+        if (target != null) {
+            state.value = DrillRunUiState.Target(trial, trialNumber, target)
+        } else {
+            present(trial)
+        }
+    }
+
+    private fun present(trial: DrillTrial) {
+        val r = trial.newRun() // fuera del fotograma, como pide TrialRun
+        run = r
+        timing = null
+        state.value = DrillRunUiState.Presenting(trial, r, trialNumber)
+    }
+
+    private fun targetSeen() {
+        val s = state.value as? DrillRunUiState.Target ?: return
+        if (!s.confirmingExit) present(s.trial)
+    }
+
+    private fun trialEnded(trialIndex: Int) {
+        val s = state.value as? DrillRunUiState.Presenting ?: return
+        if (s.trial.index != trialIndex || s.confirmingExit) return
+        timing = s.run.evaluate()
+        state.value = DrillRunUiState.Responding(s.trial, s.trialNumber)
+    }
+
+    private fun type(symbol: Char) {
+        val s = state.value as? DrillRunUiState.Responding ?: return
+        if (s.typed.length < MAX_TYPED) state.value = s.copy(typed = s.typed + symbol)
+    }
+
+    private fun deleteTyped() {
+        val s = state.value as? DrillRunUiState.Responding ?: return
+        state.value = s.copy(typed = s.typed.dropLast(1))
+    }
+
+    private fun toggle(option: String) {
+        val s = state.value as? DrillRunUiState.Responding ?: return
+        state.value = s.copy(selected = if (option in s.selected) s.selected - option else s.selected + option)
+    }
+
+    private fun answer(
+        given: String,
+        atNanos: Long,
+    ) {
+        val s = (state.value as? DrillRunUiState.Responding)?.takeIf { !it.confirmingExit } ?: return
+        val p = pass
+        val r = run
+        val t = timing
+        if (p == null || r == null || t == null) return
+        val millis = if (r.endFrameNanos != TrialRun.NOT_ENDED && atNanos >= r.endFrameNanos) {
+            r.responseMillis(atNanos)
+        } else {
+            0L
+        }
+        p.submit(s.trial, t, given, millis)
+        lastNanos = maxOf(lastNanos, atNanos)
+        if (args?.inSession == true && atNanos - startNanos >= SESSION_LIMIT_NANOS) p.stop()
+        if (p.isFinished) finish() else nextTrial()
+    }
+
+    // --- salir, segundo plano ---
+
+    private fun requestExit() {
+        state.value = when (val s = state.value) {
+            is DrillRunUiState.Target -> s.copy(confirmingExit = true)
+            is DrillRunUiState.Presenting -> {
+                s.run.pause() // lo que se vea detrás del diálogo no cuenta
+                s.copy(confirmingExit = true)
+            }
+            is DrillRunUiState.Responding -> s.copy(confirmingExit = true)
+            else -> return
+        }
+    }
+
+    private fun cancelExit() {
+        when (val s = state.value) {
+            is DrillRunUiState.Target -> state.value = s.copy(confirmingExit = false)
+            is DrillRunUiState.Responding -> state.value = s.copy(confirmingExit = false)
+            is DrillRunUiState.Presenting -> {
+                // el ensayo se detuvo: queda marcado y se repite con otro estímulo, sin preguntar nada
+                val p = pass ?: return
+                p.submit(s.trial, s.run.evaluate(), null, 0L)
+                if (p.isFinished) finish() else nextTrial()
+            }
+            else -> Unit
+        }
+    }
+
+    private fun wentToBackground() {
+        if (state.value !is DrillRunUiState.InPass) return
+        val inSession = args?.inSession == true
+        abandon(null)
+        state.value = DrillRunUiState.Abandoned(inSession)
+    }
+
+    /** Deja la pasada sin guardar nada (docs/fase-6-diseno.md §6); con [event], además se sale. */
+    private fun abandon(event: DrillRunEvent?) {
+        (state.value as? DrillRunUiState.Presenting)?.run?.pause()
+        pass = null
+        run = null
+        timing = null
+        if (event != null) leave(event)
+    }
+
+    /** Avisa a la ruta de que se sale o de que el paso está hecho, una sola vez. */
+    private fun leave(event: DrillRunEvent) {
+        if (left) return
+        left = true
+        viewModelScope.launch { eventChannel.send(event) }
+    }
+
+    // --- el final ---
+
+    private fun finish() {
+        val p = pass ?: return
+        finished = p.result()
+        pass = null
+        run = null
+        timing = null
+        save()
+    }
+
+    private fun save() {
+        val a = args
+        val result = finished
+        val d = device
+        if (a == null || result == null || d == null) return
+        state.value = DrillRunUiState.Saving
+        viewModelScope.launch {
+            val run = FinishedDrillRun(result, startedAt, lastNanos - startNanos, d, a.sessionId, a.stepIndex)
+            attempt { record(run) }
+                .onSuccess { saved ->
+                    finished = null
+                    if (saved == null) {
+                        // el paso ya no estaba pendiente: otro guardado se adelantó, y la sesión sigue sin este
+                        leave(DrillRunEvent.StepDone(checkNotNull(a.sessionId)))
+                    } else {
+                        val history = attempt { drills.history(a.type) }.getOrElse { listOf(saved) }
+                        state.value = SummaryMapping.summary(result, saved, history, a.inSession)
+                    }
+                }
+                .onFailure { state.value = DrillRunUiState.Failed(FailureReason.SAVE) }
+        }
+    }
+
+    private fun retry() {
+        val s = state.value as? DrillRunUiState.Failed ?: return
+        when (s.reason) {
+            FailureReason.SAVE -> save()
+            FailureReason.LOAD -> load()
+        }
+    }
+
+    private fun done() {
+        val a = args ?: return
+        leave(if (a.sessionId != null) DrillRunEvent.StepDone(a.sessionId) else DrillRunEvent.Exit)
+    }
+
+    /** [block] como un `Result`: un fallo se dice; la cancelación no es un fallo y sigue su camino. */
+    private inline fun <T> attempt(block: () -> T): Result<T> =
+        runCatching(block).onFailure { if (it is CancellationException) throw it }
+
+    companion object {
+        /** El tope de un bloque de ejercicio en una sesión (docs/07 §7.1: campo visual, 3 min). */
+        const val SESSION_LIMIT_MINUTES = 3
+
+        private const val NANOS_PER_MINUTE = 60_000_000_000L
+        const val SESSION_LIMIT_NANOS = SESSION_LIMIT_MINUTES * NANOS_PER_MINUTE
+
+        /** Lo más que se teclea: el tope de las cifras (12) con holgura. */
+        private const val MAX_TYPED = 16
+    }
+}

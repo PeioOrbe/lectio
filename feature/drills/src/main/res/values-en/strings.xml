@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Drills and warm-up (docs/07 §4, §4.1 and §5; phase 6). Same keys as values (TranslationsTest). No
+  string makes the claims of docs/00 §4 (ForbiddenClaimsTest). Rule 2: no threshold is shown in WPM.
+-->
+<resources>
+    <!-- List -->
+    <string name="drills_free_note">Free practice. Each pass is saved and counts towards the level of its drill; it does not count towards the nine reading levels.</string>
+    <string name="drills_section_field">Visual field and columns</string>
+    <string name="drills_section_processing">Processing speed</string>
+    <string name="drills_warmup_title">Visual warm-up</string>
+    <string name="drills_warmup_card">Visual hygiene before straining your eyes: following a dot, looking far and near, blinking. It measures nothing.</string>
+    <string name="drills_level">Level %1$s of %2$d</string>
+    <string name="drills_last_threshold">Last threshold (level %1$s): %2$s</string>
+    <string name="drills_no_passes">No passes yet</string>
+    <string name="drills_stalled_short">Progress stalled</string>
+    <string name="drills_list_error">The drill history could not be read.</string>
+    <string name="drills_desc_odd_one_out">A row of identical words and a different one: where was it?</string>
+    <string name="drills_desc_target_detection">A word to look for among others: where was it?</string>
+    <string name="drills_desc_number_flash">Digits for an instant: type them in order.</string>
+    <string name="drills_desc_letter_flash">Letters for an instant: type them in order.</string>
+    <string name="drills_desc_counting">A series of words: which one appeared three times?</string>
+    <string name="drills_desc_word_group_flash">Several words at once: which ones did you see?</string>
+    <string name="drills_desc_visual_field">A word away from the point you are looking at: which was it?</string>
+    <string name="drills_desc_column_switch">Two columns and a guide that jumps between them: which word appeared?</string>
+
+    <!-- Introduction -->
+    <string name="drills_how">Look at the dot until the stimulus appears. Then comes a mask and the question. The staircase adjusts the difficulty to your answers and gives a threshold, not a percentage.</string>
+    <string name="drills_how_target">Before each trial you are shown the word to look for.</string>
+    <string name="drills_start">Start</string>
+    <string name="drills_field_notice">These drills train your ability to use information outside the centre of your gaze. They do not expand your visual field: the visual field does not change with practice.</string>
+    <string name="drills_processing_evidence">Improvement in these drills may be specific to the task: people usually get better at what they practise and not at different tasks.</string>
+    <string name="drills_processing_hypothesis">That your thresholds here and your reading improve together is what this app assumes and what your own data have to test. If the thresholds go up and your sustainable reading speed does not, the drill is training itself.</string>
+    <string name="drills_columns_proposal">Fixing your gaze on set positions and training the jump between them is a proposal of Campayo\'s method. At the end you are asked about what appeared: looking without reading does not count.</string>
+    <string name="drills_columns_narrow">In portrait the width limits the separation: these are two narrow columns, and the jump spans the degrees that fit, no more.</string>
+    <string name="drills_columns_degrees">At %1$d cm from your eyes, the jump between the columns spans %2$.1f°.</string>
+    <string name="drills_distance_title">Distance to the screen</string>
+    <string name="drills_distance_ask">To turn degrees into millimetres the app needs to know how many centimetres your eyes are from the screen. Measure it once, in the posture you will use for the drill: it is saved in Settings.</string>
+    <string name="drills_distance_field">Centimetres, from %1$d to %2$d</string>
+    <string name="drills_distance_save">Save the distance</string>
+    <string name="drills_distance_reminder">Keep the phone %1$d cm from your eyes throughout the drill.</string>
+    <string name="drills_distance_change">Change the distance</string>
+    <string name="drills_field_fits">With this screen and that distance there is room for up to %1$.1f° to the right of the dot. Three trials in four go to the right.</string>
+    <string name="drills_field_too_narrow">With this screen and that distance level %1$s does not fit: the word would overlap what is in the centre or fall off the screen.</string>
+    <string name="drills_time_limit">The block lasts at most %1$d minutes: if time runs out, the pass closes with what was done.</string>
+    <string name="drills_no_time_limit">No time limit: the pass ends when the staircase has enough, around 50 trials.</string>
+    <string name="drills_leaving_note">Leaving earlier, or the app going to the background, abandons the pass: nothing is saved and the drill is repeated in full.</string>
+
+    <!-- Trials and answers -->
+    <string name="drills_trial">Trial %1$d</string>
+    <string name="drills_target_prompt">Look for this word</string>
+    <string name="drills_target_ready">Ready</string>
+    <string name="drills_question_odd">In which position was the different one?</string>
+    <string name="drills_question_target">In which position was “%1$s”?</string>
+    <string name="drills_question_positions">Counting from left to right and from top to bottom.</string>
+    <string name="drills_question_digits">Type the digits in order.</string>
+    <string name="drills_question_letters">Type the letters in order.</string>
+    <string name="drills_question_counting">Which one appeared %1$d times?</string>
+    <plurals name="drills_question_group">
+        <item quantity="one">Which word did you see? Mark %1$d.</item>
+        <item quantity="other">Which words did you see? Mark %1$d.</item>
+    </plurals>
+    <string name="drills_question_field_right">Which word appeared on the right?</string>
+    <string name="drills_question_field_left">Which word appeared on the left?</string>
+    <string name="drills_question_columns">Which of these words appeared?</string>
+    <string name="drills_answer">Answer</string>
+    <string name="drills_delete">Delete</string>
+    <string name="drills_typed_empty">—</string>
+    <string name="drills_exit">Leave</string>
+    <string name="drills_exit_title">Abandon the pass?</string>
+    <string name="drills_exit_body">Nothing done so far is saved: an interrupted drill is repeated in full.</string>
+    <string name="drills_exit_confirm">Abandon</string>
+    <string name="drills_exit_cancel">Continue</string>
+
+    <!-- Abandoned, saving, failures -->
+    <string name="drills_abandoned_title">Pass abandoned</string>
+    <string name="drills_abandoned_body">The app went to the background in the middle of the pass. Nothing has been saved: an interrupted drill is repeated in full.</string>
+    <string name="drills_again">Start again</string>
+    <string name="drills_saving">Saving the pass…</string>
+    <string name="drills_save_failed">The pass could not be saved.</string>
+    <string name="drills_retry">Retry</string>
+    <string name="drills_load_failed">The drill could not be prepared.</string>
+
+    <!-- Summary -->
+    <string name="drills_summary_title">%1$s · level %2$s</string>
+    <string name="drills_threshold">Threshold</string>
+    <string name="drills_threshold_meaning">What the staircase estimates you solve with 80% accuracy. It is not a percentage: it can be compared across passes at the same level.</string>
+    <string name="drills_threshold_ms">%1$d ms</string>
+    <string name="drills_threshold_jump_ms">%1$d ms per jump</string>
+    <string name="drills_threshold_digits">%1$.1f digits</string>
+    <string name="drills_threshold_letters">%1$.1f letters</string>
+    <string name="drills_threshold_series">series of %1$.1f words</string>
+    <string name="drills_threshold_words">%1$.1f words</string>
+    <string name="drills_threshold_degrees">%1$.1f°</string>
+    <string name="drills_at_most">≤ %1$s</string>
+    <string name="drills_at_least">≥ %1$s</string>
+    <string name="drills_threshold_none">no threshold</string>
+    <string name="drills_threshold_none_why">At least four staircase reversals are needed, not counting the first two, and there were %1$d.</string>
+    <string name="drills_threshold_censored_hard">It is the hardest end the level can measure: your threshold is there or beyond. It is a bound, not a measurement.</string>
+    <string name="drills_threshold_censored_easy">It is the easiest end of the level, and even there you did not reach 80% correct. It is a bound, not a measurement.</string>
+    <string name="drills_accuracy">Correct: %1$d of %2$d (%3$d%%)</string>
+    <string name="drills_accuracy_left">On the left, which does not move the staircase: %1$d of %2$d.</string>
+    <plurals name="drills_flagged">
+        <item quantity="one">%1$d trial was repeated because its exposure did not last exactly as requested: one frame too many or too few.</item>
+        <item quantity="other">%1$d trials were repeated because their exposure did not last exactly as requested: one frame too many or too few.</item>
+    </plurals>
+    <string name="drills_flagged_none">No trial had to be repeated: every exposure lasted as requested.</string>
+    <string name="drills_response_time">Mean response time: %1$d ms</string>
+    <string name="drills_stop_time">The block ran out of time: the pass closed with what was done.</string>
+    <string name="drills_stop_flagged">The pass stopped: the screen was not showing the stimuli for the requested time. It does not count towards the level.</string>
+    <string name="drills_timing_invalid">The measured refresh of the screen is not the declared one: the milliseconds of this pass are not reliable, and it does not count towards the level.</string>
+    <string name="drills_measured_at">Measured at %1$d cm from the screen.</string>
+    <string name="drills_series_title">Your thresholds at this level</string>
+    <string name="drills_series_few">There is not enough data for a trend yet: 5 passes are needed.</string>
+    <string name="drills_level_up">Up to level %1$s: the threshold reached the level\'s cut-off.</string>
+    <string name="drills_level_stay">You stay at level %1$s. You move up when the threshold reaches %2$s.</string>
+    <string name="drills_level_stalled">Progress has stalled: the last two passes were below 70% correct. The level never goes down by itself.</string>
+    <string name="drills_level_last">This is the last level of this drill.</string>
+    <string name="drills_done">Done</string>
+    <string name="drills_another">Another pass</string>
+    <string name="drills_continue">Continue</string>
+
+    <!-- Warm-up -->
+    <string name="drills_warmup_hygiene">It is visual hygiene before straining your eyes: following a slowly moving dot, looking far and near, and blinking deliberately. Nothing is measured, and it is not claimed to improve your reading.</string>
+    <plurals name="drills_warmup_duration">
+        <item quantity="one">It lasts %1$d minute. It can be skipped.</item>
+        <item quantity="other">It lasts %1$d minutes. It can be skipped.</item>
+    </plurals>
+    <string name="drills_warmup_skip">Skip</string>
+    <string name="drills_warmup_cue_follow">Follow the dot with your eyes, without moving your head.</string>
+    <string name="drills_warmup_cue_far">Look at something far away, more than three metres off.</string>
+    <string name="drills_warmup_cue_near">Look back at the screen.</string>
+    <string name="drills_warmup_cue_close">Close your eyes slowly.</string>
+    <string name="drills_warmup_cue_open">Open them.</string>
+    <string name="drills_warmup_done">Warm-up finished.</string>
+    <string name="drills_warmup_save_failed">The warm-up could not be recorded in the session.</string>
+</resources>
