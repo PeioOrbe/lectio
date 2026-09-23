@@ -30,7 +30,7 @@ style:
     includes: ['**/engine/**', '**/feature/reader/**', '**/feature/drills/**', '**/core/ui/**/presentation/**']
   ForbiddenMethodCall:
     # Necesita resolución de tipos: se aplica al ejecutar detektMain. La verificación que no
-    # depende de ella es la tarea checkPresentationTiming de los motores.
+    # depende de ella es la tarea checkPresentationTiming, en esas mismas rutas.
     active: true
     methods:
       - value: 'java.lang.Thread.sleep'
