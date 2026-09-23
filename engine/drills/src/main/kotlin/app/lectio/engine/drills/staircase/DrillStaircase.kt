@@ -1,6 +1,8 @@
 package app.lectio.engine.drills.staircase
 
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.max
 import kotlinx.serialization.Serializable
 
@@ -36,7 +38,11 @@ enum class Censoring {
  * @property minStep el paso mínimo, al que se llega multiplicando por [stepDecay] cada dos reversiones.
  * @property discardReversals las primeras reversiones, que no entran en el umbral (2).
  * @property minCountedReversals las que tiene que haber después para dar un número (4).
- * @property minTrialsAtBound los ensayos en un extremo que hacen falta para declarar el umbral censurado.
+ * @property minTrialsAtBound los ensayos en un extremo que hacen falta, como poco, para declarar el
+ *   umbral censurado.
+ * @property censoringAlpha la probabilidad de declarar censurado un umbral que no lo está cuando la
+ *   tasa verdadera en el extremo es justo la objetivo: el nivel de la prueba binomial unilateral de
+ *   [DrillStaircase.estimate].
  */
 data class StaircaseParams(
     val start: Double,
@@ -53,6 +59,7 @@ data class StaircaseParams(
     val minTrialsAtBound: Int,
     val maxTrials: Int,
     val maxReversals: Int,
+    val censoringAlpha: Double,
 ) {
     init {
         require(gridStep > 0.0) { "casilla no positiva: $gridStep" }
@@ -66,6 +73,7 @@ data class StaircaseParams(
         require(stepDecay > 0.0 && stepDecay <= 1.0) { "factor de paso fuera de (0, 1]: $stepDecay" }
         require(discardReversals >= 0 && minCountedReversals >= 1) { "reversiones no válidas" }
         require(minTrialsAtBound >= 1 && maxTrials >= 1 && maxReversals >= 1) { "límites no válidos" }
+        require(censoringAlpha > 0.0 && censoringAlpha < 1.0) { "nivel de la censura fuera de (0, 1): $censoringAlpha" }
     }
 
     /** Valores de la rejilla. */
@@ -133,11 +141,17 @@ data class ThresholdEstimate(
  * sentido es una reversión, anotada en el valor **presentado** en ese ensayo, y cada dos el paso se
  * multiplica por `stepDecay` hasta `minStep`. Los ensayos marcados no llegan aquí: no mueven la escalera.
  *
- * **Censura.** Si en la casilla más difícil hubo al menos [StaircaseParams.minTrialsAtBound] ensayos y
- * su tasa de acierto llega al objetivo, el umbral es esa casilla o algo más difícil: se devuelve
- * censurado en el extremo difícil. Si en la casilla más fácil la tasa no llega al objetivo, censurado
- * en el fácil. Un umbral cerca de un extremo que no cumple esto es un número normal: la escalera fue
- * y volvió.
+ * **Censura.** Con una curva que crece con la facilidad, si en la casilla más difícil se acierta al
+ * menos el objetivo, el umbral es esa casilla o algo más difícil; si en la más fácil no se llega,
+ * está más allá de ella. Pero eso se decide con los ensayos que cayeron en la casilla, pocos y con
+ * los de la aproximación dentro, y una tasa puntual se equivoca a menudo: con 5 ensayos y una tasa
+ * verdadera de 0,70, un 4 de 5 sale la mitad de las veces. Por eso se pide una **prueba binomial
+ * unilateral** al nivel [StaircaseParams.censoringAlpha]: censurado en el extremo difícil si, con
+ * una tasa verdadera igual al objetivo, acertar tanto o más en esa casilla tendría una probabilidad
+ * de [StaircaseParams.censoringAlpha] o menos; en el fácil, si la tendría acertar tan poco o menos.
+ * Hacen falta, además, [StaircaseParams.minTrialsAtBound] ensayos en la casilla. Un umbral cerca de
+ * un extremo que no cumple esto es un número normal, la media de las reversiones: la escalera fue y
+ * volvió, o se quedó cerca sin pruebas de estar más allá.
  *
  * Mutable y de una sola pasada: no se guarda; lo que se guarda son los ensayos.
  */
@@ -201,13 +215,16 @@ class DrillStaircase(val params: StaircaseParams) {
         trialCount++
     }
 
-    /** El umbral hasta ahora; ver [ThresholdEstimate]. */
+    /** El umbral hasta ahora; ver [ThresholdEstimate] y la censura en la cabecera. */
     fun estimate(): ThresholdEstimate {
         val counted = reversals.drop(params.discardReversals)
+        val alpha = params.censoringAlpha
         val censoring = when {
-            hardTrials >= params.minTrialsAtBound && rate(hardCorrect, hardTrials) >= params.target - EPSILON ->
+            hardTrials >= params.minTrialsAtBound &&
+                Binomial.upperTail(hardCorrect, hardTrials, params.target) <= alpha ->
                 if (params.hardIndex == 0) Censoring.AT_FLOOR else Censoring.AT_CEILING
-            easyTrials >= params.minTrialsAtBound && rate(easyCorrect, easyTrials) < params.target - EPSILON ->
+            easyTrials >= params.minTrialsAtBound &&
+                Binomial.lowerTail(easyCorrect, easyTrials, params.target) <= alpha ->
                 if (params.easyIndex == 0) Censoring.AT_FLOOR else Censoring.AT_CEILING
             else -> Censoring.NONE
         }
@@ -219,19 +236,41 @@ class DrillStaircase(val params: StaircaseParams) {
         return ThresholdEstimate(value, censoring, counted.size, params.harderWhen)
     }
 
-    private fun rate(
-        correct: Int,
-        trials: Int,
-    ): Double = correct.toDouble() / trials
-
     private companion object {
         const val HARDER = 1
         const val EASIER = -1
 
         /** El paso se reduce cada dos reversiones, como en la escalera de comprensión (docs/04 §6.1). */
         const val REVERSALS_PER_DECAY = 2
+    }
+}
 
-        /** Que 4 de 5 cuente como el 80 % aunque 0,8 no sea exacto en binario. */
-        const val EPSILON = 1e-9
+/** Las colas de la binomial, exactas, para la prueba de censura de [DrillStaircase.estimate]. */
+internal object Binomial {
+    /** P(X ≥ [k]) con X ~ B([n], [p]). */
+    fun upperTail(
+        k: Int,
+        n: Int,
+        p: Double,
+    ): Double = if (k <= 0) 1.0 else (k..n).sumOf { pmf(it, n, p) }
+
+    /** P(X ≤ [k]) con X ~ B([n], [p]). */
+    fun lowerTail(
+        k: Int,
+        n: Int,
+        p: Double,
+    ): Double = if (k >= n) 1.0 else (0..k).sumOf { pmf(it, n, p) }
+
+    /** P(X = [k]), en logaritmos para que no se desborde con cientos de ensayos. */
+    fun pmf(
+        k: Int,
+        n: Int,
+        p: Double,
+    ): Double {
+        require(n >= 0 && k in 0..n) { "fuera de la binomial: $k de $n" }
+        require(p > 0.0 && p < 1.0) { "probabilidad fuera de (0, 1): $p" }
+        var logChoose = 0.0
+        for (i in 1..k) logChoose += ln((n - k + i).toDouble()) - ln(i.toDouble())
+        return exp(logChoose + k * ln(p) + (n - k) * ln(1 - p))
     }
 }

@@ -3,6 +3,7 @@ package app.lectio.engine.drills.staircase
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContainExactly
@@ -13,8 +14,11 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.double
+import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
+import kotlin.math.pow
 
 /** La escalera de Kaernbach de los ejercicios: pasos, rejilla, reversiones, umbral, censura y parada. */
 class DrillStaircaseTest : StringSpec({
@@ -31,6 +35,7 @@ class DrillStaircaseTest : StringSpec({
         target: Double = 0.8,
         maxTrials: Int = 1_000,
         maxReversals: Int = 1_000,
+        alpha: Double = 0.05,
     ) = StaircaseParams(
         start = start,
         floor = floor,
@@ -46,6 +51,7 @@ class DrillStaircaseTest : StringSpec({
         minTrialsAtBound = 5,
         maxTrials = maxTrials,
         maxReversals = maxReversals,
+        censoringAlpha = alpha,
     )
 
     "un acierto endurece un paso y un fallo facilita p/(1 − p) pasos: 4 con p = 0,80" {
@@ -118,8 +124,12 @@ class DrillStaircaseTest : StringSpec({
     }
 
     "quien lo acierta todo se queda contra el tope: umbral censurado «≥ tope», no un número" {
+        // dos ensayos para llegar al tope y catorce en él: 14 de 14 con una tasa del 80 % saldría
+        // un 4,4 % de las veces; 13 de 13, un 5,5 %, que no basta
         val staircase = DrillStaircase(params(start = 10.0))
-        repeat(12) { staircase.record(true) }
+        repeat(15) { staircase.record(true) }
+        staircase.estimate().censoring shouldBe Censoring.NONE
+        staircase.record(true)
         staircase.estimate().let {
             it.censoring shouldBe Censoring.AT_CEILING
             it.value shouldBe 12.0
@@ -127,7 +137,7 @@ class DrillStaircaseTest : StringSpec({
         }
         // con exposiciones, el extremo difícil es el suelo: «≤ 1 fotograma»
         val exposure = DrillStaircase(params(harder = HarderWhen.LOWER, start = 3.0, floor = 1.0, ceiling = 30.0))
-        repeat(12) { exposure.record(true) }
+        repeat(16) { exposure.record(true) }
         exposure.estimate().let {
             it.censoring shouldBe Censoring.AT_FLOOR
             it.value shouldBe 1.0
@@ -145,12 +155,16 @@ class DrillStaircaseTest : StringSpec({
         }
     }
 
-    "en el extremo hace falta un mínimo de ensayos y llegar al objetivo: 4 de 5 sí, 3 de 5 no" {
-        fun atCeiling(answers: List<Boolean>): Censoring {
+    "la censura pide una prueba binomial en el extremo, no una tasa puntual: 4 de 5 no basta" {
+        fun atCeiling(
+            hits: Int,
+            misses: Int,
+            alpha: Double = 0.05,
+        ): Censoring {
             // con paso fijo de una casilla, un fallo baja cuatro y cuatro aciertos vuelven al tope
             // sin pasar por él: solo los ensayos de la lista cuentan en el extremo
-            val staircase = DrillStaircase(params(start = 12.0, step = 1.0, minStep = 1.0))
-            answers.forEach { answer ->
+            val staircase = DrillStaircase(params(start = 12.0, step = 1.0, minStep = 1.0, alpha = alpha))
+            (List(misses) { false } + List(hits) { true }).forEach { answer ->
                 // se vuelve siempre al tope para que cada ensayo cuente en él
                 check(staircase.value == 12.0) { "el ensayo no fue en el tope" }
                 staircase.record(answer)
@@ -158,9 +172,58 @@ class DrillStaircaseTest : StringSpec({
             }
             return staircase.estimate().censoring
         }
-        atCeiling(listOf(true, true, false, true, true)) shouldBe Censoring.AT_CEILING
-        atCeiling(listOf(true, false, true, false, true)) shouldBe Censoring.NONE
-        atCeiling(listOf(true, true, true, true)) shouldBe Censoring.NONE // solo cuatro en el tope
+        data class Row(val hits: Int, val misses: Int, val censoring: Censoring)
+        listOf(
+            // con una tasa verdadera de 0,70, un 4 de 5 sale la mitad de las veces
+            Row(4, 1, Censoring.NONE),
+            Row(5, 0, Censoring.NONE),
+            Row(13, 0, Censoring.NONE), // P = 0,055
+            Row(14, 0, Censoring.AT_CEILING), // P = 0,044
+            Row(20, 1, Censoring.NONE), // P = 0,058
+            Row(21, 1, Censoring.AT_CEILING), // P = 0,048
+            Row(28, 2, Censoring.AT_CEILING), // P = 0,044
+        ).forAll { row ->
+            withClue("${row.hits} aciertos y ${row.misses} fallos en el tope") {
+                atCeiling(row.hits, row.misses) shouldBe row.censoring
+            }
+        }
+        // con un nivel laxo decide el mínimo de ensayos: 4 de 4 no, 5 de 5 sí (P = 0,33)
+        atCeiling(4, 0, alpha = 0.5) shouldBe Censoring.NONE
+        atCeiling(5, 0, alpha = 0.5) shouldBe Censoring.AT_CEILING
+    }
+
+    "en el extremo fácil, lo mismo al revés: censurado solo si acertar tan poco sería raro con el 80 %" {
+        fun atFloor(
+            hits: Int,
+            misses: Int,
+        ): Censoring {
+            // en el suelo, con paso fijo de una casilla: un acierto sube una y un fallo la devuelve
+            val staircase = DrillStaircase(params(start = 2.0, step = 1.0, minStep = 1.0))
+            (List(hits) { true } + List(misses) { false }).forEach { answer ->
+                check(staircase.value == 2.0) { "el ensayo no fue en el suelo" }
+                staircase.record(answer)
+                if (answer) staircase.record(false) // en 3 un fallo baja cuatro: vuelve al suelo
+            }
+            return staircase.estimate().censoring
+        }
+        atFloor(hits = 3, misses = 2) shouldBe Censoring.NONE // P(X ≤ 3) = 0,26
+        atFloor(hits = 9, misses = 7) shouldBe Censoring.AT_FLOOR // P(X ≤ 9) = 0,027
+        atFloor(hits = 0, misses = 5) shouldBe Censoring.AT_FLOOR
+    }
+
+    "las colas de la binomial: exactas, complementarias y sin desbordarse con miles de ensayos" {
+        Binomial.upperTail(14, 14, 0.8) shouldBe (0.8.pow(14) plusOrMinus 1e-12)
+        Binomial.lowerTail(0, 7, 0.8) shouldBe (0.2.pow(7) plusOrMinus 1e-15)
+        Binomial.upperTail(0, 9, 0.8) shouldBe 1.0
+        Binomial.lowerTail(9, 9, 0.8) shouldBe 1.0
+        checkAll(Arb.int(1..400), Arb.double(0.05..0.95, includeNaNs = false)) { n, p ->
+            (0..n).sumOf { Binomial.pmf(it, n, p) } shouldBe (1.0 plusOrMinus 1e-9)
+            val k = n / 2
+            Binomial.upperTail(k + 1, n, p) + Binomial.lowerTail(k, n, p) shouldBe (1.0 plusOrMinus 1e-9)
+        }
+        Binomial.upperTail(4_100, 5_000, 0.8).let { (it > 0.0 && it < 1.0).shouldBeTrue() }
+        shouldThrow<IllegalArgumentException> { Binomial.pmf(3, 2, 0.5) }
+        shouldThrow<IllegalArgumentException> { Binomial.pmf(1, 2, 1.0) }
     }
 
     "el valor presentado nunca sale de la rejilla, conteste lo que conteste" {
@@ -192,6 +255,8 @@ class DrillStaircaseTest : StringSpec({
         shouldThrow<IllegalArgumentException> { params(target = 1.0) }
         shouldThrow<IllegalArgumentException> { params(step = 0.1, minStep = 0.25) }
         shouldThrow<IllegalArgumentException> { params(grid = 0.0) }
+        shouldThrow<IllegalArgumentException> { params(alpha = 0.0) }
+        shouldThrow<IllegalArgumentException> { params(alpha = 1.0) }
     }
 
     "la especificación en milisegundos se convierte a fotogramas del display" {

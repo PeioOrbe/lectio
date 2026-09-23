@@ -7,8 +7,10 @@ import app.lectio.engine.drills.staircase.HarderWhen
 import app.lectio.engine.drills.staircase.StaircaseParams
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -35,9 +37,13 @@ import kotlin.random.Random
  *    dentro de W/2. La mediana sale siempre del lado fácil —la escalera pasa más tiempo donde la
  *    curva se aplana (hacia el 97 %) que donde cae—, y eso es un sesgo conocido de la escalera
  *    ponderada, no un error del código.
+ * 3. **La censura no se declara sin pruebas.** Con el umbral verdadero a una o dos casillas de un
+ *    extremo, como mucho un 5 % de las pasadas lo declaran censurado; y quien acierta todo salvo los
+ *    lapsus queda censurado en el extremo difícil en la mayoría de ellas.
  */
 class ConvergenceTest : StringSpec({
     val lapse = 0.03
+    val frame60 = Fixtures.frameNanosOf(60)
 
     /** Un caso: el ejercicio, su curva, el azar de su pregunta y el refresco. */
     class Case(
@@ -93,6 +99,99 @@ class ConvergenceTest : StringSpec({
 
     val allCases = cases(60) + cases(120).filter {
         it.type in setOf(DrillType.ODD_ONE_OUT, DrillType.TARGET_DETECTION, DrillType.COLUMN_SWITCH)
+    }
+
+    /**
+     * Las pasadas de [type] en el nivel [level] a 60 Hz con un observador de curva [ease] (γ el de
+     * la pregunta, λ = 0,03): el umbral de cada una.
+     */
+    fun thresholds(
+        type: DrillType,
+        level: Int,
+        ease: (Double) -> Double,
+        passes: Int = 200,
+    ): List<DrillThreshold> = (1..passes).map { seed ->
+        val pass = DrillPass(DrillConfig.defaultFor(type, level, Fixtures.PHONE), seed * 7_919L, Fixtures.POOL, frame60)
+        val observer = Observer(lapse, Random(seed), ease)
+        while (true) {
+            val trial = pass.nextTrial() ?: break
+            pass.submit(trial, Fixtures.present(trial).second, observer.answer(trial), 600L)
+        }
+        pass.result().threshold
+    }
+
+    /** Una logística decreciente cuyo 80 % cae en [x80]. */
+    fun logisticAt(
+        x80: Double,
+        sigma: Double,
+        guess: Double,
+    ) = Observer.decreasing(x80 - Observer.decreasingThreshold(0.0, sigma, guess, lapse), sigma)
+
+    /** Una Weibull sobre los ms cuyo 80 % cae en [x80] fotogramas de 60 Hz. */
+    fun weibullAt(
+        x80: Double,
+        beta: Double,
+        guess: Double,
+    ) = Observer.weibullFrames(x80 / Observer.weibullThresholdFrames(1.0, beta, frame60, guess, lapse), beta, frame60)
+
+    fun staircaseOf(
+        type: DrillType,
+        level: Int,
+    ) = DrillPass(DrillConfig.defaultFor(type, level, Fixtures.PHONE), 1L, Fixtures.POOL, frame60).staircaseParams
+
+    "un umbral a una o dos casillas de un extremo no se declara censurado (como mucho un 5 % de las pasadas)" {
+        // la partida del campo visual C y del recuento cae en el suelo, que es el extremo fácil: los
+        // primeros ensayos son todos de él. Con una tasa puntual sobre cinco ensayos se declaraban
+        // censurados entre un 17 y un 29 % de las pasadas a una casilla de un extremo
+        val fieldC = staircaseOf(DrillType.VISUAL_FIELD, 3).floor
+        val fieldA = staircaseOf(DrillType.VISUAL_FIELD, 1).ceiling
+        class Near(val label: String, val type: DrillType, val level: Int, val ease: (Double) -> Double) {
+            override fun toString() = label
+        }
+        val cases = listOf(1, 2).flatMap { cells ->
+            listOf(
+                Near(
+                    "campo visual C, suelo + $cells",
+                    DrillType.VISUAL_FIELD,
+                    3,
+                    logisticAt(fieldC + 0.5 * cells, 0.8, 0.25),
+                ),
+                Near(
+                    "campo visual A, tope − $cells",
+                    DrillType.VISUAL_FIELD,
+                    1,
+                    logisticAt(fieldA - 0.5 * cells, 0.8, 0.25),
+                ),
+                Near("recuento, suelo + $cells", DrillType.COUNTING, 1, logisticAt(5.0 + cells, 1.5, 0.25)),
+                Near("números, suelo + $cells", DrillType.NUMBER_FLASH, 1, logisticAt(2.0 + cells, 0.6, 0.0)),
+                Near("números, tope − $cells", DrillType.NUMBER_FLASH, 1, logisticAt(12.0 - cells, 0.6, 0.0)),
+                Near(
+                    "elemento distinto, 1 fotograma + $cells",
+                    DrillType.ODD_ONE_OUT,
+                    1,
+                    weibullAt(1.0 + cells, 3.0, 0.25),
+                ),
+            )
+        }
+        cases.forAll { near ->
+            val censored = thresholds(near.type, near.level, near.ease).count { it.censoring != Censoring.NONE }
+            withClue("${near.label}: $censored de 200 censuradas") { censored shouldBeLessThanOrEqual 10 }
+        }
+    }
+
+    "quien acierta todo lo que no es un lapsus queda censurado en el extremo difícil casi siempre" {
+        // no siempre: un lapsus con el paso aún grande cuesta seis o siete ensayos fuera del tope, y
+        // con tres en una pasada de 50 quedan unos 22 en él, y 19 de 22 no descartan el 80 % (P = 0,33)
+        val always: (Double) -> Double = { 1.0 }
+        listOf(
+            DrillType.ODD_ONE_OUT to 1,
+            DrillType.NUMBER_FLASH to 1,
+            DrillType.VISUAL_FIELD to 1,
+        ).forAll { (type, level) ->
+            val results = thresholds(type, level, always, passes = 100)
+            val hard = results.count { it.censoredAtHardEnd }
+            withClue("$type: $hard de 100 censuradas en el extremo difícil") { hard shouldBeGreaterThanOrEqual 75 }
+        }
     }
 
     allCases.forEach { case ->

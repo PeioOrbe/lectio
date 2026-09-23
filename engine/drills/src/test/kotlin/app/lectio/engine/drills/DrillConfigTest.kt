@@ -23,7 +23,7 @@ class DrillConfigTest : StringSpec({
             """"staircase":{"unit":"FRAMES","harderWhen":"LOWER","start":150.0,"floor":0.0,"ceiling":500.0,""" +
             """"gridStep":1.0,"initialStep":25.0,"minStepGrids":0.25,"stepDecay":0.5,"discardReversals":2,""" +
             """"minCountedReversals":4,"minTrialsAtBound":5,"maxTrials":70,"maxReversals":16,""" +
-            """"maxFlaggedTrials":20},""" +
+            """"maxFlaggedTrials":20,"censoringAlpha":0.05},""" +
             """"fixationMillis":500,"maskMillis":100,"targetAccuracy":0.8,"framePeriodTolerance":0.02,""" +
             """"minFrameIntervals":20,"leftTrialEvery":4,"geometry":null,"generatorVersion":1}"""
     }

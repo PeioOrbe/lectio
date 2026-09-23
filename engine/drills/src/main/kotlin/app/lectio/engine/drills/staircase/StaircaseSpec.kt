@@ -36,8 +36,9 @@ enum class ParameterUnit {
  * @property stepDecay por cuánto se multiplica el paso cada dos reversiones (½ 🟦: de un paso
  *   inicial de una casilla al mínimo en cuatro reversiones, y de casilla y media —25 ms a 60 Hz—
  *   en seis).
- * @property minTrialsAtBound ensayos en un extremo para declarar el umbral censurado (5 🟦: con
- *   menos, un 3 de 3 por suerte en el primer paso por el tope lo declararía).
+ * @property minTrialsAtBound ensayos en un extremo que hacen falta, como poco, para declarar el
+ *   umbral censurado (5 🟦). La prueba binomial ya pide más: en el extremo difícil, con
+ *   [censoringAlpha] = 0,05, 14 de 14, 21 de 22 o 28 de 30.
  * @property maxTrials ensayos que mueven la escalera como mucho (70 🟦: un tope por si las
  *   reversiones tardan; lo normal es acabar antes por ellas, hacia el ensayo 50, unos 3 min a 3 s
  *   por ensayo, el bloque 3 de docs/07 §7.1).
@@ -47,6 +48,9 @@ enum class ParameterUnit {
  *   fotogramas— a cambio de unos 12 ensayos; de 16 a 18, menos de un 5 % por otros 6.
  * @property maxFlaggedTrials la pasada se para al llegar a este número de ensayos marcados (20 🟦,
  *   al menos 1): un display que no puede presentar los estímulos no debe repetir ensayos para siempre.
+ * @property censoringAlpha el nivel de la prueba binomial unilateral que declara un umbral censurado
+ *   (0,05 🟦; ver `DrillStaircase`): con una tasa verdadera en el extremo justo igual al objetivo, se
+ *   declara censurado como mucho una vez de cada veinte, y menos cuanto más lejos esté.
  */
 @Serializable
 data class StaircaseSpec(
@@ -65,6 +69,7 @@ data class StaircaseSpec(
     val maxTrials: Int = 70,
     val maxReversals: Int = 16,
     val maxFlaggedTrials: Int = 20,
+    val censoringAlpha: Double = 0.05,
 ) {
     init {
         require(floor <= ceiling) { "suelo $floor por encima del tope $ceiling" }
@@ -115,6 +120,7 @@ data class StaircaseSpec(
             minTrialsAtBound = minTrialsAtBound,
             maxTrials = maxTrials,
             maxReversals = maxReversals,
+            censoringAlpha = censoringAlpha,
         )
     }
 
