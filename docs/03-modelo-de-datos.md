@@ -9,7 +9,8 @@
 ```
 UserProfile 1─────* Session *─────1 TextSegment *─────1 Text
                       │
-                      ├──* SessionBlock ──* BlockSegment         (un segmento por velocidad, G1)
+                      ├──* SessionStep                           (un paso del plan, con su texto y su trozo, v7)
+                      ├──* SessionBlock ──* BlockSegment         (un fragmento de un paso; un segmento por velocidad, G1)
                       │        │
                       │        ├──* InteractionEvent             (pausas, retrocesos, cambios de WPM)
                       │        └──* PresentationSample           (muestreo de timing, en timing.db)
@@ -20,7 +21,7 @@ UserProfile 1─────* Session *─────1 TextSegment *───�
                       └──0..1 ExperimentRun ──* ExperimentArm
 
 AdaptiveState   (una fila por bucket: modo × género × perfil)
-DrillResult     (ejercicios de procesamiento y campo visual, independientes del texto)
+DrillResult ──* DrillTrial   (ejercicios independientes del texto, v7: de un paso o de la práctica libre)
 LevelProgress   (una fila por nivel)
 GazeSample      (fase 10, opcional, tabla aparte y volumen alto)
 ```
@@ -35,26 +36,31 @@ El esquema **v4** (fase 3) añade a `lectio.db` las tres tablas de la comprensi�
 
 El esquema **v6** (fase 5) añade a `lectio.db` el adaptativo: `session.role` (§2.3) y cinco tablas —`fatigue_report` (§2.6), `adaptive_state` y `adaptive_update` (§2.7), `level_progress` y `user_profile` (§2.8)—, con `migration5To6(clock)`. Es la primera migración que escribe **filas**: los nueve niveles y el perfil `"local"` con sus totales calculados de las sesiones que ya había, y por eso recibe un reloj. `timing.db` sigue en la v1.
 
-Así queda `lectio.db` en la v6, con las tablas que ya existen:
+El esquema **v7** (fase 6) hace que **toda sesión tenga pasos** (`docs/fase-6-diseno.md` §2): la tabla `session_step`, un paso del plan con su texto, su trozo, su configuración congelada y su resultado (§2.4); `session.planKind`, qué clase de sesión es (§2.3); `session_block.stepIndex`, que hace de cada bloque un **fragmento** de su paso; `answer.stepIndex` y `answer.answeredAt` (§2.5); y los ejercicios, `drill_result` y `drill_trial` (§2.8). El salto va con `MIGRATION_6_7`, que escribe el paso 0 de cada sesión copiándolo de ella (§4).
 
-| Tabla | Filas por | Novedad de la fase 2 |
+Así queda `lectio.db` en la v7, con las tablas que ya existen:
+
+| Tabla | Filas por | Novedades |
 |---|---|---|
 | `text` | un texto de la biblioteca | `removedAt` (v2) y las once columnas de procedencia (v3) |
 | `text_segment` | un capítulo o un trozo de un texto | tabla nueva (v2); `charCount` (v3) |
-| `session` | una sesión de lectura | `segmentId` se rellena; índice sobre él (v3) |
-| `session_block` | un bloque de una sesión | — |
-| `block_segment` | un tramo de un bloque a WPM constante | — |
+| `session` | una sesión: una lectura, una completa, una corta, la línea base | `segmentId` se rellena; índice sobre él (v3); `planKind` (v7) |
+| `session_step` | un paso del plan de una sesión | tabla nueva (v7): nace con el paso 0 de cada sesión |
+| `session_block` | un fragmento de un paso: lo leído entre dos puntos de guardado | `stepIndex` (v7) |
+| `block_segment` | un tramo de un fragmento a WPM constante | — |
 | `interaction_event` | una pausa, un retroceso, un cambio de WPM | — |
 | `question_set` | un conjunto de preguntas sobre un trozo | tabla nueva (v4, fase 3) |
 | `question` | una pregunta de un conjunto | tabla nueva (v4) |
-| `answer` | una respuesta de una sesión | tabla nueva (v4) |
+| `answer` | una respuesta de una sesión | tabla nueva (v4); `stepIndex` y `answeredAt` (v7) |
 | `fatigue_report` | lo que el lector dijo al terminar una sesión | tabla nueva (v6, fase 5) |
 | `adaptive_state` | el estado del controlador en un bucket | tabla nueva (v6) |
 | `adaptive_update` | un ajuste del controlador, por sesión y bucket | tabla nueva (v6) |
 | `level_progress` | un nivel de los nueve | tabla nueva (v6), nace con sus nueve filas |
 | `user_profile` | el perfil | tabla nueva (v6), nace con la fila `local` |
+| `drill_result` | una pasada de un ejercicio | tabla nueva (v7, fase 6) |
+| `drill_trial` | un ensayo de una pasada | tabla nueva (v7) |
 
-`timing.db` sigue en la v1: ni la ingesta, ni la comprensión, ni el adaptativo la tocan.
+`timing.db` sigue en la v1: ni la ingesta, ni la comprensión, ni el adaptativo, ni los ejercicios la tocan.
 
 ---
 
@@ -154,7 +160,7 @@ En las cuatro columnas sin centinela propio, quien dice que la fila es de la v2 
 
 Desde la **fase 2** el texto pegado se normaliza línea a línea con el mismo normalizador de caracteres de la ingesta (doc. 05 §3.1), partiendo por los mismos separadores, que incluyen el NEL (U+0085) y los de línea y párrafo de Unicode (U+2028, U+2029). Su procedencia dice lo que le pasó y lo que no: `pipelineVersion = "PASTED_1"`, ningún limpiador apagado (`""`) porque no hay cadena que apagar, las tres cuentas de uniones a 0, sin editor, sin páginas, `qualityFormulaId = "NONE"` —no se extrajo de ningún formato y no hay calidad que medir— y `genreSuggested` nulo, porque el género lo elige el usuario al pegar. La dificultad sí se mide, y lleva su `difficultyFormulaId`. Se guarda **troceado**, sin títulos, con el tamaño de trozo de los ajustes, y es también la vía del texto que llega compartido desde otra app (doc. 10 §67b). *Aviso:* un texto pegado en la fase 1 que llevara tabuladores o esos separadores da otro `contentHash` con esta normalización, así que al volver a pegarlo se guardaría como texto nuevo. La v1 no se publicó y se acepta.
 
-**Borrado de textos (fase 2).** Borrado lógico, que es la recomendación que estaba escrita aquí. `TextDao.markRemoved(id, at)` pone `removedAt` y la fila, sus segmentos y sus ficheros se quedan; `restore(id)` lo devuelve a null; `delete(id)` borra la fila, y con ella sus segmentos por `CASCADE`, y quien llama borra los dos ficheros solo si la consulta devolvió 1. Las consultas se protegen solas, y no se fían de quien llama: `markRemoved` y `delete` no tocan un texto curado (`isCurated`), y `delete` no borra un texto con alguna sesión, acabada o no. Así, un texto con sesiones **se quita** y uno sin sesiones **se borra**, que es lo que hace falta porque `session.textId` no es clave ajena y borrar la fila dejaría sesiones apuntando a un texto que ya no existe.
+**Borrado de textos (fase 2).** Borrado lógico, que es la recomendación que estaba escrita aquí. `TextDao.markRemoved(id, at)` pone `removedAt` y la fila, sus segmentos y sus ficheros se quedan; `restore(id)` lo devuelve a null; `delete(id)` borra la fila, y con ella sus segmentos por `CASCADE`, y quien llama borra los dos ficheros solo si la consulta devolvió 1. Las consultas se protegen solas, y no se fían de quien llama: `markRemoved` y `delete` no tocan un texto curado (`isCurated`), y `delete` no borra un texto con alguna sesión, acabada o no. Así, un texto con sesiones **se quita** y uno sin sesiones **se borra**, que es lo que hace falta porque `session.textId` no es clave ajena y borrar la fila dejaría sesiones apuntando a un texto que ya no existe. Desde la v7 cuenta también cualquier **paso** que nombre el texto (`session_step.textId`), empezado o no: una sesión con plan lee varios textos, y borrar el de un paso pendiente rompería el retomar.
 
 La biblioteca (`observeAll`) no enseña los quitados; es la única consulta que filtra `removedAt`. `get` y `findByHash` sí los ven, a propósito: una sesión antigua tiene que poder decir qué leyó, y reimportar el mismo contenido no debe crear un duplicado. Encontrar un texto quitado por su hash no lo devuelve solo a la biblioteca: quien importa llama a `restore`, y el texto vuelve con sus sesiones y sus segmentos. Un género puesto a mano pasa `genreAssignedBy` a `USER`, también en un texto curado (doc. 05 §6: el género es siempre corregible).
 
@@ -186,13 +192,15 @@ data class TextSegmentEntity(
 
 La etiqueta es **el título del capítulo tal como venía en el documento** («CAPÍTULO 3»), y en un trozo la de su capítulo; dos títulos seguidos sin palabras entre ellos dan uno solo con las dos etiquetas unidas por « · ». Está vacía en un texto sin títulos y en el capítulo anterior al primero. Este documento decía además «Páginas 12–18» y «Selección», y eso se corrigió el 20-09-2026: los offsets apuntan al cuerpo compuesto, que ya no sabe de qué página salió cada párrafo, y la selección libre llega por el editor sin marca ninguna. Qué se importó del original lo dice `text.sourcePages`, no la etiqueta del segmento.
 
-Una sesión lee un trozo y guarda su id en `segmentId`, que **no es clave ajena**. Por eso los segmentos de un texto no se vuelven a calcular en cuanto una sesión, acabada o no, apunta a uno de ellos: `TextDao.replaceSegments(textId, segments)` los cambia todos, capítulos y trozos, en una transacción, y devuelve false sin tocar nada si alguno se leyó. La comprobación no se fía de quien llama: también la consulta de borrado se niega sola, con una subconsulta sobre `session.segmentId`, así que ninguna sesión puede empezar entre la comprobación y el borrado. Si se borraran, esas sesiones quedarían apuntando a nada: sin los offsets de lo que leyeron, sin sus palabras ni su dificultad, y con el progreso del libro a cero sin avisar.
+Una sesión lee un trozo y guarda su id en `segmentId`, que **no es clave ajena**. Por eso los segmentos de un texto no se vuelven a calcular en cuanto una sesión, acabada o no, apunta a uno de ellos: `TextDao.replaceSegments(textId, segments)` los cambia todos, capítulos y trozos, en una transacción, y devuelve false sin tocar nada si alguno se leyó. La comprobación no se fía de quien llama: también la consulta de borrado se niega sola, con una subconsulta sobre `session.segmentId` —y desde la v7 otra sobre `session_step.segmentId`: un trozo que nombra un paso de un plan, empezado o no, cuenta como leído—, así que ninguna sesión puede empezar entre la comprobación y el borrado. Si se borraran, esas sesiones quedarían apuntando a nada: sin los offsets de lo que leyeron, sin sus palabras ni su dificultad, y con el progreso del libro a cero sin avisar.
 
 La consecuencia práctica es que un libro con un solo trozo leído conserva el tamaño de trozo con que se troceó (doc. 05 §5.2); un tamaño nuevo vale para lo que se trocea después. Los textos de la fase 1, guardados sin trocear, se trocean al abrirlos, que es cuando todavía no hay ningún trozo leído.
 
 Esa guarda descansa en un invariante que la base no puede imponer, porque ni `textId` ni `segmentId` son claves ajenas: **el trozo que una sesión lee es un trozo de su texto**. Si no lo fuera, la sesión quedaría fuera del alcance de la comprobación —que busca las sesiones que leyeron un trozo *de ese texto*— y volver a trocear el texto del que sí era el trozo la dejaría apuntando a nada. Por eso lo comprueba el dominio al montar el material de lectura, y falla en el sitio donde se construye en lugar de dejar el daño para después.
 
 **Consultas de la biblioteca y del progreso (doc. 10 §70d).** Para la lista entera, dos consultas de conjunto, cada una en un flujo: `TextDao.observeSegmentCounts(kind)` da los segmentos de un tipo que tiene cada texto —el que no aparece tiene cero— y `SessionDao.observeReadingSummaries`, por cada texto con sesiones, la última lectura (`MAX(startedAt)`, acabada o no), cuántos trozos distintos tiene completados y si alguna sesión completada leyó el texto **entero sin trozo**, que es el caso de los textos de la fase 1. Para una ficha: `observeOfText`, `latestOfText`, `latestCompletedOfText`, `completedSegmentIds` y `hasSessions`, que es la que decide entre quitar y borrar. La regla de *seguir o repetir* no está en el DAO: la calcula el dominio con los trozos, los completados y la última sesión, y está escrita en doc. 05 §5.3.
+
+**Desde la v7 el progreso se lee de los pasos** (`session_step`, §2.4), porque una sesión con plan lee varios textos y varios trozos y su fila no los nombra. `observeReadingSummaries` agrupa por texto los pasos **empezados** que lo nombran: la última lectura es el mayor `startedAt` de esos pasos, y un texto que solo está en el plan de una sesión, sin empezar, no se ha leído y no sale. `completedSegmentIds` y `latestCompletedOfText` son de pasos completados, y el segundo devuelve el paso, cuyo trozo es el de verdad. `hasSessions` mira pasos y sesiones, como `delete`. En una sesión de un texto el paso 0 es espejo de la sesión, así que para ellas —las de antes de la v7, migradas, y las de hoy— las consultas dan lo mismo que cuando leían `session`. `observeOfText` y `latestOfText` siguen leyendo `session`. Un paso lleva texto solo si lo lee: el calentamiento, un ejercicio o unas preguntas lo dejan nulo.
 
 Esa última bandera, «se leyó entero antes de tener trozos», **no cuenta como terminado**: ningún trozo está leído, no se inventan, y releer el libro por trozos sigue pendiente. Lo que hace es que el filtro «sin terminar» de la biblioteca tenga con qué distinguir ese texto de uno que nadie ha abierto (doc. 05 §6).
 
@@ -243,6 +251,8 @@ data class SessionEntity(
     val plannedBy: SessionOrigin,           // FREE, LEVEL_PROGRAM, EXPERIMENT, TRANSFER_TEST, BASELINE
     val role: String,                       // STANDARD | PROBE por su nombre (fase 5, v6): el sondeo de doc. 04
                                             // §6.5; "UNKNOWN" en las filas anteriores, como reservedFor
+    val planKind: SessionPlanKind,          // READING | FULL | SHORT | BASELINE (fase 6, v7); READING en las
+                                            // filas anteriores, que es un hecho: hasta la v7 toda sesión leía un texto
     val experimentRunId: String?,
     val experimentArm: String?,
     val textGenre: TextGenre,               // el género del texto al empezar: el de `text` puede corregirse
@@ -287,7 +297,9 @@ enum class SessionOrigin { FREE, LEVEL_PROGRAM, EXPERIMENT, TRANSFER_TEST, BASEL
 
 **Agregados (G1 y G19, fase 1).** Releer cuesta tiempo, no suma palabras: `wordsPresented` cuenta palabras distintas, y una palabra cuenta cuando se ve el ítem que la empieza, no una pausa ni el trozo que la sigue. `charsPresented` y `syllablesPresented` son los de esas mismas palabras. Desde la fase 2, `charsPresented` cuenta solo las **letras y las cifras** de cada palabra, sin los guiones ni los signos de dentro, que es la misma unidad de `TextMetrics.charCount` y de `text.charCount` (doc. 04 §7.3): «teórico-práctico» suma 15 y no 16, y «3-4» suma 2 y no 3. Así los caracteres por minuto de una sesión y la longitud del texto se pueden dividir. Hasta la fase 2 se sumaba la longitud del núcleo de la palabra, signos internos incluidos; las filas guardadas antes están en la unidad vieja, y una sesión de la fase 1 que se retome tras el cambio mezcla las dos, porque lo guardado se repone tal cual. La base no se ha publicado y el desajuste se acepta hasta la fase 3. `nominalWpm` es la media de los WPM pedidos, ponderada por el tiempo nominal que se mostró con cada uno. Las repeticiones cuentan en el tiempo, no en las palabras, así que releer no rebaja el WPM y el valor no sale del rango pedido. `nominalMillis` es ese peso: al retomar, el WPM guardado entra con él en la media. Los recuentos guardados se reponen tal cual y solo se suma lo nuevo. `timingJitterP95Nanos` es el máximo de los p95 de sus bloques.
 
-**Cierre y exclusión.** Una sesión nace abierta, con los recuentos a cero, `nominalWpm` al WPM inicial, `timingValid = true` y `excludedFromAnalysis = true`. Al cerrarse, `completed` es verdadero solo si se vio el texto entero (G18; en una sesión retomada, con la salvedad de §2.4 sobre las palabras saltadas), y `excludedFromAnalysis` se deriva de nuevo: queda excluida si no se completó, si el timing no es válido, si la extracción es de calidad dudosa o si el ahorro de batería estaba activo (G5). Una sesión sin cerrar se puede retomar si empezó hace menos de 30 minutos: el plazo cuenta desde `startedAt`, no desde la interrupción. Las más antiguas se cierran como incompletas al buscar cuál retomar (doc. 10 §103).
+**Cierre y exclusión.** Una sesión nace abierta, con los recuentos a cero, `nominalWpm` al WPM inicial, `timingValid = true` y `excludedFromAnalysis = true`. Al cerrarse, `completed` es verdadero solo si se vio el texto entero (G18; en una sesión retomada, con la salvedad de §2.4 sobre las palabras saltadas), y `excludedFromAnalysis` se deriva de nuevo: queda excluida si no se completó, si el timing no es válido, si la extracción es de calidad dudosa o si el ahorro de batería estaba activo (G5). Una sesión sin cerrar se puede retomar durante 30 minutos desde su **última actividad guardada**: el mayor de su `startedAt`, el `endedAt` de sus fragmentos y el `completedAt` de sus pasos, en reloj de pared (doc. 10 §103, precisado al abrir la fase 6: contando desde el comienzo, una sesión completa de 27 minutos interrumpida en el minuto 25 dejaba cinco para retomarla). Es una subconsulta en `SessionDao.latestOpenSince` y `openBefore`, sin columna nueva, y la que se ofrece es la de actividad más reciente. Las más antiguas se cierran como incompletas al buscar cuál retomar.
+
+**Clase de sesión (v7).** `planKind` dice qué es la sesión: `READING`, una lectura de un texto —la libre, la del modo 1, la del programa de la fase 5—, con un solo paso, el 0, que es espejo de la sesión (§2.4); `FULL` y `SHORT`, las sesiones completa y corta de doc. 07 §7.1–7.2; `BASELINE`, la línea base de doc. 10 §84d. Las filas anteriores llevan `READING`, y no es un centinela sino un hecho: hasta la v7 toda sesión leía un texto con una configuración (G12). En una sesión con plan, lo que se leyó, con qué configuración y con qué resultado lo dicen sus pasos.
 
 **Sesiones de la fase 1.** Son lectura libre RSVP de un texto: `plannedBy = FREE`, `levelId = null` y `segmentId = null` (doc. 10 §168); no cuentan para niveles ni series. `mode` es `RSVP` o `RSVP_ORP` según el ORP del snapshot. Sin preguntas, la comprensión es nula y `scoreFormulaId = "NONE"`.
 
@@ -394,7 +406,70 @@ Una sesión completa de 27 minutos son once bloques distintos (doc. 07 §7). Cad
 
 En la fase 1 una sesión es la lectura RSVP de un texto. Un bloque se cierra al terminar el texto, al salir, al cambiar de sesión por G12 y al pasar a segundo plano (también al abrir Ajustes desde el lector); si no llegó a mostrar nada, no se guarda. Pasar a segundo plano es un punto de guardado (G17): cierra el bloque con la sesión abierta y otro sigue en el mismo ítem al volver, así que la sesión se puede retomar aunque el sistema mate la app. Un bloque nunca se guarda dos veces.
 
-**Pendiente para la fase 6** (era de la fase 5; se movió al cerrarla, el 23-09-2026). Doc. 07 §7.1 quiere bloques con distinta configuración y distinto texto dentro de una sesión, y hoy el snapshot y el texto cuelgan de la sesión. Mientras valga G12, cada sesión tiene una sola configuración y un solo texto. Cuando el bloque tenga los suyos, las filas anteriores se rellenan copiando los de su sesión.
+**Pasos y fragmentos (v7, fase 6).** Doc. 07 §7.1 quiere bloques con distinta configuración y distinto texto dentro de una sesión. Desde la v7 eso es un **paso** (`session_step`): el calentamiento, una lectura, un ejercicio, unas preguntas, cada uno con su texto, su trozo, su configuración congelada, su modo, su WPM, su papel, su estado y su resultado. Lo que esta sección llamaba bloque es desde entonces un **fragmento** de un paso: lo leído entre dos puntos de guardado (G17), con el paso en `stepIndex`; un paso de lectura interrumpido deja varios. Doc. 07 llama «bloque» a lo que aquí es un paso; en el código, `SessionStep*` es el paso y `*Block*` sigue siendo el fragmento.
+
+**Toda sesión tiene pasos.** Una sesión `READING` tiene uno, el 0, y el repositorio lo mantiene como **espejo** de la sesión: `create` lo inserta, `update` lo pone al día y `saveBlock` guarda el fragmento con `stepIndex = 0`, siempre en la misma transacción que la sesión (`SessionDao.insertWithSteps`, `updateMirrored` y `saveBlockMirrored`). Del espejo salen de la sesión el modo, el estado —`DONE` si está cerrada, `PENDING` si no—, `forLevel` —si la planificó el programa de niveles—, el papel, el texto con su género y su dificultad, la configuración, `startedAt`, `completedAt` —su `endedAt`— y todos los resultados. Lo que la sesión no tiene —el tipo, los minutos, el WPM del plan, el ejercicio, las preguntas y los aciertos— se conserva del paso 0 que hubiera; si no había ninguno, el tipo sale del modo (`SessionStepRecord.kindFor`: el modo 2, el 3 y el 4, el suyo; el 6, `VISUAL_FIELD`; el 8, `TEST`; los demás, `REAL_TEXT`, que es como el lector etiqueta sus fragmentos) y lo demás queda vacío. Así el código que escribe una sesión de un texto no cambia, y las consultas que leen pasos —la biblioteca (§2.1), la ventana de retomar (§2.3), las guardas de los textos— ven igual esas sesiones que las que tienen plan.
+
+Las sesiones con plan (`FULL`, `SHORT`, `BASELINE`) nacen con **todos** sus pasos, `PENDING`, en una transacción (`createWithSteps`), y no tienen espejo: sus pasos los escribe el dominio. `updateStep` y `updateSteps` sustituyen uno o varios, todos o ninguno (preparar las preguntas del paso 4 escribe a la vez las guardadas del paso de retención); `saveStepBlock` guarda un fragmento con su paso al día, en una transacción, como `saveBlock`; y `completeQuestionStep` escribe las respuestas, el paso de preguntas, el de lectura con su comprensión y, si lo hay, el de retención, todo o nada, y no escribe nada si el paso ya no estaba pendiente, para que completar dos veces no puntúe dos veces las mismas preguntas.
+
+```kotlin
+@Entity(
+    tableName = "session_step",
+    primaryKeys = ["sessionId", "stepIndex"],
+    foreignKeys = [ForeignKey(SessionEntity::class, ["id"], ["sessionId"], onDelete = CASCADE)],
+    indices = [Index("textId"), Index("segmentId"), Index("sessionId", "status")],
+)
+data class SessionStepEntity(
+    val sessionId: String,
+    val stepIndex: Int,
+    // --- identidad y plan ---
+    val kind: BlockKind,                    // WARMUP, FIXATION, VISUAL_FIELD, RSVP, RSVP_ORP, CHUNKED, REAL_TEXT…
+    val mode: ReadingMode,
+    val status: StepStatus,                 // PENDING | DONE | SKIPPED
+    val plannedMillis: Long,                // los minutos orientativos de doc. 07 §7.1; 0 en los migrados
+    val forLevel: Boolean,                  // su comprensión cuenta para el nivel; en los migrados, plannedBy = LEVEL_PROGRAM
+    val role: String,                       // SessionRole por su nombre, o "UNKNOWN" como su sesión
+    // --- lectura: nulos en los pasos que no leen; texto y trozo no son claves ajenas ---
+    val textId: String?,
+    val segmentId: String?,
+    val textGenre: TextGenre?,
+    val textDifficultyScore: Double?,
+    val difficultyFormulaId: String?,
+    val targetWpm: Int?,                    // el WPM que fijó el plan; null sin ritmo impuesto y en los migrados
+    // --- ejercicio y preguntas ---
+    val drillType: DrillType?,
+    val aboutStepIndex: Int?,               // el paso de lectura del que pregunta
+    val delayBucket: DelayBucket?,
+    val questionCount: Int?,                // cuántas enseña
+    val questionSetId: String?,
+    val questionIds: List<String>,          // JSON; vacío hasta que se preparan
+    // --- resultado: se escribe al terminar; en los migrados, copia de la sesión ---
+    val startedAt: Instant?,
+    val completedAt: Instant?,              // cuenta como actividad para retomar (§2.3)
+    val completed: Boolean,
+    val wordsPresented: Int,
+    val charsPresented: Int,
+    val syllablesPresented: Int,
+    val activeMillis: Long,
+    val nominalMillis: Long,
+    val nominalWpm: Int,
+    val achievedWpm: Double,
+    val backtrackCount: Int,
+    val timingValid: Boolean,
+    val timingJitterP95Nanos: Long,
+    val extractionQualityLow: Boolean,
+    val excludedFromAnalysis: Boolean,
+    val comprehension: Double?,             // en un paso de lectura, la de sus preguntas (doc. fase 6 §3.4)
+    val comprehensionCorrected: Double?,
+    val effectiveWpm: Double?,
+    val scoreFormulaId: String,
+    val accuracy: Double?,                  // ejercicios
+    // --- configuración congelada: en los pasos que no leen, copia de la de la sesión ---
+    @Embedded(prefix = "cfg_") val config: SessionConfigSnapshot,
+)
+```
+
+El paso **no** repite `pauseCount` ni `speedAdjustCount` de la sesión: se cuentan en `interaction_event`, por fragmento. Una sesión con plan conserva sus pasos aunque se abandone a mitad, y un paso lleva texto solo si lo lee.
 
 ```kotlin
 @Entity(
@@ -431,10 +506,12 @@ data class SessionBlockEntity(
     val accuracy: Double?,                  // solo en bloques de tipo drill/test
     val startWordIndex: Int,                // primera palabra del texto que cubrió el bloque (G13); -1 si ninguna
     val endWordIndex: Int,                  // última a la que llegó; -1 si ninguna
+    val stepIndex: Int,                     // el paso del que es fragmento (v7); 0 en las filas anteriores, que es
+                                            // un hecho: tenían un solo paso. Índice (sessionId, stepIndex)
 )
 ```
 
-**Por qué la comprensión también va por bloque.** Una sesión completa tiene dos bloques RSVP idénticos salvo por el ORP (doc. 07 §7.1) y el resumen muestra la comprensión de cada uno. Con la comprensión solo a nivel de sesión, ese par no se podía guardar, y la escalera de la capa micro (doc. 04 §6.1) no tenía de dónde leer.
+**Por qué la comprensión también va por paso.** Una sesión completa tiene dos lecturas RSVP idénticas salvo por el ORP (doc. 07 §7.1) y el resumen muestra la comprensión de cada una. Con la comprensión solo a nivel de sesión, ese par no se podía guardar, y la escalera de la capa micro (doc. 04 §6.1) no tenía de dónde leer. Desde la v7 va en el **paso** de lectura (`session_step.comprehension`); las columnas de comprensión del fragmento existen desde la v1 y no las escribe nadie.
 
 **Agregados del bloque (G13 y G19, fase 1).** `nominalWpm` es el WPM de cada segmento ponderado por el tiempo nominal que se mostró con él (`nominalMillis`), como en la sesión. `startWordIndex` y `endWordIndex` son la menor y la mayor de las palabras cuyo ítem inicial se vio: dicen qué pasaje se leyó y por dónde seguir al retomar, en la palabra siguiente a la mayor `endWordIndex` de la sesión (doc. 10 §103d). Un bloque que no empezó ninguna palabra (por ejemplo, porque solo mostró una pausa) guarda `-1` en los dos. El primer ítem de cada tramo del planificador define su origen y tiene error 0 por construcción: no entra en las estadísticas de timing, porque con muchos retrocesos diluiría el jitter. Un tramo empieza con el bloque, con cada salto y con cada cambio de velocidad: un segmento puede tener varios tramos, uno por salto. Al retomar, cada bloque guardado marca como vistas todas las palabras entre su `startWordIndex` y su `endWordIndex`, también las que se saltaron con →: solo se guardan los extremos.
 
@@ -564,16 +641,20 @@ data class QuestionEntity(
 data class AnswerEntity(
     @PrimaryKey(autoGenerate = true) val rowId: Long = 0,
     val sessionId: String,
-    val blockId: String?,                   // bloque de lectura al que se refiere la pregunta;
-                                            // null en pruebas diferidas (van por RetentionProbe)
+    val blockId: String?,                   // un fragmento, si quien responde lo sabe; null en todas las filas
+                                            // hasta la v7: el cuestionario no lo recibía
     val questionId: String,
     val selectedIndex: Int?,                // null = sin responder
     val isCorrect: Boolean,
     val responseMillis: Long,               // responder muy rápido es señal de adivinar
     val confidence: Int?,                   // 1..4, opcional: distingue saber de acertar
     val delayBucket: DelayBucket,           // IMMEDIATE, MIN_10, HOURS_24, DAYS_7
+    val stepIndex: Int?,                    // el paso de LECTURA del que pregunta (v7); 0 en las filas anteriores
+    val answeredAt: Instant?,               // reloj de pared (v7); null en las filas anteriores: no se registró
 )
 ```
+
+**Las respuestas cuelgan del paso de lectura (v7).** `stepIndex` es el paso de **lectura** del que preguntan, no el paso de preguntas: la inmediata y la de diez minutos sobre la lectura del bloque 4 de doc. 07 §7.1 llevan el mismo, y las distingue `delayBucket`. Las filas anteriores llevan 0, que es un hecho: eran de sesiones de un solo paso. `answeredAt` es nulo en ellas, porque no se registró; desde la v7 ninguna fila nueva queda sin él: si quien guarda no lo da, se pone el instante de guardarla, que es el de entregar el cuestionario. Las respuestas de un paso de preguntas se escriben con el paso en una transacción (`SessionDao.completeQuestionStep`, §2.4).
 
 **Sobre `confidence`.** Es opcional y desactivable, pero cambia lo que se puede medir: un acierto con confianza baja es probablemente azar. Con cuatro opciones, el 25 % de aciertos por azar contamina las comparaciones entre condiciones justo en el rango donde interesa mirar (comprensión del 60–80 %). Registrar la confianza y el tiempo de respuesta permite filtrarlo.
 
@@ -703,22 +784,59 @@ Las dos escrituras del cierre de una sesión —el ajuste y el estado— van en 
 ### 2.8 Ejercicios, niveles, perfil
 
 ```kotlin
-@Entity(tableName = "drill_result", indices = [Index("completedAt"), Index("drillType")])
+@Entity(tableName = "drill_result", indices = [Index("completedAt"), Index("drillType"), Index("sessionId")])
 data class DrillResultEntity(
     @PrimaryKey val id: String,
-    val sessionId: String?,
-    val drillType: DrillType,               // ODD_ONE_OUT, TARGET_DETECTION, FLASH_RECALL,
-                                            // NUMBER_FLASH, LETTER_FLASH, WORD_GROUP_FLASH,
-                                            // VISUAL_FIELD, COLUMN_SWITCH
+    val sessionId: String?,                 // la sesión con plan de la que es un paso; null en la práctica libre
+    val stepIndex: Int?,                    // no son claves ajenas, como en answer
+    val drillType: DrillType,               // ODD_ONE_OUT, TARGET_DETECTION, NUMBER_FLASH, LETTER_FLASH,
+                                            // COUNTING, WORD_GROUP_FLASH, VISUAL_FIELD, COLUMN_SWITCH
     val level: Int,
-    val exposureMillis: Int,
-    val itemCount: Int,
+    val seed: Long,                         // la de los estímulos: con wordPoolId, los reproduce
+    val wordPoolId: String,                 // de qué lista salieron las palabras (P7)
+    val configJson: String,                 // el DrillConfig congelado
+    val frameNanos: Long,                   // el periodo de fotograma declarado: las exposiciones van en fotogramas
+    val displayRefreshHz: Float,
+    val fixationFrames: Int,
+    val maskFrames: Int,
+    val trialCount: Int,                    // ensayos que cuentan
     val correctCount: Int,
+    val flaggedCount: Int,                  // ensayos repetidos porque su exposición no fue la pedida
     val meanResponseMillis: Double,
+    val thresholdEstimate: Double?,         // umbral de la escalera al 80 %, en las unidades del parámetro; null = sin umbral
+    val thresholdUnit: String,
+    val thresholdMillis: Double?,           // si el parámetro es una exposición
+    val accuracy: Double,
+    val timingValid: Boolean,               // el periodo medido en las fijaciones coincide con el declarado
     val eccentricityDeg: Double?,           // ejercicios de campo visual
-    val eyeDistanceMethod: String?,         // USER_ENTERED | FRONT_CAMERA: no se comparan entre sí (doc. 04 §8)
-    val thresholdEstimate: Double?,         // umbral convergido por escalera adaptativa
+    val eyeDistanceMethod: EyeDistanceMethod?, // USER_ENTERED | FRONT_CAMERA: no se comparan entre sí (doc. 04 §8)
+    val eyeDistanceCm: Double?,
+    val startedAt: Instant,
     val completedAt: Instant,
+)
+
+@Entity(
+    tableName = "drill_trial",
+    primaryKeys = ["drillResultId", "trialIndex"],
+    foreignKeys = [ForeignKey(DrillResultEntity::class, ["id"], ["drillResultId"], onDelete = CASCADE)],
+)
+data class DrillTrialEntity(
+    val drillResultId: String,
+    val trialIndex: Int,
+    val parameterValue: Double,             // el valor del parámetro de la escalera en el ensayo
+    val stimulus: String,                   // descripción legible y reproducible
+    val expected: String,
+    val given: String?,                     // null = sin respuesta
+    val isCorrect: Boolean,
+    val responseMillis: Long,               // medido con nanoTime
+    val plannedStimulusFrames: Int,
+    val shownStimulusFrames: Int,
+    val stimulusNanos: Long,
+    val maskNanos: Long,
+    val flagged: Boolean,                   // la exposición no fue exactamente la pedida: no cuenta y se repite
+    val flagReason: String?,
+    val eccentricityDeg: Double?,
+    val side: String?,                      // LEFT | RIGHT | CENTER
 )
 
 @Entity(tableName = "level_progress")
@@ -749,6 +867,8 @@ data class UserProfileEntity(
     val fatigueStreak: Int,                 // sesiones seguidas con fatiga visual > 7 (doc. 10 §137): de la persona, no del bucket
 )
 ```
+
+**Los ejercicios (v7, fase 6).** `drill_result` y `drill_trial` nacen vacías con la v7 y van en `lectio.db`, no en `timing.db`: son la medida, no una auditoría del timing. `FLASH_RECALL`, que este documento listaba, no correspondía a ningún ejercicio y al «Recuento» de doc. 07 §5 le faltaba el suyo: nace `COUNTING` en su lugar, sin datos guardados todavía. Una pasada se escribe **una vez, entera, al terminar**, con sus ensayos —los marcados también— y, si es un paso de una sesión con plan, su fragmento y el paso `DONE`, en una transacción (`DrillDao.saveRun`); no se escribe nada si el paso ya no estaba pendiente. Un ejercicio interrumpido no deja nada y se repite entero. La distancia ojo-pantalla va en cada resultado, con su método, y no en `SessionConfigSnapshot` (§3).
 
 **Las filas que nacen con la v6** (fase 5). `level_progress` nace con sus nueve filas y `user_profile` con la fila `"local"`, que es el `profileId` que todas las sesiones llevan desde la v1 (hueco G7). Las escribe la migración sobre una base que ya existía y `LectioDatabase.seed` —un `RoomDatabase.Callback` en `onCreate`— sobre una base nueva, con la misma consulta. Son **hechos calculados, no conjeturas** (§4): el nivel 1 con `unlockedAt` en el instante de la migración, que es cuando quedó disponible, y los demás cerrados; `createdAt` del perfil, cuándo empezó la primera sesión (abiertas incluidas) o el instante de la migración si no hay ninguna; los totales, sumados en SQL sobre las sesiones **cerradas**; `maxWpmEverRecorded`, el mayor WPM real redondeado **solo** de las sesiones con comprensión medida y dentro del análisis, porque un WPM sin su comprensión no es un resultado (regla 2), y 0 si no hay ninguna; `bestComprehension`, la mejor bruta de esas mismas; `fatigueStreak` a 0, que es un hecho, porque antes de la v6 no había informes de fatiga. La excepción es `preferredWordsPerFixation`, que no se deduce de ninguna sesión y llega con `-1`: el 1 por defecto sería justo «el valor por defecto actual» que §4 prohíbe. `maxWpmEverRecorded` no se enseña en ninguna pantalla: su comprensión es de otra sesión.
 
@@ -872,6 +992,10 @@ message UserSettings {
   // trozos de entrenamiento (doc. 10 §68d): NO se congelan en la sesión
   optional int32 chunk_min_words = 80;     // 400
   optional int32 chunk_max_words = 81;     // 600
+
+  // ejercicios y sesiones de entrenamiento (fase 6): NO se congelan en la sesión
+  optional int32 eye_distance_cm = 90;     // 0 = sin introducir; 20–80 (doc. 10 §115)
+  optional SessionKindProto default_session_kind = 91; // FULL; solo FULL o SHORT
 }
 
 message NaturalTiming {
@@ -892,6 +1016,8 @@ message NaturalTiming {
 
 Tampoco se congelan `chunk_min_words` ni `chunk_max_words` (fase 2), y por una razón distinta de las demás: **no cambian la presentación**. El tamaño del trozo decide dónde se corta el texto, no cómo se muestra, y cada segmento guarda ya sus propias palabras (`text_segment.wordCount`), que es lo que el análisis compara. Además, un libro conserva el tamaño con que se troceó mientras tenga trozos leídos (§2.1), así que la sesión no podría prometer que el suyo es el de sus ajustes. Por eso la pantalla de Ajustes tampoco les pone el aviso de comparabilidad (doc. 07 §9).
 
+Ni `eye_distance_cm` ni `default_session_kind` (fase 6) se congelan en la sesión, y por lo mismo: no cambian cómo se presenta un texto. La distancia se guarda en cada resultado de campo visual (`drill_result.eyeDistanceCm`, §2.8) y la sesión guarda su propio `planKind`. `SessionKindProto` sigue el orden de `SessionPlanKind` desplazado por el 0 sin especificar, como los otros enums. `coherent()` deja la distancia en 0 o entre 20 y 80 cm —una negativa no se ha introducido; una fuera del intervalo se acota— y la sesión por defecto en `FULL` o `SHORT`: cualquier otra clase, que «Entrenar» no sabe ofrecer, vuelve a `FULL`. Los límites están en `EyeDistanceLimits` (`:core:model`).
+
 **Coherencia (G22, fase 1).** `UserPreferences.coherent()` impone `minWpm < maxWpm`, el WPM inicial entre los dos, paso y suelo positivos, y `minWordMillis < 60 000 / maxWpm`. Esa última es la condición para que la renormalización de doc. 04 §2.2 tenga solución; si no se cumple, baja `maxWpm`. Ajustes la aplica al guardar y el lector al leer, así que también se corrige un ajuste que dejó de ser coherente al cambiar otro. Los ajustes decimales avanzan por pasos y se cuantizan a dos decimales.
 
 Desde la fase 2, `coherent()` mantiene también el **tamaño del trozo**. El mínimo va de 100 a 2.000 palabras: por debajo de 100 (15 s a 400 WPM) no hay trozo para las preguntas ni para medir la velocidad. El máximo va de mínimo + 100 a 4.000 (16 min a 250 WPM), y la separación de 100 deja sitio a que el corte en fin de párrafo caiga dentro del intervalo (doc. 05 §5.2). Manda el mínimo: si el máximo no cabe por encima, sube el máximo. Los cuatro límites están en `ChunkSizeLimits` (`:core:model`), para que Ajustes construya sus controles con los mismos números.
@@ -906,7 +1032,7 @@ Desde la fase 2, `coherent()` mantiene también el **tamaño del trozo**. El mí
 - `MigrationTest` crea la base real de cada versión anterior desde su esquema exportado (`core/database/schemas/` entra en los assets de las pruebas), la llena, migra y comprueba que las sesiones antiguas siguen leyéndose, con centinela en las columnas nuevas. Cada base lleva su propio `MigrationTestHelper`; los dos van con `AndroidSQLiteDriver`, porque el de `SupportSQLiteDriver` falla en Windows. En la v1 comprueba que cada base se crea desde su esquema y Room la abre sin migrar, y que cada salto de versión de las dos tiene su `Migration`.
 - Al añadir un ajuste a `SessionConfigSnapshot`, la migración rellena las filas antiguas con un **centinela explícito** (`-1`, `"UNKNOWN"`), nunca con el valor por defecto actual: hay que poder distinguir "estaba a 0,35" de "no lo sabemos".
 
-**Las migraciones que hay** (fase 5), las cinco de `lectio.db`:
+**Las migraciones que hay** (fase 6), las seis de `lectio.db`:
 
 | Salto | Qué hace | Centinelas |
 |---|---|---|
@@ -915,12 +1041,15 @@ Desde la fase 2, `coherent()` mantiene también el **tamaño del trozo**. El mí
 | `MIGRATION_3_4` | crea `question_set`, `question` y `answer` con sus seis índices; `difficultyFormulaId`, `cfg_questionsPerBlock` y `cfg_optionCount` en `session` | `"DIFFICULTY_1"` y `-1` (§2.3): ver abajo |
 | `MIGRATION_4_5` | `text.reservedFor` (§2.1) | `"UNKNOWN"`: ver abajo |
 | `migration5To6(clock)` | `session.role`; crea `fatigue_report`, `adaptive_state`, `adaptive_update`, `level_progress` y `user_profile`; siembra los nueve niveles y el perfil `local` | `"UNKNOWN"` en `role` y `-1` en `preferredWordsPerFixation` (§2.8); el resto son hechos calculados |
+| `MIGRATION_6_7` | `session.planKind`, `session_block.stepIndex` con su índice, `answer.stepIndex` y `answer.answeredAt`; crea `session_step`, `drill_result` y `drill_trial`; escribe el paso 0 de cada sesión | ninguno: `READING`, los `stepIndex` a 0 y el paso 0 copiado de su sesión son hechos (§2.4); `answeredAt` nulo, porque no se registró |
 
 La v5 → v6 es la primera que escribe filas, y por eso es una función del reloj: `migration5To6(clock)`. `LectioDatabase.migrations(clock)` es la **única** lista de migraciones —`build` registra esa y `MIGRATIONS` es la misma con el reloj del sistema—, porque hubo dos copias a mano y la guarda «cada salto tiene su `Migration`» solo miraba la que no corría en el móvil. En una base nueva, que no pasa por ninguna migración, las mismas filas las escribe `LectioDatabase.seed(clock)` en `onCreate`, con la misma consulta.
 
 En la v3 → v4, `difficultyFormulaId` llega como `"DIFFICULTY_1"` y no como `"UNKNOWN"`, y es el único caso del proyecto en que eso es correcto: es la única fórmula de dificultad que ha existido nunca, así que en una fila de la v3 no hay nada que no sepamos. `cfg_questionsPerBlock` y `cfg_optionCount` sí llevan centinela de verdad, `-1`: una sesión de la v3 no midió comprensión, no tenía preguntas y por tanto **no** tenía cuatro opciones. En la v4 → v5, `reservedFor` llega como `"UNKNOWN"` aunque se pudiera deducir que ninguna reserva existía —el corpus se carga desde esa misma fase—, porque escribir `"NONE"` sería afirmar algo que la v4 no guardó; para elegir texto los dos valores cuentan como no reservado.
 
 En la v1 → v2 el nulo de `removedAt` **no** es un «no lo sabemos» que pida centinela, y es la excepción que conviene explicar: la v1 no quitaba textos de la biblioteca, así que todos estaban en ella, que es exactamente lo que dice un nulo en esa columna. `text_segment` nace vacía porque los textos de la v1 son pegados y no tienen ni capítulos ni trozos; se trocean al abrirlos (§2.1).
+
+La v6 → v7 escribe el paso 0 de cada sesión con un solo `INSERT … SELECT` desde `session`: copia las 81 columnas que el paso comparte con ella —las 25 de la lectura y el resultado y las 56 de la configuración— y calcula el resto: el tipo, el del primer fragmento de la sesión por `orderIndex` o, sin fragmentos, el de su modo (§2.4); `DONE` si la sesión está cerrada y `PENDING` si no; `completedAt`, su `endedAt`; `forLevel`, `plannedBy = 'LEVEL_PROGRAM'`; minutos 0 y sin WPM del plan, ejercicio ni preguntas. Está pensada para el SQLite de la API 26, el 3.18: nada de `UPDATE … FROM`, que es del 3.33 —y que Robolectric, con su SQLite más nuevo, no detectaría—, y ninguna tabla se recrea, porque `block_segment` e `interaction_event` cuelgan de `session_block` con `CASCADE` y un `DROP` con las claves ajenas activas se los llevaría.
 
 El SQL de cada migración es el que Room genera para la versión de destino, copiado de su `schemas/…/N.json` con los índices incluidos, y va sobre `SQLiteConnection` para servir igual con el driver de las pruebas y con el `SupportSQLite` de la app. Los `DEFAULT` del `ALTER TABLE` de la v2 → v3 están solo para poder añadir columnas `NOT NULL` a una tabla que ya tiene filas: las entidades no declaran `defaultValue`, así que el esquema exportado no lo lleva y la validación cuadra.
 
@@ -932,6 +1061,8 @@ El SQL de cada migración es el que Room genera para la versión de destino, cop
 - la v3 con una sesión migra a la v4: las tres tablas de la comprensión nacen vacías con sus índices, `difficultyFormulaId` llega como `"DIFFICULTY_1"` y `cfg_questionsPerBlock` y `cfg_optionCount` como `-1`;
 - la v4 con un texto migra a la v5 con `reservedFor = "UNKNOWN"`, que al elegir texto cuenta como no reservado;
 - la v5 con dos textos y tres sesiones —una medida y dentro del análisis, una medida pero excluida y una sin medir y abierta— migra a la v6 con reloj fijo: `role = "UNKNOWN"` en las tres y su lectura por Room, el perfil columna a columna (los totales solo de las cerradas; el mejor WPM y la mejor comprensión solo de la medida no excluida; `fatigueStreak` 0; `preferredWordsPerFixation` -1), nueve niveles con solo el 1 abierto en ese instante, las otras tres tablas vacías, y por `PRAGMA table_info` los tipos y la nulabilidad de las columnas que se añadieron antes de congelar la v6;
+- la v6 con tres sesiones —una cerrada y medida del programa con dos fragmentos, una abierta con uno y una cerrada del modo 1 sin ninguno y con el papel sin registrar—, sus trozos, sus tramos, sus eventos y sus respuestas migra a la v7: por SQL, un paso 0 por sesión, igual a ella en cada una de las 81 columnas que comparten (la lista sale del esquema, no de la migración), el tipo, el estado, `forLevel` y el plan vacío de cada una, y nada borrado en cascada, con fragmentos y respuestas en el paso 0; leída con Room, cada paso 0 es su sesión campo a campo, la biblioteca y las guardas dan lo mismo que cuando leían `session`, y la sesión abierta se retoma desde su último fragmento y no desde su comienzo;
+- una sesión de la v6 sin fragmentos toma en la v7 el tipo de su modo, y la tabla del SQL es la de `SessionStepRecord.kindFor`, modo a modo;
 - una base nueva nace con los nueve niveles y el perfil `local` (vía `seed`), en dos arranques distintos;
 - `timing.db` se crea en su v1 desde su esquema y Room la abre sin migrar;
 - cada salto de versión de las dos bases tiene su `Migration`, que es la guarda que falla cuando alguien sube `VERSION` y se olvida del resto.
