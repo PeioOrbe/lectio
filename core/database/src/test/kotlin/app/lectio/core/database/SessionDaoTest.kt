@@ -39,7 +39,9 @@ import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -392,6 +394,69 @@ class SessionDaoTest {
         dao.step("s1", 0) shouldBe stepZeroOf(updated)
         db.blockDao().blocksOf("s1") shouldContainExactly listOf(block)
         db.blockDao().segmentsOf("b1") shouldContainExactly listOf(segment)
+    }
+
+    /**
+     * `close` (revisión de cierre de la fase 5) es una escritura de la sesión más: en una `READING`,
+     * `closeMirrored` cierra también su paso 0, en la transacción que suma la sesión al perfil. Sin la
+     * fila del perfil no queda ni la sesión cerrada ni el paso; la de una sesión con plan no toca sus pasos.
+     */
+    @Test
+    fun cerrarUnaSesionDeUnTextoCierraSuPasoCeroYSumaAlPerfilEnLaMismaTransaccion() = runTest {
+        val open = sessionEntity(segmentId = "c0")
+        val closed = open.copy(endedAt = ms(9_000), completed = true, activeMillis = 90_000, wordsPresented = 400)
+
+        // la base de estas pruebas nace sin el perfil sembrado
+        db.sessionDao().insertReading(open)
+        shouldThrow<IllegalStateException> { db.sessionDao().closeMirrored(closed) { stepZeroOf(closed) } }
+        db.sessionDao().get("s1") shouldBe open
+        db.sessionDao().step("s1", 0) shouldBe stepZeroOf(open)
+
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val seeded = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java)
+            .allowMainThreadQueries()
+            .addCallback(LectioDatabase.seed(Clock.fixed(ms(0), ZoneOffset.UTC)))
+            .build()
+        try {
+            val dao = seeded.sessionDao()
+            dao.insertReading(open)
+            val seen = mutableListOf<SessionStepEntity?>()
+            dao.closeMirrored(closed) { previous ->
+                seen += previous
+                stepZeroOf(closed)
+            }.shouldBeTrue()
+            seen shouldContainExactly listOf(stepZeroOf(open))
+            dao.get("s1") shouldBe closed
+            dao.step("s1", 0) shouldBe stepZeroOf(closed)
+            dao.step("s1", 0)!!.status shouldBe StepStatus.DONE
+            dao.completedSegmentIds("t1") shouldContainExactly listOf("c0")
+            seeded.profileDao().get("local")!!.let {
+                it.totalSessions shouldBe 1
+                it.totalActiveMillis shouldBe 90_000
+                it.totalWordsProcessed shouldBe 400
+            }
+
+            // otra vez, con otro cierre: lo guarda con su paso y no suma, porque la fila ya estaba cerrada
+            val again = closed.copy(endedAt = ms(9_500))
+            dao.closeMirrored(again) { stepZeroOf(again) }.shouldBeFalse()
+            dao.step("s1", 0) shouldBe stepZeroOf(again)
+            seeded.profileDao().get("local")!!.totalSessions shouldBe 1
+
+            // un espejo que no es el paso 0 de su sesión deshace el cierre entero, también la suma
+            dao.insertReading(open.copy(id = "s2"))
+            val wrong = closed.copy(id = "s2")
+            shouldThrow<IllegalStateException> { dao.closeMirrored(wrong) { stepZeroOf(wrong).copy(stepIndex = 1) } }
+            dao.get("s2")!!.endedAt.shouldBeNull()
+            seeded.profileDao().get("local")!!.totalSessions shouldBe 1
+
+            // el cierre de una sesión con plan no toca sus pasos: los escribe el dominio
+            dao.insertWithSteps(fullSessionEntity("f"), listOf(stepEntity("f", 0)))
+            dao.close(fullSessionEntity("f").copy(endedAt = ms(9_000))).shouldBeTrue()
+            dao.stepsOf("f") shouldContainExactly listOf(stepEntity("f", 0))
+            seeded.profileDao().get("local")!!.totalSessions shouldBe 2
+        } finally {
+            seeded.close()
+        }
     }
 
     @Test

@@ -30,8 +30,9 @@ cada sesión existente copiando de su sesión (texto, trozo, configuración, res
 v7 toda sesión leía un texto con una configuración (G12).
 
 **Sesiones `READING`: el repositorio mantiene el paso 0 como espejo de la sesión.** `create(session)`
-inserta también el paso 0; `update(session)` lo actualiza en la misma transacción; `saveBlock` guarda el
-fragmento con `stepIndex = 0`. Así el código que hoy escribe la sesión (lector libre, modo 1,
+inserta también el paso 0; `update(session)` lo actualiza en la misma transacción; `close(session)`, el
+cierre que suma la sesión al perfil, lo cierra con ella en la suya; `saveBlock` guarda el fragmento con
+`stepIndex = 0`. Así el código que hoy escribe la sesión (lector libre, modo 1,
 cuestionario) no cambia, y las consultas que pasan a leer pasos (progreso de la biblioteca,
 estadísticas, niveles) ven también las sesiones nuevas de un solo texto. Las sesiones con plan
 (`FULL`, `SHORT`, `BASELINE`) **no** tienen espejo: sus pasos los escribe el dominio.

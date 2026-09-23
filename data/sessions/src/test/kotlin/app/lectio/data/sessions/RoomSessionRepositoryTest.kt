@@ -43,6 +43,7 @@ import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.double
+import io.kotest.property.arbitrary.element
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.orNull
@@ -123,6 +124,38 @@ class RoomSessionRepositoryTest {
         timingDb.timingDao().samplesOf("b1").shouldBeEmpty()
         repository.get("s1") shouldBe saved
         repository.step("s1", 0) shouldBe savedStep
+    }
+
+    @Test
+    fun cerrarSumaAlPerfilUnaVezEnLaMismaTransaccionYSinPerfilNoTocaNada() = runTest {
+        // esta base nace sin el perfil sembrado: cerrar falla y la sesión se queda abierta
+        repository.create(session)
+        val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), activeMillis = 90_000, wordsPresented = 500)
+        runCatching { repository.close(closed) }.isFailure.shouldBeTrue()
+        repository.get("s1")!!.isOpen.shouldBeTrue()
+
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val seeded = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java)
+            .allowMainThreadQueries()
+            .addCallback(LectioDatabase.seed(Clock.fixed(Instant.ofEpochMilli(0), ZoneOffset.UTC)))
+            .build()
+        try {
+            val sessions = RoomSessionRepository(seeded.sessionDao(), seeded.blockDao(), timingDb.timingDao())
+            sessions.create(session)
+            sessions.close(closed).shouldBeTrue()
+            sessions.get("s1") shouldBe closed
+            seeded.profileDao().get("local")!!.let {
+                it.totalSessions shouldBe 1
+                it.totalActiveMillis shouldBe 90_000
+                it.totalWordsProcessed shouldBe 500
+            }
+            // otra vez, y con el registro de antes del cierre: lo decide la fila, que ya está cerrada
+            sessions.close(closed).shouldBeFalse()
+            sessions.close(session.copy(endedAt = Instant.ofEpochMilli(9_500))).shouldBeFalse()
+            seeded.profileDao().get("local")!!.totalSessions shouldBe 1
+        } finally {
+            seeded.close()
+        }
     }
 
     @Test
@@ -278,7 +311,9 @@ class RoomSessionRepositoryTest {
 
     /**
      * Toda vía por la que hoy se escribe una sesión de un texto —crearla, actualizarla, guardar un
-     * bloque, cerrarla— deja su paso 0 igual a ella, campo a campo, y sin ningún otro paso.
+     * bloque, cerrarla con `close`— deja su paso 0 igual a ella, campo a campo, y sin ningún otro paso.
+     * Sobre una base sembrada, porque `close` suma la sesión al perfil (revisión de cierre de la fase 5)
+     * y sin su fila falla; y la suma es la de las veces que `close` encontró la fila abierta.
      */
     @Test
     fun cadaEscrituraDeUnaSesionDeUnTextoDejaSuPasoCeroIgualAElla() = runTest {
@@ -287,47 +322,99 @@ class RoomSessionRepositoryTest {
             Arb.boolean(),
             Arb.int(0..5_000),
             Arb.double(0.0, 1.0, includeNaNs = false).orNull(),
-            Arb.boolean(),
-        ) { close, completed, words, comprehension, blockOrUpdate ->
-            Write(close, completed, words, comprehension, blockOrUpdate)
+            Arb.element(Via.entries),
+        ) { close, completed, words, comprehension, via ->
+            Write(close || via == Via.CLOSE, completed, words, comprehension, via)
         }
-        var run = 0
-        checkAll(PropTestConfig(seed = 20_260_923, iterations = 20), Arb.list(change, 1..5)) { writes ->
-            run++
-            var current = ofText("p$run", "t1", segmentId = "c0").copy(
-                plannedBy = if (run % 2 == 0) SessionOrigin.LEVEL_PROGRAM else SessionOrigin.FREE,
-                levelId = if (run % 2 == 0) 1 else null,
-                // un sondeo también: STANDARD es el valor por defecto del paso y no probaría que se copia
-                role = if (run % 3 == 0) SessionRole.PROBE.name else SessionRole.STANDARD.name,
-            )
-            repository.create(current)
-            repository.stepsOf(current.id).single().shouldMirror(current)
-            writes.forEachIndexed { i, write ->
-                current = current.copy(
-                    endedAt = if (write.close) Instant.ofEpochMilli(9_000) else null,
-                    completed = write.completed,
-                    wordsPresented = write.words,
-                    comprehension = write.comprehension,
-                    comprehensionCorrected = write.comprehension?.let { it * 0.9 },
-                    effectiveWpm = write.comprehension?.let { it * 250 },
-                    scoreFormulaId = if (write.comprehension == null) "NONE" else "chance_corrected_v1",
-                    excludedFromAnalysis = !write.completed,
+        withSeededDatabase { repository, seeded ->
+            var run = 0
+            var summed = 0
+            checkAll(PropTestConfig(seed = 20_260_923, iterations = 20), Arb.list(change, 1..5)) { writes ->
+                run++
+                var current = ofText("p$run", "t1", segmentId = "c0").copy(
+                    plannedBy = if (run % 2 == 0) SessionOrigin.LEVEL_PROGRAM else SessionOrigin.FREE,
+                    levelId = if (run % 2 == 0) 1 else null,
+                    // un sondeo también: STANDARD es el valor por defecto del paso y no probaría que se copia
+                    role = if (run % 3 == 0) SessionRole.PROBE.name else SessionRole.STANDARD.name,
                 )
-                if (write.blockOrUpdate) {
-                    repository.saveBlock(
-                        current,
-                        block.copy(id = "p$run-b$i", sessionId = current.id, orderIndex = i),
-                        emptyList(),
-                        emptyList(),
-                        emptyList(),
-                    )
-                } else {
-                    repository.update(current)
-                }
-                repository.get(current.id) shouldBe current
+                repository.create(current)
                 repository.stepsOf(current.id).single().shouldMirror(current)
+                writes.forEachIndexed { i, write ->
+                    val wasOpen = repository.get(current.id)!!.isOpen
+                    current = current.copy(
+                        endedAt = if (write.close) Instant.ofEpochMilli(9_000) else null,
+                        completed = write.completed,
+                        wordsPresented = write.words,
+                        comprehension = write.comprehension,
+                        comprehensionCorrected = write.comprehension?.let { it * 0.9 },
+                        effectiveWpm = write.comprehension?.let { it * 250 },
+                        scoreFormulaId = if (write.comprehension == null) "NONE" else "chance_corrected_v1",
+                        excludedFromAnalysis = !write.completed,
+                    )
+                    when (write.via) {
+                        Via.BLOCK -> repository.saveBlock(
+                            current,
+                            block.copy(id = "p$run-b$i", sessionId = current.id, orderIndex = i),
+                            emptyList(),
+                            emptyList(),
+                            emptyList(),
+                        )
+                        Via.UPDATE -> repository.update(current)
+                        Via.CLOSE -> {
+                            repository.close(current) shouldBe wasOpen
+                            if (wasOpen) summed++
+                        }
+                    }
+                    repository.get(current.id) shouldBe current
+                    repository.stepsOf(current.id).single().shouldMirror(current)
+                }
+                repository.blocksOf(current.id).forEach { it.stepIndex shouldBe 0 }
             }
-            repository.blocksOf(current.id).forEach { it.stepIndex shouldBe 0 }
+            seeded.profileDao().get("local")!!.totalSessions shouldBe summed
+        }
+    }
+
+    /**
+     * El cierre de una sesión de un texto por `close` —el de `SessionLifecycle.finish`, desde la revisión
+     * de cierre de la fase 5— la cierra con su paso 0 en la misma transacción, y lo que lee los pasos lo
+     * ve: los trozos leídos, la biblioteca y la ventana de retomar. Sin la fila del perfil no escribe ni
+     * la sesión ni el paso. El de una sesión con plan suma al perfil y no toca sus pasos.
+     */
+    @Test
+    fun cerrarUnaSesionDeUnTextoCierraSuPasoCeroYLoQueLeeLosPasosLoVe() = runTest {
+        val open = ofText("r", "t1", segmentId = "c0").copy(activeMillis = 60_000, wordsPresented = 450)
+        val closed = open.copy(
+            endedAt = Instant.ofEpochMilli(9_000),
+            completed = true,
+            excludedFromAnalysis = false,
+            comprehension = 0.8,
+        )
+
+        // esta base nace sin el perfil sembrado
+        repository.create(open)
+        runCatching { repository.close(closed) }.isFailure.shouldBeTrue()
+        repository.get("r") shouldBe open
+        repository.step("r", 0)!!.shouldMirror(open)
+        repository.observeCompletedSegmentIds("t1").first().shouldBeEmpty()
+
+        withSeededDatabase { sessions, seeded ->
+            sessions.create(open)
+            sessions.latestOpenSince(Instant.ofEpochMilli(0))!!.id shouldBe "r"
+            sessions.close(closed).shouldBeTrue()
+            sessions.step("r", 0)!!.let {
+                it.shouldMirror(closed)
+                it.status shouldBe StepStatus.DONE
+                it.completedAt shouldBe Instant.ofEpochMilli(9_000)
+            }
+            sessions.observeCompletedSegmentIds("t1").first() shouldBe setOf("c0")
+            sessions.observeReadingSummaries().first().getValue("t1").completedChunks shouldBe 1
+            sessions.latestOpenSince(Instant.ofEpochMilli(0)).shouldBeNull()
+            seeded.profileDao().get("local")!!.totalSessions shouldBe 1
+
+            sessions.createWithSteps(full, planSteps)
+            sessions.close(full.copy(endedAt = Instant.ofEpochMilli(9_000))).shouldBeTrue()
+            sessions.stepsOf("f") shouldBe planSteps
+            seeded.profileDao().get("local")!!.totalSessions shouldBe 2
         }
     }
 
@@ -539,8 +626,28 @@ class RoomSessionRepositoryTest {
         val completed: Boolean,
         val words: Int,
         val comprehension: Double?,
-        val blockOrUpdate: Boolean,
+        val via: Via,
     )
+
+    /** Por dónde entra la escritura: las tres vías que escriben una sesión ya creada. */
+    private enum class Via { UPDATE, BLOCK, CLOSE }
+
+    /**
+     * Una base como la del móvil, con el perfil `local` y los niveles sembrados: la de [open] nace sin
+     * ellos, y `close` suma a esa fila. Las muestras van a la misma `timing.db`.
+     */
+    private suspend fun withSeededDatabase(test: suspend (RoomSessionRepository, LectioDatabase) -> Unit) {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val seeded = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java)
+            .allowMainThreadQueries()
+            .addCallback(LectioDatabase.seed(Clock.fixed(Instant.ofEpochMilli(0), ZoneOffset.UTC)))
+            .build()
+        try {
+            test(RoomSessionRepository(seeded.sessionDao(), seeded.blockDao(), timingDb.timingDao(), clock), seeded)
+        } finally {
+            seeded.close()
+        }
+    }
 
     private fun answer(
         questionId: String,

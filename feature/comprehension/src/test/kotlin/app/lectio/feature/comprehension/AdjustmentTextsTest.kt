@@ -56,7 +56,7 @@ class AdjustmentTextsTest : StringSpec({
             UiLine(R.string.adjustment_reason_rule_increase, listOf(3, 90))
         reasonLine(change(AdjustmentReason.RULE_HOLD)) shouldBe
             UiLine(R.string.adjustment_reason_rule_hold, listOf(80, 3, 90))
-        reasonLine(change(AdjustmentReason.RULE_DECREASE)) shouldBe
+        reasonLine(change(AdjustmentReason.RULE_DECREASE, before = 300, after = 285)) shouldBe
             UiLine(R.string.adjustment_reason_rule_decrease, listOf(80))
         reasonLine(change(AdjustmentReason.CURVE)) shouldBe UiLine(R.string.adjustment_reason_curve, listOf(85))
         reasonLine(change(AdjustmentReason.CURVE_CAPPED)) shouldBe
@@ -80,6 +80,17 @@ class AdjustmentTextsTest : StringSpec({
                 neutral shouldBe (reason == AdjustmentReason.UNKNOWN)
             }
         }
+    }
+
+    "bajar con el objetivo ya en el mínimo de los ajustes no dice que baja" {
+        // el controlador recorta al suelo y conserva el motivo: «sin cambio» y «el objetivo baja» a la vez es falso
+        reasonLine(change(AdjustmentReason.RULE_DECREASE, before = 100, after = 100)) shouldBe
+            UiLine(R.string.adjustment_reason_rule_decrease_floor, listOf(80))
+        // un mínimo subido en Ajustes por encima del objetivo lo sube, con el mismo motivo
+        reasonLine(change(AdjustmentReason.RULE_DECREASE, before = 150, after = 200)) shouldBe
+            UiLine(R.string.adjustment_reason_rule_decrease_floor, listOf(80))
+        reasonLine(change(AdjustmentReason.RULE_DECREASE, before = 110, after = 100)) shouldBe
+            UiLine(R.string.adjustment_reason_rule_decrease, listOf(80))
     }
 
     "la velocidad sostenible va siempre con su incertidumbre y con el objetivo de comprensión" {

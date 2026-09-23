@@ -54,16 +54,18 @@ class AdjustmentScreenshotTest {
     )
 
     /**
-     * Una sesión del RSVP: con retrocesos, y con las cinco escalas de fatiga porque en el RSVP se
-     * pregunta también la subvocalización (`scalesFor`).
+     * Una sesión libre del RSVP, o una del programa si lleva [level]: esa es siempre del modo 5
+     * (`ProgramPlan.PROGRAM_MODE`, G131). Las dos con retrocesos; la subvocalización, solo donde se
+     * pregunta (`scalesFor`), que es en el RSVP y no sobre la página.
      */
     private fun ready(
         change: TargetChange?,
         figures: ResultFigures = ResultFigures(420.0, 0.83, 300.0),
         level: LevelStatus? = null,
+        mode: ReadingMode = if (level == null) ReadingMode.RSVP else ReadingMode.GUIDED_FIXATIONS,
     ) = AdjustmentUiState.Ready(
         title = "El suelo que baja",
-        mode = ReadingMode.RSVP,
+        mode = mode,
         genre = TextGenre.DIVULGACION,
         levelId = level?.levelId,
         figures = figures,
@@ -73,7 +75,7 @@ class AdjustmentScreenshotTest {
             mental = 5,
             perceivedDifficulty = 6,
             concentration = 7,
-            subvocalization = 2,
+            subvocalization = 2.takeIf { FatigueScale.SUBVOCALIZATION in scalesFor(mode) },
         ),
         change = change,
         level = level,

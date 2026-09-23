@@ -32,10 +32,11 @@ import kotlinx.coroutines.flow.map
  * la nube (docs/03 §5.1).
  *
  * **El espejo** (v7, docs/fase-6-diseno.md §2): en una sesión [SessionPlanKind.READING], [create],
- * [update] y [saveBlock] escriben también su paso 0 en la misma transacción que la sesión
- * (`SessionDao.insertWithSteps`, `updateMirrored`, `saveBlockMirrored`), así que ninguna escritura de
- * la sesión deja el paso 0 desfasado. Lo que el paso 0 copia de la sesión y lo que conserva lo decide
- * [SessionStepRecord.mirrorOf]; aquí solo se escribe. Las sesiones con plan no tienen espejo.
+ * [update], [close] y [saveBlock] escriben también su paso 0 en la misma transacción que la sesión
+ * (`SessionDao.insertWithSteps`, `updateMirrored`, `closeMirrored`, `saveBlockMirrored`), así que
+ * ninguna escritura de la sesión deja el paso 0 desfasado. Lo que el paso 0 copia de la sesión y lo que
+ * conserva lo decide [SessionStepRecord.mirrorOf]; aquí solo se escribe. Las sesiones con plan no tienen
+ * espejo.
  *
  * Lo que la base no impone —qué clase de sesión se crea por dónde, de qué paso es un fragmento, de qué
  * lectura cuelgan unas respuestas— lo comprueba [SessionWriteRules] antes de escribir, igual que en los
@@ -60,6 +61,16 @@ class RoomSessionRepository(
         } else {
             sessions.update(session.toEntity())
         }
+    }
+
+    /**
+     * La sesión y los totales del perfil en una transacción de `lectio.db` ([SessionDao.close]) y, en
+     * una sesión `READING`, también su paso 0, que pasa a `DONE` con ella ([SessionDao.closeMirrored]).
+     */
+    override suspend fun close(closed: SessionRecord): Boolean = if (closed.mirrored) {
+        sessions.closeMirrored(closed.toEntity(), closed.mirror())
+    } else {
+        sessions.close(closed.toEntity())
     }
 
     override suspend fun get(id: String): SessionRecord? = sessions.get(id)?.toRecord()

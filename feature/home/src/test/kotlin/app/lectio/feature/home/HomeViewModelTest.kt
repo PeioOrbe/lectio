@@ -160,7 +160,7 @@ class HomeViewModelTest {
             observeTextOverview = ObserveTextOverview(texts, sessions),
             profiles = profiles,
             levelTable = LevelTable(),
-            lifecycle = SessionLifecycle(sessions, profiles, clock, ids),
+            lifecycle = SessionLifecycle(sessions, clock, ids),
             applyPending = ApplyPendingOutcomes(sessions, apply),
             sweepDispatcher = dispatcher,
         )

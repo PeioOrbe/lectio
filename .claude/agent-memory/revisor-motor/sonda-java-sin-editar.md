@@ -27,5 +27,10 @@ salvo los bits de los índices que se fijan (orden de campos = `getDeclaredField
 El simulador entero corre con `java -cp` sobre `tools/simulator` + `engine/adaptive` +
 `engine/metrics` + `core/model` + stdlib + `kotlinx-serialization-core-jvm`, `MainKt --csv f`.
 
+En un worktree (`.claude/worktrees/<id>`) las clases están en su propio `build/`; `javac`/`javap`
+no están en el PATH de Git Bash: usar la ruta de la jbr. `:engine:drills` necesita además
+`engine/scheduling`, `core/model` y `kotlinx-serialization-json-jvm-1.11.0` (y core) en el classpath;
+`DrillConfig.Companion.defaultFor(tipo, nivel, geometría)` y `new DrillPass(cfg, semilla, pool, frameNanos)`.
+
 **How to apply:** para construir el caso "entrada → salida errónea" de cada hallazgo.
 Relacionado: [[patrones-errores-motores]].

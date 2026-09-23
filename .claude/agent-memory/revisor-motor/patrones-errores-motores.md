@@ -7,8 +7,11 @@ metadata:
 
 Patrones vistos en revisiones de motores. Primera: `engine/tokenizer` (18-09-2026). Segunda: `rsvp`,
 `orp`, `scheduling`, `difficulty` (18-09-2026, rama fase-1-lector). Tercera: `engine/adaptive`
-(21-09-2026, fase 5). Cuarta: `recencyHalfLife` y `:tools:simulator` (21-09-2026, fase 5). Las
-constantes de docs/04 estaban bien copiadas en los cuatro lotes; los fallos estaban alrededor.
+(21-09-2026, fase 5). Cuarta: `recencyHalfLife` y `:tools:simulator` (21-09-2026, fase 5). Séptima:
+`engine/drills` (23-09-2026, fase 6; §8.1 lo escribió quien implementó, así que la especificación
+«de verdad» es §6.1, §8 tabla, docs/07 §4–5, docs/10 §115–121 y fase-6-diseno §6). Las
+constantes de docs/04 estaban bien copiadas en todos los lotes; los fallos estaban alrededor
+(otra vez en drills: estadística de la censura, semillas, regla de niveles).
 
 1. **Heurísticas añadidas que no están en docs/04.** El código "mejora" la regla (tokenizador:
    abreviaturas; ORP: el ancla se calcula sin los signos finales, no solo sin los de apertura de
@@ -99,6 +102,19 @@ fórmulas y constantes; en especial 2 y 3, que ya salieron dos veces. Ver [[sond
    decisión que cambia el estado de un criterio, grep de las frases que lo afirmaban.
    Lote 6 (cierre fase 5): constantes, orden de operaciones, cotas y tabla de §6.5 reproducidos
    exactos (se corrió el simulador desde build/classes: mismas cifras); los fallos, otra vez alrededor.
+
+21. **Clasificar con una tasa puntual igual al objetivo y n diminuto (NUEVO, drills, 23-09-2026).**
+   La censura «≥ tope/≤ suelo» de `DrillStaircase` exige ≥5 ensayos en la casilla extrema con tasa
+   ≥ 0,80 y **sustituye** a la media de reversiones: con el umbral a 1 casilla del extremo, 17–29 %
+   de pasadas mal censuradas (sonda Java, 2.000 pasadas). Los tests ponían el umbral «lejos de los
+   extremos». Probar siempre un observador a 1–2 casillas de cada extremo y medir la tasa de error.
+22. **Semilla por ensayo `semillaPasada + índice` (NUEVO, drills).** Pasadas p y p+1 dan los mismos
+   estímulos desplazados uno (24 de 24). El test «otra semilla, otros estímulos» compara listas
+   enteras y no lo ve. Buscar derivaciones aditivas de semillas; pedir mezclar la de la pasada antes.
+23. **Regla de progreso que exige tocar un límite elegido «holgado» (NUEVO, drills).** Subir de
+   nivel = umbral censurado en el extremo difícil, con extremos de 1 fotograma, 12 cifras…: con las
+   curvas del propio simulador, P(extremo) ≈ azar en 7 de 8 ejercicios. Cruzar la regla con los
+   límites por defecto y con el observador simulado, no solo con filas sintéticas.
 
 18. **Métrica de retraso de detección contaminada por falsas alarmas (NUEVO, 2c).** «Primera
    alarma hacia arriba tras el escalón» cuenta también las falsas: con 8 arranques/100 sesiones,

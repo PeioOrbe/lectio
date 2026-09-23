@@ -32,8 +32,9 @@ data class LevelPresentation(
 
 /**
  * Lo que hace falta para desbloquear el nivel siguiente. **Acumulado dentro del nivel**, no
- * seguido (docs/10 §178a, decisión de la fase 5): con el adaptativo apuntando al 85 %, cada sesión
- * es casi una moneda al aire, y exigir cinco seguidas costaría unas sesenta sesiones.
+ * seguido (docs/09 §12, G101, decisión de la fase 5): con el adaptativo apuntando al 85 %, una
+ * sesión de seis ítems llega al 85 % bruto solo con 6 de 6, que a ese ritmo sale con 0,85⁶ ≈ 0,38,
+ * y exigir cuatro seguidas —el máximo al 85 % de la tabla— costaría de media unas 78 sesiones.
  *
  * @property sessions sesiones del programa con comprensión bruta ≥ [minComprehensionRaw].
  * @property minDistinctGenres géneros distintos entre las sesiones que cuentan (el nivel 6 pide dos).

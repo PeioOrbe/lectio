@@ -56,7 +56,7 @@ fun ProfileScreen(
             )
         },
     ) { padding ->
-        if (state.loading && state.failure == null) return@Scaffold
+        if (state.loading && !state.failed) return@Scaffold
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -64,13 +64,13 @@ fun ProfileScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            state.failure?.let { failure ->
+            if (state.failed) {
                 item(key = "failure") {
-                    Text(stringResource(R.string.profile_error, failure), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.profile_error), style = MaterialTheme.typography.bodyLarge)
                 }
             }
-            state.notice?.let { notice ->
-                item(key = "notice") { NoticeCard(notice, onDismiss = { onIntent(ProfileIntent.DismissNotice) }) }
+            state.levelChangeFailed?.let { levelId ->
+                item(key = "notice") { NoticeCard(levelId, onDismiss = { onIntent(ProfileIntent.DismissNotice) }) }
             }
             state.current?.let { current ->
                 item(key = "current") { CurrentLevelCard(current) }
@@ -110,7 +110,7 @@ fun ProfileScreen(
 /** Un fallo al cambiar de nivel: se dice y se puede cerrar; ningún control queda desactivado (docs/07 §8). */
 @Composable
 private fun NoticeCard(
-    notice: String,
+    levelId: Int,
     onDismiss: () -> Unit,
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
@@ -121,7 +121,7 @@ private fun NoticeCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                stringResource(R.string.profile_change_failed, notice),
+                stringResource(R.string.profile_change_failed, levelId),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )

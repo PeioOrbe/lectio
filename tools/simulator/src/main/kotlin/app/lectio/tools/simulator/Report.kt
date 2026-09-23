@@ -146,6 +146,12 @@ object Report {
             "κ ${Fmt.n(detection.reference)} · prior $prior$weight"
     }
 
+    /**
+     * El veredicto, con la decisión que lo gobierna: desde el 23-09-2026 (docs/10 §159) el algoritmo
+     * entra aunque no se cumplan los nueve pares, y la línea lo dice con el recuento de **esta**
+     * pasada, que depende de las semillas y las opciones. Antes decía «no entra en la app», que era
+     * la regla de §159a antes de decidir.
+     */
     private fun verdictLine(evaluation: Evaluation): String {
         if (evaluation.allPass) return "Veredicto: los tres criterios se cumplen en los tres lectores."
         val failing = evaluation.verdicts.flatMap { v ->
@@ -155,8 +161,10 @@ object Report {
                 "(c) en ${v.profile.id}".takeUnless { v.trackingPass },
             )
         }
+        val pairs = evaluation.verdicts.size * CRITERIA
         return "Veredicto: NO se cumple ${failing.joinToString(", ")}. " +
-            "Con este resultado el algoritmo no entra en la app (docs/04 §6.5)."
+            "Por docs/10 §159 (23-09-2026) el algoritmo entra; se cumplen ${pairs - failing.size} de $pairs " +
+            "pares, y lo que no se cumple está en docs/04 §6.5."
     }
 
     internal fun mark(pass: Boolean): String = if (pass) "CUMPLE   " else "NO CUMPLE"

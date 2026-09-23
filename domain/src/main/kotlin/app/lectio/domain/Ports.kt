@@ -138,8 +138,8 @@ interface TextRepository {
  * Desde la v7 **toda sesión tiene pasos** (docs/fase-6-diseno.md §2). En una sesión
  * [SessionPlanKind.READING] —una lectura de un texto, que es lo que crean hoy el lector, el modo 1 y
  * el programa— el repositorio mantiene el paso 0 como espejo de la sesión ([SessionStepRecord.mirrorOf])
- * en la misma transacción que la escribe: [create], [update] y [saveBlock] no piden nada más a quien
- * llama. Una sesión con plan (`FULL`, `SHORT`, `BASELINE`) nace con todos sus pasos
+ * en la misma transacción que la escribe: [create], [update], [close] y [saveBlock] no piden nada más
+ * a quien llama. Una sesión con plan (`FULL`, `SHORT`, `BASELINE`) nace con todos sus pasos
  * ([createWithSteps]) y no tiene espejo: sus pasos los escribe el dominio con [updateStep],
  * [updateSteps], [saveStepBlock] y [completeQuestionStep].
  */
@@ -154,6 +154,24 @@ interface SessionRepository {
 
     /** La sesión al día; si es [SessionPlanKind.READING], también su paso 0, en la misma transacción. */
     suspend fun update(session: SessionRecord)
+
+    /**
+     * Guarda [closed] —la sesión ya cerrada— y, si la base la tenía todavía abierta, la suma a los
+     * totales de su perfil (docs/03 §2.8: sesiones, tiempo activo y palabras), **en una
+     * transacción**. Devuelve si la sumó: cerrar otra vez una ya cerrada la guarda y no suma, y lo
+     * que decide es la fila, no el registro que trae quien llama, que puede venir de antes de que otro
+     * la cerrara. Sin fila del perfil falla sin tocar nada.
+     *
+     * Eran dos escrituras sueltas, y una muerte del proceso entre las dos dejaba la sesión cerrada
+     * sin sumar: ningún cierre posterior la encontraba abierta, y los totales se quedaban para
+     * siempre por debajo de los que calcula la consulta de siembra de la v6.
+     *
+     * En una sesión [SessionPlanKind.READING] el paso 0 se cierra con ella —`DONE`, su `completedAt`
+     * y sus resultados— en la misma transacción, como en [update]: es una escritura de la sesión más,
+     * y sin él la biblioteca, los trozos leídos y la ventana de retomar, que leen los pasos, no verían
+     * el cierre.
+     */
+    suspend fun close(closed: SessionRecord): Boolean
 
     suspend fun get(id: String): SessionRecord?
 

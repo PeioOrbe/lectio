@@ -17,9 +17,9 @@ enum class FatigueScale {
 }
 
 /**
- * La pantalla de fatiga (docs/07 §7.3): cargando, el formulario y guardado. Es la variable de
- * control del adaptativo (docs/04 §6.4), y por eso va entre el cuestionario y el resumen y no
- * después de él.
+ * La pantalla de fatiga (docs/07 §7.3): cargando, el formulario, guardado o la sesión que no se pudo
+ * cargar. Es la variable de control del adaptativo (docs/04 §6.4), y por eso va entre el
+ * cuestionario y el resumen y no después de él.
  */
 sealed interface FatigueUiState {
 
@@ -53,6 +53,12 @@ sealed interface FatigueUiState {
 
     /** Guardado: la ruta pasa al resumen. */
     data object Saved : FatigueUiState
+
+    /**
+     * La sesión no se pudo cargar —la lectura falló, o no aparece—: se dice en lugar de quedarse
+     * cargando (docs/07 §8), y solo queda salir, sin nada que guardar.
+     */
+    data object Failed : FatigueUiState
 }
 
 /** Lo que la pantalla puede hacer. Salir sin guardar no es una intención: lo hace la ruta al confirmar. */
@@ -81,10 +87,10 @@ sealed interface FatigueIntent {
  * preguntó».
  *
  * **La subvocalización, en las familias palabra a palabra y grupos** (`WORD_BY_WORD` y `CHUNKED`),
- * como dice la línea ✅ de docs/10 §135d. docs/03 §2.6 dice todavía «solo en sesiones RSVP»: se
- * extiende al modo 4 porque presenta un grupo cada vez en la misma línea temporal que el RSVP
- * (docs/09 G67), con el ritmo impuesto igual, que es lo que hace la pregunta pertinente. Sobre una
- * página, con o sin ritmo —las zonas del modo 5 incluidas—, no.
+ * como dicen la línea ✅ de docs/10 §135d, docs/03 §2.6 («en los modos de una palabra o un grupo
+ * cada vez») y docs/09 G128. Entra el modo 4 porque presenta un grupo cada vez en la misma línea
+ * temporal que el RSVP (docs/09 G67), con el ritmo impuesto igual, que es lo que hace la pregunta
+ * pertinente. Sobre una página, con o sin ritmo —las zonas del modo 5 incluidas—, no.
  */
 fun scalesFor(mode: ReadingMode): List<FatigueScale> {
     val base = listOf(

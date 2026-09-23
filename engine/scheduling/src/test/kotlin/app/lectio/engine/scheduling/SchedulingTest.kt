@@ -137,6 +137,24 @@ class SchedulingTest : StringSpec({
         shouldThrow<IllegalArgumentException> { TimingRecorder(4, 10_000_000).beginTramo(s, 0) }
     }
 
+    "itemOf traduce aparición a ítem: con un ítem saltado, los dos índices dejan de coincidir" {
+        // Tres ítems de un fotograma y uno de dos, a 100 Hz. El fotograma del ítem 1 no llega: el
+        // display pasa del 0 al 2, y la aparición 1 es el ítem 2, no el 1.
+        val frame = 10_000_000L
+        val s = PresentationScheduler(longArrayOf(frame, frame, frame, 2 * frame), frame)
+        val recorder = TimingRecorder(4, frame)
+        val clock = PresentationClock(recorder)
+        clock.startTramo(s)
+        listOf(0L, 2L, 3L, 4L, 5L).forEach { k -> clock.onFrame(k * frame) }
+        recorder.eventCount shouldBe 3
+        (0 until recorder.eventCount).map(recorder::itemOf) shouldContainExactly listOf(0, 2, 3)
+        recorder.wasShown(1).shouldBeFalse()
+        recorder.actualDurationNanos(0) shouldBe 2 * frame // el 0 siguió en pantalla el fotograma perdido
+        recorder.actualDurationNanos(2) shouldBe 2 * frame
+        shouldThrow<IllegalArgumentException> { recorder.itemOf(3) }
+        shouldThrow<IllegalArgumentException> { recorder.itemOf(-1) }
+    }
+
     "retroceder tras terminar no deja duraciones negativas ni corta el último ítem" {
         val s = PresentationScheduler(LongArray(5) { 100_000_000L }, 10_000_000)
         val recorder = TimingRecorder(5, 10_000_000)

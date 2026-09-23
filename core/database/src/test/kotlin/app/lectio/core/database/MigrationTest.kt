@@ -315,7 +315,7 @@ class MigrationTest {
         )
         db.levelDao().observeAll().first().map { it.levelId to (it.unlockedAt != null) } shouldContainExactly
             (1..LectioDatabase.LEVEL_COUNT).map { it to (it == 1) }
-        db.fatigueDao().latest(3).shouldBeEmpty()
+        db.fatigueDao().observeAll().first().shouldBeEmpty()
         db.close()
     }
 

@@ -97,6 +97,23 @@ class RoomAdaptiveRepositoryTest {
     }
 
     @Test
+    fun aIgualInstanteMandaElOrdenEnQueSeGuardaron() = runTest {
+        // El barrido aplica muchas sesiones seguidas y dos pueden caer en el mismo milisegundo. Los
+        // identificadores van a propósito en otro orden alfabético que el de guardado: sin desempate,
+        // SQLite podría devolverlos en cualquiera, y el historial de la curva dejaría de ser el de
+        // las sesiones.
+        listOf("z1", "a2", "m3").forEach { id ->
+            repository.recordUpdate(update(id, recordedAt = 1_000).copy(curveActive = true))
+        }
+        val newestFirst = listOf("m3", "a2", "z1")
+        repository.updatesOf(narrative, limit = 8).map { it.id } shouldContainExactly newestFirst
+        repository.observedUpdatesOf(narrative, limit = 8).map { it.id } shouldContainExactly newestFirst
+        repository.sustainableUpdatesOf(narrative, limit = 8).map { it.id } shouldContainExactly newestFirst
+        repository.observeUpdates(narrative).first().map { it.id } shouldContainExactly newestFirst
+        repository.updatesOf(narrative, limit = 1).map { it.id } shouldContainExactly listOf("m3")
+    }
+
+    @Test
     fun elCierreEscribeElAjusteYElEstadoJuntosONinguno() = runTest {
         repository.commit(state, update("u1", recordedAt = 1_000))
         repository.get(narrative) shouldBe state

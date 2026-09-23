@@ -184,13 +184,14 @@ class FakeTextRepository(
 
 /**
  * Con [adaptive], `closedWithoutOutcome` sabe qué sesiones dejaron ajuste, como la consulta de Room
- * mira `adaptive_update`; sin él, ninguna lo dejó.
+ * mira `adaptive_update`; sin él, ninguna lo dejó. [profiles] es la fila a la que `close` suma los
+ * totales, como la transacción de Room suma los de `user_profile`: el test que los mira pasa la suya.
  *
- * Como Room desde la v7, una sesión `READING` lleva su paso 0 como espejo ([SessionStepRecord.mirrorOf]),
- * la biblioteca y las guardas de los textos leen los pasos, y la ventana de retomar cuenta desde la
- * última actividad guardada (docs/fase-6-diseno.md §2 y §7). Con [questions], las respuestas de
- * [completeQuestionStep] van a sus respuestas, como en Room van a la misma tabla `answer`; sin él,
- * a [answers].
+ * Como Room desde la v7, una sesión `READING` lleva su paso 0 como espejo ([SessionStepRecord.mirrorOf])
+ * en cada escritura de la sesión —crearla, ponerla al día, guardar un bloque y cerrarla—, la biblioteca
+ * y las guardas de los textos leen los pasos, y la ventana de retomar cuenta desde la última actividad
+ * guardada (docs/fase-6-diseno.md §2 y §7). Con [questions], las respuestas de [completeQuestionStep]
+ * van a sus respuestas, como en Room van a la misma tabla `answer`; sin él, a [answers].
  *
  * Lo que Room comprueba antes de escribir lo comprueba aquí la misma función ([SessionWriteRules]): un
  * doble más permisivo que Room deja pasar en verde un error que en el móvil falla.
@@ -198,6 +199,7 @@ class FakeTextRepository(
 @Suppress("TooManyFunctions") // el puerto los tiene; el doble los tiene todos
 class FakeSessionRepository(
     private val adaptive: FakeAdaptiveRepository? = null,
+    private val profiles: FakeProfileRepository = FakeProfileRepository(),
     private val questions: FakeQuestionRepository? = null,
 ) : SessionRepository {
     private val sessions = MutableStateFlow<Map<String, SessionRecord>>(emptyMap())
@@ -219,6 +221,17 @@ class FakeSessionRepository(
     override suspend fun update(session: SessionRecord) {
         sessions.value += session.id to session
         mirror(session)
+    }
+
+    /**
+     * Como la transacción de Room: decide la fila guardada, y sin fila del perfil no se toca nada. Pasa
+     * por [update], que escribe también el paso 0 de una `READING`, como `SessionDao.closeMirrored`.
+     */
+    override suspend fun close(closed: SessionRecord): Boolean {
+        val wasOpen = sessions.value[closed.id]?.isOpen == true
+        if (wasOpen) profiles.addClosedSession(closed)
+        update(closed)
+        return wasOpen
     }
 
     override suspend fun get(id: String): SessionRecord? = sessions.value[id]

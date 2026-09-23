@@ -7,7 +7,6 @@ import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.ReadingMode
-import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
@@ -40,14 +39,24 @@ data class StartSuggestion(
  * El WPM de partida del lector y del marcapasos para un texto de [TextGenre] en un [ReadingMode]:
  * el objetivo del bucket si lo tiene, y el de sondeo cuando toca sondear (docs/04 §6.5); si el
  * bucket no tiene estado o el modo no tiene familia, el WPM por defecto de los ajustes. Lo piden
- * «Entrenar», el lector y el marcapasos del modo 1.
+ * el lector al empezar una lectura, el marcapasos del modo 1 al empezar la suya (el modo 1 sin
+ * marcapasos no: G137) y «Entrenar» para pintar el plan de la próxima sesión.
  *
- * **Antes, las sesiones pendientes** ([ApplyPendingOutcomes]). Al empezar una lectura nueva ningún
- * cierre puede estar en curso, así que lo que quede sin ajuste —el resumen que no se llegó a ver, el
- * proceso que murió antes— se aplica aquí, en orden, y el WPM de partida ya cuenta la sesión
- * anterior. Si el barrido falla, se sugiere igual con el estado como está: la sesión fallida y las
- * que van detrás esperan al próximo barrido, que vuelve a intentarlo en orden, y quedarse sin
- * sugerencia por ella dejaría al lector con el WPM de los ajustes, que cuenta todavía menos.
+ * **Antes, las sesiones pendientes** ([ApplyPendingOutcomes]), y por eso **solo se puede llamar
+ * donde ningún cierre esté en curso**: si la sesión anterior está entre su cuestionario y su
+ * resumen, el barrido la aplicaría sin comprensión o sin fatiga, y la que se midiera después no
+ * entraría nunca en la curva (docs/09 G124). El lector y el marcapasos lo cumplen porque piden la
+ * sugerencia al abrir una lectura nueva, cuando el cierre de la anterior ya terminó o se abandonó.
+ * «Entrenar» no empieza ninguna lectura: lo cumple porque pide el plan al pasar a primer plano
+ * (`ON_RESUME`), como el inicio, y nunca en la vista previa del atrás predictivo, que solo la lleva
+ * a `STARTED` mientras el cuestionario, la fatiga o el resumen siguen delante. **Un llamador nuevo
+ * tiene que cumplir la misma condición**, o barrer con él es el fallo que G124 quitó del arranque.
+ *
+ * Lo que quede sin ajuste —el resumen que no se llegó a ver, el proceso que murió antes— se aplica
+ * aquí, en orden, y el WPM de partida ya cuenta la sesión anterior. Si el barrido falla, se sugiere
+ * igual con el estado como está: la sesión fallida y las que van detrás esperan al próximo barrido,
+ * que vuelve a intentarlo en orden, y quedarse sin sugerencia por ella dejaría al lector con el WPM
+ * de los ajustes, que cuenta todavía menos.
  *
  * **El sondeo lo decide el último ajuste del bucket.** Si anunció uno (`probeNext` con su
  * `probeWpm`), toca, venga de la meseta o de la racha: el ajuste es posterior a la última sesión del
@@ -117,7 +126,8 @@ class SuggestedStart(
  * Limitaciones admitidas: `minWpm` se toma de las preferencias de **hoy**, no de las del día de
  * cada sesión, así que un suelo cambiado después mueve la reconstrucción; y la racha de fatiga
  * —que cuenta también las sesiones de otros buckets— no es la del perfil. La fatiga «que había» es
- * la registrada hasta el informe de la sesión, o hasta su cierre si no lo tuvo.
+ * la registrada hasta el informe de la sesión, o hasta su cierre si no lo tuvo ([recentFatigueAt],
+ * la misma regla con la que la lee el cierre).
  */
 class ReconstructAdaptiveState(
     private val sessions: SessionRepository,
@@ -131,7 +141,7 @@ class ReconstructAdaptiveState(
 
     suspend operator fun invoke(bucket: AdaptiveBucket): AdaptiveState {
         val prefs = settings.preferences.first()
-        val config = adaptiveConfigOf(prefs)
+        val config = adaptiveConfigOf(prefs, bucket.modeFamily)
         val updates = adaptive.observeUpdates(bucket).first().asReversed()
         val closed = updates.map { update ->
             sessions.get(update.sessionId)
@@ -151,7 +161,7 @@ class ReconstructAdaptiveState(
                 comprehensionRaw = observation?.let { session.comprehension },
                 fatigue = own?.toSample(),
             )
-            val history = replay.history(observation, recentFatigue(reports, session, own), own)
+            val history = replay.history(observation, recentFatigueAt(reports, session, own), own)
             val outcome = controller.update(state, report, history)
             replay.record(observation, outcome.adjustment.curveActive, outcome.adjustment.sustainable?.wpm)
             state = outcome.state
@@ -181,16 +191,6 @@ class ReconstructAdaptiveState(
         val prior = CurveParams(asymptote = stored.priorAsymptote, w50 = stored.priorW50, slope = stored.priorSlope)
         val startTarget = first.targetBefore.coerceAtLeast(config.minTargetWpm)
         return AdaptiveState.from(prior, startTarget, comprehensionTarget, config)
-    }
-
-    /** Los informes que había al cerrar la sesión: hasta el suyo, o hasta su cierre si no lo tuvo. */
-    private fun recentFatigue(
-        reports: List<FatigueReportRecord>,
-        session: SessionRecord,
-        own: FatigueReportRecord?,
-    ): List<FatigueReportRecord> {
-        val cutoff = own?.recordedAt ?: session.endedAt ?: return emptyList()
-        return reports.filter { !it.recordedAt.isAfter(cutoff) }.takeLast(FATIGUE_HISTORY)
     }
 
     /**
@@ -231,6 +231,10 @@ class ReconstructAdaptiveState(
  * Cambiar el nivel vigente a mano (docs/07 §6): es lo que hace el lector cuando acepta la propuesta
  * de bajar (docs/10 §91b), o cuando quiere volver a uno ya superado. Solo admite un nivel
  * desbloqueado: no se salta (docs/10 §90b).
+ *
+ * Escribe solo el nivel vigente ([ProfileRepository.setCurrentLevel]): corre fuera del cerrojo del
+ * barrido del adaptativo, y con el perfil entero pisaba lo que el cierre de una sesión escribiera
+ * entretanto, o el cierre lo pisaba a él.
  */
 class ChangeCurrentLevel(
     private val levels: LevelRepository,
@@ -239,10 +243,8 @@ class ChangeCurrentLevel(
     suspend operator fun invoke(levelId: Int): UserProfileRecord {
         val level = requireNotNull(levels.get(levelId)) { "no hay nivel $levelId" }
         require(level.unlockedAt != null) { "el nivel $levelId no está desbloqueado: no se salta (docs/10 §90b)" }
-        val profile = profiles.get(SessionLifecycle.LOCAL_PROFILE)
+        profiles.setCurrentLevel(SessionLifecycle.LOCAL_PROFILE, levelId)
+        return profiles.get(SessionLifecycle.LOCAL_PROFILE)
             ?: error("el perfil ${SessionLifecycle.LOCAL_PROFILE} no tiene fila: la base no se sembró (docs/03 §2.8)")
-        val updated = profile.copy(currentLevel = levelId)
-        if (updated != profile) profiles.update(updated)
-        return updated
     }
 }

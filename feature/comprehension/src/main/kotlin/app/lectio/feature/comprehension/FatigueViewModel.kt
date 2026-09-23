@@ -44,10 +44,21 @@ class FatigueViewModel @Inject constructor(
         viewModelScope.launch { load() }
     }
 
+    /**
+     * Abre el formulario, o dice que no se pudo: una excepción de Room en un hijo de
+     * `viewModelScope` se llevaría el proceso (docs/07 §8), y una sesión que no aparece dejaría la
+     * pantalla cargando para siempre.
+     */
     private suspend fun load() {
-        val session = sessions.get(sessionId) ?: return
-        endedAt = session.endedAt
-        _state.value = FatigueUiState.Form(scales = scalesFor(session.mode))
+        _state.value = runCatching {
+            val session = checkNotNull(sessions.get(sessionId)) { "no hay sesión $sessionId" }
+            endedAt = session.endedAt
+            FatigueUiState.Form(scales = scalesFor(session.mode))
+        }.onFailure { if (it is CancellationException) throw it }
+            .getOrElse {
+                Log.w(TAG, "no se pudo abrir la fatiga de la sesión $sessionId", it)
+                FatigueUiState.Failed
+            }
     }
 
     fun onIntent(intent: FatigueIntent) {

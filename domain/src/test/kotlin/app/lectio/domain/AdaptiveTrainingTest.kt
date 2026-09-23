@@ -1,37 +1,27 @@
 package app.lectio.domain
 
-import app.lectio.core.model.AdaptiveBucket
-import app.lectio.core.model.AnswerRecord
-import app.lectio.core.model.DelayBucket
-import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
-import app.lectio.core.model.QualityTier
-import app.lectio.core.model.QuestionRecord
-import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
-import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
-import app.lectio.core.model.UserPreferences
+import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.adaptive.AdjustmentReason
 import app.lectio.engine.adaptive.FatigueAdvice
 import app.lectio.engine.adaptive.Lever
 import app.lectio.engine.adaptive.PlateauAdvice
-import app.lectio.engine.metrics.corrected
 import app.lectio.engine.tokenizer.SpanishProfile
-import app.lectio.qgen.api.GeneratedQuestion
-import app.lectio.qgen.api.GeneratedQuestionSet
-import app.lectio.qgen.api.GeneratorIds
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -51,119 +41,11 @@ import kotlinx.coroutines.test.runTest
  */
 class AdaptiveTrainingTest : StringSpec({
 
-    val bucket = AdaptiveBucket(SessionLifecycle.LOCAL_PROFILE, ModeFamily.WORD_BY_WORD, GenreFamily.INFORMATIVE)
-
-    /** Los ítems que puntúan de cada sesión medida del arnés; el peso de su observación. */
-    val scoringItems = 6
-
-    /** Todo en memoria, con un reloj que avanza dos minutos por sesión. */
-    class Harness(
-        prefs: UserPreferences = UserPreferences(),
-        baselineWpm: Int? = null,
-    ) {
-        val clock = MutableClock(Instant.ofEpochMilli(1_000_000_000))
-        val adaptive = FakeAdaptiveRepository()
-        val sessions = FakeSessionRepository(adaptive)
-        val questions = FakeQuestionRepository()
-        val fatigue = FakeFatigueRepository()
-        val levels = FakeLevelRepository()
-        val profiles = FakeProfileRepository(baselineWpm = baselineWpm)
-        val settings = FakeSettingsRepository(prefs)
-        val ids = CountingIds("u")
-        val apply = ApplySessionOutcome(sessions, questions, adaptive, fatigue, levels, profiles, settings, clock, ids)
-        val suggest = SuggestedStart(adaptive, settings, ApplyPendingOutcomes(sessions, apply))
-        val reconstruct = ReconstructAdaptiveState(sessions, questions, adaptive, fatigue, profiles, settings)
-        val changeLevel = ChangeCurrentLevel(levels, profiles)
-        private var count = 0
-        private var questionSet: StoredQuestionSet? = null
-
-        /**
-         * Seis ítems que puntúan y una trampa (docs/06 §3.1), guardados una vez: las respuestas del
-         * arnés apuntan a preguntas de verdad, y así el peso de una observación —los ítems que
-         * puntúan— se distingue de «cuántas respuestas hay».
-         */
-        private suspend fun questionSet(): StoredQuestionSet = questionSet ?: questions.persist(
-            GeneratedQuestionSet(
-                segmentHash = "hash-t1",
-                generatorId = GeneratorIds.LOCAL_HEURISTIC,
-                generatorVersion = "LOCAL_1",
-                qualityTier = QualityTier.C,
-                language = "es",
-                questions = List(scoringItems) { question("Ítem ${it + 1}") } + question("Trampa", trap = true),
-            ),
-            segmentId = null,
-        ).also { questionSet = it }
-
-        private fun question(
-            stem: String,
-            trap: Boolean = false,
-        ) = GeneratedQuestion(QuestionType.LITERAL, stem, listOf("a", "b", "c", "d"), correctIndex = 0, isTrap = trap)
-
-        /**
-         * Una sesión cerrada y guardada, con [items] respuestas que puntúan si se midió —más una a la
-         * trampa y una sonda de retención, que no puntúan— y su informe de fatiga si lo hay; el reloj
-         * avanza después, para que la siguiente cierre más tarde.
-         */
-        @Suppress("LongParameterList") // cada hecho de la sesión con su nombre; el test pone solo los suyos
-        suspend fun closed(
-            raw: Double?,
-            mode: ReadingMode = ReadingMode.RSVP,
-            genre: TextGenre = TextGenre.DIVULGACION,
-            nominal: Int = 300,
-            achieved: Double = 310.0,
-            excluded: Boolean = false,
-            role: SessionRole = SessionRole.STANDARD,
-            origin: SessionOrigin = SessionOrigin.FREE,
-            levelId: Int? = null,
-            fatigue: Pair<Int, Int>? = null,
-            items: Int = scoringItems,
-        ): SessionRecord {
-            val id = "s${++count}"
-            val startedAt = clock.instant()
-            val record = TestRecords.session(id, "t1", null, startedAt.toEpochMilli(), completed = true).copy(
-                mode = mode, textGenre = genre, nominalWpm = nominal, achievedWpm = achieved,
-                comprehension = raw, comprehensionCorrected = raw?.let { corrected(it, 4) },
-                excludedFromAnalysis = excluded, role = role.name, plannedBy = origin, levelId = levelId,
-                wordsPresented = 500, activeMillis = 90_000,
-            )
-            sessions.create(record)
-            if (raw != null) {
-                val set = questionSet()
-                val scoring = set.scoring.take(items)
-                fun answer(
-                    question: QuestionRecord,
-                    delay: DelayBucket = DelayBucket.IMMEDIATE,
-                ) = AnswerRecord(id, null, question.id, 0, true, 1_000, null, delay)
-                // la trampa y la sonda de retención se responden y no puntúan (docs/06 §3.1): el peso
-                // de la observación son los ítems que puntúan, no las respuestas que hay
-                questions.saveAnswers(
-                    scoring.map { answer(it) } + answer(set.trap!!) + answer(scoring.first(), DelayBucket.HOURS_24),
-                )
-            }
-            fatigue?.let { (visual, mental) ->
-                this.fatigue.save(
-                    FatigueReportRecord(id, visual, mental, null, null, null, null, startedAt.plusSeconds(70), 10),
-                )
-            }
-            clock.advance(Duration.ofMinutes(2))
-            return record
-        }
-
-        /** Lee a la velocidad que el adaptativo propone, cierra la sesión y la pasa por él. */
-        suspend fun train(
-            raw: Double?,
-            fatigue: Pair<Int, Int>? = null,
-            role: SessionRole = SessionRole.STANDARD,
-            nominal: Int? = null,
-        ): SessionOutcome {
-            val wpm = nominal ?: suggest(TextGenre.DIVULGACION, ReadingMode.RSVP).wpm
-            return apply(closed(raw, nominal = wpm, role = role, fatigue = fatigue).id)
-        }
-    }
+    val bucket = AdaptiveHarness.BUCKET
 
     "diez sesiones medidas: siete por reglas, la octava ya por curva, y un ajuste por sesión con la serie en orden" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             // sin línea base se parte del WPM por defecto de los ajustes, 250. docs/04 §6.3 con un 92 % en
             // cada una: mantener, mantener, subir un 5 % (que consume la racha), mantener, mantener,
             // subir, mantener; a la octava observación gobierna la curva (§87b)
@@ -225,7 +107,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "cerrar dos veces la misma sesión devuelve lo guardado: un solo ajuste y el mismo resultado" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             repeat(8) { h.train(0.9) }
             val session = h.closed(0.88)
             val first = h.apply(session.id)
@@ -244,7 +126,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "una sesión abierta o inexistente no pasa por el adaptativo" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             val open = TestRecords.session("abierta", "t1", null, 5_000, completed = false, open = true)
             h.sessions.create(open)
             shouldThrow<IllegalStateException> { h.apply("abierta") }
@@ -254,7 +136,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "sin comprensión medida: NOT_MEASURED, el objetivo no se mueve y el perfil no sube sus máximos" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             val out = h.train(null)
             val adjustment = out.adjustment.shouldNotBeNull()
             adjustment.reason shouldBe AdjustmentReason.NOT_MEASURED
@@ -271,7 +153,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "una sesión excluida del análisis no es observación, ni ahora ni en el historial de la siguiente" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             val excluded = h.apply(h.closed(0.9, excluded = true).id)
             excluded.adjustment!!.reason shouldBe AdjustmentReason.NOT_MEASURED
             h.adaptive.allUpdates().single().observedWpm.shouldBeNull()
@@ -283,7 +165,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "el eje de la observación es el de la familia: nominal con ritmo impuesto, real en la página libre" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             h.apply(h.closed(0.9, mode = ReadingMode.RSVP, nominal = 300, achieved = 287.5).id)
             h.apply(h.closed(0.9, mode = ReadingMode.CONVENTIONAL, nominal = 0, achieved = 212.4).id)
             h.apply(h.closed(0.9, mode = ReadingMode.CONVENTIONAL_PACED, nominal = 260, achieved = 251.0).id)
@@ -295,9 +177,64 @@ class AdaptiveTrainingTest : StringSpec({
         }
     }
 
+    "solo las libres y las del programa alimentan la curva; línea base, experimento y transferencia, no (G98)" {
+        runTest {
+            SessionOrigin.entries.forEach { origin ->
+                val h = AdaptiveHarness()
+                val feeds = origin == SessionOrigin.FREE || origin == SessionOrigin.LEVEL_PROGRAM
+                val levelId = 1.takeIf { origin == SessionOrigin.LEVEL_PROGRAM }
+                val session = h.closed(0.9, origin = origin, levelId = levelId, fatigue = 8 to 8)
+                val out = h.apply(session.id)
+                withClue("$origin, medida y dentro del análisis") {
+                    SessionObservations(h.questions).of(session, ModeFamily.WORD_BY_WORD)?.wpm shouldBe
+                        300.0.takeIf { feeds }
+                    val update = h.adaptive.updateOf(session.id, bucket).shouldNotBeNull()
+                    update.observedWpm shouldBe 300.0.takeIf { feeds }
+                    h.adaptive.get(bucket)!!.observationCount shouldBe (if (feeds) 1 else 0)
+                    if (!feeds) {
+                        out.adjustment!!.reason shouldBe AdjustmentReason.NOT_MEASURED
+                        h.adaptive.get(bucket)!!.lastComprehension.shouldBeNull()
+                    }
+                    withClue("la fatiga es de la persona: cuenta venga de donde venga la sesión (G111)") {
+                        out.profile.fatigueStreak shouldBe 1
+                    }
+                    withClue("y deja su fila, así que el barrido no vuelve a por ella") {
+                        h.sessions.closedWithoutOutcome().shouldBeEmpty()
+                    }
+                }
+            }
+        }
+    }
+
+    "la página libre no admite sondeos: con meseta y el contador a punto, ni el ajuste ni su fila anuncian uno" {
+        runTest {
+            val h = AdaptiveHarness()
+            val free = bucket.copy(modeFamily = ModeFamily.FREE_PAGE)
+            // el modo 1 sin marcapasos no pide sugerencia (G137): un sondeo anunciado no llegaría nunca
+            repeat(48) { h.apply(h.closed(0.92, mode = ReadingMode.CONVENTIONAL, nominal = 0, achieved = 300.0).id) }
+            val state = h.adaptive.get(free)!!
+            state.plateauDetected.shouldBeTrue()
+            withClue("con sondeos, el contador ya lo pediría") {
+                state.toEngine(fatigueStreak = 0).probeDue(AdaptiveConfig()).shouldBeTrue()
+            }
+            val updates = h.adaptive.allUpdates().filter { it.bucket == free }
+            updates.none { it.probeNext }.shouldBeTrue()
+            updates.all { it.probeWpm == null }.shouldBeTrue()
+            val last = updates.last()
+            last.plateauAdvice shouldNotContain PlateauAdviceNames.PROBE
+            last.plateauAdvice shouldContain PlateauAdviceNames.CHANGE_GENRE
+            withClue("el resumen, que lee el ajuste guardado, tampoco lo promete") {
+                h.apply(updates.last().sessionId).adjustment!!.probeNext.shouldBeFalse()
+            }
+            withClue("la reconstrucción decide con la misma configuración") {
+                h.reconstruct(free).toRecord(free, state.updatedAt) shouldBe state
+            }
+        }
+    }
+
     "un modo sin familia no tiene bucket: sin ajuste, y la sesión cuenta igual para el perfil" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             val out = h.apply(h.closed(0.9, mode = ReadingMode.PERIPHERAL_DRILL).id)
             out.adjustment.shouldBeNull()
             h.adaptive.allUpdates().shouldBeEmpty()
@@ -309,7 +246,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "con línea base en el perfil, el bucket parte de ella y el prior guardado es el suyo" {
         runTest {
-            val h = Harness(baselineWpm = 240)
+            val h = AdaptiveHarness(baselineWpm = 240)
             val out = h.train(0.9)
             out.adjustment!!.targetBefore shouldBe 240
             val state = h.adaptive.get(bucket)!!
@@ -322,7 +259,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "el WPM de partida: el de los ajustes sin estado, el objetivo del bucket con él, y el de sondeo cuando toca" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             h.suggest(TextGenre.DIVULGACION, ReadingMode.RSVP) shouldBe
                 StartSuggestion(250, SessionRole.STANDARD, fromAdaptive = false)
             repeat(8) { h.train(0.92) }
@@ -370,7 +307,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "fatiga visual por encima de 7 tres sesiones seguidas: frenar, acortar la sesión y la racha en el perfil" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             // docs/04 §6.4: con la media ≥ 7 se frena al 90 % de la actual, desde los 250 de partida:
             // 225, 203 y, con la subida de la regla ya recortada, 183; docs/10 §137c: a la tercera, acortar
             val expected = listOf(
@@ -396,9 +333,32 @@ class AdaptiveTrainingTest : StringSpec({
         }
     }
 
+    "una sesión aplicada tarde no toma la fatiga de las posteriores, y la reconstrucción dice lo mismo" {
+        runTest {
+            val h = AdaptiveHarness()
+            // la primera se cierra sin informe —se salió de su fatiga sin guardar— y queda pendiente;
+            // la segunda sí lo guarda, alto, antes de que nadie barra
+            val late = h.closed(0.9)
+            val next = h.closed(0.9, fatigue = 8 to 8)
+            val first = h.apply(late.id).adjustment.shouldNotBeNull()
+            withClue("con el informe de después entre los recientes, la fatiga frenaba a 225") {
+                first.reason shouldBe AdjustmentReason.RULE_HOLD
+                first.targetAfter shouldBe 250
+                h.adaptive.get(bucket)!!.fatigueCap.shouldBeNull()
+            }
+            withClue("la de después sí frena con el suyo: el corte no se lo come") {
+                // un minuto después, para que los dos ajustes no empaten en `recordedAt`, que ordena el historial
+                h.clock.advance(Duration.ofMinutes(1))
+                h.apply(next.id).adjustment!!.reason shouldBe AdjustmentReason.FATIGUE_BRAKE
+            }
+            val stored = h.adaptive.get(bucket)!!
+            h.reconstruct(bucket).toRecord(bucket, stored.updatedAt) shouldBe stored
+        }
+    }
+
     "niveles: tres al 0,86 bruto en el 1 abren el 2 y suben el vigente; la libre y la de 0,84 no cuentan; bajar dura" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
 
             // el umbral se compara en escala bruta (docs/07 §6, docs/10 §175a, CLAUDE.md): 0,86 bruto
             // cuenta aunque su corregida con k = 4 sea 0,813 < 0,85; 0,84 no llega en ninguna escala
@@ -465,7 +425,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "cerrar el criterio de un nivel que no es el vigente lo completa y abre el siguiente sin mover el vigente" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             // el 3 abierto a mano y vigente; el 2 sigue cerrado, para que la tercera del 1 lo abra por primera vez
             h.levels.update(h.levels.get(3)!!.copy(unlockedAt = Instant.EPOCH))
             h.changeLevel(3)
@@ -480,7 +440,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "el nivel 7 no se abre sin la prueba de transferencia, y el veredicto lo dice" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             h.levels.update(h.levels.get(7)!!.copy(unlockedAt = Instant.EPOCH))
             h.changeLevel(7)
             // 0,81 bruto llega al 0,80 del nivel 7; su corregida, 0,747, no: el umbral es bruto
@@ -498,7 +458,7 @@ class AdaptiveTrainingTest : StringSpec({
     "una sesión del programa nace con su nivel, y sin él no nace" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, FakeProfileRepository(), fixedClock(60_000), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
             val texts = FakeTextRepository(sessions)
             texts.put(TestRecords.text("t1"), "Uno dos tres.")
             val material = PrepareReading(texts, FakeSettingsRepository(), SpanishProfile(), CountingSeeds())("t1")
@@ -517,7 +477,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "un sondeo no cuenta para el nivel: lee por encima del techo a propósito" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             h.apply(h.closed(0.3, origin = SessionOrigin.LEVEL_PROGRAM, levelId = 1, role = SessionRole.PROBE).id)
                 .level!!.progress.sessionsCompleted shouldBe 0
         }
@@ -526,8 +486,8 @@ class AdaptiveTrainingTest : StringSpec({
     "al cerrar, el perfil suma sesiones, tiempo activo y palabras; sin fila del perfil, falla" {
         runTest {
             val profiles = FakeProfileRepository()
-            val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, profiles, fixedClock(60_000), CountingIds("s"))
+            val sessions = FakeSessionRepository(profiles = profiles)
+            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
             val texts = FakeTextRepository(sessions)
             texts.put(TestRecords.text("t1"), "Uno dos tres.")
             val material = PrepareReading(texts, FakeSettingsRepository(), SpanishProfile(), CountingSeeds())("t1")
@@ -548,10 +508,18 @@ class AdaptiveTrainingTest : StringSpec({
                 lifecycle.finish(closed, completed = true)
                 profiles.local().totalSessions shouldBe 2
             }
-            val unseeded =
-                SessionLifecycle(sessions, FakeProfileRepository(seeded = false), fixedClock(0), CountingIds("x"))
+            withClue("lo decide la fila, no el registro: el de antes del cierre, todavía abierto, no suma otra vez") {
+                read.isOpen.shouldBeTrue()
+                lifecycle.finish(read, completed = true)
+                profiles.local().totalSessions shouldBe 2
+            }
+            val unseededSessions = FakeSessionRepository(profiles = FakeProfileRepository(seeded = false))
+            val unseeded = SessionLifecycle(unseededSessions, fixedClock(0), CountingIds("x"))
             val orphan = unseeded.start(material, ReadingMode.RSVP, device, 300)
             shouldThrow<IllegalStateException> { unseeded.finish(orphan, completed = true) }
+            withClue("y sin tocar nada: la sesión sigue abierta") {
+                unseededSessions.get(orphan.id)!!.isOpen.shouldBeTrue()
+            }
         }
     }
 
@@ -579,7 +547,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "releer un ajuste guardado con nombres que esta versión no conoce no lanza: el par de objetivos sí se entiende" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             h.train(0.9)
             val template = h.adaptive.updatesOf(bucket, 1).single()
             // una fila de otra fase, con nombres que estos enums no tienen y una palanca a medias; es
@@ -608,7 +576,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "las sesiones medidas que el controlador no vio no son su historial: la curva cuenta desde el primer cierre" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             // nueve medidas del bucket cerradas sin pasar por el adaptativo: las de antes de la v6
             repeat(9) { h.closed(0.92) }
             // a la velocidad de partida sin pedirla: SuggestedStart las barrería antes de sugerir, y
@@ -631,7 +599,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "la ventana de la meseta son ocho sesiones con sostenible: dos sin medir entre las últimas no la apagan" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             // a la misma velocidad y con la misma comprensión, en cuanto la ventana de 40 observaciones
             // se llena la curva reajustada es la misma sesión tras sesión: la serie de sostenibles es plana
             repeat(48) { h.train(0.92, nominal = 300) }
@@ -653,7 +621,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "el estado de un bucket se reconstruye desde el historial y coincide campo a campo con el guardado" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             // una sin medir en medio, con fatiga alta: en el cierre movió el tope y aquí lo mueve igual
             val raws = listOf(0.92, 0.88, 0.95, 0.7, null, 0.9, 0.92, 0.85, 0.93, 0.6, 0.9, 0.92, 0.88)
             val fatigues = listOf(
@@ -680,7 +648,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "la reconstrucción parte del prior guardado, no del perfil de hoy: una línea base medida después no la mueve" {
         runTest {
-            val h = Harness()
+            val h = AdaptiveHarness()
             repeat(3) { h.train(0.9) }
             val stored = h.adaptive.get(bucket)!!
             stored.priorW50 shouldBe 450.0
@@ -699,7 +667,7 @@ class AdaptiveTrainingTest : StringSpec({
 
     "un bucket sin sesiones se reconstruye como el estado de partida" {
         runTest {
-            val h = Harness(baselineWpm = 200)
+            val h = AdaptiveHarness(baselineWpm = 200)
             val rebuilt = h.reconstruct(bucket)
             rebuilt.currentTargetWpm shouldBe 200
             rebuilt.observationCount shouldBe 0

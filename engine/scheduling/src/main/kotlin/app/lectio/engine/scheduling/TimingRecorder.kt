@@ -117,6 +117,18 @@ class TimingRecorder(
     /** Si el ítem [item] llegó a verse alguna vez en este bloque. */
     fun wasShown(item: Int): Boolean = shown[item]
 
+    /**
+     * El ítem (índice del texto) que se vio en la aparición [event]. Las demás lecturas por
+     * aparición —[actualDurationNanos], [onsetErrorNanos]— cuentan apariciones, no ítems, y los
+     * dos índices dejan de coincidir en cuanto un ítem no llega a verse (un fotograma perdido se
+     * salta un ítem de un fotograma) o se repite tras un salto. Los ejercicios (docs/04 §8)
+     * comprueban la duración de cada fase de un ensayo por su ítem, y la leen aquí.
+     */
+    fun itemOf(event: Int): Int {
+        require(event in 0 until size) { "aparición fuera del registro: $event de $size" }
+        return items[event]
+    }
+
     /** Error de instante de la aparición [event]: real − nominal, en ns. */
     fun onsetErrorNanos(event: Int): Long = actual[event] - nominal[event]
 
