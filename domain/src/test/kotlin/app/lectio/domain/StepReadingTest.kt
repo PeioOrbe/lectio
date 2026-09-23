@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.BlockKind
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
@@ -167,6 +168,49 @@ class StepReadingTest : StringSpec({
             }
             world.step(StepPlans.RSVP) shouldBe before
             world.sessions.blocks shouldHaveSize 1
+        }
+    }
+
+    "un fragmento que llega tarde no reabre la sesión ni el paso que se cerraron mientras se guardaba" {
+        runTest {
+            // RecordStepBlock lee la sesión y el paso y se suspende; entre medias, «Salir» cierra la sesión
+            // o «he terminado» cierra el paso. Lo que escribe después no puede devolverlos a como los leyó.
+            suspend fun StepWorld.lateFragment(meanwhile: suspend () -> Unit) {
+                plan()
+                read(StepPlans.RSVP, untilWord = 2)
+                val reading = prepareStep()(StepPlans.SESSION, StepPlans.RSVP)
+                val laid = items(reading.material)
+                val outcome = presentStep(reading.material, laid, reading.wpm, fromWord = reading.startWord)
+                val racing = object : SessionRepository by sessions {
+                    override suspend fun blocksOf(sessionId: String): List<BlockRecord> {
+                        meanwhile()
+                        return sessions.blocksOf(sessionId)
+                    }
+                }
+                shouldThrow<IllegalStateException> {
+                    RecordStepBlock(racing, CountingIds("late"), clock)(
+                        StepPlans.SESSION,
+                        StepPlans.RSVP,
+                        reading.progress(laid),
+                        outcome,
+                    )
+                }
+                sessions.blocks shouldHaveSize 1
+            }
+
+            val leaving = StepWorld()
+            val closed = StepPlans.session().copy(endedAt = leaving.clock.instant())
+            leaving.lateFragment { leaving.sessions.close(closed) }
+            withClue("la sesión sigue cerrada: si se reabriera, el barrido la sumaría otra vez al perfil") {
+                leaving.sessions.get(StepPlans.SESSION) shouldBe closed
+            }
+
+            val finishing = StepWorld()
+            finishing.lateFragment { finishing.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = false) }
+            finishing.step(StepPlans.RSVP).let {
+                it.status shouldBe StepStatus.DONE
+                it.completedAt shouldBe finishing.clock.instant()
+            }
         }
     }
 

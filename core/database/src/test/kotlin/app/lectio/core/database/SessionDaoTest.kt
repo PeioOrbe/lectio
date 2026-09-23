@@ -546,6 +546,54 @@ class SessionDaoTest {
     }
 
     @Test
+    fun unFragmentoQueLlegaTardeNoReabreNiElPasoNiLaSesionQueSeCerraronMientras() = runTest {
+        // RecordStepBlock lee la sesión y el paso fuera de la transacción y escribe las filas enteras:
+        // si entre medias se cerraron, lo que escribe los devolvería a como los leyó
+        val dao = db.sessionDao()
+        dao.insertWithSteps(fullSessionEntity("f"), listOf(stepEntity("f", 0, textId = null), stepEntity("f", 1)))
+        val session = dao.get("f")!!
+        val pending = dao.step("f", 1)!!
+        val fragment = block.copy(id = "fb", sessionId = "f", stepIndex = 1)
+
+        // el lector cerró el paso («he terminado») y llega un último guardado
+        val done = pending.copy(status = StepStatus.DONE, completed = true, completedAt = ms(5_000))
+        dao.updateSteps(listOf(done))
+        shouldThrow<IllegalStateException> {
+            dao.saveStepBlockAndSession(
+                session.copy(wordsPresented = 10),
+                pending.copy(wordsPresented = 10),
+                fragment,
+                emptyList(),
+                emptyList(),
+            )
+        }
+        shouldThrow<IllegalStateException> {
+            dao.saveStepBlock(pending.copy(wordsPresented = 10), fragment, emptyList(), emptyList())
+        }
+        dao.step("f", 1) shouldBe done
+        dao.get("f") shouldBe session
+
+        // «Salir» cerró la sesión mientras se guardaba un fragmento de un paso todavía pendiente
+        dao.insertWithSteps(fullSessionEntity("g"), listOf(stepEntity("g", 0)))
+        val open = dao.get("g")!!
+        val closed = open.copy(endedAt = ms(9_000))
+        dao.update(closed)
+        shouldThrow<IllegalStateException> {
+            dao.saveStepBlockAndSession(
+                open.copy(wordsPresented = 10),
+                stepEntity("g", 0).copy(wordsPresented = 10),
+                block.copy(id = "gb", sessionId = "g", stepIndex = 0),
+                emptyList(),
+                emptyList(),
+            )
+        }
+        dao.get("g") shouldBe closed
+        dao.step("g", 0) shouldBe stepEntity("g", 0)
+        db.blockDao().blocksOf("f").shouldBeEmpty()
+        db.blockDao().blocksOf("g").shouldBeEmpty()
+    }
+
+    @Test
     fun unPasoDePreguntasSeCompletaConSusRespuestasYSusPasosUnaSolaVez() = runTest {
         val dao = db.sessionDao()
         dao.insertWithSteps(

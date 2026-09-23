@@ -561,7 +561,9 @@ interface SessionDao {
 
     /**
      * Un fragmento de un paso, con sus segmentos y eventos, y el paso al día, o nada. Falla si el paso
-     * no existe: un fragmento de un paso que no está en el plan no tendría de qué colgar.
+     * no existe —un fragmento de un paso que no está en el plan no tendría de qué colgar— o si ya no
+     * está pendiente: quien guarda lee el paso fuera de la transacción y escribe la fila entera, así que
+     * un fragmento que llega después de cerrarlo lo devolvería a `PENDING`. Por eso se relee aquí dentro.
      */
     @Transaction
     suspend fun saveStepBlock(
@@ -570,7 +572,12 @@ interface SessionDao {
         segments: List<BlockSegmentEntity>,
         events: List<InteractionEventEntity>,
     ) {
-        check(updateStep(step) == 1) { "el paso ${step.stepIndex} de ${step.sessionId} no existe" }
+        val stored = step(step.sessionId, step.stepIndex)
+            ?: error("el paso ${step.stepIndex} de ${step.sessionId} no existe")
+        check(stored.status == StepStatus.PENDING) {
+            "el paso ${step.stepIndex} de ${step.sessionId} ya está ${stored.status}: no admite más fragmentos"
+        }
+        updateStep(step)
         insertBlock(block)
         insertSegments(segments)
         insertEvents(events)
@@ -579,7 +586,9 @@ interface SessionDao {
     /**
      * [saveStepBlock] y la sesión al día, o nada: un fragmento de un paso de una sesión con plan suma
      * a la vez a los agregados de su paso y a los de su sesión (`RecordStepBlock`, fase 6). Falla si
-     * la sesión o el paso no existen.
+     * la sesión o el paso no existen, si el paso ya no está pendiente o si la sesión ya se cerró: la
+     * fila de la sesión se leyó fuera de la transacción, y escribirla abierta después de que «Salir» o
+     * el barrido la cerraran la reabriría, y el siguiente cierre la sumaría otra vez al perfil.
      */
     @Transaction
     suspend fun saveStepBlockAndSession(
@@ -589,7 +598,9 @@ interface SessionDao {
         segments: List<BlockSegmentEntity>,
         events: List<InteractionEventEntity>,
     ) {
-        check(update(session) == 1) { "la sesión ${session.id} no existe" }
+        val stored = get(session.id) ?: error("la sesión ${session.id} no existe")
+        check(stored.endedAt == null) { "la sesión ${session.id} ya se cerró: no admite más fragmentos" }
+        update(session)
         saveStepBlock(step, block, segments, events)
     }
 

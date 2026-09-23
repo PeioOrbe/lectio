@@ -16,6 +16,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import io.kotest.assertions.throwables.shouldThrow
@@ -86,6 +87,44 @@ class RoomStepBlockTest {
             )
         }.isFailure shouldBe true
         repository.get("f") shouldBe summed
+    }
+
+    @Test
+    fun unFragmentoQueLlegaTardeNoReabreNiElPasoNiLaSesion() = runTest {
+        // RecordStepBlock lee el paso y la sesión antes de la transacción y los escribe enteros
+        repository.createWithSteps(full, listOf(warmup, reading))
+        val read = reading.copy(startedAt = Instant.ofEpochMilli(1_200), wordsPresented = 10, activeMillis = 2_010)
+        val summed = full.copy(wordsPresented = 10, activeMillis = 2_010)
+
+        // «he terminado» cerró el paso antes de que llegara el último guardado
+        val done = reading.copy(status = StepStatus.DONE, completed = true, completedAt = Instant.ofEpochMilli(5_000))
+        repository.updateStep(done)
+        shouldThrow<IllegalStateException> {
+            repository.saveStepBlock(read, fragment, emptyList(), listOf(sample), emptyList(), session = summed)
+        }
+        repository.step("f", 1) shouldBe done
+        repository.get("f") shouldBe full
+
+        // «Salir» cerró la sesión: el guardado no la reabre (el barrido la sumaría otra vez al perfil)
+        val other = full.copy(id = "g")
+        repository.createWithSteps(other, listOf(warmup.copy(sessionId = "g"), reading.copy(sessionId = "g")))
+        val closed = other.copy(endedAt = Instant.ofEpochMilli(9_000))
+        repository.update(closed)
+        shouldThrow<IllegalStateException> {
+            repository.saveStepBlock(
+                read.copy(sessionId = "g"),
+                fragment.copy(id = "gb", sessionId = "g"),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                session = summed.copy(id = "g"),
+            )
+        }
+        repository.get("g") shouldBe closed
+        repository.step("g", 1) shouldBe reading.copy(sessionId = "g")
+        repository.blocksOf("f").shouldBeEmpty()
+        repository.blocksOf("g").shouldBeEmpty()
+        timingDb.timingDao().samplesOf("fb").shouldBeEmpty()
     }
 
     @Test

@@ -315,7 +315,10 @@ interface SessionRepository {
      * Un fragmento de un paso de lectura con sus segmentos y eventos y el paso al día ([step], con sus
      * agregados), en una transacción, como [saveBlock]; las muestras de timing, después y en otra base.
      * `block.sessionId` y `block.stepIndex` tienen que ser los de [step]. Falla sin escribir nada si el
-     * paso no existe.
+     * paso no existe o ya no está pendiente, y, con [session], si la sesión ya se cerró: quien guarda
+     * lee las dos filas antes de la transacción y las escribe enteras, así que un fragmento que llega
+     * tarde —un guardado después de «he terminado» o de «Salir»— reabriría lo cerrado. El repositorio
+     * lo comprueba con lo guardado, dentro de la transacción.
      *
      * Con [session], también la fila de la sesión al día, **en la misma transacción**: es como
      * `RecordStepBlock` suma el fragmento a los agregados de la sesión con plan a la vez que a los de

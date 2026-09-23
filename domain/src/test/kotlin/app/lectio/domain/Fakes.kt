@@ -344,7 +344,11 @@ class FakeSessionRepository(
         this.steps.value += steps.associateBy { it.sessionId to it.stepIndex }
     }
 
-    /** Como `SessionDao.saveStepBlockAndSession`: con la sesión, las dos filas o ninguna. */
+    /**
+     * Como `SessionDao.saveStepBlockAndSession`: con la sesión, las dos filas o ninguna; y nada si el
+     * paso guardado ya no está pendiente o la sesión guardada ya se cerró, que es lo que relee Room
+     * dentro de su transacción.
+     */
     override suspend fun saveStepBlock(
         step: SessionStepRecord,
         block: BlockRecord,
@@ -354,9 +358,11 @@ class FakeSessionRepository(
         session: SessionRecord?,
     ) {
         SessionWriteRules.requireStepBlock(step, block, session)
-        check((step.sessionId to step.stepIndex) in steps.value) { "el paso no existe: $step" }
+        val stored = checkNotNull(steps.value[step.sessionId to step.stepIndex]) { "el paso no existe: $step" }
+        check(stored.status == StepStatus.PENDING) { "el paso ya está ${stored.status}: $step" }
         if (session != null) {
-            check(session.id in sessions.value) { "la sesión no existe: ${session.id}" }
+            val open = checkNotNull(sessions.value[session.id]) { "la sesión no existe: ${session.id}" }.isOpen
+            check(open) { "la sesión ${session.id} ya se cerró" }
             sessions.value += session.id to session
         }
         updateStep(step)
