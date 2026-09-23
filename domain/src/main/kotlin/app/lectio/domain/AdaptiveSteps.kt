@@ -277,7 +277,9 @@ class SessionObservations(private val questions: QuestionRepository) {
 
     /**
      * La comprensión de unos pasos juntos. La de un paso solo es **la guardada** en él, la que enseña
-     * el resumen: en una sesión de un texto, la de la sesión, como siempre. La de varios es la de sus
+     * el resumen: en una sesión de un texto, la de la sesión, como siempre; en una con plan, la de sus
+     * inmediatas, porque la retención no reescribe la lectura (`SessionWriteRules.requireQuestionStep`),
+     * y así sale de las mismas respuestas que la del par. La de varios es la de sus
      * respuestas juntas, puntuadas como las puntúa `ScoreAnswers` —con los pesos por tipo y la *k* de
      * la primera—: ni la media de las brutas ni la de las corregidas, que pesarían cada paso por su
      * recuento y no por sus tipos.

@@ -341,13 +341,15 @@ interface SessionRepository {
      * **lectura** de la que preguntan, no el del paso de preguntas), el paso [step] (ya `DONE`), el paso
      * de lectura [readingStep] con su comprensión escrita (docs/fase-6-diseno.md §3.4) y, si lo hay, el
      * paso de retención [retentionStep] con sus `questionIds`. Una respuesta sin `answeredAt` se guarda
-     * con el instante de guardarla.
+     * con el instante de guardarla. [readingStep] solo va con unas preguntas **inmediatas**: la
+     * comprensión de una lectura es la de sus inmediatas, y completar una retención no la toca.
      *
      * Devuelve false sin escribir nada si el paso ya no estaba `PENDING` en la base —completarlo dos
      * veces puntuaría dos veces las mismas preguntas—; true si lo escribió. Falla sin escribir nada si
      * alguno de los pasos no existe, o si lo que llega no cuadra ([SessionWriteRules.requireQuestionStep]):
-     * [step] no está `DONE`, [readingStep] no es la lectura por la que pregunta, o alguna respuesta no
-     * cuelga de ella, no lleva su retraso o no es de una de sus preguntas.
+     * [step] no está `DONE`, [readingStep] no es la lectura por la que pregunta o llega con una
+     * retención, o alguna respuesta no cuelga de ella, no lleva su retraso o no es de una de sus
+     * preguntas.
      *
      * Las respuestas se guardan **aquí**, con el paso: `ScoreAnswers` las guarda por su cuenta
      * (`saveAnswers`) y sin `stepIndex`, que vale 0; quien lo reutilice para un paso no tiene que

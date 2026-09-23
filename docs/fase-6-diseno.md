@@ -174,7 +174,9 @@ Pasos: texto 1 en el modo 1 → 10 preguntas (variantes A y B, `Purpose.BASELINE
   enseña como recuento —«2 de 3»—, no como porcentaje, porque con tres ítems un porcentaje finge una
   resolución que no hay. Para el adaptativo, el par es **una** observación (§5).
 - La comprensión del paso se escribe en el paso de **lectura** (`comprehension`, `comprehensionCorrected`,
-  `effectiveWpm` con el `achievedWpm` de ese paso). Las respuestas y el paso, en una transacción.
+  `effectiveWpm` con el `achievedWpm` de ese paso). Las respuestas y el paso, en una transacción. Solo la
+  escriben las **inmediatas**: la retención (paso 10) se completa sin paso de lectura y no la toca, porque
+  el adaptativo, el nivel y los máximos leen en ella cómo se leyó (`SessionWriteRules` lo exige).
 - **Se guardan con `completeQuestionStep`**, que exige el paso de preguntas ya `DONE` y respuestas con el
   `stepIndex` de la lectura por la que pregunta, su `delayBucket` y una de sus `questionIds`
   (`SessionWriteRules`, en Room y en los dobles). `ScoreAnswers` guarda por su cuenta (`saveAnswers`) y

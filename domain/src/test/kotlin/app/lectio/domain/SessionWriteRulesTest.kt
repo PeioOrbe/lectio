@@ -184,6 +184,25 @@ class SessionWriteRulesTest : StringSpec({
         sessions.answers.size shouldBe 2
     }
 
+    "la retención no reescribe la lectura: su comprensión es la de las inmediatas (docs/fase-6-diseno.md §3.4)" {
+        val sessions = FakeSessionRepository()
+        sessions.createWithSteps(full, plan)
+        sessions.completeQuestionStep(test, listOf(answer("q#0"), answer("q#2")), read, retention).shouldBeTrue()
+        val done = retention.copy(status = StepStatus.DONE, completedAt = Instant.ofEpochMilli(9_000))
+        val later = listOf(answer("q#1", delay = DelayBucket.MIN_10))
+        // lo que quedó a los diez minutos, escrito en la lectura, pasaría por su comprensión inmediata
+        shouldThrow<IllegalArgumentException> {
+            sessions.completeQuestionStep(done, later, read.copy(comprehension = 0.0, comprehensionCorrected = 0.0))
+        }
+        sessions.stepsOf("f")[0] shouldBe read
+        sessions.answers.size shouldBe 2
+
+        sessions.completeQuestionStep(done, later, readingStep = null).shouldBeTrue()
+        sessions.stepsOf("f")[0] shouldBe read
+        sessions.stepsOf("f")[2] shouldBe done
+        sessions.answers.size shouldBe 3
+    }
+
     "los recuentos de una pasada cuadran con sus ensayos: trialCount son todos, marcados incluidos" {
         val sessions = FakeSessionRepository()
         sessions.createWithSteps(full, plan)

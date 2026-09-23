@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockRecord
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
 import app.lectio.core.model.SessionPlanKind
@@ -82,6 +83,12 @@ object SessionWriteRules {
      * es la lectura por la que pregunta, y [retentionStep], otro paso que pregunta por ella. Cada
      * respuesta es de la sesión, cuelga de esa lectura (su `stepIndex`, no el del paso de preguntas ni
      * el 0 por defecto de [AnswerRecord]), lleva el retraso del paso y es de una de sus preguntas.
+     *
+     * **Solo unas preguntas inmediatas reescriben la lectura** (docs/fase-6-diseno.md §3.4): la
+     * comprensión de un paso de lectura es la de sus inmediatas, y la leen el adaptativo, el nivel, los
+     * máximos del perfil y el resumen. Una retención (`MIN_10`, el paso 10 de la completa) va sin
+     * [readingStep]: con él, su comprensión —la de lo que queda a los diez minutos— sustituiría a la
+     * de la lectura, y un paso solo la daría como si fuera la inmediata.
      */
     fun requireQuestionStep(
         step: SessionStepRecord,
@@ -95,6 +102,10 @@ object SessionWriteRules {
         require(step.status == StepStatus.DONE) { "el paso de preguntas ${step.stepIndex} se completa ya DONE" }
         require(readingStep == null || readingStep.isStep(step.sessionId, about)) {
             "la lectura de las preguntas del paso ${step.stepIndex} es el paso $about de ${step.sessionId}"
+        }
+        require(readingStep == null || step.delayBucket == DelayBucket.IMMEDIATE) {
+            "el paso ${step.stepIndex} de ${step.sessionId} es ${step.delayBucket}: solo las inmediatas escriben " +
+                "la comprensión de la lectura (docs/fase-6-diseno.md §3.4), y una retención va sin ella"
         }
         require(
             retentionStep == null ||
