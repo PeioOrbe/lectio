@@ -191,6 +191,9 @@ class FakeTextRepository(
  * última actividad guardada (docs/fase-6-diseno.md §2 y §7). Con [questions], las respuestas de
  * [completeQuestionStep] van a sus respuestas, como en Room van a la misma tabla `answer`; sin él,
  * a [answers].
+ *
+ * Lo que Room comprueba antes de escribir lo comprueba aquí la misma función ([SessionWriteRules]): un
+ * doble más permisivo que Room deja pasar en verde un error que en el móvil falla.
  */
 @Suppress("TooManyFunctions") // el puerto los tiene; el doble los tiene todos
 class FakeSessionRepository(
@@ -208,6 +211,7 @@ class FakeSessionRepository(
     val answers = mutableListOf<AnswerRecord>()
 
     override suspend fun create(session: SessionRecord) {
+        SessionWriteRules.requireCreatable(session)
         sessions.value += session.id to session
         mirror(session)
     }
@@ -226,6 +230,7 @@ class FakeSessionRepository(
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     ) {
+        SessionWriteRules.requireSessionBlock(session, block)
         update(session)
         blocks += block
         this.segments += segments
@@ -295,6 +300,7 @@ class FakeSessionRepository(
         session: SessionRecord,
         steps: List<SessionStepRecord>,
     ) {
+        SessionWriteRules.requirePlan(session, steps)
         sessions.value += session.id to session
         this.steps.value += steps.associateBy { it.sessionId to it.stepIndex }
     }
@@ -325,6 +331,7 @@ class FakeSessionRepository(
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     ) {
+        SessionWriteRules.requireStepBlock(step, block)
         updateStep(step)
         blocks += block
         this.segments += segments
@@ -338,6 +345,7 @@ class FakeSessionRepository(
         readingStep: SessionStepRecord?,
         retentionStep: SessionStepRecord?,
     ): Boolean {
+        SessionWriteRules.requireQuestionStep(step, answers, readingStep, retentionStep)
         val stored = checkNotNull(steps.value[step.sessionId to step.stepIndex]) { "el paso no existe: $step" }
         if (stored.status != StepStatus.PENDING) return false
         updateSteps(listOfNotNull(step, readingStep, retentionStep))

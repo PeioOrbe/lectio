@@ -22,7 +22,9 @@ interface DrillRepository {
      *
      * [block] y [step] van juntos, y solo si `result.sessionId` no es nulo: entonces los tres son de la
      * misma sesión y del mismo paso (`result.stepIndex`, `block.stepIndex`, `step.stepIndex`). Los
-     * ensayos son de [result]. Si no se cumple, falla sin escribir nada; también si el paso no existe.
+     * ensayos son de [result] y sus recuentos cuadran con ellos: `trialCount`, todos, marcados incluidos;
+     * `flaggedCount`, los marcados; `correctCount`, los aciertos de los que cuentan. Si no se cumple
+     * ([SessionWriteRules.requireDrillRun]), falla sin escribir nada; también si el paso no existe.
      *
      * Devuelve false sin escribir nada si el paso ya no estaba `PENDING`: guardarlo otra vez —la app
      * murió antes de seguir— dejaría dos resultados de un solo ejercicio. En la práctica libre devuelve

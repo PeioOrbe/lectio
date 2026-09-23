@@ -41,7 +41,8 @@ estadísticas, niveles) ven también las sesiones nuevas de un solo texto. Las s
 - **`session.planKind`** (`SessionPlanKind`, TEXT NOT NULL; en la migración `'READING'`).
 - **`session_step`** — PK `(sessionId, stepIndex)`; FK `sessionId` → `session` CASCADE; índices `textId`,
   `segmentId`, `(sessionId, status)`. Columnas:
-  - identidad y plan: `kind: BlockKind`, `mode: ReadingMode`, `status: StepStatus`, `plannedMillis: Long`
+  - identidad y plan: `kind: BlockKind`, `mode: ReadingMode`, `status: StepStatus`, `skipReason:
+    StepSkipReason?` (por qué un `SKIPPED` no se hizo, §3.4; null en los demás), `plannedMillis: Long`
     (los minutos orientativos de doc. 07; 0 en los pasos migrados), `forLevel: Boolean` (su comprensión
     es la que cuenta para el nivel), `role: String` (nombre de `SessionRole`, o `"UNKNOWN"` como la sesión);
   - lectura: `textId: String?`, `segmentId: String?`, `textGenre: TextGenre?`, `textDifficultyScore: Double?`,
@@ -50,8 +51,9 @@ estadísticas, niveles) ven también las sesiones nuevas de un solo texto. Las s
     en los pasos que no leen, copia del de la sesión);
   - ejercicio: `drillType: DrillType?`;
   - preguntas: `aboutStepIndex: Int?` (el paso de lectura del que pregunta), `delayBucket: DelayBucket?`,
-    `questionCount: Int?` (cuántas enseña), `questionSetId: String?`, `questionIds: List<String>` (JSON
-    con el conversor existente; vacío hasta que se preparan);
+    `questionCount: Int?` (cuántas enseña), `questionSetId: String?` (el de la primera de `questionIds`,
+    que es la referencia: la línea base junta dos variantes), `questionIds: List<String>` (JSON con el
+    conversor existente; vacío hasta que se preparan);
   - resultado (se escribe al terminar; en los migrados, copia de la sesión): `startedAt: Instant?`,
     `completedAt: Instant?`, `completed: Boolean` (la lectura llegó al final; el ejercicio terminó),
     `wordsPresented`, `charsPresented`, `syllablesPresented`, `activeMillis`, `nominalMillis`, `nominalWpm`,
@@ -65,12 +67,20 @@ estadísticas, niveles) ven también las sesiones nuevas de un solo texto. Las s
   `stepIndex` de la lectura del bloque 4, y las distingue `delayBucket`.
 - **`drill_result`** — PK `id`; `sessionId: String?`, `stepIndex: Int?` (null en la práctica libre),
   `drillType`, `level: Int`, `seed: Long`, `wordPoolId: String`, `configJson: String` (el `DrillConfig`
-  congelado), `frameNanos: Long`, `displayRefreshHz: Float`, `fixationFrames`, `maskFrames`,
-  `trialCount`, `correctCount`, `flaggedCount`, `meanResponseMillis: Double`, `thresholdEstimate: Double?`
+  congelado), `frameNanos: Long`, `displayRefreshHz: Float`, `deviceModel: String`, `appVersionCode: Int`
+  (la práctica libre no tiene sesión de la que sacarlos), `fixationFrames`, `maskFrames`,
+  `trialCount` (**todos** los ensayos, marcados incluidos: las filas de `drill_trial`), `correctCount`
+  (aciertos de los que cuentan), `flaggedCount`, `meanResponseMillis: Double`, `thresholdEstimate: Double?`
   (en las unidades del parámetro), `thresholdUnit: String`, `thresholdMillis: Double?` (si el parámetro
-  es una exposición), `accuracy: Double`, `timingValid: Boolean`, `eccentricityDeg: Double?`,
-  `eyeDistanceMethod: EyeDistanceMethod?`, `eyeDistanceCm: Double?`, `startedAt`, `completedAt`. Índices
-  `completedAt`, `drillType`, `sessionId`.
+  es una exposición), `thresholdCensoring: String` (`NONE`, `AT_FLOOR` o `AT_CEILING`: el umbral que toca
+  un extremo se guarda como tal, §6), `censoredAtHardEnd: Boolean` (lo que lee la regla de niveles),
+  `countedReversals: Int`, `stopReason: String`, `accuracy: Double` (`correctCount / (trialCount −
+  flaggedCount)`), `timingValid: Boolean`, `eccentricityDeg: Double?` (**no** es un resultado: en el campo
+  visual, el tope de la escalera; en las columnas, su separación, en grados), `eyeDistanceMethod:
+  EyeDistanceMethod?`, `eyeDistanceCm: Double?`, `startedAt`, `completedAt`. Índices `completedAt`,
+  `drillType`, `sessionId`. (Las columnas de la censura, la parada, el dispositivo y la versión, y
+  `session_step.skipReason`, las añadió la revisión de la tarea B: §3.4 y §6 las prometían y la lista no
+  las tenía.)
 - **`drill_trial`** — PK `(drillResultId, trialIndex)`; FK → `drill_result` CASCADE. `parameterValue: Double`,
   `stimulus: String` (descripción legible y reproducible), `expected: String`, `given: String?`,
   `isCorrect: Boolean`, `responseMillis: Long` (medido con `nanoTime`), `plannedStimulusFrames: Int`,

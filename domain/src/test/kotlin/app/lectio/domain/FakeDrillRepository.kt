@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.map
 /**
  * Los ejercicios en memoria, con la semántica del puerto: una pasada entera o nada, y un paso que ya
  * no está pendiente no se vuelve a guardar. El fragmento y el paso de una pasada de sesión van a
- * [sessions], como en Room van a las tablas de la sesión en la misma transacción.
+ * [sessions], como en Room van a las tablas de la sesión en la misma transacción. Lo que Room comprueba
+ * antes de escribir lo comprueba la misma función ([SessionWriteRules.requireDrillRun]).
  */
 class FakeDrillRepository(
     private val sessions: FakeSessionRepository? = null,
@@ -27,12 +28,15 @@ class FakeDrillRepository(
         block: BlockRecord?,
         step: SessionStepRecord?,
     ): Boolean {
-        check(results.value.none { it.id == result.id }) { "la pasada ${result.id} ya está guardada" }
+        SessionWriteRules.requireDrillRun(result, trials, block, step)
+        // en el orden de Room: un paso que ya no está pendiente devuelve false antes de mirar el id,
+        // así que reintentar la misma pasada de un paso no falla
         if (step != null) {
             val stored = checkNotNull(sessions?.step(step.sessionId, step.stepIndex)) { "el paso no existe: $step" }
             if (stored.status != StepStatus.PENDING) return false
-            sessions?.updateStep(step)
         }
+        check(results.value.none { it.id == result.id }) { "la pasada ${result.id} ya está guardada" }
+        step?.let { sessions?.updateStep(it) }
         block?.let { sessions?.blocks?.add(it) }
         results.value += result
         this.trials += trials

@@ -104,6 +104,10 @@ class RoomDrillRepositoryTest {
             suspend { drills.saveRun(run.copy(stepIndex = 1), trials("r1"), fragment, done) },
             suspend { drills.saveRun(run, trials("r1"), fragment.copy(stepIndex = 1), done) },
             suspend { drills.saveRun(run, trials("r1"), fragment, done.copy(status = StepStatus.PENDING)) },
+            // recuentos que no cuadran con los ensayos: trialCount son todos, marcados incluidos
+            suspend { drills.saveRun(run.copy(trialCount = 2), trials("r1"), fragment, done) },
+            suspend { drills.saveRun(run.copy(flaggedCount = 0), trials("r1"), fragment, done) },
+            suspend { drills.saveRun(run.copy(correctCount = 3), trials("r1"), fragment, done) },
         ).forEach { attempt -> shouldThrow<IllegalArgumentException> { attempt() } }
         drills.get("r1").shouldBeNull()
         sessions.step("f", 0) shouldBe step
@@ -112,9 +116,9 @@ class RoomDrillRepositoryTest {
 
     @Test
     fun elHistorialDeUnEjercicioVaDelMasAntiguoAlMasRecienteYSeObserva() = runTest {
-        drills.saveRun(result("tarde").copy(completedAt = Instant.ofEpochMilli(9_000)), emptyList())
-        drills.saveRun(result("pronto").copy(completedAt = Instant.ofEpochMilli(2_000)), emptyList())
-        drills.saveRun(result("otro").copy(drillType = DrillType.ODD_ONE_OUT), emptyList())
+        drills.saveRun(result("tarde").copy(completedAt = Instant.ofEpochMilli(9_000)), trials("tarde"))
+        drills.saveRun(result("pronto").copy(completedAt = Instant.ofEpochMilli(2_000)), trials("pronto"))
+        drills.saveRun(result("otro").copy(drillType = DrillType.ODD_ONE_OUT), trials("otro"))
         drills.history(DrillType.VISUAL_FIELD).map { it.id } shouldContainExactly listOf("pronto", "tarde")
         drills.observeHistory(DrillType.VISUAL_FIELD).first().map { it.id } shouldContainExactly
             listOf("pronto", "tarde")
@@ -122,24 +126,26 @@ class RoomDrillRepositoryTest {
         drills.history(DrillType.COUNTING).shouldBeEmpty()
     }
 
+    /** Una pasada «sin umbral» (pocas reversiones) que paró quien entrenaba, con los recuentos de [trials]. */
     private fun result(id: String) = DrillResultRecord(
         id = id, sessionId = null, stepIndex = null, drillType = DrillType.VISUAL_FIELD, level = 1, seed = 7L,
         wordPoolId = "FREQUENCYWORDS_ES_2018@50000", configJson = """{"staircaseTarget":0.8}""",
         frameNanos = 8_333_333L, displayRefreshHz = 120f, deviceModel = "test", appVersionCode = 1,
-        fixationFrames = 60, maskFrames = 12, trialCount = 20, correctCount = 16, flaggedCount = 2,
+        fixationFrames = 60, maskFrames = 12, trialCount = 3, correctCount = 2, flaggedCount = 1,
         meanResponseMillis = 640.0, thresholdEstimate = null, thresholdUnit = "DEGREES", thresholdMillis = null,
         thresholdCensoring = "NONE", censoredAtHardEnd = false, countedReversals = 1, stopReason = "STOPPED_EARLY",
-        accuracy = 0.8, timingValid = true,
-        eccentricityDeg = 9.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED, eyeDistanceCm = 35.0,
-        startedAt = Instant.ofEpochMilli(1_000), completedAt = Instant.ofEpochMilli(5_000),
+        accuracy = 1.0, timingValid = true, eccentricityDeg = 9.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED,
+        eyeDistanceCm = 35.0, startedAt = Instant.ofEpochMilli(1_000), completedAt = Instant.ofEpochMilli(5_000),
     )
 
-    private fun trials(resultId: String) = (0 until 2).map { i ->
+    /** Tres ensayos: dos aciertos que cuentan y uno marcado, que se repitió. */
+    private fun trials(resultId: String) = (0 until 3).map { i ->
         DrillTrialRecord(
             drillResultId = resultId, trialIndex = i, parameterValue = 8.0 + i, stimulus = "«año» a ${8 + i}°",
-            expected = "año", given = "año", isCorrect = true, responseMillis = 600L, plannedStimulusFrames = 6,
-            shownStimulusFrames = 6, stimulusNanos = 50_000_000L, maskNanos = 100_000_000L, flagged = false,
-            flagReason = null, eccentricityDeg = 8.0 + i, side = if (i == 0) "RIGHT" else "LEFT",
+            expected = "año", given = "año", isCorrect = i != 2, responseMillis = 600L, plannedStimulusFrames = 6,
+            shownStimulusFrames = if (i == 2) 7 else 6, stimulusNanos = 50_000_000L, maskNanos = 100_000_000L,
+            flagged = i == 2, flagReason = if (i == 2) "STIMULUS_FRAMES" else null, eccentricityDeg = 8.0 + i,
+            side = if (i == 0) "RIGHT" else "LEFT",
         )
     }
 

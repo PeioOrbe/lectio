@@ -426,6 +426,8 @@ data class SessionStepEntity(
     val kind: BlockKind,                    // WARMUP, FIXATION, VISUAL_FIELD, RSVP, RSVP_ORP, CHUNKED, REAL_TEXT…
     val mode: ReadingMode,
     val status: StepStatus,                 // PENDING | DONE | SKIPPED
+    val skipReason: StepSkipReason?,        // por qué un SKIPPED no se hizo: SKIPPED_BY_READER | NOT_ENOUGH_ITEMS |
+                                            // NO_QUESTIONS | SOURCE_NOT_DONE; null en los demás y en los migrados
     val plannedMillis: Long,                // los minutos orientativos de doc. 07 §7.1; 0 en los migrados
     val forLevel: Boolean,                  // su comprensión cuenta para el nivel; en los migrados, plannedBy = LEVEL_PROGRAM
     val role: String,                       // SessionRole por su nombre, o "UNKNOWN" como su sesión
@@ -441,7 +443,8 @@ data class SessionStepEntity(
     val aboutStepIndex: Int?,               // el paso de lectura del que pregunta
     val delayBucket: DelayBucket?,
     val questionCount: Int?,                // cuántas enseña
-    val questionSetId: String?,
+    val questionSetId: String?,             // el de la primera de questionIds, que es la referencia: la línea
+                                            // base junta dos variantes y cada pregunta dice la suya
     val questionIds: List<String>,          // JSON; vacío hasta que se preparan
     // --- resultado: se escribe al terminar; en los migrados, copia de la sesión ---
     val startedAt: Instant?,
@@ -470,6 +473,8 @@ data class SessionStepEntity(
 ```
 
 El paso **no** repite `pauseCount` ni `speedAdjustCount` de la sesión: se cuentan en `interaction_event`, por fragmento. Una sesión con plan conserva sus pasos aunque se abandone a mitad, y un paso lleva texto solo si lo lee.
+
+**Un paso saltado dice por qué** (`skipReason`, revisión de la tarea B de la fase 6): el diseño promete «`SKIPPED` con su motivo» (doc. fase 6 §3.4) y el resumen tiene que poder decir por qué no hay retención. `SKIPPED_BY_READER` es el calentamiento saltado; `NOT_ENOUGH_ITEMS`, un conjunto de cuatro ítems, que da 3 + 1 y ninguna retención; `NO_QUESTIONS`, un trozo para el que `PrepareQuestions` no devolvió ninguna (texto reservado, o ninguna pasó la puerta de calidad de doc. 06 §3.3), y `SOURCE_NOT_DONE`, unas preguntas sobre una lectura que no se completó. Nace con la v7, que no está publicada, así que no lleva centinela: los pasos migrados no se saltaron y quedan en null.
 
 ```kotlin
 @Entity(
@@ -797,18 +802,25 @@ data class DrillResultEntity(
     val configJson: String,                 // el DrillConfig congelado
     val frameNanos: Long,                   // el periodo de fotograma declarado: las exposiciones van en fotogramas
     val displayRefreshHz: Float,
+    val deviceModel: String,                // como en session: la práctica libre no tiene sesión (§5.1)
+    val appVersionCode: Int,                // la versión del motor que estimó el umbral
     val fixationFrames: Int,
     val maskFrames: Int,
-    val trialCount: Int,                    // ensayos que cuentan
-    val correctCount: Int,
+    val trialCount: Int,                    // TODOS los ensayos, marcados incluidos: las filas de drill_trial
+    val correctCount: Int,                  // aciertos de los que cuentan (los no marcados)
     val flaggedCount: Int,                  // ensayos repetidos porque su exposición no fue la pedida
     val meanResponseMillis: Double,
     val thresholdEstimate: Double?,         // umbral de la escalera al 80 %, en las unidades del parámetro; null = sin umbral
     val thresholdUnit: String,
     val thresholdMillis: Double?,           // si el parámetro es una exposición
-    val accuracy: Double,
+    val thresholdCensoring: String,         // NONE | AT_FLOOR («≤ suelo») | AT_CEILING («≥ tope»)
+    val censoredAtHardEnd: Boolean,         // censurado en el extremo difícil: lo que lee la regla de niveles
+    val countedReversals: Int,              // reversiones promediadas; pocas dan «sin umbral»
+    val stopReason: String,                 // MAX_TRIALS | MAX_REVERSALS | TOO_MANY_FLAGGED | STOPPED_EARLY
+    val accuracy: Double,                   // correctCount / (trialCount − flaggedCount); 0 sin ninguno
     val timingValid: Boolean,               // el periodo medido en las fijaciones coincide con el declarado
-    val eccentricityDeg: Double?,           // ejercicios de campo visual
+    val eccentricityDeg: Double?,           // NO es un resultado: campo visual, el tope de la escalera (lo que cabe
+                                            // en la pantalla); columnas, su separación; ambos en grados
     val eyeDistanceMethod: EyeDistanceMethod?, // USER_ENTERED | FRONT_CAMERA: no se comparan entre sí (doc. 04 §8)
     val eyeDistanceCm: Double?,
     val startedAt: Instant,
@@ -869,6 +881,8 @@ data class UserProfileEntity(
 ```
 
 **Los ejercicios (v7, fase 6).** `drill_result` y `drill_trial` nacen vacías con la v7 y van en `lectio.db`, no en `timing.db`: son la medida, no una auditoría del timing. `FLASH_RECALL`, que este documento listaba, no correspondía a ningún ejercicio y al «Recuento» de doc. 07 §5 le faltaba el suyo: nace `COUNTING` en su lugar, sin datos guardados todavía. Una pasada se escribe **una vez, entera, al terminar**, con sus ensayos —los marcados también— y, si es un paso de una sesión con plan, su fragmento y el paso `DONE`, en una transacción (`DrillDao.saveRun`); no se escribe nada si el paso ya no estaba pendiente. Un ejercicio interrumpido no deja nada y se repite entero. La distancia ojo-pantalla va en cada resultado, con su método, y no en `SessionConfigSnapshot` (§3).
+
+**Lo que dice cada número de una pasada** (revisión de la tarea B de la fase 6). `trialCount` son **todos** los ensayos, marcados incluidos —tantos como filas en `drill_trial`, que es lo que escribe `:engine:drills`—, y los que cuentan son `trialCount − flaggedCount`; `accuracy` es `correctCount` entre esos. El repositorio comprueba los tres recuentos contra los ensayos antes de guardar (`SessionWriteRules.requireDrillRun`), así que no pueden divergir. Un umbral que toca un extremo de la rejilla **no es una medida**: `thresholdEstimate` es entonces el extremo y `thresholdCensoring` lo dice, como pide doc. fase 6 §6 («el umbral que toca el tope se guarda como tal»); `censoredAtHardEnd` es el dato con que la regla de niveles del ejercicio decide subir, y va aparte porque qué extremo es el difícil depende del parámetro (con exposiciones, el suelo; con cantidades y grados, el tope). `eccentricityDeg` tampoco es un resultado: en el campo visual es el tope de la escalera, lo que cabe en la pantalla a esa distancia, y en las columnas la separación entre ellas. `deviceModel` y `appVersionCode` van en cada pasada porque la práctica libre no tiene sesión de la que sacarlos: cambiar de móvil corta la serie de umbrales (§5.1). Las columnas nacen con la v7, que no está publicada, así que no llevan centinela.
 
 **Las filas que nacen con la v6** (fase 5). `level_progress` nace con sus nueve filas y `user_profile` con la fila `"local"`, que es el `profileId` que todas las sesiones llevan desde la v1 (hueco G7). Las escribe la migración sobre una base que ya existía y `LectioDatabase.seed` —un `RoomDatabase.Callback` en `onCreate`— sobre una base nueva, con la misma consulta. Son **hechos calculados, no conjeturas** (§4): el nivel 1 con `unlockedAt` en el instante de la migración, que es cuando quedó disponible, y los demás cerrados; `createdAt` del perfil, cuándo empezó la primera sesión (abiertas incluidas) o el instante de la migración si no hay ninguna; los totales, sumados en SQL sobre las sesiones **cerradas**; `maxWpmEverRecorded`, el mayor WPM real redondeado **solo** de las sesiones con comprensión medida y dentro del análisis, porque un WPM sin su comprensión no es un resultado (regla 2), y 0 si no hay ninguna; `bestComprehension`, la mejor bruta de esas mismas; `fatigueStreak` a 0, que es un hecho, porque antes de la v6 no había informes de fatiga. La excepción es `preferredWordsPerFixation`, que no se deduce de ninguna sesión y llega con `-1`: el 1 por defecto sería justo «el valor por defecto actual» que §4 prohíbe. `maxWpmEverRecorded` no se enseña en ninguna pantalla: su comprensión es de otra sesión.
 

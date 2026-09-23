@@ -146,8 +146,9 @@ interface TextRepository {
 @Suppress("TooManyFunctions") // un repositorio por agregado: la sesión, sus pasos, sus bloques y su progreso por texto
 interface SessionRepository {
     /**
-     * Crea la sesión. Si es [SessionPlanKind.READING], crea también su paso 0, espejo de ella, en la
-     * misma transacción. Una sesión con plan va por [createWithSteps]: creada aquí no tendría pasos.
+     * Crea una sesión [SessionPlanKind.READING] y su paso 0, espejo de ella, en la misma transacción.
+     * Una sesión con plan va por [createWithSteps]: creada aquí no tendría pasos, y falla sin escribir
+     * nada ([SessionWriteRules.requireCreatable]).
      */
     suspend fun create(session: SessionRecord)
 
@@ -248,7 +249,7 @@ interface SessionRepository {
      *
      * [session] no puede ser [SessionPlanKind.READING], que tiene su paso 0 por espejo y se crea con
      * [create]; [steps] son todos de [session] y sus índices van de 0 a `steps.size - 1`, sin huecos.
-     * Si no, falla sin escribir nada.
+     * Si no, falla sin escribir nada ([SessionWriteRules.requirePlan]).
      */
     suspend fun createWithSteps(
         session: SessionRecord,
@@ -303,9 +304,15 @@ interface SessionRepository {
      * paso de retención [retentionStep] con sus `questionIds`. Una respuesta sin `answeredAt` se guarda
      * con el instante de guardarla.
      *
-     * Devuelve false sin escribir nada si el paso ya no estaba `PENDING` —completarlo dos veces
-     * puntuaría dos veces las mismas preguntas—; true si lo escribió. Falla sin escribir nada si alguno
-     * de los pasos no existe o no es de la sesión de [step].
+     * Devuelve false sin escribir nada si el paso ya no estaba `PENDING` en la base —completarlo dos
+     * veces puntuaría dos veces las mismas preguntas—; true si lo escribió. Falla sin escribir nada si
+     * alguno de los pasos no existe, o si lo que llega no cuadra ([SessionWriteRules.requireQuestionStep]):
+     * [step] no está `DONE`, [readingStep] no es la lectura por la que pregunta, o alguna respuesta no
+     * cuelga de ella, no lleva su retraso o no es de una de sus preguntas.
+     *
+     * Las respuestas se guardan **aquí**, con el paso: `ScoreAnswers` las guarda por su cuenta
+     * (`saveAnswers`) y sin `stepIndex`, que vale 0; quien lo reutilice para un paso no tiene que
+     * guardarlas dos veces y tiene que ponerles el de la lectura.
      */
     suspend fun completeQuestionStep(
         step: SessionStepRecord,

@@ -18,6 +18,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.domain.SessionRepository
+import app.lectio.domain.SessionWriteRules
 import app.lectio.domain.TextReadingSummary
 import java.time.Clock
 import java.time.Instant
@@ -35,6 +36,10 @@ import kotlinx.coroutines.flow.map
  * (`SessionDao.insertWithSteps`, `updateMirrored`, `saveBlockMirrored`), así que ninguna escritura de
  * la sesión deja el paso 0 desfasado. Lo que el paso 0 copia de la sesión y lo que conserva lo decide
  * [SessionStepRecord.mirrorOf]; aquí solo se escribe. Las sesiones con plan no tienen espejo.
+ *
+ * Lo que la base no impone —qué clase de sesión se crea por dónde, de qué paso es un fragmento, de qué
+ * lectura cuelgan unas respuestas— lo comprueba [SessionWriteRules] antes de escribir, igual que en los
+ * dobles de las pruebas.
  */
 @Suppress("TooManyFunctions") // implementa SessionRepository entero: un repositorio por agregado
 class RoomSessionRepository(
@@ -45,11 +50,8 @@ class RoomSessionRepository(
     private val clock: Clock = Clock.systemUTC(),
 ) : SessionRepository {
     override suspend fun create(session: SessionRecord) {
-        if (session.mirrored) {
-            sessions.insertWithSteps(session.toEntity(), listOf(SessionStepRecord.mirrorOf(session).toEntity()))
-        } else {
-            sessions.insert(session.toEntity())
-        }
+        SessionWriteRules.requireCreatable(session)
+        sessions.insertWithSteps(session.toEntity(), listOf(SessionStepRecord.mirrorOf(session).toEntity()))
     }
 
     override suspend fun update(session: SessionRecord) {
@@ -80,10 +82,8 @@ class RoomSessionRepository(
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     ) {
+        SessionWriteRules.requireSessionBlock(session, block)
         if (session.mirrored) {
-            require(block.stepIndex == SessionStepRecord.MIRROR_STEP) {
-                "una sesión de un texto solo tiene el paso 0, y el bloque ${block.id} dice ${block.stepIndex}"
-            }
             sessions.saveBlockMirrored(
                 session.toEntity(),
                 session.mirror(),
@@ -165,11 +165,7 @@ class RoomSessionRepository(
         session: SessionRecord,
         steps: List<SessionStepRecord>,
     ) {
-        require(!session.mirrored) { "una sesión READING se crea con create: su paso 0 es su espejo" }
-        require(steps.all { it.sessionId == session.id }) { "todos los pasos son de la sesión ${session.id}" }
-        require(steps.map { it.stepIndex }.sorted() == steps.indices.toList()) {
-            "los pasos van de 0 a ${steps.size - 1}, sin huecos ni repetidos"
-        }
+        SessionWriteRules.requirePlan(session, steps)
         sessions.insertWithSteps(session.toEntity(), steps.map { it.toEntity() })
     }
 
@@ -199,9 +195,7 @@ class RoomSessionRepository(
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     ) {
-        require(block.sessionId == step.sessionId && block.stepIndex == step.stepIndex) {
-            "el bloque ${block.id} no es del paso ${step.stepIndex} de ${step.sessionId}"
-        }
+        SessionWriteRules.requireStepBlock(step, block)
         sessions.saveStepBlock(
             step.toEntity(),
             block.toEntity(),
@@ -217,11 +211,8 @@ class RoomSessionRepository(
         readingStep: SessionStepRecord?,
         retentionStep: SessionStepRecord?,
     ): Boolean {
+        SessionWriteRules.requireQuestionStep(step, answers, readingStep, retentionStep)
         val others = listOfNotNull(readingStep, retentionStep)
-        require(others.all { it.sessionId == step.sessionId }) { "los pasos son de la sesión ${step.sessionId}" }
-        require(answers.all { it.sessionId == step.sessionId }) {
-            "las respuestas son de la sesión ${step.sessionId}"
-        }
         val now = Instant.now(clock)
         return sessions.completeQuestionStep(
             step.toEntity(),

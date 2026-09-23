@@ -365,8 +365,9 @@ class RoomSessionRepositoryTest {
             emptyList(),
         )
         repository.stepsOf("f") shouldBe planSteps
-        // y una con plan creada sin pasos no tiene ninguno
-        repository.create(full.copy(id = "g"))
+        // y una con plan no se crea sin sus pasos: create es de las sesiones de un texto
+        shouldThrow<IllegalArgumentException> { repository.create(full.copy(id = "g")) }
+        repository.get("g").shouldBeNull()
         repository.stepsOf("g").shouldBeEmpty()
     }
 
@@ -423,7 +424,11 @@ class RoomSessionRepositoryTest {
     @Test
     fun unPasoDePreguntasSeCompletaUnaSolaVezConSusRespuestasFechadas() = runTest {
         repository.createWithSteps(full, planSteps)
-        val test = planSteps[2].copy(status = StepStatus.DONE, completedAt = Instant.ofEpochMilli(5_000))
+        val test = planSteps[2].copy(
+            status = StepStatus.DONE,
+            completedAt = Instant.ofEpochMilli(5_000),
+            questionIds = listOf("q#0", "q#2"),
+        )
         val reading = planSteps[1].copy(comprehension = 2.0 / 3)
         val given = Instant.ofEpochMilli(4_000)
         val answers = listOf(answer("q#0", answeredAt = given), answer("q#2", answeredAt = null))
@@ -436,6 +441,27 @@ class RoomSessionRepositoryTest {
 
         repository.completeQuestionStep(test, answers, reading).shouldBeFalse()
         db.answerDao().answersOf("f").size shouldBe 2
+    }
+
+    /**
+     * Lo que no cuadra no entra, ni respuestas ni pasos: un paso que llega pendiente —seguiría
+     * pendiente, y retomar lo puntuaría otra vez— y respuestas que no cuelgan de la lectura por la que
+     * pregunta, como las de `ScoreAnswers`, que salen con el `stepIndex` 0 por defecto.
+     */
+    @Test
+    fun unPasoDePreguntasQueNoCuadraNoSeCompleta() = runTest {
+        repository.createWithSteps(full, planSteps)
+        val test = planSteps[2].copy(status = StepStatus.DONE, questionIds = listOf("q#0", "q#2"))
+        val reading = planSteps[1].copy(comprehension = 2.0 / 3)
+        val answers = listOf(answer("q#0", answeredAt = null), answer("q#2", answeredAt = null))
+        listOf(
+            suspend { repository.completeQuestionStep(test.copy(status = StepStatus.PENDING), answers, reading) },
+            suspend { repository.completeQuestionStep(test, answers.map { it.copy(stepIndex = 0) }, reading) },
+            suspend { repository.completeQuestionStep(test, answers, planSteps[3]) },
+            suspend { repository.completeQuestionStep(test.copy(questionIds = listOf("q#0")), answers, reading) },
+        ).forEach { attempt -> shouldThrow<IllegalArgumentException> { attempt() } }
+        db.answerDao().answersOf("f").shouldBeEmpty()
+        repository.stepsOf("f") shouldBe planSteps
     }
 
     @Test
