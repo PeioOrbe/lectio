@@ -105,8 +105,32 @@ data object Library
 @Serializable
 data object Train
 
+/** Los ejercicios (docs/07 §4–§5, fase 6): la lista de los ocho y el calentamiento. */
 @Serializable
 data object Drills
+
+/**
+ * Una pasada de un ejercicio (docs/fase-6-diseno.md §4). [drillType] es el `DrillType` por su nombre. Sin
+ * [sessionId] es práctica libre; con [sessionId] y [stepIndex], ese paso de esa sesión con plan, que al
+ * terminar no cierra la sesión: marca el paso y vuelve al anfitrión.
+ */
+@Serializable
+data class DrillRun(
+    val drillType: String,
+    val sessionId: String? = null,
+    val stepIndex: Int? = null,
+)
+
+/**
+ * El calentamiento visual (docs/10 §120 b+d): [minutes] minutos, 2 en la sesión completa y en la práctica
+ * libre, 1 en la corta. Con [sessionId] y [stepIndex], ese paso de esa sesión.
+ */
+@Serializable
+data class Warmup(
+    val sessionId: String? = null,
+    val stepIndex: Int? = null,
+    val minutes: Int = 2,
+)
 
 @Serializable
 data object Stats

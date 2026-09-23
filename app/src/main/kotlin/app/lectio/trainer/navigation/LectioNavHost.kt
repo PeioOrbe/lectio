@@ -21,10 +21,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.DrillType
 import app.lectio.core.model.SessionOrigin
 import app.lectio.feature.comprehension.AdjustmentRoute
 import app.lectio.feature.comprehension.ComprehensionRoute
 import app.lectio.feature.comprehension.FatigueRoute
+import app.lectio.feature.drills.DrillsRoute
+import app.lectio.feature.drills.run.DrillRunRoute
+import app.lectio.feature.drills.warmup.WarmupRoute
 import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
@@ -214,7 +218,35 @@ fun LectioNavHost(
                 onBack = { navController.popBackStack() },
             )
         }
-        composable<Drills> { PendingScreen(I18nR.string.nav_drills) }
+        composable<Drills> {
+            DrillsRoute(
+                onOpenDrill = { type -> navController.navigate(DrillRun(type.name)) },
+                onOpenWarmup = { navController.navigate(Warmup()) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        // Una pasada o el calentamiento: libres, vuelven a la lista; como paso de una sesión, «paso hecho» lo
+        // conectará la oleada 3 con el anfitrión de la sesión (docs/fase-6-diseno.md §4). De momento, atrás.
+        composable<DrillRun> { entry ->
+            val route = entry.toRoute<DrillRun>()
+            DrillRunRoute(
+                drillType = DrillType.valueOf(route.drillType),
+                sessionId = route.sessionId,
+                stepIndex = route.stepIndex,
+                onExit = { navController.popBackStack() },
+                onStepDone = { navController.popBackStack() },
+            )
+        }
+        composable<Warmup> { entry ->
+            val route = entry.toRoute<Warmup>()
+            WarmupRoute(
+                sessionId = route.sessionId,
+                stepIndex = route.stepIndex,
+                minutes = route.minutes,
+                onExit = { navController.popBackStack() },
+                onStepDone = { navController.popBackStack() },
+            )
+        }
         composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
         composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
         composable<Profile> { ProfileRoute(onBack = { navController.popBackStack() }) }
