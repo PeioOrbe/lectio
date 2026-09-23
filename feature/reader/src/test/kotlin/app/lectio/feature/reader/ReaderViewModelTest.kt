@@ -690,6 +690,39 @@ class ReaderViewModelTest : StringSpec({
             rig.sessions.all.last().role shouldBe SessionRole.PROBE.name
         }
     }
+
+    "salir con nadie escuchando no pierde la salida: espera a que la ruta vuelva a escuchar" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            // como tras recrearse la actividad: el ViewModel sigue y la ruta todavía no ha vuelto a escuchar
+            val vm = rig.viewModel(collect = false)
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.RequestExit, ReaderIntent.ConfirmExit)
+            rig.sessions.all.single().isOpen shouldBe false
+
+            rig.collect(vm)
+            rig.settle()
+            rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+        }
+    }
+
+    "el final de una sesión del programa con nadie escuchando no pierde el cuestionario" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel(collect = false)
+            rig.open(vm, text.id, levelId = LEVEL)
+            rig.go(vm)
+            rig.toEnd(vm)
+            val session = rig.sessions.all.single()
+            session.completed shouldBe true
+
+            rig.collect(vm)
+            rig.settle()
+            rig.events shouldContainExactly listOf(ReaderEvent.Measure(session.id))
+        }
+    }
 })
 
 /** Lo que está en pantalla, que tiene que ser una lectura. */

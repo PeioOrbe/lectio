@@ -76,7 +76,12 @@ internal class ReaderRig(
     /** El reloj de fotogramas: la base de `System.nanoTime`, lejos de cero como en un móvil. */
     private var frameTime = 5_000_000_000L
 
-    fun viewModel(): ReaderViewModel {
+    /**
+     * El lector con los casos de uso de verdad. Con [collect], sus eventos se recogen desde que nace, como
+     * hace la ruta mientras está en pantalla; sin él, nadie escucha hasta [collect], como tras recrearse
+     * la actividad.
+     */
+    fun viewModel(collect: Boolean = true): ReaderViewModel {
         val apply = ApplySessionOutcome(
             sessions, untouched<QuestionRepository>(), NoAdaptiveState(), untouched<FatigueRepository>(),
             untouched<LevelRepository>(), profiles, settings, clock, CountingIds("u"),
@@ -92,11 +97,15 @@ internal class ReaderRig(
             levelTable = LevelTable(),
         )
         val vm = ReaderViewModel(use, settings, clock, work = Dispatchers.Main)
-        // como la ruta: los eventos se recogen mientras el lector está en pantalla
+        if (collect) collect(vm)
+        return vm
+    }
+
+    /** Como la ruta: los eventos se recogen mientras el lector está en pantalla. */
+    fun collect(vm: ReaderViewModel) {
         test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) {
             vm.events.collect { events += it }
         }
-        return vm
     }
 
     /** Un texto pegado, troceado como lo trocea la importación con los ajustes vigentes. */

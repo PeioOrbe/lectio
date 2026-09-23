@@ -29,13 +29,13 @@ import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -124,8 +124,15 @@ class ReaderViewModel internal constructor(
     private val _uiState = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
 
-    private val _events = MutableSharedFlow<ReaderEvent>()
-    val events: SharedFlow<ReaderEvent> = _events.asSharedFlow()
+    /**
+     * Por un canal y no por un flujo compartido, como en el modo 1 (docs/02 §1.1: `Channel` para los eventos
+     * de una sola entrega): lo que llega sin nadie escuchando —la salida o el cuestionario justo cuando la
+     * actividad se recrea— espera a que la ruta vuelva a escuchar. El flujo compartido sin réplica lo
+     * descartaba: el lector se quedaba sin salir, ya cerrando, o la sesión del programa, cerrada y sin
+     * cuestionario.
+     */
+    private val _events = Channel<ReaderEvent>(Channel.BUFFERED)
+    val events: Flow<ReaderEvent> = _events.receiveAsFlow()
 
     /** El texto tokenizado con el snapshot vigente; la pantalla lo mide y devuelve un [Presented]. */
     private val _material = MutableStateFlow<ReadingMaterial?>(null)
@@ -498,7 +505,7 @@ class ReaderViewModel internal constructor(
     }
 
     private fun emit(event: ReaderEvent) {
-        viewModelScope.launch { _events.emit(event) }
+        viewModelScope.launch { _events.send(event) }
     }
 
     private companion object {
