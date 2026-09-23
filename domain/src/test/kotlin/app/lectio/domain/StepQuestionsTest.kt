@@ -398,6 +398,10 @@ class StepQuestionsTest : StringSpec({
             world.clock.advance(Duration.ofMinutes(10))
             val (q1, q3, q5) = ids(setA1, 1, 3, 5)
             world.ready(StepPlans.RETENTION).questions.map { it.id } shouldContainExactly listOf(q1, q3, q5)
+            withClue("sus preguntas se escribieron con las inmediatas, pero el paso empieza al llegar a él") {
+                world.step(StepPlans.RETENTION).startedAt shouldBe world.clock.instant()
+            }
+            world.clock.advance(Duration.ofSeconds(30))
             val retention = world.scoreStepQuestions()(
                 StepPlans.SESSION,
                 StepPlans.RETENTION,
@@ -410,7 +414,8 @@ class StepQuestionsTest : StringSpec({
             world.step(StepPlans.RSVP) shouldBe immediate
             world.step(StepPlans.RETENTION).comprehension shouldBe retention.comprehension!!.raw
             retention.effectiveWpm.shouldBeNull()
-            retention.delay shouldBe Duration.ofMinutes(10)
+            retention.delay shouldBe Duration.ofMinutes(10).plusSeconds(30)
+            world.step(StepPlans.RETENTION).startedAt shouldBe world.clock.instant().minusSeconds(30)
             val late = world.questions.answersOf(StepPlans.SESSION).filter { it.delayBucket == DelayBucket.MIN_10 }
             late.map { it.questionId } shouldContainExactly listOf(q1, q3, q5)
             withClue("cuelgan de la lectura, como las inmediatas; las distingue el retraso") {

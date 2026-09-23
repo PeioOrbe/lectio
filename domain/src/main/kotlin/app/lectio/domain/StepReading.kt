@@ -57,7 +57,8 @@ class StepReading(
      * El progreso del paso sobre los ítems ya medidos ([items] sale de la pantalla, docs/04 §3.2),
      * repuesto con los fragmentos y los recuentos de este paso ([restoreStep]). Es el que
      * [RecordStepBlock] espera: uno nuevo, sin reponer, sobre un paso que ya tiene fragmentos no lo
-     * admite.
+     * admite. Es el de cuando se preparó: se pide una vez por pasada y se sigue usando al guardar cada
+     * fragmento; para otra pasada sobre el mismo paso se vuelve a preparar.
      */
     fun progress(items: RsvpItems): SessionProgress =
         SessionProgress(material.tokens, items, material.content).also { it.restoreStep(step, fragments) }

@@ -192,9 +192,19 @@ class PrepareStepQuestions(
         return when {
             step.status == StepStatus.DONE -> StepQuestions.Answered(step, questions.shownBy(step))
             step.status == StepStatus.SKIPPED -> StepQuestions.Unmeasured(step, reasonFor(step, reading, session))
-            step.questionIds.isNotEmpty() -> StepQuestions.Ready(step, questions.shownBy(step))
+            step.questionIds.isNotEmpty() -> StepQuestions.Ready(reached(step), questions.shownBy(step))
             else -> firstTime(session, steps, step, reading)
         }
+    }
+
+    /**
+     * Un paso cuyas preguntas ya estaban escritas empieza al llegar a él la primera vez: es el caso de
+     * la retención, que recibe las suyas al prepararse el paso inmediato. Las siguientes no escriben.
+     */
+    private suspend fun reached(step: SessionStepRecord): SessionStepRecord = if (step.startedAt != null) {
+        step
+    } else {
+        step.copy(startedAt = clock.instant()).also { sessions.updateStep(it) }
     }
 
     private suspend fun firstTime(
