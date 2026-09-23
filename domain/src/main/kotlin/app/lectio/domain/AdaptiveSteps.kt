@@ -208,6 +208,30 @@ class SessionObservations(private val questions: QuestionRepository) {
         }
     }
 
+    /**
+     * La comprensión bruta de cada **lectura** medida de [session] ([isMeasuredIn]), con el par junto:
+     * la de un paso solo, la guardada en él; la de dos pasos del mismo bucket al mismo WPM del plan, la
+     * de sus respuestas inmediatas juntas, como en su observación. Es de la que sale la mejor
+     * comprensión del perfil (docs/03 §2.8, `ApplySessionOutcome`): con tres ítems por paso, el mejor de
+     * los dos pasos del par por separado da un porcentaje con una resolución que no hay
+     * (docs/fase-6-diseno.md §3.4) —y el máximo de dos medidas ruidosas la infla—, y para el adaptativo el
+     * par es una sola medida. No depende de que la sesión alimente la curva: la línea base también
+     * cuenta para el perfil. Una lectura con pasos juntos y sin respuestas que puntúen no da nada.
+     */
+    suspend fun readingComprehensions(
+        session: SessionRecord,
+        steps: List<SessionStepRecord>,
+    ): List<Double> = steps.filter { it.isMeasuredIn(session) }
+        .groupBy { PairKey.of(it, it.bucketIn(session)) }
+        .values
+        .mapNotNull { reading ->
+            reading.singleOrNull()?.comprehension
+                ?: joined(
+                    reading.flatMap { questions.scoringAnswersOf(session.id, it.stepIndex) },
+                    reading.first().config.questionTypeWeights,
+                )?.raw
+        }
+
     private suspend fun observe(
         session: SessionRecord,
         bucket: AdaptiveBucket,
@@ -218,7 +242,8 @@ class SessionObservations(private val questions: QuestionRepository) {
         val weights = snapshot.questionTypeWeights
         val measured = steps.takeIf { session.feedsCurve }.orEmpty().mapNotNull { measure(session, it, family) }
         val probe = measured.any { it.step.isProbe }
-        val observations = measured.groupBy { PairKey.of(it.step) }.values.map { it.toObservation(probe, weights) }
+        val observations = measured.groupBy { PairKey.of(it.step, bucket) }.values
+            .map { it.toObservation(probe, weights) }
         val comprehension = measured.takeIf { it.isNotEmpty() }?.let { comprehensionOf(it, weights) }
         return BucketObservations(
             bucket = bucket,
@@ -257,14 +282,18 @@ class SessionObservations(private val questions: QuestionRepository) {
         val corrected: Double,
     )
 
-    /** Qué pasos van juntos: los del mismo WPM del plan; uno sin él, solo. */
+    /** Qué pasos van juntos: los del mismo bucket y el mismo WPM del plan; uno sin los dos, solo. */
     private data class PairKey(
+        val bucket: AdaptiveBucket?,
         val targetWpm: Int?,
         val loneStep: Int?,
     ) {
         companion object {
-            fun of(step: SessionStepRecord): PairKey =
-                step.targetWpm?.let { PairKey(it, null) } ?: PairKey(null, step.stepIndex)
+            fun of(
+                step: SessionStepRecord,
+                bucket: AdaptiveBucket?,
+            ): PairKey = step.targetWpm?.takeIf { bucket != null }?.let { PairKey(bucket, it, null) }
+                ?: PairKey(null, null, step.stepIndex)
         }
     }
 
@@ -296,12 +325,18 @@ class SessionObservations(private val questions: QuestionRepository) {
         weights: Map<QuestionType, Double>,
     ): StepComprehension {
         measured.singleOrNull()?.let { return it.comprehension }
-        val answers = measured.flatMap { it.answers }
-        val items = answers.map { ScoredItem(it.type, it.isCorrect) }
-        val joined = checkNotNull(Comprehension.of(items, answers.first().optionCount, weights)) {
+        return checkNotNull(joined(measured.flatMap { it.answers }, weights)) {
             "unos pasos con respuestas que puntúan tienen comprensión"
         }
-        return StepComprehension(joined.raw, joined.corrected)
+    }
+
+    /** Unas respuestas que puntúan, juntas, como las puntúa `ScoreAnswers`; `null` si no hay ninguna. */
+    private fun joined(
+        answers: List<ScoringAnswer>,
+        weights: Map<QuestionType, Double>,
+    ): StepComprehension? = answers.firstOrNull()?.let { first ->
+        Comprehension.of(answers.map { ScoredItem(it.type, it.isCorrect) }, first.optionCount, weights)
+            ?.let { StepComprehension(it.raw, it.corrected) }
     }
 }
 

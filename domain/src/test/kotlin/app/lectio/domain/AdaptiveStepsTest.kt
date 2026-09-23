@@ -111,7 +111,8 @@ class AdaptiveStepsTest : StringSpec({
             val h = AdaptiveHarness()
             val plans = Plans(h)
             val defaults = TestRecords.session("x", "t", null, 0, completed = true).config
-            // el literal pesa 3 en esta sesión: 7,3 de 11,1 sus seis respuestas juntas; con los de por defecto, 5,3 de 7,1
+            // el literal pesa 3 en esta sesión: sus seis respuestas juntas son 7,3 de 11,1;
+            // con los pesos de por defecto serían 5,3 de 7,1
             val frozen = defaults.copy(
                 questionTypeWeights = defaults.questionTypeWeights + (QuestionType.LITERAL to 3.0),
             )
@@ -300,6 +301,44 @@ class AdaptiveStepsTest : StringSpec({
             out.level.shouldNotBeNull().progress.sessionsCompleted shouldBe 0
             out.profile.maxWpmEverRecorded shouldBe 360
             out.profile.bestComprehension.shouldNotBeNull() shouldBe (2.5 / 3.3 plusOrMinus 1e-12)
+        }
+    }
+
+    "la mejor comprensión del perfil es la del par junto, no la del mejor de sus dos pasos de tres ítems" {
+        runTest {
+            val h = AdaptiveHarness()
+            val session = Plans(h).full(
+                // por defecto, tres literales acertados
+                PlanReading(ReadingMode.RSVP, TextGenre.DIVULGACION, 350),
+                PlanReading(
+                    ReadingMode.RSVP_ORP,
+                    TextGenre.DIVULGACION,
+                    350,
+                    items = listOf(true, false, false).map { QuestionType.LITERAL to it },
+                ),
+                origin = SessionOrigin.FREE,
+            )
+            val out = h.apply(session.id)
+            withClue("3 de 3 y 1 de 3 son una lectura de 4 de 6, no un 100 %") {
+                out.profile.bestComprehension.shouldNotBeNull() shouldBe (4.0 / 6.0 plusOrMinus 1e-12)
+            }
+            h.adaptive.get(wordByWord)!!.lastComprehension.shouldNotBeNull() shouldBe (4.0 / 6.0 plusOrMinus 1e-12)
+        }
+    }
+
+    "los dos máximos del perfil van cada uno por su lado: el WPM del paso más rápido, la comprensión de la mejor" {
+        runTest {
+            val h = AdaptiveHarness()
+            val poor = listOf(true, false, false).map { QuestionType.LITERAL to it }
+            val session = Plans(h).full(
+                PlanReading(ReadingMode.RSVP, TextGenre.DIVULGACION, 450, items = poor, achieved = 460.0),
+                PlanReading(ReadingMode.RSVP_ORP, TextGenre.DIVULGACION, 450, items = poor, achieved = 455.0),
+                PlanReading(ReadingMode.GUIDED_FIXATIONS, TextGenre.NARRATIVA_SENCILLA, 280, forLevel = true),
+            )
+            h.apply(session.id).profile.let {
+                it.maxWpmEverRecorded shouldBe 460
+                it.bestComprehension shouldBe 1.0
+            }
         }
     }
 

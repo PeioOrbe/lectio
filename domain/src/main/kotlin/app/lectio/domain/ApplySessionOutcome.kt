@@ -423,10 +423,14 @@ class ApplySessionOutcome(
      * Los máximos del perfil (docs/03 §2.8), con los pasos medidos y dentro del análisis
      * ([isMeasuredIn]): un WPM sin su comprensión no es un resultado (CLAUDE.md, regla 2), así que solo
      * los de un paso con su comprensión medida. Los dos máximos son columnas independientes —el mayor WPM
-     * real y la mejor comprensión— y cada uno sube con el mejor de los pasos. El máximo lo toma la base
-     * ([ProfileRepository.recordResult]); [profile] solo ahorra la escritura cuando no hay nada que
-     * subir, y como estos máximos solo los escribe el cierre, que va bajo el cerrojo del barrido, lo
-     * leído no puede estar por encima de lo guardado. En una sesión de un texto, el paso 0 es la sesión.
+     * real y la mejor comprensión— y cada uno sube con lo mejor de la sesión: el WPM, con el del paso
+     * más rápido; la comprensión, con la de la mejor **lectura**, el par junto
+     * ([SessionObservations.readingComprehensions]): el mejor de sus dos pasos de tres ítems por separado
+     * sería un porcentaje que finge una resolución que no hay (docs/fase-6-diseno.md §3.4). El máximo
+     * lo toma la base ([ProfileRepository.recordResult]); [profile] solo ahorra la escritura cuando no
+     * hay nada que subir, y como estos máximos solo los escribe el cierre, que va bajo el cerrojo del
+     * barrido, lo leído no puede estar por encima de lo guardado. En una sesión de un texto, el paso 0
+     * es la sesión.
      */
     private suspend fun recordMaxima(
         profile: UserProfileRecord,
@@ -434,9 +438,8 @@ class ApplySessionOutcome(
         steps: List<SessionStepRecord>,
     ) {
         val measured = steps.filter { it.isMeasuredIn(session) }
-        if (measured.isEmpty()) return
+        val comprehension = observations.readingComprehensions(session, steps).maxOrNull() ?: return
         val wpm = measured.maxOf { it.achievedWpm.roundToInt() }
-        val comprehension = measured.maxOf { it.comprehension!! }
         val best = profile.bestComprehension
         if (wpm > profile.maxWpmEverRecorded || best == null || comprehension > best) {
             profiles.recordResult(profile.id, wpm, comprehension)
