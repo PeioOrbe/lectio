@@ -76,3 +76,11 @@ fun stableQuestionIdOf(
     setId: String,
     orderIndex: Int,
 ): String = "$setId#$orderIndex"
+
+/**
+ * El conjunto de una pregunta, a partir de su identificador: el inverso de [stableQuestionIdOf].
+ * Lo usa un paso de preguntas para volver a cargar las que enseña (`session_step.questionIds`,
+ * docs/fase-6-diseno.md §3.4), que en la línea base son de dos variantes. Un identificador de
+ * conjunto no lleva `#` ([stableIdOf]: generador, versión, hash hexadecimal y variante).
+ */
+fun questionSetIdOf(questionId: String): String = questionId.substringBeforeLast('#')
