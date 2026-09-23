@@ -1,4 +1,4 @@
-package app.lectio.feature.reader
+package app.lectio.core.ui.presentation
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -6,19 +6,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.lectio.engine.rsvp.NaturalParams
-import app.lectio.engine.rsvp.RsvpItems
-import app.lectio.engine.rsvp.TimingMode
-import app.lectio.engine.tokenizer.Tokenizer
-import app.lectio.feature.reader.block.BlockRunner
-import app.lectio.feature.reader.components.ShownItem
-import app.lectio.feature.reader.components.rememberShownItem
+import app.lectio.engine.scheduling.PresentationClock
+import app.lectio.engine.scheduling.PresentationScheduler
+import app.lectio.engine.scheduling.TimingRecorder
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
-import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,8 +21,9 @@ import org.robolectric.annotation.Config
 
 /**
  * El bucle de fotograma de la presentación (docs/02 §2.3) con el reloj de Compose a mano: lo que
- * `rememberShownItem` hace en cada `withFrameNanos`, fijado antes de subirlo a `:core:ui`. El arnés
- * del lector ([ReaderRig]) lo imita llamando al reloj; esto comprueba el de verdad.
+ * [rememberShownItem] hace en cada `withFrameNanos`, con un [PresentationClock] como el de un bloque
+ * del lector o un ensayo de los ejercicios. El arnés del lector lo imita llamando al reloj; esto
+ * prueba el de verdad.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -39,18 +35,20 @@ class ShownItemTest {
     private var ended = 0
     private lateinit var shown: ShownItem
     private var presenting by mutableStateOf(false)
-    private var runner by mutableStateOf(runnerFrom(0))
+    private var first by mutableStateOf(0)
+    private var clock by mutableStateOf(clockFrom(0))
 
     @Test
-    fun sinPresentarSeVeElItemDelRunnerYElBucleNoCorre() {
-        runner = runnerFrom(2)
+    fun sinPresentarSeVeElPrimerItemYElBucleNoCorre() {
+        first = 2
+        clock = clockFrom(2)
         show(presentingAtStart = false)
         compose.mainClock.advanceTimeBy(TEN_FRAMES_MS)
 
         shown.started.value shouldBe true
         shown.index.intValue shouldBe 2
         frameTimes.shouldBeEmpty()
-        runner.clock.elapsedNanos shouldBe 0L
+        clock.elapsedNanos shouldBe 0L
     }
 
     @Test
@@ -62,15 +60,15 @@ class ShownItemTest {
         compose.mainClock.advanceTimeByFrame()
         shown.started.value shouldBe true
         frameTimes shouldHaveSize 1
-        runner.clock.elapsedNanos shouldBe 0L // el primer fotograma fija el origen del reloj
+        clock.elapsedNanos shouldBe 0L // el primer fotograma fija el origen del reloj
         shown.index.intValue shouldBe 0
 
         val seen = mutableListOf(0)
         untilEnded {
-            if (runner.clock.shownItem >= 0) shown.index.intValue shouldBe runner.clock.shownItem
+            if (clock.shownItem >= 0) shown.index.intValue shouldBe clock.shownItem
             if (seen.last() != shown.index.intValue) seen += shown.index.intValue
         }
-        seen shouldBe (0 until runner.items.size).toList()
+        seen shouldBe (0 until ITEMS).toList()
         // cada fotograma llega a onFrame con su marca, uno tras otro
         frameTimes.zipWithNext { a, b -> b - a }.distinct() shouldContainExactly listOf(FRAME_NANOS)
     }
@@ -85,7 +83,7 @@ class ShownItemTest {
         ended shouldBe 1
         frameTimes shouldHaveSize frames
         // el -1 del final no se escribe: se queda a la vista el último ítem
-        shown.index.intValue shouldBe runner.items.size - 1
+        shown.index.intValue shouldBe ITEMS - 1
     }
 
     @Test
@@ -94,7 +92,7 @@ class ShownItemTest {
         repeat(FEW_FRAMES) { compose.mainClock.advanceTimeByFrame() }
         val index = shown.index.intValue
 
-        runner.clock.pause()
+        clock.pause()
         change { presenting = false }
         compose.mainClock.advanceTimeByFrame() // la recomposición que corta el bucle
         val frames = frameTimes.size
@@ -104,7 +102,7 @@ class ShownItemTest {
         shown.index.intValue shouldBe index
 
         val paused = shown.started
-        runner.clock.resume()
+        clock.resume()
         change { presenting = true }
         var waited = false
         repeat(FEW_FRAMES) {
@@ -120,28 +118,31 @@ class ShownItemTest {
     }
 
     @Test
-    fun unRunnerNuevoEmpiezaEnSuItemYElAnteriorDejaDeMoverse() {
+    fun unRelojNuevoEmpiezaEnSuPrimerItemYElAnteriorDejaDeMoverse() {
         show(presentingAtStart = true)
         repeat(FEW_FRAMES) { compose.mainClock.advanceTimeByFrame() }
-        val previous = runner
+        val previous = clock
 
-        change { runner = runnerFrom(2) }
+        change {
+            first = 2
+            clock = clockFrom(2)
+        }
         compose.mainClock.advanceTimeByFrame()
-        val elapsed = previous.clock.elapsedNanos
+        val elapsed = previous.elapsedNanos
         shown.index.intValue shouldBe 2
         repeat(FEW_FRAMES) {
             compose.mainClock.advanceTimeByFrame()
-            shown.index.intValue shouldBe runner.clock.shownItem
+            shown.index.intValue shouldBe clock.shownItem
         }
-        previous.clock.elapsedNanos shouldBe elapsed
-        runner.clock.elapsedNanos shouldBeGreaterThan 0L
+        previous.elapsedNanos shouldBe elapsed
+        clock.elapsedNanos shouldBeGreaterThan 0L
     }
 
     private fun show(presentingAtStart: Boolean) {
         presenting = presentingAtStart
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            shown = rememberShownItem(runner, presenting, onFrame = { frameTimes += it }, onBlockEnded = { ended++ })
+            shown = rememberShownItem(clock, first, presenting, onFrame = { frameTimes += it }, onEnded = { ended++ })
         }
     }
 
@@ -164,19 +165,18 @@ class ShownItemTest {
         }
     }
 
-    private fun runnerFrom(first: Int): BlockRunner {
-        val tokens = Tokenizer().tokenize(TEXT)
-        val p = NaturalParams()
-        val items = RsvpItems.layout(tokens, TimingMode.Natural(p), p)
-        return BlockRunner(items, tokens, initialWpm = WPM, frameNanos = FRAME_NANOS, firstItem = first, Instant.EPOCH)
-    }
+    /** Un reloj con su primer tramo, desde el ítem [firstItem], como lo deja un bloque recién abierto. */
+    private fun clockFrom(firstItem: Int): PresentationClock =
+        PresentationClock(TimingRecorder(ITEMS, FRAME_NANOS)).apply {
+            startTramo(PresentationScheduler(LongArray(ITEMS) { ITEM_NANOS }, FRAME_NANOS, firstItem))
+        }
 
     private companion object {
-        const val TEXT = "Uno dos tres cuatro cinco."
-        const val WPM = 600
+        const val ITEMS = 5
 
         /** El fotograma del reloj de pruebas de Compose, 16 ms: el reloj del bloque va con el mismo. */
         const val FRAME_NANOS = 16_000_000L
+        const val ITEM_NANOS = 100_000_000L
         const val TEN_FRAMES_MS = 160L
         const val FEW_FRAMES = 4
         const val MAX_FRAMES = 500

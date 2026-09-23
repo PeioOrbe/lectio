@@ -2,6 +2,7 @@ package app.lectio.buildlogic
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
+import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.CacheableTask
@@ -64,4 +65,24 @@ abstract class CheckPresentationTiming : DefaultTask() {
                 "currentTimeMillis (CLAUDE.md, regla 4)",
         )
     }
+}
+
+/**
+ * Registra [CheckPresentationTiming] como `checkPresentationTiming` sobre el código de producción de
+ * este módulo que casa con [pattern], y la cuelga de `check`. [what] dice qué se vigila, para la
+ * descripción de la tarea. La registran todos los sitios que presentan o miden: cada `:engine:*`
+ * (`lectio.jvm.engine`), el lector y los ejercicios (`lectio.android.feature`) y el paquete de
+ * `:core:ui` donde vive el bucle de fotograma que comparten.
+ */
+fun Project.registerPresentationTimingCheck(
+    what: String,
+    pattern: String = "**/*.kt",
+) {
+    val check = tasks.register("checkPresentationTiming", CheckPresentationTiming::class.java) {
+        group = "verification"
+        description = "Prohíbe delay, Thread.sleep y currentTimeMillis en $what."
+        sources.from(fileTree("src/main/kotlin") { include(pattern) })
+        marker.set(layout.buildDirectory.file("checks/presentation-timing.ok"))
+    }
+    tasks.named("check") { dependsOn(check) }
 }

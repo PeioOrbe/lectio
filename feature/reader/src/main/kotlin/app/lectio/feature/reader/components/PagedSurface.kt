@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.drawText
 import app.lectio.core.designsystem.theme.ReaderColors
 import app.lectio.core.model.GuideLevel
+import app.lectio.core.ui.presentation.rememberShownItem
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
 
@@ -46,7 +47,7 @@ fun PagedSurface(
     modifier: Modifier = Modifier,
     showContent: Boolean = true,
 ) {
-    val shown = rememberShownItem(runner, presenting, onFrame, onBlockEnded)
+    val shown = rememberShownItem(runner.clock, runner.currentItem, presenting, onFrame, onBlockEnded)
     // Si la página ya estaba a la vista con su zona —la fijación de 1 s tras un toque—, la zona no se
     // apaga un fotograma al arrancar el reloj: el ítem es el mismo. Tras la cuenta atrás, que no
     // enseña la página, la zona sí espera a su primer fotograma, que es cuando empieza a contar.
