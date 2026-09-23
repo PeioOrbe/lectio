@@ -26,6 +26,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
@@ -367,6 +368,16 @@ class RoomSessionRepositoryTest {
         // y una con plan creada sin pasos no tiene ninguno
         repository.create(full.copy(id = "g"))
         repository.stepsOf("g").shouldBeEmpty()
+    }
+
+    /** docs/fase-6-diseno.md §3.4: «`SKIPPED` con su motivo», que el resumen necesita para decir por qué. */
+    @Test
+    fun unPasoSaltadoGuardaSuMotivo() = runTest {
+        repository.createWithSteps(full, planSteps)
+        val skipped = planSteps[2].copy(status = StepStatus.SKIPPED, skipReason = StepSkipReason.NO_QUESTIONS)
+        repository.updateStep(skipped)
+        repository.step("f", 2) shouldBe skipped
+        repository.stepsOf("f").mapNotNull { it.skipReason } shouldContainExactly listOf(StepSkipReason.NO_QUESTIONS)
     }
 
     @Test

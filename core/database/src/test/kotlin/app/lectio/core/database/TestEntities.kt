@@ -100,7 +100,8 @@ internal fun stepZeroOf(
     kind: BlockKind = SessionStepRecord.kindFor(session.mode),
 ) = SessionStepEntity(
     sessionId = session.id, stepIndex = 0, kind = kind, mode = session.mode,
-    status = if (session.endedAt == null) StepStatus.PENDING else StepStatus.DONE, plannedMillis = 0,
+    status = if (session.endedAt == null) StepStatus.PENDING else StepStatus.DONE, skipReason = null,
+    plannedMillis = 0,
     forLevel = session.plannedBy == SessionOrigin.LEVEL_PROGRAM, role = session.role, textId = session.textId,
     segmentId = session.segmentId, textGenre = session.textGenre, textDifficultyScore = session.textDifficultyScore,
     difficultyFormulaId = session.difficultyFormulaId, targetWpm = null, drillType = null, aboutStepIndex = null,

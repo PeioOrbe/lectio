@@ -296,7 +296,7 @@ internal fun SessionBlockEntity.toRecord() = BlockRecord(
 )
 
 internal fun SessionStepRecord.toEntity() = SessionStepEntity(
-    sessionId = sessionId, stepIndex = stepIndex, kind = kind, mode = mode, status = status,
+    sessionId = sessionId, stepIndex = stepIndex, kind = kind, mode = mode, status = status, skipReason = skipReason,
     plannedMillis = plannedMillis, forLevel = forLevel, role = role, textId = textId, segmentId = segmentId,
     textGenre = textGenre, textDifficultyScore = textDifficultyScore, difficultyFormulaId = difficultyFormulaId,
     targetWpm = targetWpm, drillType = drillType, aboutStepIndex = aboutStepIndex, delayBucket = delayBucket,
@@ -311,7 +311,7 @@ internal fun SessionStepRecord.toEntity() = SessionStepEntity(
 )
 
 internal fun SessionStepEntity.toRecord() = SessionStepRecord(
-    sessionId = sessionId, stepIndex = stepIndex, kind = kind, mode = mode, status = status,
+    sessionId = sessionId, stepIndex = stepIndex, kind = kind, mode = mode, status = status, skipReason = skipReason,
     plannedMillis = plannedMillis, forLevel = forLevel, role = role, textId = textId, segmentId = segmentId,
     textGenre = textGenre, textDifficultyScore = textDifficultyScore, difficultyFormulaId = difficultyFormulaId,
     targetWpm = targetWpm, drillType = drillType, aboutStepIndex = aboutStepIndex, delayBucket = delayBucket,

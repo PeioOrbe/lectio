@@ -141,6 +141,12 @@ data class SessionStepRecord(
     val kind: BlockKind,
     val mode: ReadingMode,
     val status: StepStatus = StepStatus.PENDING,
+    /**
+     * Por qué un paso [StepStatus.SKIPPED] no se hizo (docs/fase-6-diseno.md §3.4: «`SKIPPED` con su
+     * motivo»): el resumen tiene que poder decir por qué no hay retención. null en los demás estados y
+     * en los pasos migrados, que no se saltaron.
+     */
+    val skipReason: StepSkipReason? = null,
     /** Los minutos orientativos de docs/07 §7.1–7.2, en milisegundos; 0 en los pasos migrados. */
     val plannedMillis: Long = 0L,
     /** Su comprensión es la que cuenta para el nivel (docs/fase-6-diseno.md §5). */
@@ -174,6 +180,11 @@ data class SessionStepRecord(
     val delayBucket: DelayBucket? = null,
     /** Cuántas enseña. */
     val questionCount: Int? = null,
+    /**
+     * El conjunto de la primera de [questionIds]. Lo que enseña el paso lo dice [questionIds]: en uno
+     * que junta dos variantes —las 10 preguntas de la línea base, docs/fase-6-diseno.md §3.3— el
+     * conjunto de cada pregunta sale de ella (`question.questionSetId`), no de aquí.
+     */
     val questionSetId: String? = null,
     /** Los ids de las preguntas que enseña, en orden; vacío hasta que se preparan (docs/fase-6-diseno.md §3.4). */
     val questionIds: List<String> = emptyList(),
@@ -296,6 +307,30 @@ data class SessionStepRecord(
             )
         }
     }
+}
+
+/**
+ * Por qué un paso quedó [StepStatus.SKIPPED] (`session_step.skipReason`, v7). Se guarda por su
+ * nombre: un motivo nuevo no cambia el esquema.
+ */
+enum class StepSkipReason {
+    /** Quien entrena lo saltó: el calentamiento es saltable (docs/10 §120 b+d). */
+    SKIPPED_BY_READER,
+
+    /**
+     * El conjunto de preguntas no daba para este paso: con cuatro ítems, 3 + 1 y **sin retención**,
+     * porque un ítem no mide nada (docs/fase-6-diseno.md §3.4).
+     */
+    NOT_ENOUGH_ITEMS,
+
+    /**
+     * No hubo preguntas que enseñar: `PrepareQuestions` no devolvió ninguna para el trozo (un texto
+     * reservado, o ninguna que pasara la puerta de calidad de docs/06 §3.3).
+     */
+    NO_QUESTIONS,
+
+    /** El paso del que dependía —la lectura por la que pregunta— no se completó. */
+    SOURCE_NOT_DONE,
 }
 
 /** Un tramo de un bloque a una velocidad (G1 revisado): cambiar el WPM abre otro. */

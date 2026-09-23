@@ -125,9 +125,11 @@ class RoomDrillRepositoryTest {
     private fun result(id: String) = DrillResultRecord(
         id = id, sessionId = null, stepIndex = null, drillType = DrillType.VISUAL_FIELD, level = 1, seed = 7L,
         wordPoolId = "FREQUENCYWORDS_ES_2018@50000", configJson = """{"staircaseTarget":0.8}""",
-        frameNanos = 8_333_333L, displayRefreshHz = 120f, fixationFrames = 60, maskFrames = 12, trialCount = 20,
-        correctCount = 16, flaggedCount = 2, meanResponseMillis = 640.0, thresholdEstimate = null,
-        thresholdUnit = "DEGREES", thresholdMillis = null, accuracy = 0.8, timingValid = true,
+        frameNanos = 8_333_333L, displayRefreshHz = 120f, deviceModel = "test", appVersionCode = 1,
+        fixationFrames = 60, maskFrames = 12, trialCount = 20, correctCount = 16, flaggedCount = 2,
+        meanResponseMillis = 640.0, thresholdEstimate = null, thresholdUnit = "DEGREES", thresholdMillis = null,
+        thresholdCensoring = "NONE", censoredAtHardEnd = false, countedReversals = 1, stopReason = "STOPPED_EARLY",
+        accuracy = 0.8, timingValid = true,
         eccentricityDeg = 9.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED, eyeDistanceCm = 35.0,
         startedAt = Instant.ofEpochMilli(1_000), completedAt = Instant.ofEpochMilli(5_000),
     )

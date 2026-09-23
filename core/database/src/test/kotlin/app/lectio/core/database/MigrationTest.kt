@@ -542,12 +542,14 @@ class MigrationTest {
 
     /**
      * Lo que el paso 0 de cada sesión de [laVersion6ConTresSesionesYSusFragmentosMigraALa7ConElPasoCeroDeCadaUna]
-     * no copia de una columna de su sesión: el tipo, el estado, `forLevel`, `completedAt` y el plan vacío.
+     * no copia de una columna de su sesión: el tipo, el estado, `forLevel`, `completedAt`, el plan vacío y
+     * sin motivo para saltarlo.
      */
     private fun SQLiteConnection.assertComputedColumnsOfStepZero() = prepare(
         "SELECT st.sessionId, st.kind, st.status, st.plannedMillis, st.forLevel, st.targetWpm IS NULL, " +
             "st.drillType IS NULL, st.aboutStepIndex IS NULL, st.delayBucket IS NULL, st.questionCount IS NULL, " +
-            "st.questionSetId IS NULL, st.questionIds, st.completedAt IS s.endedAt, st.accuracy IS NULL " +
+            "st.questionSetId IS NULL, st.questionIds, st.completedAt IS s.endedAt, st.accuracy IS NULL, " +
+            "st.skipReason IS NULL " +
             "FROM session_step AS st JOIN session AS s ON s.id = st.sessionId ORDER BY st.sessionId",
     ).use {
         listOf(
@@ -569,6 +571,7 @@ class MigrationTest {
                 it.getText(11) shouldBe "[]"
                 it.getLong(12) shouldBe 1L // completedAt es el endedAt de la sesión, nulo si está abierta
                 it.getLong(13) shouldBe 1L
+                it.getLong(14) shouldBe 1L // ninguno se saltó
             }
         }
         it.step().shouldBeFalse()

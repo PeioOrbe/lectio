@@ -26,12 +26,25 @@ data class DrillResultRecord(
     /** El periodo de fotograma declarado con el que se contaron las exposiciones. */
     val frameNanos: Long,
     val displayRefreshHz: Float,
+    /**
+     * El móvil con que se midió, como `session.deviceModel`: una pasada de la práctica libre no tiene
+     * sesión de la que sacarlo, y un cambio de dispositivo marca una discontinuidad en la serie de
+     * umbrales (docs/03 §5.1).
+     */
+    val deviceModel: String,
+    /** La versión de la app que la midió: la del motor que estimó el umbral (docs/03 §2.1). */
+    val appVersionCode: Int,
     val fixationFrames: Int,
     val maskFrames: Int,
-    /** Ensayos que cuentan: los marcados se repitieron y no entran aquí. */
+    /**
+     * **Todos** los ensayos de la pasada, marcados incluidos: tantos como filas suyas en `drill_trial`.
+     * Los que cuentan son `trialCount - flaggedCount`. Es lo que escribe `:engine:drills`
+     * (`DrillPassResult.trialCount`), y el repositorio lo comprueba contra los ensayos al guardar.
+     */
     val trialCount: Int,
+    /** Aciertos entre los ensayos que cuentan (los no marcados). */
     val correctCount: Int,
-    /** Ensayos repetidos porque su exposición no fue exactamente la pedida. */
+    /** Ensayos repetidos porque su exposición no fue exactamente la pedida: no cuentan. */
     val flaggedCount: Int,
     val meanResponseMillis: Double,
     /** El umbral de la escalera, en las unidades del parámetro; null = «sin umbral». */
@@ -40,11 +53,37 @@ data class DrillResultRecord(
     val thresholdUnit: String,
     /** El umbral en milisegundos, si el parámetro es una exposición. */
     val thresholdMillis: Double?,
-    /** Aciertos entre ensayos que cuentan, 0..1. */
+    /**
+     * Si el umbral quedó contra un extremo de la rejilla, por el nombre de `Censoring` de
+     * `:engine:drills`: `NONE`, un número normal; `AT_FLOOR`, «≤ suelo»; `AT_CEILING`, «≥ tope». Un
+     * umbral censurado no es una medida: [thresholdEstimate] es el extremo, no el umbral
+     * (docs/fase-6-diseno.md §6: «el umbral que toca el tope se guarda como tal»).
+     */
+    val thresholdCensoring: String,
+    /**
+     * El umbral quedó censurado en el extremo **difícil** de la rejilla —con exposiciones, el suelo; con
+     * cantidades y grados, el tope—: el nivel se quedó corto. Es lo que lee la regla de niveles del
+     * ejercicio (`PassOutcome.censoredAtHardEnd`), y va aquí porque qué extremo es el difícil depende
+     * del parámetro y no solo de [thresholdCensoring].
+     */
+    val censoredAtHardEnd: Boolean,
+    /** Reversiones con que se promedió el umbral, descartadas las primeras: pocas dan «sin umbral». */
+    val countedReversals: Int,
+    /**
+     * Por qué terminó la pasada, por el nombre de `StopReason` de `:engine:drills`: `MAX_TRIALS` y
+     * `MAX_REVERSALS` terminaron la escalera; `TOO_MANY_FLAGGED` y `STOPPED_EARLY`, no.
+     */
+    val stopReason: String,
+    /** Aciertos entre ensayos que cuentan, 0..1: `correctCount / (trialCount - flaggedCount)`, 0 sin ninguno. */
     val accuracy: Double,
     /** El periodo de fotograma medido durante las fijaciones coincidió con el declarado. */
     val timingValid: Boolean,
-    /** Campo visual: la excentricidad alcanzada, en grados. */
+    /**
+     * **No es un resultado.** En el campo visual, la excentricidad máxima que cabía a la derecha del
+     * punto de fijación, en grados: el tope de la escalera, que depende de la pantalla y de la
+     * distancia (el umbral está en [thresholdEstimate], y si toca ese tope lo dice
+     * [thresholdCensoring]). En las columnas, la separación entre ellas, en grados. null en los demás.
+     */
     val eccentricityDeg: Double?,
     val eyeDistanceMethod: EyeDistanceMethod?,
     val eyeDistanceCm: Double?,

@@ -9,6 +9,7 @@ import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import java.time.Instant
@@ -44,6 +45,8 @@ data class SessionStepEntity(
     val kind: BlockKind,
     val mode: ReadingMode,
     val status: StepStatus,
+    /** Por qué un paso `SKIPPED` no se hizo; null en los demás y en los migrados (docs/fase-6-diseno.md §3.4). */
+    val skipReason: StepSkipReason?,
     /** Los minutos orientativos de docs/07 §7.1–7.2, en milisegundos; 0 en los pasos migrados. */
     val plannedMillis: Long,
     /** Su comprensión es la que cuenta para el nivel; en los migrados, `plannedBy = LEVEL_PROGRAM`. */
@@ -69,6 +72,7 @@ data class SessionStepEntity(
     val delayBucket: DelayBucket?,
     /** Cuántas enseña. */
     val questionCount: Int?,
+    /** El de la primera de [questionIds], que es la referencia: la línea base junta dos variantes. */
     val questionSetId: String?,
     /** JSON con el conversor de las opciones; vacío hasta que se preparan (docs/fase-6-diseno.md §3.4). */
     val questionIds: List<String>,

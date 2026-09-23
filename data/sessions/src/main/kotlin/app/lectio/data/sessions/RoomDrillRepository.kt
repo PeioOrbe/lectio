@@ -63,9 +63,12 @@ class RoomDrillRepository(private val drills: DrillDao) : DrillRepository {
 internal fun DrillResultRecord.toEntity() = DrillResultEntity(
     id = id, sessionId = sessionId, stepIndex = stepIndex, drillType = drillType, level = level, seed = seed,
     wordPoolId = wordPoolId, configJson = configJson, frameNanos = frameNanos, displayRefreshHz = displayRefreshHz,
+    deviceModel = deviceModel, appVersionCode = appVersionCode,
     fixationFrames = fixationFrames, maskFrames = maskFrames, trialCount = trialCount, correctCount = correctCount,
     flaggedCount = flaggedCount, meanResponseMillis = meanResponseMillis, thresholdEstimate = thresholdEstimate,
-    thresholdUnit = thresholdUnit, thresholdMillis = thresholdMillis, accuracy = accuracy, timingValid = timingValid,
+    thresholdUnit = thresholdUnit, thresholdMillis = thresholdMillis, thresholdCensoring = thresholdCensoring,
+    censoredAtHardEnd = censoredAtHardEnd, countedReversals = countedReversals, stopReason = stopReason,
+    accuracy = accuracy, timingValid = timingValid,
     eccentricityDeg = eccentricityDeg, eyeDistanceMethod = eyeDistanceMethod, eyeDistanceCm = eyeDistanceCm,
     startedAt = startedAt, completedAt = completedAt,
 )
@@ -73,9 +76,12 @@ internal fun DrillResultRecord.toEntity() = DrillResultEntity(
 internal fun DrillResultEntity.toRecord() = DrillResultRecord(
     id = id, sessionId = sessionId, stepIndex = stepIndex, drillType = drillType, level = level, seed = seed,
     wordPoolId = wordPoolId, configJson = configJson, frameNanos = frameNanos, displayRefreshHz = displayRefreshHz,
+    deviceModel = deviceModel, appVersionCode = appVersionCode,
     fixationFrames = fixationFrames, maskFrames = maskFrames, trialCount = trialCount, correctCount = correctCount,
     flaggedCount = flaggedCount, meanResponseMillis = meanResponseMillis, thresholdEstimate = thresholdEstimate,
-    thresholdUnit = thresholdUnit, thresholdMillis = thresholdMillis, accuracy = accuracy, timingValid = timingValid,
+    thresholdUnit = thresholdUnit, thresholdMillis = thresholdMillis, thresholdCensoring = thresholdCensoring,
+    censoredAtHardEnd = censoredAtHardEnd, countedReversals = countedReversals, stopReason = stopReason,
+    accuracy = accuracy, timingValid = timingValid,
     eccentricityDeg = eccentricityDeg, eyeDistanceMethod = eyeDistanceMethod, eyeDistanceCm = eyeDistanceCm,
     startedAt = startedAt, completedAt = completedAt,
 )

@@ -613,6 +613,7 @@ private val CREATE_V7 = listOf(
         `kind` TEXT NOT NULL,
         `mode` TEXT NOT NULL,
         `status` TEXT NOT NULL,
+        `skipReason` TEXT,
         `plannedMillis` INTEGER NOT NULL,
         `forLevel` INTEGER NOT NULL,
         `role` TEXT NOT NULL,
@@ -720,6 +721,8 @@ private val CREATE_V7 = listOf(
         `configJson` TEXT NOT NULL,
         `frameNanos` INTEGER NOT NULL,
         `displayRefreshHz` REAL NOT NULL,
+        `deviceModel` TEXT NOT NULL,
+        `appVersionCode` INTEGER NOT NULL,
         `fixationFrames` INTEGER NOT NULL,
         `maskFrames` INTEGER NOT NULL,
         `trialCount` INTEGER NOT NULL,
@@ -729,6 +732,10 @@ private val CREATE_V7 = listOf(
         `thresholdEstimate` REAL,
         `thresholdUnit` TEXT NOT NULL,
         `thresholdMillis` REAL,
+        `thresholdCensoring` TEXT NOT NULL,
+        `censoredAtHardEnd` INTEGER NOT NULL,
+        `countedReversals` INTEGER NOT NULL,
+        `stopReason` TEXT NOT NULL,
         `accuracy` REAL NOT NULL,
         `timingValid` INTEGER NOT NULL,
         `eccentricityDeg` REAL,
@@ -828,6 +835,7 @@ private val STEP_ZERO_COMPUTED: List<Pair<String, String>> = listOf(
     "stepIndex" to "0",
     "kind" to STEP_ZERO_KIND,
     "status" to "CASE WHEN s.`endedAt` IS NULL THEN 'PENDING' ELSE 'DONE' END",
+    "skipReason" to "NULL",
     "plannedMillis" to "0",
     "forLevel" to "CASE WHEN s.`plannedBy` = 'LEVEL_PROGRAM' THEN 1 ELSE 0 END",
     "targetWpm" to "NULL",
@@ -853,7 +861,7 @@ private val STEP_ZERO_COPIED: List<String> = listOf(
 /**
  * El paso 0 de cada sesión, en una sola sentencia: `INSERT … SELECT`, que cualquier SQLite admite, y
  * no un `UPDATE … FROM`, que la API 26 no tiene. Se construye con las dos listas de arriba para que
- * cada una de las 96 columnas salga una sola vez.
+ * cada una de las 97 columnas salga una sola vez.
  */
 private val INSERT_STEP_ZERO: String = run {
     val columns = STEP_ZERO_COMPUTED.map { it.first } + STEP_ZERO_COPIED

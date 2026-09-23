@@ -39,10 +39,14 @@ data class DrillResultEntity(
     /** El periodo de fotograma declarado con el que se contaron las exposiciones. */
     val frameNanos: Long,
     val displayRefreshHz: Float,
+    /** Como en `session`: la práctica libre no tiene sesión, y cambiar de móvil corta la serie (docs/03 §5.1). */
+    val deviceModel: String,
+    val appVersionCode: Int,
     val fixationFrames: Int,
     val maskFrames: Int,
-    /** Ensayos que cuentan; los marcados se repitieron y van en [flaggedCount]. */
+    /** **Todos** los ensayos, marcados incluidos (las filas de `drill_trial`); cuentan `trialCount - flaggedCount`. */
     val trialCount: Int,
+    /** Aciertos entre los ensayos que cuentan. */
     val correctCount: Int,
     val flaggedCount: Int,
     val meanResponseMillis: Double,
@@ -51,9 +55,17 @@ data class DrillResultEntity(
     val thresholdUnit: String,
     /** El umbral en milisegundos, si el parámetro es una exposición. */
     val thresholdMillis: Double?,
+    /** `NONE`, `AT_FLOOR` («≤ suelo») o `AT_CEILING` («≥ tope»): un umbral censurado no es una medida. */
+    val thresholdCensoring: String,
+    /** Censurado en el extremo difícil: lo que lee la regla de niveles del ejercicio. */
+    val censoredAtHardEnd: Boolean,
+    val countedReversals: Int,
+    /** `MAX_TRIALS`, `MAX_REVERSALS`, `TOO_MANY_FLAGGED` o `STOPPED_EARLY`. */
+    val stopReason: String,
     val accuracy: Double,
     /** El periodo de fotograma medido en las fijaciones coincidió con el declarado. */
     val timingValid: Boolean,
+    /** No es un resultado: el tope de la escalera del campo visual, o la separación de las columnas, en grados. */
     val eccentricityDeg: Double?,
     /** Las medidas con métodos distintos no se comparan en el mismo gráfico (docs/04 §8). */
     val eyeDistanceMethod: EyeDistanceMethod?,

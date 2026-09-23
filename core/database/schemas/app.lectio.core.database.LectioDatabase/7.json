@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "7b414408e58d273770116c3db41d3e35",
+    "identityHash": "cd1671e4081bf26296d7b9015623caba",
     "entities": [
       {
         "tableName": "text",
@@ -2186,7 +2186,7 @@
       },
       {
         "tableName": "session_step",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `stepIndex` INTEGER NOT NULL, `kind` TEXT NOT NULL, `mode` TEXT NOT NULL, `status` TEXT NOT NULL, `plannedMillis` INTEGER NOT NULL, `forLevel` INTEGER NOT NULL, `role` TEXT NOT NULL, `textId` TEXT, `segmentId` TEXT, `textGenre` TEXT, `textDifficultyScore` REAL, `difficultyFormulaId` TEXT, `targetWpm` INTEGER, `drillType` TEXT, `aboutStepIndex` INTEGER, `delayBucket` TEXT, `questionCount` INTEGER, `questionSetId` TEXT, `questionIds` TEXT NOT NULL, `startedAt` INTEGER, `completedAt` INTEGER, `completed` INTEGER NOT NULL, `wordsPresented` INTEGER NOT NULL, `charsPresented` INTEGER NOT NULL, `syllablesPresented` INTEGER NOT NULL, `activeMillis` INTEGER NOT NULL, `nominalMillis` INTEGER NOT NULL, `nominalWpm` INTEGER NOT NULL, `achievedWpm` REAL NOT NULL, `backtrackCount` INTEGER NOT NULL, `timingValid` INTEGER NOT NULL, `timingJitterP95Nanos` INTEGER NOT NULL, `extractionQualityLow` INTEGER NOT NULL, `excludedFromAnalysis` INTEGER NOT NULL, `comprehension` REAL, `comprehensionCorrected` REAL, `effectiveWpm` REAL, `scoreFormulaId` TEXT NOT NULL, `accuracy` REAL, `cfg_timingMode` TEXT NOT NULL, `cfg_minWordMillis` INTEGER NOT NULL, `cfg_maxWordFactor` REAL NOT NULL, `cfg_lengthWeight` REAL NOT NULL, `cfg_referenceChars` REAL NOT NULL, `cfg_syllableWeight` REAL NOT NULL, `cfg_commaExtraMillis` INTEGER NOT NULL, `cfg_semicolonExtraMillis` INTEGER NOT NULL, `cfg_periodExtraMillis` INTEGER NOT NULL, `cfg_paragraphExtraMillis` INTEGER NOT NULL, `cfg_rareWordExtraMillis` INTEGER NOT NULL, `cfg_numberExtraMillis` INTEGER NOT NULL, `cfg_sentenceInitialFactor` REAL NOT NULL, `cfg_lexiconId` TEXT NOT NULL, `cfg_orpEnabled` INTEGER NOT NULL, `cfg_orpStrategyId` TEXT NOT NULL, `cfg_orpProportion` REAL, `cfg_orpCustomOffset` INTEGER, `cfg_orpCustomMaxIndex` INTEGER, `cfg_orpAbStrategyA` TEXT, `cfg_orpAbStrategyB` TEXT, `cfg_orpAbSeed` INTEGER, `cfg_wordsPerFixation` INTEGER NOT NULL, `cfg_chunkingStrategyId` TEXT NOT NULL, `cfg_chunkTimingId` TEXT NOT NULL, `cfg_chunkFixedCostMillis` INTEGER NOT NULL, `cfg_fixationsPerLine` INTEGER NOT NULL, `cfg_guideLevel` INTEGER NOT NULL, `cfg_comprehensionTarget` REAL NOT NULL, `cfg_comprehensionIncreaseThreshold` REAL NOT NULL, `cfg_comprehensionDecreaseThreshold` REAL NOT NULL, `cfg_increasePercent` REAL NOT NULL, `cfg_decreasePercent` REAL NOT NULL, `cfg_sessionsBeforeIncrease` INTEGER NOT NULL, `cfg_questionTypeWeights` TEXT NOT NULL, `cfg_fontFamily` TEXT NOT NULL, `cfg_fontSizeSp` REAL NOT NULL, `cfg_letterSpacingEm` REAL NOT NULL, `cfg_readerTheme` TEXT NOT NULL, `cfg_textColorArgb` INTEGER NOT NULL, `cfg_backgroundColorArgb` INTEGER NOT NULL, `cfg_anchorColorArgb` INTEGER NOT NULL, `cfg_guideColorArgb` INTEGER NOT NULL, `cfg_horizontalMarginDp` INTEGER NOT NULL, `cfg_centerGuideVisible` INTEGER NOT NULL, `cfg_columnCount` INTEGER NOT NULL, `cfg_pacerEnabled` INTEGER NOT NULL, `cfg_pacerWpm` INTEGER, `cfg_timingSampleRate` INTEGER NOT NULL, `cfg_maxWpm` INTEGER NOT NULL, `cfg_wpmStep` INTEGER NOT NULL, `cfg_hapticsEnabled` INTEGER NOT NULL, `cfg_sessionMinutes` INTEGER NOT NULL, `cfg_confidenceRatingEnabled` INTEGER NOT NULL, `cfg_questionsPerBlock` INTEGER NOT NULL, `cfg_optionCount` INTEGER NOT NULL, PRIMARY KEY(`sessionId`, `stepIndex`), FOREIGN KEY(`sessionId`) REFERENCES `session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `stepIndex` INTEGER NOT NULL, `kind` TEXT NOT NULL, `mode` TEXT NOT NULL, `status` TEXT NOT NULL, `skipReason` TEXT, `plannedMillis` INTEGER NOT NULL, `forLevel` INTEGER NOT NULL, `role` TEXT NOT NULL, `textId` TEXT, `segmentId` TEXT, `textGenre` TEXT, `textDifficultyScore` REAL, `difficultyFormulaId` TEXT, `targetWpm` INTEGER, `drillType` TEXT, `aboutStepIndex` INTEGER, `delayBucket` TEXT, `questionCount` INTEGER, `questionSetId` TEXT, `questionIds` TEXT NOT NULL, `startedAt` INTEGER, `completedAt` INTEGER, `completed` INTEGER NOT NULL, `wordsPresented` INTEGER NOT NULL, `charsPresented` INTEGER NOT NULL, `syllablesPresented` INTEGER NOT NULL, `activeMillis` INTEGER NOT NULL, `nominalMillis` INTEGER NOT NULL, `nominalWpm` INTEGER NOT NULL, `achievedWpm` REAL NOT NULL, `backtrackCount` INTEGER NOT NULL, `timingValid` INTEGER NOT NULL, `timingJitterP95Nanos` INTEGER NOT NULL, `extractionQualityLow` INTEGER NOT NULL, `excludedFromAnalysis` INTEGER NOT NULL, `comprehension` REAL, `comprehensionCorrected` REAL, `effectiveWpm` REAL, `scoreFormulaId` TEXT NOT NULL, `accuracy` REAL, `cfg_timingMode` TEXT NOT NULL, `cfg_minWordMillis` INTEGER NOT NULL, `cfg_maxWordFactor` REAL NOT NULL, `cfg_lengthWeight` REAL NOT NULL, `cfg_referenceChars` REAL NOT NULL, `cfg_syllableWeight` REAL NOT NULL, `cfg_commaExtraMillis` INTEGER NOT NULL, `cfg_semicolonExtraMillis` INTEGER NOT NULL, `cfg_periodExtraMillis` INTEGER NOT NULL, `cfg_paragraphExtraMillis` INTEGER NOT NULL, `cfg_rareWordExtraMillis` INTEGER NOT NULL, `cfg_numberExtraMillis` INTEGER NOT NULL, `cfg_sentenceInitialFactor` REAL NOT NULL, `cfg_lexiconId` TEXT NOT NULL, `cfg_orpEnabled` INTEGER NOT NULL, `cfg_orpStrategyId` TEXT NOT NULL, `cfg_orpProportion` REAL, `cfg_orpCustomOffset` INTEGER, `cfg_orpCustomMaxIndex` INTEGER, `cfg_orpAbStrategyA` TEXT, `cfg_orpAbStrategyB` TEXT, `cfg_orpAbSeed` INTEGER, `cfg_wordsPerFixation` INTEGER NOT NULL, `cfg_chunkingStrategyId` TEXT NOT NULL, `cfg_chunkTimingId` TEXT NOT NULL, `cfg_chunkFixedCostMillis` INTEGER NOT NULL, `cfg_fixationsPerLine` INTEGER NOT NULL, `cfg_guideLevel` INTEGER NOT NULL, `cfg_comprehensionTarget` REAL NOT NULL, `cfg_comprehensionIncreaseThreshold` REAL NOT NULL, `cfg_comprehensionDecreaseThreshold` REAL NOT NULL, `cfg_increasePercent` REAL NOT NULL, `cfg_decreasePercent` REAL NOT NULL, `cfg_sessionsBeforeIncrease` INTEGER NOT NULL, `cfg_questionTypeWeights` TEXT NOT NULL, `cfg_fontFamily` TEXT NOT NULL, `cfg_fontSizeSp` REAL NOT NULL, `cfg_letterSpacingEm` REAL NOT NULL, `cfg_readerTheme` TEXT NOT NULL, `cfg_textColorArgb` INTEGER NOT NULL, `cfg_backgroundColorArgb` INTEGER NOT NULL, `cfg_anchorColorArgb` INTEGER NOT NULL, `cfg_guideColorArgb` INTEGER NOT NULL, `cfg_horizontalMarginDp` INTEGER NOT NULL, `cfg_centerGuideVisible` INTEGER NOT NULL, `cfg_columnCount` INTEGER NOT NULL, `cfg_pacerEnabled` INTEGER NOT NULL, `cfg_pacerWpm` INTEGER, `cfg_timingSampleRate` INTEGER NOT NULL, `cfg_maxWpm` INTEGER NOT NULL, `cfg_wpmStep` INTEGER NOT NULL, `cfg_hapticsEnabled` INTEGER NOT NULL, `cfg_sessionMinutes` INTEGER NOT NULL, `cfg_confidenceRatingEnabled` INTEGER NOT NULL, `cfg_questionsPerBlock` INTEGER NOT NULL, `cfg_optionCount` INTEGER NOT NULL, PRIMARY KEY(`sessionId`, `stepIndex`), FOREIGN KEY(`sessionId`) REFERENCES `session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "sessionId",
@@ -2217,6 +2217,11 @@
             "columnName": "status",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "skipReason",
+            "columnName": "skipReason",
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "plannedMillis",
@@ -2794,7 +2799,7 @@
       },
       {
         "tableName": "drill_result",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT, `stepIndex` INTEGER, `drillType` TEXT NOT NULL, `level` INTEGER NOT NULL, `seed` INTEGER NOT NULL, `wordPoolId` TEXT NOT NULL, `configJson` TEXT NOT NULL, `frameNanos` INTEGER NOT NULL, `displayRefreshHz` REAL NOT NULL, `fixationFrames` INTEGER NOT NULL, `maskFrames` INTEGER NOT NULL, `trialCount` INTEGER NOT NULL, `correctCount` INTEGER NOT NULL, `flaggedCount` INTEGER NOT NULL, `meanResponseMillis` REAL NOT NULL, `thresholdEstimate` REAL, `thresholdUnit` TEXT NOT NULL, `thresholdMillis` REAL, `accuracy` REAL NOT NULL, `timingValid` INTEGER NOT NULL, `eccentricityDeg` REAL, `eyeDistanceMethod` TEXT, `eyeDistanceCm` REAL, `startedAt` INTEGER NOT NULL, `completedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT, `stepIndex` INTEGER, `drillType` TEXT NOT NULL, `level` INTEGER NOT NULL, `seed` INTEGER NOT NULL, `wordPoolId` TEXT NOT NULL, `configJson` TEXT NOT NULL, `frameNanos` INTEGER NOT NULL, `displayRefreshHz` REAL NOT NULL, `deviceModel` TEXT NOT NULL, `appVersionCode` INTEGER NOT NULL, `fixationFrames` INTEGER NOT NULL, `maskFrames` INTEGER NOT NULL, `trialCount` INTEGER NOT NULL, `correctCount` INTEGER NOT NULL, `flaggedCount` INTEGER NOT NULL, `meanResponseMillis` REAL NOT NULL, `thresholdEstimate` REAL, `thresholdUnit` TEXT NOT NULL, `thresholdMillis` REAL, `thresholdCensoring` TEXT NOT NULL, `censoredAtHardEnd` INTEGER NOT NULL, `countedReversals` INTEGER NOT NULL, `stopReason` TEXT NOT NULL, `accuracy` REAL NOT NULL, `timingValid` INTEGER NOT NULL, `eccentricityDeg` REAL, `eyeDistanceMethod` TEXT, `eyeDistanceCm` REAL, `startedAt` INTEGER NOT NULL, `completedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -2855,6 +2860,18 @@
             "notNull": true
           },
           {
+            "fieldPath": "deviceModel",
+            "columnName": "deviceModel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appVersionCode",
+            "columnName": "appVersionCode",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
             "fieldPath": "fixationFrames",
             "columnName": "fixationFrames",
             "affinity": "INTEGER",
@@ -2905,6 +2922,30 @@
             "fieldPath": "thresholdMillis",
             "columnName": "thresholdMillis",
             "affinity": "REAL"
+          },
+          {
+            "fieldPath": "thresholdCensoring",
+            "columnName": "thresholdCensoring",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "censoredAtHardEnd",
+            "columnName": "censoredAtHardEnd",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "countedReversals",
+            "columnName": "countedReversals",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stopReason",
+            "columnName": "stopReason",
+            "affinity": "TEXT",
+            "notNull": true
           },
           {
             "fieldPath": "accuracy",
@@ -3103,7 +3144,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7b414408e58d273770116c3db41d3e35')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'cd1671e4081bf26296d7b9015623caba')"
     ]
   }
 }

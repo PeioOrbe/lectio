@@ -105,14 +105,19 @@ class DrillDaoTest {
 
     private fun ms(millis: Long): Instant = Instant.ofEpochMilli(millis)
 
+    /**
+     * Una pasada del campo visual que se quedó contra el tope de la pantalla, 12,5°: su umbral es
+     * «≥ 12,5°», censurado en el extremo difícil, y no un 12,5 medido. Tres ensayos, uno marcado.
+     */
     private fun result(id: String) = DrillResultEntity(
         id = id, sessionId = null, stepIndex = null, drillType = DrillType.VISUAL_FIELD, level = 2, seed = 42L,
         wordPoolId = "FREQUENCYWORDS_ES_2018@5000", configJson = "{}", frameNanos = 16_666_667L,
-        displayRefreshHz = 60f, fixationFrames = 30, maskFrames = 6, trialCount = 3, correctCount = 2,
-        flaggedCount = 1, meanResponseMillis = 812.5, thresholdEstimate = 12.5, thresholdUnit = "DEGREES",
-        thresholdMillis = null, accuracy = 2.0 / 3, timingValid = true, eccentricityDeg = 12.5,
-        eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED, eyeDistanceCm = 40.0, startedAt = ms(1_000),
-        completedAt = ms(5_000),
+        displayRefreshHz = 60f, deviceModel = "Pixel 8", appVersionCode = 7, fixationFrames = 30, maskFrames = 6,
+        trialCount = 3, correctCount = 1, flaggedCount = 1, meanResponseMillis = 812.5, thresholdEstimate = 12.5,
+        thresholdUnit = "DEGREES", thresholdMillis = null, thresholdCensoring = "AT_CEILING",
+        censoredAtHardEnd = true, countedReversals = 2, stopReason = "MAX_TRIALS", accuracy = 0.5,
+        timingValid = true, eccentricityDeg = 12.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED,
+        eyeDistanceCm = 40.0, startedAt = ms(1_000), completedAt = ms(5_000),
     )
 
     private fun trials(resultId: String) = (0 until 3).map { i ->
