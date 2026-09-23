@@ -8,6 +8,7 @@ import app.lectio.engine.drills.staircase.StaircaseParams
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
+import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
@@ -33,10 +34,13 @@ import kotlin.random.Random
  * 2. **El umbral de una pasada normal cae cerca del verdadero** (el x con P = 0,80). La escalera
  *    oscila por la zona de transición de la curva, entre el 65 % y el 90 % de acierto, y una media
  *    de catorce reversiones no afina más que el ancho W de esa zona: se pide que el 90 % de las
- *    pasadas den un umbral normal a menos de W del verdadero, y que la mediana del error quede
- *    dentro de W/2. La mediana sale siempre del lado fácil —la escalera pasa más tiempo donde la
- *    curva se aplana (hacia el 97 %) que donde cae—, y eso es un sesgo conocido de la escalera
- *    ponderada, no un error del código.
+ *    pasadas den un umbral normal a menos de W del verdadero. La mediana del error sale siempre del
+ *    lado fácil —la escalera pasa más tiempo donde la curva se aplana (hacia el 97 %) que donde
+ *    cae—, un sesgo conocido de la escalera ponderada y no un error del código, y se pide eso: del
+ *    lado fácil y a menos de W/2. El lado importa más que el ancho: una escalera que convergiera al
+ *    75 % pondría su umbral entre 0,2 y 2,6 fotogramas o elementos más del lado difícil, y la
+ *    mediana quedaría en cero o del otro lado (medido: de 0 a −0,7, frente a 0,2–2,5 con el 80 %),
+ *    mientras que |mediana| ≤ W/2 la dejaba pasar.
  * 3. **La censura no se declara sin pruebas.** Con el umbral verdadero a una o dos casillas de un
  *    extremo, como mucho un 5 % de las pasadas lo declaran censurado; y quien acierta todo salvo los
  *    lapsus queda censurado en el extremo difícil en la mayoría de ellas.
@@ -220,6 +224,8 @@ class ConvergenceTest : StringSpec({
             val params = paramsOf(case)
             val truth = case.at(0.80, params)
             val width = abs(case.at(0.65, params) - case.at(0.90, params))
+            // el error hacia el lado fácil: más fotogramas en las exposiciones, menos en las cantidades
+            val easier = if (params.harderWhen == HarderWhen.LOWER) 1.0 else -1.0
             val errors = ArrayList<Double>()
             var near = 0
             val passes = 100
@@ -239,18 +245,18 @@ class ConvergenceTest : StringSpec({
                 val threshold = pass.result().threshold
                 val value = threshold.value
                 if (value != null && threshold.censoring == Censoring.NONE) {
-                    errors += value - truth
+                    errors += easier * (value - truth)
                     if (abs(value - truth) <= width) near++
                 }
             }
             val median = errors.sorted()[errors.size / 2]
             withClue(
-                "verdadero ${"%.2f".format(
-                    truth,
-                )}, ancho ${"%.2f".format(width)}; mediana del error ${"%.2f".format(median)}, cerca $near de $passes",
+                "verdadero ${"%.2f".format(truth)}, ancho ${"%.2f".format(width)}; " +
+                    "mediana del error hacia lo fácil ${"%.2f".format(median)}, cerca $near de $passes",
             ) {
                 near shouldBeGreaterThanOrEqual 90
-                abs(median) shouldBeLessThanOrEqual width / 2
+                median shouldBeGreaterThan 0.0
+                median shouldBeLessThanOrEqual width / 2
             }
         }
     }
