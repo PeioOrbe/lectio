@@ -62,11 +62,23 @@ data class SessionRecord(
     val deviceModel: String,
     val appVersionCode: Int,
     val config: SessionConfigSnapshot,
+    /**
+     * Qué clase de sesión es (v7): una lectura de un texto, o una con plan —completa, corta, línea
+     * base— cuyos pasos escribe el dominio (docs/fase-6-diseno.md §2). Por defecto
+     * [SessionPlanKind.READING], que es lo que son todas las que se crean hoy y todas las anteriores a
+     * la v7: en ellas el repositorio mantiene el paso 0 como espejo de la sesión
+     * ([SessionStepRecord.mirrorOf]).
+     */
+    val planKind: SessionPlanKind = SessionPlanKind.READING,
 ) {
     /** Sin cerrar: ni terminada ni abandonada. Es la que se puede retomar (docs/10 §103). */
     val isOpen: Boolean get() = endedAt == null
 }
 
+/**
+ * Un fragmento (docs/fase-6-diseno.md §1): lo leído en un paso entre dos puntos de guardado (G17).
+ * En el código sigue llamándose bloque, que es como lo llama docs/03 desde la fase 1.
+ */
 data class BlockRecord(
     val id: String,
     val sessionId: String,
@@ -101,7 +113,190 @@ data class BlockRecord(
     val accuracy: Double?,
     val startWordIndex: Int,
     val endWordIndex: Int,
+    /**
+     * El paso del plan al que pertenece este fragmento (v7, docs/fase-6-diseno.md §1): un paso de
+     * lectura interrumpido deja varios (G17). 0 por defecto, que es el único paso de una sesión
+     * [SessionPlanKind.READING] y el de todos los fragmentos anteriores a la v7.
+     */
+    val stepIndex: Int = 0,
 )
+
+/**
+ * Un paso del plan de una sesión (`session_step`, v7; docs/fase-6-diseno.md §1 y §2.1): el
+ * calentamiento, una lectura, un ejercicio, unas preguntas. Doc. 07 lo llama «bloque»; aquí bloque
+ * sigue siendo el fragmento ([BlockRecord]), como desde G17.
+ *
+ * **Toda sesión tiene pasos.** Una [SessionPlanKind.READING] tiene uno, el 0, que el repositorio
+ * escribe como espejo de la sesión ([mirrorOf]); las demás nacen con todos los suyos, que escribe el
+ * dominio. Los campos significan lo mismo que en `SessionStepEntity`.
+ *
+ * Los valores por defecto son los de un paso que todavía no ha empezado, los mismos con que nace una
+ * sesión (`SessionLifecycle.start`): recuentos a cero, `timingValid` verdadero, fuera del análisis
+ * hasta que se cierre completo y válido, y sin comprensión medida.
+ */
+data class SessionStepRecord(
+    val sessionId: String,
+    val stepIndex: Int,
+    // --- identidad y plan ---
+    val kind: BlockKind,
+    val mode: ReadingMode,
+    val status: StepStatus = StepStatus.PENDING,
+    /** Los minutos orientativos de docs/07 §7.1–7.2, en milisegundos; 0 en los pasos migrados. */
+    val plannedMillis: Long = 0L,
+    /** Su comprensión es la que cuenta para el nivel (docs/fase-6-diseno.md §5). */
+    val forLevel: Boolean = false,
+    /** El nombre de un [SessionRole], o [SessionRole.NOT_RECORDED] si la sesión no lo guardó. */
+    val role: String = SessionRole.STANDARD.name,
+    // --- lectura: null en los pasos que no leen ---
+    /**
+     * El texto que lee el paso. **Solo lo llevan los pasos que leen**: la biblioteca cuenta como
+     * lectura de un texto todo paso que lo nombre, y las guardas de borrar y de volver a trocear
+     * protegen todo texto y todo trozo que un paso nombre, empezado o no (docs/fase-6-diseno.md §2).
+     */
+    val textId: String? = null,
+    val segmentId: String? = null,
+    /** El género y la dificultad del texto al planificar el paso: después pueden cambiar. */
+    val textGenre: TextGenre? = null,
+    val textDifficultyScore: Double? = null,
+    val difficultyFormulaId: String? = null,
+    /** El WPM que fijó el plan; null en los pasos sin ritmo impuesto y en los migrados. */
+    val targetWpm: Int? = null,
+    /**
+     * La configuración congelada con que se presenta el paso (CLAUDE.md, regla 6). No es nula: en
+     * los pasos que no leen es copia de la de su sesión.
+     */
+    val config: SessionConfigSnapshot,
+    // --- ejercicio ---
+    val drillType: DrillType? = null,
+    // --- preguntas ---
+    /** El paso de lectura del que pregunta. */
+    val aboutStepIndex: Int? = null,
+    val delayBucket: DelayBucket? = null,
+    /** Cuántas enseña. */
+    val questionCount: Int? = null,
+    val questionSetId: String? = null,
+    /** Los ids de las preguntas que enseña, en orden; vacío hasta que se preparan (docs/fase-6-diseno.md §3.4). */
+    val questionIds: List<String> = emptyList(),
+    // --- resultado: se escribe al terminar; en los migrados, copia de la sesión ---
+    /** Reloj de pared: cuándo empezó. null mientras no ha empezado. */
+    val startedAt: Instant? = null,
+    /** Reloj de pared: cuándo se terminó o se cerró. Cuenta como actividad para retomar (docs/10 §103). */
+    val completedAt: Instant? = null,
+    /** La lectura llegó al final; el ejercicio terminó. */
+    val completed: Boolean = false,
+    val wordsPresented: Int = 0,
+    val charsPresented: Int = 0,
+    val syllablesPresented: Int = 0,
+    val activeMillis: Long = 0L,
+    val nominalMillis: Long = 0L,
+    val nominalWpm: Int = 0,
+    val achievedWpm: Double = 0.0,
+    val backtrackCount: Int = 0,
+    val timingValid: Boolean = true,
+    val timingJitterP95Nanos: Long = 0L,
+    val extractionQualityLow: Boolean = false,
+    val excludedFromAnalysis: Boolean = true,
+    /** 0..1 bruta; null = sin medir (CLAUDE.md, regla 2). */
+    val comprehension: Double? = null,
+    val comprehensionCorrected: Double? = null,
+    val effectiveWpm: Double? = null,
+    /** La fórmula de [effectiveWpm]; `"NONE"` sin comprensión medida, como en la sesión. */
+    val scoreFormulaId: String = NO_SCORE,
+    /** Aciertos de un ejercicio, 0..1; null en los pasos que no son ejercicios. */
+    val accuracy: Double? = null,
+) {
+    companion object {
+        /** El único paso de una sesión [SessionPlanKind.READING]: el que refleja la sesión. */
+        const val MIRROR_STEP = 0
+
+        /** Sin comprensión medida no hay fórmula (el `NO_SCORE` de `SessionLifecycle`). */
+        const val NO_SCORE = "NONE"
+
+        /**
+         * El tipo de paso que corresponde a un modo de lectura, cuando no hay otra cosa que lo diga.
+         * Es la regla con que el lector etiqueta hoy sus fragmentos —RSVP, RSVP con ORP y grupos con
+         * su propio tipo; el modo 5 y el modo 1 como texto real (`ReaderViewModel.kindFor`,
+         * `RecordConventionalBlock`)— extendida a los modos que todavía no escriben ninguno: el 6
+         * es el campo visual y el 8 unas preguntas. La migración 6 → 7 usa la misma tabla, en SQL,
+         * para las sesiones sin fragmentos; `MigrationTest` comprueba que coinciden.
+         */
+        fun kindFor(mode: ReadingMode): BlockKind = when (mode) {
+            ReadingMode.RSVP -> BlockKind.RSVP
+            ReadingMode.RSVP_ORP -> BlockKind.RSVP_ORP
+            ReadingMode.CHUNKED -> BlockKind.CHUNKED
+            ReadingMode.PERIPHERAL_DRILL -> BlockKind.VISUAL_FIELD
+            ReadingMode.COMPREHENSION_TEST -> BlockKind.TEST
+            ReadingMode.CONVENTIONAL,
+            ReadingMode.GUIDED_FIXATIONS,
+            ReadingMode.SPEED_TEST,
+            ReadingMode.ADAPTIVE,
+            ReadingMode.SKIMMING,
+            ReadingMode.CONVENTIONAL_PACED,
+            -> BlockKind.REAL_TEXT
+        }
+
+        /**
+         * El paso 0 de una sesión [SessionPlanKind.READING]: el espejo que el repositorio escribe en
+         * la misma transacción que la sesión (docs/fase-6-diseno.md §2). Así las consultas que leen
+         * pasos —la biblioteca, la ventana de retomar, las guardas de los textos— ven igual las
+         * sesiones de un texto que las que tienen plan.
+         *
+         * De la sesión salen el modo, el estado (`DONE` si está cerrada, `PENDING` si no), `forLevel`
+         * (`plannedBy = LEVEL_PROGRAM`), el papel, el texto con su género y su dificultad, la
+         * configuración, `startedAt`, `completedAt` (su `endedAt`) y todos los resultados. Lo que la
+         * sesión no tiene —el tipo, los minutos, el WPM del plan, el ejercicio, las preguntas y los
+         * aciertos— se conserva de [previous] si ya había un paso 0, y si no toma el valor de un paso
+         * sin plan: el tipo por [kindFor], los minutos a 0 y lo demás nulo o vacío. Por eso escribir
+         * la sesión no borra lo que otro haya guardado en su paso 0 (unas preguntas, por ejemplo).
+         */
+        fun mirrorOf(
+            session: SessionRecord,
+            previous: SessionStepRecord? = null,
+        ): SessionStepRecord {
+            require(previous == null || (previous.sessionId == session.id && previous.stepIndex == MIRROR_STEP)) {
+                "el paso anterior del espejo es el 0 de la misma sesión"
+            }
+            val base = previous ?: SessionStepRecord(
+                sessionId = session.id,
+                stepIndex = MIRROR_STEP,
+                kind = kindFor(session.mode),
+                mode = session.mode,
+                config = session.config,
+            )
+            return base.copy(
+                mode = session.mode,
+                status = if (session.isOpen) StepStatus.PENDING else StepStatus.DONE,
+                forLevel = session.plannedBy == SessionOrigin.LEVEL_PROGRAM,
+                role = session.role,
+                textId = session.textId,
+                segmentId = session.segmentId,
+                textGenre = session.textGenre,
+                textDifficultyScore = session.textDifficultyScore,
+                difficultyFormulaId = session.difficultyFormulaId,
+                config = session.config,
+                startedAt = session.startedAt,
+                completedAt = session.endedAt,
+                completed = session.completed,
+                wordsPresented = session.wordsPresented,
+                charsPresented = session.charsPresented,
+                syllablesPresented = session.syllablesPresented,
+                activeMillis = session.activeMillis,
+                nominalMillis = session.nominalMillis,
+                nominalWpm = session.nominalWpm,
+                achievedWpm = session.achievedWpm,
+                backtrackCount = session.backtrackCount,
+                timingValid = session.timingValid,
+                timingJitterP95Nanos = session.timingJitterP95Nanos,
+                extractionQualityLow = session.extractionQualityLow,
+                excludedFromAnalysis = session.excludedFromAnalysis,
+                comprehension = session.comprehension,
+                comprehensionCorrected = session.comprehensionCorrected,
+                effectiveWpm = session.effectiveWpm,
+                scoreFormulaId = session.scoreFormulaId,
+            )
+        }
+    }
+}
 
 /** Un tramo de un bloque a una velocidad (G1 revisado): cambiar el WPM abre otro. */
 data class BlockSegmentRecord(

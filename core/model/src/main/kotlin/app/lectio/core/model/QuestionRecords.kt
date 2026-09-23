@@ -44,7 +44,10 @@ data class QuestionRecord(
  */
 data class AnswerRecord(
     val sessionId: String,
-    /** El bloque al que se refiere; null en las pruebas diferidas, que van por su propia sonda. */
+    /**
+     * Un fragmento de la sesión, si quien responde lo sabe. Hasta la v7 era null en todas las filas
+     * (el cuestionario no lo recibía): lo que ata una respuesta a una lectura desde la v7 es [stepIndex].
+     */
     val blockId: String?,
     val questionId: String,
     /** null = sin responder. **No es lo mismo que fallar**, y por eso no se guarda como fallo. */
@@ -54,4 +57,18 @@ data class AnswerRecord(
     /** 1..4, opcional y desactivable (docs/10 §79b): un acierto con confianza baja es azar. */
     val confidence: Int?,
     val delayBucket: DelayBucket,
+    /**
+     * El paso de **lectura** del que pregunta (v7, docs/fase-6-diseno.md §2.1), no el paso de
+     * preguntas: la inmediata y la de diez minutos sobre la misma lectura llevan el mismo, y las
+     * distingue [delayBucket]. 0 por defecto, que es el único paso de una sesión de un texto, y 0 en
+     * las filas anteriores a la v7, que eran todas de sesiones de un texto. null solo en una respuesta
+     * que no pregunta por ninguna lectura de su sesión.
+     */
+    val stepIndex: Int? = 0,
+    /**
+     * Reloj de pared: cuándo se respondió (v7). null en las filas anteriores a la v7, que no lo
+     * registraron. Si quien guarda no lo da, el repositorio pone el instante en que se guarda, que es
+     * el de entregar el cuestionario: desde la v7 ninguna fila nueva queda sin él.
+     */
+    val answeredAt: Instant? = null,
 )
