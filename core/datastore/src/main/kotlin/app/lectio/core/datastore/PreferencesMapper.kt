@@ -3,6 +3,7 @@ package app.lectio.core.datastore
 import app.lectio.core.model.AppThemeMode
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
 
@@ -96,6 +97,8 @@ internal object PreferencesMapper {
             optionCount = if (s.hasOptionCount()) s.optionCount else d.optionCount,
             chunkMinWords = if (s.hasChunkMinWords()) s.chunkMinWords else d.chunkMinWords,
             chunkMaxWords = if (s.hasChunkMaxWords()) s.chunkMaxWords else d.chunkMaxWords,
+            eyeDistanceCm = if (s.hasEyeDistanceCm()) s.eyeDistanceCm else d.eyeDistanceCm,
+            defaultSessionKind = defaultSessionKind(s) ?: d.defaultSessionKind,
         )
     }
 
@@ -163,6 +166,8 @@ internal object PreferencesMapper {
         optionCount = p.optionCount
         chunkMinWords = p.chunkMinWords
         chunkMaxWords = p.chunkMaxWords
+        eyeDistanceCm = p.eyeDistanceCm
+        defaultSessionKind = SessionKindProto.forNumber(p.defaultSessionKind.ordinal + 1)
     }
 
     private fun timingMode(s: UserSettings): TimingModeId? = when (s.timingMode.takeIf { s.hasTimingMode() }) {
@@ -177,6 +182,9 @@ internal object PreferencesMapper {
 
     private fun appThemeMode(s: UserSettings): AppThemeMode? =
         AppThemeMode.entries.getOrNull(s.themeModeValue - 1).takeIf { s.hasThemeMode() }
+
+    private fun defaultSessionKind(s: UserSettings): SessionPlanKind? =
+        SessionPlanKind.entries.getOrNull(s.defaultSessionKindValue - 1).takeIf { s.hasDefaultSessionKind() }
 
     /** Pesos guardados por nombre; los tipos que falten, o que no se reconozcan, toman el por defecto. */
     private fun questionTypeWeights(

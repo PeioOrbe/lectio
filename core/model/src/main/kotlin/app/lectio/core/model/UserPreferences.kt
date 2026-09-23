@@ -105,6 +105,21 @@ data class UserPreferences(
     val chunkMinWords: Int = 400,
     /** Palabras máximas de un trozo; solo las supera una frase que no se puede partir (§69b). */
     val chunkMaxWords: Int = 600,
+    // --- ejercicios y sesiones de entrenamiento (fase 6, docs/fase-6-diseno.md §8) ---
+    /**
+     * La distancia de los ojos a la pantalla, en centímetros, introducida a mano (docs/10 §115: la
+     * cámara frontal espera a la fase 10). Con ella el campo visual pasa de grados a milímetros
+     * (docs/04 §8). [EyeDistanceLimits.NOT_ENTERED] mientras no se haya dicho: no hay una distancia
+     * por defecto que no sea inventada. No va a [SessionConfigSnapshot]: no cambia cómo se presenta
+     * un texto, y cada resultado de campo visual guarda la suya (`drill_result.eyeDistanceCm`).
+     */
+    val eyeDistanceCm: Int = EyeDistanceLimits.NOT_ENTERED,
+    /**
+     * La sesión que «Entrenar» ofrece primero: la completa o la corta (docs/07 §7.1–7.2; decidido al
+     * abrir la fase 6). Solo [SessionPlanKind.FULL] o [SessionPlanKind.SHORT]; [coherent] corrige
+     * cualquier otro. No va a [SessionConfigSnapshot]: la sesión guarda su propio `planKind`.
+     */
+    val defaultSessionKind: SessionPlanKind = SessionPlanKind.FULL,
     // --- privacidad y avanzado ---
     val remoteLlmEnabled: Boolean = false,
     val ondeviceLlmEnabled: Boolean = false,
@@ -269,6 +284,21 @@ object ChunkSizeLimits {
 }
 
 /**
+ * Los límites de la distancia ojo-pantalla que impone [coherent] (docs/10 §115, docs/04 §8). Son
+ * públicos para que Ajustes construya su control con los mismos números que luego se aplican.
+ */
+object EyeDistanceLimits {
+    /** Sin introducir: el campo visual no puede pasar de grados a milímetros y lo pide antes de empezar. */
+    const val NOT_ENTERED = 0
+
+    /** 20 cm: más cerca, la pantalla de un móvil ya no se enfoca con comodidad. */
+    const val MIN_CM = 20
+
+    /** 80 cm: más lejos, el brazo no llega a sostener el móvil. */
+    const val MAX_CM = 80
+}
+
+/**
  * Los ajustes con sus invariantes: `minWpm < maxWpm`, el WPM inicial entre los dos, paso y suelo
  * positivos, y el tope de velocidad por debajo de la que haría que el suelo de palabra igualara o
  * superara la duración base, porque ahí la renormalización de docs/04 §2.2 no tiene solución
@@ -288,6 +318,11 @@ object ChunkSizeLimits {
  * [ChunkSizeLimits.MIN_WORDS_CEILING], y el máximo al menos [ChunkSizeLimits.MIN_SPAN] por encima
  * del mínimo y como mucho [ChunkSizeLimits.MAX_WORDS_CEILING]. Manda el mínimo: si el máximo no
  * cabe por encima, es el máximo el que sube.
+ *
+ * La fase 6: la distancia ojo-pantalla se queda en [EyeDistanceLimits.NOT_ENTERED] o entre
+ * [EyeDistanceLimits.MIN_CM] y [EyeDistanceLimits.MAX_CM] —una negativa no se ha introducido, y una
+ * fuera del intervalo se acota a él—, y la sesión por defecto es la completa o la corta: cualquier
+ * otra clase, que «Entrenar» no sabe ofrecer, vuelve a la completa.
  */
 fun UserPreferences.coherent(): UserPreferences {
     val floor = minWordMillis.coerceAtLeast(1)
@@ -315,6 +350,13 @@ fun UserPreferences.coherent(): UserPreferences {
             ?: ChunkingDefaults.TIMING_FIXED_PLUS_LINEAR,
         chunkingStrategyId = chunkingStrategyId.takeIf { it in ChunkingDefaults.STRATEGY_IDS }
             ?: ChunkingDefaults.STRATEGY_DP_V1,
+        eyeDistanceCm = if (eyeDistanceCm <= EyeDistanceLimits.NOT_ENTERED) {
+            EyeDistanceLimits.NOT_ENTERED
+        } else {
+            eyeDistanceCm.coerceIn(EyeDistanceLimits.MIN_CM, EyeDistanceLimits.MAX_CM)
+        },
+        defaultSessionKind = defaultSessionKind.takeIf { it == SessionPlanKind.FULL || it == SessionPlanKind.SHORT }
+            ?: SessionPlanKind.FULL,
     )
 }
 
