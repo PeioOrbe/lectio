@@ -410,9 +410,19 @@ Reparto de variantes decidido en doc. 10 §177d, **en una sesión de entrenamien
 | Ventana | Cuándo | Cómo | Notificación |
 |---|---|---|---|
 | Inmediata | Al terminar el bloque | Conjunto principal, variante A | — |
-| 10 minutos | Tras otro bloque de la misma sesión | Primeros 3 ítems de la variante C | — |
+| 10 minutos | Tras otro bloque de la misma sesión (el 9 de la sesión completa, doc. 07 §7.1) | En el MVP, sin C: las 3 guardadas del conjunto de la inmediata del bloque 4 (reparto 3 + 3, abajo). Con la C, sus primeros 3 ítems | — |
 | 24 horas | Al día siguiente | Otros 3 ítems de la variante C | WorkManager + notificación |
 | 7 días | Una semana después | Solo en textos propios, con preguntas generadas (3–4 ítems) | WorkManager + notificación |
+
+**La de 10 minutos, dentro de la sesión (fase 6).** La sesión completa la mide ya, sin variante C y sin notificación: sus bloques 4 y 5 generan 6 preguntas, enseñan 3 y guardan 3 para el bloque 9 (doc. 10, decisiones de la fase 6). Es el **reparto de la A**, el conjunto que usa la inmediata: la variante curada si el trozo es del corpus, o el conjunto generado (`PrepareStepQuestions`, en `:domain`):
+
+- **Qué se pide.** Seis que puntúan, como mínimo, en cualquier paso de preguntas: los del par y los de una variante del corpus. El generador local no da menos de cuatro (G51), así que pedir los tres que enseña un paso del par sería «sin medir» siempre. Un trozo generado antes pidiendo menos —la caché va por el hash del trozo y no mira cuántos se pidieron— se vuelve a generar si nadie respondió aquel conjunto; uno ya respondido se queda como está (§2.2), y el reparto sigue con los que tenga.
+- **Cómo se parte.** Las inmediatas son las posiciones pares del conjunto ordenado (0, 2, 4) y las guardadas, las impares (1, 3, 5): el generador ordena por tipo, y tomar las tres primeras daría a la inmediata los literales y a la retención la idea principal. La trampa va con las inmediatas. Con cinco ítems, 3 + 2; con cuatro, 3 + 1 y **sin retención**, porque un ítem no mide nada: el paso de retención queda `SKIPPED` con `NOT_ENOUGH_ITEMS`.
+- **Cuándo.** Al llegar al bloque 4, no al planificar, y en la misma escritura que guarda sus preguntas se guardan las de la retención (`session_step.questionIds`, doc. 03 §2.5): retomar enseña las mismas. El segundo del par también enseña tres de seis, las pares, para comparar lo mismo con lo mismo; fuera del par y sin retención, una variante curada se enseña entera, porque medio conjunto se perdería.
+- **De qué lectura.** Del **primero** del par, el de retraso mayor; como el orden del par alterna por sesión, la retención alterna sola entre RSVP y RSVP + ORP. Si esa lectura no llegó al final o quedó fuera del análisis, no se pregunta: el bloque 4 y el 9 quedan `SKIPPED` con `SOURCE_NOT_DONE`.
+- **Qué deja.** Su resultado se queda en su propio paso y **no toca la comprensión inmediata** del bloque 4, que es la observación del adaptativo. Sus respuestas cuelgan de la lectura, como las inmediatas, y las distingue `delayBucket = MIN_10`. El retraso es el real, como pide esta sección: `answer.answeredAt` frente al `completedAt` del paso de lectura, no los diez minutos nominales.
+
+**Tres ítems y el suelo de cuatro (G51).** El suelo es de la **medida**, no del paso: lo cumple el conjunto que devuelve el generador (seis pedidos, cuatro como mínimo) y lo tiene que cumplir lo que se usa para decidir o se enseña como porcentaje. Partir ese conjunto en 3 + 3 no cambia el generador ni baja el suelo. La comprensión de cada paso del par y la de la retención se guardan —son el dato, y la comparación entre los dos pasos del par sale de ahí—, pero con menos de cuatro ítems un resultado **no es una medida por sí solo** (`StepQuestionSplit.measuresAlone`): se enseña como recuento («2 de 3»), no como porcentaje, y en el adaptativo el par es una observación de seis ítems (doc. fase 6 §5). Un paso del par que quede solo, porque el otro no se midió, tiene tres ítems: se guarda, y no llega al suelo.
 
 ```kotlin
 class RetentionScheduler(private val workManager: WorkManager) {
