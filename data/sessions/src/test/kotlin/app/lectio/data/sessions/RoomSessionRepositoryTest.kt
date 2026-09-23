@@ -274,6 +274,22 @@ class RoomSessionRepositoryTest {
     }
 
     @Test
+    fun losPasosDelNivelSonLosForLevelDeTodasLasSesionesYSeVenAlDia() = runTest {
+        repository.observeForLevelSteps().first().shouldBeEmpty()
+        // una de un texto del programa: su paso 0, espejo con forLevel; una libre, sin él
+        repository.create(session.copy(id = "programa", plannedBy = SessionOrigin.LEVEL_PROGRAM, levelId = 1))
+        repository.create(session.copy(id = "libre"))
+        // una con plan: el paso que dice su plan (docs/fase-6-diseno.md §5)
+        repository.createWithSteps(full, planSteps.map { if (it.stepIndex == 3) it.copy(forLevel = true) else it })
+        repository.observeForLevelSteps().first().map { it.sessionId to it.stepIndex } shouldContainExactly
+            listOf("f" to 3, "programa" to 0)
+        // al día: la comprensión escrita en el paso se ve
+        val measured = repository.step("f", 3)!!.copy(comprehension = 0.9, status = StepStatus.DONE)
+        repository.updateStep(measured)
+        repository.observeForLevelSteps().first().first { it.sessionId == "f" } shouldBe measured
+    }
+
+    @Test
     fun lasCerradasSinAjusteSonLasQueElBarridoAplicaDeAntiguaAReciente() = runTest {
         repository.closedWithoutOutcome().shouldBeEmpty()
         val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), completed = true)

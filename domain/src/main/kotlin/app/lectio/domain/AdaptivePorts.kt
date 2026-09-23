@@ -41,13 +41,14 @@ interface FatigueRepository {
  * El estado del controlador por bucket y el registro de cada ajuste (docs/03 §2.7 y §6). Un bucket
  * es perfil × familia de modo × familia de género (docs/10 §92b, [AdaptiveBucket]).
  */
+@Suppress("TooManyFunctions") // un repositorio por agregado: el estado de cada bucket y el registro de sus ajustes
 interface AdaptiveRepository {
     /** null mientras el bucket no haya tenido ninguna sesión: el controlador parte entonces de cero. */
     suspend fun get(bucket: AdaptiveBucket): AdaptiveStateRecord?
 
     /**
      * Sustituye el estado del bucket entero: es una instantánea. El histórico es [recordUpdate].
-     * Cerrar una sesión no pasa por aquí sino por [commit], que escribe las dos filas juntas.
+     * Cerrar una sesión no pasa por aquí sino por [commitSession], que escribe las filas juntas.
      */
     suspend fun upsert(state: AdaptiveStateRecord)
 
@@ -56,15 +57,16 @@ interface AdaptiveRepository {
 
     /**
      * Un ajuste se escribe una vez y no se toca: es el registro que hace reconstruible cada
-     * decisión. Cerrar una sesión no pasa por aquí sino por [commit].
+     * decisión. Cerrar una sesión no pasa por aquí sino por [commitSession].
      */
     suspend fun recordUpdate(update: AdaptiveUpdateRecord)
 
     /**
-     * El cierre de una sesión en su bucket: el ajuste y el estado que deja, **juntos o ninguno**.
-     * Si el ajuste no entra —la sesión ya dejó el suyo en ese bucket—, el estado no se toca. Sin
-     * esa atomicidad, una muerte del proceso entre las dos escrituras dejaba el estado avanzado sin
-     * ajuste, y el siguiente cierre de la misma sesión la aplicaba dos veces sobre él.
+     * El ajuste y el estado de **un** bucket, **juntos o ninguno**. Si el ajuste no entra —la sesión
+     * ya dejó el suyo en ese bucket—, el estado no se toca. Sin esa atomicidad, una muerte del proceso
+     * entre las dos escrituras dejaba el estado avanzado sin ajuste, y el siguiente cierre de la misma
+     * sesión la aplicaba dos veces sobre él. El cierre de una sesión, que desde la v7 puede tocar varios
+     * buckets, va por [commitSession].
      */
     suspend fun commit(
         state: AdaptiveStateRecord,
@@ -108,6 +110,49 @@ interface AdaptiveRepository {
 
     /** Todos los ajustes de un bucket, el más reciente primero: la serie de la velocidad sostenible (docs/03 §6). */
     fun observeUpdates(bucket: AdaptiveBucket): Flow<List<AdaptiveUpdateRecord>>
+
+    /**
+     * El cierre de una sesión en **todos** sus buckets y la racha de fatiga de la persona, **en una
+     * transacción** (docs/fase-6-diseno.md §5): cada ajuste con su estado, en el orden de [commit], y la
+     * racha del perfil, o nada. Una sesión con plan toca varios buckets —el par palabra a palabra, la
+     * lectura del nivel en el modo 5—, y el barrido (`closedWithoutOutcome`) da por aplicada una sesión en
+     * cuanto tiene **una** fila en `adaptive_update`: con un [commit] por bucket, una muerte del proceso
+     * tras el primero dejaba los demás sin aplicar para siempre. La racha va dentro porque avanza una
+     * vez por sesión, no por bucket, y suelta se perdía si el proceso moría tras el ajuste.
+     *
+     * La idempotencia sigue siendo la del índice único de `adaptive_update`: si alguno de los ajustes
+     * ya estaba —la sesión ya dejó el suyo en ese bucket—, falla y no queda nada, ni de los otros buckets
+     * ni del perfil. Sin fila del perfil, igual.
+     */
+    suspend fun commitSession(commit: AdaptiveCommit)
+}
+
+/** Un bucket en el cierre de una sesión: el ajuste que deja y el estado con que queda. */
+data class BucketCommit(
+    val state: AdaptiveStateRecord,
+    val update: AdaptiveUpdateRecord,
+) {
+    init {
+        require(state.bucket == update.bucket) { "el estado y el ajuste son del mismo bucket: ${state.bucket}" }
+    }
+}
+
+/**
+ * Lo que el cierre de una sesión escribe en el adaptativo ([AdaptiveRepository.commitSession]): un
+ * [BucketCommit] por bucket que la sesión toca, todos de ella y cada bucket una vez, y la racha de
+ * fatiga ([fatigueStreak]) que deja en el perfil [profileId].
+ */
+data class AdaptiveCommit(
+    val profileId: String,
+    val fatigueStreak: Int,
+    val buckets: List<BucketCommit>,
+) {
+    init {
+        require(buckets.isNotEmpty()) { "una sesión sin bucket no deja nada en el adaptativo" }
+        require(buckets.map { it.update.sessionId }.distinct().size == 1) { "todos los ajustes son de una sesión" }
+        require(buckets.map { it.update.bucket }.distinct().size == buckets.size) { "un ajuste por bucket" }
+        require(buckets.all { it.update.bucket.profileId == profileId }) { "los buckets son del perfil $profileId" }
+    }
 }
 
 /**
@@ -172,7 +217,10 @@ interface ProfileRepository {
         levelId: Int,
     )
 
-    /** La racha de fatiga (docs/10 §137, G111) que dejó el ajuste de una sesión. */
+    /**
+     * La racha de fatiga (docs/10 §137, G111). El cierre de una sesión no pasa por aquí: la escribe con
+     * sus ajustes, en la misma transacción ([AdaptiveRepository.commitSession]).
+     */
     suspend fun setFatigueStreak(
         id: String,
         streak: Int,

@@ -195,6 +195,10 @@ class RoomSessionRepository(
     override fun observeSteps(sessionId: String): Flow<List<SessionStepRecord>> =
         sessions.observeSteps(sessionId).map { list -> list.map { it.toRecord() } }
 
+    /** Room vuelve a emitir con cualquier cambio en `session_step`; solo pasa una lista que cambió. */
+    override fun observeForLevelSteps(): Flow<List<SessionStepRecord>> =
+        sessions.observeForLevelSteps().map { list -> list.map { it.toRecord() } }.distinctUntilChanged()
+
     override suspend fun updateStep(step: SessionStepRecord) {
         check(sessions.updateStep(step.toEntity()) == 1) { "el paso ${step.stepIndex} de ${step.sessionId} no existe" }
     }

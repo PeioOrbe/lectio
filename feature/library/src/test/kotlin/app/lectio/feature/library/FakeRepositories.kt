@@ -194,6 +194,8 @@ internal class FakeSessionRepository : SessionRepository {
         readingStep: SessionStepRecord?,
         retentionStep: SessionStepRecord?,
     ): Boolean = unused()
+
+    override fun observeForLevelSteps(): Flow<List<SessionStepRecord>> = unused()
 }
 
 internal class FakeSettingsRepository : SettingsRepository {

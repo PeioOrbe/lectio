@@ -359,6 +359,14 @@ interface SessionRepository {
         readingStep: SessionStepRecord?,
         retentionStep: SessionStepRecord? = null,
     ): Boolean
+
+    /**
+     * Los pasos cuya comprensión cuenta para el nivel (`forLevel`, docs/fase-6-diseno.md §5), de todas
+     * las sesiones, al día: vuelve a emitir con cada escritura de un paso. Es lo que la pantalla de
+     * niveles cruza con [observeAll], que emite con cada escritura de una sesión; en una sesión de un
+     * texto es su paso 0, con `forLevel` si la planificó el programa.
+     */
+    fun observeForLevelSteps(): Flow<List<SessionStepRecord>>
 }
 
 /** Lo que la biblioteca necesita saber de las sesiones de un texto (docs/05 §6). */

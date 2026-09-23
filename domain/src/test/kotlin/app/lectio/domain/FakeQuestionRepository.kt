@@ -78,4 +78,19 @@ class FakeQuestionRepository : QuestionRepository {
             it.sessionId == sessionId && it.questionId !in traps && it.delayBucket == DelayBucket.IMMEDIATE
         }
     }
+
+    /** Como la consulta de Room: las inmediatas del paso, sin la trampa, en el orden de sus preguntas. */
+    override suspend fun scoringAnswersOf(
+        sessionId: String,
+        stepIndex: Int,
+    ): List<ScoringAnswer> {
+        val questions = sets.values.flatMap { it.questions }.associateBy { it.id }
+        return answers
+            .filter {
+                it.sessionId == sessionId && it.stepIndex == stepIndex && it.delayBucket == DelayBucket.IMMEDIATE
+            }
+            .mapNotNull { answer -> questions[answer.questionId]?.takeUnless { it.isTrap }?.let { it to answer } }
+            .sortedWith(compareBy({ it.first.questionSetId }, { it.first.orderIndex }))
+            .map { (question, answer) -> ScoringAnswer(question.type, answer.isCorrect, question.optionCount) }
+    }
 }

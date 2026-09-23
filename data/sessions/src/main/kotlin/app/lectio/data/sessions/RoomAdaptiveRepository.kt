@@ -6,6 +6,7 @@ import app.lectio.core.database.entity.AdaptiveUpdateEntity
 import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.AdaptiveStateRecord
 import app.lectio.core.model.AdaptiveUpdateRecord
+import app.lectio.domain.AdaptiveCommit
 import app.lectio.domain.AdaptiveRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.map
  * las dos tablas y aquí se vuelve a juntar en [AdaptiveBucket]; los consejos de un ajuste van como
  * nombres separados por coma y aquí vuelven a ser lista.
  */
+@Suppress("TooManyFunctions") // implementa AdaptiveRepository entero: un repositorio por agregado
 class RoomAdaptiveRepository(private val adaptive: AdaptiveDao) : AdaptiveRepository {
     override suspend fun get(bucket: AdaptiveBucket): AdaptiveStateRecord? =
         adaptive.get(bucket.profileId, bucket.modeFamily, bucket.genreFamily)?.toRecord()
@@ -63,6 +65,17 @@ class RoomAdaptiveRepository(private val adaptive: AdaptiveDao) : AdaptiveReposi
         adaptive.observeUpdates(bucket.profileId, bucket.modeFamily, bucket.genreFamily).map { list ->
             list.map { it.toRecord() }
         }
+
+    /**
+     * Una transacción de Room (`AdaptiveDao.applySessionOutcome`): los ajustes de todos los buckets en
+     * su orden, sus estados y la racha del perfil, o nada.
+     */
+    override suspend fun commitSession(commit: AdaptiveCommit) = adaptive.applySessionOutcome(
+        states = commit.buckets.map { it.state.toEntity() },
+        updates = commit.buckets.map { it.update.toEntity() },
+        profileId = commit.profileId,
+        fatigueStreak = commit.fatigueStreak,
+    )
 }
 
 internal fun AdaptiveStateRecord.toEntity() = AdaptiveStateEntity(

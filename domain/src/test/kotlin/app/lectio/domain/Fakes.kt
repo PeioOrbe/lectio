@@ -337,6 +337,10 @@ class FakeSessionRepository(
         all.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }
     }.distinctUntilChanged()
 
+    override fun observeForLevelSteps(): Flow<List<SessionStepRecord>> = steps.map { all ->
+        all.values.filter { it.forLevel }.sortedWith(compareBy({ it.sessionId }, { it.stepIndex }))
+    }.distinctUntilChanged()
+
     override suspend fun updateStep(step: SessionStepRecord) = updateSteps(listOf(step))
 
     override suspend fun updateSteps(steps: List<SessionStepRecord>) {

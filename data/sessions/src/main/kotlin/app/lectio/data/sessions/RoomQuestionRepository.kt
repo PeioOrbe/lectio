@@ -11,6 +11,7 @@ import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionSetRecord
 import app.lectio.domain.QuestionRepository
+import app.lectio.domain.ScoringAnswer
 import app.lectio.domain.StoredQuestionSet
 import app.lectio.domain.stableIdOf
 import app.lectio.domain.stableQuestionIdOf
@@ -101,6 +102,13 @@ class RoomQuestionRepository @Inject constructor(
 
     override suspend fun scoringAnswerCount(sessionId: String): Int =
         answers.scoringAnswerCount(sessionId, DelayBucket.IMMEDIATE)
+
+    override suspend fun scoringAnswersOf(
+        sessionId: String,
+        stepIndex: Int,
+    ): List<ScoringAnswer> = answers.scoringAnswersOf(sessionId, stepIndex, DelayBucket.IMMEDIATE).map {
+        ScoringAnswer(type = it.type, isCorrect = it.isCorrect, optionCount = it.optionCount)
+    }
 
     private suspend fun withQuestions(set: QuestionSetEntity) =
         StoredQuestionSet(set.toRecord(), questions.questionsOf(set.id).map { it.toRecord() })
