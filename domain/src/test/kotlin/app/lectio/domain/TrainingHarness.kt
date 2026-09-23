@@ -25,8 +25,10 @@ import java.time.Instant
  */
 class TrainingHarness(prefs: UserPreferences = UserPreferences()) {
     val clock = MutableClock(Instant.ofEpochMilli(1_000_000_000))
-    val adaptive = FakeAdaptiveRepository()
     val profiles = FakeProfileRepository()
+
+    // como en AdaptiveHarness: el cierre del adaptativo escribe la racha en el perfil (AdaptiveFakes)
+    val adaptive = FakeAdaptiveRepository(profiles)
     val sessions = FakeSessionRepository(adaptive, profiles)
     val texts = FakeTextRepository(sessions)
     val settings = FakeSettingsRepository(prefs)

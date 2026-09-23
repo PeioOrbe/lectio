@@ -484,9 +484,11 @@ class TrainingSessionTest : StringSpec({
                 }
             }
             val closed = h.finish(id)
-            closed.isMeasuredForAnalysis.shouldBeTrue()
-            closed.isProbe.shouldBeTrue()
-            closed.countsForLevel.shouldBeFalse()
+            // desde el adaptativo por pasos (docs/fase-6-diseno.md §5), lo que se mide y cuenta es el paso
+            val level = h.sessions.stepsOf(id).single { it.forLevel }
+            level.isMeasuredIn(closed).shouldBeTrue()
+            level.isProbe.shouldBeTrue()
+            level.countsForLevelIn(closed).shouldBeFalse()
         }
     }
 

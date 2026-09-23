@@ -92,6 +92,7 @@ data class ScoredBlock(
  * escalas distintas dentro de la misma curva.
  */
 class ScoreAnswers(private val questions: QuestionRepository) {
+    @Suppress("LongParameterList") // lo respondido, de qué sesión y bloque, con qué pesos y con qué retraso
     suspend operator fun invoke(
         stored: StoredQuestionSet,
         selections: List<Selection>,
