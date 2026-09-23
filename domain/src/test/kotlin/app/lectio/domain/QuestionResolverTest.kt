@@ -198,6 +198,33 @@ class QuestionResolverTest : StringSpec({
         local.calls shouldBe 0
     }
 
+    "un conjunto local corto se vuelve a generar solo con el local: por eso el trozo no sale del dispositivo" {
+        // docs/06 §4: con el remoto montado, pasar por la cadena entera le enviaría el trozo cada vez
+        val four = setOf("LOCAL_HEURISTIC", QualityTier.C, scoring = 4)
+        val six = setOf("LOCAL_HEURISTIC", QualityTier.C, scoring = 6)
+        val remote = FakeGenerator("REMOTE_LLM", Result.success(setOf("REMOTE_LLM", QualityTier.B, scoring = 6)))
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(six))
+        val resolver = QuestionResolver(FakeCurated(), local, RecordingCache(stored = four), remote = remote)
+
+        resolver.forSegment("texto", segment, spec, Purpose.TRAINING) shouldBe six
+        remote.calls shouldBe 0
+        local.calls shouldBe 1
+    }
+
+    "y si volver a generarlo falla, se queda con lo guardado: menos de los pedidos es mejor que «sin medir»" {
+        // p. ej. otra versión del generador local, con una puerta más estricta, rechaza ahora el trozo
+        val four = setOf("LOCAL_HEURISTIC", QualityTier.C, scoring = 4)
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.failure(GenerationFailure.NotEnoughItems(2, 6)))
+        val onDevice = FakeGenerator("ONDEVICE_LLM", Result.success(setOf("ONDEVICE_LLM", QualityTier.D, scoring = 6)))
+        val cache = RecordingCache(stored = four)
+        val resolver = QuestionResolver(FakeCurated(), local, cache, onDevice = onDevice)
+
+        resolver.forSegment("texto", segment, spec, Purpose.TRAINING) shouldBe four
+        local.calls shouldBe 1
+        onDevice.calls shouldBe 0
+        cache.writes shouldBe 0
+    }
+
     "el remoto va antes que el local, que es lo que dice el orden de calidad" {
         val remoteB = setOf("REMOTE_LLM", QualityTier.B)
         val remote = FakeGenerator("REMOTE_LLM", Result.success(remoteB))

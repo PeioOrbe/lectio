@@ -67,20 +67,29 @@ class QuestionResolver(
      * ([stableIdOf]) tampoco: un trozo generado una vez pidiendo cuatro devolvía cuatro para siempre,
      * también a los pasos de la sesión completa que piden seis para repartirlos 3 + 3
      * (docs/fase-6-diseno.md §3.4). Por eso un conjunto local con menos ítems que puntúan de los
-     * pedidos no cuenta como acierto de la caché y se vuelve a generar: es barato, no sale del
-     * dispositivo y la semilla es la del trozo, así que da lo mismo cada vez. Lo nuevo se guarda con
-     * el mismo identificador y sustituye a lo viejo solo si nadie lo ha respondido
-     * ([QuestionRepository.persist]); uno ya respondido se queda como está, y quien pidió seis recibe
-     * los que hay. Lo de los demás generadores sí vale tal cual: el trozo se envía al remoto **una
-     * sola vez en la vida** (docs/06 §4), y el del dispositivo tarda segundos.
+     * pedidos se vuelve a generar **solo con el generador local**: es barato, no sale del dispositivo
+     * y la semilla es la del trozo, así que da lo mismo cada vez. Pasar por la cadena entera le
+     * enviaría el trozo al remoto cada vez que se pidiera, y el trozo se envía al remoto **una sola
+     * vez en la vida** (docs/06 §4). Si volver a generarlo falla —otra versión del generador, con
+     * una puerta más estricta, puede rechazar ahora el trozo—, se queda lo guardado: menos ítems de
+     * los pedidos es mejor que «sin medir». Lo nuevo se guarda con el mismo identificador y sustituye
+     * a lo viejo solo si nadie lo ha respondido ([QuestionRepository.persist]); uno ya respondido se
+     * queda como está, y quien pidió seis recibe los que hay. Lo de los demás generadores vale tal
+     * cual: el del remoto por lo mismo, y el del dispositivo tarda segundos.
      */
     private suspend fun forTraining(
         text: String,
         segment: TextSegmentRecord,
         spec: QuestionSpec,
-    ): GeneratedQuestionSet? = curated.find(segment)
-        ?: cache.find(segment.contentHash)?.takeUnless { it.isLocalShortOf(spec) }
-        ?: firstSuccess(text, segment, spec, remote, local, onDevice)
+    ): GeneratedQuestionSet? {
+        curated.find(segment)?.let { return it }
+        val cached = cache.find(segment.contentHash)
+        return when {
+            cached == null -> firstSuccess(text, segment, spec, remote, local, onDevice)
+            cached.isLocalShortOf(spec) -> firstSuccess(text, segment, spec, local) ?: cached
+            else -> cached
+        }
+    }
 
     private fun GeneratedQuestionSet.isLocalShortOf(spec: QuestionSpec): Boolean =
         generatorId == GeneratorIds.LOCAL_HEURISTIC && scoring.size < spec.count
