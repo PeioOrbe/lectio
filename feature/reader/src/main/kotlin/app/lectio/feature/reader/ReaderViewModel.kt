@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.FixationLimits
 import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.InteractionType
-import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
 import app.lectio.domain.CalibrationText
@@ -25,7 +24,6 @@ import app.lectio.feature.reader.ReaderUiState.Reading
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.block.Presented
-import app.lectio.feature.reader.paged.asPaged
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
@@ -359,6 +357,9 @@ class ReaderViewModel internal constructor(
      * se prepararon. En una lectura libre, lo que congela el snapshot pasa por G12 (sesión nueva en la
      * misma palabra), y desde el auditor de datos eso incluye el tope, el paso y la vibración; lo demás
      * —el mínimo, las teclas de volumen— se aplica sin más, y la velocidad se recorta al rango nuevo.
+     * Se compara como se presenta la lectura ([FreeSession.reopensAfter]): lo que no cambia lo que se
+     * ve —sobre una página, la letra y la guía central; en el programa, lo que impone el nivel— no la
+     * reabre.
      */
     private fun syncSettings() {
         val b = binding ?: return
@@ -367,7 +368,7 @@ class ReaderViewModel internal constructor(
             val s = _uiState.value as? Reading ?: return@launch
             val m = _material.value ?: return@launch
             when (b) {
-                is FreeSession -> if (frozen(prefs, s) != frozen(m.preferences, s)) {
+                is FreeSession -> if (b.reopensAfter(before = m.preferences, now = prefs, snapshot = s.snapshot)) {
                     reconfigure(s) { it }
                 } else {
                     // tope, paso y vibración están en el snapshot: si cambiaron, ya se pasó por G12
@@ -376,16 +377,6 @@ class ReaderViewModel internal constructor(
             }
         }
     }
-
-    /**
-     * [prefs] como los congelaría esta lectura. Sobre una página, la letra del RSVP, la guía central y
-     * las palabras por fijación no cuentan, y cambiarlas en Ajustes no debe reabrir la sesión (revisión de E).
-     */
-    private fun frozen(
-        prefs: UserPreferences,
-        s: Reading,
-    ): SessionConfigSnapshot = SessionConfigSnapshot.of(prefs, s.snapshot.lexiconId, s.snapshot.orpAbSeed)
-        .let { if (_guided.value) it.asPaged() else it }
 
     /** El texto terminó: se guarda el último fragmento y lo que sigue lo decide la sesión. */
     private suspend fun finish(s: Reading) {

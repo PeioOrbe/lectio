@@ -5,6 +5,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
 import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
@@ -12,11 +13,9 @@ import app.lectio.domain.DeviceContext
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.SessionLifecycle.Companion.canResume
 import app.lectio.domain.SessionProgress
-import app.lectio.domain.applyTo
 import app.lectio.domain.groupsWords
 import app.lectio.domain.restore
 import app.lectio.feature.reader.block.Presented
-import app.lectio.feature.reader.paged.asPaged
 import kotlinx.coroutines.flow.first
 
 /**
@@ -112,7 +111,8 @@ internal class FreeSession(
             use.prepareReading(textId, chosen.segmentId, frozen = resumed?.config, adjust = programAdjust)
         }
         segmentId = m?.segment?.id
-        return if (m != null && guided) m.withSnapshot(programAdjust(m.snapshot.asPaged())) else m
+        if (m == null || !guided) return m
+        return m.withSnapshot(ReaderPresentation.presented(m.snapshot, guided = true, level))
     }
 
     override suspend fun open(
@@ -192,6 +192,25 @@ internal class FreeSession(
     override fun locks(intent: ReaderIntent): Boolean = level != null && ReaderProgram.lockedByLevel(intent)
 
     /**
+     * Si lo cambiado en Ajustes entre la preparación ([before]) y ahora ([now]) obliga a reabrir la sesión
+     * en la misma palabra (G12). Se compara como se presenta esta lectura
+     * ([ReaderPresentation.reopensAfterSettings]): sobre la página no cuentan la letra ni la guía
+     * central, y en una sesión del programa tampoco la guía, que la vuelve a imponer el nivel.
+     */
+    fun reopensAfter(
+        before: UserPreferences,
+        now: UserPreferences,
+        snapshot: SessionConfigSnapshot,
+    ): Boolean = ReaderPresentation.reopensAfterSettings(
+        before = before,
+        now = now,
+        lexiconId = snapshot.lexiconId,
+        orpAbSeed = snapshot.orpAbSeed,
+        guided = guided,
+        level = level,
+    )
+
+    /**
      * El texto terminó: cierra la sesión, completa solo si se vio todo, y dice qué sigue al resumen.
      * null si no había sesión que cerrar.
      */
@@ -238,14 +257,15 @@ internal class FreeSession(
     /**
      * La presentación del nivel sobre el snapshot (docs/07 §6, `LevelPresentation.applyTo`), o nada
      * en una sesión libre. Entra al congelar (`PrepareReading.adjust`) y otra vez **después** de
-     * `asPaged`, que deja una palabra por fijación porque sobre una página no se usa (G79): la sesión
-     * del programa guarda la palanca de su nivel aunque el modo 5 no la mueva, para que la fase 8
-     * pueda separar los niveles por su fila. Una sesión retomada del programa trae el nivel que la
-     * congeló ([ReaderProgram.levelOf]): `PrepareReading` no toca su snapshot, y después de `asPaged`
-     * esto le devuelve las palabras por fijación que guardó, así que se presenta con el suyo.
+     * `asPaged` ([ReaderPresentation.presented]), que deja una palabra por fijación porque sobre una
+     * página no se usa (G79): la sesión del programa guarda la palanca de su nivel aunque el modo 5 no
+     * la mueva, para que la fase 8 pueda separar los niveles por su fila. Una sesión retomada del
+     * programa trae el nivel que la congeló ([ReaderProgram.levelOf]): `PrepareReading` no toca su
+     * snapshot, y después de `asPaged` esto le devuelve las palabras por fijación que guardó, así que se
+     * presenta con el suyo.
      */
     private val programAdjust: (SessionConfigSnapshot) -> SessionConfigSnapshot
-        get() = level?.let { level -> { snapshot -> level.presentation.applyTo(snapshot) } } ?: { it }
+        get() = ReaderPresentation.adjustFor(level)
 
     private companion object {
         /**

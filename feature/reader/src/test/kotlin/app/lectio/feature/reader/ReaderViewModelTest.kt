@@ -576,6 +576,26 @@ class ReaderViewModelTest : StringSpec({
         }
     }
 
+    "en una sesión del programa, cambiar en Ajustes la guía que impone el nivel no la reabre (G12)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, levelId = LEVEL)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+
+            // Ajustes, abierto desde el panel, pasa por ON_PAUSE; al volver, la guía guardada es otra
+            rig.send(vm, ReaderIntent.WentToBackground)
+            rig.settings.update { it.copy(guideLevel = 0) }
+            rig.send(vm, ReaderIntent.CameToForeground)
+
+            // el nivel volvería a imponer la misma guía: cerrar la sesión perdería su medida para nada
+            rig.sessions.all.single().isOpen shouldBe true
+            vm.reading().snapshot.guideLevel shouldBe LEVEL_GUIDE
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+        }
+    }
+
     "un sondeo retomado con otro refresco sigue siendo un sondeo en la sesión que lo continúa (docs/04 §6.5)" {
         readerTest { rig ->
             val text = rig.import(SHORT)
