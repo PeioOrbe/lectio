@@ -5,7 +5,10 @@
 // cada par lector × criterio como un test con el umbral del documento y corre en el CI por el alias
 // `testDebugUnitTest`. Hoy defiende los pares que se cumplen —(a) y (b) en la estrecha, (b) en la
 // ancha—, que rompen el build si dejan de cumplirse; los otros seis van con `enabled = false` y con
-// lo que se midió, a la espera de la decisión de docs/10 §159a.
+// lo que se midió. El 23-09-2026 se decidió (docs/10 §159) que el algoritmo entre con esos tres
+// pares y que los criterios no se reescriban para que pasen: los seis se reactivan si un cambio del
+// motor los cumple, y las salidas que docs/04 §6.5 deja abiertas —otro diseño de lecturas o de
+// preguntas— son las que podrían hacerlo.
 //
 // Usa lectio.jvm.engine, el plugin de los módulos de Kotlin puro. Kover al 85 % y
 // checkPresentationTiming cuelgan de un `if (path.startsWith(":engine:"))` y aquí no se aplican:

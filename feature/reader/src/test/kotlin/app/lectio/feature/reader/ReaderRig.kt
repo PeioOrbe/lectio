@@ -58,9 +58,9 @@ internal class ReaderRig(
     prefs: UserPreferences,
 ) {
     val texts = MemoryTexts()
-    val sessions = MemorySessions()
-    val settings = MemorySettings(prefs)
     val profiles = MemoryProfiles()
+    val sessions = MemorySessions(profiles)
+    val settings = MemorySettings(prefs)
     val clock = TickingClock()
     private val profile = SpanishProfile()
     private val sessionIds = CountingIds("s")
@@ -88,7 +88,7 @@ internal class ReaderRig(
         )
         val use = ReaderUseCases(
             prepareReading = PrepareReading(texts, settings, profile, SeedSource { SEED }),
-            lifecycle = SessionLifecycle(sessions, profiles, clock, sessionIds),
+            lifecycle = SessionLifecycle(sessions, clock, sessionIds),
             recordBlock = RecordBlock(sessions, blockIds, clock),
             sessions = sessions,
             ensureSegments = EnsureSegments(texts, settings, profile, textIds),

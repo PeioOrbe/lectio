@@ -31,7 +31,10 @@ data class FatigueReportEntity(
     val perceivedDifficulty: Int?,
     /** 0..10; null = no se preguntó (sesión corta, docs/07 §7.2). */
     val concentration: Int?,
-    /** 0..10, solo en sesiones RSVP (docs/01 §2.8, docs/10 §135d); null en las demás. */
+    /**
+     * 0..10, en las familias palabra a palabra y grupos (docs/01 §2.8, docs/10 §135d; docs/09 G67,
+     * G128); null en las demás, «no se preguntó».
+     */
     val subvocalization: Int?,
     val note: String?,
     val recordedAt: Instant,

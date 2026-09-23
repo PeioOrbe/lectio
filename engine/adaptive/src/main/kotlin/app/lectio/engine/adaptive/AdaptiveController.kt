@@ -144,7 +144,8 @@ data class AdaptiveOutcome(
  * 8. **Sondeo y consejos**: el contador de sondeos, el consejo de fatiga y, con meseta, los de §6.5.
  *    Con `AdaptiveConfig.probeOnHighStreak` (🟦), el disparador de 3b programa además un sondeo
  *    para la sesión siguiente aunque no haya meseta, y consume la racha; el contador se pone a cero
- *    cuando ese sondeo entra, como con el de meseta.
+ *    cuando ese sondeo entra, como con el de meseta. Con `AdaptiveConfig.probesAllowed` apagado —la
+ *    página libre, donde nadie impone ritmo— no se programa ninguno, ni por meseta ni por racha.
  */
 class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) {
 
@@ -191,7 +192,7 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
             fatigueCap = bounded.fatigueCap,
             fatigueStreak = fatigueStreak,
         )
-        val probeNext = newState.probeDue(config) || streakProbe
+        val probeNext = config.probesAllowed && (newState.probeDue(config) || streakProbe)
         val adjustment = Adjustment(
             reason = bounded.reason,
             targetBefore = current,
@@ -299,7 +300,7 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
         val curveActive = state.observationCount >= config.minObservationsForCurve
         val shown = curveActive && state.sustainableWpm > 0
         val newState = state.copy(fatigueCap = fatigue.cap, fatigueStreak = fatigueStreak)
-        val probeNext = newState.probeDue(config)
+        val probeNext = config.probesAllowed && newState.probeDue(config)
         return AdaptiveOutcome(
             newState,
             Adjustment(
@@ -366,10 +367,12 @@ class AdaptiveController(private val config: AdaptiveConfig = AdaptiveConfig()) 
         val curve = RuleDecision(refit.sustainable, AdjustmentReason.CURVE)
         if (!FallbackRules.highStreakReached(measured, snapshot)) return Proposal(curve, consumesStreak = false)
         val decision = if (config.exploreOnHighStreak) explored(curve, measured.currentTargetWpm, snapshot) else curve
+        // sin sondeos en el bucket (probesAllowed), el de racha no existe y no gasta la racha
+        val streakProbe = config.probeOnHighStreak && config.probesAllowed
         return Proposal(
             decision,
-            consumesStreak = config.exploreOnHighStreak || config.probeOnHighStreak,
-            streakProbe = config.probeOnHighStreak,
+            consumesStreak = config.exploreOnHighStreak || streakProbe,
+            streakProbe = streakProbe,
         )
     }
 
@@ -511,7 +514,14 @@ private class TargetBounds(private val config: AdaptiveConfig) {
     }
 }
 
-/** El WPM del sondeo: el 115 % de la sostenible, al paso y sin pasar de `maxWpm`. */
+/**
+ * El WPM del sondeo: el 115 % de la sostenible, al paso y dentro de `[minTargetWpm, maxWpm]`. Si los
+ * dos límites se contradicen —el `maxWpm` que congeló la sesión por debajo del `minWpm` de hoy, que
+ * llega en vivo (G22): se sube el mínimo en Ajustes a media lectura y la sesión se cierra con su
+ * snapshot de antes—, manda el suelo, con la misma regla que el paso 6 de [TargetBounds]. Sin la
+ * guarda, `coerceIn` lanzaba con el rango vacío, y el barrido de pendientes se quedaba parado en esa
+ * sesión en cada intento.
+ */
 private fun probeWpm(
     sustainable: Int,
     snapshot: SessionConfigSnapshot,
@@ -519,5 +529,5 @@ private fun probeWpm(
 ): Int {
     val step = snapshot.wpmStep.coerceAtLeast(1)
     val raw = (sustainable * config.probeFactor / step).roundToInt() * step
-    return raw.coerceIn(config.minTargetWpm, snapshot.maxWpm)
+    return raw.coerceIn(config.minTargetWpm, maxOf(config.minTargetWpm, snapshot.maxWpm))
 }

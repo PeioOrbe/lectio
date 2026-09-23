@@ -6,6 +6,7 @@ import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.LevelProgressRecord
 import app.lectio.core.model.UserProfileRecord
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /*
@@ -22,10 +23,15 @@ interface FatigueRepository {
     suspend fun get(sessionId: String): FatigueReportRecord?
 
     /**
-     * Las [limit] más recientes, la más reciente primero, por `recordedAt`. Es lo que lee la
-     * modulación por fatiga (docs/04 §6.4), que mira las últimas tres.
+     * Las [limit] más recientes rellenadas hasta [upTo] inclusive, la más reciente primero, por
+     * `recordedAt`. Es lo que lee la modulación por fatiga (docs/04 §6.4) al cerrar una sesión, con
+     * [upTo] en su corte (`fatigueCutoff`): una sesión aplicada tarde no puede ver los informes de
+     * las sesiones de después, que cuando ella se cerró no existían.
      */
-    suspend fun latest(limit: Int): List<FatigueReportRecord>
+    suspend fun latest(
+        limit: Int,
+        upTo: Instant,
+    ): List<FatigueReportRecord>
 
     /** Todas, la más reciente primero. */
     fun observeAll(): Flow<List<FatigueReportRecord>>
@@ -107,7 +113,7 @@ interface AdaptiveRepository {
 /**
  * Los nueve niveles (docs/03 §2.8, docs/07 §6). Sus filas existen desde que existe la tabla —la
  * migración a la v6 o la creación de la base las escriben—, así que no hay `create`: solo se leen y
- * se actualizan.
+ * se cuentan las sesiones en ellas ([commitProgress]).
  */
 interface LevelRepository {
     /** Los nueve, por número de nivel. */
@@ -115,14 +121,70 @@ interface LevelRepository {
 
     suspend fun get(levelId: Int): LevelProgressRecord?
 
-    suspend fun update(record: LevelProgressRecord)
+    /**
+     * Cuenta una sesión en su nivel (docs/07 §6), **todo en una transacción**: guarda [progress] y,
+     * con [unlock], abre el nivel siguiente si seguía cerrado y, si lo abre esta llamada, sube a él
+     * el nivel vigente del perfil si seguía en el de [progress]. Devuelve si esta llamada lo abrió.
+     *
+     * Eran tres escrituras sueltas —abrir el siguiente, la fila del nivel y el perfil entero—, y una
+     * muerte del proceso entre la primera y la última dejaba el siguiente abierto con el vigente sin
+     * subir para siempre: al repetir el cierre, el siguiente ya estaba abierto y nadie lo subía. Que
+     * suba solo si seguía en este nivel se comprueba en la misma escritura, no con lo que se leyó
+     * antes: un cambio de nivel a mano ([ChangeCurrentLevel]) no se pisa. Falla sin tocar nada si
+     * el nivel de [progress] no tiene fila.
+     */
+    suspend fun commitProgress(
+        progress: LevelProgressRecord,
+        unlock: LevelUnlock?,
+    ): Boolean
 }
 
-/** El perfil (docs/03 §2.8). Como los niveles, la fila `"local"` existe desde la tabla y solo se actualiza. */
+/**
+ * Abrir el nivel [levelId] en [at] y, si esta escritura lo abre, subir a él el vigente del perfil
+ * [profileId] si estaba en el anterior (docs/07 §6; nunca baja solo, docs/10 §91b).
+ */
+data class LevelUnlock(
+    val levelId: Int,
+    val at: Instant,
+    val profileId: String,
+)
+
+/**
+ * El perfil (docs/03 §2.8). Como los niveles, la fila `"local"` existe desde la tabla y solo se
+ * actualiza, y **por columnas**: cada escritura toca solo lo suyo y lo calcula en la base. Con la
+ * fila entera, quien la leía al empezar y la escribía al acabar —el cierre de una sesión en el
+ * adaptativo, que en la primera pasada de la v6 aplica meses de sesiones— borraba lo que otro
+ * hubiera escrito entretanto: un cambio de nivel a mano, o los totales de una sesión que se cerraba
+ * fuera de su cerrojo. Los totales los suma el cierre de la sesión (`SessionRepository.close`), en
+ * su misma transacción. Todas fallan si el perfil no tiene fila, en vez de callar.
+ */
 interface ProfileRepository {
     fun observe(id: String): Flow<UserProfileRecord?>
 
     suspend fun get(id: String): UserProfileRecord?
 
-    suspend fun update(record: UserProfileRecord)
+    /**
+     * El nivel vigente (docs/07 §6), que el lector cambia a mano; subirlo al desbloquear va en
+     * [LevelRepository.commitProgress].
+     */
+    suspend fun setCurrentLevel(
+        id: String,
+        levelId: Int,
+    )
+
+    /** La racha de fatiga (docs/10 §137, G111) que dejó el ajuste de una sesión. */
+    suspend fun setFatigueStreak(
+        id: String,
+        streak: Int,
+    )
+
+    /**
+     * Una sesión medida y dentro del análisis en los máximos (docs/03 §2.8): el mayor WPM real y la
+     * mejor comprensión suben si esta los supera y no bajan nunca, con el máximo tomado en la base.
+     */
+    suspend fun recordResult(
+        id: String,
+        achievedWpm: Int,
+        comprehension: Double,
+    )
 }

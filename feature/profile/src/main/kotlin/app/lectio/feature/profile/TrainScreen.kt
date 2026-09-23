@@ -69,8 +69,8 @@ fun TrainScreen(
                 TrainUiState.Loading -> Unit
                 is TrainUiState.Ready -> ReadyPlan(state, onIntent)
                 is TrainUiState.NoText -> NoTextPlan(state, onIntent)
-                is TrainUiState.Failed -> Text(
-                    stringResource(R.string.train_error, state.reason),
+                TrainUiState.Failed -> Text(
+                    stringResource(R.string.train_error),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }

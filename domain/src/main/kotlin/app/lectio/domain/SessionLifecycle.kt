@@ -14,11 +14,11 @@ import java.time.Duration
  * para las estadísticas. Una sesión abandonada a propósito se cierra en el momento.
  *
  * Por [finish] pasa cada cierre, y por eso es aquí donde el perfil suma sus totales (docs/03 §2.8,
- * fase 5): sesiones cerradas, completas o no, su tiempo activo y sus palabras.
+ * fase 5): sesiones cerradas, completas o no, su tiempo activo y sus palabras, en la misma
+ * transacción que cierra la sesión ([SessionRepository.close]).
  */
 class SessionLifecycle(
     private val sessions: SessionRepository,
-    private val profiles: ProfileRepository,
     private val clock: Clock,
     private val ids: IdSource,
 ) {
@@ -101,10 +101,12 @@ class SessionLifecycle(
     /**
      * Cierra la sesión. [completed] es que el texto se leyó entero; si no, es abandono o interrupción.
      *
-     * Suma la sesión a los totales del perfil (docs/03 §2.8), solo si estaba abierta: cerrar dos
-     * veces la misma no la cuenta dos veces. Sin fila del perfil —una base sin sembrar— falla en
-     * vez de callar: los totales son lo que el inicio enseña, y un silencio aquí los dejaría a cero
-     * para siempre.
+     * Suma la sesión a los totales del perfil (docs/03 §2.8), solo si la base la tenía abierta:
+     * cerrar dos veces la misma no la cuenta dos veces. El cierre y la suma van juntos o no van
+     * ([SessionRepository.close]), y la suma se hace en la base, sin reescribir el perfil que se
+     * leyó: este cierre corre fuera del cerrojo del barrido del adaptativo, que escribe la misma
+     * fila. Sin fila del perfil —una base sin sembrar— falla en vez de callar: los totales son lo
+     * que el inicio enseña, y un silencio aquí los dejaría a cero para siempre.
      */
     suspend fun finish(
         session: SessionRecord,
@@ -118,18 +120,7 @@ class SessionLifecycle(
                 session.extractionQualityLow ||
                 session.powerSaveActive,
         )
-        sessions.update(closed)
-        if (session.isOpen) {
-            val profile = profiles.get(session.profileId)
-                ?: error("el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)")
-            profiles.update(
-                profile.copy(
-                    totalSessions = profile.totalSessions + 1,
-                    totalActiveMillis = profile.totalActiveMillis + closed.activeMillis,
-                    totalWordsProcessed = profile.totalWordsProcessed + closed.wordsPresented,
-                ),
-            )
-        }
+        sessions.close(closed)
         return closed
     }
 

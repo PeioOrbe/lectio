@@ -454,6 +454,41 @@ class AdaptiveControllerTest : StringSpec({
         }
     }
 
+    "sin sondeos en el bucket (la página libre), la meseta ni anuncia ni aconseja uno, y el pendiente tampoco" {
+        // En el modo 1 sin marcapasos nadie impone ritmo (G137): un sondeo anunciado no llegaría
+        // nunca, y como el contador no vuelve a cero, el resumen lo prometería en cada sesión.
+        val sinSondeos = AdaptiveController(config.copy(probesAllowed = false))
+        val obs = historial(15)
+        val primera = controller.update(inicial.copy(currentTargetWpm = 450), report(obs.last()), bucket(obs))
+        val plana = List(7) { primera.state.sustainableWpm }
+        val estado = inicial.copy(currentTargetWpm = 450, sessionsSinceProbe = 3)
+        val fatigaSube = listOf(2, 2, 2, 5, 5, 5).map { Fixtures.fatigue(it, 1) }
+
+        val out = sinSondeos.update(
+            estado,
+            report(obs.last(), fatigue = fatigaSube.last()),
+            bucket(obs, plana, fatigaSube),
+        )
+        out.state.plateauDetected shouldBe true
+        out.adjustment.probeNext shouldBe false
+        out.adjustment.probeWpm.shouldBeNull()
+        withClue("los demás consejos de la meseta, en su orden, sin el sondeo") {
+            out.adjustment.plateauAdvice shouldBe listOf(
+                PlateauAdvice.ChangeLever(Lever.WORDS_PER_FIXATION, from = 1, to = 2),
+                PlateauAdvice.ChangeGenre,
+                PlateauAdvice.Rest,
+            )
+        }
+        withClue("el contador sigue contando: no hubo sondeo") { out.state.sessionsSinceProbe shouldBe 4 }
+
+        withClue("sin medir, con el contador que lo pediría, tampoco") {
+            val pendiente = sinSondeos.update(out.state, report(null), bucket(emptyList()))
+            pendiente.state.probeDue(config) shouldBe true
+            pendiente.adjustment.probeNext shouldBe false
+            pendiente.adjustment.probeWpm.shouldBeNull()
+        }
+    }
+
     "el objetivo no pasa del maxWpm del snapshot" {
         val alto = Fixtures.observation(880.0, corrected(0.92, 4))
         val cerca = inicial.copy(currentTargetWpm = 880, consecutiveHighComprehension = 2, lastComprehension = 0.92)
@@ -472,6 +507,41 @@ class AdaptiveControllerTest : StringSpec({
         val out = controller.update(fuera, report(obs.last()), bucket(obs))
         out.adjustment.reason shouldBe AdjustmentReason.CURVE_CAPPED
         out.adjustment.targetAfter shouldBe 900
+    }
+
+    "con el maxWpm de la sesión por debajo del suelo de hoy, el sondeo va al suelo y no lanza" {
+        // Un mínimo subido a 400 en Ajustes a media lectura, con el snapshot congelado a 300: el
+        // controlador lo recibe en vivo (G22). Los dos límites se contradicen y manda el suelo, como
+        // en el objetivo. Antes, `coerceIn(400, 300)` lanzaba y el barrido se quedaba parado ahí.
+        val suelo = AdaptiveController(config.copy(minTargetWpm = 400))
+        val estrecho = snapshot.copy(maxWpm = 300)
+
+        withClue("por el camino sin medir, con el sondeo pendiente") {
+            val pendiente = inicial.copy(
+                currentTargetWpm = 450,
+                observationCount = 10,
+                sustainableWpm = 430,
+                sustainableWpmError = 20,
+                plateauDetected = true,
+                sessionsSinceProbe = 4,
+            )
+            val out = suelo.update(pendiente, report(null, snap = estrecho), bucket(emptyList()))
+            out.adjustment.probeNext shouldBe true
+            out.adjustment.probeWpm shouldBe 400
+            withClue("sin medir, el objetivo no se mueve") { out.adjustment.targetAfter shouldBe 450 }
+        }
+        withClue("por el camino medido, con la meseta y el contador que lo piden") {
+            val obs = historial(15)
+            val primera = controller.update(inicial.copy(currentTargetWpm = 450), report(obs.last()), bucket(obs))
+            val plana = List(7) { primera.state.sustainableWpm }
+            val estado = inicial.copy(currentTargetWpm = 450, sessionsSinceProbe = 3)
+
+            val out = suelo.update(estado, report(obs.last(), snap = estrecho), bucket(obs, plana))
+            out.state.plateauDetected shouldBe true
+            out.adjustment.probeNext shouldBe true
+            out.adjustment.probeWpm shouldBe 400
+            withClue("el objetivo, por la misma regla") { out.adjustment.targetAfter shouldBe 400 }
+        }
     }
 
     "el historial tiene que terminar con las observaciones nuevas, en su orden" {

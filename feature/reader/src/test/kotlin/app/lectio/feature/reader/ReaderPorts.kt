@@ -93,9 +93,12 @@ internal class MemoryTexts : TextRepository by untouched<TextRepository>() {
 
 /**
  * Las sesiones, con sus fragmentos (G17) a la vista del test. Nada queda pendiente para el adaptativo
- * (`closedWithoutOutcome` vacío): el barrido de `SuggestedStart` no es cosa del lector.
+ * (`closedWithoutOutcome` vacío): el barrido de `SuggestedStart` no es cosa del lector. Cerrar una
+ * sesión ([close]) suma a los totales de [profiles], como la transacción de Room los de `user_profile`.
  */
-internal class MemorySessions : SessionRepository by untouched<SessionRepository>() {
+internal class MemorySessions(
+    private val profiles: MemoryProfiles,
+) : SessionRepository by untouched<SessionRepository>() {
     private val sessions = MutableStateFlow<Map<String, SessionRecord>>(emptyMap())
     val blocks = mutableListOf<BlockRecord>()
     val segments = mutableListOf<BlockSegmentRecord>()
@@ -117,6 +120,17 @@ internal class MemorySessions : SessionRepository by untouched<SessionRepository
 
     override suspend fun update(session: SessionRecord) {
         sessions.value += session.id to session
+    }
+
+    /**
+     * Como la transacción de Room (`SessionRepository.close`): suma a los totales solo si la fila guardada
+     * seguía abierta —la fila, no el registro que trae quien llama—, y sin fila del perfil no toca nada.
+     */
+    override suspend fun close(closed: SessionRecord): Boolean {
+        val wasOpen = sessions.value[closed.id]?.isOpen == true
+        if (wasOpen) profiles.addClosedSession(closed)
+        update(closed)
+        return wasOpen
     }
 
     override suspend fun get(id: String): SessionRecord? = sessions.value[id]
@@ -164,7 +178,10 @@ internal class MemorySettings(initial: UserPreferences) : SettingsRepository by 
     }
 }
 
-/** La fila del perfil sembrada, como la deja la migración a la v6: cerrar una sesión suma a sus totales. */
+/**
+ * La fila del perfil sembrada, como la deja la migración a la v6. El lector no la escribe: cerrar una
+ * sesión suma a sus totales desde [MemorySessions.close], como en Room, que lo hace en la misma transacción.
+ */
 internal class MemoryProfiles : ProfileRepository by untouched<ProfileRepository>() {
     private var profile = UserProfileRecord(
         id = SessionLifecycle.LOCAL_PROFILE,
@@ -185,8 +202,14 @@ internal class MemoryProfiles : ProfileRepository by untouched<ProfileRepository
 
     override suspend fun get(id: String): UserProfileRecord? = profile.takeIf { it.id == id }
 
-    override suspend fun update(record: UserProfileRecord) {
-        profile = record
+    /** Lo que suma el cierre de una sesión: una más, su tiempo activo y sus palabras (docs/03 §2.8). */
+    fun addClosedSession(closed: SessionRecord) {
+        check(closed.profileId == profile.id) { "el perfil ${closed.profileId} no tiene fila" }
+        profile = profile.copy(
+            totalSessions = profile.totalSessions + 1,
+            totalActiveMillis = profile.totalActiveMillis + closed.activeMillis,
+            totalWordsProcessed = profile.totalWordsProcessed + closed.wordsPresented,
+        )
     }
 }
 

@@ -42,7 +42,7 @@ class ComprehensionStaircaseTest : StringSpec({
             (300.0 plusOrMinus 1e-9)
     }
 
-    "la pregunta es el ensayo: un 5 de 6 sube, aunque el bloque no llegue al 85 %" {
+    "la pregunta es el ensayo: un 5 de 6 baja menos de un paso, no los 5,7 de un bloque fallado" {
         // Si el ensayo fuera el bloque, 5/6 = 0,83 sería un fallo y bajaría 5,7 pasos; con seis
         // ensayos, cinco aciertos y un fallo suman +5·(1 − p) − 1·p = +0,75 − 0,85 < 0... y baja poco.
         val delta = ComprehensionStaircase(objetivo).next(300.0, correctWeight = 5.0, totalWeight = 6.0) - 300.0

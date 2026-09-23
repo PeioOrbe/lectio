@@ -1,4 +1,4 @@
-package app.lectio.engine.orp
+package app.lectio.core.model
 
 import kotlin.random.Random
 
@@ -6,8 +6,17 @@ import kotlin.random.Random
  * Generador con semilla cuya secuencia no depende de la versión de Kotlin. La biblioteca estándar
  * solo garantiza la misma secuencia para la misma semilla «dentro de la misma versión del
  * runtime», y el reparto A/B tiene que poder reconstruirse con la semilla guardada años después
- * (docs/03 §2.3, `orpAbSeed`). SplitMix64 (Steele, Lea y Flood, 2014): un contador de 64 bits y
- * una mezcla fija; `OrpTest` fija un vector de prueba para que no cambie nunca.
+ * (docs/03 §2.3, `orpAbSeed`), y los estímulos de los ejercicios con la semilla de su pasada
+ * (`drill_result.seed`, docs/04 §8). SplitMix64 (Steele, Lea y Flood, 2014): un contador de 64 bits
+ * y una mezcla fija; `SplitMix64RandomTest` y `OrpTest` fijan un vector de prueba para que no
+ * cambie nunca.
+ *
+ * Vive en `:core:model` y no en `:engine:orp` desde la fase 6: lo usan el reparto A/B del ORP y
+ * `:engine:drills`, y el `ExperimentRunner` de la fase 8 lo necesitará también; ningún motor
+ * tiene que depender de otro solo para sortear. Solo es estable [nextBits]: los métodos que
+ * `Random` construye encima (`nextInt(until)`, `shuffle`…) son de la biblioteca estándar y su
+ * algoritmo puede cambiar entre versiones, así que quien necesite una secuencia reproducible para
+ * siempre los escribe sobre [nextBits], como `SeededDraws` en `:engine:drills`.
  */
 class SplitMix64Random(seed: Long) : Random() {
     private var state = seed

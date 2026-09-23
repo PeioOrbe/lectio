@@ -7,6 +7,7 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.nio.file.Paths
 
 /** Los argumentos, el código de salida y que el informe dice lo que tiene que decir. */
@@ -204,6 +205,10 @@ class CliTest : StringSpec({
         result.output shouldContain "En régimen (recorriendo desde la 25)"
         result.output shouldContain "Niveles (docs/07 §6)"
         result.output shouldContain "Veredicto:"
+        withClue("el veredicto dice la decisión del 23-09-2026 (docs/10 §159) y el recuento de esta pasada") {
+            result.output shouldContain Regex("el algoritmo entra; se cumplen [0-2] de 3 pares")
+            result.output shouldNotContain "no entra en la app"
+        }
         result.exitCode shouldBe SimulationResult.CRITERIA_NOT_MET
         result.csv shouldBe null
     }

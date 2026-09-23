@@ -73,9 +73,10 @@ import kotlin.time.measureTimedValue
  * lecturas —cuatro sesiones a la sostenible y, como mucho, un sondeo al 115 %— la aproximación
  * asintótica de Lorden para el retraso de **detección** da, con una falsa alarma cada 100 sesiones,
  * 14 / 129 / 396 sesiones. No es un límite de cualquier detector ni de (c): leyendo siempre al
- * 115 %, el estrecho bajaría a 4,6, a costa de leer al 58 % bruto (la otra salida que queda abierta
- * para docs/10 §159a), y (c) se mide sobre una banda, no sobre la detección —sin detector, el techo
- * bajo tiene semillas con retraso 0, 0 y 3—. Y la «detección» que el detector consigue en el ancho
+ * 115 %, el estrecho bajaría a 4,6, a costa de leer al 58 % bruto (una de las salidas que docs/04
+ * §6.5 deja abiertas tras la decisión del 23-09-2026), y (c) se mide sobre una banda, no sobre la
+ * detección —sin detector, el techo bajo tiene semillas con retraso 0, 0 y 3—. Y la «detección»
+ * que el detector consigue en el ancho
  * y el de techo bajo es sobre todo falsas alarmas: sin escalón salta una en el mismo plazo en el
  * 70–100 % de las realizaciones. El detector queda apagado; la tabla y las cuentas, en su KDoc.
  */

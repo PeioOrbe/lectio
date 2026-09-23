@@ -101,7 +101,10 @@ data class AdaptiveUpdateRecord(
     val observedWpm: Double?,
     val observedComprehensionRaw: Double?,
     val observedComprehensionCorrected: Double?,
-    /** Con qué peso entró en el ajuste: menos en un sondeo, nada sin observación. */
+    /**
+     * Con qué peso entró en el ajuste: los ítems que puntúan (sin la trampa, solo las respuestas
+     * inmediatas), igual en un sondeo que en una sesión corriente; 0 sin observación.
+     */
     val observationWeight: Double,
 
     // --- la decisión ---

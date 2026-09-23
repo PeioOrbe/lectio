@@ -1,0 +1,105 @@
+package app.lectio.engine.drills.levels
+
+import app.lectio.core.model.DrillType
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.bind
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.double
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.checkAll
+
+/** Cuándo sube de nivel un ejercicio (docs/07 §4) y los niveles como datos. */
+class DrillLevelRuleTest : StringSpec({
+
+    fun pass(
+        accuracy: Double,
+        reaches: Boolean,
+        level: Int = 2,
+        timingValid: Boolean = true,
+        tooManyFlagged: Boolean = false,
+    ) = PassOutcome(level, accuracy, reaches, timingValid, tooManyFlagged)
+
+    "filas: sube cuando la última pasada que cuenta alcanzó el umbral de subida, con el acierto que sea" {
+        data class Row(val passes: List<PassOutcome>, val level: Int, val advanced: Boolean, val stalled: Boolean)
+        listOf(
+            // el umbral llegó al corte (o quedó censurado en el extremo difícil): sube
+            Row(listOf(pass(0.84, reaches = true)), 3, advanced = true, stalled = false),
+            // el acierto no entra: una escalera al 80 % da el 80 % por construcción
+            Row(listOf(pass(0.78, reaches = true)), 3, advanced = true, stalled = false),
+            // sin llegar al corte no sube, por alto que sea el acierto
+            Row(listOf(pass(0.95, reaches = false)), 2, advanced = false, stalled = false),
+            // cuenta la última, no una anterior
+            Row(listOf(pass(0.9, reaches = true), pass(0.81, reaches = false)), 2, advanced = false, stalled = false),
+            // dos por debajo del 70 %: detenida
+            Row(listOf(pass(0.65, reaches = false), pass(0.6, reaches = false)), 2, advanced = false, stalled = true),
+            // una sola por debajo no es «de forma sostenida»
+            Row(listOf(pass(0.9, reaches = false), pass(0.6, reaches = false)), 2, advanced = false, stalled = false),
+            // sin pasadas en el nivel, nada
+            Row(emptyList(), 2, advanced = false, stalled = false),
+            // una pasada con el timing no válido no cuenta: ni para subir…
+            Row(listOf(pass(0.82, reaches = true, timingValid = false)), 2, advanced = false, stalled = false),
+            // …ni tapa la última que sí cuenta
+            Row(
+                listOf(pass(0.82, reaches = true), pass(0.4, reaches = false, tooManyFlagged = true)),
+                3,
+                advanced = true,
+                stalled = false,
+            ),
+            // ni para detener: la parada por marcados no es un mal día de quien entrena
+            Row(
+                listOf(pass(0.6, reaches = false), pass(0.3, reaches = false, tooManyFlagged = true)),
+                2,
+                advanced = false,
+                stalled = false,
+            ),
+        ).forAll { row ->
+            val verdict = DrillLevelRule.evaluate(currentLevel = 2, levelCount = 4, passes = row.passes)
+            verdict.level shouldBe row.level
+            verdict.advanced shouldBe row.advanced
+            verdict.stalled shouldBe row.stalled
+        }
+    }
+
+    "solo cuentan las pasadas del nivel actual" {
+        val older = listOf(pass(0.6, reaches = false, level = 1), pass(0.6, reaches = false, level = 1))
+        DrillLevelRule.evaluate(2, 4, older).stalled.shouldBeFalse()
+        DrillLevelRule.evaluate(2, 4, listOf(pass(0.9, reaches = true, level = 1))).advanced.shouldBeFalse()
+    }
+
+    "del último no se pasa" {
+        DrillLevelRule.evaluate(4, 4, listOf(pass(0.9, reaches = true, level = 4))).let {
+            it.level shouldBe 4
+            it.advanced.shouldBeFalse()
+        }
+        shouldThrow<IllegalArgumentException> { DrillLevelRule.evaluate(5, 4, emptyList()) }
+    }
+
+    "nunca baja solo, pase lo que pase" {
+        val outcomes = Arb.bind(Arb.double(0.0, 1.0), Arb.boolean(), Arb.boolean()) { accuracy, reaches, valid ->
+            pass(accuracy, reaches, 3, timingValid = valid)
+        }
+        checkAll(Arb.list(outcomes, 0..10), Arb.int(3..7)) { passes, count ->
+            val verdict = DrillLevelRule.evaluate(3, count, passes)
+            verdict.level shouldBeGreaterThanOrEqual 3
+            (verdict.level <= 4).shouldBeTrue()
+        }
+    }
+
+    "los niveles como datos: el campo visual va de A a G y cada ejercicio tiene los suyos" {
+        DrillLevels.count(DrillType.VISUAL_FIELD) shouldBe 7
+        (1..7).map { DrillLevels.name(DrillType.VISUAL_FIELD, it) } shouldBe listOf("A", "B", "C", "D", "E", "F", "G")
+        DrillLevels.name(DrillType.COUNTING, 2) shouldBe "2"
+        DrillType.entries.forAll { type -> DrillLevels.count(type) shouldBeGreaterThanOrEqual 4 }
+        (DrillLevels.params(DrillType.NUMBER_FLASH, 1) as SymbolFlashLevel).exposureMillis shouldBe 150
+        shouldThrow<IllegalArgumentException> { DrillLevels.params(DrillType.ODD_ONE_OUT, 0) }
+        shouldThrow<IllegalArgumentException> { DrillLevels.params(DrillType.ODD_ONE_OUT, 5) }
+    }
+})

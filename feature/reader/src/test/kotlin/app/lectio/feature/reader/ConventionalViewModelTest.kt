@@ -288,9 +288,9 @@ private class ConventionalRig(
     prefs: UserPreferences = UserPreferences(),
 ) {
     val texts = MemoryTexts()
-    val sessions = MemorySessions()
-    val settings = MemorySettings(prefs)
     val profiles = MemoryProfiles()
+    val sessions = MemorySessions(profiles)
+    val settings = MemorySettings(prefs)
     val clock = TickingClock()
     private val profile = SpanishProfile()
     private val ids = CountingIds("s")
@@ -310,7 +310,7 @@ private class ConventionalRig(
         )
         val use = ConventionalUseCases(
             prepare = PrepareReading(texts, settings, profile, SeedSource { ReaderRig.SEED }),
-            lifecycle = SessionLifecycle(sessions, profiles, clock, ids),
+            lifecycle = SessionLifecycle(sessions, clock, ids),
             record = RecordConventionalBlock(sessions, blockIds, clock),
             suggestedStart = SuggestedStart(NoAdaptiveState(), settings, ApplyPendingOutcomes(sessions, apply)),
         )

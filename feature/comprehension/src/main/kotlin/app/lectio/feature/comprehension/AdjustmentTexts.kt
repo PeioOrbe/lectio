@@ -36,6 +36,10 @@ fun targetLine(change: TargetChange): UiLine = if (change.targetBefore == change
  * enseña el criterio; «440» a secas es un oráculo). Los umbrales son los del snapshot de la
  * sesión. Un motivo que esta versión no conoce —una fila guardada por otra— cae en la frase
  * neutra, con su `targetBefore → targetAfter`, que sí se entiende.
+ *
+ * Bajar por comprensión no baja del mínimo de los ajustes: el controlador recorta al suelo y
+ * conserva el motivo. Con el objetivo ya en él, decir «el objetivo baja» junto a «sin cambio»
+ * sería falso, y se dice que no baja porque está en el mínimo.
  */
 fun reasonLine(change: TargetChange): UiLine {
     val t = change.thresholds
@@ -49,7 +53,11 @@ fun reasonLine(change: TargetChange): UiLine {
             t.sessionsBeforeIncrease,
             pct(t.increaseThreshold),
         )
-        AdjustmentReason.RULE_DECREASE -> line(R.string.adjustment_reason_rule_decrease, pct(t.decreaseThreshold))
+        AdjustmentReason.RULE_DECREASE -> if (change.targetAfter < change.targetBefore) {
+            line(R.string.adjustment_reason_rule_decrease, pct(t.decreaseThreshold))
+        } else {
+            line(R.string.adjustment_reason_rule_decrease_floor, pct(t.decreaseThreshold))
+        }
         AdjustmentReason.CURVE -> line(R.string.adjustment_reason_curve, pct(t.comprehensionTarget))
         AdjustmentReason.CURVE_CAPPED -> line(R.string.adjustment_reason_curve_capped, pct(t.maxStepFraction))
         AdjustmentReason.CURVE_EXPLORE ->

@@ -42,8 +42,8 @@
     <string name="profile_total_words">Palabras leídas</string>
     <string name="profile_best_comprehension">Mejor comprensión</string>
     <string name="profile_percent">%1$d %%</string>
-    <string name="profile_error">No se pudo leer el perfil: %1$s</string>
-    <string name="profile_change_failed">No se pudo cambiar de nivel: %1$s</string>
+    <string name="profile_error">No se pudo leer el perfil.</string>
+    <string name="profile_change_failed">No se pudo pasar al nivel %1$d.</string>
 
     <!-- entrenar -->
     <string name="train_mode">Modo 5 · fijaciones guiadas sobre la página · guía %1$d · %2$s</string>
@@ -64,8 +64,8 @@
     <string name="train_no_text_range">Este nivel pide un texto completo, de un solo trozo, de entre %1$d y %2$d palabras, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_long">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_complex">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más y dificultad por encima de %2$.2f, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
-    <string name="train_no_text_whole_note">Un texto propio queda en un solo trozo si, al trocearlo, el máximo de palabras por trozo de Ajustes › Entrenamiento es mayor que el texto. Se trocea al importarlo, y uno ya troceado conserva sus trozos.</string>
+    <string name="train_no_text_whole_note">Un texto propio queda en un solo trozo si no tiene títulos que lo dividan en capítulos y el máximo de palabras por trozo de Ajustes › Entrenamiento es igual o mayor que el texto. Se trocea al importarlo, y uno ya troceado conserva sus trozos.</string>
     <string name="train_go_library">Ir a la biblioteca</string>
     <string name="train_import">Importar un archivo</string>
-    <string name="train_error">No se pudo preparar la sesión: %1$s</string>
+    <string name="train_error">No se pudo preparar la sesión. Se vuelve a intentar cada vez que vuelves a esta pantalla.</string>
 </resources>
