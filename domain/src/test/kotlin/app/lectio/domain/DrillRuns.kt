@@ -9,6 +9,7 @@ import app.lectio.engine.drills.field.FieldGeometry
 import app.lectio.engine.drills.stimulus.AnswerFormat
 import app.lectio.engine.drills.stimulus.AnswerSpec
 import app.lectio.engine.drills.stimulus.WordPool
+import app.lectio.engine.drills.trial.TrialRun
 
 /** Pasadas de verdad del motor de ejercicios, presentadas con vsync perfecto, para los tests del dominio. */
 object DrillRuns {
@@ -37,25 +38,40 @@ object DrillRuns {
     )
 
     /**
-     * Una pasada de [type] en [level] contestada por [answer] hasta que la escalera para, con cada ensayo
-     * presentado fotograma a fotograma.
+     * Una pasada de [type] en el nivel 1 contestada por [answer] hasta que la escalera para, con cada ensayo
+     * presentado por [present]: fotograma a fotograma con el periodo declarado, salvo que se diga otra cosa.
      */
     fun run(
         type: DrillType,
-        level: Int = 1,
         seed: Long = 20_260_923L,
         geometry: FieldGeometry? = PHONE,
+        present: (TrialRun) -> Unit = presentedAt(FRAME_NANOS),
         answer: (DrillTrial) -> String? = { it.answer.expected },
     ): DrillPassResult {
-        val pass = DrillPass(DrillConfig.defaultFor(type, level, geometry), seed, WORDS, FRAME_NANOS)
+        val pass = DrillPass(DrillConfig.defaultFor(type, 1, geometry), seed, WORDS, FRAME_NANOS)
         while (true) {
             val trial = pass.nextTrial() ?: break
             val run = trial.newRun()
-            var k = 0L
-            while (run.onFrame(START + k * FRAME_NANOS) >= 0) k++
+            present(run)
             pass.submit(trial, run.evaluate(), answer(trial), RESPONSE_MILLIS)
         }
         return pass.result()
+    }
+
+    /**
+     * Cada ensayo, fotograma a fotograma hasta el final de la máscara, con fotogramas de [frameNanos]: el
+     * periodo declarado, o el de un display que no va al ritmo que dice.
+     */
+    fun presentedAt(frameNanos: Long): (TrialRun) -> Unit = { run ->
+        var k = 0L
+        while (run.onFrame(START + k * frameNanos) >= 0) k++
+    }
+
+    /** Cada ensayo, con una fijación entera, se detiene al llegar su estímulo, como con un diálogo encima. */
+    val PAUSED_AT_STIMULUS: (TrialRun) -> Unit = { run ->
+        var k = 0L
+        while (run.onFrame(START + k * FRAME_NANOS) == 0) k++
+        run.pause()
     }
 
     /** Una respuesta equivocada: la que daría quien se confunde. */

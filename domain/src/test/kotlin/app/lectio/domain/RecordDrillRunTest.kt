@@ -9,6 +9,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.UserPreferences
+import app.lectio.engine.drills.StopReason
 import app.lectio.engine.drills.field.Side
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
@@ -143,6 +144,32 @@ class RecordDrillRunTest : StringSpec({
         record(run).shouldBeNull()
         drills.ofSession("f") shouldHaveSize 1
         sessions.blocks shouldHaveSize 1
+    }
+
+    "lo que la regla de niveles no cuenta queda fuera del análisis del paso: el periodo equivocado o los marcados" {
+        // a 120 Hz declarado a 60 ningún ensayo se marca, y la mediana de las fijaciones delata el periodo
+        val wrongPeriod =
+            DrillRuns.run(DrillType.VISUAL_FIELD, present = DrillRuns.presentedAt(DrillRuns.FRAME_NANOS / 2))
+        wrongPeriod.timingValid.shouldBeFalse()
+        wrongPeriod.flaggedCount shouldBe 0
+        // con el periodo bueno, un ensayo detenido tras otro hasta que la pasada se para por marcados
+        val stopped = DrillRuns.run(DrillType.VISUAL_FIELD, present = DrillRuns.PAUSED_AT_STIMULUS)
+        stopped.timingValid.shouldBeTrue()
+        stopped.stopReason shouldBe StopReason.TOO_MANY_FLAGGED
+        listOf(wrongPeriod, stopped).forAll { pass ->
+            val sessions = FakeSessionRepository()
+            plan(sessions)()
+            val saved = RecordDrillRun(FakeDrillRepository(sessions), sessions, ids(), clock)(
+                FinishedDrillRun(pass, started, 1L, device, "f", 1),
+            ).shouldNotBeNull()
+            saved.timingValid shouldBe pass.timingValid
+            saved.stopReason shouldBe pass.stopReason.name
+            val step = sessions.step("f", 1).shouldNotBeNull()
+            step.status shouldBe StepStatus.DONE
+            step.timingValid shouldBe pass.timingValid
+            step.excludedFromAnalysis.shouldBeTrue()
+            sessions.blocks.single().timingValid shouldBe pass.timingValid
+        }
     }
 
     "con el ahorro de batería el paso queda fuera del análisis, como una lectura" {
