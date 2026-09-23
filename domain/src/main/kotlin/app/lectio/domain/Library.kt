@@ -354,9 +354,8 @@ internal val TextOverview.chunks: List<ChunkEntry>
  */
 internal fun TextOverview.nextUnread(reserved: Set<String>): ChunkEntry? {
     val start = suggestion.continueWith ?: return null
-    if (!start.read && start.segment.id !in reserved) return start
     val free = chunks.filter { !it.read && it.segment.id !in reserved }
-    return free.firstOrNull { it.position > start.position } ?: free.firstOrNull()
+    return start.takeIf { it in free } ?: free.firstOrNull { it.position > start.position } ?: free.firstOrNull()
 }
 
 /**

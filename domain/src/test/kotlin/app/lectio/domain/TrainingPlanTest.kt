@@ -274,7 +274,8 @@ class TrainingPlanTest : StringSpec({
             h.own("x", chunks = 10)
             listOf("c1", "c2").forEach { h.single(it) }
             val now = h.clock.instant().toEpochMilli()
-            h.sessions.create(TestRecords.session("salto", "x", "xk3", now - 120_000, completed = true)) // desde la ficha
+            // xk3, leído desde la ficha; xk0, a medias después
+            h.sessions.create(TestRecords.session("salto", "x", "xk3", now - 120_000, completed = true))
             h.sessions.create(TestRecords.session("medias", "x", "xk0", now, completed = false))
 
             h.ready(SessionPlanKind.FULL).segments().filterNotNull() shouldContainExactly
