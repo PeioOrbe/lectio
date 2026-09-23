@@ -244,4 +244,14 @@
     <string name="settings_margin_desc">Margin on each side of the text area.</string>
     <string name="settings_app_theme_desc">Light, dark or system in the rest of the app; high contrast uses dark without dynamic colours.</string>
     <string name="app_theme_system">System theme</string>
+
+    <!-- Phase 6: the text-independent drills (docs/07 §4–§5), by name. -->
+    <string name="drill_type_odd_one_out">Odd one out</string>
+    <string name="drill_type_target_detection">Target word</string>
+    <string name="drill_type_number_flash">Number flash</string>
+    <string name="drill_type_letter_flash">Letter flash</string>
+    <string name="drill_type_counting">Counting</string>
+    <string name="drill_type_word_group_flash">Word group flash</string>
+    <string name="drill_type_visual_field">Visual field</string>
+    <string name="drill_type_column_switch">Columns</string>
 </resources>

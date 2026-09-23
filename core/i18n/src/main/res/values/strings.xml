@@ -255,4 +255,16 @@
     <string name="settings_margin_desc">Margen a cada lado del área de texto.</string>
     <string name="settings_app_theme_desc">Claro, oscuro o el del sistema en el resto de la app; alto contraste usa el oscuro sin colores dinámicos.</string>
     <string name="app_theme_system">El del sistema</string>
+
+    <!-- Fase 6: los ejercicios independientes del texto (docs/07 §4–§5), por su nombre. Los enseñan
+         la lista de ejercicios, su pasada y su resumen, y los enseñarán «Entrenar» y el resumen de la
+         sesión: por eso viven aquí y no en :feature:drills (drillTypeLabel, en :core:ui). -->
+    <string name="drill_type_odd_one_out">Elemento distinto</string>
+    <string name="drill_type_target_detection">Palabra objetivo</string>
+    <string name="drill_type_number_flash">Flash de números</string>
+    <string name="drill_type_letter_flash">Flash de letras</string>
+    <string name="drill_type_counting">Recuento</string>
+    <string name="drill_type_word_group_flash">Flash de grupo</string>
+    <string name="drill_type_visual_field">Campo visual</string>
+    <string name="drill_type_column_switch">Columnas</string>
 </resources>

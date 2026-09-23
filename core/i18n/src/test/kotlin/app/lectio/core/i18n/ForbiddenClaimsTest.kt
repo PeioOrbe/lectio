@@ -99,6 +99,19 @@ class ForbiddenClaimsTest : StringSpec({
             "This training doesn't guarantee better results.",
             "The method has not been scientifically proven.",
             "The ORP is an estimate of that position.",
+            // los avisos de los ejercicios (fase 6, docs/07 §4 y docs/01 §2.6), tal como están en :feature:drills
+            "Estos ejercicios entrenan tu capacidad de aprovechar información fuera del centro de la mirada. " +
+                "No amplían tu campo visual: el campo visual no cambia con la práctica.",
+            "These drills train your ability to use information outside the centre of your gaze. " +
+                "They do not expand your visual field: the visual field does not change with practice.",
+            "La mejora en estos ejercicios puede ser específica de la tarea: lo habitual es mejorar en lo que " +
+                "se entrena y no en tareas distintas.",
+            "Improvement in these drills may be specific to the task: people usually get better at what they " +
+                "practise and not at different tasks.",
+            "Es higiene visual antes de forzar la vista: seguir un punto que se mueve despacio, mirar lejos y " +
+                "cerca, y parpadear a conciencia. No se mide nada, y no se dice que mejore tu lectura.",
+            "It is visual hygiene before straining your eyes: following a slowly moving dot, looking far and " +
+                "near, and blinking deliberately. Nothing is measured, and it is not claimed to improve your reading.",
         ).forEach { disclaimer ->
             withClue("«$disclaimer» es un aviso honesto") {
                 FORBIDDEN.filterValues { it.containsMatchIn(disclaimer) }.keys.shouldBeEmpty()

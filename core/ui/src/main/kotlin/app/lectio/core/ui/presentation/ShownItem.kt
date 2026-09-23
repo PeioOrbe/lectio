@@ -17,6 +17,17 @@ class ShownItem(
 )
 
 /**
+ * Lo que el bucle de fotograma pregunta en cada fotograma, con la marca de `withFrameNanos`: el ítem que
+ * tiene que verse, o -1 cuando la línea temporal terminó. Lo es un [PresentationClock] (un bloque, un
+ * fragmento) y lo es el ensayo de un ejercicio (`TrialRun`, de `:engine:drills`), que envuelve el suyo y
+ * además mide las fijaciones. Una interfaz funcional y no un `(Long) -> Int`: así la marca de cada
+ * fotograma no se encapsula en un objeto para pasarla.
+ */
+fun interface FrameAdvancer {
+    fun onFrame(frameTimeNanos: Long): Int
+}
+
+/**
  * El bucle de fotograma de la presentación (docs/02 §2.3): el del lector —palabra a palabra, grupos,
  * zonas de una página y el marcapasos del modo 1— y el de los ejercicios. Un `withFrameNanos` por
  * fotograma pregunta a [clock] qué ítem toca, y el índice va en un `mutableIntStateOf` que solo lee la
@@ -41,16 +52,38 @@ fun rememberShownItem(
     presenting: Boolean,
     onFrame: (frameTimeNanos: Long) -> Unit,
     onEnded: () -> Unit,
-): ShownItem {
-    val index = remember(clock) { mutableIntStateOf(firstItem) }
-    // sin presentar (pausa, panel) se ve lo que haya; al empezar a presentar, nada hasta que el reloj arranca
-    val started = remember(clock, presenting) { mutableStateOf(!presenting) }
+): ShownItem = rememberShownItem(
+    key = clock,
+    advancer = remember(clock) { FrameAdvancer(clock::onFrame) },
+    firstItem = firstItem,
+    presenting = presenting,
+    onFrame = onFrame,
+    onEnded = onEnded,
+)
 
-    LaunchedEffect(clock, presenting) {
+/**
+ * El mismo bucle sobre cualquier [FrameAdvancer]: el ensayo de un ejercicio, que es una línea temporal
+ * más (docs/04 §8.1). [key] hace lo que el reloj en la otra forma —uno nuevo por bloque o por ensayo—, y
+ * [advancer] tiene que ser el suyo: el efecto se relanza con [key], no con [advancer].
+ */
+@Composable
+fun rememberShownItem(
+    key: Any,
+    advancer: FrameAdvancer,
+    firstItem: Int,
+    presenting: Boolean,
+    onFrame: (frameTimeNanos: Long) -> Unit,
+    onEnded: () -> Unit,
+): ShownItem {
+    val index = remember(key) { mutableIntStateOf(firstItem) }
+    // sin presentar (pausa, panel) se ve lo que haya; al empezar a presentar, nada hasta que el reloj arranca
+    val started = remember(key, presenting) { mutableStateOf(!presenting) }
+
+    LaunchedEffect(key, presenting) {
         if (!presenting) return@LaunchedEffect
         while (true) {
             val i = withFrameNanos { frameTime ->
-                val shown = clock.onFrame(frameTime)
+                val shown = advancer.onFrame(frameTime)
                 onFrame(frameTime)
                 if (shown >= 0 && shown != index.intValue) index.intValue = shown
                 if (!started.value) started.value = true
