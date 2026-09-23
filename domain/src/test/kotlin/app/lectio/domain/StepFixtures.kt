@@ -175,7 +175,8 @@ object StepPlans {
             planKind = planKind,
             mode = ReadingMode.ADAPTIVE,
             textId = null,
-            nominalWpm = 0,
+            // la sesión con plan se abre con el WPM de la lectura del nivel (SessionLifecycle, D1a)
+            nominalWpm = LEVEL_WPM,
             powerSaveActive = powerSave,
             excludedFromAnalysis = true,
         )

@@ -36,6 +36,7 @@ class StepReadingTest : StringSpec({
         untilWord: Int? = null,
         wpm: Int? = null,
         interactions: List<InteractionDraft> = emptyList(),
+        startedAt: Instant = Instant.ofEpochMilli(30_000),
     ): RecordedStepBlock {
         val reading = prepareStep()(StepPlans.SESSION, index)
         val laid = items(reading.material)
@@ -46,6 +47,7 @@ class StepReadingTest : StringSpec({
             fromWord = reading.startWord,
             untilWord = untilWord,
             interactions = interactions,
+            startedAt = startedAt,
         )
         return recordStep()(StepPlans.SESSION, index, reading.progress(laid), outcome)
     }
@@ -101,10 +103,13 @@ class StepReadingTest : StringSpec({
             world.plan()
             val back = InteractionDraft(0, 100_000_000L, InteractionType.BACK, wordIndex = 1, valueAfter = 0)
             val pause = InteractionDraft(0, 200_000_000L, InteractionType.PAUSE, wordIndex = 2)
-            // el primero del par en dos fragmentos (un punto de guardado a mitad) y la lectura del nivel entera
+            val up = InteractionDraft(0, 100_000_000L, InteractionType.SPEED_UP, wordIndex = 1, valueAfter = 275)
+            val down = InteractionDraft(0, 300_000_000L, InteractionType.SPEED_DOWN, wordIndex = 3, valueAfter = 250)
+            // el primero del par en dos fragmentos (un punto de guardado a mitad, y el segundo empezado
+            // más tarde) y la lectura del nivel entera, con dos cambios de velocidad
             world.read(StepPlans.RSVP, untilWord = 2, interactions = listOf(back, pause))
-            world.read(StepPlans.RSVP)
-            world.read(StepPlans.LEVEL)
+            world.read(StepPlans.RSVP, startedAt = Instant.ofEpochMilli(90_000))
+            world.read(StepPlans.LEVEL, interactions = listOf(up, down))
 
             val pair = world.step(StepPlans.RSVP)
             val level = world.step(StepPlans.LEVEL)
@@ -115,7 +120,9 @@ class StepReadingTest : StringSpec({
             pair.backtrackCount shouldBe 1
             pair.nominalWpm shouldBe StepPlans.PAIR_WPM
             level.nominalWpm shouldBe StepPlans.LEVEL_WPM
-            pair.startedAt shouldBe Instant.ofEpochMilli(30_000)
+            withClue("el paso empieza con su primer fragmento, no con el último") {
+                pair.startedAt shouldBe Instant.ofEpochMilli(30_000)
+            }
             pair.status shouldBe StepStatus.PENDING
 
             val session = world.sessions.get(StepPlans.SESSION)!!
@@ -128,10 +135,11 @@ class StepReadingTest : StringSpec({
                 session.backtrackCount shouldBe 1
             }
             session.pauseCount shouldBe 1
-            val weighted = (
-                pair.nominalWpm * pair.nominalMillis + level.nominalWpm * level.nominalMillis
-                ).toDouble() / (pair.nominalMillis + level.nominalMillis)
-            session.nominalWpm shouldBe Math.round(weighted).toInt()
+            session.speedAdjustCount shouldBe 2
+            withClue("la velocidad no se suma: una media de modos distintos no describe ninguno (G90)") {
+                session.nominalWpm shouldBe StepPlans.LEVEL_WPM
+                session.achievedWpm shouldBe 0.0
+            }
             session.timingValid.shouldBeTrue()
             session.isOpen.shouldBeTrue()
 
@@ -191,6 +199,58 @@ class StepReadingTest : StringSpec({
         }
     }
 
+    "el WPM de partida se recorta con el tope congelado del paso, no con el de los ajustes de hoy" {
+        runTest {
+            // el paso se congeló con el tope de 900; después, en Ajustes, se bajó a 200
+            val world = StepWorld(prefs = UserPreferences(minWpm = 100, maxWpm = 200))
+            world.plan()
+            world.prepareStep()(StepPlans.SESSION, StepPlans.LEVEL).wpm shouldBe StepPlans.LEVEL_WPM
+            world.read(StepPlans.LEVEL, untilWord = 4, wpm = 275)
+            world.prepareStep()(StepPlans.SESSION, StepPlans.LEVEL).wpm shouldBe 275
+
+            withClue("el mínimo sí es el de hoy: no se congela y se aplica en vivo (G22)") {
+                val raised = StepWorld(prefs = UserPreferences(minWpm = 280))
+                raised.plan()
+                raised.prepareStep()(StepPlans.SESSION, StepPlans.LEVEL).wpm shouldBe 280
+            }
+        }
+    }
+
+    "la validez del timing y el jitter de la sesión son los de todos sus pasos, no los del último" {
+        val session = StepPlans.session()
+        val pair = StepPlans.steps()[StepPlans.RSVP]
+        val level = StepPlans.steps()[StepPlans.LEVEL]
+        // un fragmento del par con fotogramas perdidos, y después uno bueno de la lectura del nivel
+        val broken = session.accumulating(
+            pair,
+            pair.copy(timingValid = false, timingJitterP95Nanos = 40_000_000L),
+            emptyList(),
+        )
+        broken.timingValid.shouldBeFalse()
+        broken.timingJitterP95Nanos shouldBe 40_000_000L
+        val after = broken.accumulating(level, level.copy(timingJitterP95Nanos = 2_000_000L), emptyList())
+        withClue("un paso roto deja la sesión rota aunque el siguiente vaya bien") {
+            after.timingValid.shouldBeFalse()
+            after.timingJitterP95Nanos shouldBe 40_000_000L
+        }
+    }
+
+    "reponer un paso solo marca las palabras de sus fragmentos, aunque le lleguen los de toda la sesión" {
+        runTest {
+            val world = StepWorld()
+            world.plan()
+            world.read(StepPlans.RSVP, untilWord = 1)
+            world.read(StepPlans.RSVP_ORP, untilWord = 4)
+            val m = world.prepareReading("a", "a1", frozen = world.step(StepPlans.RSVP).config)
+            val progress = SessionProgress(m.tokens, items(m), m.content)
+            // los fragmentos de toda la sesión, también los del trozo siguiente, que llegó a la palabra 4
+            val next = progress.restoreStep(world.step(StepPlans.RSVP), world.sessions.blocksOf(StepPlans.SESSION))
+            next shouldBe 2
+            progress.firstUnseenWord shouldBe 2
+            progress.wordsPresented shouldBe 2
+        }
+    }
+
     "cerrar un paso lo deja DONE con su exclusión: incompleto, timing o ahorro de batería lo dejan fuera" {
         runTest {
             val world = StepWorld()
@@ -212,6 +272,19 @@ class StepReadingTest : StringSpec({
             incomplete.excludedFromAnalysis.shouldBeTrue()
             withClue("un paso cerrado no admite más fragmentos ni se vuelve a leer") {
                 shouldThrow<IllegalArgumentException> { world.prepareStep()(StepPlans.SESSION, StepPlans.RSVP) }
+                // un último guardado que llega tarde, con el progreso bien repuesto: no cambia nada
+                val session = world.sessions.get(StepPlans.SESSION)
+                val blocks = world.sessions.blocks.toList()
+                val m = world.prepareReading("a", "a1", frozen = done.config)
+                val laid = items(m)
+                val late = SessionProgress(m.tokens, laid, m.content)
+                    .also { it.restoreStep(done, world.sessions.blocksOf(StepPlans.SESSION)) }
+                shouldThrow<IllegalStateException> {
+                    world.recordStep()(StepPlans.SESSION, StepPlans.RSVP, late, presentStep(m, laid, StepPlans.PAIR_WPM))
+                }
+                world.step(StepPlans.RSVP) shouldBe done
+                world.sessions.get(StepPlans.SESSION) shouldBe session
+                world.sessions.blocks shouldBe blocks
             }
 
             val saving = StepWorld()
@@ -220,6 +293,16 @@ class StepReadingTest : StringSpec({
             val saved = saving.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = true)
             withClue("el ahorro de batería de la sesión deja fuera sus pasos (docs/10 §106d)") {
                 saved.excludedFromAnalysis.shouldBeTrue()
+            }
+
+            val jittery = StepWorld()
+            jittery.plan()
+            jittery.read(StepPlans.RSVP)
+            // lo que deja un fragmento con fotogramas perdidos (su TimingReport, docs/02 §2.3)
+            jittery.sessions.updateStep(jittery.step(StepPlans.RSVP).copy(timingValid = false))
+            withClue("un paso con el timing no válido queda fuera aunque se leyera entero") {
+                jittery.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = true).excludedFromAnalysis
+                    .shouldBeTrue()
             }
 
             val badText = StepWorld()

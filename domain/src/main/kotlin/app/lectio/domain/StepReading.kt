@@ -11,7 +11,6 @@ import app.lectio.core.model.StepStatus
 import app.lectio.core.model.UserPreferences
 import app.lectio.engine.rsvp.RsvpItems
 import java.time.Clock
-import kotlin.math.roundToInt
 
 /*
  * Leer un paso de una sesión con plan (docs/fase-6-diseno.md §3 y §4): prepararlo, guardar sus
@@ -39,7 +38,9 @@ class StepReading(
     /**
      * El WPM de partida: el que fijó el plan (`targetWpm`) o, al retomar, el del último tramo del
      * último fragmento de este paso; sin ninguno de los dos, el de los ajustes. En el par es siempre
-     * el del plan.
+     * el del plan. Fuera del par, dentro del rango en que el lector lo deja moverse: el tope es el
+     * **congelado** en el paso (`config.maxWpm`, regla 6) y el mínimo, el de hoy, que no se congela y
+     * se aplica en vivo (G22).
      */
     val wpm: Int,
     /**
@@ -110,7 +111,12 @@ class PrepareStepReading(
         )
     }
 
-    /** El del último tramo si se retoma; si no, el del plan; si no, el de los ajustes. Dentro de sus límites. */
+    /**
+     * El del último tramo si se retoma; si no, el del plan; si no, el de los ajustes. Entre el mínimo
+     * de hoy y el tope congelado del paso, como el lector (`ReaderViewModel`): el tope de los ajustes
+     * de hoy cambiaría a mitad de la sesión lo que el plan fijó al planificarla (docs/fase-6-diseno.md
+     * §3.1), y un sondeo se haría a otra velocidad.
+     */
     private suspend fun startWpm(
         step: SessionStepRecord,
         fragments: List<BlockRecord>,
@@ -120,7 +126,8 @@ class PrepareStepReading(
             sessions.segmentsOf(last.id).lastOrNull()?.nominalWpm ?: last.nominalWpm
         }
         val wpm = resumed?.takeIf { it > 0 } ?: step.targetWpm ?: prefs.defaultWpm
-        return wpm.coerceIn(prefs.minWpm, prefs.maxWpm)
+        val max = step.config.maxWpm
+        return wpm.coerceIn(prefs.minWpm.coerceAtMost(max - 1), max)
     }
 }
 
@@ -158,8 +165,10 @@ data class RecordedStepBlock(
  * - **La sesión** lee varios textos: a sus agregados se les suma lo que el fragmento añadió al paso
  *   (lo de después menos lo de antes) y sus pausas y cambios de velocidad, que el paso no guarda. Así
  *   la sesión es la suma de sus pasos de lectura y nunca se queda con los de un texto solo, que es lo
- *   que haría `withProgress` (el de [RecordBlock], que sustituye). El WPM nominal de la sesión es la
- *   media de los de sus pasos ponderada por su tiempo nominal, y su `timingValid`, el de todos.
+ *   que haría `withProgress` (el de [RecordBlock], que sustituye). Su `timingValid` es el de todos y
+ *   su jitter, el mayor. **Su velocidad no se toca**: con modos distintos en una sesión, una media de
+ *   WPM no describe ninguno (G90). El nominal se queda en el de partida y el conseguido en cero hasta
+ *   el cierre, que pone los del paso del nivel, su paso principal (`closedWithSteps`).
  * - **El fragmento** es del tipo y del modo del paso, que es lo que el plan dice que se lee, y su
  *   `orderIndex` sigue al mayor de la sesión: los fragmentos de todos sus pasos van en un orden.
  *
@@ -282,34 +291,25 @@ internal fun SessionStepRecord.withProgress(progress: SessionProgress): SessionS
 
 /**
  * La sesión con lo que un fragmento añadió a su paso ([after] menos [before]) y sus pausas y cambios
- * de velocidad ([interactions]), que el paso no guarda (docs/03 §2.4).
+ * de velocidad ([interactions]), que el paso no guarda (docs/03 §2.4). Suma recuentos y tiempos, y la
+ * validez y el jitter de todos sus pasos; su WPM nominal y el conseguido no los toca (G90, [RecordStepBlock]).
  */
 internal fun SessionRecord.accumulating(
     before: SessionStepRecord,
     after: SessionStepRecord,
     interactions: List<InteractionDraft>,
-): SessionRecord {
-    val words = wordsPresented + after.wordsPresented - before.wordsPresented
-    val active = activeMillis + after.activeMillis - before.activeMillis
-    val nominal = nominalMillis + after.nominalMillis - before.nominalMillis
-    val weighted = nominalWpm.toLong() * nominalMillis +
-        after.nominalWpm.toLong() * after.nominalMillis -
-        before.nominalWpm.toLong() * before.nominalMillis
-    return copy(
-        wordsPresented = words,
-        charsPresented = charsPresented + after.charsPresented - before.charsPresented,
-        syllablesPresented = syllablesPresented + after.syllablesPresented - before.syllablesPresented,
-        activeMillis = active,
-        nominalMillis = nominal,
-        nominalWpm = if (nominal > 0L) (weighted.toDouble() / nominal).roundToInt() else nominalWpm,
-        achievedWpm = RecordBlock.wpm(words, active * RecordBlock.NANOS_PER_MILLI),
-        backtrackCount = backtrackCount + after.backtrackCount - before.backtrackCount,
-        pauseCount = pauseCount + interactions.count { it.type == InteractionType.PAUSE },
-        speedAdjustCount = speedAdjustCount + interactions.count { it.type in SPEED_CHANGES },
-        timingValid = timingValid && after.timingValid,
-        timingJitterP95Nanos = maxOf(timingJitterP95Nanos, after.timingJitterP95Nanos),
-    )
-}
+): SessionRecord = copy(
+    wordsPresented = wordsPresented + after.wordsPresented - before.wordsPresented,
+    charsPresented = charsPresented + after.charsPresented - before.charsPresented,
+    syllablesPresented = syllablesPresented + after.syllablesPresented - before.syllablesPresented,
+    activeMillis = activeMillis + after.activeMillis - before.activeMillis,
+    nominalMillis = nominalMillis + after.nominalMillis - before.nominalMillis,
+    backtrackCount = backtrackCount + after.backtrackCount - before.backtrackCount,
+    pauseCount = pauseCount + interactions.count { it.type == InteractionType.PAUSE },
+    speedAdjustCount = speedAdjustCount + interactions.count { it.type in SPEED_CHANGES },
+    timingValid = timingValid && after.timingValid,
+    timingJitterP95Nanos = maxOf(timingJitterP95Nanos, after.timingJitterP95Nanos),
+)
 
 private val SPEED_CHANGES = setOf(InteractionType.SPEED_UP, InteractionType.SPEED_DOWN)
 
