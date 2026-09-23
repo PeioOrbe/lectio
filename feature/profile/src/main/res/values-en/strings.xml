@@ -57,7 +57,7 @@
     <string name="train_no_text_range">This level asks for a whole text, in a single chunk, of %1$d to %2$d words, and the library has none unread. Import one.</string>
     <string name="train_no_text_long">This level asks for a whole text, in a single chunk, of %1$,d words or more, and the library has none unread. Import one.</string>
     <string name="train_no_text_complex">This level asks for a whole text, in a single chunk, of %1$,d words or more with a difficulty above %2$.2f, and the library has none unread. Import one.</string>
-    <string name="train_no_text_whole_note">A text of your own stays in a single chunk if, when it is split, the maximum words per chunk in Settings › Training is larger than the text. Texts are split when imported, and one already split keeps its chunks.</string>
+    <string name="train_no_text_whole_note">A text of your own stays in a single chunk if it has no headings that divide it into chapters and the maximum words per chunk in Settings › Training is equal to or larger than the text. Texts are split when imported, and one already split keeps its chunks.</string>
     <string name="train_go_library">Go to the library</string>
     <string name="train_import">Import a file</string>
     <string name="train_error">The session could not be prepared: %1$s</string>
