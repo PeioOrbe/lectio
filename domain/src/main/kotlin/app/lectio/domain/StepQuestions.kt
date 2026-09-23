@@ -40,7 +40,10 @@ object StepQuestionSplit {
      */
     const val MIN_REQUEST = QuestionSpec.DEFAULT_COUNT
 
-    /** Lo que guarda la retención cuando el plan no lo dice: la otra mitad del par. */
+    /**
+     * Cada mitad del reparto 3 + 3 cuando el plan no lo dice: lo que enseña un paso del par y lo que
+     * guarda la retención.
+     */
     const val DEFAULT_KEPT = 3
 
     /** Una retención con menos de dos ítems no mide nada: con cuatro, 3 + 1 y **sin retención**. */
@@ -97,14 +100,12 @@ data class QuestionShare(
  * deduce otra vez de la lectura y del texto cada vez que se pregunta.
  */
 enum class StepUnmeasuredReason {
-    /** La lectura por la que pregunta no llegó al final: lo que el cuestionario libre llama «bloque incompleto». */
-    SOURCE_INCOMPLETE,
-
     /**
-     * La lectura llegó al final pero quedó fuera del análisis (docs/fase-6-diseno.md §5): timing no
-     * válido, texto mal extraído o ahorro de batería. Preguntar no la convertiría en una medida.
+     * La lectura por la que pregunta no llegó al final: lo que el cuestionario libre llama «bloque
+     * incompleto». Una que llegó al final pero quedó fuera del análisis sí se pregunta
+     * ([PrepareStepQuestions]).
      */
-    SOURCE_EXCLUDED,
+    SOURCE_INCOMPLETE,
 
     /** El texto está reservado para la línea base o una transferencia y entrenar no gasta sus preguntas. */
     RESERVED_TEXT,
@@ -156,10 +157,11 @@ sealed interface StepQuestions {
  * - **Para qué**: `Purpose.TRAINING` en las sesiones completa y corta; en la línea base,
  *   `Purpose.BASELINE`, que solo admite corpus curado sin usar (regla 8). Juntar las dos variantes de
  *   la línea base es de la oleada que la hace.
- * - **Cuántas**: el paso enseña su `questionCount` (o los `questionsPerBlock` congelados en la
- *   lectura) y se piden como mínimo [StepQuestionSplit.MIN_REQUEST], con la *k* congelada en la
- *   lectura y la semilla del hash del trozo, la misma que usa el cuestionario libre: el mismo trozo da
- *   las mismas preguntas.
+ * - **Cuántas**: el paso enseña su `questionCount`. Si el plan no lo dice, tres en los pasos del par
+ *   y en el inmediato que comparte lectura con una retención (el reparto 3 + 3, §3.1 y §3.4), y los
+ *   `questionsPerBlock` congelados en la lectura en los demás. Se piden como mínimo
+ *   [StepQuestionSplit.MIN_REQUEST], con la *k* congelada en la lectura y la semilla del hash del
+ *   trozo, la misma que usa el cuestionario libre: el mismo trozo da las mismas preguntas.
  * - **El reparto 3 + 3**: si el paso tiene una retención que pregunta por la misma lectura (el paso
  *   `MIN_10`), se piden las dos partes, el paso se queda las de [StepQuestionSplit.split] y la
  *   retención el resto, **en la misma escritura** ([SessionRepository.updateSteps]); si al reparto no
@@ -168,9 +170,14 @@ sealed interface StepQuestions {
  * - **Una variante curada no se parte** si no hay retención que se lleve el resto, salvo en el par: un
  *   paso así la enseña entera (docs/fase-6-diseno.md §3.2: medio conjunto se perdería). Los dos pasos
  *   del par enseñan tres cada uno, curados o no, para comparar lo mismo con lo mismo.
- * - **Sin medir**: si la lectura no quedó completa, o quedó fuera del análisis, el paso queda `SKIPPED`
- *   con `SOURCE_NOT_DONE`; si no hay preguntas, con `NO_QUESTIONS`. Su retención, si todavía no tenía
- *   las suyas, se salta con él y por lo mismo.
+ * - **Sin medir**: si la lectura no terminó o no llegó al final, el paso queda `SKIPPED` con
+ *   `SOURCE_NOT_DONE`; si no hay preguntas, con `NO_QUESTIONS`. Su retención, si todavía no tenía las
+ *   suyas, se salta con él y por lo mismo.
+ * - **Una lectura completa pero fuera del análisis** (timing no válido, texto mal extraído, ahorro de
+ *   batería: docs/fase-6-diseno.md §5) **se pregunta igual**: se leyó entera, así que no es «no
+ *   completada», y su comprensión es el dato. Lo que la deja fuera del adaptativo y de las medias
+ *   (G57) es su `excludedFromAnalysis`, que ya está en ella; saltarla perdería el dato para nada y, en
+ *   la línea base, gastaría el texto reservado sin preguntar sus variantes.
  */
 class PrepareStepQuestions(
     private val sessions: SessionRepository,
@@ -215,15 +222,14 @@ class PrepareStepQuestions(
     ): StepQuestions {
         val share = ShareRequest.of(steps, step, reading)
         val purpose = purposeOf(session)
-        val source = when {
-            reading.status != StepStatus.DONE || !reading.completed -> StepUnmeasuredReason.SOURCE_INCOMPLETE
-            reading.excludedFromAnalysis -> StepUnmeasuredReason.SOURCE_EXCLUDED
-            else -> null
-        }
-        val set = if (source == null) resolve(reading, share, purpose) else null
+        // solo la que no llegó al final: una completa pero fuera del análisis se pregunta (KDoc)
+        val incomplete = reading.status != StepStatus.DONE || !reading.completed
+        val set = if (incomplete) null else resolve(reading, share, purpose)
         val part = set?.let { share.partOf(it, steps, reading) }
         return when {
-            source != null -> skip(step, share.fills, StepSkipReason.SOURCE_NOT_DONE, source)
+            incomplete ->
+                skip(step, share.fills, StepSkipReason.SOURCE_NOT_DONE, StepUnmeasuredReason.SOURCE_INCOMPLETE)
+
             set == null || part == null ->
                 skip(step, share.fills, StepSkipReason.NO_QUESTIONS, noQuestions(reading, purpose))
 
@@ -285,13 +291,7 @@ class PrepareStepQuestions(
         reading: SessionStepRecord,
         session: SessionRecord,
     ): StepUnmeasuredReason = when (step.skipReason) {
-        StepSkipReason.SOURCE_NOT_DONE ->
-            if (reading.status == StepStatus.DONE && reading.completed) {
-                StepUnmeasuredReason.SOURCE_EXCLUDED
-            } else {
-                StepUnmeasuredReason.SOURCE_INCOMPLETE
-            }
-
+        StepSkipReason.SOURCE_NOT_DONE -> StepUnmeasuredReason.SOURCE_INCOMPLETE
         StepSkipReason.NOT_ENOUGH_ITEMS -> StepUnmeasuredReason.NOT_ENOUGH_ITEMS
         StepSkipReason.SKIPPED_BY_READER -> StepUnmeasuredReason.SKIPPED_BY_READER
         StepSkipReason.NO_QUESTIONS, null -> noQuestions(reading, purposeOf(session))
@@ -400,11 +400,13 @@ private class ShareRequest(
                     it.aboutStepIndex == step.aboutStepIndex &&
                     it.delayBucket.isDelayed != delayed
             }
+            // el reparto 3 + 3: los pasos del par y la lectura con retención (docs/fase-6-diseno.md §3.1)
+            val halved = partner != null || reading.stepIndex in comparedPair(steps)
             return ShareRequest(
                 delayed = delayed,
                 partner = partner,
-                own = step.questionCount ?: defaultCount(delayed, reading),
-                other = partner?.questionCount ?: defaultCount(!delayed, reading),
+                own = step.questionCount ?: defaultCount(delayed, halved, reading),
+                other = partner?.questionCount ?: defaultCount(!delayed, halved, reading),
             )
         }
 
@@ -412,13 +414,15 @@ private class ShareRequest(
 
         /**
          * Cuántas le tocan a un paso cuyo plan no lo dice: a una retención, la otra mitad del par; a unas
-         * inmediatas, los ítems por bloque congelados en la lectura, o los de siempre si la fila no los
-         * tiene (-1, v4).
+         * inmediatas que se reparten 3 + 3 ([halved]: un paso del par o uno con retención), la mitad que
+         * enseñan, tres (§3.1 y §3.4); a las demás, los ítems por bloque congelados en la lectura, o los de
+         * siempre si la fila no los tiene (-1, v4).
          */
         private fun defaultCount(
             delayed: Boolean,
+            halved: Boolean,
             reading: SessionStepRecord,
-        ): Int = if (delayed) {
+        ): Int = if (delayed || halved) {
             StepQuestionSplit.DEFAULT_KEPT
         } else {
             reading.config.questionsPerBlock.takeIf { it > 0 } ?: QuestionSpec.DEFAULT_COUNT
@@ -508,7 +512,11 @@ data class StepScore(
  *   cuenta como dejada en blanco), con el `stepIndex` de la **lectura** por la que preguntan, su
  *   `delayBucket` y su `answeredAt`;
  * - **el paso de preguntas**, `DONE`, con su propia comprensión. No tiene velocidad efectiva —no leyó
- *   nada—, así que su `scoreFormulaId` sigue en `NONE`;
+ *   nada—, así que su `scoreFormulaId` sigue en `NONE`, y queda **siempre fuera del análisis**
+ *   (`excludedFromAnalysis = true`): no es una observación —la observación es la lectura
+ *   (docs/fase-6-diseno.md §5)—, y así ninguna consulta de «pasos con comprensión y dentro del
+ *   análisis» (los máximos del perfil, las estadísticas) cuenta como lectura una retención a los diez
+ *   minutos, ni dos veces la comprensión inmediata. Lo que cuenta es la exclusión de la lectura;
  * - si las preguntas son las **inmediatas**, **el paso de lectura** con su comprensión, su corregida y
  *   su velocidad efectiva, con el `achievedWpm` de esa lectura y la fórmula de los ajustes, que se
  *   congela ahí (docs/04 §7.2). Una **retención** (`MIN_10`) no toca la lectura: su resultado se queda
@@ -574,7 +582,8 @@ class ScoreStepQuestions(
             completedAt = now,
             comprehension = comprehension?.raw,
             comprehensionCorrected = comprehension?.corrected,
-            excludedFromAnalysis = reading.excludedFromAnalysis,
+            // no es una observación: lo es la lectura, que lleva su propia exclusión (KDoc)
+            excludedFromAnalysis = true,
         )
         val scoredReading = reading.takeIf { delay == DelayBucket.IMMEDIATE }
             ?.scored(comprehension, optionCount, formula)

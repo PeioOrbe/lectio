@@ -232,8 +232,9 @@ class RecordStepBlock(
  *
  * `extractionQualityLow` es el del paso, o el del texto si el plan no lo marcó: es la misma medida
  * con que [SessionLifecycle.start] marca una sesión de un texto. No cierra la sesión ni toca los
- * pasos de preguntas: los que preguntan por una lectura incompleta o excluida se saltan al llegar
- * a ellos (`PrepareStepQuestions`). Cerrar otra vez un paso ya cerrado lo devuelve como está.
+ * pasos de preguntas: los que preguntan por una lectura incompleta se saltan al llegar a ellos, y los
+ * de una completa pero excluida preguntan igual (`PrepareStepQuestions`). Cerrar otra vez un paso ya
+ * cerrado lo devuelve como está.
  */
 class CompleteReadingStep(
     private val sessions: SessionRepository,

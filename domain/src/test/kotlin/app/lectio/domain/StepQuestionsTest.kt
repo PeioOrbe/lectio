@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.AnswerRecord
+import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
@@ -212,6 +213,55 @@ class StepQuestionsTest : StringSpec({
         }
     }
 
+    "sin cuántas en el plan, el par enseña tres y guarda tres: no los ítems por bloque de la lectura" {
+        runTest {
+            // questionCount es nulable (docs/fase-6-diseno.md §2.1); la tabla de §3.1 da tres a los pasos del par
+            val world = StepWorld()
+            world.plan(steps = StepPlans.steps().map { if (it.kind == BlockKind.TEST) it.copy(questionCount = null) else it })
+            world.finishReading(StepPlans.RSVP)
+            world.ready(StepPlans.TEST_RSVP).questions.map { it.id } shouldContainExactly ids(setA1, 0, 2, 4, 6)
+            world.step(StepPlans.RETENTION).questionIds shouldContainExactly ids(setA1, 1, 3, 5)
+            world.local.specs.single().count shouldBe 6
+
+            world.finishReading(StepPlans.RSVP_ORP)
+            world.ready(StepPlans.TEST_RSVP_ORP).questions.filterNot { it.isTrap }.map { it.orderIndex } shouldContainExactly
+                listOf(0, 2, 4)
+            withClue("fuera del par y sin retención, los ítems por bloque congelados en la lectura") {
+                world.finishReading(StepPlans.LEVEL)
+                world.ready(StepPlans.TEST_LEVEL).step.questionCount shouldBe StepPlans.config().questionsPerBlock
+            }
+        }
+    }
+
+    "una retención a la que se llega sin sus preguntas se queda las guardadas, sin la trampa ni las ya enseñadas" {
+        runTest {
+            // el paso inmediato se saltó sin prepararse: nadie escribió las de la retención
+            val skipped = StepWorld()
+            skipped.plan()
+            skipped.finishReading(StepPlans.RSVP)
+            skipped.sessions.updateStep(
+                skipped.step(StepPlans.TEST_RSVP).copy(
+                    status = StepStatus.SKIPPED,
+                    skipReason = StepSkipReason.SKIPPED_BY_READER,
+                    completedAt = skipped.clock.instant(),
+                ),
+            )
+            val retention = skipped.ready(StepPlans.RETENTION)
+            retention.questions.map { it.id } shouldContainExactly ids(setA1, 1, 3, 5)
+            retention.questions.none { it.isTrap }.shouldBeTrue()
+            retention.step.questionCount shouldBe 3
+            skipped.step(StepPlans.TEST_RSVP).questionIds.shouldBeEmpty()
+
+            // y si la retención se preparó antes, el inmediato no repite ninguna de las suyas
+            val early = StepWorld()
+            early.plan()
+            early.finishReading(StepPlans.RSVP)
+            early.ready(StepPlans.RETENTION).questions.map { it.id } shouldContainExactly ids(setA1, 1, 3, 5)
+            early.ready(StepPlans.TEST_RSVP).questions.map { it.id } shouldContainExactly ids(setA1, 0, 2, 4, 6)
+            early.step(StepPlans.RETENTION).questionIds shouldContainExactly ids(setA1, 1, 3, 5)
+        }
+    }
+
     // --- sin medir ------------------------------------------------------------------------------
 
     "una lectura incompleta deja su paso de preguntas SKIPPED, y su retención con él" {
@@ -232,18 +282,35 @@ class StepQuestionsTest : StringSpec({
                 world.local.specs.shouldBeEmpty()
             }
 
-            // la que no ha terminado tampoco se pregunta; la completa pero fuera del análisis lo dice
+            // la que no ha terminado tampoco se pregunta
             val pending = StepWorld()
             pending.plan()
             pending.ask(StepPlans.TEST_RSVP_ORP).shouldBeInstanceOf<StepQuestions.Unmeasured>().reason shouldBe
                 StepUnmeasuredReason.SOURCE_INCOMPLETE
-            val excluded = StepWorld()
-            excluded.plan()
-            excluded.finishReading(StepPlans.RSVP, completed = true, excluded = true)
-            excluded.ask(StepPlans.TEST_RSVP).shouldBeInstanceOf<StepQuestions.Unmeasured>().reason shouldBe
-                StepUnmeasuredReason.SOURCE_EXCLUDED
-            excluded.ask(StepPlans.TEST_RSVP).shouldBeInstanceOf<StepQuestions.Unmeasured>().reason shouldBe
-                StepUnmeasuredReason.SOURCE_EXCLUDED
+        }
+    }
+
+    "una lectura completa pero fuera del análisis se pregunta igual, y su exclusión sigue en ella" {
+        runTest {
+            // timing no válido, texto mal extraído o ahorro de batería (docs/fase-6-diseno.md §5): se leyó
+            // entera, así que no es «no completada»; la exclusión la deja fuera del adaptativo, no sin medir
+            val world = StepWorld()
+            world.plan()
+            world.finishReading(StepPlans.RSVP, completed = true, excluded = true)
+            val ready = world.ready(StepPlans.TEST_RSVP)
+            ready.questions.map { it.id } shouldContainExactly ids(setA1, 0, 2, 4, 6)
+            world.step(StepPlans.RETENTION).questionIds shouldContainExactly ids(setA1, 1, 3, 5)
+
+            val (q0, q2, q4) = ids(setA1, 0, 2, 4)
+            world.scoreStepQuestions()(
+                StepPlans.SESSION,
+                StepPlans.TEST_RSVP,
+                selections(mapOf(q0 to 0, q2 to 2, q4 to 0)),
+            ).recorded.shouldBeTrue()
+            world.step(StepPlans.RSVP).let {
+                it.comprehension shouldBe 1.0
+                it.excludedFromAnalysis.shouldBeTrue()
+            }
         }
     }
 
@@ -345,6 +412,9 @@ class StepQuestionsTest : StringSpec({
                 it.comprehensionCorrected shouldBe expected.corrected
                 it.effectiveWpm.shouldBeNull()
                 it.scoreFormulaId shouldBe ScoreFormula.NONE
+                withClue("el paso de preguntas no es una observación: la observación es la lectura (§5)") {
+                    it.excludedFromAnalysis.shouldBeTrue()
+                }
             }
             world.step(StepPlans.RSVP).let {
                 it.comprehension shouldBe expected.raw
@@ -422,6 +492,12 @@ class StepQuestionsTest : StringSpec({
                 late.all { it.stepIndex == StepPlans.RSVP }.shouldBeTrue()
             }
             world.questions.scoringAnswerCount(StepPlans.SESSION) shouldBe 3
+            withClue("una retención no es la comprensión de ninguna lectura: no está entre los pasos medidos") {
+                world.step(StepPlans.RETENTION).excludedFromAnalysis.shouldBeTrue()
+                world.sessions.stepsOf(StepPlans.SESSION)
+                    .filter { it.comprehension != null && !it.excludedFromAnalysis }
+                    .map { it.stepIndex } shouldContainExactly listOf(StepPlans.RSVP)
+            }
         }
     }
 
