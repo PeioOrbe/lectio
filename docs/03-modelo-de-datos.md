@@ -394,7 +394,7 @@ Una sesión completa de 27 minutos son once bloques distintos (doc. 07 §7). Cad
 
 En la fase 1 una sesión es la lectura RSVP de un texto. Un bloque se cierra al terminar el texto, al salir, al cambiar de sesión por G12 y al pasar a segundo plano (también al abrir Ajustes desde el lector); si no llegó a mostrar nada, no se guarda. Pasar a segundo plano es un punto de guardado (G17): cierra el bloque con la sesión abierta y otro sigue en el mismo ítem al volver, así que la sesión se puede retomar aunque el sistema mate la app. Un bloque nunca se guarda dos veces.
 
-**Pendiente para la fase 5.** Doc. 07 §7.1 quiere bloques con distinta configuración y distinto texto dentro de una sesión, y hoy el snapshot y el texto cuelgan de la sesión. Mientras valga G12, cada sesión tiene una sola configuración y un solo texto. Cuando el bloque tenga los suyos, las filas anteriores se rellenan copiando los de su sesión.
+**Pendiente para la fase 6** (era de la fase 5; se movió al cerrarla, el 23-09-2026). Doc. 07 §7.1 quiere bloques con distinta configuración y distinto texto dentro de una sesión, y hoy el snapshot y el texto cuelgan de la sesión. Mientras valga G12, cada sesión tiene una sola configuración y un solo texto. Cuando el bloque tenga los suyos, las filas anteriores se rellenan copiando los de su sesión.
 
 ```kotlin
 @Entity(
