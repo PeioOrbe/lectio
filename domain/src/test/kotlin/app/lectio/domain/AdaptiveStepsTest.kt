@@ -37,6 +37,7 @@ import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -273,6 +274,138 @@ class AdaptiveStepsTest : StringSpec({
         }
     }
 
+    "los géneros del nivel son los de los textos de sus pasos forLevel, no el de la sesión ni el del par" {
+        runTest {
+            val h = AdaptiveHarness()
+            val plans = Plans(h)
+            h.levels.update(h.levels.get(6)!!.copy(unlockedAt = Instant.EPOCH))
+            h.changeLevel(6)
+            // la fila de las dos sesiones dice ENSAYO y los dos pares leen noticias: solo el paso del nivel cambia
+            val outcomes = listOf(TextGenre.NARRATIVA_SENCILLA, TextGenre.DIVULGACION).map { genre ->
+                h.apply(
+                    plans.full(
+                        PlanReading(ReadingMode.RSVP, TextGenre.NOTICIAS, 350),
+                        PlanReading(ReadingMode.RSVP_ORP, TextGenre.NOTICIAS, 350),
+                        PlanReading(ReadingMode.GUIDED_FIXATIONS, genre, 280, forLevel = true),
+                        levelId = 6,
+                    ).id,
+                ).level.shouldNotBeNull()
+            }
+            outcomes.map { it.verdict.distinctGenres } shouldContainExactly listOf(1, 2)
+            withClue("la pantalla de niveles cuenta los mismos") {
+                val levels = ObserveLevelStatus(h.sessions, h.levels, h.profiles)().first().shouldNotBeNull().levels
+                levels[5].verdict.qualifying shouldBe 2
+                levels[5].verdict.distinctGenres shouldBe 2
+            }
+        }
+    }
+
+    "la mejor sostenible del nivel es la del bucket de su paso forLevel, no la del par" {
+        runTest {
+            val h = AdaptiveHarness()
+            val plans = Plans(h)
+            // nueve sesiones: la curva se activa con ocho observaciones en los dos buckets, y el par es una
+            val outcomes = List(9) {
+                h.apply(
+                    plans.full(
+                        PlanReading(ReadingMode.RSVP, TextGenre.DIVULGACION, 450),
+                        PlanReading(ReadingMode.RSVP_ORP, TextGenre.DIVULGACION, 450),
+                        PlanReading(ReadingMode.GUIDED_FIXATIONS, TextGenre.NARRATIVA_SENCILLA, 280, forLevel = true),
+                    ).id,
+                )
+            }
+
+            fun best(bucket: AdaptiveBucket) = outcomes
+                .mapNotNull { out -> out.adjustments.single { it.bucket == bucket }.adjustment.sustainable?.wpm }
+                .maxOrNull()
+                .shouldNotBeNull()
+            withClue("los dos buckets tienen curva, con sostenibles distintas: si no, el test no distingue nada") {
+                best(paced) shouldNotBe best(wordByWord)
+            }
+            outcomes.last().level.shouldNotBeNull().progress.bestSustainableWpm shouldBe best(paced)
+            h.levels.get(1)!!.bestSustainableWpm shouldBe best(paced)
+        }
+    }
+
+    "un paso forLevel medido de una sesión aún abierta no cuenta para el nivel hasta que se cierra" {
+        runTest {
+            val h = AdaptiveHarness()
+            val plans = Plans(h)
+            h.levels.update(h.levels.get(6)!!.copy(unlockedAt = Instant.EPOCH))
+            h.changeLevel(6)
+            val texts = FakeTextRepository(h.sessions)
+            listOf("div" to TextGenre.DIVULGACION, "nar" to TextGenre.NARRATIVA_SENCILLA).forEach { (id, genre) ->
+                val only = TestRecords.segment("${id}k0", id, SegmentKind.CHUNK, 0, 0, 600).copy(wordCount = 700)
+                texts.put(TestRecords.text(id, genre = genre).copy(wordCount = 700), "x".repeat(600), listOf(only))
+            }
+            // «Seguir leyendo» propone la narrativa mientras ningún género cuente
+            h.sessions.create(TestRecords.session("leyendo", "nar", "nark0", 1_000, completed = false))
+            val plan = PlanProgramSession(texts, h.sessions, h.profiles)
+
+            // tras el paso 9 de la completa: el paso del nivel ya tiene su comprensión, falta la retención
+            val open = plans.full(
+                PlanReading(ReadingMode.GUIDED_FIXATIONS, TextGenre.NARRATIVA_SENCILLA, 280, forLevel = true),
+                levelId = 6,
+                open = true,
+            )
+            h.sessions.stepsOf(open.id).single { it.forLevel }.let {
+                it.comprehension shouldBe 1.0
+                it.excludedFromAnalysis shouldBe false
+            }
+            withClue("ni la pantalla de niveles ni «Entrenar» la cuentan") {
+                val levels = ObserveLevelStatus(h.sessions, h.levels, h.profiles)().first().shouldNotBeNull().levels
+                levels[5].verdict.qualifying shouldBe 0
+                (plan(6) as ProgramPlan.Ready).textId shouldBe "nar"
+            }
+            withClue("ni el cierre de otra sesión del mismo nivel mientras tanto") {
+                val other = plans.full(
+                    PlanReading(ReadingMode.GUIDED_FIXATIONS, TextGenre.DIVULGACION, 280, forLevel = true),
+                    levelId = 6,
+                )
+                h.apply(other.id).level.shouldNotBeNull().let {
+                    it.verdict.qualifying shouldBe 1
+                    it.progress.sessionsCompleted shouldBe 1
+                }
+            }
+
+            h.sessions.close(open.copy(endedAt = h.clock.instant()))
+            h.apply(open.id).level.shouldNotBeNull().let {
+                it.verdict.qualifying shouldBe 2
+                it.verdict.distinctGenres shouldBe 2
+                it.progress.sessionsCompleted shouldBe 2
+            }
+        }
+    }
+
+    "el bucket decide con la configuración que congeló su primer paso, no con la de la fila de la sesión" {
+        runTest {
+            val h = AdaptiveHarness()
+            val defaults = TestRecords.session("x", "t", null, 0, completed = true).config
+            // la sesión sube con 0,90 bruto; la lectura del nivel se leyó con 0,75
+            val level = defaults.copy(comprehensionIncreaseThreshold = 0.75, comprehensionDecreaseThreshold = 0.70)
+            val session = Plans(h).full(
+                PlanReading(ReadingMode.RSVP, TextGenre.DIVULGACION, 350),
+                PlanReading(ReadingMode.RSVP_ORP, TextGenre.DIVULGACION, 350),
+                PlanReading(
+                    ReadingMode.GUIDED_FIXATIONS,
+                    TextGenre.NARRATIVA_SENCILLA,
+                    280,
+                    items = listOf(true, true, true, true, false).map { QuestionType.LITERAL to it },
+                    forLevel = true,
+                    config = level,
+                ),
+            )
+            h.apply(session.id)
+            withClue("0,8 bruto es alta con el umbral del paso (0,75) y no lo sería con el de la sesión (0,90)") {
+                h.adaptive.get(paced).shouldNotBeNull().let {
+                    it.lastComprehension.shouldNotBeNull() shouldBe (0.8 plusOrMinus 1e-12)
+                    it.consecutiveHighComprehension shouldBe 1
+                }
+            }
+            h.adaptive.get(wordByWord)!!.consecutiveHighComprehension shouldBe 1
+        }
+    }
+
     "un paso excluido no observa, no cuenta para el nivel ni sube los máximos; los demás de la sesión, sí" {
         runTest {
             val h = AdaptiveHarness()
@@ -479,16 +612,18 @@ private class Plans(private val h: AdaptiveHarness) {
         origin: SessionOrigin = SessionOrigin.LEVEL_PROGRAM,
         levelId: Int = 1,
         fatigue: Pair<Int, Int>? = null,
+        open: Boolean = false,
     ): SessionRecord {
         val id = "plan${++n}"
         val startedAt = h.clock.instant()
-        val session = TestRecords.session(id, "t-plan", null, startedAt.toEpochMilli(), completed = true).copy(
-            planKind = SessionPlanKind.FULL,
-            mode = ReadingMode.ADAPTIVE,
-            plannedBy = origin,
-            levelId = levelId.takeIf { origin == SessionOrigin.LEVEL_PROGRAM },
-            textGenre = TextGenre.ENSAYO,
-        )
+        val session = TestRecords.session(id, "t-plan", null, startedAt.toEpochMilli(), completed = true, open = open)
+            .copy(
+                planKind = SessionPlanKind.FULL,
+                mode = ReadingMode.ADAPTIVE,
+                plannedBy = origin,
+                levelId = levelId.takeIf { origin == SessionOrigin.LEVEL_PROGRAM },
+                textGenre = TextGenre.ENSAYO,
+            )
         val steps = mutableListOf(
             SessionStepRecord(
                 id,
