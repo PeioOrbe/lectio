@@ -111,11 +111,20 @@ interface AdaptiveDao {
         genreFamily: GenreFamily,
     ): AdaptiveUpdateEntity?
 
-    /** Los [limit] últimos ajustes de un bucket, el más reciente primero. */
+    /**
+     * Los [limit] últimos ajustes de un bucket, el más reciente primero.
+     *
+     * **A igual `recordedAt` desempata el orden de inserción** (`rowid`), en todas las consultas de
+     * esta tabla que ordenan. El barrido aplica muchas sesiones seguidas —la primera vez que corre en
+     * la v6, todas las de las fases 1–4— y dos pueden caer en el mismo milisegundo; sin desempate,
+     * SQLite las devuelve en cualquier orden, el historial de la curva y la serie de la sostenible
+     * dejan de ser los de las sesiones y el «último ajuste» que lee `SuggestedStart` puede no serlo.
+     * El orden de inserción es el de aplicación, que el barrido hace por `startedAt`.
+     */
     @Query(
         "SELECT * FROM adaptive_update " +
             "WHERE profileId = :profileId AND modeFamily = :modeFamily AND genreFamily = :genreFamily " +
-            "ORDER BY recordedAt DESC LIMIT :limit",
+            "ORDER BY recordedAt DESC, rowid DESC LIMIT :limit",
     )
     suspend fun updatesOf(
         profileId: String,
@@ -134,7 +143,7 @@ interface AdaptiveDao {
     @Query(
         "SELECT * FROM adaptive_update " +
             "WHERE profileId = :profileId AND modeFamily = :modeFamily AND genreFamily = :genreFamily " +
-            "AND observedWpm IS NOT NULL ORDER BY recordedAt DESC LIMIT :limit",
+            "AND observedWpm IS NOT NULL ORDER BY recordedAt DESC, rowid DESC LIMIT :limit",
     )
     suspend fun observedUpdatesOf(
         profileId: String,
@@ -155,7 +164,7 @@ interface AdaptiveDao {
         "SELECT * FROM adaptive_update " +
             "WHERE profileId = :profileId AND modeFamily = :modeFamily AND genreFamily = :genreFamily " +
             "AND observedWpm IS NOT NULL AND curveActive = 1 AND sustainableWpm IS NOT NULL " +
-            "ORDER BY recordedAt DESC LIMIT :limit",
+            "ORDER BY recordedAt DESC, rowid DESC LIMIT :limit",
     )
     suspend fun sustainableUpdatesOf(
         profileId: String,
@@ -168,7 +177,7 @@ interface AdaptiveDao {
     @Query(
         "SELECT * FROM adaptive_update " +
             "WHERE profileId = :profileId AND modeFamily = :modeFamily AND genreFamily = :genreFamily " +
-            "ORDER BY recordedAt DESC",
+            "ORDER BY recordedAt DESC, rowid DESC",
     )
     fun observeUpdates(
         profileId: String,
