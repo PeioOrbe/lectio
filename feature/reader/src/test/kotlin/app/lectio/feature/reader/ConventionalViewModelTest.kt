@@ -133,6 +133,11 @@ class ConventionalViewModelTest {
         closed.completed shouldBe true
         closed.activeMillis shouldBe 60_000L
         rig.events shouldContainExactly listOf(ConventionalEvent.Measure(session.id))
+        // el cierre suma al perfil lo que cerró, en su transacción (SessionRepository.close): el cronómetro
+        val profile = rig.profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldNotBeNull()
+        profile.totalSessions shouldBe 1
+        profile.totalActiveMillis shouldBe 60_000L
+        profile.totalWordsProcessed shouldBe text.wordCount
     }
 
     @Test
