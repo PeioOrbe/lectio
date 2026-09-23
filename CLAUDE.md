@@ -119,8 +119,9 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **5 — adaptativo y niveles, abierta el 21-09-2026** en la rama `fase-5-adaptativo`, que
-sale de `main` con la fase 4 ya fusionada (PR #10). Es la última del camino corto de la v1 (`docs/08`
+Fase actual: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
+`fase-5-adaptativo`, que va a su PR. Sale de `main` con la fase 4 ya fusionada (PR #10). Es la última
+del camino corto de la v1 (`docs/08`
 §8.1): escalera micro, ajuste psicométrico meso, mesetas y sondeos, modulación por fatiga, los nueve
 niveles con su desbloqueo, la pantalla de fatiga, el perfil y `tools/simulator` con sus tres criterios
 de `docs/04` §6.5, que bloquean (`docs/10` §159a). Aprobada con «empieza» (todas las recomendaciones:
@@ -141,13 +142,17 @@ cada integración (las decisiones, G96–G140, en `docs/09` §12; las hipótesis
   bloque en el modo 5**; «texto completo» (niveles 6–9) es un texto de un solo trozo (G132).
 - **`:tools:simulator`** (módulo 38) con los tres criterios de `docs/04` §6.5 como tests del CI.
 
-**Dos cosas tuyas antes de cerrar la fase:**
-1. **Los criterios de aceptación del adaptativo no se cumplen: 3 de 9 pares** (tabla en `docs/04` §6.5).
-   Ni olvidar antes, ni explorar, ni un detector de cambio lo arreglan (existen, medidos y apagados): con
-   seis ítems por sesión leídos a la velocidad sostenible no hay información para más. `docs/10` §159a
-   dice que entonces el algoritmo no entra; está integrado y hay que decidir.
-2. **La sesión de varios bloques** (capa F de P1a) cuesta más de lo previsto: el `ReaderViewModel` tiene
-   861 líneas y no sabe leer un bloque dentro de una sesión ya abierta. Hay que decidir cómo o cuándo.
+**Cerrada con dos decisiones tuyas del 23-09-2026** (commit `0979c03`):
+1. **D1a — el adaptativo entra aunque cumpla 3 de 9 pares** (tabla en `docs/04` §6.5). Los criterios no
+   se reescriben para que pasen: los nueve siguen en el CI, los seis que fallan desactivados con su cifra.
+   La causa es de información —seis ítems por sesión leídos a la sostenible—; siguen abiertos, sin
+   decidir, más sondeos por encima de la sostenible o más ítems por sesión (`docs/10` §159).
+2. **D2c — la sesión de varios bloques pasa a la fase 6**, con la completa de 27 minutos: el
+   `ReaderViewModel` tiene 861 líneas, no tiene arnés de tests y no sabe leer un bloque dentro de una
+   sesión ya abierta.
+
+**Pendiente de ti**, como en las fases anteriores: probarla en tu móvil (nada de la fase se ha visto
+fuera de los tests y de las capturas de Robolectric), A5 y `docs/10` §168–170.
 
 Fase anterior: **4 — grupos y fijaciones, arrancada el 20-09-2026 y fusionada en `main` con el PR #10 el
 21-09-2026**; la rama `fase-4-grupos` se conserva. Salió de `fase-3-comprension` antes de que la
