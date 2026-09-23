@@ -89,6 +89,17 @@ no rompe tests y falsea medidas.
 **How to apply:** al revisar `chunking`, `adaptive`, `metrics`…, comprobar estos puntos además de
 fórmulas y constantes; en especial 2 y 3, que ya salieron dos veces. Ver [[sonda-java-sin-editar]].
 
+19. **Un caso límite protegido en una rama y no en su gemela (NUEVO, cierre fase 5, 23-09-2026).**
+   `TargetBounds.bound` maneja `maxWpm` del snapshot < `minTargetWpm` de hoy (G22: el dominio pasa
+   el `minWpm` de hoy y el snapshot congela el `maxWpm` de entonces); `probeWpm` hace
+   `coerceIn(minTargetWpm, maxWpm)` sin la guarda y lanza. Cuando el código documenta una
+   contradicción entre límites, buscar **todos** los `coerceIn` con esos dos límites.
+20. **Texto de veredicto que caduca con una decisión del usuario (NUEVO).** `Report.kt` seguía
+   imprimiendo «el algoritmo no entra en la app» tras decidirse que entra (docs/10 §159). Tras una
+   decisión que cambia el estado de un criterio, grep de las frases que lo afirmaban.
+   Lote 6 (cierre fase 5): constantes, orden de operaciones, cotas y tabla de §6.5 reproducidos
+   exactos (se corrió el simulador desde build/classes: mismas cifras); los fallos, otra vez alrededor.
+
 18. **Métrica de retraso de detección contaminada por falsas alarmas (NUEVO, 2c).** «Primera
    alarma hacia arriba tras el escalón» cuenta también las falsas: con 8 arranques/100 sesiones,
    el techo bajo «detecta» en 93 cuando la cota de información pide >200. Restar o comparar con la
