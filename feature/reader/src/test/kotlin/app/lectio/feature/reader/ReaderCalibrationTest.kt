@@ -70,6 +70,12 @@ class ReaderCalibrationTest {
         vm.reading().runner.currentWord shouldBe word
         vm.reading().wpm shouldBe CalibrationText.WPM
         rig.sessions.all.shouldBeEmpty()
+
+        // y sigue: la cuenta atrás acaba y los fotogramas la mueven desde esa palabra
+        rig.go(vm)
+        vm.reading().phase shouldBe Phase.PRESENTING
+        rig.frames(vm, FRAMES)
+        vm.reading().runner.currentWord shouldBeGreaterThan word
     }
 
     private companion object {

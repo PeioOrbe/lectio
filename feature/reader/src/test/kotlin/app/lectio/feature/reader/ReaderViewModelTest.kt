@@ -5,11 +5,14 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
 import app.lectio.core.model.UserPreferences
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -181,6 +184,9 @@ class ReaderViewModelTest : StringSpec({
             // la cuenta atrás de después ya no dice qué trozo es: cae a mitad de la lectura
             reading.started shouldBe true
             reading.phase shouldBe Phase.COUNTDOWN
+
+            // y la lectura sigue: la cuenta atrás acaba y los fotogramas la mueven desde esa palabra
+            rig.readsOn(vm, from = word)
         }
     }
 
@@ -215,6 +221,7 @@ class ReaderViewModelTest : StringSpec({
             rig.sessions.all.last().isOpen shouldBe true
             vm.reading().runner.currentWord shouldBe word
             vm.reading().wpm shouldBe RAISED_MIN_WPM
+            rig.readsOn(vm, from = word)
         }
     }
 
@@ -400,9 +407,13 @@ class ReaderViewModelTest : StringSpec({
             second.mode shouldBe ReadingMode.GUIDED_FIXATIONS
             vm.material.value.shouldNotBeNull().snapshot.guideLevel shouldBe LEVEL_GUIDE
 
-            rig.go(vm)
+            // la lectura sigue hasta el final del texto, que cierra la sesión: si no fuera al cuestionario
+            // porque se hubiera quedado parada, no se llegaría al resumen
+            rig.readsOn(vm, from = vm.reading().runner.currentWord)
             rig.send(vm, ReaderIntent.ForwardSentence)
             rig.toEnd(vm)
+            vm.uiState.value.shouldBeInstanceOf<ReaderUiState.Finished>().summary.completed shouldBe false
+            rig.sessions.all.last().isOpen shouldBe false
             rig.sessions.all.last().completed shouldBe false
             rig.events.shouldBeEmpty()
         }
@@ -492,6 +503,109 @@ class ReaderViewModelTest : StringSpec({
             reading.wpm shouldBe DEFAULT_WPM
         }
     }
+
+    "el fragmento que sigue a un punto de guardado va a la velocidad que se leía, no a la del principio (G17)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.SpeedUp)
+            rig.frames(vm, FRAMES)
+
+            rig.send(vm, ReaderIntent.WentToBackground)
+            val after = vm.reading()
+            after.wpm shouldBe DEFAULT_WPM + STEP
+            after.runner.wpm shouldBe DEFAULT_WPM + STEP
+            after.resultingWpm shouldBe after.runner.resultingWpm
+
+            // lo que se lea después se guarda a esa velocidad
+            rig.send(vm, ReaderIntent.CameToForeground)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.WentToBackground)
+            rig.sessions.blocks shouldHaveSize 2
+            val second = rig.sessions.blocks.last()
+            rig.sessions.segments.filter { it.blockId == second.id }.map { it.nominalWpm } shouldContainExactly
+                listOf(DEFAULT_WPM + STEP)
+        }
+    }
+
+    "al llegar al final deja de atender órdenes mientras guarda: salir a la vez no cierra incompleto lo leído" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.toEnd(vm, settle = false)
+            // atrás justo al terminar, con el último fragmento guardándose
+            vm.onIntent(ReaderIntent.RequestExit)
+            vm.onIntent(ReaderIntent.ConfirmExit)
+            rig.settle()
+
+            val session = rig.sessions.all.single()
+            session.isOpen shouldBe false
+            session.completed shouldBe true
+            rig.sessions.blocks shouldHaveSize 1
+            vm.uiState.value.shouldBeInstanceOf<ReaderUiState.Finished>().summary.completed shouldBe true
+            rig.events.shouldBeEmpty()
+        }
+    }
+
+    "al confirmar la salida deja de atender órdenes: nada toca el fragmento que se guarda" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.RequestExit)
+
+            vm.onIntent(ReaderIntent.ConfirmExit)
+            vm.onIntent(ReaderIntent.SpeedUp) // llega con el fragmento guardándose
+            rig.settle()
+
+            val block = rig.sessions.blocks.single()
+            rig.sessions.segments.filter { it.blockId == block.id }.map { it.nominalWpm } shouldContainExactly
+                listOf(DEFAULT_WPM)
+            rig.sessions.events.map { it.type } shouldNotContain InteractionType.SPEED_UP
+            vm.reading().wpm shouldBe DEFAULT_WPM
+            rig.sessions.all.single().completed shouldBe false
+            rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+        }
+    }
+
+    "un sondeo retomado con otro refresco sigue siendo un sondeo en la sesión que lo continúa (docs/04 §6.5)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val probe = rig.probeInterrupted(text.id)
+
+            rig.device = rig.device.copy(displayRefreshHz = 120f)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = probe.id)
+
+            rig.sessions.all shouldHaveSize 2
+            rig.sessions.all.last().role shouldBe SessionRole.PROBE.name
+        }
+    }
+
+    "un sondeo que un ajuste congelado reabre sigue siendo un sondeo (G12, docs/04 §6.5)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val probe = rig.probeInterrupted(text.id)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = probe.id)
+            rig.sessions.all.single().id shouldBe probe.id
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+
+            rig.send(vm, ReaderIntent.OpenPanel, ReaderIntent.ToggleOrp)
+            rig.compile(vm)
+            rig.sessions.all shouldHaveSize 2
+            rig.sessions.all.last().role shouldBe SessionRole.PROBE.name
+        }
+    }
 })
 
 /** Lo que está en pantalla, que tiene que ser una lectura. */
@@ -509,6 +623,28 @@ private fun ReaderRig.interrupted(textId: String) = viewModel().let { vm ->
     frames(vm, FRAMES)
     send(vm, ReaderIntent.WentToBackground)
     sessions.blocks.single()
+}
+
+/** Una lectura interrumpida, como [interrupted], cuya sesión es un sondeo (docs/04 §6.5). */
+private suspend fun ReaderRig.probeInterrupted(textId: String): SessionRecord {
+    interrupted(textId)
+    val probe = sessions.all.single().copy(role = SessionRole.PROBE.name)
+    sessions.update(probe)
+    return probe
+}
+
+/**
+ * La lectura recién medida sigue: la cuenta atrás acaba, presenta, y los fotogramas la mueven más allá
+ * de [from]. Una lectura que no atendiera órdenes se quedaría en la cuenta atrás.
+ */
+private fun ReaderRig.readsOn(
+    vm: ReaderViewModel,
+    from: Int,
+) {
+    go(vm)
+    vm.reading().phase shouldBe Phase.PRESENTING
+    frames(vm, FRAMES)
+    vm.reading().runner.currentWord shouldBeGreaterThan from
 }
 
 private const val DEFAULT_WPM = 250

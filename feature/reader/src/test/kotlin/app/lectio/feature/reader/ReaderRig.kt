@@ -149,20 +149,29 @@ internal class ReaderRig(
         repeat(n) { if (!frame(vm)) return }
     }
 
-    /** Fotogramas hasta el final del texto. */
-    fun toEnd(vm: ReaderViewModel) {
+    /**
+     * Fotogramas hasta el final del texto. Sin [settle], `BlockEnded` llega y el lector se queda guardando:
+     * lo que se mande después llega mientras cierra la lectura.
+     */
+    fun toEnd(
+        vm: ReaderViewModel,
+        settle: Boolean = true,
+    ) {
         var guard = MAX_FRAMES
-        while (frame(vm)) check(--guard > 0) { "el texto no termina" }
+        while (frame(vm, settle)) check(--guard > 0) { "el texto no termina" }
     }
 
     /** Un fotograma, si la lectura está presentando; false si no lo estaba o si el texto terminó en él. */
-    private fun frame(vm: ReaderViewModel): Boolean {
+    private fun frame(
+        vm: ReaderViewModel,
+        settleAtEnd: Boolean = true,
+    ): Boolean {
         val s = (vm.uiState.value as? ReaderUiState.Reading)?.takeIf { it.presenting } ?: return false
         val shown = s.runner.clock.onFrame(frameTime)
         frameTime += s.runner.frameNanos
         if (shown < 0) {
             vm.onIntent(ReaderIntent.BlockEnded)
-            settle()
+            if (settleAtEnd) settle()
         }
         return shown >= 0
     }
