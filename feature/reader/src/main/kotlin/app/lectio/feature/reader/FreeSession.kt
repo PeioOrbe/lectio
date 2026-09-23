@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.first
  * terminar completa va derecha al cuestionario. Una retomada, o reabierta por un ajuste, sigue siéndolo.
  * Esas decisiones son funciones puras de [ReaderProgram], y las del trozo, de [ReaderChunks].
  */
+@Suppress("TooManyFunctions") // una por lo que el lector pregunta a su sesión; las decisiones están en ReaderProgram
 internal class FreeSession(
     private val use: ReaderUseCases,
     private val textId: String,
