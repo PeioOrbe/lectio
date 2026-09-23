@@ -66,10 +66,18 @@ data class LevelOutcome(
  * transacción** ([AdaptiveRepository.commit]): sueltos, una muerte entre las dos escrituras dejaba
  * el estado avanzado sin ajuste, `updateOf` no encontraba nada y el siguiente cierre aplicaba la
  * misma sesión otra vez sobre él, con `observationCount`, las rachas y el objetivo movidos dos
- * veces por una sesión, en silencio y sin arreglo posible. Los pasos que quedan después —los
- * máximos del perfil y el nivel— son idempotentes por construcción: máximos y fechas que solo se
- * escriben si faltan. Lo que no hay es transacción entre repositorios: si el proceso muere entre el
- * registro y el perfil, la racha de fatiga de esa sesión no se recupera.
+ * veces por una sesión, en silencio y sin arreglo posible. Los pasos que quedan después se pueden
+ * repetir: los máximos del perfil los toma la base con `MAX` y no bajan, y el nivel —su fila, la del
+ * siguiente si esta sesión lo abre y el nivel vigente— va en una sola transacción
+ * ([LevelRepository.commitProgress]), así que una muerte a mitad no deja el siguiente abierto con el
+ * vigente sin subir. Lo que no hay es transacción entre el ajuste y el perfil: si el proceso muere
+ * entre los dos, la racha de fatiga de esa sesión no se recupera.
+ *
+ * **El perfil se escribe por columnas** ([ProfileRepository]): la racha, los máximos y el nivel
+ * vigente, cada uno solo lo suyo. El cierre de otra sesión (`SessionLifecycle.finish`) y el cambio de
+ * nivel a mano ([ChangeCurrentLevel]) corren fuera del cerrojo del barrido, que en la primera pasada
+ * de la v6 aplica meses de sesiones; con el perfil leído al empezar y reescrito entero al acabar,
+ * lo que escribieran entretanto se perdía. [SessionOutcome.profile] es el que queda en la base.
  *
  * **La fatiga de la sesión tiene que estar guardada antes de invocarlo** (`FatigueRepository.save`):
  * en docs/07 §7.1 el bloque 10 es la fatiga y el 11 el resumen con el ajuste, y ese orden no es
@@ -120,19 +128,24 @@ class ApplySessionOutcome(
         val now = clock.instant()
 
         val step = session.adaptiveBucket()?.let { adaptiveStep(session, it, profile, prefs, now) }
-        val withStreak = step?.fatigueStreak?.let { profile.copy(fatigueStreak = it) } ?: profile
-        val withMaxima = if (session.isMeasuredForAnalysis) withStreak.withMaxima(session) else withStreak
-        val (level, updated) =
-            levelStep(session, step?.adjustment?.sustainable?.wpm, withMaxima, step?.recordedAt ?: now)
-        if (updated != profile) profiles.update(updated)
+        step?.fatigueStreak?.takeIf { it != profile.fatigueStreak }?.let { profiles.setFatigueStreak(profile.id, it) }
+        if (session.isMeasuredForAnalysis) recordMaxima(profile, session)
+        val sustainable = step?.takeIf { it.observed && session.countsForLevel }?.adjustment?.sustainable?.wpm
+        val level = levelStep(session, sustainable, step?.recordedAt ?: now)
+        val updated = profiles.get(session.profileId)
+            ?: error("el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)")
         return SessionOutcome(step?.adjustment, level, updated)
     }
 
-    /** Lo que dejó el controlador; [fatigueStreak] es `null` cuando el ajuste ya estaba guardado y no se recalculó. */
+    /**
+     * Lo que dejó el controlador; [fatigueStreak] es `null` cuando el ajuste ya estaba guardado y no
+     * se recalculó, y [observed] dice si la sesión entró en la curva con una observación.
+     */
     private class AdaptiveStep(
         val adjustment: Adjustment,
         val recordedAt: Instant,
         val fatigueStreak: Int?,
+        val observed: Boolean,
     )
 
     private suspend fun adaptiveStep(
@@ -142,7 +155,10 @@ class ApplySessionOutcome(
         prefs: UserPreferences,
         now: Instant,
     ): AdaptiveStep {
-        adaptive.updateOf(session.id, bucket)?.let { return AdaptiveStep(it.toAdjustment(), it.recordedAt, null) }
+        adaptive.updateOf(session.id, bucket)?.let { stored ->
+            val observed = stored.observedWpm != null
+            return AdaptiveStep(stored.toAdjustment(), stored.recordedAt, fatigueStreak = null, observed = observed)
+        }
         val config = adaptiveConfigOf(prefs, bucket.modeFamily)
         val state = (
             adaptive.get(bucket)?.toEngine(profile.fatigueStreak)
@@ -159,7 +175,7 @@ class ApplySessionOutcome(
         val history = history(session, bucket, config, observation, own)
         val outcome = AdaptiveController(config).update(state, report, history)
         adaptive.commit(outcome.state.toRecord(bucket, now), updateRecord(session, bucket, observation, outcome, now))
-        return AdaptiveStep(outcome.adjustment, now, outcome.state.fatigueStreak)
+        return AdaptiveStep(outcome.adjustment, now, outcome.state.fatigueStreak, observed = observation != null)
     }
 
     /**
@@ -254,9 +270,18 @@ class ApplySessionOutcome(
      * [ChangeCurrentLevel]. Decidido en la revisión del dominio (fase 5): para volver a subir tras
      * bajar no se exige repetir el criterio; el nivel superado sigue superado.
      *
+     * Abrir el siguiente, la fila de este nivel y subir el vigente van **en una transacción**
+     * ([LevelRepository.commitProgress]). Sueltas, una muerte del proceso tras abrir el siguiente
+     * dejaba el vigente sin subir para siempre: el cierre que se repite encuentra el siguiente ya
+     * abierto, y abrirlo es lo único que sube el vigente. Subir cuando el siguiente se abrió en
+     * [at] y el perfil sigue en este nivel no era la salida: repetir el cierre tras una bajada
+     * aceptada a mano volvería a subir al lector contra su decisión (docs/10 §91b, G101).
+     *
      * Las sesiones con nivel las abre «Entrenar» (`PlanProgramSession` y el lector con `levelId`,
      * capa E): las que cuentan son las de [countsForLevel], el mismo filtro que lee la pantalla de
      * niveles (`ObserveLevelStatus`), para que el resumen y el perfil digan lo mismo del mismo nivel.
+     * [sustainableWpm] es la de esta sesión solo si cuenta y dejó observación: la que arrastra un
+     * ajuste sin medir o la de un sondeo no es «lo mejor que se hizo en el nivel».
      *
      * TODO (fase 8): el nivel 7 pide además una prueba de transferencia superada (docs/07 §6) y
      * aquí entra siempre como no superada; hará falta un puerto `transferTests()` sobre las
@@ -266,11 +291,10 @@ class ApplySessionOutcome(
     private suspend fun levelStep(
         session: SessionRecord,
         sustainableWpm: Int?,
-        profile: UserProfileRecord,
         at: Instant,
-    ): Pair<LevelOutcome?, UserProfileRecord> {
+    ): LevelOutcome? {
         val levelId = session.levelId
-        if (session.plannedBy != SessionOrigin.LEVEL_PROGRAM || levelId == null) return null to profile
+        if (session.plannedBy != SessionOrigin.LEVEL_PROGRAM || levelId == null) return null
         val counted = sessions.ofLevel(levelId).filter { it.countsForLevel }
         val verdict = progression.evaluate(
             levelId = levelId,
@@ -280,42 +304,15 @@ class ApplySessionOutcome(
         val stored = levels.get(levelId)
             ?: error("el nivel $levelId no tiene fila: la base no se sembró (docs/03 §2.8)")
         val nextId = levelId + 1
-        val opened = if (verdict.unlockNext) openNext(nextId, at) else null
-        val completed = opened != null
+        // el siguiente, si el criterio lo abre y existe: el 9 no tiene final
+        val next = if (verdict.unlockNext) levels.get(nextId) else null
+        // cuándo quedó abierto: [at] si lo abre esta llamada o el cierre que se está repitiendo
+        val openedAt = next?.let { it.unlockedAt ?: at }
         val progress = stored.counting(counted, sustainableWpm)
-            .let { if (completed && it.completedAt == null) it.copy(completedAt = at) else it }
-        if (progress != stored) levels.update(progress)
-        val updatedProfile = if (opened?.byThisCall == true && profile.currentLevel == levelId) {
-            profile.copy(currentLevel = nextId)
-        } else {
-            profile
-        }
-        return LevelOutcome(levelId, verdict, progress, nextId.takeIf { opened?.at == at }) to updatedProfile
-    }
-
-    /**
-     * Cuándo quedó abierto un nivel y si lo abrió esta llamada. En el cierre que se repite, [at]
-     * coincide con el instante guardado pero [byThisCall] es falso: [LevelOutcome.unlockedLevelId]
-     * sigue diciendo que esta sesión lo abrió, y el perfil no se vuelve a mover.
-     */
-    private class Opened(
-        val at: Instant,
-        val byThisCall: Boolean,
-    )
-
-    /**
-     * Abre el nivel [nextId] en [at] si existe y estaba cerrado, y dice cuándo quedó abierto: [at]
-     * si lo abrió esta llamada o el cierre que se está repitiendo, otro instante si ya lo estaba,
-     * `null` si no hay siguiente (el 9 no tiene final).
-     */
-    private suspend fun openNext(
-        nextId: Int,
-        at: Instant,
-    ): Opened? {
-        val next = levels.get(nextId) ?: return null
-        val unlockedAt = next.unlockedAt
-        if (unlockedAt == null) levels.update(next.copy(unlockedAt = at))
-        return Opened(unlockedAt ?: at, byThisCall = unlockedAt == null)
+            .let { if (openedAt != null && it.completedAt == null) it.copy(completedAt = at) else it }
+        val unlock = next?.takeIf { it.unlockedAt == null }?.let { LevelUnlock(nextId, at, session.profileId) }
+        if (progress != stored || unlock != null) levels.commitProgress(progress, unlock)
+        return LevelOutcome(levelId, verdict, progress, nextId.takeIf { openedAt == at })
     }
 
     /** La fila del nivel con las sesiones que cuentan y sus mejores marcas, que no bajan. */
@@ -330,13 +327,20 @@ class ApplySessionOutcome(
 
     /**
      * Los máximos del perfil (docs/03 §2.8), solo con una sesión medida y dentro del análisis: un
-     * WPM sin su comprensión no es un resultado (CLAUDE.md, regla 2).
+     * WPM sin su comprensión no es un resultado (CLAUDE.md, regla 2). El máximo lo toma la base
+     * ([ProfileRepository.recordResult]); [profile] solo ahorra la escritura cuando no hay nada que
+     * subir, y como estos máximos solo los escribe el cierre, que va bajo el cerrojo del barrido, lo
+     * leído no puede estar por encima de lo guardado.
      */
-    private fun UserProfileRecord.withMaxima(session: SessionRecord): UserProfileRecord {
-        val comprehension = session.comprehension ?: return this
-        return copy(
-            maxWpmEverRecorded = maxOf(maxWpmEverRecorded, session.achievedWpm.roundToInt()),
-            bestComprehension = maxOf(bestComprehension ?: comprehension, comprehension),
-        )
+    private suspend fun recordMaxima(
+        profile: UserProfileRecord,
+        session: SessionRecord,
+    ) {
+        val comprehension = session.comprehension ?: return
+        val wpm = session.achievedWpm.roundToInt()
+        val best = profile.bestComprehension
+        if (wpm > profile.maxWpmEverRecorded || best == null || comprehension > best) {
+            profiles.recordResult(profile.id, wpm, comprehension)
+        }
     }
 }

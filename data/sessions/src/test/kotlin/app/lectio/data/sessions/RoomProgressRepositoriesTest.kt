@@ -7,7 +7,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.model.LevelProgressRecord
 import app.lectio.core.model.UserProfileRecord
+import app.lectio.domain.LevelUnlock
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -24,8 +28,9 @@ import org.robolectric.annotation.Config
 
 /**
  * Los niveles y el perfil (docs/03 §2.8) sobre una base que nace con sus filas
- * (`LectioDatabase.seed`): los dos repositorios solo leen y actualizan, y se niegan a actualizar
- * una fila que no existe en vez de callar.
+ * (`LectioDatabase.seed`): los dos repositorios leen y escriben lo suyo —el nivel con el siguiente y
+ * el vigente en una transacción, el perfil por columnas—, y se niegan a escribir una fila que no
+ * existe en vez de callar.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -61,38 +66,78 @@ class RoomProgressRepositoriesTest {
         )
         levels.get(2)!!.unlockedAt.shouldBeNull()
         levels.get(10).shouldBeNull()
-        val unlocked = levels.get(2)!!.copy(unlockedAt = Instant.ofEpochMilli(9_000), sessionsCompleted = 1)
-        levels.update(unlocked)
-        levels.get(2) shouldBe unlocked
+        val counted = levels.get(2)!!.copy(sessionsCompleted = 1, bestComprehension = 0.9)
+        levels.commitProgress(counted, unlock = null).shouldBeFalse()
+        levels.get(2) shouldBe counted
         // un nivel sin fila no se actualiza en silencio
-        shouldThrow<IllegalStateException> { levels.update(unlocked.copy(levelId = 10)) }
+        shouldThrow<IllegalStateException> { levels.commitProgress(counted.copy(levelId = 10), unlock = null) }
     }
 
     @Test
-    fun elPerfilLocalExisteDesdeElPrincipioYSeActualiza() = runTest {
-        profiles.observe("local").first() shouldBe UserProfileRecord(
+    fun abrirElSiguienteContarLaSesionYSubirElVigenteVanJuntos() = runTest {
+        val at = Instant.ofEpochMilli(9_000)
+        val first = levels.get(1)!!.copy(sessionsCompleted = 3, bestComprehension = 0.86, completedAt = at)
+        levels.commitProgress(first, LevelUnlock(2, at, "local")).shouldBeTrue()
+        levels.get(1) shouldBe first
+        levels.get(2)!!.unlockedAt shouldBe at
+        profiles.get("local")!!.currentLevel shouldBe 2
+
+        // el lector baja a mano (docs/10 §91b) y el cierre se repite: el 2 ya estaba abierto, no se vuelve a subir
+        profiles.setCurrentLevel("local", 1)
+        levels.commitProgress(first, LevelUnlock(2, at, "local")).shouldBeFalse()
+        profiles.get("local")!!.currentLevel shouldBe 1
+
+        withClue("abrir un nivel sube el vigente solo si seguía en el de la sesión") {
+            profiles.setCurrentLevel("local", 2)
+            val second = levels.get(2)!!.copy(sessionsCompleted = 3, completedAt = at)
+            levels.commitProgress(second, LevelUnlock(3, at, "local")).shouldBeTrue()
+            profiles.get("local")!!.currentLevel shouldBe 3
+            profiles.setCurrentLevel("local", 1)
+            levels.commitProgress(levels.get(3)!!, LevelUnlock(4, at, "local")).shouldBeTrue()
+            levels.get(4)!!.unlockedAt shouldBe at
+            profiles.get("local")!!.currentLevel shouldBe 1
+        }
+    }
+
+    @Test
+    fun siLaFilaDelNivelFallaNoSeAbreElSiguienteNiSubeElVigente() = runTest {
+        // entero o nada: abrir el 2 y subir el vigente se deshacen si la fila del nivel no se escribe
+        val missing = levels.get(1)!!.copy(levelId = 10)
+        shouldThrow<IllegalStateException> {
+            levels.commitProgress(missing, LevelUnlock(2, Instant.ofEpochMilli(9_000), "local"))
+        }
+        levels.get(2)!!.unlockedAt.shouldBeNull()
+        profiles.get("local")!!.currentLevel shouldBe 1
+    }
+
+    @Test
+    fun elPerfilLocalExisteDesdeElPrincipioYSeEscribePorColumnas() = runTest {
+        val fresh = UserProfileRecord(
             id = "local", createdAt = CREATED_AT, displayName = null, baselineWpm = null, baselineComprehension = null,
             baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 0, bestComprehension = null,
             totalSessions = 0, totalActiveMillis = 0, totalWordsProcessed = 0,
             preferredWordsPerFixation = UserProfileRecord.WORDS_PER_FIXATION_NOT_ASKED,
             fatigueStreak = 0,
         )
-        val measured = profiles.get("local")!!.copy(
-            baselineWpm = 240,
-            baselineComprehension = 0.9,
-            baselineMeasuredAt = Instant.ofEpochMilli(8_000),
-            totalSessions = 1,
-            totalActiveMillis = 180_000,
-            totalWordsProcessed = 812,
+        profiles.observe("local").first() shouldBe fresh
+        profiles.setCurrentLevel("local", 3)
+        profiles.setFatigueStreak("local", 2)
+        profiles.recordResult("local", achievedWpm = 271, comprehension = 0.85)
+        withClue("los máximos no bajan: una sesión peor no los mueve y una mejor sube solo el suyo") {
+            profiles.recordResult("local", achievedWpm = 250, comprehension = 0.95)
+        }
+        profiles.get("local") shouldBe fresh.copy(
+            currentLevel = 3,
+            fatigueStreak = 2,
             maxWpmEverRecorded = 271,
-            bestComprehension = 0.85,
-            fatigueStreak = 3,
+            bestComprehension = 0.95,
         )
-        profiles.update(measured)
-        profiles.get("local") shouldBe measured
         profiles.get("otro").shouldBeNull()
         profiles.observe("otro").first().shouldBeNull()
-        shouldThrow<IllegalStateException> { profiles.update(measured.copy(id = "otro")) }
+        // un perfil sin fila no se escribe en silencio
+        shouldThrow<IllegalStateException> { profiles.setCurrentLevel("otro", 2) }
+        shouldThrow<IllegalStateException> { profiles.setFatigueStreak("otro", 1) }
+        shouldThrow<IllegalStateException> { profiles.recordResult("otro", 300, 0.9) }
     }
 
     private companion object {

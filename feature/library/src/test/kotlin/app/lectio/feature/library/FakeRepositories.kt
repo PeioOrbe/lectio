@@ -119,6 +119,8 @@ internal class FakeSessionRepository : SessionRepository {
 
     override suspend fun update(session: SessionRecord) = unused()
 
+    override suspend fun close(closed: SessionRecord): Boolean = unused()
+
     override suspend fun get(id: String): SessionRecord? = unused()
 
     override suspend fun saveBlock(

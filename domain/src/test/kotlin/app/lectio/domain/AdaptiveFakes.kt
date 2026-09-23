@@ -5,6 +5,7 @@ import app.lectio.core.model.AdaptiveStateRecord
 import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.LevelProgressRecord
+import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.UserProfileRecord
 import java.time.Clock
 import java.time.Duration
@@ -103,8 +104,15 @@ class FakeAdaptiveRepository : AdaptiveRepository {
         updates.value.filter { it.bucket == bucket }.sortedByDescending { it.recordedAt }
 }
 
-/** Los nueve niveles desde el principio, el 1 abierto en [unlockedAt], como deja la base al nacer. */
-class FakeLevelRepository(unlockedAt: Instant = Instant.EPOCH) : LevelRepository {
+/**
+ * Los nueve niveles desde el principio, el 1 abierto en [unlockedAt], como deja la base al nacer.
+ * [commitProgress] sube el vigente en [profiles], como la transacción de Room sube el de la fila del
+ * perfil; sin él, un arnés que abra un nivel falla, en vez de dejar el vigente sin subir en silencio.
+ */
+class FakeLevelRepository(
+    unlockedAt: Instant = Instant.EPOCH,
+    private val profiles: FakeProfileRepository? = null,
+) : LevelRepository {
     private val levels = MutableStateFlow(
         (1..LEVEL_COUNT).associateWith { id ->
             LevelProgressRecord(
@@ -122,7 +130,26 @@ class FakeLevelRepository(unlockedAt: Instant = Instant.EPOCH) : LevelRepository
 
     override suspend fun get(levelId: Int): LevelProgressRecord? = levels.value[levelId]
 
-    override suspend fun update(record: LevelProgressRecord) {
+    /** Como la transacción de Room: si el nivel no tiene fila, no se toca nada. */
+    override suspend fun commitProgress(
+        progress: LevelProgressRecord,
+        unlock: LevelUnlock?,
+    ): Boolean {
+        check(progress.levelId in levels.value) { "el nivel ${progress.levelId} no tiene fila" }
+        val next = unlock?.let { levels.value[it.levelId] }?.takeIf { it.unlockedAt == null }
+        if (unlock == null || next == null) {
+            levels.value += progress.levelId to progress
+            return false
+        }
+        val linked = checkNotNull(profiles) { "el arnés abre un nivel sin enlazar el perfil" }
+        levels.value += progress.levelId to progress
+        levels.value += next.levelId to next.copy(unlockedAt = unlock.at)
+        linked.promote(unlock.profileId, from = progress.levelId, to = next.levelId)
+        return true
+    }
+
+    /** Pone una fila tal cual, para preparar un caso: la app solo escribe con [commitProgress]. */
+    fun update(record: LevelProgressRecord) {
         check(record.levelId in levels.value) { "el nivel ${record.levelId} no tiene fila" }
         levels.value += record.levelId to record
     }
@@ -170,9 +197,53 @@ class FakeProfileRepository(
 
     override suspend fun get(id: String): UserProfileRecord? = profiles.value[id]
 
-    override suspend fun update(record: UserProfileRecord) {
-        check(record.id in profiles.value) { "el perfil ${record.id} no tiene fila" }
-        profiles.value += record.id to record
+    override suspend fun setCurrentLevel(
+        id: String,
+        levelId: Int,
+    ) = change(id) { it.copy(currentLevel = levelId) }
+
+    override suspend fun setFatigueStreak(
+        id: String,
+        streak: Int,
+    ) = change(id) { it.copy(fatigueStreak = streak) }
+
+    /** Como `MAX` en la base: cada máximo sube si lo superan y no baja. */
+    override suspend fun recordResult(
+        id: String,
+        achievedWpm: Int,
+        comprehension: Double,
+    ) = change(id) {
+        it.copy(
+            maxWpmEverRecorded = maxOf(it.maxWpmEverRecorded, achievedWpm),
+            bestComprehension = maxOf(it.bestComprehension ?: comprehension, comprehension),
+        )
+    }
+
+    /** Lo que suma el cierre de una sesión (`SessionRepository.close`), en la fila de su perfil. */
+    fun addClosedSession(closed: SessionRecord) = change(closed.profileId) {
+        it.copy(
+            totalSessions = it.totalSessions + 1,
+            totalActiveMillis = it.totalActiveMillis + closed.activeMillis,
+            totalWordsProcessed = it.totalWordsProcessed + closed.wordsPresented,
+        )
+    }
+
+    /** Lo que sube el vigente al abrir un nivel (`LevelRepository.commitProgress`): solo si seguía en [from]. */
+    fun promote(
+        id: String,
+        from: Int,
+        to: Int,
+    ) = change(id) { if (it.currentLevel == from) it.copy(currentLevel = to) else it }
+
+    /** Pone el perfil tal cual, para preparar un caso: la app solo escribe por columnas. */
+    fun update(record: UserProfileRecord) = change(record.id) { record }
+
+    private fun change(
+        id: String,
+        transform: (UserProfileRecord) -> UserProfileRecord,
+    ) {
+        val current = checkNotNull(profiles.value[id]) { "el perfil $id no tiene fila" }
+        profiles.value += id to transform(current)
     }
 
     /** El perfil local tal como está, para las comprobaciones. */

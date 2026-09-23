@@ -202,6 +202,36 @@ interface SessionDao {
     @Query("SELECT * FROM session WHERE id = :id")
     suspend fun get(id: String): SessionEntity?
 
+    /** Suma una sesión cerrada a los totales de su perfil (docs/03 §2.8), en la base; 0 si el perfil no existe. */
+    @Query(
+        "UPDATE user_profile SET totalSessions = totalSessions + 1, " +
+            "totalActiveMillis = totalActiveMillis + :activeMillis, " +
+            "totalWordsProcessed = totalWordsProcessed + :words WHERE id = :profileId",
+    )
+    suspend fun addToProfileTotals(
+        profileId: String,
+        activeMillis: Long,
+        words: Long,
+    ): Int
+
+    /**
+     * Guarda [session], ya cerrada, y si la fila seguía abierta la suma a los totales de su perfil,
+     * **entero o nada**: sin fila del perfil falla y la sesión se queda como estaba. Devuelve si la
+     * sumó. Lo que decide es la fila guardada, no [session], que puede venir de antes de que otro la
+     * cerrara. Eran dos escrituras sueltas desde el dominio, y una muerte del proceso entre las dos
+     * dejaba la sesión cerrada sin sumar para siempre (revisión de cierre de la fase 5).
+     */
+    @Transaction
+    suspend fun close(session: SessionEntity): Boolean {
+        val wasOpen = get(session.id)?.let { it.endedAt == null } == true
+        update(session)
+        if (!wasOpen) return false
+        check(addToProfileTotals(session.profileId, session.activeMillis, session.wordsPresented.toLong()) == 1) {
+            "el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)"
+        }
+        return true
+    }
+
     @Query("SELECT * FROM session ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<SessionEntity>>
 

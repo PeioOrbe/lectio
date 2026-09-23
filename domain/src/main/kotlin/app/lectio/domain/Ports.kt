@@ -136,6 +136,19 @@ interface SessionRepository {
 
     suspend fun update(session: SessionRecord)
 
+    /**
+     * Guarda [closed] —la sesión ya cerrada— y, si la base la tenía todavía abierta, la suma a los
+     * totales de su perfil (docs/03 §2.8: sesiones, tiempo activo y palabras), **en una
+     * transacción**. Devuelve si la sumó: cerrar otra vez una ya cerrada la guarda y no suma, y lo
+     * que decide es la fila, no el registro que trae quien llama, que puede venir de antes de que otro
+     * la cerrara. Sin fila del perfil falla sin tocar nada.
+     *
+     * Eran dos escrituras sueltas, y una muerte del proceso entre las dos dejaba la sesión cerrada
+     * sin sumar: ningún cierre posterior la encontraba abierta, y los totales se quedaban para
+     * siempre por debajo de los que calcula la consulta de siembra de la v6.
+     */
+    suspend fun close(closed: SessionRecord): Boolean
+
     suspend fun get(id: String): SessionRecord?
 
     /**
