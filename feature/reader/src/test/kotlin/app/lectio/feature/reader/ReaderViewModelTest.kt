@@ -1,5 +1,6 @@
 package app.lectio.feature.reader
 
+import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
@@ -404,6 +405,64 @@ class ReaderViewModelTest : StringSpec({
             rig.toEnd(vm)
             rig.sessions.all.last().completed shouldBe false
             rig.events.shouldBeEmpty()
+        }
+    }
+
+    "los saltos, la velocidad y las pausas quedan en el fragmento: cambiar el WPM abre un tramo, no otro fragmento" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.BackSentence)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.SpeedDown)
+            vm.reading().wpm shouldBe DEFAULT_WPM - STEP
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.WentToBackground)
+
+            val block = rig.sessions.blocks.single()
+            rig.sessions.segments.filter { it.blockId == block.id }.map { it.nominalWpm } shouldContainExactly
+                listOf(DEFAULT_WPM, DEFAULT_WPM - STEP)
+            rig.sessions.events.map { it.type } shouldContainExactly
+                listOf(InteractionType.BACK, InteractionType.SPEED_DOWN, InteractionType.PAUSE)
+            rig.sessions.all.single().backtrackCount shouldBe 1
+        }
+    }
+
+    "mientras guarda un fragmento no atiende órdenes, y después sí" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+
+            vm.onIntent(ReaderIntent.WentToBackground)
+            vm.onIntent(ReaderIntent.SpeedUp) // llega con el fragmento guardándose
+            rig.settle()
+            vm.reading().wpm shouldBe DEFAULT_WPM
+            rig.send(vm, ReaderIntent.SpeedUp)
+            vm.reading().wpm shouldBe DEFAULT_WPM + STEP
+        }
+    }
+
+    "un diálogo encima para el reloj, y al cerrarlo la lectura sigue tras una cuenta atrás" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+
+            rig.send(vm, ReaderIntent.ToggleShortcuts)
+            vm.reading().showShortcuts shouldBe true
+            vm.reading().presenting shouldBe false
+            vm.reading().runner.clock.pauseCount shouldBe 1
+            rig.send(vm, ReaderIntent.ToggleShortcuts)
+            vm.reading().showShortcuts shouldBe false
+            vm.reading().phase shouldBe Phase.COUNTDOWN
         }
     }
 
