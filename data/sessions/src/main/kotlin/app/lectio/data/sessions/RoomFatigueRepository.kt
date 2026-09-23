@@ -4,6 +4,7 @@ import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.entity.FatigueReportEntity
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.domain.FatigueRepository
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -13,7 +14,10 @@ class RoomFatigueRepository(private val fatigue: FatigueDao) : FatigueRepository
 
     override suspend fun get(sessionId: String): FatigueReportRecord? = fatigue.get(sessionId)?.toRecord()
 
-    override suspend fun latest(limit: Int): List<FatigueReportRecord> = fatigue.latest(limit).map { it.toRecord() }
+    override suspend fun latest(
+        limit: Int,
+        upTo: Instant,
+    ): List<FatigueReportRecord> = fatigue.latest(upTo, limit).map { it.toRecord() }
 
     override fun observeAll(): Flow<List<FatigueReportRecord>> = fatigue.observeAll().map { list ->
         list.map { it.toRecord() }

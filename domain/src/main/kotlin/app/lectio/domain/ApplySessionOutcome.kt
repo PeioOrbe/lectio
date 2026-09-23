@@ -156,7 +156,7 @@ class ApplySessionOutcome(
             comprehensionRaw = observation?.let { session.comprehension },
             fatigue = own?.toSample(),
         )
-        val history = history(bucket, config, observation, own)
+        val history = history(session, bucket, config, observation, own)
         val outcome = AdaptiveController(config).update(state, report, history)
         adaptive.commit(outcome.state.toRecord(bucket, now), updateRecord(session, bucket, observation, outcome, now))
         return AdaptiveStep(outcome.adjustment, now, outcome.state.fatigueStreak)
@@ -177,8 +177,12 @@ class ApplySessionOutcome(
      * docs/04 §6.5 va sobre la sostenible de las últimas ocho, y una sesión sin medir, con la curva
      * aún por activar o con el objetivo inalcanzable no tiene sostenible ni ocupa sitio en ellas
      * (`sustainableUpdatesOf`). La de esta sesión la añade el controlador.
+     *
+     * La fatiga es la que había al cerrar [session] ([recentFatigueAt]), no la de hoy: aplicada
+     * tarde, los informes de las sesiones posteriores ya están guardados y no cuentan para ella.
      */
     private suspend fun history(
+        session: SessionRecord,
         bucket: AdaptiveBucket,
         config: AdaptiveConfig,
         observation: Observation?,
@@ -192,7 +196,9 @@ class ApplySessionOutcome(
             .mapNotNull { observations.of(it, bucket.modeFamily) }
         val sustainables = adaptive.sustainableUpdatesOf(bucket, config.plateauWindow).asReversed()
             .mapNotNull { it.sustainableWpm }
-        val recent = fatigue.latest(FATIGUE_HISTORY).asReversed()
+        // cerrada, así que tiene corte: su informe o su cierre
+        val cutoff = checkNotNull(fatigueCutoff(session, own)) { "la sesión ${session.id} sigue abierta" }
+        val recent = recentFatigueAt(fatigue.latest(FATIGUE_HISTORY, upTo = cutoff), session, own)
         return BucketHistory(
             observations = (previous + listOfNotNull(observation)).takeLast(config.window),
             sustainableWpms = sustainables,

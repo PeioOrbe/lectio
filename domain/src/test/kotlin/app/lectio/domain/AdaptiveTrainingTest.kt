@@ -454,6 +454,29 @@ class AdaptiveTrainingTest : StringSpec({
         }
     }
 
+    "una sesión aplicada tarde no toma la fatiga de las posteriores, y la reconstrucción dice lo mismo" {
+        runTest {
+            val h = Harness()
+            // la primera se cierra sin informe —se salió de su fatiga sin guardar— y queda pendiente;
+            // la segunda sí lo guarda, alto, antes de que nadie barra
+            val late = h.closed(0.9)
+            val next = h.closed(0.9, fatigue = 8 to 8)
+            val first = h.apply(late.id).adjustment.shouldNotBeNull()
+            withClue("con el informe de después entre los recientes, la fatiga frenaba a 225") {
+                first.reason shouldBe AdjustmentReason.RULE_HOLD
+                first.targetAfter shouldBe 250
+                h.adaptive.get(bucket)!!.fatigueCap.shouldBeNull()
+            }
+            withClue("la de después sí frena con el suyo: el corte no se lo come") {
+                // un minuto después, para que los dos ajustes no empaten en `recordedAt`, que ordena el historial
+                h.clock.advance(Duration.ofMinutes(1))
+                h.apply(next.id).adjustment!!.reason shouldBe AdjustmentReason.FATIGUE_BRAKE
+            }
+            val stored = h.adaptive.get(bucket)!!
+            h.reconstruct(bucket).toRecord(bucket, stored.updatedAt) shouldBe stored
+        }
+    }
+
     "niveles: tres al 0,86 bruto en el 1 abren el 2 y suben el vigente; la libre y la de 0,84 no cuentan; bajar dura" {
         runTest {
             val h = Harness()

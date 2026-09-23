@@ -7,7 +7,6 @@ import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.ReadingMode
-import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
@@ -117,7 +116,8 @@ class SuggestedStart(
  * Limitaciones admitidas: `minWpm` se toma de las preferencias de **hoy**, no de las del día de
  * cada sesión, así que un suelo cambiado después mueve la reconstrucción; y la racha de fatiga
  * —que cuenta también las sesiones de otros buckets— no es la del perfil. La fatiga «que había» es
- * la registrada hasta el informe de la sesión, o hasta su cierre si no lo tuvo.
+ * la registrada hasta el informe de la sesión, o hasta su cierre si no lo tuvo ([recentFatigueAt],
+ * la misma regla con la que la lee el cierre).
  */
 class ReconstructAdaptiveState(
     private val sessions: SessionRepository,
@@ -151,7 +151,7 @@ class ReconstructAdaptiveState(
                 comprehensionRaw = observation?.let { session.comprehension },
                 fatigue = own?.toSample(),
             )
-            val history = replay.history(observation, recentFatigue(reports, session, own), own)
+            val history = replay.history(observation, recentFatigueAt(reports, session, own), own)
             val outcome = controller.update(state, report, history)
             replay.record(observation, outcome.adjustment.curveActive, outcome.adjustment.sustainable?.wpm)
             state = outcome.state
@@ -181,16 +181,6 @@ class ReconstructAdaptiveState(
         val prior = CurveParams(asymptote = stored.priorAsymptote, w50 = stored.priorW50, slope = stored.priorSlope)
         val startTarget = first.targetBefore.coerceAtLeast(config.minTargetWpm)
         return AdaptiveState.from(prior, startTarget, comprehensionTarget, config)
-    }
-
-    /** Los informes que había al cerrar la sesión: hasta el suyo, o hasta su cierre si no lo tuvo. */
-    private fun recentFatigue(
-        reports: List<FatigueReportRecord>,
-        session: SessionRecord,
-        own: FatigueReportRecord?,
-    ): List<FatigueReportRecord> {
-        val cutoff = own?.recordedAt ?: session.endedAt ?: return emptyList()
-        return reports.filter { !it.recordedAt.isAfter(cutoff) }.takeLast(FATIGUE_HISTORY)
     }
 
     /**
