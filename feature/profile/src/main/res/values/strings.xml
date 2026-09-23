@@ -64,7 +64,7 @@
     <string name="train_no_text_range">Este nivel pide un texto completo, de un solo trozo, de entre %1$d y %2$d palabras, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_long">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_complex">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más y dificultad por encima de %2$.2f, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
-    <string name="train_no_text_whole_note">Un texto propio queda en un solo trozo si, al trocearlo, el máximo de palabras por trozo de Ajustes › Entrenamiento es mayor que el texto. Se trocea al importarlo, y uno ya troceado conserva sus trozos.</string>
+    <string name="train_no_text_whole_note">Un texto propio queda en un solo trozo si no tiene títulos que lo dividan en capítulos y el máximo de palabras por trozo de Ajustes › Entrenamiento es igual o mayor que el texto. Se trocea al importarlo, y uno ya troceado conserva sus trozos.</string>
     <string name="train_go_library">Ir a la biblioteca</string>
     <string name="train_import">Importar un archivo</string>
     <string name="train_error">No se pudo preparar la sesión: %1$s</string>
