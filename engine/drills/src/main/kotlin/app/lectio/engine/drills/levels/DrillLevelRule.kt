@@ -4,7 +4,8 @@ package app.lectio.engine.drills.levels
  * Lo que la regla de niveles lee de una pasada (`DrillPassResult.levelOutcome`; de una fila de
  * `drill_result`, con su `configJson`).
  *
- * @property accuracy la tasa de acierto de los ensayos que cuentan.
+ * @property accuracy la tasa de acierto de los ensayos que cuentan, todos los no marcados (de los dos
+ *   lados en el campo visual): `drill_result.accuracy`.
  * @property reachesAdvance su umbral alcanza el de subir de nivel (`DrillConfig.reachesAdvance`).
  * @property timingValid el periodo de fotograma medido es el declarado (`drill_result.timingValid`).
  * @property tooManyFlagged la pasada se paró por ensayos marcados (`flaggedCount` llegó a

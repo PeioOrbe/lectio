@@ -78,13 +78,16 @@ data class DrillThreshold(
  * (docs/fase-6-diseno.md §2.1) y sus ensayos. Los que no —`id`, `sessionId`, `stepIndex`,
  * `displayRefreshHz`, `eyeDistanceMethod`, `startedAt`, `completedAt`— los pone quien graba.
  *
- * Los **ensayos que cuentan** son los no marcados que mueven la escalera: en el campo visual, los de
- * la derecha. Los de la izquierda son otra condición (docs/10 §117b) y no se mezclan con ellos; su
- * acierto se deduce de las filas de `drill_trial` con `side = LEFT`.
+ * Los **ensayos que cuentan** son todos los no marcados, de los dos lados en el campo visual: una sola
+ * definición, la de `drill_result` (docs/fase-6-diseno.md §2.1), la misma que guarda `RecordDrillRun` y
+ * lee la regla de niveles. La escalera y su umbral, en cambio, solo los mueven los de la derecha: los de
+ * la izquierda son otra condición (docs/10 §117b), y el acierto de cada lado por separado se deduce de
+ * las filas de `drill_trial` por su `side`.
  *
  * @property trialCount todos los ensayos, marcados incluidos (las filas de `drill_trial`).
  * @property correctCount los aciertos de los ensayos que cuentan.
- * @property accuracy [correctCount] entre los ensayos que cuentan; 0 si no hubo ninguno.
+ * @property accuracy [correctCount] entre los ensayos que cuentan, `correctCount / (trialCount −
+ *   flaggedCount)`; 0 si no hubo ninguno.
  * @property meanResponseMillis la media del tiempo de respuesta de los ensayos que cuentan y se
  *   respondieron; 0 si no hubo ninguno.
  * @property timingValid el periodo de fotograma medido en las fijaciones es el declarado

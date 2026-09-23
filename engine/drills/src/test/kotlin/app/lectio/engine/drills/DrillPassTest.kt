@@ -3,6 +3,7 @@ package app.lectio.engine.drills
 import app.lectio.core.model.DrillType
 import app.lectio.engine.drills.field.Side
 import app.lectio.engine.drills.staircase.Censoring
+import app.lectio.engine.drills.staircase.DrillStaircase
 import app.lectio.engine.drills.staircase.ParameterUnit
 import app.lectio.engine.drills.stimulus.FieldStimulus
 import app.lectio.engine.drills.trial.TrialRun
@@ -97,7 +98,7 @@ class DrillPassTest : StringSpec({
         result.maskFrames shouldBe 6
         result.trialCount shouldBe result.trials.size
         result.flaggedCount shouldBe 0
-        val counted = result.trials.filter { !it.flagged && it.drivesStaircase }
+        val counted = result.trials.filter { !it.flagged }
         result.correctCount shouldBe counted.count { it.isCorrect }
         result.accuracy shouldBe (result.correctCount.toDouble() / counted.size plusOrMinus 1e-12)
         result.meanResponseMillis shouldBe (counted.map { it.responseMillis }.average() plusOrMinus 1e-9)
@@ -231,23 +232,39 @@ class DrillPassTest : StringSpec({
         result.levelOutcome().accuracy shouldBe result.accuracy
     }
 
-    "en el campo visual, los aciertos y la tasa son de la derecha: la izquierda es otra condición" {
+    "en el campo visual, los aciertos y la tasa son de los dos lados; la escalera, solo de la derecha" {
         val pass = pass(DrillType.VISUAL_FIELD)
+        val staircaseAnswers = ArrayList<Boolean>()
         repeat(40) {
             val trial = pass.nextTrial() ?: return@repeat
-            // la izquierda, bien y deprisa; la derecha, cuatro de cada cinco y despacio
+            // la izquierda, todo mal y deprisa; la derecha, cuatro de cada cinco bien y despacio
             val right = trial.side == Side.RIGHT
-            val miss = right && trial.index % 5 == 4
-            val given = if (miss) Fixtures.wrongAnswer(trial.answer) else trial.answer.expected
+            val hit = right && trial.index % 5 != 4
+            val given = if (hit) trial.answer.expected else Fixtures.wrongAnswer(trial.answer)
             pass.submit(trial, Fixtures.present(trial).second, given, if (right) 600L else 200L)
+            if (right) staircaseAnswers += hit
         }
         val result = pass.result()
         val rights = result.trials.filter { it.side == "RIGHT" }
-        result.trials.count { it.side == "LEFT" } shouldBeInRange 1..result.trialCount
+        val lefts = result.trials.filter { it.side == "LEFT" }
+        lefts.size shouldBeInRange 1..result.trialCount
+        withClue("la izquierda, toda fallada, distingue la cuenta de los dos lados de la de la derecha sola") {
+            lefts.none { it.isCorrect }.shouldBeTrue()
+        }
+        // docs/fase-6-diseno.md §2.1: los aciertos de todos los no marcados, entre trialCount − flaggedCount
         result.correctCount shouldBe rights.count { it.isCorrect }
-        result.accuracy shouldBe (rights.count { it.isCorrect }.toDouble() / rights.size plusOrMinus 1e-12)
-        result.meanResponseMillis shouldBe (600.0 plusOrMinus 1e-9)
+        result.accuracy shouldBe
+            (result.correctCount.toDouble() / (result.trialCount - result.flaggedCount) plusOrMinus 1e-12)
+        (result.accuracy < rights.count { it.isCorrect }.toDouble() / rights.size).shouldBeTrue()
+        result.meanResponseMillis shouldBe
+            ((rights.size * 600.0 + lefts.size * 200.0) / result.trialCount plusOrMinus 1e-9)
         result.levelOutcome().accuracy shouldBe result.accuracy
+        withClue("la escalera sigue siendo solo de la derecha: la misma que sin ningún ensayo a la izquierda") {
+            val alone = DrillStaircase(pass.staircaseParams)
+            staircaseAnswers.forEach { alone.record(it) }
+            pass.currentValue shouldBe alone.value
+            result.threshold.value shouldBe alone.estimate().value
+        }
     }
 
     "si el display va al doble de lo declarado, la pasada no vale aunque ningún ensayo se marque" {

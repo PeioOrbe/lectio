@@ -42,11 +42,10 @@ data class FinishedDrillRun(
  * (tipo, modo, ejercicio), y aquí solo se le añade lo medido.
  *
  * **Los aciertos, como dice el contrato** (docs/fase-6-diseno.md §2.1, `SessionWriteRules.requireDrillRun`):
- * `correctCount` son los aciertos de todos los ensayos no marcados, y `accuracy`, `correctCount / (trialCount
- * − flaggedCount)`. El motor cuenta solo los que mueven la escalera, y en el campo visual eso deja fuera los
- * de la izquierda, que son otra condición (docs/10 §117b): su `DrillPassResult.correctCount` no pasaría la
- * regla en cuanto se acertara uno de ellos. Aquí se cuentan de las filas de los ensayos, que llevan su lado,
- * y quien quiera la tasa de la escalera sola la saca de ellas.
+ * `correctCount` son los aciertos de todos los ensayos no marcados, de los dos lados en el campo visual, y
+ * `accuracy`, `correctCount / (trialCount − flaggedCount)`. Es la misma definición que la del motor
+ * (`DrillPassResult`) y la de su regla de niveles, así que se copian de la pasada; quien quiera el acierto de
+ * un lado solo lo saca de las filas de los ensayos, que llevan su `side`.
  */
 class RecordDrillRun(
     private val drills: DrillRepository,
@@ -96,7 +95,7 @@ class RecordDrillRun(
             fixationFrames = pass.fixationFrames,
             maskFrames = pass.maskFrames,
             trialCount = pass.trialCount,
-            correctCount = counted(pass).count { it.isCorrect },
+            correctCount = pass.correctCount,
             flaggedCount = pass.flaggedCount,
             meanResponseMillis = pass.meanResponseMillis,
             thresholdEstimate = pass.thresholdEstimate,
@@ -106,7 +105,7 @@ class RecordDrillRun(
             censoredAtHardEnd = pass.threshold.censoredAtHardEnd,
             countedReversals = pass.threshold.countedReversals,
             stopReason = pass.stopReason.name,
-            accuracy = accuracyOf(pass),
+            accuracy = pass.accuracy,
             timingValid = pass.timingValid,
             eccentricityDeg = pass.eccentricityDeg,
             // en la fase 6 la distancia solo se introduce a mano (docs/10 §115); la cámara, en la 10
@@ -153,7 +152,7 @@ class RecordDrillRun(
         timingEventCount = 0,
         comprehension = null,
         comprehensionCorrected = null,
-        accuracy = accuracyOf(run.pass),
+        accuracy = run.pass.accuracy,
         startWordIndex = NO_WORD,
         endWordIndex = NO_WORD,
         stepIndex = step.stepIndex,
@@ -176,7 +175,7 @@ class RecordDrillRun(
         activeMillis = run.activeNanos / NANOS_PER_MILLI,
         timingValid = run.pass.timingValid,
         excludedFromAnalysis = !run.pass.levelOutcome().counts || run.device.powerSaveActive,
-        accuracy = accuracyOf(run.pass),
+        accuracy = run.pass.accuracy,
     )
 
     private fun EngineTrial.toRecord(resultId: String) = DrillTrialRecord(
@@ -200,15 +199,6 @@ class RecordDrillRun(
 
     companion object {
         private const val NANOS_PER_MILLI = 1_000_000L
-
-        /** Los ensayos que cuentan según el contrato: los no marcados, de los dos lados. */
-        fun counted(pass: DrillPassResult): List<EngineTrial> = pass.trials.filter { !it.flagged }
-
-        /** `correctCount / (trialCount − flaggedCount)`, 0 sin ninguno que cuente (docs/fase-6-diseno.md §2.1). */
-        fun accuracyOf(pass: DrillPassResult): Double {
-            val counted = counted(pass)
-            return if (counted.isEmpty()) 0.0 else counted.count { it.isCorrect }.toDouble() / counted.size
-        }
 
         /** Un fragmento que no cubre ninguna palabra (`RecordBlock`). */
         private const val NO_WORD = -1

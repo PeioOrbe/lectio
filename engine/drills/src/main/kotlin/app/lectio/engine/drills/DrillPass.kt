@@ -192,8 +192,9 @@ class DrillPass(
     /** El resultado, con todos los ensayos. Si la pasada no había terminado, la da por parada. */
     fun result(): DrillPassResult {
         stop()
-        // cuentan los ensayos no marcados de la escalera: los de la izquierda del campo visual son otra condición
-        val counted = trialRecords.filter { !it.flagged && it.drivesStaircase }
+        // cuentan todos los ensayos no marcados, de los dos lados (docs/fase-6-diseno.md §2.1): la izquierda
+        // del campo visual no mueve la escalera, pero sus aciertos son aciertos de la pasada
+        val counted = trialRecords.filter { !it.flagged }
         val correct = counted.count { it.isCorrect }
         val answered = counted.filter { it.given != null }
         val estimate = staircase.estimate()

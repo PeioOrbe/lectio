@@ -93,20 +93,21 @@ class RecordDrillRunTest : StringSpec({
 
     "el campo visual guarda la distancia a mano, y cuenta los aciertos a la izquierda como el contrato" {
         val drills = FakeDrillRepository()
-        // se acierta la mitad, también a la izquierda: el motor los deja fuera de su correctCount, y el
-        // contrato (y la regla de escritura) cuenta todos los no marcados
+        // se acierta la mitad, también a la izquierda: el contrato, el motor y la regla de escritura cuentan
+        // todos los no marcados, de los dos lados
         val pass = DrillRuns.run(DrillType.VISUAL_FIELD) {
             if (it.index % 2 == 0) it.answer.expected else DrillRuns.wrong(it.answer)
         }
         val leftRight = pass.trials.count { it.side == Side.LEFT.name && it.isCorrect }
         leftRight shouldBeGreaterThan 0
-        pass.correctCount shouldBe pass.trials.count { it.isCorrect && it.side != Side.LEFT.name }
+        pass.correctCount shouldBe pass.trials.count { it.isCorrect && !it.flagged }
         val saved = RecordDrillRun(drills, FakeSessionRepository(), ids(), clock)(
             FinishedDrillRun(pass, started, activeNanos = 1L, device = device),
         ).shouldNotBeNull()
         saved.eyeDistanceCm shouldBe 35.0
         saved.eyeDistanceMethod shouldBe EyeDistanceMethod.USER_ENTERED
-        saved.correctCount shouldBe pass.correctCount + leftRight
+        saved.correctCount shouldBe pass.correctCount
+        saved.accuracy shouldBe pass.accuracy
         saved.accuracy shouldBe saved.correctCount.toDouble() / (saved.trialCount - saved.flaggedCount)
         saved.eccentricityDeg shouldBe pass.eccentricityDeg
     }
