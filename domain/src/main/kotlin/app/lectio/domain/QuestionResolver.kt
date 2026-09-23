@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.qgen.api.GeneratedQuestionSet
+import app.lectio.qgen.api.GeneratorIds
 import app.lectio.qgen.api.Purpose
 import app.lectio.qgen.api.QuestionGenerator
 import app.lectio.qgen.api.QuestionSetCache
@@ -60,14 +61,29 @@ class QuestionResolver(
      * Entrenamiento con texto propio: el mejor disponible, por orden de calidad. El corpus si el
      * segmento está en él, luego lo que ya se generó una vez para ese mismo contenido, y luego los
      * generadores en el orden de docs/06 §1.
+     *
+     * **Lo guardado del generador local tiene que dar lo que se pide** (fase 6). La caché va por el
+     * hash del trozo y no mira cuántos ítems se pidieron, y el identificador de un conjunto
+     * ([stableIdOf]) tampoco: un trozo generado una vez pidiendo cuatro devolvía cuatro para siempre,
+     * también a los pasos de la sesión completa que piden seis para repartirlos 3 + 3
+     * (docs/fase-6-diseno.md §3.4). Por eso un conjunto local con menos ítems que puntúan de los
+     * pedidos no cuenta como acierto de la caché y se vuelve a generar: es barato, no sale del
+     * dispositivo y la semilla es la del trozo, así que da lo mismo cada vez. Lo nuevo se guarda con
+     * el mismo identificador y sustituye a lo viejo solo si nadie lo ha respondido
+     * ([QuestionRepository.persist]); uno ya respondido se queda como está, y quien pidió seis recibe
+     * los que hay. Lo de los demás generadores sí vale tal cual: el trozo se envía al remoto **una
+     * sola vez en la vida** (docs/06 §4), y el del dispositivo tarda segundos.
      */
     private suspend fun forTraining(
         text: String,
         segment: TextSegmentRecord,
         spec: QuestionSpec,
     ): GeneratedQuestionSet? = curated.find(segment)
-        ?: cache.find(segment.contentHash)
+        ?: cache.find(segment.contentHash)?.takeUnless { it.isLocalShortOf(spec) }
         ?: firstSuccess(text, segment, spec, remote, local, onDevice)
+
+    private fun GeneratedQuestionSet.isLocalShortOf(spec: QuestionSpec): Boolean =
+        generatorId == GeneratorIds.LOCAL_HEURISTIC && scoring.size < spec.count
 
     /**
      * Prueba los generadores en orden y **cachea el primero que salga**.
