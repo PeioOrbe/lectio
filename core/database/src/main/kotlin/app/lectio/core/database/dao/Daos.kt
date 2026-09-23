@@ -489,6 +489,14 @@ interface SessionDao {
     @Query("SELECT * FROM session_step WHERE sessionId = :sessionId ORDER BY stepIndex")
     fun observeSteps(sessionId: String): Flow<List<SessionStepEntity>>
 
+    /**
+     * Los pasos cuya comprensión cuenta para el nivel (`forLevel`, docs/fase-6-diseno.md §5), de todas
+     * las sesiones, al día: lo que la pantalla de niveles cruza con las sesiones. Sin índice propio: la
+     * tabla tiene un paso por sesión de un texto y once por sesión completa.
+     */
+    @Query("SELECT * FROM session_step WHERE forLevel = 1 ORDER BY sessionId, stepIndex")
+    fun observeForLevelSteps(): Flow<List<SessionStepEntity>>
+
     /** Una sesión con todos sus pasos, o nada. */
     @Transaction
     suspend fun insertWithSteps(

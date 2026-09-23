@@ -10,6 +10,7 @@ import app.lectio.core.database.entity.QuestionEntity
 import app.lectio.core.database.entity.QuestionSetEntity
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QualityTier
+import app.lectio.core.model.QuestionType
 
 /**
  * Las preguntas y las respuestas (docs/03 §2.5).
@@ -120,4 +121,32 @@ interface AnswerDao {
         sessionId: String,
         bucket: DelayBucket = DelayBucket.IMMEDIATE,
     ): Int
+
+    /**
+     * Las respuestas que puntúan de un **paso de lectura** (v7, docs/fase-6-diseno.md §5): las de la
+     * ventana [bucket] que cuelgan de él (`answer.stepIndex`), sin la trampa, con el tipo y la *k* de
+     * su pregunta. Cuántas son es el peso de su observación, y juntas, las del par dan la comprensión
+     * de la suya. En el orden de sus preguntas, para que puntuarlas dé siempre lo mismo.
+     */
+    @Query(
+        """
+        SELECT q.type AS type, a.isCorrect AS isCorrect, q.optionCount AS optionCount
+        FROM answer AS a
+        JOIN question AS q ON q.id = a.questionId
+        WHERE a.sessionId = :sessionId AND a.stepIndex = :stepIndex AND q.isTrap = 0 AND a.delayBucket = :bucket
+        ORDER BY q.questionSetId, q.orderIndex
+        """,
+    )
+    suspend fun scoringAnswersOf(
+        sessionId: String,
+        stepIndex: Int,
+        bucket: DelayBucket = DelayBucket.IMMEDIATE,
+    ): List<ScoringAnswerRow>
 }
+
+/** Una respuesta que puntúa con lo que la medida necesita de su pregunta ([AnswerDao.scoringAnswersOf]). */
+data class ScoringAnswerRow(
+    val type: QuestionType,
+    val isCorrect: Boolean,
+    val optionCount: Int,
+)

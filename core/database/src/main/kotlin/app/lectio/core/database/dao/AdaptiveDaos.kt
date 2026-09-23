@@ -54,6 +54,7 @@ interface FatigueDao {
  * bucket es perfil × familia de modo × familia de género (docs/10 §92b); el filtrado por modo o
  * por género concretos, si hace falta, se hace en Kotlin sobre las sesiones.
  */
+@Suppress("TooManyFunctions") // un DAO por agregado: el estado de cada bucket y sus ajustes, en una transacción
 @Dao
 interface AdaptiveDao {
     @Query(
@@ -93,6 +94,36 @@ interface AdaptiveDao {
     ) {
         insertUpdate(update)
         upsert(state)
+    }
+
+    /** La racha de fatiga del perfil (docs/10 §137); devuelve las filas cambiadas, 0 si el perfil no existe. */
+    @Query("UPDATE user_profile SET fatigueStreak = :streak WHERE id = :profileId")
+    suspend fun setFatigueStreak(
+        profileId: String,
+        streak: Int,
+    ): Int
+
+    /**
+     * El cierre de una sesión en **todos** sus buckets, entero o nada (docs/fase-6-diseno.md §5): los
+     * ajustes primero, en su orden —el índice único rechaza el de un bucket en el que la sesión ya
+     * cerró—, los estados después y la racha de fatiga de [profileId] al final; si algo falla, o el
+     * perfil no tiene fila, no queda nada. Una sesión con plan toca varios buckets, y el barrido da
+     * por aplicada una sesión en cuanto tiene una fila en `adaptive_update`: con una transacción por
+     * bucket, una muerte del proceso tras la primera dejaba las demás sin aplicar para siempre. La racha
+     * va dentro porque avanza una vez por sesión, y suelta se perdía si el proceso moría antes.
+     */
+    @Transaction
+    suspend fun applySessionOutcome(
+        states: List<AdaptiveStateEntity>,
+        updates: List<AdaptiveUpdateEntity>,
+        profileId: String,
+        fatigueStreak: Int,
+    ) {
+        updates.forEach { insertUpdate(it) }
+        states.forEach { upsert(it) }
+        check(setFatigueStreak(profileId, fatigueStreak) == 1) {
+            "el perfil $profileId no tiene fila: la base no se sembró (docs/03 §2.8)"
+        }
     }
 
     /**
