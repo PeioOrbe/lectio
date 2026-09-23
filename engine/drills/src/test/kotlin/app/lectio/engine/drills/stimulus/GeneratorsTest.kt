@@ -19,6 +19,7 @@ import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
@@ -235,8 +236,11 @@ class GeneratorsTest : StringSpec({
                 if (type != DrillType.COUNTING) options.forAll { it.length shouldBe trial.answer.expected.length }
                 positions[options.indexOf(trial.answer.expected)]++
             }
+            // χ² con 3 grados de libertad contra el reparto uniforme; 16,27 deja fuera un 0,1 %. Una
+            // banda por posición de ±3 desviaciones (440–560) falla por azar con un 2 % de las semillas.
+            val chiSquare = positions.sumOf { (it - 500.0) * (it - 500.0) / 500.0 }
             withClue("$type: la correcta cayó en cada posición ${positions.toList()} veces de 2.000") {
-                positions.toList().forAll { it shouldBeInRange 440..560 }
+                chiSquare shouldBeLessThan 16.27
             }
         }
     }
@@ -276,44 +280,44 @@ class GeneratorsTest : StringSpec({
         }
         vector shouldBe listOf(
             listOf(
-                "words=suelo suelo suelo duelo",
-                "4",
-                "1,2,3,4",
-            ),
-            listOf(
-                "target=tren;words=hoja tren pato roca",
+                "words=pato pate pato pato",
                 "2",
                 "1,2,3,4",
             ),
             listOf(
-                "symbols=79219",
-                "79219",
+                "target=fruta;words=fruta cielo playa padre",
+                "1",
+                "1,2,3,4",
+            ),
+            listOf(
+                "symbols=86068",
+                "86068",
                 "",
             ),
             listOf(
-                "symbols=XBGFT",
-                "XBGFT",
+                "symbols=XZHVT",
+                "XZHVT",
                 "",
             ),
             listOf(
-                "series=pueblo perro página tren pueblo tren página tren",
-                "tren",
-                "pueblo,tren,página,perro",
+                "series=fruta tos tarde lobo tarde fruta lobo fruta",
+                "fruta",
+                "lobo,tos,fruta,tarde",
             ),
             listOf(
-                "group=tren pueblo página",
-                "página|tren|pueblo",
-                "lago,cuerpo,página,tren,pueblo,tiempo",
+                "group=fruta lobo tarde",
+                "lobo|tarde|fruta",
+                "lobo,tarde,fruta,banco,leña,campo",
             ),
             listOf(
-                "level=A;side=RIGHT;ecc=3.00;probe=0;words=tren@+303.3px",
-                "tren",
-                "tren,roca,pato,hoja",
+                "level=A;side=RIGHT;ecc=3.00;probe=0;words=fruta@+303.3px",
+                "fruta",
+                "cielo,padre,playa,fruta",
             ),
             listOf(
-                "rows=5;separation=0.40;guide=1.00;words=ciudad brújula verde bandera uva luz nido cuchara ave lámpara",
-                "verde",
-                "verde,madre,fecha,campo",
+                "rows=5;separation=0.40;guide=1.00;words=vaso lobo música sol papel fecha río pez pequeño escuela",
+                "vaso",
+                "vaso,peso,cena,foco",
             ),
         )
     }

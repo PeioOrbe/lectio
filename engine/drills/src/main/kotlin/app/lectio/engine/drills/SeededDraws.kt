@@ -84,16 +84,25 @@ class SeededDraws(seed: Long) {
         private const val LOW_MASK = 0xFFFF_FFFFL
 
         /**
-         * La semilla del ensayo [trialIndex] de una pasada sembrada con [passSeed]: la primera salida
-         * de 64 bits de SplitMix64 sembrado con `passSeed + trialIndex`. La mezcla de SplitMix64
-         * separa dos entradas consecutivas, así que las semillas de ensayos vecinos no se parecen, y
-         * las secuencias que empiezan en ellas no se solapan en la práctica.
+         * La semilla del ensayo [trialIndex] de una pasada sembrada con [passSeed]:
+         * `mezcla(mezcla(passSeed) + trialIndex)`, donde `mezcla` es la primera salida de 64 bits de
+         * SplitMix64 sembrado con su argumento. La mezcla de SplitMix64 separa dos entradas
+         * consecutivas, así que las semillas de ensayos vecinos no se parecen.
+         *
+         * La semilla de la pasada se mezcla **antes** de sumarle el índice: con `mezcla(passSeed +
+         * trialIndex)`, el ensayo *k* de la pasada `s + 1` era el ensayo *k + 1* de la pasada `s`, y
+         * quien sembrara las pasadas con un contador vería los mismos estímulos desplazados un
+         * ensayo. Así, dos pasadas solo comparten semillas de ensayo si sus semillas mezcladas
+         * distan menos que su número de ensayos, del orden de una vez en 2⁶⁴ / 100.
          */
         fun trialSeed(
             passSeed: Long,
             trialIndex: Int,
-        ): Long {
-            val mixer = SplitMix64Random(passSeed + trialIndex)
+        ): Long = mix(mix(passSeed) + trialIndex)
+
+        /** La primera salida de 64 bits de SplitMix64 sembrado con [seed]: dos de 32, la alta primero. */
+        private fun mix(seed: Long): Long {
+            val mixer = SplitMix64Random(seed)
             val high = mixer.nextBits(HALF_BITS).toLong() shl HALF_BITS
             return high or (mixer.nextBits(HALF_BITS).toLong() and LOW_MASK)
         }

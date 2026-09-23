@@ -30,7 +30,7 @@ class SeededDrawsTest : StringSpec({
         val draws = SeededDraws(42L)
         List(8) { draws.nextInt(10) } shouldBe listOf(1, 3, 1, 5, 5, 7, 2, 3)
         List(3) { SeededDraws.trialSeed(42L, it) } shouldBe
-            listOf(-4767286541071424717L, -5014216604249057147L, -340821037078267143L)
+            listOf(-2025908500129719855L, -2482749756529823993L, 8997238441863844318L)
         SeededDraws(7L).shuffled((1..6).toList()) shouldBe listOf(6, 1, 2, 4, 3, 5)
         SeededDraws(7L).nextDouble() shouldBe 0.38982974017841054
     }
@@ -73,6 +73,16 @@ class SeededDrawsTest : StringSpec({
         }
         shouldThrow<IllegalArgumentException> { SeededDraws(1L).sample(listOf(1, 2), 3) }
         shouldThrow<IllegalArgumentException> { SeededDraws(1L).pick(emptyList<Int>()) }
+    }
+
+    "dos pasadas de semillas vecinas no comparten ningún ensayo, ni desplazado" {
+        // quien siembra las pasadas con un contador (semilla de sesión + paso) no debe ver en la
+        // pasada p + 1 los estímulos de la p corridos un ensayo
+        checkAll(PropTestConfig(iterations = 200), Arb.long(), Arb.int(1..16)) { seed, distance ->
+            val here = (0 until 300).map { SeededDraws.trialSeed(seed, it) }.toSet()
+            val there = (0 until 300).map { SeededDraws.trialSeed(seed + distance, it) }.toSet()
+            withClue("semillas $seed y ${seed + distance}") { (here intersect there) shouldBe emptySet() }
+        }
     }
 
     "cada ensayo sortea con su propia semilla: la del ensayo k no depende de los anteriores" {
