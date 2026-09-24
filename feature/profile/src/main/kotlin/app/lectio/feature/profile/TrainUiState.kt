@@ -73,11 +73,15 @@ sealed interface TrainContent {
      * No hay plan: qué falta, sin inventar un texto. [levelText] si no hay texto para el paso del nivel;
      * [reading] si faltan trozos para los demás pasos de lectura (en la completa, los dos seguidos de un
      * texto propio que lee el par). Al menos uno de los dos.
+     *
+     * @property levelTextAfterOthers al texto del nivel le falta un trozo porque los demás pasos se llevaron
+     *   estos: sí hay trozos sin leer, pero no tantos como lee la sesión (`TrainingPlan.Missing`).
      */
     data class Missing(
         val level: LevelDefinition,
         val levelText: TextRequirement?,
         val reading: ReadingRequirement?,
+        val levelTextAfterOthers: ReadingRequirement? = null,
     ) : TrainContent
 
     /**

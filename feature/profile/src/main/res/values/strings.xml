@@ -157,6 +157,8 @@
     <string name="train_start">Empezar</string>
     <string name="train_start_error">No se pudo empezar la sesión. Vuelve a intentarlo.</string>
     <string name="train_no_text_chunk">No hay ningún texto con trozos sin leer. Importa o pega un texto para seguir con el programa.</string>
+    <!-- niveles 1–5: hay trozos sin leer, pero los demás pasos de lectura se los llevan antes que el del nivel -->
+    <string name="train_no_text_chunk_after">Esta sesión lee %1$d trozos sin leer, uno por paso de lectura: los demás pasos se llevan los que quedan, y para el texto del nivel no sobra ninguno. Importa o pega un texto para seguir con el programa.</string>
     <string name="train_no_text_range">Este nivel pide un texto completo, de un solo trozo, de entre %1$d y %2$d palabras, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_long">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_complex">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más y dificultad por encima de %2$.2f, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>

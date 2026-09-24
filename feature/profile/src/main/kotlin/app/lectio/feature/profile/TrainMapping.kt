@@ -46,7 +46,8 @@ internal object TrainMapping {
             leverOutsidePlan = plan.level.lever == LevelLever.WORDS_PER_FIXATION &&
                 plan.steps.none { it.kind == BlockKind.CHUNKED },
         )
-        is TrainingPlan.Missing -> TrainContent.Missing(plan.level, plan.levelText, plan.reading)
+        is TrainingPlan.Missing ->
+            TrainContent.Missing(plan.level, plan.levelText, plan.reading, plan.levelTextAfterOthers)
     }
 
     /** Un paso del plan en valores de presentación: su nombre sale de su tipo, y cada tipo trae lo suyo. */

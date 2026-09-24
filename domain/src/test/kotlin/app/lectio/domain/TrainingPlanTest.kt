@@ -390,6 +390,9 @@ class TrainingPlanTest : StringSpec({
             )
             h.plan(SessionPlanKind.SHORT) shouldBe
                 TrainingPlan.Missing(SessionPlanKind.SHORT, LevelTable()[1], levelText = requirement, reading = null)
+            withClue("sin ningún trozo en la biblioteca no es que los demás pasos se lo lleven") {
+                (h.plan(SessionPlanKind.FULL) as TrainingPlan.Missing).levelTextAfterOthers.shouldBeNull()
+            }
         }
     }
 
@@ -400,6 +403,9 @@ class TrainingPlanTest : StringSpec({
             val missing = h.plan(SessionPlanKind.FULL).shouldBeInstanceOf<TrainingPlan.Missing>()
             missing.levelText shouldBe h.program.requirementOf(LevelTable()[1])
             missing.reading.shouldBeNull()
+            withClue("hay trozos sin leer: al del nivel le falta uno porque los demás pasos se llevaron cuatro") {
+                missing.levelTextAfterOthers shouldBe ReadingRequirement(4, 2)
+            }
         }
     }
 

@@ -86,6 +86,27 @@ class TrainScreenshotTest {
         )
     }
 
+    /**
+     * Nivel 1, con trozos sin leer pero no tantos como lee la completa: los demás pasos se llevan cuatro y al
+     * texto del nivel le falta el quinto. No dice que no haya ningún trozo sin leer.
+     */
+    @Test
+    fun alTextoDelNivelLeFaltaElTrozoQueSeLlevanLosDemas() {
+        capture(
+            "train_missing_level_after_others",
+            state(
+                TrainingPlan.Missing(
+                    SessionPlanKind.FULL,
+                    Samples.table[1],
+                    levelText = TextRequirement(chunk = true, minWords = 400, maxWords = 600, difficultyAbove = null),
+                    reading = null,
+                    levelTextAfterOthers = ReadingRequirement(chunks = 4, consecutive = 2),
+                ),
+                streak = 0,
+            ),
+        )
+    }
+
     /** El nivel 6 sin un texto completo que cumpla: el requisito con los números del nivel. */
     @Test
     fun sinTextoParaElNivel() {

@@ -123,6 +123,10 @@ class TrainMappingTest : StringSpec({
             TrainContent.Missing(Samples.table[1], requirement, pair)
         TrainMapping.content(TrainingPlan.Missing(SessionPlanKind.FULL, Samples.table[3], null, pair)) shouldBe
             TrainContent.Missing(Samples.table[3], null, pair)
+        withClue("y si al texto del nivel le falta un trozo porque los demás pasos se llevaron los que había") {
+            TrainMapping.content(TrainingPlan.Missing(SessionPlanKind.FULL, Samples.table[1], requirement, null, pair))
+                .shouldBeInstanceOf<TrainContent.Missing>().levelTextAfterOthers shouldBe pair
+        }
     }
 
     "sale elegida la de Ajustes; sin racha de fatiga no hay consejo" {

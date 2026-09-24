@@ -176,15 +176,25 @@ sealed interface TrainingPlan {
      * No hay plan, y se dice qué falta en vez de inventar un texto: [levelText] si no hay texto para el
      * paso del nivel (lo que diría `ProgramPlan.NoText`), [reading] si no hay trozos para los demás pasos
      * de lectura. Al menos uno de los dos.
+     *
+     * @property levelTextAfterOthers el texto del nivel falta **solo** porque los demás pasos de lectura se
+     *   llevaron antes los trozos que había —sin ellos sí habría uno—, y esto es lo que se llevaron. En los
+     *   niveles 1–5 esos pasos eligen primero (docs/fase-6-diseno.md §3.1): con cuatro trozos sin leer, la
+     *   completa lee los cuatro en los pasos 1 a 7 y al del nivel le falta el quinto. «No hay ningún texto
+     *   con trozos sin leer» sería falso: hay, pero no tantos como pide la sesión. Null en los demás casos.
      */
     data class Missing(
         override val kind: SessionPlanKind,
         override val level: LevelDefinition,
         val levelText: TextRequirement?,
         val reading: ReadingRequirement?,
+        val levelTextAfterOthers: ReadingRequirement? = null,
     ) : TrainingPlan {
         init {
             require(levelText != null || reading != null) { "un plan que falta dice qué le falta" }
+            require(levelTextAfterOthers == null || levelText != null) {
+                "solo falta el texto del nivel después de los demás pasos si falta el texto del nivel"
+            }
         }
     }
 }

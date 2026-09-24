@@ -337,7 +337,7 @@ private fun MissingPlan(
 ) {
     LevelCard(missing.level)
     missing.levelText?.let { requirement ->
-        Text(requirementText(requirement), style = MaterialTheme.typography.bodyMedium)
+        Text(requirementText(requirement, missing.levelTextAfterOthers), style = MaterialTheme.typography.bodyMedium)
         if (!requirement.chunk) {
             Text(stringResource(R.string.train_no_text_whole_note), style = MaterialTheme.typography.bodySmall)
         }
@@ -363,13 +363,20 @@ private fun MissingPlan(
 
 /**
  * Qué falta para el texto del nivel, con los números del nivel: la pantalla no inventa un texto. Un
- * texto completo es uno de un solo trozo, y la nota de debajo dice cómo se consigue uno propio.
+ * texto completo es uno de un solo trozo, y la nota de debajo dice cómo se consigue uno propio. Si hay
+ * trozos sin leer pero los demás pasos se los llevan ([afterOthers]), se dice cuántos lee la sesión: los
+ * suyos y el del nivel.
  */
 @Composable
-private fun requirementText(requirement: TextRequirement): String {
+private fun requirementText(
+    requirement: TextRequirement,
+    afterOthers: ReadingRequirement?,
+): String {
     val difficultyAbove = requirement.difficultyAbove
     val maxWords = requirement.maxWords
     return when {
+        requirement.chunk && afterOthers != null ->
+            stringResource(R.string.train_no_text_chunk_after, afterOthers.chunks + 1)
         requirement.chunk -> stringResource(R.string.train_no_text_chunk)
         difficultyAbove != null -> stringResource(R.string.train_no_text_complex, requirement.minWords, difficultyAbove)
         maxWords == null -> stringResource(R.string.train_no_text_long, requirement.minWords)

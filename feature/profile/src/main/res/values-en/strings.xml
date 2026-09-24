@@ -139,6 +139,7 @@
     <string name="train_start">Start</string>
     <string name="train_start_error">The session could not be started. Try again.</string>
     <string name="train_no_text_chunk">There is no text with unread chunks. Import or paste a text to go on with the programme.</string>
+    <string name="train_no_text_chunk_after">This session reads %1$d unread chunks, one per reading step: the other steps take the ones left, and none is left over for the level text. Import or paste a text to go on with the programme.</string>
     <string name="train_no_text_range">This level asks for a whole text, in a single chunk, of %1$d to %2$d words, and the library has none unread. Import one.</string>
     <string name="train_no_text_long">This level asks for a whole text, in a single chunk, of %1$,d words or more, and the library has none unread. Import one.</string>
     <string name="train_no_text_complex">This level asks for a whole text, in a single chunk, of %1$,d words or more with a difficulty above %2$.2f, and the library has none unread. Import one.</string>

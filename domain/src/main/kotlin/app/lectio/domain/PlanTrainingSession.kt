@@ -78,7 +78,8 @@ class PlanTrainingSession(
             else -> null
         }
         val material = when (val found = material(current, needs)) {
-            is Found.Missing -> return TrainingPlan.Missing(kind, level, found.levelText, found.reading)
+            is Found.Missing ->
+                return TrainingPlan.Missing(kind, level, found.levelText, found.reading, found.levelTextAfterOthers)
             is Found.Texts -> found
         }
         val configs = StepConfigs(prefs, level, language.lexicon.id) { seeds.nextSeed() }
@@ -102,6 +103,7 @@ class PlanTrainingSession(
         class Missing(
             val levelText: TextRequirement?,
             val reading: ReadingRequirement?,
+            val levelTextAfterOthers: ReadingRequirement? = null,
         ) : Found
     }
 
@@ -124,7 +126,9 @@ class PlanTrainingSession(
 
     /**
      * Niveles 1–5: los demás pasos eligen primero, y el del nivel lee el trozo siguiente del texto del
-     * último de ellos, sin los que ya leen (docs/fase-6-diseno.md §3.1).
+     * último de ellos, sin los que ya leen (docs/fase-6-diseno.md §3.1). Si entonces no queda trozo para el
+     * nivel pero sin reservar sí lo había ([current] tiene texto), lo que falta es un trozo más de los que
+     * se llevaron los demás, y se dice así ([TrainingPlan.Missing.levelTextAfterOthers]).
      */
     private suspend fun othersFirst(
         current: ProgramPlan,
@@ -136,7 +140,11 @@ class PlanTrainingSession(
         val reserved = picked.map { it.entry.segment.id }.toSet()
         return when (val own = program(current.level.id, reserved, preferTextId = picked.last().run.text.id)) {
             is ProgramPlan.Ready -> Found.Texts(picked.map { it.planned }, own.planned())
-            is ProgramPlan.NoText -> Found.Missing(own.requirement, null)
+            is ProgramPlan.NoText -> Found.Missing(
+                own.requirement,
+                reading = null,
+                levelTextAfterOthers = requirement.takeIf { current is ProgramPlan.Ready },
+            )
         }
     }
 
