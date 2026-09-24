@@ -410,8 +410,10 @@ Home
 ├── Library                → TextDetail → Reader
 ├── Import(shared)         → Reader                       pegar texto (fase 1)
 ├── ImportFile(uri?)       → Reader | TextDetail          fichero y revisión (fase 2)
-├── Train                  → SessionPlan → Reader → Comprehension → Fatigue → Summary
-├── Drills                 → DrillRunner → DrillSummary
+├── Train                  → TrainingSession ⇄ paso → Fatigue → Adjustment      sesión con plan (fase 6)
+│                            paso: Warmup | Reader | Conventional | DrillRun | Comprehension
+├── TrainingSession        (retomar una sesión con plan, fase 6)
+├── Drills                 → DrillRun | Warmup | Conventional(columns = 2) → Comprehension → …
 ├── Stats                  → Chart detail
 ├── Experiments            → ExperimentSetup → ExperimentRun → ExperimentReport
 ├── Profile
@@ -425,6 +427,16 @@ Home
 - **Del lector a otro trozo** se navega sustituyendo la entrada actual (`popUpTo<Reader> { inclusive = true }`), no reutilizándola. El modelo del lector arranca una sola vez a propósito (hueco G12), así que reutilizar la entrada conservaría el modelo ya arrancado y el trozo siguiente no llegaría a leerse. «Repetir este trozo» no navega: lo resuelve el propio lector (doc. 05 §5.3).
 - **Al guardar una importación** se apilan la ficha del texto y el lector sobre el inicio, con `popUpTo<Home>()`: así volver desde el lector lleva a la ficha, y volver otra vez al inicio, y nunca a la pantalla de importar, que ya no tiene nada que hacer.
 - **El lector de vuelta de Ajustes**: el trozo elegido al abrir la pantalla queda fijado y no se vuelve a elegir mientras dure (doc. 05 §5.3).
+
+**Los destinos de la fase 6: la sesión con plan y su anfitrión** (`docs/fase-6-diseno.md` §4). Una sesión completa, corta o de línea base no se hace en una pantalla sino en varias, una por paso, y las ordena un **anfitrión**, `TrainingSession(sessionId)`, en `:feature:profile` junto a «Entrenar». Los pasos llevan la sesión y el paso en la ruta: `Reader(…, sessionId, stepIndex)`, `Conventional(…, sessionId, stepIndex, columns)`, `Comprehension(sessionId, stepIndex = …)`, `DrillRun(drillType, sessionId, stepIndex)` y `Warmup(sessionId, stepIndex, minutes)`. Con `stepIndex`, la pantalla trabaja sobre ese paso y al terminar **no cierra la sesión**: marca el paso y emite «paso hecho». Cómo se mueve la pila:
+
+- **Se llega** desde «Entrenar», al empezar la sesión (`onStartSession`), y desde el inicio, al retomarla (`onResumePlan`); «Entrenar» se queda debajo, para que el resumen vuelva a él al terminar.
+- **El anfitrión pregunta a la base qué paso toca** (`NextStep`) cada vez que pasa a `RESUMED`, no al componerse: con la pantalla de un paso encima, la vista previa del atrás predictivo lo compone en `STARTED`, y si preguntara entonces con el último paso recién marcado cerraría la sesión con el gesto a medias. No guarda nada que no esté en la base, así que tras matar el proceso sigue por el primer paso pendiente. Tampoco barre las sesiones pendientes (G124): eso lo hace el inicio.
+- **«Empezar» abre el paso encima del anfitrión.** Qué pantalla es lo decide `StepRoutes`, en `app`, por el paso: el calentamiento con sus minutos, un ejercicio por su tipo, unas preguntas en el cuestionario, y una lectura por el modo que tiene congelado —el modo 1, con o sin marcapasos y en una o dos columnas, en `Conventional`; los demás en el lector—.
+- **El paso hecho vuelve a un anfitrión nuevo**: `navigate(TrainingSession(sessionId)) { popUpTo<TrainingSession> { inclusive = true } }` saca el paso y el anfitrión de debajo, así que atrás nunca lleva a un paso ya hecho, y el nuevo pregunta otra vez. **Atrás desde un paso sin terminar** vuelve al anfitrión de debajo, que al pasar a primer plano ofrece el mismo paso: un ejercicio o un calentamiento abandonados no dejan nada y se repiten enteros; unas preguntas preparadas enseñan las mismas.
+- **Salir** desde el anfitrión —el botón o atrás, que preguntan— cierra la sesión como incompleta (`AbandonTrainingSession`) y vuelve al inicio, que la barre después. Salir de un paso de lectura, confirmado, también cierra la sesión entera y lleva al inicio.
+- **Sin pasos pendientes**, el anfitrión cierra la sesión (`FinishTrainingSession`) y la fatiga lo sustituye en la pila, como sustituye al cuestionario libre; después, el resumen, y «Terminar» vuelve a «Entrenar» o al inicio. Si el proceso murió entre el cierre y la fatiga, el anfitrión restaurado encuentra la sesión cerrada sin pasos pendientes y sigue hacia la fatiga sin volver a cerrarla.
+- **Ejercicios** ofrece, además de los ocho y el calentamiento en práctica libre, las **columnas con texto continuo** (doc. 10 §119c): `Conventional(textId, segmentId, columns = 2)` sobre el trozo de «Seguir leyendo», que es una lectura del modo 1 con sus preguntas, su fatiga y su resumen, y al terminar vuelve a Ejercicios.
 
 **Compartir con Lectio** (doc. 05 §2.4, doc. 10 §67b). El manifiesto declara dos filtros sobre la actividad única: `ACTION_SEND` con `text/plain`, `text/markdown`, `text/x-markdown` y `application/pdf`, y `ACTION_PROCESS_TEXT` para el menú de selección de texto del sistema. Un `EXTRA_STREAM` es un fichero y va a `ImportFile` con su URI; un `EXTRA_TEXT`, o el texto que llega por `PROCESS_TEXT`, va a pegar texto. **El texto no viaja como argumento de navegación**: un artículo compartido entero puede pasar del tamaño que admite el estado guardado de la navegación, así que lo guarda el modelo de la actividad y la pantalla lo recoge al abrirse. El fichero no se copia (doc. 10 §28a): se extrae mientras dura el permiso de lectura que concede el sistema.
 
