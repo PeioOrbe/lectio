@@ -14,6 +14,7 @@ import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.dao.LevelDao
 import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.QuestionDao
+import app.lectio.core.database.dao.RetentionDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
 import app.lectio.core.database.dao.TimingDao
@@ -75,6 +76,9 @@ object PersistenceModule {
 
     @Provides
     fun drillDao(db: LectioDatabase): DrillDao = db.drillDao()
+
+    @Provides
+    fun retentionDao(db: LectioDatabase): RetentionDao = db.retentionDao()
 
     @Provides
     @Singleton

@@ -16,6 +16,7 @@ import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.dao.LevelDao
 import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.QuestionDao
+import app.lectio.core.database.dao.RetentionDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
 import app.lectio.core.database.entity.AdaptiveStateEntity
@@ -29,6 +30,7 @@ import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.LevelProgressEntity
 import app.lectio.core.database.entity.QuestionEntity
 import app.lectio.core.database.entity.QuestionSetEntity
+import app.lectio.core.database.entity.RetentionProbeEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.SessionStepEntity
@@ -87,6 +89,7 @@ import java.time.Clock
         SessionStepEntity::class,
         DrillResultEntity::class,
         DrillTrialEntity::class,
+        RetentionProbeEntity::class,
     ],
     version = LectioDatabase.VERSION,
     exportSchema = true,
@@ -113,8 +116,10 @@ abstract class LectioDatabase : RoomDatabase() {
 
     abstract fun drillDao(): DrillDao
 
+    abstract fun retentionDao(): RetentionDao
+
     companion object {
-        const val VERSION = 7
+        const val VERSION = 8
         const val NAME = "lectio.db"
 
         /** El perfil que todas las sesiones llevan desde la v1 (hueco G7): `SessionLifecycle.LOCAL_PROFILE`. */
@@ -326,6 +331,23 @@ abstract class LectioDatabase : RoomDatabase() {
         }
 
         /**
+         * La v8 estrena `retention_probe`, la cita de una prueba de retención diferida
+         * (docs/03 §2.5, docs/06 §7). **Nace vacía**: no hay filas antiguas que rellenar ni
+         * centinela que poner, como pasó con las tres tablas de la v4.
+         *
+         * Un solo índice, y **único**, sobre (`originSessionId`, `delayBucket`): empieza por la
+         * sesión, así que sirve igual para «las sondas de esta lectura», y ser único es lo que hace
+         * idempotente programar una sonda —`insert` aborta en vez de reemplazar, que borraría el
+         * resultado de una ya respondida—. El de `docs/03` §2.5 sobre `originSessionId` a secas no
+         * se crea: sería el mismo prefijo pagando escrituras (misma razón que `adaptive_update`).
+         */
+        val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+            override fun migrate(connection: SQLiteConnection) {
+                (CREATE_V8 + INDEX_V8).forEach(connection::execSQL)
+            }
+        }
+
+        /**
          * Todas las migraciones, en orden, una por salto de versión, con la v5 → v6 sobre [clock].
          * Es la **única** lista: [build] registra esta y [MIGRATIONS] es esta con el reloj del
          * sistema. Hubo dos copias a mano y la guarda de la regla 3 (`cadaSaltoDeVersionTieneSuMigracion`)
@@ -333,7 +355,15 @@ abstract class LectioDatabase : RoomDatabase() {
          * fallaba al abrir en el dispositivo.
          */
         internal fun migrations(clock: Clock): Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, migration5To6(clock), MIGRATION_6_7)
+            arrayOf(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                migration5To6(clock),
+                MIGRATION_6_7,
+                MIGRATION_7_8,
+            )
 
         /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
         val MIGRATIONS: Array<Migration> = migrations(Clock.systemUTC())
@@ -785,6 +815,29 @@ private val CREATE_V7 = listOf(
  * Los índices de la v7: el del fragmento por paso, los tres del paso —texto y trozo, que miran las
  * guardas de `TextDao`, y el estado dentro de la sesión— y los tres de las pasadas.
  */
+/**
+ * `retention_probe` tal como la declara `RetentionProbeEntity`: `Instant` va a `INTEGER` por
+ * `Converters`, y `DelayBucket` a `TEXT`, que es como Room guarda un enum.
+ */
+private val CREATE_V8 = listOf(
+    "CREATE TABLE IF NOT EXISTS `retention_probe` (" +
+        "`id` TEXT NOT NULL, " +
+        "`originSessionId` TEXT NOT NULL, " +
+        "`originBlockId` TEXT, " +
+        "`scheduledFor` INTEGER NOT NULL, " +
+        "`completedAt` INTEGER, " +
+        "`delayBucket` TEXT NOT NULL, " +
+        "`score` REAL, " +
+        "`questionSetId` TEXT NOT NULL, " +
+        "`notifiedAt` INTEGER, " +
+        "PRIMARY KEY(`id`))",
+)
+
+private val INDEX_V8 = listOf(
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_retention_probe_originSessionId_delayBucket` " +
+        "ON `retention_probe` (`originSessionId`, `delayBucket`)",
+)
+
 private val INDEX_V7 = listOf(
     "CREATE INDEX IF NOT EXISTS `index_session_block_sessionId_stepIndex` " +
         "ON `session_block` (`sessionId`, `stepIndex`)",
