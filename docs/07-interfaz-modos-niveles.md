@@ -145,6 +145,10 @@ Opcional: un marcapasos discreto (línea que avanza al WPM objetivo) que el usua
 - Con TalkBack, la página se lee como texto y tiene sus acciones: pasar página y marcar relectura.
 - La medida de 60–70 caracteres no se cumple en un móvil: en 411 dp a 18 sp salen unos 45 (G58, fase 3).
 
+**Cómo quedó en la fase 6:**
+- **Texto continuo en dos columnas** (doc. 10 §119c; la variante de §4.1). Es el modo 1 con la página partida en dos columnas estrechas, la maquetación de periódico: la misma medida de la página, dividida por un hueco de un cuadratín de la letra (18 dp 🟦), unos 18 caracteres por renglón en un móvil de pie. Se leen como en el papel, la izquierda de arriba abajo y después la derecha, y ningún renglón se parte entre dos columnas. El hueco entre dos párrafos no abre una columna ni una página —se queda, sin nada que ver, al final de la anterior—: si no, la columna de la derecha empezaba un renglón más abajo que la izquierda. Vale también para las páginas de una columna de los modos 1 y 5. Lo que la separa del modo 1 de una columna es su configuración congelada, `columnCount = 2`, y nada más: mide lo mismo —el tiempo hasta «he terminado» y las marcas de relectura, con la primera palabra de la página a la vista, que abre su columna izquierda— y va a las preguntas como él. Se abre desde **Ejercicios**. La línea base lee siempre una columna, pida lo que pida la navegación: es la condición de control.
+- **Un paso de una sesión con plan** (la línea base, `docs/fase-6-diseno.md` §3.3): el modo 1 se presenta con lo que el plan congeló, «he terminado» cierra el paso —no la sesión— y vuelve al anfitrión, y salir cierra la sesión entera. El cronómetro tampoco se retoma aquí: un paso interrumpido se vuelve a leer desde el principio.
+
 ### 2.5 Controles táctiles
 
 Android primero. El teclado es para tablets y Chromebooks; el pulgar es para todo lo demás.
