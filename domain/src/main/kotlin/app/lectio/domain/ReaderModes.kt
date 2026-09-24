@@ -4,6 +4,7 @@ import app.lectio.core.model.FixationLimits
 import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.asPaged
 
 /*
@@ -37,6 +38,15 @@ object ConventionalColumns {
     /** Lo que se pide, dentro de lo que el modo 1 sabe maquetar. */
     fun of(requested: Int): Int = requested.coerceIn(ONE, TWO)
 }
+
+/**
+ * Si la sesión es el **texto continuo en columnas** (docs/10 §119c): el modo 1 en más de una columna.
+ * Se guarda con el modo 1 y lo único que la separa de la condición de control es su configuración
+ * congelada ([conventionalPage] con `columns`), así que quien la trate aparte la reconoce aquí. Solo el
+ * modo 1 maqueta columnas: el `columnCount` que otro modo congele de los ajustes no dice nada.
+ */
+val SessionRecord.readsInColumns: Boolean
+    get() = mode == ReadingMode.CONVENTIONAL && config.columnCount > ConventionalColumns.ONE
 
 /**
  * La configuración congelada de una lectura del modo 1 (docs/07 §2.4): lo que el modo **aplica**, no lo

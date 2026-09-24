@@ -71,12 +71,17 @@ val SessionStepRecord.isProbe: Boolean
  * experimentos y la transferencia no dan nada, porque miden una condición que el adaptativo no
  * gobierna y contarlas movería en silencio las rachas, la curva y el objetivo del bucket.
  *
+ * Por lo mismo no la alimenta el **texto continuo en columnas** ([readsInColumns]), aunque sea libre:
+ * es la variante de docs/07 §4.1 que comprueba si lo entrenado se transfiere a otra maquetación, y con
+ * renglones de unos 18 caracteres su velocidad no es la del modo 1 con que comparte bucket, la página
+ * libre (revisión de E1).
+ *
  * Estas sesiones pasan igual por el controlador, sin observación ([SessionObservations]): como
  * `NOT_MEASURED` solo mueven la fatiga, que es de la persona (G111), y el barrido no necesita
  * tratarlas aparte, ni dejarlas fuera y que `closedWithoutOutcome` las devuelva siempre.
  */
 val SessionRecord.feedsCurve: Boolean
-    get() = plannedBy == SessionOrigin.FREE || plannedBy == SessionOrigin.LEVEL_PROGRAM
+    get() = (plannedBy == SessionOrigin.FREE || plannedBy == SessionOrigin.LEVEL_PROGRAM) && !readsInColumns
 
 /**
  * Los pasos de una sesión, del repositorio. Una sesión de un texto sin su paso 0 guardado —no debería

@@ -87,8 +87,11 @@ internal class ConventionalStepUseCases(
  * [columns] pide la página en dos columnas estrechas (docs/10 §119c): el texto continuo en columnas, la
  * variante cronometrada que se abre desde Ejercicios. Mide lo mismo que el modo 1 de una columna —el
  * tiempo hasta «he terminado» y las marcas de relectura por página— y lo que la separa es su
- * configuración congelada, `columnCount = 2`. La línea base lee una columna, pida lo que pida la
- * navegación: es la condición de control.
+ * configuración congelada, `columnCount = 2` (`readsInColumns`): con ella no alimenta la curva del
+ * adaptativo (`feedsCurve`). **Sin marcapasos**, pida lo que pida la navegación: con él sería
+ * `CONVENTIONAL_PACED`, que comparte bucket con el modo 5 del programa, y un sondeo en dos columnas
+ * estrechas movería el objetivo con que se presentan los pasos del nivel. La línea base lee una columna,
+ * también pida lo que pida la navegación: es la condición de control.
  */
 internal class FreeConventional(
     private val use: ConventionalUseCases,
@@ -98,11 +101,15 @@ internal class FreeConventional(
     paced: Boolean,
     columns: Int = ConventionalColumns.ONE,
 ) : ConventionalBinding {
-    /** La línea base lee el modo 1 puro, pida lo que pida la navegación: es la condición de control. */
-    private val paced = paced && origin != SessionOrigin.BASELINE
-
+    /** La línea base lee una columna, pida lo que pida la navegación: es la condición de control. */
     private val columns =
         if (origin == SessionOrigin.BASELINE) ConventionalColumns.ONE else ConventionalColumns.of(columns)
+
+    /**
+     * La línea base lee el modo 1 puro, pida lo que pida la navegación: es la condición de control. Y las
+     * dos columnas, sin marcapasos: con él serían del bucket del modo 5 del programa.
+     */
+    private val paced = paced && origin != SessionOrigin.BASELINE && this.columns == ConventionalColumns.ONE
 
     /** El papel de la sesión (docs/04 §6.5): solo con marcapasos puede ser un sondeo, que impone el ritmo. */
     private var role = SessionRole.STANDARD

@@ -128,6 +128,17 @@ class ConventionalStepTest : StringSpec({
         }
     }
 
+    "el texto continuo en columnas no alimenta la curva del adaptativo, como la transferencia (G98)" {
+        val free = TestRecords.session("s", "a", null, startedAtMillis = 0, completed = true)
+            .copy(mode = ReadingMode.CONVENTIONAL)
+        free.copy(config = free.config.conventionalPage(pacerWpm = null)).feedsCurve shouldBe true
+        free.copy(config = free.config.conventionalPage(pacerWpm = null, columns = 2)).feedsCurve shouldBe false
+        withClue("solo el modo 1 maqueta columnas: lo que otro modo congele de los ajustes no dice nada") {
+            free.copy(mode = ReadingMode.GUIDED_FIXATIONS, config = free.config.copy(columnCount = 2))
+                .feedsCurve shouldBe true
+        }
+    }
+
     "solo guarda en un paso del modo 1 de una sesión con plan" {
         runTest {
             val world = StepWorld()

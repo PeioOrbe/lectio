@@ -9,6 +9,7 @@ import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
@@ -392,6 +393,22 @@ class ConventionalViewModelTest {
         rig.open(vm, text.id, origin = SessionOrigin.BASELINE, columns = 2)
         rig.sessions.all.single().config.columnCount shouldBe 1
         vm.reading().block.paged.columns shouldBe 1
+    }
+
+    @Test
+    fun enDosColumnasNoHayMarcapasosAunqueSePida() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id, paced = true, columns = 2)
+
+        // con marcapasos sería CONVENTIONAL_PACED, en el bucket del modo 5 del programa y quizá un sondeo
+        val session = rig.sessions.all.single()
+        session.mode shouldBe ReadingMode.CONVENTIONAL
+        session.role shouldBe SessionRole.STANDARD.name
+        session.nominalWpm shouldBe 0
+        session.config.columnCount shouldBe 2
+        (session.config.pacerEnabled to session.config.pacerWpm) shouldBe (false to null)
+        vm.reading().pacer.shouldBeNull()
     }
 
     @Test
