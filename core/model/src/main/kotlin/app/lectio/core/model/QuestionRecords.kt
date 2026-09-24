@@ -55,3 +55,36 @@ data class AnswerRecord(
     val confidence: Int?,
     val delayBucket: DelayBucket,
 )
+
+/**
+ * Una prueba de retención diferida programada (docs/03 §2.5, docs/06 §7). Es el espejo en Kotlin
+ * puro de `RetentionProbeEntity`: `:domain` y las pantallas hablan de esto, no de Room.
+ *
+ * De las cuatro ventanas de docs/06 §7, la fase 7 programa dos: [DelayBucket.HOURS_24] y
+ * [DelayBucket.DAYS_7]. La de 10 minutos no se implementa —su bloque anfitrión se fue a la fase 6— y
+ * la inmediata no es una sonda: se responde al terminar el bloque y va en [AnswerRecord] con
+ * [DelayBucket.IMMEDIATE].
+ *
+ * Frente a docs/03 §2.5 lleva un campo de más, [originBlockId], porque la retención es **por
+ * bloque** (docs/07 §7.1) y [AnswerRecord.blockId] va nulo en las diferidas. El motivo entero está
+ * en el KDoc de `RetentionProbeEntity`.
+ */
+data class RetentionProbeRecord(
+    val id: String,
+    val originSessionId: String,
+    /** El bloque sobre el que pregunta; null cuando pregunta por la sesión entera. */
+    val originBlockId: String?,
+    /** Fin de la lectura más el nominal de [delayBucket]. */
+    val scheduledFor: Instant,
+    /** null = sin responder. **No cuenta como fallo** (docs/06 §7): saltarse una sonda no es un cero. */
+    val completedAt: Instant?,
+    val delayBucket: DelayBucket,
+    /**
+     * Comprensión bruta de la sonda, 0..1; null = sin medir, que con [completedAt] puesto significa
+     * que se respondió sin llegar al suelo de cuatro ítems que puntúen (docs/09 G51).
+     */
+    val score: Double?,
+    val questionSetId: String,
+    /** Cuándo avisó la notificación; null mientras no se haya avisado. */
+    val notifiedAt: Instant?,
+)

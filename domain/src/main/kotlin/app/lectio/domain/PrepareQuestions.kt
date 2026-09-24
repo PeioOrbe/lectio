@@ -23,19 +23,27 @@ class PrepareQuestions(
     private val questions: QuestionRepository,
     private val texts: TextRepository,
 ) {
+    /**
+     * @param bucket la ventana, obligatoria cuando [purpose] es [Purpose.RETENTION]. Ver
+     *   [QuestionResolver.forSegment]: sin ella no hay variante paralela que pedir y la sonda sale
+     *   «sin medir».
+     */
     suspend operator fun invoke(
         text: String,
         segment: TextSegmentRecord,
         spec: QuestionSpec,
         purpose: Purpose,
+        bucket: DelayBucket? = null,
     ): StoredQuestionSet? = if (spendsAReservedText(segment, purpose)) {
         null
     } else {
-        resolver.forSegment(text, segment, spec, purpose)?.let { questions.persist(it, segment.id) }
+        resolver.forSegment(text, segment, spec, purpose, bucket)
+            ?.let { questions.persist(it, segment.id) }
     }
 
     /**
-     * Una sesión de entrenamiento **no gasta** los conjuntos de un texto reservado (docs/06 §2.2).
+     * Una sesión de entrenamiento —o una sonda de retención— **no gasta** los conjuntos de un
+     * texto reservado (docs/06 §2.2).
      *
      * Es la única cosa de toda la fase que no se puede deshacer: la línea base necesita cuatro
      * textos que el lector no haya visto, con sus dos variantes sin responder, y la segunda ronda
@@ -49,9 +57,26 @@ class PrepareQuestions(
         segment: TextSegmentRecord,
         purpose: Purpose,
     ): Boolean {
-        if (purpose != Purpose.TRAINING) return false
+        if (allowedOnReservedText(purpose)) return false
         val reservation = texts.get(segment.textId)?.reservedFor
         return reservation == CorpusReservation.BASELINE.name || reservation == CorpusReservation.TRANSFER.name
+    }
+
+    /**
+     * Quién puede tocar un texto reservado: **solo aquello para lo que se reservó**.
+     *
+     * El `when` es exhaustivo a propósito, y no un `!=`: lo que se decide aquí no se puede
+     * deshacer, así que un propósito nuevo tiene que romper la compilación y obligar a alguien a
+     * decidir de qué lado cae. [Purpose.RETENTION] cae del lado de [Purpose.TRAINING] porque una
+     * sonda gastaría las preguntas igual que una sesión de entrenamiento, y sin que el resolutor
+     * pueda impedirlo siempre: para un texto reservado que **no** esté en el corpus —una huella
+     * que no casa, una reserva puesta sobre un texto propio— el camino de la sonda es el de las
+     * preguntas generadas, y esas sí saldrían.
+     */
+    private fun allowedOnReservedText(purpose: Purpose): Boolean = when (purpose) {
+        // Las tres medidas comparables son justo aquello para lo que el texto está reservado.
+        Purpose.BASELINE, Purpose.TRANSFER_TEST, Purpose.EXPERIMENT -> true
+        Purpose.TRAINING, Purpose.RETENTION -> false
     }
 }
 

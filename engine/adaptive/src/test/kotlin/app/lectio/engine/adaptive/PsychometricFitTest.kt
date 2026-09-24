@@ -197,6 +197,7 @@ class PsychometricFitTest : StringSpec({
 
         a.params shouldBe b.params
         a.sustainableWpmError(0.8) shouldBe b.sustainableWpmError(0.8)
+        a.predictError(400.0) shouldBe b.predictError(400.0)
     }
 
     "sin vida media, todos los factores valen 1 y el orden de las observaciones no cambia el ajuste" {
@@ -260,5 +261,146 @@ class PsychometricFitTest : StringSpec({
 
         recientes.sustainableWpmError(0.8) shouldBeGreaterThan iguales.sustainableWpmError(0.8) - 1e-9
         recientes.observationCount shouldBe iguales.observationCount
+    }
+
+    // La banda de confianza de la curva (docs/07 §8.1, docs/10 §125b): `predictError`, el método
+    // delta sobre la misma covarianza que el «±» de la velocidad sostenible, pero en vertical.
+
+    "la banda del documento: ±0,092 donde la nube pesa más y ±0,156 en la última sesión" {
+        // Los cinco valores salen del ajuste golden de docs/04 §6.2 (A = 0,9274, w50 = 465,9,
+        // s = 25,19) con σ² en su suelo de ruido, 0,15. No se mueven ni 0,0005 aunque los
+        // parámetros se desplacen todo lo que la tolerancia del golden de arriba permite
+        // (w50 ±1, s ±0,3), así que el literal es del ajuste y no del último dígito del solver.
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        listOf(0.1301, 0.0917, 0.0999, 0.1240, 0.1560).forEachIndexed { i, esperado ->
+            withClue("a ${corregida[i].wpm} WPM") {
+                fit.predictError(corregida[i].wpm) shouldBe (esperado plusOrMinus 0.002)
+            }
+        }
+    }
+
+    "la banda es finita y positiva en todo el rango del lector, de 60 a 900 WPM" {
+        // El rango entero: el mínimo se puede bajar a 60 en Ajustes y el tope del lector es 900.
+        // Fuera de la franja donde el tope muerde —unos 463–520 WPM, el test de abajo—, la banda es
+        // un número y no «no se sabe», así que aquí se comprueba estricta contra el tope: con la
+        // holgura de antes, un `coerceAtMost` que siempre devuelve el tope pasaría igual.
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        listOf(60.0, 150.0, 250.0, 350.0, 450.0, 550.0, 600.0, 700.0, 900.0).forEach { wpm ->
+            val error = fit.predictError(wpm)
+            withClue("a $wpm WPM la banda es $error") {
+                error.isFinite() shouldBe true
+                error shouldBeGreaterThan 0.0
+                error shouldBeLessThan PsychometricFit.MAX_PREDICT_ERROR
+            }
+        }
+    }
+
+    "la banda se ensancha al alejarse de la nube de observaciones, a los dos lados" {
+        // Las cinco sesiones van de 350 a 430 y la banda es más estrecha hacia 378, donde la nube
+        // pesa más; hacia fuera crece, en las dos direcciones.
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        val haciaLaIzquierda = listOf(370.0, 330.0, 280.0, 200.0).map(fit::predictError)
+        val haciaLaDerecha = listOf(390.0, 410.0, 430.0, 450.0).map(fit::predictError)
+
+        withClue("hacia la izquierda $haciaLaIzquierda") {
+            haciaLaIzquierda.zipWithNext().all { (dentro, fuera) -> fuera > dentro } shouldBe true
+        }
+        withClue("hacia la derecha $haciaLaDerecha") {
+            haciaLaDerecha.zipWithNext().all { (dentro, fuera) -> fuera > dentro } shouldBe true
+        }
+    }
+
+    "unas decenas de WPM por encima de la última sesión la banda ya ocupa la escala entera" {
+        // Se lee «no se sabe», que es lo que hay a velocidades donde no se ha leído: el codo
+        // ajustado cae en 466 y la última observación es de 430.
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        fit.predictError(430.0) shouldBeLessThan 0.2
+        fit.predictError(470.0) shouldBe PsychometricFit.MAX_PREDICT_ERROR
+        fit.predictError(500.0) shouldBe PsychometricFit.MAX_PREDICT_ERROR
+    }
+
+    "muy por encima del codo la banda se cierra sola, y eso es el modelo, no una medida" {
+        // `C(w) → 0` para cualquier terna, así que el gradiente se anula y la banda con él. Queda
+        // como test para que esa estrechez no se lea nunca como precisión: a 800 WPM no ha leído
+        // nadie. El KDoc de `predictError` lo dice, y el gráfico no dibuja hasta ahí.
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        fit.predict(800.0) shouldBeLessThan 0.001
+        withClue("la banda a 800 no es más fiable que la de 390: es la rigidez de la logística") {
+            fit.predictError(800.0) shouldBeLessThan fit.predictError(390.0)
+        }
+    }
+
+    "la banda vertical es la horizontal por la pendiente: las dos salen de la misma covarianza" {
+        // En la velocidad sostenible de un objetivo, el gradiente de `C(w)` y el de `w(objetivo)`
+        // respecto a (A, w50, s) son proporcionales con factor `|C'(w)| = A·g(1−g)/s`, porque
+        // `g(w*) = objetivo/A` y `u(w*) = ln(A/objetivo − 1)`. Es una identidad, no una
+        // aproximación: `predictError(w*) = |C'(w*)| · sustainableWpmError(objetivo)`.
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+
+        listOf(corrected(0.85, 4), corrected(0.80, 4)).forEach { objetivo ->
+            val sostenible = fit.sustainableWpm(objetivo)
+            val g = CurveSolver.logistic((sostenible - fit.w50) / fit.slope)
+            val pendiente = fit.asymptote * g * (1.0 - g) / fit.slope
+            val esperado = pendiente * fit.sustainableWpmError(objetivo)
+
+            withClue("objetivo $objetivo, sostenible $sostenible, pendiente $pendiente") {
+                fit.predict(sostenible) shouldBe (objetivo plusOrMinus 1e-9)
+                fit.predictError(sostenible) shouldBe (esperado plusOrMinus 1e-9)
+            }
+        }
+    }
+
+    "sin prior y con datos degenerados la banda de la curva también sale al tope" {
+        val mismoWpm = List(6) { Observation(400.0, 0.8, items) }
+
+        val fit = PsychometricFit.fit(mismoWpm, config.prior, sinPrior)
+        withClue("una sola velocidad no determina la curva: la banda no puede fingir que sí") {
+            fit.predictError(400.0) shouldBe PsychometricFit.MAX_PREDICT_ERROR
+            fit.predictError(600.0) shouldBe PsychometricFit.MAX_PREDICT_ERROR
+        }
+    }
+
+    "sin observaciones la banda es la del prior: ancha, y desde luego no ±0" {
+        val fit = PsychometricFit.fit(emptyList(), config.prior, config)
+
+        withClue("el prior es una creencia, no una medida, y la banda tiene que decirlo") {
+            fit.predictError(config.prior.w50) shouldBeGreaterThan 0.1
+        }
+    }
+
+    "con más observaciones la banda se estrecha en la zona donde se leyó" {
+        val curva = CurveParams(0.92, 450.0, 40.0)
+        val wpms = listOf(380.0, 400.0, 420.0, 440.0, 460.0)
+        fun bloques(velocidades: List<Double>) =
+            velocidades.map { Observation(it, CurveSolver.predict(curva, it), items) }
+
+        val pocas = PsychometricFit.fit(bloques(wpms), config.prior, config)
+        val muchas = PsychometricFit.fit(bloques(List(20) { 380.0 + 5.0 * it }), config.prior, config)
+
+        wpms.forEach { wpm ->
+            withClue("a $wpm WPM: cinco bloques ${pocas.predictError(wpm)}, veinte ${muchas.predictError(wpm)}") {
+                muchas.predictError(wpm) shouldBeLessThan pocas.predictError(wpm)
+            }
+        }
+    }
+
+    "la banda nunca es negativa, ni NaN, ni más ancha que la escala de comprensión" {
+        checkAll(
+            PropTestConfig(iterations = 60),
+            Arb.int(1..12),
+            Arb.double(0.0, 1.0),
+            Arb.int(60..900),
+        ) { n, level, wpm ->
+            val obs = List(n) { Observation(50.0 + 300.0 * it, level, items) }
+            val fit = PsychometricFit.fit(obs, config.prior, sinPrior)
+            val error = fit.predictError(wpm.toDouble())
+            error.isFinite() shouldBe true
+            (error >= 0.0 && error <= PsychometricFit.MAX_PREDICT_ERROR) shouldBe true
+        }
     }
 })

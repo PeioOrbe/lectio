@@ -1,5 +1,6 @@
 package app.lectio.domain
 
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SegmentKind
@@ -14,7 +15,9 @@ import app.lectio.qgen.api.QuestionSpec
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 
 /**
  * **La regla de oro** (docs/06 §1, `CLAUDE.md` regla 8): una línea base, una transferencia o un
@@ -65,9 +68,16 @@ class QuestionResolverTest : StringSpec({
         private val best: GeneratedQuestionSet? = null,
         private val unused: GeneratedQuestionSet? = null,
     ) : CuratedSource {
+        /** Cuántas veces se pidió una variante **sin usar**: pedirla es el primer paso para gastarla. */
+        var unusedCalls = 0
+            private set
+
         override suspend fun find(segment: TextSegmentRecord) = best
 
-        override suspend fun findUnused(segment: TextSegmentRecord) = unused
+        override suspend fun findUnused(segment: TextSegmentRecord): GeneratedQuestionSet? {
+            unusedCalls++
+            return unused
+        }
     }
 
     class FakeGenerator(
@@ -75,6 +85,10 @@ class QuestionResolverTest : StringSpec({
         private val result: Result<GeneratedQuestionSet>,
     ) : QuestionGenerator {
         var calls = 0
+            private set
+
+        /** La última petición recibida: una sonda no puede pedir los ítems con la semilla de la lectura. */
+        var lastSpec: QuestionSpec? = null
             private set
 
         override val version = "v1"
@@ -93,6 +107,7 @@ class QuestionResolverTest : StringSpec({
             spec: QuestionSpec,
         ): Result<GeneratedQuestionSet> {
             calls++
+            lastSpec = spec
             return result
         }
     }
@@ -215,5 +230,128 @@ class QuestionResolverTest : StringSpec({
         val resolver = QuestionResolver(FakeCurated(), local, RecordingCache())
 
         resolver.forSegment("texto", segment, spec, Purpose.TRAINING).shouldBeNull()
+    }
+
+    // --- Sondar la retención ------------------------------------------------------------------
+
+    "los propósitos que exigen corpus curado son exactamente las tres medidas comparables" {
+        // La regla 8 de `CLAUDE.md` nombra tres, y el `when` de `forSegment` reparte por esos
+        // mismos tres. Si alguien añade un propósito y se olvida de uno de los dos sitios, se ve
+        // aquí y no meses después, en unas medidas tomadas con varas distintas.
+        val comparable = listOf(Purpose.BASELINE, Purpose.TRANSFER_TEST, Purpose.EXPERIMENT)
+
+        Purpose.entries.filter { it.requiresCurated } shouldBe comparable
+    }
+
+    "RETENTION no exige corpus curado: una sonda no es una medida comparable" {
+        Purpose.RETENTION.requiresCurated shouldBe false
+    }
+
+    "una sonda sobre texto curado no se mide: la variante C no existe todavía" {
+        // docs/06 §7 y §2.4: las dos variantes que trae el MVP se gastan en la prueba inmediata, y
+        // repetir esas mismas preguntas a las 24 h mediría memoria de la prueba, no del texto.
+        val curated = FakeCurated(best = curatedA, unused = curatedA)
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(localC))
+        val resolver = QuestionResolver(curated, local, RecordingCache())
+
+        resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.HOURS_24)
+            .shouldBeNull()
+        withClue("tampoco se rellena con preguntas generadas sobre un texto del corpus") {
+            local.calls shouldBe 0
+        }
+        withClue("ni se pide una variante sin usar: pedirla es el primer paso para gastarla") {
+            curated.unusedCalls shouldBe 0
+        }
+    }
+
+    "una sonda sobre texto propio usa preguntas generadas" {
+        // docs/06 §7, la fila de los 7 días: en texto propio valen, y no hay variante que gastar.
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(localC))
+        val resolver = QuestionResolver(FakeCurated(), local, RecordingCache())
+
+        val probe = resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.HOURS_24)
+
+        probe.shouldNotBeNull().questions shouldBe localC.questions
+        local.calls shouldBe 1
+    }
+
+    "y no las de la prueba inmediata: ni las cacheadas, ni con su misma semilla" {
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(localC))
+        val cache = RecordingCache(stored = localC)
+        val resolver = QuestionResolver(FakeCurated(), local, cache)
+
+        resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.HOURS_24)
+
+        withClue("lo cacheado para ese segmento es el conjunto que se respondió al terminar de leer") {
+            local.calls shouldBe 1
+        }
+        withClue("con la misma semilla, un generador determinista devuelve los mismos ítems") {
+            local.lastSpec.shouldNotBeNull().seed shouldNotBe spec.seed
+        }
+        withClue("y la sonda no le cambia las preguntas a la siguiente lectura del mismo trozo") {
+            cache.writes shouldBe 0
+        }
+    }
+
+    "la misma sonda reabierta pregunta lo mismo: la semilla derivada es determinista" {
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(localC))
+        val resolver = QuestionResolver(FakeCurated(), local, RecordingCache())
+
+        resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.HOURS_24)
+        val firstAsk = local.lastSpec
+        resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.HOURS_24)
+
+        local.lastSpec shouldBe firstAsk
+    }
+
+    "cada ventana pide su propia semilla: dos sondas del mismo trozo no preguntan lo mismo" {
+        // docs/06 §7: «las variantes paralelas son obligatorias». Con una sola sal, las dos
+        // ventanas diferidas del mismo segmento pedirían ítems idénticos.
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(localC))
+        val resolver = QuestionResolver(FakeCurated(), local, RecordingCache())
+
+        resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.HOURS_24)
+        val at24h = local.lastSpec.shouldNotBeNull().seed
+        resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.DAYS_7)
+        val at7d = local.lastSpec.shouldNotBeNull().seed
+
+        at24h shouldNotBe at7d
+        withClue("y ninguna coincide con la de la lectura") {
+            at24h shouldNotBe spec.seed
+            at7d shouldNotBe spec.seed
+        }
+    }
+
+    "el conjunto de cada sonda tiene identificador propio, o persist devolvería el de la lectura" {
+        // El fallo que este test vigila es silencioso y grave: `stableIdOf` deriva el identificador
+        // de generatorId:generatorVersion:segmentHash:variant, y **la semilla no entra**. Sin la
+        // marca de ventana, las tres llamadas darían el mismo identificador, `persist` devolvería
+        // el conjunto ya guardado y la sonda preguntaría lo que el lector acababa de responder.
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(localC))
+        val resolver = QuestionResolver(FakeCurated(), local, RecordingCache())
+
+        val immediate = resolver.forSegment("texto", segment, spec, Purpose.TRAINING)
+        val at24h = resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.HOURS_24)
+        val at7d = resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.DAYS_7)
+
+        val ids = listOf(immediate, at24h, at7d).map { stableIdOf(it.shouldNotBeNull()) }
+
+        withClue("tres conjuntos distintos, tres identificadores distintos: $ids") {
+            ids.toSet().size shouldBe 3
+        }
+    }
+
+    "una sonda sin ventana no se mide: no hay variante paralela que pedir" {
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(localC))
+        val resolver = QuestionResolver(FakeCurated(), local, RecordingCache())
+
+        withClue("sin ventana") {
+            resolver.forSegment("texto", segment, spec, Purpose.RETENTION).shouldBeNull()
+        }
+        withClue("y la inmediata no es una sonda: la responde el lector al terminar el bloque") {
+            resolver.forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.IMMEDIATE)
+                .shouldBeNull()
+        }
+        local.calls shouldBe 0
     }
 })

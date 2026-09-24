@@ -50,6 +50,61 @@ class PsychometricFit private constructor(
     fun predict(wpm: Double): Double = CurveSolver.predict(params, wpm)
 
     /**
+     * Error típico de la comprensión que [predict] da en [wpm]: el semiancho de la **banda de
+     * confianza** que docs/07 §8.1 dibuja alrededor de la curva ajustada y que docs/10 §125b manda
+     * mostrar siempre. Es el método delta sobre la **misma** covarianza que usa
+     * [sustainableWpmError], solo que en vertical: aquel da el ± de una velocidad y este el ± de una
+     * comprensión, que es lo que hace falta para pintar una banda a lo largo del eje.
+     *
+     * `var(C(w)) = ∇ᵀ · Cov · ∇`, con ∇ el gradiente de `C(w) = A / (1 + exp((w − w50) / s))`
+     * respecto a (A, w50, s), que es el orden en el que está guardada la covarianza del ajuste. Con
+     * `u = (w − w50) / s`, `g = 1 / (1 + exp(u))` y `dg/du = −g(1 − g)`, término a término:
+     * - `∂C/∂A = g`
+     * - `∂C/∂w50 = A · dg/du · ∂u/∂w50 = A · (−g(1 − g)) · (−1/s) = A · g(1 − g) / s`
+     * - `∂C/∂s = A · dg/du · ∂u/∂s = A · (−g(1 − g)) · (−u/s) = A · g(1 − g) · u / s`
+     *
+     * Es el mismo vector que la fila del jacobiano de `CurveSolver.normalEquations`, de donde sale
+     * la covarianza: si estuviera mal derivado, el ajuste no convergería al golden de docs/04 §6.2.
+     * De ahí sale también la coherencia con [sustainableWpmError]: en la velocidad sostenible de un
+     * objetivo *t* los dos gradientes son proporcionales, con factor `|C'(w)| = A · g(1 − g) / s`, y
+     * la banda vertical es la horizontal multiplicada por la pendiente de la curva
+     * (`PsychometricFitTest` lo comprueba).
+     *
+     * **Es una aproximación de primer orden**, y conviene decirlo entero: linealiza la curva
+     * alrededor de la terna ajustada y trata su incertidumbre como gaussiana, cosa que con cinco o
+     * diez bloques de seis ítems no es cierta. 🟦 Con pocas observaciones la banda sale **ancha y
+     * poco informativa** —en el ejemplo de docs/04 §6.2 son ±0,09 de comprensión dentro de la nube
+     * de puntos y la escala entera unos 30 WPM por encima de ella— y esa anchura no se lee como
+     * precisión: una banda estrecha dice que el ajuste es estable en esa dirección, no que la
+     * comprensión predicha esté medida. Medida solo está la de las sesiones que tienen preguntas.
+     *
+     * Hay además una zona en la que la banda engaña por estrecha: muy por encima de `w50` el modelo
+     * fuerza `C → 0` sea cual sea la terna, así que el gradiente se anula y la banda se cierra sola.
+     * Eso no es evidencia —ahí no ha leído nadie— sino la rigidez de la forma funcional, y por eso
+     * el gráfico hace bien en no dibujar la curva mucho más allá del rango con observaciones.
+     *
+     * Nunca pasa de [MAX_PREDICT_ERROR]: la comprensión vive en 0..1, así que una banda más ancha
+     * que la escala entera no dice más que «no se sabe». Eso es también lo que sale cuando la
+     * covarianza no es definida positiva —una matriz casi singular—, nunca «±0».
+     */
+    fun predictError(wpm: Double): Double {
+        require(wpm.isFinite()) { "el WPM tiene que ser un número: $wpm" }
+        val variance = predictVariance(wpm)
+        // Misma lectura que en [sustainableWpmError]: una varianza negativa o no finita es «no se
+        // sabe», no «±0».
+        if (!variance.isFinite() || variance < 0.0) return MAX_PREDICT_ERROR
+        return sqrt(variance).coerceAtMost(MAX_PREDICT_ERROR)
+    }
+
+    /** `∇ᵀ · Cov · ∇` con el gradiente de la comprensión predicha; la derivación, en [predictError]. */
+    private fun predictVariance(wpm: Double): Double {
+        val u = (wpm - w50) / slope
+        val g = CurveSolver.logistic(u)
+        val gg = g * (1.0 - g)
+        return varianceOf(doubleArrayOf(g, asymptote * gg / slope, asymptote * gg * u / slope))
+    }
+
+    /**
      * Máximo WPM con comprensión predicha ≥ [targetCorrected]: `w50 + s · ln(A / objetivo − 1)`.
      * **0 si el objetivo no baja de la asíntota**: ninguna velocidad lo alcanza, y ese cero no es
      * una velocidad sino la ausencia de una; la interfaz lo tiene que decir así. Y 0 también
@@ -85,8 +140,15 @@ class PsychometricFit private constructor(
      * `∇ᵀ · Cov · ∇`, con el gradiente de la velocidad sostenible respecto a (A, w50, s):
      * `s / (A − t)`, `1` y `ln(A / t − 1)`.
      */
-    private fun sustainableWpmVariance(t: Double): Double {
-        val gradient = doubleArrayOf(slope / (asymptote - t), 1.0, ln(asymptote / t - 1.0))
+    private fun sustainableWpmVariance(t: Double): Double =
+        varianceOf(doubleArrayOf(slope / (asymptote - t), 1.0, ln(asymptote / t - 1.0)))
+
+    /**
+     * La forma cuadrática `∇ᵀ · Cov · ∇` sobre la covarianza del ajuste, que es lo único que las dos
+     * bandas —la de la velocidad sostenible y la de la curva— tienen en común: cambia el gradiente,
+     * no la matriz.
+     */
+    private fun varianceOf(gradient: DoubleArray): Double {
         var variance = 0.0
         for (i in 0 until Linear3.DIM) {
             for (j in 0 until Linear3.DIM) {
@@ -99,6 +161,12 @@ class PsychometricFit private constructor(
     companion object {
         /** Tope de la banda de error, en WPM: el ancho de la escala de velocidades del lector. */
         const val MAX_ERROR = 2000.0
+
+        /**
+         * Tope de la banda de la curva ([predictError]): la comprensión va de 0 a 1, así que una
+         * banda más ancha que la escala entera no añade nada a «no se sabe».
+         */
+        const val MAX_PREDICT_ERROR = 1.0
 
         private const val MIN_TARGET = 1e-6
 

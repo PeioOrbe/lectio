@@ -134,14 +134,20 @@ class PrepareQuestionsTest : StringSpec({
         ) = Unit
     }
 
+    /**
+     * [curated] a null deja el corpus fuera de la prueba: entonces lo único que puede parar a un
+     * propósito es la reserva del texto, y no el «sin medir» con el que el resolutor responde a
+     * una sonda sobre texto curado.
+     */
     suspend fun prepareWith(
         reservedFor: String,
         purpose: Purpose,
+        curated: GeneratedQuestionSet? = generated,
     ): StoredQuestionSet? {
         val texts = FakeTextRepository()
         texts.save(text(reservedFor), "El terreno de alrededor ha bajado.", listOf(segment))
         val questions = FakeQuestionRepository()
-        val resolver = QuestionResolver(AlwaysCurated(generated), AlwaysLocal(generated), NoCache())
+        val resolver = QuestionResolver(AlwaysCurated(curated), AlwaysLocal(generated), NoCache())
 
         return PrepareQuestions(resolver, questions, texts)(
             text = "El terreno de alrededor ha bajado.",
@@ -171,5 +177,25 @@ class PrepareQuestionsTest : StringSpec({
 
     "una fila anterior a la versión 5 de la base no está reservada: el centinela no es una reserva" {
         prepareWith(ImportProvenance.UNKNOWN, Purpose.TRAINING).shouldNotBeNull()
+    }
+
+    // --- Y una sonda de retención tampoco -----------------------------------------------------
+
+    "una sonda de retención no gasta las preguntas de un texto reservado para la línea base" {
+        // Sin corpus por medio a propósito: lo que tiene que parar la sonda es la **reserva**, no
+        // el «sin medir» del resolutor. Es el caso de un texto reservado cuyo segmento no está en
+        // el corpus —una huella que no casa, una reserva sobre un texto propio—, donde la sonda
+        // llegaría a generar preguntas y a responderlas contra un texto que hay que dejar virgen.
+        prepareWith(CorpusReservation.BASELINE.name, Purpose.RETENTION, curated = null).shouldBeNull()
+    }
+
+    "ni las de uno reservado para una prueba de transferencia" {
+        prepareWith(CorpusReservation.TRANSFER.name, Purpose.RETENTION, curated = null).shouldBeNull()
+    }
+
+    "pero sobre un texto sin reserva sí puede generar las suyas" {
+        withClue("es el caso de docs/06 §7 para los 7 días: texto propio y preguntas generadas") {
+            prepareWith(ImportProvenance.NO_RESERVATION, Purpose.RETENTION, curated = null).shouldNotBeNull()
+        }
     }
 })
