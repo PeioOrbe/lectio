@@ -129,11 +129,16 @@ data class CorpusQuestion(
     val options: List<String>,
     val correctIndex: Int,
     /**
-     * Dónde está la respuesta, en `[sourceCharStart, sourceCharEnd)`. Los dos o ninguno.
+     * Dónde está la respuesta, en `[sourceCharStart, sourceCharEnd)` **del cuerpo de este fichero**
+     * (`CorpusText.text`, verbatim y sin normalizar). Los dos o ninguno.
      * Obligatorios en `LITERAL`, `DETAIL`, `INFERENCE`, `CAUSAL` y `RETENTION`; opcionales en
      * `MAIN_IDEA`, que puede apuntar a un tramo largo o no apuntar, porque la idea central no está
      * en ninguna frase suelta; **prohibidos** si [trap] es cierto, porque una trampa con evidencia es
      * una contradicción por construcción.
+     *
+     * Un texto del corpus se carga como **un solo trozo que empieza en 0** (`ImportCuratedText`), así
+     * que estos offsets son ya los del cuerpo del trozo, que es la convención que comparten los dos
+     * orígenes de preguntas (`GeneratedQuestion.sourceCharStart`).
      */
     val sourceCharStart: Int? = null,
     val sourceCharEnd: Int? = null,

@@ -31,6 +31,13 @@ data class QuestionRecord(
     val options: List<String>,
     val correctIndex: Int,
     val optionCount: Int,
+    /**
+     * Dónde está la respuesta, en `[sourceCharStart, sourceCharEnd)` **del cuerpo del trozo** que se
+     * preguntó: índices de `String` sobre `texto.substring(segment.charStart, segment.charEnd)`, sin
+     * `trim`. No del documento entero, que solo coincide en el primer trozo
+     * (`GeneratedQuestion.sourceCharStart`, docs/06 §2.2). El trozo es el del conjunto
+     * ([QuestionSetRecord.segmentId]).
+     */
     val sourceCharStart: Int?,
     val sourceCharEnd: Int?,
     val isTrap: Boolean,
