@@ -15,6 +15,8 @@ import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.ConventionalColumns
+import app.lectio.domain.conventionalPage
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
 import java.time.Instant
@@ -52,7 +54,10 @@ internal object StatsFixtures {
         config = snapshot, planKind = kind,
     )
 
-    /** Un paso de lectura de la sesión [sessionId], empezado y terminado. */
+    /**
+     * Un paso de lectura de la sesión [sessionId], empezado y terminado. Con [columns] = 2, el texto
+     * continuo en dos columnas (docs/10 §119c): el modo 1 con lo que congela `conventionalPage`.
+     */
     @Suppress("LongParameterList") // un paso con lo que cada caso cambia, cada cosa con su nombre
     fun reading(
         sessionId: String,
@@ -63,11 +68,14 @@ internal object StatsFixtures {
         forLevel: Boolean = false,
         excluded: Boolean = comprehension == null,
         started: Boolean = true,
+        columns: Int = ConventionalColumns.ONE,
+        textId: String = if (forLevel) "level" else "own",
     ) = SessionStepRecord(
         sessionId = sessionId, stepIndex = index, kind = SessionStepRecord.kindFor(mode), mode = mode,
         status = if (started) StepStatus.DONE else StepStatus.PENDING, forLevel = forLevel,
-        textId = if (forLevel) "level" else "own", segmentId = "seg-$index", textGenre = TextGenre.DIVULGACION,
-        config = snapshot, startedAt = if (started) START.plusSeconds(index * 60L) else null, completed = started,
+        textId = textId, segmentId = "seg-$index", textGenre = TextGenre.DIVULGACION,
+        config = if (mode == ReadingMode.CONVENTIONAL) snapshot.conventionalPage(null, columns) else snapshot,
+        startedAt = if (started) START.plusSeconds(index * 60L) else null, completed = started,
         wordsPresented = 420, achievedWpm = wpm, nominalWpm = wpm.toInt(), excludedFromAnalysis = excluded,
         comprehension = comprehension, comprehensionCorrected = comprehension?.let { (it - 0.25) / 0.75 },
         effectiveWpm = comprehension?.let { wpm * ((it - 0.25) / 0.75) },
@@ -118,6 +126,19 @@ internal object StatsFixtures {
         reading(sessionId, 8, ReadingMode.GUIDED_FIXATIONS, 298.0, comprehension = 0.83, forLevel = true),
         questions(sessionId, 9, about = 8, count = 6),
         questions(sessionId, 10, about = 3, count = 3, delay = DelayBucket.MIN_10),
+    )
+
+    /**
+     * Una **línea base** medida (docs/fase-6-diseno.md §3.3): dos textos en el modo 1 con diez preguntas
+     * cada uno, el campo visual y el elemento distinto. **Ningún paso es del nivel**, a propósito.
+     */
+    fun baselineSteps(sessionId: String): List<SessionStepRecord> = listOf(
+        reading(sessionId, 0, ReadingMode.CONVENTIONAL, 240.0, comprehension = 0.8, textId = "base-1"),
+        questions(sessionId, 1, about = 0, count = 10),
+        reading(sessionId, 2, ReadingMode.CONVENTIONAL, 260.0, comprehension = 0.9, textId = "base-2"),
+        questions(sessionId, 3, about = 2, count = 10),
+        notReading(sessionId, 4, BlockKind.VISUAL_FIELD),
+        notReading(sessionId, 5, BlockKind.DRILL),
     )
 
     /** Una corta abandonada tras su ejercicio: el texto del nivel no llegó a empezar, y sus preguntas tampoco. */

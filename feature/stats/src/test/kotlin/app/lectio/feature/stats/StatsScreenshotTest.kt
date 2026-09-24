@@ -38,12 +38,14 @@ class StatsScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
+    @Suppress("LongParameterList") // una fila con lo que cada captura cambia, cada cosa con su nombre
     private fun row(
         id: String,
         wpm: Double,
         comprehension: Double?,
         excluded: Boolean = false,
         mode: ReadingMode = ReadingMode.RSVP,
+        inColumns: Boolean = false,
     ) = SessionRow(
         id = id,
         title = "El suelo que baja",
@@ -53,11 +55,12 @@ class StatsScreenshotTest {
         comprehension = comprehension,
         effectiveWpm = comprehension?.let { wpm * ((it - 0.25) / 0.75) },
         excluded = excluded,
+        inColumns = inColumns,
     )
 
     /** Una sesión de un texto es una lectura: la suya. */
     private fun SessionRow.reading() =
-        ReadingRow(mode, checkNotNull(achievedWpm), comprehension, effectiveWpm, excluded)
+        ReadingRow(mode, checkNotNull(achievedWpm), comprehension, effectiveWpm, excluded, inColumns)
 
     private fun capture(
         name: String,
@@ -90,6 +93,10 @@ class StatsScreenshotTest {
         StatsUiState(loading = false, sessions = rows, summary = summaryOf(rows.map { it.reading() }, rows.size)),
     )
 
+    /**
+     * Con la del modo 1 en una columna y la del texto continuo en dos: dos medias distintas y dos nombres
+     * distintos, aunque las dos se guarden con el modo 1 (docs/10 §119c).
+     */
     @Test
     fun conSesionesMedidasYUnaSinMedir() {
         capture(
@@ -99,6 +106,7 @@ class StatsScreenshotTest {
                 row("b", 260.0, 0.92, mode = ReadingMode.CONVENTIONAL),
                 row("c", 760.0, null),
                 row("d", 300.0, 0.75, excluded = true),
+                row("e", 190.0, 0.88, mode = ReadingMode.CONVENTIONAL, inColumns = true),
             ),
         )
     }
@@ -134,17 +142,9 @@ class StatsScreenshotTest {
      */
     @Test
     fun laLineaBaseNoTieneUnaLecturaQueLaResuma() {
-        val row = SessionRow(
-            id = "b",
-            title = "",
-            startedAt = Instant.parse("2026-09-21T10:00:00Z"),
-            mode = ReadingMode.ADAPTIVE,
-            achievedWpm = null,
-            comprehension = null,
-            effectiveWpm = null,
-            excluded = false,
-            planKind = SessionPlanKind.BASELINE,
-        )
+        // Por el mapeo de verdad: el modo es el de su primera lectura, el modo 1, y no el `ADAPTIVE` de la fila
+        val session = StatsFixtures.session("b", kind = SessionPlanKind.BASELINE, wpm = 0.0, comprehension = null)
+        val row = sessionRowOf(session, StatsFixtures.baselineSteps("b"), mapOf("base-1" to "El suelo que baja"))
         capture(
             "stats_baseline_row",
             StatsUiState(

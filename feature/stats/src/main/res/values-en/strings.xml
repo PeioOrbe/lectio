@@ -18,6 +18,7 @@
         <item quantity="other">%1$s · %2$d measured readings</item>
     </plurals>
     <string name="stats_mode_conventional">Conventional reading</string>
+    <string name="stats_mode_conventional_columns">Text in two columns</string>
     <string name="stats_mode_conventional_paced">Conventional with pacer</string>
     <string name="stats_mode_rsvp">RSVP</string>
     <string name="stats_mode_rsvp_orp">RSVP with ORP</string>
@@ -28,7 +29,7 @@
     <string name="stats_mode_comprehension_test">Comprehension test</string>
     <string name="stats_mode_adaptive">Adaptive training</string>
     <string name="stats_mode_skimming">Skimming</string>
-    <string name="stats_by_mode_note">One average per mode: reading word by word, in groups or on a page are different conditions, and an average of all of them together would describe none.</string>
+    <string name="stats_by_mode_note">One average per mode: reading word by word, in groups or on a page are different conditions, and an average of all of them together would describe none. Text in two columns is kept apart from conventional reading: with lines of about 18 characters it is not the same condition.</string>
 
     <!-- Since phase 6 averages come from readings (the steps that read), not sessions. Drills: last threshold, no trend below five. -->
     <string name="stats_plans_note">In full and short sessions, each measured reading counts in the average of its own mode, with its own comprehension; one without questions, like the fixations and word groups of the full session, is left out as not measured.</string>

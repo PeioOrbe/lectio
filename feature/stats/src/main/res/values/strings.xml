@@ -18,6 +18,7 @@
         <item quantity="other">%1$s · %2$d lecturas medidas</item>
     </plurals>
     <string name="stats_mode_conventional">Lectura convencional</string>
+    <string name="stats_mode_conventional_columns">Texto en dos columnas</string>
     <string name="stats_mode_conventional_paced">Convencional con marcapasos</string>
     <string name="stats_mode_rsvp">RSVP</string>
     <string name="stats_mode_rsvp_orp">RSVP con ORP</string>
@@ -28,7 +29,7 @@
     <string name="stats_mode_comprehension_test">Test de comprensión</string>
     <string name="stats_mode_adaptive">Entrenamiento adaptativo</string>
     <string name="stats_mode_skimming">Exploración</string>
-    <string name="stats_by_mode_note">Una media por modo: leer palabra a palabra, en grupos o sobre una página son condiciones distintas, y una media de todas juntas no describiría ninguna.</string>
+    <string name="stats_by_mode_note">Una media por modo: leer palabra a palabra, en grupos o sobre una página son condiciones distintas, y una media de todas juntas no describiría ninguna. El texto en dos columnas va aparte de la lectura convencional: con renglones de unos 18 caracteres no es la misma condición.</string>
 
     <!--
       Desde la fase 6 las medias salen de las lecturas (los pasos que leen), no de las sesiones: una

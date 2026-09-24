@@ -5,6 +5,7 @@ import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.asPaged
 
 /*
@@ -46,7 +47,21 @@ object ConventionalColumns {
  * modo 1 maqueta columnas: el `columnCount` que otro modo congele de los ajustes no dice nada.
  */
 val SessionRecord.readsInColumns: Boolean
-    get() = mode == ReadingMode.CONVENTIONAL && config.columnCount > ConventionalColumns.ONE
+    get() = readsInColumns(mode, config)
+
+/**
+ * Lo mismo de un **paso** de lectura (`session_step`): la misma condición, mirada en lo que congeló el
+ * paso. Los dos la necesitan y por eso la regla está una sola vez: la sesión, para no alimentar la curva
+ * con ella ([feedsCurve]); el paso, para que lo que se agrega por modo no la promedie con la condición de
+ * control (las estadísticas de docs/07 §8). Un paso que no lee no lee en columnas, y lo dice su modo.
+ */
+val SessionStepRecord.readsInColumns: Boolean
+    get() = readsInColumns(mode, config)
+
+private fun readsInColumns(
+    mode: ReadingMode,
+    config: SessionConfigSnapshot,
+): Boolean = mode == ReadingMode.CONVENTIONAL && config.columnCount > ConventionalColumns.ONE
 
 /**
  * La configuración congelada de una lectura del modo 1 (docs/07 §2.4): lo que el modo **aplica**, no lo

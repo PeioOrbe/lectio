@@ -60,6 +60,11 @@ data class SessionRow(
      */
     val excluded: Boolean,
     val planKind: SessionPlanKind = SessionPlanKind.READING,
+    /**
+     * Leyó el texto continuo en dos columnas (docs/10 §119c): el modo 1, pero no la condición de control
+     * ([ReadingRow.inColumns]). La fila lo dice en su modo, para no llamarla «lectura convencional».
+     */
+    val inColumns: Boolean = false,
 )
 
 /**
@@ -74,6 +79,14 @@ data class ReadingRow(
     val effectiveWpm: Double?,
     /** El paso quedó fuera del análisis (docs/fase-6-diseno.md §5): con su propia exclusión, no la de la sesión. */
     val excluded: Boolean,
+    /**
+     * Es el **texto continuo en dos columnas** (docs/10 §119c, `readsInColumns`): el modo 1, pero no la
+     * condición de control. Va en su propia media ([ModeSummary.inColumns]) y no en la del modo 1: con
+     * renglones de unos 18 caracteres su velocidad no es la de la página entera, que es por lo mismo que
+     * no alimenta la curva del adaptativo (`feedsCurve`). Lo dice la configuración congelada de la
+     * lectura, sin `ReadingMode` propio: lo que se presentó fue el modo 1.
+     */
+    val inColumns: Boolean = false,
     /**
      * Cuántos ítems puntuaron en sus preguntas inmediatas: el `questionCount` de su paso de preguntas, que
      * guarda los que puntúan de verdad (`PrepareStepQuestions`). null si no se sabe: una sesión de un texto
@@ -138,7 +151,11 @@ data class StatsSummary(
     val unmeasured: Int get() = total - measured - fewItems
 }
 
-/** Las medias de un modo, sobre sus lecturas medidas y dentro del análisis. */
+/**
+ * Las medias de una **condición**, sobre sus lecturas medidas y dentro del análisis: un modo, y el modo 1
+ * partido en dos por [inColumns] (docs/10 §119c). Las dos columnas se guardan con el modo 1 y no son la
+ * condición de control, así que no se promedian con ella.
+ */
 data class ModeSummary(
     val mode: ReadingMode,
     /** Sobre cuántas lecturas se calcularon: nunca cero, o el modo no saldría. */
@@ -148,6 +165,8 @@ data class ModeSummary(
     val meanComprehension: Double,
     /** Velocidad efectiva media; null si ninguna de sus lecturas la tiene. */
     val meanEffectiveWpm: Double?,
+    /** El texto continuo en dos columnas, aparte del modo 1 ([ReadingRow.inColumns]). */
+    val inColumns: Boolean = false,
 )
 
 /**
@@ -160,6 +179,8 @@ data class CountedMode(
     val readings: Int,
     val correct: Int,
     val items: Int,
+    /** El texto continuo en dos columnas, aparte del modo 1 ([ReadingRow.inColumns]). */
+    val inColumns: Boolean = false,
 )
 
 /**
@@ -181,23 +202,25 @@ fun summaryOf(
         // comprensión subiría la media de WPM sin que nada la respalde, que es el número que la
         // regla 2 prohíbe; y mezclar una excluida contradiría lo que `excludedFromAnalysis`
         // significa, que es exactamente «esta no entra en las series que se analizan».
-        byMode = measured.groupBy { it.mode }.toSortedMap().map { (mode, rows) ->
+        byMode = measured.byCondition().map { (condition, rows) ->
             ModeSummary(
-                mode = mode,
+                mode = condition.mode,
                 measured = rows.size,
                 meanWpm = rows.map { it.achievedWpm }.average(),
                 meanComprehension = rows.mapNotNull { it.comprehension }.average(),
                 meanEffectiveWpm = rows.mapNotNull { it.effectiveWpm }.averageOrNull(),
+                inColumns = condition.inColumns,
             )
         },
         // Con menos de cuatro ítems el porcentaje es el ruido (G51): se cuentan aciertos e ítems, y así
         // se enseñan. La bruta guardada es aciertos entre ítems, así que los aciertos salen de ella.
-        counted = few.groupBy { it.mode }.toSortedMap().map { (mode, rows) ->
+        counted = few.byCondition().map { (condition, rows) ->
             CountedMode(
-                mode = mode,
+                mode = condition.mode,
                 readings = rows.size,
                 correct = rows.sumOf { (checkNotNull(it.comprehension) * checkNotNull(it.items)).roundToInt() },
                 items = rows.sumOf { checkNotNull(it.items) },
+                inColumns = condition.inColumns,
             )
         },
         hasPlans = hasPlans,
@@ -205,3 +228,23 @@ fun summaryOf(
 }
 
 private fun List<Double>.averageOrNull(): Double? = if (isEmpty()) null else average()
+
+/**
+ * La condición de una lectura: su modo y, dentro del modo 1, si leyó en dos columnas. Es la clave con que
+ * se agrupa lo que se promedia y lo que se cuenta: el texto continuo en columnas se guarda con el modo 1 y
+ * con renglones de unos 18 caracteres su velocidad no es la de la condición de control (`readsInColumns`,
+ * `feedsCurve`), así que una media que los juntara no describiría ninguno de los dos, que es lo que G90
+ * prohíbe. No hace falta un `ReadingMode` nuevo: lo que se presentó fue el modo 1, y lo dice su
+ * configuración congelada.
+ */
+private data class ReadingCondition(
+    val mode: ReadingMode,
+    val inColumns: Boolean,
+)
+
+/** Por condición, en el orden de [ReadingMode] y, en el modo 1, la página entera antes de las columnas. */
+private fun List<ReadingRow>.byCondition(): List<Pair<ReadingCondition, List<ReadingRow>>> =
+    groupBy { ReadingCondition(it.mode, it.inColumns) }
+        .entries
+        .sortedWith(compareBy({ it.key.mode }, { it.key.inColumns }))
+        .map { it.key to it.value }

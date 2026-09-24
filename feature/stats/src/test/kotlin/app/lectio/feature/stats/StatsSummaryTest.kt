@@ -185,7 +185,7 @@ class StatsSummaryTest : StringSpec({
             Arb.boolean(),
         ) { mode, wpm, items, fraction, excluded ->
             val comprehension = fraction?.let { f -> items?.let { (f * it).roundToInt().toDouble() / it } ?: f }
-            ReadingRow(mode, wpm, comprehension, comprehension?.let { wpm * it }, excluded, items)
+            ReadingRow(mode, wpm, comprehension, comprehension?.let { wpm * it }, excluded, items = items)
         }
         checkAll(PropTestConfig(seed = SEED), Arb.list(reading, 0..30)) { readings ->
             val summary = summaryOf(readings)

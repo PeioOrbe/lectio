@@ -6,6 +6,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
+import app.lectio.domain.readsInColumns
 
 /*
  * De las sesiones y sus pasos a las filas de las estadísticas (docs/fase-6-diseno.md §2 y §5), sin
@@ -41,6 +42,7 @@ fun readingsOf(
             comprehension = it.comprehension,
             effectiveWpm = it.effectiveWpm,
             excluded = it.excludedFromAnalysis,
+            inColumns = it.readsInColumns,
             items = immediateItemsOf(it, steps),
         )
     }
@@ -67,6 +69,11 @@ private fun immediateItemsOf(
  * exclusión, leídos del paso, porque la fila de la sesión no nombra texto, su modo, `ADAPTIVE`, no es el
  * de ninguna lectura, y su exclusión es la de la sesión entera (docs/fase-6-diseno.md §5). Si ese paso no
  * llegó a empezar, sin números: no hubo lectura que resumir.
+ *
+ * La **línea base** no tiene paso del nivel a propósito (docs/10 §83b) y cae en ese caso: sin números y
+ * sin título, porque lee dos textos y ninguno de los dos resume la sesión. Lo que sí sale de su primera
+ * lectura es el **modo**: decir «entrenamiento adaptativo» de dos lecturas del modo 1 sería nombrar una
+ * condición que no existió.
  */
 fun sessionRowOf(
     session: SessionRecord,
@@ -83,20 +90,26 @@ fun sessionRowOf(
             comprehension = session.comprehension,
             effectiveWpm = session.effectiveWpm,
             excluded = session.excludedFromAnalysis,
+            inColumns = session.readsInColumns,
         )
     }
     val principal = steps.firstOrNull { it.forLevel }
     val read = principal?.takeIf { it.startedAt != null }
+    // Sin paso del nivel —la línea base— el modo sale de su primera lectura: el de la fila es `ADAPTIVE`, que
+    // no leyó nadie (`StartTrainingSession`). Sus números y su título siguen fuera: lee dos textos y ninguno
+    // la resume (docs/fase-6-diseno.md §3.3), y la fila lo dice con su propia frase.
+    val first = principal ?: steps.sortedBy { it.stepIndex }.firstOrNull { it.textId != null }
     return SessionRow(
         id = session.id,
         title = principal?.textId?.let { titles[it] }.orEmpty(),
         startedAt = session.startedAt,
-        mode = principal?.mode ?: session.mode,
+        mode = first?.mode ?: session.mode,
         achievedWpm = read?.achievedWpm,
         comprehension = read?.comprehension,
         effectiveWpm = read?.effectiveWpm,
         excluded = read?.excludedFromAnalysis ?: session.excludedFromAnalysis,
         planKind = session.planKind,
+        inColumns = first?.readsInColumns == true,
     )
 }
 

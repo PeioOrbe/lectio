@@ -4,6 +4,8 @@ import app.lectio.core.model.DrillType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.domain.ConventionalColumns
+import app.lectio.domain.conventionalPage
 import app.lectio.core.ui.text.DrillThresholdBound
 import app.lectio.core.ui.text.DrillThresholdKind
 import app.lectio.core.ui.text.DrillThresholdLabel
@@ -142,6 +144,73 @@ class StatsMappingTest : StringSpec({
         withClue("el título y el modo siguen siendo los del paso que no se leyó") {
             row.title shouldBe "El suelo que baja"
             row.mode shouldBe ReadingMode.GUIDED_FIXATIONS
+        }
+    }
+
+    "el texto continuo en dos columnas no se promedia con la condición de control del modo 1" {
+        // docs/10 §119c: se guarda con el modo 1 y `cfg_columnCount = 2` es lo único que lo separa de él.
+        val page = StatsFixtures.reading("c", 0, ReadingMode.CONVENTIONAL, 240.0, 0.8, textId = "base-1")
+        val columns = StatsFixtures.reading("c", 2, ReadingMode.CONVENTIONAL, 180.0, 0.8, columns = 2)
+        val readings = readingsOf(
+            StatsFixtures.session("c", kind = SessionPlanKind.FULL, wpm = 240.0),
+            listOf(page, StatsFixtures.questions("c", 1, about = 0, count = 6), columns) +
+                StatsFixtures.questions("c", 3, about = 2, count = 6),
+        )
+
+        readings.map { it.inColumns } shouldContainExactly listOf(false, true)
+        val summary = summaryOf(readings, sessions = 1, hasPlans = true)
+        withClue("dos condiciones distintas: la página entera y las dos columnas, cada una con su media") {
+            summary.byMode.map { it.mode to it.inColumns } shouldContainExactly listOf(
+                ReadingMode.CONVENTIONAL to false,
+                ReadingMode.CONVENTIONAL to true,
+            )
+            summary.byMode.map { it.meanWpm } shouldContainExactly listOf(240.0, 180.0)
+            summary.byMode.map { it.measured } shouldContainExactly listOf(1, 1)
+        }
+    }
+
+    "en recuento, las columnas también van aparte del modo 1 (G51 y docs/10 §119c juntos)" {
+        val page = StatsFixtures.reading("c", 0, ReadingMode.CONVENTIONAL, 240.0, 2.0 / 3, textId = "base-1")
+        val columns = StatsFixtures.reading("c", 2, ReadingMode.CONVENTIONAL, 180.0, 1.0, columns = 2)
+        val readings = readingsOf(
+            StatsFixtures.session("c", kind = SessionPlanKind.FULL, wpm = 240.0),
+            listOf(page, StatsFixtures.questions("c", 1, about = 0, count = 3), columns) +
+                StatsFixtures.questions("c", 3, about = 2, count = 3),
+        )
+
+        summaryOf(readings, sessions = 1, hasPlans = true).counted shouldContainExactly listOf(
+            CountedMode(ReadingMode.CONVENTIONAL, readings = 1, correct = 2, items = 3, inColumns = false),
+            CountedMode(ReadingMode.CONVENTIONAL, readings = 1, correct = 3, items = 3, inColumns = true),
+        )
+    }
+
+    "una lectura libre en dos columnas lo dice en su fila, y no se llama lectura convencional" {
+        val free = StatsFixtures.session("c", mode = ReadingMode.CONVENTIONAL)
+        val inColumns = free.copy(config = free.config.conventionalPage(null, ConventionalColumns.TWO))
+
+        sessionRowOf(free, emptyList(), emptyMap()).inColumns shouldBe false
+        sessionRowOf(inColumns, emptyList(), emptyMap()).inColumns shouldBe true
+        withClue("y su lectura, la de su paso 0, va a la media de las columnas") {
+            readingsOf(inColumns, emptyList()).single().inColumns shouldBe true
+        }
+    }
+
+    "la fila de una línea base lleva el modo de su primera lectura, no el ADAPTIVE de la sesión" {
+        val session = StatsFixtures.session("b", kind = SessionPlanKind.BASELINE, wpm = 0.0, comprehension = null)
+        val row = sessionRowOf(session, StatsFixtures.baselineSteps("b"), mapOf("base-1" to "El suelo que baja"))
+
+        withClue("la línea base lee dos textos en el modo 1: nadie leyó en «entrenamiento adaptativo»") {
+            row.mode shouldBe ReadingMode.CONVENTIONAL
+            session.mode shouldBe ReadingMode.ADAPTIVE
+        }
+        withClue("y ninguno de los dos resume la sesión: sin título y sin números (docs/fase-6-diseno.md §3.3)") {
+            row.title shouldBe ""
+            row.achievedWpm.shouldBeNull()
+            row.comprehension.shouldBeNull()
+        }
+        withClue("sus dos lecturas sí cuentan, cada una en la media del modo 1") {
+            summaryOf(readingsOf(session, StatsFixtures.baselineSteps("b")), 1, hasPlans = true)
+                .byMode.single().measured shouldBe 2
         }
     }
 

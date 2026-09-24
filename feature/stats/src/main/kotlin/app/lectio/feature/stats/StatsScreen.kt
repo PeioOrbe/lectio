@@ -143,7 +143,7 @@ private fun SummaryCard(
 private fun CountedNote(summary: StatsSummary) {
     if (summary.counted.isEmpty()) return
     val tallies = summary.counted.map {
-        stringResource(R.string.stats_counted_mode, stringResource(it.mode.label()), it.correct, it.items)
+        stringResource(R.string.stats_counted_mode, stringResource(it.mode.label(it.inColumns)), it.correct, it.items)
     }
     Text(
         pluralStringResource(
@@ -165,7 +165,7 @@ private fun SessionCard(row: SessionRow) {
                 listOfNotNull(
                     row.startedAt.asDate(),
                     row.planKind.label()?.let { stringResource(it) },
-                    stringResource(row.mode.label()),
+                    stringResource(row.mode.label(row.inColumns)),
                     row.title.takeIf { it.isNotEmpty() },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
@@ -291,7 +291,7 @@ private fun ModeFigures(mode: ModeSummary) {
         pluralStringResource(
             R.plurals.stats_mode_heading,
             mode.measured,
-            stringResource(mode.mode.label()),
+            stringResource(mode.mode.label(mode.inColumns)),
             mode.measured,
         ),
         style = MaterialTheme.typography.titleSmall,
@@ -310,9 +310,14 @@ private fun SessionPlanKind.label(): Int? = when (this) {
     SessionPlanKind.BASELINE -> R.string.stats_plan_baseline
 }
 
-/** El nombre de cada modo de docs/07 §3, con el marcapasos aparte (docs/10 §54d). */
-private fun ReadingMode.label(): Int = when (this) {
-    ReadingMode.CONVENTIONAL -> R.string.stats_mode_conventional
+/**
+ * El nombre de cada modo de docs/07 §3, con el marcapasos aparte (docs/10 §54d) y el modo 1 partido en dos
+ * por [inColumns]: el texto continuo en dos columnas se guarda con el modo 1 y no es la condición de
+ * control, así que no se llama como ella (docs/10 §119c).
+ */
+private fun ReadingMode.label(inColumns: Boolean = false): Int = when (this) {
+    ReadingMode.CONVENTIONAL ->
+        if (inColumns) R.string.stats_mode_conventional_columns else R.string.stats_mode_conventional
     ReadingMode.CONVENTIONAL_PACED -> R.string.stats_mode_conventional_paced
     ReadingMode.RSVP -> R.string.stats_mode_rsvp
     ReadingMode.RSVP_ORP -> R.string.stats_mode_rsvp_orp
