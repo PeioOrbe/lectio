@@ -14,7 +14,6 @@ import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
-import app.lectio.core.model.asPaged
 import app.lectio.core.model.coherent
 import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.ApplyPendingOutcomes
@@ -620,7 +619,6 @@ private class ConventionalRig(
         mode: ReadingMode = ReadingMode.CONVENTIONAL,
         frozen: (SessionConfigSnapshot) -> SessionConfigSnapshot = { it.conventionalPage(pacerWpm = null) },
     ): String {
-        val other = import("Otro texto, para el paso del nivel. Dos frases bastan.")
         val prefs = settings.current.coherent()
         val plain = SessionConfigSnapshot.of(prefs, "NONE", orpAbSeed = null)
         suspend fun read(id: String) = PlannedText(

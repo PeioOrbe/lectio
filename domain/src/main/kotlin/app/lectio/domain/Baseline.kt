@@ -70,16 +70,23 @@ fun measuredBaselineOf(
     session: SessionRecord,
     steps: List<SessionStepRecord>,
 ): MeasuredBaseline? {
-    if (session.planKind != SessionPlanKind.BASELINE || session.plannedBy != SessionOrigin.BASELINE) return null
-    val endedAt = session.endedAt ?: return null
+    val endedAt = session.endedAt
     val readings = steps.filter { it.textId != null }.sortedBy { it.stepIndex }
-    if (readings.size != BASELINE_TEXTS || readings.any { !it.isMeasuredIn(session) }) return null
-    return MeasuredBaseline(
-        sessionId = session.id,
-        measuredAt = endedAt,
-        wpm = readings.map { it.achievedWpm }.average().roundToInt(),
-        comprehension = readings.map { checkNotNull(it.comprehension) }.average(),
-    )
+    val measured = session.planKind == SessionPlanKind.BASELINE &&
+        session.plannedBy == SessionOrigin.BASELINE &&
+        endedAt != null &&
+        readings.size == BASELINE_TEXTS &&
+        readings.all { it.isMeasuredIn(session) }
+    return if (!measured) {
+        null
+    } else {
+        MeasuredBaseline(
+            sessionId = session.id,
+            measuredAt = checkNotNull(endedAt),
+            wpm = readings.map { it.achievedWpm }.average().roundToInt(),
+            comprehension = readings.map { checkNotNull(it.comprehension) }.average(),
+        )
+    }
 }
 
 /**
@@ -206,13 +213,14 @@ class PlanBaselineSession(
             ?.plus(BASELINE_ROUND_GAP)
             ?.takeIf { it.isAfter(clock.instant()) }
         val picked = if (round == null) null else pick()
+        val pending = first != null && measured.size < BASELINE_ROUNDS
         return BaselineProgress(
             round = round,
             measured = measured,
             availableAt = availableAt,
             plan = if (round == null) null else plan(round, picked),
             measurable = picked != null && picked.all { curated.findUnused(it.segment) != null },
-            contaminated = first != null && measured.size < BASELINE_ROUNDS && rounds.contaminatedSince(first.measuredAt),
+            contaminated = pending && rounds.contaminatedSince(checkNotNull(first).measuredAt),
         )
     }
 
@@ -296,8 +304,9 @@ class RecordBaseline(private val profiles: ProfileRepository) {
         session: SessionRecord,
         steps: List<SessionStepRecord>,
     ): Boolean {
-        if (profile.baselineMeasuredAt != null) return false
-        val measured = measuredBaselineOf(session, steps) ?: return false
+        val measured = measuredBaselineOf(session, steps)
+            ?.takeIf { profile.baselineMeasuredAt == null }
+            ?: return false
         return profiles.recordBaseline(profile.id, measured.wpm, measured.comprehension, measured.measuredAt)
     }
 }

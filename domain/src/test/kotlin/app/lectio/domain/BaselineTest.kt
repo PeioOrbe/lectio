@@ -60,12 +60,20 @@ class BaselineTest : StringSpec({
 
             plan.kind shouldBe SessionPlanKind.BASELINE
             plan.steps.map { it.kind } shouldContainExactly listOf(
-                BlockKind.REAL_TEXT, BlockKind.TEST, BlockKind.REAL_TEXT, BlockKind.TEST,
-                BlockKind.VISUAL_FIELD, BlockKind.DRILL,
+                BlockKind.REAL_TEXT,
+                BlockKind.TEST,
+                BlockKind.REAL_TEXT,
+                BlockKind.TEST,
+                BlockKind.VISUAL_FIELD,
+                BlockKind.DRILL,
             )
             plan.steps.map { it.mode } shouldContainExactly listOf(
-                ReadingMode.CONVENTIONAL, ReadingMode.COMPREHENSION_TEST, ReadingMode.CONVENTIONAL,
-                ReadingMode.COMPREHENSION_TEST, ReadingMode.PERIPHERAL_DRILL, ReadingMode.PERIPHERAL_DRILL,
+                ReadingMode.CONVENTIONAL,
+                ReadingMode.COMPREHENSION_TEST,
+                ReadingMode.CONVENTIONAL,
+                ReadingMode.COMPREHENSION_TEST,
+                ReadingMode.PERIPHERAL_DRILL,
+                ReadingMode.PERIPHERAL_DRILL,
             )
             withClue("de géneros distintos (docs/10 §84b)") {
                 plan.steps.mapNotNull { it.reading?.text?.genre } shouldContainExactly

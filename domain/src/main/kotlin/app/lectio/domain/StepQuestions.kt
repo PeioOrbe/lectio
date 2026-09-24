@@ -4,7 +4,6 @@ import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QuestionRecord
-import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepSkipReason
@@ -224,13 +223,14 @@ class PrepareStepQuestions(
         val purpose = purposeOf(session)
         // solo la que no llegó al final: una completa pero fuera del análisis se pregunta (KDoc)
         val incomplete = reading.status != StepStatus.DONE || !reading.completed
-        if (incomplete) {
-            return skip(step, share.fills, StepSkipReason.SOURCE_NOT_DONE, StepUnmeasuredReason.SOURCE_INCOMPLETE)
-        }
-        if (purpose.requiresCurated) return measure(step, reading, purpose)
-        val set = resolve(reading, share, purpose)
+        // una medida comparable no reparte: las dos variantes del texto, juntas (docs/06 §7)
+        if (purpose.requiresCurated && !incomplete) return measure(step, reading, purpose)
+        val set = if (incomplete) null else resolve(reading, share, purpose)
         val part = set?.let { share.partOf(it, steps, reading) }
         return when {
+            incomplete ->
+                skip(step, share.fills, StepSkipReason.SOURCE_NOT_DONE, StepUnmeasuredReason.SOURCE_INCOMPLETE)
+
             set == null || part == null ->
                 skip(step, share.fills, StepSkipReason.NO_QUESTIONS, noQuestions(reading, purpose))
 

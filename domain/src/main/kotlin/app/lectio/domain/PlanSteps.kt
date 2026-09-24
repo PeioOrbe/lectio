@@ -20,6 +20,7 @@ import java.time.Duration
  * bucket. Cada paso toma su índice en el orden en que se añade, y las preguntas nombran la lectura por
  * la que preguntan por el índice que esta recibió.
  */
+@Suppress("TooManyFunctions") // un constructor por tipo de paso: nombrarlos es lo que hace legibles los planes
 internal object PlanSteps {
     /**
      * Los once pasos de la completa. [others] son los textos de los pasos de lectura que no son del
