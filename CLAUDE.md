@@ -119,8 +119,9 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **6 — ejercicios, abierta el 23-09-2026** en la rama `fase-6-ejercicios`, que sale de
-`fase-5-adaptativo` antes de que la fase 5 se fusione (PR #11), como la 4 salió de la 3. **Aprobada con
+Fase actual: **6 — ejercicios, abierta el 23-09-2026** en la rama `fase-6-ejercicios`, que salió de
+`fase-5-adaptativo` antes de que la fase 5 se fusionara (como la 4 salió de la 3) y que lleva ya `main`
+con ella dentro (PR #11, fusionado el 24-09-2026). **Aprobada con
 «empieza»**, con todas las recomendaciones (las decisiones, en la cabecera de `docs/10`; el criterio de
 aceptación, en `docs/08` §8):
 - **§115**: solo la distancia introducida a mano; la cámara frontal espera a la fase 10.
@@ -178,7 +179,8 @@ el acierto de la pasada ronda el 69 %, por debajo del corte del 70 %, y el nivel
 el umbral llegue al corte. El 70 % está calibrado contra la tasa de la escalera (`docs/04` §8).
 
 Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
-`fase-5-adaptativo`, en revisión con el **PR #11**. Sale de `main` con la fase 4 ya fusionada (PR #10).
+`fase-5-adaptativo`, **fusionada en `main` con el PR #11 el 24-09-2026** (merge `a185b03`); la rama se
+conserva. Salió de `main` con la fase 4 ya fusionada (PR #10).
 Es la última del camino corto de la v1 (`docs/08`
 §8.1): escalera micro, ajuste psicométrico meso, mesetas y sondeos, modulación por fatiga, los nueve
 niveles con su desbloqueo, la pantalla de fatiga, el perfil y `tools/simulator` con sus tres criterios
