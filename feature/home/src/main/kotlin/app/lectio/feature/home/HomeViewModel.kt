@@ -1,16 +1,26 @@
 package app.lectio.feature.home
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.SessionRecord
+import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.LibraryEntry
 import app.lectio.domain.ObserveLibrary
 import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.PendingOutcomeException
+import app.lectio.domain.ProfileRepository
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.TextOverview
+import app.lectio.engine.adaptive.LevelDefinition
+import app.lectio.engine.adaptive.LevelTable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,19 +33,72 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * El inicio (docs/07 §8): la sesión que se puede retomar, el trozo con el que seguir y los textos
- * más recientes. La lógica está en [HomeMapping], que es lo que se prueba; aquí solo se juntan los
- * flujos. La ficha de cada texto y la biblioteca entera son de `:feature:library`.
+ * El inicio (docs/07 §8): la sesión que se puede retomar, el trozo con el que seguir, los textos
+ * más recientes y, desde la fase 5, el nivel vigente del perfil para la entrada «Entrenar». La
+ * lógica está en [HomeMapping], que es lo que se prueba; aquí solo se juntan los flujos. La ficha de
+ * cada texto y la biblioteca entera son de `:feature:library`; el plan del programa, de `:feature:profile`.
+ *
+ * **Cada vez que el inicio pasa a primer plano, barre las sesiones que el adaptativo no ha leído**
+ * ([ApplyPendingOutcomes], con [onResumed]). Vive aquí y no en el arranque de la app porque es uno de
+ * los pocos momentos en que ningún cierre puede estar en curso: el lector cierra la sesión antes del
+ * cuestionario, el cuestionario y la fatiga se restauran tras una muerte del proceso, y un barrido en
+ * `Application.onCreate` aplicaba esa sesión sin la comprensión o sin la fatiga que se guardaban un
+ * momento después, para siempre (el resumen recibe la fila ya guardada, y la curva no vuelve a ver
+ * la sesión). El cuestionario, la fatiga y el resumen se apilan encima del inicio, y restaurados no lo
+ * dejan pasar a primer plano hasta que se sale de ellos; lo que el barrido encuentra entonces es lo
+ * que de verdad quedó atrás: la fatiga que se dejó sin guardar, el cuestionario abandonado, las
+ * sesiones de antes de la v6.
+ *
+ * Se lanza desde la ruta al pasar a `RESUMED` y no al crear el ViewModel, por dos motivos. El gesto
+ * de atrás predictivo compone el destino de debajo antes de soltar el dedo: si el cuestionario se
+ * restauró encima del inicio y el gesto se cancela, un barrido lanzado al crearse ya habría aplicado
+ * esa sesión; la vista previa solo llega a `STARTED`. Y el ViewModel del inicio sobrevive mientras se
+ * lee, así que al volver de una fatiga abandonada no se crea otro: al crearse, el barrido solo habría
+ * corrido una vez por arranque.
+ *
+ * [onResumed] mira primero si hay sesión que retomar y después barre, en ese orden y en la misma
+ * corrutina: mirar cierra las sesiones abiertas caducadas —y con ellas suma los totales del perfil—,
+ * y el barrido también escribe el perfil; a la vez, uno podía pisar al otro.
+ *
+ * El barrido corre **sin cancelación** y fuera del hilo principal ([sweepDispatcher]): la primera
+ * vez que corre en la v6 ajusta la curva de cada sesión anterior, y salir del inicio a mitad no debe
+ * dejarlo a medias. Si falla, se registra con la sesión que lo detuvo y el inicio sigue: lo vuelve a
+ * intentar el barrido siguiente (docs/07 §8: un fallo en un hijo de `viewModelScope` se llevaría el
+ * proceso).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class HomeViewModel @Inject constructor(
+@Suppress("LongParameterList") // las cinco dependencias del inicio, el barrido y dónde corre, cada una con su nombre
+class HomeViewModel internal constructor(
     observeLibrary: ObserveLibrary,
     observeTextOverview: ObserveTextOverview,
+    profiles: ProfileRepository,
+    levelTable: LevelTable,
     private val lifecycle: SessionLifecycle,
+    private val applyPending: ApplyPendingOutcomes,
+    /** Donde corre el barrido: [Dispatchers.Default] en la app; el del test en las pruebas. */
+    private val sweepDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
+    @Inject internal constructor(
+        observeLibrary: ObserveLibrary,
+        observeTextOverview: ObserveTextOverview,
+        profiles: ProfileRepository,
+        levelTable: LevelTable,
+        lifecycle: SessionLifecycle,
+        applyPending: ApplyPendingOutcomes,
+    ) : this(
+        observeLibrary = observeLibrary,
+        observeTextOverview = observeTextOverview,
+        profiles = profiles,
+        levelTable = levelTable,
+        lifecycle = lifecycle,
+        applyPending = applyPending,
+        sweepDispatcher = Dispatchers.Default,
+    )
+
     private val resumable = MutableStateFlow<SessionRecord?>(null)
 
     /**
@@ -57,21 +120,57 @@ class HomeViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { textId -> if (textId == null) flowOf(null) else observeTextOverview(textId) }
 
+    /** El nivel vigente del perfil (docs/07 §6), para el subtítulo de «Entrenar»; null sin fila. */
+    private val currentLevel: Flow<LevelDefinition?> = profiles.observe(SessionLifecycle.LOCAL_PROFILE)
+        .map { profile -> profile?.let { p -> levelTable.levels.firstOrNull { it.id == p.currentLevel } } }
+        .distinctUntilChanged()
+
     val uiState: StateFlow<HomeUiState> =
-        combine(library, continueOverview, resumable) { entries, overview, session ->
-            HomeMapping.state(entries, overview, session)
+        combine(library, continueOverview, resumable, currentLevel) { entries, overview, session, level ->
+            HomeMapping.state(entries, overview, session, level)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState())
 
-    init {
-        refreshResumable()
+    /**
+     * El inicio ha pasado a primer plano: vuelve a mirar si hay sesión que retomar —al volver del
+     * lector, la que había puede haberse cerrado— y después barre las pendientes. Lo llama la ruta en
+     * cada `ON_RESUME`; ver el KDoc de la clase.
+     */
+    fun onResumed() {
+        viewModelScope.launch {
+            resumable.value = lifecycle.resumable()
+            applyPendingOutcomes()
+        }
     }
 
-    /** Vuelve a mirar si hay sesión que retomar: al volver del lector, la que había puede haberse cerrado. */
-    fun refreshResumable() {
-        viewModelScope.launch { resumable.value = lifecycle.resumable() }
+    /**
+     * El barrido de pendientes, entero aunque se limpie el ViewModel. Lo que haga se registra dentro
+     * del bloque sin cancelación, para que un fallo después de salir del inicio también quede dicho.
+     */
+    private suspend fun applyPendingOutcomes() {
+        withContext(NonCancellable + sweepDispatcher) {
+            runCatching { applyPending() }
+                .onSuccess { applied ->
+                    if (applied.isNotEmpty()) Log.i(TAG, "aplicadas ${applied.size} sesiones pendientes")
+                }
+                .onFailure { failure ->
+                    if (failure is CancellationException) throw failure
+                    Log.w(TAG, sweepFailureMessage(failure), failure)
+                }
+        }
     }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val TAG = "Lectio"
     }
+}
+
+/**
+ * Qué dice el registro cuando el barrido falla: la sesión que lo detuvo, si fue una, porque las que
+ * vienen detrás esperan a que esa se pueda aplicar y sin su identificador no hay por dónde empezar.
+ */
+internal fun sweepFailureMessage(failure: Throwable): String = when (failure) {
+    is PendingOutcomeException ->
+        "el barrido de pendientes se detuvo en la sesión ${failure.sessionId}; las siguientes esperan"
+    else -> "el barrido de pendientes falló antes de aplicar ninguna sesión"
 }

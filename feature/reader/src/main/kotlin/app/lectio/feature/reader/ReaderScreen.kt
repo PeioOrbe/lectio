@@ -435,6 +435,7 @@ private fun keyIntent(
     fontSizeSp = state.snapshot.fontSizeSp,
     volumeKeysAdjustWpm = state.volumeKeysAdjustWpm,
     guided = state.compiled is PagedBlock,
+    program = state.programLevel != null,
 )
 
 @Composable

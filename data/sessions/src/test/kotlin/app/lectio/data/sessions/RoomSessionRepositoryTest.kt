@@ -6,17 +6,22 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
+import app.lectio.core.model.AdaptiveBucket
+import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.InteractionType
+import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.TextReadingSummary
@@ -26,7 +31,9 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -93,6 +100,38 @@ class RoomSessionRepositoryTest {
         runCatching { repository.saveBlock(session, block, listOf(segment), listOf(sample), listOf(event)) }
             .isFailure shouldBe true
         timingDb.timingDao().samplesOf("b1").shouldBeEmpty()
+    }
+
+    @Test
+    fun cerrarSumaAlPerfilUnaVezEnLaMismaTransaccionYSinPerfilNoTocaNada() = runTest {
+        // esta base nace sin el perfil sembrado: cerrar falla y la sesión se queda abierta
+        repository.create(session)
+        val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), activeMillis = 90_000, wordsPresented = 500)
+        runCatching { repository.close(closed) }.isFailure.shouldBeTrue()
+        repository.get("s1")!!.isOpen.shouldBeTrue()
+
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val seeded = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java)
+            .allowMainThreadQueries()
+            .addCallback(LectioDatabase.seed(Clock.fixed(Instant.ofEpochMilli(0), ZoneOffset.UTC)))
+            .build()
+        try {
+            val sessions = RoomSessionRepository(seeded.sessionDao(), seeded.blockDao(), timingDb.timingDao())
+            sessions.create(session)
+            sessions.close(closed).shouldBeTrue()
+            sessions.get("s1") shouldBe closed
+            seeded.profileDao().get("local")!!.let {
+                it.totalSessions shouldBe 1
+                it.totalActiveMillis shouldBe 90_000
+                it.totalWordsProcessed shouldBe 500
+            }
+            // otra vez, y con el registro de antes del cierre: lo decide la fila, que ya está cerrada
+            sessions.close(closed).shouldBeFalse()
+            sessions.close(session.copy(endedAt = Instant.ofEpochMilli(9_500))).shouldBeFalse()
+            seeded.profileDao().get("local")!!.totalSessions shouldBe 1
+        } finally {
+            seeded.close()
+        }
     }
 
     @Test
@@ -184,6 +223,66 @@ class RoomSessionRepositoryTest {
         repository.blocksOf("s1") shouldContainExactly listOf(old, recent)
     }
 
+    @Test
+    fun lasObservacionesSonLasCerradasMedidasYDentroDelAnalisisDeAntiguaAReciente() = runTest {
+        repository.measuredForAnalysis().shouldBeEmpty()
+        val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), completed = true, excludedFromAnalysis = false)
+        repository.create(closed.copy(id = "b", startedAt = Instant.ofEpochMilli(3_000), comprehension = 0.9))
+        repository.create(closed.copy(id = "a", startedAt = Instant.ofEpochMilli(1_000), comprehension = 0.7))
+        // sin medir no es una observación; excluida tampoco; abierta tampoco, aunque tenga comprensión
+        repository.create(closed.copy(id = "sinMedir", startedAt = Instant.ofEpochMilli(2_000), comprehension = null))
+        repository.create(closed.copy(id = "excluida", comprehension = 0.95, excludedFromAnalysis = true))
+        repository.create(session.copy(id = "abierta", comprehension = 0.8, excludedFromAnalysis = false))
+        repository.measuredForAnalysis().map { it.id } shouldContainExactly listOf("a", "b")
+    }
+
+    @Test
+    fun lasSesionesDeUnNivelSonLasQuePlanificoSuProgramaDeAntiguaAReciente() = runTest {
+        repository.ofLevel(1).shouldBeEmpty()
+        val planned = session.copy(plannedBy = SessionOrigin.LEVEL_PROGRAM, levelId = 1)
+        repository.create(planned.copy(id = "b", startedAt = Instant.ofEpochMilli(3_000)))
+        repository.create(planned.copy(id = "a", startedAt = Instant.ofEpochMilli(1_000)))
+        // otro nivel no; y una libre del mismo nivel tampoco cuenta para desbloquear (docs/07 §6)
+        repository.create(planned.copy(id = "otroNivel", levelId = 2))
+        repository.create(session.copy(id = "libre", levelId = 1))
+        repository.ofLevel(1).map { it.id } shouldContainExactly listOf("a", "b")
+        repository.ofLevel(2).map { it.id } shouldContainExactly listOf("otroNivel")
+    }
+
+    @Test
+    fun lasCerradasSinAjusteSonLasQueElBarridoAplicaDeAntiguaAReciente() = runTest {
+        repository.closedWithoutOutcome().shouldBeEmpty()
+        val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), completed = true)
+        repository.create(closed.copy(id = "b", startedAt = Instant.ofEpochMilli(3_000)))
+        repository.create(closed.copy(id = "a", startedAt = Instant.ofEpochMilli(1_000)))
+        // sin medir también: su fatiga cuenta para el adaptativo (docs/04 §6.4), y NOT_MEASURED es un ajuste
+        repository.create(closed.copy(id = "sinMedir", startedAt = Instant.ofEpochMilli(2_000), comprehension = null))
+        // abierta no: el adaptativo lee sesiones cerradas
+        repository.create(session.copy(id = "abierta"))
+        repository.closedWithoutOutcome().map { it.id } shouldContainExactly listOf("a", "sinMedir", "b")
+        // la que ya dejó su ajuste en cualquier bucket sale de la lista
+        db.adaptiveDao().insertUpdate(
+            AdaptiveUpdateRecord(
+                id = "u1", sessionId = "sinMedir",
+                bucket = AdaptiveBucket("local", ModeFamily.WORD_BY_WORD, GenreFamily.NARRATIVE),
+                observedWpm = null, observedComprehensionRaw = null, observedComprehensionCorrected = null,
+                observationWeight = 0.0, reason = "NOT_MEASURED", targetBefore = 300, targetAfter = 300,
+                sustainableWpm = null, sustainableWpmError = null, fitConfidence = 0.0, observationCount = 0,
+                curveActive = false, plateauDetected = false, probeNext = false, probeWpm = null,
+                fatigueAdvice = emptyList(), plateauAdvice = emptyList(), recordedAt = Instant.ofEpochMilli(9_500),
+            ).toEntity(),
+        )
+        repository.closedWithoutOutcome().map { it.id } shouldContainExactly listOf("a", "b")
+    }
+
+    @Test
+    fun elPapelSeGuardaPorSuNombre() = runTest {
+        repository.create(session.copy(id = "sondeo", role = SessionRole.PROBE.name))
+        repository.create(session)
+        repository.get("sondeo")!!.role shouldBe "PROBE"
+        repository.get("s1")!!.role shouldBe "STANDARD"
+    }
+
     /** Una sesión de un texto, con su trozo; el resto como [session]. */
     private fun ofText(
         id: String,
@@ -208,7 +307,8 @@ class RoomSessionRepositoryTest {
     private val session = SessionRecord(
         id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_000), endedAt = null,
         mode = ReadingMode.RSVP_ORP, textId = null, segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE,
-        experimentRunId = null, experimentArm = null, textGenre = TextGenre.NARRATIVA_SENCILLA,
+        role = SessionRole.STANDARD.name, experimentRunId = null, experimentArm = null,
+        textGenre = TextGenre.NARRATIVA_SENCILLA,
         textDifficultyScore = 0.35, difficultyFormulaId = "DIFFICULTY_1",
         wordsPresented = 0, charsPresented = 0, syllablesPresented = 0, activeMillis = 0,
         nominalWpm = 300, nominalMillis = 0, achievedWpm = 0.0, comprehension = null, comprehensionCorrected = null,

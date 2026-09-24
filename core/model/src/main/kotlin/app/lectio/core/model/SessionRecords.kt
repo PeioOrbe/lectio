@@ -18,6 +18,12 @@ data class SessionRecord(
     val segmentId: String?,
     val levelId: Int?,
     val plannedBy: SessionOrigin,
+    /**
+     * El papel de la sesión para el adaptativo, por el nombre de su [SessionRole] (docs/04 §6.5):
+     * `STANDARD` o `PROBE`, o [SessionRole.NOT_RECORDED] en las filas anteriores a la v6, que no lo
+     * guardaron. Se lee con [SessionRole.of], que devuelve null en ese caso.
+     */
+    val role: String,
     val experimentRunId: String?,
     val experimentArm: String?,
     /** El género y la dificultad del texto tal como estaban al empezar: después pueden cambiar. */

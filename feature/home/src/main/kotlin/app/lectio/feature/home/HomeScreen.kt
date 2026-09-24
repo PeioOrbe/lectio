@@ -33,14 +33,17 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.TextGenre
 import app.lectio.core.ui.text.difficultyLabel
 import app.lectio.core.ui.text.genreLabel
+import app.lectio.core.ui.text.levelLabel
+import app.lectio.engine.adaptive.LevelTable
 
 /**
  * El inicio (docs/07 §8), sin estado: recibe el estado y devuelve intents (docs/02 §3.1).
  *
- * Arriba la sesión sin terminar, después el trozo con el que seguir, las tres entradas —biblioteca,
- * importar un archivo, pegar un texto— y los textos más recientes, que abren su ficha. Ningún WPM:
- * un WPM de resultado sin su comprensión no se enseña (CLAUDE.md, regla 2), y el inicio no enseña
- * ninguno en absoluto hasta que llegue el dashboard de §8.1 en la fase 7.
+ * Arriba «Entrenar», con el nivel vigente y su palanca (fase 5); después la sesión sin terminar, el
+ * trozo con el que seguir, las tres entradas —biblioteca, importar un archivo, pegar un texto— y los
+ * textos más recientes, que abren su ficha. En la barra, el perfil y los ajustes. Ningún WPM: un WPM
+ * de resultado sin su comprensión no se enseña (CLAUDE.md, regla 2), y el inicio no enseña ninguno
+ * en absoluto hasta que llegue el dashboard de §8.1 en la fase 7.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +56,9 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text(stringResource(I18nR.string.app_name)) },
                 actions = {
+                    TextButton(onClick = { onIntent(HomeIntent.OpenProfile) }) {
+                        Text(stringResource(R.string.home_profile))
+                    }
                     TextButton(onClick = { onIntent(HomeIntent.OpenSettings) }) {
                         Text(stringResource(I18nR.string.nav_settings))
                     }
@@ -67,6 +73,9 @@ fun HomeScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "train") {
+                TrainEntry(state.train, onClick = { onIntent(HomeIntent.Train) })
+            }
             state.resume?.let { session ->
                 item(key = "resume") {
                     ResumeCardView(session, onResume = { onIntent(HomeIntent.Resume) })
@@ -115,6 +124,30 @@ fun HomeScreen(
             items(state.recent, key = { it.textId }) { text ->
                 TextCard(text, onClick = { onIntent(HomeIntent.OpenText(text.textId)) })
             }
+        }
+    }
+}
+
+/**
+ * «Entrenar», la primera tarjeta: el programa de niveles (docs/07 §6), con «Nivel 3 · Guía 2» de
+ * subtítulo. Sin perfil todavía, la entrada sale sin subtítulo; la tarjeta está siempre, porque el
+ * programa está siempre.
+ */
+@Composable
+private fun TrainEntry(
+    train: TrainCard?,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = TOUCH_TARGET_DP.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(I18nR.string.nav_train), style = MaterialTheme.typography.titleMedium)
+            train?.let { Text(levelLabel(it.level), style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }
@@ -238,6 +271,7 @@ private fun HomeScreenPreview() {
         HomeScreen(
             state = HomeUiState(
                 loading = false,
+                train = TrainCard(LevelTable()[3]),
                 continueReading = ContinueCard(
                     textId = "1",
                     segmentId = "s2",

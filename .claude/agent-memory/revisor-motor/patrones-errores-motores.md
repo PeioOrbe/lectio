@@ -6,8 +6,9 @@ metadata:
 ---
 
 Patrones vistos en revisiones de motores. Primera: `engine/tokenizer` (18-09-2026). Segunda: `rsvp`,
-`orp`, `scheduling`, `difficulty` (18-09-2026, rama fase-1-lector). Las constantes de docs/04
-estaban bien copiadas en todos; los fallos estaban alrededor.
+`orp`, `scheduling`, `difficulty` (18-09-2026, rama fase-1-lector). Tercera: `engine/adaptive`
+(21-09-2026, fase 5). Cuarta: `recencyHalfLife` y `:tools:simulator` (21-09-2026, fase 5). Las
+constantes de docs/04 estaban bien copiadas en los cuatro lotes; los fallos estaban alrededor.
 
 1. **Heurísticas añadidas que no están en docs/04.** El código "mejora" la regla (tokenizador:
    abreviaturas; ORP: el ancla se calcula sin los signos finales, no solo sin los de apertura de
@@ -34,8 +35,72 @@ estaban bien copiadas en todos; los fallos estaban alrededor.
    índice fuera de rango. Probar siempre: terminar, retroceder, cortar; y bloque con `firstItem > 0`.
 7. **Consecuencias de una decisión con números mal estimados.** "Sin solución exacta a más de ~850
    WPM" era falso para diálogo (tope 500–667). Calcular el umbral con la fórmula, no aceptarlo.
+8. **Un paso posterior deshace la regla anterior (NUEVO, adaptive).** El redondeo al `wpmStep` se
+   aplica después de la regla «mantener» de docs/04 §6.3 y mueve el objetivo medio paso (410 → 400,
+   420 → 425) aunque el motivo siga siendo RULE_HOLD. Comprobar siempre la rama «no cambiar»
+   de una regla contra la salida final, no contra la propuesta intermedia.
+9. **Literal al fragmento de código de docs/, contrario a la prosa que lo rodea (NUEVO, adaptive).**
+   El fragmento de §6.3 no reinicia `consecutiveHighComprehension` tras subir, así que con seis
+   sesiones ≥ 90 % el objetivo sube seis veces (400 → 500) en vez de dos. Cuando el documento trae
+   código, leer también el párrafo y la pantalla que lo explica (docs/07 §7.4).
+10. **Un parámetro que el snapshot ya congela leído de la configuración del motor (NUEVO,
+   adaptive).** `optionCount` sale de `AdaptiveConfig` y no de `SessionConfigSnapshot`, que lo
+   congela justo para que la corrección por azar se repita (docs/03 §2.3, docs/04 §6.3). Hoy es
+   inerte porque los dos valen 4. Buscar cada valor que el motor lee de su config teniendo el
+   snapshot delante.
+11. **Lo que sí funcionó (repetir).** Reproducir los goldens del documento como filas con ±
+   (docs/04 §6.2: A 0,927 · w50 466 · s 25,2 · 420 WPM) y probar la convergencia con un lector
+   simulado de curva conocida y semilla fija, midiendo la tasa real: eso no es tautológico y
+   distingue el motor de sí mismo.
+
+12. **El porcentaje del documento aplicado a la magnitud equivocada (NUEVO, simulador).** «Deriva
+   verdadera del +15 %» (docs/04 §6.5) implementada como `w50 × 1,15`, cuando lo que se sigue y se
+   compara es la **velocidad sostenible**: como `sostenible = w50 + s·ln(A/t − 1)`, sumar el 15 %
+   de `w50` mueve la sostenible un +17 % a +24 % según el lector. El número está bien copiado y la
+   magnitud no. Comprobar siempre a qué serie se refiere el porcentaje de un criterio.
+13. **Operacionalizar un criterio y perder su plazo (NUEVO, simulador).** «Converge a menos del 8 %
+   en ≤ 25 sesiones» se midió como error medio de las sesiones 25–50: el 8 % se conserva y el
+   plazo desaparece (una realización mala hasta la 30 y buena después pasa). Cuando el documento
+   da umbral **y** plazo, mirar que el código compruebe los dos.
+14. **Una cota teórica presentada como universal cuando depende del diseño (NUEVO, simulador).** La
+   cota de Cramér-Rao se calculó con todos los ítems leídos **en el cruce**, que es donde lee el
+   lazo, y se citó como «ningún estimador lo consigue». Leyendo en `w50` la información por ítem es
+   ~2,5 veces mayor. Si una cota se usa para pedir que se afloje un criterio, comprobar sobre qué
+   diseño se calculó. **SE REPITE (detector de cambio, 2c):** la cota de Lorden (asintótica) se
+   citó como «para cualquier detector» con la KL de leer a la sostenible; con todas las lecturas al
+   115 % el estrecho da 1,0 nats/sesión y ln(100)/1,0 = 4,6 < 6. Además Lorden acota el retraso de
+   *detección*, no el de entrar en una banda del ±8 % (el (c) real), que se cumple a veces con 0.
+15. **Tests verdes borrados al mover un criterio de módulo (NUEVO, simulador).** Al llevar los
+   criterios de `ClosedLoopTest` a `:tools:simulator` con lectores nuevos, dos aserciones que
+   pasaban desaparecieron y sus sucesoras quedaron `enabled = false`. Al revisar un movimiento de
+   tests, listar qué se afirmaba antes y dónde se afirma ahora.
+16. **El simulador honra una salida del motor que el dominio ignora (NUEVO, exploración por
+   racha).** `ClosedLoop` lee `adjustment.probeNext`; `:domain` (`AdaptiveQueries`) solo lanza el
+   sondeo si además `state.probeDue` lo dice. La rejilla mide así un comportamiento que la app no
+   tendría. Comprobar siempre cómo consume el dominio cada campo nuevo del `Adjustment`.
+17. **Huella «bit a bit» comprimida (NUEVO).** La huella de regresión guardaba el motivo por su
+   primera letra: CURVE/CURVE_CAPPED/CURVE_EXPLORE → «C». Leer qué codifica una huella antes de
+   aceptar que prueba identidad.
+   Lote 5 (exploración por racha, 21-09-2026): lógica bien, refactor sin cambio de flujo; los
+   fallos, otra vez alrededor (docs sin actualizar, integración con el dominio).
 
 **Why:** el usuario pidió anotar lo que se repite entre motores; un parámetro o regla desviada
 no rompe tests y falsea medidas.
 **How to apply:** al revisar `chunking`, `adaptive`, `metrics`…, comprobar estos puntos además de
 fórmulas y constantes; en especial 2 y 3, que ya salieron dos veces. Ver [[sonda-java-sin-editar]].
+
+19. **Un caso límite protegido en una rama y no en su gemela (NUEVO, cierre fase 5, 23-09-2026).**
+   `TargetBounds.bound` maneja `maxWpm` del snapshot < `minTargetWpm` de hoy (G22: el dominio pasa
+   el `minWpm` de hoy y el snapshot congela el `maxWpm` de entonces); `probeWpm` hace
+   `coerceIn(minTargetWpm, maxWpm)` sin la guarda y lanza. Cuando el código documenta una
+   contradicción entre límites, buscar **todos** los `coerceIn` con esos dos límites.
+20. **Texto de veredicto que caduca con una decisión del usuario (NUEVO).** `Report.kt` seguía
+   imprimiendo «el algoritmo no entra en la app» tras decidirse que entra (docs/10 §159). Tras una
+   decisión que cambia el estado de un criterio, grep de las frases que lo afirmaban.
+   Lote 6 (cierre fase 5): constantes, orden de operaciones, cotas y tabla de §6.5 reproducidos
+   exactos (se corrió el simulador desde build/classes: mismas cifras); los fallos, otra vez alrededor.
+
+18. **Métrica de retraso de detección contaminada por falsas alarmas (NUEVO, 2c).** «Primera
+   alarma hacia arriba tras el escalón» cuenta también las falsas: con 8 arranques/100 sesiones,
+   el techo bajo «detecta» en 93 cuando la cota de información pide >200. Restar o comparar con la
+   tasa del estable antes de leerla como detección.

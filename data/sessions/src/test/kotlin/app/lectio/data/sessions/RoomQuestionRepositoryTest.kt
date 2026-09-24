@@ -159,4 +159,48 @@ class RoomQuestionRepositoryTest {
         repository.answersOfBlock("blk-1") shouldBe listOf(answer)
         repository.answersOfBlock("blk-2").shouldBeEmpty()
     }
+
+    @Test
+    fun `las respuestas que puntuan son las inmediatas de la sesion sin la trampa`() = runTest {
+        // tres ítems y una trampa (docs/06 §3.1): el peso de la observación son los que puntúan
+        val conTrampa = set().copy(
+            questions = set(stems = listOf("Uno", "Dos", "Tres")).questions +
+                GeneratedQuestion(
+                    type = QuestionType.LITERAL,
+                    stem = "¿Qué decía el texto sobre el puente?",
+                    options = listOf("No lo mencionaba", "Que era de hierro", "Que era nuevo", "Que se cayó"),
+                    correctIndex = 0,
+                    isTrap = true,
+                ),
+        )
+        val guardado = repository.persist(conTrampa, segmentId = "seg-1")
+        fun answer(
+            question: Int,
+            session: String = "ses-1",
+            bucket: DelayBucket = DelayBucket.IMMEDIATE,
+        ) = AnswerRecord(
+            sessionId = session,
+            blockId = null,
+            questionId = guardado.questions[question].id,
+            selectedIndex = 0,
+            isCorrect = true,
+            responseMillis = 1_000,
+            confidence = null,
+            delayBucket = bucket,
+        )
+        repository.saveAnswers(
+            listOf(
+                answer(0),
+                answer(1),
+                answer(2),
+                answer(3), // la trampa no puntúa
+                answer(0, bucket = DelayBucket.HOURS_24), // una sonda de retención no dice cómo se leyó
+                answer(0, session = "ses-2"), // otra sesión
+            ),
+        )
+
+        repository.scoringAnswerCount("ses-1") shouldBe 3
+        repository.scoringAnswerCount("ses-2") shouldBe 1
+        repository.scoringAnswerCount("ses-3") shouldBe 0
+    }
 }

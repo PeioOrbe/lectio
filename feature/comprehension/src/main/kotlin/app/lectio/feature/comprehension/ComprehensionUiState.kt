@@ -99,4 +99,22 @@ data class BlockResult(
     val scoreFormulaId: String,
     val wordsPresented: Int,
     val activeMillis: Long,
+) {
+    /** Lo que la tarjeta de los tres números pinta de este bloque. */
+    val figures: ResultFigures get() = ResultFigures(achievedWpm, comprehension?.raw, effectiveWpm)
+}
+
+/**
+ * Los tres números tal como se pintan (docs/10 §123), sin el resto del bloque: es lo que comparten
+ * el cuestionario, que los tiene de un [BlockResult] recién corregido, y el resumen de la sesión
+ * (docs/07 §7.4), que los lee de la fila guardada, donde la comprensión es un número y no un
+ * `Comprehension` con sus ítems.
+ *
+ * @property comprehensionRaw la escala **bruta**, que es la que se enseña (docs/10 §76b); `null` es
+ *   sin medir, y se dice con esas palabras.
+ */
+data class ResultFigures(
+    val achievedWpm: Double,
+    val comprehensionRaw: Double?,
+    val effectiveWpm: Double?,
 )

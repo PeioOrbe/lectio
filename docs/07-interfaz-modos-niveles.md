@@ -138,7 +138,7 @@ Opcional: un marcapasos discreto (línea que avanza al WPM objetivo) que el usua
 **Cómo quedó en la fase 4** (doc. 09 §11, G83–G89):
 - **Páginas, no desplazamiento** (doc. 10 §57b): se pasan deslizando, sin animación. Es la misma página que la del modo 5, con la misma letra.
 - **Un toque marca «he releído»** (doc. 10 §58c), con un destello de 120 ms y, si está activada, una vibración. Se guarda la primera palabra de la página a la vista (doc. 03 §2.4). La explicación de los dos gestos va en la ficha del texto, junto al botón que abre el modo: en la pantalla de lectura tapaba el último renglón con la letra del sistema grande.
-- **El marcapasos es el resalte del modo 5 con una fijación por renglón** (doc. 10 §55b), al WPM de partida de los ajustes hasta que el adaptativo de la fase 5 fije uno. No pasa la página: si quien lee va por otra, no se ve. La línea base no lo admite.
+- **El marcapasos es el resalte del modo 5 con una fijación por renglón** (doc. 10 §55b), al WPM que da el adaptativo para el bucket de página con ritmo —su objetivo o, si el último ajuste lo anunció, su sondeo, con el papel de sondeo— y, sin estado todavía, al de los ajustes (fase 5). Sin marcapasos no se pide sugerencia ni papel: un sondeo necesita un ritmo impuesto, y el modo 1 libre tampoco anuncia sondeos en su resumen. No pasa la página: si quien lee va por otra, no se ve. La línea base no lo admite.
 - **Lo que se mide es el tiempo de quien lee** hasta «he terminado», con o sin marcapasos, con `nanoTime` y sin el tiempo en segundo plano (doc. 10 §104b). Al volver no hay 3 · 2 · 1: el texto no se mueve.
 - **«He terminado» sale al llegar a la última página.** Antes, terminar en la primera de tres guardaba el trozo entero en el tiempo de una página. Atrás pregunta, y salir sin terminar cierra la sesión como incompleta. **Una sesión del modo 1 no se retoma**: su cronómetro no se puede reanudar.
 - La sesión congela lo que el modo aplica: una fijación por renglón, una palabra por fijación, guía 0, o el renglón resaltado con marcapasos, y el marcapasos con su velocidad. Así el modo 1 es, en sus datos, el modo 5 con una fijación y guía 0.
@@ -339,6 +339,27 @@ Reglas del sistema de niveles:
 - **Cada nivel sube una sola palanca.** Nunca WPM y palabras por fijación y menos guía a la vez: si todo cambia, no se sabe qué produjo la caída. Esto es, además, buen diseño experimental.
 - El criterio es siempre comprensión, nunca WPM. No hay ningún nivel que se desbloquee por velocidad.
 
+**Lo que fijó la fase 5** (doc. 09 §12). La tabla vive como datos en `LevelTable` (`:engine:adaptive`), y cada nivel acumula las palancas de los anteriores: el 3 es «grupos de 2 y guía 2», el 5 «grupos de 3 y guía 1», y así hasta el 9. Las reglas que la tabla no decía:
+
+- **Cuentan solo las sesiones del programa** (`plannedBy = LEVEL_PROGRAM`) con comprensión medida y dentro del análisis. Una sesión libre del mismo nivel no cuenta (doc. 10 §90b y §118b), y un sondeo del adaptativo (doc. 04 §6.5) tampoco: lee al 115 % del techo a propósito, y contarlo castigaría al lector por un experimento del controlador.
+- **El criterio se acumula dentro del nivel; no pide sesiones seguidas.** Con el adaptativo apuntando al 85 % y seis ítems por sesión, «≥ 85 %» es seis de seis, que ocurre en un 38 % de las sesiones en el objetivo: exigir seguidas las cuatro del nivel 4 costaría unas 78 sesiones, y las tres de los niveles 1–3, unas 28 (con p = 0,85⁶ ≈ 0,38 por sesión). El simulador de doc. 04 §6.5 lo mide (🟦, lectores sintéticos): de mediana, 5 · 5 · 6 · 7 · 5 · 6 · 6 · 7 sesiones por nivel desde el primer día —unas 47 hasta el nivel 9— y 7 · 6 · 7 · 12 · 5 · 7 · 6 · 6 en régimen, unas 56.
+- **Bajar** (doc. 10 §91b): tres sesiones del programa **seguidas** por debajo del 70 % bruto, y solo como propuesta. La app no baja sola; y tras bajar no vuelve a subir sola aunque el nivel superior siga superado: se sube a mano, solo a niveles ya desbloqueados.
+- El nivel 6 cuenta géneros distintos del texto (`TextGenre`, no la familia del bucket). El nivel 7 exige una prueba de transferencia, que llega en la fase 8: hasta entonces el veredicto dice qué falta y el 8 no se abre; no se salta.
+- Los umbrales se comparan con la comprensión **bruta** (doc. 10 §175a).
+- «Palabras frecuentes» del nivel 1 no está modelada: el nivel 1 es el punto de partida y no filtra los textos por su léxico.
+
+**La sesión del programa** («Entrenar», `PlanProgramSession`) es **un solo bloque** en el modo 5 —fijaciones guiadas sobre la página— con la guía del nivel y el texto que el nivel pide (congela también las palabras por fijación del nivel, aunque el modo 5 no las use: las usará el bloque de grupos), y al terminar va derecha al cuestionario; la sesión de varios bloques de §7.1 llega en la fase 6 (decidido el 23-09-2026). Qué texto pide cada nivel:
+
+- **Niveles 1–5**: un trozo no leído —el siguiente del texto leído más recientemente sin terminar, y si no, de uno no empezado—, del tamaño que pongan los ajustes (doc. 10 §68d): no se filtra por las 400–600 palabras de la tabla, porque el último trozo de un texto casi siempre es más corto.
+- **Niveles 6–9: «texto completo» es un texto cuyo cuerpo entero es un solo trozo.** El rango de palabras (600–900; 1.500 o más) y la dificultad se miden sobre él. Así el lector y el cuestionario, que leen y preguntan por trozos, no cambian, y los textos del corpus curado —un segmento cada uno— valen tal cual. Un texto de dos trozos no es completo aunque sume las palabras; uno propio lo es si al trocearlo el máximo del trozo de Ajustes era mayor que el texto. Si no hay ninguno, «Entrenar» dice qué hace falta.
+- **Nivel 9**: dificultad **por encima** de 0,65, estricto, como la tabla.
+- Se excluyen los textos reservados para la línea base o la transferencia, los quitados, los terminados y los leídos enteros antes de haber trozos; en los niveles con variedad de géneros se prefiere un género que todavía no cuente.
+- **La palanca «grupos de N» (niveles 2 y 4) no actúa en el modo 5**, donde las zonas las decide el número de fijaciones por renglón. Actuará en el bloque de grupos de la sesión de varios bloques, en la fase 6; hasta entonces «Entrenar» y el perfil lo dicen, y dicen qué aplica esta sesión: la guía y el texto del nivel.
+- En una sesión del programa el panel y los atajos no ofrecen cambiar la guía ni las palabras por fijación: las fija el nivel. Una sesión del programa retomada sigue siéndolo, con su nivel y su papel.
+- El WPM de partida sale del objetivo del bucket (`SuggestedStart`), acotado a los límites de Ajustes, o del sondeo que anunció el último ajuste; sin estado, del WPM inicial de Ajustes. Se enseña con su procedencia: es una consigna, no un resultado (doc. 10 §179a).
+
+El perfil enseña el nivel vigente con su palanca y su criterio en palabras, la línea base («sin hacer»: además de A5 faltan la entrada que abre una sesión de línea base —el modo 1 con `origin = BASELINE` y el cuestionario con `purpose = BASELINE`— y el caso de uso que, al cerrarla medida, escribe `baselineWpm`, `baselineComprehension` y `baselineMeasuredAt` en el perfil; doc. 09 §10), los totales (sesiones, minutos, palabras) y la mejor comprensión, y la lista de los nueve niveles con su estado; «Elegir» solo entre los desbloqueados. **No enseña el mayor WPM registrado**: su comprensión es de otra sesión (regla 2).
+
 ### 6.1 Qué cambió al adoptar esta tabla
 
 La tabla anterior movía dos o tres palancas a la vez en los niveles 2, 5 y 7, contra su propia regla, y fijaba el WPM en los niveles 2 y 5, donde chocaba con el adaptativo (doc. 09 §7.5, hueco H11). Respecto a ella se pierden dos cosas:
@@ -356,7 +377,7 @@ La tabla anterior movía dos o tres palancas a la vez en los niveles 2, 5 y 7, c
 
 **Completa** solo si se vio todo el texto. Un salto hacia delante deja palabras sin ver: la sesión queda incompleta y fuera del análisis (G18).
 
-En la fase 1 todas las sesiones son libres (`plannedBy = FREE`, sin nivel) y no cuentan para niveles ni series (doc. 10 §168). Mientras valga G12, cada sesión tiene una sola configuración y un solo texto. Los bloques 4 y 5 de §7.1, que difieren en ORP y en texto, necesitan configuración y texto por bloque: llegan en la fase 5, y los bloques anteriores se rellenan copiando los de su sesión (decidido el 19-09-2026).
+En la fase 1 todas las sesiones son libres (`plannedBy = FREE`, sin nivel) y no cuentan para niveles ni series (doc. 10 §168). Mientras valga G12, cada sesión tiene una sola configuración y un solo texto. Los bloques 4 y 5 de §7.1, que difieren en ORP y en texto, necesitan configuración y texto por bloque: llegan en la fase 6 (decidido el 23-09-2026, al cerrar la fase 5: el lector no sabe leer un bloque dentro de una sesión ya abierta, y la sesión de varios bloques se hace junto a la completa de 27 minutos), y los bloques anteriores se rellenan copiando los de su sesión (decidido el 19-09-2026).
 
 ### 7.1 Sesión completa (27 min)
 
@@ -413,6 +434,8 @@ El par solo entra en el experimento C cuando **los dos bloques usan textos del c
 
 Los deslizadores **no tienen posición inicial por defecto**: empiezan vacíos y hay que tocarlos. Un valor por defecto en 5 hace que la mitad de los registros sean 5 sin que nadie lo haya pensado.
 
+**Cómo quedó en la fase 5** (doc. 09 §12). No son deslizadores sino **once celdas seleccionables**, de 0 a 10, sin ninguna marcada hasta el primer toque: un `Slider` de Material tiene siempre marcador, y TalkBack lo lee como un valor («0 %») aunque nadie lo haya tocado, que es justo el registro que se quiere evitar. «Guardar» se activa cuando están todas las escalas que se piden: las cuatro en todos los modos mientras no exista la sesión corta de §7.2, y la subvocalización (doc. 01 §2.8) en las familias palabra a palabra y grupos, que presentan una palabra o un grupo cada vez. Si guardar falla, se conserva lo respondido y se dice. Atrás pregunta: la sesión sigue cerrada, y su ajuste se hará más tarde, sin fatiga.
+
 ### 7.4 Resumen de sesión
 
 ```
@@ -449,6 +472,8 @@ Tres cosas de esta pantalla:
 
 Hasta la fase 3 no hay preguntas, y el resumen es el del texto leído: «Texto terminado» o, si la sesión no quedó completa, «Lectura interrumpida». Enseña el WPM real y, justo debajo, la comprensión, que dice «sin medir»: ningún WPM de resultado sale sin su comprensión (doc. 00 P1, doc. 10 §179a). Después, el WPM pedido —la media de los pedidos ponderada por el tiempo nominal de cada tramo (G19)—, palabras, tiempo activo, retrocesos y si el timing fue válido, con su jitter p95 (fase 1).
 
+**Cómo quedó en la fase 5** (doc. 09 §12). El resumen con «Qué cambia» es una pantalla aparte, detrás del cuestionario y de la fatiga, y enseña, de arriba abajo: la cabecera (título del texto y «modo · género · nivel»; sin número de sesión), los tres números de doc. 10 §123 o «sin medir», los retrocesos por cada 100 palabras (solo en los modos del lector RSVP: el modo 1 no los mide) y la fatiga declarada; después **«Qué cambia»**: el objetivo antes → después con una frase propia para cada motivo del controlador, con los números que usó —«tres sesiones seguidas con la comprensión en el 90 % o más»—, y una frase neutra para un motivo que esta versión no conozca; la velocidad sostenible con su ± y el objetivo de comprensión al lado, o por qué no la hay (la curva empieza con 8 observaciones y se dice cuántas lleva; o el objetivo no se alcanza a ninguna velocidad en este modo y género); el sondeo anunciado, si lo hay; el consejo de fatiga con el dato de Benedetto et al. (2015), de 8,5 a 4,67 parpadeos por minuto; los consejos contra la meseta en su orden; y el nivel, con «x de n sesiones ≥ Y %», los géneros y la prueba de transferencia que falta, el nivel desbloqueado y la propuesta de bajar con dos botones. Una sesión cuyo modo no tiene familia dice que no tiene ajuste. Si el ajuste no se puede calcular, lo dice, y distingue si falló esta sesión o una anterior, que va antes por el orden del historial. **Pendiente:** el par «RSVP sin ORP · con ORP», que necesita la sesión de varios bloques (fase 6); la barra «Objetivo 85 %» y «Ver detalle», que no están.
+
 Desde la **fase 2** lo que se termina es un trozo, y el título lo dice: «Trozo terminado», no «Texto terminado», que sería decir de más. El resumen ofrece además **Siguiente trozo** y **Repetir este trozo** (doc. 05 §5.3), cada uno en una sesión nueva. Cuál es el siguiente se consulta **después** de pintar el resumen, para que lo leído no espere a una consulta, y su botón ocupa su sitio desde el principio, vacío mientras no se sepa: si apareciera después, empujaría hacia abajo a «Repetir este trozo» y a «Terminar» con el dedo ya en camino. El hueco vacío ni se ve, ni se toca, ni lo lee TalkBack.
 
 ---
@@ -457,11 +482,12 @@ Desde la **fase 2** lo que se termina es un trozo, y el título lo dice: «Trozo
 
 En la fase 1 el inicio hacía de biblioteca: tres entradas y, debajo, los textos guardados. Desde la **fase 2** el inicio deja de hacer de biblioteca y lleva a ella; el dashboard de §8.1–8.3 llega en la fase 7 (doc. 08 §8). De arriba abajo:
 
+- **Entrenar** (fase 5): la primera tarjeta, con «Nivel N · palanca», que lleva al plan de la sesión del programa (§6).
 - **Retomar**: si hay una sesión abierta que empezó hace menos de 30 minutos, una tarjeta con el título del texto, las palabras leídas y el botón para seguir (doc. 10 §103d, §7).
 - **Seguir leyendo**: el trozo que toca del texto leído más recientemente que no esté terminado, con su capítulo y su posición —«Capítulo 3 · trozo 2 de 5»— y el criterio de doc. 10 §70d. Empieza una **sesión nueva**, que no es lo mismo que retomar la que quedó abierta: si el texto es el mismo, pueden salir las dos tarjetas, y dicen cosas distintas.
 - **Biblioteca** (doc. 05 §6), **Importar un archivo** («PDF, TXT o Markdown») y **Pegar un texto**: título, texto y género, que elige el usuario al pegar porque separa las estadísticas (G6).
 - **Textos recientes**: los tres últimos con su autor, si lo tienen, su género, sus palabras y su dificultad. Tocar uno abre su **ficha**, no el lector, porque desde la fase 2 es la ficha la que dice por qué trozo se lee.
-- **Ajustes** (§9), en la barra superior.
+- **Ajustes** (§9) y, desde la fase 5, **Perfil y niveles**, en la barra superior.
 
 Recién instalada, la app dice: «Pega un texto o importa un archivo para empezar». El inicio no enseña ningún WPM.
 

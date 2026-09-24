@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
 import app.lectio.engine.ingest.QualityConfig
 import java.time.Clock
 import java.time.Duration
@@ -11,6 +12,10 @@ import java.time.Duration
  * Abrir, cerrar y retomar sesiones (docs/03 §2.3, docs/10 §103): una sesión interrumpida se
  * puede retomar durante [RESUME_WINDOW]; pasado ese tiempo se cierra como incompleta y no cuenta
  * para las estadísticas. Una sesión abandonada a propósito se cierra en el momento.
+ *
+ * Por [finish] pasa cada cierre, y por eso es aquí donde el perfil suma sus totales (docs/03 §2.8,
+ * fase 5): sesiones cerradas, completas o no, su tiempo activo y sus palabras, en la misma
+ * transacción que cierra la sesión ([SessionRepository.close]).
  */
 class SessionLifecycle(
     private val sessions: SessionRepository,
@@ -23,14 +28,29 @@ class SessionLifecycle(
      * [origin] dice **por qué** existe (docs/03 §2.3) y separa lo que cuenta de lo que no: una
      * sesión libre sirve para entrenar y para probar la app, y una de línea base o de experimento
      * entra en las series que se analizan y solo admite preguntas del corpus curado.
+     *
+     * [role] dice qué papel tiene para el adaptativo (docs/04 §6.5): corriente, o un sondeo por
+     * encima de la velocidad sostenible. Se guarda por su nombre, que es lo que `session.role`
+     * admite junto al centinela de las filas anteriores a la v6.
+     *
+     * [levelId] es el nivel del programa que la planificó (docs/07 §6) y va con [origin]
+     * `LEVEL_PROGRAM`: una sesión del programa sin nivel contaría para los totales del perfil y
+     * ningún `ofLevel` la devolvería, así que no puede nacer. Lo pasa el lector cuando la sesión
+     * viene de «Entrenar» (`PlanProgramSession`, capa E de la fase 5).
      */
+    @Suppress("LongParameterList") // siete hechos de la sesión, cada uno con su nombre; un objeto los escondería
     suspend fun start(
         material: ReadingMaterial,
         mode: ReadingMode,
         device: DeviceContext,
         initialWpm: Int,
         origin: SessionOrigin = SessionOrigin.FREE,
+        role: SessionRole = SessionRole.STANDARD,
+        levelId: Int? = null,
     ): SessionRecord {
+        require(origin != SessionOrigin.LEVEL_PROGRAM || levelId != null) {
+            "una sesión del programa de niveles nace con su nivel (docs/07 §6)"
+        }
         val session = SessionRecord(
             id = ids.newId(),
             profileId = LOCAL_PROFILE,
@@ -39,8 +59,9 @@ class SessionLifecycle(
             mode = mode,
             textId = material.text.id,
             segmentId = material.segment?.id, // el trozo que se lee; null en el texto entero (fase 1)
-            levelId = null,
+            levelId = levelId,
             plannedBy = origin,
+            role = role.name,
             experimentRunId = null,
             experimentArm = null,
             // el texto puede cambiar de género o de dificultad después: la sesión recuerda los de ahora
@@ -77,7 +98,16 @@ class SessionLifecycle(
         return session
     }
 
-    /** Cierra la sesión. [completed] es que el texto se leyó entero; si no, es abandono o interrupción. */
+    /**
+     * Cierra la sesión. [completed] es que el texto se leyó entero; si no, es abandono o interrupción.
+     *
+     * Suma la sesión a los totales del perfil (docs/03 §2.8), solo si la base la tenía abierta:
+     * cerrar dos veces la misma no la cuenta dos veces. El cierre y la suma van juntos o no van
+     * ([SessionRepository.close]), y la suma se hace en la base, sin reescribir el perfil que se
+     * leyó: este cierre corre fuera del cerrojo del barrido del adaptativo, que escribe la misma
+     * fila. Sin fila del perfil —una base sin sembrar— falla en vez de callar: los totales son lo
+     * que el inicio enseña, y un silencio aquí los dejaría a cero para siempre.
+     */
     suspend fun finish(
         session: SessionRecord,
         completed: Boolean,
@@ -90,7 +120,7 @@ class SessionLifecycle(
                 session.extractionQualityLow ||
                 session.powerSaveActive,
         )
-        sessions.update(closed)
+        sessions.close(closed)
         return closed
     }
 

@@ -6,6 +6,7 @@ import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
@@ -177,7 +178,15 @@ class FakeTextRepository(
     fun stored(id: String): TextRecord? = records.value[id]
 }
 
-class FakeSessionRepository : SessionRepository {
+/**
+ * Con [adaptive], `closedWithoutOutcome` sabe qué sesiones dejaron ajuste, como la consulta de Room
+ * mira `adaptive_update`; sin él, ninguna lo dejó. [profiles] es la fila a la que `close` suma los
+ * totales, como la transacción de Room suma los de `user_profile`: el test que los mira pasa la suya.
+ */
+class FakeSessionRepository(
+    private val adaptive: FakeAdaptiveRepository? = null,
+    private val profiles: FakeProfileRepository = FakeProfileRepository(),
+) : SessionRepository {
     private val sessions = MutableStateFlow<Map<String, SessionRecord>>(emptyMap())
     val blocks = mutableListOf<BlockRecord>()
     val segments = mutableListOf<BlockSegmentRecord>()
@@ -190,6 +199,14 @@ class FakeSessionRepository : SessionRepository {
 
     override suspend fun update(session: SessionRecord) {
         sessions.value += session.id to session
+    }
+
+    /** Como la transacción de Room: decide la fila guardada, y sin fila del perfil no se toca nada. */
+    override suspend fun close(closed: SessionRecord): Boolean {
+        val wasOpen = sessions.value[closed.id]?.isOpen == true
+        if (wasOpen) profiles.addClosedSession(closed)
+        update(closed)
+        return wasOpen
     }
 
     override suspend fun get(id: String): SessionRecord? = sessions.value[id]
@@ -221,6 +238,19 @@ class FakeSessionRepository : SessionRepository {
 
     override fun observeAll(): Flow<List<SessionRecord>> =
         sessions.map { it.values.sortedByDescending { s -> s.startedAt } }
+
+    override suspend fun measuredForAnalysis(): List<SessionRecord> = sessions.value.values
+        .filter { !it.isOpen && it.comprehension != null && !it.excludedFromAnalysis }
+        .sortedBy { it.startedAt }
+
+    override suspend fun ofLevel(levelId: Int): List<SessionRecord> = sessions.value.values
+        .filter { it.plannedBy == SessionOrigin.LEVEL_PROGRAM && it.levelId == levelId }
+        .sortedBy { it.startedAt }
+
+    override suspend fun closedWithoutOutcome(): List<SessionRecord> {
+        val applied = adaptive?.allUpdates().orEmpty().map { it.sessionId }.toSet()
+        return sessions.value.values.filter { !it.isOpen && it.id !in applied }.sortedBy { it.startedAt }
+    }
 
     override fun observeOfText(textId: String): Flow<List<SessionRecord>> = sessions.map { all ->
         all.values.filter { it.textId == textId }.sortedByDescending { it.startedAt }

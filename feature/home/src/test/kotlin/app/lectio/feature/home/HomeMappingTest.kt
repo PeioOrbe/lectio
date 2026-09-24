@@ -1,5 +1,6 @@
 package app.lectio.feature.home
 
+import app.lectio.engine.adaptive.LevelTable
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -8,6 +9,16 @@ import java.time.Instant
 
 /** Lo que el inicio decide enseñar (docs/07 §8, docs/10 §70d y §103d). */
 class HomeMappingTest : StringSpec({
+
+    "la entrada de entrenar lleva el nivel vigente y su palanca" {
+        val level = LevelTable()[3]
+        HomeMapping.state(emptyList(), overview = null, resumable = null, currentLevel = level).train shouldBe
+            TrainCard(level)
+    }
+
+    "sin perfil todavía, la entrada de entrenar no tiene subtítulo" {
+        HomeMapping.state(emptyList(), overview = null, resumable = null).train.shouldBeNull()
+    }
 
     "la tarjeta de retomar lleva el título del texto y las palabras leídas" {
         val entries = listOf(Samples.entry(Samples.text(id = "t", title = "Sobre la memoria")))

@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.AnswerRecord
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionSetRecord
 import app.lectio.qgen.api.GeneratedQuestionSet
@@ -70,4 +71,11 @@ class FakeQuestionRepository : QuestionRepository {
     override suspend fun answersOf(sessionId: String): List<AnswerRecord> = answers.filter { it.sessionId == sessionId }
 
     override suspend fun answersOfBlock(blockId: String): List<AnswerRecord> = answers.filter { it.blockId == blockId }
+
+    override suspend fun scoringAnswerCount(sessionId: String): Int {
+        val traps = sets.values.flatMap { it.questions }.filter { it.isTrap }.map { it.id }.toSet()
+        return answers.count {
+            it.sessionId == sessionId && it.questionId !in traps && it.delayBucket == DelayBucket.IMMEDIATE
+        }
+    }
 }

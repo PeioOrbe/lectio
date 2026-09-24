@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.model.TextGenre
 import app.lectio.core.testing.LectioScreenshots
+import app.lectio.engine.adaptive.LevelTable
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -14,9 +15,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Capturas de la pantalla de inicio (docs/10 §156b): la sesión que se puede retomar, el trozo con el
- * que seguir, las tres entradas y los textos recientes; y el inicio recién instalado, sin textos.
- * Ningún WPM en ninguna de las dos (docs/07 §8). Roborazzi las compara con `src/test/screenshots`.
+ * Capturas de la pantalla de inicio (docs/10 §156b): «Entrenar» con su nivel, la sesión que se puede
+ * retomar, el trozo con el que seguir, las tres entradas y los textos recientes; y el inicio recién
+ * instalado, sin textos y en el nivel 1. Ningún WPM en ninguna de las dos (docs/07 §8). Roborazzi
+ * las compara con `src/test/screenshots`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -32,6 +34,7 @@ class HomeScreenshotTest {
                 HomeScreen(
                     state = HomeUiState(
                         loading = false,
+                        train = TrainCard(LevelTable()[3]),
                         resume = ResumeCard(
                             sessionId = "s",
                             textId = "1",
@@ -64,7 +67,7 @@ class HomeScreenshotTest {
     fun inicioSinNingunTexto() {
         compose.setContent {
             LectioTheme(dynamicColor = false) {
-                HomeScreen(state = HomeUiState(loading = false), onIntent = {})
+                HomeScreen(state = HomeUiState(loading = false, train = TrainCard(LevelTable()[1])), onIntent = {})
             }
         }
         compose.waitForIdle()

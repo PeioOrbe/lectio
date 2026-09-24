@@ -6,6 +6,7 @@ import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.QuestionEntity
 import app.lectio.core.database.entity.QuestionSetEntity
 import app.lectio.core.model.AnswerRecord
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionSetRecord
@@ -95,6 +96,9 @@ class RoomQuestionRepository @Inject constructor(
 
     override suspend fun answersOfBlock(blockId: String): List<AnswerRecord> =
         answers.answersOfBlock(blockId).map { it.toRecord() }
+
+    override suspend fun scoringAnswerCount(sessionId: String): Int =
+        answers.scoringAnswerCount(sessionId, DelayBucket.IMMEDIATE)
 
     private suspend fun withQuestions(set: QuestionSetEntity) =
         StoredQuestionSet(set.toRecord(), questions.questionsOf(set.id).map { it.toRecord() })

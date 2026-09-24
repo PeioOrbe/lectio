@@ -119,6 +119,8 @@ internal class FakeSessionRepository : SessionRepository {
 
     override suspend fun update(session: SessionRecord) = unused()
 
+    override suspend fun close(closed: SessionRecord): Boolean = unused()
+
     override suspend fun get(id: String): SessionRecord? = unused()
 
     override suspend fun saveBlock(
@@ -138,6 +140,12 @@ internal class FakeSessionRepository : SessionRepository {
     override suspend fun openBefore(before: Instant): List<SessionRecord> = unused()
 
     override fun observeAll(): Flow<List<SessionRecord>> = unused()
+
+    override suspend fun measuredForAnalysis(): List<SessionRecord> = unused()
+
+    override suspend fun ofLevel(levelId: Int): List<SessionRecord> = unused()
+
+    override suspend fun closedWithoutOutcome(): List<SessionRecord> = unused()
 
     override fun observeOfText(textId: String): Flow<List<SessionRecord>> = unused()
 

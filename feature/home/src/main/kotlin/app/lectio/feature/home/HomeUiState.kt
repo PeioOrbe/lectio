@@ -1,11 +1,19 @@
 package app.lectio.feature.home
 
 import app.lectio.core.model.TextGenre
+import app.lectio.engine.adaptive.LevelDefinition
 
 /*
  * El inicio (docs/07 §8): valores de presentación, sin objetos del dominio, para que la pantalla se
  * pueda probar y capturar sin dominio (docs/02 §3.1). Ningún WPM: el inicio no enseña ninguno.
  */
+
+/**
+ * «Entrenar» (docs/02 §4, fase 5): el nivel vigente del perfil con su palanca, «Nivel 3 · Guía 2»,
+ * que es lo único que el inicio dice del programa. La definición es una fila de la tabla de
+ * docs/07 §6, datos y nada más.
+ */
+data class TrainCard(val level: LevelDefinition)
 
 /** La sesión abierta hace menos de 30 minutos que se ofrece retomar (docs/10 §103d). */
 data class ResumeCard(
@@ -44,6 +52,8 @@ data class RecentText(
 
 data class HomeUiState(
     val loading: Boolean = true,
+    /** El subtítulo de la entrada «Entrenar»; null mientras el perfil no ha llegado. */
+    val train: TrainCard? = null,
     val resume: ResumeCard? = null,
     val continueReading: ContinueCard? = null,
     /** Los más recientes, no la biblioteca entera: para eso está la biblioteca. */
@@ -54,6 +64,12 @@ data class HomeUiState(
 }
 
 sealed interface HomeIntent {
+    /** «Entrenar»: el plan de la próxima sesión del programa (docs/02 §4). */
+    data object Train : HomeIntent
+
+    /** «Perfil y niveles» (docs/07 §6). */
+    data object OpenProfile : HomeIntent
+
     data object OpenLibrary : HomeIntent
 
     /** Importar un PDF, un TXT o un Markdown (docs/05 §2). */

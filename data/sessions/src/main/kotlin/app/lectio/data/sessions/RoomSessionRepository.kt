@@ -35,6 +35,9 @@ class RoomSessionRepository(
 
     override suspend fun update(session: SessionRecord) = sessions.update(session.toEntity())
 
+    /** La sesión y los totales del perfil en una transacción de `lectio.db` ([SessionDao.close]). */
+    override suspend fun close(closed: SessionRecord): Boolean = sessions.close(closed.toEntity())
+
     override suspend fun get(id: String): SessionRecord? = sessions.get(id)?.toRecord()
 
     /**
@@ -110,11 +113,21 @@ class RoomSessionRepository(
 
     /** Solo `timing.db`: los agregados de timing de cada bloque siguen en `lectio.db` (docs/10 §29b). */
     override suspend fun pruneSamplesRecordedBefore(before: Instant): Int = timing.pruneRecordedBefore(before)
+
+    override suspend fun measuredForAnalysis(): List<SessionRecord> = sessions.measuredForAnalysis().map {
+        it.toRecord()
+    }
+
+    override suspend fun ofLevel(levelId: Int): List<SessionRecord> = sessions.ofLevel(levelId).map { it.toRecord() }
+
+    override suspend fun closedWithoutOutcome(): List<SessionRecord> = sessions.closedWithoutOutcome().map {
+        it.toRecord()
+    }
 }
 
 internal fun SessionRecord.toEntity() = SessionEntity(
     id = id, profileId = profileId, startedAt = startedAt, endedAt = endedAt, mode = mode, textId = textId,
-    segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, experimentRunId = experimentRunId,
+    segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, role = role, experimentRunId = experimentRunId,
     experimentArm = experimentArm, textGenre = textGenre, textDifficultyScore = textDifficultyScore,
     difficultyFormulaId = difficultyFormulaId,
     wordsPresented = wordsPresented, charsPresented = charsPresented,
@@ -131,7 +144,7 @@ internal fun SessionRecord.toEntity() = SessionEntity(
 
 internal fun SessionEntity.toRecord() = SessionRecord(
     id = id, profileId = profileId, startedAt = startedAt, endedAt = endedAt, mode = mode, textId = textId,
-    segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, experimentRunId = experimentRunId,
+    segmentId = segmentId, levelId = levelId, plannedBy = plannedBy, role = role, experimentRunId = experimentRunId,
     experimentArm = experimentArm, textGenre = textGenre, textDifficultyScore = textDifficultyScore,
     difficultyFormulaId = difficultyFormulaId,
     wordsPresented = wordsPresented, charsPresented = charsPresented,

@@ -8,20 +8,30 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.FatigueDao
+import app.lectio.core.database.dao.LevelDao
+import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.QuestionDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
+import app.lectio.core.database.entity.AdaptiveStateEntity
+import app.lectio.core.database.entity.AdaptiveUpdateEntity
 import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.BlockSegmentEntity
+import app.lectio.core.database.entity.FatigueReportEntity
 import app.lectio.core.database.entity.InteractionEventEntity
+import app.lectio.core.database.entity.LevelProgressEntity
 import app.lectio.core.database.entity.QuestionEntity
 import app.lectio.core.database.entity.QuestionSetEntity
 import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
+import app.lectio.core.database.entity.UserProfileEntity
+import java.time.Clock
 
 /**
  * La base de datos (docs/03). Los esquemas se exportan a `core/database/schemas/` y van al
@@ -40,6 +50,14 @@ import app.lectio.core.database.entity.TextSegmentEntity
  *
  * Versión 3 (auditoría del modelo de datos, 20-09-2026): la procedencia de la importación en `text`,
  * los caracteres de cada segmento y el índice de `session.segmentId`, con [MIGRATION_2_3].
+ *
+ * Versión 4 (fase 3): las tres tablas de la comprensión y tres columnas en `session`, con
+ * [MIGRATION_3_4]. Versión 5 (fase 3): `text.reservedFor`, con [MIGRATION_4_5].
+ *
+ * Versión 6 (fase 5): el adaptativo. `session.role`, y cinco tablas nuevas —`fatigue_report`,
+ * `adaptive_state`, `adaptive_update`, `level_progress` y `user_profile`— con [migration5To6]. Dos
+ * de ellas nacen **con filas**: los nueve niveles y el perfil `"local"`; en una base nueva las
+ * escribe [seed], que [build] registra.
  */
 @Database(
     entities = [
@@ -52,6 +70,11 @@ import app.lectio.core.database.entity.TextSegmentEntity
         QuestionSetEntity::class,
         QuestionEntity::class,
         AnswerEntity::class,
+        FatigueReportEntity::class,
+        AdaptiveStateEntity::class,
+        AdaptiveUpdateEntity::class,
+        LevelProgressEntity::class,
+        UserProfileEntity::class,
     ],
     version = LectioDatabase.VERSION,
     exportSchema = true,
@@ -68,9 +91,23 @@ abstract class LectioDatabase : RoomDatabase() {
 
     abstract fun answerDao(): AnswerDao
 
+    abstract fun fatigueDao(): FatigueDao
+
+    abstract fun adaptiveDao(): AdaptiveDao
+
+    abstract fun levelDao(): LevelDao
+
+    abstract fun profileDao(): ProfileDao
+
     companion object {
-        const val VERSION = 5
+        const val VERSION = 6
         const val NAME = "lectio.db"
+
+        /** El perfil que todas las sesiones llevan desde la v1 (hueco G7): `SessionLifecycle.LOCAL_PROFILE`. */
+        const val LOCAL_PROFILE = "local"
+
+        /** Los niveles de docs/07 §6. */
+        const val LEVEL_COUNT = 9
 
         /**
          * v1 → v2 (fase 2): el borrado lógico de textos y la tabla de segmentos (docs/03 §2.1 y §4).
@@ -182,7 +219,6 @@ abstract class LectioDatabase : RoomDatabase() {
             }
         }
 
-        /** Todas las migraciones, en orden: una por salto de versión. */
         /**
          * v4 → v5 (fase 3): para qué está reservado un texto del corpus (docs/06 §2.2).
          *
@@ -199,13 +235,101 @@ abstract class LectioDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        /**
+         * v5 → v6 (fase 5): el adaptativo. `session.role` y cinco tablas nuevas (docs/03 §2.6–§2.8 y
+         * §6). Es la primera migración que escribe **filas**, y por eso recibe un [clock].
+         *
+         * `session.role` lleva centinela, `"UNKNOWN"`, con el criterio exacto de `reservedFor` en la
+         * v5: se podría deducir que ninguna sesión anterior fue un sondeo, porque el sondeo no
+         * existía, pero escribir `STANDARD` sería afirmar algo que la v5 no guardó. Para decidir si
+         * una sesión fue sondeo, `"UNKNOWN"` y `STANDARD` se tratan igual; la fila sigue diciendo que
+         * no se preguntó. La columna es texto y no el enum para que ese valor quepa
+         * (`SessionRole.of` devuelve null con él).
+         *
+         * Las tablas nuevas **casi no llevan centinela**, y no por descuido: `fatigue_report`,
+         * `adaptive_state` y `adaptive_update` nacen vacías, que es la verdad —nadie declaró fatiga
+         * ni hubo controlador antes de la v6—; y `level_progress` y `user_profile` nacen con **hechos
+         * calculados, no conjeturas**. Los nueve niveles existen desde el primer día, y el 1 quedó
+         * disponible en el instante de la migración: `unlockedAt` guarda ese instante porque es
+         * cuando pasó. El perfil `"local"` es el que todas las sesiones llevan desde la v1 (hueco
+         * G7): su `createdAt` es cuándo empezó la primera sesión, o el instante de la migración si no
+         * hay ninguna; sus totales se suman en SQL sobre las sesiones **cerradas**; y su mejor WPM
+         * sale solo de las sesiones con comprensión medida y dentro del análisis, porque un WPM sin
+         * su comprensión no es un resultado (CLAUDE.md, regla 2): es 0 si no hay ninguna, y la
+         * mejor comprensión es nula; y su racha de fatiga (docs/10 §137) es 0 porque antes de la v6
+         * no había informes de fatiga que contar. La excepción es `preferredWordsPerFixation`, que
+         * no se deduce de ninguna sesión y llega con -1: lo que el usuario tiene está en los ajustes,
+         * y el 1 por defecto sería justo «el valor por defecto actual» que docs/03 §4 prohíbe. Los
+         * `DEFAULT` del `ALTER TABLE` están solo para añadir una columna NOT NULL a una tabla con
+         * filas, como en la v2 → v3.
+         */
+        @Suppress("MagicNumber") // la versión de origen y la de destino, como en las demás migraciones
+        fun migration5To6(clock: Clock): Migration = object : Migration(5, 6) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE `session` ADD COLUMN `role` TEXT NOT NULL DEFAULT 'UNKNOWN'")
+                (CREATE_V6 + INDEX_V6).forEach(connection::execSQL)
+                seedRows(connection, clock.millis())
+            }
+        }
+
+        /**
+         * Todas las migraciones, en orden, una por salto de versión, con la v5 → v6 sobre [clock].
+         * Es la **única** lista: [build] registra esta y [MIGRATIONS] es esta con el reloj del
+         * sistema. Hubo dos copias a mano y la guarda de la regla 3 (`cadaSaltoDeVersionTieneSuMigracion`)
+         * solo miraba la que no corría en el móvil: una v7 olvidada en la otra pasaba el CI y Room
+         * fallaba al abrir en el dispositivo.
+         */
+        internal fun migrations(clock: Clock): Array<Migration> =
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, migration5To6(clock))
+
+        /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
+        val MIGRATIONS: Array<Migration> = migrations(Clock.systemUTC())
+
+        /**
+         * Las filas con las que nace una base **nueva** (v6): los nueve niveles, con el 1 abierto en
+         * ese instante, y el perfil `"local"` con todo a cero. Son las mismas filas que
+         * [migration5To6] escribe sobre una base que ya existía, calculadas con la misma consulta:
+         * sin sesiones, los totales salen a cero y `createdAt` es el instante de crear la base.
+         *
+         * Va como `Callback` de Room porque una base nueva no pasa por ninguna migración, y sin esto
+         * `level_progress` y `user_profile` estarían vacías justo en la instalación limpia: los niveles
+         * no tendrían fila y el perfil no existiría.
+         */
+        fun seed(clock: Clock): Callback = object : Callback() {
+            override fun onCreate(connection: SQLiteConnection) = seedRows(connection, clock.millis())
+        }
 
         @Suppress("SpreadOperator") // una sola vez, al abrir la base
-        fun build(context: Context): LectioDatabase = Room.databaseBuilder(context, LectioDatabase::class.java, NAME)
-            .addMigrations(*MIGRATIONS)
+        fun build(
+            context: Context,
+            clock: Clock,
+        ): LectioDatabase = Room.databaseBuilder(context, LectioDatabase::class.java, NAME)
+            .addMigrations(*migrations(clock))
+            .addCallback(seed(clock))
             .build()
+
+        /**
+         * Los nueve niveles y el perfil `"local"`, con [nowMillis] como instante de partida. Lo que
+         * calcula cada columna está en el KDoc de [migration5To6].
+         */
+        private fun seedRows(
+            connection: SQLiteConnection,
+            nowMillis: Long,
+        ) {
+            connection.prepare(INSERT_LEVEL).use { statement ->
+                for (level in 1..LEVEL_COUNT) {
+                    statement.reset()
+                    statement.bindLong(1, level.toLong())
+                    if (level == 1) statement.bindLong(2, nowMillis) else statement.bindNull(2)
+                    statement.step()
+                }
+            }
+            connection.prepare(INSERT_PROFILE).use { statement ->
+                statement.bindText(1, LOCAL_PROFILE)
+                statement.bindLong(2, nowMillis)
+                statement.step()
+            }
+        }
     }
 }
 
@@ -270,3 +394,160 @@ private val INDEX_V4 = listOf(
     "CREATE INDEX IF NOT EXISTS `index_answer_blockId` ON `answer` (`blockId`)",
     "CREATE INDEX IF NOT EXISTS `index_answer_questionId` ON `answer` (`questionId`)",
 )
+
+/**
+ * Las cinco tablas del adaptativo, como las genera Room para la v6 (`schemas/…/6.json`): la fatiga
+ * (docs/03 §2.6), el estado por bucket (§2.7), el registro de cada ajuste (§6), los niveles y el
+ * perfil (§2.8).
+ */
+private val CREATE_V6 = listOf(
+    """
+    CREATE TABLE IF NOT EXISTS `fatigue_report` (
+        `sessionId` TEXT NOT NULL,
+        `visualFatigue` INTEGER NOT NULL,
+        `mentalFatigue` INTEGER NOT NULL,
+        `perceivedDifficulty` INTEGER,
+        `concentration` INTEGER,
+        `subvocalization` INTEGER,
+        `note` TEXT,
+        `recordedAt` INTEGER NOT NULL,
+        `secondsSinceSessionEnd` INTEGER NOT NULL,
+        PRIMARY KEY(`sessionId`)
+    )
+    """.trimIndent(),
+    """
+    CREATE TABLE IF NOT EXISTS `adaptive_state` (
+        `profileId` TEXT NOT NULL,
+        `modeFamily` TEXT NOT NULL,
+        `genreFamily` TEXT NOT NULL,
+        `priorAsymptote` REAL NOT NULL,
+        `priorW50` REAL NOT NULL,
+        `priorSlope` REAL NOT NULL,
+        `w50` REAL NOT NULL,
+        `slope` REAL NOT NULL,
+        `asymptote` REAL NOT NULL,
+        `fitConfidence` REAL NOT NULL,
+        `observationCount` INTEGER NOT NULL,
+        `currentTargetWpm` INTEGER NOT NULL,
+        `sustainableWpm` INTEGER NOT NULL,
+        `sustainableWpmError` INTEGER NOT NULL,
+        `plateauDetected` INTEGER NOT NULL,
+        `plateauWpm` INTEGER,
+        `lastComprehension` REAL,
+        `consecutiveHighComprehension` INTEGER NOT NULL,
+        `consecutiveLowComprehension` INTEGER NOT NULL,
+        `sessionsSinceProbe` INTEGER NOT NULL,
+        `fatigueCap` INTEGER,
+        `updatedAt` INTEGER NOT NULL,
+        PRIMARY KEY(`profileId`, `modeFamily`, `genreFamily`)
+    )
+    """.trimIndent(),
+    """
+    CREATE TABLE IF NOT EXISTS `adaptive_update` (
+        `id` TEXT NOT NULL,
+        `sessionId` TEXT NOT NULL,
+        `profileId` TEXT NOT NULL,
+        `modeFamily` TEXT NOT NULL,
+        `genreFamily` TEXT NOT NULL,
+        `observedWpm` REAL,
+        `observedComprehensionRaw` REAL,
+        `observedComprehensionCorrected` REAL,
+        `observationWeight` REAL NOT NULL,
+        `reason` TEXT NOT NULL,
+        `targetBefore` INTEGER NOT NULL,
+        `targetAfter` INTEGER NOT NULL,
+        `sustainableWpm` INTEGER,
+        `sustainableWpmError` INTEGER,
+        `fitConfidence` REAL NOT NULL,
+        `observationCount` INTEGER NOT NULL,
+        `curveActive` INTEGER NOT NULL,
+        `plateauDetected` INTEGER NOT NULL,
+        `probeNext` INTEGER NOT NULL,
+        `probeWpm` INTEGER,
+        `fatigueAdvice` TEXT NOT NULL,
+        `plateauAdvice` TEXT NOT NULL,
+        `recordedAt` INTEGER NOT NULL,
+        PRIMARY KEY(`id`)
+    )
+    """.trimIndent(),
+    """
+    CREATE TABLE IF NOT EXISTS `level_progress` (
+        `levelId` INTEGER NOT NULL,
+        `unlockedAt` INTEGER,
+        `completedAt` INTEGER,
+        `sessionsCompleted` INTEGER NOT NULL,
+        `bestComprehension` REAL,
+        `bestSustainableWpm` INTEGER,
+        PRIMARY KEY(`levelId`)
+    )
+    """.trimIndent(),
+    """
+    CREATE TABLE IF NOT EXISTS `user_profile` (
+        `id` TEXT NOT NULL,
+        `createdAt` INTEGER NOT NULL,
+        `displayName` TEXT,
+        `baselineWpm` INTEGER,
+        `baselineComprehension` REAL,
+        `baselineMeasuredAt` INTEGER,
+        `currentLevel` INTEGER NOT NULL,
+        `maxWpmEverRecorded` INTEGER NOT NULL,
+        `bestComprehension` REAL,
+        `totalSessions` INTEGER NOT NULL,
+        `totalActiveMillis` INTEGER NOT NULL,
+        `totalWordsProcessed` INTEGER NOT NULL,
+        `preferredWordsPerFixation` INTEGER NOT NULL,
+        `fatigueStreak` INTEGER NOT NULL,
+        PRIMARY KEY(`id`)
+    )
+    """.trimIndent(),
+)
+
+/**
+ * Los índices de `adaptive_update`: el único que hace verdad «una fila por sesión y bucket» —y que
+ * sirve para buscar por sesión, porque empieza por ella—, y el de la serie por bucket y fecha
+ * (docs/03 §6).
+ */
+private val INDEX_V6 = listOf(
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_adaptive_update_sessionId_profileId_modeFamily_genreFamily` " +
+        "ON `adaptive_update` (`sessionId`, `profileId`, `modeFamily`, `genreFamily`)",
+    "CREATE INDEX IF NOT EXISTS `index_adaptive_update_profileId_modeFamily_genreFamily_recordedAt` " +
+        "ON `adaptive_update` (`profileId`, `modeFamily`, `genreFamily`, `recordedAt`)",
+)
+
+/** Un nivel: el 1 con su instante de apertura, los demás cerrados; contadores a cero y máximos sin medir. */
+private const val INSERT_LEVEL =
+    "INSERT INTO `level_progress` (`levelId`, `unlockedAt`, `completedAt`, `sessionsCompleted`, " +
+        "`bestComprehension`, `bestSustainableWpm`) VALUES (?, ?, NULL, 0, NULL, NULL)"
+
+/**
+ * El perfil, con sus totales sumados de las sesiones que haya. `?1` es el id y `?2` el instante de
+ * partida, que solo entra en `createdAt` si no hay ninguna sesión. Los totales cuentan las sesiones
+ * **cerradas**; el mejor WPM y la mejor comprensión, solo las medidas y dentro del análisis
+ * (CLAUDE.md, regla 2), y el WPM se redondea porque la columna es entera. Con la tabla vacía, los
+ * agregados dan nulo y `COALESCE` los deja a cero.
+ *
+ * `preferredWordsPerFixation` es la única columna que no es ni suma ni nulo ni hecho, y lleva
+ * centinela, -1 (`UserProfileRecord.WORDS_PER_FIXATION_NOT_ASKED`): lo que el usuario tiene está en
+ * los ajustes, que esta consulta no ve, y sembrar el 1 por defecto de `UserSettings` afirmaría una
+ * preferencia de alguien que desde la fase 4 puede entrenar con tres (docs/03 §4, «nunca el valor
+ * por defecto actual»). `fatigueStreak` nace a 0 y ese 0 sí es un hecho: la racha cuenta informes
+ * de fatiga (docs/10 §137) y antes de la v6 no había ninguno.
+ */
+private val INSERT_PROFILE = """
+    INSERT INTO `user_profile` (`id`, `createdAt`, `displayName`, `baselineWpm`, `baselineComprehension`,
+        `baselineMeasuredAt`, `currentLevel`, `maxWpmEverRecorded`, `bestComprehension`, `totalSessions`,
+        `totalActiveMillis`, `totalWordsProcessed`, `preferredWordsPerFixation`, `fatigueStreak`)
+    SELECT ?1,
+        COALESCE((SELECT MIN(startedAt) FROM session), ?2),
+        NULL, NULL, NULL, NULL,
+        1,
+        COALESCE((SELECT CAST(ROUND(MAX(achievedWpm)) AS INTEGER) FROM session
+            WHERE endedAt IS NOT NULL AND comprehension IS NOT NULL AND excludedFromAnalysis = 0), 0),
+        (SELECT MAX(comprehension) FROM session
+            WHERE endedAt IS NOT NULL AND comprehension IS NOT NULL AND excludedFromAnalysis = 0),
+        (SELECT COUNT(*) FROM session WHERE endedAt IS NOT NULL),
+        COALESCE((SELECT SUM(activeMillis) FROM session WHERE endedAt IS NOT NULL), 0),
+        COALESCE((SELECT SUM(wordsPresented) FROM session WHERE endedAt IS NOT NULL), 0),
+        -1,
+        0
+""".trimIndent()

@@ -14,6 +14,7 @@ import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.TextGenre
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -201,6 +202,36 @@ interface SessionDao {
     @Query("SELECT * FROM session WHERE id = :id")
     suspend fun get(id: String): SessionEntity?
 
+    /** Suma una sesión cerrada a los totales de su perfil (docs/03 §2.8), en la base; 0 si el perfil no existe. */
+    @Query(
+        "UPDATE user_profile SET totalSessions = totalSessions + 1, " +
+            "totalActiveMillis = totalActiveMillis + :activeMillis, " +
+            "totalWordsProcessed = totalWordsProcessed + :words WHERE id = :profileId",
+    )
+    suspend fun addToProfileTotals(
+        profileId: String,
+        activeMillis: Long,
+        words: Long,
+    ): Int
+
+    /**
+     * Guarda [session], ya cerrada, y si la fila seguía abierta la suma a los totales de su perfil,
+     * **entero o nada**: sin fila del perfil falla y la sesión se queda como estaba. Devuelve si la
+     * sumó. Lo que decide es la fila guardada, no [session], que puede venir de antes de que otro la
+     * cerrara. Eran dos escrituras sueltas desde el dominio, y una muerte del proceso entre las dos
+     * dejaba la sesión cerrada sin sumar para siempre (revisión de cierre de la fase 5).
+     */
+    @Transaction
+    suspend fun close(session: SessionEntity): Boolean {
+        val wasOpen = get(session.id)?.let { it.endedAt == null } == true
+        update(session)
+        if (!wasOpen) return false
+        check(addToProfileTotals(session.profileId, session.activeMillis, session.wordsPresented.toLong()) == 1) {
+            "el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)"
+        }
+        return true
+    }
+
     @Query("SELECT * FROM session ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<SessionEntity>>
 
@@ -214,6 +245,46 @@ interface SessionDao {
     /** Sesiones sin cerrar empezadas antes de [before]: pasaron los 30 minutos y se cierran como incompletas. */
     @Query("SELECT * FROM session WHERE endedAt IS NULL AND startedAt < :before")
     suspend fun openBefore(before: Instant): List<SessionEntity>
+
+    // --- para el adaptativo y los niveles (fase 5) ---
+
+    /**
+     * Las sesiones que son una observación: cerradas, con comprensión medida y dentro del análisis,
+     * de la más antigua a la más reciente. Es lo que el controlador reparte por bucket (docs/04 §6),
+     * y el reparto se hace en Kotlin: la familia de modo y de género no están en la fila.
+     */
+    @Query(
+        "SELECT * FROM session WHERE endedAt IS NOT NULL AND comprehension IS NOT NULL " +
+            "AND excludedFromAnalysis = 0 ORDER BY startedAt",
+    )
+    suspend fun measuredForAnalysis(): List<SessionEntity>
+
+    /**
+     * Las sesiones que el programa de un nivel planificó (docs/07 §6), de la más antigua a la más
+     * reciente. Las libres del mismo nivel no cuentan para desbloquear, así que no salen.
+     */
+    @Query("SELECT * FROM session WHERE plannedBy = :origin AND levelId = :levelId ORDER BY startedAt")
+    suspend fun ofLevel(
+        levelId: Int,
+        origin: SessionOrigin = SessionOrigin.LEVEL_PROGRAM,
+    ): List<SessionEntity>
+
+    /**
+     * Las sesiones cerradas que ningún ajuste del adaptativo ha leído todavía —sin fila en
+     * `adaptive_update`—, de la más antigua a la más reciente. Es lo que el barrido de pendientes
+     * (`ApplyPendingOutcomes`) aplica en orden al pasar el inicio o «Entrenar» a primer plano, al
+     * abrir una lectura y antes del ajuste de una sesión recién cerrada; nunca al arrancar la app
+     * (docs/09 G124).
+     * Salen también las que no tienen familia de modo, porque la familia no está en la fila: quien
+     * llama las deja fuera con `ModeFamily.of`. `NOT EXISTS` y no un `LEFT JOIN`: una sesión deja
+     * como mucho un ajuste por bucket y solo tiene un bucket, pero la consulta no depende de ello.
+     */
+    @Query(
+        "SELECT * FROM session WHERE endedAt IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM adaptive_update WHERE adaptive_update.sessionId = session.id) " +
+            "ORDER BY startedAt",
+    )
+    suspend fun closedWithoutOutcome(): List<SessionEntity>
 
     // --- por texto: biblioteca y progreso (docs/10 §70d) ---
 

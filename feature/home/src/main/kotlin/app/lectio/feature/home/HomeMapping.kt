@@ -3,10 +3,11 @@ package app.lectio.feature.home
 import app.lectio.core.model.SessionRecord
 import app.lectio.domain.LibraryEntry
 import app.lectio.domain.TextOverview
+import app.lectio.engine.adaptive.LevelDefinition
 
 /**
- * De la biblioteca y la sesión abierta a lo que pinta el inicio (docs/07 §8). Es una función pura:
- * toda la lógica del inicio vive aquí y se prueba sin dominio ni Compose.
+ * De la biblioteca, la sesión abierta y el nivel vigente a lo que pinta el inicio (docs/07 §8). Es
+ * una función pura: toda la lógica del inicio vive aquí y se prueba sin dominio ni Compose.
  */
 internal object HomeMapping {
     /** Tres textos: el inicio no es la biblioteca (docs/07 §8). */
@@ -16,9 +17,11 @@ internal object HomeMapping {
         entries: List<LibraryEntry>,
         overview: TextOverview?,
         resumable: SessionRecord?,
+        currentLevel: LevelDefinition? = null,
         recentLimit: Int = RECENT_LIMIT,
     ): HomeUiState = HomeUiState(
         loading = false,
+        train = currentLevel?.let(::TrainCard),
         resume = resumeCard(resumable, entries),
         continueReading = continueCard(overview),
         recent = entries.take(recentLimit).map { it.toRecent() },

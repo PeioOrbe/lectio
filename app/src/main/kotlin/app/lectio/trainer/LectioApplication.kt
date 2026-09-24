@@ -25,6 +25,13 @@ import kotlinx.coroutines.launch
  *  - La carga del corpus curado empaquetado (docs/06 §2). Es idempotente y se reconoce por el
  *    hash, así que a partir del segundo arranque no hace nada; ponerla aquí y no en una pantalla
  *    es lo que hace que el corpus esté desde el primer uso, sin un botón que haya que acertar.
+ *
+ * El barrido de las sesiones que el adaptativo no leyó (`ApplyPendingOutcomes`) **no** va aquí,
+ * aunque sea mantenimiento idempotente como estas dos: al arrancar tras una muerte del proceso, la
+ * navegación restaura el cuestionario o la fatiga de una sesión ya cerrada, y el barrido la aplicaba
+ * sin la comprensión o la fatiga que se guardaban un momento después, para siempre. Corre donde
+ * ningún cierre puede estar en curso: al componerse el inicio y al empezar una lectura (KDoc de
+ * `ApplyPendingOutcomes`).
  */
 @HiltAndroidApp
 class LectioApplication : Application() {

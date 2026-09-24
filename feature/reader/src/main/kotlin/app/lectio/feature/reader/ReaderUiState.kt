@@ -48,6 +48,12 @@ sealed interface ReaderUiState {
          * lo guarda el ViewModel, que es quien construye cada `Reading`.
          */
         val started: Boolean = false,
+        /**
+         * El nivel de una sesión del programa (docs/07 §6); null en una lectura libre. Con él, la
+         * guía y las palabras por fijación son del nivel: el panel lo dice en vez de ofrecerlas, y
+         * los atajos no las piden (`ReaderProgram.lockedByLevel`).
+         */
+        val programLevel: Int? = null,
     ) : ReaderUiState {
         val orpEnabled: Boolean get() = snapshot.orpEnabled
         val theme: ReaderTheme get() = snapshot.readerTheme

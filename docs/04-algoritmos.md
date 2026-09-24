@@ -512,13 +512,15 @@ Los pesos son **una conjetura razonada, no una verdad**. Están en la configurac
 
 ### 5.4 Del género a la velocidad esperada
 
-La velocidad óptima no es la misma para `"El perro cruzó el jardín"` que para `"La inhibición competitiva modifica la cinética enzimática"`. Cada bucket `(modo × género)` tiene su propio estado adaptativo (doc. 03 §2.7), y dentro del género la dificultad ajusta el objetivo:
+La velocidad óptima no es la misma para `"El perro cruzó el jardín"` que para `"La inhibición competitiva modifica la cinética enzimática"`. Cada bucket —familia de modo × familia de género desde la fase 5 (doc. 10 §92b, G96)— tiene su propio estado adaptativo (doc. 03 §2.7), y dentro del género la dificultad ajusta el objetivo:
 
 ```
 wpmObjetivo(texto) = sustainableWpm(bucket) · (1 − 0,45 · (difficultyScore − mediaDelBucket))
 ```
 
 acotado al ±25 % para que un texto atípico no descoloque la sesión.
+
+**Pendiente, sin fase asignada** (cierre de la fase 5): el ajuste por dificultad no está hecho. `SuggestedStart` devuelve el objetivo del bucket, o el sondeo anunciado, sin corregirlo por la dificultad del texto, y la media de dificultad del bucket no se guarda. Es una decisión abierta, no un olvido: cambia el objetivo de cada sesión, y con él lo que la curva observa.
 
 ---
 
@@ -581,6 +583,8 @@ class ComprehensionStaircase(
 
 Limitación honesta: cada bloque necesita su propia medida de comprensión, y con 2–3 preguntas por bloque el ruido es enorme. Por eso la escalera **no fija** el WPM de la sesión siguiente por sí sola; solo aporta una observación más a la capa meso.
 
+**Fase 5.** `ComprehensionStaircase` está en `:engine:adaptive` tal cual, con un test que la hace converger a 0,85 con tres y con seis preguntas por bloque sobre un lector simulado de semilla fija (doc. 08 §6.2). Mientras una sesión sea un solo bloque no tiene dónde mover el WPM: la observación de la sesión entra directamente en la capa meso, y la escalera espera a la sesión de varios bloques de doc. 07 §7.1.
+
 ### 6.2 Capa MESO — curva psicométrica por bucket
 
 Esta es la que responde de verdad al punto 24 del encargo.
@@ -629,6 +633,17 @@ Detalle que conviene saber: ajustar la curva sobre la bruta con objetivo 0,85 da
 
 Es decir: el sistema sitúa el punto de operación justo por encima de la zona 400–410 que describe el encargo, pero lo hace **ajustando una curva**, no contando sesiones consecutivas. La diferencia importa por tres razones: puede extrapolar a velocidades no probadas, puede dar un intervalo de confianza, y el parámetro `s ≈ 25` le dice algo que las reglas simples no ven — la transición es **estrecha**, así que este usuario tiene una velocidad límite muy definida y pasar de 430 a 450 le costará caro.
 
+**Lo que fijó la fase 5** (`PsychometricFit`, `:engine:adaptive`; las decisiones, en doc. 09 §12):
+
+- **El ajuste** es Levenberg–Marquardt amortiguado sobre las últimas K = 40 observaciones del bucket, cada una pesada por sus ítems que puntúan, con los parámetros recortados a A ∈ [0,3; 1], w50 ∈ [50; 2 000] y s ∈ [5; 500]. El prior entra como penalización cuadrática `priorWeight · Σ((θ − θ₀)/escala)²`, con escalas (A 0,1; w50 250; s 100) 🟦 calibradas con lectores simulados: con escalas más estrechas el codo de un lector en 590 se quedaba en 540 tras cuarenta bloques. Con `priorWeight = 0` el ajuste reproduce el ejemplo de arriba: A 0,9274, w50 465,9, s 25,19 y 419,6 WPM, y también la versión sobre la bruta. Hay un peso por recencia opcional (`recencyHalfLife`, 0,5^(edad/vida media)) que **se queda apagado**: la rejilla del simulador (§6.5) no lo justificó.
+- **Qué sesiones son observación**: las libres y las del programa, medidas y dentro del análisis. La línea base, los experimentos y las pruebas de transferencia pasan por el controlador sin observación —solo cuenta su fatiga, que es de la persona—: la línea base da el prior, y un experimento no debe mover el objetivo de nadie.
+- **La fatiga que ve el cierre de una sesión** es la que había al cerrarla —hasta su propio informe, o hasta su fin si no lo tiene—, también cuando el barrido la aplica tarde: la misma regla que la reconstrucción del estado, que repite el historial con lo guardado desde el prior del bucket y el objetivo anterior del primer ajuste (con el `minWpm` de hoy, que el snapshot no congela).
+- **La observación** es el bloque con preguntas: su WPM en el eje de su familia de modo (doc. 03 §6), su comprensión corregida y su peso. La curva gobierna con **8 observaciones en la ventana** (doc. 10 §87b), contadas en bruto; `fitConfidence = n/(n + 8)` sube con ellas y vale 0,5 justo cuando la curva empieza a mandar.
+- **La incertidumbre.** El «±» de doc. 07 §7.4 es el error típico de la velocidad sostenible por el método delta sobre la covarianza `(JᵀWJ + P)⁻¹·σ²`, con `σ² = max(residual/(n − 3), 0,15)`: el suelo 🟦 es el ruido de un ítem en escala corregida, y sin él cinco puntos sintéticos daban «±2», una precisión inventada. Se recorta a 2 000 cuando la covarianza no es definida positiva, nunca a «±0».
+- **El prior de un bucket** se guarda con su estado (doc. 03 §2.7) y no se rehace: por defecto (0,92; 450; 90), y con línea base **w50 = WPM basal + 2·s** 🟦 —una lectura cómoda con comprensión alta está unas dos anchuras por debajo del codo— con el objetivo de partida en el WPM basal. Con el prior por defecto la asíntota casi no baja aunque los datos sean planos a 0,5 corregido (se queda en ~0,90): el ajuste prefiere ensanchar la transición a bajar A, así que «objetivo inalcanzable» solo aparece con un prior bajo. 🟦, escrito aquí para que nadie lo tome por una medida.
+- **El objetivo se convierte con la *k* que congeló la sesión** (`optionCount` del snapshot), no con la de la configuración del motor: si la ventana mezclara sesiones con distinta *k*, el objetivo convertido no casaría con las observaciones.
+- **Objetivo inalcanzable.** Si la asíntota ajustada queda por debajo del objetivo corregido, la sostenible sería 0 y leer más despacio tampoco lo alcanza: el motivo es `TARGET_UNREACHABLE`, gobiernan las reglas de §6.3 con la bruta de la sesión, la sostenible no se enseña y una serie de ceros no es una meseta. Una sostenible negativa (A apenas sobre el objetivo, transición ancha) se recorta a 0 con la misma lectura.
+
 ### 6.3 Reglas sencillas como red de seguridad
 
 Con menos de 8 observaciones en un bucket, el ajuste es inestable. Hasta entonces, gobiernan las reglas configurables del punto 10 del encargo:
@@ -652,6 +667,14 @@ fun fallbackAdjust(state: AdaptiveState, s: SessionConfigSnapshot): Int {
 
 Y cuando ya hay curva, las reglas dejan de mandar y pasan a ser una comprobación de cordura: si el ajuste propone un salto mayor del 15 % respecto a la sesión anterior, se recorta. Nadie mejora un 30 % de un día para otro; si el modelo lo dice, el modelo se ha equivocado.
 
+**Lo que fijó la fase 5** (`FallbackRules` y `AdaptiveController`, doc. 09 §12):
+
+- Las reglas comparan la comprensión **bruta** con los umbrales, que son brutos (doc. 10 §175a), así que `lastComprehension` guarda la bruta: la versión anterior de doc. 03 §2.7 decía «corregida» y era un error del documento.
+- Las rachas y `lastComprehension` se actualizan **antes** de aplicar las reglas, para que la sesión recién terminada cuente: la tercera sesión ≥ 90 % sube en esa misma sesión. Y **una subida consume la racha**: el fragmento de arriba no puede reiniciarla (devuelve un entero) y lo hace el controlador; sin eso, seis sesiones altas seguidas subían seis veces y «tres sesiones seguidas por encima del 85 %» de doc. 07 §7.4 no era cierto.
+- **El objetivo no se redondea al paso de velocidad**: el fragmento es literal (`roundToInt`) y el paso es de los botones del lector (doc. 07 §2.7). Con el paso, el 5 % de un objetivo ≤ 225 WPM no llegaba a medio paso y las reglas quedaban inertes para un lector con línea base de 200; y una sesión de «mantener» movía el objetivo medio paso. El WPM del sondeo sí va al paso.
+- **El orden**, que es lo que el resumen explica al usuario: sin medida → `NOT_MEASURED` y solo cambia la fatiga; reajuste y rachas (un sondeo no las toca); propuesta —curva si hay 8 observaciones, reglas si no, `PROBE_RESULT` tras un sondeo, que devuelve el objetivo a la sostenible—; **tope del ±15 %** sobre el objetivo anterior, en las dos direcciones (`CURVE_CAPPED` si recorta a la curva; a las reglas no les hace falta, que nunca pasan del 7,5 %); **tope de fatiga** (§6.4; `FATIGUE_HOLD` o `FATIGUE_BRAKE` solo si muerde); y recorte a `[minWpm, maxWpm]`, que mandan sobre todo lo demás. El snapshot no congela `minWpm` (G22): el dominio lo pasa de los ajustes de hoy.
+- Los umbrales, los porcentajes y `sessionsBeforeIncrease` se leen del `SessionConfigSnapshot` de la sesión que acaba de terminar, como decía el documento; la configuración del motor (`AdaptiveConfig`) solo lleva lo que no depende de la sesión.
+
 ### 6.4 Modulación por fatiga
 
 ```kotlin
@@ -672,6 +695,8 @@ Las dos ramas limitantes se miden contra la velocidad **actual**, no contra la p
 
 Y una regla más dura: **si la fatiga visual media supera 7 en tres sesiones seguidas, la app propone reducir la duración de la sesión antes que la velocidad**, y muestra el dato de Benedetto et al. (2015) sobre la caída de la tasa de parpadeo en RSVP. La fatiga no es un adorno del cuestionario: es una variable de control.
 
+**Lo que fijó la fase 5** (`FatigueCap`, doc. 09 §12; doc. 10 §137 c→d). `fatigueCap` es como está escrito arriba, contra la velocidad actual, y el tope que impone queda guardado en el bucket. La regla dura cuenta sesiones **seguidas** cuya fatiga visual **supera** 7 —la muestra de cada sesión, no una media, 🟦: «media» aquí y «supera 7» en doc. 10 §137 no dicen lo mismo, y con la media «seguidas» pierde sentido—, una sesión sin informe corta la racha, y la racha es de la persona y no del bucket (`user_profile.fatigueStreak`, doc. 03 §2.8). Con tres, `SHORTEN_SESSION`; con seis, `REST_TWO_DAYS` (🟦: el «si continúa» de §137d no daba cifra y se tomó el doble). Propone, no bloquea. Para «la fatiga sube» de §6.5 se compara la media de las tres últimas, visual o mental, con la de las tres anteriores.
+
 ### 6.5 Capa MACRO — mesetas y sondeos
 
 **Detección de meseta.** Regresión lineal sobre la velocidad sostenible de las últimas 8 sesiones del bucket. Si la pendiente no difiere significativamente de 0 (con la dispersión propia del histórico) → `plateauDetected = true`.
@@ -683,7 +708,31 @@ Y una regla más dura: **si la fatiga visual media supera 7 en tres sesiones seg
 3. **Cambiar de género**: mesetas específicas de un tipo de texto son frecuentes; entrenar en otro género y volver.
 4. **Descanso**: si además la fatiga sube, proponer dos días sin entrenamiento. Es una recomendación legítima y casi ninguna app la hace.
 
+**Lo que fijó la fase 5** (`PlateauDetector`, `PlateauAdvice`, doc. 09 §12):
+
+- **La meseta** se busca sobre las últimas ocho velocidades sostenibles del bucket —las de ajustes con observación, curva activa y sostenible: una sesión sin medir repite la anterior y aplanaría la serie, y una de objetivo inalcanzable no es un punto— y solo cuando la ventana tiene al menos 15 observaciones, para que las ocho salieran de una curva activa; antes las sostiene el prior y una serie plana sería ausencia de datos. Al contraste de la *t* de Student (bilateral, 95 %, n − 2 grados de libertad) se le añade una **tolerancia de pendiente** 🟦: es meseta también si la sostenible gana menos del 3 % de su nivel en toda la ventana. La serie es suave —cada ajuste reutiliza 39 de las 40 observaciones del anterior— y la *t* sola declaraba tendencia con un +0,1 % por sesión, así que la meseta no se detectaba nunca.
+- **El sondeo** va por contador, `sessionsSinceProbe`, y no por fecha (doc. 03 §2.7): toca cuando hay meseta y han pasado cuatro sesiones desde el anterior, al 115 % de la sostenible redondeado al paso y sin pasar de `maxWpm`. Es un **papel de la sesión** (`session.role = PROBE`): su observación entra en la curva, no toca las rachas de §6.3, no cuenta para los niveles, y al terminar `PROBE_RESULT` devuelve el objetivo a la sostenible, sujeto al ±15 %. **En la página sin ritmo no hay sondeos** (`probesAllowed = false`): sin marcapasos no se puede leer a una velocidad impuesta, y anunciarlo en el resumen sería prometer una sesión que no llega. El WPM del sondeo respeta los límites del lector como el objetivo: si el tope de la sesión queda por debajo del mínimo de hoy, manda el mínimo.
+- **Los consejos** salen como lista en el orden de arriba, todos los que aplican: el sondeo si toca; la palanca concreta (subir palabras por fijación hasta 3, que es donde llega el programa de doc. 07 §6, y después bajar la guía hasta 0, leídas del snapshot de la sesión); cambiar de género, siempre; y descanso si además la fatiga sube (§6.4). La interfaz los traduce; el motor no escribe cadenas.
+
 **Validación del controlador.** `tools/simulator` genera usuarios sintéticos con curva psicométrica conocida, ruido en las respuestas y deriva lenta del techo, y ejecuta 200 sesiones simuladas. Criterios de aceptación: (a) la velocidad sostenible estimada converge a menos del 8 % del valor verdadero en ≤ 25 sesiones; (b) no oscila más del 10 % entre sesiones consecutivas; (c) sigue una deriva verdadera del +15 % con menos de 6 sesiones de retraso. Si no cumple, el algoritmo no entra en la app.
+
+**Lo que midió la fase 5** (`:tools:simulator`, 21-09-2026; decisiones en doc. 09 §12, hipótesis en doc. 01 §2.12). El simulador corre el controlador de verdad, en lazo cerrado, sobre tres lectores sintéticos 🟦 —transición **estrecha** (A 0,92, w50 450, s 30), **ancha** (0,92 / 500 / 90) y **techo bajo** (0,85 / 300 / 40)—, con seis ítems binomiales por sesión, la línea base al 75 % de la sostenible verdadera, diez semillas fijas y 200 sesiones. Los tres criterios, que el documento no operacionalizaba, se leen así 🟦: (a) la estimada entra en el ±8 % y empieza a mantenerse, cinco sesiones seguidas, **en la 25 como tarde**, y el error medio de las sesiones 25–50 no pasa del 8 %; (b) ningún salto de la estimada de una sesión a la siguiente pasa del 10 % desde la 25, en todas las realizaciones; (c) tras un escalón del +15 % **de la sostenible** en la sesión 60, la estimada vuelve a la banda del ±8 % y se mantiene en menos de 6 sesiones; (a) y (c) en el 90 % de las realizaciones de cada lector. Los nueve pares lector × criterio son tests del CI con estos umbrales tal cual (doc. 10 §159a); los que no se cumplen están desactivados con su cifra.
+
+| Lector | (a) converge | (b) oscila | (c) sigue la deriva |
+|---|---|---|---|
+| Estrecha | **sí**: sesión 15, error 5,2 % | **sí**: 4,7 % | no: 38 sesiones al 90 % |
+| Ancha | no: sesión 67, error 12,7 % | **sí**: 7,0 % | no: 77 |
+| Techo bajo | no: sesión 99, error 27,6 % | no: 18,1 % | no: 72 |
+
+**Tres de nueve.** Lo que se probó para mejorarlo, y por qué no cambió nada, que es lo que la decisión de §159a necesita saber:
+
+- **Olvidar antes** —peso por recencia (`recencyHalfLife`), ventana de 20— recorta algo el retraso de (c) y rompe (b): con menos observaciones la estimada salta más.
+- **Explorar** —subir el objetivo como las reglas de §6.3 aunque mande la curva (`exploreOnHighStreak`), o sondear tras una racha alta (`probeOnHighStreak`)— no mueve (c): el disparador (tres sesiones de 6/6 seguidas) salta cada 30–40 sesiones y la sesión explorada lee una sola vez un 5 % más deprisa. Los dos interruptores existen y están **apagados**, con el motivo `CURVE_EXPLORE` preparado.
+- **Detectar el cambio** —un CUSUM sin estado sobre los residuos de la ventana que, si salta, reajusta solo con lo posterior (`changeDetection`)— tampoco: con un umbral que no dispara con el ruido no detecta el escalón a tiempo, y con uno que sí lo detecta dispara de 7 a 8 veces por cada 100 sesiones estables y rompe (b). Existe y está **apagado**.
+
+La causa, con los números: con este diseño de lecturas —cuatro sesiones a la sostenible y como mucho un sondeo al 115 %—, seis ítems por sesión dan muy poca información sobre dónde está el cruce. La cota de Cramér–Rao del cruce, con 240 ítems leídos a la sostenible, es de 8,8 / 26,5 / 26,1 WPM (2,2 / 8,1 / 13,8 %): ningún estimador insesgado alcanza el 8 % de (a) en el lector de techo bajo leyendo así. Y la aproximación asintótica de Lorden para el retraso de **detección** de un cambio, con una falsa alarma cada 100 sesiones, da unas 14 / 129 / 396 sesiones. Son cotas **de este diseño**, no del criterio: leyendo siempre al 115 % de la sostenible el lector estrecho bajaría a unas 4,6 sesiones —al precio de leer con un 58 % de comprensión bruta en cada sesión—, y con más ítems por sesión las cotas bajan con la raíz de su número. **Decidido el 23-09-2026** (doc. 10 §159): **el algoritmo entra en la app** con los criterios cumplidos en tres pares de nueve, y lo que no se cumple queda escrito aquí, con su cifra y su causa. Los criterios no se reescriben para que pasen: los nueve pares siguen en el CI con los umbrales de arriba, los seis que fallan desactivados con lo medido, y si un cambio del motor los hace pasar se reactivan. Lo que la app enseña no depende de ellos: la velocidad sostenible sale siempre con su ±, que con seis ítems por sesión es ancho, y cada ajuste dice su motivo. La validación de verdad pasa a los datos de este usuario (doc. 01 §2.12). Quedan abiertos, sin decidir, cambiar el diseño de lecturas —más sondeos por encima de la sostenible— o de preguntas —más ítems por sesión—, que bajarían las cotas y costarían comprensión en esas sesiones o corpus.
+
+**Arreglado por el camino:** el tope del 15 % se calcula en decimal exacto; en coma flotante, 400 × 1,15 daba 459,99… y el tope recortaba un WPM de más en veintidós objetivos entre 100 y 880.
 
 ---
 

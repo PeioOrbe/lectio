@@ -1,0 +1,181 @@
+package app.lectio.engine.adaptive
+
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.sqrt
+
+/**
+ * Capa MESO: la curva psicométrica de un bucket (docs/04 §6.2), `C(w) = A / (1 + exp((w − w50) / s))`,
+ * ajustada por mínimos cuadrados amortiguados sobre las últimas *K* observaciones con el prior como
+ * penalización cuadrática ([CurveSolver]).
+ *
+ * Es **inmutable y se reajusta desde el prior** en cada actualización: así el estado de un bucket
+ * se reconstruye rehaciendo el historial, sin guardar las observaciones. Con cero observaciones
+ * devuelve el prior tal cual; con todas al mismo WPM, los datos solo hablan de `A` y el prior
+ * sostiene `w50` y `s`. Con [AdaptiveConfig.recencyHalfLife] las observaciones antiguas de la
+ * ventana pesan menos que las recientes, para que la curva siga un techo que se mueve (§6.5 c).
+ *
+ * Trabaja en comprensión **corregida por azar**: el modelo tiende a 0 y la bruta tiende al nivel
+ * de azar, así que quien pregunta por la velocidad sostenible convierte antes el objetivo con
+ * `corrected(objetivo, k)` (docs/10 §175a): 0,85 bruto son 0,80 corregidos con cuatro opciones.
+ */
+class PsychometricFit private constructor(
+    val params: CurveParams,
+    /**
+     * Observaciones que entraron en el ajuste: las de la ventana, no las del bucket entero. Es el
+     * recuento **bruto** a propósito, también con vida media: docs/10 §87b fija «8 observaciones»
+     * como recuento, y con él decide `AdaptiveController` que la curva gobierna. El número
+     * efectivo —la suma de los factores de [recencyFactors]: 5,5 con vida media 6 y ocho
+     * observaciones— entra solo en los grados de libertad de la covarianza; mover el umbral de la
+     * curva al efectivo se apartaría del documento sin decisión.
+     */
+    val observationCount: Int,
+    /**
+     * 🟦 Confianza en 0..1 que sube con las observaciones: `n / (n + minObservationsForCurve)`, con
+     * *n* el recuento bruto de [observationCount], por la misma razón. Vale 0,5 justo cuando la
+     * curva empieza a gobernar (docs/10 §87b), que es lo que significa «a medias»: no es una
+     * probabilidad, es una escala para el dashboard. Con vida media ese 0,5 representa menos
+     * información de la que el recuento dice —5,5 observaciones efectivas de 8 con vida media 6—;
+     * la banda de error, que sí cuenta las efectivas, es la que lo enseña.
+     */
+    val fitConfidence: Double,
+    /** `(JᵀWJ + P)⁻¹ · σ²`, 3 × 3 por filas en el orden (A, w50, s). */
+    private val covariance: DoubleArray,
+) {
+    val asymptote: Double get() = params.asymptote
+    val w50: Double get() = params.w50
+    val slope: Double get() = params.slope
+
+    /** Comprensión corregida que la curva predice a [wpm]. */
+    fun predict(wpm: Double): Double = CurveSolver.predict(params, wpm)
+
+    /**
+     * Máximo WPM con comprensión predicha ≥ [targetCorrected]: `w50 + s · ln(A / objetivo − 1)`.
+     * **0 si el objetivo no baja de la asíntota**: ninguna velocidad lo alcanza, y ese cero no es
+     * una velocidad sino la ausencia de una; la interfaz lo tiene que decir así. Y 0 también
+     * cuando la fórmula sale negativa —A apenas por encima del objetivo y una transición ancha:
+     * con A = 0,81, w50 = 300 y s = 100, `300 + 100 · ln(0,0125)` son −138 WPM—, con la misma
+     * lectura: una velocidad negativa tampoco es una velocidad, y guardada y enseñada como
+     * «sostenible −138» sería un absurdo.
+     */
+    fun sustainableWpm(targetCorrected: Double): Double {
+        require(targetCorrected.isFinite()) { "el objetivo tiene que ser un número: $targetCorrected" }
+        if (targetCorrected >= asymptote) return 0.0
+        // Un objetivo en el nivel de azar o por debajo se sostiene a cualquier velocidad; el suelo
+        // deja un número finito, que el controlador recorta después a `maxWpm`.
+        return (w50 + slope * ln(asymptote / targetCorrected.coerceAtLeast(MIN_TARGET) - 1.0)).coerceAtLeast(0.0)
+    }
+
+    /**
+     * Error típico de [sustainableWpm] por el método delta sobre la covarianza del ajuste: el
+     * «±38» de docs/07 §7.4 y docs/10 §125b. Es 0 cuando el objetivo no se alcanza —no hay
+     * velocidad de la que dar el error— y nunca pasa de [MAX_ERROR]: una banda más ancha que la
+     * escala entera no dice más que «no se sabe».
+     */
+    fun sustainableWpmError(targetCorrected: Double): Double {
+        require(targetCorrected.isFinite()) { "el objetivo tiene que ser un número: $targetCorrected" }
+        if (sustainableWpm(targetCorrected) <= 0.0) return 0.0
+        val variance = sustainableWpmVariance(targetCorrected.coerceAtLeast(MIN_TARGET))
+        // Una varianza negativa o no finita es una covarianza que no lo es —una matriz casi
+        // singular—, y eso es «no se sabe», no «±0».
+        return if (variance.isFinite() && variance >= 0.0) sqrt(variance).coerceAtMost(MAX_ERROR) else MAX_ERROR
+    }
+
+    /**
+     * `∇ᵀ · Cov · ∇`, con el gradiente de la velocidad sostenible respecto a (A, w50, s):
+     * `s / (A − t)`, `1` y `ln(A / t − 1)`.
+     */
+    private fun sustainableWpmVariance(t: Double): Double {
+        val gradient = doubleArrayOf(slope / (asymptote - t), 1.0, ln(asymptote / t - 1.0))
+        var variance = 0.0
+        for (i in 0 until Linear3.DIM) {
+            for (j in 0 until Linear3.DIM) {
+                variance += gradient[i] * covariance[i * Linear3.DIM + j] * gradient[j]
+            }
+        }
+        return variance
+    }
+
+    companion object {
+        /** Tope de la banda de error, en WPM: el ancho de la escala de velocidades del lector. */
+        const val MAX_ERROR = 2000.0
+
+        private const val MIN_TARGET = 1e-6
+
+        /**
+         * Ajusta la curva a [observations] desde [prior]. Con `priorWeight = 0` y `recencyHalfLife = null`
+         * reproduce el ajuste por mínimos cuadrados del ejemplo de docs/04 §6.2 (`PsychometricFitTest`);
+         * con más de `config.window` observaciones se queda con las últimas, y con vida media cada una
+         * entra con su peso multiplicado por [recencyFactors].
+         */
+        fun fit(
+            observations: List<Observation>,
+            prior: CurveParams,
+            config: AdaptiveConfig,
+        ): PsychometricFit {
+            val window = observations.takeLast(config.window)
+            return fitSegment(window, prior, config, countedAs = window.size)
+        }
+
+        /**
+         * El ajuste sobre [segment] tal cual —sin recortarlo a la ventana—, con el recuento y la
+         * confianza de [countedAs] observaciones. [fit] lo llama con la ventana entera y su tamaño;
+         * [ChangeDetector], con las observaciones posteriores a un cambio y el tamaño de la ventana
+         * de la que salen: el bucket sigue teniendo esas observaciones y la curva sigue gobernando
+         * (docs/10 §87b cuenta observaciones, no las que el ajuste decide creer). La covarianza sí
+         * cuenta solo las del segmento: olvidar es tener menos información, y la banda lo enseña.
+         */
+        internal fun fitSegment(
+            segment: List<Observation>,
+            prior: CurveParams,
+            config: AdaptiveConfig,
+            countedAs: Int,
+        ): PsychometricFit {
+            val factors = recencyFactors(segment.size, config.recencyHalfLife)
+            val weighted = segment.mapIndexed { i, o -> o.copy(weight = o.weight * factors[i]) }
+            val solution = CurveSolver.solve(weighted, prior, config)
+            return PsychometricFit(
+                params = solution.params,
+                observationCount = countedAs,
+                fitConfidence = countedAs.toDouble() / (countedAs + config.minObservationsForCurve),
+                covariance = covarianceOf(solution, factors.sum(), config),
+            )
+        }
+
+        /**
+         * El factor de cada observación de una ventana de [n] por su edad: `0,5^(edad / halfLife)`,
+         * con la edad contada desde la última (0) hacia atrás. Con [halfLife] nulo, todos 1. La suma
+         * de los factores es el **número efectivo** de observaciones: cuántas de peso entero
+         * equivalen a las que hay, que es lo que los grados de libertad de la covarianza cuentan.
+         */
+        internal fun recencyFactors(
+            n: Int,
+            halfLife: Int?,
+        ): DoubleArray = DoubleArray(n) { i ->
+            if (halfLife == null) 1.0 else HALF.pow((n - 1 - i).toDouble() / halfLife)
+        }
+
+        private const val HALF = 0.5
+
+        /**
+         * `(JᵀWJ + P)⁻¹ · σ²`, con σ² la varianza por unidad de peso: la de los residuos cuando hay
+         * grados de libertad (`n − 3 ≥ 1`, con *n* el número efectivo de observaciones) y nunca por
+         * debajo de `config.unitNoiseVariance`, que es lo que un ítem que se acierta o se falla puede
+         * dar de sí. Si la matriz es singular —sin prior y con datos degenerados— la covarianza es
+         * infinita en esa dirección, y el error sale al tope. Con vida media, `JᵀWJ` lleva los pesos
+         * ya reducidos: olvidar lo antiguo es tener menos información, y la banda se ensancha sola.
+         */
+        private fun covarianceOf(
+            solution: CurveSolver.Solution,
+            effectiveN: Double,
+            config: AdaptiveConfig,
+        ): DoubleArray {
+            val dof = effectiveN - Linear3.DIM
+            val residualVariance = if (dof >= 1.0) solution.weightedResidualSum / dof else 0.0
+            val sigma2 = maxOf(residualVariance, config.unitNoiseVariance)
+            val inverse = Linear3.invert(solution.normalMatrix)
+                ?: return DoubleArray(Linear3.DIM * Linear3.DIM) { Double.POSITIVE_INFINITY }
+            return DoubleArray(inverse.size) { inverse[it] * sigma2 }
+        }
+    }
+}

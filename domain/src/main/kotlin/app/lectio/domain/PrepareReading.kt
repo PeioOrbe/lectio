@@ -83,6 +83,11 @@ data class ChunkPosition(
  *
  * Desde la fase 2 se lee por trozos (docs/05 §5, docs/10 §68d): con [segmentId], el material es solo
  * ese trozo y la sesión lo guarda en `segmentId`. Sin él, el texto entero, como en la fase 1.
+ *
+ * [adjust] retoca el snapshot **recién congelado** antes de devolverlo: es por donde el programa de
+ * niveles impone la presentación de su nivel (docs/07 §6, `LevelPresentation.applyTo`) sin que el
+ * lector tenga que saber qué campos toca. No se aplica a [frozen]: una sesión retomada se presenta
+ * con lo que guardó, y lo guardado ya pasó por aquí cuando nació.
  */
 class PrepareReading(
     private val texts: TextRepository,
@@ -94,6 +99,7 @@ class PrepareReading(
         textId: String,
         segmentId: String? = null,
         frozen: SessionConfigSnapshot? = null,
+        adjust: (SessionConfigSnapshot) -> SessionConfigSnapshot = { it },
     ): ReadingMaterial {
         val text = requireNotNull(texts.get(textId)) { "no existe el texto $textId" }
         val whole = texts.content(textId)
@@ -114,7 +120,7 @@ class PrepareReading(
         val prefs = settings.preferences.first().coherent()
         val snapshot = frozen ?: run {
             val seed = if (usesAbStrategy(prefs.orpEnabled, prefs.orpStrategyId)) seeds.nextSeed() else null
-            SessionConfigSnapshot.of(prefs, lexiconId = profile.lexicon.id, orpAbSeed = seed)
+            adjust(SessionConfigSnapshot.of(prefs, lexiconId = profile.lexicon.id, orpAbSeed = seed))
         }
         return ReadingMaterial(
             text = text,

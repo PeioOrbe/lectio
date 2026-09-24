@@ -8,6 +8,7 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
 import app.lectio.domain.ConventionalReading
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.PacerOutcome
@@ -17,6 +18,7 @@ import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordConventionalBlock
 import app.lectio.domain.RereadMark
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.SuggestedStart
 import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
@@ -24,6 +26,7 @@ import app.lectio.feature.reader.paged.asPaged
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -124,6 +127,8 @@ class ConventionalViewModel @Inject constructor(
     private val prepare: PrepareReading,
     private val lifecycle: SessionLifecycle,
     private val record: RecordConventionalBlock,
+    /** La velocidad y el papel del marcapasos (docs/07 §2.4): del adaptativo cuando lo tiene. */
+    private val suggestedStart: SuggestedStart,
     /** Reloj de pared para `startedAt`; el tiempo de lectura no lo usa (regla 4). */
     private val clock: Clock,
 ) : ViewModel() {
@@ -137,6 +142,12 @@ class ConventionalViewModel @Inject constructor(
     private var material: ReadingMaterial? = null
     private var paced = false
     private var origin = SessionOrigin.FREE
+
+    /**
+     * El papel de la sesión (docs/04 §6.5): solo con marcapasos puede ser un sondeo, porque es quien
+     * impone el ritmo.
+     */
+    private var role = SessionRole.STANDARD
     private var session: SessionRecord? = null
 
     /** La medida de este modo, sin el tiempo en segundo plano (docs/10 §104b). */
@@ -175,13 +186,19 @@ class ConventionalViewModel @Inject constructor(
      * que no se puede analizar después. Así el modo 1 es, en sus datos, lo que docs/07 §2.3 dice que es:
      * el modo 5 con una fijación por renglón y guía 0.
      *
-     * La velocidad del marcapasos es la inicial de los ajustes si no se guardó otra: docs/07 §2.4 dice
-     * «el WPM objetivo», y hasta que el adaptativo de la fase 5 fije uno, el objetivo es el que cada
-     * lectura toma de partida.
+     * La velocidad del marcapasos es «el WPM objetivo» (docs/07 §2.4): desde la fase 5, el del
+     * adaptativo del bucket —página con ritmo, el género del texto— en cuanto tiene estado, con su
+     * papel (un sondeo va por encima de la sostenible a propósito); hasta entonces, la del marcapasos
+     * en los ajustes o, si no se guardó otra, la inicial. Si la consulta falla, se lee igual, con los
+     * ajustes. Sin marcapasos no hay ritmo que sugerir ni papel que asignar: es la condición de control.
      */
-    private fun asConventional(m: ReadingMaterial): ReadingMaterial {
+    private suspend fun asConventional(m: ReadingMaterial): ReadingMaterial {
         val snapshot = m.snapshot
-        val wpm = (m.preferences.pacerWpm ?: m.preferences.defaultWpm).coerceIn(m.preferences.minWpm, snapshot.maxWpm)
+        val suggested = if (paced) suggestion(m) else null
+        role = suggested?.role ?: SessionRole.STANDARD
+        val fromSettings = m.preferences.pacerWpm ?: m.preferences.defaultWpm
+        val wpm = (if (suggested?.fromAdaptive == true) suggested.wpm else fromSettings)
+            .coerceIn(m.preferences.minWpm, snapshot.maxWpm)
         val frozen = snapshot.copy(
             wordsPerFixation = FixationLimits.MIN_WORDS_PER_FIXATION,
             fixationsPerLine = FixationLimits.MIN_FIXATIONS_PER_LINE,
@@ -191,6 +208,12 @@ class ConventionalViewModel @Inject constructor(
         )
         return m.withSnapshot(frozen.asPaged())
     }
+
+    /** Tolera que la consulta al adaptativo falle; la cancelación no es un fallo y sigue su camino. */
+    private suspend fun suggestion(m: ReadingMaterial) =
+        runCatching { suggestedStart(m.text.genre, ReadingMode.CONVENTIONAL_PACED) }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrNull()
 
     /**
      * La pantalla ya maquetó el texto en páginas; ahora sí hay sesión y empieza el cronómetro. El
@@ -214,6 +237,7 @@ class ConventionalViewModel @Inject constructor(
                 // control a 900 WPM pedidos en la curva (revisión de E)
                 initialWpm = pacerWpm ?: NO_REQUESTED_SPEED,
                 origin = origin,
+                role = role,
             )
             stopwatch.start()
             val pacer = pacerWpm?.let {

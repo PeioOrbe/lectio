@@ -49,4 +49,16 @@ class ReaderShortcutsTest : StringSpec({
         ReaderShortcuts.intentFor('9', Key.Nine, 34f, false) shouldBe ReaderIntent.SetWordsPerFixation(9)
         ReaderShortcuts.intentFor('0', Key.Zero, 34f, false).shouldBeNull()
     }
+
+    // Fase 5: la guía y las palabras por fijación de una sesión del programa las fija el nivel
+    "en una sesión del programa, G y los dígitos del modo 4 no piden nada; los del modo 5 y lo demás, sí" {
+        ReaderShortcuts.intentFor('g', Key.G, 34f, false, program = true).shouldBeNull()
+        ReaderShortcuts.intentFor('3', Key.Three, 34f, false, program = true).shouldBeNull()
+        ReaderShortcuts.intentFor('3', Key.Three, 34f, false, guided = true, program = true) shouldBe
+            ReaderIntent.SetFixationsPerLine(3)
+        val none = '\u0000'
+        ReaderShortcuts.intentFor(none, Key.Spacebar, 34f, false, program = true) shouldBe ReaderIntent.TogglePause
+        ReaderShortcuts.intentFor('O', Key.O, 34f, false, program = true) shouldBe ReaderIntent.ToggleOrp
+        ReaderShortcuts.intentFor('?', Key.Minus, 34f, false, program = true) shouldBe ReaderIntent.ToggleShortcuts
+    }
 })

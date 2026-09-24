@@ -119,11 +119,45 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **4 — grupos y fijaciones, arrancada el 20-09-2026, con su trabajo hecho el 21-09-2026**,
-en la rama `fase-4-grupos` y **en revisión con el PR #10**. Salió de `fase-3-comprension` antes de que la
+Fase actual: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
+`fase-5-adaptativo`, que va a su PR. Sale de `main` con la fase 4 ya fusionada (PR #10). Es la última
+del camino corto de la v1 (`docs/08`
+§8.1): escalera micro, ajuste psicométrico meso, mesetas y sondeos, modulación por fatiga, los nueve
+niveles con su desbloqueo, la pantalla de fatiga, el perfil y `tools/simulator` con sus tres criterios
+de `docs/04` §6.5, que bloquean (`docs/10` §159a). Aprobada con «empieza» (todas las recomendaciones:
+§89 leído como `docs/04` §6.5, §137 c→d, la sesión del programa como la parte de lectura de `docs/07`
+§7.1, el nivel 7 conserva su prueba de transferencia). **A5 sigue pendiente**, y con ella la línea base:
+el programa arranca sin ella, con el prior por defecto de la curva.
+
+Hecho el 21-09-2026, en tres oleadas de agentes con revisión adversarial y el CI entero en verde tras
+cada integración (las decisiones, G96–G140, en `docs/09` §12; las hipótesis, en `docs/01` §2.12):
+- **`:engine:adaptive`**: la escalera, la curva con su prior y su ±, las reglas, la fatiga, la meseta y
+  el sondeo, los nueve niveles como datos, y el controlador que compone y explica cada ajuste.
+- **`lectio.db` v6**: `session.role`, `fatigue_report`, `adaptive_state` (por familias, con el prior),
+  `adaptive_update` (un registro por sesión y bucket), `level_progress` y `user_profile`.
+- **`:domain`**: `ApplySessionOutcome` (idempotente y transaccional), el barrido de pendientes, que **no
+  corre al arrancar** (G124), `SuggestedStart`, `PlanProgramSession`, la reconstrucción del estado.
+- **Pantallas**: la fatiga (once celdas), el resumen con «Qué cambia», `:feature:profile` (módulo 39:
+  perfil y «Entrenar») y la tarjeta «Entrenar» en el inicio. La sesión del programa es por ahora **un
+  bloque en el modo 5**; «texto completo» (niveles 6–9) es un texto de un solo trozo (G132).
+- **`:tools:simulator`** (módulo 38) con los tres criterios de `docs/04` §6.5 como tests del CI.
+
+**Cerrada con dos decisiones tuyas del 23-09-2026** (commit `0979c03`):
+1. **D1a — el adaptativo entra aunque cumpla 3 de 9 pares** (tabla en `docs/04` §6.5). Los criterios no
+   se reescriben para que pasen: los nueve siguen en el CI, los seis que fallan desactivados con su cifra.
+   La causa es de información —seis ítems por sesión leídos a la sostenible—; siguen abiertos, sin
+   decidir, más sondeos por encima de la sostenible o más ítems por sesión (`docs/10` §159).
+2. **D2c — la sesión de varios bloques pasa a la fase 6**, con la completa de 27 minutos: el
+   `ReaderViewModel` tiene 861 líneas, no tiene arnés de tests y no sabe leer un bloque dentro de una
+   sesión ya abierta.
+
+**Pendiente de ti**, como en las fases anteriores: probarla en tu móvil (nada de la fase se ha visto
+fuera de los tests y de las capturas de Robolectric), A5 y `docs/10` §168–170.
+
+Fase anterior: **4 — grupos y fijaciones, arrancada el 20-09-2026 y fusionada en `main` con el PR #10 el
+21-09-2026**; la rama `fase-4-grupos` se conserva. Salió de `fase-3-comprension` antes de que la
 fase 3 se fusionara; el 21-09-2026 se le trajo `main`, ya con la fase 3 (PR #6) y tres subidas de
-Dependabot (AGP 9.4.1, protobuf 4.36.2 y junit-vintage 6.1.3), y el CI pasa igual. **A5 —tu revisión de
-los 168 ítems— sigue pendiente.**
+Dependabot (AGP 9.4.1, protobuf 4.36.2 y junit-vintage 6.1.3), y el CI pasa igual.
 
 junit-vintage 6 arrastra la plataforma de JUnit entera a la 6.1.3, también bajo kotest, que pedía la
 1.13.4. Se comprobó por el **recuento** y no por el color: con él se descubren y pasan las mismas 137

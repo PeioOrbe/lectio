@@ -136,6 +136,19 @@ interface SessionRepository {
 
     suspend fun update(session: SessionRecord)
 
+    /**
+     * Guarda [closed] —la sesión ya cerrada— y, si la base la tenía todavía abierta, la suma a los
+     * totales de su perfil (docs/03 §2.8: sesiones, tiempo activo y palabras), **en una
+     * transacción**. Devuelve si la sumó: cerrar otra vez una ya cerrada la guarda y no suma, y lo
+     * que decide es la fila, no el registro que trae quien llama, que puede venir de antes de que otro
+     * la cerrara. Sin fila del perfil falla sin tocar nada.
+     *
+     * Eran dos escrituras sueltas, y una muerte del proceso entre las dos dejaba la sesión cerrada
+     * sin sumar: ningún cierre posterior la encontraba abierta, y los totales se quedaban para
+     * siempre por debajo de los que calcula la consulta de siembra de la v6.
+     */
+    suspend fun close(closed: SessionRecord): Boolean
+
     suspend fun get(id: String): SessionRecord?
 
     /**
@@ -162,6 +175,25 @@ interface SessionRepository {
     suspend fun openBefore(before: Instant): List<SessionRecord>
 
     fun observeAll(): Flow<List<SessionRecord>>
+
+    // --- para el adaptativo y los niveles (fase 5) ---
+
+    /**
+     * Las sesiones que son una observación: cerradas, con comprensión medida y no excluidas del
+     * análisis, de la más antigua a la más reciente. El reparto por bucket (docs/10 §92b) se hace en
+     * Kotlin con `ModeFamily.of` y `GenreFamily.of` sobre `mode` y `textGenre`.
+     */
+    suspend fun measuredForAnalysis(): List<SessionRecord>
+
+    /** Las que planificó el programa de un nivel (`plannedBy = LEVEL_PROGRAM`), de la más antigua a la más reciente. */
+    suspend fun ofLevel(levelId: Int): List<SessionRecord>
+
+    /**
+     * Las sesiones cerradas que todavía no dejaron ajuste en `adaptive_update`, de la más antigua a
+     * la más reciente: lo que `ApplyPendingOutcomes` pasa por el adaptativo en orden. Vienen también
+     * las de un modo sin familia (docs/10 §92b), que nunca dejan ajuste: quien llama las filtra.
+     */
+    suspend fun closedWithoutOutcome(): List<SessionRecord>
 
     // --- por texto: biblioteca y progreso (docs/10 §70d, fase 2) ---
 

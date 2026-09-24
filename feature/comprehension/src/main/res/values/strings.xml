@@ -47,4 +47,102 @@
     <string name="comprehension_type_detail">detalle</string>
     <string name="comprehension_type_retention">retención</string>
     <string name="comprehension_unmeasured_reserved">Este texto está reservado para la línea base, así que entrenar con él no gasta sus preguntas: si se gastaran, la medida que las necesita vírgenes se quedaría sin ellas.</string>
+
+    <!--
+      La fatiga (docs/07 §7.3, docs/03 §2.6). Las escalas empiezan vacías y hay que tocarlas
+      (docs/10 §136b); la subvocalización solo se pregunta en los modos de una palabra o un grupo
+      cada vez (docs/10 §135d).
+    -->
+    <string name="fatigue_title">¿Cómo ha ido?</string>
+    <string name="fatigue_hint">De 0 a 10. Las escalas empiezan vacías a propósito: toca cada una.</string>
+    <string name="fatigue_visual">Fatiga visual</string>
+    <string name="fatigue_mental">Fatiga mental</string>
+    <string name="fatigue_difficulty">Dificultad percibida</string>
+    <string name="fatigue_concentration">Concentración</string>
+    <string name="fatigue_subvocalization">Subvocalización</string>
+    <string name="fatigue_unrated">Sin responder</string>
+    <string name="fatigue_rated">%1$d de 10</string>
+    <string name="fatigue_note">Nota (opcional)</string>
+    <string name="fatigue_save">Guardar</string>
+    <string name="fatigue_save_failed">No se pudo guardar. Lo respondido sigue aquí: vuelve a intentarlo.</string>
+    <string name="fatigue_load_failed">No se pudo cargar la sesión, así que su fatiga no se puede registrar ahora.</string>
+    <string name="fatigue_exit_title">¿Salir sin guardar?</string>
+    <string name="fatigue_exit_body">La sesión ya está cerrada. Su ajuste se hará más tarde, sin el dato de fatiga.</string>
+    <string name="fatigue_exit_confirm">Salir</string>
+    <string name="fatigue_exit_cancel">Seguir</string>
+
+    <!--
+      El resumen con «Qué cambia» (docs/07 §7.4, docs/04 §6.3–6.5). Cada motivo describe lo que hizo
+      el controlador y por qué (P2): ninguna frase promete un beneficio.
+    -->
+    <string name="adjustment_title">Resumen y ajuste</string>
+    <string name="adjustment_header">%1$s · %2$s</string>
+    <string name="adjustment_header_level">%1$s · %2$s · Nivel %3$d</string>
+    <string name="adjustment_failed">No se pudo calcular el ajuste de esta sesión; se volverá a intentar.</string>
+    <string name="adjustment_failed_earlier">Una sesión anterior no se pudo ajustar; se volverá a intentar. Esta espera su turno: los ajustes van en el orden de las sesiones.</string>
+    <string name="adjustment_separator">" · "</string>
+    <string name="adjustment_backtracks">Retrocesos: %1$d (%2$.1f por 100 palabras)</string>
+    <string name="adjustment_declared_none">Fatiga: sin declarar</string>
+    <string name="adjustment_declared_visual">Fatiga visual %1$d</string>
+    <string name="adjustment_declared_mental">mental %1$d</string>
+    <string name="adjustment_declared_difficulty">dificultad percibida %1$d</string>
+    <string name="adjustment_declared_concentration">concentración %1$d</string>
+    <string name="adjustment_declared_subvocalization">subvocalización %1$d</string>
+    <string name="adjustment_section_change">Qué cambia</string>
+    <string name="adjustment_no_adaptive">Este modo no tiene ajuste adaptativo.</string>
+    <string name="adjustment_target_changed">Velocidad objetivo: %1$d → %2$d WPM</string>
+    <string name="adjustment_target_same">Velocidad objetivo: %1$d WPM, sin cambio</string>
+    <string name="adjustment_reason_not_measured">Sin comprensión medida no hay base para mover nada: el objetivo se queda como estaba.</string>
+    <string name="adjustment_reason_rule_increase">%1$d sesiones seguidas con la comprensión en el %2$d %% o más.</string>
+    <string name="adjustment_reason_rule_hold">Comprensión del %1$d %% o más, y todavía no hay %2$d sesiones seguidas en el %3$d %% o más: se mantiene.</string>
+    <string name="adjustment_reason_rule_decrease">Comprensión por debajo del %1$d %%: el objetivo baja.</string>
+    <string name="adjustment_reason_rule_decrease_floor">Comprensión por debajo del %1$d %%, pero el objetivo ya está en el mínimo de los ajustes.</string>
+    <string name="adjustment_reason_curve">Lo fija la curva ajustada a tus observaciones: es la velocidad a la que predice una comprensión del %1$d %%.</string>
+    <string name="adjustment_reason_curve_capped">La curva proponía más, pero ningún ajuste se aleja más de un %1$d %% del objetivo anterior de una sesión a otra.</string>
+    <string name="adjustment_reason_curve_explore">La curva todavía no ha visto leer más deprisa y llevas %1$d sesiones seguidas con la comprensión en el %2$d %% o más: el objetivo sube lo que marcan las reglas, para que la curva lo vea.</string>
+    <string name="adjustment_reason_fatigue_hold">La fatiga de las últimas sesiones impide subir: el objetivo no pasa del anterior.</string>
+    <string name="adjustment_reason_fatigue_brake">La fatiga de las últimas sesiones frena: el objetivo no pasa del %1$d %% del anterior.</string>
+    <string name="adjustment_reason_probe_result">Tras el sondeo, el objetivo vuelve a la velocidad sostenible estimada.</string>
+    <string name="adjustment_reason_target_unreachable">La curva ajustada no alcanza el %1$d %% de comprensión a ninguna velocidad de este modo y género, así que no es ella la que fija el objetivo.</string>
+    <string name="adjustment_reason_unknown">Este ajuste se guardó con un motivo que esta versión no interpreta.</string>
+    <string name="adjustment_sustainable_label">Velocidad sostenible estimada</string>
+    <string name="adjustment_sustainable_value">%1$d WPM (±%2$d) con comprensión ≥ %3$d %%</string>
+    <string name="adjustment_sustainable_unreachable">Sin velocidad sostenible: el objetivo de comprensión no se alcanza a ninguna velocidad en este modo y género.</string>
+    <string name="adjustment_sustainable_pending">La curva se ajusta a partir de %1$d observaciones; llevas %2$d.</string>
+    <string name="adjustment_probe">La próxima sesión de este modo y género será un sondeo a %1$d WPM, un %2$d %% por encima de tu velocidad sostenible, para comprobar si el techo se ha movido.</string>
+    <string name="adjustment_fatigue_shorten">Fatiga visual por encima de %2$d en %1$d sesiones seguidas: antes que bajar la velocidad, acorta la sesión.</string>
+    <string name="adjustment_fatigue_evidence">Benedetto et al. (2015) midieron que, al leer en RSVP en lugar de sobre página, la tasa de parpadeo cayó de 8,5 a 4,67 por minuto.</string>
+    <string name="adjustment_fatigue_rest">Fatiga visual por encima de %2$d en %1$d sesiones seguidas: dos días sin entrenar.</string>
+    <string name="adjustment_plateau_header">Meseta: la velocidad sostenible no se ha movido en las últimas %1$d sesiones. En este orden:</string>
+    <string name="adjustment_plateau_probe">Una sesión de sondeo, un %1$d %% por encima de la sostenible, para ver si el techo se ha movido.</string>
+    <string name="adjustment_plateau_words">Subir de %1$d a %2$d palabras por fijación en lugar de subir el WPM.</string>
+    <string name="adjustment_plateau_guide">Bajar la guía del nivel %1$d al %2$d en lugar de subir el WPM.</string>
+    <string name="adjustment_plateau_genre">Entrenar un tiempo en otro género y volver.</string>
+    <string name="adjustment_plateau_rest">La fatiga además sube: dos días sin entrenar.</string>
+    <string name="adjustment_section_level">Nivel</string>
+    <string name="adjustment_level_progress">Nivel %1$d: %2$d de %3$d sesiones con comprensión ≥ %4$d %%.</string>
+    <string name="adjustment_level_final">Nivel %1$d: sin final; se mantiene y se mide.</string>
+    <string name="adjustment_level_genres">Géneros distintos: %1$d de %2$d.</string>
+    <string name="adjustment_level_transfer">Falta una prueba de transferencia superada, que esta versión todavía no ofrece: hasta entonces este nivel no se supera.</string>
+    <string name="adjustment_level_unlocked">Nivel %1$d desbloqueado.</string>
+    <string name="adjustment_demotion_proposal">Comprensión por debajo del %1$d %% en las %2$d últimas sesiones de este nivel. Se propone volver al nivel %3$d; tú decides.</string>
+    <string name="adjustment_demotion_accept">Bajar al nivel %1$d</string>
+    <string name="adjustment_demotion_decline">Seguir en el nivel %1$d</string>
+    <string name="adjustment_demotion_accepted">Nivel vigente: %1$d.</string>
+    <string name="adjustment_demotion_declined">Sigues en el nivel %1$d.</string>
+    <string name="adjustment_demotion_failed">No se pudo cambiar el nivel. Vuelve a intentarlo.</string>
+    <string name="adjustment_done">Terminar</string>
+
+    <!-- el nombre de cada modo de docs/07 §3, con el marcapasos aparte (docs/10 §54d) -->
+    <string name="adjustment_mode_conventional">Lectura convencional</string>
+    <string name="adjustment_mode_conventional_paced">Convencional con marcapasos</string>
+    <string name="adjustment_mode_rsvp">RSVP</string>
+    <string name="adjustment_mode_rsvp_orp">RSVP con ORP</string>
+    <string name="adjustment_mode_chunked">Grupos de palabras</string>
+    <string name="adjustment_mode_guided">Fijaciones guiadas</string>
+    <string name="adjustment_mode_peripheral">Entrenamiento periférico</string>
+    <string name="adjustment_mode_speed_test">Test de velocidad</string>
+    <string name="adjustment_mode_comprehension_test">Test de comprensión</string>
+    <string name="adjustment_mode_adaptive">Entrenamiento adaptativo</string>
+    <string name="adjustment_mode_skimming">Exploración</string>
 </resources>

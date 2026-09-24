@@ -1,0 +1,2161 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 6,
+    "identityHash": "964df49c9e8bfd3add07100649ec994f",
+    "entities": [
+      {
+        "tableName": "text",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT, `source` TEXT NOT NULL, `originalUri` TEXT, `contentPath` TEXT NOT NULL, `contentHash` TEXT NOT NULL, `language` TEXT NOT NULL, `genre` TEXT NOT NULL, `genreAssignedBy` TEXT NOT NULL, `wordCount` INTEGER NOT NULL, `charCount` INTEGER NOT NULL, `syllableCount` INTEGER NOT NULL, `sentenceCount` INTEGER NOT NULL, `paragraphCount` INTEGER NOT NULL, `inflesz` REAL, `fernandezHuerta` REAL, `meanWordLength` REAL NOT NULL, `meanSentenceLength` REAL NOT NULL, `rareWordRatio` REAL, `lexiconId` TEXT NOT NULL, `difficultyScore` REAL NOT NULL, `ocrUsed` INTEGER NOT NULL, `extractionQuality` REAL NOT NULL, `importedAt` INTEGER NOT NULL, `lastOpenedAt` INTEGER, `isCurated` INTEGER NOT NULL, `reservedFor` TEXT NOT NULL, `removedAt` INTEGER, `cleanersDisabled` TEXT NOT NULL, `hyphenJoinsApplied` INTEGER NOT NULL, `hyphenJoinsConfirmed` INTEGER NOT NULL, `hyphenJoinsRejected` INTEGER NOT NULL, `manuallyEdited` INTEGER NOT NULL, `pipelineVersion` TEXT NOT NULL, `sourcePages` TEXT, `sourcePageCount` INTEGER, `qualityFormulaId` TEXT NOT NULL, `difficultyFormulaId` TEXT NOT NULL, `genreSuggested` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "author",
+            "columnName": "author",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originalUri",
+            "columnName": "originalUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "contentPath",
+            "columnName": "contentPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentHash",
+            "columnName": "contentHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "language",
+            "columnName": "language",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genre",
+            "columnName": "genre",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genreAssignedBy",
+            "columnName": "genreAssignedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordCount",
+            "columnName": "wordCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "charCount",
+            "columnName": "charCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syllableCount",
+            "columnName": "syllableCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sentenceCount",
+            "columnName": "sentenceCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "paragraphCount",
+            "columnName": "paragraphCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inflesz",
+            "columnName": "inflesz",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fernandezHuerta",
+            "columnName": "fernandezHuerta",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "meanWordLength",
+            "columnName": "meanWordLength",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanSentenceLength",
+            "columnName": "meanSentenceLength",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rareWordRatio",
+            "columnName": "rareWordRatio",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "lexiconId",
+            "columnName": "lexiconId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "difficultyScore",
+            "columnName": "difficultyScore",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ocrUsed",
+            "columnName": "ocrUsed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "extractionQuality",
+            "columnName": "extractionQuality",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "importedAt",
+            "columnName": "importedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastOpenedAt",
+            "columnName": "lastOpenedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isCurated",
+            "columnName": "isCurated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reservedFor",
+            "columnName": "reservedFor",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "removedAt",
+            "columnName": "removedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "cleanersDisabled",
+            "columnName": "cleanersDisabled",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hyphenJoinsApplied",
+            "columnName": "hyphenJoinsApplied",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hyphenJoinsConfirmed",
+            "columnName": "hyphenJoinsConfirmed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hyphenJoinsRejected",
+            "columnName": "hyphenJoinsRejected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "manuallyEdited",
+            "columnName": "manuallyEdited",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pipelineVersion",
+            "columnName": "pipelineVersion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourcePages",
+            "columnName": "sourcePages",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourcePageCount",
+            "columnName": "sourcePageCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qualityFormulaId",
+            "columnName": "qualityFormulaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "difficultyFormulaId",
+            "columnName": "difficultyFormulaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genreSuggested",
+            "columnName": "genreSuggested",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_text_contentHash",
+            "unique": true,
+            "columnNames": [
+              "contentHash"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_text_contentHash` ON `${TABLE_NAME}` (`contentHash`)"
+          },
+          {
+            "name": "index_text_genre",
+            "unique": false,
+            "columnNames": [
+              "genre"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_text_genre` ON `${TABLE_NAME}` (`genre`)"
+          },
+          {
+            "name": "index_text_difficultyScore",
+            "unique": false,
+            "columnNames": [
+              "difficultyScore"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_text_difficultyScore` ON `${TABLE_NAME}` (`difficultyScore`)"
+          }
+        ]
+      },
+      {
+        "tableName": "text_segment",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `textId` TEXT NOT NULL, `kind` TEXT NOT NULL, `label` TEXT NOT NULL, `orderIndex` INTEGER NOT NULL, `charStart` INTEGER NOT NULL, `charEnd` INTEGER NOT NULL, `contentHash` TEXT NOT NULL, `wordCount` INTEGER NOT NULL, `syllableCount` INTEGER NOT NULL, `charCount` INTEGER NOT NULL, `difficultyScore` REAL NOT NULL, `genreOverride` TEXT, `hasQuestionSet` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`textId`) REFERENCES `text`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "textId",
+            "columnName": "textId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orderIndex",
+            "columnName": "orderIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "charStart",
+            "columnName": "charStart",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "charEnd",
+            "columnName": "charEnd",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentHash",
+            "columnName": "contentHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordCount",
+            "columnName": "wordCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syllableCount",
+            "columnName": "syllableCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "charCount",
+            "columnName": "charCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "difficultyScore",
+            "columnName": "difficultyScore",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genreOverride",
+            "columnName": "genreOverride",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "hasQuestionSet",
+            "columnName": "hasQuestionSet",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_text_segment_textId",
+            "unique": false,
+            "columnNames": [
+              "textId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_text_segment_textId` ON `${TABLE_NAME}` (`textId`)"
+          },
+          {
+            "name": "index_text_segment_textId_kind_orderIndex",
+            "unique": true,
+            "columnNames": [
+              "textId",
+              "kind",
+              "orderIndex"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_text_segment_textId_kind_orderIndex` ON `${TABLE_NAME}` (`textId`, `kind`, `orderIndex`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "text",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "textId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "session",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `profileId` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, `mode` TEXT NOT NULL, `textId` TEXT, `segmentId` TEXT, `levelId` INTEGER, `plannedBy` TEXT NOT NULL, `role` TEXT NOT NULL, `experimentRunId` TEXT, `experimentArm` TEXT, `textGenre` TEXT NOT NULL, `textDifficultyScore` REAL NOT NULL, `difficultyFormulaId` TEXT NOT NULL, `wordsPresented` INTEGER NOT NULL, `charsPresented` INTEGER NOT NULL, `syllablesPresented` INTEGER NOT NULL, `activeMillis` INTEGER NOT NULL, `nominalWpm` INTEGER NOT NULL, `nominalMillis` INTEGER NOT NULL, `achievedWpm` REAL NOT NULL, `comprehension` REAL, `comprehensionCorrected` REAL, `effectiveWpm` REAL, `scoreFormulaId` TEXT NOT NULL, `retentionImmediate` REAL, `backtrackCount` INTEGER NOT NULL, `pauseCount` INTEGER NOT NULL, `speedAdjustCount` INTEGER NOT NULL, `completed` INTEGER NOT NULL, `timingValid` INTEGER NOT NULL, `extractionQualityLow` INTEGER NOT NULL, `powerSaveActive` INTEGER NOT NULL, `excludedFromAnalysis` INTEGER NOT NULL, `timingJitterP95Nanos` INTEGER NOT NULL, `displayRefreshHz` REAL NOT NULL, `deviceModel` TEXT NOT NULL, `appVersionCode` INTEGER NOT NULL, `cfg_timingMode` TEXT NOT NULL, `cfg_minWordMillis` INTEGER NOT NULL, `cfg_maxWordFactor` REAL NOT NULL, `cfg_lengthWeight` REAL NOT NULL, `cfg_referenceChars` REAL NOT NULL, `cfg_syllableWeight` REAL NOT NULL, `cfg_commaExtraMillis` INTEGER NOT NULL, `cfg_semicolonExtraMillis` INTEGER NOT NULL, `cfg_periodExtraMillis` INTEGER NOT NULL, `cfg_paragraphExtraMillis` INTEGER NOT NULL, `cfg_rareWordExtraMillis` INTEGER NOT NULL, `cfg_numberExtraMillis` INTEGER NOT NULL, `cfg_sentenceInitialFactor` REAL NOT NULL, `cfg_lexiconId` TEXT NOT NULL, `cfg_orpEnabled` INTEGER NOT NULL, `cfg_orpStrategyId` TEXT NOT NULL, `cfg_orpProportion` REAL, `cfg_orpCustomOffset` INTEGER, `cfg_orpCustomMaxIndex` INTEGER, `cfg_orpAbStrategyA` TEXT, `cfg_orpAbStrategyB` TEXT, `cfg_orpAbSeed` INTEGER, `cfg_wordsPerFixation` INTEGER NOT NULL, `cfg_chunkingStrategyId` TEXT NOT NULL, `cfg_chunkTimingId` TEXT NOT NULL, `cfg_chunkFixedCostMillis` INTEGER NOT NULL, `cfg_fixationsPerLine` INTEGER NOT NULL, `cfg_guideLevel` INTEGER NOT NULL, `cfg_comprehensionTarget` REAL NOT NULL, `cfg_comprehensionIncreaseThreshold` REAL NOT NULL, `cfg_comprehensionDecreaseThreshold` REAL NOT NULL, `cfg_increasePercent` REAL NOT NULL, `cfg_decreasePercent` REAL NOT NULL, `cfg_sessionsBeforeIncrease` INTEGER NOT NULL, `cfg_questionTypeWeights` TEXT NOT NULL, `cfg_fontFamily` TEXT NOT NULL, `cfg_fontSizeSp` REAL NOT NULL, `cfg_letterSpacingEm` REAL NOT NULL, `cfg_readerTheme` TEXT NOT NULL, `cfg_textColorArgb` INTEGER NOT NULL, `cfg_backgroundColorArgb` INTEGER NOT NULL, `cfg_anchorColorArgb` INTEGER NOT NULL, `cfg_guideColorArgb` INTEGER NOT NULL, `cfg_horizontalMarginDp` INTEGER NOT NULL, `cfg_centerGuideVisible` INTEGER NOT NULL, `cfg_columnCount` INTEGER NOT NULL, `cfg_pacerEnabled` INTEGER NOT NULL, `cfg_pacerWpm` INTEGER, `cfg_timingSampleRate` INTEGER NOT NULL, `cfg_maxWpm` INTEGER NOT NULL, `cfg_wpmStep` INTEGER NOT NULL, `cfg_hapticsEnabled` INTEGER NOT NULL, `cfg_sessionMinutes` INTEGER NOT NULL, `cfg_confidenceRatingEnabled` INTEGER NOT NULL, `cfg_questionsPerBlock` INTEGER NOT NULL, `cfg_optionCount` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileId",
+            "columnName": "profileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "startedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedAt",
+            "columnName": "endedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "textId",
+            "columnName": "textId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "segmentId",
+            "columnName": "segmentId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "levelId",
+            "columnName": "levelId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "plannedBy",
+            "columnName": "plannedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "experimentRunId",
+            "columnName": "experimentRunId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "experimentArm",
+            "columnName": "experimentArm",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "textGenre",
+            "columnName": "textGenre",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "textDifficultyScore",
+            "columnName": "textDifficultyScore",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "difficultyFormulaId",
+            "columnName": "difficultyFormulaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordsPresented",
+            "columnName": "wordsPresented",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "charsPresented",
+            "columnName": "charsPresented",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syllablesPresented",
+            "columnName": "syllablesPresented",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeMillis",
+            "columnName": "activeMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nominalWpm",
+            "columnName": "nominalWpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nominalMillis",
+            "columnName": "nominalMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "achievedWpm",
+            "columnName": "achievedWpm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "comprehension",
+            "columnName": "comprehension",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "comprehensionCorrected",
+            "columnName": "comprehensionCorrected",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "effectiveWpm",
+            "columnName": "effectiveWpm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "scoreFormulaId",
+            "columnName": "scoreFormulaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "retentionImmediate",
+            "columnName": "retentionImmediate",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "backtrackCount",
+            "columnName": "backtrackCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pauseCount",
+            "columnName": "pauseCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "speedAdjustCount",
+            "columnName": "speedAdjustCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completed",
+            "columnName": "completed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingValid",
+            "columnName": "timingValid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "extractionQualityLow",
+            "columnName": "extractionQualityLow",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "powerSaveActive",
+            "columnName": "powerSaveActive",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "excludedFromAnalysis",
+            "columnName": "excludedFromAnalysis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingJitterP95Nanos",
+            "columnName": "timingJitterP95Nanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayRefreshHz",
+            "columnName": "displayRefreshHz",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceModel",
+            "columnName": "deviceModel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appVersionCode",
+            "columnName": "appVersionCode",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.timingMode",
+            "columnName": "cfg_timingMode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.minWordMillis",
+            "columnName": "cfg_minWordMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.maxWordFactor",
+            "columnName": "cfg_maxWordFactor",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.lengthWeight",
+            "columnName": "cfg_lengthWeight",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.referenceChars",
+            "columnName": "cfg_referenceChars",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.syllableWeight",
+            "columnName": "cfg_syllableWeight",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.commaExtraMillis",
+            "columnName": "cfg_commaExtraMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.semicolonExtraMillis",
+            "columnName": "cfg_semicolonExtraMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.periodExtraMillis",
+            "columnName": "cfg_periodExtraMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.paragraphExtraMillis",
+            "columnName": "cfg_paragraphExtraMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.rareWordExtraMillis",
+            "columnName": "cfg_rareWordExtraMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.numberExtraMillis",
+            "columnName": "cfg_numberExtraMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.sentenceInitialFactor",
+            "columnName": "cfg_sentenceInitialFactor",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.lexiconId",
+            "columnName": "cfg_lexiconId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.orpEnabled",
+            "columnName": "cfg_orpEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.orpStrategyId",
+            "columnName": "cfg_orpStrategyId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.orpProportion",
+            "columnName": "cfg_orpProportion",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "config.orpCustomOffset",
+            "columnName": "cfg_orpCustomOffset",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "config.orpCustomMaxIndex",
+            "columnName": "cfg_orpCustomMaxIndex",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "config.orpAbStrategyA",
+            "columnName": "cfg_orpAbStrategyA",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "config.orpAbStrategyB",
+            "columnName": "cfg_orpAbStrategyB",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "config.orpAbSeed",
+            "columnName": "cfg_orpAbSeed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "config.wordsPerFixation",
+            "columnName": "cfg_wordsPerFixation",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.chunkingStrategyId",
+            "columnName": "cfg_chunkingStrategyId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.chunkTimingId",
+            "columnName": "cfg_chunkTimingId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.chunkFixedCostMillis",
+            "columnName": "cfg_chunkFixedCostMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.fixationsPerLine",
+            "columnName": "cfg_fixationsPerLine",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.guideLevel",
+            "columnName": "cfg_guideLevel",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.comprehensionTarget",
+            "columnName": "cfg_comprehensionTarget",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.comprehensionIncreaseThreshold",
+            "columnName": "cfg_comprehensionIncreaseThreshold",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.comprehensionDecreaseThreshold",
+            "columnName": "cfg_comprehensionDecreaseThreshold",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.increasePercent",
+            "columnName": "cfg_increasePercent",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.decreasePercent",
+            "columnName": "cfg_decreasePercent",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.sessionsBeforeIncrease",
+            "columnName": "cfg_sessionsBeforeIncrease",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.questionTypeWeights",
+            "columnName": "cfg_questionTypeWeights",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.fontFamily",
+            "columnName": "cfg_fontFamily",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.fontSizeSp",
+            "columnName": "cfg_fontSizeSp",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.letterSpacingEm",
+            "columnName": "cfg_letterSpacingEm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.readerTheme",
+            "columnName": "cfg_readerTheme",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.textColorArgb",
+            "columnName": "cfg_textColorArgb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.backgroundColorArgb",
+            "columnName": "cfg_backgroundColorArgb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.anchorColorArgb",
+            "columnName": "cfg_anchorColorArgb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.guideColorArgb",
+            "columnName": "cfg_guideColorArgb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.horizontalMarginDp",
+            "columnName": "cfg_horizontalMarginDp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.centerGuideVisible",
+            "columnName": "cfg_centerGuideVisible",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.columnCount",
+            "columnName": "cfg_columnCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.pacerEnabled",
+            "columnName": "cfg_pacerEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.pacerWpm",
+            "columnName": "cfg_pacerWpm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "config.timingSampleRate",
+            "columnName": "cfg_timingSampleRate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.maxWpm",
+            "columnName": "cfg_maxWpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.wpmStep",
+            "columnName": "cfg_wpmStep",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.hapticsEnabled",
+            "columnName": "cfg_hapticsEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.sessionMinutes",
+            "columnName": "cfg_sessionMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.confidenceRatingEnabled",
+            "columnName": "cfg_confidenceRatingEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.questionsPerBlock",
+            "columnName": "cfg_questionsPerBlock",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.optionCount",
+            "columnName": "cfg_optionCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_session_startedAt",
+            "unique": false,
+            "columnNames": [
+              "startedAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_startedAt` ON `${TABLE_NAME}` (`startedAt`)"
+          },
+          {
+            "name": "index_session_mode",
+            "unique": false,
+            "columnNames": [
+              "mode"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_mode` ON `${TABLE_NAME}` (`mode`)"
+          },
+          {
+            "name": "index_session_textId",
+            "unique": false,
+            "columnNames": [
+              "textId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_textId` ON `${TABLE_NAME}` (`textId`)"
+          },
+          {
+            "name": "index_session_segmentId",
+            "unique": false,
+            "columnNames": [
+              "segmentId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_segmentId` ON `${TABLE_NAME}` (`segmentId`)"
+          },
+          {
+            "name": "index_session_plannedBy",
+            "unique": false,
+            "columnNames": [
+              "plannedBy"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_plannedBy` ON `${TABLE_NAME}` (`plannedBy`)"
+          }
+        ]
+      },
+      {
+        "tableName": "session_block",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `orderIndex` INTEGER NOT NULL, `kind` TEXT NOT NULL, `mode` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL, `nominalWpm` INTEGER NOT NULL, `achievedWpm` REAL NOT NULL, `wordsPresented` INTEGER NOT NULL, `charsPresented` INTEGER NOT NULL, `syllablesPresented` INTEGER NOT NULL, `itemsPresented` INTEGER NOT NULL, `activeMillis` INTEGER NOT NULL, `nominalMillis` INTEGER NOT NULL, `backtrackCount` INTEGER NOT NULL, `timingErrorMeanNanos` INTEGER NOT NULL, `timingJitterP95Nanos` INTEGER NOT NULL, `timingValid` INTEGER NOT NULL, `timingErrorSignedNanos` INTEGER NOT NULL, `timingEventCount` INTEGER NOT NULL, `comprehension` REAL, `comprehensionCorrected` REAL, `accuracy` REAL, `startWordIndex` INTEGER NOT NULL, `endWordIndex` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`sessionId`) REFERENCES `session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orderIndex",
+            "columnName": "orderIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "startedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedAt",
+            "columnName": "endedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nominalWpm",
+            "columnName": "nominalWpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "achievedWpm",
+            "columnName": "achievedWpm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordsPresented",
+            "columnName": "wordsPresented",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "charsPresented",
+            "columnName": "charsPresented",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syllablesPresented",
+            "columnName": "syllablesPresented",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemsPresented",
+            "columnName": "itemsPresented",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeMillis",
+            "columnName": "activeMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nominalMillis",
+            "columnName": "nominalMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backtrackCount",
+            "columnName": "backtrackCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingErrorMeanNanos",
+            "columnName": "timingErrorMeanNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingJitterP95Nanos",
+            "columnName": "timingJitterP95Nanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingValid",
+            "columnName": "timingValid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingErrorSignedNanos",
+            "columnName": "timingErrorSignedNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingEventCount",
+            "columnName": "timingEventCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "comprehension",
+            "columnName": "comprehension",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "comprehensionCorrected",
+            "columnName": "comprehensionCorrected",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "accuracy",
+            "columnName": "accuracy",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "startWordIndex",
+            "columnName": "startWordIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endWordIndex",
+            "columnName": "endWordIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_session_block_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_block_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "session",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "block_segment",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockId` TEXT NOT NULL, `segmentIndex` INTEGER NOT NULL, `nominalWpm` INTEGER NOT NULL, `startItem` INTEGER NOT NULL, `wordsPresented` INTEGER NOT NULL, `activeMillis` INTEGER NOT NULL, `nominalMillis` INTEGER NOT NULL, `timingErrorMeanNanos` INTEGER NOT NULL, `timingJitterP95Nanos` INTEGER NOT NULL, PRIMARY KEY(`blockId`, `segmentIndex`), FOREIGN KEY(`blockId`) REFERENCES `session_block`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "blockId",
+            "columnName": "blockId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segmentIndex",
+            "columnName": "segmentIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nominalWpm",
+            "columnName": "nominalWpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startItem",
+            "columnName": "startItem",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordsPresented",
+            "columnName": "wordsPresented",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeMillis",
+            "columnName": "activeMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nominalMillis",
+            "columnName": "nominalMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingErrorMeanNanos",
+            "columnName": "timingErrorMeanNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timingJitterP95Nanos",
+            "columnName": "timingJitterP95Nanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockId",
+            "segmentIndex"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_block_segment_blockId",
+            "unique": false,
+            "columnNames": [
+              "blockId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_block_segment_blockId` ON `${TABLE_NAME}` (`blockId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "session_block",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "blockId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "interaction_event",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `blockId` TEXT NOT NULL, `segmentIndex` INTEGER NOT NULL, `atOffsetNanos` INTEGER NOT NULL, `type` TEXT NOT NULL, `wordIndex` INTEGER NOT NULL, `valueAfter` INTEGER, FOREIGN KEY(`blockId`) REFERENCES `session_block`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "rowId",
+            "columnName": "rowId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockId",
+            "columnName": "blockId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segmentIndex",
+            "columnName": "segmentIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "atOffsetNanos",
+            "columnName": "atOffsetNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordIndex",
+            "columnName": "wordIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valueAfter",
+            "columnName": "valueAfter",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_interaction_event_blockId",
+            "unique": false,
+            "columnNames": [
+              "blockId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_interaction_event_blockId` ON `${TABLE_NAME}` (`blockId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "session_block",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "blockId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "question_set",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `segmentId` TEXT, `segmentHash` TEXT NOT NULL, `generatorId` TEXT NOT NULL, `generatorVersion` TEXT NOT NULL, `qualityTier` TEXT NOT NULL, `variant` TEXT, `createdAt` INTEGER NOT NULL, `language` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segmentId",
+            "columnName": "segmentId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "segmentHash",
+            "columnName": "segmentHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "generatorId",
+            "columnName": "generatorId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "generatorVersion",
+            "columnName": "generatorVersion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "qualityTier",
+            "columnName": "qualityTier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "variant",
+            "columnName": "variant",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "language",
+            "columnName": "language",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_question_set_segmentId",
+            "unique": false,
+            "columnNames": [
+              "segmentId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_question_set_segmentId` ON `${TABLE_NAME}` (`segmentId`)"
+          },
+          {
+            "name": "index_question_set_segmentHash",
+            "unique": false,
+            "columnNames": [
+              "segmentHash"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_question_set_segmentHash` ON `${TABLE_NAME}` (`segmentHash`)"
+          }
+        ]
+      },
+      {
+        "tableName": "question",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `questionSetId` TEXT NOT NULL, `orderIndex` INTEGER NOT NULL, `type` TEXT NOT NULL, `stem` TEXT NOT NULL, `options` TEXT NOT NULL, `correctIndex` INTEGER NOT NULL, `optionCount` INTEGER NOT NULL, `sourceCharStart` INTEGER, `sourceCharEnd` INTEGER, `isTrap` INTEGER NOT NULL, `discriminationHint` REAL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "questionSetId",
+            "columnName": "questionSetId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orderIndex",
+            "columnName": "orderIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stem",
+            "columnName": "stem",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "options",
+            "columnName": "options",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correctIndex",
+            "columnName": "correctIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "optionCount",
+            "columnName": "optionCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceCharStart",
+            "columnName": "sourceCharStart",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sourceCharEnd",
+            "columnName": "sourceCharEnd",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isTrap",
+            "columnName": "isTrap",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "discriminationHint",
+            "columnName": "discriminationHint",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_question_questionSetId",
+            "unique": false,
+            "columnNames": [
+              "questionSetId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_question_questionSetId` ON `${TABLE_NAME}` (`questionSetId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "answer",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` TEXT NOT NULL, `blockId` TEXT, `questionId` TEXT NOT NULL, `selectedIndex` INTEGER, `isCorrect` INTEGER NOT NULL, `responseMillis` INTEGER NOT NULL, `confidence` INTEGER, `delayBucket` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "rowId",
+            "columnName": "rowId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockId",
+            "columnName": "blockId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "questionId",
+            "columnName": "questionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "selectedIndex",
+            "columnName": "selectedIndex",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isCorrect",
+            "columnName": "isCorrect",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "responseMillis",
+            "columnName": "responseMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confidence",
+            "columnName": "confidence",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "delayBucket",
+            "columnName": "delayBucket",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_answer_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_answer_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          },
+          {
+            "name": "index_answer_blockId",
+            "unique": false,
+            "columnNames": [
+              "blockId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_answer_blockId` ON `${TABLE_NAME}` (`blockId`)"
+          },
+          {
+            "name": "index_answer_questionId",
+            "unique": false,
+            "columnNames": [
+              "questionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_answer_questionId` ON `${TABLE_NAME}` (`questionId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "fatigue_report",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `visualFatigue` INTEGER NOT NULL, `mentalFatigue` INTEGER NOT NULL, `perceivedDifficulty` INTEGER, `concentration` INTEGER, `subvocalization` INTEGER, `note` TEXT, `recordedAt` INTEGER NOT NULL, `secondsSinceSessionEnd` INTEGER NOT NULL, PRIMARY KEY(`sessionId`))",
+        "fields": [
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "visualFatigue",
+            "columnName": "visualFatigue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mentalFatigue",
+            "columnName": "mentalFatigue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "perceivedDifficulty",
+            "columnName": "perceivedDifficulty",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "concentration",
+            "columnName": "concentration",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "subvocalization",
+            "columnName": "subvocalization",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "recordedAt",
+            "columnName": "recordedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "secondsSinceSessionEnd",
+            "columnName": "secondsSinceSessionEnd",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sessionId"
+          ]
+        }
+      },
+      {
+        "tableName": "adaptive_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileId` TEXT NOT NULL, `modeFamily` TEXT NOT NULL, `genreFamily` TEXT NOT NULL, `priorAsymptote` REAL NOT NULL, `priorW50` REAL NOT NULL, `priorSlope` REAL NOT NULL, `w50` REAL NOT NULL, `slope` REAL NOT NULL, `asymptote` REAL NOT NULL, `fitConfidence` REAL NOT NULL, `observationCount` INTEGER NOT NULL, `currentTargetWpm` INTEGER NOT NULL, `sustainableWpm` INTEGER NOT NULL, `sustainableWpmError` INTEGER NOT NULL, `plateauDetected` INTEGER NOT NULL, `plateauWpm` INTEGER, `lastComprehension` REAL, `consecutiveHighComprehension` INTEGER NOT NULL, `consecutiveLowComprehension` INTEGER NOT NULL, `sessionsSinceProbe` INTEGER NOT NULL, `fatigueCap` INTEGER, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `modeFamily`, `genreFamily`))",
+        "fields": [
+          {
+            "fieldPath": "profileId",
+            "columnName": "profileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modeFamily",
+            "columnName": "modeFamily",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genreFamily",
+            "columnName": "genreFamily",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priorAsymptote",
+            "columnName": "priorAsymptote",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priorW50",
+            "columnName": "priorW50",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priorSlope",
+            "columnName": "priorSlope",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "w50",
+            "columnName": "w50",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slope",
+            "columnName": "slope",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "asymptote",
+            "columnName": "asymptote",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fitConfidence",
+            "columnName": "fitConfidence",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observationCount",
+            "columnName": "observationCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currentTargetWpm",
+            "columnName": "currentTargetWpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sustainableWpm",
+            "columnName": "sustainableWpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sustainableWpmError",
+            "columnName": "sustainableWpmError",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plateauDetected",
+            "columnName": "plateauDetected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plateauWpm",
+            "columnName": "plateauWpm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastComprehension",
+            "columnName": "lastComprehension",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "consecutiveHighComprehension",
+            "columnName": "consecutiveHighComprehension",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consecutiveLowComprehension",
+            "columnName": "consecutiveLowComprehension",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionsSinceProbe",
+            "columnName": "sessionsSinceProbe",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fatigueCap",
+            "columnName": "fatigueCap",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "profileId",
+            "modeFamily",
+            "genreFamily"
+          ]
+        }
+      },
+      {
+        "tableName": "adaptive_update",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `profileId` TEXT NOT NULL, `modeFamily` TEXT NOT NULL, `genreFamily` TEXT NOT NULL, `observedWpm` REAL, `observedComprehensionRaw` REAL, `observedComprehensionCorrected` REAL, `observationWeight` REAL NOT NULL, `reason` TEXT NOT NULL, `targetBefore` INTEGER NOT NULL, `targetAfter` INTEGER NOT NULL, `sustainableWpm` INTEGER, `sustainableWpmError` INTEGER, `fitConfidence` REAL NOT NULL, `observationCount` INTEGER NOT NULL, `curveActive` INTEGER NOT NULL, `plateauDetected` INTEGER NOT NULL, `probeNext` INTEGER NOT NULL, `probeWpm` INTEGER, `fatigueAdvice` TEXT NOT NULL, `plateauAdvice` TEXT NOT NULL, `recordedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileId",
+            "columnName": "profileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modeFamily",
+            "columnName": "modeFamily",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genreFamily",
+            "columnName": "genreFamily",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observedWpm",
+            "columnName": "observedWpm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "observedComprehensionRaw",
+            "columnName": "observedComprehensionRaw",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "observedComprehensionCorrected",
+            "columnName": "observedComprehensionCorrected",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "observationWeight",
+            "columnName": "observationWeight",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetBefore",
+            "columnName": "targetBefore",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetAfter",
+            "columnName": "targetAfter",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sustainableWpm",
+            "columnName": "sustainableWpm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sustainableWpmError",
+            "columnName": "sustainableWpmError",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fitConfidence",
+            "columnName": "fitConfidence",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observationCount",
+            "columnName": "observationCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "curveActive",
+            "columnName": "curveActive",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plateauDetected",
+            "columnName": "plateauDetected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "probeNext",
+            "columnName": "probeNext",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "probeWpm",
+            "columnName": "probeWpm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fatigueAdvice",
+            "columnName": "fatigueAdvice",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plateauAdvice",
+            "columnName": "plateauAdvice",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedAt",
+            "columnName": "recordedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_adaptive_update_sessionId_profileId_modeFamily_genreFamily",
+            "unique": true,
+            "columnNames": [
+              "sessionId",
+              "profileId",
+              "modeFamily",
+              "genreFamily"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_adaptive_update_sessionId_profileId_modeFamily_genreFamily` ON `${TABLE_NAME}` (`sessionId`, `profileId`, `modeFamily`, `genreFamily`)"
+          },
+          {
+            "name": "index_adaptive_update_profileId_modeFamily_genreFamily_recordedAt",
+            "unique": false,
+            "columnNames": [
+              "profileId",
+              "modeFamily",
+              "genreFamily",
+              "recordedAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_adaptive_update_profileId_modeFamily_genreFamily_recordedAt` ON `${TABLE_NAME}` (`profileId`, `modeFamily`, `genreFamily`, `recordedAt`)"
+          }
+        ]
+      },
+      {
+        "tableName": "level_progress",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`levelId` INTEGER NOT NULL, `unlockedAt` INTEGER, `completedAt` INTEGER, `sessionsCompleted` INTEGER NOT NULL, `bestComprehension` REAL, `bestSustainableWpm` INTEGER, PRIMARY KEY(`levelId`))",
+        "fields": [
+          {
+            "fieldPath": "levelId",
+            "columnName": "levelId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unlockedAt",
+            "columnName": "unlockedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "completedAt",
+            "columnName": "completedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sessionsCompleted",
+            "columnName": "sessionsCompleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bestComprehension",
+            "columnName": "bestComprehension",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "bestSustainableWpm",
+            "columnName": "bestSustainableWpm",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "levelId"
+          ]
+        }
+      },
+      {
+        "tableName": "user_profile",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `displayName` TEXT, `baselineWpm` INTEGER, `baselineComprehension` REAL, `baselineMeasuredAt` INTEGER, `currentLevel` INTEGER NOT NULL, `maxWpmEverRecorded` INTEGER NOT NULL, `bestComprehension` REAL, `totalSessions` INTEGER NOT NULL, `totalActiveMillis` INTEGER NOT NULL, `totalWordsProcessed` INTEGER NOT NULL, `preferredWordsPerFixation` INTEGER NOT NULL, `fatigueStreak` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "baselineWpm",
+            "columnName": "baselineWpm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "baselineComprehension",
+            "columnName": "baselineComprehension",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "baselineMeasuredAt",
+            "columnName": "baselineMeasuredAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "currentLevel",
+            "columnName": "currentLevel",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxWpmEverRecorded",
+            "columnName": "maxWpmEverRecorded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bestComprehension",
+            "columnName": "bestComprehension",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "totalSessions",
+            "columnName": "totalSessions",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalActiveMillis",
+            "columnName": "totalActiveMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalWordsProcessed",
+            "columnName": "totalWordsProcessed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "preferredWordsPerFixation",
+            "columnName": "preferredWordsPerFixation",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fatigueStreak",
+            "columnName": "fatigueStreak",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '964df49c9e8bfd3add07100649ec994f')"
+    ]
+  }
+}

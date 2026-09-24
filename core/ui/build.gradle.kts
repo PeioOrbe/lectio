@@ -15,6 +15,9 @@ dependencies {
     api(project(":core:designsystem"))
     implementation(project(":core:model"))
     implementation(project(":core:i18n"))
+    // La tabla de niveles (docs/07 §6): `leverLabel` pone nombre a la palanca de cada nivel, y lo
+    // enseñan el inicio y el perfil. Es Kotlin puro y no arrastra nada.
+    implementation(project(":engine:adaptive"))
     // Solo en los tests: el porcentaje de `extractionQualityPercent` se comprueba contra el umbral
     // del aviso (`QualityConfig.DEFAULT_LOW_THRESHOLD`), que es el número que no puede duplicarse.
     testImplementation(project(":engine:ingest"))

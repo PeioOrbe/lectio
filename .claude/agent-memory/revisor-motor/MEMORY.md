@@ -1,2 +1,2 @@
-- [Patrones de error entre motores](patrones-errores-motores.md) — tautologías y generador sin casos adversos (repetidos), percentiles, estado entre tramos, defectos de la spec
+- [Patrones de error entre motores](patrones-errores-motores.md) — 20 patrones: tautologías, % a la magnitud equivocada, criterios sin plazo, guardas en una rama y no en su gemela
 - [Sonda Java sin editar el repo](sonda-java-sin-editar.md) — probar entradas contra las clases compiladas de los :engine:* y buscar asignaciones con javap

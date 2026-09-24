@@ -22,12 +22,16 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.SessionOrigin
+import app.lectio.feature.comprehension.AdjustmentRoute
 import app.lectio.feature.comprehension.ComprehensionRoute
+import app.lectio.feature.comprehension.FatigueRoute
 import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
 import app.lectio.feature.library.LibraryRoute
 import app.lectio.feature.library.TextDetailRoute
+import app.lectio.feature.profile.ProfileRoute
+import app.lectio.feature.profile.TrainRoute
 import app.lectio.feature.reader.CalibrationRoute
 import app.lectio.feature.reader.ReaderRoute
 import app.lectio.feature.reader.conventional.ConventionalRoute
@@ -62,6 +66,8 @@ fun LectioNavHost(
     NavHost(navController = navController, startDestination = Home) {
         composable<Home> {
             HomeRoute(
+                onTrain = { navController.navigate(Train) },
+                onOpenProfile = { navController.navigate(Profile) },
                 onOpenLibrary = { navController.navigate(Library) },
                 onImportFile = { navController.navigate(ImportFile()) },
                 onPasteText = { navController.navigate(Import()) },
@@ -129,6 +135,7 @@ fun LectioNavHost(
                 segmentId = route.segmentId,
                 sessionId = route.sessionId,
                 guided = route.guided,
+                levelId = route.levelId,
                 onExit = { navController.popBackStack() },
                 onOpenSettings = { navController.navigate(Settings) },
                 // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
@@ -163,8 +170,28 @@ fun LectioNavHost(
                 },
             )
         }
+        // El cierre de una sesión en tres pantallas (docs/02 §2.2 y §4): cuestionario → fatiga →
+        // resumen. Cada una sustituye a la anterior en la pila, para que atrás desde cualquiera
+        // vuelva a donde se empezó a leer y no a una medida que ya se hizo.
         composable<Comprehension> {
-            ComprehensionRoute(onDone = { navController.popBackStack() })
+            ComprehensionRoute(
+                onDone = { sessionId ->
+                    navController.navigate(Fatigue(sessionId)) { popUpTo<Comprehension> { inclusive = true } }
+                },
+            )
+        }
+        composable<Fatigue> {
+            FatigueRoute(
+                onSaved = { sessionId ->
+                    navController.navigate(Adjustment(sessionId)) { popUpTo<Fatigue> { inclusive = true } }
+                },
+                // salir sin guardar: la sesión sigue cerrada, y su ajuste lo hará más tarde el barrido de
+                // pendientes, sin la fatiga (ApplyPendingOutcomes dice cuándo corre)
+                onExit = { navController.popBackStack() },
+            )
+        }
+        composable<Adjustment> {
+            AdjustmentRoute(onDone = { navController.popBackStack() })
         }
         composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
             CalibrationRoute(onExit = { navController.popBackStack() })
@@ -175,11 +202,22 @@ fun LectioNavHost(
                 onOpenTimingCheck = { navController.navigate(Calibration) },
             )
         }
-        composable<Train> { PendingScreen(I18nR.string.nav_train) }
+        composable<Train> {
+            // «Entrenar» → el lector con el nivel (docs/02 §4): al terminar, el cuestionario sustituye
+            // al lector y atrás vuelve aquí, donde el plan ya es el trozo siguiente
+            TrainRoute(
+                onStart = { textId, segmentId, levelId ->
+                    navController.navigate(Reader(textId, segmentId, levelId = levelId))
+                },
+                onOpenLibrary = { navController.navigate(Library) },
+                onImportFile = { navController.navigate(ImportFile()) },
+                onBack = { navController.popBackStack() },
+            )
+        }
         composable<Drills> { PendingScreen(I18nR.string.nav_drills) }
         composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
         composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
-        composable<Profile> { PendingScreen(I18nR.string.nav_profile) }
+        composable<Profile> { ProfileRoute(onBack = { navController.popBackStack() }) }
     }
 }
 

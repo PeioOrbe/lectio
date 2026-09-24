@@ -21,5 +21,11 @@ del método (un `?.f() ?: -1` con Int no encajó en Kotlin 2.4.20).
 
 Los escapes `\uXXXX` se estropean al pasar por Write/sed: usar `(char) 0x2009` en el Java.
 
+Data class con muchos parámetros por defecto (`UserPreferences`, `AdaptiveConfig`): por reflexión,
+el constructor sintético cuyo último parámetro es `DefaultConstructorMarker`, con la máscara a −1
+salvo los bits de los índices que se fijan (orden de campos = `getDeclaredFields` no estáticos).
+El simulador entero corre con `java -cp` sobre `tools/simulator` + `engine/adaptive` +
+`engine/metrics` + `core/model` + stdlib + `kotlinx-serialization-core-jvm`, `MainKt --csv f`.
+
 **How to apply:** para construir el caso "entrada → salida errónea" de cada hallazgo.
 Relacionado: [[patrones-errores-motores]].

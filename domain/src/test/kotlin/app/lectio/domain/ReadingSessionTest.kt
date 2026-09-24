@@ -4,6 +4,7 @@ import app.lectio.core.model.BlockKind
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.engine.difficulty.TextMetrics
@@ -457,6 +458,20 @@ class ReadingSessionTest : StringSpec({
         prepare("t1").snapshot.orpAbSeed shouldBe 1L // la primera semilla: la retomada no consumió ninguna
     }
 
+    "una sesión nace corriente, y un sondeo guarda su papel por el nombre (docs/04 §6.5)" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val standard = lifecycle.start(material(), ReadingMode.RSVP, device, 300)
+            standard.role shouldBe "STANDARD"
+            SessionRole.of(standard.role) shouldBe SessionRole.STANDARD
+            val probe = lifecycle.start(material(), ReadingMode.RSVP, device, 345, role = SessionRole.PROBE)
+            sessions.get(probe.id)!!.role shouldBe "PROBE"
+            // lo que la v5 guardó no es ningún papel: se lee como «no se preguntó», no como STANDARD
+            SessionRole.of(SessionRole.NOT_RECORDED).shouldBeNull()
+        }
+    }
+
     "retomar con otra tasa de refresco cierra la sesión; con el ahorro de batería activo la marca" {
         runTest {
             val sessions = FakeSessionRepository()
@@ -481,8 +496,11 @@ class ReadingSessionTest : StringSpec({
             SessionLifecycle(sessions, Clock.fixed(t0, ZoneOffset.UTC), CountingIds("s"))
                 .start(m, ReadingMode.RSVP, device, 300)
 
-            fun at(minutes: Long) =
-                SessionLifecycle(sessions, Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC), CountingIds("x"))
+            fun at(minutes: Long) = SessionLifecycle(
+                sessions,
+                Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC),
+                CountingIds("x"),
+            )
             at(20).resumable()!!.id shouldBe "s1"
             at(40).resumable().shouldBeNull()
             val stale = sessions.get("s1")!!
@@ -500,8 +518,11 @@ class ReadingSessionTest : StringSpec({
             val m = material()
             val t0 = Instant.ofEpochMilli(0)
             val ids = CountingIds("s")
-            fun at(minutes: Long) =
-                SessionLifecycle(sessions, Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC), ids)
+            fun at(minutes: Long) = SessionLifecycle(
+                sessions,
+                Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC),
+                ids,
+            )
             val rsvp = at(0).start(m, ReadingMode.RSVP, device, 300)
             val conventional = at(1).start(m, ReadingMode.CONVENTIONAL, device, 0)
             val paced = at(2).start(m, ReadingMode.CONVENTIONAL_PACED, device, 250)
