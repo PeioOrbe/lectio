@@ -5,7 +5,9 @@ import app.lectio.domain.EnsureSegments
 import app.lectio.domain.IdSource
 import app.lectio.domain.ObserveLibrary
 import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.ObserveTextReadings
 import app.lectio.domain.PruneTimingSamples
+import app.lectio.domain.QuestionRepository
 import app.lectio.domain.RemoveText
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
@@ -36,6 +38,13 @@ object LibraryUseCasesModule {
         texts: TextRepository,
         sessions: SessionRepository,
     ): ObserveTextOverview = ObserveTextOverview(texts, sessions)
+
+    /** Las lecturas de un texto para su ficha: los pasos que lo leyeron, de cualquier sesión (fase 6). */
+    @Provides
+    fun observeTextReadings(
+        sessions: SessionRepository,
+        questions: QuestionRepository,
+    ): ObserveTextReadings = ObserveTextReadings(sessions, questions)
 
     @Provides
     fun removeText(

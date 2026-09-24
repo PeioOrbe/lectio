@@ -83,6 +83,8 @@ include(":feature:stats")
 // Fase 5: el perfil con los nueve niveles y «Entrenar», el plan de la sesión del programa (docs/07 §6).
 include(":feature:profile")
 include(":feature:settings")
+// Fase 6: los ejercicios independientes del texto y el calentamiento (docs/07 §4–§5, docs/04 §8).
+include(":feature:drills")
 
 // Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de
 // consola en JVM puro: no entra en el APK, y `lectio.quality` impide que nadie la enlace.

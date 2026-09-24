@@ -33,6 +33,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -43,16 +44,22 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.ClaimKind
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.core.ui.text.genreLabel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /**
  * La ficha de un texto (docs/05 §6): la cabecera con lo que se sabe de él, seguir o repetir
- * (docs/10 §70d), sus capítulos con sus trozos, las notas al pie que se consultan aparte (§63b) y
- * quitarlo de la biblioteca.
+ * (docs/10 §70d), sus capítulos con sus trozos, las notas al pie que se consultan aparte (§63b), sus
+ * lecturas con su comprensión o «sin medir» y quitarlo de la biblioteca.
  *
- * Sin estado (docs/02 §3.1). Ningún WPM: en la ficha no hay comprensión medida (CLAUDE.md, regla 2).
+ * Sin estado (docs/02 §3.1). Ningún WPM: la ficha no enseña ninguno (docs/05 §6), así que ninguno puede
+ * quedarse sin su comprensión al lado (CLAUDE.md, regla 2).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -156,6 +163,12 @@ private fun Detail(
                     ChunkItem(chunk, onIntent)
                 }
             }
+        }
+        if (content.readings.isNotEmpty()) {
+            item(key = "readings-title") {
+                Text(stringResource(R.string.library_readings), style = MaterialTheme.typography.titleSmall)
+            }
+            items(content.readings, key = { "reading-${it.key}" }) { ReadingItem(it) }
         }
         if (content.header.removable) {
             item(key = "remove") {
@@ -407,6 +420,81 @@ private fun ChunkItem(
             }
         }
     }
+}
+
+/**
+ * Una lectura del texto: cuándo y qué trozo, de qué sesión —con su paso, si tenía plan— y en qué modo, y
+ * su comprensión: un porcentaje, un recuento con pocos ítems o «sin medir». Sin WPM (docs/05 §6).
+ */
+@Composable
+private fun ReadingItem(reading: ReadingRow) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            val chunk =
+                reading.chunkNumber?.let { stringResource(R.string.library_reading_chunk, it, reading.chunkCount) }
+                    ?: stringResource(R.string.library_reading_whole)
+            Text(
+                stringResource(R.string.library_reading_when, readingDate(reading.epochDay), chunk),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                readingSource(reading),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(readingScore(reading), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** El día con el idioma de la pantalla: «23 sept 2026», «Sep 23, 2026». */
+@Composable
+private fun readingDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        .withLocale(LocalContext.current.resources.configuration.locales[0]),
+)
+
+/** «RSVP con ORP», o «Sesión completa, paso 6 de 11 · RSVP con ORP» si la lectura era un paso de un plan. */
+@Composable
+private fun readingSource(reading: ReadingRow): String {
+    val mode = stringResource(modeLabel(reading.mode))
+    val step = reading.stepNumber
+    val count = reading.stepCount
+    if (step == null || count == null) return mode
+    val plan = stringResource(
+        when (reading.plan) {
+            SessionPlanKind.SHORT -> R.string.library_reading_plan_short
+            SessionPlanKind.BASELINE -> R.string.library_reading_plan_baseline
+            else -> R.string.library_reading_plan_full
+        },
+    )
+    return stringResource(R.string.library_reading_plan, plan, step, count, mode)
+}
+
+/** «Comprensión: 83 %», «Comprensión: 2 de 3» o «Comprensión: sin medir», y si se quedó a medias. */
+@Composable
+private fun readingScore(reading: ReadingRow): String {
+    val score = when (val c = reading.comprehension) {
+        ReadingScore.NotMeasured -> stringResource(R.string.library_reading_not_measured)
+        is ReadingScore.Percent -> stringResource(R.string.library_reading_percent, c.value)
+        is ReadingScore.Count -> stringResource(R.string.library_reading_count, c.correct, c.of)
+    }
+    return if (reading.finished) score else stringResource(R.string.library_reading_unfinished, score)
+}
+
+/** El nombre de cada modo de lectura (docs/07 §3), con el marcapasos aparte (docs/10 §54d). */
+@StringRes
+private fun modeLabel(mode: ReadingMode): Int = when (mode) {
+    ReadingMode.CONVENTIONAL -> R.string.library_mode_conventional
+    ReadingMode.CONVENTIONAL_PACED -> R.string.library_mode_conventional_paced
+    ReadingMode.RSVP -> R.string.library_mode_rsvp
+    ReadingMode.RSVP_ORP -> R.string.library_mode_rsvp_orp
+    ReadingMode.CHUNKED -> R.string.library_mode_chunked
+    ReadingMode.GUIDED_FIXATIONS -> R.string.library_mode_guided
+    else -> R.string.library_mode_other
 }
 
 /**

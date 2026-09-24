@@ -55,8 +55,10 @@ data class DemotionProposal(
  * @property selectable se puede pasar a él: está desbloqueado y no es el vigente (docs/10 §90b: no se salta).
  * @property demotion en el vigente, la racha de sesiones por debajo del umbral de la regla: se propone
  *   volver al anterior. `null` si no hay propuesta.
- * @property groupsPending la palanca del nivel son los grupos, que la sesión del programa de hoy no
- *   aplica (`programAppliesLever`): la pantalla lo dice en vez de darla por aplicada.
+ * @property groupsNote la palanca del nivel son los grupos (niveles 2 y 4), que se aplican en el paso de
+ *   grupos de la completa, sin preguntas, mientras la comprensión que cuenta para el nivel se mide en el
+ *   texto del nivel, con fijaciones guiadas (docs/07 §6). La pantalla lo dice: «Grupos de 2» y su criterio
+ *   de comprensión, juntos, harían creer que el 85 % mide la lectura en grupos.
  */
 data class LevelRow(
     val definition: LevelDefinition,
@@ -64,20 +66,61 @@ data class LevelRow(
     val criterion: Criterion?,
     val selectable: Boolean,
     val demotion: DemotionProposal?,
-    val groupsPending: Boolean,
+    val groupsNote: Boolean = false,
 )
 
-/** La línea base (docs/10 §83b): sin hacer hasta que el corpus revisado la haga posible. */
-sealed interface BaselineStatus {
-    data object NotDone : BaselineStatus
+/** La línea base ya medida: el WPM va **con** su comprensión, o con «sin medir» (CLAUDE.md, regla 2). */
+data class BaselineMeasured(
+    val wpm: Int,
+    val comprehensionPercent: Int?,
+    val at: Instant,
+)
 
-    /** Medida: el WPM va **con** su comprensión, o con «sin medir» si no la tiene (regla 2). */
-    data class Measured(
-        val wpm: Int,
-        val comprehensionPercent: Int?,
-        val at: Instant,
-    ) : BaselineStatus
-}
+/** Los textos reservados que le faltan a la ronda: hay [available] de los [needed] que pide. */
+data class BaselineTexts(
+    val available: Int,
+    val needed: Int,
+)
+
+/**
+ * Lo que una pasada que **no va a poder medir** se lleva por delante (docs/10 §84b): gasta [spends]
+ * textos reservados, de los [left] que quedan sin leer. Un texto de línea base leído ya no sirve como
+ * medida inicial, y con el corpus del MVP solo hay cuatro: sin decirlo, «la lectura y su tiempo se
+ * guardan igual» se lee como «no pierdo nada».
+ */
+data class BaselineSpend(
+    val spends: Int,
+    val left: Int,
+)
+
+/**
+ * La tarjeta de la línea base (docs/07 §6, docs/10 §83b y §85b): dónde está, si se puede empezar ahora y
+ * qué hay que saber antes de hacerlo. Ningún WPM sin su comprensión (regla 2).
+ *
+ * @property round la ronda que toca, 1 o 2; null si las dos están medidas o si todavía no se ha leído nada.
+ * @property measured la línea base del perfil, si está medida.
+ * @property canStart se puede empezar ahora: queda ronda, ya toca y hay textos para ella.
+ * @property availableAt cuándo se podrá; null si ya se puede. La segunda ronda espera siete días desde la
+ *   primera y se propone, no se impone (docs/10 §85b).
+ * @property missing los textos reservados que faltan; null si los hay.
+ * @property unsigned el corpus todavía no está revisado (A5), así que la comprensión saldrá «sin medir» y
+ *   la pasada **no** servirá como línea base; lleva además cuántos textos reservados gasta y cuántos
+ *   quedan, porque eso es lo que no se puede deshacer. null cuando el corpus sí está revisado.
+ * @property contaminated se ha entrenado desde la primera ronda, así que la segunda ya no estima solo el
+ *   efecto de práctica (docs/10 §85b).
+ * @property starting se está escribiendo la sesión; [startFailed], que no se pudo.
+ */
+data class BaselineCard(
+    val round: Int? = null,
+    val measured: BaselineMeasured? = null,
+    val canStart: Boolean = false,
+    val availableAt: Instant? = null,
+    val missing: BaselineTexts? = null,
+    val unsigned: BaselineSpend? = null,
+    val contaminated: Boolean = false,
+    val starting: Boolean = false,
+    val startFailed: Boolean = false,
+)
 
 /** Los totales del perfil (docs/03 §2.8): sesiones cerradas, minutos, palabras y la mejor comprensión. */
 data class ProfileTotals(
@@ -91,7 +134,7 @@ data class ProfileTotals(
 data class ProfileUiState(
     val loading: Boolean = true,
     val levels: List<LevelRow> = emptyList(),
-    val baseline: BaselineStatus = BaselineStatus.NotDone,
+    val baseline: BaselineCard = BaselineCard(),
     val totals: ProfileTotals? = null,
     /** El perfil entero no se pudo leer: se dice, en lugar de quedarse cargando (docs/07 §8). */
     val failed: Boolean = false,
@@ -106,4 +149,10 @@ sealed interface ProfileIntent {
     data class ChangeLevel(val levelId: Int) : ProfileIntent
 
     data object DismissNotice : ProfileIntent
+
+    /**
+     * «Hacer la línea base»: escribe su sesión con todos sus pasos (`StartTrainingSession`) y va a su
+     * anfitrión, como «Entrenar» (docs/02 §4).
+     */
+    data object StartBaseline : ProfileIntent
 }

@@ -4,9 +4,12 @@ import app.lectio.engine.tokenizer.Token
 import kotlin.random.Random
 
 /**
- * Una frase del segmento, con sus offsets **al texto original**. Los offsets no son un adorno: son
- * lo que se guarda en `sourceCharStart`/`sourceCharEnd` y lo que permite a la pantalla de
- * corrección enseñar dónde estaba la respuesta (docs/06 §2.2).
+ * Una frase del trozo, con sus offsets **al cuerpo del trozo** —la cadena `source` que recibe cada
+ * generador, que es `texto.substring(segment.charStart, segment.charEnd)` sin `trim`— y **no** al
+ * documento entero. Los offsets no son un adorno: son lo que se guarda en
+ * `sourceCharStart`/`sourceCharEnd` y lo que permite a la pantalla de corrección enseñar dónde
+ * estaba la respuesta (docs/06 §2.2), así que quien los lea tiene que recortar sobre ese mismo
+ * cuerpo (`GeneratedQuestion.sourceCharStart`).
  */
 data class Sentence(
     val index: Int,
@@ -17,7 +20,8 @@ data class Sentence(
 ) {
     /**
      * De la primera letra a la última, sin el punto final ni los signos que el escáner separó. Es
-     * lo que va a `sourceCharStart`/`sourceCharEnd`, y es siempre un intervalo válido del original.
+     * lo que va a `sourceCharStart`/`sourceCharEnd`, y es siempre un intervalo válido de [source],
+     * el cuerpo del trozo.
      */
     fun text(source: String): String = source.substring(start, end).trim()
 

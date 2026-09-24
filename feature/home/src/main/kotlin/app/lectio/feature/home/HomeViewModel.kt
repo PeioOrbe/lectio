@@ -3,9 +3,11 @@ package app.lectio.feature.home
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.LibraryEntry
+import app.lectio.domain.NextStep
+import app.lectio.domain.NextStepResult
 import app.lectio.domain.ObserveLibrary
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.PendingOutcomeException
@@ -61,7 +63,8 @@ import kotlinx.coroutines.withContext
  *
  * [onResumed] mira primero si hay sesión que retomar y después barre, en ese orden y en la misma
  * corrutina: mirar cierra las sesiones abiertas caducadas —y con ellas suma los totales del perfil—,
- * y el barrido también escribe el perfil; a la vez, uno podía pisar al otro.
+ * y el barrido también escribe el perfil; a la vez, uno podía pisar al otro. Si la que se puede retomar
+ * es una sesión con plan, se mira además por qué paso va ([NextStep]), que es lo que dice su tarjeta.
  *
  * El barrido corre **sin cancelación** y fuera del hilo principal ([sweepDispatcher]): la primera
  * vez que corre en la v6 ajusta la curva de cada sesión anterior, y salir del inicio a mitad no debe
@@ -71,13 +74,14 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-@Suppress("LongParameterList") // las cinco dependencias del inicio, el barrido y dónde corre, cada una con su nombre
+@Suppress("LongParameterList") // las dependencias del inicio, el barrido y dónde corre, cada una con su nombre
 class HomeViewModel internal constructor(
     observeLibrary: ObserveLibrary,
     observeTextOverview: ObserveTextOverview,
     profiles: ProfileRepository,
     levelTable: LevelTable,
     private val lifecycle: SessionLifecycle,
+    private val nextStep: NextStep,
     private val applyPending: ApplyPendingOutcomes,
     /** Donde corre el barrido: [Dispatchers.Default] en la app; el del test en las pruebas. */
     private val sweepDispatcher: CoroutineDispatcher,
@@ -88,6 +92,7 @@ class HomeViewModel internal constructor(
         profiles: ProfileRepository,
         levelTable: LevelTable,
         lifecycle: SessionLifecycle,
+        nextStep: NextStep,
         applyPending: ApplyPendingOutcomes,
     ) : this(
         observeLibrary = observeLibrary,
@@ -95,11 +100,12 @@ class HomeViewModel internal constructor(
         profiles = profiles,
         levelTable = levelTable,
         lifecycle = lifecycle,
+        nextStep = nextStep,
         applyPending = applyPending,
         sweepDispatcher = Dispatchers.Default,
     )
 
-    private val resumable = MutableStateFlow<SessionRecord?>(null)
+    private val resumable = MutableStateFlow<OpenSession?>(null)
 
     /**
      * La biblioteca se colecta una sola vez y se reparte: es un flujo frío sobre tres consultas de
@@ -137,8 +143,26 @@ class HomeViewModel internal constructor(
      */
     fun onResumed() {
         viewModelScope.launch {
-            resumable.value = lifecycle.resumable()
+            resumable.value = openSession()
             applyPendingOutcomes()
+        }
+    }
+
+    /**
+     * La sesión que se puede retomar y, si tiene plan, por dónde va: el primer paso pendiente y cuántos
+     * tiene el plan. Si entre mirar y preguntar por su paso se cerró, no hay nada que retomar.
+     */
+    private suspend fun openSession(): OpenSession? {
+        val session = lifecycle.resumable()
+        return when {
+            session == null -> null
+            session.planKind == SessionPlanKind.READING -> OpenSession(session)
+            else -> when (val next = nextStep(session.id)) {
+                is NextStepResult.Next ->
+                    OpenSession(session, PlanProgress(next.destination.step.stepIndex, next.destination.total))
+                NextStepResult.AllDone -> OpenSession(session, PlanProgress(nextStepIndex = null, stepCount = null))
+                NextStepResult.Closed -> null
+            }
         }
     }
 

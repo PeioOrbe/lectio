@@ -25,7 +25,7 @@ internal const val TRANSFER_TEST_PASSED = false
 
 /**
  * Un nivel con lo que se sabe de él: su definición (la palanca y el criterio), su fila (cuándo se
- * abrió y se superó) y el veredicto del criterio sobre las sesiones que cuentan ([countsForLevel]).
+ * abrió y se superó) y el veredicto del criterio sobre las sesiones que cuentan ([countsForLevelIn]).
  *
  * @property current si es el nivel vigente del perfil. Uno solo lo es.
  */
@@ -55,9 +55,12 @@ data class LevelOverview(
 
 /**
  * Los nueve niveles al día, con el veredicto de cada uno calculado **con el mismo filtro** que
- * `ApplySessionOutcome` aplica al cerrar una sesión ([countsForLevel]): si la pantalla contara
+ * `ApplySessionOutcome` aplica al cerrar una sesión ([countsForLevelIn]): si la pantalla contara
  * sesiones distintas, diría «llevas 2» de un nivel cuyo cierre acaba de decir «llevas 3». Los
- * veredictos no se guardan: se recalculan sobre las sesiones, que es lo que los hace verdad.
+ * veredictos no se guardan: se recalculan sobre los pasos `forLevel` de las sesiones —su comprensión y
+ * el género de su texto (docs/04 §6.6)—, que es lo que los hace verdad. Se cruzan los pasos
+ * con sus sesiones (el nivel, el origen, si está cerrada) y se vuelve a calcular con cualquier cambio
+ * en unos o en otras.
  *
  * Emite `null` mientras el perfil no tiene fila; una fila de nivel que falte es una base sin
  * sembrar y falla, como en el resto del dominio (docs/03 §2.8).
@@ -74,9 +77,14 @@ class ObserveLevelStatus(
         levels.observeAll(),
         profiles.observe(SessionLifecycle.LOCAL_PROFILE),
         sessions.observeAll(),
-    ) { rows, profile, all ->
+        sessions.observeForLevelSteps(),
+    ) { rows, profile, all, forLevel ->
         if (profile == null) return@combine null
-        val counting = all.filter { it.countsForLevel }.groupBy { requireNotNull(it.levelId) }
+        val byId = all.associateBy { it.id }
+        val counting = forLevel
+            .mapNotNull { step -> byId[step.sessionId]?.let { LevelStep(it, step) } }
+            .filter { it.counts }
+            .groupBy { requireNotNull(it.session.levelId) }
         LevelOverview(
             profile = profile,
             levels = table.levels.map { definition ->

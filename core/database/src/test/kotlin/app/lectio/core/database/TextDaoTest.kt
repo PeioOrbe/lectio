@@ -5,10 +5,14 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.TextGenre
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -218,6 +222,88 @@ class TextDaoTest {
         dao.replaceSegments("t1", listOf(segmentEntity("t1", SegmentKind.CHUNK, 0, id = "nuevo"))) shouldBe false
         dao.getSegment("t1-chunk-0").shouldNotBeNull()
     }
+
+    // v7 (docs/03 §2.4): una sesión con plan lee varios textos y varios trozos en sus pasos,
+    // y un paso pendiente es lo que se leerá al retomar. Sus textos y sus trozos se protegen igual.
+    @Test
+    fun unTextoOUnTrozoQueNombraUnPasoDeUnPlanNoSeBorraNiSeVuelveATrocear() = runTest {
+        dao.insertWithSegments(textEntity(), (0 until 3).map { segmentEntity("t1", SegmentKind.CHUNK, it) })
+        dao.insertWithSegments(textEntity("t2", "h2"), listOf(segmentEntity("t2", SegmentKind.CHUNK, 0)))
+        // una sesión completa sin texto propio; su paso 5, sin empezar, leerá el trozo 1 de t1
+        db.sessionDao().insertWithSteps(
+            fullSessionEntity("f"),
+            listOf(stepEntity("f", 0, textId = null), stepEntity("f", 5, segmentId = "t1-chunk-1")),
+        )
+        dao.hasReadSegments("t1") shouldBe true
+        dao.replaceSegments("t1", listOf(segmentEntity("t1", SegmentKind.CHUNK, 0, id = "nuevo"))) shouldBe false
+        dao.deleteSegmentsOf("t1") shouldBe 0
+        dao.delete("t1") shouldBe 0
+        dao.segmentsOf("t1", SegmentKind.CHUNK).size shouldBe 3
+
+        // un paso que lee t2 entero, sin trozo, impide borrarlo pero no volver a trocearlo
+        db.sessionDao().insertWithSteps(fullSessionEntity("g"), listOf(stepEntity("g", 0, textId = "t2")))
+        dao.delete("t2") shouldBe 0
+        dao.hasReadSegments("t2") shouldBe false
+        dao.replaceSegments("t2", listOf(segmentEntity("t2", SegmentKind.CHUNK, 0, id = "t2-nuevo"))) shouldBe true
+    }
+
+    /**
+     * Un plan se escribe entero al crear la sesión. Si se cierra antes de llegar a un paso —salir en el
+     * calentamiento, o el barrido de los 30 minutos—, ese paso no se leerá nunca: no protege su texto ni
+     * su trozo, que se pueden borrar y volver a trocear. Sí los protege si empezó (su `startedAt` o un
+     * fragmento suyo) o mientras su sesión siga abierta.
+     */
+    @Test
+    fun unPasoQueNoEmpezoDeUnaSesionCerradaNoProtegeSuTexto() = runTest {
+        val sessions = db.sessionDao()
+        listOf("t1", "t2", "t3", "t4").forEach { id ->
+            dao.insertWithSegments(textEntity(id, "h-$id"), listOf(segmentEntity(id, SegmentKind.CHUNK, 0)))
+        }
+        val closed = fullSessionEntity("c").copy(endedAt = Instant.ofEpochMilli(5_000))
+        sessions.insertWithSteps(
+            closed,
+            listOf(
+                stepEntity("c", 0, textId = null, startedAt = Instant.ofEpochMilli(1_000)),
+                // sin empezar: t1 no se leyó nunca
+                stepEntity("c", 1, textId = "t1", segmentId = "t1-chunk-0"),
+                // empezado, aunque la sesión se cerrara después
+                stepEntity("c", 2, textId = "t2", segmentId = "t2-chunk-0", startedAt = Instant.ofEpochMilli(2_000)),
+                // sin startedAt, pero con un fragmento guardado: se leyó
+                stepEntity("c", 3, textId = "t3", segmentId = "t3-chunk-0"),
+            ),
+        )
+        sessions.insertBlock(blockOf("c", stepIndex = 3))
+        // sin empezar, pero de una sesión abierta: se leerá al retomar
+        sessions.insertWithSteps(fullSessionEntity("o"), listOf(stepEntity("o", 0, "t4", "t4-chunk-0")))
+
+        mapOf("t1" to false, "t2" to true, "t3" to true, "t4" to true).forEach { (textId, protected) ->
+            withClue(textId) {
+                sessions.hasSessions(textId) shouldBe protected
+                dao.hasReadSegments(textId) shouldBe protected
+            }
+        }
+        dao.replaceSegments("t1", listOf(segmentEntity("t1", SegmentKind.CHUNK, 0, id = "t1-nuevo"))) shouldBe true
+        dao.deleteSegmentsOf("t2") shouldBe 0
+        dao.deleteSegmentsOf("t3") shouldBe 0
+        dao.deleteSegmentsOf("t4") shouldBe 0
+        dao.delete("t1") shouldBe 1
+        listOf("t2", "t3", "t4").forEach { dao.delete(it) shouldBe 0 }
+    }
+
+    /** Un fragmento vacío del paso [stepIndex] de [sessionId]. */
+    private fun blockOf(
+        sessionId: String,
+        stepIndex: Int,
+    ) = SessionBlockEntity(
+        id = "$sessionId-$stepIndex", sessionId = sessionId, orderIndex = 0, kind = BlockKind.RSVP,
+        mode = ReadingMode.RSVP, startedAt = Instant.ofEpochMilli(1_000), endedAt = Instant.ofEpochMilli(2_000),
+        nominalWpm = 300, achievedWpm = 290.0, wordsPresented = 10, charsPresented = 50, syllablesPresented = 20,
+        itemsPresented = 10, activeMillis = 1_000, nominalMillis = 1_000, backtrackCount = 0, timingErrorMeanNanos = 0,
+        timingJitterP95Nanos = 0, timingValid = true, timingErrorSignedNanos = 0,
+        timingEventCount = 9, framePeriodNanos = null,
+        comprehension = null, comprehensionCorrected = null, accuracy = null, startWordIndex = 0, endWordIndex = 9,
+        stepIndex = stepIndex,
+    )
 
     @Test
     fun unTextoSeObservaAlDiaAunqueEsteQuitado() = runTest {

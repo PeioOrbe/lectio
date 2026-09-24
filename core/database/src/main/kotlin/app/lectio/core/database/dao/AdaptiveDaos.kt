@@ -54,6 +54,7 @@ interface FatigueDao {
  * bucket es perfil × familia de modo × familia de género (docs/10 §92b); el filtrado por modo o
  * por género concretos, si hace falta, se hace en Kotlin sobre las sesiones.
  */
+@Suppress("TooManyFunctions") // un DAO por agregado: el estado de cada bucket y sus ajustes, en una transacción
 @Dao
 interface AdaptiveDao {
     @Query(
@@ -93,6 +94,36 @@ interface AdaptiveDao {
     ) {
         insertUpdate(update)
         upsert(state)
+    }
+
+    /** La racha de fatiga del perfil (docs/10 §137); devuelve las filas cambiadas, 0 si el perfil no existe. */
+    @Query("UPDATE user_profile SET fatigueStreak = :streak WHERE id = :profileId")
+    suspend fun setFatigueStreak(
+        profileId: String,
+        streak: Int,
+    ): Int
+
+    /**
+     * El cierre de una sesión en **todos** sus buckets, entero o nada (docs/04 §6.6): los
+     * ajustes primero, en su orden —el índice único rechaza el de un bucket en el que la sesión ya
+     * cerró—, los estados después y la racha de fatiga de [profileId] al final; si algo falla, o el
+     * perfil no tiene fila, no queda nada. Una sesión con plan toca varios buckets, y el barrido da
+     * por aplicada una sesión en cuanto tiene una fila en `adaptive_update`: con una transacción por
+     * bucket, una muerte del proceso tras la primera dejaba las demás sin aplicar para siempre. La racha
+     * va dentro porque avanza una vez por sesión, y suelta se perdía si el proceso moría antes.
+     */
+    @Transaction
+    suspend fun applySessionOutcome(
+        states: List<AdaptiveStateEntity>,
+        updates: List<AdaptiveUpdateEntity>,
+        profileId: String,
+        fatigueStreak: Int,
+    ) {
+        updates.forEach { insertUpdate(it) }
+        states.forEach { upsert(it) }
+        check(setFatigueStreak(profileId, fatigueStreak) == 1) {
+            "el perfil $profileId no tiene fila: la base no se sembró (docs/03 §2.8)"
+        }
     }
 
     /**
@@ -281,5 +312,21 @@ interface ProfileDao {
         id: String,
         achievedWpm: Int,
         comprehension: Double,
+    ): Int
+
+    /**
+     * La línea base, las tres columnas a la vez (docs/03 §2.8, docs/10 §83b). `baselineMeasuredAt IS
+     * NULL` está en la sentencia y no en quien llama: la primera ronda es la referencia (docs/10 §85b),
+     * y así dos cierres a la vez no la sustituyen. Devuelve 0 si ya había una, o si no hay fila.
+     */
+    @Query(
+        "UPDATE user_profile SET baselineWpm = :wpm, baselineComprehension = :comprehension, " +
+            "baselineMeasuredAt = :measuredAt WHERE id = :id AND baselineMeasuredAt IS NULL",
+    )
+    suspend fun recordBaseline(
+        id: String,
+        wpm: Int,
+        comprehension: Double,
+        measuredAt: Instant,
     ): Int
 }

@@ -1,5 +1,8 @@
 package app.lectio.domain
 
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -11,9 +14,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * El barrido de las sesiones cerradas que el adaptativo no ha leído (docs/04 §6, fase 5): pasa
- * por [ApplySessionOutcome], **en orden de `startedAt`**, cada sesión cerrada con familia de modo
- * (docs/10 §92b) que no tenga fila en `adaptive_update`. Una sin familia nunca la tendrá y se deja
- * fuera; una sin fatiga entra sin ella, que es lo que hay.
+ * por [ApplySessionOutcome], **en orden de `startedAt`**, cada sesión cerrada que toque algún bucket
+ * (docs/10 §92b; desde la v7, los de sus pasos que observan: [adaptiveBucketsOf]) y no tenga fila en
+ * `adaptive_update`. Una sin bucket nunca la tendrá y se deja fuera; una sin fatiga entra sin ella,
+ * que es lo que hay. Una fila basta para darla por aplicada porque las de todos sus buckets se escriben
+ * juntas o ninguna (`AdaptiveRepository.commitSession`).
  *
  * Recoge lo que quedó sin ajuste porque el lector salió de la pantalla de fatiga sin guardar,
  * porque dejó el cuestionario a medias o porque la sesión es anterior al adaptativo. **Las sesiones
@@ -53,10 +58,11 @@ import kotlinx.coroutines.withContext
  * dos que se solapan, y el índice único de `adaptive_update` haría fallar a la segunda.
  *
  * **Cada sesión se aplica entera aunque cancelen a quien barre** ([NonCancellable]): dentro de
- * [ApplySessionOutcome], el ajuste y el perfil son dos escrituras, y lo que cae entre las dos —la
- * racha de fatiga de esa sesión— no se recupera, porque la repetición devuelve la fila guardada sin
- * recalcularla. La cancelación sí se mira **entre** sesiones: la siguiente espera a otro barrido,
- * con el orden intacto.
+ * [ApplySessionOutcome], los máximos del perfil y el nivel van antes que los ajustes con la racha de
+ * fatiga, que son una transacción y la marca de «aplicada», así que una sesión cortada a mitad —por
+ * una muerte del proceso o por un fallo— sigue pendiente y el siguiente barrido la repite entera sin
+ * daño; no cancelarla a mitad ahorra esa repetición. La cancelación sí se mira **entre** sesiones: la
+ * siguiente espera a otro barrido, con el orden intacto.
  *
  * Si una sesión falla, el barrido se detiene ahí y sube una [PendingOutcomeException] con su
  * identificador, para que quien la registre diga cuál fue: las siguientes esperan al próximo
@@ -64,13 +70,13 @@ import kotlinx.coroutines.withContext
  * determinista bloquea así todos los barridos siguientes; saltarla tras varios intentos es una
  * decisión que no se toma aquí.
  *
- * **Asimetría conocida** con las sesiones sin familia: [upTo] aplica la suya —[ApplySessionOutcome]
+ * **Asimetría conocida** con las sesiones sin bucket: [upTo] aplica la suya —[ApplySessionOutcome]
  * la acepta, y actualiza con ella los máximos del perfil y el nivel—, pero el barrido las deja
  * fuera, porque `adaptive_update` exige un bucket y no habría fila que las diera por aplicadas:
- * `closedWithoutOutcome` las devolvería siempre. Hoy ningún modo sin familia cierra sesiones (el
- * ejercicio de campo visual, la prueba de comprensión, la exploración y la sesión compuesta llegan
- * en la fase 6); cuando lo hagan, o la consulta las excluye o llevan una marca propia, y mientras
- * tanto una de ellas solo cuenta para el perfil si pasa por el resumen.
+ * `closedWithoutOutcome` las devolvería siempre. Desde la v7 una sesión con plan toca los buckets de
+ * sus pasos de lectura con preguntas inmediatas, así que la completa y la corta tienen siempre alguno;
+ * no lo tendría una sesión sin ninguno de esos pasos (hoy ninguna: la práctica libre de ejercicios no
+ * abre sesión), y una así solo contaría para el perfil si pasara por el resumen.
  */
 class ApplyPendingOutcomes(
     private val sessions: SessionRepository,
@@ -98,7 +104,8 @@ class ApplyPendingOutcomes(
     }
 
     private suspend fun sweep(before: Instant?): List<String> = sessions.closedWithoutOutcome()
-        .filter { it.adaptiveBucket() != null && (before == null || it.startedAt.isBefore(before)) }
+        .filter { before == null || it.startedAt.isBefore(before) }
+        .filter { touchesAdaptive(it) }
         .map { session ->
             currentCoroutineContext().ensureActive()
             runCatching { applyWhole(session.id) }.getOrElse {
@@ -110,6 +117,21 @@ class ApplyPendingOutcomes(
 
     private suspend fun applyWhole(sessionId: String): SessionOutcome = withContext(NonCancellable) {
         apply(sessionId)
+    }
+
+    /**
+     * Si la sesión toca algún bucket ([adaptiveBucketsOf]), y por tanto dejará fila en
+     * `adaptive_update`. La de un texto se mira en su espejo, sin leer la base: su paso 0 es la sesión
+     * (`SessionStepRecord.mirrorOf`), y el barrido pasa por todas las pendientes. La de un plan, en sus
+     * pasos guardados.
+     */
+    private suspend fun touchesAdaptive(session: SessionRecord): Boolean {
+        val steps = if (session.planKind == SessionPlanKind.READING) {
+            listOf(SessionStepRecord.mirrorOf(session))
+        } else {
+            sessions.stepsOf(session.id)
+        }
+        return adaptiveBucketsOf(session, steps).isNotEmpty()
     }
 }
 

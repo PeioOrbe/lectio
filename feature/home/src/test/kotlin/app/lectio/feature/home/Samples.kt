@@ -1,11 +1,16 @@
 package app.lectio.feature.home
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DrillType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -83,6 +88,32 @@ internal object Samples {
         timingJitterP95Nanos = 0, displayRefreshHz = 60f, deviceModel = "test", appVersionCode = 1,
         config = SessionConfigSnapshot.of(UserPreferences(), "NONE", null),
     )
+
+    /** Una sesión con plan [kind] abierta, sin texto en su fila: lo nombran sus pasos. */
+    fun planSession(
+        id: String = "plan",
+        kind: SessionPlanKind = SessionPlanKind.FULL,
+    ) = session(textId = null).copy(id = id, planKind = kind, segmentId = null, mode = ReadingMode.ADAPTIVE)
+
+    /**
+     * Los [total] pasos de [sessionId], los [done] primeros hechos: el calentamiento y ejercicios, que son los
+     * que `StepDestination` sabe abrir sin texto.
+     */
+    fun planSteps(
+        sessionId: String = "plan",
+        done: Int,
+        total: Int,
+    ): List<SessionStepRecord> = List(total) { i ->
+        SessionStepRecord(
+            sessionId = sessionId,
+            stepIndex = i,
+            kind = if (i == 0) BlockKind.WARMUP else BlockKind.DRILL,
+            mode = ReadingMode.PERIPHERAL_DRILL,
+            status = if (i < done) StepStatus.DONE else StepStatus.PENDING,
+            drillType = DrillType.NUMBER_FLASH.takeIf { i > 0 },
+            config = SessionConfigSnapshot.of(UserPreferences(), "NONE", null),
+        )
+    }
 
     private fun segment(
         id: String,

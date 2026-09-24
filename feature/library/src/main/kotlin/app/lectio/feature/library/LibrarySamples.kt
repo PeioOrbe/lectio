@@ -1,9 +1,12 @@
 package app.lectio.feature.library
 
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextSource
 import app.lectio.core.ui.text.difficultyLabel
 import app.lectio.core.ui.text.genreLabel
+import java.time.LocalDate
 
 /**
  * Los estados de ejemplo de la biblioteca, en un sitio: los usan las previsualizaciones y las
@@ -232,6 +235,44 @@ internal object LibrarySamples {
                 continueWith = null,
                 repeat = ChunkTarget("s3", number = 3, total = 3, chapterLabel = ""),
                 finished = true,
+            ),
+        )
+    }
+
+    /**
+     * Con sus lecturas (fase 6): un paso del par de una sesión completa, con su comprensión en recuento
+     * —tres ítems no son una medida por sí solos—; una lectura libre con su porcentaje; y el texto del
+     * nivel de una corta que se quedó a medias y sin preguntas respondidas, «sin medir». Los trozos
+     * leídos enteros son los de las dos lecturas terminadas: el 1 y el 2.
+     */
+    fun detailWithReadings() = detailWithoutChapters().let { state ->
+        val content = requireNotNull(state.content)
+        state.copy(
+            content = content.copy(
+                header = content.header.copy(chunksRead = 2),
+                chapters = content.chapters.map { section ->
+                    section.copy(chunks = section.chunks.map { it.copy(read = it.number <= 2) })
+                },
+                continueWith = ChunkTarget("s3", number = 3, total = 3, chapterLabel = ""),
+                repeat = ChunkTarget("s2", number = 2, total = 3, chapterLabel = ""),
+                readings = listOf(
+                    ReadingRow(
+                        key = "f#5", epochDay = LocalDate.of(2026, 9, 23).toEpochDay(), mode = ReadingMode.RSVP_ORP,
+                        chunkNumber = 2, chunkCount = 3, plan = SessionPlanKind.FULL, stepNumber = 6, stepCount = 11,
+                        finished = true, comprehension = ReadingScore.Count(correct = 2, of = 3),
+                    ),
+                    ReadingRow(
+                        key = "l#0", epochDay = LocalDate.of(2026, 9, 21).toEpochDay(), mode = ReadingMode.RSVP,
+                        chunkNumber = 1, chunkCount = 3, plan = SessionPlanKind.READING, stepNumber = null,
+                        stepCount = null, finished = true, comprehension = ReadingScore.Percent(83),
+                    ),
+                    ReadingRow(
+                        key = "c#2", epochDay = LocalDate.of(2026, 9, 20).toEpochDay(),
+                        mode = ReadingMode.GUIDED_FIXATIONS, chunkNumber = 3, chunkCount = 3,
+                        plan = SessionPlanKind.SHORT, stepNumber = 3, stepCount = 4, finished = false,
+                        comprehension = ReadingScore.NotMeasured,
+                    ),
+                ),
             ),
         )
     }

@@ -3,6 +3,42 @@
   Las mismas claves que values/strings.xml, en inglés (docs/07 §10).
 -->
 <resources>
+    <string name="training_session_title_full">Full session</string>
+    <string name="training_session_title_short">Short session</string>
+    <string name="training_session_title_baseline">Baseline</string>
+    <string name="training_session_header">%1$d of %2$d · %3$s · %4$s</string>
+    <string name="training_session_header_untimed">%1$d of %2$d · %3$s</string>
+    <plurals name="training_session_minutes">
+        <item quantity="one">about 1 min</item>
+        <item quantity="other">about %1$d min</item>
+    </plurals>
+    <string name="training_session_under_a_minute">under a minute</string>
+    <string name="training_session_text">“%1$s”</string>
+    <string name="training_session_warmup_desc">Smooth pursuit, focus changes and conscious blinking. It can be skipped, and the skip is recorded.</string>
+    <string name="training_session_fixation_desc">A chunk with guided fixations and a high guide.</string>
+    <string name="training_session_drill_desc">If you leave it halfway, it starts again: its data are saved when it is finished.</string>
+    <string name="training_session_rsvp_desc">Word by word, without ORP.</string>
+    <string name="training_session_rsvp_orp_desc">Word by word, with ORP.</string>
+    <string name="training_session_chunked_desc">A chunk with the words per fixation of your level: with a single one, one word at a time.</string>
+    <string name="training_session_level_desc">The text of your level. Its comprehension is the one that counts for the level.</string>
+    <string name="training_session_columns_desc">The chunk laid out in two narrow columns, timed.</string>
+    <string name="training_session_questions_desc">Questions about the reading of step %1$d.</string>
+    <string name="training_session_retention_desc">Questions about the reading of step %1$d, done a while ago: they measure what you remember of it.</string>
+    <string name="training_session_target_wpm">At %1$d WPM, the pace set by the plan.</string>
+    <string name="training_session_pair_wpm">At %1$d WPM, the same in both readings of the pair, which differ only in the ORP. The speed does not change in them.</string>
+    <string name="training_session_start">Start</string>
+    <string name="training_session_skip">Skip</string>
+    <string name="training_session_exit">Leave</string>
+    <string name="training_session_exit_title">Leave the session?</string>
+    <string name="training_session_exit_body">The session is closed as incomplete. What you already did is kept, and the steps already measured count.</string>
+    <string name="training_session_exit_confirm">Leave</string>
+    <string name="training_session_exit_cancel">Stay</string>
+    <string name="training_session_finishing">Closing the session…</string>
+    <string name="training_session_closed">This session is already closed, so there is no step left to continue. What was done in it is kept.</string>
+    <string name="training_session_error">The session could not be read.</string>
+    <string name="training_session_retry">Try again</string>
+    <string name="training_session_home">Back to home</string>
+
     <string name="profile_title">Profile and levels</string>
     <string name="profile_current_level">Current level</string>
     <string name="profile_criterion">For level %1$d: %2$s; you have %3$d.</string>
@@ -17,8 +53,8 @@
         <item quantity="one">The last session was below %2$d%% comprehension: you can go back to level %3$d. It is a suggestion, not a requirement.</item>
         <item quantity="other">The last %1$d sessions were below %2$d%% comprehension: you can go back to level %3$d. It is a suggestion, not a requirement.</item>
     </plurals>
-    <string name="profile_groups_pending">Groups of %1$d apply in the groups block of the full session, which does not exist yet. This level\'s “Train” session applies guide %2$d and the level\'s text.</string>
-    <string name="profile_level_groups_pending">Groups apply in the full session, which does not exist yet.</string>
+    <string name="profile_groups_note">Groups of %1$d are applied in the groups step of the full session, which has no questions. The comprehension that counts for the level is measured on the level text, with guided fixations, guide %2$d.</string>
+    <string name="profile_level_groups_note">Groups are applied in the groups step of the full session, with no questions; the comprehension that counts is measured on the level text, with guided fixations.</string>
     <string name="profile_levels_title">The nine levels</string>
     <string name="profile_level_locked">Locked</string>
     <string name="profile_level_unlocked">Unlocked</string>
@@ -28,8 +64,19 @@
     <string name="profile_choose_level">Choose</string>
     <string name="profile_levels_note">No skipping: you can only move to a level that is already unlocked. Free mode is always available from the library, and its sessions count for the statistics but not for the levels.</string>
     <string name="profile_baseline_title">Baseline</string>
-    <string name="profile_baseline_not_done">Not done. It is measured in conventional reading with texts from the reviewed corpus, which is not available yet.</string>
+    <string name="profile_baseline_not_done">Not done.</string>
     <string name="profile_baseline_measured">%1$d WPM with %2$s comprehension, measured on %3$s.</string>
+    <string name="profile_baseline_what">Two texts of different genres read at your own pace, with their questions, and two drills: about 20 minutes. It is the starting point that sessions are compared against.</string>
+    <string name="profile_baseline_second_round">The second round is still pending, a week after the first one: it estimates how much of the difference is practice at taking tests.</string>
+    <string name="profile_baseline_contaminated">You have trained since the first round, so the second one no longer estimates test practice alone. This is on record.</string>
+    <string name="profile_baseline_missing_texts">Texts reserved for the baseline are missing: there are %1$d of the %2$d it needs, of different genres and unread.</string>
+    <string name="profile_baseline_available_on">It can be taken from %1$s onwards.</string>
+    <string name="profile_baseline_unsigned">The corpus questions have not been reviewed yet, so comprehension will come out as “not measured” and this run will not serve as a baseline. The reading and its time are saved all the same.</string>
+    <string name="profile_baseline_spends">And it will spend the %1$d reserved texts it reads: a baseline text that has been read no longer works as an initial measurement, and %2$d are left unread.</string>
+    <string name="profile_baseline_not_blocking">You can train in the meantime: it is not blocked.</string>
+    <string name="profile_baseline_start">Take the baseline</string>
+    <string name="profile_baseline_start_second">Take the second round</string>
+    <string name="profile_baseline_start_failed">The baseline could not be started. Try again.</string>
     <string name="profile_totals_title">Totals</string>
     <string name="profile_total_sessions">Closed sessions</string>
     <string name="profile_total_minutes">Minutes read</string>
@@ -39,25 +86,59 @@
     <string name="profile_error">The profile could not be read.</string>
     <string name="profile_change_failed">Could not move to level %1$d.</string>
 
-    <string name="train_mode">Mode 5 · guided fixations on the page · guide %1$d · %2$s</string>
-    <plurals name="train_fixations">
-        <item quantity="one">%1$d fixation per line</item>
-        <item quantity="other">%1$d fixations per line</item>
+    <string name="train_kind_title">Which session</string>
+    <string name="train_kind_full">Full session</string>
+    <string name="train_kind_full_desc">Eleven steps, about 27 minutes with fatigue and summary.</string>
+    <string name="train_kind_short">Short session</string>
+    <string name="train_kind_short_desc">Four steps, about 8 minutes with fatigue and summary.</string>
+    <string name="train_kind_note">The one selected on entry is set in Settings › Training.</string>
+    <plurals name="train_fatigue_shorten">
+        <item quantity="one">Visual fatigue above %2$d in your last session: the short session is suggested before lowering the speed. The full one is still available.</item>
+        <item quantity="other">Visual fatigue above %2$d in your last %1$d sessions in a row: the short session is suggested before lowering the speed. The full one is still available.</item>
     </plurals>
+    <plurals name="train_fatigue_rest">
+        <item quantity="one">Visual fatigue above %2$d in your last session: two days without training are suggested. If you train today, the short session is suggested.</item>
+        <item quantity="other">Visual fatigue above %2$d in your last %1$d sessions in a row: two days without training are suggested. If you train today, the short session is suggested.</item>
+    </plurals>
+    <string name="train_lever_outside_plan">The short session has no groups step: this level\'s groups of %1$d only apply in the full one.</string>
+    <string name="train_steps_title">The plan</string>
+    <string name="train_step_title">%1$d · %2$s</string>
+    <string name="train_minutes">%1$d min</string>
+    <string name="train_seconds">%1$d s</string>
+    <string name="train_minutes_seconds">%1$d min %2$d s</string>
+    <string name="train_step_warmup_note">It can be skipped.</string>
+    <string name="train_step_guide">Guide %1$d.</string>
+    <plurals name="train_step_questions_about">
+        <item quantity="one">%1$d question about step %2$d.</item>
+        <item quantity="other">%1$d questions about step %2$d.</item>
+    </plurals>
+    <plurals name="train_step_questions_kept">
+        <item quantity="one">%1$d question kept from step %2$d, a few minutes later.</item>
+        <item quantity="other">%1$d questions kept from step %2$d, a few minutes later.</item>
+    </plurals>
+    <string name="train_step_level_note">Its comprehension is the one that counts for the level.</string>
+    <string name="train_step_level_probe_note">It is a probe: its comprehension does not count for the level.</string>
+    <string name="train_step_text">%1$s · %2$s</string>
     <string name="train_chunk">Chunk %1$d of %2$d</string>
     <string name="train_chunk_chapter">%1$s · chunk %2$d of %3$d</string>
     <string name="train_whole_text">Whole text, in a single chunk · %1$s</string>
-    <string name="train_groups_pending">Groups of %1$d apply in the groups block of the full session, which does not exist yet. This session applies guide %2$d and the level\'s text.</string>
-    <string name="train_start_wpm_adaptive">Starts at %1$d WPM, the adaptive target for this mode and genre.</string>
-    <string name="train_start_wpm_settings">Starts at %1$d WPM, the initial WPM from settings: the adaptive controller will set one once it has measured sessions in this mode and genre.</string>
-    <string name="train_probe">Probe session: slightly above the sustainable speed, on purpose, to check whether the ceiling moved.</string>
-    <string name="train_questionnaire_note">When you finish reading, the comprehension questions are part of the session.</string>
+    <string name="train_step_wpm_adaptive">Starts at %1$d WPM, the adaptive target.</string>
+    <string name="train_step_wpm_settings">Starts at %1$d WPM, the initial WPM from settings.</string>
+    <string name="train_step_wpm_probe">Starts at %1$d WPM, the probe announced by the last adaptive update.</string>
+    <string name="train_step_pair">The same WPM in both steps of the pair, not changed while reading: that is the condition of the pair.</string>
+    <string name="train_step_probe">Probe: slightly above the sustainable speed, on purpose, to check whether the ceiling moved.</string>
+    <string name="train_wpm_note">These WPM are starting speeds: an instruction, not a result. The adaptive controller sets them for each mode and genre; until it has measured sessions for one, the initial WPM from settings is used.</string>
+    <string name="train_minutes_note">The minutes are approximate: each reading reads its whole chunk. After the steps come the fatigue screen and the summary.</string>
     <string name="train_start">Start</string>
+    <string name="train_start_error">The session could not be started. Try again.</string>
     <string name="train_no_text_chunk">There is no text with unread chunks. Import or paste a text to go on with the programme.</string>
+    <string name="train_no_text_chunk_after">This session reads %1$d unread chunks, one per reading step: the other steps take the ones left, and none is left over for the level text. Import or paste a text to go on with the programme.</string>
     <string name="train_no_text_range">This level asks for a whole text, in a single chunk, of %1$d to %2$d words, and the library has none unread. Import one.</string>
     <string name="train_no_text_long">This level asks for a whole text, in a single chunk, of %1$,d words or more, and the library has none unread. Import one.</string>
     <string name="train_no_text_complex">This level asks for a whole text, in a single chunk, of %1$,d words or more with a difficulty above %2$.2f, and the library has none unread. Import one.</string>
     <string name="train_no_text_whole_note">A text of your own stays in a single chunk if it has no headings that divide it into chapters and the maximum words per chunk in Settings › Training is equal to or larger than the text. Texts are split when imported, and one already split keeps its chunks.</string>
+    <string name="train_no_chunks_pair">The full session reads %1$d unread chunks besides the level text, %2$d of them in a row from the same text of your own: the pair with and without ORP reads two consecutive chunks, which is how their difficulty is matched. The library has no text of your own with two unread chunks in a row. Import one.</string>
+    <string name="train_no_chunks_single">The fixations step of this session reads an unread chunk, and the library has none left. Import or paste a text.</string>
     <string name="train_go_library">Go to the library</string>
     <string name="train_import">Import a file</string>
     <string name="train_error">The session could not be prepared. It is tried again every time you come back to this screen.</string>

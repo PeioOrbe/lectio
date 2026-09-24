@@ -19,6 +19,14 @@
     <string name="settings_questions_per_block_desc">Not counting the control question. Fewer questions mean a coarser percentage.</string>
     <string name="settings_confidence">Ask how sure you are</string>
     <string name="settings_confidence_desc">After each answer. It does not score: it separates a confident hit from one that was probably a guess.</string>
+    <string name="settings_session_kind">Training session</string>
+    <string name="settings_session_kind_desc">The one “Train” offers first; the other one is chosen there with a tap. With high visual fatigue for several sessions in a row, it offers the short one first.</string>
+    <string name="settings_session_kind_full">Full, about 27 min</string>
+    <string name="settings_session_kind_short">Short, about 8 min</string>
+    <string name="settings_eye_distance">Distance to the screen</string>
+    <string name="settings_eye_distance_desc">From your eyes to the screen, measured by hand in the posture you use for the drills. The visual field drills use it to turn degrees into millimetres, and each result keeps its own. Without it, the visual field drill asks for it before starting.</string>
+    <string name="settings_eye_distance_value">%1$d cm</string>
+    <string name="settings_eye_distance_not_entered">Not entered</string>
     <string name="settings_section_grouping">Grouping</string>
     <string name="settings_grouping_claim">Taking in several words in a single fixation is a proposal from the Campayo method, not an established result. What this app does is measure it: how many words per fixation you can sustain without your comprehension dropping.</string>
     <string name="settings_words_per_fixation">Words per fixation</string>

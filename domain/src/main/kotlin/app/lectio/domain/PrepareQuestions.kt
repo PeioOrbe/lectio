@@ -2,11 +2,14 @@ package app.lectio.domain
 
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionRecord
+import app.lectio.core.model.QuestionType
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.engine.metrics.Comprehension
 import app.lectio.engine.metrics.ScoredItem
+import app.lectio.qgen.api.GeneratorIds
 import app.lectio.qgen.api.Purpose
 import app.lectio.qgen.api.QuestionSpec
 
@@ -32,6 +35,33 @@ class PrepareQuestions(
         null
     } else {
         resolver.forSegment(text, segment, spec, purpose)?.let { questions.persist(it, segment.id) }
+    }
+
+    /**
+     * Las variantes de una **medida comparable** (docs/06 §2.4 y §7): todas las curadas de calidad A sin
+     * usar del trozo, ya guardadas, para preguntarlas juntas y sin reparto. La línea base son las dos del
+     * mismo texto a la vez (docs/10 §84b: diez ítems por texto).
+     *
+     * Vacío es «sin medir», como el null de [invoke]: con el corpus sin firmar (A5) no hay ninguna de
+     * calidad A, y la pantalla lo dice con su motivo en vez de inventarse un número.
+     */
+    suspend fun forMeasure(
+        segment: TextSegmentRecord,
+        purpose: Purpose,
+    ): List<StoredQuestionSet> = resolver.allForMeasure(segment, purpose).map { questions.persist(it, segment.id) }
+
+    /**
+     * El trozo **tiene** preguntas del corpus curado y **ninguna es de calidad A**: lo que falta es la
+     * revisión de A5 (docs/06 §2.4), no las variantes.
+     *
+     * Existe para que la pantalla no mienta sobre el porqué. [forMeasure] devuelve vacío en dos
+     * situaciones que no se arreglan igual —las variantes de calidad A se agotaron, o el corpus todavía
+     * viaja como calidad B— y decir «no quedan variantes sin usar» en la segunda hace creer que la app
+     * gastó lo que sigue intacto.
+     */
+    suspend fun curatedUnsigned(segment: TextSegmentRecord): Boolean {
+        val curated = questions.setsFor(segment.contentHash).filter { it.set.generatorId == GeneratorIds.CURATED }
+        return curated.isNotEmpty() && curated.none { it.set.qualityTier == QualityTier.A }
     }
 
     /**
@@ -83,13 +113,21 @@ data class ScoredBlock(
  * cuenta como fallo en el porcentaje —no saber es no saber— pero se distingue en la fila, porque
  * una tanda de blancos al final significa que se acabó el tiempo o la paciencia, y eso no es lo
  * mismo que haber elegido mal.
+ *
+ * Los tipos pesan lo que congeló la sesión, no lo de hoy (docs/06 §6, docs/10 §81d): [weights] es
+ * `SessionConfigSnapshot.questionTypeWeights` de la sesión —o del paso— que se mide, y no tiene valor
+ * por defecto a propósito. El adaptativo junta las respuestas del par con los mismos pesos
+ * (`SessionObservations`); si aquí se usaran otros, un paso solo y un par del mismo bucket quedarían en
+ * escalas distintas dentro de la misma curva.
  */
 class ScoreAnswers(private val questions: QuestionRepository) {
+    @Suppress("LongParameterList") // lo respondido, de qué sesión y bloque, con qué pesos y con qué retraso
     suspend operator fun invoke(
         stored: StoredQuestionSet,
         selections: List<Selection>,
         sessionId: String,
         blockId: String?,
+        weights: Map<QuestionType, Double>,
         delayBucket: DelayBucket = DelayBucket.IMMEDIATE,
     ): ScoredBlock {
         val byId = stored.questions.associateBy { it.id }
@@ -103,33 +141,50 @@ class ScoreAnswers(private val questions: QuestionRepository) {
                 blockId = blockId,
                 questionId = question.id,
                 selectedIndex = selection.selectedIndex,
-                isCorrect = isCorrect(question, selection),
+                isCorrect = AnswerScoring.isCorrect(question, selection),
                 responseMillis = selection.responseMillis,
                 confidence = selection.confidence,
                 delayBucket = delayBucket,
             )
         }
         questions.saveAnswers(answers)
-
-        val scored = answered.map { (question, selection) ->
-            ScoredItem(
-                type = question.type,
-                isCorrect = isCorrect(question, selection),
-                isTrap = question.isTrap,
-            )
-        }
-        // La *k* sale de la pregunta y no de los ajustes de hoy: si un ítem tuviera tres opciones,
-        // su corrección por azar tiene que seguir siendo la suya (docs/03 §2.5).
-        val optionCount = stored.scoring.firstOrNull()?.optionCount ?: DEFAULT_OPTIONS
-        return ScoredBlock(Comprehension.of(scored, optionCount), answers)
+        val optionCount = AnswerScoring.optionCountOf(stored.questions)
+        return ScoredBlock(AnswerScoring.comprehensionOf(answered, optionCount, weights), answers)
     }
+}
 
-    private fun isCorrect(
+/**
+ * La corrección, sin guardar nada: la comparten [ScoreAnswers], que guarda por su cuenta, y
+ * `ScoreStepQuestions`, que guarda las respuestas con su paso (docs/06 §7).
+ */
+internal object AnswerScoring {
+    private const val DEFAULT_OPTIONS = 4
+
+    fun isCorrect(
         question: QuestionRecord,
         selection: Selection,
     ): Boolean = selection.selectedIndex == question.correctIndex
 
-    private companion object {
-        const val DEFAULT_OPTIONS = 4
-    }
+    /**
+     * La comprensión de lo respondido (docs/04 §7.1): la trampa fuera del porcentaje; null si nada puntúa.
+     * [weights] son los pesos por tipo que congeló la sesión o el paso que se mide (docs/10 §81d).
+     */
+    fun comprehensionOf(
+        answered: List<Pair<QuestionRecord, Selection>>,
+        optionCount: Int,
+        weights: Map<QuestionType, Double>,
+    ): Comprehension? = Comprehension.of(
+        answered.map { (question, selection) ->
+            ScoredItem(type = question.type, isCorrect = isCorrect(question, selection), isTrap = question.isTrap)
+        },
+        optionCount,
+        weights,
+    )
+
+    /**
+     * La *k* sale de la pregunta y no de los ajustes de hoy: si un ítem tuviera tres opciones, su
+     * corrección por azar tiene que seguir siendo la suya (docs/03 §2.5).
+     */
+    fun optionCountOf(questions: List<QuestionRecord>): Int =
+        questions.firstOrNull { !it.isTrap }?.optionCount ?: DEFAULT_OPTIONS
 }

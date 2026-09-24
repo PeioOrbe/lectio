@@ -1,10 +1,12 @@
 package app.lectio.feature.profile
 
 import app.lectio.core.model.UserProfileRecord
+import app.lectio.domain.BaselineProgress
 import app.lectio.domain.LevelOverview
 import app.lectio.domain.LevelStatus
-import app.lectio.domain.programAppliesLever
+import app.lectio.domain.TrainingPlan
 import app.lectio.engine.adaptive.DemotionRule
+import app.lectio.engine.adaptive.LevelLever
 import kotlin.math.roundToInt
 
 /**
@@ -12,10 +14,18 @@ import kotlin.math.roundToInt
  * toda la lógica de la pantalla vive aquí y se prueba sin dominio ni Compose.
  */
 internal object ProfileMapping {
-    fun state(overview: LevelOverview): ProfileUiState = ProfileUiState(
+    /**
+     * [progress] es lo que el dominio sabe de la línea base (`PlanBaselineSession.progress()`); null
+     * mientras no se ha leído, y entonces la tarjeta dice lo que es y nada más: qué falta y cuándo se
+     * podrá no se inventan.
+     */
+    fun state(
+        overview: LevelOverview,
+        progress: BaselineProgress? = null,
+    ): ProfileUiState = ProfileUiState(
         loading = false,
         levels = overview.levels.map { row(it, overview.demotion) },
-        baseline = baseline(overview.profile),
+        baseline = baseline(overview.profile, progress),
         totals = totals(overview.profile),
     )
 
@@ -33,7 +43,7 @@ internal object ProfileMapping {
             streak = demotion.streak,
             thresholdPercent = percent(demotion.thresholdRaw),
         ).takeIf { level.current && level.verdict.proposeDemotion && level.definition.id > 1 },
-        groupsPending = !level.definition.programAppliesLever,
+        groupsNote = level.definition.lever == LevelLever.WORDS_PER_FIXATION,
     )
 
     /** El vigente manda: quien bajó a un nivel ya superado lo ve como vigente, no como superado. */
@@ -58,15 +68,44 @@ internal object ProfileMapping {
         )
     }
 
-    /** Medida solo si tiene WPM y fecha; la comprensión puede faltar y entonces se dice. */
-    fun baseline(profile: UserProfileRecord): BaselineStatus {
+    /**
+     * La tarjeta de la línea base (docs/07 §6). Lo medido y la ronda salen de **la misma fuente**, las
+     * rondas medidas del dominio (`BaselineProgress.measured`): el perfil lo escribe después
+     * `ApplySessionOutcome`, y entre el cierre de la sesión y el barrido la tarjeta decía «Sin hacer» y a
+     * la vez «queda la segunda ronda, dentro de siete días». El perfil es el respaldo: lo que sale de él
+     * cuando el dominio todavía no ha contestado, o cuando ya no queda la sesión que lo midió.
+     *
+     * Medida solo si tiene WPM y fecha; la comprensión puede faltar en una fila antigua del perfil y
+     * entonces se dice «sin medir» (regla 2). Una ronda medida siempre la lleva.
+     */
+    fun baseline(
+        profile: UserProfileRecord,
+        progress: BaselineProgress? = null,
+    ): BaselineCard {
         val wpm = profile.baselineWpm
         val at = profile.baselineMeasuredAt
-        return if (wpm == null || at == null) {
-            BaselineStatus.NotDone
+        val fromProfile = if (wpm == null || at == null) {
+            null
         } else {
-            BaselineStatus.Measured(wpm, profile.baselineComprehension?.let(::percent), at)
+            BaselineMeasured(wpm, profile.baselineComprehension?.let(::percent), at)
         }
+        val measured = progress?.measured?.firstOrNull()
+            ?.let { BaselineMeasured(it.wpm, percent(it.comprehension), it.measuredAt) }
+            ?: fromProfile
+        return BaselineCard(
+            round = progress?.round,
+            measured = measured,
+            canStart = progress?.canStart == true,
+            availableAt = progress?.availableAt,
+            missing = (progress?.plan as? TrainingPlan.Missing)?.baseline?.let {
+                BaselineTexts(available = it.available, needed = it.texts)
+            },
+            // solo importa antes de empezar: sin ronda o sin textos, lo que falta es otra cosa y se dice
+            unsigned = progress
+                ?.takeIf { it.round != null && it.plan is TrainingPlan.Ready && !it.measurable }
+                ?.let { BaselineSpend(spends = it.spendsTexts, left = it.reservedUnread) },
+            contaminated = progress?.contaminated == true,
+        )
     }
 
     fun totals(profile: UserProfileRecord): ProfileTotals = ProfileTotals(

@@ -51,6 +51,10 @@ import app.lectio.feature.reader.wpmLabel
  * En una sesión del programa (docs/07 §6) la guía y las palabras por fijación las fija el nivel:
  * no se ofrecen, y en el sitio de la guía se dice qué nivel la fija. Cambiarlas cerraría la sesión
  * y el nivel las volvería a imponer al reabrirla.
+ *
+ * En un paso de una sesión con plan (docs/02 §4) no se ofrece **nada** de lo que congela
+ * el snapshot —nada congelado cambia a mitad de una sesión de varios pasos—, y se dice por qué; en los
+ * dos pasos del par tampoco la velocidad, que es la condición de la comparación (§3.1).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,43 +87,89 @@ internal fun ControlSheetContent(
             .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SpeedRow(state, onIntent)
-        val program = state.programLevel
-        if (state.compiled is PagedBlock) {
-            FixationsPerLineRow(state.snapshot.fixationsPerLine, onIntent)
-        } else if (program == null) {
-            WordsPerFixationRow(state.snapshot.wordsPerFixation, onIntent)
-        }
-        ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(I18nR.string.reader_panel_grouping_claim))
-        SwitchRow(stringResource(I18nR.string.reader_panel_orp), state.snapshot.orpEnabled) {
-            onIntent(ReaderIntent.ToggleOrp)
-        }
-        val paged = state.compiled is PagedBlock
-        // sobre una página no hay guía central ni tamaño de letra que elegir (asPaged)
-        if (state.snapshot.orpEnabled && !paged) {
-            SwitchRow(stringResource(I18nR.string.reader_panel_center_guide), state.snapshot.centerGuideVisible) {
-                onIntent(ReaderIntent.ToggleCenterGuide)
-            }
-        }
-        TimingRow(state.snapshot.timingMode, onIntent)
-        if (program == null) {
-            GuideLevelRow(state.snapshot.guideLevel, onIntent)
+        if (state.planned) {
+            PlannedStepContent(state, onIntent, onOpenSettings)
         } else {
-            Text(
-                stringResource(R.string.reader_panel_guide_by_level, state.snapshot.guideLevel, program),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            ReadingContent(state, onIntent, onOpenSettings)
         }
-        if (!paged) FontSizeRow(state.snapshot.fontSizeSp, onIntent)
-        ThemeRow(state.snapshot.readerTheme, onIntent)
-        Text(stringResource(I18nR.string.reader_panel_snapshot_note), style = MaterialTheme.typography.bodySmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
-                Text(stringResource(I18nR.string.reader_panel_full_settings))
-            }
-            OutlinedButton(onClick = { onIntent(ReaderIntent.RequestExit) }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(I18nR.string.reader_panel_finish))
-            }
+    }
+}
+
+/** El panel de una lectura de un texto, libre o del programa: todo lo que congela el snapshot, con G12. */
+@Composable
+private fun ReadingContent(
+    state: ReaderUiState.Reading,
+    onIntent: (ReaderIntent) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    SpeedRow(state, onIntent)
+    val program = state.programLevel
+    if (state.compiled is PagedBlock) {
+        FixationsPerLineRow(state.snapshot.fixationsPerLine, onIntent)
+    } else if (program == null) {
+        WordsPerFixationRow(state.snapshot.wordsPerFixation, onIntent)
+    }
+    ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(I18nR.string.reader_panel_grouping_claim))
+    SwitchRow(stringResource(I18nR.string.reader_panel_orp), state.snapshot.orpEnabled) {
+        onIntent(ReaderIntent.ToggleOrp)
+    }
+    val paged = state.compiled is PagedBlock
+    // sobre una página no hay guía central ni tamaño de letra que elegir (asPaged)
+    if (state.snapshot.orpEnabled && !paged) {
+        SwitchRow(stringResource(I18nR.string.reader_panel_center_guide), state.snapshot.centerGuideVisible) {
+            onIntent(ReaderIntent.ToggleCenterGuide)
+        }
+    }
+    TimingRow(state.snapshot.timingMode, onIntent)
+    if (program == null) {
+        GuideLevelRow(state.snapshot.guideLevel, onIntent)
+    } else {
+        Text(
+            stringResource(R.string.reader_panel_guide_by_level, state.snapshot.guideLevel, program),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    if (!paged) FontSizeRow(state.snapshot.fontSizeSp, onIntent)
+    ThemeRow(state.snapshot.readerTheme, onIntent)
+    Text(stringResource(I18nR.string.reader_panel_snapshot_note), style = MaterialTheme.typography.bodySmall)
+    PanelButtons(onIntent, onOpenSettings)
+}
+
+/**
+ * El panel de un paso: la velocidad —o, en el par, que no se cambia y por qué—, qué fija el plan y los
+ * dos botones de siempre. Ajustes sigue a mano: lo que se cambie ahí vale para la próxima sesión.
+ */
+@Composable
+private fun PlannedStepContent(
+    state: ReaderUiState.Reading,
+    onIntent: (ReaderIntent) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    if (state.speedLocked) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(I18nR.string.reader_panel_speed), modifier = Modifier.weight(1f))
+            Text(wpmLabel(state), style = MaterialTheme.typography.titleMedium)
+        }
+        Text(stringResource(R.string.reader_panel_speed_locked), style = MaterialTheme.typography.bodyMedium)
+    } else {
+        SpeedRow(state, onIntent)
+    }
+    Text(stringResource(R.string.reader_panel_plan_note), style = MaterialTheme.typography.bodySmall)
+    PanelButtons(onIntent, onOpenSettings)
+}
+
+/** «Ajustes completos» y «Terminar», que pide la misma confirmación que el botón atrás. */
+@Composable
+private fun PanelButtons(
+    onIntent: (ReaderIntent) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
+            Text(stringResource(I18nR.string.reader_panel_full_settings))
+        }
+        OutlinedButton(onClick = { onIntent(ReaderIntent.RequestExit) }, modifier = Modifier.weight(1f)) {
+            Text(stringResource(I18nR.string.reader_panel_finish))
         }
     }
 }

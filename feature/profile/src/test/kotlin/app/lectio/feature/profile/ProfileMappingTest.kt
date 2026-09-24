@@ -1,7 +1,11 @@
 package app.lectio.feature.profile
 
+import app.lectio.domain.BASELINE_ROUND_GAP
+import app.lectio.domain.BASELINE_TEXTS
 import app.lectio.domain.LevelOverview
+import app.lectio.domain.MeasuredBaseline
 import app.lectio.engine.adaptive.DemotionRule
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -57,6 +61,11 @@ class ProfileMappingTest : StringSpec({
         state.current.shouldNotBeNull().criterion.shouldNotBeNull().qualifying shouldBe 1
     }
 
+    "los niveles de grupos, el 2 y el 4, dicen que la comprensión que cuenta no se mide en grupos" {
+        val state = ProfileMapping.state(Samples.atLevel3())
+        state.levels.filter { it.groupsNote }.map { it.definition.id } shouldContainExactly listOf(2, 4)
+    }
+
     "quien bajó a un nivel ya superado lo ve como vigente" {
         val level = Samples.status(1, current = true, unlocked = true, completed = true, qualifying = 3)
         ProfileMapping.stateOf(level) shouldBe LevelState.CURRENT
@@ -92,24 +101,86 @@ class ProfileMappingTest : StringSpec({
             DemotionProposal(toLevel = 2, streak = 4, thresholdPercent = 65)
     }
 
-    "los niveles de grupos (2 y 4) dicen que su palanca no la aplica la sesión de hoy; los demás, no" {
-        ProfileMapping.state(Samples.fresh()).levels.map { it.definition.id to it.groupsPending } shouldContainExactly
-            (1..9).map { it to (it == 2 || it == 4) }
-    }
-
     "la línea base está sin hacer mientras el perfil no tenga WPM y fecha" {
-        ProfileMapping.baseline(Samples.profile()) shouldBe BaselineStatus.NotDone
-        ProfileMapping.baseline(Samples.profile(baselineWpm = 240)) shouldBe BaselineStatus.NotDone
+        ProfileMapping.baseline(Samples.profile()).measured.shouldBeNull()
+        ProfileMapping.baseline(Samples.profile(baselineWpm = 240)).measured.shouldBeNull()
     }
 
     "medida, la línea base lleva su comprensión al lado, o «sin medir» si no la tiene" {
         val at = Instant.parse("2026-09-21T10:00:00Z")
         ProfileMapping.baseline(
             Samples.profile(baselineWpm = 240, baselineComprehension = 0.83, baselineAt = at),
-        ) shouldBe
-            BaselineStatus.Measured(wpm = 240, comprehensionPercent = 83, at = at)
-        ProfileMapping.baseline(Samples.profile(baselineWpm = 240, baselineAt = at)) shouldBe
-            BaselineStatus.Measured(wpm = 240, comprehensionPercent = null, at = at)
+        ).measured shouldBe BaselineMeasured(wpm = 240, comprehensionPercent = 83, at = at)
+        ProfileMapping.baseline(Samples.profile(baselineWpm = 240, baselineAt = at)).measured shouldBe
+            BaselineMeasured(wpm = 240, comprehensionPercent = null, at = at)
+    }
+
+    "la ronda medida y lo medido salen de la misma fuente, aunque el barrido no haya escrito el perfil" {
+        val at = Instant.parse("2026-09-21T10:00:00Z")
+        val card = ProfileMapping.baseline(
+            // el perfil todavía vacío: la sesión se cerró y `ApplySessionOutcome` aún no ha pasado
+            Samples.profile(),
+            Samples.baselineProgress(
+                round = 2,
+                availableAt = at.plus(BASELINE_ROUND_GAP),
+                measured = listOf(
+                    MeasuredBaseline(sessionId = "b1", measuredAt = at, wpm = 240, comprehension = 0.83),
+                ),
+            ),
+        )
+        withClue("decir «Sin hacer» y a la vez «queda la segunda ronda» es lo que no puede pasar") {
+            card.measured shouldBe BaselineMeasured(wpm = 240, comprehensionPercent = 83, at = at)
+        }
+        card.round shouldBe 2
+    }
+
+    "sin saber nada de la línea base, la tarjeta no inventa ni ronda ni botón" {
+        val card = ProfileMapping.baseline(Samples.profile(), progress = null)
+        card.round.shouldBeNull()
+        card.canStart shouldBe false
+        card.unsigned.shouldBeNull()
+        card.missing.shouldBeNull()
+    }
+
+    "la primera ronda, con el corpus sin firmar: se puede hacer y se dice que no medirá" {
+        val card = ProfileMapping.baseline(Samples.profile(), Samples.baselineProgress(measurable = false))
+        card.round shouldBe 1
+        card.canStart shouldBe true
+        withClue("y lo que la pasada gasta aunque no mida: dos de los cuatro reservados (docs/10 §84b)") {
+            card.unsigned shouldBe BaselineSpend(spends = BASELINE_TEXTS, left = 4)
+        }
+        card.missing.shouldBeNull()
+    }
+
+    "sin textos reservados, la tarjeta dice cuántos hay de los que pide y no ofrece empezar" {
+        val card = ProfileMapping.baseline(Samples.profile(), Samples.baselineMissing(available = 1))
+        card.round shouldBe 1
+        card.canStart shouldBe false
+        card.missing shouldBe BaselineTexts(available = 1, needed = BASELINE_TEXTS)
+    }
+
+    "la segunda ronda espera siete días, y dice si se ha entrenado entre medias" {
+        val at = Instant.parse("2026-09-21T10:00:00Z")
+        val card = ProfileMapping.baseline(
+            Samples.profile(baselineWpm = 240, baselineComprehension = 0.83, baselineAt = at),
+            Samples.baselineProgress(round = 2, availableAt = at.plus(BASELINE_ROUND_GAP), contaminated = true),
+        )
+        card.measured.shouldNotBeNull().wpm shouldBe 240
+        card.round shouldBe 2
+        card.availableAt shouldBe at.plus(BASELINE_ROUND_GAP)
+        card.canStart shouldBe false
+        card.contaminated shouldBe true
+    }
+
+    "con las dos rondas hechas no queda ninguna, y no se ofrece empezar" {
+        val at = Instant.parse("2026-09-21T10:00:00Z")
+        val card = ProfileMapping.baseline(
+            Samples.profile(baselineWpm = 240, baselineComprehension = 0.83, baselineAt = at),
+            Samples.baselineDone(),
+        )
+        card.round.shouldBeNull()
+        card.canStart shouldBe false
+        card.unsigned.shouldBeNull()
     }
 
     "los totales: sesiones, minutos enteros, palabras y la mejor comprensión redondeada" {

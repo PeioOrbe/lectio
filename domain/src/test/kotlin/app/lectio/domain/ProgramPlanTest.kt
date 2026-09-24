@@ -338,20 +338,6 @@ class ProgramPlanTest : StringSpec({
         }
     }
 
-    "la palanca de grupos (niveles 2 y 4) no la aplica la sesión del programa de hoy; las demás, sí" {
-        LevelTable().levels.map { it.id to it.programAppliesLever } shouldBe listOf(
-            1 to true,
-            2 to false,
-            3 to true,
-            4 to false,
-            5 to true,
-            6 to true,
-            7 to true,
-            8 to true,
-            9 to true,
-        )
-    }
-
     "por defecto planifica el nivel vigente del perfil, y con nivel explícito ese" {
         runTest {
             val h = Harness().atLevel(3)

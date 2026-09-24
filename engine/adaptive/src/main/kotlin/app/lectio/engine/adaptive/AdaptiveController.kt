@@ -9,16 +9,19 @@ import kotlin.math.roundToInt
 /**
  * Lo que la sesión recién terminada aporta al bucket.
  *
- * @property snapshot la configuración congelada de esa sesión: de ella se leen los umbrales de
+ * @property snapshot la configuración congelada con que se leyó en el bucket —desde la fase 6, la del
+ *   primer paso de la sesión que observa en él (docs/04 §6.6)—: de ella se leen los umbrales de
  *   §6.3, la *k* de la corrección por azar, `wpmStep`, `maxWpm`, y las palancas para el consejo
  *   de meseta.
- * @property observations los bloques con preguntas de la sesión, **en orden**, o vacía si la
- *   comprensión no se midió. Una sesión completa deja hasta dos en el mismo bucket —los bloques 4
- *   y 5 de docs/07 §7.1, RSVP sin y con ORP— y las dos entran en la curva en un solo [update],
- *   que cuenta **una sesión** para las rachas, el sondeo y la fatiga y **n observaciones** para el
- *   recuento. Son todas de sondeo o ninguna: un sondeo es una sesión (§6.5), no un bloque suelto.
- * @property comprehensionRaw la comprensión **bruta** de la sesión entera —sus bloques con
- *   preguntas juntos, como los puntúa `Comprehension.of`—, que es la que se compara con los
+ * @property observations las lecturas con preguntas de la sesión en el bucket, **en orden**, o vacía
+ *   si la comprensión no se midió. Todas entran en la curva en un solo [update] (G113), que cuenta
+ *   **una sesión** para las rachas, el sondeo y la fatiga y **n observaciones** para el recuento. El
+ *   par de los bloques 4 y 5 de docs/07 §7.1 —RSVP sin y con ORP, al mismo WPM— llega ya junto, como
+ *   **una** observación con sus respuestas y su peso sumados: lo junta el dominio (docs/04 §6.6), y
+ *   aquí no hay que separarlo. Son todas de sondeo o ninguna: el sondeo es de la sesión en el bucket
+ *   (§6.5), no de una lectura suelta.
+ * @property comprehensionRaw la comprensión **bruta** de la sesión en el bucket —sus lecturas con
+ *   preguntas en él juntas, como las puntúa `Comprehension.of`—, que es la que se compara con los
  *   umbrales (docs/10 §175a) y la que se guarda en `lastComprehension`. `null` si no se midió.
  * @property fatigue la muestra de fatiga de esta sesión, si se registró. Tiene que ser la última
  *   de [BucketHistory.fatigue]: entra por las dos puertas y [update] comprueba que sea la misma.

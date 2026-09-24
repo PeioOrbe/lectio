@@ -30,12 +30,13 @@ class SuggestedStartTest : StringSpec({
     /** Todo en memoria, con un reloj que avanza dos minutos por sesión. */
     class Harness(prefs: UserPreferences = UserPreferences()) {
         val clock = MutableClock(Instant.ofEpochMilli(1_000_000_000))
-        val adaptive = FakeAdaptiveRepository()
+        val profiles = FakeProfileRepository()
+        val adaptive = FakeAdaptiveRepository(profiles)
         val sessions = FakeSessionRepository(adaptive)
         val settings = FakeSettingsRepository(prefs)
         val apply = ApplySessionOutcome(
             sessions, FakeQuestionRepository(), adaptive, FakeFatigueRepository(), FakeLevelRepository(),
-            FakeProfileRepository(), settings, clock, CountingIds("u"),
+            profiles, settings, clock, CountingIds("u"),
         )
         val pending = ApplyPendingOutcomes(sessions, apply)
         val suggest = SuggestedStart(adaptive, settings, pending)

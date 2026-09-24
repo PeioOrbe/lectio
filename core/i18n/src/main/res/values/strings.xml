@@ -87,7 +87,6 @@
     <string name="home_paste_text">Pegar un texto</string>
     <string name="home_empty">Todavía no hay textos. Pega uno para empezar a leer.</string>
     <string name="home_resume_title">Sesión sin terminar</string>
-    <string name="home_resume_body">«%1$s», %2$d palabras leídas. Se puede retomar durante 30 minutos.</string>
     <string name="home_resume_action">Retomar</string>
     <string name="home_untitled">Sin título</string>
 
@@ -255,4 +254,49 @@
     <string name="settings_margin_desc">Margen a cada lado del área de texto.</string>
     <string name="settings_app_theme_desc">Claro, oscuro o el del sistema en el resto de la app; alto contraste usa el oscuro sin colores dinámicos.</string>
     <string name="app_theme_system">El del sistema</string>
+
+    <!-- Fase 6: los ejercicios independientes del texto (docs/07 §4–§5), por su nombre. Los enseñan
+         la lista de ejercicios, su pasada y su resumen, y los enseñarán «Entrenar» y el resumen de la
+         sesión: por eso viven aquí y no en :feature:drills (drillTypeLabel, en :core:ui). -->
+    <string name="drill_type_odd_one_out">Elemento distinto</string>
+    <string name="drill_type_target_detection">Palabra objetivo</string>
+    <string name="drill_type_number_flash">Flash de números</string>
+    <string name="drill_type_letter_flash">Flash de letras</string>
+    <string name="drill_type_counting">Recuento</string>
+    <string name="drill_type_word_group_flash">Flash de grupo</string>
+    <string name="drill_type_visual_field">Campo visual</string>
+    <string name="drill_type_column_switch">Columnas</string>
+
+    <!-- El umbral de un ejercicio en su unidad (docs/04 §8.1), como lo escriben el resumen de una sesión
+         con plan y las estadísticas (drillThresholdText, en :core:ui). El de las columnas es un ritmo, y
+         se da en milisegundos por salto, nunca en WPM (CLAUDE.md, regla 2). -->
+    <string name="drill_threshold_ms">%1$d ms</string>
+    <string name="drill_threshold_jump_ms">%1$d ms por salto</string>
+    <string name="drill_threshold_digits">%1$.1f cifras</string>
+    <string name="drill_threshold_letters">%1$.1f letras</string>
+    <string name="drill_threshold_series">series de %1$.1f palabras</string>
+    <string name="drill_threshold_words">%1$.1f palabras</string>
+    <string name="drill_threshold_degrees">%1$.1f°</string>
+    <string name="drill_threshold_at_most">≤ %1$s</string>
+    <string name="drill_threshold_at_least">≥ %1$s</string>
+    <string name="drill_threshold_none">sin umbral</string>
+
+    <!-- Fase 6: el nombre de cada paso de una sesión con plan (docs/07 §7.1–7.2), en un solo sitio para las
+         tres pantallas que lo enseñan: el plan de «Entrenar», el anfitrión de la sesión y el resumen
+         (planStepName, en :core:ui). Con una palabra por fijación el paso de grupos presenta palabra a
+         palabra, y se llama así: es lo que se ve. Lo que añade cada pantalla —la guía, cuántas preguntas,
+         a qué WPM— va en sus propias líneas. -->
+    <string name="plan_step_name_warmup">Calentamiento visual</string>
+    <string name="plan_step_name_fixation">Fijaciones guiadas</string>
+    <string name="plan_step_name_rsvp">RSVP sin ORP</string>
+    <string name="plan_step_name_rsvp_orp">RSVP con ORP</string>
+    <string name="plan_step_name_word_by_word">Palabra a palabra</string>
+    <string name="plan_step_name_chunked">Grupos de %1$d palabras</string>
+    <string name="plan_step_name_chunked_unknown">Grupos de palabras</string>
+    <string name="plan_step_name_columns">Lectura en columnas</string>
+    <string name="plan_step_name_level_text">Texto del nivel</string>
+    <string name="plan_step_name_reading">Lectura</string>
+    <string name="plan_step_name_questions">Preguntas</string>
+    <string name="plan_step_name_retention">Retención</string>
+    <string name="plan_step_name_drill">Ejercicio</string>
 </resources>

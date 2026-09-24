@@ -24,4 +24,9 @@
     <string name="conventional_a11y_next_page">Next page</string>
     <string name="conventional_a11y_previous_page">Previous page</string>
     <string name="conventional_a11y_mark">Mark that I reread</string>
+
+    <string name="reader_panel_speed_locked">Speed can\'t be changed in this step: the two word-by-word steps, with ORP and without it, are read at the same WPM so they can be compared.</string>
+    <string name="reader_panel_plan_note">This step is shown as the plan set it when the session started. Whatever you change in Settings applies to the next session.</string>
+    <string name="reader_exit_step_body">The whole training session will be closed as incomplete. What you have already done is kept, and the steps already measured count.</string>
+    <string name="reader_error_step_unavailable">This step can no longer be read: the training session was closed or the step is already done.</string>
 </resources>

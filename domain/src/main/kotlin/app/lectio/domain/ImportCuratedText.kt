@@ -71,7 +71,9 @@ sealed interface CorpusLoad {
  *     también: tocar una coma invalida los dos a la vez (docs/06 §2.2).
  *  2. **Un solo segmento, el texto entero.** Los textos del corpus son de 300 a 600 palabras, una
  *     sesión, y sus preguntas son sobre el conjunto. Trocearlos repartiría las preguntas entre
- *     trozos y el hash del segmento dejaría de encontrarlas.
+ *     trozos y el hash del segmento dejaría de encontrarlas. Y es lo que hace que los offsets del
+ *     fichero sean ya los del **cuerpo del trozo**, la convención de `sourceCharStart`: el segmento
+ *     empieza en 0 y acaba en `content.length`, así que su cuerpo **es** el cuerpo del fichero.
  *  3. **Idempotente.** Se reconoce por el hash, como cualquier importación: arrancar la app
  *     cincuenta veces no crea cincuenta copias, y un texto ya cargado no se vuelve a tocar.
  */

@@ -1,7 +1,12 @@
 package app.lectio.domain
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.TestRecords.segment
@@ -312,6 +317,38 @@ class LibraryTest : StringSpec({
         remove("n") shouldBe Removal.DELETED
         texts.get("n").shouldBeNull()
         texts.contents.containsKey("n") shouldBe false
+    }
+
+    // Un plan se escribe entero al crear la sesión (docs/07 §7.1): un texto que solo nombra un
+    // paso que no llegó a empezar se quita mientras la sesión puede retomarse, y se borra cuando se cerró.
+    "un texto que solo está en un paso sin empezar de una sesión cerrada se borra, como en Room" {
+        val (texts, sessions, _) = library()
+        book(texts, "a")
+        val config = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null)
+        val full = session("f", "a", null, 1_000, completed = false, open = true)
+            .copy(textId = null, planKind = SessionPlanKind.FULL)
+        sessions.createWithSteps(
+            full,
+            listOf(
+                SessionStepRecord("f", 0, BlockKind.WARMUP, ReadingMode.PERIPHERAL_DRILL, config = config),
+                SessionStepRecord(
+                    sessionId = "f",
+                    stepIndex = 1,
+                    kind = BlockKind.RSVP,
+                    mode = ReadingMode.RSVP,
+                    textId = "a",
+                    segmentId = "ak0",
+                    config = config,
+                ),
+            ),
+        )
+        sessions.hasSessions("a").shouldBeTrue()
+        sessions.anyReadSegment(setOf("ak0")).shouldBeTrue()
+
+        sessions.update(full.copy(endedAt = Instant.ofEpochMilli(2_000)))
+        sessions.hasSessions("a").shouldBeFalse()
+        sessions.anyReadSegment(setOf("ak0")).shouldBeFalse()
+        RemoveText(texts, sessions, clock)("a") shouldBe Removal.DELETED
     }
 
     "un curado no se quita; uno que ya no existe cuenta como borrado; quitarlo dos veces no cambia la fecha" {

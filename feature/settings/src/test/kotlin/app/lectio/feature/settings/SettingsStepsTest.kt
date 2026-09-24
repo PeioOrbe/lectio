@@ -1,5 +1,8 @@
 package app.lectio.feature.settings
 
+import app.lectio.core.model.EyeDistanceLimits
+import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.coherent
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
@@ -41,5 +44,29 @@ class SettingsStepsTest : StringSpec({
         sp shouldBe 64f
         sp = SettingsSteps.stepped(sp, 2f, +1, 18f..64f)
         sp shouldBe 64f
+    }
+
+    "la distancia a la pantalla: «+» sin introducir da el mínimo y sube de uno en uno hasta el máximo" {
+        SettingsSteps.eyeDistanceUp(EyeDistanceLimits.NOT_ENTERED) shouldBe 20
+        SettingsSteps.eyeDistanceUp(20) shouldBe 21
+        SettingsSteps.eyeDistanceUp(79) shouldBe 80
+        SettingsSteps.eyeDistanceUp(80) shouldBe 80
+    }
+
+    "la distancia a la pantalla: «−» baja de uno en uno, y en el mínimo vuelve a «sin introducir»" {
+        SettingsSteps.eyeDistanceDown(21) shouldBe 20
+        SettingsSteps.eyeDistanceDown(80) shouldBe 79
+        SettingsSteps.eyeDistanceDown(20) shouldBe EyeDistanceLimits.NOT_ENTERED
+        SettingsSteps.eyeDistanceDown(EyeDistanceLimits.NOT_ENTERED) shouldBe EyeDistanceLimits.NOT_ENTERED
+    }
+
+    "lo que piden «+» y «−» sobrevive a los ajustes coherentes: «sin introducir» se alcanza y se guarda" {
+        (EyeDistanceLimits.NOT_ENTERED..EyeDistanceLimits.MAX_CM)
+            .filter { it == EyeDistanceLimits.NOT_ENTERED || it >= EyeDistanceLimits.MIN_CM }
+            .forEach { cm ->
+                listOf(SettingsSteps.eyeDistanceDown(cm), SettingsSteps.eyeDistanceUp(cm)).forEach { asked ->
+                    UserPreferences(eyeDistanceCm = asked).coherent().eyeDistanceCm shouldBe asked
+                }
+            }
     }
 })

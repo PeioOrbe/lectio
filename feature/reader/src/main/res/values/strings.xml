@@ -32,4 +32,10 @@
     <string name="conventional_a11y_next_page">Página siguiente</string>
     <string name="conventional_a11y_previous_page">Página anterior</string>
     <string name="conventional_a11y_mark">Marcar que he releído</string>
+
+    <!-- un paso de una sesión con plan (docs/02 §4): nada congelado cambia a mitad -->
+    <string name="reader_panel_speed_locked">En este paso la velocidad no se cambia: los dos pasos palabra a palabra, con ORP y sin él, se leen al mismo WPM para poder compararlos.</string>
+    <string name="reader_panel_plan_note">Este paso se presenta como lo fijó el plan al empezar la sesión. Lo que cambies en Ajustes valdrá para la próxima sesión.</string>
+    <string name="reader_exit_step_body">Se cerrará la sesión de entrenamiento entera como incompleta. Lo que ya has hecho se guarda, y los pasos ya medidos cuentan.</string>
+    <string name="reader_error_step_unavailable">Este paso ya no se puede leer: la sesión de entrenamiento se cerró o el paso ya está hecho.</string>
 </resources>

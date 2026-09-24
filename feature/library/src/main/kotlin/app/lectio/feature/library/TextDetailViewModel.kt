@@ -5,10 +5,13 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.domain.ChangeGenre
 import app.lectio.domain.EnsureSegments
 import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.ObserveTextReadings
 import app.lectio.domain.RemoveText
 import app.lectio.domain.TextOverview
+import app.lectio.domain.TextReading
 import app.lectio.domain.TextRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,8 +30,9 @@ import kotlinx.coroutines.launch
 
 /**
  * La ficha de un texto (docs/05 §6): qué toca leer (docs/10 §70d), el género que se confirma o se
- * cambia (§71b), las notas al pie que se consultan y no se leen (§63b) y quitarlo de la biblioteca,
- * que según tenga sesiones o no lo saca o lo borra (docs/03 §2.1).
+ * cambia (§71b), las notas al pie que se consultan y no se leen (§63b), sus lecturas con su comprensión
+ * —las libres y los pasos de las sesiones con plan que lo leyeron ([ObserveTextReadings])— y quitarlo
+ * de la biblioteca, que según tenga sesiones o no lo saca o lo borra (docs/03 §2.1).
  *
  * Todo lo que sale de aquí puede fallar —la base de datos, el fichero del texto, el troceo— y
  * ninguna de esas llamadas va suelta: un hijo de `viewModelScope` que lanza una excepción no lo
@@ -39,6 +43,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class TextDetailViewModel @Inject constructor(
     private val observeOverview: ObserveTextOverview,
+    private val observeReadings: ObserveTextReadings,
     private val ensureSegments: EnsureSegments,
     private val changeGenre: ChangeGenre,
     private val removeText: RemoveText,
@@ -48,12 +53,14 @@ class TextDetailViewModel @Inject constructor(
     private val textId = MutableStateFlow<String?>(null)
     private val panel = MutableStateFlow(Panel())
 
-    val uiState: StateFlow<TextDetailUiState> = combine(loads(), panel) { load, open ->
+    val uiState: StateFlow<TextDetailUiState> = combine(loads(), readings(), panel) { load, readings, open ->
         TextDetailUiState(
             loading = load is Load.Loading,
             missing = load is Load.Missing,
             failed = load is Load.Failed,
-            content = (load as? Load.Loaded)?.overview?.toContent(open.expanded),
+            // la zona es la del dispositivo: el día de una lectura es el del usuario
+            content = (load as? Load.Loaded)?.overview
+                ?.toContent(open.expanded, readings = readings, zone = ZoneId.systemDefault()),
             removedMessage = open.removedMessage,
             removeAsked = open.removeAsked,
             genrePickerOpen = open.genrePickerOpen,
@@ -128,6 +135,15 @@ class TextDetailViewModel @Inject constructor(
             observeOverview(id).map { overview -> overview?.let(Load::Loaded) ?: Load.Missing }
         }
     }.catch { emit(Load.Failed) }
+
+    /**
+     * Las lecturas del texto. Que no se puedan leer no tumba la ficha —lo demás sigue sirviendo—: la
+     * sección no sale, como la de un texto que nadie ha leído.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun readings(): Flow<List<TextReading>> = textId.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else observeReadings(id).catch { emit(emptyList()) }
+    }
 
     /**
      * El capítulo que se abre o se cierra. Lo que hay desplegado ahora puede venir del estado o

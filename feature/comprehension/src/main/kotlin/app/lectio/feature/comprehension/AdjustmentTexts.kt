@@ -41,10 +41,18 @@ fun targetLine(change: TargetChange): UiLine = if (change.targetBefore == change
  * conserva el motivo. Con el objetivo ya en él, decir «el objetivo baja» junto a «sin cambio»
  * sería falso, y se dice que no baja porque está en el mínimo.
  */
+@Suppress("CyclomaticComplexMethod") // un caso por motivo del controlador, sin lógica anidada
 fun reasonLine(change: TargetChange): UiLine {
     val t = change.thresholds
     return when (change.reason) {
-        AdjustmentReason.NOT_MEASURED -> line(R.string.adjustment_reason_not_measured)
+        // Sin observación hay dos historias distintas: que no se midiera nada, o que la sesión no
+        // alimente la curva a propósito. La lectura en columnas sí se corrige, y decirle «sin
+        // comprensión medida» describía otra sesión (revisión de honestidad de la fase 6).
+        AdjustmentReason.NOT_MEASURED -> when (change.notInCurve) {
+            NotInCurve.COLUMNS -> line(R.string.adjustment_reason_columns)
+            NotInCurve.NOT_TRAINING -> line(R.string.adjustment_reason_not_in_curve)
+            null -> line(R.string.adjustment_reason_not_measured)
+        }
         AdjustmentReason.RULE_INCREASE ->
             line(R.string.adjustment_reason_rule_increase, t.sessionsBeforeIncrease, pct(t.increaseThreshold))
         AdjustmentReason.RULE_HOLD -> line(

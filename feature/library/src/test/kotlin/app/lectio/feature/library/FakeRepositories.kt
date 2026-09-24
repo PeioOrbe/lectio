@@ -1,21 +1,27 @@
 package app.lectio.feature.library
 
+import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.QuestionRepository
+import app.lectio.domain.ScoringAnswer
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.TextReadingSummary
 import app.lectio.domain.TextRepository
+import java.lang.reflect.Proxy
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Los puertos del dominio, de mentira, para probar el ViewModel de la ficha.
@@ -25,7 +31,8 @@ import kotlinx.coroutines.flow.Flow
  * una excepción y no un `TODO`, para que la prueba de «esto falla y la pantalla lo dice» siga
  * probando lo mismo cuando los casos de uso de la oleada 2 estén escritos.
  */
-@Suppress("TooManyFunctions") // el puerto los tiene; una implementación de mentira los tiene todos
+// el puerto tiene muchas funciones, y cada comportamiento que una prueba cambia es un parámetro con su nombre
+@Suppress("TooManyFunctions", "LongParameterList")
 internal class FakeTextRepository(
     private val notes: List<String> = emptyList(),
     private val notesFail: Boolean = false,
@@ -33,6 +40,9 @@ internal class FakeTextRepository(
     // al final de la lista, para no mover los parámetros posicionales que ya usaban las pruebas
     private val bibliography: List<String> = emptyList(),
     private val bibliographyFail: Boolean = false,
+    /** El texto que se observa, con sus [segments]; sin él, observarlo falla y la ficha dice que no se pudo leer. */
+    private val record: TextRecord? = null,
+    private val segments: List<TextSegmentRecord> = emptyList(),
 ) : TextRepository {
     /** Lo último que se guardó con [setGenre]; null si no se llamó. */
     var savedGenre: TextGenre? = null
@@ -85,7 +95,8 @@ internal class FakeTextRepository(
 
     override fun observeAll(): Flow<List<TextRecord>> = unused()
 
-    override fun observe(id: String): Flow<TextRecord?> = unused()
+    override fun observe(id: String): Flow<TextRecord?> =
+        if (record == null) unused() else flowOf(record.takeIf { it.id == id })
 
     override suspend fun segments(
         textId: String,
@@ -94,7 +105,8 @@ internal class FakeTextRepository(
 
     override suspend fun segment(id: String): TextSegmentRecord? = unused()
 
-    override fun observeSegments(textId: String): Flow<List<TextSegmentRecord>> = unused()
+    override fun observeSegments(textId: String): Flow<List<TextSegmentRecord>> =
+        if (record == null) unused() else flowOf(segments.filter { it.textId == textId })
 
     override fun observeChunkCounts(): Flow<Map<String, Int>> = unused()
 
@@ -113,15 +125,23 @@ internal class FakeTextRepository(
     override suspend fun delete(id: String): Boolean = unused()
 }
 
+/**
+ * Las sesiones de la ficha. Sin [readings], todo falla, como antes. Con ellas, el texto no tiene sesiones en
+ * su fila ni trozos leídos enteros, sus lecturas son [readings] y sus sesiones, [sessions].
+ */
 @Suppress("TooManyFunctions") // el puerto los tiene; una implementación de mentira los tiene todos
-internal class FakeSessionRepository : SessionRepository {
+internal class FakeSessionRepository(
+    private val readings: List<SessionStepRecord>? = null,
+    private val sessions: List<SessionRecord> = emptyList(),
+) : SessionRepository {
     override suspend fun create(session: SessionRecord) = unused()
 
     override suspend fun update(session: SessionRecord) = unused()
 
     override suspend fun close(closed: SessionRecord): Boolean = unused()
 
-    override suspend fun get(id: String): SessionRecord? = unused()
+    override suspend fun get(id: String): SessionRecord? =
+        if (readings == null) unused() else sessions.firstOrNull { it.id == id }
 
     override suspend fun saveBlock(
         session: SessionRecord,
@@ -141,21 +161,79 @@ internal class FakeSessionRepository : SessionRepository {
 
     override fun observeAll(): Flow<List<SessionRecord>> = unused()
 
-    override suspend fun measuredForAnalysis(): List<SessionRecord> = unused()
-
     override suspend fun ofLevel(levelId: Int): List<SessionRecord> = unused()
 
     override suspend fun closedWithoutOutcome(): List<SessionRecord> = unused()
 
-    override fun observeOfText(textId: String): Flow<List<SessionRecord>> = unused()
+    override fun observeOfText(textId: String): Flow<List<SessionRecord>> =
+        if (readings == null) unused() else flowOf(emptyList())
 
-    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = unused()
+    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> =
+        if (readings == null) unused() else flowOf(emptySet())
+
+    override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> =
+        if (readings == null) unused() else flowOf(readings.filter { it.textId == textId })
 
     override suspend fun hasSessions(textId: String): Boolean = unused()
 
     override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = unused()
 
     override suspend fun pruneSamplesRecordedBefore(before: Instant): Int = unused()
+
+    override suspend fun createWithSteps(
+        session: SessionRecord,
+        steps: List<SessionStepRecord>,
+    ) = unused()
+
+    override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
+        if (readings == null) unused() else readings.filter { it.sessionId == sessionId }
+
+    override suspend fun step(
+        sessionId: String,
+        stepIndex: Int,
+    ): SessionStepRecord? = unused()
+
+    override fun observeSteps(sessionId: String): Flow<List<SessionStepRecord>> = unused()
+
+    override suspend fun updateStep(step: SessionStepRecord) = unused()
+
+    override suspend fun updateSteps(steps: List<SessionStepRecord>) = unused()
+
+    override suspend fun saveStepBlock(
+        step: SessionStepRecord,
+        block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
+        samples: List<PresentationSampleRecord>,
+        events: List<InteractionRecord>,
+        session: SessionRecord?,
+    ) = unused()
+
+    override suspend fun completeQuestionStep(
+        step: SessionStepRecord,
+        answers: List<AnswerRecord>,
+        readingStep: SessionStepRecord?,
+        retentionStep: SessionStepRecord?,
+    ): Boolean = unused()
+
+    override fun observeForLevelSteps(): Flow<List<SessionStepRecord>> = unused()
+}
+
+/**
+ * Las respuestas que puntúan de cada lectura, por sesión y paso: lo único que la ficha lee de las
+ * preguntas (`ObserveTextReadings`). Lo demás falla al llamarlo, como en los otros puertos.
+ */
+internal class FakeQuestionRepository(
+    private val scoring: Map<Pair<String, Int>, List<ScoringAnswer>> = emptyMap(),
+    /** Las respuestas no se pueden leer: las lecturas del texto fallan, y la ficha no debe caer con ellas. */
+    private val fail: Boolean = false,
+) : QuestionRepository by unusedPort() {
+    override suspend fun scoringAnswersOf(
+        sessionId: String,
+        stepIndex: Int,
+    ): List<ScoringAnswer> {
+        if (fail) error("no se pudieron leer las respuestas de $sessionId")
+        return scoring[sessionId to stepIndex].orEmpty()
+    }
 }
 
 internal class FakeSettingsRepository : SettingsRepository {
@@ -166,3 +244,9 @@ internal class FakeSettingsRepository : SettingsRepository {
 
 /** Lo que no debería llamarse en estas pruebas. Si se llama, la prueba lo dice en su mensaje. */
 private fun unused(): Nothing = error("este puerto no se usa en las pruebas de la biblioteca")
+
+/** Un puerto entero que no debería llamarse: cualquier método falla y dice cuál fue. */
+private inline fun <reified T : Any> unusedPort(): T = Proxy.newProxyInstance(
+    T::class.java.classLoader,
+    arrayOf(T::class.java),
+) { _, method, _ -> error("${T::class.simpleName}.${method.name} no se usa en las pruebas de la biblioteca") } as T

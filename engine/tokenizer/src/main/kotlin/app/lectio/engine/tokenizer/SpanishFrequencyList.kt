@@ -24,17 +24,35 @@ object SpanishFrequencyList {
     private const val RESOURCE = "lexicon/es-frequencywords-2018-50k.txt"
 
     fun load(): RankedLexicon {
+        val ranks = HashMap<String, Int>(EXPECTED_WORDS * 2)
+        readLines { index, word -> ranks.putIfAbsent(word, index + 1) }
+        return RankedLexicon(LIST_ID, ranks)
+    }
+
+    /**
+     * Las [limit] primeras formas de la lista, en su orden de frecuencia, en minúsculas y sin
+     * repetir: la materia de los estímulos de los ejercicios (docs/04 §8.1), que filtra
+     * y congela con su identificador la capa de datos. El rango de cada forma es el de [load]: la
+     * forma *k* de la lista es la de rango *k* aunque dos líneas den la misma en minúsculas.
+     */
+    fun forms(limit: Int = RankedLexicon.DEFAULT_RARE_ABOVE): List<String> {
+        require(limit > 0) { "hacen falta formas: $limit" }
+        val seen = LinkedHashSet<String>(limit * 2)
+        readLines { index, word -> if (index < limit) seen += word }
+        return seen.toList()
+    }
+
+    /** Cada línea del recurso: su índice (desde 0) y su forma en minúsculas, si no está vacía. */
+    private inline fun readLines(action: (index: Int, word: String) -> Unit) {
         val stream = requireNotNull(SpanishFrequencyList::class.java.getResourceAsStream(RESOURCE)) {
             "falta el recurso $RESOURCE"
         }
-        val ranks = HashMap<String, Int>(EXPECTED_WORDS * 2)
         stream.bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.forEachIndexed { index, line ->
                 val word = line.substringBefore(' ').lowercase()
-                if (word.isNotEmpty()) ranks.putIfAbsent(word, index + 1)
+                if (word.isNotEmpty()) action(index, word)
             }
         }
-        return RankedLexicon(LIST_ID, ranks)
     }
 
     /** Tamaño inicial del mapa: el de la lista grande, que es la que se espera empaquetada. */

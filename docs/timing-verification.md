@@ -82,7 +82,7 @@ Desde PowerShell 5.1, `>` escribe el fichero en UTF-16; el script lo lee igual.
 Tres tipos de línea:
 
 ```
-calibration device=<modelo> refreshHz=<Hz> frameNanos=<ns por fotograma> wpm=400 items=<n> interactions=<n> pauses=<n>
+calibration device=<modelo> refreshHz=<Hz> frameNanos=<ns por fotograma> wpm=400 items=<n> interactions=<n> pauses=<n> measuredFrameNanos=<ns medidos> intervals=<n> framePeriodValid=<true|false>
 summary eventCount=<apariciones medidas> meanAbsErrorNanos=<ns> meanSignedErrorNanos=<ns> p95AbsErrorNanos=<ns> maxAbsErrorNanos=<ns> meanAbsFrames=<fot.> p95Frames=<fot.> valid=<true|false>
 item=<i> segment=<s> word=<palabra> nominalOnsetNanos=<ns> actualOnsetNanos=<ns> onsetErrorNanos=<ns> nominalDurationNanos=<ns> actualDurationNanos=<ns>
 ```
@@ -101,6 +101,18 @@ item=<i> segment=<s> word=<palabra> nominalOnsetNanos=<ns> actualOnsetNanos=<ns>
 - `meanSignedErrorNanos` distinto de cero de forma sistemática es deriva, no jitter: el reloj de
   fotogramas y la pantalla no están alineados como se espera.
 - `valid` aplica el criterio de p95 (≤ 1,5 fotogramas) al registro interno.
+- **`measuredFrameNanos`, `intervals` y `framePeriodValid`** (fase 6) son el periodo de fotograma
+  **medido** durante el bloque —la mediana de los intervalos entre fotogramas, sin los que cruzan una
+  pausa—, cuántos intervalos se midieron y si se separa menos de un 2 % del declarado con al menos 20
+  intervalos (`FramePeriodCheck`, en `:engine:scheduling`). `measuredFrameNanos = -1` es «no se midió».
+  **Es una comprobación distinta de `valid`**: `valid` compara instantes contra una línea temporal
+  cuantizada con `frameNanos`, así que un display que va al doble del ritmo declarado sale impecable y
+  sus milisegundos son otros; esto lo detecta. `framePeriodValid = false` no invalida el bloque —no entra
+  en `timingValid` (`docs/03` §2.4)—, pero sí el informe: con el refresco equivocado, `frameNanos` miente
+  y todos los fotogramas de las cuentas están mal en la misma proporción. En los ejercicios la misma
+  comprobación **sí** decide (`drill_result.timingValid`, `docs/04` §8.1).
+- `timing_check.py` **no lee estos tres campos**: los imprime el informe y los lee una persona. El resto
+  del formato no ha cambiado y el script sigue funcionando igual.
 
 ## Comparar con la grabación
 

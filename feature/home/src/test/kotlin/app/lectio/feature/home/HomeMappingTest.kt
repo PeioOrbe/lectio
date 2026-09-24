@@ -1,5 +1,6 @@
 package app.lectio.feature.home
 
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.engine.adaptive.LevelTable
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -22,7 +23,7 @@ class HomeMappingTest : StringSpec({
 
     "la tarjeta de retomar lleva el título del texto y las palabras leídas" {
         val entries = listOf(Samples.entry(Samples.text(id = "t", title = "Sobre la memoria")))
-        val state = HomeMapping.state(entries, overview = null, resumable = Samples.session(textId = "t"))
+        val state = HomeMapping.state(entries, overview = null, resumable = OpenSession(Samples.session(textId = "t")))
         state.resume shouldBe ResumeCard(
             sessionId = "s",
             textId = "t",
@@ -32,19 +33,56 @@ class HomeMappingTest : StringSpec({
     }
 
     "una sesión de un texto que ya no está en la biblioteca se ofrece sin título" {
-        val state = HomeMapping.state(entries = emptyList(), overview = null, resumable = Samples.session("t"))
+        val state = HomeMapping.state(
+            entries = emptyList(),
+            overview = null,
+            resumable = OpenSession(Samples.session("t")),
+        )
         state.resume?.title.shouldBeNull()
         state.resume?.textId shouldBe "t"
     }
 
     "una sesión sin texto no se puede retomar desde el inicio" {
-        HomeMapping.state(emptyList(), overview = null, resumable = Samples.session(textId = null))
+        HomeMapping.state(emptyList(), overview = null, resumable = OpenSession(Samples.session(textId = null)))
             .resume
             .shouldBeNull()
     }
 
     "sin sesión abierta no hay tarjeta de retomar" {
-        HomeMapping.state(emptyList(), overview = null, resumable = null).resume.shouldBeNull()
+        HomeMapping.state(emptyList(), overview = null, resumable = null).let {
+            it.resume.shouldBeNull()
+            it.resumePlan.shouldBeNull()
+        }
+    }
+
+    "una sesión con plan dice qué es y el paso que toca, desde 1, y no sale como lectura de un texto" {
+        val plan = Samples.session(textId = null).copy(id = "p", planKind = SessionPlanKind.FULL)
+        val state = HomeMapping.state(
+            emptyList(),
+            overview = null,
+            resumable = OpenSession(plan, PlanProgress(nextStepIndex = 4, stepCount = 11)),
+        )
+        state.resume.shouldBeNull()
+        state.resumePlan shouldBe
+            PlanResumeCard(sessionId = "p", kind = SessionPlanKind.FULL, nextStep = 5, stepCount = 11)
+    }
+
+    "una sesión con plan sin pasos pendientes se ofrece igual, sin número de paso: le faltan la fatiga y el resumen" {
+        val plan = Samples.session(textId = null).copy(id = "p", planKind = SessionPlanKind.SHORT)
+        HomeMapping.state(
+            emptyList(),
+            overview = null,
+            resumable = OpenSession(plan, PlanProgress(nextStepIndex = null, stepCount = null)),
+        ).resumePlan shouldBe
+            PlanResumeCard(sessionId = "p", kind = SessionPlanKind.SHORT, nextStep = null, stepCount = null)
+    }
+
+    "una sesión con plan cuyo progreso no se pudo leer no se ofrece" {
+        val plan = Samples.session(textId = null).copy(planKind = SessionPlanKind.FULL)
+        HomeMapping.state(emptyList(), overview = null, resumable = OpenSession(plan)).let {
+            it.resume.shouldBeNull()
+            it.resumePlan.shouldBeNull()
+        }
     }
 
     "seguir leyendo es el texto leído más recientemente, no el que la lista traiga primero" {

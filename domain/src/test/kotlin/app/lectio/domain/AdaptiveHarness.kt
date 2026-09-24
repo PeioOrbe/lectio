@@ -15,6 +15,7 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import app.lectio.engine.adaptive.Adjustment
 import app.lectio.engine.metrics.corrected
 import app.lectio.qgen.api.GeneratedQuestion
 import app.lectio.qgen.api.GeneratedQuestionSet
@@ -28,8 +29,8 @@ class AdaptiveHarness(
     baselineWpm: Int? = null,
 ) {
     val clock = MutableClock(Instant.ofEpochMilli(1_000_000_000))
-    val adaptive = FakeAdaptiveRepository()
     val profiles = FakeProfileRepository(baselineWpm = baselineWpm)
+    val adaptive = FakeAdaptiveRepository(profiles)
     val sessions = FakeSessionRepository(adaptive, profiles)
     val questions = FakeQuestionRepository()
     val fatigue = FakeFatigueRepository()
@@ -134,3 +135,13 @@ class AdaptiveHarness(
         val BUCKET = AdaptiveBucket(SessionLifecycle.LOCAL_PROFILE, ModeFamily.WORD_BY_WORD, GenreFamily.INFORMATIVE)
     }
 }
+
+/**
+ * El ajuste de una sesión de un texto, que toca un bucket como mucho (el de su paso 0): lo que
+ * `SessionOutcome` llevaba antes de la v7. Falla si la sesión tocó más de uno.
+ */
+val SessionOutcome.adjustment: Adjustment?
+    get() {
+        check(adjustments.size <= 1) { "la sesión tocó ${adjustments.size} buckets: ${adjustments.map { it.bucket }}" }
+        return adjustments.singleOrNull()?.adjustment
+    }

@@ -1,11 +1,16 @@
 package app.lectio.feature.library
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
+import app.lectio.core.model.UserPreferences
 import app.lectio.domain.ChapterEntry
 import app.lectio.domain.ChunkEntry
 import app.lectio.domain.LibraryEntry
@@ -59,6 +64,23 @@ internal object Fixtures {
         importedAt = Instant.EPOCH,
         lastOpenedAt = null,
         isCurated = isCurated,
+    )
+
+    /** Una lectura libre del RSVP de [textId], cerrada: una sesión de un texto, sin plan. */
+    fun session(
+        id: String,
+        textId: String = "t1",
+    ) = SessionRecord(
+        id = id, profileId = "local", startedAt = Instant.EPOCH, endedAt = Instant.EPOCH.plusSeconds(90),
+        mode = ReadingMode.RSVP, textId = textId, segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE,
+        role = "STANDARD", experimentRunId = null, experimentArm = null, textGenre = TextGenre.DIVULGACION,
+        textDifficultyScore = 0.42, difficultyFormulaId = "DIFFICULTY_1", wordsPresented = 500,
+        charsPresented = 2_500, syllablesPresented = 1_000, activeMillis = 90_000, nominalWpm = 300,
+        nominalMillis = 90_000, achievedWpm = 300.0, comprehension = null, comprehensionCorrected = null,
+        effectiveWpm = null, scoreFormulaId = "NONE", retentionImmediate = null, backtrackCount = 0, pauseCount = 0,
+        speedAdjustCount = 0, completed = true, timingValid = true, extractionQualityLow = false,
+        powerSaveActive = false, excludedFromAnalysis = false, timingJitterP95Nanos = 0, displayRefreshHz = 60f,
+        deviceModel = "test", appVersionCode = 1, config = SessionConfigSnapshot.of(UserPreferences(), "NONE", null),
     )
 
     fun segment(

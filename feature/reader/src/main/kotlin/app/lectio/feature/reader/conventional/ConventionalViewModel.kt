@@ -2,37 +2,37 @@ package app.lectio.feature.reader.conventional
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.lectio.core.model.FixationLimits
-import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReaderTheme
-import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
-import app.lectio.core.model.SessionRecord
-import app.lectio.core.model.SessionRole
+import app.lectio.domain.AbandonTrainingSession
+import app.lectio.domain.ConventionalColumns
 import app.lectio.domain.ConventionalReading
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.PacerOutcome
 import app.lectio.domain.PacerTimeline
 import app.lectio.domain.PrepareReading
+import app.lectio.domain.PrepareStepReading
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordConventionalBlock
+import app.lectio.domain.RecordConventionalStep
 import app.lectio.domain.RereadMark
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.SessionRepository
 import app.lectio.domain.SuggestedStart
 import app.lectio.engine.difficulty.TextMetrics
+import app.lectio.engine.scheduling.frameNanosOf
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
-import app.lectio.feature.reader.paged.asPaged
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
+import java.time.Instant
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -62,12 +62,21 @@ sealed interface ConventionalIntent {
 
     /** El marcapasos llegó al final del texto; quien lee puede seguir, él ya no avanza. */
     data object PacerEnded : ConventionalIntent
+
+    /**
+     * El primer fotograma en que la página se dibuja, con su marca de `withFrameNanos`: el cronómetro
+     * —que es la medida de este modo— se reajusta a él (docs/07 §2.4).
+     */
+    data class PageShown(val atNanos: Long) : ConventionalIntent
 }
 
 sealed interface ConventionalEvent {
     data object Exit : ConventionalEvent
 
     data class Measure(val sessionId: String) : ConventionalEvent
+
+    /** El paso de una sesión con plan está hecho, con la sesión abierta (docs/02 §4). */
+    data class StepDone(val sessionId: String) : ConventionalEvent
 }
 
 /** El texto en pantalla, mientras se lee. */
@@ -96,6 +105,8 @@ sealed interface ConventionalUiState {
         /** La vibración de los ajustes, congelada en la sesión (docs/03 §2.3). */
         val hapticsEnabled: Boolean,
         val exitRequested: Boolean = false,
+        /** Es un paso de una sesión con plan: salir cierra la sesión entera (docs/02 §4). */
+        val planned: Boolean = false,
     ) : ConventionalUiState {
         val pageCount: Int get() = block.paged.pageCount
     }
@@ -121,99 +132,109 @@ sealed interface ConventionalUiState {
  *
  * El cronómetro es `System.nanoTime` y no el reloj de pared (`CLAUDE.md`, regla 4), y descuenta el
  * tiempo en segundo plano ([ReadingStopwatch]): el tiempo de lectura es **la medida** de este modo.
+ *
+ * Aquí viven la página, el cronómetro, las marcas y el marcapasos; la sesión con que se lee —qué texto,
+ * con qué se congela, cómo se abre y qué pasa al terminar— la lleva un [ConventionalBinding]:
+ * [FreeConventional], que abre su sesión y la cierra, o [StepConventional], el paso de una sesión con plan.
+ *
+ * **En dos columnas** (docs/10 §119c) la página se maqueta en dos columnas estrechas, y lo demás es igual:
+ * el cronómetro, «he terminado» en la última página, las marcas de relectura con la primera palabra de la
+ * página a la vista. Lo decide la configuración congelada (`columnCount`), no la pantalla.
  */
 @HiltViewModel
-class ConventionalViewModel @Inject constructor(
-    private val prepare: PrepareReading,
-    private val lifecycle: SessionLifecycle,
-    private val record: RecordConventionalBlock,
-    /** La velocidad y el papel del marcapasos (docs/07 §2.4): del adaptativo cuando lo tiene. */
-    private val suggestedStart: SuggestedStart,
+class ConventionalViewModel internal constructor(
+    private val use: ConventionalUseCases,
     /** Reloj de pared para `startedAt`; el tiempo de lectura no lo usa (regla 4). */
     private val clock: Clock,
+    /** El reloj del cronómetro: `System.nanoTime` en la app (regla 4); uno de mentira en las pruebas. */
+    nanoTime: () -> Long,
 ) : ViewModel() {
+    @Inject
+    @Suppress("LongParameterList") // un caso de uso por dependencia, como los inyecta Hilt
+    constructor(
+        prepare: PrepareReading,
+        lifecycle: SessionLifecycle,
+        record: RecordConventionalBlock,
+        suggestedStart: SuggestedStart,
+        sessions: SessionRepository,
+        prepareStep: PrepareStepReading,
+        recordStep: RecordConventionalStep,
+        abandonSession: AbandonTrainingSession,
+        clock: Clock,
+    ) : this(
+        ConventionalUseCases(
+            prepare,
+            lifecycle,
+            record,
+            suggestedStart,
+            ConventionalStepUseCases(sessions, prepareStep, recordStep, abandonSession),
+        ),
+        clock,
+        System::nanoTime,
+    )
 
     private val _uiState = MutableStateFlow<ConventionalUiState>(ConventionalUiState.Loading)
     val uiState: StateFlow<ConventionalUiState> = _uiState.asStateFlow()
 
-    private val _events = MutableSharedFlow<ConventionalEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<ConventionalEvent> = _events.asSharedFlow()
+    /**
+     * Por un canal y no por un flujo compartido: lo que llega sin nadie escuchando —«he terminado»
+     * justo cuando la actividad se recrea, o con la app ya en segundo plano— espera a que la ruta vuelva
+     * a escuchar. Con `tryEmit` sobre un flujo compartido se perdía, y la sesión quedaba cerrada y sin
+     * cuestionario.
+     */
+    private val _events = Channel<ConventionalEvent>(Channel.BUFFERED)
+    val events: Flow<ConventionalEvent> = _events.receiveAsFlow()
 
     private var material: ReadingMaterial? = null
-    private var paced = false
-    private var origin = SessionOrigin.FREE
+
+    /** Con qué sesión se lee; null hasta que arranca. */
+    private var binding: ConventionalBinding? = null
 
     /**
-     * El papel de la sesión (docs/04 §6.5): solo con marcapasos puede ser un sondeo, porque es quien
-     * impone el ritmo.
+     * Cuándo empezó la lectura en marcha, en reloj de pared; null antes de maquetar y en cuanto se
+     * termina o se sale, para que un «he terminado» doble o uno que llega con la salida no hagan nada.
      */
-    private var role = SessionRole.STANDARD
-    private var session: SessionRecord? = null
+    private var startedAt: Instant? = null
+    private var opening = false
 
     /** La medida de este modo, sin el tiempo en segundo plano (docs/10 §104b). */
-    private val stopwatch = ReadingStopwatch()
+    private val stopwatch = ReadingStopwatch(nanoTime)
     private val marks = ArrayList<RereadMark>()
 
     /** La primera palabra de cada página, para las marcas de relectura. */
     private var firstWordOfPage = IntArray(0)
 
+    /**
+     * Una lectura libre de [textId] —o de la línea base, según [origin]— con marcapasos si [paced] y en
+     * [columns] columnas. Con [stepIndex] (y [sessionId]) es **ese paso** de una sesión con plan: el texto,
+     * el trozo, el marcapasos y las columnas los dice el paso, y lo demás que llegue se ignora.
+     */
+    @Suppress("LongParameterList") // los argumentos de la ruta del modo 1, uno a uno
     fun start(
         textId: String,
         segmentId: String?,
         origin: SessionOrigin,
         paced: Boolean,
+        columns: Int = ConventionalColumns.ONE,
+        sessionId: String? = null,
+        stepIndex: Int? = null,
     ) {
-        if (_uiState.value !is ConventionalUiState.Loading || material != null) return
-        this.origin = origin
-        // la línea base lee el modo 1 puro, pida lo que pida la navegación: es la condición de control
-        this.paced = paced && origin != SessionOrigin.BASELINE
+        if (_uiState.value !is ConventionalUiState.Loading || material != null || binding != null) return
+        val b = if (sessionId != null && stepIndex != null) {
+            StepConventional(use.steps, sessionId, stepIndex, clock)
+        } else {
+            FreeConventional(use, textId, segmentId, origin, paced, columns)
+        }
+        binding = b
         viewModelScope.launch {
-            val prepared = runCatching { prepare(textId, segmentId) }.getOrElse {
+            val m = runCatching { b.prepare() }.getOrElse {
                 _uiState.value = ConventionalUiState.Failed(it.message.orEmpty())
                 return@launch
             }
-            val m = asConventional(prepared)
             material = m
             _uiState.value = ConventionalUiState.Measuring(m)
         }
     }
-
-    /**
-     * El snapshot congela lo que el modo **aplica**, no lo que diga el ajuste: una fijación por
-     * renglón y una palabra por fijación siempre; guía 0 sin marcapasos y el renglón resaltado con él
-     * (docs/10 §55b); y el marcapasos activado y a su velocidad, o desactivado. Congelar el nivel de guía
-     * del usuario diría «guía 3» de una sesión que no la tuvo, que es la misma columna con dos sentidos
-     * que no se puede analizar después. Así el modo 1 es, en sus datos, lo que docs/07 §2.3 dice que es:
-     * el modo 5 con una fijación por renglón y guía 0.
-     *
-     * La velocidad del marcapasos es «el WPM objetivo» (docs/07 §2.4): desde la fase 5, el del
-     * adaptativo del bucket —página con ritmo, el género del texto— en cuanto tiene estado, con su
-     * papel (un sondeo va por encima de la sostenible a propósito); hasta entonces, la del marcapasos
-     * en los ajustes o, si no se guardó otra, la inicial. Si la consulta falla, se lee igual, con los
-     * ajustes. Sin marcapasos no hay ritmo que sugerir ni papel que asignar: es la condición de control.
-     */
-    private suspend fun asConventional(m: ReadingMaterial): ReadingMaterial {
-        val snapshot = m.snapshot
-        val suggested = if (paced) suggestion(m) else null
-        role = suggested?.role ?: SessionRole.STANDARD
-        val fromSettings = m.preferences.pacerWpm ?: m.preferences.defaultWpm
-        val wpm = (if (suggested?.fromAdaptive == true) suggested.wpm else fromSettings)
-            .coerceIn(m.preferences.minWpm, snapshot.maxWpm)
-        val frozen = snapshot.copy(
-            wordsPerFixation = FixationLimits.MIN_WORDS_PER_FIXATION,
-            fixationsPerLine = FixationLimits.MIN_FIXATIONS_PER_LINE,
-            guideLevel = if (paced) GuideLevel.ZONE.level else GuideLevel.NONE.level,
-            pacerEnabled = paced,
-            pacerWpm = if (paced) wpm else null,
-        )
-        return m.withSnapshot(frozen.asPaged())
-    }
-
-    /** Tolera que la consulta al adaptativo falle; la cancelación no es un fallo y sigue su camino. */
-    private suspend fun suggestion(m: ReadingMaterial) =
-        runCatching { suggestedStart(m.text.genre, ReadingMode.CONVENTIONAL_PACED) }
-            .onFailure { if (it is CancellationException) throw it }
-            .getOrNull()
 
     /**
      * La pantalla ya maquetó el texto en páginas; ahora sí hay sesión y empieza el cronómetro. El
@@ -223,25 +244,19 @@ class ConventionalViewModel @Inject constructor(
         block: PagedBlock,
         device: DeviceContext,
     ) {
-        val m = material ?: return
-        if (session != null) return
+        val m = material
+        val b = binding
+        // ya abierta, o abriéndose: una medida repetida no abre otra lectura
+        val idle = startedAt == null && !opening
+        if (m == null || b == null || !idle) return
+        opening = true
         firstWordOfPage = IntArray(block.paged.pageCount) { page -> firstWordOn(block, page) }
         viewModelScope.launch {
-            val pacerWpm = m.snapshot.pacerWpm
-            session = lifecycle.start(
-                material = m,
-                mode = if (paced) ReadingMode.CONVENTIONAL_PACED else ReadingMode.CONVENTIONAL,
-                device = device,
-                // sin marcapasos no hay velocidad pedida, la pone quien lee: 0, como su bloque; con él,
-                // la pedida es la suya. Guardar el tope de los ajustes ponía todas las lecturas de
-                // control a 900 WPM pedidos en la curva (revisión de E)
-                initialWpm = pacerWpm ?: NO_REQUESTED_SPEED,
-                origin = origin,
-                role = role,
-            )
+            startedAt = b.open(m, device)
             stopwatch.start()
-            val pacer = pacerWpm?.let {
-                BlockRunner(block.items, m.tokens, it, frameNanosOf(device), firstItem = 0, clock.instant())
+            val pacer = m.snapshot.pacerWpm?.let {
+                val frameNanos = frameNanosOf(device.displayRefreshHz)
+                BlockRunner(block.items, m.tokens, it, frameNanos, firstItem = 0, clock.instant())
             }
             _uiState.value = ConventionalUiState.Reading(
                 block = block,
@@ -252,6 +267,7 @@ class ConventionalViewModel @Inject constructor(
                 marks = 0,
                 reachedEnd = block.paged.pageCount == 1,
                 hapticsEnabled = m.snapshot.hapticsEnabled,
+                planned = b is StepConventional,
             )
         }
     }
@@ -277,6 +293,10 @@ class ConventionalViewModel @Inject constructor(
                 s.copy(marks = marks.size)
             }
             ConventionalIntent.PacerEnded -> reading { it.copy(pacerRunning = false) }
+            // la página ya se ve: hasta aquí hubo emisión de estado, maquetado del marcapasos y trazado
+            is ConventionalIntent.PageShown -> if (_uiState.value is ConventionalUiState.Reading) {
+                stopwatch.pageShown(intent.atNanos)
+            }
             ConventionalIntent.WentToBackground -> wentToBackground()
             ConventionalIntent.CameToForeground -> cameToForeground()
         }
@@ -297,19 +317,19 @@ class ConventionalViewModel @Inject constructor(
     }
 
     /**
-     * Salir sin terminar: la sesión, si ya había, se cierra como incompleta y queda fuera del
-     * análisis. Dejarla abierta hacía que Inicio la ofreciera para retomar, y el cronómetro de este
-     * modo no se retoma (SessionLifecycle.resumable).
+     * Salir sin terminar: la lectura en marcha, si la había, se abandona ([ConventionalBinding.abandon]):
+     * la sesión libre se cierra como incompleta, y un paso cierra la sesión con plan entera. Se suelta
+     * antes, para que un «he terminado» que llegue a la vez no la use.
      */
     private fun leave() {
-        val open = session
-        session = null
-        if (open == null) {
-            _events.tryEmit(ConventionalEvent.Exit)
+        val reading = startedAt != null
+        startedAt = null
+        if (!reading) {
+            _events.trySend(ConventionalEvent.Exit)
         } else {
             viewModelScope.launch {
-                lifecycle.finish(open, completed = false)
-                _events.tryEmit(ConventionalEvent.Exit)
+                binding?.abandon()
+                _events.send(ConventionalEvent.Exit)
             }
         }
     }
@@ -319,22 +339,23 @@ class ConventionalViewModel @Inject constructor(
     }
 
     /**
-     * Cierra la sesión con lo que este modo mide —palabras y tiempo de quien lee— y guarda la lectura
-     * como un bloque con sus marcas de relectura ([RecordConventionalBlock]).
+     * «He terminado»: la lectura con lo que este modo mide —palabras y tiempo de quien lee—, y lo que
+     * sigue lo decide la sesión.
      */
     private fun finish() {
-        val open = session
+        val b = binding ?: return
+        val began = startedAt
         val m = material
         // antes de la última página no hay «he terminado»: lo que hay es salir (RequestExit)
         val s = (_uiState.value as? ConventionalUiState.Reading)?.takeIf { it.reachedEnd }
-        if (open == null || m == null || s == null) return
-        session = null
+        if (began == null || m == null || s == null) return
+        startedAt = null
         val elapsed = stopwatch.activeNanos()
         viewModelScope.launch {
             val metrics = TextMetrics.of(m.content, m.tokens)
             val words = m.segment?.wordCount ?: m.text.wordCount
             val reading = ConventionalReading(
-                startedAt = open.startedAt,
+                startedAt = began,
                 elapsedNanos = elapsed,
                 words = words,
                 chars = metrics.charCount,
@@ -347,23 +368,23 @@ class ConventionalViewModel @Inject constructor(
                         nominalNanosShown = runner.recorder.nominalNanosShown(),
                         timing = runner.recorder.report(),
                         timeline = PacerTimeline(runner.items, runner.recorder, s.block.anchorTrace()),
+                        // el periodo de fotograma con que se presentó de verdad el resalte
+                        framePeriodNanos = runner.clock.framePeriod().medianIntervalNanos,
                     )
                 },
             )
-            val recorded = record(open, reading, open.mode)
-            val closed = lifecycle.finish(recorded, completed = true)
-            _events.tryEmit(ConventionalEvent.Measure(closed.id))
+            when (b) {
+                is FreeConventional -> _events.send(ConventionalEvent.Measure(b.complete(reading).id))
+                // el paso cerrado y la sesión abierta: la navegación vuelve al anfitrión de la sesión
+                is StepConventional -> {
+                    b.complete(reading)
+                    _events.send(ConventionalEvent.StepDone(b.sessionId))
+                }
+            }
         }
     }
 
     private companion object {
-        const val NANOS_PER_SECOND = 1_000_000_000.0
-
-        /** Sin marcapasos no hay velocidad pedida: la del bloque (RecordConventionalBlock) y la de la sesión. */
-        const val NO_REQUESTED_SPEED = 0
-
-        fun frameNanosOf(device: DeviceContext): Long = (NANOS_PER_SECOND / device.displayRefreshHz).toLong()
-
         /** La primera palabra de la página [page]: la del primer renglón que no es una pausa. */
         fun firstWordOn(
             block: PagedBlock,

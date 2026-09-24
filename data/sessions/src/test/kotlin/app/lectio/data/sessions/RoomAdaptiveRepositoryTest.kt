@@ -10,12 +10,16 @@ import app.lectio.core.model.AdaptiveStateRecord
 import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
+import app.lectio.domain.AdaptiveCommit
+import app.lectio.domain.BucketCommit
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -126,6 +130,60 @@ class RoomAdaptiveRepositoryTest {
         }
         repository.get(narrative) shouldBe state
         repository.updatesOf(narrative, limit = 8).map { it.id } shouldContainExactly listOf("u1")
+    }
+
+    @Test
+    fun elCierreDeUnaSesionEscribeTodosSusBucketsYSuRachaJuntosONinguno() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        // una base como la del móvil, con el perfil sembrado: la racha va a su fila
+        val seeded = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java)
+            .allowMainThreadQueries()
+            .addCallback(LectioDatabase.seed(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)))
+            .build()
+        try {
+            val repository = RoomAdaptiveRepository(seeded.adaptiveDao())
+            val profiles = RoomProfileRepository(seeded.profileDao())
+            fun commit(
+                session: String,
+                vararg buckets: AdaptiveBucket,
+                streak: Int = 1,
+                profile: String = "local",
+            ) = AdaptiveCommit(
+                profileId = profile,
+                fatigueStreak = streak,
+                buckets = buckets.mapIndexed { i, bucket ->
+                    BucketCommit(
+                        state.copy(bucket = bucket, observationCount = 10 + i),
+                        update("$session-$i", recordedAt = 1_000).copy(sessionId = session, bucket = bucket),
+                    )
+                },
+            )
+
+            repository.commitSession(commit("s1", narrative, paced))
+            repository.get(narrative)!!.observationCount shouldBe 10
+            repository.get(paced)!!.observationCount shouldBe 11
+            repository.updateOf("s1", narrative)!!.id shouldBe "s1-0"
+            repository.updateOf("s1", paced)!!.id shouldBe "s1-1"
+            profiles.get("local")!!.fatigueStreak shouldBe 1
+
+            // la segunda sesión choca en su segundo bucket —ya tenía ajuste en él—: no queda el primero,
+            // ni su estado, ni la racha
+            repository.recordUpdate(update("antes", recordedAt = 2_000).copy(sessionId = "s2", bucket = paced))
+            val other = narrative.copy(genreFamily = GenreFamily.INFORMATIVE)
+            shouldThrowAny { repository.commitSession(commit("s2", other, paced, streak = 2)) }
+            repository.updateOf("s2", other).shouldBeNull()
+            repository.get(other).shouldBeNull()
+            repository.get(paced)!!.observationCount shouldBe 11
+            profiles.get("local")!!.fatigueStreak shouldBe 1
+
+            // sin fila del perfil, tampoco
+            val nobody = other.copy(profileId = "nadie")
+            shouldThrowAny { repository.commitSession(commit("s3", nobody, profile = "nadie")) }
+            repository.updateOf("s3", nobody).shouldBeNull()
+            repository.get(nobody).shouldBeNull()
+        } finally {
+            seeded.close()
+        }
     }
 
     @Test

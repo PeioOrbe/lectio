@@ -87,6 +87,35 @@ class ComprehensionScreenshotTest {
     }
 
     @Test
+    fun unaEvidenciaLargaSeAcotaYNoTapaLaTarjeta() {
+        // El tramo de un orden de sucesos abarca todas las frases que ordena, y el de una idea
+        // principal del corpus puede señalar varios párrafos: sin acotar, una tarjeta se comía la
+        // corrección entera (lo menor del informe del emulador). El texto sale de `evidenceOf` y no
+        // escrito a mano, para que la captura enseñe el recorte de verdad.
+        capture(
+            "comprehension_reviewed_long_evidence",
+            ComprehensionUiState.Reviewed(
+                items = listOf(
+                    ReviewedItem(
+                        question = question(0, type = QuestionType.CAUSAL),
+                        selectedIndex = 0,
+                        isCorrect = true,
+                        evidence = evidenceOf(0, LONG_PASSAGE.length, LONG_PASSAGE),
+                    ),
+                    ReviewedItem(
+                        question = question(1),
+                        selectedIndex = 1,
+                        isCorrect = false,
+                        evidence = "el terreno se hunde con los años",
+                    ),
+                ),
+                result = result(),
+                trapFailed = false,
+            ),
+        )
+    }
+
+    @Test
     fun sinMedirEsUnResultadoYSeVeComoTal() {
         capture(
             "comprehension_unmeasured",
@@ -95,5 +124,21 @@ class ComprehensionScreenshotTest {
                 result = result(comprehension = null),
             ),
         )
+    }
+
+    private companion object {
+        /** Tres párrafos: lo que citó en el emulador una pregunta cuyo tramo abarcaba medio trozo. */
+        val LONG_PASSAGE = """
+            La estación de aforo del Duero registró en 1987 la crecida más alta del siglo, y el agua
+            llegó a la altura del segundo escalón. Primero subió el caudal de los afluentes del norte,
+            después cedió un dique menor aguas arriba, y solo entonces se desbordó el canal de riego.
+
+            Aquel episodio cambió la manera de medir. Antes se anotaba el nivel una vez al día, porque
+            una lectura diaria bastaba para la contabilidad del riego; desde entonces se registra cada
+            quince minutos, así que una crecida se ve formarse y no solo pasar.
+
+            La vega de Tudela no recuperó su forma anterior: el limo depositado levantó el suelo doce
+            centímetros en las parcelas bajas, y el canal quedó por debajo de la cota que necesitaba.
+        """.trimIndent()
     }
 }

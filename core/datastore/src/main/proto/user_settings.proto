@@ -8,7 +8,8 @@
 // Añadidos de la fase 1 respecto a docs/03 §3: number_extra_millis (docs/10 §46d), la estrategia
 // ORP configurable y el par A/B (hueco G4), reader_theme (G4), column_count, el marcapasos, las
 // teclas de volumen (§100b) y la vibración (§101b). De la fase 2: el tamaño del trozo de
-// entrenamiento (docs/10 §68d), en un grupo propio desde el 80.
+// entrenamiento (docs/10 §68d), en un grupo propio desde el 80. De la fase 6: la distancia de los ojos
+// a la pantalla y la sesión que «Entrenar» ofrece primero, en el grupo 90.
 
 syntax = "proto3";
 
@@ -37,6 +38,16 @@ enum ReaderThemeProto {
   READER_LIGHT = 2;
   READER_SEPIA = 3;
   READER_HIGH_CONTRAST = 4;
+}
+
+// El orden sigue al de app.lectio.core.model.SessionPlanKind, desplazado por el 0 sin especificar.
+// Los nombres llevan prefijo porque los valores de un enum de proto3 comparten el espacio del paquete.
+enum SessionKindProto {
+  SESSION_KIND_UNSPECIFIED = 0;
+  SESSION_KIND_READING = 1;
+  SESSION_KIND_FULL = 2;
+  SESSION_KIND_SHORT = 3;
+  SESSION_KIND_BASELINE = 4;
 }
 
 message NaturalTiming {
@@ -126,4 +137,8 @@ message UserSettings {
   // trozos de entrenamiento (docs/10 §68d): no se congelan en la sesión
   optional int32 chunk_min_words = 80;     // 400
   optional int32 chunk_max_words = 81;     // 600
+
+  // ejercicios y sesiones de entrenamiento (fase 6): no se congelan en la sesión
+  optional int32 eye_distance_cm = 90;     // 0 = sin introducir; 20–80 (docs/10 §115)
+  optional SessionKindProto default_session_kind = 91; // FULL; solo FULL o SHORT
 }

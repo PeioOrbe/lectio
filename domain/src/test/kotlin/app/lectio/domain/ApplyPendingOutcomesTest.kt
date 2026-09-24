@@ -1,7 +1,5 @@
 package app.lectio.domain
 
-import app.lectio.core.model.AdaptiveStateRecord
-import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionRecord
@@ -27,12 +25,12 @@ import kotlinx.coroutines.test.runTest
  */
 class ApplyPendingOutcomesTest : StringSpec({
 
-    /** [gate] detiene el cierre entre el ajuste y el perfil, que es la ventana que la cancelación no parte. */
+    /** [gate] detiene el cierre justo antes de la marca de «aplicada», que la cancelación no parte. */
     class Harness(gate: CommitGate? = null) {
-        val adaptive = FakeAdaptiveRepository()
+        val profiles = FakeProfileRepository()
+        val adaptive = FakeAdaptiveRepository(profiles)
         val sessions = FakeSessionRepository(adaptive)
         val fatigue = FakeFatigueRepository()
-        val profiles = FakeProfileRepository()
         val apply = ApplySessionOutcome(
             sessions, FakeQuestionRepository(), gate?.over(adaptive) ?: adaptive, fatigue, FakeLevelRepository(),
             profiles, FakeSettingsRepository(), fixedClock(2_000_000_000), CountingIds("u"),
@@ -189,12 +187,12 @@ class ApplyPendingOutcomesTest : StringSpec({
             h.closed("b", 2_000)
 
             val sweep = launch { h.pending() }
-            gate.committed.await()
+            gate.reached.await()
             sweep.cancel()
             gate.release.complete(Unit)
             sweep.join()
 
-            withClue("el ajuste de «a» se guardó antes de cancelar; su racha va al perfil después, y no se pierde") {
+            withClue("el ajuste de «a» se guarda aunque cancelaran a mitad, con su racha en la misma escritura") {
                 h.profiles.local().fatigueStreak shouldBe 1
             }
             h.applied() shouldContainExactly listOf("a")
@@ -233,21 +231,20 @@ class ApplyPendingOutcomesTest : StringSpec({
 })
 
 /**
- * Un [AdaptiveRepository] que se para justo después de guardar el ajuste y el estado, antes de que
- * [ApplySessionOutcome] actualice el perfil: avisa en [committed] y espera a [release].
+ * Un [AdaptiveRepository] que se para justo antes de guardar los ajustes, los estados y la racha —la
+ * marca de «aplicada», que [ApplySessionOutcome] escribe la última, con los máximos del perfil y el
+ * nivel ya escritos—: avisa en [reached] y espera a [release]. Cancelado ahí sin `NonCancellable`, la
+ * sesión se quedaría sin su marca.
  */
 private class CommitGate {
-    val committed = CompletableDeferred<Unit>()
+    val reached = CompletableDeferred<Unit>()
     val release = CompletableDeferred<Unit>()
 
     fun over(inner: FakeAdaptiveRepository): AdaptiveRepository = object : AdaptiveRepository by inner {
-        override suspend fun commit(
-            state: AdaptiveStateRecord,
-            update: AdaptiveUpdateRecord,
-        ) {
-            inner.commit(state, update)
-            committed.complete(Unit)
+        override suspend fun commitSession(commit: AdaptiveCommit) {
+            reached.complete(Unit)
             release.await()
+            inner.commitSession(commit)
         }
     }
 }

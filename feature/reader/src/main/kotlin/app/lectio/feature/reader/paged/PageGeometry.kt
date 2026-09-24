@@ -6,88 +6,80 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.lectio.core.designsystem.theme.LectioTypography
-import app.lectio.core.model.FixationLimits
-import app.lectio.core.model.FontFamilyId
-import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.PagedText
 
 /**
- * Dónde va la página en la pantalla, en px: la columna de texto y la franja vertical que ocupa.
+ * Dónde va la página en la pantalla, en px: sus columnas de texto y la franja vertical que ocupan.
  * Debajo quedan, como en el RSVP, el carril de progreso y la línea del WPM.
  */
 class PageGeometry(
-    /** Borde izquierdo de la columna. */
+    /** Borde izquierdo de la primera columna. */
     val columnLeft: Float,
-    /** Ancho de la columna: la pantalla menos los márgenes, con un tope para tablets. */
+    /** Ancho de cada columna: la pantalla menos los márgenes, con un tope para tablets, entre las columnas. */
     val columnWidth: Float,
     /** Dónde empieza la página. */
     val pageTop: Float,
-    /** Cuánto mide la página: los renglones enteros que caben aquí forman una. */
+    /** Cuánto mide la página: los renglones enteros que caben aquí forman una columna. */
     val pageHeight: Float,
-)
+    /** Las columnas de la página: una, o dos estrechas en el modo 1 en columnas (docs/10 §119c). */
+    val columns: Int = 1,
+    /** El hueco entre dos columnas; 0 con una. */
+    val gutter: Float = 0f,
+) {
+    /** El borde izquierdo de la columna [column] de la página, desde 0 a la izquierda. */
+    fun leftOf(column: Int): Float = columnLeft + column * (columnWidth + gutter)
+}
 
 /**
- * La geometría de la página para una pantalla de [widthPx] × [heightPx]. La columna se centra y
- * no pasa de unos 65 caracteres (docs/10 §56b): en un móvil manda el ancho de la pantalla y salen
- * unos 45, que es lo que ya decía el modo 1 de la fase 3; el tope es para tablets.
+ * La geometría de la página para una pantalla de [widthPx] × [heightPx]. La medida se centra y no
+ * pasa de unos 65 caracteres (docs/10 §56b): en un móvil manda el ancho de la pantalla y salen unos
+ * 45, que es lo que ya decía el modo 1 de la fase 3; el tope es para tablets.
+ *
+ * Con [columns] = 2 esa misma medida se parte en dos columnas estrechas separadas por un cuadratín de la
+ * letra de la página (🟦 [GUTTER_EM]): en vertical, unos 18 caracteres por renglón en un móvil, que es lo
+ * que da de sí la maquetación de periódico con la pantalla de pie (docs/07 §4.1, docs/10 §8a).
  */
 fun pageGeometry(
     widthPx: Float,
     heightPx: Float,
     density: Density,
     horizontalMarginDp: Int,
+    columns: Int = 1,
 ): PageGeometry = with(density) {
     val margin = horizontalMarginDp.dp.toPx()
-    val width = minOf(widthPx - 2 * margin, MEASURE_DP.dp.toPx())
+    val measure = minOf(widthPx - 2 * margin, MEASURE_DP.dp.toPx())
+    val n = columns.coerceAtLeast(1)
+    val gutter = if (n > 1) (PagedText.FONT_SP * GUTTER_EM).dp.toPx() else 0f
     val top = TOP_DP.dp.toPx()
     // fijo: dentro del lector la letra no sigue la escala del sistema (ReaderDensity), así que la barra
     // de abajo mide siempre lo mismo. Con la escala, al 150 % tapaba el último renglón (revisión de E)
     val bottom = heightPx - BOTTOM_DP.dp.toPx()
     PageGeometry(
-        columnLeft = (widthPx - width) / 2f,
-        columnWidth = width,
+        columnLeft = (widthPx - measure) / 2f,
+        columnWidth = (measure - gutter * (n - 1)) / n,
         pageTop = top,
         pageHeight = (bottom - top).coerceAtLeast(1f),
+        columns = n,
+        gutter = gutter,
     )
 }
 
 /**
- * La letra de la lectura sobre página: la misma con que el modo 1 pinta desde la fase 3 —el cuerpo
- * de texto de la app a 18 sp y con un interlineado de 1,55—, y no otra. El modo 5 con una fijación
- * por renglón y guía 0 **es** lectura convencional con marcapasos (docs/07 §2.3), y eso solo es
- * cierto si la página es la misma. No va al snapshot porque no es un ajuste: es una constante del
- * código, congelada por construcción.
+ * La letra de la lectura sobre página: la de [PagedText], que es también la que congela `asPaged`, las
+ * dos de `:core:model` para que la página pintada y la configuración guardada digan lo mismo desde un
+ * solo sitio. Es el cuerpo de texto de la app con el tamaño, el interlineado y el espaciado de la página.
  */
 fun pagedTextStyle(): TextStyle = LectioTypography.bodyLarge.copy(
-    fontSize = PAGED_FONT_SP.sp,
-    lineHeight = LINE_HEIGHT_EM.em,
-    letterSpacing = PAGED_LETTER_SPACING_EM.em,
+    fontSize = PagedText.FONT_SP.sp,
+    lineHeight = PagedText.LINE_HEIGHT_EM.em,
+    letterSpacing = PagedText.LETTER_SPACING_EM.em,
 )
-
-/**
- * La configuración congelada de una lectura sobre página, con la letra que **de verdad** se usa: la
- * de [pagedTextStyle], no la del RSVP que traen los ajustes. Sin esto la sesión guardaría 34 sp de una
- * página pintada a 18, y la configuración congelada dejaría de describir lo que se vio (regla 6). La
- * guía central tampoco existe sobre una página, ni las palabras por fijación del modo 4. Lo encontró
- * la revisión de la fase 4, y que cambiar cualquiera de ellos en Ajustes no reabra la sesión depende
- * de que se comparen los dos snapshots ya pasados por aquí (`ReaderViewModel.syncSettings`).
- */
-fun SessionConfigSnapshot.asPaged(): SessionConfigSnapshot = copy(
-    fontFamily = FontFamilyId.ATKINSON_HYPERLEGIBLE_NEXT,
-    fontSizeSp = PAGED_FONT_SP.toFloat(),
-    letterSpacingEm = PAGED_LETTER_SPACING_EM,
-    centerGuideVisible = false,
-    // las zonas de una página las decide `fixationsPerLine`; las palabras por fijación son del modo 4
-    wordsPerFixation = FixationLimits.MIN_WORDS_PER_FIXATION,
-)
-
-private const val PAGED_FONT_SP = 18
-private const val LINE_HEIGHT_EM = 1.55
-
-/** El espaciado de `bodyLarge` (0,5 sp a 18 sp) en em, que es como lo guarda la sesión. */
-private const val PAGED_LETTER_SPACING_EM = 0.5f / PAGED_FONT_SP
 
 /** Unos 65 caracteres a 18 sp: más allá, el ojo pierde el renglón al volver. */
 private const val MEASURE_DP = 620
+
+/** El hueco entre dos columnas, en cuadratines de la letra de la página: uno, 18 dp a 18 sp. 🟦 */
+private const val GUTTER_EM = 1f
 
 private const val TOP_DP = 40
 

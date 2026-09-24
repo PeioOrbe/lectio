@@ -16,7 +16,21 @@ data class GeneratedQuestion(
     val stem: String,
     val options: List<String>,
     val correctIndex: Int,
-    /** Dónde está la respuesta en el texto. null en `MAIN_IDEA` y en la trampa (docs/06 §2.2). */
+    /**
+     * Dónde está la respuesta, en `[sourceCharStart, sourceCharEnd)`. null en `MAIN_IDEA` y en la
+     * trampa (docs/06 §2.2).
+     *
+     * **La unidad es el cuerpo del trozo**, no el documento: índices de `String` sobre
+     * `texto.substring(segment.charStart, segment.charEnd)`, **sin `trim`**, que es exactamente lo
+     * que cada generador recibe como `source`. La convención es una sola y la cumplen los dos
+     * orígenes: el generador local tokeniza ese recorte (`LocalHeuristicGenerator.prepare`), y un
+     * texto del corpus curado es **un solo trozo que empieza en 0** (`ImportCuratedText`), así que
+     * sus offsets al cuerpo del fichero son ya offsets al cuerpo del trozo.
+     *
+     * Quien enseñe el tramo tiene que recortarlo sobre **ese** cuerpo. Recortarlo sobre el texto
+     * entero acierta solo en el primer trozo —donde los dos offsets coinciden— y en cualquier otro
+     * cita un pasaje que no tiene nada que ver.
+     */
     val sourceCharStart: Int? = null,
     val sourceCharEnd: Int? = null,
     /**

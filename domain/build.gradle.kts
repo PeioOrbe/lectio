@@ -21,6 +21,10 @@ dependencies {
     // pasa por él, y el resumen enseña su ajuste.
     api(project(":engine:adaptive"))
     api(project(":engine:ingest"))
+    // Los ejercicios (docs/04 §8, fase 6): `RecordDrillRun` recibe el resultado de una pasada y la
+    // regla de niveles lee el historial. api: esos tipos están en las firmas, y la pantalla que conduce
+    // la pasada (`:feature:drills`) llega al motor por aquí, como a los demás.
+    api(project(":engine:drills"))
     // El contrato de los generadores de preguntas (docs/06 §1). Es el único módulo de qgen que
     // :domain puede nombrar, y la guarda de lectio.jvm.engine lo dice por su ruta exacta: el
     // resolutor conoce el contrato y la política, nunca a los generadores.

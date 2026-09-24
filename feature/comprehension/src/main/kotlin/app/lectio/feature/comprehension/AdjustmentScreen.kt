@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.ClaimKind
-import app.lectio.core.model.ReadingMode
 import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.core.ui.text.genreLabel
 import app.lectio.engine.adaptive.FatigueAdvice
@@ -54,6 +53,7 @@ fun AdjustmentScreen(
                 AdjustmentUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 is AdjustmentUiState.Failed -> FailedBody(state, onDone)
                 is AdjustmentUiState.Ready -> ReadyBody(state, onIntent, onDone)
+                is AdjustmentUiState.PlanReady -> PlanBody(state, onIntent, onDone)
             }
         }
     }
@@ -113,7 +113,7 @@ private fun ReadyBody(
 /** El título del texto y, debajo, el modo, el género y el nivel si la sesión es del programa. */
 @Composable
 private fun Header(state: AdjustmentUiState.Ready) {
-    val mode = stringResource(state.mode.labelRes())
+    val mode = stringResource(modeLabel(state.mode))
     val genre = stringResource(genreLabel(state.genre))
     val level = state.levelId
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -140,11 +140,7 @@ private fun Header(state: AdjustmentUiState.Ready) {
 private fun SessionDetails(state: AdjustmentUiState.Ready) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         backtrackLine(state.backtracks)?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium) }
-        val separator = stringResource(R.string.adjustment_separator)
-        Text(
-            declaredFatigueParts(state.fatigue).map { it.text() }.joinToString(separator),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Text(declaredFatigueParts(state.fatigue).joined(), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -153,7 +149,7 @@ private fun SessionDetails(state: AdjustmentUiState.Ready) {
  * el sondeo si viene, el consejo de fatiga y los de meseta en su orden (docs/04 §6.3–6.5).
  */
 @Composable
-private fun ChangeSection(change: TargetChange) {
+internal fun ChangeSection(change: TargetChange) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(targetLine(change).text(), style = MaterialTheme.typography.titleSmall)
@@ -194,7 +190,7 @@ private fun ChangeSection(change: TargetChange) {
 
 /** El nivel (docs/07 §6) y, si toca, la propuesta de bajar con sus dos botones (docs/10 §91b). */
 @Composable
-private fun LevelSection(
+internal fun LevelSection(
     level: LevelStatus,
     onIntent: (AdjustmentIntent) -> Unit,
 ) {
@@ -229,22 +225,21 @@ private fun LevelSection(
     }
 }
 
-// La copia que hace el spread es de un puñado de enteros, una vez por recomposición de un texto.
+/**
+ * La cadena resuelta, con sus argumentos; uno que es a su vez un [UiLine] —el nombre de un modo dentro
+ * de una frase— se resuelve antes. La copia que hace el spread es de un puñado de valores, una vez por
+ * recomposición de un texto.
+ */
 @Suppress("SpreadOperator")
 @Composable
-private fun UiLine.text(): String = stringResource(res, *args.toTypedArray())
+internal fun UiLine.text(): String {
+    val resolved = args.map { if (it is UiLine) it.text() else it }
+    return stringResource(res, *resolved.toTypedArray())
+}
 
-/** El nombre de cada modo de docs/07 §3, con el marcapasos aparte (docs/10 §54d). */
-private fun ReadingMode.labelRes(): Int = when (this) {
-    ReadingMode.CONVENTIONAL -> R.string.adjustment_mode_conventional
-    ReadingMode.CONVENTIONAL_PACED -> R.string.adjustment_mode_conventional_paced
-    ReadingMode.RSVP -> R.string.adjustment_mode_rsvp
-    ReadingMode.RSVP_ORP -> R.string.adjustment_mode_rsvp_orp
-    ReadingMode.CHUNKED -> R.string.adjustment_mode_chunked
-    ReadingMode.GUIDED_FIXATIONS -> R.string.adjustment_mode_guided
-    ReadingMode.PERIPHERAL_DRILL -> R.string.adjustment_mode_peripheral
-    ReadingMode.SPEED_TEST -> R.string.adjustment_mode_speed_test
-    ReadingMode.COMPREHENSION_TEST -> R.string.adjustment_mode_comprehension_test
-    ReadingMode.ADAPTIVE -> R.string.adjustment_mode_adaptive
-    ReadingMode.SKIMMING -> R.string.adjustment_mode_skimming
+/** Unas partes unidas con el separador del resumen: «320 WPM · 2 de 3». */
+@Composable
+internal fun List<UiLine>.joined(): String {
+    val separator = stringResource(R.string.adjustment_separator)
+    return map { it.text() }.joinToString(separator)
 }

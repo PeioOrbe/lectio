@@ -12,3 +12,8 @@ plugins {
 android {
     namespace = "app.lectio.feature.profile"
 }
+
+dependencies {
+    // BackHandler: en el anfitrión de una sesión con plan, atrás es «Salir», que pregunta (fase 6).
+    implementation(libs.androidx.activity.compose)
+}

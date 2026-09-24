@@ -23,6 +23,15 @@
     <string name="settings_questions_per_block_desc">Sin contar la de control. Con menos preguntas, el porcentaje distingue menos.</string>
     <string name="settings_confidence">Preguntar por la seguridad</string>
     <string name="settings_confidence_desc">Tras cada respuesta. No puntúa: separa un acierto seguro de uno que probablemente fue azar.</string>
+    <!-- la sesión de «Entrenar» y la distancia a la pantalla (fase 6): no van al snapshot, sin aviso -->
+    <string name="settings_session_kind">Sesión de entrenamiento</string>
+    <string name="settings_session_kind_desc">La que «Entrenar» ofrece primero; la otra se elige allí con un toque. Con la fatiga visual alta varias sesiones seguidas, ofrece primero la corta.</string>
+    <string name="settings_session_kind_full">Completa, unos 27 min</string>
+    <string name="settings_session_kind_short">Corta, unos 8 min</string>
+    <string name="settings_eye_distance">Distancia a la pantalla</string>
+    <string name="settings_eye_distance_desc">De los ojos a la pantalla, medida a mano en la postura en que haces los ejercicios. La usan los de campo visual para pasar de grados a milímetros, y cada resultado guarda la suya. Sin ella, el campo visual la pide antes de empezar.</string>
+    <string name="settings_eye_distance_value">%1$d cm</string>
+    <string name="settings_eye_distance_not_entered">Sin introducir</string>
     <string name="settings_section_grouping">Agrupación</string>
     <string name="settings_grouping_claim">Agrupar varias palabras en una sola fijación es una propuesta del método de Campayo, no un resultado establecido. Lo que esta aplicación hace es medirlo: cuántas palabras por fijación sostienes sin que baje tu comprensión.</string>
     <string name="settings_words_per_fixation">Palabras por fijación</string>

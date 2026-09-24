@@ -37,7 +37,15 @@
 
     <string name="comprehension_unmeasured_title">Comprensión no medida</string>
     <string name="comprehension_unmeasured_no_questions">No se pudieron preparar preguntas para este trozo. Es preferible no medir a medir mal.</string>
-    <string name="comprehension_unmeasured_no_curated">No quedan variantes del corpus sin usar para este texto, y una medida comparable solo puede hacerse con ellas.</string>
+    <!--
+      Los dos motivos de la regla de oro se dicen aparte porque no se arreglan igual: uno es que no
+      queda material y el otro que el que hay está sin revisar. El segundo dicho como el primero hacía
+      creer que la app había gastado unas variantes que siguen intactas (revisión de honestidad, fase 6).
+      La primera cadena vale también cuando el texto no está en el corpus: dice qué falta, no que se
+      gastara nada.
+    -->
+    <string name="comprehension_unmeasured_no_curated">Este texto no tiene ninguna variante curada de calidad A sin usar, y una medida comparable solo puede hacerse con ellas.</string>
+    <string name="comprehension_unmeasured_curated_unsigned">Las preguntas del corpus de este texto todavía no están revisadas, así que no son de calidad A y una medida comparable no puede usarlas. Siguen sin gastar. La lectura y su tiempo se han guardado.</string>
     <string name="comprehension_unmeasured_incomplete">El bloque no se terminó, así que no hay nada que preguntar sobre lo que no se leyó.</string>
 
     <string name="comprehension_type_literal">información explícita</string>
@@ -47,6 +55,32 @@
     <string name="comprehension_type_detail">detalle</string>
     <string name="comprehension_type_retention">retención</string>
     <string name="comprehension_unmeasured_reserved">Este texto está reservado para la línea base, así que entrenar con él no gasta sus preguntas: si se gastaran, la medida que las necesita vírgenes se quedaría sin ellas.</string>
+
+    <!--
+      El cuestionario de un paso de una sesión con plan (docs/06 §7, docs/06 §7): se
+      sigue con el paso siguiente, la retención dice el retraso real y no los diez minutos del plan, y
+      con menos de cuatro ítems los aciertos van en recuento (G51). Ningún WPM sin su comprensión al
+      lado (regla 2): la retención no enseña ninguno.
+    -->
+    <string name="comprehension_step_continue">Continuar</string>
+    <plurals name="comprehension_step_retention_ago">
+        <item quantity="one">Preguntas sobre lo que leíste hace %1$d minuto.</item>
+        <item quantity="other">Preguntas sobre lo que leíste hace %1$d minutos.</item>
+    </plurals>
+    <string name="comprehension_step_retention_just_now">Preguntas sobre lo que leíste hace menos de un minuto.</string>
+    <string name="comprehension_step_retention_earlier">Preguntas sobre lo que leíste antes en esta sesión.</string>
+    <string name="comprehension_step_retention_note">Miden lo que recuerdas de aquella lectura. No cambian su comprensión, que es la de las preguntas de justo después.</string>
+    <string name="comprehension_step_retention_label">Retención</string>
+    <string name="comprehension_step_tally">%1$d de %2$d</string>
+    <string name="comprehension_step_tally_note">Con menos de cuatro preguntas se dan los aciertos y no un porcentaje, que diría más de lo que miden.</string>
+    <string name="comprehension_step_pair_note">Para el adaptativo, las dos lecturas del par son una sola medida, con las preguntas de las dos.</string>
+    <string name="comprehension_unmeasured_not_enough">Al repartir las preguntas de aquella lectura, para ahora quedaron menos de dos, y con una sola no se mide nada.</string>
+    <string name="comprehension_unmeasured_skipped">Este paso se saltó, así que no hay preguntas que responder.</string>
+    <string name="comprehension_step_failed">No se pudieron preparar las preguntas de este paso. Vuelve a la sesión para intentarlo otra vez.</string>
+    <string name="comprehension_step_back">Volver a la sesión</string>
+    <string name="comprehension_step_save_failed">No se pudieron guardar tus respuestas, así que el paso sigue pendiente. Vuelve a la sesión para responderlo otra vez.</string>
+    <string name="comprehension_step_retention_not_enough">Las preguntas de retención sobre esta lectura, las de dentro de unos minutos, quedan sin medir: al repartirlas no quedaron dos para ellas, y con una sola no se mide nada.</string>
+    <string name="comprehension_step_retention_unmeasured_too">Las preguntas de retención sobre esta lectura, las de dentro de unos minutos, tampoco se harán: quedan sin medir por lo mismo.</string>
 
     <!--
       La fatiga (docs/07 §7.3, docs/03 §2.6). Las escalas empiezan vacías y hay que tocarlas
@@ -93,6 +127,12 @@
     <string name="adjustment_target_changed">Velocidad objetivo: %1$d → %2$d WPM</string>
     <string name="adjustment_target_same">Velocidad objetivo: %1$d WPM, sin cambio</string>
     <string name="adjustment_reason_not_measured">Sin comprensión medida no hay base para mover nada: el objetivo se queda como estaba.</string>
+    <!--
+      Una sesión que **sí** se midió y no alimenta la curva a propósito (docs/09 G98): el objetivo no se
+      mueve, y el motivo no es que falte la comprensión, que en la lectura en columnas sí se mide.
+    -->
+    <string name="adjustment_reason_columns">El texto continuo en columnas no alimenta el adaptativo: sus renglones son mucho más cortos que los de una página de una columna, así que su velocidad no es comparable con la del objetivo que comparten, y contarla lo movería sin que nada lo respalde. El objetivo se queda como estaba; su comprensión se guarda igual.</string>
+    <string name="adjustment_reason_not_in_curve">Esta sesión no alimenta el adaptativo: mide una condición que él no gobierna —una línea base, una transferencia o un experimento—, y contarla movería el objetivo en silencio. Se queda como estaba; lo que se midió se guarda igual.</string>
     <string name="adjustment_reason_rule_increase">%1$d sesiones seguidas con la comprensión en el %2$d %% o más.</string>
     <string name="adjustment_reason_rule_hold">Comprensión del %1$d %% o más, y todavía no hay %2$d sesiones seguidas en el %3$d %% o más: se mantiene.</string>
     <string name="adjustment_reason_rule_decrease">Comprensión por debajo del %1$d %%: el objetivo baja.</string>
@@ -132,6 +172,69 @@
     <string name="adjustment_demotion_declined">Sigues en el nivel %1$d.</string>
     <string name="adjustment_demotion_failed">No se pudo cambiar el nivel. Vuelve a intentarlo.</string>
     <string name="adjustment_done">Terminar</string>
+
+    <!--
+      El resumen de una sesión con plan (docs/07 §7.4, docs/07 §7.1 y docs/04 §6.6). Regla 2: una
+      lectura sin comprensión dice que no se midió, y su WPM no sale. El par y la retención son
+      recuentos y no porcentajes: con tres ítems, un porcentaje finge una resolución que no hay (§3.4).
+      El umbral de las columnas se da en ms por salto, nunca en WPM.
+    -->
+    <string name="plan_kind_full">Sesión completa</string>
+    <string name="plan_kind_short">Sesión corta</string>
+    <string name="plan_kind_baseline">Línea base</string>
+    <string name="plan_kind_reading">Lectura</string>
+    <string name="plan_header_level">%1$s · Nivel %2$d</string>
+    <string name="plan_incomplete">Algún paso quedó a medias, así que la sesión cuenta como incompleta. Lo que se midió cuenta igual, cada paso con lo suyo.</string>
+    <string name="plan_principal">Texto del nivel · %1$s · %2$s</string>
+    <string name="plan_section_steps">Pasos</string>
+    <string name="plan_step_done">hecho</string>
+    <string name="plan_step_skipped">saltado</string>
+    <string name="plan_step_exercise_level">%1$s · nivel %2$s</string>
+    <string name="plan_step_wpm">%1$d WPM</string>
+    <string name="plan_comprehension_percent">%1$d %%</string>
+    <string name="plan_comprehension_count">%1$d de %2$d</string>
+    <string name="plan_step_not_done">no se hizo</string>
+    <string name="plan_step_incomplete">a medias: comprensión sin medir</string>
+    <string name="plan_step_no_questions">sin preguntas: comprensión sin medir</string>
+    <!--
+      Una lectura que el plan preguntaba y quedó sin comprensión dice **por qué**, como lo dicen «a
+      medias» y «no se hizo» (docs/07 §7.4). El motivo sale del paso de preguntas que la nombra.
+    -->
+    <string name="plan_step_unmeasured_not_answered">preguntas sin responder: comprensión sin medir</string>
+    <string name="plan_step_unmeasured_skipped">preguntas saltadas: comprensión sin medir</string>
+    <string name="plan_step_unmeasured_no_quality_a">sin preguntas de calidad A: comprensión sin medir</string>
+    <string name="plan_step_unmeasured_no_questions">no se pudieron preparar preguntas: comprensión sin medir</string>
+    <string name="plan_step_unmeasured_nothing_scored">ninguna pregunta puntuó: comprensión sin medir</string>
+    <string name="plan_step_excluded">fuera del análisis</string>
+    <string name="plan_step_threshold">umbral %1$s</string>
+    <string name="plan_step_threshold_missing">umbral no disponible</string>
+    <string name="plan_step_not_counted">no cuenta: la pantalla no presentó lo pedido</string>
+    <string name="plan_pair_without">RSVP sin ORP %1$d de %2$d</string>
+    <string name="plan_pair_without_unmeasured">RSVP sin ORP sin medir</string>
+    <string name="plan_pair_without_not_done">RSVP sin ORP no se hizo</string>
+    <string name="plan_pair_with">con ORP %1$d de %2$d</string>
+    <string name="plan_pair_with_unmeasured">con ORP sin medir</string>
+    <string name="plan_pair_with_not_done">con ORP no se hizo</string>
+    <string name="plan_pair_wpm">los dos a %1$d WPM</string>
+    <string name="plan_pair_few_items">Son tres preguntas por bloque: una diferencia entre los dos no dice nada por sí sola.</string>
+    <string name="plan_pair_not_experiment">Este par no cuenta para el experimento que compara el RSVP con y sin ORP: sus textos son tuyos, y las preguntas de un texto propio son de generación automática.</string>
+    <string name="plan_retention">Retención (%1$s): %2$d de %3$d, a los %4$d min</string>
+    <string name="plan_retention_no_delay">Retención (%1$s): %2$d de %3$d</string>
+    <string name="plan_retention_not_enough">Retención: no se hizo; el conjunto de preguntas no daba para ella.</string>
+    <string name="plan_retention_no_questions">Retención: no se hizo; no hubo preguntas que guardar.</string>
+    <string name="plan_retention_source">Retención: no se hizo; la lectura por la que preguntaba no se terminó.</string>
+    <string name="plan_retention_not_done">Retención: no se hizo.</string>
+    <string name="plan_reading_unknown">la lectura</string>
+    <string name="plan_bucket">%1$s · %2$s</string>
+    <string name="plan_no_adaptive">Ninguna lectura de esta sesión tiene ajuste adaptativo.</string>
+    <string name="plan_family_word_by_word">Palabra a palabra</string>
+    <string name="plan_family_chunked">Grupos de palabras</string>
+    <string name="plan_family_paced_page">Página con ritmo</string>
+    <string name="plan_family_free_page">Página libre</string>
+    <string name="plan_genre_narrative">textos narrativos</string>
+    <string name="plan_genre_informative">textos informativos</string>
+    <string name="plan_genre_argumentative">textos argumentativos</string>
+    <string name="plan_genre_specialized">textos especializados</string>
 
     <!-- el nombre de cada modo de docs/07 §3, con el marcapasos aparte (docs/10 §54d) -->
     <string name="adjustment_mode_conventional">Lectura convencional</string>

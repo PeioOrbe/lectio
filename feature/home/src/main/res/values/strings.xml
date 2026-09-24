@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Cadenas del inicio que nacen en la fase 2: la biblioteca, importar un archivo, seguir leyendo y los
-  textos recientes (docs/07 §8, docs/05 §5). Las de la fase 1 —retomar, pegar un texto— siguen en
+  textos recientes (docs/07 §8, docs/05 §5). Las de la fase 1 —el título y el botón de retomar, pegar un texto— siguen en
   core/i18n. Las mismas claves están en values-en (TranslationsTest) y ninguna hace las afirmaciones
   de docs/00 §4 (ForbiddenClaimsTest). Ningún WPM: el inicio no enseña ninguno (docs/07 §8).
 -->
@@ -21,4 +21,19 @@
     <!-- textos recientes -->
     <string name="home_recent_title">Textos recientes</string>
     <string name="home_empty_body">Pega un texto o importa un archivo para empezar.</string>
+
+    <!-- retomar (docs/10 §103d): la ventana cuenta desde la última actividad guardada (docs/10 §103) -->
+    <plurals name="home_resume_reading">
+        <item quantity="one">«%2$s», %1$,d palabra leída.</item>
+        <item quantity="other">«%2$s», %1$,d palabras leídas.</item>
+    </plurals>
+    <string name="home_resume_plan">%1$s · paso %2$d de %3$d</string>
+    <string name="home_resume_plan_done">%1$s · todos los pasos hechos: faltan la fatiga y el resumen</string>
+    <string name="home_plan_full">Sesión completa</string>
+    <string name="home_plan_short">Sesión corta</string>
+    <string name="home_plan_baseline">Línea base</string>
+    <string name="home_resume_window">Se puede retomar mientras no pasen 30 minutos sin actividad.</string>
+
+    <!-- ejercicios (docs/07 §4–§5, fase 6); el título es nav_drills de core/i18n -->
+    <string name="home_drills_subtitle">Campo visual, velocidad de procesamiento y calentamiento, sueltos</string>
 </resources>

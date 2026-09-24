@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,7 +78,9 @@ fun ProfileScreen(
             }
             // la línea base y los totales antes de la lista, que es larga: lo corto, a la vista
             if (!state.loading) {
-                item(key = "baseline") { BaselineCard(state.baseline) }
+                item(key = "baseline") {
+                    BaselineCard(state.baseline, onStart = { onIntent(ProfileIntent.StartBaseline) })
+                }
             }
             state.totals?.let { totals ->
                 item(key = "totals") { TotalsCard(totals) }
@@ -140,10 +143,10 @@ private fun CurrentLevelCard(row: LevelRow) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.profile_current_level), style = MaterialTheme.typography.labelMedium)
             Text(levelLabel(row.definition), style = MaterialTheme.typography.headlineSmall)
-            if (row.groupsPending) {
+            if (row.groupsNote) {
                 Text(
                     stringResource(
-                        R.string.profile_groups_pending,
+                        R.string.profile_groups_note,
                         row.definition.presentation.wordsPerFixation,
                         row.definition.presentation.guideLevel,
                     ),
@@ -197,7 +200,7 @@ private fun criterionText(criterion: Criterion?): String {
 
 /**
  * Un nivel de la lista: su palanca, su estado, lo que lleva y «Elegir» si se puede pasar a él. Si la
- * palanca son los grupos, que la sesión del programa todavía no aplica, se dice debajo.
+ * palanca son los grupos, dónde se aplican y dónde se mide la comprensión que cuenta ([LevelRow.groupsNote]).
  */
 @Composable
 private fun LevelRowView(
@@ -218,9 +221,9 @@ private fun LevelRowView(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (row.groupsPending) {
+                if (row.groupsNote) {
                     Text(
-                        stringResource(R.string.profile_level_groups_pending),
+                        stringResource(R.string.profile_level_groups_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -252,25 +255,76 @@ private fun levelStatusText(row: LevelRow): String {
     }
 }
 
-/** La línea base (docs/10 §83b): sin hacer, o medida con su comprensión al lado. */
+/**
+ * La línea base (docs/10 §83b, §84d y §85b): qué es, si está medida —con su comprensión al lado, regla
+ * 2—, qué ronda toca y «Hacer la línea base» cuando se puede; y si no, cuándo se podrá o qué falta.
+ *
+ * **Dice antes de empezar lo que la pasada va a poder medir.** Con el corpus sin revisar (A5) la
+ * comprensión sale «sin medir» y la pasada no sirve como línea base: se dice aquí, antes, y no después.
+ * Y dice que el entrenamiento no está bloqueado mientras tanto, que es la decisión de la fase 3
+ * (docs/09 §10) y no un descuido.
+ */
 @Composable
-private fun BaselineCard(baseline: BaselineStatus) {
+private fun BaselineCard(
+    baseline: BaselineCard,
+    onStart: () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.profile_baseline_title), style = MaterialTheme.typography.titleMedium)
-            val text = when (baseline) {
-                BaselineStatus.NotDone -> stringResource(R.string.profile_baseline_not_done)
-                is BaselineStatus.Measured -> stringResource(
-                    R.string.profile_baseline_measured,
-                    baseline.wpm,
-                    baseline.comprehensionPercent?.let { stringResource(R.string.profile_percent, it) }
-                        ?: stringResource(I18nR.string.reader_summary_comprehension_unmeasured),
-                    baseline.at.asDate(),
-                )
+            baselineLines(baseline).forEach { line ->
+                Text(line, style = MaterialTheme.typography.bodyMedium)
             }
-            Text(text, style = MaterialTheme.typography.bodyMedium)
+            if (baseline.round != null) {
+                Button(
+                    onClick = onStart,
+                    enabled = baseline.canStart && !baseline.starting,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(
+                            if (baseline.round == FIRST_ROUND) {
+                                R.string.profile_baseline_start
+                            } else {
+                                R.string.profile_baseline_start_second
+                            },
+                        ),
+                    )
+                }
+            }
         }
     }
+}
+
+/** Lo que dice la tarjeta, en frases cortas y en orden: qué es, qué falta, qué se va a poder medir. */
+@Composable
+private fun baselineLines(baseline: BaselineCard): List<String> = buildList {
+    baseline.measured?.let { measured ->
+        add(
+            stringResource(
+                R.string.profile_baseline_measured,
+                measured.wpm,
+                measured.comprehensionPercent?.let { stringResource(R.string.profile_percent, it) }
+                    ?: stringResource(I18nR.string.reader_summary_comprehension_unmeasured),
+                measured.at.asDate(),
+            ),
+        )
+    } ?: add(stringResource(R.string.profile_baseline_not_done))
+    add(stringResource(R.string.profile_baseline_what))
+    if (baseline.round == SECOND_ROUND) add(stringResource(R.string.profile_baseline_second_round))
+    if (baseline.contaminated) add(stringResource(R.string.profile_baseline_contaminated))
+    baseline.missing?.let { add(stringResource(R.string.profile_baseline_missing_texts, it.available, it.needed)) }
+    baseline.availableAt?.let { add(stringResource(R.string.profile_baseline_available_on, it.asDate())) }
+    baseline.unsigned?.let { spend ->
+        add(stringResource(R.string.profile_baseline_unsigned))
+        add(stringResource(R.string.profile_baseline_spends, spend.spends, spend.left))
+    }
+    // §83b pide bloquear el entrenamiento hasta la primera línea base y no se bloquea (docs/09 §10):
+    // se dice mientras no la haya, que es cuando la pregunta tiene sentido
+    if (baseline.round != null && baseline.measured == null) {
+        add(stringResource(R.string.profile_baseline_not_blocking))
+    }
+    if (baseline.startFailed) add(stringResource(R.string.profile_baseline_start_failed))
 }
 
 /** Sesiones cerradas, minutos, palabras y la mejor comprensión medida. Ningún WPM (regla 2). */
@@ -305,6 +359,10 @@ private fun Figure(
 private fun Instant.asDate(): String = DATE.format(atZone(ZoneId.systemDefault()))
 
 private val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
+
+/** Las dos rondas de docs/10 §85b: la primera es la referencia y la segunda mide el efecto de práctica. */
+private const val FIRST_ROUND = 1
+private const val SECOND_ROUND = 2
 
 /** Con separador de miles, en la configuración regional del sistema: «3.900» o «3,900». */
 private val INTEGER: NumberFormat = NumberFormat.getIntegerInstance()

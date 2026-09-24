@@ -4,6 +4,7 @@ import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.entity.UserProfileEntity
 import app.lectio.core.model.UserProfileRecord
 import app.lectio.domain.ProfileRepository
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -32,6 +33,22 @@ class RoomProfileRepository(private val profiles: ProfileDao) : ProfileRepositor
         achievedWpm: Int,
         comprehension: Double,
     ) = requireRow(id, profiles.recordResult(id, achievedWpm, comprehension))
+
+    /**
+     * La sentencia solo escribe si no había línea base (docs/10 §85b), así que 0 filas puede ser «ya
+     * había una» o «no hay perfil»: lo segundo sigue fallando, como en las demás escrituras, y lo
+     * primero devuelve false.
+     */
+    override suspend fun recordBaseline(
+        id: String,
+        wpm: Int,
+        comprehension: Double,
+        measuredAt: Instant,
+    ): Boolean {
+        val changed = profiles.recordBaseline(id, wpm, comprehension, measuredAt)
+        if (changed == 0) check(profiles.get(id) != null) { "el perfil $id no tiene fila" }
+        return changed == 1
+    }
 
     private fun requireRow(
         id: String,

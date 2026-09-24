@@ -2,6 +2,7 @@ package app.lectio.core.ui.text
 
 import androidx.annotation.StringRes
 import app.lectio.core.i18n.R
+import app.lectio.core.model.DrillType
 import app.lectio.core.model.TextGenre
 
 /** El nombre de cada género (docs/03 §2.2), traducido. */
@@ -17,6 +18,22 @@ fun genreLabel(genre: TextGenre): Int = when (genre) {
     TextGenre.LITERATURA -> R.string.genre_literatura
     TextGenre.NOTICIAS -> R.string.genre_noticias
     TextGenre.CIENTIFICO -> R.string.genre_cientifico
+}
+
+/**
+ * El nombre de cada ejercicio independiente del texto (docs/07 §4–§5), traducido: lo enseñan la lista de
+ * ejercicios, su pasada y su resumen, y lo enseñarán «Entrenar» y el resumen de la sesión.
+ */
+@StringRes
+fun drillTypeLabel(type: DrillType): Int = when (type) {
+    DrillType.ODD_ONE_OUT -> R.string.drill_type_odd_one_out
+    DrillType.TARGET_DETECTION -> R.string.drill_type_target_detection
+    DrillType.NUMBER_FLASH -> R.string.drill_type_number_flash
+    DrillType.LETTER_FLASH -> R.string.drill_type_letter_flash
+    DrillType.COUNTING -> R.string.drill_type_counting
+    DrillType.WORD_GROUP_FLASH -> R.string.drill_type_word_group_flash
+    DrillType.VISUAL_FIELD -> R.string.drill_type_visual_field
+    DrillType.COLUMN_SWITCH -> R.string.drill_type_column_switch
 }
 
 /**

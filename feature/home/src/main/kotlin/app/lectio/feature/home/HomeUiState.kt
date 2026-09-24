@@ -1,5 +1,6 @@
 package app.lectio.feature.home
 
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 import app.lectio.engine.adaptive.LevelDefinition
 
@@ -15,7 +16,11 @@ import app.lectio.engine.adaptive.LevelDefinition
  */
 data class TrainCard(val level: LevelDefinition)
 
-/** La sesión abierta hace menos de 30 minutos que se ofrece retomar (docs/10 §103d). */
+/**
+ * La lectura de un texto sin terminar que se ofrece retomar (docs/10 §103d): la sesión abierta con
+ * actividad guardada en los últimos 30 minutos (docs/10 §103), y no hace 30 minutos que
+ * empezó.
+ */
 data class ResumeCard(
     val sessionId: String,
     val textId: String,
@@ -23,6 +28,26 @@ data class ResumeCard(
     val title: String?,
     val wordsRead: Int,
 )
+
+/**
+ * Una sesión con plan sin terminar que se ofrece retomar (docs/02 §4 y docs/10 §103): qué es y por
+ * dónde va, «Sesión completa · paso 5 de 11». Se retoma por su anfitrión, que sigue por el primer paso
+ * pendiente; no nombra ningún texto, porque sus pasos leen varios.
+ *
+ * @property nextStep el paso que toca, desde 1; null si ya no queda ninguno y solo falta cerrarla (la
+ *   app murió entre el último paso y la fatiga).
+ * @property stepCount cuántos pasos tiene el plan; null con [nextStep] null.
+ */
+data class PlanResumeCard(
+    val sessionId: String,
+    val kind: SessionPlanKind,
+    val nextStep: Int?,
+    val stepCount: Int?,
+) {
+    init {
+        require(kind != SessionPlanKind.READING) { "una lectura de un texto se retoma con su ResumeCard, no con plan" }
+    }
+}
 
 /**
  * «Seguir leyendo»: el trozo que toca del texto leído más recientemente sin terminar (docs/10 §70d).
@@ -55,6 +80,8 @@ data class HomeUiState(
     /** El subtítulo de la entrada «Entrenar»; null mientras el perfil no ha llegado. */
     val train: TrainCard? = null,
     val resume: ResumeCard? = null,
+    /** La sesión con plan que se puede retomar; como mucho hay una de las dos tarjetas. */
+    val resumePlan: PlanResumeCard? = null,
     val continueReading: ContinueCard? = null,
     /** Los más recientes, no la biblioteca entera: para eso está la biblioteca. */
     val recent: List<RecentText> = emptyList(),
@@ -85,6 +112,12 @@ sealed interface HomeIntent {
 
     /** Retoma la sesión sin terminar (docs/10 §103d). */
     data object Resume : HomeIntent
+
+    /** Retoma la sesión con plan sin terminar, por su anfitrión (docs/02 §4). */
+    data object ResumePlan : HomeIntent
+
+    /** «Ejercicios»: los de campo visual y procesamiento y el calentamiento, sueltos (docs/07 §4–§5). */
+    data object OpenDrills : HomeIntent
 
     data object OpenSettings : HomeIntent
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.ReaderColors
+import app.lectio.core.ui.presentation.rememberShownItem
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.CompiledBlock
 
@@ -45,7 +46,7 @@ fun RsvpSurface(
     marker: Boolean = false,
     fixationPoint: Boolean = false,
 ) {
-    val shown = rememberShownItem(runner, presenting, onFrame, onBlockEnded)
+    val shown = rememberShownItem(runner.clock, runner.currentItem, presenting, onFrame, onBlockEnded)
 
     Canvas(modifier.fillMaxSize()) {
         val i = shown.index.intValue.coerceIn(0, compiled.size - 1)

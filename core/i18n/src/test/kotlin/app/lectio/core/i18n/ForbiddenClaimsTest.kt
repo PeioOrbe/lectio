@@ -99,6 +99,23 @@ class ForbiddenClaimsTest : StringSpec({
             "This training doesn't guarantee better results.",
             "The method has not been scientifically proven.",
             "The ORP is an estimate of that position.",
+            // los avisos de los ejercicios (fase 6, docs/07 §4 y docs/01 §2.6), tal como están en :feature:drills
+            "Estos ejercicios entrenan tu capacidad de aprovechar información fuera del centro de la mirada.",
+            "No amplían tu campo visual: el campo visual no cambia con la práctica. Lo que varía entre lectores " +
+                "es cuánta información útil extrae cada uno de lo que ve (Rayner, Slattery y Bélanger, 2010).",
+            "These drills train your ability to use information outside the centre of your gaze.",
+            "They do not expand your visual field: the visual field does not change with practice. What varies " +
+                "between readers is how much useful information each one extracts from what they see (Rayner, " +
+                "Slattery and Bélanger, 2010).",
+            "La mejora en estos ejercicios puede ser específica de la tarea: lo habitual es mejorar en lo que " +
+                "se entrena y no en tareas distintas (Simons et al., 2016).",
+            "Improvement in these drills may be specific to the task: people usually get better at what they " +
+                "practise and not at different tasks (Simons et al., 2016).",
+            // el calentamiento describe y no afirma: «higiene visual» se retiró al no haber dato que la comprobara
+            "Seguir un punto que se mueve despacio, mirar lejos y cerca, y parpadear a conciencia. No se mide " +
+                "nada, y no se dice que mejore tu lectura.",
+            "Following a slowly moving dot, looking far and near, and blinking deliberately. Nothing is " +
+                "measured, and it is not claimed to improve your reading.",
         ).forEach { disclaimer ->
             withClue("«$disclaimer» es un aviso honesto") {
                 FORBIDDEN.filterValues { it.containsMatchIn(disclaimer) }.keys.shouldBeEmpty()

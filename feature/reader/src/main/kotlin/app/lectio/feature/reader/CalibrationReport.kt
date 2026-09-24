@@ -22,11 +22,17 @@ internal object CalibrationReport {
         val items = runner.items
         val recorder = runner.recorder
         val r = recorder.report()
+        // El periodo **medido** frente al declarado: sin cámara no se mide la latencia entre el reloj de
+        // fotogramas y la pantalla (docs/08 §7), pero sí si el refresco declarado es el real. Si no lo es,
+        // `frameNanos` miente y con él todos los milisegundos del informe.
+        val period = runner.clock.framePeriod()
         Log.i(
             TAG,
             "calibration device=${device?.deviceModel ?: "?"} refreshHz=${device?.displayRefreshHz ?: 0f} " +
                 "frameNanos=${runner.frameNanos} wpm=${runner.wpm} items=${items.size} " +
-                "interactions=${runner.interactions.size} pauses=${runner.clock.pauseCount}",
+                "interactions=${runner.interactions.size} pauses=${runner.clock.pauseCount} " +
+                "measuredFrameNanos=${period.medianIntervalNanos ?: -1} intervals=${period.intervalCount} " +
+                "framePeriodValid=${period.valid}",
         )
         Log.i(
             TAG,

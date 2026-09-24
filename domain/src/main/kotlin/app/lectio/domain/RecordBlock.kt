@@ -8,6 +8,7 @@ import app.lectio.core.model.InteractionType
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.engine.orp.OrpResolver
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.scheduling.TimingRecorder
@@ -64,6 +65,13 @@ class BlockOutcome(
     val segments: List<SegmentDraft>,
     val interactions: List<InteractionDraft>,
     val anchors: AnchorTrace,
+    /**
+     * El periodo de fotograma **medido** mientras se presentaba (`PresentationClock.framePeriod`), la
+     * mediana de los intervalos entre fotogramas; null si no se midió —sin bastantes intervalos, o una
+     * lectura que no presenta nada, como el modo 1 sin marcapasos—. Va al fragmento como su propia marca
+     * (`session_block.framePeriodNanos`): **no** entra en `timingValid`, que se queda como estaba.
+     */
+    val framePeriodNanos: Long? = null,
 )
 
 /**
@@ -92,102 +100,24 @@ class RecordBlock(
             valid = report.timingValid,
         )
         outcome.interactions.forEach { progress.count(it.type) }
-        val block = blockRecord(blockId, session.id, progress.blockCount - 1, tally, outcome)
-        val events = outcome.interactions.map {
-            InteractionRecord(blockId, it.segmentIndex, it.atOffsetNanos, it.type, it.wordIndex, it.valueAfter)
-        }
+        val block = outcome.toBlockRecord(
+            blockId = blockId,
+            sessionId = session.id,
+            orderIndex = progress.blockCount - 1,
+            tally = tally,
+            endedAt = clock.instant(),
+            spec = outcome.spec,
+        )
         val updated = session.withProgress(progress)
         sessions.saveBlock(
             updated,
             block,
-            segmentRecords(blockId, outcome),
-            sampleRecords(blockId, outcome, session.config.timingSampleRate),
-            events,
+            outcome.segmentRecords(blockId),
+            outcome.sampleRecords(blockId, session.config.timingSampleRate),
+            outcome.eventRecords(blockId),
         )
         return updated
     }
-
-    private fun blockRecord(
-        blockId: String,
-        sessionId: String,
-        orderIndex: Int,
-        tally: BlockTally,
-        outcome: BlockOutcome,
-    ): BlockRecord {
-        val report = outcome.recorder.report()
-        val items = outcome.items
-        val shownItems = (0 until items.size).filter { outcome.recorder.wasShown(it) }
-        // el pasaje son las palabras que empezaron a verse, todas las de cada grupo; un bloque que solo
-        // mostró una pausa no cubre ninguna (-1)
-        val shownWords = shownItems.flatMap { items.wordsOf(it) }
-        return BlockRecord(
-            id = blockId,
-            sessionId = sessionId,
-            orderIndex = orderIndex,
-            kind = outcome.spec.kind,
-            mode = outcome.spec.mode,
-            startedAt = outcome.startedAt,
-            endedAt = clock.instant(),
-            nominalWpm = nominalWpmOf(outcome.recorder, outcome.segments),
-            achievedWpm = wpm(tally.words, outcome.activeNanos),
-            wordsPresented = tally.words,
-            charsPresented = tally.chars,
-            syllablesPresented = tally.syllables,
-            itemsPresented = shownItems.size,
-            activeMillis = outcome.activeNanos / NANOS_PER_MILLI,
-            nominalMillis = roundedMillis(outcome.recorder.nominalNanosShown()),
-            backtrackCount = outcome.interactions.count { it.type == InteractionType.BACK },
-            timingErrorMeanNanos = report.meanAbsErrorNanos,
-            timingJitterP95Nanos = report.p95AbsErrorNanos,
-            timingValid = report.timingValid,
-            timingErrorSignedNanos = report.meanSignedErrorNanos,
-            timingEventCount = report.eventCount,
-            comprehension = null,
-            comprehensionCorrected = null,
-            accuracy = null,
-            startWordIndex = shownWords.minOrNull() ?: NO_WORD,
-            endWordIndex = shownWords.maxOrNull() ?: NO_WORD,
-        )
-    }
-
-    /**
-     * Cada segmento dura hasta que empieza el siguiente; el último, hasta el final del bloque. Sus
-     * palabras son las distintas cuyo ítem inicial apareció en él: se sacan de todas las
-     * apariciones (`samples(1)`), que ya llevan su segmento.
-     */
-    private fun segmentRecords(
-        blockId: String,
-        outcome: BlockOutcome,
-    ): List<BlockSegmentRecord> {
-        val items = outcome.items
-        // con grupos, cada aparición trae todas las palabras del grupo, no solo la primera
-        val wordsBySegment = outcome.recorder.samples(1)
-            .flatMap { s -> items.wordsOf(s.item).map { w -> s.segmentIndex to w } }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, words) -> words.distinct().size }
-        return outcome.segments.mapIndexed { i, seg ->
-            val end = outcome.segments.getOrNull(i + 1)?.startNanos ?: outcome.activeNanos
-            val r = outcome.recorder.report(seg.index)
-            BlockSegmentRecord(
-                blockId = blockId,
-                segmentIndex = seg.index,
-                nominalWpm = seg.nominalWpm,
-                startItem = seg.startItem,
-                wordsPresented = wordsBySegment[seg.index] ?: 0,
-                activeMillis = (end - seg.startNanos) / NANOS_PER_MILLI,
-                nominalMillis = roundedMillis(outcome.recorder.nominalNanosShown(seg.index)),
-                timingErrorMeanNanos = r.meanAbsErrorNanos,
-                timingJitterP95Nanos = r.p95AbsErrorNanos,
-            )
-        }
-    }
-
-    private fun sampleRecords(
-        blockId: String,
-        outcome: BlockOutcome,
-        sampleRate: Int,
-    ): List<PresentationSampleRecord> =
-        presentationSamples(blockId, outcome.items, outcome.recorder, outcome.anchors, sampleRate)
 
     companion object {
         const val NANOS_PER_MILLI = 1_000_000L
@@ -243,6 +173,98 @@ class RecordBlock(
             timingJitterP95Nanos = progress.timingJitterP95Nanos,
         )
     }
+}
+
+/**
+ * El fragmento que deja [this] (docs/03 §2.4): sus agregados, su timing y el tramo de palabras que
+ * cubrió. Lo comparten [RecordBlock], que guarda el de una sesión de un texto, y [RecordStepBlock],
+ * que guarda el de un paso de una sesión con plan con su [stepIndex] y el tipo y el modo del paso
+ * ([spec]). [endedAt] es el reloj de pared al cerrarlo: la presentación no lo toca (regla 4).
+ */
+@Suppress("LongParameterList") // la identidad del fragmento, cada dato con su nombre
+internal fun BlockOutcome.toBlockRecord(
+    blockId: String,
+    sessionId: String,
+    orderIndex: Int,
+    tally: BlockTally,
+    endedAt: Instant,
+    spec: BlockSpec,
+    stepIndex: Int = SessionStepRecord.MIRROR_STEP,
+): BlockRecord {
+    val report = recorder.report()
+    val shownItems = (0 until items.size).filter { recorder.wasShown(it) }
+    // el pasaje son las palabras que empezaron a verse, todas las de cada grupo; un bloque que solo
+    // mostró una pausa no cubre ninguna (-1)
+    val shownWords = shownItems.flatMap { items.wordsOf(it) }
+    return BlockRecord(
+        id = blockId,
+        sessionId = sessionId,
+        orderIndex = orderIndex,
+        kind = spec.kind,
+        mode = spec.mode,
+        startedAt = startedAt,
+        endedAt = endedAt,
+        nominalWpm = RecordBlock.nominalWpmOf(recorder, segments),
+        achievedWpm = RecordBlock.wpm(tally.words, activeNanos),
+        wordsPresented = tally.words,
+        charsPresented = tally.chars,
+        syllablesPresented = tally.syllables,
+        itemsPresented = shownItems.size,
+        activeMillis = activeNanos / RecordBlock.NANOS_PER_MILLI,
+        nominalMillis = RecordBlock.roundedMillis(recorder.nominalNanosShown()),
+        backtrackCount = interactions.count { it.type == InteractionType.BACK },
+        timingErrorMeanNanos = report.meanAbsErrorNanos,
+        timingJitterP95Nanos = report.p95AbsErrorNanos,
+        timingValid = report.timingValid,
+        timingErrorSignedNanos = report.meanSignedErrorNanos,
+        timingEventCount = report.eventCount,
+        framePeriodNanos = framePeriodNanos,
+        comprehension = null,
+        comprehensionCorrected = null,
+        accuracy = null,
+        startWordIndex = shownWords.minOrNull() ?: RecordBlock.NO_WORD,
+        endWordIndex = shownWords.maxOrNull() ?: RecordBlock.NO_WORD,
+        stepIndex = stepIndex,
+    )
+}
+
+/**
+ * Los tramos del fragmento. Cada uno dura hasta que empieza el siguiente; el último, hasta el final
+ * del bloque. Sus palabras son las distintas cuyo ítem inicial apareció en él: se sacan de todas las
+ * apariciones (`samples(1)`), que ya llevan su segmento.
+ */
+internal fun BlockOutcome.segmentRecords(blockId: String): List<BlockSegmentRecord> {
+    // con grupos, cada aparición trae todas las palabras del grupo, no solo la primera
+    val wordsBySegment = recorder.samples(1)
+        .flatMap { s -> items.wordsOf(s.item).map { w -> s.segmentIndex to w } }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { (_, words) -> words.distinct().size }
+    return segments.mapIndexed { i, seg ->
+        val end = segments.getOrNull(i + 1)?.startNanos ?: activeNanos
+        val r = recorder.report(seg.index)
+        BlockSegmentRecord(
+            blockId = blockId,
+            segmentIndex = seg.index,
+            nominalWpm = seg.nominalWpm,
+            startItem = seg.startItem,
+            wordsPresented = wordsBySegment[seg.index] ?: 0,
+            activeMillis = (end - seg.startNanos) / RecordBlock.NANOS_PER_MILLI,
+            nominalMillis = RecordBlock.roundedMillis(recorder.nominalNanosShown(seg.index)),
+            timingErrorMeanNanos = r.meanAbsErrorNanos,
+            timingJitterP95Nanos = r.p95AbsErrorNanos,
+        )
+    }
+}
+
+/** Las muestras de timing del fragmento: 1 de cada [sampleRate] ítems y las desviadas ([presentationSamples]). */
+internal fun BlockOutcome.sampleRecords(
+    blockId: String,
+    sampleRate: Int,
+): List<PresentationSampleRecord> = presentationSamples(blockId, items, recorder, anchors, sampleRate)
+
+/** Las interacciones del fragmento, ya con su id. */
+internal fun BlockOutcome.eventRecords(blockId: String): List<InteractionRecord> = interactions.map {
+    InteractionRecord(blockId, it.segmentIndex, it.atOffsetNanos, it.type, it.wordIndex, it.valueAfter)
 }
 
 /**

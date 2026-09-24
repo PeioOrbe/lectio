@@ -1,11 +1,14 @@
 package app.lectio.domain
 
+import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -129,11 +132,27 @@ interface TextRepository {
     )
 }
 
-/** Las sesiones y todo lo que cuelga de ellas (docs/03 §2.3 y §2.4). */
-@Suppress("TooManyFunctions") // un repositorio por agregado: la sesión, sus bloques y su progreso por texto
+/**
+ * Las sesiones y todo lo que cuelga de ellas (docs/03 §2.3 y §2.4).
+ *
+ * Desde la v7 **toda sesión tiene pasos** (docs/03 §2.4). En una sesión
+ * [SessionPlanKind.READING] —una lectura de un texto, que es lo que crean hoy el lector, el modo 1 y
+ * el programa— el repositorio mantiene el paso 0 como espejo de la sesión ([SessionStepRecord.mirrorOf])
+ * en la misma transacción que la escribe: [create], [update], [close] y [saveBlock] no piden nada más
+ * a quien llama. Una sesión con plan (`FULL`, `SHORT`, `BASELINE`) nace con todos sus pasos
+ * ([createWithSteps]) y no tiene espejo: sus pasos los escribe el dominio con [updateStep],
+ * [updateSteps], [saveStepBlock] y [completeQuestionStep].
+ */
+@Suppress("TooManyFunctions") // un repositorio por agregado: la sesión, sus pasos, sus bloques y su progreso por texto
 interface SessionRepository {
+    /**
+     * Crea una sesión [SessionPlanKind.READING] y su paso 0, espejo de ella, en la misma transacción.
+     * Una sesión con plan va por [createWithSteps]: creada aquí no tendría pasos, y falla sin escribir
+     * nada ([SessionWriteRules.requireCreatable]).
+     */
     suspend fun create(session: SessionRecord)
 
+    /** La sesión al día; si es [SessionPlanKind.READING], también su paso 0, en la misma transacción. */
     suspend fun update(session: SessionRecord)
 
     /**
@@ -146,6 +165,11 @@ interface SessionRepository {
      * Eran dos escrituras sueltas, y una muerte del proceso entre las dos dejaba la sesión cerrada
      * sin sumar: ningún cierre posterior la encontraba abierta, y los totales se quedaban para
      * siempre por debajo de los que calcula la consulta de siembra de la v6.
+     *
+     * En una sesión [SessionPlanKind.READING] el paso 0 se cierra con ella —`DONE`, su `completedAt`
+     * y sus resultados— en la misma transacción, como en [update]: es una escritura de la sesión más,
+     * y sin él la biblioteca, los trozos leídos y la ventana de retomar, que leen los pasos, no verían
+     * el cierre.
      */
     suspend fun close(closed: SessionRecord): Boolean
 
@@ -155,6 +179,11 @@ interface SessionRepository {
      * Un bloque se guarda entero: sus segmentos y eventos y la sesión al día, en una transacción. Las
      * muestras de timing pueden ir aparte y después (docs/03 §5.1): un bloque guardado puede quedarse
      * sin ellas, pero no hay muestras de un bloque que no se guardó.
+     *
+     * En una sesión [SessionPlanKind.READING] el bloque es un fragmento de su paso 0 —su
+     * `stepIndex` tiene que ser 0, que es el valor por defecto— y el paso 0 se pone al día con la
+     * sesión en la misma transacción. En una sesión con plan no toca ningún paso: el fragmento de un
+     * paso con su paso al día es [saveStepBlock].
      */
     suspend fun saveBlock(
         session: SessionRecord,
@@ -166,24 +195,23 @@ interface SessionRepository {
 
     suspend fun segmentsOf(blockId: String): List<BlockSegmentRecord>
 
+    /** Los bloques (fragmentos) de una sesión, en su orden; cada uno dice de qué paso es (`stepIndex`). */
     suspend fun blocksOf(sessionId: String): List<BlockRecord>
 
-    /** La última sesión abierta empezada desde [since], si la hay. */
+    /**
+     * La sesión sin terminar con la actividad guardada más reciente, si esa actividad es de [since] o
+     * posterior: la que se ofrece retomar. La actividad es el mayor de su `startedAt`, el `endedAt` de
+     * sus bloques y el `completedAt` de sus pasos (docs/10 §103, precisado al abrir la fase 6), en reloj
+     * de pared.
+     */
     suspend fun latestOpenSince(since: Instant): SessionRecord?
 
-    /** Las sesiones abiertas empezadas antes de [before]. */
+    /** Las sesiones abiertas cuya última actividad guardada (la de [latestOpenSince]) es anterior a [before]. */
     suspend fun openBefore(before: Instant): List<SessionRecord>
 
     fun observeAll(): Flow<List<SessionRecord>>
 
     // --- para el adaptativo y los niveles (fase 5) ---
-
-    /**
-     * Las sesiones que son una observación: cerradas, con comprensión medida y no excluidas del
-     * análisis, de la más antigua a la más reciente. El reparto por bucket (docs/10 §92b) se hace en
-     * Kotlin con `ModeFamily.of` y `GenreFamily.of` sobre `mode` y `textGenre`.
-     */
-    suspend fun measuredForAnalysis(): List<SessionRecord>
 
     /** Las que planificó el programa de un nivel (`plannedBy = LEVEL_PROGRAM`), de la más antigua a la más reciente. */
     suspend fun ofLevel(levelId: Int): List<SessionRecord>
@@ -196,17 +224,36 @@ interface SessionRepository {
     suspend fun closedWithoutOutcome(): List<SessionRecord>
 
     // --- por texto: biblioteca y progreso (docs/10 §70d, fase 2) ---
+    //
+    // Desde la v7 las tres últimas leen los **pasos**: una sesión con plan lee varios textos, y lo
+    // que leyó lo dicen sus pasos, no su fila. Las de un texto dan lo mismo que antes, por el espejo.
 
-    /** Las sesiones de un texto, la más reciente primero. */
+    /** Las sesiones de un texto (`session.textId`), la más reciente primero. */
     fun observeOfText(textId: String): Flow<List<SessionRecord>>
 
-    /** Los trozos leídos enteros de un texto (`segmentId` de sus sesiones completadas), al día. */
+    /** Los trozos leídos enteros de un texto (`segmentId` de sus pasos completados), al día. */
     fun observeCompletedSegmentIds(textId: String): Flow<Set<String>>
 
-    /** Si el texto tiene alguna sesión: decide entre quitarlo de la biblioteca o borrarlo. */
+    /**
+     * Las lecturas de un texto, al día: los pasos que lo nombran (`textId`) y **empezaron** (`startedAt`
+     * no nulo), de cualquier sesión, el más reciente primero —por `startedAt` y, dentro de una sesión,
+     * por `stepIndex`—. En una sesión [SessionPlanKind.READING] es su paso 0, espejo de ella. De aquí
+     * sale seguir o repetir (`ReadingSuggestion`): una sesión con plan lee varios trozos en sus pasos,
+     * y su fila no dice cuáles (fase 6, revisión de la tarea D1a).
+     */
+    fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>>
+
+    /**
+     * Si el texto tiene alguna sesión, o algún paso que lo nombre y que empezó o cuya sesión sigue
+     * abierta: decide entre quitarlo de la biblioteca o borrarlo. El paso que no empezó de una sesión
+     * cerrada no se leerá nunca y no cuenta.
+     */
     suspend fun hasSessions(textId: String): Boolean
 
-    /** Para la biblioteca: por cada texto con alguna sesión, su última lectura y sus trozos leídos. */
+    /**
+     * Para la biblioteca: por cada texto que algún paso empezó a leer, su última lectura y sus trozos
+     * leídos. Un texto que solo está en el plan de una sesión, sin empezar, no sale.
+     */
     fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>>
 
     /**
@@ -214,6 +261,107 @@ interface SessionRepository {
      * meses). Los agregados de timing de cada bloque siguen en `lectio.db`. Devuelve cuántas borró.
      */
     suspend fun pruneSamplesRecordedBefore(before: Instant): Int
+
+    // --- pasos del plan (v7, docs/03 §2.4 y docs/07 §7.1) ---
+
+    /**
+     * Crea una sesión **con plan** y todos sus pasos, `PENDING`, en una transacción: o la sesión con
+     * todos sus pasos o nada. El plan no cambia después (docs/07 §7.1).
+     *
+     * [session] no puede ser [SessionPlanKind.READING], que tiene su paso 0 por espejo y se crea con
+     * [create]; [steps] son todos de [session] y sus índices van de 0 a `steps.size - 1`, sin huecos.
+     * Si no, falla sin escribir nada ([SessionWriteRules.requirePlan]).
+     */
+    suspend fun createWithSteps(
+        session: SessionRecord,
+        steps: List<SessionStepRecord>,
+    )
+
+    /** Los pasos de una sesión, por `stepIndex`; vacío si no existe. */
+    suspend fun stepsOf(sessionId: String): List<SessionStepRecord>
+
+    /** Un paso, o null si la sesión no lo tiene. */
+    suspend fun step(
+        sessionId: String,
+        stepIndex: Int,
+    ): SessionStepRecord?
+
+    /** [stepsOf], al día: vuelve a emitir con cada escritura de un paso de la sesión. */
+    fun observeSteps(sessionId: String): Flow<List<SessionStepRecord>>
+
+    /**
+     * Sustituye un paso entero por [step], con la misma clave (`sessionId`, `stepIndex`). Falla si el
+     * paso no existe. En el paso 0 de una sesión [SessionPlanKind.READING], lo que refleja de la sesión
+     * se vuelve a escribir desde ella en su siguiente [update]; lo que no —el plan y las preguntas— se
+     * conserva ([SessionStepRecord.mirrorOf]).
+     */
+    suspend fun updateStep(step: SessionStepRecord)
+
+    /**
+     * Varios pasos al día, todos o ninguno: por ejemplo, al preparar las preguntas del paso 4 de la
+     * sesión completa, las suyas y las guardadas del paso de retención en la misma escritura
+     * (docs/06 §7). Falla sin escribir nada si alguno no existe.
+     */
+    suspend fun updateSteps(steps: List<SessionStepRecord>)
+
+    /**
+     * Un fragmento de un paso de lectura con sus segmentos y eventos y el paso al día ([step], con sus
+     * agregados), en una transacción, como [saveBlock]; las muestras de timing, después y en otra base.
+     * `block.sessionId` y `block.stepIndex` tienen que ser los de [step]. Falla sin escribir nada si el
+     * paso no existe o ya no está pendiente, y, con [session], si la sesión ya se cerró: quien guarda
+     * lee las dos filas antes de la transacción y las escribe enteras, así que un fragmento que llega
+     * tarde —un guardado después de «he terminado» o de «Salir»— reabriría lo cerrado. El repositorio
+     * lo comprueba con lo guardado, dentro de la transacción.
+     *
+     * Con [session], también la fila de la sesión al día, **en la misma transacción**: es como
+     * `RecordStepBlock` suma el fragmento a los agregados de la sesión con plan a la vez que a los de
+     * su paso, y una muerte del proceso entre las dos escrituras no puede dejar la sesión por detrás de
+     * sus pasos. Tiene que ser la sesión del paso y una sesión con plan: la de un texto guarda sus
+     * fragmentos con [saveBlock], que escribe su paso 0 desde ella. Sin [session] no la toca.
+     */
+    @Suppress("LongParameterList") // todo lo que va en la misma transacción, cada cosa con su nombre
+    suspend fun saveStepBlock(
+        step: SessionStepRecord,
+        block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
+        samples: List<PresentationSampleRecord>,
+        events: List<InteractionRecord>,
+        session: SessionRecord? = null,
+    )
+
+    /**
+     * Completa un paso de preguntas, todo en una transacción: las [answers] (con el `stepIndex` de la
+     * **lectura** de la que preguntan, no el del paso de preguntas), el paso [step] (ya `DONE`), el paso
+     * de lectura [readingStep] con su comprensión escrita (docs/06 §7) y, si lo hay, el
+     * paso de retención [retentionStep] con sus `questionIds`. Una respuesta sin `answeredAt` se guarda
+     * con el instante de guardarla. [readingStep] solo va con unas preguntas **inmediatas**: la
+     * comprensión de una lectura es la de sus inmediatas, y completar una retención no la toca.
+     *
+     * Devuelve false sin escribir nada si el paso ya no estaba `PENDING` en la base —completarlo dos
+     * veces puntuaría dos veces las mismas preguntas—; true si lo escribió. Falla sin escribir nada si
+     * alguno de los pasos no existe, o si lo que llega no cuadra ([SessionWriteRules.requireQuestionStep]):
+     * [step] no está `DONE`, [readingStep] no es la lectura por la que pregunta o llega con una
+     * retención, o alguna respuesta no cuelga de ella, no lleva su retraso o no es de una de sus
+     * preguntas.
+     *
+     * Las respuestas se guardan **aquí**, con el paso: `ScoreAnswers` las guarda por su cuenta
+     * (`saveAnswers`) y sin `stepIndex`, que vale 0; quien lo reutilice para un paso no tiene que
+     * guardarlas dos veces y tiene que ponerles el de la lectura.
+     */
+    suspend fun completeQuestionStep(
+        step: SessionStepRecord,
+        answers: List<AnswerRecord>,
+        readingStep: SessionStepRecord?,
+        retentionStep: SessionStepRecord? = null,
+    ): Boolean
+
+    /**
+     * Los pasos cuya comprensión cuenta para el nivel (`forLevel`, docs/04 §6.6), de todas
+     * las sesiones, al día: vuelve a emitir con cada escritura de un paso. Es lo que la pantalla de
+     * niveles cruza con [observeAll], que emite con cada escritura de una sesión; en una sesión de un
+     * texto es su paso 0, con `forLevel` si la planificó el programa.
+     */
+    fun observeForLevelSteps(): Flow<List<SessionStepRecord>>
 }
 
 /** Lo que la biblioteca necesita saber de las sesiones de un texto (docs/05 §6). */
