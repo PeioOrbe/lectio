@@ -1,12 +1,19 @@
 package app.lectio.feature.profile
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.UserProfileRecord
@@ -28,6 +35,7 @@ import app.lectio.domain.SuggestedStart
 import app.lectio.domain.TextRepository
 import app.lectio.engine.tokenizer.SpanishProfile
 import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import java.lang.reflect.Proxy
 import java.time.Clock
@@ -87,6 +95,43 @@ class TrainRouteTest {
         compose.runOnIdle { owner.move(Lifecycle.State.RESUMED) }
         compose.waitForIdle()
         profiles.requests shouldBe 2 * PER_PLAN
+    }
+
+    /**
+     * «Empezar» avisa a la navegación una vez, con el id de la sesión, y la ruta lo da por recogido: al volver
+     * a componerse —se vuelve de la sesión a «Entrenar», con el mismo ViewModel— no la abre otra vez.
+     */
+    @Test
+    @Config(qualifiers = "es-rES")
+    fun empezarVaALaSesionUnaSolaVezAunqueLaRutaSeVuelvaAComponer() {
+        val viewModel = TrainRig(prefs = UserPreferences(defaultSessionKind = SessionPlanKind.SHORT)).viewModel()
+        val started = mutableListOf<String>()
+        var shown by mutableStateOf(true)
+        compose.setContent {
+            if (shown) {
+                TrainRoute(
+                    onStartSession = { started += it },
+                    onOpenLibrary = {},
+                    onImportFile = {},
+                    onBack = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Empezar").performScrollTo().performClick()
+        compose.waitForIdle()
+        started shouldContainExactly listOf("sesion")
+
+        // se va a la sesión y se vuelve: la ruta sale de la composición y vuelve a entrar
+        compose.runOnIdle { shown = false }
+        compose.waitForIdle()
+        compose.runOnIdle { shown = true }
+        compose.waitForIdle()
+        withClue("volver a «Entrenar» no vuelve a abrir la sesión ya abierta") {
+            started shouldContainExactly listOf("sesion")
+        }
     }
 
     /** «Entrenar» con los casos de uso de verdad sobre los puertos de mentira. */
