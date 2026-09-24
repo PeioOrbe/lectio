@@ -37,16 +37,30 @@ class AdjustmentTextsTest : StringSpec({
         probeWpm: Int? = null,
         fatigue: FatigueAdvice = FatigueAdvice.NONE,
         plateau: List<PlateauAdvice> = emptyList(),
+        notInCurve: NotInCurve? = null,
     ) = TargetChange(
         reason = reason, targetBefore = before, targetAfter = after, sustainable = sustainable,
         curveActive = curveActive, observationCount = observations, probeWpm = probeWpm,
         fatigueAdvice = fatigue, plateauAdvice = plateau, thresholds = thresholdsOf(snapshot),
+        notInCurve = notInCurve,
     )
 
     "el objetivo se enseña como antes → después, o sin cambio si no se movió" {
         targetLine(change(before = 420, after = 440)) shouldBe
             UiLine(R.string.adjustment_target_changed, listOf(420, 440))
         targetLine(change(before = 420, after = 420)) shouldBe UiLine(R.string.adjustment_target_same, listOf(420))
+    }
+
+    "sin observación a propósito no se dice que no se midiera: la lectura en columnas sí se corrige" {
+        // `feedsCurve` deja fuera de la curva la lectura en columnas y las medidas (docs/09 G98). El motivo
+        // del motor sigue siendo NOT_MEASURED —no hay observación—, pero la frase describe eso y no otra cosa.
+        reasonLine(change(AdjustmentReason.NOT_MEASURED, notInCurve = NotInCurve.COLUMNS)) shouldBe
+            UiLine(R.string.adjustment_reason_columns)
+        reasonLine(change(AdjustmentReason.NOT_MEASURED, notInCurve = NotInCurve.NOT_TRAINING)) shouldBe
+            UiLine(R.string.adjustment_reason_not_in_curve)
+        withClue("y cuando de verdad no se midió nada, la frase de siempre") {
+            reasonLine(change(AdjustmentReason.NOT_MEASURED)) shouldBe UiLine(R.string.adjustment_reason_not_measured)
+        }
     }
 
     "cada motivo tiene su frase, con los umbrales del snapshot en porcentaje entero" {

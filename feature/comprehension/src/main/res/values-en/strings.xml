@@ -34,7 +34,8 @@
 
     <string name="comprehension_unmeasured_title">Comprehension not measured</string>
     <string name="comprehension_unmeasured_no_questions">No questions could be prepared for this chunk. Not measuring is better than measuring badly.</string>
-    <string name="comprehension_unmeasured_no_curated">No unused corpus variants are left for this text, and a comparable measurement can only use those.</string>
+    <string name="comprehension_unmeasured_no_curated">This text has no unused quality-A curated variant, and a comparable measurement can only use those.</string>
+    <string name="comprehension_unmeasured_curated_unsigned">The corpus questions for this text have not been reviewed yet, so they are not quality A and a comparable measurement cannot use them. They are still unspent. The reading and its time have been saved.</string>
     <string name="comprehension_unmeasured_incomplete">The block was not finished, so there is nothing to ask about what was not read.</string>
 
     <string name="comprehension_type_literal">explicit information</string>
@@ -101,6 +102,8 @@
     <string name="adjustment_target_changed">Target speed: %1$d → %2$d WPM</string>
     <string name="adjustment_target_same">Target speed: %1$d WPM, unchanged</string>
     <string name="adjustment_reason_not_measured">Without measured comprehension there is no basis to move anything: the target stays as it was.</string>
+    <string name="adjustment_reason_columns">Continuous text in columns does not feed the adaptive system: its lines are much shorter than those of a single-column page, so its speed is not comparable with the target they share, and counting it would move that target with nothing behind it. The target stays as it was; its comprehension is saved all the same.</string>
+    <string name="adjustment_reason_not_in_curve">This session does not feed the adaptive system: it measures a condition the system does not govern —a baseline, a transfer test or an experiment—, and counting it would move the target silently. It stays as it was; what was measured is saved all the same.</string>
     <string name="adjustment_reason_rule_increase">%1$d sessions in a row with comprehension at %2$d %% or more.</string>
     <string name="adjustment_reason_rule_hold">Comprehension at %1$d %% or more, and not yet %2$d sessions in a row at %3$d %% or more: it stays.</string>
     <string name="adjustment_reason_rule_decrease">Comprehension below %1$d %%: the target goes down.</string>
@@ -164,7 +167,11 @@
     <string name="plan_step_not_done">not done</string>
     <string name="plan_step_incomplete">unfinished: comprehension not measured</string>
     <string name="plan_step_no_questions">no questions: comprehension not measured</string>
-    <string name="plan_step_unmeasured">comprehension not measured</string>
+    <string name="plan_step_unmeasured_not_answered">questions unanswered: comprehension not measured</string>
+    <string name="plan_step_unmeasured_skipped">questions skipped: comprehension not measured</string>
+    <string name="plan_step_unmeasured_no_quality_a">no quality-A questions: comprehension not measured</string>
+    <string name="plan_step_unmeasured_no_questions">no questions could be prepared: comprehension not measured</string>
+    <string name="plan_step_unmeasured_nothing_scored">no question scored: comprehension not measured</string>
     <string name="plan_step_excluded">excluded from analysis</string>
     <string name="plan_step_threshold">threshold %1$s</string>
     <string name="plan_step_threshold_missing">threshold not available</string>

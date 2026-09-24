@@ -212,6 +212,7 @@ internal class StepQuestionnaire(
             StepUnmeasuredReason.SOURCE_INCOMPLETE -> UnmeasuredReason.BLOCK_INCOMPLETE
             StepUnmeasuredReason.RESERVED_TEXT -> UnmeasuredReason.RESERVED_TEXT
             StepUnmeasuredReason.NO_UNUSED_CURATED -> UnmeasuredReason.NO_UNUSED_CURATED
+            StepUnmeasuredReason.CURATED_UNSIGNED -> UnmeasuredReason.CURATED_UNSIGNED
             StepUnmeasuredReason.NO_QUESTIONS -> UnmeasuredReason.NO_QUESTIONS
             StepUnmeasuredReason.NOT_ENOUGH_ITEMS -> UnmeasuredReason.NOT_ENOUGH_ITEMS
             StepUnmeasuredReason.SKIPPED_BY_READER -> UnmeasuredReason.SKIPPED

@@ -17,6 +17,7 @@ import app.lectio.domain.BucketAdjustment
 import app.lectio.domain.LevelOutcome
 import app.lectio.domain.PendingOutcomeException
 import app.lectio.domain.SessionOutcome
+import app.lectio.domain.conventionalPage
 import app.lectio.engine.adaptive.Adjustment
 import app.lectio.engine.adaptive.AdjustmentReason
 import app.lectio.engine.adaptive.FatigueAdvice
@@ -100,6 +101,20 @@ class AdjustmentUiStateTest : StringSpec({
         powerSaveActive = false, excludedFromAnalysis = false, timingJitterP95Nanos = 0, displayRefreshHz = 60f,
         deviceModel = "test", appVersionCode = 1, config = snapshot,
     )
+
+    "una sesión que no alimenta la curva se distingue de una que no se midió" {
+        // Lo que el resumen necesita para no decir «sin comprensión medida» de una lectura corregida.
+        notInCurveOf(session()).shouldBeNull()
+        notInCurveOf(
+            session(mode = ReadingMode.CONVENTIONAL).copy(config = snapshot.conventionalPage(pacerWpm = null, columns = 2)),
+        ) shouldBe NotInCurve.COLUMNS
+        withClue("una página de una columna es la condición de control, y sí alimenta su bucket") {
+            notInCurveOf(
+                session(mode = ReadingMode.CONVENTIONAL).copy(config = snapshot.conventionalPage(pacerWpm = null)),
+            ).shouldBeNull()
+        }
+        notInCurveOf(session().copy(plannedBy = SessionOrigin.BASELINE)) shouldBe NotInCurve.NOT_TRAINING
+    }
 
     "sin bucket no hay «qué cambia», y se dice: change es null, no un ajuste vacío" {
         val ready = readyStateOf(session(), "El suelo que baja", SessionOutcome(emptyList(), null, profile), 0, null)

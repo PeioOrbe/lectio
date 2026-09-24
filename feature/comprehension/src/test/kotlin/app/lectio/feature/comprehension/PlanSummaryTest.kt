@@ -8,6 +8,7 @@ import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
@@ -269,7 +270,40 @@ class PlanSummaryTest : StringSpec({
 
         state.principal.shouldBeNull()
         state.steps.filterIsInstance<StepSummary.Reading>().single { it.forLevel }.result shouldBe
-            ReadingResult.Unmeasured
+            ReadingResult.Unmeasured(UnmeasuredWhy.NOTHING_SCORED)
+    }
+
+    "una lectura sin medir dice por qué: el estado y el motivo de su paso de preguntas" {
+        fun whyOfLevel(
+            test: SessionStepRecord,
+            session: SessionRecord = PlanFixtures.session(),
+        ): UnmeasuredWhy {
+            val steps = PlanFixtures.fullSteps().map {
+                when {
+                    it.forLevel -> it.copy(comprehension = null, comprehensionCorrected = null, effectiveWpm = null)
+                    it.stepIndex == 9 -> test
+                    else -> it
+                }
+            }
+            val reading = planReadyStateOf(fullSources(steps = steps, session = session))
+                .steps.filterIsInstance<StepSummary.Reading>().single { it.forLevel }
+            return reading.result.shouldBeInstanceOf<ReadingResult.Unmeasured>().why
+        }
+
+        val test = PlanFixtures.questions(9, about = 8, count = 6)
+        whyOfLevel(test.copy(status = StepStatus.PENDING)) shouldBe UnmeasuredWhy.NOT_ANSWERED
+        whyOfLevel(
+            test.copy(status = StepStatus.SKIPPED, skipReason = StepSkipReason.SKIPPED_BY_READER),
+        ) shouldBe UnmeasuredWhy.SKIPPED
+        whyOfLevel(
+            test.copy(status = StepStatus.SKIPPED, skipReason = StepSkipReason.NO_QUESTIONS),
+        ) shouldBe UnmeasuredWhy.NO_QUESTIONS
+        withClue("en una medida comparable no hay generador que supla: lo que falta es una variante de calidad A") {
+            whyOfLevel(
+                test.copy(status = StepStatus.SKIPPED, skipReason = StepSkipReason.NO_QUESTIONS),
+                session = PlanFixtures.session(kind = SessionPlanKind.BASELINE, levelId = null),
+            ) shouldBe UnmeasuredWhy.NO_QUALITY_A
+        }
     }
 
     "una lectura a medias no se midió, y una que no se hizo tampoco" {

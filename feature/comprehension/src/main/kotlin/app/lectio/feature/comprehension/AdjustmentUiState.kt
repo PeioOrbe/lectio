@@ -10,6 +10,8 @@ import app.lectio.core.model.TextGenre
 import app.lectio.domain.LevelOutcome
 import app.lectio.domain.PendingOutcomeException
 import app.lectio.domain.SessionOutcome
+import app.lectio.domain.feedsCurve
+import app.lectio.domain.readsInColumns
 import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.adaptive.Adjustment
 import app.lectio.engine.adaptive.AdjustmentReason
@@ -172,6 +174,23 @@ fun thresholdsOf(
  *   antes de que la curva se active.
  * @property probeWpm el WPM del sondeo que viene, si viene.
  */
+/**
+ * Por qué la sesión llegó al controlador **sin observación** (`AdjustmentReason.NOT_MEASURED`), cuando no
+ * fue porque no se midiera nada: `feedsCurve` la deja fuera de la curva a propósito (docs/09 G98), y
+ * entonces «sin comprensión medida no hay base para mover nada» describe otra cosa —la lectura en
+ * columnas sí se corrige, y su comprensión se guarda—.
+ */
+enum class NotInCurve {
+    /**
+     * El texto continuo en dos columnas (docs/10 §119c): con renglones de unos 18 caracteres su
+     * velocidad no es la de la página libre con la que comparte bucket, así que no mueve su objetivo.
+     */
+    COLUMNS,
+
+    /** Una línea base, un experimento o una transferencia: miden una condición que el adaptativo no gobierna. */
+    NOT_TRAINING,
+}
+
 data class TargetChange(
     val reason: AdjustmentReason,
     val targetBefore: Int,
@@ -183,6 +202,11 @@ data class TargetChange(
     val fatigueAdvice: FatigueAdvice,
     val plateauAdvice: List<PlateauAdvice>,
     val thresholds: Thresholds,
+    /**
+     * Con [reason] `NOT_MEASURED`, por qué la sesión no aporta observación aunque midiera: null cuando de
+     * verdad no se midió nada.
+     */
+    val notInCurve: NotInCurve? = null,
 )
 
 fun targetChangeOf(
@@ -190,6 +214,7 @@ fun targetChangeOf(
     snapshot: SessionConfigSnapshot,
     observationCount: Int,
     config: AdaptiveConfig = AdaptiveConfig(),
+    notInCurve: NotInCurve? = null,
 ): TargetChange = TargetChange(
     reason = adjustment.reason,
     targetBefore = adjustment.targetBefore,
@@ -201,7 +226,18 @@ fun targetChangeOf(
     fatigueAdvice = adjustment.fatigueAdvice,
     plateauAdvice = adjustment.plateauAdvice,
     thresholds = thresholdsOf(snapshot, config),
+    notInCurve = notInCurve,
 )
+
+/**
+ * Por qué [session] no alimenta la curva (`feedsCurve`, docs/09 G98), o null si la alimenta. Lo mira el
+ * resumen para no decir «no se midió nada» de una lectura que sí se corrigió.
+ */
+fun notInCurveOf(session: SessionRecord): NotInCurve? = when {
+    session.feedsCurve -> null
+    session.readsInColumns -> NotInCurve.COLUMNS
+    else -> NotInCurve.NOT_TRAINING
+}
 
 /**
  * Dónde queda el nivel (docs/07 §6): «x de n sesiones ≥ Y %», los géneros y la prueba de
@@ -289,6 +325,8 @@ fun readyStateOf(
     figures = ResultFigures(session.achievedWpm, session.comprehension, session.effectiveWpm),
     backtracks = backtracksOf(session),
     fatigue = fatigue?.let { declaredFatigueOf(it) },
-    change = outcome.adjustments.firstOrNull()?.let { targetChangeOf(it.adjustment, session.config, observationCount) },
+    change = outcome.adjustments.firstOrNull()?.let {
+        targetChangeOf(it.adjustment, session.config, observationCount, notInCurve = notInCurveOf(session))
+    },
     level = outcome.level?.let { levelStatusOf(it) },
 )

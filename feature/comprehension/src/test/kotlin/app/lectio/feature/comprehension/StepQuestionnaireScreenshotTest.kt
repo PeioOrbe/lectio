@@ -116,8 +116,8 @@ class StepQuestionnaireScreenshotTest {
 
     /**
      * Un paso de **línea base** mientras el corpus no está revisado (A5, docs/10 §83b): la regla de oro no
-     * admite preguntas generadas (docs/06 §1), así que no queda ninguna variante curada sin usar y el paso
-     * sale «sin medir» con ese motivo. El WPM de la lectura sale con su «sin medir» al lado (regla 2), y no
+     * admite corpus de calidad A, y el del MVP viaja como B: las dos variantes del texto siguen intactas
+     * y lo que falta es la revisión, que es lo que el paso dice (`CURATED_UNSIGNED`, no «no quedan»). El WPM de la lectura sale con su «sin medir» al lado (regla 2), y no
      * hay retención de la que hablar: la línea base no la tiene.
      */
     @Test
@@ -125,7 +125,7 @@ class StepQuestionnaireScreenshotTest {
         capture(
             "comprehension_step_baseline_unmeasured",
             ComprehensionUiState.Unmeasured(
-                reason = UnmeasuredReason.NO_UNUSED_CURATED,
+                reason = UnmeasuredReason.CURATED_UNSIGNED,
                 result = result(comprehension = null),
                 step = StepContext(),
             ),
@@ -138,7 +138,7 @@ class StepQuestionnaireScreenshotTest {
         capture(
             "comprehension_step_baseline_unmeasured_large_font",
             ComprehensionUiState.Unmeasured(
-                reason = UnmeasuredReason.NO_UNUSED_CURATED,
+                reason = UnmeasuredReason.CURATED_UNSIGNED,
                 result = result(comprehension = null),
                 step = StepContext(),
             ),

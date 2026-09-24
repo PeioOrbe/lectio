@@ -109,8 +109,19 @@ enum class StepUnmeasuredReason {
     /** El texto está reservado para la línea base o una transferencia y entrenar no gasta sus preguntas. */
     RESERVED_TEXT,
 
-    /** Una medida comparable (la línea base) sin variante curada nunca usada (docs/06 §1). */
+    /**
+     * Una medida comparable (la línea base) sin variante curada de calidad A sin usar: se agotaron, o el
+     * texto no está en el corpus (docs/06 §1). En los dos casos falta material, que es lo que se dice.
+     */
     NO_UNUSED_CURATED,
+
+    /**
+     * Una medida comparable cuyo trozo **tiene** corpus curado pero ninguna variante de calidad A: falta
+     * la revisión de A5 (docs/06 §2.4), así que las variantes siguen intactas y lo que no se puede es
+     * usarlas. Separado de [NO_UNUSED_CURATED] porque se arregla al revés: allí no queda material, aquí
+     * sobra y falta la firma.
+     */
+    CURATED_UNSIGNED,
 
     /** El trozo no dio preguntas que pasaran la puerta de calidad (docs/06 §3.3), o no hay trozo. */
     NO_QUESTIONS,
@@ -250,7 +261,8 @@ class PrepareStepQuestions(
      * porque una medida comparable son 10–12 ítems y partir un conjunto perdería la mitad para siempre.
      * La regla de oro la aplica el resolutor: solo corpus curado de calidad A nunca usado, así que
      * mientras el corpus no esté firmado (A5) no hay ninguna y el paso queda «sin medir» con
-     * `NO_UNUSED_CURATED`, que es lo que la pantalla dice.
+     * `CURATED_UNSIGNED` —las variantes existen y les falta la revisión—, y no con `NO_UNUSED_CURATED`,
+     * que es el caso en que de verdad se agotaron ([noQuestions]).
      *
      * Las preguntas van **variante a variante**, cada una en su orden, y no mezcladas por `orderIndex`,
      * que en dos conjuntos distintos se repite. De las trampas se enseña **una**, la de la primera
@@ -335,18 +347,26 @@ class PrepareStepQuestions(
         StepSkipReason.NO_QUESTIONS, null -> noQuestions(reading, purposeOf(session))
     }
 
-    /** Sin preguntas, por qué: el texto reservado, la regla de oro o que el trozo no dio. */
+    /**
+     * Sin preguntas, por qué: el texto reservado, la regla de oro o que el trozo no dio.
+     *
+     * En una medida comparable se distinguen los dos casos de la regla de oro, porque no se arreglan
+     * igual: el corpus del trozo **sin firmar** (calidad B mientras A5 no lo revise) deja las variantes
+     * intactas y lo que falta es la revisión ([PrepareQuestions.curatedUnsigned]); agotadas es que ya se
+     * respondieron. Decir lo segundo en el primer caso hace creer que la app gastó el material.
+     */
     private suspend fun noQuestions(
         reading: SessionStepRecord,
         purpose: Purpose,
     ): StepUnmeasuredReason {
-        val textId = reading.segmentId?.let { texts.segment(it) }?.textId
-        val reserved = textId?.let { texts.get(it) }?.reservedFor in RESERVED
+        val segment = reading.segmentId?.let { texts.segment(it) }
+        val reserved = segment?.textId?.let { texts.get(it) }?.reservedFor in RESERVED
         return when {
-            textId == null -> StepUnmeasuredReason.NO_QUESTIONS
+            segment == null -> StepUnmeasuredReason.NO_QUESTIONS
             reserved && purpose == Purpose.TRAINING -> StepUnmeasuredReason.RESERVED_TEXT
-            purpose.requiresCurated -> StepUnmeasuredReason.NO_UNUSED_CURATED
-            else -> StepUnmeasuredReason.NO_QUESTIONS
+            !purpose.requiresCurated -> StepUnmeasuredReason.NO_QUESTIONS
+            prepare.curatedUnsigned(segment) -> StepUnmeasuredReason.CURATED_UNSIGNED
+            else -> StepUnmeasuredReason.NO_UNUSED_CURATED
         }
     }
 

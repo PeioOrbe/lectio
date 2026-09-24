@@ -137,8 +137,15 @@ enum class UnmeasuredReason {
     /** Ningún generador pudo con este trozo (docs/06 §3.3). */
     NO_QUESTIONS,
 
-    /** Se agotaron las variantes de calidad A sin usar del corpus (docs/06 §2.5). */
+    /** No hay variante de calidad A sin usar: se agotaron, o el texto no está en el corpus (docs/06 §2.5). */
     NO_UNUSED_CURATED,
+
+    /**
+     * El corpus de este texto todavía no está revisado (A5), así que no es de calidad A y una medida
+     * comparable no puede usarlo (docs/06 §2.4). No es [NO_UNUSED_CURATED]: las variantes están ahí sin
+     * gastar, y lo que falta es la revisión.
+     */
+    CURATED_UNSIGNED,
 
     /** El bloque no se terminó: preguntar por lo que no se leyó no mide comprensión. */
     BLOCK_INCOMPLETE,

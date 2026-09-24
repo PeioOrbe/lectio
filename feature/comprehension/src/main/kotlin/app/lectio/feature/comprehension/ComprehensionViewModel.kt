@@ -175,8 +175,10 @@ class ComprehensionViewModel @Inject constructor(
         stored = set
         questionStartedAt = System.nanoTime()
         _state.value = if (set == null) {
+            // el corpus del trozo sin firmar (A5) se dice aparte de «se agotaron»: ver reasonFor
+            val unsigned = segment != null && purpose.requiresCurated && prepare.curatedUnsigned(segment)
             ComprehensionUiState.Unmeasured(
-                reasonFor(session.completed, segment == null, reserved && purpose == Purpose.TRAINING),
+                reasonFor(session.completed, segment == null, reserved && purpose == Purpose.TRAINING, unsigned),
                 result,
             )
         } else {
@@ -188,17 +190,23 @@ class ComprehensionViewModel @Inject constructor(
         }
     }
 
-    /** Cada motivo se dice distinto porque cada uno se arregla distinto. */
+    /**
+     * Cada motivo se dice distinto porque cada uno se arregla distinto. En una medida comparable,
+     * [unsigned] separa los dos casos de la regla de oro: el corpus del trozo **sin revisar** (A5) deja
+     * sus variantes intactas y lo que falta es la revisión; «se agotaron» es que ya se respondieron.
+     */
     private fun reasonFor(
         completed: Boolean,
         withoutSegment: Boolean,
         reserved: Boolean,
+        unsigned: Boolean,
     ): UnmeasuredReason = when {
         !completed -> UnmeasuredReason.BLOCK_INCOMPLETE
         withoutSegment -> UnmeasuredReason.NO_QUESTIONS
         reserved -> UnmeasuredReason.RESERVED_TEXT
-        purpose.requiresCurated -> UnmeasuredReason.NO_UNUSED_CURATED
-        else -> UnmeasuredReason.NO_QUESTIONS
+        !purpose.requiresCurated -> UnmeasuredReason.NO_QUESTIONS
+        unsigned -> UnmeasuredReason.CURATED_UNSIGNED
+        else -> UnmeasuredReason.NO_UNUSED_CURATED
     }
 
     fun onIntent(intent: ComprehensionIntent) {

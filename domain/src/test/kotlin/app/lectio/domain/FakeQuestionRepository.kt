@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionSetRecord
 import app.lectio.qgen.api.GeneratedQuestionSet
@@ -61,8 +62,15 @@ class FakeQuestionRepository : QuestionRepository {
     override suspend fun setsFor(segmentHash: String): List<StoredQuestionSet> =
         sets.values.filter { it.set.segmentHash == segmentHash }
 
-    override suspend fun unusedSetsFor(segmentHash: String): List<StoredQuestionSet> =
-        setsFor(segmentHash).filter { stored -> answers.none { a -> stored.questions.any { it.id == a.questionId } } }
+    /**
+     * Los de **calidad A** sin responder, como pide el puerto (`RoomQuestionRepository` consulta
+     * `findUnused(hash, QualityTier.A)`). Sin el filtro de calidad, un conjunto curado de calidad B
+     * —que es como viaja el corpus mientras A5 no lo firme— entraba en una línea base en los tests y
+     * no en la app.
+     */
+    override suspend fun unusedSetsFor(segmentHash: String): List<StoredQuestionSet> = setsFor(segmentHash)
+        .filter { it.set.qualityTier == QualityTier.A }
+        .filter { stored -> answers.none { a -> stored.questions.any { it.id == a.questionId } } }
 
     override suspend fun saveAnswers(answers: List<AnswerRecord>) {
         this.answers += answers

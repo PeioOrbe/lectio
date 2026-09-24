@@ -2,12 +2,14 @@ package app.lectio.domain
 
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.engine.metrics.Comprehension
 import app.lectio.engine.metrics.ScoredItem
+import app.lectio.qgen.api.GeneratorIds
 import app.lectio.qgen.api.Purpose
 import app.lectio.qgen.api.QuestionSpec
 
@@ -47,6 +49,20 @@ class PrepareQuestions(
         segment: TextSegmentRecord,
         purpose: Purpose,
     ): List<StoredQuestionSet> = resolver.allForMeasure(segment, purpose).map { questions.persist(it, segment.id) }
+
+    /**
+     * El trozo **tiene** preguntas del corpus curado y **ninguna es de calidad A**: lo que falta es la
+     * revisión de A5 (docs/06 §2.4), no las variantes.
+     *
+     * Existe para que la pantalla no mienta sobre el porqué. [forMeasure] devuelve vacío en dos
+     * situaciones que no se arreglan igual —las variantes de calidad A se agotaron, o el corpus todavía
+     * viaja como calidad B— y decir «no quedan variantes sin usar» en la segunda hace creer que la app
+     * gastó lo que sigue intacto.
+     */
+    suspend fun curatedUnsigned(segment: TextSegmentRecord): Boolean {
+        val curated = questions.setsFor(segment.contentHash).filter { it.set.generatorId == GeneratorIds.CURATED }
+        return curated.isNotEmpty() && curated.none { it.set.qualityTier == QualityTier.A }
+    }
 
     /**
      * Una sesión de entrenamiento **no gasta** los conjuntos de un texto reservado (docs/06 §2.2).

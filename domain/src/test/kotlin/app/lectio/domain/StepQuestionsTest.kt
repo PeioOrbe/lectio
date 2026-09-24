@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SessionPlanKind
@@ -343,6 +344,33 @@ class StepQuestionsTest : StringSpec({
             baseline.ask(StepPlans.TEST_LEVEL).shouldBeInstanceOf<StepQuestions.Unmeasured>().reason shouldBe
                 StepUnmeasuredReason.NO_UNUSED_CURATED
             baseline.local.specs.shouldBeEmpty()
+        }
+    }
+
+    "con el corpus del texto sin firmar (A5) el motivo es la revisión que falta, no que no queden variantes" {
+        runTest {
+            // Como viaja el corpus del MVP: curado y de calidad B, porque A5 no lo ha revisado. Las dos
+            // variantes están ahí sin gastar, y la regla de oro no las admite; decir «no quedan» sería falso.
+            val curated = StepPlans.questionSet("hash-b1", scoring = 6, generatorId = GeneratorIds.CURATED, variant = "A")
+            curated.qualityTier shouldBe QualityTier.B
+            val world = StepWorld(curated = ScriptedCurated(unusedBySegment = mapOf("b1" to emptyList())))
+            world.questions.persist(curated, StepPlans.b1.id)
+            world.plan(StepPlans.session(planKind = SessionPlanKind.BASELINE))
+            world.finishReading(StepPlans.LEVEL)
+
+            world.ask(StepPlans.TEST_LEVEL).shouldBeInstanceOf<StepQuestions.Unmeasured>().reason shouldBe
+                StepUnmeasuredReason.CURATED_UNSIGNED
+            withClue("el motivo se vuelve a deducir al volver al paso ya saltado, y sigue siendo el mismo") {
+                world.ask(StepPlans.TEST_LEVEL).shouldBeInstanceOf<StepQuestions.Unmeasured>().reason shouldBe
+                    StepUnmeasuredReason.CURATED_UNSIGNED
+            }
+            withClue("sin corpus del texto no es «sin firmar», es que falta material") {
+                val empty = StepWorld()
+                empty.plan(StepPlans.session(planKind = SessionPlanKind.BASELINE))
+                empty.finishReading(StepPlans.LEVEL)
+                empty.ask(StepPlans.TEST_LEVEL).shouldBeInstanceOf<StepQuestions.Unmeasured>().reason shouldBe
+                    StepUnmeasuredReason.NO_UNUSED_CURATED
+            }
         }
     }
 

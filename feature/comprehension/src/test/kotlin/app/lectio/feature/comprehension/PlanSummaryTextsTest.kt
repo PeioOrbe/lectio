@@ -15,6 +15,7 @@ import io.kotest.common.ExperimentalKotest
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
@@ -73,7 +74,7 @@ class PlanSummaryTextsTest : StringSpec({
                 ResultKind.NOT_DONE -> ReadingResult.NotDone
                 ResultKind.INCOMPLETE -> ReadingResult.Incomplete
                 ResultKind.NO_QUESTIONS -> ReadingResult.NoQuestions
-                ResultKind.UNMEASURED -> ReadingResult.Unmeasured
+                ResultKind.UNMEASURED -> ReadingResult.Unmeasured(UnmeasuredWhy.NOTHING_SCORED)
                 ResultKind.MEASURED -> ReadingResult.Measured(
                     wpm,
                     raw?.let { ComprehensionShown.Percent(it) } ?: ComprehensionShown.Count(AnswerTally(1, 3)),
@@ -93,7 +94,12 @@ class PlanSummaryTextsTest : StringSpec({
         fun parts(result: ReadingResult) =
             stepDetailParts(StepSummary.Reading(1, ReadingMode.GUIDED_FIXATIONS, false, result, excluded = false))
         parts(ReadingResult.NoQuestions) shouldContainExactly listOf(UiLine(R.string.plan_step_no_questions))
-        parts(ReadingResult.Unmeasured) shouldContainExactly listOf(UiLine(R.string.plan_step_unmeasured))
+        withClue("y cada motivo lleva su frase: el «sin medir» a secas no decía qué arreglar") {
+            UnmeasuredWhy.entries.map { why -> parts(ReadingResult.Unmeasured(why)).single() }
+                .distinct() shouldHaveSize UnmeasuredWhy.entries.size
+        }
+        parts(ReadingResult.Unmeasured(UnmeasuredWhy.NO_QUALITY_A)) shouldContainExactly
+            listOf(UiLine(R.string.plan_step_unmeasured_no_quality_a))
         parts(ReadingResult.Incomplete) shouldContainExactly listOf(UiLine(R.string.plan_step_incomplete))
         parts(ReadingResult.NotDone) shouldContainExactly listOf(UiLine(R.string.plan_step_not_done))
     }

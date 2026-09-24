@@ -274,6 +274,7 @@ private fun UnmeasuredBody(
         val reason = when (state.reason) {
             UnmeasuredReason.NO_QUESTIONS -> R.string.comprehension_unmeasured_no_questions
             UnmeasuredReason.NO_UNUSED_CURATED -> R.string.comprehension_unmeasured_no_curated
+            UnmeasuredReason.CURATED_UNSIGNED -> R.string.comprehension_unmeasured_curated_unsigned
             UnmeasuredReason.BLOCK_INCOMPLETE -> R.string.comprehension_unmeasured_incomplete
             UnmeasuredReason.RESERVED_TEXT -> R.string.comprehension_unmeasured_reserved
             UnmeasuredReason.NOT_ENOUGH_ITEMS -> R.string.comprehension_unmeasured_not_enough

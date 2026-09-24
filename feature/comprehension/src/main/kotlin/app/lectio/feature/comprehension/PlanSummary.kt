@@ -25,6 +25,7 @@ import app.lectio.domain.SessionOutcome
 import app.lectio.domain.StepQuestionSplit
 import app.lectio.domain.bucketIn
 import app.lectio.domain.observingSteps
+import app.lectio.domain.purposeOf
 import app.lectio.engine.drills.levels.DrillLevels
 import java.time.Duration
 import java.time.Instant
@@ -74,8 +75,12 @@ sealed interface ReadingResult {
     /** Se leyó entera y el plan no pregunta por ella (las fijaciones y los grupos de la completa). */
     data object NoQuestions : ReadingResult
 
-    /** El plan preguntaba por ella y no hubo medida: las preguntas se saltaron o no puntuó ninguna. */
-    data object Unmeasured : ReadingResult
+    /**
+     * El plan preguntaba por ella y no hubo medida, **con su motivo**: docs/07 §7.4 pide que se diga por
+     * qué, como lo dicen «a medias» y «no se hizo». Era el único caso que callaba, y es justo el de la
+     * línea base con el corpus sin revisar, donde el porqué es lo único que se puede arreglar.
+     */
+    data class Unmeasured(val why: UnmeasuredWhy) : ReadingResult
 
     /**
      * Medida: su WPM real **con** su comprensión (CLAUDE.md, regla 2). Es el único caso en que el WPM
@@ -85,6 +90,31 @@ sealed interface ReadingResult {
         val wpm: Int,
         val comprehension: ComprehensionShown,
     ) : ReadingResult
+}
+
+/**
+ * Por qué una lectura que el plan preguntaba quedó sin comprensión. Sale del estado y del `skipReason`
+ * del paso de preguntas que la nombra (docs/fase-6-diseno.md §3.4), no de una deducción nueva: es el
+ * motivo que se guardó cuando pasó.
+ */
+enum class UnmeasuredWhy {
+    /** El paso de preguntas quedó pendiente: la sesión se cerró antes de llegar a él. */
+    NOT_ANSWERED,
+
+    /** Quien entrenaba lo saltó. */
+    SKIPPED,
+
+    /**
+     * Una medida comparable —la línea base— sin variante curada de calidad A que usar (docs/06 §1).
+     * Mientras A5 no firme el corpus, es el caso de las dos lecturas de toda línea base.
+     */
+    NO_QUALITY_A,
+
+    /** No se pudieron preparar preguntas para el trozo (docs/06 §3.3). */
+    NO_QUESTIONS,
+
+    /** Se respondieron y no puntuó ninguna: el paso está hecho y no dejó comprensión. */
+    NOTHING_SCORED,
 }
 
 /** Lo que dejó un paso de ejercicio. */
@@ -233,7 +263,14 @@ data class PlanSources(
     /** El «llevas n» de cada bucket, de la fila de su ajuste (`AdaptiveUpdateRecord.observationCount`). */
     val observationCounts: Map<AdaptiveBucket, Int>,
     val fatigue: FatigueReportRecord?,
-)
+) {
+    /**
+     * La sesión es una **medida comparable** (la línea base): sus preguntas solo pueden salir del corpus
+     * curado de calidad A (docs/06 §1). Cambia lo que el resumen dice de una lectura sin comprensión: no
+     * hubo generador al que recurrir, así que lo que faltó fue una variante curada.
+     */
+    val requiresCurated: Boolean get() = purposeOf(session.plannedBy).requiresCurated
+}
 
 /** El estado listo del resumen de una sesión con plan. */
 fun planReadyStateOf(sources: PlanSources): AdjustmentUiState.PlanReady {
@@ -273,7 +310,12 @@ private fun stepSummaryOf(
             )
         }
         step.textId != null -> {
-            val result = readingResultOf(step, steps, sources.immediate[step.stepIndex].orEmpty())
+            val result = readingResultOf(
+                step,
+                steps,
+                sources.immediate[step.stepIndex].orEmpty(),
+                sources.requiresCurated,
+            )
             StepSummary.Reading(
                 index = step.stepIndex,
                 mode = step.mode,
@@ -295,18 +337,36 @@ internal fun readingResultOf(
     step: SessionStepRecord,
     steps: List<SessionStepRecord>,
     answers: List<ScoringAnswer>,
+    requiresCurated: Boolean = false,
 ): ReadingResult {
-    val asked = steps.any {
+    val asked = steps.firstOrNull {
         it.kind == BlockKind.TEST && it.aboutStepIndex == step.stepIndex && it.delayBucket == DelayBucket.IMMEDIATE
     }
     val raw = step.comprehension
     return when {
         step.status != StepStatus.DONE -> ReadingResult.NotDone
         !step.completed -> ReadingResult.Incomplete
-        !asked -> ReadingResult.NoQuestions
-        raw == null -> ReadingResult.Unmeasured
+        asked == null -> ReadingResult.NoQuestions
+        raw == null -> ReadingResult.Unmeasured(whyOf(asked, requiresCurated))
         else -> ReadingResult.Measured(step.achievedWpm.roundToInt(), shownOf(raw, AnswerTally.of(answers)))
     }
+}
+
+/**
+ * Por qué [test], el paso de preguntas inmediatas de una lectura, no dejó comprensión: su estado y el
+ * `skipReason` con que se guardó. `NO_QUESTIONS` en una medida comparable ([requiresCurated]) es otra
+ * cosa que en una de entrenamiento: allí no hay generador que pueda suplirlo, y lo que falta es una
+ * variante curada de calidad A (docs/06 §1).
+ */
+private fun whyOf(
+    test: SessionStepRecord,
+    requiresCurated: Boolean,
+): UnmeasuredWhy = when {
+    test.status == StepStatus.PENDING -> UnmeasuredWhy.NOT_ANSWERED
+    test.skipReason == StepSkipReason.SKIPPED_BY_READER -> UnmeasuredWhy.SKIPPED
+    test.status != StepStatus.SKIPPED -> UnmeasuredWhy.NOTHING_SCORED
+    requiresCurated -> UnmeasuredWhy.NO_QUALITY_A
+    else -> UnmeasuredWhy.NO_QUESTIONS
 }
 
 /** Un porcentaje si los ítems miden por sí solos (G51); si no, el recuento. Sin respuestas, la guardada. */
@@ -357,7 +417,8 @@ private fun pairOf(
         val tally = AnswerTally.of(answers)
         return when {
             step.status != StepStatus.DONE -> PairSide.NotDone
-            tally != null && readingResultOf(step, steps, answers) is ReadingResult.Measured -> PairSide.Counted(tally)
+            tally != null && readingResultOf(step, steps, answers, sources.requiresCurated) is ReadingResult.Measured ->
+                PairSide.Counted(tally)
             else -> PairSide.Unmeasured
         }
     }
@@ -424,7 +485,12 @@ private fun changesOf(
         BucketChange(
             modeFamily = bucket.modeFamily,
             genreFamily = bucket.genreFamily,
-            change = targetChangeOf(adjustment, snapshot, sources.observationCounts[bucket] ?: 0),
+            change = targetChangeOf(
+                adjustment,
+                snapshot,
+                sources.observationCounts[bucket] ?: 0,
+                notInCurve = notInCurveOf(session),
+            ),
         )
     }
 }
@@ -435,7 +501,9 @@ private fun principalOf(
     steps: List<SessionStepRecord>,
 ): PrincipalReading? {
     val level = steps.firstOrNull { it.forLevel && it.textId != null }
-    val result = level?.let { readingResultOf(it, steps, sources.immediate[it.stepIndex].orEmpty()) }
+    val result = level?.let {
+        readingResultOf(it, steps, sources.immediate[it.stepIndex].orEmpty(), sources.requiresCurated)
+    }
     val percent = (result as? ReadingResult.Measured)?.comprehension is ComprehensionShown.Percent
     return level?.takeIf { percent }?.let {
         PrincipalReading(

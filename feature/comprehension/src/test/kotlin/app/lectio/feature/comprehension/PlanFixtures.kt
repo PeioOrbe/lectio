@@ -58,7 +58,10 @@ internal object PlanFixtures {
     ) = SessionRecord(
         id = SESSION, profileId = "local", startedAt = START, endedAt = START.plusSeconds(1_620),
         mode = ReadingMode.ADAPTIVE, textId = null, segmentId = null, levelId = levelId,
-        plannedBy = SessionOrigin.LEVEL_PROGRAM, role = SessionRole.STANDARD.name, experimentRunId = null,
+        // el origen va con el plan, como lo escribe StartTrainingSession: una fila con
+        // planKind = BASELINE y otro origen no existe, y de él sale el para qué de sus preguntas
+        plannedBy = if (kind == SessionPlanKind.BASELINE) SessionOrigin.BASELINE else SessionOrigin.LEVEL_PROGRAM,
+        role = SessionRole.STANDARD.name, experimentRunId = null,
         experimentArm = null, textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.4,
         difficultyFormulaId = "DIFFICULTY_1", wordsPresented = 2_400, charsPresented = 12_000,
         syllablesPresented = 4_800, activeMillis = 900_000, nominalWpm = 300, nominalMillis = 880_000,

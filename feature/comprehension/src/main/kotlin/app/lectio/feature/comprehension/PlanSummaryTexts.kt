@@ -71,9 +71,23 @@ private fun readingParts(result: ReadingResult): List<UiLine> = when (result) {
     ReadingResult.NotDone -> listOf(line(R.string.plan_step_not_done))
     ReadingResult.Incomplete -> listOf(line(R.string.plan_step_incomplete))
     ReadingResult.NoQuestions -> listOf(line(R.string.plan_step_no_questions))
-    ReadingResult.Unmeasured -> listOf(line(R.string.plan_step_unmeasured))
+    is ReadingResult.Unmeasured -> listOf(line(unmeasuredLabel(result.why)))
     is ReadingResult.Measured ->
         listOf(line(R.string.plan_step_wpm, result.wpm), comprehensionLine(result.comprehension))
+}
+
+/**
+ * Por qué una lectura que el plan preguntaba quedó sin comprensión (docs/07 §7.4). Cada motivo lleva su
+ * frase: el de la línea base con el corpus sin firmar es «sin preguntas de calidad A», y no un «sin
+ * medir» a secas que no dice nada de lo que hay que arreglar.
+ */
+@StringRes
+private fun unmeasuredLabel(why: UnmeasuredWhy): Int = when (why) {
+    UnmeasuredWhy.NOT_ANSWERED -> R.string.plan_step_unmeasured_not_answered
+    UnmeasuredWhy.SKIPPED -> R.string.plan_step_unmeasured_skipped
+    UnmeasuredWhy.NO_QUALITY_A -> R.string.plan_step_unmeasured_no_quality_a
+    UnmeasuredWhy.NO_QUESTIONS -> R.string.plan_step_unmeasured_no_questions
+    UnmeasuredWhy.NOTHING_SCORED -> R.string.plan_step_unmeasured_nothing_scored
 }
 
 /** «83 %» o, con menos de cuatro ítems, «2 de 3» (docs/fase-6-diseno.md §3.4). */
