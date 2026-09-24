@@ -673,7 +673,8 @@ class SessionDaoTest {
         achievedWpm = 297.5, wordsPresented = 10, charsPresented = 48, syllablesPresented = 20, itemsPresented = 11,
         activeMillis = 2_016, nominalMillis = 2_000, backtrackCount = 1, timingErrorMeanNanos = 4_000_000,
         timingJitterP95Nanos = 8_000_000, timingValid = true, timingErrorSignedNanos = -1_500_000,
-        timingEventCount = 10, framePeriodNanos = null, comprehension = null, comprehensionCorrected = null, accuracy = null,
+        timingEventCount = 10, framePeriodNanos = null, comprehension = null,
+        comprehensionCorrected = null, accuracy = null,
         startWordIndex = 0, endWordIndex = 9, stepIndex = 0,
     )
 

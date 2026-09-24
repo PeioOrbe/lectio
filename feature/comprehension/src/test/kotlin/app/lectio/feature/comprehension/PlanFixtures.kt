@@ -216,7 +216,8 @@ internal object PlanFixtures {
         meanResponseMillis = 900.0, thresholdEstimate = 5.5,
         thresholdUnit = ParameterUnit.DEGREES.name, thresholdMillis = null, thresholdCensoring = censoring.name,
         censoredAtHardEnd = censoring == Censoring.AT_CEILING, countedReversals = 8, stopReason = "MAX_TRIALS",
-        accuracy = 0.8, timingValid = timingValid, powerSaveActive = false, eccentricityDeg = 5.5, eyeDistanceMethod = null,
+        accuracy = 0.8, timingValid = timingValid, powerSaveActive = false, eccentricityDeg = 5.5,
+        eyeDistanceMethod = null,
         eyeDistanceCm = 35.0, startedAt = START, completedAt = START.plusSeconds(180),
     )
 

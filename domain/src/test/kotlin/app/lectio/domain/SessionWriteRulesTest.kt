@@ -110,7 +110,8 @@ class SessionWriteRulesTest : StringSpec({
         trialCount = 3, correctCount = 1, staircaseTrialCount = 1, staircaseCorrectCount = 0, flaggedCount = 1,
         meanResponseMillis = 600.0, thresholdEstimate = 8.0,
         thresholdUnit = "DEGREES", thresholdMillis = null, thresholdCensoring = "NONE", censoredAtHardEnd = false,
-        countedReversals = 4, stopReason = "MAX_TRIALS", accuracy = 0.5, timingValid = true, powerSaveActive = false, eccentricityDeg = 14.0,
+        countedReversals = 4, stopReason = "MAX_TRIALS", accuracy = 0.5, timingValid = true,
+        powerSaveActive = false, eccentricityDeg = 14.0,
         eyeDistanceMethod = null, eyeDistanceCm = null, startedAt = Instant.ofEpochMilli(1_000),
         completedAt = Instant.ofEpochMilli(5_000),
     )

@@ -141,7 +141,8 @@ class DrillDaoTest {
         meanResponseMillis = 812.5, thresholdEstimate = 12.5,
         thresholdUnit = "DEGREES", thresholdMillis = null, thresholdCensoring = "AT_CEILING",
         censoredAtHardEnd = true, countedReversals = 2, stopReason = "MAX_TRIALS", accuracy = 0.5,
-        timingValid = true, powerSaveActive = false, eccentricityDeg = 12.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED,
+        timingValid = true, powerSaveActive = false, eccentricityDeg = 12.5,
+        eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED,
         eyeDistanceCm = 40.0, startedAt = ms(1_000), completedAt = ms(5_000),
     )
 

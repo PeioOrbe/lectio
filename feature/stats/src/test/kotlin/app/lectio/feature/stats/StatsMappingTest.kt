@@ -4,11 +4,11 @@ import app.lectio.core.model.DrillType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionStepRecord
-import app.lectio.domain.ConventionalColumns
-import app.lectio.domain.conventionalPage
 import app.lectio.core.ui.text.DrillThresholdBound
 import app.lectio.core.ui.text.DrillThresholdKind
 import app.lectio.core.ui.text.DrillThresholdLabel
+import app.lectio.domain.ConventionalColumns
+import app.lectio.domain.conventionalPage
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
 import app.lectio.feature.stats.StatsFixtures.pass

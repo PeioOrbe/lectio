@@ -27,7 +27,18 @@ style:
     imports:
       - value: 'kotlinx.coroutines.delay'
         reason: 'delay() produce «al menos N ms» con deriva acumulada: se usa la línea temporal de PresentationScheduler.'
-    includes: ['**/engine/**', '**/feature/reader/**', '**/feature/drills/**', '**/core/ui/**/presentation/**']
+      # Importadas sueltas, `sleep(16)` y `now()` no llevan el nombre de su clase y la búsqueda de
+      # texto de checkPresentationTiming las ve peor; aquí se cortan en el import, que no necesita
+      # resolución de tipos.
+      - value: 'java.lang.Thread.sleep'
+        reason: 'Dormir un hilo no temporiza la presentación (CLAUDE.md, regla 4).'
+      - value: 'android.os.SystemClock'
+        reason: 'La base del tiempo es System.nanoTime o el frameTimeNanos del fotograma (CLAUDE.md, regla 4).'
+      - value: 'java.util.Timer'
+        reason: 'Un Timer tiene su propio hilo y su propia deriva: se presenta con withFrameNanos (docs/02 §2.3).'
+      - value: 'java.time.Instant.now'
+        reason: 'El reloj de pared no mide la presentación; el que hace falta se inyecta (Clock).'
+    includes: ['**/engine/**', '**/feature/reader/**', '**/feature/drills/**', '**/feature/comprehension/**', '**/core/ui/**']
   ForbiddenMethodCall:
     # Necesita resolución de tipos: se aplica al ejecutar detektMain. La verificación que no
     # depende de ella es la tarea checkPresentationTiming, en esas mismas rutas.
@@ -39,7 +50,7 @@ style:
         reason: 'delay() produce «al menos N ms» con deriva acumulada (docs/02 §2.3).'
       - value: 'java.lang.System.currentTimeMillis'
         reason: 'Se mide con System.nanoTime o con el frameTimeNanos del fotograma (CLAUDE.md, regla 4).'
-    includes: ['**/engine/**', '**/feature/reader/**', '**/feature/drills/**', '**/core/ui/**/presentation/**']
+    includes: ['**/engine/**', '**/feature/reader/**', '**/feature/drills/**', '**/feature/comprehension/**', '**/core/ui/**']
 
 # Compose: un composable recibe tantos parámetros como datos pinta y un fichero de pantalla tiene
 # tantos composables como partes tiene la pantalla. Estas reglas siguen valiendo para el resto.

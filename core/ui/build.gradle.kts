@@ -38,8 +38,7 @@ dependencies {
 }
 
 // El bucle de fotograma está aquí: la misma guarda de la regla 4 que el lector y los motores
-// (CLAUDE.md), sobre el paquete donde vive, que es el que presenta y mide.
-registerPresentationTimingCheck(
-    what = "el bucle de fotograma de :core:ui",
-    pattern = "app/lectio/core/ui/presentation/**/*.kt",
-)
+// (CLAUDE.md). Sobre el módulo entero y no solo sobre su paquete `presentation`: lo que se mueva de
+// paquete —o lo que llegue midiendo tiempos— seguía pasando, y aquí no hay nada que necesite un reloj
+// de pared (el que hace falta se inyecta).
+registerPresentationTimingCheck(what = "el código de :core:ui")
