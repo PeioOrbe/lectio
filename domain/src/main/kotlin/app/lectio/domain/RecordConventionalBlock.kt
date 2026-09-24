@@ -5,8 +5,11 @@ import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.InteractionType
+import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.StepStatus
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.scheduling.TimingRecorder
 import app.lectio.engine.scheduling.TimingReport
@@ -84,71 +87,19 @@ class RecordConventionalBlock(
         reading: ConventionalReading,
         mode: ReadingMode,
     ): SessionRecord {
-        val blockId = ids.newId()
-        val pacer = reading.pacer
-        val block = BlockRecord(
-            id = blockId,
+        val fragment = ConventionalFragment.of(
+            blockId = ids.newId(),
             sessionId = session.id,
             orderIndex = 0,
-            kind = BlockKind.REAL_TEXT,
-            mode = mode,
-            startedAt = reading.startedAt,
+            spec = BlockSpec(mode, BlockKind.REAL_TEXT),
+            reading = reading,
             endedAt = clock.instant(),
-            nominalWpm = pacer?.wpm ?: NO_REQUESTED_SPEED,
-            achievedWpm = RecordBlock.wpm(reading.words, reading.elapsedNanos),
-            wordsPresented = reading.words,
-            charsPresented = reading.chars,
-            syllablesPresented = reading.syllables,
-            itemsPresented = pacer?.itemsShown ?: 0,
-            activeMillis = reading.elapsedNanos / RecordBlock.NANOS_PER_MILLI,
-            nominalMillis = (pacer?.nominalNanosShown ?: 0L) / RecordBlock.NANOS_PER_MILLI,
-            backtrackCount = 0,
-            timingErrorMeanNanos = pacer?.timing?.meanAbsErrorNanos ?: 0L,
-            timingJitterP95Nanos = pacer?.timing?.p95AbsErrorNanos ?: 0L,
-            timingValid = pacer?.timing?.timingValid ?: true,
-            timingErrorSignedNanos = pacer?.timing?.meanSignedErrorNanos ?: 0L,
-            timingEventCount = pacer?.timing?.eventCount ?: 0,
-            comprehension = null,
-            comprehensionCorrected = null,
-            accuracy = null,
-            startWordIndex = if (reading.words > 0) 0 else NO_WORD,
-            endWordIndex = reading.words - 1,
+            timingSampleRate = session.config.timingSampleRate,
         )
-        val events = reading.marks.map {
-            InteractionRecord(
-                blockId = blockId,
-                segmentIndex = 0,
-                atOffsetNanos = it.atOffsetNanos,
-                type = InteractionType.REREAD_MARK,
-                wordIndex = it.firstWordOfPage,
-                valueAfter = null,
-            )
-        }
-        val updated = session.inheriting(block, reading)
-        val segment = segmentOf(blockId, block, reading.words)
-        val samples = pacer?.timeline?.let {
-            presentationSamples(blockId, it.items, it.recorder, it.anchors, session.config.timingSampleRate)
-        }.orEmpty()
-        sessions.saveBlock(updated, block, segments = listOf(segment), samples = samples, events = events)
+        val updated = session.inheriting(fragment.block, reading)
+        sessions.saveBlock(updated, fragment.block, fragment.segments, fragment.samples, fragment.events)
         return updated
     }
-
-    /** El único segmento del bloque, el 0: el que nombran las marcas. */
-    private fun segmentOf(
-        blockId: String,
-        block: BlockRecord,
-        words: Int,
-    ) = BlockSegmentRecord(
-        blockId = blockId,
-        segmentIndex = 0,
-        nominalWpm = block.nominalWpm,
-        startItem = 0,
-        wordsPresented = words,
-        activeMillis = block.activeMillis,
-        nominalMillis = block.nominalMillis,
-        timingErrorMeanNanos = block.timingErrorMeanNanos,
-        timingJitterP95Nanos = block.timingJitterP95Nanos,
-    )
 
     /**
      * La sesión dice lo mismo que su único bloque: la velocidad pedida (0 sin marcapasos) y, con él,
@@ -169,10 +120,159 @@ class RecordConventionalBlock(
         timingJitterP95Nanos = block.timingJitterP95Nanos,
         timingValid = block.timingValid,
     )
+}
+
+/**
+ * Guarda la lectura del modo 1 de un **paso** de una sesión con plan —la línea base lee sus dos textos
+ * así (docs/fase-6-diseno.md §3.3)— como el fragmento de ese paso, con su `stepIndex`. El fragmento dice
+ * lo mismo que el de [RecordConventionalBlock] —las palabras y el tiempo de quien lee, el timing del
+ * marcapasos si lo hubo, las marcas de relectura—, y lo que cambia es dónde va:
+ *
+ * - **El paso** hereda el fragmento, como la sesión de un texto hereda su único bloque: una lectura del
+ *   modo 1 se guarda entera al decir «he terminado» y no tiene puntos de guardado. Empieza (`startedAt`)
+ *   cuando empezó la lectura.
+ * - **La sesión** lee varios textos: se le **suma** lo que el fragmento añadió al paso, como en
+ *   [RecordStepBlock], y su velocidad no se toca (G90). Las marcas de relectura no son pausas ni cambios
+ *   de velocidad: la sesión no las cuenta.
+ * - **El fragmento** es del tipo y del modo del paso, y su `orderIndex` sigue al mayor de la sesión.
+ *
+ * Las tres cosas en una transacción ([SessionRepository.saveStepBlock] con la sesión). Cerrar el paso es
+ * aparte, con [CompleteReadingStep], como en el lector.
+ */
+class RecordConventionalStep(
+    private val sessions: SessionRepository,
+    private val ids: IdSource,
+    private val clock: Clock,
+) {
+    suspend operator fun invoke(
+        sessionId: String,
+        stepIndex: Int,
+        reading: ConventionalReading,
+    ): RecordedStepBlock {
+        val session = requireNotNull(sessions.get(sessionId)) { "no existe la sesión $sessionId" }
+        require(session.planKind != SessionPlanKind.READING) {
+            "la sesión $sessionId es de un texto: su lectura del modo 1 se guarda con RecordConventionalBlock"
+        }
+        val step = requireNotNull(sessions.step(sessionId, stepIndex)) {
+            "la sesión $sessionId no tiene el paso $stepIndex"
+        }
+        require(step.textId != null) { "el paso $stepIndex de $sessionId no lee ningún texto" }
+        require(step.mode in CONVENTIONAL_MODES) { "el paso $stepIndex de $sessionId no es del modo 1: ${step.mode}" }
+        check(step.status == StepStatus.PENDING) { "el paso $stepIndex de $sessionId ya está ${step.status}" }
+        val fragment = ConventionalFragment.of(
+            blockId = ids.newId(),
+            sessionId = sessionId,
+            orderIndex = sessions.blocksOf(sessionId).maxOfOrNull { it.orderIndex + 1 } ?: 0,
+            spec = BlockSpec(step.mode, step.kind),
+            reading = reading,
+            endedAt = clock.instant(),
+            timingSampleRate = step.config.timingSampleRate,
+            stepIndex = stepIndex,
+        )
+        val block = fragment.block
+        val after = step.copy(
+            startedAt = step.startedAt ?: reading.startedAt,
+            wordsPresented = reading.words,
+            charsPresented = reading.chars,
+            syllablesPresented = reading.syllables,
+            activeMillis = block.activeMillis,
+            nominalMillis = block.nominalMillis,
+            nominalWpm = block.nominalWpm,
+            achievedWpm = block.achievedWpm,
+            backtrackCount = 0,
+            timingValid = block.timingValid,
+            timingJitterP95Nanos = block.timingJitterP95Nanos,
+        )
+        val updated = session.accumulating(step, after, interactions = emptyList())
+        sessions.saveStepBlock(after, block, fragment.segments, fragment.samples, fragment.events, session = updated)
+        return RecordedStepBlock(updated, after, block)
+    }
 
     private companion object {
+        val CONVENTIONAL_MODES = setOf(ReadingMode.CONVENTIONAL, ReadingMode.CONVENTIONAL_PACED)
+    }
+}
+
+/** El fragmento de una lectura del modo 1, con su segmento, sus muestras y sus marcas, listo para guardar. */
+private class ConventionalFragment(
+    val block: BlockRecord,
+    val segments: List<BlockSegmentRecord>,
+    val samples: List<PresentationSampleRecord>,
+    val events: List<InteractionRecord>,
+) {
+    companion object {
         /** El modo 1 sin marcapasos no pide ninguna velocidad: la pone quien lee. */
-        const val NO_REQUESTED_SPEED = 0
-        const val NO_WORD = -1
+        private const val NO_REQUESTED_SPEED = 0
+        private const val NO_WORD = -1
+
+        @Suppress("LongParameterList") // de quién es el fragmento y qué se leyó, cada cosa con su nombre
+        fun of(
+            blockId: String,
+            sessionId: String,
+            orderIndex: Int,
+            spec: BlockSpec,
+            reading: ConventionalReading,
+            endedAt: Instant,
+            timingSampleRate: Int,
+            stepIndex: Int = 0,
+        ): ConventionalFragment {
+            val pacer = reading.pacer
+            val block = BlockRecord(
+                id = blockId,
+                sessionId = sessionId,
+                orderIndex = orderIndex,
+                kind = spec.kind,
+                mode = spec.mode,
+                startedAt = reading.startedAt,
+                endedAt = endedAt,
+                nominalWpm = pacer?.wpm ?: NO_REQUESTED_SPEED,
+                achievedWpm = RecordBlock.wpm(reading.words, reading.elapsedNanos),
+                wordsPresented = reading.words,
+                charsPresented = reading.chars,
+                syllablesPresented = reading.syllables,
+                itemsPresented = pacer?.itemsShown ?: 0,
+                activeMillis = reading.elapsedNanos / RecordBlock.NANOS_PER_MILLI,
+                nominalMillis = (pacer?.nominalNanosShown ?: 0L) / RecordBlock.NANOS_PER_MILLI,
+                backtrackCount = 0,
+                timingErrorMeanNanos = pacer?.timing?.meanAbsErrorNanos ?: 0L,
+                timingJitterP95Nanos = pacer?.timing?.p95AbsErrorNanos ?: 0L,
+                timingValid = pacer?.timing?.timingValid ?: true,
+                timingErrorSignedNanos = pacer?.timing?.meanSignedErrorNanos ?: 0L,
+                timingEventCount = pacer?.timing?.eventCount ?: 0,
+                comprehension = null,
+                comprehensionCorrected = null,
+                accuracy = null,
+                startWordIndex = if (reading.words > 0) 0 else NO_WORD,
+                endWordIndex = reading.words - 1,
+                stepIndex = stepIndex,
+            )
+            val events = reading.marks.map {
+                InteractionRecord(
+                    blockId = blockId,
+                    segmentIndex = 0,
+                    atOffsetNanos = it.atOffsetNanos,
+                    type = InteractionType.REREAD_MARK,
+                    wordIndex = it.firstWordOfPage,
+                    valueAfter = null,
+                )
+            }
+            val samples = pacer?.timeline?.let {
+                presentationSamples(blockId, it.items, it.recorder, it.anchors, timingSampleRate)
+            }.orEmpty()
+            return ConventionalFragment(block, listOf(segmentOf(block)), samples, events)
+        }
+
+        /** El único segmento del bloque, el 0: el que nombran las marcas. */
+        private fun segmentOf(block: BlockRecord) = BlockSegmentRecord(
+            blockId = block.id,
+            segmentIndex = 0,
+            nominalWpm = block.nominalWpm,
+            startItem = 0,
+            wordsPresented = block.wordsPresented,
+            activeMillis = block.activeMillis,
+            nominalMillis = block.nominalMillis,
+            timingErrorMeanNanos = block.timingErrorMeanNanos,
+            timingJitterP95Nanos = block.timingJitterP95Nanos,
+        )
     }
 }

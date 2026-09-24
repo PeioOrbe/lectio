@@ -109,12 +109,28 @@ internal object PlanSteps {
         reading = text,
     )
 
-    /** Los grupos: un trozo con las palabras por fijación del nivel (docs/07 §7.1, bloque 6; cierra G133). */
+    /**
+     * Los grupos: un trozo con las palabras por fijación del nivel (docs/07 §7.1, bloque 6; cierra G133).
+     * Su modo es el que el lector presenta con esa configuración ([readerMode]), no el nombre del bloque:
+     * en el nivel 1 hay una palabra por fijación, y un grupo de una palabra es palabra a palabra. Así el
+     * paso se guarda con el modo que se vio y pide su WPM al bucket de lo que se lee (docs/fase-6-diseno.md
+     * §5); sigue siendo el bloque 6 por su tipo, `CHUNKED`, que no lo confunde con el par.
+     */
     private fun chunked(
         index: Int,
         text: PlannedText,
         configs: StepConfigs,
-    ) = PlannedStep(index, BlockKind.CHUNKED, ReadingMode.CHUNKED, FULL_CHUNKED, configs.chunked, reading = text)
+    ): PlannedStep {
+        val config = configs.chunked
+        return PlannedStep(
+            index = index,
+            kind = BlockKind.CHUNKED,
+            mode = config.readerMode(paged = false),
+            plannedMillis = FULL_CHUNKED,
+            config = config,
+            reading = text,
+        )
+    }
 
     /** Un paso del par: RSVP con o sin ORP, y nada más cambia entre los dos. */
     private fun pair(

@@ -45,10 +45,12 @@ class TrainingPlanTest : StringSpec({
                 BlockKind.RSVP_ORP, BlockKind.TEST, BlockKind.CHUNKED, BlockKind.REAL_TEXT, BlockKind.TEST,
                 BlockKind.TEST,
             )
+            // en el nivel 1 los grupos son de una palabra: el bloque 6 se presenta palabra a palabra, sin ORP
+            // como vienen los ajustes al instalar, y lo dice su modo (su tipo sigue siendo CHUNKED)
             plan.steps.map { it.mode } shouldContainExactly listOf(
                 ReadingMode.PERIPHERAL_DRILL, ReadingMode.GUIDED_FIXATIONS, ReadingMode.PERIPHERAL_DRILL,
                 ReadingMode.RSVP, ReadingMode.COMPREHENSION_TEST, ReadingMode.RSVP_ORP, ReadingMode.COMPREHENSION_TEST,
-                ReadingMode.CHUNKED, ReadingMode.GUIDED_FIXATIONS, ReadingMode.COMPREHENSION_TEST,
+                ReadingMode.RSVP, ReadingMode.GUIDED_FIXATIONS, ReadingMode.COMPREHENSION_TEST,
                 ReadingMode.COMPREHENSION_TEST,
             )
             withClue("1, 3, 5 y 7 seguidos, y el del nivel, en los niveles 1–5, el siguiente del mismo texto") {
@@ -187,6 +189,50 @@ class TrainingPlanTest : StringSpec({
             }
             withClue("los que no leen llevan la del paso del nivel, que es la de la sesión") {
                 steps.filter { it.reading == null }.all { it.config == steps[8].config } shouldBe true
+            }
+        }
+    }
+
+    "el paso de grupos toma su modo de lo que congela: palabra a palabra con una palabra, grupos con más" {
+        runTest {
+            withClue("nivel 1, una palabra por fijación y ORP encendido en Ajustes: RSVP con ORP, en el bucket del par") {
+                val h = TrainingHarness(UserPreferences(orpEnabled = true))
+                h.own("x", chunks = 8)
+                h.bucketWith(ReadingMode.RSVP, TextGenre.DIVULGACION, target = 320, probeWpm = null)
+                val grupos = h.ready(SessionPlanKind.FULL).steps[7]
+                grupos.kind shouldBe BlockKind.CHUNKED
+                grupos.config.wordsPerFixation shouldBe 1
+                grupos.mode shouldBe ReadingMode.RSVP_ORP
+                grupos.targetWpm shouldBe 320
+            }
+            withClue("nivel 2, dos palabras por fijación: grupos, en su propio bucket, que no tiene estado") {
+                val h = TrainingHarness()
+                h.atLevel(2)
+                h.own("x", chunks = 8)
+                h.bucketWith(ReadingMode.RSVP, TextGenre.DIVULGACION, target = 320, probeWpm = null)
+                val grupos = h.ready(SessionPlanKind.FULL).steps[7]
+                grupos.config.wordsPerFixation shouldBe 2
+                grupos.mode shouldBe ReadingMode.CHUNKED
+                (grupos.targetWpm to grupos.wpmFromAdaptive) shouldBe (250 to false)
+            }
+        }
+    }
+
+    "cada paso que lee lleva el modo en que el lector lo presenta con su configuración, en los niveles 1 a 5" {
+        runTest {
+            (1..5).forEach { level ->
+                listOf(false, true).forEach { orp ->
+                    val h = TrainingHarness(UserPreferences(orpEnabled = orp))
+                    h.atLevel(level)
+                    h.own("x", chunks = 8)
+                    val steps = h.ready(SessionPlanKind.FULL).steps + h.ready(SessionPlanKind.SHORT).steps
+                    steps.filter { it.reading != null }.forEach { step ->
+                        val paged = step.mode == ReadingMode.GUIDED_FIXATIONS
+                        withClue("nivel $level, ORP $orp, paso ${step.index} (${step.kind})") {
+                            step.mode shouldBe step.config.readerMode(paged)
+                        }
+                    }
+                }
             }
         }
     }
@@ -397,9 +443,10 @@ class TrainingPlanTest : StringSpec({
                 (steps[3].role to steps[3].targetWpm) shouldBe (SessionRole.PROBE to 368)
                 (steps[5].role to steps[5].targetWpm) shouldBe (SessionRole.PROBE to 368)
             }
-            withClue("grupos no tiene estado: el WPM de Ajustes") {
-                (steps[7].role to steps[7].targetWpm) shouldBe (SessionRole.STANDARD to 250)
-                steps[7].wpmFromAdaptive shouldBe false
+            withClue("los grupos del nivel 1 son de una palabra: el bucket del par, al objetivo, sin preguntas ni sondeo") {
+                steps[7].mode shouldBe ReadingMode.RSVP
+                (steps[7].role to steps[7].targetWpm) shouldBe (SessionRole.STANDARD to 320)
+                steps[7].wpmFromAdaptive shouldBe true
                 steps[8].wpmFromAdaptive shouldBe true
             }
         }
