@@ -169,6 +169,35 @@ suspend fun SessionRepository.noteStepDevice(
 }
 
 /**
+ * Marca que la lectura de un paso **empezó**: su `startedAt`, con el instante en que su página se maquetó
+ * y se vio, si no lo tenía ya. Devuelve si lo escribió esta llamada.
+ *
+ * Lo llama el modo 1 de un paso al abrir ([app.lectio.feature.reader] `StepConventional.open`), porque ahí
+ * no hay fragmentos que lo escriban: el modo 1 no guarda nada hasta «he terminado», así que una lectura
+ * abandonada a medias —o muerta con el proceso— no dejaba **ningún** rastro. Y el rastro hace falta: el
+ * texto se ha visto, la biblioteca tiene que decir que se empezó, el trozo no se puede rebanar de nuevo
+ * (`STEP_READ_OR_RESUMABLE`) y un texto reservado para la línea base queda gastado, que es lo que
+ * [PlanBaselineSession] mira para no medir sobre un texto ya leído. Un paso de lectura con fragmentos
+ * ya lo escribe al guardar el primero ([RecordStepBlock]).
+ *
+ * **Va después de [noteStepDevice]**, que decide si esta es la primera lectura de la sesión —y por tanto si
+ * la fila toma el refresco de la pantalla— precisamente por el `startedAt` de sus pasos.
+ *
+ * Solo escribe una vez y solo en un paso que lee un texto: la segunda pasada sobre el mismo paso conserva
+ * el instante de la primera, que es cuando el texto se vio.
+ */
+suspend fun SessionRepository.markStepStarted(
+    sessionId: String,
+    stepIndex: Int,
+    at: Instant,
+): Boolean {
+    val step = stepsOf(sessionId).firstOrNull { it.stepIndex == stepIndex } ?: return false
+    if (step.textId == null || step.startedAt != null) return false
+    updateStep(step.copy(startedAt = at))
+    return true
+}
+
+/**
  * Los dos pasos del **par** de la sesión completa (docs/fase-6-diseno.md §3.1): la lectura RSVP y la
  * RSVP con ORP, dos trozos seguidos del mismo texto al mismo WPM del plan. Son los únicos pasos del
  * plan con esos dos tipos; si falta uno de los dos, no hay par y devuelve vacío. Los dos llevan el

@@ -286,12 +286,19 @@ class PlanBaselineSession(
 
     /**
      * Los textos reservados para la línea base que quedan: los del corpus con `reservedFor = BASELINE`,
-     * de un solo trozo y **sin leer** —ni terminados ni leídos enteros antes de haber trozos—, en orden
-     * estable. Leer uno lo gasta: por eso la tarjeta avisa antes de empezar cuando la pasada no va a poder
-     * medirse (docs/06 §2.4).
+     * de un solo trozo y **sin leer**, en orden estable. Leer uno lo gasta: por eso la tarjeta avisa antes
+     * de empezar cuando la pasada no va a poder medirse (docs/06 §2.4).
+     *
+     * «Sin leer» es sin **ninguna** lectura empezada (`lastReadAt`), terminada o no: media lectura
+     * contamina el texto como medida inicial igual que una entera, así que un paso de línea base
+     * abandonado a mitad gasta su texto —la lectura lo marca al abrirse ([markStepStarted])— y la ronda
+     * siguiente pasa al que quede. Es incómodo: un texto abierto por error se pierde, y con cuatro
+     * reservados eso puede dejar la segunda ronda sin par. Se prefiere a medir en silencio sobre un texto
+     * ya visto, que es lo que la línea base no puede permitirse (docs/10 §84b): la tarjeta dice cuántos
+     * quedan de los que pide.
      */
     private suspend fun available(): List<PlannedText> = library().first()
-        .filter { it.text.reservedFor == CorpusReservation.BASELINE.name && !it.finished && !it.readWholeBeforeChunks }
+        .filter { it.text.reservedFor == CorpusReservation.BASELINE.name && it.lastReadAt == null }
         .sortedWith(compareBy({ it.text.genre.name }, { it.text.id }))
         .mapNotNull { entry ->
             texts.segments(entry.text.id, SegmentKind.CHUNK).singleOrNull()?.let { only ->

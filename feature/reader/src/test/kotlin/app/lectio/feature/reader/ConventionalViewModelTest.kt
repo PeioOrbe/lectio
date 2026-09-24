@@ -325,6 +325,35 @@ class ConventionalViewModelTest {
         rig.profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldNotBeNull().totalSessions shouldBe 0
     }
 
+    /**
+     * El modo 1 no guarda nada hasta «he terminado», así que sin esta marca una lectura abandonada a
+     * medias no dejaba ningún rastro: la biblioteca decía que el texto no se había leído y la línea base
+     * volvía a ofrecer un texto reservado ya visto (`PlanBaselineSession`).
+     */
+    @Test
+    fun abrirLaLecturaDeUnPasoLoDejaEmpezadoAunqueSeSalgaSinTerminar() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+        rig.device = rig.device.copy(displayRefreshHz = 120f)
+        val vm = rig.viewModel()
+        rig.openStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        val opened = checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP)).startedAt.shouldNotBeNull()
+        withClue("la marca va después de noteStepDevice, que mira si es la primera lectura de la sesión") {
+            checkNotNull(rig.sessions.get(sessionId)).displayRefreshHz shouldBe 120f
+        }
+
+        rig.send(vm, ConventionalIntent.RequestExit, ConventionalIntent.ConfirmExit)
+
+        val after = checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP))
+        withClue("el texto se vio: el paso queda empezado, pendiente y sin nada más guardado") {
+            after.startedAt shouldBe opened
+            after.status shouldBe StepStatus.PENDING
+            after.completed shouldBe false
+        }
+        rig.sessions.blocks.shouldBeEmpty()
+    }
+
     @Test
     fun salirDeUnPasoDelModo1CierraLaSesionEnteraYDejaElPasoComoEstaba() = conventional { rig ->
         val text = rig.import(PAGES)

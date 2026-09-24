@@ -186,7 +186,10 @@ lleva el mismo anfitrión que la completa y la corta (§4).
 - **Los textos son los reservados de la ronda**: los del corpus con `reservedFor = BASELINE` (doc. 06
   §2.2) que **no se han leído**, dos de géneros distintos (§84b), en orden estable por género e
   identificador. Cuál toca a cada ronda sale de lo que queda sin leer y no de una lista de identificadores:
-  leer uno lo gasta, y a la segunda ronda le quedan los otros dos. Sin dos así, el plan dice cuántos hay de
+  leer uno lo gasta, y a la segunda ronda le quedan los otros dos. **Empezar a leerlo ya lo gasta**: la
+  lectura del modo 1 marca su paso al abrirse (`markStepStarted`), porque media lectura contamina la
+  medida inicial igual que una entera y sin esa marca el modo 1 no dejaba ningún rastro hasta «he
+  terminado». Sin dos así, el plan dice cuántos hay de
   los que pide (`TrainingPlan.Missing.baseline`).
 - **Las preguntas son las dos variantes del texto a la vez, sin reparto** (doc. 06 §2.4 y §7): una medida
   comparable son 10–12 ítems, y partir un conjunto perdería la mitad para siempre. `PrepareStepQuestions`

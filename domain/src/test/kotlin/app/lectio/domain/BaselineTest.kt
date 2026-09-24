@@ -15,6 +15,7 @@ import app.lectio.engine.adaptive.AdaptiveConfig
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -147,6 +148,41 @@ class BaselineTest : StringSpec({
                     listOf(TextGenre.DIVULGACION, TextGenre.NARRATIVA_SENCILLA)
             }
             h.baseline.progress().round shouldBe 2
+        }
+    }
+
+    "un texto reservado leído a medias ya está gastado: la ronda no vuelve a ofrecerlo" {
+        runTest {
+            val h = TrainingHarness()
+            h.reservedCorpus()
+            val abandoned = h.start(h.baselineReady(), h.device)
+            val seen = checkNotNull(h.sessions.step(abandoned, 0)?.textId)
+            // lo que deja el modo 1 al maquetar su página: el paso empezado y nada más (markStepStarted)
+            h.sessions.markStepStarted(abandoned, 0, h.clock.instant())
+            h.abandon(abandoned)
+
+            withClue("media lectura contamina el texto igual que una entera (docs/10 §84b)") {
+                h.baselineReady().steps.mapNotNull { it.reading?.text?.id }.shouldNotContain(seen)
+            }
+            withClue("y la ronda sigue siendo la primera: no se midió nada") {
+                h.baseline.progress().round shouldBe 1
+            }
+        }
+    }
+
+    "gastados los dos textos de un género, la ronda dice que falta uno" {
+        runTest {
+            val h = TrainingHarness()
+            h.reservedCorpus()
+            val abandoned = h.start(h.baselineReady(), h.device)
+            h.sessions.markStepStarted(abandoned, 0, h.clock.instant())
+            h.abandon(abandoned)
+            val second = h.start(h.baselineReady(), h.device)
+            h.sessions.markStepStarted(second, 0, h.clock.instant())
+            h.abandon(second)
+
+            val missing = h.baseline().shouldBeInstanceOf<TrainingPlan.Missing>()
+            missing.baseline shouldBe BaselineRequirement(round = 1, texts = BASELINE_TEXTS, available = 1)
         }
     }
 

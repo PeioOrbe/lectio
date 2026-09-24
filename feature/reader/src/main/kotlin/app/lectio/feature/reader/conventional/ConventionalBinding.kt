@@ -17,6 +17,7 @@ import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SuggestedStart
 import app.lectio.domain.conventionalPage
+import app.lectio.domain.markStepStarted
 import app.lectio.domain.noteStepDevice
 import app.lectio.feature.reader.tolerantly
 import java.time.Clock
@@ -190,7 +191,10 @@ internal class FreeConventional(
  * - **Abrir** no abre nada: la lectura empieza cuando la página está maquetada. El dispositivo va a la
  *   fila de la sesión como en el lector (`noteStepDevice`): el ahorro de batería activo ahora la marca, y
  *   el paso queda fuera del análisis al cerrarse; en la primera lectura de la sesión, la fila toma además
- *   el refresco de esta pantalla, que con marcapasos es el de su resalte.
+ *   el refresco de esta pantalla, que con marcapasos es el de su resalte. Y el paso queda **empezado**
+ *   (`markStepStarted`, después de `noteStepDevice`): el texto ya se vio, y sin esa marca una lectura
+ *   abandonada a medias no dejaba ningún rastro —ni en la biblioteca, ni para la línea base, que así
+ *   volvía a ofrecer un texto reservado ya leído en parte—.
  * - **«He terminado»** ([complete]) guarda la lectura como el fragmento del paso y cierra el paso
  *   completo, en una transacción (`RecordConventionalStep`); la sesión sigue abierta y el lector dice
  *   «paso hecho».
@@ -198,8 +202,9 @@ internal class FreeConventional(
  *   estaba: el modo 1 no guarda nada hasta «he terminado», y lo que no se guardó no se puede cerrar.
  *
  * El cronómetro del modo 1 no se retoma: si el proceso muere a media lectura, o entre «he terminado» y
- * la escritura, el paso sigue pendiente y sin nada guardado, y volver a él lo lee otra vez desde el
- * principio, como un ejercicio interrumpido. Un paso pendiente con su lectura guardada no existe.
+ * la escritura, el paso sigue pendiente y sin nada guardado más que su `startedAt`, y volver a él lo lee
+ * otra vez desde el principio, como un ejercicio interrumpido. Un paso pendiente con su lectura guardada
+ * no existe.
  */
 internal class StepConventional(
     private val use: ConventionalStepUseCases,
@@ -226,7 +231,10 @@ internal class StepConventional(
         device: DeviceContext,
     ): Instant {
         tolerantly { use.sessions.noteStepDevice(sessionId, device) }
-        return clock.instant()
+        val startedAt = clock.instant()
+        // después de noteStepDevice, que mira el startedAt de los pasos para saber si es la primera lectura
+        tolerantly { use.sessions.markStepStarted(sessionId, stepIndex, startedAt) }
+        return startedAt
     }
 
     override suspend fun abandon() {
