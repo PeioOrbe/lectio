@@ -38,8 +38,9 @@ import kotlin.math.roundToInt
  * Es la pantalla donde más fácil sería incumplir la **regla 2** de `CLAUDE.md`, porque una lista
  * de sesiones invita a poner una columna de WPM y ordenarla. No hay tal columna: cada fila enseña
  * su WPM **con** su comprensión al lado, y cuando no se midió lo dice. Las medias de arriba van
- * solo sobre las lecturas medidas, **una por modo**, y cada una dice sobre cuántas. Debajo, los
- * ejercicios con su último umbral en su unidad —el de las columnas en ms por salto, nunca en WPM—.
+ * solo sobre las lecturas medidas, **una por modo**, y cada una dice sobre cuántas; las de menos de cuatro
+ * preguntas —el par de la completa— van aparte, en recuento y sin WPM (G51). Debajo, los ejercicios con
+ * su último umbral en su unidad —el de las columnas en ms por salto, nunca en WPM—.
  */
 @Composable
 fun StatsScreen(
@@ -94,6 +95,7 @@ private fun SummaryCard(summary: StatsSummary) {
                 // Sin ninguna sesión medida no hay medias que enseñar, y decirlo es más útil que
                 // tres guiones: explica qué falta para que las haya.
                 Text(stringResource(R.string.stats_nothing_measured), style = MaterialTheme.typography.bodyMedium)
+                CountedNote(summary)
                 return@Column
             }
             // P2: la velocidad efectiva es una hipótesis de esta app, y aquí es la cifra grande.
@@ -122,8 +124,32 @@ private fun SummaryCard(summary: StatsSummary) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            CountedNote(summary)
         }
     }
+}
+
+/**
+ * Las lecturas de menos de cuatro preguntas —las del par de la completa—, fuera de las medias y en
+ * recuento por modo (G51): «RSVP, 2 de 3 · RSVP con ORP, 3 de 3». Sin WPM: un recuento no es la
+ * comprensión que la regla 2 pide al lado de una velocidad, y la de cada una está en su resumen.
+ */
+@Composable
+private fun CountedNote(summary: StatsSummary) {
+    if (summary.counted.isEmpty()) return
+    val tallies = summary.counted.map {
+        stringResource(R.string.stats_counted_mode, stringResource(it.mode.label()), it.correct, it.items)
+    }
+    Text(
+        pluralStringResource(
+            R.plurals.stats_counted_note,
+            summary.fewItems,
+            summary.fewItems,
+            tallies.joinToString(" · "),
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

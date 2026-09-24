@@ -2,7 +2,9 @@ package app.lectio.feature.stats
 
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.domain.StepQuestionSplit
 import java.time.Instant
+import kotlin.math.roundToInt
 
 /**
  * Las estadísticas básicas (docs/08 §8, fase 3; por pasos desde la fase 6). El dashboard con la curva de
@@ -26,7 +28,8 @@ data class StatsUiState(
  *
  * En una sesión con plan ([planKind] distinto de `READING`) los números, [mode], [title] y [excluded]
  * son los de su texto del nivel, el paso que la fila de la sesión resume (`closedWithSteps`): así el WPM
- * va con la comprensión de la misma lectura (regla 2). Sus demás lecturas cuentan en las medias de su modo.
+ * va con la comprensión de la misma lectura (regla 2). Sus demás lecturas medidas cuentan en las medias de
+ * su modo.
  */
 data class SessionRow(
     val id: String,
@@ -62,7 +65,20 @@ data class ReadingRow(
     val effectiveWpm: Double?,
     /** El paso quedó fuera del análisis (docs/fase-6-diseno.md §5): con su propia exclusión, no la de la sesión. */
     val excluded: Boolean,
-)
+    /**
+     * Cuántos ítems puntuaron en sus preguntas inmediatas: el `questionCount` de su paso de preguntas, que
+     * guarda los que puntúan de verdad (`PrepareStepQuestions`). null si no se sabe: una sesión de un texto
+     * no lo guarda, y su comprensión solo existe con cuatro o más (el suelo del generador y de Ajustes, G51).
+     */
+    val items: Int? = null,
+) {
+    /**
+     * Su comprensión es una medida por sí sola (G51, [StepQuestionSplit.measuresAlone]). La de un paso del
+     * par, de tres ítems, no: con tres, un porcentaje finge una resolución que no hay (docs/fase-6-diseno.md
+     * §3.4), así que no entra en una media en porcentaje y se cuenta aparte, en recuento ([CountedMode]).
+     */
+    val measuresAlone: Boolean get() = items == null || StepQuestionSplit.measuresAlone(items)
+}
 
 /**
  * El resumen de arriba. **Ningún promedio de WPM sale sin decir sobre cuántas lecturas medidas se
@@ -76,6 +92,10 @@ data class ReadingRow(
  * salen de las **lecturas** ([ReadingRow]) y no de las sesiones: una completa lee en cuatro modos, y
  * cada lectura cuenta en el suyo.
  *
+ * **Una lectura con menos de cuatro ítems no entra en ellas** (G51): las del par de la completa, de tres
+ * preguntas cada una, se cuentan aparte, en recuento y por modo ([counted]), como en el resumen de la
+ * sesión: «2 de 3», no «67 %» (docs/fase-6-diseno.md §3.4).
+ *
  * @property sessions las sesiones cerradas.
  * @property hasPlans alguna es una sesión con plan: entonces las lecturas no son las sesiones, y se dice.
  */
@@ -84,18 +104,29 @@ data class StatsSummary(
     /** Las lecturas de esas sesiones: las que empezaron. */
     val total: Int = 0,
     /**
-     * Las que entran en las medias: con comprensión medida **y** dentro del análisis. Son las
-     * únicas de las que se puede decir algo.
+     * Las que entran en las medias: con comprensión medida, con ítems bastantes para medir por sí solas
+     * **y** dentro del análisis. Son las únicas de las que se puede decir algo en porcentaje.
      */
     val measured: Int = 0,
     /** Medidas pero fuera del análisis (docs/03 §2.3). No entran en las medias. */
     val excluded: Int = 0,
     /** Las medias de cada modo con alguna lectura medida, en el orden de [ReadingMode]. */
     val byMode: List<ModeSummary> = emptyList(),
+    /**
+     * Las lecturas dentro del análisis con menos de cuatro ítems, por modo y en recuento (G51), en el orden
+     * de [ReadingMode]. No entran en [byMode] ni en [measured].
+     */
+    val counted: List<CountedMode> = emptyList(),
     val hasPlans: Boolean = false,
 ) {
-    /** Las que no entran en las medias, por lo que sea. Se dicen: son parte de lo que pasó. */
-    val unmeasured: Int get() = total - measured
+    /** Las de [counted]: dentro del análisis, pero con muy pocos ítems para un porcentaje. */
+    val fewItems: Int get() = counted.sumOf { it.readings }
+
+    /**
+     * Las que no entran ni en las medias ni en el recuento, por lo que sea: sin medir o excluidas. Se
+     * dicen: son parte de lo que pasó.
+     */
+    val unmeasured: Int get() = total - measured - fewItems
 }
 
 /** Las medias de un modo, sobre sus lecturas medidas y dentro del análisis. */
@@ -111,6 +142,18 @@ data class ModeSummary(
 )
 
 /**
+ * Las lecturas de un modo con menos de cuatro ítems cada una, juntas en recuento (G51): los aciertos y los
+ * ítems de todas, nunca un porcentaje.
+ */
+data class CountedMode(
+    val mode: ReadingMode,
+    /** Cuántas lecturas: nunca cero, o el modo no saldría. */
+    val readings: Int,
+    val correct: Int,
+    val items: Int,
+)
+
+/**
  * Construye el resumen. Está fuera del ViewModel para poder probarlo en la JVM, y sobre todo para
  * que la regla del promedio esté en un sitio y no repartida por la pantalla.
  */
@@ -119,7 +162,7 @@ fun summaryOf(
     sessions: Int = readings.size,
     hasPlans: Boolean = false,
 ): StatsSummary {
-    val measured = readings.filter { it.comprehension != null && !it.excluded }
+    val (measured, few) = readings.filter { it.comprehension != null && !it.excluded }.partition { it.measuresAlone }
     return StatsSummary(
         sessions = sessions,
         total = readings.size,
@@ -136,6 +179,16 @@ fun summaryOf(
                 meanWpm = rows.map { it.achievedWpm }.average(),
                 meanComprehension = rows.mapNotNull { it.comprehension }.average(),
                 meanEffectiveWpm = rows.mapNotNull { it.effectiveWpm }.averageOrNull(),
+            )
+        },
+        // Con menos de cuatro ítems el porcentaje es el ruido (G51): se cuentan aciertos e ítems, y así
+        // se enseñan. La bruta guardada es aciertos entre ítems, así que los aciertos salen de ella.
+        counted = few.groupBy { it.mode }.toSortedMap().map { (mode, rows) ->
+            CountedMode(
+                mode = mode,
+                readings = rows.size,
+                correct = rows.sumOf { (checkNotNull(it.comprehension) * checkNotNull(it.items)).roundToInt() },
+                items = rows.sumOf { checkNotNull(it.items) },
             )
         },
         hasPlans = hasPlans,

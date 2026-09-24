@@ -65,8 +65,9 @@ class StatsViewModelTest {
         state.summary.sessions shouldBe 2
         state.summary.total shouldBe 6
         state.summary.hasPlans shouldBe true
-        withClue("el RSVP: la sesión de un texto y el primero del par, cada una con su comprensión") {
-            state.summary.byMode.single { it.mode == ReadingMode.RSVP }.measured shouldBe 2
+        withClue("el RSVP: la sesión de un texto; el primero del par, de tres ítems, va en recuento (G51)") {
+            state.summary.byMode.single { it.mode == ReadingMode.RSVP }.measured shouldBe 1
+            state.summary.counted.map { it.mode } shouldContainExactly listOf(ReadingMode.RSVP, ReadingMode.RSVP_ORP)
         }
         state.sessions.single { it.id == "p" }.mode shouldBe ReadingMode.GUIDED_FIXATIONS
         state.drills.map { it.type } shouldContainExactly listOf(DrillType.VISUAL_FIELD)

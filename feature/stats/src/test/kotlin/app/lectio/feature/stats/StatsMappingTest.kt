@@ -57,13 +57,39 @@ class StatsMappingTest : StringSpec({
             readings.size shouldBe 5
         }
         val summary = summaryOf(readings, sessions = 1, hasPlans = true)
-        summary.measured shouldBe 3
-        summary.byMode.map { it.mode } shouldContainExactly
-            listOf(ReadingMode.RSVP, ReadingMode.RSVP_ORP, ReadingMode.GUIDED_FIXATIONS)
         withClue("la media del modo 5 es la del texto del nivel, no la de la fila ADAPTIVE") {
             summary.byMode.none { it.mode == ReadingMode.ADAPTIVE } shouldBe true
             summary.byMode.single { it.mode == ReadingMode.GUIDED_FIXATIONS }.meanWpm shouldBe 298.0
         }
+    }
+
+    "las lecturas del par, de tres preguntas, no son una medida por sí solas: no entran en las medias (G51)" {
+        val session = StatsFixtures.session("p", kind = SessionPlanKind.FULL, wpm = 298.0)
+        val summary = summaryOf(readingsOf(session, StatsFixtures.fullSteps("p")), sessions = 1, hasPlans = true)
+
+        withClue("con tres ítems un porcentaje finge una resolución que no hay (docs/fase-6-diseno.md §3.4)") {
+            summary.byMode.map { it.mode } shouldContainExactly listOf(ReadingMode.GUIDED_FIXATIONS)
+            summary.measured shouldBe 1
+        }
+        withClue("van aparte, en recuento y por modo, como en el resumen de la sesión: «2 de 3», no «67 %»") {
+            summary.counted shouldContainExactly listOf(
+                CountedMode(ReadingMode.RSVP, readings = 1, correct = 2, items = 3),
+                CountedMode(ReadingMode.RSVP_ORP, readings = 1, correct = 3, items = 3),
+            )
+        }
+        withClue("no son «sin medir»: sin medir quedan las fijaciones y los grupos, que no tienen preguntas") {
+            summary.unmeasured shouldBe 2
+            summary.total shouldBe summary.measured + summary.fewItems + summary.unmeasured
+        }
+    }
+
+    "cada lectura lleva los ítems de sus inmediatas; la retención y una sesión de un texto no los dan" {
+        val session = StatsFixtures.session("p", kind = SessionPlanKind.FULL, wpm = 298.0)
+        withClue("RSVP 3 y RSVP con ORP 3, aunque el RSVP tenga además su retención de 3; el nivel, 6") {
+            readingsOf(session, StatsFixtures.fullSteps("p")).map { it.items } shouldContainExactly
+                listOf(null, 3, 3, null, 6)
+        }
+        readingsOf(StatsFixtures.session("a"), emptyList()).single().measuresAlone shouldBe true
     }
 
     "una lectura del plan que no empezó no cuenta; una sesión abierta, ninguna" {

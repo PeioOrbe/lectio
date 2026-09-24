@@ -1,8 +1,11 @@
 package app.lectio.feature.stats
 
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
 
 /*
  * De las sesiones y sus pasos a las filas de las estadísticas (docs/fase-6-diseno.md §2 y §5), sin
@@ -17,6 +20,9 @@ import app.lectio.core.model.SessionStepRecord
  * plan, cada paso de lectura, sin los que no llegaron a empezar: el calentamiento, los ejercicios y las
  * preguntas no leen. Una sesión abierta no tiene todavía ninguna: no hay WPM real ni comprensión que
  * enseñar.
+ *
+ * Cada lectura lleva cuántos ítems puntuaron en sus inmediatas ([ReadingRow.items]): las del par tienen
+ * tres, que no son una medida por sí solos (G51), y las medias las dejan fuera.
  */
 fun readingsOf(
     session: SessionRecord,
@@ -35,9 +41,25 @@ fun readingsOf(
             comprehension = it.comprehension,
             effectiveWpm = it.effectiveWpm,
             excluded = it.excludedFromAnalysis,
+            items = immediateItemsOf(it, steps),
         )
     }
 }
+
+/**
+ * Los ítems que puntuaron en las preguntas inmediatas de [reading]: el `questionCount` de su paso de
+ * preguntas hecho, que `PrepareStepQuestions` deja en los que puntúan de verdad (la trampa fuera). null si
+ * no lo hay: una lectura sin preguntas, o el paso 0 de una sesión de un texto.
+ */
+private fun immediateItemsOf(
+    reading: SessionStepRecord,
+    steps: List<SessionStepRecord>,
+): Int? = steps.firstOrNull {
+    it.kind == BlockKind.TEST &&
+        it.aboutStepIndex == reading.stepIndex &&
+        it.delayBucket == DelayBucket.IMMEDIATE &&
+        it.status == StepStatus.DONE
+}?.questionCount
 
 /**
  * La fila de una sesión en la lista. La de un texto, como siempre. La de una sesión con plan, la de su

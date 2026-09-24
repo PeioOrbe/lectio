@@ -31,12 +31,18 @@
     <string name="stats_by_mode_note">One average per mode: reading word by word, in groups or on a page are different conditions, and an average of all of them together would describe none.</string>
 
     <!-- Since phase 6 averages come from readings (the steps that read), not sessions. Drills: last threshold, no trend below five. -->
-    <string name="stats_plans_note">In full and short sessions, each reading counts in the average of its own mode, with its own comprehension.</string>
+    <string name="stats_plans_note">In full and short sessions, each measured reading counts in the average of its own mode, with its own comprehension; one without questions, like the fixations and word groups of the full session, is left out as not measured.</string>
     <string name="stats_plan_full">Full session</string>
     <string name="stats_plan_short">Short session</string>
     <string name="stats_plan_baseline">Baseline</string>
-    <string name="stats_plan_row_note">These figures are the level text’s; its other readings count in the averages of their mode.</string>
-    <string name="stats_plan_row_not_read">It closed before the level text: there is no reading to summarise here. What it did read counts in the averages of each mode.</string>
+    <string name="stats_plan_row_note">These figures are the level text’s; its other measured readings count in the averages of their mode.</string>
+    <string name="stats_plan_row_not_read">It closed before the level text: there is no reading to summarise here.</string>
+    <!-- G51: with fewer than four questions (the full session's pair, three each) a reading is not a measurement on its own. -->
+    <plurals name="stats_counted_note">
+        <item quantity="one">Left out of the averages: %1$d reading with fewer than four questions, like those in the full session’s pair. With so few, a percentage would suggest a precision that is not there. As counts: %2$s.</item>
+        <item quantity="other">Left out of the averages: %1$d readings with fewer than four questions, like those in the full session’s pair. With so few, a percentage would suggest a precision that is not there. As counts: %2$s.</item>
+    </plurals>
+    <string name="stats_counted_mode">%1$s, %2$d of %3$d</string>
     <string name="stats_failed">The statistics could not be read. Open the screen again.</string>
     <string name="stats_drills_title">Drills</string>
     <plurals name="stats_drill_heading">

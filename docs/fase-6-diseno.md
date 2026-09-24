@@ -172,7 +172,9 @@ Pasos: texto 1 en el modo 1 → 10 preguntas (variantes A y B, `Purpose.BASELINE
   del paso de retención.
 - **Tres ítems por paso**: la comprensión de cada paso del par se guarda (es el dato), pero el resumen la
   enseña como recuento —«2 de 3»—, no como porcentaje, porque con tres ítems un porcentaje finge una
-  resolución que no hay. Para el adaptativo, el par es **una** observación (§5).
+  resolución que no hay. Para el adaptativo, el par es **una** observación (§5). En las estadísticas, las
+  lecturas del par **no entran en las medias por modo**, que son porcentajes: van aparte, en recuento por
+  modo (doc. 07 §8, revisión de la tarea G1).
 - La comprensión del paso se escribe en el paso de **lectura** (`comprehension`, `comprehensionCorrected`,
   `effectiveWpm` con el `achievedWpm` de ese paso). Las respuestas y el paso, en una transacción. Solo la
   escriben las **inmediatas**: la retención (paso 10) se completa sin paso de lectura y no la toca, porque

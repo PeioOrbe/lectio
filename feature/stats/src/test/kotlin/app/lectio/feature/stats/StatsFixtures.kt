@@ -1,6 +1,7 @@
 package app.lectio.feature.stats
 
 import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.EyeDistanceMethod
@@ -85,30 +86,49 @@ internal object StatsFixtures {
         drillType = DrillType.VISUAL_FIELD.takeIf { kind == BlockKind.VISUAL_FIELD },
     )
 
-    /** Una completa medida: el par, 2 de 3 y 3 de 3, el texto del nivel al 83 % y los grupos sin preguntas. */
+    /**
+     * Las preguntas del paso [about], hechas: [count] que puntúan, como las deja `PrepareStepQuestions` en
+     * `questionCount` (la trampa fuera). Con [delay] `MIN_10`, las de la retención.
+     */
+    fun questions(
+        sessionId: String,
+        index: Int,
+        about: Int,
+        count: Int,
+        delay: DelayBucket = DelayBucket.IMMEDIATE,
+    ) = notReading(sessionId, index, BlockKind.TEST).copy(
+        aboutStepIndex = about,
+        delayBucket = delay,
+        questionCount = count,
+    )
+
+    /**
+     * Una completa medida: el par con tres preguntas cada uno, 2 de 3 y 3 de 3; el texto del nivel al 83 %
+     * con seis; las fijaciones y los grupos sin preguntas, y la retención del primero del par.
+     */
     fun fullSteps(sessionId: String): List<SessionStepRecord> = listOf(
         notReading(sessionId, 0, BlockKind.WARMUP),
         reading(sessionId, 1, ReadingMode.GUIDED_FIXATIONS, 300.0, comprehension = null),
         notReading(sessionId, 2, BlockKind.VISUAL_FIELD),
         reading(sessionId, 3, ReadingMode.RSVP, 350.0, comprehension = 2.0 / 3),
-        notReading(sessionId, 4, BlockKind.TEST),
+        questions(sessionId, 4, about = 3, count = 3),
         reading(sessionId, 5, ReadingMode.RSVP_ORP, 350.0, comprehension = 1.0),
-        notReading(sessionId, 6, BlockKind.TEST),
+        questions(sessionId, 6, about = 5, count = 3),
         reading(sessionId, 7, ReadingMode.CHUNKED, 320.0, comprehension = null),
         reading(sessionId, 8, ReadingMode.GUIDED_FIXATIONS, 298.0, comprehension = 0.83, forLevel = true),
-        notReading(sessionId, 9, BlockKind.TEST),
-        notReading(sessionId, 10, BlockKind.TEST),
+        questions(sessionId, 9, about = 8, count = 6),
+        questions(sessionId, 10, about = 3, count = 3, delay = DelayBucket.MIN_10),
     )
 
     /** Una corta abandonada tras su ejercicio: el texto del nivel no llegó a empezar, y sus preguntas tampoco. */
     fun shortAbandonedSteps(sessionId: String): List<SessionStepRecord> {
         val level = reading(sessionId, 2, ReadingMode.GUIDED_FIXATIONS, 0.0, null, forLevel = true, started = false)
-        val questions = notReading(sessionId, 3, BlockKind.TEST)
+        val asked = questions(sessionId, 3, about = 2, count = 6)
         return listOf(
             notReading(sessionId, 0, BlockKind.WARMUP),
             notReading(sessionId, 1, BlockKind.VISUAL_FIELD),
             level,
-            questions.copy(status = StepStatus.PENDING, startedAt = null, comprehension = null),
+            asked.copy(status = StepStatus.PENDING, startedAt = null, comprehension = null),
         )
     }
 
