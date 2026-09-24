@@ -1,6 +1,7 @@
 package app.lectio.feature.profile.session
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DrillType
@@ -180,6 +181,84 @@ class TrainingSessionViewModelTest {
         advanceUntilIdle()
         events shouldBe listOf(TrainingSessionEvent.Left)
         sessions.closes shouldBe 0
+    }
+
+    @Test
+    fun atrásMientrasCargaPreguntaEnCuantoSeEnseñaElPaso() = runTest(dispatcher) {
+        // el anfitrión nuevo está cargando durante toda su transición de entrada: atrás no se pierde ni sale
+        val sessions = PlanSessions(steps = SessionFixtures.fullDoneUpTo(3))
+        val host = SessionFixtures.host(sessions)
+        val events = collect(host)
+        host.uiState.value shouldBe TrainingSessionUiState.Loading
+
+        host.onIntent(TrainingSessionIntent.RequestExit)
+        host.refresh()
+        advanceUntilIdle()
+
+        host.uiState.value.shouldBeInstanceOf<TrainingSessionUiState.Ready>().confirmingExit shouldBe true
+        sessions.session.shouldNotBeNull().isOpen shouldBe true
+        events shouldBe emptyList()
+
+        withClue("la pregunta pendiente se hace una vez: volver a primer plano no la repite") {
+            host.onIntent(TrainingSessionIntent.CancelExit)
+            host.refresh()
+            advanceUntilIdle()
+            host.uiState.value.shouldBeInstanceOf<TrainingSessionUiState.Ready>().confirmingExit shouldBe false
+        }
+    }
+
+    @Test
+    fun siElPasoQueAbrióCerróLaSesiónAlSalirVaAlInicio() = runTest(dispatcher) {
+        // salir de una lectura, confirmado, cierra la sesión entera y vuelve aquí con atrás
+        val sessions = PlanSessions(steps = SessionFixtures.fullDoneUpTo(3))
+        val saved = SavedStateHandle(mapOf("sessionId" to SESSION))
+        val host = SessionFixtures.host(sessions, savedState = saved)
+        val events = collect(host)
+        host.refresh()
+        advanceUntilIdle()
+        host.onIntent(TrainingSessionIntent.Start)
+        advanceUntilIdle()
+
+        sessions.session = sessions.session.shouldNotBeNull().copy(endedAt = NOW)
+        host.refresh()
+        advanceUntilIdle()
+
+        events.last() shouldBe TrainingSessionEvent.Left
+        host.uiState.value shouldBe TrainingSessionUiState.Closed
+
+        withClue("tras matar el proceso con el paso encima, el anfitrión restaurado sabe que lo abrió") {
+            val restored = SessionFixtures.host(sessions, savedState = saved)
+            val restoredEvents = collect(restored)
+            restored.refresh()
+            advanceUntilIdle()
+            restoredEvents shouldBe listOf(TrainingSessionEvent.Left)
+        }
+    }
+
+    @Test
+    fun unAnfitriónViejoDeUnaSesiónQueYaPasóPorLaFatigaNoLaVuelveAPedir() = runTest(dispatcher) {
+        val closedDone = SessionFixtures.session(endedAt = NOW.minusSeconds(5)).copy(completed = true)
+
+        // la fatiga guardada: pedirla otra vez sustituiría el informe que usó el ajuste
+        val withFatigue = SessionFixtures.host(
+            PlanSessions(session = closedDone, steps = SessionFixtures.fullDoneUpTo(11)),
+            fatigue = PlanFatigue(SessionFixtures.fatigueReport()),
+        )
+        val fatigueEvents = collect(withFatigue)
+        withFatigue.refresh()
+        advanceUntilIdle()
+        withFatigue.uiState.value shouldBe TrainingSessionUiState.Closed
+        fatigueEvents shouldBe emptyList()
+
+        // sin fatiga, porque se salió de ella sin guardar, pero con el ajuste ya hecho por el barrido
+        val applied = SessionFixtures.host(
+            PlanSessions(session = closedDone, steps = SessionFixtures.fullDoneUpTo(11), applied = true),
+        )
+        val appliedEvents = collect(applied)
+        applied.refresh()
+        advanceUntilIdle()
+        applied.uiState.value shouldBe TrainingSessionUiState.Closed
+        appliedEvents shouldBe emptyList()
     }
 
     @Test

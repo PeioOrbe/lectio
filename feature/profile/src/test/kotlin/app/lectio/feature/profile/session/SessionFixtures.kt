@@ -5,6 +5,7 @@ import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.DrillType
+import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
@@ -18,6 +19,7 @@ import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.CompleteWarmup
+import app.lectio.domain.FatigueRepository
 import app.lectio.domain.FinishTrainingSession
 import app.lectio.domain.IdSource
 import app.lectio.domain.NextStep
@@ -118,28 +120,39 @@ internal object SessionFixtures {
     fun host(
         sessions: PlanSessions,
         texts: TextRepository = PlanTexts(),
+        fatigue: PlanFatigue = PlanFatigue(),
+        savedState: SavedStateHandle = SavedStateHandle(mapOf("sessionId" to SESSION)),
     ): TrainingSessionViewModel {
         val lifecycle = SessionLifecycle(sessions, CLOCK, IdSource { "id" })
         return TrainingSessionViewModel(
-            savedState = SavedStateHandle(mapOf("sessionId" to SESSION)),
+            savedState = savedState,
             nextStep = NextStep(sessions),
             completeWarmup = CompleteWarmup(sessions, CLOCK),
             finish = FinishTrainingSession(sessions, lifecycle),
             abandon = AbandonTrainingSession(sessions, lifecycle),
             sessions = sessions,
             texts = texts,
+            fatigue = fatigue,
         )
     }
+
+    /** La fatiga de [SESSION], guardada tras cerrarla. */
+    fun fatigueReport() = FatigueReportRecord(
+        sessionId = SESSION, visualFatigue = 3, mentalFatigue = 4, perceivedDifficulty = 5, concentration = 6,
+        subvocalization = null, note = null, recordedAt = NOW, secondsSinceSessionEnd = 30,
+    )
 }
 
 /**
  * Una sesión con plan y sus pasos en memoria, con lo que tocan el anfitrión y sus casos de uso. [closes]
  * cuenta los cierres guardados, que es lo que suma la sesión al perfil. [broken] hace fallar toda lectura.
+ * [applied]: la sesión ya dejó su ajuste en `adaptive_update`, y deja de salir entre las cerradas sin él.
  */
 internal class PlanSessions(
     var session: SessionRecord? = SessionFixtures.session(),
     steps: List<SessionStepRecord> = SessionFixtures.FULL,
     var broken: Boolean = false,
+    var applied: Boolean = false,
 ) : SessionRepository by refused<SessionRepository>() {
     val steps: MutableMap<Int, SessionStepRecord> = steps.associateBy { it.stepIndex }.toMutableMap()
     var closes = 0
@@ -166,12 +179,22 @@ internal class PlanSessions(
         steps[step.stepIndex] = step
     }
 
+    override suspend fun closedWithoutOutcome(): List<SessionRecord> =
+        listOfNotNull(session?.takeIf { !it.isOpen && !applied })
+
     override suspend fun close(closed: SessionRecord): Boolean {
         val wasOpen = session?.isOpen == true
         session = closed
         if (wasOpen) closes++
         return wasOpen
     }
+}
+
+/** La fatiga guardada de cada sesión, como `RoomFatigueRepository`: guardar otra la sustituye. */
+internal class PlanFatigue(vararg saved: FatigueReportRecord) : FatigueRepository by refused<FatigueRepository>() {
+    val reports: MutableMap<String, FatigueReportRecord> = saved.associateBy { it.sessionId }.toMutableMap()
+
+    override suspend fun get(sessionId: String): FatigueReportRecord? = reports[sessionId]
 }
 
 /** Los dos textos del plan, por su título. */

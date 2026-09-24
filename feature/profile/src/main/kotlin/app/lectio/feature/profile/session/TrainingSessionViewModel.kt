@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.StepStatus
 import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.CompleteWarmup
+import app.lectio.domain.FatigueRepository
 import app.lectio.domain.FinishTrainingSession
 import app.lectio.domain.NextStep
 import app.lectio.domain.NextStepResult
@@ -43,19 +44,24 @@ import kotlinx.coroutines.withContext
  * acaba de marcarse— la cerraría con el gesto a medias. **No barre** las sesiones pendientes (G124): ninguno
  * de sus casos de uso pasa por `SuggestedStart` ni por `ApplyPendingOutcomes`.
  *
+ * **Una sesión que se cerró con un paso encima** —salir de una lectura, confirmado, la cierra entera— lleva
+ * al inicio sin más: la pantalla del paso vuelve aquí con atrás, y este anfitrión, que había abierto el
+ * paso, la ve cerrada con pasos pendientes. Uno que la encuentra ya cerrada sin haber abierto nada lo dice.
+ *
  * Las escrituras —saltar, cerrar, salir— corren sin cancelación: salir de la pantalla a mitad no las deja
  * a medias. Un fallo se dice y va al registro con su excepción (docs/07 §8).
  */
 @HiltViewModel
-@Suppress("LongParameterList") // los cuatro casos de uso de la sesión y los dos puertos que lee, con su nombre
+@Suppress("LongParameterList") // los cuatro casos de uso de la sesión y los tres puertos que lee, con su nombre
 class TrainingSessionViewModel @Inject constructor(
-    savedState: SavedStateHandle,
+    private val savedState: SavedStateHandle,
     private val nextStep: NextStep,
     private val completeWarmup: CompleteWarmup,
     private val finish: FinishTrainingSession,
     private val abandon: AbandonTrainingSession,
     private val sessions: SessionRepository,
     private val texts: TextRepository,
+    private val fatigue: FatigueRepository,
 ) : ViewModel() {
     /** La sesión: la clave es la propiedad de la ruta `TrainingSession`. */
     val sessionId: String = checkNotNull(savedState["sessionId"])
@@ -78,6 +84,24 @@ class TrainingSessionViewModel @Inject constructor(
     /** La fatiga ya se pidió: se pide una sola vez aunque el anfitrión vuelva a ver la sesión cerrada. */
     private var finishedSent = false
 
+    /**
+     * Atrás llegó mientras se leía la base (docs/07 §7: atrás es «Salir», que pregunta): la pregunta se hace
+     * en cuanto se enseñe el paso. Si lo que sale no es un paso —la sesión está cerrada o terminada, o no se
+     * pudo leer—, no hay nada que preguntar y se olvida.
+     */
+    private var exitPending = false
+
+    /**
+     * Este anfitrión abrió la pantalla de un paso: si al volver a él la sesión está cerrada con pasos
+     * pendientes, la cerró ese paso al salir, y se va al inicio (KDoc de la clase). En el `SavedStateHandle`,
+     * para que lo siga sabiendo tras matar el proceso con el paso encima.
+     */
+    private var openedStep: Boolean
+        get() = savedState[OPENED_STEP] ?: false
+        set(value) {
+            savedState[OPENED_STEP] = value
+        }
+
     /** Vuelve a preguntar a la base qué paso toca. Lo llama la ruta en cada `ON_RESUME`; ver el KDoc de la clase. */
     fun refresh() {
         viewModelScope.launch { loading.withLock { load() } }
@@ -86,10 +110,17 @@ class TrainingSessionViewModel @Inject constructor(
     fun onIntent(intent: TrainingSessionIntent) {
         val ready = _uiState.value as? TrainingSessionUiState.Ready
         when (intent) {
-            TrainingSessionIntent.Start -> act { eventChannel.send(TrainingSessionEvent.OpenStep(it)) }
+            TrainingSessionIntent.Start -> act {
+                openedStep = true
+                eventChannel.send(TrainingSessionEvent.OpenStep(it))
+            }
             TrainingSessionIntent.Skip -> act { skip(it) }
-            TrainingSessionIntent.RequestExit, TrainingSessionIntent.CancelExit -> if (ready != null && !ready.busy) {
-                _uiState.value = ready.copy(confirmingExit = intent == TrainingSessionIntent.RequestExit)
+            TrainingSessionIntent.RequestExit, TrainingSessionIntent.CancelExit -> when {
+                ready != null && !ready.busy ->
+                    _uiState.value = ready.copy(confirmingExit = intent == TrainingSessionIntent.RequestExit)
+                // atrás mientras se lee la base: se pregunta al enseñar el paso
+                _uiState.value == TrainingSessionUiState.Loading ->
+                    exitPending = intent == TrainingSessionIntent.RequestExit
             }
             TrainingSessionIntent.ConfirmExit -> act {
                 withContext(NonCancellable) { abandon(sessionId) }
@@ -105,13 +136,32 @@ class TrainingSessionViewModel @Inject constructor(
 
     private suspend fun load() {
         shown = null
-        _uiState.value = attempt("no se pudo leer la sesión $sessionId") {
+        val loaded = attempt("no se pudo leer la sesión $sessionId") {
             when (val next = nextStep(sessionId)) {
                 is NextStepResult.Next -> ready(next.destination)
                 NextStepResult.AllDone -> finishing()
-                NextStepResult.Closed -> if (finishedBefore()) finishing() else TrainingSessionUiState.Closed
+                NextStepResult.Closed -> closed()
             }
         }
+        _uiState.value = if (loaded is TrainingSessionUiState.Ready && exitPending) {
+            loaded.copy(confirmingExit = true)
+        } else {
+            loaded
+        }
+        exitPending = false
+    }
+
+    /**
+     * La sesión está cerrada. Sin pasos pendientes y sin fatiga ni ajuste, se cerró al terminar y el proceso
+     * murió antes de la fatiga: se sigue hacia ella ([finishedBefore]). Con pasos pendientes, se abandonó: si
+     * fue con el paso que abrió este anfitrión encima, al salir de él, se va al inicio; si no, se dice.
+     */
+    private suspend fun closed(): TrainingSessionUiState {
+        if (finishedBefore()) return finishing()
+        if (openedStep && sessions.stepsOf(sessionId).any { it.status == StepStatus.PENDING }) {
+            eventChannel.send(TrainingSessionEvent.Left)
+        }
+        return TrainingSessionUiState.Closed
     }
 
     private suspend fun ready(destination: StepDestination): TrainingSessionUiState {
@@ -137,14 +187,21 @@ class TrainingSessionViewModel @Inject constructor(
     }
 
     /**
-     * Una sesión cerrada sin ningún paso pendiente se cerró al terminar: si el anfitrión la vuelve a ver, el
-     * proceso murió antes de llegar a la fatiga, y se sigue hacia ella. Una cerrada con pasos pendientes se
-     * abandonó o caducó, y no hay fatiga que pedir: lo dirá el barrido cuando la aplique.
+     * Una sesión cerrada sin ningún paso pendiente se cerró al terminar: si el anfitrión la vuelve a ver sin
+     * que tenga todavía su fatiga ni su ajuste, el proceso murió antes de llegar a la fatiga, y se sigue hacia
+     * ella. Con la fatiga guardada, o con el ajuste ya hecho —el barrido lo hace tras salir de la fatiga sin
+     * guardarla—, ya pasó por ahí: pedirla otra vez sustituiría el informe que usó el ajuste
+     * (`FatigueRepository.save` sustituye el de la misma sesión) por uno que ya no mueve nada, y la racha de
+     * fatiga se lee de esos informes. Una cerrada con pasos pendientes se abandonó o caducó, y no hay fatiga
+     * que pedir: lo dirá el barrido cuando la aplique.
      */
     private suspend fun finishedBefore(): Boolean {
         val session = sessions.get(sessionId) ?: return false
         val steps = sessions.stepsOf(sessionId)
-        return !session.isOpen && steps.isNotEmpty() && steps.none { it.status == StepStatus.PENDING }
+        val allDone = !session.isOpen && steps.isNotEmpty() && steps.none { it.status == StepStatus.PENDING }
+        return allDone &&
+            fatigue.get(sessionId) == null &&
+            sessions.closedWithoutOutcome().any { it.id == sessionId }
     }
 
     private suspend fun skip(destination: StepDestination) {
@@ -186,5 +243,6 @@ class TrainingSessionViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "Lectio"
+        const val OPENED_STEP = "openedStep"
     }
 }
