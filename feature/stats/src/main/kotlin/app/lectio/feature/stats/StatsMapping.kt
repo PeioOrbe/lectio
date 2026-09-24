@@ -1,0 +1,81 @@
+package app.lectio.feature.stats
+
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
+
+/*
+ * De las sesiones y sus pasos a las filas de las estadísticas (docs/fase-6-diseno.md §2 y §5), sin
+ * estado: lo prueba `StatsMappingTest`. Desde la v7 toda sesión tiene pasos, y las medias salen de
+ * ellos; una sesión de un texto tiene un paso, el 0, espejo de la sesión, así que da lo mismo que antes.
+ */
+
+/**
+ * Las lecturas de una sesión cerrada: los pasos que leyeron un texto y empezaron, cada uno con su modo,
+ * sus números y su propia exclusión (docs/fase-6-diseno.md §5). En una sesión de un texto, su paso 0 —el
+ * espejo, si no llegó a leerse de la base ([SessionStepRecord.mirrorOf])—, que es la sesión. En una con
+ * plan, cada paso de lectura, sin los que no llegaron a empezar: el calentamiento, los ejercicios y las
+ * preguntas no leen. Una sesión abierta no tiene todavía ninguna: no hay WPM real ni comprensión que
+ * enseñar.
+ */
+fun readingsOf(
+    session: SessionRecord,
+    steps: List<SessionStepRecord>,
+): List<ReadingRow> {
+    val reads = when {
+        session.isOpen -> emptyList()
+        session.planKind == SessionPlanKind.READING ->
+            listOf(steps.firstOrNull { it.stepIndex == MIRROR } ?: SessionStepRecord.mirrorOf(session))
+        else -> steps.filter { it.textId != null && it.startedAt != null }
+    }
+    return reads.map {
+        ReadingRow(
+            mode = it.mode,
+            achievedWpm = it.achievedWpm,
+            comprehension = it.comprehension,
+            effectiveWpm = it.effectiveWpm,
+            excluded = it.excludedFromAnalysis,
+        )
+    }
+}
+
+/**
+ * La fila de una sesión en la lista. La de un texto, como siempre. La de una sesión con plan, la de su
+ * texto del nivel —el paso que su fila resume (`closedWithSteps`)—: su modo, su título, sus números y su
+ * exclusión, leídos del paso, porque la fila de la sesión no nombra texto, su modo, `ADAPTIVE`, no es el
+ * de ninguna lectura, y su exclusión es la de la sesión entera (docs/fase-6-diseno.md §5). Si ese paso no
+ * llegó a empezar, sin números: no hubo lectura que resumir.
+ */
+fun sessionRowOf(
+    session: SessionRecord,
+    steps: List<SessionStepRecord>,
+    titles: Map<String, String>,
+): SessionRow {
+    if (session.planKind == SessionPlanKind.READING) {
+        return SessionRow(
+            id = session.id,
+            title = session.textId?.let { titles[it] }.orEmpty(),
+            startedAt = session.startedAt,
+            mode = session.mode,
+            achievedWpm = session.achievedWpm,
+            comprehension = session.comprehension,
+            effectiveWpm = session.effectiveWpm,
+            excluded = session.excludedFromAnalysis,
+        )
+    }
+    val principal = steps.firstOrNull { it.forLevel }
+    val read = principal?.takeIf { it.startedAt != null }
+    return SessionRow(
+        id = session.id,
+        title = principal?.textId?.let { titles[it] }.orEmpty(),
+        startedAt = session.startedAt,
+        mode = principal?.mode ?: session.mode,
+        achievedWpm = read?.achievedWpm,
+        comprehension = read?.comprehension,
+        effectiveWpm = read?.effectiveWpm,
+        excluded = read?.excludedFromAnalysis ?: session.excludedFromAnalysis,
+        planKind = session.planKind,
+    )
+}
+
+private const val MIRROR = SessionStepRecord.MIRROR_STEP

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stats_title">Estadísticas</string>
-    <string name="stats_sessions">%1$d sesiones, %2$d con la comprensión medida</string>
-    <string name="stats_nothing_measured">Todavía no hay ninguna sesión con la comprensión medida, así que no hay medias que enseñar. Responde el cuestionario al terminar un trozo y aparecerán aquí.</string>
+    <string name="stats_sessions">%1$d lecturas en %2$d sesiones; %3$d con la comprensión medida</string>
+    <string name="stats_nothing_measured">Todavía no hay ninguna lectura con la comprensión medida, así que no hay medias que enseñar. Responde el cuestionario al terminar un trozo y aparecerán aquí.</string>
     <string name="stats_mean_effective">Velocidad efectiva media</string>
     <string name="stats_mean_wpm">WPM real medio</string>
     <string name="stats_mean_comprehension">Comprensión media</string>
-    <string name="stats_unmeasured_note">Las medias van solo sobre las sesiones medidas que entran en el análisis. Quedan fuera %1$d sin medir y %2$d excluidas.</string>
+    <string name="stats_unmeasured_note">Las medias van solo sobre las lecturas medidas que entran en el análisis. Quedan fuera %1$d sin medir y %2$d excluidas.</string>
     <string name="stats_effective">Velocidad efectiva</string>
     <string name="stats_percent">%1$d %%</string>
     <string name="stats_excluded">Fuera del análisis: quedó a medias, el timing no fue válido, el texto se extrajo mal o el ahorro de batería estaba puesto.</string>
@@ -14,8 +14,8 @@
     <string name="stats_caveat">Un solo lector y sin grupo de control. Un cambio en estos números puede deberse al entrenamiento, a la práctica de hacer estas pruebas, o a las dos cosas. La comparación más informativa es con tu propia línea base, y aun así es una observación, no una demostración.</string>
     <string name="stats_effective_note">Combinar velocidad y comprensión en un solo número es una idea de esta aplicación, no una medida reconocida: sirve para comparar tus sesiones entre sí.</string>
     <plurals name="stats_mode_heading">
-        <item quantity="one">%1$s · %2$d sesión medida</item>
-        <item quantity="other">%1$s · %2$d sesiones medidas</item>
+        <item quantity="one">%1$s · %2$d lectura medida</item>
+        <item quantity="other">%1$s · %2$d lecturas medidas</item>
     </plurals>
     <string name="stats_mode_conventional">Lectura convencional</string>
     <string name="stats_mode_conventional_paced">Convencional con marcapasos</string>
@@ -29,4 +29,28 @@
     <string name="stats_mode_adaptive">Entrenamiento adaptativo</string>
     <string name="stats_mode_skimming">Exploración</string>
     <string name="stats_by_mode_note">Una media por modo: leer palabra a palabra, en grupos o sobre una página son condiciones distintas, y una media de todas juntas no describiría ninguna.</string>
+
+    <!--
+      Desde la fase 6 las medias salen de las lecturas (los pasos que leen), no de las sesiones: una
+      sesión completa lee en cuatro modos. Los ejercicios, con su último umbral en su unidad y sin
+      tendencia con menos de cinco (docs/07 §8.3); su relación con la lectura no se promete (docs/01 §2.6).
+    -->
+    <string name="stats_plans_note">En las sesiones completas y cortas, cada lectura cuenta en la media de su modo, con su propia comprensión.</string>
+    <string name="stats_plan_full">Sesión completa</string>
+    <string name="stats_plan_short">Sesión corta</string>
+    <string name="stats_plan_baseline">Línea base</string>
+    <string name="stats_plan_row_note">Los números son los del texto del nivel; sus demás lecturas cuentan en las medias de su modo.</string>
+    <string name="stats_plan_row_not_read">Se cerró antes del texto del nivel: no hay lectura que resumir aquí. Lo que sí leyó cuenta en las medias de cada modo.</string>
+    <string name="stats_failed">No se pudieron leer las estadísticas. Vuelve a abrir la pantalla.</string>
+    <string name="stats_drills_title">Ejercicios</string>
+    <plurals name="stats_drill_heading">
+        <item quantity="one">%1$s · %2$d pasada</item>
+        <item quantity="other">%1$s · %2$d pasadas</item>
+    </plurals>
+    <string name="stats_drill_last">Último umbral, nivel %1$s: %2$s</string>
+    <string name="stats_drill_none_counted">Ninguna pasada cuenta todavía: en todas, la pantalla no presentó lo pedido.</string>
+    <string name="stats_drill_trend">Recta ajustada a %1$d umbrales del nivel %2$s: de %3$s a %4$s</string>
+    <string name="stats_drill_no_trend">Aún no hay datos suficientes para una tendencia: hacen falta %1$d umbrales de este nivel, y hay %2$d.</string>
+    <string name="stats_drills_levels">Los umbrales de niveles distintos no se comparan: cada uno va con el suyo. Un límite («≥», «≤») no es una medida y no entra en la tendencia.</string>
+    <string name="stats_drills_evidence">La mejora en estos ejercicios puede ser específica de la tarea: lo habitual es mejorar en lo que se entrena y no en tareas distintas (Simons et al., 2016).</string>
 </resources>

@@ -1,0 +1,134 @@
+package app.lectio.feature.stats
+
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DrillResultRecord
+import app.lectio.core.model.DrillType
+import app.lectio.core.model.EyeDistanceMethod
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.UserPreferences
+import app.lectio.engine.drills.staircase.Censoring
+import app.lectio.engine.drills.staircase.ParameterUnit
+import java.time.Instant
+
+/** Sesiones, pasos y pasadas para las estadísticas, con lo justo cambiado en cada caso. */
+internal object StatsFixtures {
+    val START: Instant = Instant.parse("2026-09-24T09:00:00Z")
+    private val snapshot = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null)
+
+    /** Una sesión cerrada, de un texto por defecto; con [kind], una con plan en el modo `ADAPTIVE`. */
+    @Suppress("LongParameterList") // una sesión con lo que cada caso cambia, cada cosa con su nombre
+    fun session(
+        id: String,
+        kind: SessionPlanKind = SessionPlanKind.READING,
+        mode: ReadingMode = if (kind == SessionPlanKind.READING) ReadingMode.RSVP else ReadingMode.ADAPTIVE,
+        wpm: Double = 420.0,
+        comprehension: Double? = 0.83,
+        excluded: Boolean = false,
+        open: Boolean = false,
+    ) = SessionRecord(
+        id = id, profileId = "local", startedAt = START, endedAt = if (open) null else START.plusSeconds(600),
+        mode = mode, textId = if (kind == SessionPlanKind.READING) "t-$id" else null, segmentId = null,
+        levelId = if (kind == SessionPlanKind.READING) null else 3,
+        plannedBy = if (kind == SessionPlanKind.READING) SessionOrigin.FREE else SessionOrigin.LEVEL_PROGRAM,
+        role = SessionRole.STANDARD.name, experimentRunId = null, experimentArm = null,
+        textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.4, difficultyFormulaId = "DIFFICULTY_1",
+        wordsPresented = 420, charsPresented = 2_000, syllablesPresented = 800, activeMillis = 60_000,
+        nominalWpm = wpm.toInt(), nominalMillis = 60_000, achievedWpm = wpm, comprehension = comprehension,
+        comprehensionCorrected = comprehension?.let { (it - 0.25) / 0.75 },
+        effectiveWpm = comprehension?.let { wpm * ((it - 0.25) / 0.75) },
+        scoreFormulaId = if (comprehension == null) "NONE" else "chance_corrected_v1", retentionImmediate = null,
+        backtrackCount = 0, pauseCount = 0, speedAdjustCount = 0, completed = !excluded, timingValid = true,
+        extractionQualityLow = false, powerSaveActive = false, excludedFromAnalysis = excluded,
+        timingJitterP95Nanos = 0, displayRefreshHz = 60f, deviceModel = "test", appVersionCode = 1,
+        config = snapshot, planKind = kind,
+    )
+
+    /** Un paso de lectura de la sesión [sessionId], empezado y terminado. */
+    @Suppress("LongParameterList") // un paso con lo que cada caso cambia, cada cosa con su nombre
+    fun reading(
+        sessionId: String,
+        index: Int,
+        mode: ReadingMode,
+        wpm: Double,
+        comprehension: Double?,
+        forLevel: Boolean = false,
+        excluded: Boolean = comprehension == null,
+        started: Boolean = true,
+    ) = SessionStepRecord(
+        sessionId = sessionId, stepIndex = index, kind = SessionStepRecord.kindFor(mode), mode = mode,
+        status = if (started) StepStatus.DONE else StepStatus.PENDING, forLevel = forLevel,
+        textId = if (forLevel) "level" else "own", segmentId = "seg-$index", textGenre = TextGenre.DIVULGACION,
+        config = snapshot, startedAt = if (started) START.plusSeconds(index * 60L) else null, completed = started,
+        wordsPresented = 420, achievedWpm = wpm, nominalWpm = wpm.toInt(), excludedFromAnalysis = excluded,
+        comprehension = comprehension, comprehensionCorrected = comprehension?.let { (it - 0.25) / 0.75 },
+        effectiveWpm = comprehension?.let { wpm * ((it - 0.25) / 0.75) },
+    )
+
+    /** Un paso que no lee: un ejercicio o unas preguntas, con su propia comprensión si son preguntas. */
+    fun notReading(
+        sessionId: String,
+        index: Int,
+        kind: BlockKind,
+    ) = SessionStepRecord(
+        sessionId = sessionId, stepIndex = index, kind = kind,
+        mode = if (kind == BlockKind.TEST) ReadingMode.COMPREHENSION_TEST else ReadingMode.PERIPHERAL_DRILL,
+        status = StepStatus.DONE, config = snapshot, startedAt = START, completed = true,
+        comprehension = 0.66.takeIf { kind == BlockKind.TEST }, excludedFromAnalysis = true,
+        drillType = DrillType.VISUAL_FIELD.takeIf { kind == BlockKind.VISUAL_FIELD },
+    )
+
+    /** Una completa medida: el par, 2 de 3 y 3 de 3, el texto del nivel al 83 % y los grupos sin preguntas. */
+    fun fullSteps(sessionId: String): List<SessionStepRecord> = listOf(
+        notReading(sessionId, 0, BlockKind.WARMUP),
+        reading(sessionId, 1, ReadingMode.GUIDED_FIXATIONS, 300.0, comprehension = null),
+        notReading(sessionId, 2, BlockKind.VISUAL_FIELD),
+        reading(sessionId, 3, ReadingMode.RSVP, 350.0, comprehension = 2.0 / 3),
+        notReading(sessionId, 4, BlockKind.TEST),
+        reading(sessionId, 5, ReadingMode.RSVP_ORP, 350.0, comprehension = 1.0),
+        notReading(sessionId, 6, BlockKind.TEST),
+        reading(sessionId, 7, ReadingMode.CHUNKED, 320.0, comprehension = null),
+        reading(sessionId, 8, ReadingMode.GUIDED_FIXATIONS, 298.0, comprehension = 0.83, forLevel = true),
+        notReading(sessionId, 9, BlockKind.TEST),
+        notReading(sessionId, 10, BlockKind.TEST),
+    )
+
+    /** Una corta abandonada tras su ejercicio: el texto del nivel no llegó a empezar, y sus preguntas tampoco. */
+    fun shortAbandonedSteps(sessionId: String): List<SessionStepRecord> = listOf(
+        notReading(sessionId, 0, BlockKind.WARMUP),
+        notReading(sessionId, 1, BlockKind.VISUAL_FIELD),
+        reading(sessionId, 2, ReadingMode.GUIDED_FIXATIONS, 0.0, comprehension = null, forLevel = true, started = false),
+        notReading(sessionId, 3, BlockKind.TEST).copy(status = StepStatus.PENDING, startedAt = null, comprehension = null),
+    )
+
+    /** Una pasada de [type] en [level] con su umbral en [unit]; [minutes] después del comienzo. */
+    @Suppress("LongParameterList") // una pasada con lo que cada caso cambia, cada cosa con su nombre
+    fun pass(
+        type: DrillType,
+        value: Double?,
+        minutes: Long,
+        level: Int = 1,
+        unit: ParameterUnit = ParameterUnit.DEGREES,
+        millis: Double? = null,
+        censoring: Censoring = Censoring.NONE,
+        timingValid: Boolean = true,
+    ) = DrillResultRecord(
+        id = "$type-$minutes", sessionId = null, stepIndex = null, drillType = type, level = level, seed = minutes,
+        wordPoolId = "freq-es-50k", configJson = "{}", frameNanos = 16_666_667, displayRefreshHz = 60f,
+        deviceModel = "test", appVersionCode = 1, fixationFrames = 30, maskFrames = 6, trialCount = 50,
+        correctCount = 40, flaggedCount = 0, meanResponseMillis = 900.0, thresholdEstimate = value,
+        thresholdUnit = unit.name, thresholdMillis = millis, thresholdCensoring = censoring.name,
+        censoredAtHardEnd = censoring == Censoring.AT_CEILING, countedReversals = 8, stopReason = "MAX_TRIALS",
+        accuracy = 0.8, timingValid = timingValid, eccentricityDeg = null,
+        eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED.takeIf { unit == ParameterUnit.DEGREES },
+        eyeDistanceCm = 35.0.takeIf { unit == ParameterUnit.DEGREES },
+        startedAt = START.plusSeconds(minutes * 60), completedAt = START.plusSeconds(minutes * 60 + 180),
+    )
+}

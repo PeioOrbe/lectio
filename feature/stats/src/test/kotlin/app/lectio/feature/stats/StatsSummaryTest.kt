@@ -7,28 +7,27 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
-import java.time.Instant
 
 /**
  * **La regla 2 de `CLAUDE.md` en una pantalla de listas.**
  *
  * Una media de WPM que incluyera sesiones sin comprensión sería exactamente el número que el
  * proyecto no enseña: sube con las sesiones rápidas y mal medidas, y nada la respalda. Estos
- * tests fijan que las tres medias van sobre el mismo subconjunto, que el resto se dice aparte y,
- * desde la fase 4, que cada modo tiene las suyas.
+ * tests fijan que las tres medias van sobre el mismo subconjunto, que el resto se dice aparte,
+ * desde la fase 4, que cada modo tiene las suyas y, desde la fase 6, que salen de las lecturas (los
+ * pasos que leen) y no de las sesiones.
  */
 class StatsSummaryTest : StringSpec({
 
+    /** Una lectura: la de una sesión de un texto, o un paso de lectura de una sesión con plan. */
+    @Suppress("UnusedParameter") // el nombre dice en cada caso qué lectura es
     fun row(
-        id: String,
+        name: String,
         wpm: Double,
         comprehension: Double?,
         effective: Double? = comprehension?.let { wpm * it },
         mode: ReadingMode = ReadingMode.RSVP,
-    ) = SessionRow(
-        id = id,
-        title = "El suelo que baja",
-        startedAt = Instant.EPOCH,
+    ) = ReadingRow(
         mode = mode,
         achievedWpm = wpm,
         comprehension = comprehension,
