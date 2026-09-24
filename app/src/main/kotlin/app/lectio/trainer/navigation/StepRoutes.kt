@@ -17,6 +17,10 @@ import app.lectio.domain.StepDestination
  *   el modo 1, con o sin marcapasos, y en dos columnas si el paso es de columnas, en `Conventional`; los
  *   demás en el lector, con el modo 5 como `guided`. El texto y el trozo van en la ruta porque la ruta los
  *   pide, pero con el paso los vuelve a leer la pantalla: manda lo guardado.
+ *
+ * Hoy **ningún plan programa un paso de columnas** (KDoc de `BlockKind.COLUMNS`): la lectura en dos columnas
+ * se abre desde Ejercicios y es libre. La rama se queda porque `BlockKind` es exhaustivo y quitarla dejaría un
+ * paso así leyéndose en una columna sin que nada lo dijera.
  */
 internal object StepRoutes {
     /** La ruta de [destination]. */

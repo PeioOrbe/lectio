@@ -63,6 +63,15 @@ enum class BlockKind {
     RSVP_ORP,
     CHUNKED,
     REAL_TEXT,
+
+    /**
+     * Texto continuo en dos columnas estrechas (docs/10 §119c, docs/07 §4.1). **Ningún plan lo programa**:
+     * esa lectura se abre desde Ejercicios y es una lectura libre del modo 1, con su `REAL_TEXT`, porque las
+     * dos columnas viven en la configuración congelada (`SessionConfigSnapshot.columnCount`) y de ahí las
+     * leen las estadísticas y el adaptativo (`ReaderModes.readsInColumns`). El valor se conserva porque
+     * `BlockKind` se guarda y es exhaustivo: el anfitrión sabe cómo nombrar un paso así y `StepRoutes`, cómo
+     * abrirlo, el día que un plan lo programe —y ese día hay que revisar lo que la sesión dura (docs/07 §7.2)—.
+     */
     COLUMNS,
     DRILL,
     TEST,
