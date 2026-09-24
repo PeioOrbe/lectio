@@ -510,18 +510,24 @@ private suspend fun ReaderRig.trainingSession(): Plan {
             targetWpm = LEVEL_WPM,
         ),
         questions(LEVEL + 1, about = LEVEL, paged),
-        // un paso del modo 1, como los de la línea base: no es de este lector
-        PlannedStep(
-            CONVENTIONAL,
-            BlockKind.REAL_TEXT,
-            ReadingMode.CONVENTIONAL,
-            MINUTE,
-            plain.conventionalPage(pacerWpm = null),
-            reading = read(level),
-        ),
+        modeOne(CONVENTIONAL, read(level), plain),
     )
     return Plan(startTraining(TrainingPlan.Ready(SessionPlanKind.FULL, levelOne, steps), device))
 }
+
+/** Un paso del modo 1, como los de la línea base: no es de este lector, va por su pantalla. */
+private fun modeOne(
+    index: Int,
+    reading: PlannedText,
+    plain: SessionConfigSnapshot,
+) = PlannedStep(
+    index = index,
+    kind = BlockKind.REAL_TEXT,
+    mode = ReadingMode.CONVENTIONAL,
+    plannedMillis = MINUTE,
+    config = plain.conventionalPage(pacerWpm = null),
+    reading = reading,
+)
 
 private fun questions(
     index: Int,
