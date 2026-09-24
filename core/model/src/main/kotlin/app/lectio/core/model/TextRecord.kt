@@ -1,6 +1,10 @@
+@file:UseSerializers(InstantSerializer::class)
+
 package app.lectio.core.model
 
 import java.time.Instant
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 /**
  * Un texto de la biblioteca, tal como lo ven el dominio y las pantallas (docs/03 §2.1). Es el
@@ -13,6 +17,7 @@ import java.time.Instant
  * parte del original se importó y con qué fórmulas se midió ([ImportProvenance]). Nada de eso se
  * podía reconstruir después, porque el fichero original no se copia (docs/10 §28a).
  */
+@Serializable
 data class TextRecord(
     val id: String,
     val title: String,

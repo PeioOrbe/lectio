@@ -57,6 +57,8 @@ class DecideDailyExport(
         }
     }
 
-    private fun sameLocalDay(a: Instant, b: Instant): Boolean =
-        a.atZone(zone).toLocalDate() == b.atZone(zone).toLocalDate()
+    private fun sameLocalDay(
+        a: Instant,
+        b: Instant,
+    ): Boolean = a.atZone(zone).toLocalDate() == b.atZone(zone).toLocalDate()
 }

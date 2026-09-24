@@ -24,7 +24,10 @@ enum class ExportFormat {
  * exportaciones, un `content://` que eligió el usuario o un buffer de un test.
  */
 interface DataExporter {
-    suspend fun writeTo(out: OutputStream, format: ExportFormat)
+    suspend fun writeTo(
+        out: OutputStream,
+        format: ExportFormat,
+    )
 }
 
 /**

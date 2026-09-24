@@ -11,12 +11,6 @@ import java.time.Instant
  * cuándo, sobre qué se leyó y qué salió. Nace en la **v8** (fase 7), no en la v7, que es
  * `drill_result` (fase 6).
  *
- * TODO(fase 7, v8): esta entidad todavía **no** cuelga de `LectioDatabase` y la tabla no existe en
- * ninguna base. El salto a la v8 —añadirla a `@Database`, escribir su `Migration` y su caso en
- * `MigrationTest`, y exportar `schemas/…/8.json`— va en otro commit. Mientras tanto Room no procesa
- * ni esta entidad ni `RetentionDao`, así que **nadie ha validado su SQL**: al registrarla, comprobar
- * que el esquema exportado coincide con lo que declara esta clase.
- *
  * De las cuatro ventanas de docs/06 §7 la fase 7 llena dos, [DelayBucket.HOURS_24] y
  * [DelayBucket.DAYS_7]. La de 10 minutos no se implementa: su bloque anfitrión —el 9 de docs/07
  * §7.1— se fue a la fase 6 con la sesión de varios bloques. Y la inmediata no pasa por aquí: se

@@ -54,7 +54,10 @@ object QuestionCsv {
      * @param set el conjunto al que pertenece [question]; sus columnas se repiten en cada fila para
      *  que el fichero se pueda leer solo, sin cruzarlo con nada.
      */
-    fun row(question: QuestionRecord, set: QuestionSetRecord): List<String> {
+    fun row(
+        question: QuestionRecord,
+        set: QuestionSetRecord,
+    ): List<String> {
         require(question.options.size <= MAX_OPTIONS) {
             "el ítem ${question.id} tiene ${question.options.size} opciones y solo caben $MAX_OPTIONS: " +
                 "se perderían sin avisar"

@@ -71,7 +71,10 @@ object ResearchBundleWriter {
         "probes.csv" to ProbeCsv.HEADER,
     )
 
-    fun entries(data: ExportData, context: ExportContext): List<BundleEntry> = listOf(
+    fun entries(
+        data: ExportData,
+        context: ExportContext,
+    ): List<BundleEntry> = listOf(
         BundleEntry(
             ResearchBundle.README,
             VariableDictionary.readme(

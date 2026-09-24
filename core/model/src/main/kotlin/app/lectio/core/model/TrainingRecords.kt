@@ -1,6 +1,10 @@
+@file:UseSerializers(InstantSerializer::class)
+
 package app.lectio.core.model
 
 import java.time.Instant
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 /*
  * La fatiga, los niveles y el perfil, en Kotlin puro (docs/03 §2.6 y §2.8). Son el espejo de las
@@ -16,6 +20,7 @@ import java.time.Instant
  * deslizadores vacíos hasta que se tocan no hay número honesto que poner ahí, como no lo hay en
  * [subvocalization] fuera de palabra a palabra y grupos.
  */
+@Serializable
 data class FatigueReportRecord(
     val sessionId: String,
     /** 0..10. Los deslizadores empiezan vacíos y hay que tocarlos (docs/10 §136b). */
@@ -39,6 +44,7 @@ data class FatigueReportRecord(
 )
 
 /** Un nivel de los nueve (docs/07 §6): cuándo se abrió, cuándo se superó y lo mejor que se hizo en él. */
+@Serializable
 data class LevelProgressRecord(
     /** 1..9. */
     val levelId: Int,
@@ -54,6 +60,7 @@ data class LevelProgressRecord(
  * El perfil (docs/03 §2.8). Hasta la fase 5 solo existe `"local"`, el `LOCAL_PROFILE` de
  * `SessionLifecycle` (hueco G7).
  */
+@Serializable
 data class UserProfileRecord(
     val id: String,
     val createdAt: Instant,

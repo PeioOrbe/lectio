@@ -1,6 +1,10 @@
+@file:UseSerializers(InstantSerializer::class)
+
 package app.lectio.core.model
 
 import java.time.Instant
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 /*
  * Los ejercicios independientes del texto (docs/07 §4–§5, docs/03 §2.8 y docs/04 §8.1), en
@@ -9,6 +13,7 @@ import java.time.Instant
  */
 
 /** Una pasada de un ejercicio: lo que resume sus ensayos y todo lo que hace falta para repetirla. */
+@Serializable
 data class DrillResultRecord(
     val id: String,
     /** La sesión con plan de la que es un paso; null en la práctica libre. */
@@ -121,6 +126,7 @@ data class DrillResultRecord(
 )
 
 /** Un ensayo de una pasada, marcado o no. Los marcados no cuentan ni mueven la escalera. */
+@Serializable
 data class DrillTrialRecord(
     val drillResultId: String,
     val trialIndex: Int,

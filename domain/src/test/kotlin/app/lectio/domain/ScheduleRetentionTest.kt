@@ -173,8 +173,9 @@ private class FakeRetentionRepository(
         guardadas += probe
     }
 
-    override suspend fun get(id: String): RetentionProbeRecord? =
-        (guardadas + pendientes).firstOrNull { it.id == id }
+    override suspend fun get(id: String): RetentionProbeRecord? = (guardadas + pendientes).firstOrNull {
+        it.id == id
+    }
 
     override suspend fun probesOf(sessionId: String): List<RetentionProbeRecord> = guardadas.filter {
         it.originSessionId == sessionId

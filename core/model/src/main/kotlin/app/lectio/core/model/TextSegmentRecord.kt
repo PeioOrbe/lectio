@@ -1,5 +1,7 @@
 package app.lectio.core.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Un segmento de un texto (docs/03 §2.1), espejo en Kotlin puro de `TextSegmentEntity`. Los
  * offsets apuntan al fichero del texto limpio: `[charStart, charEnd)`.
@@ -8,6 +10,7 @@ package app.lectio.core.model
  * es la unidad comparable entre sesiones (docs/05 §5). Los capítulos ([SegmentKind.CHAPTER]) solo
  * sirven para elegir por dónde leer, y sus trozos caen siempre dentro de ellos.
  */
+@Serializable
 data class TextSegmentRecord(
     val id: String,
     val textId: String,

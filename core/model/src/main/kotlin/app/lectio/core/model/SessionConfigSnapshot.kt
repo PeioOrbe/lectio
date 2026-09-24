@@ -1,5 +1,7 @@
 package app.lectio.core.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Copia inmutable de TODO lo que influye en la presentación (docs/03 §2.3). Si se añade un ajuste
  * nuevo, se añade aquí y se migra con un **centinela explícito** para las filas antiguas (-1,
@@ -13,6 +15,7 @@ package app.lectio.core.model
  * [confidenceRatingEnabled] (auditor-datos, 19-09-2026). De la fase 3: [questionsPerBlock] y
  * [optionCount], que son lo que hace falta para volver a calcular una comprensión corregida.
  */
+@Serializable
 data class SessionConfigSnapshot(
     // --- temporización (docs/04 §2.2, todos los campos de NaturalParams) ---
     val timingMode: TimingModeId,

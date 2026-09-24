@@ -13,11 +13,6 @@ import kotlinx.coroutines.flow.Flow
  * Las pruebas de retención diferida (docs/03 §2.5, docs/06 §7): programarlas, avisar, recoger lo que
  * se respondió y dar los puntos diferidos de la curva de olvido.
  *
- * TODO(fase 7, v8): `RetentionProbeEntity` todavía no cuelga de `LectioDatabase`, así que este DAO
- * tampoco, y **Room no ha validado ninguna de estas consultas**. Al registrar la tabla en la v8 hay
- * que compilar esto antes de darlo por bueno: los nombres de columna de `session` que usa la curva
- * (`id` y `excludedFromAnalysis`) y los de la propia tabla están copiados a mano.
- *
  * Lo que decide el diseño de estas consultas es que **una sonda no respondida no es un fallo**
  * (docs/06 §7): nada aquí escribe un cero por una prueba que se saltó, y por eso «pendiente» es
  * `completedAt IS NULL` y no un estado aparte que alguien tendría que mantener.
@@ -68,6 +63,14 @@ interface RetentionDao {
      */
     @Query("SELECT * FROM retention_probe WHERE completedAt IS NULL AND scheduledFor <= :now ORDER BY scheduledFor")
     suspend fun due(now: Instant): List<RetentionProbeEntity>
+
+    /**
+     * Todas las pendientes, con cita cumplida o no, la más cercana primero: es **lo que repone la
+     * cola del sistema** al arrancar (`RescheduleRetention`). La cola no se respalda —la de otro
+     * móvil no significa nada en este— y estas filas sí viajan, así que son la fuente de la verdad.
+     */
+    @Query("SELECT * FROM retention_probe WHERE completedAt IS NULL ORDER BY scheduledFor")
+    suspend fun pending(): List<RetentionProbeEntity>
 
     /**
      * Todas las pendientes, con cita cumplida o no, la más cercana primero. **Sin parámetro de

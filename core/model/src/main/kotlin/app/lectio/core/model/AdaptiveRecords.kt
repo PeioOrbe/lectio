@@ -1,6 +1,10 @@
+@file:UseSerializers(InstantSerializer::class)
+
 package app.lectio.core.model
 
 import java.time.Instant
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 /*
  * El estado del controlador adaptativo y el registro de cada ajuste, en Kotlin puro (docs/03 §2.7 y
@@ -13,6 +17,7 @@ import java.time.Instant
  * modo × familia de género, porque leer divulgación a 500 WPM no dice nada sobre leer un texto
  * jurídico a 500 WPM, y porque diez modos por diez géneros serían cien buckets casi vacíos.
  */
+@Serializable
 data class AdaptiveBucket(
     val profileId: String,
     val modeFamily: ModeFamily,
@@ -28,6 +33,7 @@ data class AdaptiveBucket(
  * la configuración (docs/04 §6.2, `AdaptiveState.fromBaseline`). Lo que no lleva es la racha de
  * fatiga: es de la persona y vive en [UserProfileRecord.fatigueStreak].
  */
+@Serializable
 data class AdaptiveStateRecord(
     val bucket: AdaptiveBucket,
 
@@ -82,6 +88,7 @@ data class AdaptiveStateRecord(
  * cada decisión y del que sale la serie de la velocidad sostenible (docs/03 §6, primera fila), sin
  * recalcular nada: lo que se guarda es lo que el controlador vio y lo que decidió con ello.
  */
+@Serializable
 data class AdaptiveUpdateRecord(
     val id: String,
     val sessionId: String,

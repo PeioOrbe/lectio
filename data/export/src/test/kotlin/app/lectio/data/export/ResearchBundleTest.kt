@@ -6,13 +6,13 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipInputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipInputStream
 
 /**
  * El paquete de investigación (docs/03 §5).
@@ -32,17 +32,15 @@ class ResearchBundleTest : StringSpec({
     )
 
     /** Lee el `.zip` de vuelta: nombre → contenido, en el orden en que están dentro. */
-    fun read(bytes: ByteArray): List<Pair<String, String>> =
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            generateSequence { zip.nextEntry }
-                .map { it.name to zip.readBytes().toString(Charsets.UTF_8) }
-                .toList()
-        }
+    fun read(bytes: ByteArray): List<Pair<String, String>> = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+        generateSequence { zip.nextEntry }
+            .map { it.name to zip.readBytes().toString(Charsets.UTF_8) }
+            .toList()
+    }
 
-    fun pack(data: ExportData = ExportData()): ByteArray =
-        ByteArrayOutputStream().also { out ->
-            ResearchBundle.write(out, ResearchBundleWriter.entries(data, context), context.exportedAtMillis)
-        }.toByteArray()
+    fun pack(data: ExportData = ExportData()): ByteArray = ByteArrayOutputStream().also { out ->
+        ResearchBundle.write(out, ResearchBundleWriter.entries(data, context), context.exportedAtMillis)
+    }.toByteArray()
 
     "el diccionario va el primero, antes que cualquier CSV" {
         // Un README que aparece entre questions.csv y sessions.csv se lee sin leerlo, y es lo único

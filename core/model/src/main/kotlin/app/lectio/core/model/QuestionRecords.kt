@@ -1,11 +1,16 @@
+@file:UseSerializers(InstantSerializer::class)
+
 package app.lectio.core.model
 
 import java.time.Instant
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 /**
  * Un conjunto de preguntas **ya guardado** (docs/03 §2.5). Es el espejo en Kotlin puro de
  * `QuestionSetEntity`: `:domain` y las pantallas hablan de esto, no de Room.
  */
+@Serializable
 data class QuestionSetRecord(
     val id: String,
     val segmentId: String?,
@@ -22,6 +27,7 @@ data class QuestionSetRecord(
  * Un ítem guardado. [optionCount] va por fila y no se deduce de [options] porque es la *k* de la
  * corrección por azar de esa pregunta (docs/04 §7.1).
  */
+@Serializable
 data class QuestionRecord(
     val id: String,
     val questionSetId: String,
@@ -49,6 +55,7 @@ data class QuestionRecord(
  * aciertos por azar contamina justo el rango que interesa mirar, y son lo que permite filtrarlo
  * después (docs/03 §2.5, docs/06 §9).
  */
+@Serializable
 data class AnswerRecord(
     val sessionId: String,
     /**
@@ -93,6 +100,7 @@ data class AnswerRecord(
  * bloque** (docs/07 §7.1) y [AnswerRecord.blockId] va nulo en las diferidas. El motivo entero está
  * en el KDoc de `RetentionProbeEntity`.
  */
+@Serializable
 data class RetentionProbeRecord(
     val id: String,
     val originSessionId: String,
