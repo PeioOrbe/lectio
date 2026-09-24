@@ -119,7 +119,39 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
+Fase actual: **7 — retención y dashboard, arrancada el 24-09-2026**, en la rama `fase-7-retencion`,
+que sale de `fase-5-adaptativo` —no de `main`— porque la fase 5 está cerrada y en revisión con el
+**PR #11**, con el CI en verde, igual que la 4 salió de la 3 antes de fusionarse. Son las pruebas
+diferidas con WorkManager, el dashboard entero con Vico y la exportación (`docs/08` §8). `docs/08` no
+le puso criterio de aceptación, como sí tienen las fases 1, 2 y 3: se le propone uno al abrirla.
+
+La **fase 6 se está construyendo en paralelo** y no tiene rama en el remoto, así que desde aquí no se
+ve. Choca con esta en `lectio.db`, en `libs.versions.toml`, en `settings.gradle.kts` y en las tarjetas
+de `:feature:stats`. Decidido: **la v7 es de la fase 6** (`drill_result`) y la retención es la **v8**.
+Esta rama, por tanto, no puede cerrar su esquema hasta que la 6 esté dentro.
+
+Decidido al abrir, las cuatro que bloqueaban: **la v8** (arriba); **los 6 ítems de la variante C van
+enteros a la ventana de 24 h**, y la de 10 minutos espera a la fase 6, que es la que trae su bloque
+anfitrión —resuelve de un golpe que `docs/06` §7 se contradiga sola y que 3 ítems violen el suelo de
+4 de G51—; **«Borrar» sale de la fase** hasta que esté especificada, que es la única operación aquí
+capaz de destruir datos (regla 3); y **`predictError` se añade a `:engine:adaptive`**, porque la
+covarianza es privada y sin él no hay banda de confianza que dibujar (§125b). Tuyas también: **§96
+b+d**, **§127 d** y **§173 b**. Aplicadas con su recomendación (`docs/10` §180c): §87b, §94b, §95b,
+§97b, §124d, §125b, §140b, §141b, §142d, §143a y §144b. Los huecos de la fase siguen en **G153**.
+
+**La variante C del corpus no existe** —los doce textos traen A y B—, así que la retención diferida en
+texto curado dice «sin medir», que es lo que `docs/06` §7 ya escribió que pasaría. En texto propio se
+mide con preguntas generadas. Escribir la C son 72 ítems y va detrás de A5, no dentro de esta fase.
+
+**Este contenedor no compila.** No trae SDK de Android y la red deniega `dl.google.com`, donde vive
+AGP: no arranca ni un módulo de Kotlin puro, porque el `build.gradle.kts` raíz declara los plugins de
+Android. Dos consecuencias que mandan sobre el orden de la fase: la verificación la hace el CI, y
+**cualquier cambio de pantalla deja `verifyRoborazziDebug` en rojo**, porque `recordRoborazziDebug`
+necesita compilar. Por eso las capas se hacen al revés de como estaban planteadas: primero todo lo que
+no es interfaz —entidad, DAO, motor, casos de uso y exportación—, y las pantallas y el dashboard al
+final, en una máquina con Gradle.
+
+Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
 `fase-5-adaptativo`, que va a su PR. Sale de `main` con la fase 4 ya fusionada (PR #10). Es la última
 del camino corto de la v1 (`docs/08`
 §8.1): escalera micro, ajuste psicométrico meso, mesetas y sondeos, modulación por fatiga, los nueve

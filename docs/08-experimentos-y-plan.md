@@ -428,6 +428,20 @@ Campo visual con escalera · lectura en columnas · los 6 ejercicios de procesam
 
 ### Fase 7 — Retención y dashboard (2 semanas)
 Pruebas diferidas con WorkManager · variantes paralelas · dashboard completo con Vico · gráfico WPM×comprensión con curva ajustada · exportación CSV/JSON/paquete de investigación.
+**Entregable:** el proyecto deja de medir solo el momento de leer y empieza a medir lo que queda después; y los datos salen de la app en un formato que se puede analizar fuera.
+**Criterio de aceptación** (esta fase no lo traía, a diferencia de las fases 1, 2 y 3; se le pone al abrirla): una sonda de 24 h **programada, disparada y respondida** en el móvil del usuario; el paquete de investigación abierto en R o Python con su diccionario de variables, y un `lectio-full.json` restaurado sin perder nada; el gráfico de doc. 07 §8.1 dibujado sobre sesiones reales, con la curva de la fase 5; y el CI entero en verde.
+**Estado:** abierta el 24-09-2026 en la rama `fase-7-retencion`, que sale de `fase-5-adaptativo` —la fase 5 está cerrada y en revisión con el PR #11— y no de `main`, como la fase 4 salió de la 3.
+
+Cuatro decisiones al abrirla, todas preguntadas porque ninguna tenía recomendación simple:
+
+1. **`lectio.db` v8, no v7.** La fase 6 se construye en paralelo, no tiene rama en el remoto y su tabla `drill_result` (doc. 03 §2.5) espera la v7. Dos migraciones a la v7 darían dos `7.json` con `identityHash` distinto y una base que Room no abre. La v7 es suya; `retention_probe` es la v8. El coste: esta rama no puede cerrar su esquema hasta que la 6 esté fusionada.
+2. **Los 6 ítems de la variante C van enteros a la ventana de 24 h**, y la de 10 minutos espera a la fase 6. Su bloque anfitrión —el 9 de doc. 07 §7.1— se fue allí con la sesión multibloque al cerrar la fase 5, así que no hay «otro bloque» tras el cual pedirla. Resuelve además que doc. 06 §7 se contradiga consigo mismo (su tabla dice «tras otro bloque» y su esbozo de código programa un retraso real de 10 minutos) y que el reparto 3+3 de doc. 10 §177d incumpla el suelo de cuatro ítems de doc. 09 G51, que el código ya aplica en `LocalHeuristicGenerator.MIN_SCORING_ITEMS`.
+3. **«Borrar» (doc. 07 §9, punto 7) sale de la fase** hasta que alguien escriba qué borra. Es la única operación de la fase capaz de destruir los «meses de entrenamiento irreemplazables» de la regla 3, y ningún documento la describe. Exportar, importar, tasa de muestreo y diagnóstico sí entran.
+4. **`predictError` se añade a `:engine:adaptive`.** La banda de confianza de §8.1 y de doc. 10 §125b no se puede dibujar: la covarianza de `PsychometricFit` es privada y lo único público es `sustainableWpmError`, que es el ± de una sola velocidad.
+
+**La variante C no existe:** los doce textos del corpus traen A y B. En texto curado la retención diferida dice «sin medir» —que es lo que doc. 06 §7 ya preveía— y en texto propio se mide con preguntas generadas. Escribirla son 72 ítems y va detrás de A5.
+
+**El entorno de la fase no compila**, y eso manda sobre el orden: el contenedor no trae SDK de Android y su red deniega `dl.google.com`, donde vive AGP. La verificación la hace el CI, y cualquier cambio de pantalla deja `verifyRoborazziDebug` en rojo porque las capturas no se pueden regrabar. Por eso las capas van al revés de lo planeado: primero lo que no es interfaz —la entidad y su DAO, `Purpose.RETENTION`, `predictError`, la recarga del corpus, la máquina de sondas y la exportación—, y el dashboard y las notificaciones al final, en una máquina con Gradle.
 
 ### Fase 8 — Experimentos y transferencia (2 semanas)
 Preregistro · `ExperimentRunner` con contrapeso · los 5 experimentos base · las 6 pruebas de transferencia · informes.

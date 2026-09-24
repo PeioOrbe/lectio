@@ -1009,6 +1009,8 @@
 
 → *Recomiendo **b**.*
 
+✅ **Decidido: b** (24-09-2026, por recomendación, fase 7): la notificación de la prueba de 24 h sale a una hora que elige el usuario, guardada en `UserSettings`. Por defecto no hay ninguna: solo se programa si las pruebas diferidas están activadas (§141b).
+
 **95. Ventana de gracia de una prueba diferida**
 - a) Estricta: fuera de plazo, se descarta
 - b) **Se acepta y se registra el retraso real, agrupando aparte**
@@ -1016,6 +1018,8 @@
 - d) Se acepta hasta el doble del retraso nominal
 
 → *Recomiendo **b**.*
+
+✅ **Decidido: b** (24-09-2026, por recomendación, fase 7): una sonda respondida fuera de plazo se acepta y se guarda su **retraso real** —`completedAt` menos `scheduledFor`—, no el nominal, y se agrupa aparte en la tarjeta de retención. El umbral a partir del cual una sonda de 24 h deja de contar como tal no lo da ningún documento: lo fija la fase 7 y queda escrito en `docs/09` §13.
 
 **96. Si el usuario ignora las pruebas de retención**
 - a) Se le insiste
@@ -1025,6 +1029,8 @@
 
 → *Recomiendo **b + d**. Convertir la retención en una racha garantiza respuestas sin leer.*
 
+✅ **Decidido: b + d** (24-09-2026, preguntada por compuesta, fase 7): una sonda sin responder queda con `completedAt = null`, **no cuenta como fallo** y la app no vuelve a pedir *esa*; tras tres omisiones seguidas las pruebas diferidas se desactivan solas. Las dos mitades no se contradicen porque la **b** es por sonda y la **d** es global. La desactivación deja constancia en Ajustes, para que no desaparezca en silencio.
+
 **97. Variantes de preguntas para las pruebas diferidas**
 - a) Las mismas preguntas
 - b) **Variante paralela nunca usada**
@@ -1032,6 +1038,8 @@
 - d) Un subconjunto de las originales
 
 → *Recomiendo **b**. Repetir las mismas mide memoria de la prueba, no del texto.*
+
+✅ **Decidido: b** (24-09-2026, por recomendación, fase 7): cada ventana usa una variante paralela nunca usada. Repetir las mismas preguntas mediría memoria de la prueba y no del texto.
 
 ---
 
@@ -1293,6 +1301,8 @@
 
 → *Recomiendo **d**.*
 
+✅ **Decidido: d** (24-09-2026, por recomendación, fase 7): WPM × comprensión con curva ajustada como gráfico principal, y velocidad sostenible en el tiempo como segunda tarjeta.
+
 **125. Bandas de confianza**
 - a) No mostrarlas: confunden
 - b) **Mostrarlas siempre**
@@ -1302,6 +1312,8 @@
 → *Recomiendo **b**. "435 ±38" es más honesto y más informativo que "435".*
 
 ✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)). El «±» es el error típico de la velocidad sostenible por el método delta sobre la covarianza del ajuste, con un suelo de ruido por ítem (doc. 04 §6.2); se guarda en cada estado y en cada ajuste (`sustainableWpmError`, doc. 03 §2.7) y la sostenible no sale nunca sin él.
+
+✅ **Decidido: b** (24-09-2026, por recomendación, fase 7): las bandas de confianza se muestran siempre. Obliga a exponer `predictError` en `:engine:adaptive`: la covarianza de `PsychometricFit` es privada y `sustainableWpmError` solo da el ± de una velocidad, no una banda alrededor de la curva.
 
 **126. Mínimo de puntos para dibujar una tendencia**
 - a) 3
@@ -1320,6 +1332,8 @@
 - d) Solo tiempo total entrenado
 
 → *Recomiendo **b/d**. La racha empuja a sesiones vacías solo por mantenerla, y una sesión vacía es un dato malo en tu serie.*
+
+✅ **Decidido: d** (24-09-2026, preguntada por compuesta, fase 7): sin racha de días. La tarjeta Volumen enseña sesiones, tiempo y palabras, y nada más. La recomendación era compuesta, así que se preguntó (§180c): una racha empuja a sesiones vacías solo por mantenerla, y una sesión vacía es un dato malo en la serie.
 
 **128. Comparación con otros usuarios**
 - a) No, nunca
@@ -1449,6 +1463,8 @@
 
 → *Recomiendo **b**.*
 
+✅ **Decidido: b** (24-09-2026, por recomendación, fase 7): recordatorio diario opcional y **desactivado** al instalar.
+
 **141. Notificación de prueba de retención**
 - a) Siempre
 - b) **Solo si el usuario activó las pruebas diferidas**
@@ -1456,6 +1472,8 @@
 - d) Solo la de 24 h
 
 → *Recomiendo **b**.*
+
+✅ **Decidido: b** (24-09-2026, por recomendación, fase 7): la notificación de retención sale solo si el usuario activó las pruebas diferidas.
 
 **142. Widget en la pantalla de inicio**
 - a) No
@@ -1465,12 +1483,16 @@
 
 → *Recomiendo **d**.*
 
+✅ **Decidido: d** (24-09-2026, por recomendación, fase 7): el widget queda para más adelante; no entra en la fase 7.
+
 **143. Quick Settings tile**
 - a) No
 - b) Sí, para empezar una sesión corta
 - c) Más adelante
 
 → *Recomiendo **a**.*
+
+✅ **Decidido: a** (24-09-2026, por recomendación, fase 7): sin Quick Settings tile.
 
 **144. Resumen semanal**
 - a) No
@@ -1479,6 +1501,8 @@
 - d) Ambos
 
 → *Recomiendo **b**, opcional.*
+
+✅ **Decidido: b** (24-09-2026, por recomendación, fase 7): resumen semanal opcional, con dos o tres datos y enlace al dashboard. Cae dentro de la regla P1 por la vía de §179a, que enumera las notificaciones entre los resultados: si la comprensión no se midió, dice «sin medir».
 
 ---
 
@@ -1748,6 +1772,8 @@
 - d) Además un cuaderno de Jupyter
 
 → *Recomiendo **b**, con **d** si de verdad vas a analizarlo tú.*
+
+✅ **Decidido: b** (24-09-2026, preguntada por compuesta, fase 7): CSV, JSON y paquete de investigación con su diccionario de variables y `schema.json`, como describe `docs/03` §5. La recomendación añadía **d** (un cuaderno de Jupyter) condicionado a un hecho del usuario, así que se preguntó (§180c): no entra.
 
 **174. ¿Algo que falte en estos doce documentos?**
 - Respuesta libre.
