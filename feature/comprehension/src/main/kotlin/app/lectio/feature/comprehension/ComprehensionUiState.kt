@@ -80,8 +80,8 @@ enum class UnmeasuredReason {
 
     /**
      * El texto está reservado para la línea base o para una prueba de transferencia (docs/06
-     * §2.2). Entrenar con él gastaría las variantes que esa medida necesita vírgenes, y eso no se
-     * puede deshacer.
+     * §2.2). Gastar sus variantes fuera de esa medida no se puede deshacer, y lo gastaría tanto
+     * entrenar como una sonda de retención diferida: las dos caen por aquí (docs/06 §7).
      */
     RESERVED_TEXT,
 }

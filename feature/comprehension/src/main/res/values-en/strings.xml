@@ -44,7 +44,7 @@
     <string name="comprehension_type_causal">cause and effect</string>
     <string name="comprehension_type_detail">detail</string>
     <string name="comprehension_type_retention">retention</string>
-    <string name="comprehension_unmeasured_reserved">This text is reserved for the baseline, so training does not spend its questions: if it did, the measurement that needs them untouched would be left without them.</string>
+    <string name="comprehension_unmeasured_reserved">This text is reserved for the baseline, so neither training nor a delayed test spends its questions: if they did, the measurement that needs them untouched would be left without them.</string>
 
     <string name="fatigue_title">How did it go?</string>
     <string name="fatigue_hint">From 0 to 10. The scales start empty on purpose: tap each one.</string>

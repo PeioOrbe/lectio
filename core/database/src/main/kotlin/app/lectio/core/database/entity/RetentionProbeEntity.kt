@@ -38,9 +38,10 @@ import java.time.Instant
  * las sondas de una sesión y el de docs/03 §2.5 sobraría: mismo criterio que allí.
  *
  * El **retraso efectivo** de docs/06 §7 —«se guarda siempre, no el nominal»— no lleva columna: se
- * **deriva** de [completedAt] y [scheduledFor]. La fórmula, y la condición sin la cual esa derivación
- * deja de ser exacta, están en el KDoc de [scheduledFor], y son un contrato para quien programe la
- * sonda: si no se cumple, lo que salga de la resta no es el retraso que pide docs/06 §7.
+ * **deriva** de [completedAt], [scheduledFor] y [delayBucket], que es el que pone el nominal. La
+ * fórmula, y la condición sin la cual esa derivación deja de ser exacta, están en el KDoc de
+ * [scheduledFor], y son un contrato para quien programe la sonda: si no se cumple, lo que salga de
+ * la resta no es el retraso que pide docs/06 §7.
  */
 @Entity(
     tableName = "retention_probe",

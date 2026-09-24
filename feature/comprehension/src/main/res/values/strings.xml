@@ -52,7 +52,11 @@
     <string name="comprehension_type_causal">causa y efecto</string>
     <string name="comprehension_type_detail">detalle</string>
     <string name="comprehension_type_retention">retención</string>
-    <string name="comprehension_unmeasured_reserved">Este texto está reservado para la línea base, así que entrenar con él no gasta sus preguntas: si se gastaran, la medida que las necesita vírgenes se quedaría sin ellas.</string>
+    <!--
+      El motivo vale para todo lo que gastaría las preguntas, no solo para entrenar: desde la
+      fase 7 una sonda de retención diferida cae por aquí igual (docs/06 §2.2 y §7).
+    -->
+    <string name="comprehension_unmeasured_reserved">Este texto está reservado para la línea base, así que ni entrenar ni sondar la retención con él gastan sus preguntas: si se gastaran, la medida que las necesita vírgenes se quedaría sin ellas.</string>
 
     <!--
       La fatiga (docs/07 §7.3, docs/03 §2.6). Las escalas empiezan vacías y hay que tocarlas

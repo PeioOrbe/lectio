@@ -44,12 +44,18 @@ class PsychometricFit private constructor(
 ) {
     /**
      * Si este ajuste trae covarianza, que es lo único con lo que se puede calcular una banda. Es
-     * `false` en dos casos, y en los dos [predictError] y [sustainableWpmError] devuelven su tope
-     * —[MAX_PREDICT_ERROR] y [MAX_ERROR]—, que en esta clase significa «no se sabe»:
+     * `false` en dos casos:
      * - una curva reconstruida desde el estado guardado ([curveOnly]), porque `adaptive_state`
      *   congela la terna y no la matriz;
      * - un ajuste cuya matriz normal es singular —sin prior y con todas las observaciones al mismo
      *   WPM—, donde los datos no determinan la curva en alguna dirección.
+     *
+     * En los dos, [predictError] devuelve siempre [MAX_PREDICT_ERROR], que en esta clase significa
+     * «no se sabe». [sustainableWpmError] devuelve [MAX_ERROR] **solo cuando hay una velocidad
+     * sostenible de la que dar el error**: con un objetivo que la curva no alcanza sigue
+     * devolviendo 0, aquí igual que en cualquier otro ajuste, y ese 0 no es una banda estrecha sino
+     * la ausencia de velocidad que cuenta [sustainableWpm]. Un `false` aquí no autoriza a leer un 0
+     * de allí como «medido con precisión».
      *
      * Quien dibuje la banda de docs/07 §8.1 lo mira antes de dibujarla: pintar ese tope como banda
      * sería enseñar una incertidumbre inventada donde no hay ninguna calculada.
@@ -217,6 +223,11 @@ class PsychometricFit private constructor(
          * con la salvedad que cuenta [predictError]; guardar la covarianza —seis números, porque es
          * simétrica— dejaría reconstruir las dos cosas, y es un cambio de esquema que nadie ha
          * decidido.
+         *
+         * **El «±» de la velocidad sostenible sí está guardado**, pero como número y no como
+         * matriz: es [AdaptiveState.sustainableWpmError], el que calculó el ajuste de verdad
+         * (docs/07 §7.4). Quien lo quiera lo lee de ahí. Pedírselo a esta curva devolvería
+         * [MAX_ERROR] y cambiaría un «±38» medido por un «no se sabe» que sí se sabe.
          *
          * @param params la terna guardada.
          * @param observationCount el recuento que guarda el estado, que es el **acumulado del
