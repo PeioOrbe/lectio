@@ -90,11 +90,16 @@ class SettingsViewModel @Inject constructor(private val settings: SettingsReposi
                     readerTheme = d.readerTheme,
                     appThemeMode = d.appThemeMode,
                 )
-                // de la sección 6 solo está el tamaño del trozo: lo demás llega en las fases 3, 5 y 6,
-                // y «Restaurar» crecerá con ella
+                // todo lo que la sección enseña (docs/07 §9: «Restaurar» restaura lo que la sección tiene
+                // en pantalla): el trozo, la comprensión, la sesión que se ofrece primero y la distancia
                 SettingsSection.TRAINING -> current.copy(
                     chunkMinWords = d.chunkMinWords,
                     chunkMaxWords = d.chunkMaxWords,
+                    scoreFormulaId = d.scoreFormulaId,
+                    questionsPerBlock = d.questionsPerBlock,
+                    confidenceRatingEnabled = d.confidenceRatingEnabled,
+                    defaultSessionKind = d.defaultSessionKind,
+                    eyeDistanceCm = d.eyeDistanceCm,
                 )
             }
         }

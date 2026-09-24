@@ -1,9 +1,16 @@
 package app.lectio.feature.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.UserPreferences
 import app.lectio.core.testing.LectioScreenshots
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -43,11 +50,13 @@ class SettingsScreenshotTest {
     }
 
     /**
-     * La sección de Entrenamiento con el tamaño del trozo (docs/10 §68d): se ve que las dos filas no
-     * llevan el aviso de comparabilidad —no cambian la presentación— y que sí llevan la línea de a
-     * qué textos se aplica.
+     * La sección de Entrenamiento entera, en una pantalla alta para que se vea todo lo que tiene: el
+     * tamaño del trozo (docs/10 §68d), sin el aviso de comparabilidad —no cambia la presentación— y con
+     * la línea de a qué textos se aplica; la comprensión; y, de la fase 6, la sesión que «Entrenar» ofrece
+     * primero y la distancia a la pantalla «sin introducir», sin aviso tampoco (no van al snapshot).
      */
     @Test
+    @Config(qualifiers = "es-rES-w411dp-h1600dp-normal-long-notround-any-420dpi-keyshidden-nonav")
     fun trozosDeLecturaDesplegados() {
         compose.setContent {
             LectioTheme(dynamicColor = false) {
@@ -60,6 +69,38 @@ class SettingsScreenshotTest {
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(
             "src/test/screenshots/settings_training.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    /**
+     * Entrenamiento con la letra del sistema al 200 % (docs/07 §10), con la corta elegida y una distancia
+     * introducida, rodada hasta la distancia: las filas crecen y la pantalla rueda, sin cortar ni el valor
+     * ni los botones.
+     */
+    @Test
+    fun entrenamientoConLetraGrande() {
+        compose.setContent {
+            val base = LocalDensity.current
+            // la escala de fuente no es un cualificador de recursos: se emula con la densidad
+            CompositionLocalProvider(LocalDensity provides Density(base.density, LARGE_FONT_SCALE * base.fontScale)) {
+                LectioTheme(dynamicColor = false) {
+                    SettingsScreen(
+                        SettingsUiState(
+                            loading = false,
+                            preferences = UserPreferences(defaultSessionKind = SessionPlanKind.SHORT, eyeDistanceCm = 38),
+                            expanded = setOf(SettingsSection.TRAINING),
+                        ),
+                        onIntent = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("38 cm").performScrollTo()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/settings_training_large_font.png",
             roborazziOptions = LectioScreenshots.options,
         )
     }
@@ -86,3 +127,6 @@ class SettingsScreenshotTest {
         )
     }
 }
+
+/** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
+private const val LARGE_FONT_SCALE = 2f

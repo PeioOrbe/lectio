@@ -32,10 +32,12 @@ import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.AppThemeMode
 import app.lectio.core.model.ChunkSizeLimits
+import app.lectio.core.model.EyeDistanceLimits
 import app.lectio.core.model.FixationLimits
 import app.lectio.core.model.FontFamilyId
 import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.ui.claim.ClaimNote
@@ -49,8 +51,8 @@ private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
 /**
  * Ajustes (docs/07 §9): secciones plegadas con valores por defecto sensatos, una línea de
  * explicación por ajuste, el aviso de comparabilidad en cada ajuste que congela el snapshot y
- * «Restaurar» por sección. De Entrenamiento está ya el tamaño del trozo (docs/10 §68d); agrupación,
- * datos y avanzado llegan con su fase. Los límites de velocidad, el suelo de palabra y los dos
+ * «Restaurar» por sección, que restaura lo que la sección tiene en pantalla. Datos y avanzado llegan con
+ * su fase. Los límites de velocidad, el suelo de palabra y los dos
  * tamaños de trozo se acotan entre sí, y el ViewModel guarda siempre ajustes coherentes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -231,11 +233,12 @@ private fun AppearanceSection(
 }
 
 /**
- * Entrenamiento (docs/07 §9, sección 6, que llega por partes): en la fase 2, el tamaño del trozo de
- * lectura (docs/10 §68d). Sin aviso de comparabilidad: no cambia la presentación y no va al
- * snapshot, porque cada trozo guarda sus palabras y es eso lo que el análisis compara. Los dos
- * límites se acotan entre sí con la separación mínima de [ChunkSizeLimits], que es la condición para
- * que algún final de párrafo caiga dentro del intervalo (docs/10 §69b).
+ * Entrenamiento (docs/07 §9, sección 6, que llega por partes): el tamaño del trozo de lectura (fase 2,
+ * docs/10 §68d), la comprensión (fase 3) y, en la fase 6, la sesión que «Entrenar» ofrece primero y la
+ * distancia a la pantalla (docs/fase-6-diseno.md §8). El trozo no lleva el aviso de comparabilidad: no
+ * cambia la presentación y no va al snapshot, porque cada trozo guarda sus palabras y es eso lo que el
+ * análisis compara. Los dos límites se acotan entre sí con la separación mínima de [ChunkSizeLimits],
+ * que es la condición para que algún final de párrafo caiga dentro del intervalo (docs/10 §69b).
  */
 @Composable
 private fun TrainingSection(
@@ -256,6 +259,57 @@ private fun TrainingSection(
         change { it.copy(chunkMaxWords = v) }
     }
     ComprehensionSettings(p, change)
+    SessionSettings(p, change)
+}
+
+/**
+ * La sesión de entrenamiento y la distancia a la pantalla (fase 6, docs/fase-6-diseno.md §8). Ninguna
+ * lleva el aviso de comparabilidad, y no por descuido: no van al snapshot. La sesión guarda su propio
+ * `planKind`, y la distancia no cambia cómo se presenta un texto: cada resultado de campo visual guarda
+ * la suya (`drill_result.eyeDistanceCm`).
+ */
+@Composable
+private fun SessionSettings(
+    p: UserPreferences,
+    change: Change,
+) {
+    ChoiceRow(
+        SESSION_KIND,
+        listOf(
+            SessionPlanKind.FULL to stringResource(R.string.settings_session_kind_full),
+            SessionPlanKind.SHORT to stringResource(R.string.settings_session_kind_short),
+        ),
+        p.defaultSessionKind,
+    ) { v -> change { it.copy(defaultSessionKind = v) } }
+    EyeDistanceRow(p.eyeDistanceCm) { v -> change { it.copy(eyeDistanceCm = v) } }
+}
+
+/**
+ * La distancia ojo-pantalla, a mano (docs/10 §115: la cámara frontal espera a la fase 10). Sin introducir
+ * no hay número que enseñar: una distancia por defecto sería inventada. Desde ahí, «+» lleva al mínimo
+ * de [EyeDistanceLimits] y sube de centímetro en centímetro; «−» en el mínimo la deja otra vez sin
+ * introducir, y el campo visual la volverá a pedir.
+ */
+@Composable
+private fun EyeDistanceRow(
+    value: Int,
+    onChange: (Int) -> Unit,
+) {
+    val entered = value != EyeDistanceLimits.NOT_ENTERED
+    StepperRow(
+        EYE_DISTANCE,
+        if (entered) {
+            stringResource(R.string.settings_eye_distance_value, value)
+        } else {
+            stringResource(R.string.settings_eye_distance_not_entered)
+        },
+        onDown = {
+            onChange(if (!entered || value <= EyeDistanceLimits.MIN_CM) EyeDistanceLimits.NOT_ENTERED else value - 1)
+        },
+        onUp = {
+            onChange(if (!entered) EyeDistanceLimits.MIN_CM else minOf(value + 1, EyeDistanceLimits.MAX_CM))
+        },
+    )
 }
 
 /**
@@ -601,6 +655,10 @@ private val SCORE_FORMULA = Setting(R.string.settings_score_formula, R.string.se
 private val QUESTIONS_PER_BLOCK =
     Setting(R.string.settings_questions_per_block, R.string.settings_questions_per_block_desc, frozen = true)
 private val CONFIDENCE = Setting(R.string.settings_confidence, R.string.settings_confidence_desc, frozen = true)
+
+// --- la sesión y la distancia (fase 6): no van al snapshot, así que no llevan aviso ---
+private val SESSION_KIND = Setting(R.string.settings_session_kind, R.string.settings_session_kind_desc)
+private val EYE_DISTANCE = Setting(R.string.settings_eye_distance, R.string.settings_eye_distance_desc)
 
 /** Con menos de cuatro ítems la escala bruta va de 25 en 25 puntos y no distingue nada. */
 private const val QUESTIONS_MIN = 4
