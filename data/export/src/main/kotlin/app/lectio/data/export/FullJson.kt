@@ -23,6 +23,13 @@ import kotlinx.serialization.json.encodeToJsonElement
  * Queda un riesgo, y es el opuesto: **renombrar una propiedad cambia el formato del fichero**, y una
  * copia vieja dejaría de restaurar. Es ruidoso y no silencioso —la restauración fallaría diciendo
  * qué campo falta— pero conviene saberlo antes de renombrar nada de `:core:model`.
+ *
+ * **Lo que este fichero NO lleva, y hay que saberlo antes de fiarse de él como copia de seguridad:
+ * los cuerpos de los textos.** Viven en `filesDir/texts/` y viajan con el respaldo del sistema, no
+ * aquí (docs/03 §5.1). Restaurar solo con este JSON deja las filas de `text` con un `contentPath`
+ * que apunta a un fichero que no está, y la biblioteca enseñaría textos que no se pueden abrir —que
+ * es justo lo que docs/03 §5.1 advierte—. Quien restaure tiene que comprobarlo y decirlo; el volcado
+ * no puede arreglarlo solo.
  */
 object FullJson {
     /**
@@ -63,6 +70,16 @@ object FullJson {
                 "drillTrials" to array(data.drillTrials),
                 "fatigue" to array(data.fatigue),
                 "probes" to array(data.probes),
+                // Las seis que el paquete de investigación no lleva y el volcado sí, porque es de
+                // aquí de donde se restaura: sin `text` y `text_segment` cada sesión apuntaría a un
+                // texto que no existe, y sin las tres del adaptativo se perdería la curva, la
+                // velocidad sostenible y la meseta, que es lo más irreemplazable que hay.
+                "texts" to array(data.texts),
+                "textSegments" to array(data.textSegments),
+                "adaptiveStates" to array(data.adaptiveStates),
+                "adaptiveUpdates" to array(data.adaptiveUpdates),
+                "levels" to array(data.levels),
+                "profiles" to array(data.profiles),
             ),
         )
         return FORMAT.encodeToString(

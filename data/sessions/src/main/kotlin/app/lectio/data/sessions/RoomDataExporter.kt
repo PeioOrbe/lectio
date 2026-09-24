@@ -12,6 +12,7 @@ import app.lectio.data.export.FullJson
 import app.lectio.data.export.ResearchBundle
 import app.lectio.data.export.ResearchBundleWriter
 import app.lectio.data.export.SessionCsv
+import app.lectio.data.library.toRecord
 import app.lectio.domain.DataExporter
 import app.lectio.domain.ExportFormat
 import java.io.OutputStream
@@ -54,6 +55,10 @@ class RoomDataExporter(
     private val fatigue get() = lectio.fatigueDao()
     private val probes get() = lectio.retentionDao()
     private val timing get() = timingDb.timingDao()
+    private val texts get() = lectio.textDao()
+    private val adaptive get() = lectio.adaptiveDao()
+    private val levels get() = lectio.levelDao()
+    private val profiles get() = lectio.profileDao()
 
     override suspend fun writeTo(
         out: OutputStream,
@@ -102,6 +107,16 @@ class RoomDataExporter(
             drillTrials = drills.allTrialsForExport().map { it.toRecord() },
             fatigue = fatigue.allForExport().map { it.toRecord() },
             probes = probes.allForExport().map { it.toRecord() },
+            // Las seis que solo van al volcado. Se leen siempre, también para el paquete, y ahí las
+            // ignora `ResearchBundleWriter`: son unos cientos de filas contra las decenas de miles
+            // de `presentation_sample`, y partir la lectura en dos caminos es una forma de que uno
+            // de los dos se quede sin una tabla al añadirla.
+            texts = texts.allForExport().map { it.toRecord() },
+            textSegments = texts.allSegmentsForExport().map { it.toRecord() },
+            adaptiveStates = adaptive.allStatesForExport().map { it.toRecord() },
+            adaptiveUpdates = adaptive.allUpdatesForExport().map { it.toRecord() },
+            levels = levels.allForExport().map { it.toRecord() },
+            profiles = profiles.allForExport().map { it.toRecord() },
         )
     }
 

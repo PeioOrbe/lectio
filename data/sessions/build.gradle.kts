@@ -20,6 +20,9 @@ dependencies {
     // de entidad a registro. Duplicarlos allí sería la forma más segura de que las dos copias se
     // separaran sin que nadie lo notara.
     implementation(project(":data:export"))
+    // Solo por los dos traductores de `text` y `text_segment`, que el volcado de copia de
+    // seguridad necesita y que no se duplican aquí (docs/03 §5).
+    implementation(project(":data:library"))
     // Fase 3: la política de docs/06 §1 se monta aquí, que es donde está el grafo de Hilt. El
     // remoto y el del dispositivo no entran: son de otra fase, y no estar en el grafo es lo que
     // mantiene la regla 7 (INTERNET solo en :qgen:remote) sin tener que vigilarla.

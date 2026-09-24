@@ -243,7 +243,12 @@ internal fun TextRecord.toEntity() = TextEntity(
     genreSuggested = genreSuggested,
 )
 
-internal fun TextEntity.toRecord() = TextRecord(
+/**
+ * Público y no `internal` porque lo usa también el volcado de copia de seguridad, que vive en
+ * `:data:sessions` (docs/03 §5): es el único traductor de `text` que hay, y tener dos copias es
+ * como se separan sin que nadie lo note.
+ */
+fun TextEntity.toRecord() = TextRecord(
     id = id, title = title, author = author, source = source, originalUri = originalUri,
     contentPath = contentPath, contentHash = contentHash, language = language, genre = genre,
     genreAssignedBy = genreAssignedBy, wordCount = wordCount, charCount = charCount,
@@ -268,7 +273,8 @@ internal fun TextSegmentRecord.toEntity() = TextSegmentEntity(
     charCount = charCount,
 )
 
-internal fun TextSegmentEntity.toRecord() = TextSegmentRecord(
+/** Público por lo mismo que [TextEntity.toRecord]. */
+fun TextSegmentEntity.toRecord() = TextSegmentRecord(
     id = id, textId = textId, kind = kind, label = label, orderIndex = orderIndex, charStart = charStart,
     charEnd = charEnd, contentHash = contentHash, wordCount = wordCount, syllableCount = syllableCount,
     difficultyScore = difficultyScore, genreOverride = genreOverride, hasQuestionSet = hasQuestionSet,

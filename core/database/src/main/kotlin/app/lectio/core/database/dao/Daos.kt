@@ -257,6 +257,21 @@ interface TextDao {
         insertSegments(segments)
         return true
     }
+
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5). **Incluye las retiradas**
+     * (`removedAt` no nulo), al contrario que [observeAll]: si no fueran, restaurar resucitaría un
+     * texto que se había quitado.
+     */
+    @Query("SELECT * FROM text ORDER BY importedAt")
+    suspend fun allForExport(): List<TextEntity>
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5). **Incluye las retiradas**
+     * (`removedAt` no nulo), al contrario que [observeAll]: si no fueran, restaurar resucitaría un
+     * texto que se había quitado.
+     */
+    @Query("SELECT * FROM text_segment ORDER BY textId, orderIndex")
+    suspend fun allSegmentsForExport(): List<TextSegmentEntity>
 }
 
 @Suppress("TooManyFunctions") // un DAO por agregado: la sesión y todo lo que cuelga de ella, en una transacción

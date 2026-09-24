@@ -1149,6 +1149,9 @@ Lo que fijó la fase 7 al escribir `:data:export` (el módulo 41), por si alguna
 - **El paquete es reproducible byte a byte** —la marca de tiempo de cada entrada es la de la exportación, no la del reloj al escribir— y el `README.md` va el primero dentro del `.zip`, antes del esquema y de los datos.
 - **Las opciones de un ítem van en cinco columnas fijas** (`option_0..option_4`): son prosa española y cualquier separador puede aparecer dentro de una opción. Cinco es el máximo que el doc. 10 §75 llegó a proponer; un ítem con más falla la exportación en vez de perder opciones en silencio.
 - **`questions.csv` lleva las respuestas correctas**, porque sin ellas no se recalcula ninguna comprensión, y el `README` dice lo que eso implica con N = 1: **leer tu propia exportación gasta el corpus**.
+- **El volcado y el paquete llevan tablas distintas, y el volcado lleva más.** La fase 7 descubrió que `lectio-full.json` **no era completo**: le faltaban `text`, `text_segment`, `adaptive_state`, `adaptive_update`, `level_progress` y `user_profile`. Sin las dos primeras, una restauración deja cada sesión apuntando a un `textId` que no existe; sin las otras cuatro se pierde la curva, la velocidad sostenible y la meseta, que es lo más irreemplazable que hay después de las sesiones. Ahora van, y **no** al paquete de investigación, cuya lista de ficheros la fija esta misma sección: son dos ficheros con dos propósitos.
+- **La consulta de exportación de `text` incluye las filas retiradas** (`removedAt` no nulo), al contrario que la de la biblioteca: si no fueran, restaurar resucitaría un texto que se había quitado.
+- **El volcado no lleva los cuerpos de los textos**, que viven en `filesDir/texts/` y viajan con el respaldo del sistema (§5.1). Restaurar solo con el JSON deja filas de `text` cuyo `contentPath` apunta a un fichero que no está: quien restaure tiene que comprobarlo y decirlo.
 
 **Dos cosas que el diccionario tiene que decir bien** (v7, fase 6):
 

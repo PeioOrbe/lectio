@@ -222,6 +222,19 @@ interface AdaptiveDao {
         modeFamily: ModeFamily,
         genreFamily: GenreFamily,
     ): Flow<List<AdaptiveUpdateEntity>>
+
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5): `lectio-full.json` es de
+     * dónde se restaura, y una tabla que no viaje es una tabla que se pierde al cambiar de móvil.
+     */
+    @Query("SELECT * FROM adaptive_state ORDER BY profileId, modeFamily, genreFamily")
+    suspend fun allStatesForExport(): List<AdaptiveStateEntity>
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5): `lectio-full.json` es de
+     * dónde se restaura, y una tabla que no viaje es una tabla que se pierde al cambiar de móvil.
+     */
+    @Query("SELECT * FROM adaptive_update ORDER BY recordedAt")
+    suspend fun allUpdatesForExport(): List<AdaptiveUpdateEntity>
 }
 
 /**
@@ -277,6 +290,13 @@ interface LevelDao {
         check(update(progress) == 1) { "el nivel ${progress.levelId} no tiene fila" }
         return opened
     }
+
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5): `lectio-full.json` es de
+     * dónde se restaura, y una tabla que no viaje es una tabla que se pierde al cambiar de móvil.
+     */
+    @Query("SELECT * FROM level_progress ORDER BY levelId")
+    suspend fun allForExport(): List<LevelProgressEntity>
 }
 
 /**
@@ -336,4 +356,11 @@ interface ProfileDao {
         comprehension: Double,
         measuredAt: Instant,
     ): Int
+
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5): `lectio-full.json` es de
+     * dónde se restaura, y una tabla que no viaje es una tabla que se pierde al cambiar de móvil.
+     */
+    @Query("SELECT * FROM user_profile ORDER BY id")
+    suspend fun allForExport(): List<UserProfileEntity>
 }

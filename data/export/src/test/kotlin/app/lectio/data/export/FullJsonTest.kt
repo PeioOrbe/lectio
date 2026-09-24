@@ -95,7 +95,7 @@ class FullJsonTest : StringSpec({
         }
     }
 
-    "el volcado lleva las dos versiones de esquema y las trece tablas" {
+    "el volcado lleva las dos versiones de esquema y TODAS las tablas" {
         // Sin las versiones, quien restaure no sabe contra qué migraciones está leyendo el fichero.
         val raiz = Json.parseToJsonElement(FullJson.dump(ExportData(), context)).jsonObject
 
@@ -104,7 +104,17 @@ class FullJsonTest : StringSpec({
         raiz.getValue("tables").jsonObject.keys shouldBe setOf(
             "sessions", "steps", "blocks", "segments", "events", "questionSets", "questions",
             "answers", "timing", "drills", "drillTrials", "fatigue", "probes",
+            // Las seis que el paquete de investigación no lleva. Este test es lo que impide que el
+            // volcado vuelva a quedarse sin ellas: sin `texts` cada sesión restaurada apuntaría a un
+            // texto que no existe, y sin las del adaptativo se perdería la curva entera.
+            "texts", "textSegments", "adaptiveStates", "adaptiveUpdates", "levels", "profiles",
         )
+    }
+
+    "y el paquete de investigación NO las lleva, que su lista de ficheros la fija docs/03 §5" {
+        // Son dos ficheros con dos propósitos: el paquete es para analizar y el volcado para
+        // restaurar. Mezclar sus contenidos haría que uno de los dos dejara de cumplir el suyo.
+        ResearchBundleWriter.TABLES.keys.none { it.startsWith("texts") || it.startsWith("adaptive") } shouldBe true
     }
 })
 

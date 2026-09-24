@@ -1,5 +1,7 @@
 package app.lectio.data.export
 
+import app.lectio.core.model.AdaptiveStateRecord
+import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
@@ -7,12 +9,16 @@ import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.InteractionRecord
+import app.lectio.core.model.LevelProgressRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionSetRecord
 import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
+import app.lectio.core.model.UserProfileRecord
 
 /**
  * Todo lo que va a una exportación, ya leído de las dos bases.
@@ -34,6 +40,19 @@ data class ExportData(
     val drillTrials: List<DrillTrialRecord> = emptyList(),
     val fatigue: List<FatigueReportRecord> = emptyList(),
     val probes: List<RetentionProbeRecord> = emptyList(),
+    // --- Solo para `lectio-full.json`: el paquete de investigación NO las lleva ---
+    //
+    // La lista de ficheros del paquete la fija docs/03 §5 y estas no están en ella. Pero el volcado
+    // es «todas las tablas» y es **de donde se restaura**, así que sin ellas una restauración deja
+    // cada sesión apuntando a un `textId` que no existe y **borra el estado del adaptativo**: la
+    // curva, la velocidad sostenible y la meseta, que es lo más irreemplazable que hay después de
+    // las propias sesiones. Faltaban, y por eso el volcado no era un volcado completo.
+    val texts: List<TextRecord> = emptyList(),
+    val textSegments: List<TextSegmentRecord> = emptyList(),
+    val adaptiveStates: List<AdaptiveStateRecord> = emptyList(),
+    val adaptiveUpdates: List<AdaptiveUpdateRecord> = emptyList(),
+    val levels: List<LevelProgressRecord> = emptyList(),
+    val profiles: List<UserProfileRecord> = emptyList(),
 )
 
 /** De dónde salió la exportación: lo que el diccionario y el `schema.json` tienen que decir. */
