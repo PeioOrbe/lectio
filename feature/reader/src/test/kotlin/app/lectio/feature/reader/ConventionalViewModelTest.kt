@@ -609,10 +609,11 @@ private class ConventionalRig(
 
     /**
      * Una sesión con plan con la forma de la línea base (docs/fase-6-diseno.md §3.3), empezada como la
-     * empieza «Entrenar»: el primer trozo de [textId] en el modo 1 —con la configuración que el plan le
-     * congela, `conventionalPage`—, sus preguntas, y un paso del nivel sobre otro texto que la sesión con
-     * plan necesita para nacer. Devuelve su id. Con [mode] y [frozen], el primer paso es otro modo o
-     * congela otra cosa: lo que la pantalla del modo 1 no tiene que leer.
+     * empieza el perfil: el primer trozo de [textId] en el modo 1 —con la configuración que el plan le
+     * congela, `conventionalPage`— y sus preguntas. **Sin paso del nivel**: una línea base no tiene
+     * ninguno, porque se mide antes de entrenar y no cuenta para ningún nivel (docs/10 §83b). Devuelve su
+     * id. Con [mode] y [frozen], el primer paso es otro modo o congela otra cosa: lo que la pantalla del
+     * modo 1 no tiene que leer.
      */
     suspend fun baselineLike(
         textId: String,
@@ -645,16 +646,6 @@ private class ConventionalRig(
                 aboutStepIndex = 0,
                 delayBucket = DelayBucket.IMMEDIATE,
                 questionCount = 10,
-            ),
-            PlannedStep(
-                index = 2,
-                kind = BlockKind.REAL_TEXT,
-                mode = ReadingMode.GUIDED_FIXATIONS,
-                plannedMillis = 60_000L,
-                config = plain.asPaged(),
-                forLevel = true,
-                reading = read(other.id),
-                targetWpm = prefs.defaultWpm,
             ),
         )
         return startTraining(TrainingPlan.Ready(SessionPlanKind.BASELINE, LevelTable()[1], steps), device)

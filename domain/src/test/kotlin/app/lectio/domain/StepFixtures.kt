@@ -7,6 +7,7 @@ import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
@@ -175,12 +176,22 @@ object StepPlans {
     fun config(orp: Boolean = false): SessionConfigSnapshot =
         SessionConfigSnapshot.of(UserPreferences(orpEnabled = orp), "NONE", orpAbSeed = null)
 
+    /**
+     * La fila de la sesión con plan. El origen va **con** el plan, como lo escribe `StartTrainingSession`:
+     * una línea base es `plannedBy = BASELINE`, y es de ahí de donde sale el para qué de sus preguntas
+     * (`purposeOf`). Una fila con `planKind = BASELINE` y otro origen no existe.
+     */
     fun session(
         powerSave: Boolean = false,
         planKind: SessionPlanKind = SessionPlanKind.FULL,
     ): SessionRecord = TestRecords.session(SESSION, "a", null, startedAtMillis = 0, completed = false, open = true)
         .copy(
             planKind = planKind,
+            plannedBy = if (planKind == SessionPlanKind.BASELINE) {
+                SessionOrigin.BASELINE
+            } else {
+                SessionOrigin.LEVEL_PROGRAM
+            },
             mode = ReadingMode.ADAPTIVE,
             textId = null,
             // la sesión con plan se abre con el WPM de la lectura del nivel (SessionLifecycle, D1a)
