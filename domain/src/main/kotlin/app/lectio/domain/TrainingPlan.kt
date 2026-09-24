@@ -145,14 +145,16 @@ data class ReadingRequirement(
     val consecutive: Int,
 )
 
-/** El plan de la próxima sesión completa o corta, o lo que falta para que lo haya. */
+/** El plan de la próxima sesión completa, corta o de línea base, o lo que falta para que lo haya. */
 sealed interface TrainingPlan {
     val kind: SessionPlanKind
     val level: LevelDefinition
 
     /**
-     * Hay plan: todos sus pasos, en orden (docs/fase-6-diseno.md §3.1 y §3.2). Exactamente uno es del
-     * nivel ([levelStep]), y su texto y su configuración son los «principales» de la sesión.
+     * Hay plan: todos sus pasos, en orden (docs/fase-6-diseno.md §3.1 a §3.3). En la completa y en la
+     * corta, exactamente uno es del nivel ([levelStep]); la **línea base** no tiene ninguno, porque no
+     * cuenta para ningún nivel (docs/10 §83b: se mide antes de entrenar), y su paso «principal» es su
+     * primera lectura ([principal]).
      */
     data class Ready(
         override val kind: SessionPlanKind,
@@ -161,12 +163,22 @@ sealed interface TrainingPlan {
     ) : TrainingPlan {
         init {
             require(steps.map { it.index } == steps.indices.toList()) { "los pasos van de 0 a ${steps.size - 1}" }
-            require(steps.count { it.forLevel } == 1) { "un plan tiene un paso del nivel, y solo uno" }
-            require(levelStep.reading != null) { "el paso del nivel lee el texto del nivel" }
+            require(steps.count { it.forLevel } == if (kind == SessionPlanKind.BASELINE) 0 else 1) {
+                "una sesión $kind tiene ${if (kind == SessionPlanKind.BASELINE) "ningún" else "un"} paso del nivel"
+            }
+            require(steps.any { it.reading != null }) { "un plan lee algún texto" }
+            require(levelStep == null || levelStep?.reading != null) { "el paso del nivel lee el texto del nivel" }
         }
 
-        /** El paso del texto del nivel: su texto y su configuración son los de la sesión. */
-        val levelStep: PlannedStep get() = steps.single { it.forLevel }
+        /** El paso del texto del nivel; null en la línea base, que no cuenta para ningún nivel. */
+        val levelStep: PlannedStep? get() = steps.singleOrNull { it.forLevel }
+
+        /**
+         * El paso «principal» de la sesión, del que su fila toma el género y la dificultad del texto, la
+         * configuración congelada, el WPM de partida y el papel: el del nivel, o —en la línea base— su
+         * primera lectura. La fila no nombra texto ni trozo (KDoc de `StartTrainingSession`).
+         */
+        val principal: PlannedStep get() = levelStep ?: steps.first { it.reading != null }
 
         /** Los minutos orientativos de todos los pasos; la fatiga y el resumen, fuera del plan, no cuentan. */
         val plannedMillis: Long get() = steps.sumOf { it.plannedMillis }
@@ -175,7 +187,7 @@ sealed interface TrainingPlan {
     /**
      * No hay plan, y se dice qué falta en vez de inventar un texto: [levelText] si no hay texto para el
      * paso del nivel (lo que diría `ProgramPlan.NoText`), [reading] si no hay trozos para los demás pasos
-     * de lectura. Al menos uno de los dos.
+     * de lectura, [baseline] si a la línea base le faltan textos reservados sin leer. Al menos uno.
      *
      * @property levelTextAfterOthers el texto del nivel falta **solo** porque los demás pasos de lectura se
      *   llevaron antes los trozos que había —sin ellos sí habría uno—, y esto es lo que se llevaron. En los
@@ -189,9 +201,10 @@ sealed interface TrainingPlan {
         val levelText: TextRequirement?,
         val reading: ReadingRequirement?,
         val levelTextAfterOthers: ReadingRequirement? = null,
+        val baseline: BaselineRequirement? = null,
     ) : TrainingPlan {
         init {
-            require(levelText != null || reading != null) { "un plan que falta dice qué le falta" }
+            require(levelText != null || reading != null || baseline != null) { "un plan que falta dice qué le falta" }
             require(levelTextAfterOthers == null || levelText != null) {
                 "solo falta el texto del nivel después de los demás pasos si falta el texto del nivel"
             }

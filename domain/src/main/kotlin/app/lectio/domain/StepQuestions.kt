@@ -155,8 +155,8 @@ sealed interface StepQuestions {
  * a pedirlas, y uno ya respondido o saltado dice lo que es.
  *
  * - **Para qué**: `Purpose.TRAINING` en las sesiones completa y corta; en la línea base,
- *   `Purpose.BASELINE`, que solo admite corpus curado sin usar (regla 8). Juntar las dos variantes de
- *   la línea base es de la oleada que la hace.
+ *   `Purpose.BASELINE`, que solo admite corpus curado sin usar (regla 8). Un paso de una medida
+ *   comparable no reparte nada y enseña **las dos variantes del texto a la vez** ([measure]).
  * - **Cuántas**: el paso enseña su `questionCount`. Si el plan no lo dice, tres en los pasos del par
  *   y en el inmediato que comparte lectura con una retención (el reparto 3 + 3, §3.1 y §3.4), y los
  *   `questionsPerBlock` congelados en la lectura en los demás. Se piden como mínimo
@@ -224,12 +224,13 @@ class PrepareStepQuestions(
         val purpose = purposeOf(session)
         // solo la que no llegó al final: una completa pero fuera del análisis se pregunta (KDoc)
         val incomplete = reading.status != StepStatus.DONE || !reading.completed
-        val set = if (incomplete) null else resolve(reading, share, purpose)
+        if (incomplete) {
+            return skip(step, share.fills, StepSkipReason.SOURCE_NOT_DONE, StepUnmeasuredReason.SOURCE_INCOMPLETE)
+        }
+        if (purpose.requiresCurated) return measure(step, reading, purpose)
+        val set = resolve(reading, share, purpose)
         val part = set?.let { share.partOf(it, steps, reading) }
         return when {
-            incomplete ->
-                skip(step, share.fills, StepSkipReason.SOURCE_NOT_DONE, StepUnmeasuredReason.SOURCE_INCOMPLETE)
-
             set == null || part == null ->
                 skip(step, share.fills, StepSkipReason.NO_QUESTIONS, noQuestions(reading, purpose))
 
@@ -241,6 +242,43 @@ class PrepareStepQuestions(
 
             else -> ask(step, share, part, set.trap?.takeUnless { share.delayed })
         }
+    }
+
+    /**
+     * Un paso de una **medida comparable** —la línea base (docs/10 §84b), y mañana la transferencia y los
+     * experimentos—: **las dos variantes curadas del texto a la vez y sin reparto** (docs/06 §2.4 y §7),
+     * porque una medida comparable son 10–12 ítems y partir un conjunto perdería la mitad para siempre.
+     * La regla de oro la aplica el resolutor: solo corpus curado de calidad A nunca usado, así que
+     * mientras el corpus no esté firmado (A5) no hay ninguna y el paso queda «sin medir» con
+     * `NO_UNUSED_CURATED`, que es lo que la pantalla dice.
+     *
+     * Las preguntas van **variante a variante**, cada una en su orden, y no mezcladas por `orderIndex`,
+     * que en dos conjuntos distintos se repite. De las trampas se enseña **una**, la de la primera
+     * variante: dos medirían lo mismo dos veces y darían dos avisos por un solo indicio, que es lo que
+     * `GeneratedQuestionSet` prohíbe dentro de un conjunto (docs/06 §3.1, G61).
+     */
+    private suspend fun measure(
+        step: SessionStepRecord,
+        reading: SessionStepRecord,
+        purpose: Purpose,
+    ): StepQuestions {
+        val segment = reading.segmentId?.let { texts.segment(it) }
+        val sets = segment?.let { prepare.forMeasure(it, purpose) }.orEmpty()
+        val shown = sets.mapIndexed { index, set ->
+            (if (index == 0) set.questions else set.scoring).sortedBy { it.orderIndex }
+        }.flatten()
+        if (shown.none { !it.isTrap }) {
+            return skip(step, retention = null, StepSkipReason.NO_QUESTIONS, noQuestions(reading, purpose))
+        }
+        val now = clock.instant()
+        val prepared = step.copy(
+            questionSetId = shown.first().questionSetId,
+            questionIds = shown.map { it.id },
+            questionCount = shown.count { !it.isTrap },
+            startedAt = step.startedAt ?: now,
+        )
+        sessions.updateStep(prepared)
+        return StepQuestions.Ready(prepared, shown)
     }
 
     /** El conjunto del trozo de la lectura, o null si no hay trozo o no hay preguntas. */

@@ -235,4 +235,20 @@ interface ProfileRepository {
         achievedWpm: Int,
         comprehension: Double,
     )
+
+    /**
+     * La línea base (docs/03 §2.8, docs/10 §83b): el WPM **con** su comprensión y cuándo se midió, las
+     * tres columnas a la vez, porque el prior de la curva se construye con las tres (docs/04 §6.2, G102)
+     * y un WPM sin su comprensión no es un resultado (CLAUDE.md, regla 2).
+     *
+     * **Una sola vez.** La primera ronda es la referencia y la segunda mide el efecto de práctica
+     * (docs/10 §85b), así que una escritura posterior no la sustituye: lo decide la base, en la misma
+     * sentencia, y devuelve **false** si ya había una. Falla si el perfil no tiene fila, como las demás.
+     */
+    suspend fun recordBaseline(
+        id: String,
+        wpm: Int,
+        comprehension: Double,
+        measuredAt: Instant,
+    ): Boolean
 }

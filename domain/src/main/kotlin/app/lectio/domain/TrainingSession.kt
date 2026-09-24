@@ -33,6 +33,12 @@ import kotlinx.coroutines.sync.withLock
  * los del **paso del nivel**, que son los «principales» de la sesión. El dispositivo se registra como en
  * [SessionLifecycle.start]. Devuelve el id de la sesión.
  *
+ * **La línea base** (`planKind = BASELINE`, docs/fase-6-diseno.md §3.3) nace igual, con tres diferencias:
+ * `plannedBy = BASELINE` —que es lo que la deja fuera de la curva del adaptativo y de los niveles
+ * (`feedsCurve`, `countsForLevelIn`)—, **sin nivel** (`levelId` nulo: se mide antes de entrenar, docs/10
+ * §83b) y sin WPM pedido, porque lee el modo 1 y ahí el ritmo lo pone quien lee. Como no tiene paso del
+ * nivel, lo «principal» sale de su primera lectura ([TrainingPlan.Ready.principal]).
+ *
  * **La fila no nombra texto ni trozo** (`textId` y `segmentId` nulos; revisión de la tarea D1a): los
  * nombran sus pasos, que leen varios. Si nombrara los del paso del nivel, las guardas de la biblioteca
  * —que miran las filas de sesión además de los pasos— protegerían ese texto para siempre aunque la sesión
@@ -86,21 +92,31 @@ class StartTrainingSession(
         plan: TrainingPlan.Ready,
         device: DeviceContext,
     ): String {
-        val level = plan.levelStep
-        val reading = checkNotNull(level.reading)
+        val baseline = plan.kind == SessionPlanKind.BASELINE
+        val principal = plan.principal
+        val reading = checkNotNull(principal.reading)
         val session = SessionOpening(
             mode = ReadingMode.ADAPTIVE,
             text = reading.text,
             segmentId = null,
-            config = level.config,
-            initialWpm = checkNotNull(level.targetWpm) { "el paso del nivel lee con un WPM del plan" },
-            origin = SessionOrigin.LEVEL_PROGRAM,
-            role = level.role,
-            levelId = plan.level.id,
+            config = principal.config,
+            // la línea base lee el modo 1, sin ritmo impuesto: nadie pide velocidad, como en su lectura
+            // libre (`FreeConventional`). En la completa y en la corta el paso del nivel la trae del plan.
+            initialWpm = principal.targetWpm
+                ?: if (baseline) NO_REQUESTED_SPEED else error("el paso del nivel lee con un WPM del plan"),
+            origin = if (baseline) SessionOrigin.BASELINE else SessionOrigin.LEVEL_PROGRAM,
+            role = principal.role,
+            // la línea base no es del programa y no cuenta para ningún nivel (docs/10 §83b): sin nivel
+            levelId = plan.level.id.takeUnless { baseline },
             planKind = plan.kind,
         ).record(ids.newId(), clock.instant(), device)
         sessions.createWithSteps(session, plan.steps.map { it.toRecord(session.id) })
         return session.id
+    }
+
+    private companion object {
+        /** Sin ritmo impuesto no hay velocidad pedida: 0, como en la lectura libre del modo 1. */
+        const val NO_REQUESTED_SPEED = 0
     }
 }
 
@@ -295,7 +311,9 @@ internal fun abandonedIn(steps: List<SessionStepRecord>): List<SessionStepRecord
  *   conseguido, su comprensión en las dos escalas, su velocidad efectiva y su fórmula. Así la velocidad
  *   de la fila va siempre con la comprensión de la misma lectura (CLAUDE.md, regla 2). Si el paso del
  *   nivel no se leyó, WPM 0 y comprensión «sin medir»; el nominal se queda en el de partida. Lo de cada
- *   paso, en sus pasos.
+ *   paso, en sus pasos. Una **línea base** no tiene paso del nivel y cae en ese mismo caso a propósito:
+ *   son dos lecturas de dos textos, y ninguna de las dos es «la» de la sesión; su resultado vive en sus
+ *   pasos y lo junta [measuredBaselineOf].
  * - **La validez**: el timing vale si vale en todos los pasos; la extracción es mala si lo es la de algún
  *   texto de los que lee; el jitter es el mayor de los pasos. La exclusión, con la regla de siempre
  *   ([withExclusion]).

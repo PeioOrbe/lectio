@@ -257,6 +257,23 @@ class FakeProfileRepository(
         )
     }
 
+    /** Como la sentencia de la base: solo escribe si no había línea base (docs/10 §85b). */
+    override suspend fun recordBaseline(
+        id: String,
+        wpm: Int,
+        comprehension: Double,
+        measuredAt: Instant,
+    ): Boolean {
+        val current = checkNotNull(profiles.value[id]) { "el perfil $id no tiene fila" }
+        if (current.baselineMeasuredAt != null) return false
+        profiles.value += id to current.copy(
+            baselineWpm = wpm,
+            baselineComprehension = comprehension,
+            baselineMeasuredAt = measuredAt,
+        )
+        return true
+    }
+
     /** Lo que suma el cierre de una sesión (`SessionRepository.close`), en la fila de su perfil. */
     fun addClosedSession(closed: SessionRecord) = change(closed.profileId) {
         it.copy(

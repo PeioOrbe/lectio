@@ -313,4 +313,20 @@ interface ProfileDao {
         achievedWpm: Int,
         comprehension: Double,
     ): Int
+
+    /**
+     * La línea base, las tres columnas a la vez (docs/03 §2.8, docs/10 §83b). `baselineMeasuredAt IS
+     * NULL` está en la sentencia y no en quien llama: la primera ronda es la referencia (docs/10 §85b),
+     * y así dos cierres a la vez no la sustituyen. Devuelve 0 si ya había una, o si no hay fila.
+     */
+    @Query(
+        "UPDATE user_profile SET baselineWpm = :wpm, baselineComprehension = :comprehension, " +
+            "baselineMeasuredAt = :measuredAt WHERE id = :id AND baselineMeasuredAt IS NULL",
+    )
+    suspend fun recordBaseline(
+        id: String,
+        wpm: Int,
+        comprehension: Double,
+        measuredAt: Instant,
+    ): Int
 }

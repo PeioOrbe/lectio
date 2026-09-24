@@ -49,14 +49,13 @@ fun adaptiveConfigOf(
  * Una línea base por debajo del suelo del objetivo —un `minWpm` subido en Ajustes después de
  * medirla— se sube al suelo: el motor no admite un objetivo de partida por debajo de él.
  *
- * **La rama de la línea base no se ejecuta hoy fuera de los tests.** Ningún caso de uso escribe
- * `baselineWpm`, `baselineComprehension` ni `baselineMeasuredAt`: `ConventionalViewModel` abre
- * sesiones con `origin = BASELINE`, pero nada las cierra en el perfil, así que todo bucket parte del
- * prior de la configuración. Falta el caso de uso que guarde la línea base al cerrar su sesión, y
- * queda para cuando A5 la haga posible (docs/10 §83b, CLAUDE.md «Estado»). Lo mismo con
- * `UserProfileRecord.preferredWordsPerFixation`: nace con su centinela, nadie la lee ni la rellena
- * desde `UserSettings.wordsPerFixation`, y el consejo de palanca de docs/04 §6.5 sale del snapshot
- * (`PlateauAdvice.leverFor`), no de ella. Son promesas del modelo sin escritura que las sostenga.
+ * **La rama de la línea base ya tiene quien la escriba** (fase 6): [RecordBaseline], al cerrarse una
+ * sesión de línea base con sus dos lecturas medidas. **Pero mientras el corpus no esté firmado (A5) no
+ * escribe nada**, porque la regla de oro no admite sus preguntas y las dos lecturas quedan sin
+ * comprensión: hasta entonces todo bucket sigue partiendo del prior de la configuración. Lo que no tiene
+ * quien lo escriba es `UserProfileRecord.preferredWordsPerFixation`: nace con su centinela, nadie la lee
+ * ni la rellena desde `UserSettings.wordsPerFixation`, y el consejo de palanca de docs/04 §6.5 sale del
+ * snapshot (`PlateauAdvice.leverFor`), no de ella. Es una promesa del modelo sin escritura que la sostenga.
  */
 fun initialAdaptiveState(
     profile: UserProfileRecord,

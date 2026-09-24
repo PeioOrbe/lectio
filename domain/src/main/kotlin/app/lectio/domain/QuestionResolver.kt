@@ -22,6 +22,17 @@ interface CuratedSource {
 
     /** Una variante de calidad A **nunca usada**. Para una medida comparable. */
     suspend fun findUnused(segment: TextSegmentRecord): GeneratedQuestionSet?
+
+    /**
+     * **Todas** las variantes de calidad A nunca usadas de ese segmento, de más a menos calidad. Una
+     * medida comparable son 10–12 ítems, es decir la A y la B del mismo texto **a la vez**, y en ella
+     * no hay reparto que hacer (docs/06 §2.4 y §7): la línea base pregunta las dos en el mismo paso.
+     *
+     * Por defecto, la que devuelve [findUnused]: un origen que no sepa dar más de una sigue midiendo,
+     * con menos ítems.
+     */
+    suspend fun findAllUnused(segment: TextSegmentRecord): List<GeneratedQuestionSet> =
+        listOfNotNull(findUnused(segment))
 }
 
 /**
@@ -55,6 +66,22 @@ class QuestionResolver(
         curated.findUnused(segment)
     } else {
         forTraining(text, segment, spec)
+    }
+
+    /**
+     * Todas las variantes de una **medida comparable** (docs/06 §2.4 y §7): las curadas de calidad A sin
+     * usar del trozo, que se preguntan juntas y sin reparto. Vacío es «no se puede medir», como el null
+     * de [forSegment].
+     *
+     * Solo para las medidas: entrenar no gasta dos variantes de golpe, y pedirlo aquí sería saltarse la
+     * cadena de generadores de docs/06 §1 por la puerta de atrás.
+     */
+    suspend fun allForMeasure(
+        segment: TextSegmentRecord,
+        purpose: Purpose,
+    ): List<GeneratedQuestionSet> {
+        require(purpose.requiresCurated) { "$purpose no es una medida comparable: sus preguntas salen de forSegment" }
+        return curated.findAllUnused(segment)
     }
 
     /**

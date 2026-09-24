@@ -86,8 +86,8 @@ class TrainingPlanTest : StringSpec({
 
             plan.steps.map { it.kind } shouldContainExactly
                 listOf(BlockKind.WARMUP, BlockKind.VISUAL_FIELD, BlockKind.REAL_TEXT, BlockKind.TEST)
-            plan.levelStep.index shouldBe 2
-            plan.levelStep.mode shouldBe ReadingMode.GUIDED_FIXATIONS
+            plan.levelStep!!.index shouldBe 2
+            plan.levelStep!!.mode shouldBe ReadingMode.GUIDED_FIXATIONS
             plan.segments() shouldContainExactly listOf(null, null, "xk0", null)
             plan.steps[3].aboutStepIndex shouldBe 2
             plan.steps[3].questionCount shouldBe 4
@@ -263,8 +263,8 @@ class TrainingPlanTest : StringSpec({
             )
             withClue("la corta sí: su texto del nivel puede ser un curado no reservado") {
                 val short = h.ready(SessionPlanKind.SHORT)
-                short.levelStep.reading!!.curated shouldBe true
-                short.levelStep.reading!!.text.id shouldNotBe "r1"
+                short.levelStep!!.reading!!.curated shouldBe true
+                short.levelStep!!.reading!!.text.id shouldNotBe "r1"
             }
         }
     }
@@ -309,7 +309,7 @@ class TrainingPlanTest : StringSpec({
             h.ready(SessionPlanKind.FULL).segments().filterNotNull() shouldContainExactly
                 listOf("xk2", "xk3", "xk4", "xk5", "xk6")
             withClue("la corta tampoco relee xk0 en el paso del nivel") {
-                h.ready(SessionPlanKind.SHORT).levelStep.reading!!.segment.id shouldBe "xk2"
+                h.ready(SessionPlanKind.SHORT).levelStep!!.reading!!.segment.id shouldBe "xk2"
             }
         }
     }
@@ -370,7 +370,7 @@ class TrainingPlanTest : StringSpec({
             val h = TrainingHarness()
             h.single("c1")
             val plan = h.ready(SessionPlanKind.SHORT)
-            plan.levelStep.reading!!.curated shouldBe true
+            plan.levelStep!!.reading!!.curated shouldBe true
             withClue("con cuatro, dos ítems del conjunto curado se gastarían sin preguntar (§3.2)") {
                 plan.steps[3].questionCount shouldBe CorpusSchema.SCORING_QUESTIONS_PER_SET
                 CorpusSchema.SCORING_QUESTIONS_PER_SET shouldBe 6
@@ -418,7 +418,7 @@ class TrainingPlanTest : StringSpec({
             val plan = h.ready(SessionPlanKind.FULL)
             plan.segments() shouldContainExactly
                 listOf(null, "xk0", null, "xk1", null, "xk2", null, "xk3", "wk0", null, null)
-            plan.levelStep.reading!!.chunkPosition.shouldBeNull()
+            plan.levelStep!!.reading!!.chunkPosition.shouldBeNull()
         }
     }
 
@@ -429,7 +429,7 @@ class TrainingPlanTest : StringSpec({
             // w es el único texto que cumple el nivel; sin elegirlo primero, el paso 1 se lo llevaría
             h.single("w", words = 700, curated = false, genre = TextGenre.DIVULGACION)
             h.own("x", chunks = 5, importedAt = Instant.EPOCH.minusSeconds(60))
-            h.ready(SessionPlanKind.FULL).levelStep.reading!!.segment.id shouldBe "wk0"
+            h.ready(SessionPlanKind.FULL).levelStep!!.reading!!.segment.id shouldBe "wk0"
         }
     }
 

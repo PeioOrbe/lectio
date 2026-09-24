@@ -44,10 +44,13 @@ class StoredCuratedSource(private val questions: QuestionRepository) : CuratedSo
         .firstOrNull { it.set.generatorId == GeneratorIds.CURATED }
         ?.asGenerated()
 
-    override suspend fun findUnused(segment: TextSegmentRecord) = questions
+    override suspend fun findUnused(segment: TextSegmentRecord) = findAllUnused(segment).firstOrNull()
+
+    /** Las dos variantes que gasta una medida comparable (docs/06 §2.4), en el orden del repositorio. */
+    override suspend fun findAllUnused(segment: TextSegmentRecord) = questions
         .unusedSetsFor(segment.contentHash)
-        .firstOrNull { it.set.generatorId == GeneratorIds.CURATED }
-        ?.asGenerated()
+        .filter { it.set.generatorId == GeneratorIds.CURATED }
+        .map { it.asGenerated() }
 }
 
 /**

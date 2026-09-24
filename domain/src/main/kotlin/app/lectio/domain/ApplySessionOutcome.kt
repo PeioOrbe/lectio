@@ -104,6 +104,11 @@ data class LevelOutcome(
  * de la v6 aplica meses de sesiones; con el perfil leído al empezar y reescrito entero al acabar,
  * lo que escribieran entretanto se perdía. [SessionOutcome.profile] es el que queda en la base.
  *
+ * **La línea base** también ([RecordBaseline]), y por aquí porque es donde pasa una sola vez cada sesión
+ * cerrada y con barrido para las que se quedaron sin aplicar: si esta sesión es una línea base con sus
+ * dos lecturas medidas, sus tres columnas del perfil, y si no, nada (docs/10 §83b). Se repite sin daño:
+ * la base solo escribe la primera.
+ *
  * **La fatiga de la sesión tiene que estar guardada antes de invocarlo** (`FatigueRepository.save`):
  * en docs/07 §7.1 el bloque 10 es la fatiga y el 11 el resumen con el ajuste, y ese orden no es
  * decorativo. El informe entra congelado en los ajustes —la racha, el tope y el consejo salen de él—,
@@ -144,6 +149,9 @@ class ApplySessionOutcome(
     private val observations = SessionObservations(questions)
     private val progression = LevelProgression(levelTable)
 
+    /** La línea base en el perfil, si esta sesión es una y se midió (docs/10 §83b, G102). */
+    private val baseline = RecordBaseline(profiles)
+
     /** Falla si la sesión no existe o sigue abierta: el adaptativo lee sesiones cerradas. */
     suspend operator fun invoke(sessionId: String): SessionOutcome {
         val session = requireNotNull(sessions.get(sessionId)) { "no hay sesión $sessionId" }
@@ -157,6 +165,7 @@ class ApplySessionOutcome(
         val observed = observations.of(session, steps)
         val step = adaptiveStep(session, observed, profile, prefs, clock.instant())
         recordMaxima(profile, session, steps)
+        baseline(profile, session, steps)
         val level = levelStep(session, levelSustainable(session, steps, observed, step), closedAt)
         // la marca de «aplicada», la última: lo de antes se repite entero si no llega a escribirse
         step.commit?.let { adaptive.commitSession(it) }

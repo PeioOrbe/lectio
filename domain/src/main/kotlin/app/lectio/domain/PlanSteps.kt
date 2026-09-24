@@ -83,6 +83,51 @@ internal object PlanSteps {
         return steps.all
     }
 
+    /**
+     * Los seis pasos de la línea base (docs/10 §84d, docs/fase-6-diseno.md §3.3): los dos [texts]
+     * reservados de la ronda en el modo 1, cada uno con sus diez preguntas (§84b), y después el campo
+     * visual y el elemento distinto, que son el ejercicio de campo visual y el de procesamiento que
+     * §84d añade a §84b.
+     *
+     * Los dos textos se leen con la **misma** configuración [config], la del modo 1 de una columna y sin
+     * marcapasos: es la condición de control (docs/07 §2.4), y las dos lecturas tienen que ser
+     * comparables entre sí y con la segunda ronda. Ningún paso lleva `targetWpm`: el ritmo lo pone quien
+     * lee, que es lo que la línea base mide. Ninguno es `forLevel`: la línea base se mide antes de
+     * entrenar y no cuenta para ningún nivel (docs/10 §83b).
+     */
+    fun baseline(
+        texts: List<PlannedText>,
+        config: SessionConfigSnapshot,
+    ): List<PlannedStep> {
+        require(texts.size == BASELINE_TEXTS) { "la línea base lee $BASELINE_TEXTS textos, no ${texts.size}" }
+        val steps = Steps()
+        texts.forEach { text ->
+            val reading = steps.add { conventional(it, text, config) }
+            steps.add { questions(it, reading, DelayBucket.IMMEDIATE, BASELINE_QUESTIONS, BASELINE_TEST, config) }
+        }
+        steps.add { drill(it, BlockKind.VISUAL_FIELD, DrillType.VISUAL_FIELD, BASELINE_VISUAL_FIELD, config) }
+        steps.add { drill(it, BlockKind.DRILL, DrillType.ODD_ONE_OUT, BASELINE_DRILL, config) }
+        return steps.all
+    }
+
+    /**
+     * Una lectura del modo 1: la condición de control, cronometrada y sin ritmo impuesto (docs/07 §2.4).
+     * Su tipo es `REAL_TEXT`, el que `SessionStepRecord.kindFor` da al modo 1, y no `COLUMNS`: la línea
+     * base lee una columna.
+     */
+    private fun conventional(
+        index: Int,
+        text: PlannedText,
+        config: SessionConfigSnapshot,
+    ) = PlannedStep(
+        index = index,
+        kind = SessionStepRecord.kindFor(ReadingMode.CONVENTIONAL),
+        mode = ReadingMode.CONVENTIONAL,
+        plannedMillis = BASELINE_READING,
+        config = config,
+        reading = text,
+    )
+
     /** Los pasos en el orden en que se añaden: cada uno recibe el índice siguiente, que [add] devuelve. */
     private class Steps {
         val all = mutableListOf<PlannedStep>()
@@ -220,6 +265,12 @@ internal object PlanSteps {
 
     /** Minuto y medio de preguntas. */
     private val SHORT_TEST = seconds(90)
+
+    // Los minutos orientativos de la línea base: docs/10 §84d la describe como «unos 20 minutos».
+    private val BASELINE_READING = minutes(5)
+    private val BASELINE_TEST = minutes(3)
+    private val BASELINE_VISUAL_FIELD = minutes(3)
+    private val BASELINE_DRILL = minutes(2)
 }
 
 /**

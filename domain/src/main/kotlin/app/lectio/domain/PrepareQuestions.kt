@@ -36,6 +36,19 @@ class PrepareQuestions(
     }
 
     /**
+     * Las variantes de una **medida comparable** (docs/06 §2.4 y §7): todas las curadas de calidad A sin
+     * usar del trozo, ya guardadas, para preguntarlas juntas y sin reparto. La línea base son las dos del
+     * mismo texto a la vez (docs/10 §84b: diez ítems por texto).
+     *
+     * Vacío es «sin medir», como el null de [invoke]: con el corpus sin firmar (A5) no hay ninguna de
+     * calidad A, y la pantalla lo dice con su motivo en vez de inventarse un número.
+     */
+    suspend fun forMeasure(
+        segment: TextSegmentRecord,
+        purpose: Purpose,
+    ): List<StoredQuestionSet> = resolver.allForMeasure(segment, purpose).map { questions.persist(it, segment.id) }
+
+    /**
      * Una sesión de entrenamiento **no gasta** los conjuntos de un texto reservado (docs/06 §2.2).
      *
      * Es la única cosa de toda la fase que no se puede deshacer: la línea base necesita cuatro

@@ -58,8 +58,8 @@ class TrainingSessionTest : StringSpec({
                 session.segmentId.shouldBeNull()
             }
             session.textGenre shouldBe h.texts.get("x")!!.genre
-            session.config shouldBe plan.levelStep.config
-            session.nominalWpm shouldBe plan.levelStep.targetWpm
+            session.config shouldBe plan.levelStep!!.config
+            session.nominalWpm shouldBe plan.levelStep!!.targetWpm
             session.isOpen.shouldBeTrue()
             session.powerSaveActive.shouldBeTrue()
             session.excludedFromAnalysis.shouldBeTrue()
@@ -375,7 +375,7 @@ class TrainingSessionTest : StringSpec({
             h.ready(SessionPlanKind.FULL).steps.mapNotNull { it.reading?.segment?.id } shouldContainExactly
                 listOf("xk5", "xk6", "xk7", "xk8", "xk9")
             withClue("la corta tampoco vuelve al trozo de la lectura libre") {
-                h.ready(SessionPlanKind.SHORT).levelStep.reading!!.segment.id shouldBe "xk5"
+                h.ready(SessionPlanKind.SHORT).levelStep!!.reading!!.segment.id shouldBe "xk5"
             }
         }
     }
@@ -473,7 +473,7 @@ class TrainingSessionTest : StringSpec({
             h.own("x", genre = TextGenre.DIVULGACION)
             h.bucketWith(ReadingMode.GUIDED_FIXATIONS, TextGenre.DIVULGACION, target = 300, probeWpm = 345)
             val plan = h.ready(SessionPlanKind.FULL)
-            plan.levelStep.role shouldBe SessionRole.PROBE
+            plan.levelStep!!.role shouldBe SessionRole.PROBE
             val id = h.start(plan, h.device)
             h.sessions.get(id)!!.let { (it.role to it.nominalWpm) shouldBe (SessionRole.PROBE.name to 345) }
 
@@ -534,7 +534,7 @@ class TrainingSessionTest : StringSpec({
             val plan = h.ready(SessionPlanKind.FULL)
             withClue("el par lee x, mal extraído; el paso del nivel, un curado bien extraído") {
                 plan.steps[3].reading!!.text.id shouldBe "x"
-                plan.levelStep.reading!!.text.id shouldBe "c3"
+                plan.levelStep!!.reading!!.text.id shouldBe "c3"
             }
             val id = h.start(plan, h.device)
             h.sessions.get(id)!!.extractionQualityLow.shouldBeFalse()
