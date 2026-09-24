@@ -8,7 +8,7 @@ import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.HarderWhen
 import app.lectio.engine.drills.staircase.ParameterUnit
 import app.lectio.engine.drills.staircase.StaircaseSpec
-import app.lectio.engine.drills.trial.FramePeriodCheck
+import app.lectio.engine.scheduling.FramePeriodCheck
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 

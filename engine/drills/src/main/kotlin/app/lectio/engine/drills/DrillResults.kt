@@ -4,7 +4,7 @@ import app.lectio.core.model.DrillType
 import app.lectio.engine.drills.levels.PassOutcome
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
-import app.lectio.engine.drills.trial.FramePeriodVerdict
+import app.lectio.engine.scheduling.FramePeriodVerdict
 
 /**
  * Un ensayo tal como se guarda: todos los campos de `drill_trial` (docs/fase-6-diseno.md §2.1)

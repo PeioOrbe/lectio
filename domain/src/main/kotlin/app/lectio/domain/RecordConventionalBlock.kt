@@ -47,6 +47,12 @@ data class PacerOutcome(
      * marcapasos deja la sesión fuera del análisis, es lo que dice por qué.
      */
     val timeline: PacerTimeline? = null,
+    /**
+     * El periodo de fotograma **medido** por el marcapasos (`PresentationClock.framePeriod`), la
+     * mediana de los intervalos entre fotogramas; null si no dio para medirlo. Sin marcapasos no hay
+     * ninguno: el modo 1 no presenta nada —su medida es el cronómetro— y no hay periodo que comprobar.
+     */
+    val framePeriodNanos: Long? = null,
 )
 
 /** Lo que hace falta para muestrear el timing del marcapasos igual que el del lector. */
@@ -249,6 +255,7 @@ private class ConventionalFragment(
                 timingValid = pacer?.timing?.timingValid ?: true,
                 timingErrorSignedNanos = pacer?.timing?.meanSignedErrorNanos ?: 0L,
                 timingEventCount = pacer?.timing?.eventCount ?: 0,
+                framePeriodNanos = pacer?.framePeriodNanos,
                 comprehension = null,
                 comprehensionCorrected = null,
                 accuracy = null,

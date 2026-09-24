@@ -1,5 +1,6 @@
 package app.lectio.engine.drills.trial
 
+import app.lectio.engine.scheduling.FramePeriodCheck
 import app.lectio.engine.scheduling.PresentationClock
 import app.lectio.engine.scheduling.TimingRecorder
 import kotlin.math.abs

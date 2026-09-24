@@ -177,12 +177,16 @@ internal class ReaderRig(
         settle()
     }
 
-    /** [n] fotogramas del bucle; si el texto termina antes, `BlockEnded` y nada más. */
+    /**
+     * [n] fotogramas del bucle; si el texto termina antes, `BlockEnded` y nada más. Con [everyNanos], los
+     * fotogramas llegan a ese ritmo y no al declarado: es un display que va a otro refresco del que dice.
+     */
     fun frames(
         vm: ReaderViewModel,
         n: Int,
+        everyNanos: Long? = null,
     ) {
-        repeat(n) { if (!frame(vm)) return }
+        repeat(n) { if (!frame(vm, everyNanos = everyNanos)) return }
     }
 
     /**
@@ -201,10 +205,11 @@ internal class ReaderRig(
     private fun frame(
         vm: ReaderViewModel,
         settleAtEnd: Boolean = true,
+        everyNanos: Long? = null,
     ): Boolean {
         val s = (vm.uiState.value as? ReaderUiState.Reading)?.takeIf { it.presenting } ?: return false
         val shown = s.runner.clock.onFrame(frameTime)
-        frameTime += s.runner.frameNanos
+        frameTime += everyNanos ?: s.runner.frameNanos
         if (shown < 0) {
             vm.onIntent(ReaderIntent.BlockEnded)
             if (settleAtEnd) settle()

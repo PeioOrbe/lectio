@@ -201,6 +201,9 @@ internal class ReadingPass(
             segments = r.segments.toList(),
             interactions = r.interactions.toList(),
             anchors = s.compiled.anchorTrace(),
+            // el periodo de fotograma medido de esta presentación, para saber si el refresco declarado
+            // con que se construyó la línea temporal era el real (docs/02 §2.3)
+            framePeriodNanos = r.clock.framePeriod().medianIntervalNanos,
         )
         sink.save(outcome)
     }

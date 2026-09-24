@@ -358,6 +358,8 @@ class ConventionalViewModel internal constructor(
                         nominalNanosShown = runner.recorder.nominalNanosShown(),
                         timing = runner.recorder.report(),
                         timeline = PacerTimeline(runner.items, runner.recorder, s.block.anchorTrace()),
+                        // el periodo de fotograma con que se presentó de verdad el resalte
+                        framePeriodNanos = runner.clock.framePeriod().medianIntervalNanos,
                     )
                 },
             )

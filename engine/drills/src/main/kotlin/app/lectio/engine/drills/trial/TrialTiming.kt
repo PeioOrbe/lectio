@@ -1,5 +1,7 @@
 package app.lectio.engine.drills.trial
 
+import app.lectio.engine.scheduling.FramePeriodCheck
+
 /**
  * Por qué un ensayo queda marcado (`drill_trial.flagReason`). Un ensayo marcado no cuenta: no mueve
  * la escalera y se repite con otro estímulo (docs/fase-6-diseno.md §6), así que ningún ensayo que

@@ -1,4 +1,4 @@
-package app.lectio.engine.drills.trial
+package app.lectio.engine.scheduling
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
@@ -53,16 +53,15 @@ class FramePeriodCheckTest : StringSpec({
         shouldThrow<IllegalArgumentException> { FramePeriodCheck.evaluate(listOf(1L), 0L) }
     }
 
-    "una pasada simulada con ±0,5 ms de ruido y algún fotograma perdido es válida" {
+    "una presentación simulada con ±0,5 ms de ruido y algún fotograma perdido es válida" {
         checkAll(PropTestConfig(iterations = 200), Arb.element(60, 90, 120), Arb.long()) { hz, seed ->
             val declared = 1_000_000_000L / hz
-            val intervals = fixationIntervals(trials = 10, declared, real = declared, Random(seed), loss = 0.05)
-            val verdict = FramePeriodCheck.evaluate(intervals, declared)
+            val verdict = presented(frames = 300, declared, real = declared, random = Random(seed), loss = 0.05)
             withClue("a $hz Hz la mediana fue ${verdict.medianIntervalNanos}") { verdict.valid.shouldBeTrue() }
         }
     }
 
-    "si el display va a otro ritmo, la pasada no vale aunque ningún ensayo se marque" {
+    "si el display va a otro ritmo, no vale aunque los instantes cuadren con la línea temporal" {
         checkAll(
             PropTestConfig(iterations = 200),
             Arb.element(60, 90, 120),
@@ -75,38 +74,61 @@ class FramePeriodCheckTest : StringSpec({
             ->
             val declared = 1_000_000_000L / hz
             val real = (declared * ratio).toLong()
-            val intervals = fixationIntervals(trials = 10, declared, real, Random(seed), loss = 0.0)
-            FramePeriodCheck.evaluate(intervals, declared).valid.shouldBeFalse()
+            presented(frames = 300, declared, real, Random(seed), loss = 0.0).valid.shouldBeFalse()
+        }
+    }
+
+    "un intervalo que cruza una pausa no cuenta: es el rato parado, no un periodo de fotograma" {
+        val intervals = FrameIntervals()
+        repeat(30) { intervals.onFrame(1_000_000_000L + it * frame60) }
+        intervals.recorded shouldBe 29
+        intervals.breakSequence()
+        // vuelve diez minutos después: sin cortar, esa diferencia sería la mediana de un display roto
+        repeat(30) { intervals.onFrame(600_000_000_000L + it * frame60) }
+        intervals.recorded shouldBe 58
+        intervals.verdict(frame60).valid.shouldBeTrue()
+    }
+
+    "lleno deja de anotar, y lo que hay son los primeros intervalos" {
+        val intervals = FrameIntervals(capacity = 4)
+        repeat(20) { intervals.onFrame(it * frame60) }
+        intervals.recorded shouldBe 4
+        withClue("sin bastantes intervalos no se afirma nada, ni siquiera que el periodo cuadre") {
+            intervals.verdict(frame60).valid.shouldBeFalse()
+            intervals.verdict(frame60).medianIntervalNanos shouldBe frame60
+        }
+        withClue("el que no mide nada no anota ni uno: el ensayo de un ejercicio lleva los suyos") {
+            val none = FrameIntervals.none()
+            repeat(20) { none.onFrame(it * frame60) }
+            none.recorded shouldBe 0
+            none.verdict(frame60).medianIntervalNanos.shouldBeNull()
         }
     }
 }) {
     companion object {
         /**
-         * Los intervalos de las fijaciones de [trials] ensayos presentados en un display de periodo
-         * [real] (con ±0,5 ms de ruido y una fracción [loss] de fotogramas que no llegan) cuando se
-         * declaró [declared].
+         * El veredicto sobre [frames] fotogramas de un display de periodo [real] (con ±0,5 ms de ruido
+         * y una fracción [loss] de fotogramas que no llegan) cuando se declaró [declared]. Es lo que
+         * anota [FrameIntervals] desde el bucle de fotograma.
          */
-        fun fixationIntervals(
-            trials: Int,
+        fun presented(
+            frames: Int,
             declared: Long,
             real: Long,
             random: Random,
             loss: Double,
-        ): List<Long> {
-            val intervals = ArrayList<Long>()
-            repeat(trials) {
-                val run = TrialRun(TrialTimeline.of(declared, 500, listOf(3), 100))
-                var k = 0L
-                while (k < 5_000) {
-                    if (k == 0L || random.nextDouble() >= loss) {
-                        val item = run.onFrame(1_000_000_000L + k * real + random.nextLong(-500_000L, 500_001L))
-                        if (item < 0) break
-                    }
-                    k++
+        ): FramePeriodVerdict {
+            val intervals = FrameIntervals()
+            var k = 0L
+            var shown = 0
+            while (shown < frames) {
+                if (k == 0L || random.nextDouble() >= loss) {
+                    intervals.onFrame(1_000_000_000L + k * real + random.nextLong(-500_000L, 500_001L))
+                    shown++
                 }
-                intervals += run.evaluate().fixationIntervalsNanos
+                k++
             }
-            return intervals
+            return intervals.verdict(declared)
         }
     }
 }

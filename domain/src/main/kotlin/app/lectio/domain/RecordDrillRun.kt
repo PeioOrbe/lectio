@@ -157,6 +157,8 @@ class RecordDrillRun(
         timingValid = run.pass.timingValid,
         timingErrorSignedNanos = 0L,
         timingEventCount = 0,
+        // el que midió la pasada en sus fijaciones, que es lo que decide su `timingValid`
+        framePeriodNanos = run.pass.framePeriod.medianIntervalNanos,
         comprehension = null,
         comprehensionCorrected = null,
         accuracy = run.pass.accuracy,

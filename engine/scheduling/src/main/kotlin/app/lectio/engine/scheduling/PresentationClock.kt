@@ -11,8 +11,18 @@ package app.lectio.engine.scheduling
  *   a fijar el origen y el bloque sigue donde estaba.
  * - Cada salto abre un tramo nuevo que empieza en el fotograma siguiente (hueco G1).
  * - Objeto plano y sin asignaciones por fotograma: escribirlo no recompone.
+ * - **Mide el periodo de fotograma real** ([frameIntervals]): cada fotograma que mueve el reloj anota
+ *   su intervalo con el anterior, y al cerrar se compara su mediana con el periodo declarado
+ *   ([framePeriod]). Hace falta porque el jitter de [TimingReport] no lo ve: compara los instantes
+ *   reales con una línea temporal cuantizada con ese mismo periodo declarado, así que un display que
+ *   va a otro ritmo pasa por válido con todos los milisegundos mal (`FramePeriodCheck`). Un ensayo de
+ *   un ejercicio pasa [FrameIntervals.none]: lleva los suyos solo durante las fijaciones.
  */
-class PresentationClock(private val recorder: TimingRecorder) {
+class PresentationClock(
+    private val recorder: TimingRecorder,
+    /** Dónde se anotan los intervalos entre fotogramas; sin medir, [FrameIntervals.none]. */
+    val frameIntervals: FrameIntervals = FrameIntervals.none(),
+) {
     /** Tiempo de bloque transcurrido, sin pausas. */
     var elapsedNanos: Long = 0L
         private set
@@ -67,7 +77,15 @@ class PresentationClock(private val recorder: TimingRecorder) {
     fun resume() {
         paused = false
         rebase = true
+        // el hueco de la pausa no es un periodo de fotograma
+        frameIntervals.breakSequence()
     }
+
+    /**
+     * El periodo de fotograma medido frente al declarado ([recorder]), con lo anotado hasta ahora. Se
+     * pide al cerrar el fragmento, nunca en un fotograma.
+     */
+    fun framePeriod(): FramePeriodVerdict = frameIntervals.verdict(recorder.frameNanos)
 
     /**
      * Avanza al fotograma de marca [frameTimeNanos] (de `withFrameNanos`, en el reloj de
@@ -79,7 +97,9 @@ class PresentationClock(private val recorder: TimingRecorder) {
         if (rebase) {
             origin = frameTimeNanos - elapsedNanos
             rebase = false
+            frameIntervals.breakSequence() // el primero tras un origen nuevo no cierra intervalo
         }
+        frameIntervals.onFrame(frameTimeNanos)
         elapsedNanos = frameTimeNanos - origin
         pending?.let { next ->
             recorder.beginTramo(next, elapsedNanos)

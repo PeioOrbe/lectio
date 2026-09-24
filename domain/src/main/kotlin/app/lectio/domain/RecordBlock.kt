@@ -65,6 +65,13 @@ class BlockOutcome(
     val segments: List<SegmentDraft>,
     val interactions: List<InteractionDraft>,
     val anchors: AnchorTrace,
+    /**
+     * El periodo de fotograma **medido** mientras se presentaba (`PresentationClock.framePeriod`), la
+     * mediana de los intervalos entre fotogramas; null si no se midió —sin bastantes intervalos, o una
+     * lectura que no presenta nada, como el modo 1 sin marcapasos—. Va al fragmento como su propia marca
+     * (`session_block.framePeriodNanos`): **no** entra en `timingValid`, que se queda como estaba.
+     */
+    val framePeriodNanos: Long? = null,
 )
 
 /**
@@ -211,6 +218,7 @@ internal fun BlockOutcome.toBlockRecord(
         timingValid = report.timingValid,
         timingErrorSignedNanos = report.meanSignedErrorNanos,
         timingEventCount = report.eventCount,
+        framePeriodNanos = framePeriodNanos,
         comprehension = null,
         comprehensionCorrected = null,
         accuracy = null,

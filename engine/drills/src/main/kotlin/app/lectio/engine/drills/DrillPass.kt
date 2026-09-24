@@ -10,7 +10,7 @@ import app.lectio.engine.drills.staircase.StaircaseParams
 import app.lectio.engine.drills.stimulus.FieldLayout
 import app.lectio.engine.drills.stimulus.StimulusGenerator
 import app.lectio.engine.drills.stimulus.WordPool
-import app.lectio.engine.drills.trial.FramePeriodCheck
+import app.lectio.engine.scheduling.FramePeriodCheck
 import app.lectio.engine.drills.trial.TrialTimeline
 import app.lectio.engine.drills.trial.TrialTiming
 

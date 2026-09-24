@@ -1,13 +1,22 @@
-package app.lectio.engine.drills.trial
+package app.lectio.engine.scheduling
 
 import kotlin.math.abs
 
 /**
- * Si el periodo real del display, medido durante los puntos de fijación de una pasada, es el
- * declarado (`drill_result.timingValid`, docs/fase-6-diseno.md §6).
+ * Si el periodo real del display, medido mientras se presenta, es el declarado. Lo usan **los dos
+ * sitios que presentan**: una pasada de un ejercicio, con los intervalos de sus puntos de fijación
+ * (`drill_result.timingValid`, docs/fase-6-diseno.md §6), y el lector y el marcapasos del modo 1, con
+ * los de todo el fragmento ([FrameIntervals], `session_block.framePeriodNanos`). Vive aquí, con la
+ * línea temporal, porque es la misma pregunta en los dos: si el refresco declarado no es el real,
+ * `frameNanos` miente y con él todos los milisegundos.
  *
- * La comprobación por ensayo ([TrialRun.evaluate]) cuenta fotogramas con el periodo **declarado** y
- * mira además que cada exposición dure lo pedido en tiempo, con [TrialRun.CADENCE_TOLERANCE_NANOS]
+ * En la lectura, el jitter de [TimingReport] **no lo ve**: compara los instantes reales con una línea
+ * temporal cuantizada con ese mismo periodo declarado, así que un display a 90 Hz declarado a 60 deja
+ * los onsets a menos de un fotograma del nominal y el bloque pasa por válido mientras el WPM
+ * renormalizado y los milisegundos por palabra están mal en la misma proporción.
+ *
+ * La comprobación por ensayo (`TrialRun.evaluate`) cuenta fotogramas con el periodo **declarado** y
+ * mira además que cada exposición dure lo pedido en tiempo, con `TrialRun.CADENCE_TOLERANCE_NANOS`
  * de tolerancia; un display que va a otro ritmo con una razón no entera —declarado a 60 Hz y
  * yendo a 90, 50 o 48— deja exposiciones que no duran lo pedido, y esos ensayos salen marcados.
  * Lo que la comprobación por ensayo no ve es un ritmo que cuadra: a 120 Hz declarado a 60, un
@@ -38,7 +47,7 @@ data class FramePeriodVerdict(
         get() = intervalCount >= minIntervals && relativeDeviation?.let { abs(it) <= tolerance } == true
 }
 
-/** La comprobación del periodo real de una pasada; ver [FramePeriodVerdict]. */
+/** La comprobación del periodo real de lo que se presentó; ver [FramePeriodVerdict]. */
 object FramePeriodCheck {
     /**
      * 🟦 La mediana puede separarse del periodo declarado un 2 % como mucho. Por qué ese número:
