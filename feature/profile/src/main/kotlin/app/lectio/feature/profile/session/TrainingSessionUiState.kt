@@ -61,7 +61,6 @@ data class StepCard(
     val targetWpm: Int? = null,
     val paired: Boolean = false,
     val forLevel: Boolean = false,
-    val questionCount: Int? = null,
     val aboutIndex: Int? = null,
 ) {
     /** El calentamiento se puede saltar (docs/10 §120 b+d); ningún otro paso. */

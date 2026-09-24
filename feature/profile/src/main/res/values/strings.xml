@@ -41,14 +41,12 @@
     <string name="training_session_chunked_desc">Un trozo por grupos, con las palabras por fijación de tu nivel.</string>
     <string name="training_session_level_desc">El texto de tu nivel. Su comprensión es la que cuenta para el nivel.</string>
     <string name="training_session_columns_desc">El trozo maquetado en dos columnas estrechas, cronometrado.</string>
-    <plurals name="training_session_questions_desc">
-        <item quantity="one">%1$d pregunta sobre la lectura del paso %2$d.</item>
-        <item quantity="other">%1$d preguntas sobre la lectura del paso %2$d.</item>
-    </plurals>
-    <plurals name="training_session_retention_desc">
-        <item quantity="one">%1$d pregunta sobre la lectura del paso %2$d, hecha hace un rato: mide lo que recuerdas de ella.</item>
-        <item quantity="other">%1$d preguntas sobre la lectura del paso %2$d, hecha hace un rato: miden lo que recuerdas de ella.</item>
-    </plurals>
+    <!--
+      Sin decir cuántas: antes de prepararlas no se sabe si llevarán la trampa (docs/06 §3.1), y el
+      cuestionario las cuenta con ella; decir «3» y enseñar «1 de 4» delataría que una es distinta.
+    -->
+    <string name="training_session_questions_desc">Preguntas sobre la lectura del paso %1$d.</string>
+    <string name="training_session_retention_desc">Preguntas sobre la lectura del paso %1$d, hecha hace un rato: miden lo que recuerdas de ella.</string>
     <string name="training_session_target_wpm">A %1$d WPM, el ritmo que fija el plan.</string>
     <string name="training_session_pair_wpm">A %1$d WPM, el mismo en las dos lecturas del par, que solo se diferencian en el ORP. En ellas la velocidad no se cambia.</string>
     <string name="training_session_start">Empezar</string>

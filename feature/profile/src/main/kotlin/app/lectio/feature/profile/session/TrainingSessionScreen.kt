@@ -275,17 +275,16 @@ private fun description(step: StepCard): List<String> = buildList {
     }
 }
 
-/** «3 preguntas sobre la lectura del paso 4», o la retención de esa lectura. */
+/**
+ * «Preguntas sobre la lectura del paso 4», o la retención de esa lectura. Sin decir cuántas: el plan dice las
+ * que puntúan, pero el cuestionario enseña también la trampa si le toca, que no se sabe hasta prepararlas, y
+ * anunciar tres para enseñar cuatro delataría que una es distinta (docs/06 §3.1).
+ */
 @Composable
 private fun questionsLine(step: StepCard): String? {
-    val count = step.questionCount
-    val about = step.aboutIndex
-    val res = if (step.retention) {
-        R.plurals.training_session_retention_desc
-    } else {
-        R.plurals.training_session_questions_desc
-    }
-    return if (count == null || about == null) null else pluralStringResource(res, count, count, about + 1)
+    val about = step.aboutIndex ?: return null
+    val res = if (step.retention) R.string.training_session_retention_desc else R.string.training_session_questions_desc
+    return stringResource(res, about + 1)
 }
 
 private const val TOUCH_TARGET_DP = 48

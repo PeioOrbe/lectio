@@ -33,14 +33,8 @@
     <string name="training_session_chunked_desc">A chunk read in groups, with the words per fixation of your level.</string>
     <string name="training_session_level_desc">The text of your level. Its comprehension is the one that counts for the level.</string>
     <string name="training_session_columns_desc">The chunk laid out in two narrow columns, timed.</string>
-    <plurals name="training_session_questions_desc">
-        <item quantity="one">%1$d question about the reading of step %2$d.</item>
-        <item quantity="other">%1$d questions about the reading of step %2$d.</item>
-    </plurals>
-    <plurals name="training_session_retention_desc">
-        <item quantity="one">%1$d question about the reading of step %2$d, done a while ago: it measures what you remember of it.</item>
-        <item quantity="other">%1$d questions about the reading of step %2$d, done a while ago: they measure what you remember of it.</item>
-    </plurals>
+    <string name="training_session_questions_desc">Questions about the reading of step %1$d.</string>
+    <string name="training_session_retention_desc">Questions about the reading of step %1$d, done a while ago: they measure what you remember of it.</string>
     <string name="training_session_target_wpm">At %1$d WPM, the pace set by the plan.</string>
     <string name="training_session_pair_wpm">At %1$d WPM, the same in both readings of the pair, which differ only in the ORP. The speed does not change in them.</string>
     <string name="training_session_start">Start</string>

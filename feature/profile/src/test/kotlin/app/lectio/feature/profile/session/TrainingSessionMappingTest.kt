@@ -53,10 +53,9 @@ class TrainingSessionMappingTest : StringSpec({
         card(2).textTitle.shouldBeNull()
     }
 
-    "unas preguntas dicen cuántas y de qué lectura; la retención se distingue de las inmediatas" {
+    "unas preguntas dicen de qué lectura, no cuántas; la retención se distingue de las inmediatas" {
         card(4).let {
             it.retention shouldBe false
-            it.questionCount shouldBe 3
             it.aboutIndex shouldBe 3
         }
         card(10).let {

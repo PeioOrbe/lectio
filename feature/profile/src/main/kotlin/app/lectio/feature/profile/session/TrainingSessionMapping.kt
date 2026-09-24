@@ -26,7 +26,6 @@ internal object TrainingSessionMapping {
             targetWpm = step.targetWpm.takeIf { destination is StepDestination.Reading },
             paired = step.kind == BlockKind.RSVP || step.kind == BlockKind.RSVP_ORP,
             forLevel = step.forLevel,
-            questionCount = step.questionCount,
             aboutIndex = step.aboutStepIndex,
         )
     }

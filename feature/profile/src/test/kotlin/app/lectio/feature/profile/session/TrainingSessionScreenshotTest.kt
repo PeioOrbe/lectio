@@ -22,7 +22,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * El anfitrión de una sesión con plan (docs/fase-6-diseno.md §4, docs/10 §156b): un paso de cada tipo —el
- * calentamiento con «Saltar», una lectura del par con su WPM de consigna, un ejercicio y la retención—, el
+ * calentamiento con «Saltar», una lectura del par con su WPM de consigna, un ejercicio, unas preguntas
+ * inmediatas, que no dicen cuántas, y la retención—, el
  * diálogo de salir, la sesión ya cerrada, y el calentamiento con la letra del sistema al 200 % (docs/07 §10).
  * El diálogo vive en su propia ventana y se captura con `captureScreenRoboImage`, que las compone todas.
  */
@@ -60,6 +61,12 @@ class TrainingSessionScreenshotTest {
     @Test
     fun ejercicioDeCampoVisual() {
         capture("training_session_drill") { TrainingSessionScreen(ready(2), onIntent = {}) }
+    }
+
+    @Test
+    fun preguntasInmediatasSinDecirCuantas() {
+        // el cuestionario las cuenta con la trampa, que no se sabe antes de prepararlas
+        capture("training_session_questions") { TrainingSessionScreen(ready(4), onIntent = {}) }
     }
 
     @Test
