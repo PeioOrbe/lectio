@@ -56,7 +56,8 @@ class StatsScreenshotTest {
     )
 
     /** Una sesión de un texto es una lectura: la suya. */
-    private fun SessionRow.reading() = ReadingRow(mode, checkNotNull(achievedWpm), comprehension, effectiveWpm, excluded)
+    private fun SessionRow.reading() =
+        ReadingRow(mode, checkNotNull(achievedWpm), comprehension, effectiveWpm, excluded)
 
     private fun capture(
         name: String,
@@ -134,7 +135,13 @@ class StatsScreenshotTest {
     private fun withSteps(): StatsUiState {
         val plan = StatsFixtures.session("p", kind = SessionPlanKind.FULL, wpm = 298.0)
         val free = StatsFixtures.session("a", wpm = 420.0, comprehension = 0.9)
-        val abandoned = StatsFixtures.session("s", kind = SessionPlanKind.SHORT, wpm = 0.0, comprehension = null, excluded = true)
+        val abandoned = StatsFixtures.session(
+            "s",
+            kind = SessionPlanKind.SHORT,
+            wpm = 0.0,
+            comprehension = null,
+            excluded = true,
+        )
         val steps = mapOf("p" to StatsFixtures.fullSteps("p"), "s" to StatsFixtures.shortAbandonedSteps("s"))
         val titles = mapOf("level" to "El suelo que baja", "t-a" to "Cartas desde el faro")
         val sessions = listOf(free, plan, abandoned)

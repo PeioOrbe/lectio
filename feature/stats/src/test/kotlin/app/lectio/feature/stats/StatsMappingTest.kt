@@ -67,9 +67,8 @@ class StatsMappingTest : StringSpec({
     }
 
     "una lectura del plan que no empezó no cuenta; una sesión abierta, ninguna" {
-        val steps = StatsFixtures.fullSteps("p").map {
-            if (it.stepIndex == 8) StatsFixtures.reading("p", 8, ReadingMode.GUIDED_FIXATIONS, 0.0, null, started = false) else it
-        }
+        val notStarted = StatsFixtures.reading("p", 8, ReadingMode.GUIDED_FIXATIONS, 0.0, null, started = false)
+        val steps = StatsFixtures.fullSteps("p").map { if (it.stepIndex == 8) notStarted else it }
         readingsOf(StatsFixtures.session("p", kind = SessionPlanKind.FULL), steps).size shouldBe 4
         readingsOf(StatsFixtures.session("o", open = true), emptyList()).shouldBeEmpty()
     }
@@ -96,14 +95,16 @@ class StatsMappingTest : StringSpec({
         withClue("la sesión quedó a medias, pero su texto del nivel se leyó entero y dentro del análisis") {
             sessionRowOf(abandoned, StatsFixtures.fullSteps("p"), emptyMap()).excluded shouldBe false
         }
-        val badTiming = StatsFixtures.fullSteps("p").map { if (it.forLevel) it.copy(excludedFromAnalysis = true) else it }
-        sessionRowOf(StatsFixtures.session("p", kind = SessionPlanKind.FULL), badTiming, emptyMap()).excluded shouldBe true
+        val badTiming = StatsFixtures.fullSteps("p").map {
+            if (it.forLevel) it.copy(excludedFromAnalysis = true) else it
+        }
+        val row = sessionRowOf(StatsFixtures.session("p", kind = SessionPlanKind.FULL), badTiming, emptyMap())
+        row.excluded shouldBe true
     }
 
     "una sesión con plan cerrada antes de su texto del nivel no tiene números en su fila: ni un 0 WPM" {
-        val steps = StatsFixtures.fullSteps("p").map {
-            if (it.forLevel) StatsFixtures.reading("p", 8, ReadingMode.GUIDED_FIXATIONS, 0.0, null, forLevel = true, started = false) else it
-        }
+        val notStarted = StatsFixtures.shortAbandonedSteps("p").single { it.forLevel }.copy(stepIndex = 8)
+        val steps = StatsFixtures.fullSteps("p").map { if (it.forLevel) notStarted else it }
         val row = sessionRowOf(
             StatsFixtures.session("p", kind = SessionPlanKind.FULL, wpm = 0.0, comprehension = null, excluded = true),
             steps,
@@ -135,10 +136,12 @@ class StatsMappingTest : StringSpec({
     }
 
     "sin cinco umbrales comparables no hay tendencia (docs/07 §8.3); con cinco, la recta" {
-        val four = (1..4).map { pass(DrillType.ODD_ONE_OUT, it.toDouble(), it.toLong(), unit = ParameterUnit.FRAMES, millis = 200.0 - it * 10) }
+        fun oddOneOut(i: Int) =
+            pass(DrillType.ODD_ONE_OUT, 1.0 * i, 1L * i, unit = ParameterUnit.FRAMES, millis = 200.0 - i * 10)
+        val four = (1..4).map { oddOneOut(it) }
         drillStatsOf(mapOf(DrillType.ODD_ONE_OUT to four)).single().trend.shouldBeNull()
 
-        val five = four + pass(DrillType.ODD_ONE_OUT, 5.0, 5, unit = ParameterUnit.FRAMES, millis = 150.0)
+        val five = four + oddOneOut(5)
         val trend = drillStatsOf(mapOf(DrillType.ODD_ONE_OUT to five)).single().trend.shouldNotBeNull()
         withClue("190, 180, 170, 160 y 150 ms caen en una recta: de 190 a 150") {
             trend.from shouldBe (190.0 plusOrMinus 1e-9)
@@ -158,8 +161,9 @@ class StatsMappingTest : StringSpec({
     }
 
     "los umbrales de otro nivel no entran en la serie del último" {
-        val history = (1..5).map { pass(DrillType.NUMBER_FLASH, 5.0, it.toLong(), level = 1, unit = ParameterUnit.DIGITS) } +
-            pass(DrillType.NUMBER_FLASH, 4.0, 6, level = 2, unit = ParameterUnit.DIGITS)
+        val history =
+            (1..5).map { pass(DrillType.NUMBER_FLASH, 5.0, it.toLong(), level = 1, unit = ParameterUnit.DIGITS) } +
+                pass(DrillType.NUMBER_FLASH, 4.0, 6, level = 2, unit = ParameterUnit.DIGITS)
         val stat = drillStatsOf(mapOf(DrillType.NUMBER_FLASH to history)).single()
 
         stat.last.shouldNotBeNull().levelName shouldBe "2"
@@ -169,7 +173,10 @@ class StatsMappingTest : StringSpec({
 
     "sin ninguna pasada que cuente no hay último umbral; sin pasadas, el ejercicio no sale" {
         val stat = drillStatsOf(
-            mapOf(DrillType.LETTER_FLASH to listOf(pass(DrillType.LETTER_FLASH, 4.0, 1, unit = ParameterUnit.LETTERS, timingValid = false))),
+            mapOf(
+                DrillType.LETTER_FLASH to
+                    listOf(pass(DrillType.LETTER_FLASH, 4.0, 1, unit = ParameterUnit.LETTERS, timingValid = false)),
+            ),
         ).single()
         stat.last.shouldBeNull()
         stat.passes shouldBe 1
@@ -187,7 +194,8 @@ class StatsMappingTest : StringSpec({
     }
 
     "la recta pasa por la media y sus extremos son los de la serie si está en línea" {
-        checkAll(PropTestConfig(seed = SEED), Arb.list(Arb.double(1.0..500.0, includeNaNs = false), 5..30)) { values ->
+        val series = Arb.list(Arb.double(1.0..500.0, includeNaNs = false), 5..30)
+        checkAll(PropTestConfig(seed = SEED), series) { values ->
             val trend = trendOf(values).shouldNotBeNull()
             withClue("la media de la recta en sus extremos es la media de la serie") {
                 ((trend.from + trend.to) / 2) shouldBe (values.average() plusOrMinus 1e-6)

@@ -101,12 +101,16 @@ internal object StatsFixtures {
     )
 
     /** Una corta abandonada tras su ejercicio: el texto del nivel no llegó a empezar, y sus preguntas tampoco. */
-    fun shortAbandonedSteps(sessionId: String): List<SessionStepRecord> = listOf(
-        notReading(sessionId, 0, BlockKind.WARMUP),
-        notReading(sessionId, 1, BlockKind.VISUAL_FIELD),
-        reading(sessionId, 2, ReadingMode.GUIDED_FIXATIONS, 0.0, comprehension = null, forLevel = true, started = false),
-        notReading(sessionId, 3, BlockKind.TEST).copy(status = StepStatus.PENDING, startedAt = null, comprehension = null),
-    )
+    fun shortAbandonedSteps(sessionId: String): List<SessionStepRecord> {
+        val level = reading(sessionId, 2, ReadingMode.GUIDED_FIXATIONS, 0.0, null, forLevel = true, started = false)
+        val questions = notReading(sessionId, 3, BlockKind.TEST)
+        return listOf(
+            notReading(sessionId, 0, BlockKind.WARMUP),
+            notReading(sessionId, 1, BlockKind.VISUAL_FIELD),
+            level,
+            questions.copy(status = StepStatus.PENDING, startedAt = null, comprehension = null),
+        )
+    }
 
     /** Una pasada de [type] en [level] con su umbral en [unit]; [minutes] después del comienzo. */
     @Suppress("LongParameterList") // una pasada con lo que cada caso cambia, cada cosa con su nombre

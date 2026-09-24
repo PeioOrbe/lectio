@@ -125,9 +125,10 @@ class StatsViewModelTest {
 
     /** Una pasada del campo visual y nada más. */
     private class Drills : DrillRepository by untouched<DrillRepository>() {
-        override fun observeHistory(type: DrillType): Flow<List<DrillResultRecord>> = flowOf(
-            if (type == DrillType.VISUAL_FIELD) listOf(StatsFixtures.pass(DrillType.VISUAL_FIELD, 3.5, 1)) else emptyList(),
-        )
+        override fun observeHistory(type: DrillType): Flow<List<DrillResultRecord>> {
+            val field = type == DrillType.VISUAL_FIELD
+            return flowOf(if (field) listOf(StatsFixtures.pass(DrillType.VISUAL_FIELD, 3.5, 1)) else emptyList())
+        }
     }
 }
 
