@@ -727,6 +727,8 @@ private val CREATE_V7 = listOf(
         `maskFrames` INTEGER NOT NULL,
         `trialCount` INTEGER NOT NULL,
         `correctCount` INTEGER NOT NULL,
+        `staircaseTrialCount` INTEGER NOT NULL,
+        `staircaseCorrectCount` INTEGER NOT NULL,
         `flaggedCount` INTEGER NOT NULL,
         `meanResponseMillis` REAL NOT NULL,
         `thresholdEstimate` REAL,

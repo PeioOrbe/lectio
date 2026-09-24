@@ -3,10 +3,13 @@ package app.lectio.domain
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.EyeDistanceMethod
+import app.lectio.engine.drills.field.Side
 import app.lectio.engine.drills.levels.DrillLevelVerdict
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.nulls.shouldBeNull
@@ -60,6 +63,34 @@ class DrillProgressTest : StringSpec({
         val verdict = DrillProgress.verdict(DrillType.ODD_ONE_OUT, listOf(bad, again))
         verdict.stalled.shouldBeTrue()
         verdict.level shouldBe 1
+    }
+
+    "una pasada de campo visual que llega al corte sube de nivel aunque falle toda la izquierda" {
+        // la derecha mueve la escalera y aquí se resuelve hasta 5°, por encima del corte de 4°; la izquierda
+        // va con la atención puesta a la derecha y se falla entera: es otra condición (docs/10 §117b). El
+        // acierto de la pasada mezcla las dos y cae por debajo del 70 %; la tasa de la escalera, no
+        fun field(seed: Long) = DrillRuns.run(DrillType.VISUAL_FIELD, seed = seed) { trial ->
+            if (trial.side == Side.RIGHT && trial.parameterValue <= 5.0) {
+                trial.answer.expected
+            } else {
+                DrillRuns.wrong(trial.answer)
+            }
+        }
+        val first = saved(field(11L))
+        val second = saved(field(12L))
+        listOf(first, second).forAll { pass ->
+            withClue("el acierto de la pasada entera queda por debajo del corte del 70 %") {
+                (pass.accuracy < 0.70).shouldBeTrue()
+            }
+            withClue("la tasa de los ensayos que mueven la escalera, no: converge al 80 %") {
+                (checkNotNull(DrillProgress.outcomeOf(pass).staircaseAccuracy) >= 0.70).shouldBeTrue()
+            }
+        }
+        DrillProgress.outcomeOf(second).reachesAdvance.shouldBeTrue()
+        val verdict = DrillProgress.verdict(DrillType.VISUAL_FIELD, listOf(first, second))
+        verdict.stalled.shouldBeFalse()
+        verdict.advanced.shouldBeTrue()
+        verdict.level shouldBe 2
     }
 
     "una pasada con el periodo de fotograma equivocado no sube a nadie, y el nivel es el más alto alcanzado" {

@@ -39,11 +39,16 @@ object DrillProgress {
     /**
      * Lo que la regla de niveles lee de una pasada guardada. Si llega al corte de subida no tiene
      * columna: sale del `configJson` congelado y del umbral, como en el motor
-     * (`DrillPassResult.reachesAdvance`); una configuración que no se puede leer no sube a nadie.
+     * (`DrillPassResult.reachesAdvance`); una configuración que no se puede leer no sube a nadie. La tasa
+     * de la escalera —la que decide la parada— se reconstruye de los dos recuentos de la fila, y es null
+     * si ningún ensayo la movió: «sin medir» y no un cero.
      */
     fun outcomeOf(record: DrillResultRecord): PassOutcome = PassOutcome(
         level = record.level,
         accuracy = record.accuracy,
+        staircaseAccuracy = record.staircaseTrialCount
+            .takeIf { it > 0 }
+            ?.let { record.staircaseCorrectCount.toDouble() / it },
         reachesAdvance = reachesAdvance(record),
         timingValid = record.timingValid,
         tooManyFlagged = record.stopReason == StopReason.TOO_MANY_FLAGGED.name,

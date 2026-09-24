@@ -84,23 +84,30 @@ class SessionWriteRulesTest : StringSpec({
         stepIndex = stepIndex,
     )
 
-    /** Tres ensayos: un acierto, un fallo y uno marcado (acertado, pero no cuenta). */
+    /**
+     * Tres ensayos del campo visual: el 0 a la izquierda, acertado —cuenta para la pasada y no mueve la
+     * escalera—; el 1 a la derecha, fallado; y el 2 marcado (acertado, pero no cuenta).
+     */
     fun trials(resultId: String) = (0 until 3).map { i ->
         DrillTrialRecord(
             drillResultId = resultId, trialIndex = i, parameterValue = 8.0, stimulus = "s$i", expected = "a",
             given = "a", isCorrect = i != 1, responseMillis = 600L, plannedStimulusFrames = 6,
             shownStimulusFrames = if (i == 2) 7 else 6, stimulusNanos = 50_000_000L, maskNanos = 100_000_000L,
             flagged = i == 2, flagReason = if (i == 2) "STIMULUS_FRAMES" else null, eccentricityDeg = 8.0,
-            side = "RIGHT",
+            side = if (i == 0) "LEFT" else "RIGHT",
         )
     }
 
-    /** Sus recuentos, como los escribe `:engine:drills`: los tres ensayos, uno marcado, un acierto que cuenta. */
+    /**
+     * Sus recuentos, como los escribe `:engine:drills`: los tres ensayos, uno marcado, un acierto que cuenta
+     * —el de la izquierda— y un solo ensayo que mueve la escalera, fallado.
+     */
     fun result(id: String) = DrillResultRecord(
         id = id, sessionId = "f", stepIndex = 3, drillType = DrillType.VISUAL_FIELD, level = 1, seed = 7L,
         wordPoolId = "FREQUENCYWORDS_ES_2018@50000", configJson = "{}", frameNanos = 16_666_667L,
         displayRefreshHz = 60f, deviceModel = "test", appVersionCode = 1, fixationFrames = 30, maskFrames = 6,
-        trialCount = 3, correctCount = 1, flaggedCount = 1, meanResponseMillis = 600.0, thresholdEstimate = 8.0,
+        trialCount = 3, correctCount = 1, staircaseTrialCount = 1, staircaseCorrectCount = 0, flaggedCount = 1,
+        meanResponseMillis = 600.0, thresholdEstimate = 8.0,
         thresholdUnit = "DEGREES", thresholdMillis = null, thresholdCensoring = "NONE", censoredAtHardEnd = false,
         countedReversals = 4, stopReason = "MAX_TRIALS", accuracy = 0.5, timingValid = true, eccentricityDeg = 14.0,
         eyeDistanceMethod = null, eyeDistanceCm = null, startedAt = Instant.ofEpochMilli(1_000),
@@ -213,6 +220,9 @@ class SessionWriteRulesTest : StringSpec({
             run.copy(trialCount = 2),
             run.copy(flaggedCount = 0),
             run.copy(correctCount = 2),
+            // los de la izquierda no mueven la escalera: contarlos en los suyos no cuadra con las filas
+            run.copy(staircaseTrialCount = 2),
+            run.copy(staircaseCorrectCount = 1),
         ).forEach { wrong ->
             shouldThrow<IllegalArgumentException> {
                 drills.saveRun(wrong, trials("r1"), block("fb", "f", 3), drillDone)

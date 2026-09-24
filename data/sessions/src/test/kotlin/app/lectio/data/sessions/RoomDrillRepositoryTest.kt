@@ -108,6 +108,9 @@ class RoomDrillRepositoryTest {
             suspend { drills.saveRun(run.copy(trialCount = 2), trials("r1"), fragment, done) },
             suspend { drills.saveRun(run.copy(flaggedCount = 0), trials("r1"), fragment, done) },
             suspend { drills.saveRun(run.copy(correctCount = 3), trials("r1"), fragment, done) },
+            // y los de la escalera son los que no fueron a la izquierda
+            suspend { drills.saveRun(run.copy(staircaseTrialCount = 2), trials("r1"), fragment, done) },
+            suspend { drills.saveRun(run.copy(staircaseCorrectCount = 0), trials("r1"), fragment, done) },
         ).forEach { attempt -> shouldThrow<IllegalArgumentException> { attempt() } }
         drills.get("r1").shouldBeNull()
         sessions.step("f", 0) shouldBe step
@@ -131,7 +134,8 @@ class RoomDrillRepositoryTest {
         id = id, sessionId = null, stepIndex = null, drillType = DrillType.VISUAL_FIELD, level = 1, seed = 7L,
         wordPoolId = "FREQUENCYWORDS_ES_2018@50000", configJson = """{"staircaseTarget":0.8}""",
         frameNanos = 8_333_333L, displayRefreshHz = 120f, deviceModel = "test", appVersionCode = 1,
-        fixationFrames = 60, maskFrames = 12, trialCount = 3, correctCount = 2, flaggedCount = 1,
+        fixationFrames = 60, maskFrames = 12, trialCount = 3, correctCount = 2, staircaseTrialCount = 1,
+        staircaseCorrectCount = 1, flaggedCount = 1,
         meanResponseMillis = 640.0, thresholdEstimate = null, thresholdUnit = "DEGREES", thresholdMillis = null,
         thresholdCensoring = "NONE", censoredAtHardEnd = false, countedReversals = 1, stopReason = "STOPPED_EARLY",
         accuracy = 1.0, timingValid = true, eccentricityDeg = 9.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED,

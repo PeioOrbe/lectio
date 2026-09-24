@@ -48,6 +48,14 @@ data class DrillResultEntity(
     val trialCount: Int,
     /** Aciertos entre los ensayos que cuentan. */
     val correctCount: Int,
+    /**
+     * Los ensayos que cuentan **y** mueven la escalera (`drill_trial.side != 'LEFT'`), con sus aciertos en
+     * [staircaseCorrectCount]: su tasa es la que lee la regla de parada de niveles, porque el 70 % de
+     * docs/07 §4 está calibrado contra una escalera que converge al 80 % (docs/04 §8). En los siete
+     * ejercicios sin lados coinciden con `trialCount - flaggedCount` y [correctCount].
+     */
+    val staircaseTrialCount: Int,
+    val staircaseCorrectCount: Int,
     val flaggedCount: Int,
     val meanResponseMillis: Double,
     /** El umbral de la escalera en las unidades de [thresholdUnit]; null = «sin umbral». */
@@ -62,6 +70,7 @@ data class DrillResultEntity(
     val countedReversals: Int,
     /** `MAX_TRIALS`, `MAX_REVERSALS`, `TOO_MANY_FLAGGED` o `STOPPED_EARLY`. */
     val stopReason: String,
+    /** El acierto de la pasada, de los dos lados: el que se enseña. La parada la decide la tasa de la escalera. */
     val accuracy: Double,
     /** El periodo de fotograma medido en las fijaciones coincidió con el declarado. */
     val timingValid: Boolean,

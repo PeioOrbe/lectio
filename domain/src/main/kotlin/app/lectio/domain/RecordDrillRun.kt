@@ -44,8 +44,11 @@ data class FinishedDrillRun(
  * **Los aciertos, como dice el contrato** (docs/fase-6-diseno.md §2.1, `SessionWriteRules.requireDrillRun`):
  * `correctCount` son los aciertos de todos los ensayos no marcados, de los dos lados en el campo visual, y
  * `accuracy`, `correctCount / (trialCount − flaggedCount)`. Es la misma definición que la del motor
- * (`DrillPassResult`) y la de su regla de niveles, así que se copian de la pasada; quien quiera el acierto de
- * un lado solo lo saca de las filas de los ensayos, que llevan su `side`.
+ * (`DrillPassResult`) y la que se enseña, así que se copian de la pasada. Aparte van
+ * `staircaseTrialCount` y `staircaseCorrectCount`, los ensayos que además **mueven la escalera** y sus
+ * aciertos: su tasa es la que lee la regla de parada de niveles (docs/04 §8), y se guardan para poder
+ * reconstruirla de la fila sin volver a leer los ensayos. El acierto de un lado solo sale de las filas de
+ * `drill_trial`, que llevan su `side`.
  */
 class RecordDrillRun(
     private val drills: DrillRepository,
@@ -96,6 +99,8 @@ class RecordDrillRun(
             maskFrames = pass.maskFrames,
             trialCount = pass.trialCount,
             correctCount = pass.correctCount,
+            staircaseTrialCount = pass.staircaseTrialCount,
+            staircaseCorrectCount = pass.staircaseCorrectCount,
             flaggedCount = pass.flaggedCount,
             meanResponseMillis = pass.meanResponseMillis,
             thresholdEstimate = pass.thresholdEstimate,

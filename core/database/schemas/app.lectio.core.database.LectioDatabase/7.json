@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "cd1671e4081bf26296d7b9015623caba",
+    "identityHash": "ee87eb7012811c386dbfb3453fc1b261",
     "entities": [
       {
         "tableName": "text",
@@ -2799,7 +2799,7 @@
       },
       {
         "tableName": "drill_result",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT, `stepIndex` INTEGER, `drillType` TEXT NOT NULL, `level` INTEGER NOT NULL, `seed` INTEGER NOT NULL, `wordPoolId` TEXT NOT NULL, `configJson` TEXT NOT NULL, `frameNanos` INTEGER NOT NULL, `displayRefreshHz` REAL NOT NULL, `deviceModel` TEXT NOT NULL, `appVersionCode` INTEGER NOT NULL, `fixationFrames` INTEGER NOT NULL, `maskFrames` INTEGER NOT NULL, `trialCount` INTEGER NOT NULL, `correctCount` INTEGER NOT NULL, `flaggedCount` INTEGER NOT NULL, `meanResponseMillis` REAL NOT NULL, `thresholdEstimate` REAL, `thresholdUnit` TEXT NOT NULL, `thresholdMillis` REAL, `thresholdCensoring` TEXT NOT NULL, `censoredAtHardEnd` INTEGER NOT NULL, `countedReversals` INTEGER NOT NULL, `stopReason` TEXT NOT NULL, `accuracy` REAL NOT NULL, `timingValid` INTEGER NOT NULL, `eccentricityDeg` REAL, `eyeDistanceMethod` TEXT, `eyeDistanceCm` REAL, `startedAt` INTEGER NOT NULL, `completedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT, `stepIndex` INTEGER, `drillType` TEXT NOT NULL, `level` INTEGER NOT NULL, `seed` INTEGER NOT NULL, `wordPoolId` TEXT NOT NULL, `configJson` TEXT NOT NULL, `frameNanos` INTEGER NOT NULL, `displayRefreshHz` REAL NOT NULL, `deviceModel` TEXT NOT NULL, `appVersionCode` INTEGER NOT NULL, `fixationFrames` INTEGER NOT NULL, `maskFrames` INTEGER NOT NULL, `trialCount` INTEGER NOT NULL, `correctCount` INTEGER NOT NULL, `staircaseTrialCount` INTEGER NOT NULL, `staircaseCorrectCount` INTEGER NOT NULL, `flaggedCount` INTEGER NOT NULL, `meanResponseMillis` REAL NOT NULL, `thresholdEstimate` REAL, `thresholdUnit` TEXT NOT NULL, `thresholdMillis` REAL, `thresholdCensoring` TEXT NOT NULL, `censoredAtHardEnd` INTEGER NOT NULL, `countedReversals` INTEGER NOT NULL, `stopReason` TEXT NOT NULL, `accuracy` REAL NOT NULL, `timingValid` INTEGER NOT NULL, `eccentricityDeg` REAL, `eyeDistanceMethod` TEXT, `eyeDistanceCm` REAL, `startedAt` INTEGER NOT NULL, `completedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -2892,6 +2892,18 @@
           {
             "fieldPath": "correctCount",
             "columnName": "correctCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "staircaseTrialCount",
+            "columnName": "staircaseTrialCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "staircaseCorrectCount",
+            "columnName": "staircaseCorrectCount",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -3144,7 +3156,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'cd1671e4081bf26296d7b9015623caba')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ee87eb7012811c386dbfb3453fc1b261')"
     ]
   }
 }

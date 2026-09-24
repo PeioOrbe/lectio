@@ -44,6 +44,23 @@ data class DrillResultRecord(
     val trialCount: Int,
     /** Aciertos entre los ensayos que cuentan (los no marcados). */
     val correctCount: Int,
+    /**
+     * Los ensayos que cuentan **y** mueven la escalera: los no marcados que no fueron a la izquierda del
+     * campo visual (`drill_trial.side != 'LEFT'`). En los siete ejercicios sin lados son todos los que
+     * cuentan, y entonces [staircaseCorrectCount] y [correctCount] coinciden.
+     *
+     * Van los dos recuentos y no la tasa: así la regla de escritura los comprueba exactos contra las filas
+     * de `drill_trial` —una tasa habría que reconstruirla con su división y compararla con tolerancia—, con
+     * cero ensayos se distingue «no hay tasa» de un cero, y se puede enseñar «12 de 15» y no solo un
+     * porcentaje, que con pocos ensayos finge una resolución que no hay.
+     */
+    val staircaseTrialCount: Int,
+    /**
+     * Sus aciertos. Con [staircaseTrialCount], la tasa que lee la regla de parada de niveles
+     * (`PassOutcome.staircaseAccuracy`): el 70 % de docs/07 §4 está calibrado contra una escalera que
+     * converge al 80 % (docs/04 §8), no contra el acierto de la pasada, que mezcla los dos lados.
+     */
+    val staircaseCorrectCount: Int,
     /** Ensayos repetidos porque su exposición no fue exactamente la pedida: no cuentan. */
     val flaggedCount: Int,
     val meanResponseMillis: Double,
@@ -74,7 +91,11 @@ data class DrillResultRecord(
      * `MAX_REVERSALS` terminaron la escalera; `TOO_MANY_FLAGGED` y `STOPPED_EARLY`, no.
      */
     val stopReason: String,
-    /** Aciertos entre ensayos que cuentan, 0..1: `correctCount / (trialCount - flaggedCount)`, 0 sin ninguno. */
+    /**
+     * Aciertos entre ensayos que cuentan, 0..1: `correctCount / (trialCount - flaggedCount)`, 0 sin ninguno.
+     * Es el acierto de la pasada, el que se enseña; la regla de parada de niveles lee en cambio la tasa de
+     * [staircaseCorrectCount] entre [staircaseTrialCount].
+     */
     val accuracy: Double,
     /** El periodo de fotograma medido durante las fijaciones coincidió con el declarado. */
     val timingValid: Boolean,
