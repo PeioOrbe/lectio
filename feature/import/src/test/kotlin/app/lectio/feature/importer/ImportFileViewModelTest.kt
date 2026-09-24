@@ -164,6 +164,36 @@ class ImportFileViewModelTest : StringSpec({
         }
     }
 
+    /*
+     * Una excepción en un hijo de `viewModelScope` no la absorbe el `SupervisorJob`: sube al manejador
+     * por defecto y se lleva el proceso (lo mismo que prueba `TextDetailViewModelTest` en la ficha).
+     * Los dos tests que siguen son de eso: que el fallo no salga del ViewModel y que la pantalla quede
+     * utilizable y diciendo lo que pasó.
+     */
+    "una URI que su proveedor no reconoce se cuenta como ilegible, no se lleva la importación por delante" {
+        // `AndroidImportFiles.describe` solo captura `SecurityException`; un proveedor al que se le pasa
+        // una URI que no es suya lanza `IllegalArgumentException` («Unknown URI») desde `resolver.query`.
+        listOf(
+            IllegalArgumentException("Unknown URI: content://docs/libro.pdf"),
+            IllegalStateException("provider murió"),
+        ).forEach { thrown ->
+            importTest { importer, files ->
+                files.describeFailure = thrown
+                val vm = viewModel(importer, files = files)
+                vm.begin(ImportSamples.URI)
+
+                vm.step shouldBe ImportStep.Failed(ImportProblem.UNREADABLE, thrown.message)
+                vm.uiState.value.fileName shouldBe null
+                // lo que no se pudo describir no se intenta abrir
+                importer.openPasswords shouldBe emptyList()
+
+                // y la pantalla sigue viva: se puede elegir otro fichero
+                vm.onIntent(ImportFileIntent.PickAnother)
+                vm.step shouldBe ImportStep.Picking(launched = false)
+            }
+        }
+    }
+
     "elegir otro fichero tras un fallo vuelve al selector" {
         importTest { importer, _ ->
             importer.opens += OpenResult.Unreadable("permiso retirado")
@@ -387,6 +417,38 @@ class ImportFileViewModelTest : StringSpec({
         }
     }
 
+    "una miniatura que el sistema no dibuja se queda sin dibujar, y ni tumba la pantalla ni bloquea la página" {
+        // `PdfThumbnails.render` lee `renderer.pageCount` antes del `try` de `draw`: si el sistema cerró
+        // el `PdfRenderer` por su cuenta, lanza ahí, fuera de lo que `draw` captura.
+        listOf(
+            IllegalStateException("Already closed"),
+            IllegalArgumentException("Bad page"),
+        ).forEach { thrown ->
+            importTest { importer, files ->
+                val thumbnails = FakeThumbnails()
+                thumbnails.failure = thrown
+                files.thumbnails = thumbnails
+                val vm = viewModel(importer, files = files)
+                vm.begin(ImportSamples.URI)
+
+                vm.onIntent(ImportFileIntent.ThumbnailNeeded(0))
+                val selection = vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection
+                // la degradación prevista de docs/05 §5: sin esa miniatura, con el resto en pie
+                selection.thumbnails shouldBe emptyMap()
+                selection.thumbnailsAvailable shouldBe true
+
+                // la página no se queda marcada como «dibujándose»: se puede volver a pedir
+                vm.onIntent(ImportFileIntent.ThumbnailNeeded(0))
+                thumbnails.requested shouldContainExactly listOf(0, 0)
+
+                // y el campo de páginas sigue valiendo: la importación llega a la revisión
+                vm.onIntent(ImportFileIntent.RangeChanged("1-2"))
+                vm.onIntent(ImportFileIntent.ExtractPages)
+                vm.step.shouldBeInstanceOf<ImportStep.Review>()
+            }
+        }
+    }
+
     "las miniaturas que llegan cuando ya no se usan se cierran: nadie más va a hacerlo" {
         importTest { importer, files ->
             val thumbnails = FakeThumbnails()
@@ -543,7 +605,13 @@ private class FakeFiles : ImportFiles {
     /** Si está, `openThumbnails` espera aquí: así se ve qué pasa con lo que llega tarde. */
     var gate: CompletableDeferred<Unit>? = null
 
-    override suspend fun describe(uri: String) = ImportSamples.ref()
+    /** Lo que lanza `describe`: un proveedor que no reconoce la URI. */
+    var describeFailure: Throwable? = null
+
+    override suspend fun describe(uri: String): DocumentRef {
+        describeFailure?.let { throw it }
+        return ImportSamples.ref()
+    }
 
     override suspend fun openThumbnails(uri: String): PageThumbnails? {
         gate?.await()
@@ -599,10 +667,14 @@ private class GatedImporter : FakeImporter() {
 private class FakeThumbnails : PageThumbnails {
     val requested = mutableListOf<Int>()
     var closed = false
+
+    /** Lo que lanza `render`: el `PdfRenderer` que el sistema cerró por su cuenta. */
+    var failure: Throwable? = null
     private val never = CompletableDeferred<ImageBitmap?>()
 
     override suspend fun render(pageIndex: Int): ImageBitmap? {
         requested += pageIndex
+        failure?.let { throw it }
         return never.await()
     }
 
