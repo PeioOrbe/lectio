@@ -86,6 +86,27 @@ class DrillLevelRuleTest : StringSpec({
                 advanced = false,
                 stalled = true,
             ),
+            // el corte es «por debajo del 70 %» y la igualdad exacta es alcanzable (14 de 20 ensayos):
+            // justo en el 70 % no detiene, y con el umbral en el corte se sube
+            Row(
+                listOf(
+                    pass(0.5, reaches = false, staircaseAccuracy = 14.0 / 20),
+                    pass(0.5, reaches = true, staircaseAccuracy = 14.0 / 20),
+                ),
+                3,
+                advanced = true,
+                stalled = false,
+            ),
+            // y un pelo por debajo, sí: entonces no sube aunque el umbral llegue al corte
+            Row(
+                listOf(
+                    pass(0.5, reaches = false, staircaseAccuracy = 0.6999),
+                    pass(0.5, reaches = true, staircaseAccuracy = 0.6999),
+                ),
+                2,
+                advanced = false,
+                stalled = true,
+            ),
             // una sola por debajo no es «de forma sostenida»
             Row(listOf(pass(0.9, reaches = false), pass(0.6, reaches = false)), 2, advanced = false, stalled = false),
             // sin pasadas en el nivel, nada
