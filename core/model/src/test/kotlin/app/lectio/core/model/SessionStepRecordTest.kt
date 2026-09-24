@@ -156,6 +156,28 @@ class SessionStepRecordTest : StringSpec({
         step.scoreFormulaId shouldBe "NONE"
         step.role shouldBe SessionRole.STANDARD.name
     }
+
+    // Los mismos minutos los anuncia el anfitrión y los dura el paso: el calentamiento y el tope de un
+    // ejercicio en una sesión (docs/07 §7.1–7.2) salen de aquí.
+    "los minutos del paso son los del plan redondeados, y nunca menos de uno" {
+        val step = SessionStepRecord(
+            sessionId = "s1",
+            stepIndex = 1,
+            kind = BlockKind.DRILL,
+            mode = ReadingMode.PERIPHERAL_DRILL,
+            config = session.config,
+        )
+        step.copy(plannedMillis = 120_000).plannedMinutes(whenMissing = 9) shouldBe 2
+        step.copy(plannedMillis = 180_000).plannedMinutes(whenMissing = 9) shouldBe 3
+        step.copy(plannedMillis = 150_000).plannedMinutes(whenMissing = 9) shouldBe 3
+        withClue("20 s son un minuto: ni el calentamiento ni una pasada admiten cero") {
+            step.copy(plannedMillis = 20_000).plannedMinutes(whenMissing = 9) shouldBe 1
+        }
+        withClue("un paso migrado no dice minutos, y lo que vale sin ellos lo decide quien pregunta") {
+            step.plannedMinutes(whenMissing = 9) shouldBe 9
+            step.copy(plannedMillis = -1).plannedMinutes(whenMissing = 9) shouldBe 9
+        }
+    }
 })
 
 /** Cada campo que el paso 0 copia de su sesión, uno a uno, sin pasar por [SessionStepRecord.mirrorOf]. */

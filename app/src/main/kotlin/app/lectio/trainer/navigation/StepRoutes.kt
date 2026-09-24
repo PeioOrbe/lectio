@@ -3,7 +3,6 @@ package app.lectio.trainer.navigation
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.ReadingMode
 import app.lectio.domain.StepDestination
-import kotlin.math.roundToInt
 
 /**
  * De un paso pendiente de una sesión con plan a la ruta de la pantalla que lo hace (docs/fase-6-diseno.md
@@ -27,7 +26,7 @@ internal object StepRoutes {
             is StepDestination.Warmup -> Warmup(
                 sessionId = step.sessionId,
                 stepIndex = step.stepIndex,
-                minutes = warmupMinutes(step.plannedMillis),
+                minutes = step.plannedMinutes(whenMissing = SHORTEST_WARMUP_MINUTES),
             )
 
             is StepDestination.Drill -> DrillRun(
@@ -64,14 +63,9 @@ internal object StepRoutes {
         }
     }
 
-    /**
-     * Los minutos del calentamiento, los del plan redondeados y nunca menos de uno: `Warmup` no admite un
-     * calentamiento sin minutos, y un paso migrado o sin minutos (0) hace el de un minuto.
-     */
-    fun warmupMinutes(plannedMillis: Long): Int = (plannedMillis / MILLIS_PER_MINUTE).roundToInt().coerceAtLeast(1)
-
     /** El texto continuo en dos columnas (docs/10 §119c). */
     const val TWO_COLUMNS = 2
 
-    private const val MILLIS_PER_MINUTE = 60_000.0
+    /** `Warmup` no admite un calentamiento sin minutos: uno de un paso migrado hace el más corto del plan. */
+    private const val SHORTEST_WARMUP_MINUTES = 1
 }

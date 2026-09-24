@@ -1,6 +1,7 @@
 package app.lectio.core.model
 
 import java.time.Instant
+import kotlin.math.roundToInt
 
 /*
  * Una sesión y sus bloques, segmentos, muestras y eventos, en Kotlin puro (docs/03 §2.3 y §2.4).
@@ -217,7 +218,21 @@ data class SessionStepRecord(
     /** Aciertos de un ejercicio, 0..1; null en los pasos que no son ejercicios. */
     val accuracy: Double? = null,
 ) {
+    /**
+     * Los minutos que el plan le puso al paso (docs/07 §7.1–7.2), redondeados al minuto y nunca menos de
+     * uno. Es a la vez lo que el anfitrión anuncia («unos 2 min») y lo que el paso dura: el calentamiento
+     * y el tope de un ejercicio en una sesión salen de aquí y no de una constante aparte, que decía 3 en
+     * un paso que el plan había dimensionado a 2.
+     *
+     * [whenMissing] es lo que vale un paso sin minutos ([plannedMillis] = 0, los migrados): lo decide quien
+     * pregunta, porque un calentamiento sin minutos hace el más corto y un ejercicio se queda con su tope.
+     */
+    fun plannedMinutes(whenMissing: Int): Int =
+        if (plannedMillis <= 0L) whenMissing else (plannedMillis / MILLIS_PER_MINUTE).roundToInt().coerceAtLeast(1)
+
     companion object {
+        private const val MILLIS_PER_MINUTE = 60_000.0
+
         /** El único paso de una sesión [SessionPlanKind.READING]: el que refleja la sesión. */
         const val MIRROR_STEP = 0
 

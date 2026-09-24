@@ -24,9 +24,9 @@ class StepRoutesTest : StringSpec({
     }
 
     "un calentamiento sin minutos, de un paso migrado, hace el de un minuto: la pantalla no admite cero" {
-        StepRoutes.warmupMinutes(0) shouldBe 1
-        StepRoutes.warmupMinutes(20_000) shouldBe 1
-        StepRoutes.warmupMinutes(150_000) shouldBe 3
+        warmup(minutes = 0.0) shouldBe Warmup(sessionId = SESSION, stepIndex = 0, minutes = 1)
+        warmup(minutes = 20 / 60.0) shouldBe Warmup(sessionId = SESSION, stepIndex = 0, minutes = 1)
+        warmup(minutes = 2.5) shouldBe Warmup(sessionId = SESSION, stepIndex = 0, minutes = 3)
     }
 
     "un ejercicio, por su tipo" {
@@ -93,5 +93,7 @@ private fun reading(
     kind: BlockKind,
     mode: ReadingMode,
 ) = step(index, kind, mode).copy(textId = "t1", segmentId = "k$index", targetWpm = 300)
+
+private fun warmup(minutes: Double) = route(step(0, BlockKind.WARMUP, ReadingMode.PERIPHERAL_DRILL, minutes))
 
 private fun route(step: SessionStepRecord): Any = StepRoutes.of(StepDestination.of(step, total = 11))
