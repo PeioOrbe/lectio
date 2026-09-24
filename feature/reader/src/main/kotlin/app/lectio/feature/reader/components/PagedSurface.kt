@@ -98,7 +98,8 @@ internal fun DrawScope.drawPage(
     // fotograma tras la cuenta atrás salía a plena luz y la página destellaba (revisión de E).
     // Lo que no se atenúa es una página cuya zona está en otra, la del marcapasos del modo 1.
     val dimmed = block.guide.dimsRest && (hasZone || !highlight)
-    for (slot in block.paged.slotsOf(page)) {
+    // con los extremos en enteros, y no con slotsOf, que es un IntRange nuevo en cada redibujo (docs/02 §5)
+    for (slot in page * block.paged.columns until block.paged.endSlotOf(page)) {
         drawSlot(block, slot, zone = if (hasZone) i else NO_ZONE, dimmed, colors, g)
     }
 }

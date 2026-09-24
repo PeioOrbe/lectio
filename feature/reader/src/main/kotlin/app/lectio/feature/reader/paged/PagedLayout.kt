@@ -19,6 +19,11 @@ import app.lectio.engine.tokenizer.Token
  * en el texto continuo en columnas del modo 1 (docs/10 §119c), la maquetación de periódico, que se leen
  * como en el papel: la de la izquierda de arriba abajo y después la de la derecha. El texto se maqueta
  * una sola vez a la anchura de una columna, y cada columna es un tramo seguido de sus renglones.
+ *
+ * Lo que el dibujo de la página lee en cada redibujo —qué columnas tiene la página, de `page * columns`
+ * a [endSlotOf], y dónde empieza y acaba cada una ([slotTop], [slotBottom])— son enteros o se calcula aquí
+ * una vez y se lee de arrays, sin asignar nada (docs/02 §5): en el modo 5 y con el marcapasos la página
+ * se redibuja cada vez que el reloj cambia de ítem.
  */
 class PagedLayout(
     /** El texto entero, maquetado a la anchura de una columna. */
@@ -29,6 +34,8 @@ class PagedLayout(
 ) {
     private val firstLineOfSlot: IntArray
     private val slotOfLine: IntArray
+    private val slotTops: FloatArray
+    private val slotBottoms: FloatArray
 
     init {
         require(columns >= 1) { "una página tiene al menos una columna" }
@@ -43,7 +50,7 @@ class PagedLayout(
             // hueco entre dos párrafos no abre ninguna: se queda al final de la anterior, por debajo de
             // la página y sin nada que ver, para que la siguiente empiece con texto. Si no, la columna de
             // la derecha empezaba un renglón más abajo que la de la izquierda, y una página, en blanco
-            if (slot < 0 || (bottom - top > pageHeightPx && !isGap(line))) {
+            if (slot < 0 || (bottom - top > pageHeightPx && !layout.isGap(line))) {
                 slot++
                 firsts += line
                 top = layout.getLineTop(line)
@@ -53,6 +60,12 @@ class PagedLayout(
         if (firsts.isEmpty()) firsts += 0
         firstLineOfSlot = firsts.toIntArray()
         slotOfLine = slotOf
+        val slots = firstLineOfSlot.size
+        slotTops = FloatArray(slots) { if (lines == 0) 0f else layout.getLineTop(firstLineOfSlot[it]) }
+        slotBottoms = FloatArray(slots) { s ->
+            val last = if (s + 1 < slots) firstLineOfSlot[s + 1] - 1 else lines - 1
+            if (last < firstLineOfSlot[s]) slotTops[s] else layout.getLineBottom(last)
+        }
     }
 
     /** Cuántas columnas llena el texto, contando todas las páginas. */
@@ -63,19 +76,22 @@ class PagedLayout(
     fun pageOfLine(line: Int): Int = slotOfLine[line] / columns
 
     /** Las columnas de la página [page], en el orden en que se leen; la última página puede traer menos. */
-    fun slotsOf(page: Int): IntRange = page * columns until minOf((page + 1) * columns, slotCount)
+    fun slotsOf(page: Int): IntRange = page * columns until endSlotOf(page)
+
+    /**
+     * La columna que sigue a la última de la página [page]; la primera es `page * columns`. Es [slotsOf]
+     * sin el objeto, para el dibujo.
+     */
+    fun endSlotOf(page: Int): Int = minOf((page + 1) * columns, slotCount)
 
     /** En qué columna de su página cae [slot], desde 0 a la izquierda. */
     fun columnOf(slot: Int): Int = slot % columns
 
     /** Dónde empieza la columna [slot] en el texto maquetado: lo que se resta para dibujarla arriba. */
-    fun slotTop(slot: Int): Float = if (layout.lineCount == 0) 0f else layout.getLineTop(firstLineOfSlot[slot])
+    fun slotTop(slot: Int): Float = slotTops[slot]
 
     /** Dónde acaba su último renglón: por debajo empieza el primero de la columna siguiente. */
-    fun slotBottom(slot: Int): Float {
-        val lines = linesOfSlot(slot)
-        return if (lines.isEmpty()) slotTop(slot) else layout.getLineBottom(lines.last)
-    }
+    fun slotBottom(slot: Int): Float = slotBottoms[slot]
 
     /** Los renglones de la columna [slot]. */
     fun linesOfSlot(slot: Int): IntRange {
@@ -92,9 +108,6 @@ class PagedLayout(
         val slots = slotsOf(page)
         return linesOfSlot(slots.first).first..linesOfSlot(slots.last).last
     }
-
-    /** Un renglón sin nada que ver: el hueco que deja un salto de párrafo. */
-    private fun isGap(line: Int): Boolean = layout.getLineEnd(line, visibleEnd = true) <= layout.getLineStart(line)
 
     /**
      * Los tokens de cada renglón, en orden: los que **empiezan** en él. La maquetación no pone guiones
@@ -121,3 +134,6 @@ class PagedLayout(
         return ranges
     }
 }
+
+/** Un renglón sin nada que ver: el hueco que deja un salto de párrafo. */
+private fun TextLayoutResult.isGap(line: Int): Boolean = getLineEnd(line, visibleEnd = true) <= getLineStart(line)

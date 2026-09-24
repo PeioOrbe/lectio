@@ -13,9 +13,13 @@ import app.lectio.feature.reader.paged.pagedTextStyle
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.floats.plusOrMinus
+import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.floats.shouldBeLessThanOrEqual
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.shouldBe
+import java.lang.management.ManagementFactory
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -101,6 +105,32 @@ class PagedLayoutTest {
     }
 
     /**
+     * Lo que el dibujo de la página lee de cada columna en cada redibujo —dónde empieza y dónde acaba— no
+     * asigna nada (docs/02 §5: cero asignaciones en el bucle de fotograma). En el modo 5 y con el
+     * marcapasos la página se redibuja cada vez que el reloj cambia de ítem.
+     */
+    @Test
+    fun loQueElDibujoLeeDeCadaColumnaNoAsigna() {
+        val threads = ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
+        assumeTrue(threads?.isThreadAllocatedMemorySupported == true && threads.isThreadAllocatedMemoryEnabled)
+        val (_, paged) = laidOut(TEXTS.first(), columns = 2)
+        val thread = Thread.currentThread().id
+        var sink = 0f
+        val before = checkNotNull(threads).getThreadAllocatedBytes(thread)
+        repeat(DRAWS) {
+            // como `drawPage`: las columnas de cada página, con sus extremos en enteros
+            for (page in 0 until paged.pageCount) {
+                for (slot in page * paged.columns until paged.endSlotOf(page)) {
+                    sink += paged.slotTop(slot) + paged.slotBottom(slot)
+                }
+            }
+        }
+        val allocated = threads.getThreadAllocatedBytes(thread) - before
+        sink shouldBeGreaterThan 0f
+        allocated shouldBeLessThan ALLOCATION_NOISE_BYTES
+    }
+
+    /**
      * Lo que se ve de cada columna cabe en la página: hasta su último renglón con texto. El hueco de un
      * párrafo que se quedó al final puede sobrar por abajo, donde no se ve nada.
      */
@@ -149,6 +179,12 @@ class PagedLayoutTest {
         const val SENTENCE =
             "El agua que se extrae de un acuífero más deprisa de lo que se repone deja huecos que la " +
                 "arcilla cierra al compactarse, y el suelo de encima baja sin que nadie lo empuje."
+
+        /** Cuántas veces se dibuja cada página en la prueba de las asignaciones: miles de redibujos. */
+        const val DRAWS = 2_000
+
+        /** Lo que puede asignar la propia medida; una asignación por columna y redibujo son cientos de KB. */
+        const val ALLOCATION_NOISE_BYTES = 4_096L
 
         /** Hasta cuántas palabras lleva la entrada: más de las que llenan la distancia entre dos huecos. */
         const val SHIFTS = 30
