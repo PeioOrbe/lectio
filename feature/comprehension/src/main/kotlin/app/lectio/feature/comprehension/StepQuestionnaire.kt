@@ -270,4 +270,31 @@ internal fun evidenceOf(
     passage.substring(start.coerceIn(0, passage.length), end.coerceIn(0, passage.length))
         .trim()
         .ifBlank { null }
+        ?.let(::abbreviated)
 }
+
+/**
+ * Cuántos caracteres del tramo se enseñan antes de cortar con puntos suspensivos 🟦.
+ *
+ * El tramo de un ítem literal o de detalle es una frase o una palabra y cabe entero; el de un orden de
+ * sucesos abarca todas las frases que ordena, y el de una idea principal del corpus puede señalar un
+ * tramo largo: tres párrafos dentro de la tarjeta de una pregunta tapan la corrección entera, que es lo
+ * que se vio en el emulador. La cifra deja pasar sin tocar cualquier frase corriente del corpus y corta
+ * solo los tramos de varias frases.
+ */
+internal const val EVIDENCE_MAX_CHARS = 220
+
+/**
+ * El tramo acotado a [EVIDENCE_MAX_CHARS], cortado en el último espacio que quepa para no partir una
+ * palabra, con puntos suspensivos: se sigue viendo el pasaje y se ve que sigue.
+ */
+private fun abbreviated(evidence: String): String {
+    if (evidence.length <= EVIDENCE_MAX_CHARS) return evidence
+    val cut = evidence.take(EVIDENCE_MAX_CHARS)
+    val boundary = cut.lastIndexOf(' ')
+    val kept = if (boundary > 0) cut.take(boundary) else cut
+    return kept.trimEnd { it.isWhitespace() || it == ',' || it == ';' || it == ':' } + ELLIPSIS
+}
+
+/** Un solo carácter, no tres puntos: así el corte cuenta lo mismo en cualquier fuente. */
+private const val ELLIPSIS = "…"
