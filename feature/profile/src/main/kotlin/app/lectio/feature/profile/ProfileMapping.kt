@@ -1,8 +1,10 @@
 package app.lectio.feature.profile
 
 import app.lectio.core.model.UserProfileRecord
+import app.lectio.domain.BaselineProgress
 import app.lectio.domain.LevelOverview
 import app.lectio.domain.LevelStatus
+import app.lectio.domain.TrainingPlan
 import app.lectio.engine.adaptive.DemotionRule
 import app.lectio.engine.adaptive.LevelLever
 import kotlin.math.roundToInt
@@ -12,10 +14,18 @@ import kotlin.math.roundToInt
  * toda la lógica de la pantalla vive aquí y se prueba sin dominio ni Compose.
  */
 internal object ProfileMapping {
-    fun state(overview: LevelOverview): ProfileUiState = ProfileUiState(
+    /**
+     * [progress] es lo que el dominio sabe de la línea base (`PlanBaselineSession.progress()`); null
+     * mientras no se ha leído, y entonces la tarjeta dice lo que es y nada más: qué falta y cuándo se
+     * podrá no se inventan.
+     */
+    fun state(
+        overview: LevelOverview,
+        progress: BaselineProgress? = null,
+    ): ProfileUiState = ProfileUiState(
         loading = false,
         levels = overview.levels.map { row(it, overview.demotion) },
-        baseline = baseline(overview.profile),
+        baseline = baseline(overview.profile, progress),
         totals = totals(overview.profile),
     )
 
@@ -58,15 +68,37 @@ internal object ProfileMapping {
         )
     }
 
-    /** Medida solo si tiene WPM y fecha; la comprensión puede faltar y entonces se dice. */
-    fun baseline(profile: UserProfileRecord): BaselineStatus {
+    /**
+     * La tarjeta de la línea base (docs/07 §6). Lo medido sale del **perfil**, que es donde está la línea
+     * base de verdad (solo se escribe medida, `RecordBaseline`); lo demás —qué ronda toca, si se puede
+     * empezar, qué falta y si la pasada podrá medirse— del dominio.
+     *
+     * Medida solo si tiene WPM y fecha; la comprensión puede faltar en una fila antigua y entonces se dice
+     * «sin medir» (regla 2).
+     */
+    fun baseline(
+        profile: UserProfileRecord,
+        progress: BaselineProgress? = null,
+    ): BaselineCard {
         val wpm = profile.baselineWpm
         val at = profile.baselineMeasuredAt
-        return if (wpm == null || at == null) {
-            BaselineStatus.NotDone
+        val measured = if (wpm == null || at == null) {
+            null
         } else {
-            BaselineStatus.Measured(wpm, profile.baselineComprehension?.let(::percent), at)
+            BaselineMeasured(wpm, profile.baselineComprehension?.let(::percent), at)
         }
+        return BaselineCard(
+            round = progress?.round,
+            measured = measured,
+            canStart = progress?.canStart == true,
+            availableAt = progress?.availableAt,
+            missing = (progress?.plan as? TrainingPlan.Missing)?.baseline?.let {
+                BaselineTexts(available = it.available, needed = it.texts)
+            },
+            // solo importa antes de empezar: sin ronda o sin textos, lo que falta es otra cosa y se dice
+            unsigned = progress?.round != null && progress.plan is TrainingPlan.Ready && !progress.measurable,
+            contaminated = progress?.contaminated == true,
+        )
     }
 
     fun totals(profile: UserProfileRecord): ProfileTotals = ProfileTotals(

@@ -114,6 +114,38 @@ class StepQuestionnaireScreenshotTest {
         )
     }
 
+    /**
+     * Un paso de **línea base** mientras el corpus no está revisado (A5, docs/10 §83b): la regla de oro no
+     * admite preguntas generadas (docs/06 §1), así que no queda ninguna variante curada sin usar y el paso
+     * sale «sin medir» con ese motivo. El WPM de la lectura sale con su «sin medir» al lado (regla 2), y no
+     * hay retención de la que hablar: la línea base no la tiene.
+     */
+    @Test
+    fun pasoDeLineaBaseSinVarianteCurada() {
+        capture(
+            "comprehension_step_baseline_unmeasured",
+            ComprehensionUiState.Unmeasured(
+                reason = UnmeasuredReason.NO_UNUSED_CURATED,
+                result = result(comprehension = null),
+                step = StepContext(),
+            ),
+        )
+    }
+
+    /** El mismo paso con la letra del sistema al 200 % (docs/07 §10): su motivo rueda sin cortarse. */
+    @Test
+    fun pasoDeLineaBaseSinVarianteCuradaConLetraGrande() {
+        capture(
+            "comprehension_step_baseline_unmeasured_large_font",
+            ComprehensionUiState.Unmeasured(
+                reason = UnmeasuredReason.NO_UNUSED_CURATED,
+                result = result(comprehension = null),
+                step = StepContext(),
+            ),
+            fontScale = LARGE_FONT_SCALE,
+        )
+    }
+
     private fun capture(
         name: String,
         state: ComprehensionUiState,

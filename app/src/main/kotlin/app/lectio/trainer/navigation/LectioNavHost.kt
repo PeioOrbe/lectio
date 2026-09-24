@@ -285,7 +285,14 @@ fun LectioNavHost(
         }
         composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
         composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
-        composable<Profile> { ProfileRoute(onBack = { navController.popBackStack() }) }
+        // «Hacer la línea base» → el anfitrión de su sesión, como «Entrenar»: el perfil se queda debajo,
+        // y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice lo que la sesión dejó.
+        composable<Profile> {
+            ProfileRoute(
+                onBack = { navController.popBackStack() },
+                onStartSession = navController::showSessionHost,
+            )
+        }
     }
 }
 

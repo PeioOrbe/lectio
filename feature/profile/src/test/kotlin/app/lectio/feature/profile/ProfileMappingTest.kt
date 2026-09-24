@@ -1,5 +1,7 @@
 package app.lectio.feature.profile
 
+import app.lectio.domain.BASELINE_ROUND_GAP
+import app.lectio.domain.BASELINE_TEXTS
 import app.lectio.domain.LevelOverview
 import app.lectio.engine.adaptive.DemotionRule
 import io.kotest.core.spec.style.StringSpec
@@ -98,18 +100,64 @@ class ProfileMappingTest : StringSpec({
     }
 
     "la línea base está sin hacer mientras el perfil no tenga WPM y fecha" {
-        ProfileMapping.baseline(Samples.profile()) shouldBe BaselineStatus.NotDone
-        ProfileMapping.baseline(Samples.profile(baselineWpm = 240)) shouldBe BaselineStatus.NotDone
+        ProfileMapping.baseline(Samples.profile()).measured.shouldBeNull()
+        ProfileMapping.baseline(Samples.profile(baselineWpm = 240)).measured.shouldBeNull()
     }
 
     "medida, la línea base lleva su comprensión al lado, o «sin medir» si no la tiene" {
         val at = Instant.parse("2026-09-21T10:00:00Z")
         ProfileMapping.baseline(
             Samples.profile(baselineWpm = 240, baselineComprehension = 0.83, baselineAt = at),
-        ) shouldBe
-            BaselineStatus.Measured(wpm = 240, comprehensionPercent = 83, at = at)
-        ProfileMapping.baseline(Samples.profile(baselineWpm = 240, baselineAt = at)) shouldBe
-            BaselineStatus.Measured(wpm = 240, comprehensionPercent = null, at = at)
+        ).measured shouldBe BaselineMeasured(wpm = 240, comprehensionPercent = 83, at = at)
+        ProfileMapping.baseline(Samples.profile(baselineWpm = 240, baselineAt = at)).measured shouldBe
+            BaselineMeasured(wpm = 240, comprehensionPercent = null, at = at)
+    }
+
+    "sin saber nada de la línea base, la tarjeta no inventa ni ronda ni botón" {
+        val card = ProfileMapping.baseline(Samples.profile(), progress = null)
+        card.round.shouldBeNull()
+        card.canStart shouldBe false
+        card.unsigned shouldBe false
+        card.missing.shouldBeNull()
+    }
+
+    "la primera ronda, con el corpus sin firmar: se puede hacer y se dice que no medirá" {
+        val card = ProfileMapping.baseline(Samples.profile(), Samples.baselineProgress(measurable = false))
+        card.round shouldBe 1
+        card.canStart shouldBe true
+        card.unsigned shouldBe true
+        card.missing.shouldBeNull()
+    }
+
+    "sin textos reservados, la tarjeta dice cuántos hay de los que pide y no ofrece empezar" {
+        val card = ProfileMapping.baseline(Samples.profile(), Samples.baselineMissing(available = 1))
+        card.round shouldBe 1
+        card.canStart shouldBe false
+        card.missing shouldBe BaselineTexts(available = 1, needed = BASELINE_TEXTS)
+    }
+
+    "la segunda ronda espera siete días, y dice si se ha entrenado entre medias" {
+        val at = Instant.parse("2026-09-21T10:00:00Z")
+        val card = ProfileMapping.baseline(
+            Samples.profile(baselineWpm = 240, baselineComprehension = 0.83, baselineAt = at),
+            Samples.baselineProgress(round = 2, availableAt = at.plus(BASELINE_ROUND_GAP), contaminated = true),
+        )
+        card.measured.shouldNotBeNull().wpm shouldBe 240
+        card.round shouldBe 2
+        card.availableAt shouldBe at.plus(BASELINE_ROUND_GAP)
+        card.canStart shouldBe false
+        card.contaminated shouldBe true
+    }
+
+    "con las dos rondas hechas no queda ninguna, y no se ofrece empezar" {
+        val at = Instant.parse("2026-09-21T10:00:00Z")
+        val card = ProfileMapping.baseline(
+            Samples.profile(baselineWpm = 240, baselineComprehension = 0.83, baselineAt = at),
+            Samples.baselineDone(),
+        )
+        card.round.shouldBeNull()
+        card.canStart shouldBe false
+        card.unsigned shouldBe false
     }
 
     "los totales: sesiones, minutos enteros, palabras y la mejor comprensión redondeada" {

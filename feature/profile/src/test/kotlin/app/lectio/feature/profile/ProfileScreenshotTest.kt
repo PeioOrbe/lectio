@@ -5,7 +5,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.testing.LectioScreenshots
+import app.lectio.domain.BASELINE_ROUND_GAP
+import app.lectio.domain.MeasuredBaseline
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,5 +69,69 @@ class ProfileScreenshotTest {
     @Test
     fun nivelTresConLetraGrande() {
         capture("profile_level3_large_font", ProfileMapping.state(Samples.atLevel3()), fontScale = LARGE_FONT_SCALE)
+    }
+
+    /**
+     * La línea base como está hoy (docs/10 §83b): sin hacer, con textos para la primera ronda y con el
+     * corpus sin revisar (A5). La tarjeta ofrece hacerla y dice **antes** que la comprensión saldrá «sin
+     * medir» y que esta pasada no servirá como línea base; y que entrenar no está bloqueado mientras tanto.
+     */
+    @Test
+    fun laLineaBaseSinHacerConElCorpusSinRevisar() {
+        capture(
+            "profile_baseline_unsigned",
+            ProfileMapping.state(Samples.fresh(), Samples.baselineProgress()),
+        )
+    }
+
+    /** Sin textos reservados sin leer no se puede hacer, y se dice cuántos hay de los que pide. */
+    @Test
+    fun laLineaBaseSinTextosReservados() {
+        capture(
+            "profile_baseline_missing",
+            ProfileMapping.state(Samples.fresh(), Samples.baselineMissing(available = 1)),
+        )
+    }
+
+    /**
+     * Medida la primera ronda, la segunda espera siete días (docs/10 §85b) y se dice que se ha entrenado
+     * entre medias. El WPM de la línea base sale **con** su comprensión (regla 2).
+     */
+    @Test
+    fun laSegundaRondaEsperandoYContaminada() {
+        val overview = Samples.atLevel3().let {
+            it.copy(
+                profile = it.profile.copy(
+                    baselineWpm = 240,
+                    baselineComprehension = 0.83,
+                    baselineMeasuredAt = MEASURED_AT,
+                ),
+            )
+        }
+        capture("profile_baseline_second_round", ProfileMapping.state(overview, SECOND_ROUND))
+    }
+
+    /** La tarjeta de la línea base con la letra al 200 % (docs/07 §10): sus avisos ruedan sin cortarse. */
+    @Test
+    fun laLineaBaseConLetraGrande() {
+        capture(
+            "profile_baseline_large_font",
+            ProfileMapping.state(Samples.fresh(), Samples.baselineProgress()),
+            fontScale = LARGE_FONT_SCALE,
+        )
+    }
+
+    private companion object {
+        val MEASURED_AT: Instant = Instant.parse("2026-09-21T10:00:00Z")
+
+        /** La primera ronda medida y la segunda pendiente, con entrenamiento entre medias. */
+        val SECOND_ROUND = Samples.baselineProgress(
+            round = 2,
+            availableAt = MEASURED_AT.plus(BASELINE_ROUND_GAP),
+            contaminated = true,
+            measured = listOf(
+                MeasuredBaseline(sessionId = "b1", measuredAt = MEASURED_AT, wpm = 240, comprehension = 0.83),
+            ),
+        )
     }
 }
