@@ -119,7 +119,8 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **6 — ejercicios, abierta el 23-09-2026** en la rama `fase-6-ejercicios`, que salió de
+Fase actual: **6 — ejercicios, abierta el 23-09-2026 y cerrada el 24-09-2026** en la rama
+`fase-6-ejercicios`, que salió de
 `fase-5-adaptativo` antes de que la fase 5 se fusionara (como la 4 salió de la 3) y que lleva ya `main`
 con ella dentro (PR #11, fusionado el 24-09-2026). **Aprobada con
 «empieza»**, con todas las recomendaciones (las decisiones, en la cabecera de `docs/10`; el criterio de
@@ -146,37 +147,82 @@ sin ORP del resumen, la palanca de grupos (G133)— y de la fase 3 los dos ejerc
 Fuera, a propósito: el modo exploración (§171), los ejercicios de retentiva de `docs/06` §8 y la tarjeta
 «Ejercicios» del dashboard (fase 7).
 
-**Hecho hasta ahora**, en cuatro oleadas de agentes con revisión adversarial (tres lentes por tarea) y el
-CI entero en verde tras cada integración. Los contratos que compartían las tareas se repartieron al
-cerrar la fase en `docs/02`, `03`, `04`, `06`, `07`, `09` y `10`; el documento temporal que los fijaba ya
-no existe. El vocabulario que fijaron: una **sesión** tiene **pasos** (los «bloques» de `docs/07` §7.1),
-y un paso de lectura interrumpido deja varios **fragmentos** (las filas de `session_block`, G17).
+**Hecha**, en seis oleadas de agentes con revisión adversarial (tres lentes por tarea, cada arreglo con
+test probado por mutación) y el CI entero en verde tras cada integración. Las decisiones que tomó el
+código, **G153–G220**, están en `docs/09` §13; las conjeturas 🟦, en `docs/01` §2.13. Los contratos que
+compartían las tareas se repartieron al cerrar en `docs/02`, `03`, `04`, `05`, `06`, `07`, `09` y `10`, y
+el documento temporal que los fijaba ya no existe. El vocabulario que fijaron: una **sesión** tiene
+**pasos** (los «bloques» de `docs/07` §7.1), y un paso de lectura interrumpido deja varios **fragmentos**
+(las filas de `session_block`, G17).
 
-- **Oleada 1.** `:engine:drills` (el ensayo en fotogramas con su comprobación exacta, la escalera al 80 %
-  con umbral censurado, los ocho generadores con semilla, la geometría del campo visual, los niveles y el
-  calentamiento); **`lectio.db` v7** con `session_step`, el espejo del paso 0 de las sesiones de un texto,
-  `drill_result` y `drill_trial`, los puertos y los dos ajustes nuevos; y el **arnés de tests** del lector,
-  que no tenía, con el `ReaderViewModel` partido en `ReadingPass` + `SessionBinding` y el bucle de
-  fotograma subido a `:core:ui`.
-- **Oleada 2.** En `:domain`: `PlanTrainingSession`, `StartTrainingSession`, `NextStep`,
-  `FinishTrainingSession`, la lectura y las preguntas de un paso, y el adaptativo y los niveles **por
-  pasos** (el par es una sola observación, todas las actualizaciones de una sesión en una transacción);
-  y `:feature:drills`, el módulo **40**, con los ejercicios y el calentamiento en pantalla.
-- **Oleada 3.** El lector y el modo 1 leyendo un paso, el texto continuo en dos columnas, el cuestionario
-  sobre un paso, el **anfitrión** `TrainingSession` con la navegación entera, el resumen y la fatiga por
-  pasos, las estadísticas por pasos con su apartado de ejercicios, y «Entrenar», Ajustes, el inicio y la
-  ficha del texto.
-- **Oleada 4**, en marcha: la línea base como sesión con plan y la regla de niveles de los ejercicios.
+- **`:engine:drills`** (el ensayo en fotogramas con su comprobación **exacta** —cualquier desvío de un
+  fotograma queda marcado y el ensayo se repite—, la escalera al 80 % con umbral censurado, los ocho
+  generadores con semilla, la geometría del campo visual, los niveles y el calentamiento).
+- **`lectio.db` v7**: `session_step`, con el paso 0 de una sesión de un texto como **espejo** de la
+  sesión; `drill_result` y `drill_trial`; el `stepIndex` de los fragmentos y de las respuestas.
+- **`:domain`**: los planes de la completa (once pasos), la corta (cuatro) y la línea base (seis); empezar,
+  seguir y cerrar una sesión con plan; la lectura y las preguntas de un paso con el reparto 3+3 del par y
+  la retención a 10 minutos; y el adaptativo y los niveles **por pasos** —el par es **una** observación y
+  todas las actualizaciones de una sesión van en una transacción—.
+- **Pantallas**: el anfitrión `TrainingSession`, el lector y el modo 1 leyendo un paso, el texto continuo
+  en dos columnas, el cuestionario por pasos, el resumen y la fatiga por pasos, las estadísticas por pasos
+  con su apartado de ejercicios, «Entrenar» con las dos sesiones, Ajustes, el inicio y la ficha del texto.
+- **`:feature:drills`** (módulo **40**, el único nuevo: **40** en total) con los ocho ejercicios y el
+  calentamiento.
 
-CI tras la oleada 3: **260 suites y 2.279 tests**, 0 fallos (la fase empezó con 177 y 1.569). Un módulo
-nuevo, `:feature:drills`: **40** en total.
+El CI pasa entero: **269 suites y 2.373 tests**, 0 fallos (la fase empezó con 177 y 1.569). El APK de
+depuración son 21 MB.
+
+**Lo que de verdad importa de la fase, en tres cosas:**
+- **La prueba en el emulador encontró que nada de la fase era alcanzable en la app.** Un puente de
+  pantallas de relleno que una oleada dejó en `app/navigation` hacía que el `NavHost` resolviera a ellas
+  en vez de a las de los módulos: en «Entrenar», «Empezar» no hacía nada y dejaba una sesión huérfana por
+  toque. 263 suites en verde no lo vieron, porque **ningún test recorría la navegación con los módulos
+  reales**. Ahora hay tres guardas en `:app` que lo detectan, probadas volviendo a interponer una.
+- **La evidencia del corrector citaba el pasaje equivocado** en todo trozo que no fuera el primero —un
+  fallo de la fase 3 que no se veía porque en el trozo 1 los dos offsets coinciden—. La convención («los
+  offsets son del cuerpo del trozo») quedó escrita donde se generan y donde se leen, con un test por
+  origen.
+- **Dos afirmaciones falsas sobre por qué algo no se había medido**, que es justo lo que vigila P1: la
+  línea base decía que no quedaban variantes del corpus cuando lo que les falta es tu firma (A5), y el
+  resumen de una lectura en columnas decía «sin comprensión medida» de una lectura que sí se corrigió.
 
 Decidido al integrar (24-09-2026), lo que la revisión dejó como decisión y no como parche: en los
 ejercicios, **el acierto que se guarda y se enseña es el de todos los ensayos que cuentan**, y la regla de
-parada de niveles lee **la tasa de los ensayos que mueven la escalera**. En el campo visual, uno de cada
-cuatro ensayos va a la izquierda a propósito (`docs/10` §117b) y se acierta cerca del azar: con él dentro,
-el acierto de la pasada ronda el 69 %, por debajo del corte del 70 %, y el nivel no subiría nunca aunque
-el umbral llegue al corte. El 70 % está calibrado contra la tasa de la escalera (`docs/04` §8).
+parada de niveles lee **la tasa de los ensayos que mueven la escalera** (G217). En el campo visual, uno de
+cada cuatro ensayos va a la izquierda a propósito (`docs/10` §117b) y se acierta cerca del azar: con él
+dentro, el acierto de la pasada ronda el 69 %, por debajo del corte del 70 %, y el nivel no subiría nunca
+aunque el umbral llegue al corte. El 70 % está calibrado contra la tasa de la escalera (`docs/04` §8).
+
+**Del criterio de aceptación** (`docs/08` §8, punto por punto en su tabla): cumplidos los ejercicios con
+su observador simulado y su reproducibilidad por semilla, la marca de cualquier estímulo desviado un
+fotograma, el par con y sin ORP en el resumen, la migración v6 → v7 con su test, el CI entero, y **la
+sesión completa y la corta de principio a fin en el emulador con las tres formas de retomar** (que solo
+se cumplió tras borrar el puente). **No cumplido:** leerla en tu móvil. Sin ejecutar con datos reales: la
+migración v6 → v7.
+
+**Abierto al cerrar**, por orden de urgencia (el detalle, en `docs/09` §13):
+- **Tu parte:** probar en tu móvil una sesión completa y una corta, y **A5**, la revisión de los 168 ítems.
+  Hasta A5 la línea base se puede recorrer pero **no mide**: el corpus viaja como calidad B y una medida
+  comparable solo admite A. La app lo dice antes de empezar, y avisa de que la pasada **gasta** los textos
+  reservados que lea. Siguen leer un PDF tuyo (fase 2) y `docs/10` §168–170.
+- **El experimento C se queda sin datos** con el corpus del MVP: el par lee dos trozos seguidos del mismo
+  texto y cada texto curado es de un solo trozo, así que el par es siempre de un texto propio con
+  preguntas generadas, y la regla de oro lo deja fuera. Sin decidir: si el par admite dos curados de la
+  misma familia de género —dos conjuntos más por sesión, fuera del presupuesto de `docs/06` §2.5— o si C
+  se retira (`docs/08` §3).
+- **Un test intermitente de `:feature:import`** hizo fallar una pasada del CI. El mecanismo está
+  diagnosticado y arreglado (un test con hilos de verdad no recogía su ámbito, y la excepción se
+  atribuía al test siguiente), pero el bucle de veinte pasadas **no lo reproduce en esta máquina**: la
+  prueba de que estaba roto es una sonda del mecanismo, no el bucle.
+- Dos corrutinas de `ImportFileViewModel` llaman a Android sin pasar por su envoltorio, y en
+  `viewModelScope` una excepción no absorbida se lleva el proceso.
+- Nada impide escribir otro test que ponga un dispatcher real como `Dispatchers.Main` sin recoger su
+  ámbito: no hay guarda.
+- Los números de la fase son conjeturas 🟦 (`docs/01` §2.13): los cortes de subida de nivel, el 0,69 de
+  la regla de parada, las tolerancias del periodo de fotograma, la geometría del campo visual, el hueco
+  entre columnas y los 220 caracteres de la evidencia.
+- El aviso de TalkBack de `docs/07` §10, ahora también en los ejercicios.
 
 Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
 `fase-5-adaptativo`, **fusionada en `main` con el PR #11 el 24-09-2026** (merge `a185b03`); la rama se
