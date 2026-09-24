@@ -130,4 +130,11 @@ interface RetentionDao {
         """,
     )
     fun observeCurvePoints(): Flow<List<RetentionProbeEntity>>
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM retention_probe ORDER BY scheduledFor")
+    suspend fun allForExport(): List<RetentionProbeEntity>
 }

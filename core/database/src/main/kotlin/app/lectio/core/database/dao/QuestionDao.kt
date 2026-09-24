@@ -96,6 +96,19 @@ interface QuestionDao {
         """,
     )
     suspend fun answerCount(setId: String): Int
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM question_set ORDER BY createdAt")
+    suspend fun allSetsForExport(): List<QuestionSetEntity>
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM question ORDER BY questionSetId, orderIndex")
+    suspend fun allQuestionsForExport(): List<QuestionEntity>
 }
 
 /**
@@ -152,6 +165,13 @@ interface AnswerDao {
         stepIndex: Int,
         bucket: DelayBucket = DelayBucket.IMMEDIATE,
     ): List<ScoringAnswerRow>
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM answer ORDER BY sessionId, stepIndex")
+    suspend fun allForExport(): List<AnswerEntity>
 }
 
 /** Una respuesta que puntúa con lo que la medida necesita de su pregunta ([AnswerDao.scoringAnswersOf]). */

@@ -1,0 +1,143 @@
+package app.lectio.data.sessions
+
+import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.TimingDatabase
+import app.lectio.core.database.entity.InteractionEventEntity
+import app.lectio.core.database.entity.PresentationSampleEntity
+import app.lectio.core.model.InteractionRecord
+import app.lectio.core.model.PresentationSampleRecord
+import app.lectio.data.export.ExportContext
+import app.lectio.data.export.ExportData
+import app.lectio.data.export.FullJson
+import app.lectio.data.export.ResearchBundle
+import app.lectio.data.export.ResearchBundleWriter
+import app.lectio.data.export.SessionCsv
+import app.lectio.domain.DataExporter
+import app.lectio.domain.ExportFormat
+import java.io.OutputStream
+import java.time.Clock
+
+/**
+ * [DataExporter] sobre las dos bases (docs/03 §5).
+ *
+ * **Vive aquí y no en `:data:export` por una razón concreta**: los traductores de entidad a registro
+ * ya están en este módulo, y duplicarlos en el otro es la forma más segura de que las dos copias se
+ * separen sin que nadie lo note —y una exportación que traduce mal es peor que ninguna—. Así
+ * `:data:export` se queda con lo suyo, que es **cómo se da forma** a los datos, y este módulo pone
+ * **de dónde salen**.
+ *
+ * Lee de las **dos** bases: `lectio.db` y `timing.db`, que son ficheros distintos porque las muestras
+ * de presentación quedan fuera del respaldo en la nube (docs/03 §5.1). Una exportación es la única
+ * copia de esas muestras que sobrevive a un cambio de móvil.
+ *
+ * **No es una instantánea coherente.** Cada consulta ve la base en el momento en que corre, y una
+ * sesión que se cierre a la mitad de la exportación puede salir a medias —su fila sí, su último
+ * fragmento no—. No se resuelve con una transacción porque la exportación es larga y bloquearía la
+ * escritura de quien esté leyendo justo entonces; y el caso real —la copia automática diaria— corre
+ * cuando nadie entrena. Queda dicho porque quien analice dos exportaciones seguidas puede ver la
+ * diferencia y merece saber de dónde sale.
+ */
+class RoomDataExporter(
+    private val lectio: LectioDatabase,
+    private val timingDb: TimingDatabase,
+    private val clock: Clock,
+    private val appVersionCode: Int,
+) : DataExporter {
+    // Las dos bases enteras y no sus ocho DAO sueltos: así las versiones de esquema que el fichero
+    // tiene que declarar salen de las propias bases y no de un número que alguien pasa aparte y se
+    // queda viejo en la siguiente migración.
+    private val sessions get() = lectio.sessionDao()
+    private val blocks get() = lectio.blockDao()
+    private val questions get() = lectio.questionDao()
+    private val answers get() = lectio.answerDao()
+    private val drills get() = lectio.drillDao()
+    private val fatigue get() = lectio.fatigueDao()
+    private val probes get() = lectio.retentionDao()
+    private val timing get() = timingDb.timingDao()
+
+    override suspend fun writeTo(
+        out: OutputStream,
+        format: ExportFormat,
+    ) {
+        val context = context()
+        when (format) {
+            // Solo las sesiones: es el fichero de «ábrelo en una hoja de cálculo», y leer el resto
+            // de las tablas para tirarlas sería trabajo y batería por nada.
+            ExportFormat.SESSIONS_CSV -> out.write(SessionCsv.file(sessions.allForExport().map { it.toRecord() }))
+            ExportFormat.FULL_JSON -> out.write(FullJson.dump(readAll(), context))
+            ExportFormat.RESEARCH_BUNDLE ->
+                ResearchBundle.write(out, ResearchBundleWriter.entries(readAll(), context), context.exportedAtMillis)
+        }
+        out.flush()
+    }
+
+    private fun context(): ExportContext {
+        val now = clock.instant()
+        return ExportContext(
+            exportedAt = now.toString(),
+            exportedAtMillis = now.toEpochMilli(),
+            lectioSchemaVersion = LectioDatabase.VERSION,
+            timingSchemaVersion = TimingDatabase.VERSION,
+            appVersionCode = appVersionCode,
+        )
+    }
+
+    private suspend fun readAll(): ExportData {
+        val sets = questions.allSetsForExport().map { it.toRecord() }.associateBy { it.id }
+        return ExportData(
+            sessions = sessions.allForExport().map { it.toRecord() },
+            steps = sessions.allStepsForExport().map { it.toRecord() },
+            blocks = blocks.allForExport().map { it.toRecord() },
+            segments = blocks.allSegmentsForExport().map { it.toRecord() },
+            events = blocks.allEventsForExport().map { it.toRecord() },
+            // Cada pregunta viaja con su conjunto para que `questions.csv` se lea solo. Una pregunta
+            // sin conjunto no se exporta: no podría decir de qué texto ni con qué calidad es, y una
+            // fila con esas dos columnas vacías se leería como si el dato no existiera.
+            questions = questions.allQuestionsForExport().mapNotNull { question ->
+                sets[question.questionSetId]?.let { question.toRecord() to it }
+            },
+            answers = answers.allForExport().map { it.toRecord() },
+            timing = timing.allForExport().map { it.toRecord() },
+            drills = drills.allForExport().map { it.toRecord() },
+            drillTrials = drills.allTrialsForExport().map { it.toRecord() },
+            fatigue = fatigue.allForExport().map { it.toRecord() },
+            probes = probes.allForExport().map { it.toRecord() },
+        )
+    }
+
+    private fun OutputStream.write(text: String) = write(text.toByteArray(Charsets.UTF_8))
+}
+
+/**
+ * El sentido contrario de `toEntity`, que hasta ahora no hacía falta: nadie volvía a leer un evento.
+ * El `rowId` no viaja —es de la base, no del dato— y por eso el registro no lo tiene.
+ */
+internal fun InteractionEventEntity.toRecord() = InteractionRecord(
+    blockId = blockId,
+    segmentIndex = segmentIndex,
+    atOffsetNanos = atOffsetNanos,
+    type = type,
+    wordIndex = wordIndex,
+    valueAfter = valueAfter,
+)
+
+/**
+ * Igual que el de los eventos. **`recordedAt` no viaja**: es la fecha por la que se podan las
+ * muestras a los seis meses (docs/03 §5.1), no un dato de la presentación, y el registro no lo
+ * tiene. Lo que sitúa a la muestra en el tiempo es su `nominalOnsetNanos` dentro del segmento.
+ */
+internal fun PresentationSampleEntity.toRecord() = PresentationSampleRecord(
+    blockId = blockId,
+    segmentIndex = segmentIndex,
+    itemIndex = itemIndex,
+    wordIndex = wordIndex,
+    itemChars = itemChars,
+    itemWords = itemWords,
+    nominalDurationNanos = nominalDurationNanos,
+    actualDurationNanos = actualDurationNanos,
+    nominalOnsetNanos = nominalOnsetNanos,
+    onsetOffsetNanos = onsetOffsetNanos,
+    orpIndex = orpIndex,
+    orpStrategyId = orpStrategyId,
+    anchorRelaxed = anchorRelaxed,
+)

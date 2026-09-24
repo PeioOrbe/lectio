@@ -47,6 +47,13 @@ interface FatigueDao {
     /** Todas, la más reciente primero. */
     @Query("SELECT * FROM fatigue_report ORDER BY recordedAt DESC")
     fun observeAll(): Flow<List<FatigueReportEntity>>
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM fatigue_report ORDER BY recordedAt")
+    suspend fun allForExport(): List<FatigueReportEntity>
 }
 
 /**

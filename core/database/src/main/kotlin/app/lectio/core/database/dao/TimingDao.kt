@@ -25,4 +25,11 @@ interface TimingDao {
      */
     @Query("DELETE FROM presentation_sample WHERE recordedAt < :cutoff")
     suspend fun pruneRecordedBefore(cutoff: Instant): Int
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM presentation_sample ORDER BY blockId, segmentIndex, itemIndex")
+    suspend fun allForExport(): List<PresentationSampleEntity>
 }

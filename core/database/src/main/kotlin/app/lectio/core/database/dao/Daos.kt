@@ -617,6 +617,19 @@ interface SessionDao {
         updateSteps(listOf(step) + others)
         return true
     }
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM session ORDER BY startedAt")
+    suspend fun allForExport(): List<SessionEntity>
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM session_step ORDER BY sessionId, stepIndex")
+    suspend fun allStepsForExport(): List<SessionStepEntity>
 }
 
 /**
@@ -633,4 +646,23 @@ interface BlockDao {
 
     @Query("SELECT * FROM interaction_event WHERE blockId = :blockId ORDER BY segmentIndex, atOffsetNanos")
     suspend fun eventsOf(blockId: String): List<InteractionEventEntity>
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM session_block ORDER BY sessionId, orderIndex")
+    suspend fun allForExport(): List<SessionBlockEntity>
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM block_segment ORDER BY blockId, segmentIndex")
+    suspend fun allSegmentsForExport(): List<BlockSegmentEntity>
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM interaction_event ORDER BY blockId, atOffsetNanos")
+    suspend fun allEventsForExport(): List<InteractionEventEntity>
 }

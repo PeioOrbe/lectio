@@ -174,7 +174,7 @@ información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos,
   fase 6 con su reparto 3 + 3, así que la mitad de la decisión de apertura que la aparcaba «hasta
   que tenga bloque anfitrión» ya no aplica (G251). Y las exclusiones de `androidx.work.workdb` del
   respaldo, que van **antes** de meter WorkManager y no después.
-- **La capa G, entera por su mitad de datos** (las decisiones nuevas, **G259–G265**). `:data:export`
+- **La capa G, entera por su mitad de datos** (las decisiones nuevas, **G259–G271**). `:data:export`
   (módulo **41**), sin dependencias externas nuevas: las **doce tablas** del paquete, el `.zip` con
   `java.util.zip`, el `schema.json` y el diccionario de variables; y en `:domain`, el puerto
   `DataExporter` y la exportación diaria de `docs/10` §24c. Cuatro cosas que no son mecánicas:
@@ -184,6 +184,16 @@ información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos,
   fichero a fichero; las opciones de un ítem van en **cinco columnas fijas** y un ítem con más falla
   la exportación en vez de perderlas; y **«diaria» es por día del calendario local**, no por 24 h
   rodantes, con la marca anotada **solo si la escritura termina bien**.
+- **La exportación funciona de punta a punta** (menos el botón). `RoomDataExporter` en `:data:sessions`
+  —donde están los traductores de entidad a registro, que duplicarlos en `:data:export` es como se
+  separan dos copias sin que nadie lo note— lee las **dos** bases con una consulta de exportación por
+  tabla y escribe los tres formatos. Recibe las bases enteras y no sus DAO sueltos: así las versiones
+  de esquema salen de las propias bases. Y `RoomRetentionRepository`, con la única decisión de la capa
+  C que no es traducción: **`save` se traga el choque del índice único**, porque mirar-antes e
+  insertar-después no es atómico y ese fallo significa «ya estaba», no un error.
+- **El DAO de retención no tenía ni un test** —sus consultas nunca se habían ejercitado— y ahora tiene
+  cinco, más los cuatro de la exportación. Y **dos TODO falsos**, en la entidad y en el DAO, los dos
+  diciendo que `retention_probe` «todavía no cuelga de `LectioDatabase`»: la v8 lo hizo.
 - **Doce fallos del CI**, todos míos, el primero tapando a los demás: la inserción de
   `NO_PARALLEL_VARIANT` se comió el `/**` que abría el KDoc siguiente y tumbó
   `:feature:comprehension` entero. Con él, un `AnswerEntity` sin las dos columnas de la v7, un

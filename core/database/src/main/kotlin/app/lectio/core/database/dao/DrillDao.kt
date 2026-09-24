@@ -80,4 +80,17 @@ interface DrillDao {
 
     @Query("SELECT * FROM drill_trial WHERE drillResultId = :resultId ORDER BY trialIndex")
     suspend fun trialsOf(resultId: String): List<DrillTrialEntity>
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM drill_result ORDER BY startedAt")
+    suspend fun allForExport(): List<DrillResultEntity>
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM drill_trial ORDER BY drillResultId, trialIndex")
+    suspend fun allTrialsForExport(): List<DrillTrialEntity>
 }
