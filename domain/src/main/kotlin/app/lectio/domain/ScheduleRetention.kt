@@ -70,18 +70,20 @@ class ScheduleRetention(
     private val ids: IdSource,
 ) {
     suspend operator fun invoke(
-        sessionId: String,
-        blockId: String?,
-        questionSetId: String?,
-        curatedText: Boolean,
-        readEndedAt: Instant,
+        reading: ClosedReading,
         enabled: Boolean,
-    ): RetentionPlan {
-        if (!enabled) return RetentionPlan.Disabled
-        if (curatedText) return RetentionPlan.CuratedWithoutVariant
-        if (questionSetId == null) return RetentionPlan.NothingToAsk
+    ): RetentionPlan = when {
+        !enabled -> RetentionPlan.Disabled
+        reading.curatedText -> RetentionPlan.CuratedWithoutVariant
+        reading.questionSetId == null -> RetentionPlan.NothingToAsk
+        else -> scheduleFor(reading, reading.questionSetId)
+    }
 
-        val already = probes.probesOf(sessionId)
+    private suspend fun scheduleFor(
+        reading: ClosedReading,
+        questionSetId: String,
+    ): RetentionPlan {
+        val already = probes.probesOf(reading.sessionId)
         if (already.isNotEmpty()) return RetentionPlan.Scheduled(already.sortedBy { it.scheduledFor })
 
         val puestas = PLAZO.entries.sortedBy { it.value }.map { (bucket, plazo) ->
@@ -89,9 +91,9 @@ class ScheduleRetention(
             // depende que el retraso efectivo de docs/06 §7 se pueda derivar sin guardarlo (G229).
             val probe = RetentionProbeRecord(
                 id = ids.newId(),
-                originSessionId = sessionId,
-                originBlockId = blockId,
-                scheduledFor = readEndedAt.plus(plazo),
+                originSessionId = reading.sessionId,
+                originBlockId = reading.blockId,
+                scheduledFor = reading.readEndedAt.plus(plazo),
                 completedAt = null,
                 delayBucket = bucket,
                 score = null,
@@ -105,6 +107,24 @@ class ScheduleRetention(
         return RetentionPlan.Scheduled(puestas)
     }
 }
+
+/**
+ * La lectura que se acaba de cerrar, que es sobre lo que se decide si hay prueba diferida.
+ *
+ * Van juntos porque son hechos de **una misma lectura** y ninguno se entiende suelto: preguntar por
+ * el `questionSetId` sin saber si el texto era del corpus lleva justo al error que
+ * [RetentionPlan.CuratedWithoutVariant] existe para evitar.
+ */
+data class ClosedReading(
+    val sessionId: String,
+    val blockId: String?,
+    /** El conjunto que gastó la prueba inmediata; null si la lectura no tuvo preguntas. */
+    val questionSetId: String?,
+    /** Si el texto es del corpus curado: entonces la ventana larga necesitaría la variante C. */
+    val curatedText: Boolean,
+    /** El fin de la lectura, del que cuelgan los dos plazos. Nunca el reloj de quien programa. */
+    val readEndedAt: Instant,
+)
 
 /**
  * Vuelve a poner en la cola las sondas que siguen sin responder (docs/03 §5.1).

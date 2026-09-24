@@ -24,4 +24,7 @@ dependencies {
 
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Explícita aunque `testImplementation` herede de `implementation`: el test del paquete parsea
+    // el `schema.json` que escribe, y así también comprueba que es JSON válido y no solo texto.
+    testImplementation(libs.kotlinx.serialization.json)
 }

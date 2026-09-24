@@ -152,6 +152,7 @@ enum class UnmeasuredReason {
      */
     NO_PARALLEL_VARIANT,
 
+    /**
      * El corpus de este texto todavía no está revisado (A5), así que no es de calidad A y una medida
      * comparable no puede usarlo (docs/06 §2.4). No es [NO_UNUSED_CURATED]: las variantes están ahí sin
      * gastar, y lo que falta es la revisión.

@@ -14,8 +14,29 @@ package app.lectio.data.export
  * valen igual en este fichero.
  */
 object VariableDictionary {
-    /** Lo que va en `README.md` dentro del `.zip`. */
+    /**
+     * Lo que va en `README.md` dentro del `.zip`.
+     *
+     * Solo la cabecera depende de la exportación concreta; lo demás son secciones fijas, y van
+     * aparte para poder leerse y corregirse una a una.
+     */
     fun readme(
+        exportedAt: String,
+        lectioSchemaVersion: Int,
+        timingSchemaVersion: Int,
+        appVersionCode: Int,
+    ): String = listOf(
+        header(exportedAt, lectioSchemaVersion, timingSchemaVersion, appVersionCode),
+        CONVENTIONS,
+        WARNINGS,
+        COMPARISONS,
+        DEFERRED_DELAY,
+        ANSWER_KEY,
+        NOT_YET,
+        FILES,
+    ).joinToString("\n\n")
+
+    private fun header(
         exportedAt: String,
         lectioSchemaVersion: Int,
         timingSchemaVersion: Int,
@@ -28,7 +49,9 @@ object VariableDictionary {
         |
         |Estos son los datos de **un solo lector** (N = 1). No hay medias de otras personas con las
         |que comparar, ni las habrá: la app es un instrumento de medida sobre ti.
-        |
+    """.trimMargin()
+
+    private val CONVENTIONS = """
         |## Convenciones de los ficheros
         |
         |- Separador de campos `,` y separador decimal `.`, no la coma decimal del español. Es lo que
@@ -38,7 +61,11 @@ object VariableDictionary {
         |  vacía significa que esa lectura no tuvo preguntas que puntuaran; un cero significaría que se
         |  respondieron y se fallaron todas. Los dos casos existen.
         |- Los booleanos van como `1` y `0`.
-        |
+        |- Una tabla sin filas viaja igual, con su cabecera: así se distingue «no hubo ninguno» de
+        |  «esta versión no exportaba eso».
+    """.trimMargin()
+
+    private val WARNINGS = """
         |## Antes de calcular nada, tres avisos
         |
         |### 1. `timing_valid`
@@ -61,7 +88,9 @@ object VariableDictionary {
         |lado no dice si se entendió lo que se leyó**: usa `comprehension_measured = 1` para quedarte
         |con las que sí lo midieron. `effective_wpm` ya lleva esa cuenta hecha, y por eso está vacío
         |cuando no hay comprensión.
-        |
+    """.trimMargin()
+
+    private val COMPARISONS = """
         |## Qué comparar y qué no
         |
         |- **Los modos no son intercambiables.** Cada fila lleva su `mode`: la lectura por páginas sin
@@ -82,7 +111,9 @@ object VariableDictionary {
         |  azar, así que la pasada ronda el 69 % mientras la escalera va por su 80 %.
         |- **Un `threshold_estimate` censurado no es una medida del lector**, es el extremo del
         |  ejercicio: mira `threshold_censoring` y `censored_at_hard_end` antes de usarlo.
-        |
+    """.trimMargin()
+
+    private val DEFERRED_DELAY = """
         |## El retraso de una prueba diferida: la etiqueta no es el dato
         |
         |`delay_bucket` (en `steps.csv`, `answers.csv` y `probes.csv`) es **lo que se pidió**, no lo
@@ -95,7 +126,9 @@ object VariableDictionary {
         |(`completed_at` vacío). Sin ellas, una curva de retención se dibuja solo con las citas a las
         |que se acudió, y sale mejor de lo que fue. `notified_at` separa la sonda que avisó y no se
         |contestó de la que nunca llegó a avisar: la primera dice algo del lector, la segunda de la app.
-        |
+    """.trimMargin()
+
+    private val ANSWER_KEY = """
         |## Este paquete lleva las respuestas correctas
         |
         |`questions.csv` incluye `correct_index` y las opciones, porque sin ellos no se puede
@@ -103,18 +136,18 @@ object VariableDictionary {
         |el corpus.** Con N = 1 no hay otra persona a la que preguntar, así que un ítem que te hayas
         |estudiado ya no mide nada, y la app no tiene forma de saber que lo has visto. Si vas a mirar
         |este fichero, mira antes cuáles son los textos reservados para la línea base.
-        |
+    """.trimMargin()
+
+    private val NOT_YET = """
         |## Lo que este paquete todavía no trae
         |
         |- `experiments.csv` **no está**: los experimentos llegan con la fase 8 y su tabla no existe
         |  todavía. No es un fichero vacío a propósito, es que no hay nada que exportar.
-        |
-        |## Los ficheros
-        |
-        |$FILE_LIST
     """.trimMargin()
 
-    private val FILE_LIST = """
+    private val FILES = """
+        |## Los ficheros
+        |
         || Fichero | Una fila por | Se une con |
         ||---|---|---|
         || `sessions.csv` | sesión | — |

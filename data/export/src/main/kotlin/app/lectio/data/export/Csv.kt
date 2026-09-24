@@ -26,12 +26,11 @@ object Csv {
      * Hace falta de verdad y no por formalidad: los títulos de los textos importados y los
      * enunciados de las preguntas llevan comas, comillas latinas y rayas de diálogo (docs/05).
      */
-    fun cell(value: String): String =
-        if (value.any { it in NEEDS_QUOTES }) {
-            "\"" + value.replace("\"", "\"\"") + "\""
-        } else {
-            value
-        }
+    fun cell(value: String): String = if (value.any { it in NEEDS_QUOTES }) {
+        "\"" + value.replace("\"", "\"\"") + "\""
+    } else {
+        value
+    }
 
     fun row(values: List<String>): String = values.joinToString(SEPARATOR.toString()) { cell(it) }
 

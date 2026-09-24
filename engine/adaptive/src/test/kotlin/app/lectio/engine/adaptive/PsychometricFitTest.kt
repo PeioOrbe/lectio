@@ -487,7 +487,6 @@ class PsychometricFitTest : StringSpec({
     }
 })
 
-
 /**
  * Cuántas de las cuarenta tiradas pueden no recuperar w50 dentro del 8 %.
  *

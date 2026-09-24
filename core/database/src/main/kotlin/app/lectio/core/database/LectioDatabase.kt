@@ -95,6 +95,9 @@ import java.time.Clock
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
+// Una clase `@Database` tiene exactamente tantas funciones como DAO tiene la base: no se puede
+// partir en dos sin partir la base, y una base partida no tiene transacciones entre sus mitades.
+@Suppress("TooManyFunctions")
 abstract class LectioDatabase : RoomDatabase() {
     abstract fun textDao(): TextDao
 
@@ -354,16 +357,15 @@ abstract class LectioDatabase : RoomDatabase() {
          * solo miraba la que no corría en el móvil: una v7 olvidada en la otra pasaba el CI y Room
          * fallaba al abrir en el dispositivo.
          */
-        internal fun migrations(clock: Clock): Array<Migration> =
-            arrayOf(
-                MIGRATION_1_2,
-                MIGRATION_2_3,
-                MIGRATION_3_4,
-                MIGRATION_4_5,
-                migration5To6(clock),
-                MIGRATION_6_7,
-                MIGRATION_7_8,
-            )
+        internal fun migrations(clock: Clock): Array<Migration> = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            migration5To6(clock),
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+        )
 
         /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
         val MIGRATIONS: Array<Migration> = migrations(Clock.systemUTC())

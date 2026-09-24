@@ -26,7 +26,7 @@ class ScheduleRetentionTest : StringSpec({
         probes: FakeRetentionRepository = FakeRetentionRepository(),
         scheduler: RecordingScheduler = RecordingScheduler(),
     ) = Triple(
-        ScheduleRetention(probes, scheduler, CountingIds()),
+        ScheduleRetention(probes, scheduler, CountingIds("probe-")),
         probes,
         scheduler,
     )
@@ -37,11 +37,13 @@ class ScheduleRetentionTest : StringSpec({
         val (programar, probes, scheduler) = schedule()
 
         val plan = programar(
-            sessionId = "s1",
-            blockId = "b1",
-            questionSetId = "qs1",
-            curatedText = false,
-            readEndedAt = fin,
+            ClosedReading(
+                sessionId = "s1",
+                blockId = "b1",
+                questionSetId = "qs1",
+                curatedText = false,
+                readEndedAt = fin,
+            ),
             enabled = true,
         )
 
@@ -59,7 +61,7 @@ class ScheduleRetentionTest : StringSpec({
         // guardarlo: si el origen fuera otro, la resta dejaría de significar lo que dice (G229).
         val (programar, _, _) = schedule()
 
-        val plan = programar("s1", "b1", "qs1", curatedText = false, readEndedAt = fin, enabled = true)
+        val plan = programar(ClosedReading("s1", "b1", "qs1", curatedText = false, readEndedAt = fin), enabled = true)
 
         plan.shouldBeInstanceOf<RetentionPlan.Scheduled>()
         plan.probes.map { it.scheduledFor } shouldContainExactly
@@ -71,7 +73,7 @@ class ScheduleRetentionTest : StringSpec({
         // para una prueba que al abrirse solo puede decir «sin medir» (docs/06 §7 y §2.4).
         val (programar, probes, scheduler) = schedule()
 
-        val plan = programar("s1", "b1", "qs1", curatedText = true, readEndedAt = fin, enabled = true)
+        val plan = programar(ClosedReading("s1", "b1", "qs1", curatedText = true, readEndedAt = fin), enabled = true)
 
         plan shouldBe RetentionPlan.CuratedWithoutVariant
         probes.guardadas.shouldBeEmpty()
@@ -81,7 +83,7 @@ class ScheduleRetentionTest : StringSpec({
     "con las diferidas apagadas no se programa nada, y se dice que es eso" {
         val (programar, probes, _) = schedule()
 
-        programar("s1", "b1", "qs1", curatedText = false, readEndedAt = fin, enabled = false) shouldBe
+        programar(ClosedReading("s1", "b1", "qs1", curatedText = false, readEndedAt = fin), enabled = false) shouldBe
             RetentionPlan.Disabled
         probes.guardadas.shouldBeEmpty()
     }
@@ -89,7 +91,7 @@ class ScheduleRetentionTest : StringSpec({
     "sin conjunto de preguntas no hay nada que diferir, y tampoco es lo mismo" {
         val (programar, probes, _) = schedule()
 
-        programar("s1", "b1", null, curatedText = false, readEndedAt = fin, enabled = true) shouldBe
+        programar(ClosedReading("s1", "b1", null, curatedText = false, readEndedAt = fin), enabled = true) shouldBe
             RetentionPlan.NothingToAsk
         probes.guardadas.shouldBeEmpty()
     }
@@ -99,8 +101,9 @@ class ScheduleRetentionTest : StringSpec({
         // citas darían dos avisos por una sola lectura.
         val (programar, probes, scheduler) = schedule()
 
-        val primera = programar("s1", "b1", "qs1", curatedText = false, readEndedAt = fin, enabled = true)
-        val segunda = programar("s1", "b1", "qs1", curatedText = false, readEndedAt = fin, enabled = true)
+        val lectura = ClosedReading("s1", "b1", "qs1", curatedText = false, readEndedAt = fin)
+        val primera = programar(lectura, enabled = true)
+        val segunda = programar(lectura, enabled = true)
 
         primera.shouldBeInstanceOf<RetentionPlan.Scheduled>()
         segunda.shouldBeInstanceOf<RetentionPlan.Scheduled>()
@@ -144,16 +147,6 @@ private fun probeRecord(
     notifiedAt = null,
 )
 
-private fun <T> List<T>.shouldBeEmpty() {
-    size shouldBe 0
-}
-
-private class CountingIds : IdSource {
-    private var n = 0
-
-    override fun newId(): String = "probe-${++n}"
-}
-
 private class RecordingScheduler : RetentionScheduler {
     val puestas = mutableListOf<Pair<String, Instant>>()
     val canceladas = mutableListOf<String>()
@@ -183,11 +176,13 @@ private class FakeRetentionRepository(
     override suspend fun get(id: String): RetentionProbeRecord? =
         (guardadas + pendientes).firstOrNull { it.id == id }
 
-    override suspend fun probesOf(sessionId: String): List<RetentionProbeRecord> =
-        guardadas.filter { it.originSessionId == sessionId }
+    override suspend fun probesOf(sessionId: String): List<RetentionProbeRecord> = guardadas.filter {
+        it.originSessionId == sessionId
+    }
 
-    override suspend fun due(now: Instant): List<RetentionProbeRecord> =
-        pendientes.filter { it.scheduledFor <= now }
+    override suspend fun due(now: Instant): List<RetentionProbeRecord> = pendientes.filter {
+        it.scheduledFor <= now
+    }
 
     override suspend fun pending(): List<RetentionProbeRecord> = pendientes
 

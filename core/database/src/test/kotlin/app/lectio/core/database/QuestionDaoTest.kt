@@ -132,4 +132,8 @@ private fun answerTo(questionId: String) = AnswerEntity(
     responseMillis = 3_000,
     confidence = null,
     delayBucket = DelayBucket.IMMEDIATE,
+    // El paso 0 es el espejo de una sesión de un solo texto (v7), y `answeredAt` va con instante y
+    // no a null: esta respuesta se acaba de escribir, y null significaría «es anterior a la v7».
+    stepIndex = 0,
+    answeredAt = Instant.ofEpochMilli(5_000),
 )

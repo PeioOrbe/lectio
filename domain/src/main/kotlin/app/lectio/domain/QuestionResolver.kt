@@ -239,8 +239,9 @@ class QuestionResolver(
         segment: TextSegmentRecord,
         spec: QuestionSpec,
         vararg generators: QuestionGenerator?,
-    ): GeneratedQuestionSet? =
-        generate(text, segment, spec, *generators)?.also { cache.store(segment.contentHash, it) }
+    ): GeneratedQuestionSet? = generate(text, segment, spec, *generators)?.also {
+        cache.store(segment.contentHash, it)
+    }
 
     /**
      * Lo mismo que [firstSuccess] pero **sin tocar la caché**, que es lo que necesita [forRetention]:
