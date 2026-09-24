@@ -29,6 +29,11 @@ data class TextDetail(val textId: String)
 /**
  * El lector, sobre un trozo de un texto (fase 2: se lee por trozos, docs/05 §5); con [sessionId]
  * retoma una sesión abierta (docs/10 §103d), con su trozo.
+ *
+ * Con [sessionId] y [stepIndex] lee **ese paso** de una sesión con plan (docs/fase-6-diseno.md §4): el
+ * texto, el trozo, el modo y la configuración salen del paso, y [textId] y [segmentId] —los del paso, que
+ * los pone `StepRoutes`— solo dicen cuál es. Al terminar no cierra la sesión: marca el paso y vuelve al
+ * anfitrión (`TrainingSession`).
  */
 @Serializable
 data class Reader(
@@ -45,6 +50,7 @@ data class Reader(
      * «Entrenar». Impone el modo 5 con la presentación del nivel y, al terminar, el cuestionario.
      */
     val levelId: Int? = null,
+    val stepIndex: Int? = null,
 )
 
 /**
@@ -54,6 +60,10 @@ data class Reader(
  * [origin] es el `SessionOrigin` por su nombre: `FREE` cuando lo elige el lector y `BASELINE`
  * cuando lo pide la medida inicial. La sesión lo guarda, y es lo que separa después lo que cuenta
  * de lo que no (docs/03 §2.3).
+ *
+ * Con [columns] = 2, el texto continuo en dos columnas estrechas (docs/10 §119c, docs/07 §4.1): se abre
+ * desde Ejercicios sobre el trozo de «Seguir leyendo». Con [sessionId] y [stepIndex], ese paso de una
+ * sesión con plan, como en [Reader]: lo demás sale del paso.
  */
 @Serializable
 data class Conventional(
@@ -62,20 +72,28 @@ data class Conventional(
     val origin: String = "FREE",
     /** Con marcapasos (docs/07 §2.4): otro modo, `CONVENTIONAL_PACED` (docs/10 §54d). */
     val paced: Boolean = false,
+    val sessionId: String? = null,
+    val stepIndex: Int? = null,
+    val columns: Int = 1,
 )
 
 /**
- * El cuestionario de comprensión de una sesión ya cerrada (docs/07 §5).
+ * El cuestionario de comprensión de una sesión ya cerrada (docs/06 §7, docs/02 §4).
  *
  * [purpose] es el de docs/06 §1 por su nombre, y decide qué generadores son admisibles: entrenar
  * acepta lo que haya, y una línea base o un experimento **solo** corpus curado sin usar. Viaja por
  * la navegación y no por un ajuste para que no se pueda cambiar a mitad de una medida.
+ *
+ * Con [stepIndex], las preguntas de ese paso `TEST` de una sesión con plan (docs/fase-6-diseno.md §3.4),
+ * que sigue abierta: entonces [purpose] no cuenta —lo decide el paso— y al terminar se vuelve al
+ * anfitrión, no a la fatiga.
  */
 @Serializable
 data class Comprehension(
     val sessionId: String,
     val blockId: String? = null,
     val purpose: String = "TRAINING",
+    val stepIndex: Int? = null,
 )
 
 /**
@@ -104,6 +122,14 @@ data object Library
 
 @Serializable
 data object Train
+
+/**
+ * El anfitrión de una sesión con plan (docs/fase-6-diseno.md §4): pregunta qué paso toca, lo enseña y abre
+ * su pantalla; cada paso vuelve a uno nuevo, que vuelve a preguntar a la base. Se llega desde «Entrenar»
+ * al empezar la sesión y desde el inicio al retomarla.
+ */
+@Serializable
+data class TrainingSession(val sessionId: String)
 
 /** Los ejercicios (docs/07 §4–§5, fase 6): la lista de los ocho y el calentamiento. */
 @Serializable

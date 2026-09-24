@@ -29,16 +29,13 @@ import app.lectio.feature.comprehension.FatigueRoute
 import app.lectio.feature.drills.DrillsRoute
 import app.lectio.feature.drills.run.DrillRunRoute
 import app.lectio.feature.drills.warmup.WarmupRoute
-import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
 import app.lectio.feature.library.LibraryRoute
 import app.lectio.feature.library.TextDetailRoute
 import app.lectio.feature.profile.ProfileRoute
-import app.lectio.feature.profile.TrainRoute
+import app.lectio.feature.profile.session.TrainingSessionRoute
 import app.lectio.feature.reader.CalibrationRoute
-import app.lectio.feature.reader.ReaderRoute
-import app.lectio.feature.reader.conventional.ConventionalRoute
 import app.lectio.feature.settings.SettingsRoute
 import app.lectio.feature.stats.StatsRoute
 import app.lectio.trainer.SharedContent
@@ -47,6 +44,18 @@ import app.lectio.trainer.SharedContent
  * La navegación de docs/02 §4. [shared] es lo que otra app compartió con Lectio (docs/05 §2.4): en
  * cuanto llega se abre su pantalla y se avisa con [onSharedOpened] para no abrirlo dos veces. El
  * texto compartido no viaja en la ruta: la pantalla de pegar lo pide con [sharedText].
+ *
+ * **Una sesión con plan** (fase 6, docs/fase-6-diseno.md §4) va por su anfitrión, `TrainingSession`: se
+ * llega desde «Entrenar» al empezarla y desde el inicio al retomarla. El anfitrión abre la pantalla del
+ * paso que toca ([StepRoutes]) encima de él; el paso, hecho, vuelve a un anfitrión **nuevo** que sustituye
+ * al de debajo (`popUpTo<TrainingSession> { inclusive = true }`) y pregunta otra vez a la base, así que
+ * atrás nunca lleva a un paso ya hecho. Atrás desde un paso sin terminar vuelve al anfitrión de debajo,
+ * que al pasar a primer plano pregunta lo mismo. Sin pasos pendientes, la fatiga sustituye al anfitrión, y
+ * el resumen, al terminar, vuelve a donde se empezó: «Entrenar» o el inicio. Ninguna de estas pantallas
+ * barre las sesiones pendientes (G124): lo hace el inicio al pasar a primer plano.
+ *
+ * `ReaderRoute`, `ConventionalRoute`, `TrainRoute` y `HomeRoute` no se importan: hasta integrar la oleada 3
+ * las ocupan los puentes de PendingContracts.kt, con las firmas del contrato (ver su cabecera).
  */
 @Composable
 fun LectioNavHost(
@@ -67,6 +76,14 @@ fun LectioNavHost(
     val readChunk: (String, String) -> Unit = { textId, segmentId ->
         navController.navigate(Reader(textId, segmentId))
     }
+    // Un paso hecho vuelve a un anfitrión nuevo, que sustituye al de debajo y al paso (KDoc).
+    val backToHost: (String) -> Unit = { sessionId ->
+        navController.navigate(TrainingSession(sessionId)) { popUpTo<TrainingSession> { inclusive = true } }
+    }
+    // Salir de una sesión con plan, ya cerrada como incompleta, vuelve al inicio (docs/fase-6-diseno.md §4).
+    val leaveToHome: () -> Unit = {
+        if (!navController.popBackStack<Home>(inclusive = false)) navController.navigate(Home)
+    }
     NavHost(navController = navController, startDestination = Home) {
         composable<Home> {
             HomeRoute(
@@ -81,6 +98,9 @@ fun LectioNavHost(
                     navController.navigate(Reader(textId, sessionId = sessionId))
                 },
                 onOpenSettings = { navController.navigate(Settings) },
+                // una sesión con plan se retoma por su anfitrión, que sigue por su primer paso pendiente
+                onResumePlan = { sessionId -> navController.navigate(TrainingSession(sessionId)) },
+                onOpenDrills = { navController.navigate(Drills) },
             )
         }
         composable<Import> { entry ->
@@ -140,7 +160,9 @@ fun LectioNavHost(
                 sessionId = route.sessionId,
                 guided = route.guided,
                 levelId = route.levelId,
-                onExit = { navController.popBackStack() },
+                stepIndex = route.stepIndex,
+                // en un paso, salir cierra la sesión entera (docs/fase-6-diseno.md §4) y lleva al inicio
+                onExit = { if (route.stepIndex != null) leaveToHome() else navController.popBackStack() },
                 onOpenSettings = { navController.navigate(Settings) },
                 // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
                 // empezó a leer
@@ -155,6 +177,7 @@ fun LectioNavHost(
                 onMeasure = { sessionId ->
                     navController.navigate(Comprehension(sessionId)) { popUpTo<Reader> { inclusive = true } }
                 },
+                onStepDone = backToHost,
             )
         }
         composable<Conventional> { entry ->
@@ -164,7 +187,10 @@ fun LectioNavHost(
                 segmentId = route.segmentId,
                 origin = SessionOrigin.entries.firstOrNull { it.name == route.origin } ?: SessionOrigin.FREE,
                 paced = route.paced,
-                onExit = { navController.popBackStack() },
+                sessionId = route.sessionId,
+                stepIndex = route.stepIndex,
+                columns = route.columns,
+                onExit = { if (route.stepIndex != null) leaveToHome() else navController.popBackStack() },
                 // Igual que en el lector: el cuestionario sustituye a la lectura en la pila, para
                 // que atrás vuelva a la ficha del texto y no a un texto que ya se leyó.
                 onMeasure = { sessionId ->
@@ -172,16 +198,21 @@ fun LectioNavHost(
                         popUpTo<Conventional> { inclusive = true }
                     }
                 },
+                onStepDone = backToHost,
             )
         }
         // El cierre de una sesión en tres pantallas (docs/02 §2.2 y §4): cuestionario → fatiga →
         // resumen. Cada una sustituye a la anterior en la pila, para que atrás desde cualquiera
-        // vuelva a donde se empezó a leer y no a una medida que ya se hizo.
-        composable<Comprehension> {
+        // vuelva a donde se empezó a leer y no a una medida que ya se hizo. Las preguntas de un paso no
+        // cierran nada: vuelven al anfitrión, y atrás, al de debajo, que enseña el primer paso pendiente.
+        composable<Comprehension> { entry ->
+            val route = entry.toRoute<Comprehension>()
             ComprehensionRoute(
                 onDone = { sessionId ->
                     navController.navigate(Fatigue(sessionId)) { popUpTo<Comprehension> { inclusive = true } }
                 },
+                stepIndex = route.stepIndex,
+                onStepDone = backToHost,
             )
         }
         composable<Fatigue> {
@@ -207,15 +238,23 @@ fun LectioNavHost(
             )
         }
         composable<Train> {
-            // «Entrenar» → el lector con el nivel (docs/02 §4): al terminar, el cuestionario sustituye
-            // al lector y atrás vuelve aquí, donde el plan ya es el trozo siguiente
+            // «Entrenar» → el anfitrión de la sesión recién empezada (docs/02 §4). «Entrenar» se queda
+            // debajo: el resumen, al terminar, vuelve aquí, donde el plan ya es el de la próxima.
             TrainRoute(
-                onStart = { textId, segmentId, levelId ->
-                    navController.navigate(Reader(textId, segmentId, levelId = levelId))
-                },
+                onStartSession = { sessionId -> navController.navigate(TrainingSession(sessionId)) },
                 onOpenLibrary = { navController.navigate(Library) },
                 onImportFile = { navController.navigate(ImportFile()) },
                 onBack = { navController.popBackStack() },
+            )
+        }
+        composable<TrainingSession> {
+            TrainingSessionRoute(
+                onOpenStep = { destination -> navController.navigate(StepRoutes.of(destination)) },
+                // la sesión ya está cerrada: la fatiga sustituye al anfitrión, como al cuestionario libre
+                onFinished = { sessionId ->
+                    navController.navigate(Fatigue(sessionId)) { popUpTo<TrainingSession> { inclusive = true } }
+                },
+                onLeave = leaveToHome,
             )
         }
         composable<Drills> {
@@ -225,8 +264,9 @@ fun LectioNavHost(
                 onBack = { navController.popBackStack() },
             )
         }
-        // Una pasada o el calentamiento: libres, vuelven a la lista; como paso de una sesión, «paso hecho» lo
-        // conectará la oleada 3 con el anfitrión de la sesión (docs/fase-6-diseno.md §4). De momento, atrás.
+        // Una pasada o el calentamiento: libres, vuelven a la lista; como paso de una sesión, hechos vuelven a
+        // un anfitrión nuevo, y abandonados, al de debajo, que vuelve a ofrecer el paso: un ejercicio
+        // interrumpido no deja nada y se repite entero (docs/fase-6-diseno.md §6).
         composable<DrillRun> { entry ->
             val route = entry.toRoute<DrillRun>()
             DrillRunRoute(
@@ -234,7 +274,7 @@ fun LectioNavHost(
                 sessionId = route.sessionId,
                 stepIndex = route.stepIndex,
                 onExit = { navController.popBackStack() },
-                onStepDone = { navController.popBackStack() },
+                onStepDone = backToHost,
             )
         }
         composable<Warmup> { entry ->
@@ -244,7 +284,7 @@ fun LectioNavHost(
                 stepIndex = route.stepIndex,
                 minutes = route.minutes,
                 onExit = { navController.popBackStack() },
-                onStepDone = { navController.popBackStack() },
+                onStepDone = backToHost,
             )
         }
         composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
