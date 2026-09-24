@@ -126,6 +126,7 @@ class TextReadingsTest : StringSpec({
             )
         }
 
-        suspend fun readings(textId: String): List<TextReading> = ObserveTextReadings(sessions, questions)(textId).first()
+        suspend fun readings(textId: String): List<TextReading> =
+            ObserveTextReadings(sessions, questions)(textId).first()
     }
 }

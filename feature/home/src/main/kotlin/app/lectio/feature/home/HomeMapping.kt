@@ -38,14 +38,17 @@ internal object HomeMapping {
      */
     private fun planResumeCard(open: OpenSession): PlanResumeCard? {
         val session = open.session
-        val progress = open.progress ?: return null
-        if (session.planKind == SessionPlanKind.READING) return null
-        return PlanResumeCard(
-            sessionId = session.id,
-            kind = session.planKind,
-            nextStep = progress.nextStepIndex?.let { it + 1 },
-            stepCount = progress.stepCount.takeIf { progress.nextStepIndex != null },
-        )
+        val progress = open.progress
+        return if (progress == null || session.planKind == SessionPlanKind.READING) {
+            null
+        } else {
+            PlanResumeCard(
+                sessionId = session.id,
+                kind = session.planKind,
+                nextStep = progress.nextStepIndex?.let { it + 1 },
+                stepCount = progress.stepCount.takeIf { progress.nextStepIndex != null },
+            )
+        }
     }
 
     /**

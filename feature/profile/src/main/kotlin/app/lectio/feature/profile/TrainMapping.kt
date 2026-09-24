@@ -65,7 +65,7 @@ internal object TrainMapping {
                     fixedInPair = kind == TrainStepKind.RSVP || kind == TrainStepKind.RSVP_ORP,
                 )
             },
-            guideLevel = step.config.guideLevel.takeIf { kind == TrainStepKind.FIXATION || kind == TrainStepKind.LEVEL_TEXT },
+            guideLevel = step.config.guideLevel.takeIf { kind in GUIDED },
             wordsPerFixation = step.config.wordsPerFixation.takeIf { kind == TrainStepKind.CHUNKED },
             drillType = step.drillType,
             questionCount = step.questionCount,
@@ -101,4 +101,7 @@ internal object TrainMapping {
         ?.let { ChunkLabel(chapter = it.label, number = it.index + 1, of = it.total) }
 
     private const val MILLIS_PER_SECOND = 1_000L
+
+    /** Los pasos cuyo nombre dice la guía: las fijaciones y el texto del nivel, en el modo 5. */
+    private val GUIDED = setOf(TrainStepKind.FIXATION, TrainStepKind.LEVEL_TEXT)
 }

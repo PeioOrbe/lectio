@@ -153,14 +153,17 @@ class HomeViewModel internal constructor(
      * tiene el plan. Si entre mirar y preguntar por su paso se cerró, no hay nada que retomar.
      */
     private suspend fun openSession(): OpenSession? {
-        val session = lifecycle.resumable() ?: return null
-        if (session.planKind == SessionPlanKind.READING) return OpenSession(session)
-        val progress = when (val next = nextStep(session.id)) {
-            is NextStepResult.Next -> PlanProgress(next.destination.step.stepIndex, next.destination.total)
-            NextStepResult.AllDone -> PlanProgress(nextStepIndex = null, stepCount = null)
-            NextStepResult.Closed -> return null
+        val session = lifecycle.resumable()
+        return when {
+            session == null -> null
+            session.planKind == SessionPlanKind.READING -> OpenSession(session)
+            else -> when (val next = nextStep(session.id)) {
+                is NextStepResult.Next ->
+                    OpenSession(session, PlanProgress(next.destination.step.stepIndex, next.destination.total))
+                NextStepResult.AllDone -> OpenSession(session, PlanProgress(nextStepIndex = null, stepCount = null))
+                NextStepResult.Closed -> null
+            }
         }
-        return OpenSession(session, progress)
     }
 
     /**

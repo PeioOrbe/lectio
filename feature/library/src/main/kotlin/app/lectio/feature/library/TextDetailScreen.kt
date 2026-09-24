@@ -429,9 +429,13 @@ private fun ChunkItem(
 @Composable
 private fun ReadingItem(reading: ReadingRow) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val chunk = reading.chunkNumber?.let { stringResource(R.string.library_reading_chunk, it, reading.chunkCount) }
-                ?: stringResource(R.string.library_reading_whole)
+        Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            val chunk =
+                reading.chunkNumber?.let { stringResource(R.string.library_reading_chunk, it, reading.chunkCount) }
+                    ?: stringResource(R.string.library_reading_whole)
             Text(
                 stringResource(R.string.library_reading_when, readingDate(reading.epochDay), chunk),
                 style = MaterialTheme.typography.bodyMedium,

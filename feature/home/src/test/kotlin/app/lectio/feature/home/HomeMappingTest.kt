@@ -33,7 +33,11 @@ class HomeMappingTest : StringSpec({
     }
 
     "una sesión de un texto que ya no está en la biblioteca se ofrece sin título" {
-        val state = HomeMapping.state(entries = emptyList(), overview = null, resumable = OpenSession(Samples.session("t")))
+        val state = HomeMapping.state(
+            entries = emptyList(),
+            overview = null,
+            resumable = OpenSession(Samples.session("t")),
+        )
         state.resume?.title.shouldBeNull()
         state.resume?.textId shouldBe "t"
     }
@@ -59,7 +63,8 @@ class HomeMappingTest : StringSpec({
             resumable = OpenSession(plan, PlanProgress(nextStepIndex = 4, stepCount = 11)),
         )
         state.resume.shouldBeNull()
-        state.resumePlan shouldBe PlanResumeCard(sessionId = "p", kind = SessionPlanKind.FULL, nextStep = 5, stepCount = 11)
+        state.resumePlan shouldBe
+            PlanResumeCard(sessionId = "p", kind = SessionPlanKind.FULL, nextStep = 5, stepCount = 11)
     }
 
     "una sesión con plan sin pasos pendientes se ofrece igual, sin número de paso: le faltan la fatiga y el resumen" {
@@ -68,7 +73,8 @@ class HomeMappingTest : StringSpec({
             emptyList(),
             overview = null,
             resumable = OpenSession(plan, PlanProgress(nextStepIndex = null, stepCount = null)),
-        ).resumePlan shouldBe PlanResumeCard(sessionId = "p", kind = SessionPlanKind.SHORT, nextStep = null, stepCount = null)
+        ).resumePlan shouldBe
+            PlanResumeCard(sessionId = "p", kind = SessionPlanKind.SHORT, nextStep = null, stepCount = null)
     }
 
     "una sesión con plan cuyo progreso no se pudo leer no se ofrece" {

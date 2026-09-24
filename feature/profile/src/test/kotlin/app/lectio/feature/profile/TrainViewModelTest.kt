@@ -205,8 +205,9 @@ class TrainViewModelTest {
             )
             val suggested = SuggestedStart(adaptive, settings, ApplyPendingOutcomes(sessions, apply))
             val program = PlanProgramSession(texts, sessions, profiles)
+            val seeds = SeedSource { 7L }
             return TrainViewModel(
-                plan = PlanTrainingSession(texts, sessions, settings, program, suggested, SpanishProfile(), SeedSource { 7L }),
+                plan = PlanTrainingSession(texts, sessions, settings, program, suggested, SpanishProfile(), seeds),
                 startSession = StartTrainingSession(sessions, clock, IdSource { "sesion" }),
                 settings = settings,
                 profiles = profiles,

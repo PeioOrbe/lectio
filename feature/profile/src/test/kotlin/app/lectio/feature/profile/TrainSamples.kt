@@ -63,35 +63,68 @@ internal object TrainSamples {
         .copy(chunkPosition = null)
 
     /** La completa del nivel 2, con el RSVP primero en el par y el adaptativo solo en el bucket palabra a palabra. */
+    @Suppress("LongMethod") // los once pasos de la completa, escritos uno a uno
     fun full(): TrainingPlan.Ready {
         val guided = base.copy(guideLevel = 3, wordsPerFixation = 2)
         val steps = listOf(
             PlannedStep(0, BlockKind.WARMUP, ReadingMode.PERIPHERAL_DRILL, minutes(2), guided),
             PlannedStep(
-                1, BlockKind.FIXATION, ReadingMode.GUIDED_FIXATIONS, minutes(3), guided,
-                reading = chunk(2), targetWpm = 250,
+                1,
+                BlockKind.FIXATION,
+                ReadingMode.GUIDED_FIXATIONS,
+                minutes(3),
+                guided,
+                reading = chunk(2),
+                targetWpm = 250,
             ),
             PlannedStep(
-                2, BlockKind.VISUAL_FIELD, ReadingMode.PERIPHERAL_DRILL, minutes(3), guided,
+                2,
+                BlockKind.VISUAL_FIELD,
+                ReadingMode.PERIPHERAL_DRILL,
+                minutes(3),
+                guided,
                 drillType = DrillType.VISUAL_FIELD,
             ),
             PlannedStep(
-                3, BlockKind.RSVP, ReadingMode.RSVP, seconds(200), base.copy(orpEnabled = false),
-                reading = chunk(3), targetWpm = 325, wpmFromAdaptive = true,
+                3,
+                BlockKind.RSVP,
+                ReadingMode.RSVP,
+                seconds(200),
+                base.copy(orpEnabled = false),
+                reading = chunk(3),
+                targetWpm = 325,
+                wpmFromAdaptive = true,
             ),
             questions(4, about = 3, count = 3, seconds(40), guided),
             PlannedStep(
-                5, BlockKind.RSVP_ORP, ReadingMode.RSVP_ORP, seconds(200), base.copy(orpEnabled = true),
-                reading = chunk(4), targetWpm = 325, wpmFromAdaptive = true,
+                5,
+                BlockKind.RSVP_ORP,
+                ReadingMode.RSVP_ORP,
+                seconds(200),
+                base.copy(orpEnabled = true),
+                reading = chunk(4),
+                targetWpm = 325,
+                wpmFromAdaptive = true,
             ),
             questions(6, about = 5, count = 3, seconds(40), guided),
             PlannedStep(
-                7, BlockKind.CHUNKED, ReadingMode.CHUNKED, minutes(3), base.copy(wordsPerFixation = 2),
-                reading = chunk(5), targetWpm = 250,
+                7,
+                BlockKind.CHUNKED,
+                ReadingMode.CHUNKED,
+                minutes(3),
+                base.copy(wordsPerFixation = 2),
+                reading = chunk(5),
+                targetWpm = 250,
             ),
             PlannedStep(
-                8, BlockKind.REAL_TEXT, ReadingMode.GUIDED_FIXATIONS, minutes(4), guided,
-                forLevel = true, reading = chunk(6), targetWpm = 250,
+                8,
+                BlockKind.REAL_TEXT,
+                ReadingMode.GUIDED_FIXATIONS,
+                minutes(4),
+                guided,
+                forLevel = true,
+                reading = chunk(6),
+                targetWpm = 250,
             ),
             questions(9, about = 8, count = 6, minutes(2), guided),
             questions(10, about = 3, count = 3, minutes(1), guided, DelayBucket.MIN_10),
@@ -112,7 +145,11 @@ internal object TrainSamples {
         val steps = listOf(
             PlannedStep(0, BlockKind.WARMUP, ReadingMode.PERIPHERAL_DRILL, minutes(1), guided),
             PlannedStep(
-                1, BlockKind.DRILL, ReadingMode.PERIPHERAL_DRILL, minutes(2), guided,
+                1,
+                BlockKind.DRILL,
+                ReadingMode.PERIPHERAL_DRILL,
+                minutes(2),
+                guided,
                 drillType = DrillType.NUMBER_FLASH,
             ),
             PlannedStep(
@@ -134,8 +171,14 @@ internal object TrainSamples {
         config: SessionConfigSnapshot,
         delay: DelayBucket = DelayBucket.IMMEDIATE,
     ) = PlannedStep(
-        index, BlockKind.TEST, ReadingMode.COMPREHENSION_TEST, millis, config,
-        aboutStepIndex = about, delayBucket = delay, questionCount = count,
+        index,
+        BlockKind.TEST,
+        ReadingMode.COMPREHENSION_TEST,
+        millis,
+        config,
+        aboutStepIndex = about,
+        delayBucket = delay,
+        questionCount = count,
     )
 
     private fun minutes(n: Long) = n * 60_000L

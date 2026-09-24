@@ -49,7 +49,9 @@ class TrainMappingTest : StringSpec({
         val steps = TrainMapping.content(TrainSamples.full()).shouldBeInstanceOf<TrainContent.Ready>().steps
         steps[1].guideLevel shouldBe 3
         steps[2].drillType shouldBe DrillType.VISUAL_FIELD
-        withClue("los grupos del nivel 2 aplican su palanca: dos palabras (G133)") { steps[7].wordsPerFixation shouldBe 2 }
+        withClue("los grupos del nivel 2 aplican su palanca: dos palabras (G133)") {
+            steps[7].wordsPerFixation shouldBe 2
+        }
         steps[8].guideLevel shouldBe 3
         steps[8].forLevel.shouldBeTrue()
         steps.count { it.forLevel } shouldBe 1

@@ -88,7 +88,10 @@ class SettingsScreenshotTest {
                     SettingsScreen(
                         SettingsUiState(
                             loading = false,
-                            preferences = UserPreferences(defaultSessionKind = SessionPlanKind.SHORT, eyeDistanceCm = 38),
+                            preferences = UserPreferences(
+                                defaultSessionKind = SessionPlanKind.SHORT,
+                                eyeDistanceCm = 38,
+                            ),
                             expanded = setOf(SettingsSection.TRAINING),
                         ),
                         onIntent = {},

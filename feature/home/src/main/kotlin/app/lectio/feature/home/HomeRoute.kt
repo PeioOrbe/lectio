@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * pendiente. [onResumePlan] y [onOpenDrills] llevan un valor por defecto solo mientras la navegación
  * (tarea E2 de la oleada 3) no los conecta; sin él, `:app` no compilaría en esta rama.
  */
+@Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
 @Composable
 fun HomeRoute(
     onTrain: () -> Unit,

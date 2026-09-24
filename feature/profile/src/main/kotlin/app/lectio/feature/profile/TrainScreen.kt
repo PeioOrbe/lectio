@@ -54,7 +54,9 @@ fun TrainScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(I18nR.string.nav_train), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(stringResource(I18nR.string.nav_train), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
                 navigationIcon = {
                     TextButton(onClick = { onIntent(TrainIntent.Back) }) {
                         Text(stringResource(I18nR.string.common_back))
@@ -247,6 +249,7 @@ private fun StepRow(step: TrainStep) {
 }
 
 /** El nombre del paso por su tipo, con lo que lo distingue: la guía, las palabras, el ejercicio. */
+@Suppress("CyclomaticComplexMethod") // un caso por tipo de paso, sin lógica anidada
 @Composable
 private fun stepName(step: TrainStep): String = when (step.kind) {
     TrainStepKind.WARMUP -> stringResource(R.string.train_step_warmup)
