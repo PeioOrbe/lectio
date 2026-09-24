@@ -206,6 +206,42 @@ class BaselineTest : StringSpec({
         }
     }
 
+    "lo que se entrenó entre las dos rondas se sigue diciendo con la segunda ya medida" {
+        runTest {
+            val h = TrainingHarness()
+            h.reservedCorpus()
+            h.own("propio", chunks = 8)
+            h.finishBaseline(h.start(h.baselineReady(), h.device), comprehension = 0.8)
+
+            h.clock.advance(Duration.ofDays(2))
+            h.abandon(h.started(SessionPlanKind.SHORT))
+            h.clock.advance(Duration.ofDays(5))
+            h.finishBaseline(h.start(h.baselineReady(), h.device), comprehension = 0.7, wpm = 300.0)
+
+            val progress = h.baseline.progress()
+            progress.round.shouldBeNull()
+            withClue("el hecho no se borra al hacer la segunda: es lo que docs/08 §4.4 necesita") {
+                progress.contaminated shouldBe true
+            }
+        }
+    }
+
+    "lo que se entrena después de la segunda ronda no contamina la comparación" {
+        runTest {
+            val h = TrainingHarness()
+            h.reservedCorpus()
+            h.own("propio", chunks = 8)
+            h.finishBaseline(h.start(h.baselineReady(), h.device), comprehension = 0.8)
+            h.clock.advance(BASELINE_ROUND_GAP)
+            h.finishBaseline(h.start(h.baselineReady(), h.device), comprehension = 0.7, wpm = 300.0)
+
+            h.clock.advance(Duration.ofDays(1))
+            h.abandon(h.started(SessionPlanKind.SHORT))
+
+            h.baseline.progress().contaminated shouldBe false
+        }
+    }
+
     "la sesión de línea base nace sin nivel, sin velocidad pedida y con su origen" {
         runTest {
             val h = TrainingHarness()

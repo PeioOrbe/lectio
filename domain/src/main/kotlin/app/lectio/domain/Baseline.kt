@@ -115,9 +115,11 @@ data class BaselineRequirement(
  *   usar, que es lo único que la regla de oro admite en una medida (docs/06 §1). Con el corpus sin firmar
  *   (A5) es **false**: se puede leer y cronometrar, pero la comprensión saldrá «sin medir» y la pasada no
  *   servirá como línea base.
- * @property contaminated se entrenó entre la primera ronda y ahora, así que la segunda ya no estima solo
- *   el efecto de práctica (docs/10 §85b). No se guarda en ninguna columna: es un hecho de las sesiones que
- *   hay entre las dos, y se deduce de ellas cada vez ([BaselineRounds.contaminatedSince]).
+ * @property contaminated se entrenó entre la primera ronda y la segunda —o entre la primera y ahora
+ *   mientras la segunda no esté medida—, así que la segunda ya no estima solo el efecto de práctica
+ *   (docs/10 §85b). Con las dos rondas hechas se sigue diciendo: es entonces cuando hay una diferencia
+ *   que leer. No se guarda en ninguna columna: es un hecho de las sesiones que hay entre las dos, y se
+ *   deduce de ellas cada vez ([BaselineRounds.contaminatedBetween]).
  */
 data class BaselineProgress(
     val round: Int?,
@@ -148,12 +150,20 @@ class BaselineRounds(private val sessions: SessionRepository) {
         .sortedBy { it.measuredAt }
 
     /**
-     * Si se entrenó después de [since]: alguna sesión libre o del programa empezada desde entonces. La
-     * línea base, los experimentos y la transferencia no son entrenamiento y no contaminan.
+     * Si se entrenó entre [from] y [to]: alguna sesión libre o del programa empezada en medio. La línea
+     * base, los experimentos y la transferencia no son entrenamiento y no contaminan.
+     *
+     * [to] es la segunda ronda cuando ya está medida y «ahora» mientras no lo esté: lo que el efecto de
+     * práctica de docs/10 §85b necesita es lo que se entrenó **entre las dos medidas**, y ese hecho no
+     * desaparece cuando la segunda se hace —al revés, es entonces cuando hay una diferencia que leer
+     * (docs/08 §4.4)—.
      */
-    suspend fun contaminatedSince(since: Instant): Boolean = sessions.observeAll().first().any {
+    suspend fun contaminatedBetween(
+        from: Instant,
+        to: Instant,
+    ): Boolean = sessions.observeAll().first().any {
         (it.plannedBy == SessionOrigin.FREE || it.plannedBy == SessionOrigin.LEVEL_PROGRAM) &&
-            it.startedAt.isAfter(since)
+            it.startedAt.isAfter(from) && it.startedAt.isBefore(to)
     }
 }
 
@@ -213,14 +223,14 @@ class PlanBaselineSession(
             ?.plus(BASELINE_ROUND_GAP)
             ?.takeIf { it.isAfter(clock.instant()) }
         val picked = if (round == null) null else pick()
-        val pending = first != null && measured.size < BASELINE_ROUNDS
         return BaselineProgress(
             round = round,
             measured = measured,
             availableAt = availableAt,
             plan = if (round == null) null else plan(round, picked),
             measurable = picked != null && picked.all { curated.findUnused(it.segment) != null },
-            contaminated = pending && rounds.contaminatedSince(checkNotNull(first).measuredAt),
+            contaminated = first != null &&
+                rounds.contaminatedBetween(first.measuredAt, measured.getOrNull(1)?.measuredAt ?: clock.instant()),
         )
     }
 

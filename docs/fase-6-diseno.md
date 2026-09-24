@@ -198,7 +198,7 @@ lleva el mismo anfitrión que la completa y la corta (§4).
 - **Las rondas** (§85b): la que toca es la número de líneas base **medidas** más una, hasta dos. La segunda
   se ofrece a los siete días de la primera y no se impone. **La contaminación no se guarda en ninguna
   columna**: «se entrenó entre las dos rondas» es un hecho de las sesiones que hay en medio —cada una con
-  su `startedAt` y su `plannedBy`—, y se deduce de ellas (`BaselineRounds.contaminatedSince`); una columna
+  su `startedAt` y su `plannedBy`—, y se deduce de ellas (`BaselineRounds.contaminatedBetween`, entre la primera ronda y la segunda o, sin ella, ahora); una columna
   que lo repitiera podría acabar diciendo lo contrario que ellas, y el paquete de investigación (doc. 03
   §5) exporta las sesiones, así que allí se ve igual.
 - **Lo que deja en el perfil** (`RecordBaseline`, desde `ApplySessionOutcome`): `baselineWpm`,
