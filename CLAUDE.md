@@ -156,9 +156,12 @@ Las 29 decisiones, **G221–G249**, en `docs/09` §14. Las dos que más arrastra
 - **La recarga del corpus no subía la calidad.** Con «solo lo que falta» ningún conjunto subía nunca a
   A, y ese es el camino por el que este documento promete cerrar A5 (G240, G241).
 
-Y un hallazgo sobre la fase 5: el test «la curva recupera w50 dentro del 8 %» **corría sin semilla** y
-se sostenía por la suerte del sorteo. Al fijarla aparece el límite de información que `docs/04` §6.5 ya
-había escrito. Ahora cuenta fallos, con una cota puesta a mano —no medida— e imprime el recuento (G249).
+Y un hallazgo sobre la fase 5, **corregido** después de haberlo contado mal: el test «la curva recupera
+w50 dentro del 8 %» no corría sin semilla —`lectio.jvm.engine` fija una para todos los motores—, así que
+sus cuarenta curvas son siempre las mismas y con ellas el 8 % se cumple. **Con otra semilla no.** O sea
+que el 8 % no es una propiedad del ajuste sino de esas cuarenta curvas, y debajo está el límite de
+información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos, con una cota puesta a mano
+—no medida— e imprime el recuento (G249).
 
 **Este contenedor no compila.** No trae SDK de Android y la red deniega `dl.google.com`, donde vive
 AGP: no arranca ni un módulo de Kotlin puro, porque el `build.gradle.kts` raíz declara los plugins de

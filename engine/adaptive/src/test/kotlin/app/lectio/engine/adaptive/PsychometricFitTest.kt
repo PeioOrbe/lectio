@@ -156,7 +156,7 @@ class PsychometricFitTest : StringSpec({
 
     "los parámetros nunca salen de sus recortes, se le dé lo que se le dé" {
         checkAll(
-            PropTestConfig(seed = PROPERTY_SEED, iterations = 60),
+            PropTestConfig(iterations = 60),
             Arb.int(1..12),
             Arb.double(0.0, 1.0),
         ) { n, level ->
@@ -174,21 +174,27 @@ class PsychometricFitTest : StringSpec({
         // 0,25 + 0,75·C(w) y se corrige por azar, que es el ruido real de la app (docs/04 §6.1).
         // Los parámetros verdaderos salen de enteros: el reductor de `Arb.double` se sale del rango.
         //
-        // **Por qué esto cuenta fallos en vez de exigir que no haya ninguno.** Hasta la fase 7 el
-        // test no fijaba semilla, así que cada pasada del CI sorteaba otras cuarenta curvas y la
-        // afirmación «dentro del 8 %» se sostenía por suerte del sorteo. Al fijarla —lo exige
-        // `.claude/rules/tests.md`— aparece lo que ya estaba: con **seis ítems por observación**
-        // hay tiradas cuyo w50 no se recupera al 8 %, sobre todo con la transición ancha (`s` cerca
-        // de 80), donde la curva es plana y w50 queda mal determinado. Es el mismo límite de
-        // información que la fase 5 escribió en docs/04 §6.5 al aceptar tres pares de nueve, y no
-        // se arregla ajustando el umbral hasta que pase: se dice.
+        // **Por qué esto cuenta fallos en vez de exigir que no haya ninguno.** La semilla de los
+        // tests de propiedad la fija el proyecto entero, no este fichero: `lectio.jvm.engine` pone
+        // `kotest.proptest.default.seed = 20260918`, así que estas cuarenta curvas son siempre las
+        // mismas y con ellas la afirmación «dentro del 8 %» se cumple. **Con otra semilla no.** Se
+        // comprobó en la fase 7 sorteando otra tanda: aparecen tiradas cuyo w50 no se recupera al
+        // 8 %, sobre todo con la transición ancha (`s` cerca de 80), donde la curva es plana y w50
+        // queda mal determinado.
         //
-        // El tope es una **cota, no una medida**: nadie ha contado cuántas fallan de verdad. Por eso
-        // el mensaje imprime la cifra, y si el CI la supera hay que subirla **con ese dato delante**,
-        // no a ojo; si sale muy por debajo, bajarla.
+        // Es decir: el 8 % **no es una propiedad del ajuste, es una propiedad de estas cuarenta
+        // curvas**. Lo que hay debajo es el límite de información que docs/04 §6.5 ya escribió al
+        // aceptar tres pares de nueve criterios: con seis ítems por observación no da para más. Un
+        // test que lo exigiera de todas las tiradas prometería algo que el ajuste no cumple, y
+        // subir el umbral hasta que pasara sería ajustar el test al código, que
+        // `.claude/rules/tests.md` prohíbe. Así que se cuenta y se acota.
+        //
+        // El tope es una **cota, no una medida**: con la semilla del proyecto puede que no falle
+        // ninguna. Por eso el mensaje imprime la cifra real, que es de donde tiene que salir el
+        // número la próxima vez que se toque.
         val errores = mutableListOf<Double>()
         checkAll(
-            PropTestConfig(seed = PROPERTY_SEED, iterations = 40),
+            PropTestConfig(iterations = 40),
             Arb.int(85..98).map { it / 100.0 },
             Arb.int(380..620).map { it.toDouble() },
             Arb.int(30..80).map { it.toDouble() },
@@ -247,7 +253,7 @@ class PsychometricFitTest : StringSpec({
     }
 
     "los factores están en (0, 1] y nunca decrecen hacia la observación más reciente" {
-        checkAll(PropTestConfig(seed = PROPERTY_SEED, iterations = 60), Arb.int(1..60), Arb.int(1..40)) { n, halfLife ->
+        checkAll(PropTestConfig(iterations = 60), Arb.int(1..60), Arb.int(1..40)) { n, halfLife ->
             val factores = PsychometricFit.recencyFactors(n, halfLife)
             factores.all { it > 0.0 && it <= 1.0 } shouldBe true
             factores.toList().zipWithNext().all { (older, newer) -> newer >= older } shouldBe true
@@ -467,7 +473,7 @@ class PsychometricFitTest : StringSpec({
 
     "la banda nunca es negativa, ni NaN, ni más ancha que la escala de comprensión" {
         checkAll(
-            PropTestConfig(seed = PROPERTY_SEED, iterations = 60),
+            PropTestConfig(iterations = 60),
             Arb.int(1..12),
             Arb.double(0.0, 1.0),
             Arb.int(60..900),
@@ -481,20 +487,13 @@ class PsychometricFitTest : StringSpec({
     }
 })
 
-/**
- * La semilla de los tests de propiedad de este fichero.
- *
- * Fija a propósito: `.claude/rules/tests.md` prohíbe la aleatoriedad sin semilla porque «un test
- * que falla una vez de cada cien no se puede depurar». Sin ella, cada pasada del CI sortea otra
- * y un fallo raro no se reproduce.
- */
-private const val PROPERTY_SEED = 20_260_924L
 
 /**
  * Cuántas de las cuarenta tiradas pueden no recuperar w50 dentro del 8 %.
  *
- * Una décima parte. Es una **cota puesta a mano**, no una tasa medida: al fijar la semilla se supo
- * que alguna falla, no cuántas. El test imprime el recuento en cada pasada, que es de donde tiene
- * que salir el número la próxima vez que se toque.
+ * Una décima parte. Es una **cota puesta a mano**, no una tasa medida: con la semilla que fija el
+ * proyecto (`kotest.proptest.default.seed`) puede que no falle ninguna, y lo que se sabe es que con
+ * otra semilla sí fallan. El test imprime el recuento en cada pasada, que es de donde tiene que
+ * salir el número la próxima vez que se toque.
  */
 private const val MAX_TIRADAS_SIN_RECUPERAR = 4

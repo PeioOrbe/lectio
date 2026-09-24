@@ -1,0 +1,115 @@
+package app.lectio.data.export
+
+import app.lectio.core.model.SessionRecord
+
+/**
+ * `sessions.csv`: una fila por sesión, columnas planas (docs/03 §5).
+ *
+ * **Sobre la regla 2 en un fichero de datos.** La regla dice que ningún WPM de resultado se enseña
+ * sin su comprensión, y un CSV de sesiones es un informe. Pero también es la materia prima de un
+ * análisis, y quitar filas o columnas lo **sesgaría**: dejar fuera las sesiones sin comprensión
+ * borraría justo las lecturas libres, que son la mayoría, y quien mirase las que quedan concluiría
+ * otra cosa. Así que se exporta todo, y la regla se cumple por donde de verdad importa: **que un WPM
+ * no se pueda leer como validado por error**.
+ *
+ * Tres cosas lo sostienen, y las tres están en el diccionario:
+ *
+ *  1. `comprehension` vacío es «no se midió», nunca `0` ([CsvRow.number]).
+ *  2. `comprehension_measured` lo dice además con una columna propia, para que un filtro se escriba
+ *     sin depender de cómo trate los vacíos la herramienta de turno.
+ *  3. `excluded_from_analysis` y `timing_valid` viajan al lado, que es lo que decide si la fila
+ *     entra en una media (docs/09 G57).
+ *
+ * El orden de las columnas es el de aquí y **no cambia**: un script que lee por posición se rompería
+ * en silencio. Columnas nuevas, al final.
+ */
+object SessionCsv {
+    val HEADER = listOf(
+        "session_id",
+        "profile_id",
+        "started_at",
+        "ended_at",
+        "mode",
+        "plan_kind",
+        "planned_by",
+        "role",
+        "level_id",
+        "text_id",
+        "segment_id",
+        "text_genre",
+        "text_difficulty",
+        "difficulty_formula_id",
+        "words_presented",
+        "chars_presented",
+        "syllables_presented",
+        "active_millis",
+        "nominal_millis",
+        "nominal_wpm",
+        "achieved_wpm",
+        "comprehension",
+        "comprehension_corrected",
+        "comprehension_measured",
+        "effective_wpm",
+        "score_formula_id",
+        "retention_immediate",
+        "backtrack_count",
+        "pause_count",
+        "speed_adjust_count",
+        "completed",
+        "timing_valid",
+        "extraction_quality_low",
+        "power_save_active",
+        "excluded_from_analysis",
+        "display_refresh_hz",
+        "device_model",
+        "app_version_code",
+        "experiment_run_id",
+        "experiment_arm",
+    )
+
+    fun row(session: SessionRecord): List<String> = CsvRow()
+        .text(session.id)
+        .text(session.profileId)
+        .text(session.startedAt.toString())
+        .text(session.endedAt?.toString())
+        .text(session.mode.name)
+        .text(session.planKind.name)
+        .text(session.plannedBy.name)
+        .text(session.role)
+        .int(session.levelId)
+        .text(session.textId)
+        .text(session.segmentId)
+        .text(session.textGenre.name)
+        .number(session.textDifficultyScore)
+        .text(session.difficultyFormulaId)
+        .int(session.wordsPresented)
+        .int(session.charsPresented)
+        .int(session.syllablesPresented)
+        .long(session.activeMillis)
+        .long(session.nominalMillis)
+        .int(session.nominalWpm)
+        .number(session.achievedWpm, decimals = 1)
+        .number(session.comprehension)
+        .number(session.comprehensionCorrected)
+        // La columna que hace que un WPM no se pueda leer como validado por error. Ver el KDoc.
+        .flag(session.comprehension != null)
+        .number(session.effectiveWpm, decimals = 1)
+        .text(session.scoreFormulaId)
+        .number(session.retentionImmediate)
+        .int(session.backtrackCount)
+        .int(session.pauseCount)
+        .int(session.speedAdjustCount)
+        .flag(session.completed)
+        .flag(session.timingValid)
+        .flag(session.extractionQualityLow)
+        .flag(session.powerSaveActive)
+        .flag(session.excludedFromAnalysis)
+        .number(session.displayRefreshHz.toDouble(), decimals = 2)
+        .text(session.deviceModel)
+        .int(session.appVersionCode)
+        .text(session.experimentRunId)
+        .text(session.experimentArm)
+        .build()
+
+    fun file(sessions: List<SessionRecord>): String = Csv.file(HEADER, sessions.map { row(it) })
+}
