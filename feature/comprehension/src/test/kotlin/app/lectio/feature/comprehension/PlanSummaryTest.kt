@@ -215,6 +215,37 @@ class PlanSummaryTest : StringSpec({
         }
     }
 
+    "cada ejercicio enseña su propia pasada, no la última de la sesión" {
+        // la línea base hace dos ejercicios (docs/fase-6-diseno.md §3.3)
+        val steps = listOf(
+            PlanFixtures.warmup(skipped = false),
+            PlanFixtures.drill(1, DrillType.VISUAL_FIELD),
+            PlanFixtures.drill(2, DrillType.COLUMN_SWITCH),
+        )
+        val state = planReadyStateOf(
+            fullSources(
+                steps = steps,
+                session = PlanFixtures.session(kind = SessionPlanKind.BASELINE, levelId = null),
+                immediate = emptyMap(),
+                retention = emptyList(),
+                drills = listOf(PlanFixtures.visualField(index = 1), PlanFixtures.columns(index = 2)),
+            ),
+        )
+
+        state.steps.filterIsInstance<StepSummary.Exercise>().map { it.type to it.result } shouldContainExactly listOf(
+            DrillType.VISUAL_FIELD to ExerciseResult.Done(
+                levelName = "B",
+                threshold = DrillThresholdLabel(DrillThresholdKind.DEGREES, 5.5, DrillThresholdBound.AT_LEAST),
+                counts = true,
+            ),
+            DrillType.COLUMN_SWITCH to ExerciseResult.Done(
+                levelName = "1",
+                threshold = DrillThresholdLabel(DrillThresholdKind.JUMP_MS, 216.7),
+                counts = true,
+            ),
+        )
+    }
+
     "un ejercicio que no se hizo lo dice" {
         val steps = fullSteps().map { if (it.stepIndex == 2) it.copy(status = StepStatus.PENDING) else it }
         planReadyStateOf(fullSources(steps = steps, drills = emptyList()))
@@ -343,6 +374,17 @@ class PlanSummaryTest : StringSpec({
     "una sesión de un texto no tiene resumen por pasos" {
         val reading = PlanFixtures.session(kind = SessionPlanKind.READING)
         runCatching { planReadyStateOf(fullSources(session = reading)) }.isFailure shouldBe true
+    }
+
+    "el retraso llega hasta la última respuesta y se redondea: a 10:20, 10:40 y 10:50 son 11 min" {
+        // docs/06 §7: del final de la lectura a la última respuesta. La primera daría 10, y truncar, también
+        val readAt = checkNotNull(fullSteps().single { it.stepIndex == 3 }.completedAt)
+        val answers = PlanFixtures.retentionAnswers(readAt = readAt).zip(listOf(620L, 640L, 650L)) { answer, seconds ->
+            answer.copy(answeredAt = readAt.plusSeconds(seconds))
+        }
+
+        planReadyStateOf(fullSources(retention = answers)).retention
+            .shouldBeInstanceOf<RetentionSummary.Measured>().minutes shouldBe 11
     }
 
     "el retraso se mide desde el final de la lectura, no desde el de la sesión" {
