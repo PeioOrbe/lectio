@@ -156,26 +156,39 @@ class PlanSummaryTextsTest : StringSpec({
             UiLine(I18nR.string.drill_threshold_none)
     }
 
-    "el par en recuentos, con el WPM que comparten; un lado sin medir lo dice" {
-        pairParts(PairSummary(AnswerTally(2, 3), AnswerTally(3, 3), wpm = 350, ownTexts = true)) shouldContainExactly
-            listOf(
-                UiLine(R.string.plan_pair_without, listOf(2, 3)),
-                UiLine(R.string.plan_pair_with, listOf(3, 3)),
-                UiLine(R.string.plan_pair_wpm, listOf(350)),
-            )
-        pairParts(PairSummary(null, AnswerTally(1, 3), wpm = null, ownTexts = false)) shouldContainExactly listOf(
-            UiLine(R.string.plan_pair_without_unmeasured),
-            UiLine(R.string.plan_pair_with, listOf(1, 3)),
+    "el par en recuentos, con el WPM que comparten; un lado sin medir lo dice, y uno que no se leyó, también" {
+        pairParts(bothCounted) shouldContainExactly listOf(
+            UiLine(R.string.plan_pair_without, listOf(2, 3)),
+            UiLine(R.string.plan_pair_with, listOf(3, 3)),
+            UiLine(R.string.plan_pair_wpm, listOf(350)),
         )
+        pairParts(bothCounted.copy(withoutOrp = PairSide.Unmeasured)) shouldContainExactly listOf(
+            UiLine(R.string.plan_pair_without_unmeasured),
+            UiLine(R.string.plan_pair_with, listOf(3, 3)),
+            UiLine(R.string.plan_pair_wpm, listOf(350)),
+        )
+        withClue("un lado que no se leyó no se hizo, como dice la lista de pasos; y sin WPM, que no tiene") {
+            pairParts(bothCounted.copy(withOrp = PairSide.NotDone, wpm = null)) shouldContainExactly listOf(
+                UiLine(R.string.plan_pair_without, listOf(2, 3)),
+                UiLine(R.string.plan_pair_with_not_done),
+            )
+            pairParts(bothCounted.copy(withoutOrp = PairSide.NotDone, wpm = null)).first() shouldBe
+                UiLine(R.string.plan_pair_without_not_done)
+        }
     }
 
     "el par se lee con su aviso: tres ítems no deciden nada, y con textos propios no cuenta para el experimento C" {
-        val own = pairNotes(PairSummary(AnswerTally(2, 3), AnswerTally(3, 3), 350, ownTexts = true))
+        val own = pairNotes(bothCounted)
         own shouldContain UiLine(R.string.plan_pair_few_items)
         own shouldContain UiLine(R.string.plan_pair_not_experiment)
         withClue("con dos curados no se afirma que cuente: solo se calla lo que no se sabe") {
-            pairNotes(PairSummary(AnswerTally(2, 3), AnswerTally(3, 3), 350, ownTexts = false)) shouldNotContain
-                UiLine(R.string.plan_pair_not_experiment)
+            pairNotes(bothCounted.copy(ownTexts = false)) shouldNotContain UiLine(R.string.plan_pair_not_experiment)
+        }
+        withClue("con un solo recuento no hay diferencia entre los dos de la que avisar") {
+            pairNotes(bothCounted.copy(withOrp = PairSide.NotDone, wpm = null)) shouldNotContain
+                UiLine(R.string.plan_pair_few_items)
+            pairNotes(bothCounted.copy(withOrp = PairSide.Unmeasured)) shouldNotContain
+                UiLine(R.string.plan_pair_few_items)
         }
     }
 
@@ -211,6 +224,14 @@ class PlanSummaryTextsTest : StringSpec({
 }
 
 private const val SEED = 20_260_924L
+
+/** El par de la completa medido: 2 de 3 sin ORP y 3 de 3 con ORP, los dos a 350 WPM, con textos propios. */
+private val bothCounted = PairSummary(
+    withoutOrp = PairSide.Counted(AnswerTally(2, 3)),
+    withOrp = PairSide.Counted(AnswerTally(3, 3)),
+    wpm = 350,
+    ownTexts = true,
+)
 
 private fun targetChange() = targetChangeOf(
     PlanFixtures.adjustment(app.lectio.engine.adaptive.AdjustmentReason.RULE_HOLD, 300, 300),

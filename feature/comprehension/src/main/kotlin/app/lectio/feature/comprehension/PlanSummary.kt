@@ -141,19 +141,32 @@ sealed interface StepSummary {
     ) : StepSummary
 }
 
+/** Lo que dejó un lado del par, en la línea del par: lo mismo que dice de él la lista de pasos. */
+sealed interface PairSide {
+    /** No llegó a leerse —pendiente o saltado—: «no se hizo», como en la lista de pasos. */
+    data object NotDone : PairSide
+
+    /** Se leyó, entero o a medias, y no hay recuento: sus preguntas no se hicieron o no puntuó ninguna. */
+    data object Unmeasured : PairSide
+
+    /** Los aciertos de sus inmediatas, en recuento. */
+    data class Counted(val tally: AnswerTally) : PairSide
+}
+
 /**
  * El par de la completa (docs/07 §7.1, bloques 4 y 5): los aciertos de cada uno **como recuentos**
  * —«RSVP sin ORP 2 de 3 · con ORP 3 de 3»— y no porcentajes (docs/fase-6-diseno.md §3.4), porque con tres
- * ítems un porcentaje finge una resolución que no hay. Un lado null es «sin medir».
+ * ítems un porcentaje finge una resolución que no hay. Cada lado dice si no se hizo o no se midió.
  *
  * @property wpm el WPM del plan, el mismo en los dos por construcción: la condición del par. Es una
- *   consigna y va junto a los dos recuentos.
+ *   consigna y va junto a los dos recuentos, **solo si los dos se leyeron enteros**: de un bloque que no
+ *   se leyó no se dice a qué velocidad se leyó.
  * @property ownTexts alguno de los dos textos es propio (`source != CURATED`): sus preguntas son de
  *   generación automática, y el par no cuenta para el experimento C (docs/07 §7.1, docs/06 §1).
  */
 data class PairSummary(
-    val withoutOrp: AnswerTally?,
-    val withOrp: AnswerTally?,
+    val withoutOrp: PairSide,
+    val withOrp: PairSide,
     val wpm: Int?,
     val ownTexts: Boolean,
 )
@@ -312,8 +325,10 @@ private fun exerciseOf(
 }
 
 /**
- * El par, si el plan lo tiene: un paso de lectura `RSVP` y otro `RSVP_ORP` (docs/fase-6-diseno.md
- * §3.1). Cada lado, el recuento de sus inmediatas si se midió; si no, null.
+ * El par, si el plan lo tiene y se leyó alguno de los dos: un paso de lectura `RSVP` y otro `RSVP_ORP`
+ * (docs/fase-6-diseno.md §3.1). Cada lado, el recuento de sus inmediatas si el paso está medido
+ * ([readingResultOf]), y si no, por qué no. Si no se leyó ninguno, no hay línea del par: la lista de pasos
+ * ya dice que no se hicieron.
  */
 private fun pairOf(
     steps: List<SessionStepRecord>,
@@ -322,13 +337,21 @@ private fun pairOf(
     val without = steps.firstOrNull { it.kind == BlockKind.RSVP && it.textId != null }
     val with = steps.firstOrNull { it.kind == BlockKind.RSVP_ORP && it.textId != null }
     if (without == null || with == null) return null
-    fun tally(step: SessionStepRecord): AnswerTally? = sources.immediate[step.stepIndex].orEmpty().let { answers ->
-        AnswerTally.of(answers).takeIf { readingResultOf(step, steps, answers) is ReadingResult.Measured }
+    if (without.status != StepStatus.DONE && with.status != StepStatus.DONE) return null
+    fun side(step: SessionStepRecord): PairSide {
+        val answers = sources.immediate[step.stepIndex].orEmpty()
+        val tally = AnswerTally.of(answers)
+        return when {
+            step.status != StepStatus.DONE -> PairSide.NotDone
+            tally != null && readingResultOf(step, steps, answers) is ReadingResult.Measured -> PairSide.Counted(tally)
+            else -> PairSide.Unmeasured
+        }
     }
+    val bothRead = listOf(without, with).all { it.status == StepStatus.DONE && it.completed }
     return PairSummary(
-        withoutOrp = tally(without),
-        withOrp = tally(with),
-        wpm = without.targetWpm ?: with.targetWpm,
+        withoutOrp = side(without),
+        withOrp = side(with),
+        wpm = (without.targetWpm ?: with.targetWpm).takeIf { bothRead },
         ownTexts = listOf(without, with).any { sources.texts[it.textId]?.source != TextSource.CURATED },
     )
 }

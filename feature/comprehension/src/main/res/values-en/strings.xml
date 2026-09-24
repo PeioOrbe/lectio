@@ -171,8 +171,10 @@
     <string name="plan_step_not_counted">does not count: the screen did not present what was asked</string>
     <string name="plan_pair_without">RSVP without ORP %1$d of %2$d</string>
     <string name="plan_pair_without_unmeasured">RSVP without ORP not measured</string>
+    <string name="plan_pair_without_not_done">RSVP without ORP not done</string>
     <string name="plan_pair_with">with ORP %1$d of %2$d</string>
     <string name="plan_pair_with_unmeasured">with ORP not measured</string>
+    <string name="plan_pair_with_not_done">with ORP not done</string>
     <string name="plan_pair_wpm">both at %1$d WPM</string>
     <string name="plan_pair_few_items">Three questions per block: a difference between the two says nothing on its own.</string>
     <string name="plan_pair_not_experiment">This pair does not count for the experiment comparing RSVP with and without ORP: its texts are your own, and questions on your own texts are generated automatically.</string>

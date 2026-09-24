@@ -8,6 +8,7 @@ import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextSource
@@ -69,8 +70,12 @@ class PlanSummaryTest : StringSpec({
     "la línea del par: los dos recuentos, el WPM que comparten y que no cuenta para el experimento C" {
         val pair = planReadyStateOf(fullSources()).pair.shouldNotBeNull()
 
-        pair shouldBe
-            PairSummary(withoutOrp = AnswerTally(2, 3), withOrp = AnswerTally(3, 3), wpm = 350, ownTexts = true)
+        pair shouldBe PairSummary(
+            withoutOrp = PairSide.Counted(AnswerTally(2, 3)),
+            withOrp = PairSide.Counted(AnswerTally(3, 3)),
+            wpm = 350,
+            ownTexts = true,
+        )
     }
 
     "con los dos textos del corpus, el par no dice que no cuenta para el experimento" {
@@ -84,15 +89,65 @@ class PlanSummaryTest : StringSpec({
         }
     }
 
-    "un lado del par sin medir es null, no un cero" {
-        val steps = fullSteps().map {
-            if (it.stepIndex == 5) it.copy(comprehension = null, comprehensionCorrected = null) else it
+    "un lado del par leído y sin medir no enseña sus respuestas en recuento: lo dice el paso, no las respuestas" {
+        fun withOrp(change: (SessionStepRecord) -> SessionStepRecord) =
+            fullSteps().map { if (it.stepIndex == 5) change(it) else it }
+        val unscored = withOrp { it.copy(comprehension = null, comprehensionCorrected = null, effectiveWpm = null) }
+        val halfRead = withOrp { it.copy(completed = false, comprehension = null, comprehensionCorrected = null) }
+        listOf(unscored, halfRead).forEach { steps ->
+            withClue("sus tres respuestas siguen en las fuentes: si salen «3 de 3», no se miró el paso") {
+                val pair = planReadyStateOf(fullSources(steps = steps)).pair.shouldNotBeNull()
+                pair.withoutOrp shouldBe PairSide.Counted(AnswerTally(2, 3))
+                pair.withOrp shouldBe PairSide.Unmeasured
+            }
         }
-        val pair = planReadyStateOf(fullSources(steps = steps, immediate = mapOf(3 to PlanFixtures.scoring(2, 3))))
+    }
+
+    "«los dos a N WPM» solo si los dos del par se leyeron enteros" {
+        val steps = fullSteps().map {
+            when (it.stepIndex) {
+                5 -> it.copy(
+                    status = StepStatus.PENDING,
+                    startedAt = null,
+                    completedAt = null,
+                    completed = false,
+                    comprehension = null,
+                    comprehensionCorrected = null,
+                    effectiveWpm = null,
+                )
+                6 -> it.copy(status = StepStatus.PENDING)
+                else -> it
+            }
+        }
+        val pair = planReadyStateOf(fullSources(steps = steps, immediate = PlanFixtures.fullImmediate - 5))
             .pair.shouldNotBeNull()
 
-        pair.withoutOrp shouldBe AnswerTally(2, 3)
-        pair.withOrp.shouldBeNull()
+        withClue("el RSVP con ORP no se leyó: no se leyó a 350 WPM") { pair.wpm.shouldBeNull() }
+        withClue("y dice que no se hizo, como la lista de pasos, no que no se midió") {
+            pair.withOrp shouldBe PairSide.NotDone
+        }
+        pair.withoutOrp shouldBe PairSide.Counted(AnswerTally(2, 3))
+    }
+
+    "si no se leyó ninguno de los dos, no hay línea del par: la lista de pasos ya dice que no se hicieron" {
+        val steps = fullSteps().map {
+            if (it.stepIndex == 3 || it.stepIndex == 5) {
+                it.copy(
+                    status = StepStatus.PENDING,
+                    startedAt = null,
+                    completedAt = null,
+                    completed = false,
+                    comprehension = null,
+                    comprehensionCorrected = null,
+                    effectiveWpm = null,
+                )
+            } else {
+                it
+            }
+        }
+        val immediate = mapOf(8 to PlanFixtures.scoring(5, 6))
+
+        planReadyStateOf(fullSources(steps = steps, immediate = immediate, retention = emptyList())).pair.shouldBeNull()
     }
 
     "la retención es del primero del par, en recuento, con los minutos reales redondeados" {

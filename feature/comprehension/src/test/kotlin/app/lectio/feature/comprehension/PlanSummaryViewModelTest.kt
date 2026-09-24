@@ -103,7 +103,12 @@ class PlanSummaryViewModelTest {
 
         val state = summary.state.value.shouldBeInstanceOf<AdjustmentUiState.PlanReady>()
         state.kind shouldBe SessionPlanKind.FULL
-        state.pair shouldBe PairSummary(AnswerTally(2, 3), AnswerTally(3, 3), wpm = 350, ownTexts = true)
+        state.pair shouldBe PairSummary(
+            PairSide.Counted(AnswerTally(2, 3)),
+            PairSide.Counted(AnswerTally(3, 3)),
+            wpm = 350,
+            ownTexts = true,
+        )
         withClue("la retención: sus tres respuestas, sin la trampa ni las inmediatas del mismo paso") {
             state.retention shouldBe RetentionSummary.Measured(ReadingMode.RSVP, AnswerTally(2, 3), minutes = 11)
         }

@@ -19,25 +19,49 @@ private fun line(
 
 /**
  * La línea del par, por partes: «RSVP sin ORP 2 de 3 · con ORP 3 de 3 · los dos a 350 WPM». Recuentos y
- * no porcentajes (docs/fase-6-diseno.md §3.4); un lado sin medir lo dice.
+ * no porcentajes (docs/fase-6-diseno.md §3.4); un lado sin medir lo dice, y uno que no se leyó dice que no
+ * se hizo. El WPM, solo si los dos se leyeron ([PairSummary.wpm]).
  */
 fun pairParts(pair: PairSummary): List<UiLine> = listOfNotNull(
-    pair.withoutOrp?.let { line(R.string.plan_pair_without, it.correct, it.total) }
-        ?: line(R.string.plan_pair_without_unmeasured),
-    pair.withOrp?.let { line(R.string.plan_pair_with, it.correct, it.total) }
-        ?: line(R.string.plan_pair_with_unmeasured),
+    sideLine(
+        pair.withoutOrp,
+        counted = R.string.plan_pair_without,
+        unmeasured = R.string.plan_pair_without_unmeasured,
+        notDone = R.string.plan_pair_without_not_done,
+    ),
+    sideLine(
+        pair.withOrp,
+        counted = R.string.plan_pair_with,
+        unmeasured = R.string.plan_pair_with_unmeasured,
+        notDone = R.string.plan_pair_with_not_done,
+    ),
     pair.wpm?.let { line(R.string.plan_pair_wpm, it) },
 )
 
+private fun sideLine(
+    side: PairSide,
+    @StringRes counted: Int,
+    @StringRes unmeasured: Int,
+    @StringRes notDone: Int,
+): UiLine = when (side) {
+    is PairSide.Counted -> line(counted, side.tally.correct, side.tally.total)
+    PairSide.Unmeasured -> line(unmeasured)
+    PairSide.NotDone -> line(notDone)
+}
+
 /**
  * Lo que hay que saber para leer el par: con tres preguntas por bloque, una diferencia no dice nada por
- * sí sola; y con un texto propio, sus preguntas son automáticas y el par no cuenta para el experimento C
- * (docs/07 §7.1, docs/06 §1). Con dos curados no se afirma que cuente: eso lo decide la fase 8.
+ * sí sola —se dice solo si hay dos recuentos que comparar—; y con un texto propio, sus preguntas son
+ * automáticas y el par no cuenta para el experimento C (docs/07 §7.1, docs/06 §1). Con dos curados no se
+ * afirma que cuente: eso lo decide la fase 8.
  */
-fun pairNotes(pair: PairSummary): List<UiLine> = listOfNotNull(
-    line(R.string.plan_pair_few_items),
-    line(R.string.plan_pair_not_experiment).takeIf { pair.ownTexts },
-)
+fun pairNotes(pair: PairSummary): List<UiLine> {
+    val bothCounted = pair.withoutOrp is PairSide.Counted && pair.withOrp is PairSide.Counted
+    return listOfNotNull(
+        line(R.string.plan_pair_few_items).takeIf { bothCounted },
+        line(R.string.plan_pair_not_experiment).takeIf { pair.ownTexts },
+    )
+}
 
 /** «Retención (RSVP): 2 de 3, a los 11 min», o por qué no se hizo. */
 fun retentionLine(retention: RetentionSummary): UiLine {

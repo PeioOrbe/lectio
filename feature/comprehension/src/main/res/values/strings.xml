@@ -191,8 +191,10 @@
     <string name="plan_step_not_counted">no cuenta: la pantalla no presentó lo pedido</string>
     <string name="plan_pair_without">RSVP sin ORP %1$d de %2$d</string>
     <string name="plan_pair_without_unmeasured">RSVP sin ORP sin medir</string>
+    <string name="plan_pair_without_not_done">RSVP sin ORP no se hizo</string>
     <string name="plan_pair_with">con ORP %1$d de %2$d</string>
     <string name="plan_pair_with_unmeasured">con ORP sin medir</string>
+    <string name="plan_pair_with_not_done">con ORP no se hizo</string>
     <string name="plan_pair_wpm">los dos a %1$d WPM</string>
     <string name="plan_pair_few_items">Son tres preguntas por bloque: una diferencia entre los dos no dice nada por sí sola.</string>
     <string name="plan_pair_not_experiment">Este par no cuenta para el experimento que compara el RSVP con y sin ORP: sus textos son tuyos, y las preguntas de un texto propio son de generación automática.</string>
