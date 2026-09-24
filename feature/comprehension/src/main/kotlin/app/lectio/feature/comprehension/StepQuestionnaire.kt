@@ -1,0 +1,201 @@
+package app.lectio.feature.comprehension
+
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.QuestionRecord
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.domain.PrepareStepQuestions
+import app.lectio.domain.ScoreStepQuestions
+import app.lectio.domain.Selection
+import app.lectio.domain.SessionRepository
+import app.lectio.domain.StepQuestions
+import app.lectio.domain.StepScore
+import app.lectio.domain.StepUnmeasuredReason
+import app.lectio.domain.TextRepository
+import app.lectio.engine.metrics.ScoreFormula
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * El cuestionario de un paso `TEST` de una sesión con plan (docs/fase-6-diseno.md §3.4, docs/06 §7): lo
+ * que [ComprehensionViewModel] hace en lugar del cuestionario libre cuando la navegación le pasa un
+ * `stepIndex`. No trabaja sobre la sesión sino sobre el paso, y al terminar no cierra nada: el anfitrión
+ * de la sesión sigue con el paso siguiente.
+ *
+ * - **Preparar**: [PrepareStepQuestions], al llegar al paso. Enseña las preguntas del paso —las mismas si
+ *   ya se prepararon, que es lo que hace que retomar enseñe las mismas—; o «sin medir» con su motivo si
+ *   el paso quedó saltado; o, si ya estaba puntuado (el proceso murió en la corrección), su corrección.
+ * - **Puntuar**: [ScoreStepQuestions], que guarda las respuestas, el paso y, si son las inmediatas, la
+ *   comprensión de la lectura, en una transacción, y no escribe dos veces. Las respuestas **no** pasan por
+ *   `ScoreAnswers`, que las guardaría otra vez y colgadas del paso 0 (docs/fase-6-diseno.md §3.4).
+ * - **Qué cifra enseña la corrección**: con las inmediatas, los tres números de la lectura (docs/10 §123)
+ *   si puntuaron cuatro ítems o más; con menos, su WPM con los aciertos en recuento, «2 de 3» (G51). Con la
+ *   retención, solo el recuento y sin WPM: la velocidad de aquella lectura ya salió con su comprensión
+ *   inmediata, y la retención no la cambia.
+ * - **La retención dice el retraso real** (docs/06 §7): antes de responder, los minutos que han pasado
+ *   desde que terminó la lectura; en la corrección, los que había al responder.
+ */
+@Suppress("LongParameterList") // el paso, sus dos casos de uso y lo que se lee para enseñarlo, cada uno con su nombre
+internal class StepQuestionnaire(
+    private val sessionId: String,
+    private val stepIndex: Int,
+    private val sessions: SessionRepository,
+    private val texts: TextRepository,
+    private val prepare: PrepareStepQuestions,
+    private val score: ScoreStepQuestions,
+    private val clock: Clock,
+) {
+    /** Lo primero que se enseña: las preguntas, «sin medir» o, si el paso ya se puntuó, su corrección. */
+    suspend fun load(askConfidence: Boolean): ComprehensionUiState =
+        when (val prepared = prepare(sessionId, stepIndex)) {
+            is StepQuestions.Ready -> ComprehensionUiState.Answering(
+                questions = prepared.questions,
+                index = 0,
+                askConfidence = askConfidence,
+                step = contextOf(prepared.step, readingOf(prepared.step), clock.instant()),
+            )
+
+            is StepQuestions.Unmeasured -> {
+                val reading = readingOf(prepared.step)
+                val context = contextOf(prepared.step, reading, clock.instant())
+                ComprehensionUiState.Unmeasured(
+                    reason = reasonOf(prepared.reason),
+                    result = if (context.retention) null else unmeasuredResultOf(reading),
+                    step = context,
+                )
+            }
+
+            is StepQuestions.Answered -> {
+                // ya puntuado: ScoreStepQuestions no vuelve a escribir y devuelve lo guardado
+                val stored = score(sessionId, stepIndex, emptyList())
+                reviewed(stored, prepared.questions, stored.answers.associate { it.questionId to it.selectedIndex })
+            }
+        }
+
+    /**
+     * Puntúa y guarda lo respondido a [questions]. Si otro ya lo había puntuado —un doble toque que llegó
+     * antes—, se enseña lo que quedó guardado, no lo de esta pantalla.
+     */
+    suspend fun correct(
+        questions: List<QuestionRecord>,
+        selections: List<Selection>,
+    ): ComprehensionUiState.Reviewed {
+        val scored = score(sessionId, stepIndex, selections)
+        val chosen = if (scored.recorded) {
+            selections.associate { it.questionId to it.selectedIndex }
+        } else {
+            scored.answers.associate { it.questionId to it.selectedIndex }
+        }
+        return reviewed(scored, questions, chosen)
+    }
+
+    private suspend fun reviewed(
+        scored: StepScore,
+        questions: List<QuestionRecord>,
+        chosen: Map<String, Int?>,
+    ): ComprehensionUiState.Reviewed {
+        val reading = scored.reading
+        val content = reading.textId?.let { texts.content(it) }
+        val items = questions.map { question ->
+            val selected = chosen[question.id]
+            ReviewedItem(
+                question = question,
+                selectedIndex = selected,
+                isCorrect = selected == question.correctIndex,
+                evidence = evidenceOf(question.sourceCharStart, question.sourceCharEnd, content),
+            )
+        }
+        val scoring = items.filterNot { it.question.isTrap }
+        val retention = scored.step.delayBucket.isDelayed
+        return ComprehensionUiState.Reviewed(
+            items = items,
+            result = if (retention) {
+                null
+            } else {
+                BlockResult(
+                    achievedWpm = reading.achievedWpm,
+                    comprehension = scored.comprehension,
+                    effectiveWpm = scored.effectiveWpm,
+                    scoreFormulaId = scored.scoreFormulaId,
+                    wordsPresented = reading.wordsPresented,
+                    activeMillis = reading.activeMillis,
+                )
+            },
+            trapFailed = scored.comprehension?.trapFailed == true,
+            step = StepContext(
+                retention = retention,
+                delayMinutes = scored.delay?.let(::wholeMinutes),
+                paired = reading.isPaired,
+            ),
+            tally = Tally(correct = scoring.count { it.isCorrect }, scoring = scoring.size),
+        )
+    }
+
+    /** El paso de lectura por el que pregunta [step]. */
+    private suspend fun readingOf(step: SessionStepRecord): SessionStepRecord {
+        val about = checkNotNull(step.aboutStepIndex) { "el paso ${step.stepIndex} de $sessionId no pregunta por nada" }
+        return checkNotNull(sessions.step(sessionId, about)) { "la sesión $sessionId no tiene el paso $about" }
+    }
+
+    private companion object {
+        /** Lo que cuenta la cabecera de la retención: el retraso real de [reading] a [now]. */
+        fun contextOf(
+            step: SessionStepRecord,
+            reading: SessionStepRecord,
+            now: Instant,
+        ) = StepContext(
+            retention = step.delayBucket.isDelayed,
+            delayMinutes = reading.completedAt?.let { wholeMinutes(Duration.between(it, now)) },
+            paired = reading.isPaired,
+        )
+
+        /** Los minutos enteros que han pasado: «hace 13 minutos» con 13 min 40 s, nunca un redondeo hacia arriba. */
+        fun wholeMinutes(delay: Duration): Long = delay.toMinutes().coerceAtLeast(0)
+
+        /** La lectura con su WPM y «sin medir» al lado (regla 2): lo que enseña un paso inmediato sin preguntas. */
+        fun unmeasuredResultOf(reading: SessionStepRecord) = BlockResult(
+            achievedWpm = reading.achievedWpm,
+            comprehension = null,
+            effectiveWpm = null,
+            scoreFormulaId = ScoreFormula.NONE,
+            wordsPresented = reading.wordsPresented,
+            activeMillis = reading.activeMillis,
+        )
+
+        /** Cada motivo de «sin medir» del paso con su frase: los del cuestionario libre y los dos del reparto. */
+        fun reasonOf(reason: StepUnmeasuredReason): UnmeasuredReason = when (reason) {
+            StepUnmeasuredReason.SOURCE_INCOMPLETE -> UnmeasuredReason.BLOCK_INCOMPLETE
+            StepUnmeasuredReason.RESERVED_TEXT -> UnmeasuredReason.RESERVED_TEXT
+            StepUnmeasuredReason.NO_UNUSED_CURATED -> UnmeasuredReason.NO_UNUSED_CURATED
+            StepUnmeasuredReason.NO_QUESTIONS -> UnmeasuredReason.NO_QUESTIONS
+            StepUnmeasuredReason.NOT_ENOUGH_ITEMS -> UnmeasuredReason.NOT_ENOUGH_ITEMS
+            StepUnmeasuredReason.SKIPPED_BY_READER -> UnmeasuredReason.SKIPPED
+        }
+
+        /** Unas preguntas diferidas —la retención— y no las inmediatas. */
+        val DelayBucket?.isDelayed: Boolean get() = this != null && this != DelayBucket.IMMEDIATE
+
+        /**
+         * Una lectura del par (docs/07 §7.1): en los planes, los únicos pasos que leen palabra a palabra son
+         * los dos del par, sin y con ORP.
+         */
+        val SessionStepRecord.isPaired: Boolean get() = kind == BlockKind.RSVP || kind == BlockKind.RSVP_ORP
+    }
+}
+
+/**
+ * El trozo del texto donde estaba la respuesta, para enseñarlo al corregir (docs/06 §2.2): lo usan el
+ * cuestionario libre y el de un paso. null en la idea principal y en la trampa, que no tienen evidencia.
+ */
+internal fun evidenceOf(
+    start: Int?,
+    end: Int?,
+    content: String?,
+): String? = if (start == null || end == null || content == null) {
+    null
+} else {
+    content.substring(start.coerceIn(0, content.length), end.coerceIn(0, content.length))
+        .trim()
+        .ifBlank { null }
+}

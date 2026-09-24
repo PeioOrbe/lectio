@@ -45,6 +45,23 @@
     <string name="comprehension_type_retention">retention</string>
     <string name="comprehension_unmeasured_reserved">This text is reserved for the baseline, so training does not spend its questions: if it did, the measurement that needs them untouched would be left without them.</string>
 
+    <string name="comprehension_step_continue">Continue</string>
+    <plurals name="comprehension_step_retention_ago">
+        <item quantity="one">Questions about what you read %1$d minute ago.</item>
+        <item quantity="other">Questions about what you read %1$d minutes ago.</item>
+    </plurals>
+    <string name="comprehension_step_retention_just_now">Questions about what you read less than a minute ago.</string>
+    <string name="comprehension_step_retention_earlier">Questions about what you read earlier in this session.</string>
+    <string name="comprehension_step_retention_note">They measure what you remember of that reading. They do not change its comprehension, which comes from the questions right after it.</string>
+    <string name="comprehension_step_retention_label">Retention</string>
+    <string name="comprehension_step_tally">%1$d of %2$d</string>
+    <string name="comprehension_step_tally_note">With fewer than four questions you get the number of correct answers and not a percentage, which would say more than they measure.</string>
+    <string name="comprehension_step_pair_note">For the adaptive system, the two readings of the pair are a single measurement, with the questions of both.</string>
+    <string name="comprehension_unmeasured_not_enough">When the questions of that reading were split, fewer than two were left for now, and a single one measures nothing.</string>
+    <string name="comprehension_unmeasured_skipped">This step was skipped, so there are no questions to answer.</string>
+    <string name="comprehension_step_failed">The questions for this step could not be prepared. Go back to the session to try again.</string>
+    <string name="comprehension_step_back">Back to the session</string>
+
     <string name="fatigue_title">How did it go?</string>
     <string name="fatigue_hint">From 0 to 10. The scales start empty on purpose: tap each one.</string>
     <string name="fatigue_visual">Visual fatigue</string>

@@ -49,6 +49,29 @@
     <string name="comprehension_unmeasured_reserved">Este texto está reservado para la línea base, así que entrenar con él no gasta sus preguntas: si se gastaran, la medida que las necesita vírgenes se quedaría sin ellas.</string>
 
     <!--
+      El cuestionario de un paso de una sesión con plan (docs/fase-6-diseno.md §3.4, docs/06 §7): se
+      sigue con el paso siguiente, la retención dice el retraso real y no los diez minutos del plan, y
+      con menos de cuatro ítems los aciertos van en recuento (G51). Ningún WPM sin su comprensión al
+      lado (regla 2): la retención no enseña ninguno.
+    -->
+    <string name="comprehension_step_continue">Continuar</string>
+    <plurals name="comprehension_step_retention_ago">
+        <item quantity="one">Preguntas sobre lo que leíste hace %1$d minuto.</item>
+        <item quantity="other">Preguntas sobre lo que leíste hace %1$d minutos.</item>
+    </plurals>
+    <string name="comprehension_step_retention_just_now">Preguntas sobre lo que leíste hace menos de un minuto.</string>
+    <string name="comprehension_step_retention_earlier">Preguntas sobre lo que leíste antes en esta sesión.</string>
+    <string name="comprehension_step_retention_note">Miden lo que recuerdas de aquella lectura. No cambian su comprensión, que es la de las preguntas de justo después.</string>
+    <string name="comprehension_step_retention_label">Retención</string>
+    <string name="comprehension_step_tally">%1$d de %2$d</string>
+    <string name="comprehension_step_tally_note">Con menos de cuatro preguntas se dan los aciertos y no un porcentaje, que diría más de lo que miden.</string>
+    <string name="comprehension_step_pair_note">Para el adaptativo, las dos lecturas del par son una sola medida, con las preguntas de las dos.</string>
+    <string name="comprehension_unmeasured_not_enough">Al repartir las preguntas de aquella lectura, para ahora quedaron menos de dos, y con una sola no se mide nada.</string>
+    <string name="comprehension_unmeasured_skipped">Este paso se saltó, así que no hay preguntas que responder.</string>
+    <string name="comprehension_step_failed">No se pudieron preparar las preguntas de este paso. Vuelve a la sesión para intentarlo otra vez.</string>
+    <string name="comprehension_step_back">Volver a la sesión</string>
+
+    <!--
       La fatiga (docs/07 §7.3, docs/03 §2.6). Las escalas empiezan vacías y hay que tocarlas
       (docs/10 §136b); la subvocalización solo se pregunta en los modos de una palabra o un grupo
       cada vez (docs/10 §135d).

@@ -1,5 +1,6 @@
 package app.lectio.feature.comprehension
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,7 +8,9 @@ import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.domain.PrepareQuestions
+import app.lectio.domain.PrepareStepQuestions
 import app.lectio.domain.ScoreAnswers
+import app.lectio.domain.ScoreStepQuestions
 import app.lectio.domain.Selection
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
@@ -18,7 +21,9 @@ import app.lectio.engine.metrics.ScoreFormula
 import app.lectio.qgen.api.Purpose
 import app.lectio.qgen.api.QuestionSpec
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,8 +48,15 @@ sealed interface ComprehensionIntent {
  * Mide el tiempo de cada respuesta con `System.nanoTime` y no con el reloj de pared
  * (`CLAUDE.md`, regla 4): el tiempo de respuesta es una medida, y un ajuste de hora en mitad de
  * un cuestionario le metería minutos.
+ *
+ * **Con `stepIndex`** (fase 6) es el cuestionario de un paso `TEST` de una sesión con plan, y lo lleva
+ * [StepQuestionnaire]: las preguntas del paso, puntuadas y guardadas con él, sin cerrar la sesión. Sin
+ * `stepIndex`, el cuestionario de una sesión de un texto, el de siempre. [clock] solo lo usa el de un
+ * paso, para decir hace cuántos minutos se leyó lo que pregunta una retención: es un retraso entre dos
+ * instantes de reloj de pared guardados (docs/06 §7), no una medida de la presentación.
  */
 @HiltViewModel
+@Suppress("LongParameterList") // el cuestionario libre y el de un paso, cada caso de uso con su nombre
 class ComprehensionViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val sessions: SessionRepository,
@@ -52,11 +64,25 @@ class ComprehensionViewModel @Inject constructor(
     private val prepare: PrepareQuestions,
     private val score: ScoreAnswers,
     private val settings: SettingsRepository,
+    prepareStep: PrepareStepQuestions,
+    scoreStep: ScoreStepQuestions,
+    clock: Clock,
 ) : ViewModel() {
 
     /** La sesión que se mide; la ruta lo pasa a la fatiga y al resumen al terminar. */
     val sessionId: String = checkNotNull(savedState["sessionId"])
     private val blockId: String? = savedState["blockId"]
+
+    /**
+     * El paso `TEST` de una sesión con plan (docs/fase-6-diseno.md §4), si lo es: la clave es la propiedad
+     * de la ruta `Comprehension`. Entonces [purpose] no cuenta —lo decide el paso: la línea base mide y lo
+     * demás entrena— y al terminar se vuelve al anfitrión de la sesión, no a la fatiga.
+     */
+    val stepIndex: Int? = savedState["stepIndex"]
+
+    private val step: StepQuestionnaire? = stepIndex?.let {
+        StepQuestionnaire(sessionId, it, sessions, texts, prepareStep, scoreStep, clock)
+    }
 
     /**
      * Para qué se pregunta (docs/06 §1). Entrenar por defecto; la línea base y la transferencia
@@ -73,9 +99,42 @@ class ComprehensionViewModel @Inject constructor(
     private var questionStartedAt: Long = System.nanoTime()
     private val elapsed = mutableMapOf<String, Long>()
 
+    /**
+     * Se está corrigiendo: un segundo toque en «Corregir» antes de que acabe la primera corrección no
+     * corrige otra vez. En el libre guardaría las respuestas dos veces; en un paso no escribiría (el paso
+     * ya no está pendiente), pero se corregiría dos veces lo mismo.
+     */
+    private var correcting = false
+
     init {
-        viewModelScope.launch { load() }
+        viewModelScope.launch {
+            val step = step
+            if (step == null) load() else loadStep(step)
+        }
     }
+
+    /**
+     * Las preguntas del paso, «sin medir» o su corrección si ya estaba puntuado. Un fallo se dice y va al
+     * registro con su excepción (docs/07 §8): el paso sigue pendiente, y el anfitrión lo vuelve a ofrecer.
+     */
+    private suspend fun loadStep(step: StepQuestionnaire) {
+        val askConfidence = settings.preferences.first().confidenceRatingEnabled
+        _state.value = attempt("no se pudieron preparar las preguntas del paso $stepIndex de $sessionId") {
+            step.load(askConfidence)
+        }
+        questionStartedAt = System.nanoTime()
+    }
+
+    /** [block], o [ComprehensionUiState.Failed] con el fallo en el registro; la cancelación sigue su camino. */
+    private suspend fun attempt(
+        what: String,
+        block: suspend () -> ComprehensionUiState,
+    ): ComprehensionUiState = runCatching { block() }
+        .onFailure { if (it is CancellationException) throw it }
+        .getOrElse {
+            Log.w(TAG, what, it)
+            ComprehensionUiState.Failed
+        }
 
     private suspend fun load() {
         val session = sessions.get(sessionId) ?: return
@@ -154,9 +213,21 @@ class ComprehensionViewModel @Inject constructor(
     }
 
     private fun advance(answering: ComprehensionUiState.Answering) {
+        if (correcting) return
         stopClock(answering)
         if (answering.isLast) {
-            viewModelScope.launch { correct(answering) }
+            correcting = true
+            viewModelScope.launch {
+                val step = step
+                if (step == null) {
+                    correct(answering)
+                } else {
+                    // un paso lo puntúa y lo guarda con él StepQuestionnaire, que no cierra la sesión
+                    _state.value = attempt("no se pudieron guardar las respuestas del paso $stepIndex de $sessionId") {
+                        step.correct(answering.questions, selectionsOf(answering))
+                    }
+                }
+            }
         } else {
             _state.value = answering.copy(index = answering.index + 1)
         }
@@ -174,11 +245,9 @@ class ComprehensionViewModel @Inject constructor(
         questionStartedAt = now
     }
 
-    private suspend fun correct(answering: ComprehensionUiState.Answering) {
-        val set = stored ?: return
-        val session = sessions.get(sessionId) ?: return
-
-        val selections = answering.questions.map { question ->
+    /** Lo respondido a cada pregunta, con su tiempo acumulado; las que no se tocaron, en blanco. */
+    private fun selectionsOf(answering: ComprehensionUiState.Answering): List<Selection> =
+        answering.questions.map { question ->
             Selection(
                 questionId = question.id,
                 selectedIndex = answering.selected[question.id],
@@ -186,6 +255,12 @@ class ComprehensionViewModel @Inject constructor(
                 confidence = answering.confidence[question.id],
             )
         }
+
+    private suspend fun correct(answering: ComprehensionUiState.Answering) {
+        val set = stored ?: return
+        val session = sessions.get(sessionId) ?: return
+
+        val selections = selectionsOf(answering)
         // los pesos por tipo que congeló la sesión (docs/10 §81d), no los de hoy
         val weights = session.config.questionTypeWeights
         val scored = score(set, selections, sessionId, blockId, weights, DelayBucket.IMMEDIATE)
@@ -224,19 +299,6 @@ class ComprehensionViewModel @Inject constructor(
         )
     }
 
-    /** El trozo del texto donde estaba la respuesta, para enseñarlo al corregir (docs/06 §2.2). */
-    private fun evidenceOf(
-        start: Int?,
-        end: Int?,
-        content: String?,
-    ): String? = if (start == null || end == null || content == null) {
-        null
-    } else {
-        content.substring(start.coerceIn(0, content.length), end.coerceIn(0, content.length))
-            .trim()
-            .ifBlank { null }
-    }
-
     private fun resultOf(
         session: SessionRecord,
         comprehension: Comprehension?,
@@ -251,6 +313,7 @@ class ComprehensionViewModel @Inject constructor(
 
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000L
+        const val TAG = "Lectio"
 
         /** Las reservas de docs/06 §2.2, por su nombre guardado en `text.reservedFor`. */
         val RESERVED = setOf(CorpusReservation.BASELINE.name, CorpusReservation.TRANSFER.name)

@@ -2,6 +2,7 @@ package app.lectio.feature.comprehension
 
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
+import app.lectio.domain.StepQuestionSplit
 import app.lectio.engine.metrics.Comprehension
 
 /**
@@ -21,7 +22,13 @@ sealed interface ComprehensionUiState {
      */
     data class Unmeasured(
         val reason: UnmeasuredReason,
-        val result: BlockResult,
+        /**
+         * La lectura con su WPM y «sin medir» al lado; null en una retención, que no leyó nada: el WPM
+         * de aquella lectura ya salió con su comprensión inmediata.
+         */
+        val result: BlockResult?,
+        /** El paso de una sesión con plan, si lo es: entonces se sigue con el paso siguiente. */
+        val step: StepContext? = null,
     ) : ComprehensionUiState
 
     /** Respondiendo, una pregunta cada vez. */
@@ -33,6 +40,8 @@ sealed interface ComprehensionUiState {
         /** 1..4 por pregunta; vacío si el ajuste de confianza está apagado (docs/10 §79b). */
         val confidence: Map<String, Int> = emptyMap(),
         val askConfidence: Boolean = true,
+        /** El paso de una sesión con plan, si lo es; en una retención, la cabecera dice hace cuánto se leyó. */
+        val step: StepContext? = null,
     ) : ComprehensionUiState {
         val current: QuestionRecord get() = questions[index]
         val total: Int get() = questions.size
@@ -47,12 +56,59 @@ sealed interface ComprehensionUiState {
     /** Corregido: qué se acertó, dónde estaba cada respuesta y los tres números. */
     data class Reviewed(
         val items: List<ReviewedItem>,
-        val result: BlockResult,
+        /** Los tres números de la lectura; null en una retención, que no leyó nada. */
+        val result: BlockResult?,
         /** El aviso de la trampa, si se falló (docs/06 §3.1). */
         val trapFailed: Boolean,
         /** Los tipos que el generador no pudo cubrir (docs/06 §3.2). */
         val missingTypes: Map<QuestionType, Int> = emptyMap(),
+        /** El paso de una sesión con plan, si lo es: entonces se sigue con el paso siguiente. */
+        val step: StepContext? = null,
+        /**
+         * Los aciertos en recuento, en un paso: con menos de cuatro ítems se enseñan así y no como
+         * porcentaje (G51, [Tally.measuresAlone]), y en una retención, siempre.
+         */
+        val tally: Tally? = null,
     ) : ComprehensionUiState
+
+    /**
+     * Las preguntas de un paso no se pudieron preparar ni leer (docs/07 §8: un fallo se dice, no se deja
+     * cargando). El paso sigue pendiente: al volver al anfitrión de la sesión se puede intentar otra vez.
+     */
+    data object Failed : ComprehensionUiState
+}
+
+/**
+ * Lo que el cuestionario de un **paso** de una sesión con plan sabe además del libre
+ * (docs/fase-6-diseno.md §3.4, docs/06 §7): que al terminar no se va a la fatiga sino al paso siguiente,
+ * si son unas preguntas de retención y hace cuánto se leyó lo que preguntan.
+ */
+data class StepContext(
+    /** Preguntas de retención (`MIN_10`): sobre una lectura de hace un rato, no sobre la que acaba de terminar. */
+    val retention: Boolean = false,
+    /**
+     * Los minutos **reales** entre el final de la lectura por la que se pregunta y ahora —docs/06 §7: el
+     * retraso que se dice es el real, no los diez nominales—; null si la lectura no dice cuándo terminó.
+     * Solo se enseña en una retención.
+     */
+    val delayMinutes: Long? = null,
+    /**
+     * La lectura es un paso del par (RSVP sin y con ORP, docs/07 §7.1): para el adaptativo, los dos pasos
+     * del par son una sola observación (docs/fase-6-diseno.md §5), y el recuento lo dice.
+     */
+    val paired: Boolean = false,
+)
+
+/** Aciertos entre los ítems que puntúan, la trampa fuera: «2 de 3». */
+data class Tally(
+    val correct: Int,
+    val scoring: Int,
+) {
+    /**
+     * Con cuatro ítems o más un porcentaje ya dice algo por sí solo; con menos finge una resolución que no
+     * hay, y se dice el recuento (G51, `StepQuestionSplit.measuresAlone`).
+     */
+    val measuresAlone: Boolean get() = StepQuestionSplit.measuresAlone(scoring)
 }
 
 /** Por qué no hay medida. Cada motivo se dice distinto porque se arreglan distinto. */
@@ -72,6 +128,15 @@ enum class UnmeasuredReason {
      * puede deshacer.
      */
     RESERVED_TEXT,
+
+    /**
+     * Una retención a la que el reparto 3 + 3 dejó menos de dos ítems (docs/fase-6-diseno.md §3.4): con
+     * uno solo no se mide nada.
+     */
+    NOT_ENOUGH_ITEMS,
+
+    /** Quien entrena saltó el paso. */
+    SKIPPED,
 }
 
 /** Una pregunta ya corregida, tal como se enseña. */
