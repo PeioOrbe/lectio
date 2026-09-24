@@ -32,5 +32,13 @@ no están en el PATH de Git Bash: usar la ruta de la jbr. `:engine:drills` neces
 `engine/scheduling`, `core/model` y `kotlinx-serialization-json-jvm-1.11.0` (y core) en el classpath;
 `DrillConfig.Companion.defaultFor(tipo, nivel, geometría)` y `new DrillPass(cfg, semilla, pool, frameNanos)`.
 
+Una pasada entera en Java, sin las clases de test: `DrillTrial t = pass.nextTrial()`,
+`TrialRun r = t.newRun()`, `long now = 5_000_000_000L; while (r.onFrame(now) >= 0) now += FRAME;`,
+`pass.submit(t, r.evaluate(), respuesta, 600L)`. El observador simulado se escribe en Java con
+`t.getAnswer().getGuessRate()` y `t.getParameterValue()`. `new FieldGeometry(pxPerMm, cm, anchoPx,
+margenPx, anchoCarácterPx, FieldGeometry.DEFAULT_FIXATION_FRACTION)`. Medido así (300 pasadas,
+campo visual, nivel 1): la tasa de la escalera sale **0,829** y no 0,80, y el acierto de la pasada
+0,685 con la izquierda al azar, 0,852 con un observador simétrico.
+
 **How to apply:** para construir el caso "entrada → salida errónea" de cada hallazgo.
 Relacionado: [[patrones-errores-motores]].
