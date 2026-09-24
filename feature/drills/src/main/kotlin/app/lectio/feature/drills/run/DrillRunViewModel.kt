@@ -181,7 +181,8 @@ class DrillRunViewModel @Inject constructor(
                 eyeDistanceCm = settings.preferences.first().eyeDistanceCm
                 words = wordPools.wordPool()
                 val step = a.sessionId?.let { sessions.step(it, checkNotNull(a.stepIndex)) }
-                limitMinutes = step?.let { minutesOf(it.plannedMillis) } ?: DEFAULT_LIMIT_MINUTES.takeIf { a.inSession }
+                // los minutos que el plan puso al paso, con la misma cuenta que los anuncia el anfitrión
+                limitMinutes = step?.plannedMinutes(whenMissing = DEFAULT_LIMIT_MINUTES)
                 a.sessionId != null && step?.status != StepStatus.PENDING
             }.onSuccess { stepGone ->
                 // el paso ya se hizo (la app murió después de guardarlo): se sigue con la sesión
@@ -518,18 +519,6 @@ class DrillRunViewModel @Inject constructor(
 
         /** Los nanos del tope de [minutes]. */
         fun limitNanosOf(minutes: Int): Long = minutes * NANOS_PER_MINUTE
-
-        /**
-         * Los minutos del tope de un paso, redondeados como los anuncia el anfitrión
-         * (`TrainingSessionMapping.minutesOf`); null si el paso no los dice. Nunca cero: un tope de cero
-         * cerraría la pasada en el primer ensayo.
-         */
-        fun minutesOf(plannedMillis: Long): Int? = plannedMillis
-            .takeIf { it > 0L }
-            ?.let { ((it + HALF_MINUTE_MILLIS) / MILLIS_PER_MINUTE).toInt().coerceAtLeast(1) }
-
-        private const val MILLIS_PER_MINUTE = 60_000L
-        private const val HALF_MINUTE_MILLIS = 30_000L
 
         /** Lo más que se teclea: el tope de las cifras (12) con holgura. */
         private const val MAX_TYPED = 16
