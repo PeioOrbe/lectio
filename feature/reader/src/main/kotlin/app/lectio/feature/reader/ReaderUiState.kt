@@ -56,7 +56,7 @@ sealed interface ReaderUiState {
         val programLevel: Int? = null,
         /**
          * Es un paso de una sesión con plan (docs/fase-6-diseno.md §4): nada de lo que congela el snapshot
-         * se puede cambiar, así que el panel no lo ofrece ni los atajos lo piden (`ReaderProgram.lockedByPlan`),
+         * se puede cambiar, así que el panel no lo ofrece ni los atajos lo piden (`StepLocks.lockedByPlan`),
          * y salir cierra la sesión entera.
          */
         val planned: Boolean = false,
@@ -78,8 +78,8 @@ sealed interface ReaderUiState {
          * decide de verdad es la sesión con que se lee (`SessionBinding.locks`).
          */
         fun refuses(intent: ReaderIntent): Boolean = (programLevel != null && ReaderProgram.lockedByLevel(intent)) ||
-            (planned && ReaderProgram.lockedByPlan(intent)) ||
-            (speedLocked && ReaderProgram.changesSpeed(intent))
+            (planned && StepLocks.lockedByPlan(intent)) ||
+            (speedLocked && StepLocks.changesSpeed(intent))
     }
 
     /** Fin del texto: resumen del bloque, con el WPM real y la comprensión sin medir (CLAUDE.md, regla 2). */

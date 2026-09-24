@@ -93,40 +93,60 @@ internal fun DrawScope.drawPage(
     highlight: Boolean,
 ) {
     val z = block.zones
-    val paged = block.paged
-    val guide = block.guide
     val hasZone = highlight && !z.left[i].isNaN() && z.page[i] == page
-    val layout = paged.layout
     // Con guía 3 la página se atenúa también mientras la zona espera al reloj: si no, el primer
     // fotograma tras la cuenta atrás salía a plena luz y la página destellaba (revisión de E).
     // Lo que no se atenúa es una página cuya zona está en otra, la del marcapasos del modo 1.
-    val dimmed = guide.dimsRest && (hasZone || !highlight)
-    for (slot in paged.slotsOf(page)) {
-        val top = paged.slotTop(slot)
-        val linesBottom = paged.slotBottom(slot)
-        val pageBottom = top + block.geometry.pageHeight
-        val zoneHere = hasZone && z.top[i] >= top && z.top[i] < linesBottom
-        translate(left = block.geometry.leftOf(paged.columnOf(slot)), top = block.geometry.pageTop - top) {
-            clipRect(left = -size.width, top = top, right = size.width * 2, bottom = minOf(linesBottom, pageBottom)) {
-                if (zoneHere && guide.highlightsZone) drawZone(block, i, colors, g)
-                drawText(
-                    layout,
-                    color = if (dimmed) colors.onBackground.copy(alpha = DIMMED_ALPHA) else colors.onBackground,
-                )
-                if (dimmed && zoneHere) {
-                    clipRect(left = z.left[i], top = z.top[i], right = z.right[i], bottom = z.bottom[i]) {
-                        drawText(layout, color = colors.onBackground)
-                    }
+    val dimmed = block.guide.dimsRest && (hasZone || !highlight)
+    for (slot in block.paged.slotsOf(page)) {
+        drawSlot(block, slot, zone = if (hasZone) i else NO_ZONE, dimmed, colors, g)
+    }
+}
+
+/**
+ * La columna [slot] de la página: sus renglones, recortados del primero al final del último, y la zona
+ * [zone] si cae en ella ([NO_ZONE] si la página no tiene zona que pintar).
+ */
+@Suppress("LongParameterList") // lo que decide qué se pinta, sin estado propio
+private fun DrawScope.drawSlot(
+    block: PagedBlock,
+    slot: Int,
+    zone: Int,
+    dimmed: Boolean,
+    colors: ReaderColors,
+    g: ReaderGeometry,
+) {
+    val paged = block.paged
+    val z = block.zones
+    val guide = block.guide
+    val layout = paged.layout
+    val top = paged.slotTop(slot)
+    val linesBottom = paged.slotBottom(slot)
+    val pageBottom = top + block.geometry.pageHeight
+    val zoneHere = zone != NO_ZONE && z.top[zone] >= top && z.top[zone] < linesBottom
+    translate(left = block.geometry.leftOf(paged.columnOf(slot)), top = block.geometry.pageTop - top) {
+        clipRect(left = -size.width, top = top, right = size.width * 2, bottom = minOf(linesBottom, pageBottom)) {
+            if (zoneHere && guide.highlightsZone) drawZone(block, zone, colors, g)
+            drawText(
+                layout,
+                color = if (dimmed) colors.onBackground.copy(alpha = DIMMED_ALPHA) else colors.onBackground,
+            )
+            if (dimmed && zoneHere) {
+                clipRect(left = z.left[zone], top = z.top[zone], right = z.right[zone], bottom = z.bottom[zone]) {
+                    drawText(layout, color = colors.onBackground)
                 }
             }
-            if (zoneHere && guide.showsFixationPoint) {
-                clipRect(left = -size.width, top = top, right = size.width * 2, bottom = pageBottom) {
-                    drawPoint(block, i, colors, g)
-                }
+        }
+        if (zoneHere && guide.showsFixationPoint) {
+            clipRect(left = -size.width, top = top, right = size.width * 2, bottom = pageBottom) {
+                drawPoint(block, zone, colors, g)
             }
         }
     }
 }
+
+/** Sin zona que pintar en la página. */
+private const val NO_ZONE = -1
 
 /** El fondo de la zona activa, algo más ancho que el texto para que no roce las letras. */
 private fun DrawScope.drawZone(

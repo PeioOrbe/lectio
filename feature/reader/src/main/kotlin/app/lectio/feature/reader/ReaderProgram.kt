@@ -149,29 +149,5 @@ internal object ReaderProgram {
         intent is ReaderIntent.CycleGuideLevel ||
         intent is ReaderIntent.SetWordsPerFixation
 
-    /**
-     * Lo que un paso de una sesión con plan no deja cambiar: **todo lo que congela el snapshot** —ORP, guía
-     * central, temporización, letra, tema, palabras por fijación, fijaciones por renglón y guía—, que en
-     * una lectura de un texto cierra la sesión y abre otra en la misma palabra (G12). En una sesión con
-     * plan nada congelado cambia a mitad (decidido al abrir la fase 6): cada paso se presenta con lo que
-     * el plan le congeló, y lo que se cambie en Ajustes vale para la próxima sesión.
-     */
-    fun lockedByPlan(intent: ReaderIntent): Boolean = when (intent) {
-        ReaderIntent.ToggleOrp,
-        ReaderIntent.ToggleCenterGuide,
-        ReaderIntent.CycleGuideLevel,
-        is ReaderIntent.SetTimingMode,
-        is ReaderIntent.SetFontSize,
-        is ReaderIntent.SetTheme,
-        is ReaderIntent.SetWordsPerFixation,
-        is ReaderIntent.SetFixationsPerLine,
-        is ReaderIntent.SetGuideLevel,
-        -> true
-        else -> false
-    }
-
-    /** Lo que cambia el WPM pedido: lo que el par de la sesión completa no deja tocar (docs/fase-6-diseno.md §3.1). */
-    fun changesSpeed(intent: ReaderIntent): Boolean = intent == ReaderIntent.SpeedUp || intent == ReaderIntent.SpeedDown
-
     private fun LevelTable.find(id: Int): LevelDefinition? = levels.firstOrNull { it.id == id }
 }

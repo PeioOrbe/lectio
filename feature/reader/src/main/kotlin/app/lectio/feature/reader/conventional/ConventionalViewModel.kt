@@ -240,7 +240,9 @@ class ConventionalViewModel internal constructor(
     ) {
         val m = material
         val b = binding
-        if (m == null || b == null || startedAt != null || opening) return
+        // ya abierta, o abriéndose: una medida repetida no abre otra lectura
+        val idle = startedAt == null && !opening
+        if (m == null || b == null || !idle) return
         opening = true
         firstWordOfPage = IntArray(block.paged.pageCount) { page -> firstWordOn(block, page) }
         viewModelScope.launch {

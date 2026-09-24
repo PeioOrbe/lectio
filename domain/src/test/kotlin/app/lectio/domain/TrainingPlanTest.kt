@@ -195,7 +195,7 @@ class TrainingPlanTest : StringSpec({
 
     "el paso de grupos toma su modo de lo que congela: palabra a palabra con una palabra, grupos con más" {
         runTest {
-            withClue("nivel 1, una palabra por fijación y ORP encendido en Ajustes: RSVP con ORP, en el bucket del par") {
+            withClue("nivel 1, una palabra por fijación y ORP en Ajustes: RSVP con ORP, en el bucket del par") {
                 val h = TrainingHarness(UserPreferences(orpEnabled = true))
                 h.own("x", chunks = 8)
                 h.bucketWith(ReadingMode.RSVP, TextGenre.DIVULGACION, target = 320, probeWpm = null)
@@ -443,7 +443,7 @@ class TrainingPlanTest : StringSpec({
                 (steps[3].role to steps[3].targetWpm) shouldBe (SessionRole.PROBE to 368)
                 (steps[5].role to steps[5].targetWpm) shouldBe (SessionRole.PROBE to 368)
             }
-            withClue("los grupos del nivel 1 son de una palabra: el bucket del par, al objetivo, sin preguntas ni sondeo") {
+            withClue("los grupos del nivel 1 son de una palabra: el bucket del par, al objetivo, sin sondeo") {
                 steps[7].mode shouldBe ReadingMode.RSVP
                 (steps[7].role to steps[7].targetWpm) shouldBe (SessionRole.STANDARD to 320)
                 steps[7].wpmFromAdaptive shouldBe true
