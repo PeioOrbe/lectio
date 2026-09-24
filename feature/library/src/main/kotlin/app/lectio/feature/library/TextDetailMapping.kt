@@ -2,12 +2,17 @@ package app.lectio.feature.library
 
 import androidx.annotation.StringRes
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.ui.text.difficultyLabel
 import app.lectio.core.ui.text.extractionQualityPercent
 import app.lectio.domain.ChapterEntry
 import app.lectio.domain.ChunkEntry
 import app.lectio.domain.Removal
+import app.lectio.domain.StepQuestionSplit
 import app.lectio.domain.TextOverview
+import app.lectio.domain.TextReading
+import java.time.ZoneId
+import kotlin.math.roundToInt
 
 /**
  * De lo que sabe el dominio a lo que pinta la ficha. Todo es función pura: es lo que se puede
@@ -15,10 +20,14 @@ import app.lectio.domain.TextOverview
  *
  * @param expanded los capítulos que el usuario ha desplegado; null mientras no ha tocado ninguno,
  *   y entonces se despliega el del trozo por el que toca seguir, que es el que va a mirar.
+ * @param readings las lecturas del texto (`ObserveTextReadings`), la más reciente primero.
+ * @param zone la del dispositivo: el día de una lectura es el del usuario.
  */
 internal fun TextOverview.toContent(
     expanded: Set<String>?,
     presentation: LibraryPresentation = LibraryPresentation.DEFAULT,
+    readings: List<TextReading> = emptyList(),
+    zone: ZoneId = ZoneId.systemDefault(),
 ): TextDetailContent {
     val continueWith = suggestion.continueWith?.toTarget(chunkCount)
     val openByDefault = setOfNotNull(chapterIdOf(suggestion.continueWith))
@@ -32,8 +41,53 @@ internal fun TextOverview.toContent(
         noteCount = noteCount,
         bibliographyCount = bibliographyCount,
         needsSegments = chunkCount == 0,
+        readings = readings.map { it.toRow(this, zone) },
     )
 }
+
+/**
+ * Una lectura en valores de presentación. Su trozo se busca entre los del texto para decir su número;
+ * uno que ya no está —el texto se volvió a trocear antes de leerlo, o se leyó entero en la fase 1— sale
+ * sin número.
+ */
+internal fun TextReading.toRow(
+    overview: TextOverview,
+    zone: ZoneId,
+): ReadingRow {
+    val chunk = overview.chapters.asSequence()
+        .flatMap { it.chunks }
+        .firstOrNull { it.segment.id == step.segmentId }
+    val planned = planKind != SessionPlanKind.READING
+    val startedAt = checkNotNull(step.startedAt) { "una lectura es un paso que empezó" }
+    return ReadingRow(
+        key = "${step.sessionId}#${step.stepIndex}",
+        epochDay = startedAt.atZone(zone).toLocalDate().toEpochDay(),
+        mode = step.mode,
+        chunkNumber = chunk?.let { it.position + 1 },
+        chunkCount = overview.chunkCount,
+        plan = planKind,
+        stepNumber = (step.stepIndex + 1).takeIf { planned },
+        stepCount = stepCount.takeIf { planned },
+        finished = step.completed,
+        comprehension = scoreOf(this),
+    )
+}
+
+/**
+ * La comprensión de una lectura: sin medir, en porcentaje si sus ítems son una medida, o en recuento. Si
+ * sus respuestas no se encuentran —no debería pasar: la comprensión sale de ellas—, el porcentaje, que es
+ * lo que se guardó; «0 de 0» no diría nada.
+ */
+private fun scoreOf(reading: TextReading): ReadingScore {
+    val raw = reading.step.comprehension ?: return ReadingScore.NotMeasured
+    return if (reading.scoredItems == 0 || StepQuestionSplit.measuresAlone(reading.scoredItems)) {
+        ReadingScore.Percent((raw * PERCENT).roundToInt())
+    } else {
+        ReadingScore.Count(correct = reading.correctItems, of = reading.scoredItems)
+    }
+}
+
+private const val PERCENT = 100
 
 private fun TextOverview.header(presentation: LibraryPresentation) = TextHeader(
     title = text.title,

@@ -12,10 +12,13 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.QuestionRepository
+import app.lectio.domain.ScoringAnswer
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.TextReadingSummary
 import app.lectio.domain.TextRepository
+import java.lang.reflect.Proxy
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -198,6 +201,19 @@ internal class FakeSessionRepository : SessionRepository {
     override fun observeForLevelSteps(): Flow<List<SessionStepRecord>> = unused()
 }
 
+/**
+ * Las respuestas que puntúan de cada lectura, por sesión y paso: lo único que la ficha lee de las
+ * preguntas (`ObserveTextReadings`). Lo demás falla al llamarlo, como en los otros puertos.
+ */
+internal class FakeQuestionRepository(
+    private val scoring: Map<Pair<String, Int>, List<ScoringAnswer>> = emptyMap(),
+) : QuestionRepository by unusedPort() {
+    override suspend fun scoringAnswersOf(
+        sessionId: String,
+        stepIndex: Int,
+    ): List<ScoringAnswer> = scoring[sessionId to stepIndex].orEmpty()
+}
+
 internal class FakeSettingsRepository : SettingsRepository {
     override val preferences: Flow<UserPreferences> get() = unused()
 
@@ -206,3 +222,9 @@ internal class FakeSettingsRepository : SettingsRepository {
 
 /** Lo que no debería llamarse en estas pruebas. Si se llama, la prueba lo dice en su mensaje. */
 private fun unused(): Nothing = error("este puerto no se usa en las pruebas de la biblioteca")
+
+/** Un puerto entero que no debería llamarse: cualquier método falla y dice cuál fue. */
+private inline fun <reified T : Any> unusedPort(): T = Proxy.newProxyInstance(
+    T::class.java.classLoader,
+    arrayOf(T::class.java),
+) { _, method, _ -> error("${T::class.simpleName}.${method.name} no se usa en las pruebas de la biblioteca") } as T

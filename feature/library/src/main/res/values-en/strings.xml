@@ -111,4 +111,24 @@
     <string name="library_read_paced_hint">Plain text with a highlight that moves along the lines at your starting speed; follow it or not. Whether it helps is something the app does not take for granted: it is stored as a separate condition, not as control reading.</string>
     <string name="library_read_guided">Read with guided fixations</string>
     <string name="library_read_guided_hint">Plain text with a zone that moves along each line, to fix your gaze on it. It is a proposal from the Campayo method: the app measures the comprehension you read it with.</string>
+
+    <string name="library_readings">Readings</string>
+    <string name="library_reading_when">%1$s · %2$s</string>
+    <string name="library_reading_chunk">Chunk %1$d of %2$d</string>
+    <string name="library_reading_whole">Whole text</string>
+    <string name="library_reading_plan">%1$s, step %2$d of %3$d · %4$s</string>
+    <string name="library_reading_plan_full">Full session</string>
+    <string name="library_reading_plan_short">Short session</string>
+    <string name="library_reading_plan_baseline">Baseline</string>
+    <string name="library_reading_percent">Comprehension: %1$d%%</string>
+    <string name="library_reading_count">Comprehension: %1$d of %2$d</string>
+    <string name="library_reading_not_measured">Comprehension: not measured</string>
+    <string name="library_reading_unfinished">%1$s · unfinished</string>
+    <string name="library_mode_conventional">Conventional reading</string>
+    <string name="library_mode_conventional_paced">Conventional with pacer</string>
+    <string name="library_mode_rsvp">RSVP</string>
+    <string name="library_mode_rsvp_orp">RSVP with ORP</string>
+    <string name="library_mode_chunked">Word groups</string>
+    <string name="library_mode_guided">Guided fixations</string>
+    <string name="library_mode_other">Other mode</string>
 </resources>

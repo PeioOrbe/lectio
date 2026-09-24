@@ -6,6 +6,7 @@ import app.lectio.domain.ChangeGenre
 import app.lectio.domain.EnsureSegments
 import app.lectio.domain.IdSource
 import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.ObserveTextReadings
 import app.lectio.domain.RemoveText
 import app.lectio.engine.tokenizer.SpanishProfile
 import io.kotest.core.spec.style.StringSpec
@@ -232,6 +233,7 @@ private fun viewModel(texts: FakeTextRepository = FakeTextRepository()): TextDet
     val clock = Clock.fixed(Instant.parse("2026-09-20T09:00:00Z"), ZoneOffset.UTC)
     return TextDetailViewModel(
         observeOverview = ObserveTextOverview(texts, sessions),
+        observeReadings = ObserveTextReadings(sessions, FakeQuestionRepository()),
         ensureSegments = EnsureSegments(texts, FakeSettingsRepository(), SpanishProfile(), IdSource { "s1" }),
         changeGenre = ChangeGenre(texts),
         removeText = RemoveText(texts, sessions, clock),

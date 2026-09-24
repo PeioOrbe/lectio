@@ -1,14 +1,16 @@
 package app.lectio.feature.library
 
 import androidx.annotation.StringRes
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 
 /**
  * La ficha de un texto (docs/05 §6): de dónde salió, cuánto se ha leído, qué toca ahora —seguir o
- * repetir (docs/10 §70d)— y sus capítulos con sus trozos.
+ * repetir (docs/10 §70d)—, sus capítulos con sus trozos y sus lecturas, cada una con su comprensión.
  *
- * Valores de presentación, no objetos del dominio (docs/02 §3.1). Sin WPM: no hay comprensión
- * medida que lo acompañe (CLAUDE.md, regla 2).
+ * Valores de presentación, no objetos del dominio (docs/02 §3.1). Sin WPM: la ficha no enseña ninguno
+ * (docs/05 §6), y así ninguno puede quedarse sin su comprensión al lado (CLAUDE.md, regla 2).
  */
 data class TextDetailUiState(
     val loading: Boolean = true,
@@ -62,7 +64,51 @@ data class TextDetailContent(
     val bibliographyCount: Int,
     /** Sin trozos (un texto de la fase 1): antes de leer hay que trocearlo. */
     val needsSegments: Boolean,
+    /** Las lecturas del texto, la más reciente primero: las libres y los pasos de las sesiones con plan. */
+    val readings: List<ReadingRow> = emptyList(),
 )
+
+/**
+ * Una lectura del texto: un paso que lo leyó, sea el paso 0 de una lectura de un texto o un paso de una
+ * sesión con plan (fase 6), con su comprensión o «sin medir».
+ *
+ * @property key única en la ficha: la sesión y el paso.
+ * @property epochDay el día en que empezó, en la zona del dispositivo; la pantalla lo formatea con su idioma.
+ * @property chunkNumber su trozo, desde 1; null si leyó el texto entero (fase 1) o el trozo ya no está.
+ * @property plan la clase de su sesión; en una lectura de un texto no se dice, basta el modo.
+ * @property stepNumber en una sesión con plan, su paso, desde 1, de [stepCount]; null en una de un texto.
+ * @property finished llegó al final de lo que leía; si no, se dice «sin terminar».
+ */
+data class ReadingRow(
+    val key: String,
+    val epochDay: Long,
+    val mode: ReadingMode,
+    val chunkNumber: Int?,
+    val chunkCount: Int,
+    val plan: SessionPlanKind,
+    val stepNumber: Int?,
+    val stepCount: Int?,
+    val finished: Boolean,
+    val comprehension: ReadingScore,
+)
+
+/** La comprensión de una lectura, como se enseña: un porcentaje, un recuento o «sin medir». */
+sealed interface ReadingScore {
+    /** Sin preguntas respondidas que puntúen: «sin medir», no un cero (docs/00 P1). */
+    data object NotMeasured : ReadingScore
+
+    /** La comprensión bruta en porcentaje (docs/10 §76b), con los ítems suficientes para ser una medida. */
+    data class Percent(val value: Int) : ReadingScore
+
+    /**
+     * Con menos ítems de los que hacen una medida por sí sola (G51) —los tres de un paso del par—, el
+     * recuento: «2 de 3» y no un porcentaje que fingiría una resolución que no hay.
+     */
+    data class Count(
+        val correct: Int,
+        val of: Int,
+    ) : ReadingScore
+}
 
 data class TextHeader(
     val title: String,
