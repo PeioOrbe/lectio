@@ -109,7 +109,6 @@ class SessionDaoTest {
     fun deUnTextoSeSabenSusSesionesLaUltimaYSiTieneAlguna() = runTest {
         val dao = db.sessionDao()
         dao.hasSessions("t1").shouldBeFalse()
-        dao.latestOfText("t1").shouldBeNull()
         dao.insertReading(sessionEntity(id = "a", startedAt = Instant.ofEpochMilli(1_000), completed = true))
         dao.insertReading(sessionEntity(id = "b", startedAt = Instant.ofEpochMilli(3_000)))
         dao.insertReading(sessionEntity(id = "c", startedAt = Instant.ofEpochMilli(2_000), completed = true))
@@ -118,7 +117,6 @@ class SessionDaoTest {
         dao.hasSessions("t1").shouldBeTrue()
         dao.hasSessions("t3").shouldBeFalse()
         // la última lectura es la última empezada, acabada o no
-        dao.latestOfText("t1")!!.id shouldBe "b"
         dao.observeOfText("t1").first().map { it.id } shouldContainExactly listOf("b", "c", "a")
     }
 
@@ -137,13 +135,11 @@ class SessionDaoTest {
             sessionEntity(id = "c", segmentId = "c2", completed = false, startedAt = Instant.ofEpochMilli(3_000)),
         )
         dao.latestCompletedOfText("t1")!!.segmentId shouldBe "c1"
-        dao.latestOfText("t1")!!.segmentId shouldBe "c2"
         // una sesión completada sin trozo (fase 1, el texto entero) no es un trozo que repetir
         dao.insertReading(
             sessionEntity(id = "d", segmentId = null, completed = true, startedAt = Instant.ofEpochMilli(4_000)),
         )
         dao.latestCompletedOfText("t1")!!.sessionId shouldBe "b"
-        dao.latestOfText("t1")!!.id shouldBe "d"
         // ni cuenta la de otro texto
         dao.insertReading(
             sessionEntity(

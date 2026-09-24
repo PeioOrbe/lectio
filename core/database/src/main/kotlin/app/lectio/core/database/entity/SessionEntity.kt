@@ -100,6 +100,12 @@ data class SessionEntity(
     val effectiveWpm: Double?,
     /** Qué fórmula se usó: permite recalcular el histórico. "NONE" sin comprensión medida. */
     val scoreFormulaId: String,
+    /**
+     * **Muerta desde la v7**: nadie la escribe, y todas las filas la tienen a null. La retención vive en
+     * su paso (`session_step` con `delayBucket = MIN_10`) y en sus respuestas. Se conserva porque
+     * quitarla obligaría a recrear `session` con sus claves ajenas colgando, que es justo lo que la
+     * migración 6 → 7 evita.
+     */
     val retentionImmediate: Double?,
     /** Veces que se usó ←: proxy de regresión. */
     val backtrackCount: Int,

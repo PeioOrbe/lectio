@@ -334,17 +334,6 @@ interface SessionDao {
     // --- para el adaptativo y los niveles (fase 5) ---
 
     /**
-     * Las sesiones que son una observación: cerradas, con comprensión medida y dentro del análisis,
-     * de la más antigua a la más reciente. Es lo que el controlador reparte por bucket (docs/04 §6),
-     * y el reparto se hace en Kotlin: la familia de modo y de género no están en la fila.
-     */
-    @Query(
-        "SELECT * FROM session WHERE endedAt IS NOT NULL AND comprehension IS NOT NULL " +
-            "AND excludedFromAnalysis = 0 ORDER BY startedAt",
-    )
-    suspend fun measuredForAnalysis(): List<SessionEntity>
-
-    /**
      * Las sesiones que el programa de un nivel planificó (docs/07 §6), de la más antigua a la más
      * reciente. Las libres del mismo nivel no cuentan para desbloquear, así que no salen.
      */
@@ -381,18 +370,6 @@ interface SessionDao {
     /** Las sesiones de un texto, la más reciente primero. */
     @Query("SELECT * FROM session WHERE textId = :textId ORDER BY startedAt DESC")
     fun observeOfText(textId: String): Flow<List<SessionEntity>>
-
-    /**
-     * La última sesión de un texto, acabada o no: la "última lectura" de la biblioteca.
-     *
-     * Es también, con [latestCompletedOfText], de lo que sale proponer seguir o repetir (docs/10
-     * §70d). La regla no se escribe aquí: está entera y en un solo sitio en `ReadingSuggestion`
-     * (`:domain`, `Library.kt`), y este KDoc decía una versión suya que ya no es la que corre («el
-     * siguiente al último completado» en lugar de «el siguiente sin leer»). Una sesión sin trozo
-     * (`segmentId` nulo: las de la fase 1, sobre el texto entero) no tiene siguiente.
-     */
-    @Query("SELECT * FROM session WHERE textId = :textId ORDER BY startedAt DESC LIMIT 1")
-    suspend fun latestOfText(textId: String): SessionEntity?
 
     /**
      * El último **paso** completado de un texto que leyó un trozo: el que se propone repetir, y desde

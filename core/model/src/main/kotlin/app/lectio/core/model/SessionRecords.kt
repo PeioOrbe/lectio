@@ -49,6 +49,12 @@ data class SessionRecord(
     val comprehensionCorrected: Double?,
     val effectiveWpm: Double?,
     val scoreFormulaId: String,
+    /**
+     * **Columna muerta desde la v7.** Nadie la escribe: se abre a null y ahí se queda. La retención se
+     * mide desde la fase 6 en su propio paso —el 10 de la sesión completa, `kind = TEST` con
+     * `delayBucket = MIN_10`— y en las respuestas que cuelgan de la lectura por la que pregunta
+     * (`answer.delayBucket`). Quien busque «la retención» de una sesión tiene que ir allí, no aquí.
+     */
     val retentionImmediate: Double?,
     val backtrackCount: Int,
     val pauseCount: Int,

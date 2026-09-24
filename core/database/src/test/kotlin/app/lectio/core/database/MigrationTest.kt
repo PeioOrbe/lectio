@@ -303,7 +303,9 @@ class MigrationTest {
         measured.role shouldBe SessionRole.NOT_RECORDED
         SessionRole.of(measured.role).shouldBeNull()
         measured.comprehension shouldBe 0.85
-        db.sessionDao().measuredForAnalysis().map { it.id } shouldContainExactly listOf("s1")
+        withClue("una sesión medida y completa migra dentro del análisis, como estaba") {
+            measured.excludedFromAnalysis.shouldBeFalse()
+        }
         db.profileDao().get("local") shouldBe UserProfileEntity(
             id = "local", createdAt = Instant.ofEpochMilli(1_758_050_000_000), displayName = null, baselineWpm = null,
             baselineComprehension = null, baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 271,

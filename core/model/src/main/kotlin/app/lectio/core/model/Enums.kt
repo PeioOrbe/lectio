@@ -42,8 +42,16 @@ enum class QualityTier {
 }
 
 /**
- * Cuándo se respondió respecto de la lectura (docs/06 §7). La inmediata es de la fase 3; las tres
- * diferidas necesitan la variante C del corpus y `WorkManager`, y llegan en la fase 7.
+ * Cuándo se **pidió** responder respecto de la lectura (docs/06 §7). La inmediata es de la fase 3; la de
+ * diez minutos, de la fase 6 (el paso 10 de la sesión completa); las dos últimas necesitan la variante C
+ * del corpus y `WorkManager`, y llegan en la fase 7.
+ *
+ * Es una etiqueta del **plan**, no una medida: el paso de retención se planifica como `MIN_10` y sus
+ * respuestas se guardan con ese bucket aunque se contesten a los seis minutos —si la sesión fue rápida—
+ * o a los veinte. El retraso real está en `answer.answeredAt` frente al `completedAt` de la lectura, y es
+ * lo que el resumen enseña; una consulta que agrupe por este bucket agrupa lo que se pidió. No se deriva
+ * de lo medido a propósito: las respuestas de un paso tienen que llevar **su** bucket para que las
+ * encuentre quien las vuelva a leer (`SessionWriteRules`, `ScoreStepQuestions.stored`).
  */
 enum class DelayBucket {
     /** Al terminar el bloque. */

@@ -7,6 +7,7 @@ import app.lectio.core.model.FixationLimits
 import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.PagedText
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
@@ -14,6 +15,7 @@ import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.core.model.corpus.CorpusSchema
 import app.lectio.engine.adaptive.LevelTable
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -33,6 +35,28 @@ import kotlinx.coroutines.test.runTest
 class TrainingPlanTest : StringSpec({
 
     fun TrainingPlan.Ready.segments(): List<String?> = steps.map { it.reading?.segment?.id }
+
+    "un paso COLUMNS tiene que congelar dos columnas: el tipo y el snapshot no pueden decir cosas distintas" {
+        val page = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null)
+        fun step(
+            config: SessionConfigSnapshot,
+            kind: BlockKind = BlockKind.COLUMNS,
+        ) = PlannedStep(
+            index = 0,
+            kind = kind,
+            mode = ReadingMode.CONVENTIONAL,
+            plannedMillis = 0,
+            config = config,
+        )
+
+        // la pantalla presenta lo que dice el snapshot, así que un paso COLUMNS a una columna se guardaría
+        // como columnas habiéndose leído la página entera
+        shouldThrow<IllegalArgumentException> { step(page.conventionalPage(null)) }
+        step(page.conventionalPage(null, ConventionalColumns.TWO)).kind shouldBe BlockKind.COLUMNS
+        withClue("los demás tipos no dicen nada de las columnas: el modo 1 de una columna es REAL_TEXT") {
+            step(page.conventionalPage(null), BlockKind.REAL_TEXT).kind shouldBe BlockKind.REAL_TEXT
+        }
+    }
 
     "la completa: once pasos, y los de lectura leen trozos seguidos del texto de «Seguir leyendo»" {
         runTest {

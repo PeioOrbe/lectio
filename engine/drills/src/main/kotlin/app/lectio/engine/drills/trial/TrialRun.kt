@@ -64,8 +64,7 @@ class TrialRun(val timeline: TrialTimeline) {
      * En la de los ejercicios (`TrialSurface`, de `:feature:drills`), el fotograma que devuelve -1 aún
      * dibuja la máscara y la pregunta sale en el siguiente, un fotograma después del final medido
      * ([endFrameNanos]). Ese fotograma de más no cambia la comprobación de [evaluate], que solo exige que
-     * la máscara no dure menos de lo pedido; y el tiempo de respuesta ([responseMillis]) cuenta desde
-     * [endFrameNanos], así que incluye ese fotograma, igual en todos los ensayos.
+     * la máscara no dure menos de lo pedido; el tiempo de respuesta ([responseMillis]) lo lleva dentro.
      */
     fun onFrame(frameTimeNanos: Long): Int {
         val item = clock.onFrame(frameTimeNanos)
@@ -107,8 +106,15 @@ class TrialRun(val timeline: TrialTimeline) {
 
     /**
      * Milisegundos desde el fotograma en que terminó la máscara hasta [answeredAtNanos], medido con
-     * `System.nanoTime()` al recibir la respuesta. Incluye la latencia fija entre la marca de
-     * fotograma y la pantalla, igual en todos los ensayos.
+     * `System.nanoTime()` al recibir la respuesta.
+     *
+     * **Lleva dentro el rato entre el final de la máscara y el primer fotograma en que la pregunta se
+     * dibuja**: la continuación del bucle, el aviso al ViewModel, el cambio de estado, la recomposición y
+     * la medida del panel de respuesta. No se ha medido, y no hay razón para darlo por constante: el
+     * primer ensayo de una pasada paga la composición en frío del panel, y el panel coloca un número de
+     * botones que cambia entre ensayos del mismo ejercicio. Sirve para comparar ensayos dentro de una
+     * pasada con esa reserva, y `drill_result.meanResponseMillis` la hereda. Medirlo pide una marca del
+     * primer fotograma del panel, y **está sin hacer**.
      */
     fun responseMillis(answeredAtNanos: Long): Long {
         check(endFrameNanos != NOT_ENDED) { "el ensayo no ha terminado" }

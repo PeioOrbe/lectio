@@ -99,6 +99,18 @@ data class PlannedStep(
     val delayBucket: DelayBucket? = null,
     val questionCount: Int? = null,
 ) {
+    init {
+        // Dos sitios que dicen lo mismo: el tipo del paso y su configuración congelada. Hoy no hay ningún
+        // plan con un paso `COLUMNS` —el texto continuo en dos columnas se lee desde «Ejercicios» y se
+        // guarda como una lectura del modo 1 con `columnCount = 2`—, pero la ruta del paso ya contempla
+        // el tipo, y la pantalla presenta **lo que dice el snapshot**: un paso que se llamara `COLUMNS`
+        // sin congelar dos columnas se guardaría como columnas habiéndose leído a una (la trampa que
+        // encontró la auditoría de datos). Aquí no puede nacer.
+        require(kind != BlockKind.COLUMNS || config.columnCount > ConventionalColumns.ONE) {
+            "un paso COLUMNS congela dos columnas, o lo que se presenta no es lo que dice su tipo"
+        }
+    }
+
     /**
      * El paso de [sessionId], `PENDING` y sin resultado. La calidad de la extracción de su texto se
      * escribe ya: es un hecho del texto al planificar, y el paso la necesita al cerrarse para decir si

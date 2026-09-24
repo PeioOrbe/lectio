@@ -248,19 +248,6 @@ class RoomSessionRepositoryTest {
     }
 
     @Test
-    fun lasObservacionesSonLasCerradasMedidasYDentroDelAnalisisDeAntiguaAReciente() = runTest {
-        repository.measuredForAnalysis().shouldBeEmpty()
-        val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), completed = true, excludedFromAnalysis = false)
-        repository.create(closed.copy(id = "b", startedAt = Instant.ofEpochMilli(3_000), comprehension = 0.9))
-        repository.create(closed.copy(id = "a", startedAt = Instant.ofEpochMilli(1_000), comprehension = 0.7))
-        // sin medir no es una observación; excluida tampoco; abierta tampoco, aunque tenga comprensión
-        repository.create(closed.copy(id = "sinMedir", startedAt = Instant.ofEpochMilli(2_000), comprehension = null))
-        repository.create(closed.copy(id = "excluida", comprehension = 0.95, excludedFromAnalysis = true))
-        repository.create(session.copy(id = "abierta", comprehension = 0.8, excludedFromAnalysis = false))
-        repository.measuredForAnalysis().map { it.id } shouldContainExactly listOf("a", "b")
-    }
-
-    @Test
     fun lasSesionesDeUnNivelSonLasQuePlanificoSuProgramaDeAntiguaAReciente() = runTest {
         repository.ofLevel(1).shouldBeEmpty()
         val planned = session.copy(plannedBy = SessionOrigin.LEVEL_PROGRAM, levelId = 1)

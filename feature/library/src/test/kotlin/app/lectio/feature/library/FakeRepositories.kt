@@ -161,8 +161,6 @@ internal class FakeSessionRepository(
 
     override fun observeAll(): Flow<List<SessionRecord>> = unused()
 
-    override suspend fun measuredForAnalysis(): List<SessionRecord> = unused()
-
     override suspend fun ofLevel(levelId: Int): List<SessionRecord> = unused()
 
     override suspend fun closedWithoutOutcome(): List<SessionRecord> = unused()

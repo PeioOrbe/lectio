@@ -163,10 +163,6 @@ class RoomSessionRepository(
     /** Solo `timing.db`: los agregados de timing de cada bloque siguen en `lectio.db` (docs/10 §29b). */
     override suspend fun pruneSamplesRecordedBefore(before: Instant): Int = timing.pruneRecordedBefore(before)
 
-    override suspend fun measuredForAnalysis(): List<SessionRecord> = sessions.measuredForAnalysis().map {
-        it.toRecord()
-    }
-
     override suspend fun ofLevel(levelId: Int): List<SessionRecord> = sessions.ofLevel(levelId).map { it.toRecord() }
 
     override suspend fun closedWithoutOutcome(): List<SessionRecord> = sessions.closedWithoutOutcome().map {
