@@ -50,11 +50,25 @@ class PsychometricFit private constructor(
     fun predict(wpm: Double): Double = CurveSolver.predict(params, wpm)
 
     /**
-     * Error típico de la comprensión que [predict] da en [wpm]: el semiancho de la **banda de
-     * confianza** que docs/07 §8.1 dibuja alrededor de la curva ajustada y que docs/10 §125b manda
-     * mostrar siempre. Es el método delta sobre la **misma** covarianza que usa
-     * [sustainableWpmError], solo que en vertical: aquel da el ± de una velocidad y este el ± de una
-     * comprensión, que es lo que hace falta para pintar una banda a lo largo del eje.
+     * Error típico —**una** sigma— de la comprensión que [predict] da en [wpm]. Es con lo que se
+     * pinta la banda de docs/07 §8.1, que docs/10 §125b manda mostrar siempre, pero **no es** su
+     * semiancho ya calculado: el nivel lo elige quien dibuja, multiplicando (≈1,96 para el 95 %).
+     * Una leyenda que etiquete `±predictError` como «95 %» estaría afirmando de más.
+     *
+     * Es el método delta sobre la **misma** covarianza que usa [sustainableWpmError], solo que en
+     * vertical: aquel da el ± de una velocidad y este el ± de una comprensión, que es lo que hace
+     * falta para pintar una banda a lo largo del eje.
+     *
+     * **De qué ajuste sale.** La covarianza no se guarda: `adaptive_state` congela la terna
+     * (`asymptote`, `w50`, `slope`) y no la matriz, así que esto **no** es alcanzable desde el
+     * estado persistido. El camino es el que describe docs/03 §6 —«los agregados pesados (curva
+     * psicométrica ajustada) se calculan fuera de SQL: son ajustes iterativos»—: quien pinta llama
+     * a [fit] con las observaciones que ya está enseñando y pregunta a esa curva. La consecuencia
+     * hay que saberla: esa curva **no es exactamente** la que gobierna el entrenamiento, porque el
+     * controlador ajusta sobre su propia ventana de observaciones y con su prior. Dibujada sobre
+     * los puntos que se ven es la coherente con el gráfico; comparada con la velocidad sostenible
+     * que enseña el perfil, puede no dar el mismo número, y eso hay que decirlo donde se enseñen
+     * los dos.
      *
      * `var(C(w)) = ∇ᵀ · Cov · ∇`, con ∇ el gradiente de `C(w) = A / (1 + exp((w − w50) / s))`
      * respecto a (A, w50, s), que es el orden en el que está guardada la covarianza del ajuste. Con

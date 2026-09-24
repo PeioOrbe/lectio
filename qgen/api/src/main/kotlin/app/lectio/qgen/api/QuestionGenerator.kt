@@ -34,6 +34,11 @@ enum class Purpose {
      * decisión. Una sonda tiene su propia puerta en `:domain`, que es la que impide que gaste las
      * preguntas de un texto reservado para la línea base (docs/06 §2.2).
      *
+     * Cada ventana diferida tiene **conjunto propio**: la de las 24 horas y la de los 7 días no
+     * preguntan lo mismo entre sí, ni lo mismo que la prueba inmediata. Repetir las preguntas
+     * mediría memoria de la prueba y no del texto (docs/10 §97b), así que el resolutor necesita
+     * saber **qué ventana** se sonda y no solo que es una sonda.
+     *
      * Qué preguntas usa hoy:
      *
      *  - **Texto propio**: preguntas generadas, calidad C (docs/06 §7, la fila de los 7 días).
@@ -120,7 +125,15 @@ interface QuestionGenerator {
     /** Lo que se guarda en `QuestionSetEntity.generatorId`: identifica quién escribió los ítems. */
     val id: String
 
-    /** Lo que se guarda en `generatorVersion`: al cambiar, un conjunto viejo se sabe viejo. */
+    /**
+     * Lo que se guarda en `generatorVersion`: al cambiar, un conjunto viejo se sabe viejo.
+     *
+     * Lo guardado puede llevar además un sufijo que **no** pone el generador: una sonda de
+     * retención diferida marca ahí su ventana, porque `generatorVersion` es uno de los cuatro
+     * campos de los que sale el identificador del conjunto (`stableIdOf`, en `:domain`) y sin esa
+     * marca las dos ventanas y la prueba inmediata del mismo segmento serían la misma fila
+     * (docs/06 §7). Quien compare versiones tiene que comparar por el prefijo, no por igualdad.
+     */
     val version: String
 
     val qualityTier: QualityTier

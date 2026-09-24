@@ -154,7 +154,11 @@ class PsychometricFitTest : StringSpec({
     }
 
     "los parámetros nunca salen de sus recortes, se le dé lo que se le dé" {
-        checkAll(PropTestConfig(iterations = 60), Arb.int(1..12), Arb.double(0.0, 1.0)) { n, level ->
+        checkAll(
+            PropTestConfig(seed = PROPERTY_SEED, iterations = 60),
+            Arb.int(1..12),
+            Arb.double(0.0, 1.0),
+        ) { n, level ->
             val obs = List(n) { Observation(50.0 + 300.0 * it, level, items) }
             val fit = PsychometricFit.fit(obs, config.prior, sinPrior)
             (fit.asymptote in CurveSolver.BOUNDS[0]) shouldBe true
@@ -169,7 +173,7 @@ class PsychometricFitTest : StringSpec({
         // 0,25 + 0,75·C(w) y se corrige por azar, que es el ruido real de la app (docs/04 §6.1).
         // Los parámetros verdaderos salen de enteros: el reductor de `Arb.double` se sale del rango.
         checkAll(
-            PropTestConfig(iterations = 40),
+            PropTestConfig(seed = PROPERTY_SEED, iterations = 40),
             Arb.int(85..98).map { it / 100.0 },
             Arb.int(380..620).map { it.toDouble() },
             Arb.int(30..80).map { it.toDouble() },
@@ -224,7 +228,7 @@ class PsychometricFitTest : StringSpec({
     }
 
     "los factores están en (0, 1] y nunca decrecen hacia la observación más reciente" {
-        checkAll(PropTestConfig(iterations = 60), Arb.int(1..60), Arb.int(1..40)) { n, halfLife ->
+        checkAll(PropTestConfig(seed = PROPERTY_SEED, iterations = 60), Arb.int(1..60), Arb.int(1..40)) { n, halfLife ->
             val factores = PsychometricFit.recencyFactors(n, halfLife)
             factores.all { it > 0.0 && it <= 1.0 } shouldBe true
             factores.toList().zipWithNext().all { (older, newer) -> newer >= older } shouldBe true
@@ -391,7 +395,7 @@ class PsychometricFitTest : StringSpec({
 
     "la banda nunca es negativa, ni NaN, ni más ancha que la escala de comprensión" {
         checkAll(
-            PropTestConfig(iterations = 60),
+            PropTestConfig(seed = PROPERTY_SEED, iterations = 60),
             Arb.int(1..12),
             Arb.double(0.0, 1.0),
             Arb.int(60..900),
@@ -404,3 +408,12 @@ class PsychometricFitTest : StringSpec({
         }
     }
 })
+
+/**
+ * La semilla de los tests de propiedad de este fichero.
+ *
+ * Fija a propósito: `.claude/rules/tests.md` prohíbe la aleatoriedad sin semilla porque «un test
+ * que falla una vez de cada cien no se puede depurar». Sin ella, cada pasada del CI sortea otra
+ * y un fallo raro no se reproduce.
+ */
+private const val PROPERTY_SEED = 20_260_924L
