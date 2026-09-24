@@ -24,12 +24,15 @@ import kotlinx.coroutines.CancellationException
  * congelado al volver de Ajustes (hueco G12), repetir, el trozo siguiente— lo decide con un `when`
  * sobre el binding: un caso nuevo no compila hasta que dice qué hace en cada uno.
  *
- * Hoy hay un caso, [FreeSession]: la lectura que abre su propia sesión, libre o del programa, y la
- * cierra al terminar el texto. La fase 6 añade el **paso de una sesión con plan**
- * (`docs/fase-6-diseno.md` §4): se engancha a la sesión ya abierta, lee el texto y el snapshot
- * congelados del paso, guarda sus fragmentos con su `stepIndex`, no deja cambiar nada congelado y al
- * terminar marca el paso y lo dice a la navegación, sin cerrar la sesión. El bloque de calibración
- * (docs/08 §7) no tiene binding: no abre sesión.
+ * Hay dos casos:
+ * - [FreeSession], la lectura que abre su propia sesión, libre o del programa, y la cierra al terminar
+ *   el texto: la de las fases 1 a 5.
+ * - [StepSession], el **paso de una sesión con plan** (`docs/fase-6-diseno.md` §4): se engancha a la
+ *   sesión ya abierta, lee el texto y el snapshot congelados del paso, guarda sus fragmentos con su
+ *   `stepIndex`, no deja cambiar nada congelado y al terminar marca el paso y lo dice a la navegación,
+ *   sin cerrar la sesión.
+ *
+ * El bloque de calibración (docs/08 §7) no tiene binding: no abre sesión.
  */
 internal sealed interface SessionBinding : FragmentSink {
     /** Si se lee sobre la página con zonas (modo 5, docs/07 §2.3). Vale después de [prepare]. */
@@ -37,9 +40,16 @@ internal sealed interface SessionBinding : FragmentSink {
 
     /**
      * El nivel del programa (docs/07 §6), para que el panel no ofrezca sus palancas; null en una
-     * lectura libre.
+     * lectura libre y en un paso, cuyo panel no ofrece nada congelado.
      */
     val programLevel: Int?
+
+    /**
+     * Si los avisos previos (ahorro de batería, animaciones) salen al empezar esta lectura: en una
+     * lectura de un texto, sí; en una sesión con plan, solo en su primera lectura, no en cada paso.
+     * Vale después de [prepare].
+     */
+    val warnsAtStart: Boolean
 
     /** El texto que se lee, con su snapshot ya congelado; null si no existe. Es trabajo de CPU. */
     suspend fun prepare(): ReadingMaterial?
@@ -102,6 +112,8 @@ internal class ReaderUseCases(
     val suggestedStart: SuggestedStart,
     /** La tabla de niveles (docs/07 §6): la presentación del nivel de una sesión del programa. */
     val levelTable: LevelTable,
+    /** Leer un paso de una sesión con plan (fase 6): [StepSession]. */
+    val steps: StepUseCases,
 )
 
 /**

@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,9 +21,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.designsystem.theme.LocalReaderColors
-import app.lectio.core.designsystem.theme.colors
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.ui.presentation.PresentationWindowEffects
 import app.lectio.core.ui.presentation.deviceContext
@@ -53,10 +51,17 @@ import kotlinx.coroutines.withContext
  *
  * Con [levelId] la lectura es una sesión del programa de niveles (docs/07 §6, fase 5): modo 5 con la
  * presentación del nivel, y al terminar va derecha al cuestionario por [onMeasure], sin resumen.
+ *
+ * Con [stepIndex] (y [sessionId]) se lee **ese paso** de una sesión con plan (docs/fase-6-diseno.md §4):
+ * el texto, el trozo, el modo y la configuración salen del paso, así que [textId], [segmentId], [guided]
+ * y [levelId] no cuentan. Al terminar el texto el paso queda cerrado y la sesión abierta, y se llama a
+ * [onStepDone] —ni resumen, ni trozo siguiente, ni cuestionario, que son otros pasos—. Salir, confirmado,
+ * cierra la sesión entera como incompleta y llama a [onExit], que tiene que llevar al inicio.
  */
 @Composable
 fun ReaderRoute(
-    textId: String,
+    /** El texto de una lectura libre o del programa; con [stepIndex], lo dice el paso y puede ser null. */
+    textId: String?,
     segmentId: String?,
     sessionId: String?,
     /** El modo 5 (docs/07 §2.3) en vez del RSVP; al retomar una sesión manda la sesión. */
@@ -67,12 +72,16 @@ fun ReaderRoute(
     onMeasure: (sessionId: String) -> Unit,
     /** El nivel que planificó la sesión (`PlanProgramSession`); null en una lectura libre. */
     levelId: Int? = null,
+    /** El paso de la sesión con plan [sessionId] que se lee; null en una lectura de un texto. */
+    stepIndex: Int? = null,
+    /** El paso está hecho: la navegación vuelve al anfitrión de la sesión. */
+    onStepDone: (sessionId: String) -> Unit = {},
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(textId, segmentId, sessionId, guided, levelId) {
-        viewModel.start(textId, segmentId, sessionId, guided, levelId)
+    LaunchedEffect(textId, segmentId, sessionId, guided, levelId, stepIndex) {
+        viewModel.start(textId, segmentId, sessionId, guided, levelId, stepIndex)
     }
-    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure)
+    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure, onStepDone)
 }
 
 /**
@@ -87,7 +96,14 @@ fun CalibrationRoute(
 ) {
     LaunchedEffect(viewModel) { viewModel.startCalibration() }
     // no hay texto ni trozos: la calibración no pide nunca otro trozo
-    ReaderHost(viewModel, onExit, onOpenSettings = onExit, onReadChunk = { _, _, _ -> }, onMeasure = {})
+    ReaderHost(
+        viewModel = viewModel,
+        onExit = onExit,
+        onOpenSettings = onExit,
+        onReadChunk = { _, _, _ -> },
+        onMeasure = {},
+        onStepDone = {},
+    )
 }
 
 /**
@@ -95,7 +111,12 @@ fun CalibrationRoute(
  * para medir el texto, el dispositivo (modelo, refresco, ahorro de batería), y las obligaciones
  * de docs/02 §2.3: pantalla encendida, modo inmersivo y el modo de pantalla más alto durante el
  * bloque (hueco G8), que hace `PresentationWindowEffects` de `:core:ui`.
+ *
+ * El tema es el del lector con los colores del tema congelado ([LectioReaderTheme]), como en el modo 1:
+ * el de la app sin color dinámico dejaba el texto de un botón relleno —«Siguiente trozo»— en el morado
+ * de Material sobre el ancla, y la hoja del panel con el fondo del tema oscuro en el sepia.
  */
+@Suppress("LongParameterList") // un destino de navegación por evento, cada uno con su nombre
 @Composable
 private fun ReaderHost(
     viewModel: ReaderViewModel,
@@ -103,6 +124,7 @@ private fun ReaderHost(
     onOpenSettings: () -> Unit,
     onReadChunk: (textId: String, segmentId: String, guided: Boolean) -> Unit,
     onMeasure: (sessionId: String) -> Unit,
+    onStepDone: (sessionId: String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val material by viewModel.material.collectAsStateWithLifecycle()
@@ -115,6 +137,7 @@ private fun ReaderHost(
                 ReaderEvent.Exit -> onExit()
                 is ReaderEvent.ReadChunk -> onReadChunk(event.textId, event.segmentId, event.guided)
                 is ReaderEvent.Measure -> onMeasure(event.sessionId)
+                is ReaderEvent.StepDone -> onStepDone(event.sessionId)
             }
         }
     }
@@ -123,17 +146,15 @@ private fun ReaderHost(
     PresentationWindowEffects()
 
     val theme = (state as? ReaderUiState.Reading)?.theme ?: material?.snapshot?.readerTheme ?: ReaderTheme.DARK
-    LectioTheme(darkTheme = theme == ReaderTheme.DARK || theme == ReaderTheme.HIGH_CONTRAST, dynamicColor = false) {
-        CompositionLocalProvider(LocalReaderColors provides theme.colors()) {
-            ReaderDensity {
-                val m = material
-                if (state == ReaderUiState.Loading && m != null) {
-                    MeasureAndCompile(m, guided) { compiled ->
-                        viewModel.onCompiled(compiled, deviceContext(context), animationsDisabled(context))
-                    }
-                } else {
-                    ReaderScreen(state, viewModel::onIntent, onOpenSettings)
+    LectioReaderTheme(theme) {
+        ReaderDensity {
+            val m = material
+            if (state == ReaderUiState.Loading && m != null) {
+                MeasureAndCompile(m, guided) { compiled ->
+                    viewModel.onCompiled(compiled, deviceContext(context), animationsDisabled(context))
                 }
+            } else {
+                ReaderScreen(state, viewModel::onIntent, onOpenSettings)
             }
         }
     }

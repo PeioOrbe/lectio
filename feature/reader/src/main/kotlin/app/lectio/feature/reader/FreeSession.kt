@@ -5,6 +5,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
 import app.lectio.domain.BlockOutcome
@@ -13,7 +14,7 @@ import app.lectio.domain.DeviceContext
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.SessionLifecycle.Companion.canResume
 import app.lectio.domain.SessionProgress
-import app.lectio.domain.groupsWords
+import app.lectio.domain.readerMode
 import app.lectio.domain.restore
 import app.lectio.feature.reader.block.Presented
 import kotlinx.coroutines.flow.first
@@ -59,6 +60,9 @@ internal class FreeSession(
         private set
 
     override val programLevel: Int? get() = level?.id
+
+    /** Una lectura de un texto avisa al empezar; repetirla o reabrirla por un ajuste, no (lo lleva el lector). */
+    override val warnsAtStart: Boolean get() = true
 
     /** El trozo ya elegido: preparar otra vez (G12, «leer otra vez») lee el mismo. */
     private var chosenSegment: ReaderChunks.Chosen? = null
@@ -270,29 +274,19 @@ internal class FreeSession(
 
     private companion object {
         /**
-         * El modo de la sesión según lo congelado. Con grupos es el modo 4 lleve ORP o no: si una
-         * sesión de grupos se guardara como RSVP, la fase 8 no podría separar las dos condiciones del
-         * experimento D. Que lleve ORP ya lo dice el snapshot.
+         * El modo de la sesión según lo congelado ([readerMode], en :domain para que el plan de una
+         * sesión con plan diga el mismo). Con grupos es el modo 4 lleve ORP o no; con una palabra por
+         * fijación, palabra a palabra.
          */
         fun modeFor(
             snapshot: SessionConfigSnapshot,
             guided: Boolean,
-        ): ReadingMode = when {
-            guided -> ReadingMode.GUIDED_FIXATIONS
-            snapshot.groupsWords -> ReadingMode.CHUNKED
-            snapshot.orpEnabled -> ReadingMode.RSVP_ORP
-            else -> ReadingMode.RSVP
-        }
+        ): ReadingMode = snapshot.readerMode(paged = guided)
 
-        /** El modo 5 es texto real: el `BlockKind` que docs/03 §2.4 reserva para eso. */
+        /** El tipo de cada modo; el modo 5 es texto real, el `BlockKind` que docs/03 §2.4 reserva para eso. */
         fun kindFor(
             snapshot: SessionConfigSnapshot,
             guided: Boolean,
-        ): BlockKind = when {
-            guided -> BlockKind.REAL_TEXT
-            snapshot.groupsWords -> BlockKind.CHUNKED
-            snapshot.orpEnabled -> BlockKind.RSVP_ORP
-            else -> BlockKind.RSVP
-        }
+        ): BlockKind = SessionStepRecord.kindFor(modeFor(snapshot, guided))
     }
 }

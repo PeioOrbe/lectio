@@ -1,0 +1,488 @@
+package app.lectio.feature.reader
+
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.InteractionType
+import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
+import app.lectio.core.model.TextRecord
+import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.asPaged
+import app.lectio.core.model.coherent
+import app.lectio.domain.PlannedStep
+import app.lectio.domain.PlannedText
+import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.TrainingPlan
+import app.lectio.domain.applyTo
+import app.lectio.domain.groupsWords
+import app.lectio.domain.readerMode
+import app.lectio.engine.adaptive.LevelTable
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.kotest.matchers.types.shouldNotBeSameInstanceAs
+
+/**
+ * El lector leyendo un **paso** de una sesión con plan (`StepSession`, docs/fase-6-diseno.md §3 y §4),
+ * con el arnés de [ReaderRig]: la sesión la empieza `StartTrainingSession` como en «Entrenar», y el lector
+ * se engancha a ella por `(sessionId, stepIndex)`. Cada caso nombra la decisión que fija.
+ */
+class ReaderStepTest : StringSpec({
+    "un paso de principio a fin: lo congelado del paso, sus fragmentos, el paso cerrado y la sesión abierta" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, PAIR_FIRST)
+
+            val step = rig.step(plan.id, PAIR_FIRST)
+            val m = vm.material.value.shouldNotBeNull()
+            withClue("el trozo y la configuración del paso, no los ajustes de hoy") {
+                m.segment?.id shouldBe step.segmentId
+                m.snapshot shouldBe step.config
+            }
+            withClue("ninguna sesión nueva: el lector se engancha a la del plan") {
+                rig.sessions.all.map { it.id } shouldContainExactly listOf(plan.id)
+            }
+            val reading = vm.reading()
+            reading.wpm shouldBe PAIR_WPM
+            reading.planned shouldBe true
+            reading.phase shouldBe Phase.COUNTDOWN
+            vm.guided.value shouldBe false
+
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            val words = m.tokens.count { it.isWord }
+            val fragment = rig.sessions.blocks.single()
+            fragment.stepIndex shouldBe PAIR_FIRST
+            (fragment.kind to fragment.mode) shouldBe (BlockKind.RSVP to ReadingMode.RSVP)
+            val done = rig.step(plan.id, PAIR_FIRST)
+            done.status shouldBe StepStatus.DONE
+            done.completed shouldBe true
+            done.excludedFromAnalysis shouldBe false
+            done.wordsPresented shouldBe words
+            done.nominalWpm shouldBe PAIR_WPM
+            done.startedAt.shouldNotBeNull()
+            val session = rig.sessions.get(plan.id).shouldNotBeNull()
+            session.isOpen shouldBe true
+            session.wordsPresented shouldBe words
+            withClue("ni resumen ni cuestionario ni trozo siguiente: «paso hecho», y nada sumado al perfil") {
+                vm.uiState.value shouldBe ReaderUiState.StepDone
+                rig.events shouldContainExactly listOf(ReaderEvent.StepDone(plan.id))
+                rig.profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldNotBeNull().totalSessions shouldBe 0
+            }
+            withClue("lo del resumen no hace nada en un paso") {
+                rig.send(vm, ReaderIntent.Measure, ReaderIntent.NextChunk, ReaderIntent.ReadAgain)
+                rig.events shouldContainExactly listOf(ReaderEvent.StepDone(plan.id))
+                vm.uiState.value shouldBe ReaderUiState.StepDone
+            }
+        }
+    }
+
+    "el punto de guardado de un paso guarda el fragmento con su stepIndex y suma al paso y a la sesión (G17)" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, GROUPS)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            val before = vm.reading()
+            val item = before.runner.currentItem
+
+            rig.send(vm, ReaderIntent.WentToBackground)
+
+            val fragment = rig.sessions.blocks.single()
+            fragment.stepIndex shouldBe GROUPS
+            before.runner.closed shouldBe true
+            val step = rig.step(plan.id, GROUPS)
+            step.status shouldBe StepStatus.PENDING
+            step.startedAt.shouldNotBeNull()
+            step.wordsPresented shouldBe fragment.wordsPresented
+            val session = rig.sessions.get(plan.id).shouldNotBeNull()
+            session.isOpen shouldBe true
+            session.wordsPresented shouldBe fragment.wordsPresented
+            withClue("otro fragmento sigue en el mismo ítem y a la misma velocidad") {
+                val after = vm.reading()
+                after.runner shouldNotBeSameInstanceAs before.runner
+                after.runner.firstItem shouldBe item
+                after.wpm shouldBe before.wpm
+                after.phase shouldBe Phase.PAUSED
+            }
+            rig.send(vm, ReaderIntent.CameToForeground)
+            rig.go(vm)
+            rig.toEnd(vm)
+            rig.sessions.blocks.map { it.stepIndex } shouldContainExactly listOf(GROUPS, GROUPS)
+            rig.sessions.blocks.map { it.orderIndex } shouldContainExactly listOf(0, 1)
+            rig.step(plan.id, GROUPS).completed shouldBe true
+        }
+    }
+
+    "retomar un paso tras matar el proceso sigue en su palabra con los fragmentos de ese paso y ningún otro" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            // el primero del par, interrumpido pronto; los grupos, más tarde y un paso más deprisa
+            val first = rig.interruptedStep(plan.id, PAIR_FIRST, frames = FRAMES)
+            val groups = rig.interruptedStep(plan.id, GROUPS, frames = 3 * FRAMES, faster = true)
+            groups.endWordIndex shouldBeGreaterThan first.endWordIndex
+
+            withClue("los grupos siguen tras su último fragmento, a la velocidad de su último tramo") {
+                val vm = rig.viewModel()
+                rig.openStep(vm, plan.id, GROUPS)
+                vm.reading().resumed shouldBe true
+                vm.reading().runner.currentWord shouldBe groups.endWordIndex + 1
+                vm.reading().wpm shouldBe GROUPS_WPM + STEP
+                rig.go(vm)
+                rig.toEnd(vm)
+                val done = rig.step(plan.id, GROUPS)
+                done.completed shouldBe true
+                done.wordsPresented shouldBe vm.material.value.shouldNotBeNull().tokens.count { it.isWord }
+            }
+            withClue("el par sigue tras el suyo, no tras el de los grupos, y al WPM del plan") {
+                val vm = rig.viewModel()
+                rig.openStep(vm, plan.id, PAIR_FIRST)
+                vm.reading().runner.currentWord shouldBe first.endWordIndex + 1
+                vm.reading().wpm shouldBe PAIR_WPM
+            }
+        }
+    }
+
+    "en los dos pasos del par la velocidad no se cambia; en los demás, sí" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, PAIR_SECOND)
+            vm.reading().speedLocked shouldBe true
+            vm.reading().refuses(ReaderIntent.SpeedUp) shouldBe true
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.SpeedUp, ReaderIntent.SpeedUp, ReaderIntent.SpeedDown)
+            vm.reading().wpm shouldBe PAIR_WPM
+            vm.reading().runner.wpm shouldBe PAIR_WPM
+            rig.send(vm, ReaderIntent.WentToBackground)
+            withClue("ni un tramo ni un evento de velocidad: el par es la condición de docs/07 §7.1") {
+                rig.sessions.segments.map { it.nominalWpm } shouldContainExactly listOf(PAIR_WPM)
+                rig.sessions.events.map { it.type } shouldNotContain InteractionType.SPEED_UP
+            }
+
+            val other = rig.viewModel()
+            rig.openStep(other, plan.id, GROUPS)
+            other.reading().speedLocked shouldBe false
+            rig.go(other)
+            rig.send(other, ReaderIntent.SpeedUp)
+            other.reading().wpm shouldBe GROUPS_WPM + STEP
+        }
+    }
+
+    "en un paso nada congelado cambia: ni el panel, ni los atajos, ni volver de Ajustes reabren nada" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, GROUPS)
+            val material = vm.material.value.shouldNotBeNull()
+            val config = rig.step(plan.id, GROUPS).config
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+
+            // Ajustes, abierto desde el panel, pasa por ON_PAUSE
+            rig.send(vm, ReaderIntent.WentToBackground)
+            rig.settings.update {
+                it.copy(readerTheme = ReaderTheme.LIGHT, orpEnabled = true, fontSizeSp = 40f, minWpm = RAISED_MIN)
+            }
+            val settings = rig.settings.current
+            rig.send(vm, ReaderIntent.CameToForeground)
+            withClue("volver de Ajustes: la misma sesión, el mismo material y la misma velocidad") {
+                rig.sessions.all.map { it.id } shouldContainExactly listOf(plan.id)
+                rig.sessions.get(plan.id).shouldNotBeNull().isOpen shouldBe true
+                vm.material.value shouldBeSameInstanceAs material
+                vm.reading().snapshot shouldBe config
+                vm.reading().wpm shouldBe GROUPS_WPM
+                vm.reading().phase shouldBe Phase.COUNTDOWN
+            }
+
+            rig.send(
+                vm,
+                ReaderIntent.OpenPanel,
+                ReaderIntent.ToggleOrp,
+                ReaderIntent.SetFontSize(config.fontSizeSp + 4f),
+                ReaderIntent.SetWordsPerFixation(3),
+                ReaderIntent.SetTheme(ReaderTheme.SEPIA),
+                ReaderIntent.CycleGuideLevel,
+            )
+            withClue("el panel y los atajos: nada se atiende, nada se guarda en Ajustes") {
+                vm.reading().phase shouldBe Phase.PANEL
+                vm.reading().snapshot shouldBe config
+                rig.settings.current shouldBe settings
+                rig.sessions.all shouldHaveSize 1
+                rig.events.shouldBeEmpty()
+            }
+            rig.send(vm, ReaderIntent.ClosePanel)
+            rig.readsOnStep(vm)
+        }
+    }
+
+    "salir de un paso cierra la sesión entera; lo leído del paso se guarda y el paso queda incompleto" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, PAIR_FIRST)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+
+            rig.send(vm, ReaderIntent.RequestExit)
+            vm.reading().confirmExit shouldBe true
+            rig.sessions.get(plan.id).shouldNotBeNull().isOpen shouldBe true
+            rig.send(vm, ReaderIntent.ConfirmExit)
+
+            rig.sessions.blocks.single().stepIndex shouldBe PAIR_FIRST
+            val step = rig.step(plan.id, PAIR_FIRST)
+            (step.status to step.completed) shouldBe (StepStatus.DONE to false)
+            step.excludedFromAnalysis shouldBe true
+            val closed = rig.sessions.get(plan.id).shouldNotBeNull()
+            closed.isOpen shouldBe false
+            closed.completed shouldBe false
+            rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+            rig.profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldNotBeNull().totalSessions shouldBe 1
+        }
+    }
+
+    "salir de un paso sin haber leído nada cierra la sesión y deja el paso como estaba" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, PAIR_FIRST)
+            rig.send(vm, ReaderIntent.RequestExit, ReaderIntent.ConfirmExit)
+
+            rig.sessions.blocks.shouldBeEmpty()
+            rig.step(plan.id, PAIR_FIRST).status shouldBe StepStatus.PENDING
+            rig.sessions.get(plan.id).shouldNotBeNull().isOpen shouldBe false
+            rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+        }
+    }
+
+    "los avisos salen en la primera lectura de la sesión y no en cada paso, y el ahorro de batería marca la sesión" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            rig.device = rig.device.copy(powerSaveActive = true)
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, PAIR_FIRST)
+            vm.uiState.value shouldBe ReaderUiState.Warnings(powerSaveActive = true, animationsDisabled = false)
+            rig.sessions.get(plan.id).shouldNotBeNull().powerSaveActive shouldBe true
+            rig.send(vm, ReaderIntent.DismissWarnings)
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            val next = rig.viewModel()
+            rig.openStep(next, plan.id, PAIR_SECOND)
+            next.uiState.value.shouldBeInstanceOf<ReaderUiState.Reading>()
+            withClue("con la sesión marcada, el paso que se cierra queda fuera del análisis") {
+                rig.step(plan.id, PAIR_FIRST).excludedFromAnalysis shouldBe true
+            }
+        }
+    }
+
+    "los grupos del nivel 1 son de una palabra: el lector los presenta y los guarda palabra a palabra" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val step = rig.step(plan.id, GROUPS)
+            (step.kind to step.mode) shouldBe (BlockKind.CHUNKED to ReadingMode.RSVP)
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, GROUPS)
+            vm.guided.value shouldBe false
+            vm.reading().snapshot.groupsWords shouldBe false
+            rig.go(vm)
+            rig.toEnd(vm)
+            val fragment = rig.sessions.blocks.single()
+            (fragment.kind to fragment.mode) shouldBe (BlockKind.CHUNKED to ReadingMode.RSVP)
+        }
+    }
+
+    "un paso que ya no se puede leer lo dice: sesión cerrada, paso hecho o un paso que no lee" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            rig.viewModel().let { vm ->
+                vm.start(textId = null, segmentId = null, sessionId = plan.id, stepIndex = WARMUP)
+                rig.settle()
+                vm.uiState.value shouldBe ReaderUiState.Error(ErrorReason.STEP_UNAVAILABLE)
+            }
+            rig.viewModel().let { vm ->
+                vm.start(textId = null, segmentId = null, sessionId = null, stepIndex = PAIR_FIRST)
+                rig.settle()
+                vm.uiState.value shouldBe ReaderUiState.Error(ErrorReason.STEP_UNAVAILABLE)
+            }
+            rig.viewModel().let { vm ->
+                rig.openStep(vm, plan.id, PAIR_FIRST)
+                rig.go(vm)
+                rig.toEnd(vm)
+            }
+            rig.viewModel().let { vm ->
+                vm.start(textId = null, segmentId = null, sessionId = plan.id, stepIndex = PAIR_FIRST)
+                rig.settle()
+                vm.uiState.value shouldBe ReaderUiState.Error(ErrorReason.STEP_UNAVAILABLE)
+                vm.material.value.shouldBeNull()
+                rig.send(vm, ReaderIntent.Leave)
+                rig.events.last() shouldBe ReaderEvent.Exit
+            }
+        }
+    }
+})
+
+/** Lo que el test sabe de la sesión con plan que empezó. */
+private class Plan(val id: String)
+
+/**
+ * Una sesión completa en pequeño, empezada como la empieza «Entrenar» (`StartTrainingSession`): el
+ * calentamiento, el par sobre dos trozos seguidos de un texto propio con sus preguntas, los grupos del
+ * nivel 1 —una palabra por fijación, así que palabra a palabra— sobre otro texto, y el texto del nivel en
+ * el modo 5. Con la configuración de cada paso como la congela el plan (`StepConfigs`), y un WPM del plan
+ * distinto del de los ajustes, para ver de dónde sale.
+ */
+private suspend fun ReaderRig.trainingSession(): Plan {
+    val pair = import(LONG)
+    val groups = import(GROUPS_TEXT)
+    val level = import(LEVEL_TEXT)
+    val pairChunks = texts.segments(pair.id, SegmentKind.CHUNK)
+    check(pairChunks.size >= 2) { "el par necesita dos trozos seguidos: ${pairChunks.size}" }
+    suspend fun read(
+        text: TextRecord,
+        index: Int = 0,
+    ) = PlannedText(text, texts.segments(text.id, SegmentKind.CHUNK)[index], chunkPosition = null)
+
+    val levelOne = LevelTable()[1]
+    val plain = SessionConfigSnapshot.of(settings.current.coherent(), "NONE", orpAbSeed = null)
+    val rsvp = levelOne.presentation.applyTo(plain).copy(orpEnabled = false, wordsPerFixation = 1)
+    val chunked = levelOne.presentation.applyTo(plain)
+    val paged = levelOne.presentation.applyTo(plain.asPaged())
+    val steps = listOf(
+        PlannedStep(WARMUP, BlockKind.WARMUP, ReadingMode.PERIPHERAL_DRILL, MINUTE, paged),
+        PlannedStep(
+            PAIR_FIRST,
+            BlockKind.RSVP,
+            ReadingMode.RSVP,
+            MINUTE,
+            rsvp,
+            reading = read(pair, 0),
+            targetWpm = PAIR_WPM,
+        ),
+        questions(PAIR_FIRST + 1, about = PAIR_FIRST, paged),
+        PlannedStep(
+            PAIR_SECOND,
+            BlockKind.RSVP_ORP,
+            ReadingMode.RSVP_ORP,
+            MINUTE,
+            rsvp.copy(orpEnabled = true),
+            reading = read(pair, 1),
+            targetWpm = PAIR_WPM,
+        ),
+        questions(PAIR_SECOND + 1, about = PAIR_SECOND, paged),
+        PlannedStep(
+            GROUPS,
+            BlockKind.CHUNKED,
+            chunked.readerMode(paged = false),
+            MINUTE,
+            chunked,
+            reading = read(groups),
+            targetWpm = GROUPS_WPM,
+        ),
+        PlannedStep(
+            LEVEL,
+            BlockKind.REAL_TEXT,
+            ReadingMode.GUIDED_FIXATIONS,
+            MINUTE,
+            paged,
+            forLevel = true,
+            reading = read(level),
+            targetWpm = LEVEL_WPM,
+        ),
+        questions(LEVEL + 1, about = LEVEL, paged),
+    )
+    return Plan(startTraining(TrainingPlan.Ready(SessionPlanKind.FULL, levelOne, steps), device))
+}
+
+private fun questions(
+    index: Int,
+    about: Int,
+    config: SessionConfigSnapshot,
+) = PlannedStep(
+    index = index,
+    kind = BlockKind.TEST,
+    mode = ReadingMode.COMPREHENSION_TEST,
+    plannedMillis = MINUTE,
+    config = config,
+    aboutStepIndex = about,
+    delayBucket = DelayBucket.IMMEDIATE,
+    questionCount = 3,
+)
+
+private suspend fun ReaderRig.step(
+    sessionId: String,
+    index: Int,
+): SessionStepRecord = sessions.step(sessionId, index).shouldNotBeNull()
+
+/**
+ * Un paso leído a medias y dejado ahí, como cuando el sistema mata la app en segundo plano: presenta
+ * [frames] fotogramas —subiendo un paso la velocidad antes si [faster]— y pasa a segundo plano, que guarda
+ * el fragmento. Devuelve ese fragmento.
+ */
+private fun ReaderRig.interruptedStep(
+    sessionId: String,
+    index: Int,
+    frames: Int,
+    faster: Boolean = false,
+) = viewModel().let { vm ->
+    openStep(vm, sessionId, index)
+    go(vm)
+    if (faster) send(vm, ReaderIntent.SpeedUp)
+    frames(vm, frames)
+    send(vm, ReaderIntent.WentToBackground)
+    sessions.blocks.last().also { it.stepIndex shouldBe index }
+}
+
+/** La lectura sigue tras cerrar el panel: la cuenta atrás acaba, presenta y los fotogramas la mueven. */
+private fun ReaderRig.readsOnStep(vm: ReaderViewModel) {
+    val from = vm.reading().runner.currentWord
+    go(vm)
+    vm.reading().phase shouldBe Phase.PRESENTING
+    frames(vm, FRAMES)
+    vm.reading().runner.currentWord shouldNotBe from
+}
+
+private const val WARMUP = 0
+private const val PAIR_FIRST = 1
+private const val PAIR_SECOND = 3
+private const val GROUPS = 5
+private const val LEVEL = 6
+
+/** El WPM del plan en el par: distinto del de los ajustes (250), para ver que manda el plan. */
+private const val PAIR_WPM = 300
+private const val GROUPS_WPM = 275
+private const val LEVEL_WPM = 260
+private const val STEP = 25
+private const val RAISED_MIN = 400
+private const val FRAMES = 30
+private const val MINUTE = 60_000L
+
+/** Trozos de 100 a 200 palabras: el texto largo sale en varios, y el par lee dos seguidos. */
+private val CHUNKS = UserPreferences(chunkMinWords = 100, chunkMaxWords = 200)
+
+private const val GROUPS_TEXT =
+    "Leer por grupos no es leer más deprisa por sí solo. Es cambiar la unidad que se presenta, y medir " +
+        "qué pasa con la comprensión cuando se cambia."
+
+private const val LEVEL_TEXT =
+    "El texto del nivel se lee sobre la página. La zona avanza por el renglón al ritmo que fija el plan, " +
+        "y lo que se mide es lo mismo que en los demás pasos."

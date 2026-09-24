@@ -54,6 +54,14 @@ sealed interface ReaderUiState {
          * los atajos no las piden (`ReaderProgram.lockedByLevel`).
          */
         val programLevel: Int? = null,
+        /**
+         * Es un paso de una sesión con plan (docs/fase-6-diseno.md §4): nada de lo que congela el snapshot
+         * se puede cambiar, así que el panel no lo ofrece ni los atajos lo piden (`ReaderProgram.lockedByPlan`),
+         * y salir cierra la sesión entera.
+         */
+        val planned: Boolean = false,
+        /** Uno de los dos pasos del par: la velocidad tampoco se cambia (docs/fase-6-diseno.md §3.1). */
+        val speedLocked: Boolean = false,
     ) : ReaderUiState {
         val orpEnabled: Boolean get() = snapshot.orpEnabled
         val theme: ReaderTheme get() = snapshot.readerTheme
@@ -63,10 +71,25 @@ sealed interface ReaderUiState {
 
         /** El bucle de fotograma corre: solo presentando y sin nada encima. */
         val presenting: Boolean get() = phase == Phase.PRESENTING && !modal
+
+        /**
+         * Lo que esta lectura no atiende: las palancas del nivel en una sesión del programa, lo congelado en
+         * un paso y la velocidad en el par. Los gestos y los atajos no lo piden —ni vibran por ello—; quien
+         * decide de verdad es la sesión con que se lee (`SessionBinding.locks`).
+         */
+        fun refuses(intent: ReaderIntent): Boolean = (programLevel != null && ReaderProgram.lockedByLevel(intent)) ||
+            (planned && ReaderProgram.lockedByPlan(intent)) ||
+            (speedLocked && ReaderProgram.changesSpeed(intent))
     }
 
     /** Fin del texto: resumen del bloque, con el WPM real y la comprensión sin medir (CLAUDE.md, regla 2). */
     data class Finished(val summary: BlockSummary) : ReaderUiState
+
+    /**
+     * Fin del texto de un paso de una sesión con plan: el paso está cerrado y la navegación vuelve al
+     * anfitrión de la sesión. No hay resumen: lo que sigue es otro paso (docs/fase-6-diseno.md §4).
+     */
+    data object StepDone : ReaderUiState
 
     data class Error(val reason: ErrorReason) : ReaderUiState
 }
@@ -97,6 +120,9 @@ enum class Phase {
 enum class ErrorReason {
     TEXT_NOT_FOUND,
     EMPTY_TEXT,
+
+    /** El paso pedido ya no se puede leer: la sesión se cerró, el paso ya está hecho o no es de este lector. */
+    STEP_UNAVAILABLE,
 }
 
 /** Lo que se enseña al acabar. Ningún WPM de resultado sin su comprensión: aquí, «sin medir». */

@@ -9,6 +9,7 @@ import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
@@ -18,6 +19,7 @@ import app.lectio.domain.IdSource
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
+import app.lectio.domain.SessionWriteRules
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.TextRepository
 import java.lang.reflect.Proxy
@@ -96,11 +98,16 @@ internal class MemoryTexts : TextRepository by untouched<TextRepository>() {
  * Las sesiones, con sus fragmentos (G17) a la vista del test. Nada queda pendiente para el adaptativo
  * (`closedWithoutOutcome` vacío): el barrido de `SuggestedStart` no es cosa del lector. Cerrar una
  * sesión ([close]) suma a los totales de [profiles], como la transacción de Room los de `user_profile`.
+ *
+ * Las sesiones con plan (fase 6) guardan sus pasos aparte ([steps]), con las reglas de escritura que
+ * comprueba Room ([SessionWriteRules]): un fragmento de un paso que ya no está pendiente, o de una
+ * sesión ya cerrada, no se guarda. Las de un texto no tienen pasos aquí: su paso 0 es su espejo.
  */
 internal class MemorySessions(
     private val profiles: MemoryProfiles,
 ) : SessionRepository by untouched<SessionRepository>() {
     private val sessions = MutableStateFlow<Map<String, SessionRecord>>(emptyMap())
+    private val stepRows = MutableStateFlow<Map<Pair<String, Int>, SessionStepRecord>>(emptyMap())
     val blocks = mutableListOf<BlockRecord>()
     val segments = mutableListOf<BlockSegmentRecord>()
     val events = mutableListOf<InteractionRecord>()
@@ -136,6 +143,8 @@ internal class MemorySessions(
 
     override suspend fun get(id: String): SessionRecord? = sessions.value[id]
 
+    override fun observeAll(): Flow<List<SessionRecord>> = sessions.map { it.values.toList() }
+
     override suspend fun saveBlock(
         session: SessionRecord,
         block: BlockRecord,
@@ -152,6 +161,55 @@ internal class MemorySessions(
 
     override suspend fun blocksOf(sessionId: String): List<BlockRecord> =
         blocks.filter { it.sessionId == sessionId }.sortedBy { it.orderIndex }
+
+    override suspend fun createWithSteps(
+        session: SessionRecord,
+        steps: List<SessionStepRecord>,
+    ) {
+        SessionWriteRules.requirePlan(session, steps)
+        sessions.value += session.id to session
+        stepRows.value += steps.associateBy { it.sessionId to it.stepIndex }
+    }
+
+    override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
+        stepRows.value.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }
+
+    override suspend fun step(
+        sessionId: String,
+        stepIndex: Int,
+    ): SessionStepRecord? = stepRows.value[sessionId to stepIndex]
+
+    override suspend fun updateStep(step: SessionStepRecord) {
+        check((step.sessionId to step.stepIndex) in stepRows.value) { "el paso no existe: $step" }
+        stepRows.value += (step.sessionId to step.stepIndex) to step
+    }
+
+    /**
+     * Como `SessionDao.saveStepBlockAndSession`: con la compuerta, como [saveBlock]; y nada si el paso
+     * guardado ya no está pendiente o la sesión guardada ya se cerró, que es lo que relee Room dentro de
+     * su transacción.
+     */
+    override suspend fun saveStepBlock(
+        step: SessionStepRecord,
+        block: BlockRecord,
+        segments: List<BlockSegmentRecord>,
+        samples: List<PresentationSampleRecord>,
+        events: List<InteractionRecord>,
+        session: SessionRecord?,
+    ) {
+        gate?.await()
+        SessionWriteRules.requireStepBlock(step, block, session)
+        val stored = checkNotNull(stepRows.value[step.sessionId to step.stepIndex]) { "el paso no existe: $step" }
+        check(stored.status == StepStatus.PENDING) { "el paso ya está ${stored.status}: $step" }
+        if (session != null) {
+            check(sessions.value[session.id]?.isOpen == true) { "la sesión ${session.id} ya se cerró" }
+            sessions.value += session.id to session
+        }
+        updateStep(step)
+        blocks += block
+        this.segments += segments
+        this.events += events
+    }
 
     override suspend fun segmentsOf(blockId: String): List<BlockSegmentRecord> =
         segments.filter { it.blockId == blockId }

@@ -3,8 +3,10 @@ package app.lectio.feature.reader
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.ApplySessionOutcome
+import app.lectio.domain.CompleteReadingStep
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.EnsureSegments
 import app.lectio.domain.FatigueRepository
@@ -12,11 +14,14 @@ import app.lectio.domain.ImportPastedText
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.PrepareReading
+import app.lectio.domain.PrepareStepReading
 import app.lectio.domain.QuestionRepository
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordBlock
+import app.lectio.domain.RecordStepBlock
 import app.lectio.domain.SeedSource
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.StartTrainingSession
 import app.lectio.domain.SuggestedStart
 import app.lectio.domain.naturalParams
 import app.lectio.domain.timingMode
@@ -66,6 +71,10 @@ internal class ReaderRig(
     private val sessionIds = CountingIds("s")
     private val blockIds = CountingIds("b")
     private val textIds = CountingIds("t")
+    private val lifecycle = SessionLifecycle(sessions, clock, sessionIds)
+
+    /** Empieza sesiones con plan como «Entrenar» (`StartTrainingSession`), con los ids de las demás. */
+    val startTraining = StartTrainingSession(sessions, clock, sessionIds)
 
     /** El dispositivo que la ruta pasaría al medir: 60 Hz y sin ahorro de batería. */
     var device = DeviceContext("rig", appVersionCode = 1, displayRefreshHz = 60f, powerSaveActive = false)
@@ -86,15 +95,22 @@ internal class ReaderRig(
             sessions, untouched<QuestionRepository>(), NoAdaptiveState(), untouched<FatigueRepository>(),
             untouched<LevelRepository>(), profiles, settings, clock, CountingIds("u"),
         )
+        val prepareReading = PrepareReading(texts, settings, profile, SeedSource { SEED })
         val use = ReaderUseCases(
-            prepareReading = PrepareReading(texts, settings, profile, SeedSource { SEED }),
-            lifecycle = SessionLifecycle(sessions, clock, sessionIds),
+            prepareReading = prepareReading,
+            lifecycle = lifecycle,
             recordBlock = RecordBlock(sessions, blockIds, clock),
             sessions = sessions,
             ensureSegments = EnsureSegments(texts, settings, profile, textIds),
             observeTextOverview = ObserveTextOverview(texts, sessions),
             suggestedStart = SuggestedStart(NoAdaptiveState(), settings, ApplyPendingOutcomes(sessions, apply)),
             levelTable = LevelTable(),
+            steps = StepUseCases(
+                prepare = PrepareStepReading(sessions, prepareReading),
+                record = RecordStepBlock(sessions, blockIds, clock),
+                complete = CompleteReadingStep(sessions, texts, clock),
+                abandon = AbandonTrainingSession(sessions, lifecycle),
+            ),
         )
         val vm = ReaderViewModel(use, settings, clock, work = Dispatchers.Main)
         if (collect) collect(vm)
@@ -125,6 +141,17 @@ internal class ReaderRig(
         levelId: Int? = null,
     ) {
         vm.start(textId, segmentId, sessionId, guided, levelId)
+        settle()
+        compile(vm)
+    }
+
+    /** Lo que hace la ruta al abrir un paso de una sesión con plan: el texto lo dice el paso. */
+    fun openStep(
+        vm: ReaderViewModel,
+        sessionId: String,
+        stepIndex: Int,
+    ) {
+        vm.start(textId = null, segmentId = null, sessionId = sessionId, stepIndex = stepIndex)
         settle()
         compile(vm)
     }

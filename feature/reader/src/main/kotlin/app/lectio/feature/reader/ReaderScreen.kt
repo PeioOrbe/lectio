@@ -81,6 +81,8 @@ fun ReaderScreen(
         is ReaderUiState.Warnings -> WarningsDialog(state, onIntent)
         is ReaderUiState.Reading -> ReadingSurface(state, onIntent, onOpenSettings)
         is ReaderUiState.Finished -> BlockSummaryScreen(state.summary, onIntent)
+        // el paso ya está cerrado y la navegación sustituye al lector: el fondo, sin nada que tocar
+        ReaderUiState.StepDone -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderUiState.Error -> ErrorScreen(state.reason, onIntent)
     }
 }
@@ -94,10 +96,13 @@ private fun ReadingSurface(
     val colors = state.theme.colors()
     val haptics = LocalHapticFeedback.current
     val feedback = remember { InteractionFeedback() }
+    // lo que esta lectura no atiende (la velocidad en el par, lo congelado en un paso) ni destella ni vibra
     val act: (ReaderIntent) -> Unit = { intent ->
-        feedback.touched()
-        if (state.hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        onIntent(intent)
+        if (!state.refuses(intent)) {
+            feedback.touched()
+            if (state.hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onIntent(intent)
+        }
     }
     BackHandler { onIntent(ReaderIntent.RequestExit) }
 
@@ -151,7 +156,7 @@ private fun ReadingSurface(
                 Phase.PRESENTING -> Unit
             }
         }
-        if (state.confirmExit) ExitDialog(onIntent)
+        if (state.confirmExit) ExitDialog(state.planned, onIntent)
         if (state.showShortcuts) ShortcutsDialog(onIntent)
     }
 }
@@ -436,14 +441,20 @@ private fun keyIntent(
     volumeKeysAdjustWpm = state.volumeKeysAdjustWpm,
     guided = state.compiled is PagedBlock,
     program = state.programLevel != null,
-)
+)?.takeUnless(state::refuses)
 
+/** Salir sin terminar. En un paso de una sesión con plan, lo que se cierra es la sesión entera. */
 @Composable
-private fun ExitDialog(onIntent: (ReaderIntent) -> Unit) {
+private fun ExitDialog(
+    planned: Boolean,
+    onIntent: (ReaderIntent) -> Unit,
+) {
     AlertDialog(
         onDismissRequest = { onIntent(ReaderIntent.CancelExit) },
         title = { Text(stringResource(I18nR.string.reader_exit_title)) },
-        text = { Text(stringResource(I18nR.string.reader_exit_body)) },
+        text = {
+            Text(stringResource(if (planned) R.string.reader_exit_step_body else I18nR.string.reader_exit_body))
+        },
         confirmButton = {
             TextButton(onClick = {
                 onIntent(ReaderIntent.ConfirmExit)
@@ -508,6 +519,7 @@ private fun ErrorScreen(
                 when (reason) {
                     ErrorReason.TEXT_NOT_FOUND -> I18nR.string.reader_error_not_found
                     ErrorReason.EMPTY_TEXT -> I18nR.string.reader_error_empty
+                    ErrorReason.STEP_UNAVAILABLE -> R.string.reader_error_step_unavailable
                 },
             ),
         )

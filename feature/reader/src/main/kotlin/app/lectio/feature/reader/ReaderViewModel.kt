@@ -7,13 +7,17 @@ import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
+import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.CalibrationText
+import app.lectio.domain.CompleteReadingStep
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.EnsureSegments
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.PrepareReading
+import app.lectio.domain.PrepareStepReading
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordBlock
+import app.lectio.domain.RecordStepBlock
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
@@ -62,6 +66,12 @@ sealed interface ReaderEvent {
      * más que hacer con ella.
      */
     data class Measure(val sessionId: String) : ReaderEvent
+
+    /**
+     * El paso de una sesión con plan está hecho (docs/fase-6-diseno.md §4): cerrado, con la sesión
+     * abierta. La navegación vuelve al anfitrión de la sesión, que pregunta por el paso siguiente.
+     */
+    data class StepDone(val sessionId: String) : ReaderEvent
 }
 
 /**
@@ -71,11 +81,14 @@ sealed interface ReaderEvent {
  * - [ReadingPass], la pasada por el texto: la reproducción, el punto de guardado (G17) y el cierre de
  *   cada fragmento. No sabe de sesiones.
  * - [SessionBinding], la sesión con la que se lee: qué texto, dónde empieza, dónde van los fragmentos y
- *   qué no se puede cambiar. Hoy, [FreeSession]: abre su sesión y la cierra al terminar el texto.
+ *   qué no se puede cambiar. [FreeSession] abre su sesión y la cierra al terminar el texto;
+ *   [StepSession] lee un paso de una sesión con plan ya abierta y, al terminar, lo cierra y dice «paso
+ *   hecho» sin cerrar la sesión.
  *
  * Lo que queda aquí es lo de la pantalla: el estado y los eventos, los avisos, qué hace cada intent, un
  * ajuste que congela el snapshot (hueco G12: la sesión se cierra y otra sigue en la misma palabra y a
- * la misma velocidad, pasando otra vez por la medida del texto), el resumen y repetir. La presentación
+ * la misma velocidad, pasando otra vez por la medida del texto; en un paso no existe), el resumen y
+ * repetir. La presentación
  * fotograma a fotograma tampoco pasa por aquí: vive en [BlockRunner] y la mueve la pantalla con
  * `withFrameNanos`.
  *
@@ -104,6 +117,10 @@ class ReaderViewModel internal constructor(
         observeTextOverview: ObserveTextOverview,
         suggestedStart: SuggestedStart,
         levelTable: LevelTable,
+        prepareStep: PrepareStepReading,
+        recordStep: RecordStepBlock,
+        completeStep: CompleteReadingStep,
+        abandonSession: AbandonTrainingSession,
         clock: Clock,
     ) : this(
         ReaderUseCases(
@@ -115,6 +132,7 @@ class ReaderViewModel internal constructor(
             observeTextOverview,
             suggestedStart,
             levelTable,
+            StepUseCases(prepareStep, recordStep, completeStep, abandonSession),
         ),
         settings,
         clock,
@@ -162,17 +180,32 @@ class ReaderViewModel internal constructor(
      * [sessionId], la sesión que se retoma. Con [levelId], una sesión del programa de ese nivel
      * (docs/07 §6): siempre en el modo 5. Arranca una vez por instancia: otro trozo es otra entrada
      * de la navegación.
+     *
+     * Con [stepIndex] (y [sessionId]) se lee **ese paso** de esa sesión con plan ([StepSession]): el
+     * texto, el trozo, el modo y la configuración salen del paso, y lo demás que llegue se ignora.
      */
+    @Suppress("LongParameterList") // los argumentos de la ruta del lector, uno a uno
     fun start(
-        textId: String,
+        textId: String?,
         segmentId: String?,
         sessionId: String?,
         guided: Boolean = false,
         levelId: Int? = null,
+        stepIndex: Int? = null,
     ) {
         if (startedOnce) return
         startedOnce = true
-        binding = FreeSession(use, textId, segmentId, sessionId, guided, levelId)
+        binding = when {
+            stepIndex != null && sessionId != null -> StepSession(use, sessionId, stepIndex)
+            stepIndex == null && textId != null -> FreeSession(use, textId, segmentId, sessionId, guided, levelId)
+            else -> null
+        }
+        if (binding == null) {
+            // la navegación pidió un paso sin sesión, o una lectura sin texto: no hay nada que leer
+            val reason = if (stepIndex != null) ErrorReason.STEP_UNAVAILABLE else ErrorReason.TEXT_NOT_FOUND
+            _uiState.value = ReaderUiState.Error(reason)
+            return
+        }
         beginPass()
     }
 
@@ -198,7 +231,9 @@ class ReaderViewModel internal constructor(
         val m = withContext(work) { if (b == null) use.prepareReading.calibration() else b.prepare() }
         _guided.value = b?.guided ?: false
         when {
-            m == null -> _uiState.value = ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
+            m == null -> _uiState.value = ReaderUiState.Error(
+                if (b is StepSession) ErrorReason.STEP_UNAVAILABLE else ErrorReason.TEXT_NOT_FOUND,
+            )
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
             else -> _material.value = m
         }
@@ -239,8 +274,13 @@ class ReaderViewModel internal constructor(
                 chunk = ReaderChunks.label(m.chunkPosition),
                 started = pass.presented,
                 programLevel = binding?.programLevel,
+                planned = binding is StepSession,
+                speedLocked = (binding as? StepSession)?.speedLocked == true,
             )
-            val warn = !warningsShown && (device.powerSaveActive || animationsDisabled)
+            // una vez por lectura; en una sesión con plan, una vez por sesión (StepSession.firstReading)
+            val warn = !warningsShown &&
+                binding?.warnsAtStart != false &&
+                (device.powerSaveActive || animationsDisabled)
             warningsShown = true
             pendingReading = reading
             _uiState.value = if (warn) ReaderUiState.Warnings(device.powerSaveActive, animationsDisabled) else reading
@@ -341,12 +381,14 @@ class ReaderViewModel internal constructor(
      * Un ajuste que congela el snapshot cambia de sesión (hueco G12): se cierra la actual como
      * incompleta, se guarda el ajuste y se vuelve a preparar el texto, que la pantalla mide otra vez.
      * La pasada sigue en la misma palabra y a la misma velocidad. La pantalla pasa a cargar en el
-     * acto, para que nada siga presentando mientras se guarda.
+     * acto, para que nada siga presentando mientras se guarda. En un paso no existe: el paso no deja
+     * pedirlo ([StepSession.locks]), y si llegara, cerraría la sesión entera.
      */
     private fun reconfigure(
         s: Reading,
         change: (UserPreferences) -> UserPreferences,
     ) {
+        if (binding is StepSession) return
         pass.carried = Carried(s.runner.currentWord, s.wpm)
         pass.interrupt(s)
         _material.value = null
@@ -396,6 +438,9 @@ class ReaderViewModel internal constructor(
                 // tope, paso y vibración están en el snapshot: si cambiaron, ya se pasó por G12
                 pass.applyUnfrozen(s, prefs)
             }
+            // en una sesión con plan nada congelado cambia a mitad, y lo cambiado en Ajustes vale para la
+            // próxima sesión (docs/07 §7): ni se reabre nada ni se retoca la velocidad, que en el par es fija
+            is StepSession -> Unit
         }
     }
 
@@ -405,7 +450,18 @@ class ReaderViewModel internal constructor(
         when (val b = binding) {
             null -> finishCalibration(s)
             is FreeSession -> finishFree(b, s)
+            is StepSession -> finishStep(b)
         }
+    }
+
+    /**
+     * El texto de un paso terminó: el paso se cierra y la navegación vuelve al anfitrión de la sesión, que
+     * sigue con el paso siguiente. La sesión sigue abierta; lo que se enseña mientras, el fondo del lector.
+     */
+    private suspend fun finishStep(b: StepSession) {
+        b.finish()
+        _uiState.value = ReaderUiState.StepDone
+        emit(ReaderEvent.StepDone(b.sessionId))
     }
 
     /**
@@ -485,6 +541,8 @@ class ReaderViewModel internal constructor(
         when (val b = binding) {
             null -> Unit
             is FreeSession -> b.nextChunk()?.let(::emit)
+            // el trozo siguiente de un paso es otro paso: lo pide el anfitrión de la sesión
+            is StepSession -> Unit
         }
     }
 
@@ -498,6 +556,8 @@ class ReaderViewModel internal constructor(
         when (val b = binding) {
             null -> Unit
             is FreeSession -> b.again()
+            // un paso no se repite: no tiene resumen desde el que pedirlo
+            is StepSession -> return
         }
         _uiState.value = ReaderUiState.Loading
         _material.value = null
