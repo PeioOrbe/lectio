@@ -196,6 +196,9 @@ class DrillPass(
         // del campo visual no mueve la escalera, pero sus aciertos son aciertos de la pasada
         val counted = trialRecords.filter { !it.flagged }
         val correct = counted.count { it.isCorrect }
+        // …y de ellos, los que mueven la escalera: su tasa es la que lee la regla de parada de niveles,
+        // porque el 70 % está calibrado contra una escalera que converge al 80 % (docs/04 §8)
+        val driving = counted.filter { it.drivesStaircase }
         val answered = counted.filter { it.given != null }
         val estimate = staircase.estimate()
         val framesUnit = config.staircase.unit == ParameterUnit.FRAMES
@@ -224,6 +227,8 @@ class DrillPass(
             maskFrames = TrialTimeline.framesFor(config.maskMillis.toDouble(), frameNanos),
             trialCount = trialRecords.size,
             correctCount = correct,
+            staircaseTrialCount = driving.size,
+            staircaseCorrectCount = driving.count { it.isCorrect },
             flaggedCount = flagged,
             meanResponseMillis = if (answered.isEmpty()) 0.0 else answered.map { it.responseMillis }.average(),
             threshold = threshold,

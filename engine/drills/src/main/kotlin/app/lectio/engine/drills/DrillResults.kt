@@ -80,14 +80,22 @@ data class DrillThreshold(
  *
  * Los **ensayos que cuentan** son todos los no marcados, de los dos lados en el campo visual: una sola
  * definición, la de `drill_result` (docs/fase-6-diseno.md §2.1), la misma que guarda `RecordDrillRun` y
- * lee la regla de niveles. La escalera y su umbral, en cambio, solo los mueven los de la derecha: los de
+ * enseña el resumen. La escalera y su umbral, en cambio, solo los mueven los de la derecha: los de
  * la izquierda son otra condición (docs/10 §117b), y el acierto de cada lado por separado se deduce de
  * las filas de `drill_trial` por su `side`.
+ *
+ * **Dos aciertos, cada uno para lo suyo** (decisión de integración del 24-09-2026): [accuracy] es el de la
+ * pasada entera y es el que se guarda y se enseña; [staircaseAccuracy] es el de los ensayos que además
+ * mueven la escalera, y es el que lee la regla de parada de niveles, porque el 70 % está calibrado contra
+ * una escalera que converge al 80 % (docs/04 §8). En los siete ejercicios sin lados los dos son el mismo.
  *
  * @property trialCount todos los ensayos, marcados incluidos (las filas de `drill_trial`).
  * @property correctCount los aciertos de los ensayos que cuentan.
  * @property accuracy [correctCount] entre los ensayos que cuentan, `correctCount / (trialCount −
  *   flaggedCount)`; 0 si no hubo ninguno.
+ * @property staircaseTrialCount los ensayos que cuentan **y** mueven la escalera: los no marcados que no
+ *   fueron a la izquierda del campo visual.
+ * @property staircaseCorrectCount sus aciertos.
  * @property meanResponseMillis la media del tiempo de respuesta de los ensayos que cuentan y se
  *   respondieron; 0 si no hubo ninguno.
  * @property timingValid el periodo de fotograma medido en las fijaciones es el declarado
@@ -112,6 +120,8 @@ data class DrillPassResult(
     val maskFrames: Int,
     val trialCount: Int,
     val correctCount: Int,
+    val staircaseTrialCount: Int,
+    val staircaseCorrectCount: Int,
     val flaggedCount: Int,
     val meanResponseMillis: Double,
     val threshold: DrillThreshold,
@@ -133,10 +143,19 @@ data class DrillPassResult(
     /** `drill_result.thresholdMillis`. */
     val thresholdMillis: Double? get() = threshold.millis
 
+    /**
+     * La tasa de acierto de los ensayos que cuentan **y** mueven la escalera, la que lee la regla de
+     * parada: null —«sin medir», no un cero— si no hubo ninguno, que es lo único que dice una pasada
+     * cortada antes de su primer ensayo válido.
+     */
+    val staircaseAccuracy: Double?
+        get() = if (staircaseTrialCount == 0) null else staircaseCorrectCount.toDouble() / staircaseTrialCount
+
     /** Lo que la regla de niveles lee de esta pasada. */
     fun levelOutcome(): PassOutcome = PassOutcome(
         level = level,
         accuracy = accuracy,
+        staircaseAccuracy = staircaseAccuracy,
         reachesAdvance = reachesAdvance,
         timingValid = timingValid,
         tooManyFlagged = stopReason == StopReason.TOO_MANY_FLAGGED,

@@ -25,7 +25,8 @@ class DrillLevelRuleTest : StringSpec({
         level: Int = 2,
         timingValid: Boolean = true,
         tooManyFlagged: Boolean = false,
-    ) = PassOutcome(level, accuracy, reaches, timingValid, tooManyFlagged)
+        staircaseAccuracy: Double? = accuracy,
+    ) = PassOutcome(level, accuracy, staircaseAccuracy, reaches, timingValid, tooManyFlagged)
 
     "filas: sube cuando la última pasada que cuenta alcanzó el umbral de subida, con el acierto que sea" {
         data class Row(val passes: List<PassOutcome>, val level: Int, val advanced: Boolean, val stalled: Boolean)
@@ -40,6 +41,37 @@ class DrillLevelRuleTest : StringSpec({
             Row(listOf(pass(0.9, reaches = true), pass(0.81, reaches = false)), 2, advanced = false, stalled = false),
             // dos por debajo del 70 %: detenida
             Row(listOf(pass(0.65, reaches = false), pass(0.6, reaches = false)), 2, advanced = false, stalled = true),
+            // la parada la decide la tasa de la escalera, no el acierto de la pasada: dos pasadas de campo
+            // visual como las que se esperan —la escalera al 80 %, la izquierda cerca del azar— no detienen
+            Row(
+                listOf(
+                    pass(0.69, reaches = false, staircaseAccuracy = 0.80),
+                    pass(0.68, reaches = true, staircaseAccuracy = 0.81),
+                ),
+                3,
+                advanced = true,
+                stalled = false,
+            ),
+            // y al contrario: con el acierto de la pasada por encima del corte, la escalera atascada detiene
+            Row(
+                listOf(
+                    pass(0.75, reaches = false, staircaseAccuracy = 0.62),
+                    pass(0.72, reaches = false, staircaseAccuracy = 0.65),
+                ),
+                2,
+                advanced = false,
+                stalled = true,
+            ),
+            // sin un ensayo que mueva la escalera no hay tasa, y «sin medir» no es un cero: no detiene
+            Row(
+                listOf(
+                    pass(0.0, reaches = false, staircaseAccuracy = null),
+                    pass(0.0, reaches = false, staircaseAccuracy = null),
+                ),
+                2,
+                advanced = false,
+                stalled = false,
+            ),
             // una sola por debajo no es «de forma sostenida»
             Row(listOf(pass(0.9, reaches = false), pass(0.6, reaches = false)), 2, advanced = false, stalled = false),
             // sin pasadas en el nivel, nada

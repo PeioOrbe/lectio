@@ -101,6 +101,11 @@ class DrillPassTest : StringSpec({
         val counted = result.trials.filter { !it.flagged }
         result.correctCount shouldBe counted.count { it.isCorrect }
         result.accuracy shouldBe (result.correctCount.toDouble() / counted.size plusOrMinus 1e-12)
+        withClue("sin lados, todos los ensayos que cuentan mueven la escalera: las dos tasas son la misma") {
+            result.staircaseTrialCount shouldBe counted.size
+            result.staircaseCorrectCount shouldBe result.correctCount
+            result.staircaseAccuracy shouldBe result.accuracy
+        }
         result.meanResponseMillis shouldBe (counted.map { it.responseMillis }.average() plusOrMinus 1e-9)
         result.thresholdUnit shouldBe "FRAMES"
         result.threshold.unit shouldBe ParameterUnit.FRAMES
@@ -118,6 +123,7 @@ class DrillPassTest : StringSpec({
         result.levelOutcome().let {
             it.level shouldBe 1
             it.accuracy shouldBe result.accuracy
+            it.staircaseAccuracy shouldBe result.staircaseAccuracy
             it.reachesAdvance shouldBe result.reachesAdvance
             it.timingValid.shouldBeTrue()
             it.tooManyFlagged.shouldBeFalse()
@@ -164,6 +170,11 @@ class DrillPassTest : StringSpec({
                         "PAUSED,INTERRUPTED,STIMULUS_NOT_SHOWN,SHORT_MASK"
                 }
                 it.accuracy shouldBe 0.0
+                withClue("sin un solo ensayo que cuente, la tasa de la escalera no es un cero: no hay tasa") {
+                    it.staircaseTrialCount shouldBe 0
+                    it.staircaseAccuracy.shouldBeNull()
+                    it.levelOutcome().staircaseAccuracy.shouldBeNull()
+                }
                 it.meanResponseMillis shouldBe 0.0
                 it.thresholdEstimate.shouldBeNull()
                 withClue("sin fijaciones enteras no hay periodo que afirmar") { it.timingValid.shouldBeFalse() }
@@ -259,6 +270,15 @@ class DrillPassTest : StringSpec({
         result.meanResponseMillis shouldBe
             ((rights.size * 600.0 + lefts.size * 200.0) / result.trialCount plusOrMinus 1e-9)
         result.levelOutcome().accuracy shouldBe result.accuracy
+        // la tasa de la escalera es solo de la derecha: la que lee la regla de parada (docs/04 §8)
+        result.staircaseTrialCount shouldBe rights.count { !it.flagged }
+        result.staircaseCorrectCount shouldBe rights.count { !it.flagged && it.isCorrect }
+        result.staircaseAccuracy shouldBe
+            (rights.count { it.isCorrect }.toDouble() / rights.size plusOrMinus 1e-12)
+        withClue("con la izquierda fallada, la tasa de la escalera queda por encima del acierto de la pasada") {
+            (checkNotNull(result.staircaseAccuracy) > result.accuracy).shouldBeTrue()
+        }
+        result.levelOutcome().staircaseAccuracy shouldBe result.staircaseAccuracy
         withClue("la escalera sigue siendo solo de la derecha: la misma que sin ningún ensayo a la izquierda") {
             val alone = DrillStaircase(pass.staircaseParams)
             staircaseAnswers.forEach { alone.record(it) }
