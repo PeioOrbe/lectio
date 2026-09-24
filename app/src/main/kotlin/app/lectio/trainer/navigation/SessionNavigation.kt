@@ -52,6 +52,20 @@ internal fun NavController.leaveToHome() {
 }
 
 /**
+ * De Ejercicios al **texto continuo en dos columnas** (docs/10 §119c, docs/07 §4.1), sobre el trozo de
+ * «Seguir leyendo»: el modo 1 libre con dos columnas, que va a sus preguntas, a la fatiga y al resumen, y al
+ * terminar vuelve a Ejercicios. Las columnas van en la ruta porque son lo único que lo separa del modo 1 de
+ * siempre; sin ellas la variante sería la condición de control con otro nombre, y no la maquetación de
+ * periódico que se quiere medir.
+ */
+internal fun NavController.openColumnsText(
+    textId: String,
+    segmentId: String,
+) {
+    navigate(Conventional(textId, segmentId, columns = StepRoutes.TWO_COLUMNS))
+}
+
+/**
  * De una lectura del modo 1 a su cuestionario, con el **para qué** que dice el origen de su sesión
  * (`purposeOf`, docs/06 §1): `BASELINE` solo admite corpus curado sin usar, y entrenar acepta lo que haya.
  * El cuestionario sustituye a la lectura en la pila, como en el lector, para que atrás vuelva a donde se
