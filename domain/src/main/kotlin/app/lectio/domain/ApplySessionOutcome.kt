@@ -88,10 +88,11 @@ data class LevelOutcome(
  *
  * **Esa transacción es la marca de «aplicada», y va la última**: primero se escribe la línea base, si la
  * sesión es una y se midió, después se decide todo —sin escribir nada más—, se suben los máximos del
- * perfil y se cuenta la sesión en su nivel, y solo al final se escriben los ajustes. Si el proceso muere o algo falla antes, la sesión sigue sin fila en
- * `adaptive_update` y el barrido la vuelve a pasar entera, que es el único camino de una sesión con plan
- * abandonada (docs/fase-6-diseno.md §4); con la marca primero, lo que quedaba detrás no lo repetía nadie
- * más que el resumen, y el nivel y el perfil dejaban de coincidir con el adaptativo para siempre. Lo que
+ * perfil y se cuenta la sesión en su nivel, y solo al final se escriben los ajustes. Si el proceso muere
+ * o algo falla antes, la sesión sigue sin fila en `adaptive_update` y el barrido la vuelve a pasar
+ * entera, que es el único camino de una sesión con plan abandonada (docs/fase-6-diseno.md §4); con la
+ * marca primero, lo que quedaba detrás no lo repetía nadie más que el resumen, y el nivel y el perfil
+ * dejaban de coincidir con el adaptativo para siempre. Lo que
  * va antes se puede repetir sin daño: los máximos los toma la base con `MAX` y no bajan; el nivel
  * vuelve a contar desde los pasos, con el cierre de la sesión como instante ([levelStep]), y su fila, la
  * del siguiente si esta sesión lo abre y el nivel vigente van en una sola transacción

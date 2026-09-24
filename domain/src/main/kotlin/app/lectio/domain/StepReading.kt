@@ -191,8 +191,9 @@ suspend fun SessionRepository.markStepStarted(
     stepIndex: Int,
     at: Instant,
 ): Boolean {
-    val step = stepsOf(sessionId).firstOrNull { it.stepIndex == stepIndex } ?: return false
-    if (step.textId == null || step.startedAt != null) return false
+    val step = stepsOf(sessionId)
+        .firstOrNull { it.stepIndex == stepIndex && it.textId != null && it.startedAt == null }
+        ?: return false
     updateStep(step.copy(startedAt = at))
     return true
 }
