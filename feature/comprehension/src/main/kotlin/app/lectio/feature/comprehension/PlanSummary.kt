@@ -350,8 +350,8 @@ private fun pairOf(
 ): PairSummary? {
     val without = steps.firstOrNull { it.kind == BlockKind.RSVP && it.textId != null }
     val with = steps.firstOrNull { it.kind == BlockKind.RSVP_ORP && it.textId != null }
-    if (without == null || with == null) return null
-    if (without.status != StepStatus.DONE && with.status != StepStatus.DONE) return null
+    val noneRead = without?.status != StepStatus.DONE && with?.status != StepStatus.DONE
+    if (without == null || with == null || noneRead) return null
     fun side(step: SessionStepRecord): PairSide {
         val answers = sources.immediate[step.stepIndex].orEmpty()
         val tally = AnswerTally.of(answers)
