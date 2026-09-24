@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.corpus.CorpusReservation
+import app.lectio.domain.BASELINE_QUESTIONS
 import app.lectio.domain.PrepareQuestions
 import app.lectio.domain.PrepareStepQuestions
 import app.lectio.domain.ScoreAnswers
@@ -153,7 +154,11 @@ class ComprehensionViewModel @Inject constructor(
                 text = texts.content(it.textId),
                 segment = it,
                 spec = QuestionSpec(
-                    count = preferences.questionsPerBlock,
+                    // Una medida comparable son 10–12 ítems (docs/10 §84b, docs/06 §2.4), no los de
+                    // Ajustes, que son los de entrenar: pedir `questionsPerBlock` en una línea base
+                    // medía con la mitad de ítems de los que §84b manda. Un paso de una sesión con plan
+                    // no pasa por aquí: sus dos variantes las junta `PrepareStepQuestions`.
+                    count = if (purpose.requiresCurated) BASELINE_QUESTIONS else preferences.questionsPerBlock,
                     optionCount = preferences.optionCount,
                     // La semilla sale del **hash del segmento** y no de la sesión ni de un sorteo:
                     // el mismo trozo da siempre las mismas preguntas, que es lo que permite

@@ -1,5 +1,6 @@
 package app.lectio.domain
 
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.qgen.api.GeneratedQuestionSet
 import app.lectio.qgen.api.GeneratorIds
@@ -33,6 +34,22 @@ interface CuratedSource {
      */
     suspend fun findAllUnused(segment: TextSegmentRecord): List<GeneratedQuestionSet> =
         listOfNotNull(findUnused(segment))
+}
+
+/**
+ * Para qué se pregunta tras una lectura, según **por qué** existe su sesión (docs/06 §1, docs/03 §2.3).
+ * Es la regla de oro leída del dato que ya se guarda: una línea base, una transferencia o un experimento
+ * solo admiten corpus curado sin usar, y entrenar acepta lo que haya.
+ *
+ * Está aquí, y no en cada pantalla, porque el `purpose` viaja por la navegación desde la lectura hasta el
+ * cuestionario (`Conventional` → `Comprehension`): si cada sitio lo dedujera por su cuenta, una ruta que se
+ * olvidara de pasarlo mediría una línea base con preguntas generadas sin que nada fallara.
+ */
+fun purposeOf(origin: SessionOrigin): Purpose = when (origin) {
+    SessionOrigin.BASELINE -> Purpose.BASELINE
+    SessionOrigin.TRANSFER_TEST -> Purpose.TRANSFER_TEST
+    SessionOrigin.EXPERIMENT -> Purpose.EXPERIMENT
+    SessionOrigin.FREE, SessionOrigin.LEVEL_PROGRAM -> Purpose.TRAINING
 }
 
 /**

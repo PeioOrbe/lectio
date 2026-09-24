@@ -7,7 +7,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.SessionOrigin
+import app.lectio.qgen.api.Purpose
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -109,6 +112,26 @@ class SessionNavigationTest {
         go { showSessionHost(SESSION) }
         go { hostToFatigue(SESSION) }
         stack() shouldBe listOf("Home", "Train", "Fatigue")
+    }
+
+    @Test
+    fun elCuestionarioDeUnaLecturaRecibeElPurposeDeSuOrigen() {
+        go { navigate(Conventional("t1", "k0", origin = SessionOrigin.BASELINE.name)) }
+        go { conventionalToQuestions(SESSION, SessionOrigin.BASELINE) }
+
+        stack() shouldBe listOf("Home", "Comprehension")
+        withClue("la línea base solo admite corpus curado sin usar (docs/06 §1): el purpose viaja con ella") {
+            nav.currentBackStackEntry?.toRoute<Comprehension>() shouldBe
+                Comprehension(SESSION, purpose = Purpose.BASELINE.name)
+        }
+    }
+
+    @Test
+    fun unaLecturaLibreSigueMidiendoParaEntrenar() {
+        go { navigate(Conventional("t1", "k0")) }
+        go { conventionalToQuestions(SESSION, SessionOrigin.FREE) }
+
+        nav.currentBackStackEntry?.toRoute<Comprehension>()?.purpose shouldBe Purpose.TRAINING.name
     }
 
     @Test

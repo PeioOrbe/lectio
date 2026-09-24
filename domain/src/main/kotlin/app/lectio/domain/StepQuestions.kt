@@ -496,9 +496,12 @@ private fun readingOf(
     }
 }
 
-/** Para qué se pregunta en una sesión: la línea base mide; lo demás entrena (docs/06 §1). */
-private fun purposeOf(session: SessionRecord): Purpose =
-    if (session.planKind == SessionPlanKind.BASELINE) Purpose.BASELINE else Purpose.TRAINING
+/**
+ * Para qué se pregunta en una sesión: por **por qué existe** ([purposeOf] del origen), que es la misma
+ * regla que sigue la navegación desde una lectura hasta su cuestionario. La línea base mide; lo demás,
+ * hoy, entrena.
+ */
+private fun purposeOf(session: SessionRecord): Purpose = purposeOf(session.plannedBy)
 
 /**
  * Las preguntas que enseña un paso, en el orden de `questionIds`, cargadas de su conjunto: uno

@@ -1,7 +1,9 @@
 package app.lectio.trainer.navigation
 
 import androidx.navigation.NavController
+import app.lectio.core.model.SessionOrigin
 import app.lectio.domain.StepDestination
+import app.lectio.domain.purposeOf
 
 /*
  * Cómo se mueve la pila en una sesión con plan (docs/02 §4, docs/fase-6-diseno.md §4). Vive aparte de
@@ -47,4 +49,23 @@ internal fun NavController.hostToFatigue(sessionId: String) {
 /** Salir de la sesión, ya cerrada como incompleta, o de una que no se pudo leer: al inicio. */
 internal fun NavController.leaveToHome() {
     if (!popBackStack<Home>(inclusive = false)) navigate(Home)
+}
+
+/**
+ * De una lectura del modo 1 a su cuestionario, con el **para qué** que dice el origen de su sesión
+ * (`purposeOf`, docs/06 §1): `BASELINE` solo admite corpus curado sin usar, y entrenar acepta lo que haya.
+ * El cuestionario sustituye a la lectura en la pila, como en el lector, para que atrás vuelva a donde se
+ * empezó a leer y no a un texto que ya se leyó.
+ *
+ * **El `purpose` viaja por la ruta y no se deduce en el cuestionario**: es lo que dice `Comprehension`, y
+ * es lo que hace que no se pueda cambiar a mitad de una medida. Se perdía aquí —toda lectura preguntaba
+ * para entrenar, también la línea base—, y no fallaba nada: la regla de oro se rompía en silencio.
+ */
+internal fun NavController.conventionalToQuestions(
+    sessionId: String,
+    origin: SessionOrigin,
+) {
+    navigate(Comprehension(sessionId, purpose = purposeOf(origin).name)) {
+        popUpTo<Conventional> { inclusive = true }
+    }
 }

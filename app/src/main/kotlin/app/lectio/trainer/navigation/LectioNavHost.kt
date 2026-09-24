@@ -179,22 +179,18 @@ fun LectioNavHost(
         }
         composable<Conventional> { entry ->
             val route = entry.toRoute<Conventional>()
+            val origin = SessionOrigin.entries.firstOrNull { it.name == route.origin } ?: SessionOrigin.FREE
             ConventionalRoute(
                 textId = route.textId,
                 segmentId = route.segmentId,
-                origin = SessionOrigin.entries.firstOrNull { it.name == route.origin } ?: SessionOrigin.FREE,
+                origin = origin,
                 paced = route.paced,
                 sessionId = route.sessionId,
                 stepIndex = route.stepIndex,
                 columns = route.columns,
                 onExit = { navController.leaveStep() },
-                // Igual que en el lector: el cuestionario sustituye a la lectura en la pila, para
-                // que atrás vuelva a la ficha del texto y no a un texto que ya se leyó.
-                onMeasure = { sessionId ->
-                    navController.navigate(Comprehension(sessionId)) {
-                        popUpTo<Conventional> { inclusive = true }
-                    }
-                },
+                // Igual que en el lector, y con el `purpose` del origen (SessionNavigation.kt).
+                onMeasure = { sessionId -> navController.conventionalToQuestions(sessionId, origin) },
                 onStepDone = backToHost,
             )
         }
