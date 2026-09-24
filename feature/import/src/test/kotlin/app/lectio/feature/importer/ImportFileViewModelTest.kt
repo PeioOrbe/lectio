@@ -1,6 +1,7 @@
 package app.lectio.feature.importer
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextSource
@@ -25,12 +26,16 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -408,19 +413,27 @@ class ImportFileViewModelTest : StringSpec({
      * test usa hilos de verdad y el mismo dispatcher que la app. `DocumentReview.evaluate` es CPU pura
      * sin puntos de suspensión, así que cancelar su Job no la para; lo que evita cuatro cadenas a la
      * vez en un libro es que el dispatcher tenga un solo hilo.
+     *
+     * Con hilos de verdad hay que recoger lo que se arranca, y el `finally` hace las tres cosas por
+     * orden. Abre la puerta: si una comprobación falla antes de abrirla, el único hilo de EVALUATION
+     * —que es de toda la app— se quedaría veinte segundos ocupado para los demás tests. Cancela el
+     * `viewModelScope` y lo espera: no es hijo del test, y una corrutina suya que siga viva cuando
+     * `resetMain()` quita el dispatcher principal lanza al despachar, kotlinx-coroutines-test recoge
+     * esa excepción sin dueño y se la achaca al `runTest` siguiente, que aquí es el de otro fichero.
+     * Y solo entonces restaura el dispatcher.
      */
     "una evaluación a la vez: la que ya corre no se solapa con la siguiente" {
         val importer = GatedImporter()
         Dispatchers.setMain(Dispatchers.Default)
+        val vm = ImportFileViewModel(importer, FakeFiles(), ImportFileViewModel.EVALUATION)
         try {
             withTimeout(TIMEOUT_MS) {
-                val vm = ImportFileViewModel(importer, FakeFiles(), ImportFileViewModel.EVALUATION)
                 vm.begin(ImportSamples.URI)
                 vm.uiState.first { it.step is ImportStep.Pages }
                 vm.onIntent(ImportFileIntent.ExtractPages)
                 vm.uiState.first { it.step is ImportStep.Review }
 
-                importer.gate = CountDownLatch(1)
+                importer.closeGate()
                 vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.COLUMNS))
                 importer.awaitEntry() // la primera evaluación ya está dentro
                 vm.onIntent(ImportFileIntent.ToggleCleaner(CleanerIds.BIBLIOGRAPHY))
@@ -428,10 +441,13 @@ class ImportFileViewModelTest : StringSpec({
                 vm.uiState.first { (it.step as? ImportStep.Review)?.review?.evaluating == false }
 
                 importer.maxActive shouldBe 1
+                importer.gateTimedOut shouldBe false
                 importer.evaluated.last().disabledCleaners shouldBe
                     setOf(CleanerIds.COLUMNS, CleanerIds.BIBLIOGRAPHY)
             }
         } finally {
+            importer.openGate()
+            withContext(NonCancellable) { vm.viewModelScope.coroutineContext.job.cancelAndJoin() }
             Dispatchers.resetMain()
         }
     }
@@ -560,11 +576,15 @@ private class GatedImporter : FakeImporter() {
     private val active = AtomicInteger()
     private val peak = AtomicInteger()
     private val entries = Semaphore(0)
+    private val timedOut = AtomicBoolean(false)
 
     @Volatile
-    var gate: CountDownLatch? = null
+    private var gate: CountDownLatch? = null
 
     val maxActive: Int get() = peak.get()
+
+    /** Que la puerta se abriera sola por agotar la espera no se traga: haría pasar el test por nada. */
+    val gateTimedOut: Boolean get() = timedOut.get()
 
     override suspend fun evaluate(
         review: DocumentReview,
@@ -574,11 +594,22 @@ private class GatedImporter : FakeImporter() {
         peak.accumulateAndGet(now) { a, b -> maxOf(a, b) }
         entries.release()
         try {
-            gate?.await(WAIT_SECONDS, TimeUnit.SECONDS)
+            if (gate?.await(WAIT_SECONDS, TimeUnit.SECONDS) == false) timedOut.set(true)
             return super.evaluate(review, choices)
         } finally {
             active.decrementAndGet()
         }
+    }
+
+    /**
+     * Cierra la puerta y olvida las entradas anteriores. La evaluación de la extracción ya pasó y dejó
+     * su permiso: sin borrarlo, [awaitEntry] volvía con él sin que la evaluación que se quiere medir
+     * hubiera entrado, y entonces las dos llegaban al dispatcher en cualquier orden. Medido: aun así
+     * el test detectaba el solape, pero su precondición no se cumplía.
+     */
+    fun closeGate() {
+        entries.drainPermits()
+        gate = CountDownLatch(1)
     }
 
     /** Espera a que una evaluación haya entrado. */
@@ -586,6 +617,7 @@ private class GatedImporter : FakeImporter() {
         withContext(Dispatchers.IO) { entries.tryAcquire(WAIT_SECONDS, TimeUnit.SECONDS) } shouldBe true
     }
 
+    /** Idempotente: el test la llama al terminar y otra vez en el `finally`, por si algo falló antes. */
     fun openGate() {
         gate?.countDown()
     }

@@ -7,9 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.model.AssignedBy
-import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextGenre
@@ -18,13 +17,14 @@ import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.testing.LectioScreenshots
 import app.lectio.domain.ReadingMaterial
+import app.lectio.domain.conventionalPage
+import app.lectio.engine.tokenizer.Token
 import app.lectio.engine.tokenizer.Tokenizer
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.conventional.ConventionalScreen
 import app.lectio.feature.reader.conventional.ConventionalUiState
 import app.lectio.feature.reader.paged.PageCompiler
-import app.lectio.feature.reader.paged.asPaged
 import app.lectio.feature.reader.paged.pageGeometry
 import app.lectio.feature.reader.paged.pagedTextStyle
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -40,7 +40,12 @@ import org.robolectric.annotation.GraphicsMode
  * es que el texto tenga la medida de línea corta y el interlineado ancho que el documento pide,
  * porque una maquetación mala se mediría como lectura lenta y este modo es la referencia de todos los
  * demás. La segunda captura es el mismo texto **con marcapasos**, que es otro modo (§54d): un renglón
- * resaltado y nada más, porque el marcapasos se puede ignorar.
+ * resaltado y nada más, porque el marcapasos se puede ignorar. La tercera, el mismo texto con un párrafo
+ * más **en dos columnas estrechas** (docs/10 §119c): la de la izquierda llena y el texto que sigue arriba
+ * en la de la derecha, sin asomar por debajo de la primera.
+ *
+ * Con el tema del lector (`LectioReaderTheme`), como la ruta: «He terminado» lleva el fondo sobre el
+ * ancla, no el morado de Material.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -52,25 +57,33 @@ class ConventionalScreenshotTest {
 
     @Test
     fun elTextoMaquetadoYCronometradoSinNadaQueSeMueva() {
-        capture(paced = false, "src/test/screenshots/conventional_reading.png")
+        capture(paced = false, columns = 1, "src/test/screenshots/conventional_reading.png")
     }
 
     @Test
     fun conMarcapasosSoloSeResaltaUnRenglon() {
-        capture(paced = true, "src/test/screenshots/conventional_paced.png")
+        capture(paced = true, columns = 1, "src/test/screenshots/conventional_paced.png")
+    }
+
+    @Test
+    fun enDosColumnasEstrechasLaIzquierdaYDespuesLaDerecha() {
+        capture(paced = false, columns = 2, "src/test/screenshots/conventional_two_columns.png", LONG_PASSAGE)
     }
 
     private fun capture(
         paced: Boolean,
+        columns: Int,
         path: String,
+        passage: String = PASSAGE,
     ) {
         // el reloj de Compose a mano: un solo fotograma, y el marcapasos se queda en su tercer renglón
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            LectioTheme(darkTheme = true, dynamicColor = false) {
-                val block = pagedBlock(paced)
+            LectioReaderTheme(ReaderTheme.DARK) {
+                val tokens = remember(passage) { Tokenizer().tokenize(passage) }
+                val block = pagedBlock(paced, columns, passage, tokens)
                 val pacer = remember(block) {
-                    if (paced) BlockRunner(block.items, TOKENS, WPM, FRAME, THIRD_LINE, Instant.EPOCH) else null
+                    if (paced) BlockRunner(block.items, tokens, WPM, FRAME, THIRD_LINE, Instant.EPOCH) else null
                 }
                 ConventionalScreen(
                     state = ConventionalUiState.Reading(
@@ -80,7 +93,7 @@ class ConventionalScreenshotTest {
                         pacer = pacer,
                         pacerRunning = paced,
                         marks = if (paced) 0 else 2,
-                        // el pasaje cabe en una página: «He terminado» ya está a la vista
+                        // el pasaje cabe en una página, también el largo en dos columnas: «He terminado» a la vista
                         reachedEnd = true,
                         hapticsEnabled = true,
                     ),
@@ -93,20 +106,32 @@ class ConventionalScreenshotTest {
     }
 
     @Composable
-    private fun pagedBlock(paced: Boolean): PagedBlock {
+    private fun pagedBlock(
+        paced: Boolean,
+        columns: Int,
+        passage: String,
+        tokens: List<Token>,
+    ): PagedBlock {
         val measurer = rememberTextMeasurer(cacheSize = 0)
         val density = LocalDensity.current
-        return remember(paced) {
-            val guide = if (paced) GuideLevel.ZONE else GuideLevel.NONE
-            val prefs = UserPreferences(fixationsPerLine = 1, guideLevel = guide.level)
+        return remember(paced, columns, passage) {
+            val prefs = UserPreferences()
+            val snapshot = SessionConfigSnapshot.of(prefs, "NONE", null)
+                .conventionalPage(pacerWpm = if (paced) WPM else null, columns = columns)
             val material = ReadingMaterial(
                 text = RECORD,
-                content = PASSAGE,
-                tokens = TOKENS,
-                snapshot = SessionConfigSnapshot.of(prefs, "NONE", null).asPaged(),
+                content = passage,
+                tokens = tokens,
+                snapshot = snapshot,
                 preferences = prefs,
             )
-            val page = pageGeometry(WIDTH_DP * density.density, HEIGHT_DP * density.density, density, MARGIN_DP)
+            val page = pageGeometry(
+                WIDTH_DP * density.density,
+                HEIGHT_DP * density.density,
+                density,
+                MARGIN_DP,
+                snapshot.columnCount,
+            )
             PageCompiler(measurer, pagedTextStyle(), page).compile(material)
         }
     }
@@ -127,7 +152,12 @@ class ConventionalScreenshotTest {
                 "alrededor ha bajado. Cuando se extrae agua de un acuífero más deprisa de lo que " +
                 "se repone, las capas de arcilla que había entre la arena se compactan.",
         ).joinToString("\n\n")
-        val TOKENS = Tokenizer().tokenize(PASSAGE)
+
+        /** Con un párrafo más, que en dos columnas no cabe en la de la izquierda y sigue en la de la derecha. */
+        val LONG_PASSAGE = PASSAGE + "\n\n" +
+            "La arcilla compactada no recupera su volumen aunque el acuífero vuelva a llenarse. Por eso el " +
+            "descenso se mide en centímetros por año y se suma década tras década, y por eso quien lo estudia " +
+            "habla de un daño que se puede frenar pero casi nunca deshacer."
         val RECORD = TextRecord(
             id = "t", title = "El suelo que baja", author = null, source = TextSource.PASTED, originalUri = null,
             contentPath = "", contentHash = "h", language = "es", genre = TextGenre.DIVULGACION,

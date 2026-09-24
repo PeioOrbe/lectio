@@ -1,11 +1,14 @@
 package app.lectio.feature.library
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.testing.LectioScreenshots
@@ -90,6 +93,25 @@ class TextDetailScreenshotTest {
         capture("detail_prologue") { TextDetailScreen(LibrarySamples.detailWithPrologue(), onIntent = {}) }
     }
 
+    /**
+     * Sus lecturas (fase 6): las libres y los pasos de las sesiones con plan que lo leyeron, cada uno con
+     * su comprensión —en porcentaje, en recuento con pocos ítems, o «sin medir»— y ningún WPM.
+     */
+    @Test
+    fun fichaConSusLecturas() {
+        capture("detail_readings", scrollTo = "sin terminar") {
+            TextDetailScreen(LibrarySamples.detailWithReadings(), onIntent = {})
+        }
+    }
+
+    /** Las lecturas con la letra del sistema al 200 % (docs/07 §10): cada una crece y la ficha rueda. */
+    @Test
+    fun fichaConSusLecturasConLetraGrande() {
+        capture("detail_readings_large_font", scrollTo = "sin terminar", fontScale = LARGE_FONT_SCALE) {
+            TextDetailScreen(LibrarySamples.detailWithReadings(), onIntent = {})
+        }
+    }
+
     @Test
     fun fichaConUnFallo() {
         capture("detail_error") { TextDetailScreen(LibrarySamples.detailWithError(), onIntent = {}) }
@@ -135,9 +157,16 @@ class TextDetailScreenshotTest {
     private fun capture(
         name: String,
         scrollTo: String? = null,
+        fontScale: Float = 1f,
         content: @Composable () -> Unit,
     ) {
-        compose.setContent { LectioTheme(dynamicColor = false) { content() } }
+        compose.setContent {
+            val base = LocalDensity.current
+            // la escala de fuente no es un cualificador de recursos: se emula con la densidad (docs/07 §10)
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale * base.fontScale)) {
+                LectioTheme(dynamicColor = false) { content() }
+            }
+        }
         compose.waitForIdle()
         scrollTo?.let { compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(it, substring = true)) }
         compose.waitForIdle()
@@ -160,3 +189,6 @@ class TextDetailScreenshotTest {
         )
     }
 }
+
+/** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
+private const val LARGE_FONT_SCALE = 2f

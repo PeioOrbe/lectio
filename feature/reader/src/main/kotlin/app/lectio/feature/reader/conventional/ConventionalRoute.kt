@@ -24,11 +24,11 @@ import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.ui.presentation.PresentationWindowEffects
+import app.lectio.core.ui.presentation.deviceContext
 import app.lectio.domain.ReadingMaterial
 import app.lectio.feature.reader.ReaderDensity
-import app.lectio.feature.reader.ReaderWindowEffects
 import app.lectio.feature.reader.block.PagedBlock
-import app.lectio.feature.reader.deviceContext
 import app.lectio.feature.reader.paged.PageCompiler
 import app.lectio.feature.reader.paged.pageGeometry
 import app.lectio.feature.reader.paged.pagedTextStyle
@@ -39,8 +39,16 @@ import kotlinx.coroutines.withContext
  * Entrada de navegación del modo 1. [origin] dice por qué se lee: `FREE` cuando el lector lo
  * elige, `BASELINE` cuando lo pide la línea base (docs/03 §2.3), y la sesión lo guarda, que es lo
  * que separa después lo que cuenta de lo que no. [paced] pide el marcapasos (docs/07 §2.4), que es
- * otro modo (docs/10 §54d); la línea base no lo admite.
+ * otro modo (docs/10 §54d); la línea base no lo admite. [columns] = 2 pide la página en dos columnas
+ * estrechas (docs/10 §119c), el texto continuo en columnas que se abre desde Ejercicios; la línea base
+ * tampoco lo admite.
+ *
+ * Con [stepIndex] (y [sessionId]) se lee **ese paso** de una sesión con plan (docs/02 §4):
+ * el texto, el trozo, el marcapasos y las columnas los dice el paso. «He terminado» cierra el paso, no la
+ * sesión, y llama a [onStepDone]; salir, confirmado, cierra la sesión entera y llama a [onExit], que
+ * tiene que llevar al inicio.
  */
+@Suppress("LongParameterList") // los argumentos de la ruta, uno a uno, y un destino por evento
 @Composable
 fun ConventionalRoute(
     textId: String,
@@ -49,22 +57,33 @@ fun ConventionalRoute(
     paced: Boolean,
     onExit: () -> Unit,
     onMeasure: (sessionId: String) -> Unit,
+    /** La sesión con plan de [stepIndex]; sin [stepIndex] no cuenta. */
+    sessionId: String? = null,
+    /** El paso de la sesión con plan [sessionId] que se lee; null en una lectura de un texto. */
+    stepIndex: Int? = null,
+    /** 1, o 2 para el texto continuo en dos columnas (docs/10 §119c). */
+    columns: Int = 1,
+    /** El paso está hecho: la navegación vuelve al anfitrión de la sesión. */
+    onStepDone: (sessionId: String) -> Unit = {},
     viewModel: ConventionalViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    LaunchedEffect(textId, segmentId, origin, paced) { viewModel.start(textId, segmentId, origin, paced) }
+    LaunchedEffect(textId, segmentId, origin, paced, columns, sessionId, stepIndex) {
+        viewModel.start(textId, segmentId, origin, paced, columns, sessionId, stepIndex)
+    }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 ConventionalEvent.Exit -> onExit()
                 is ConventionalEvent.Measure -> onMeasure(event.sessionId)
+                is ConventionalEvent.StepDone -> onStepDone(event.sessionId)
             }
         }
     }
     // pantalla encendida y barras ocultas, como en el lector: aquí también se mide un tiempo
-    ReaderWindowEffects()
+    PresentationWindowEffects()
     // atrás pregunta: salir tira una lectura que no se puede retomar (revisión de E)
     BackHandler { viewModel.onIntent(ConventionalIntent.RequestExit) }
     // el tiempo en segundo plano no es lectura (docs/10 §104b), como en el lector
@@ -92,7 +111,7 @@ fun ConventionalRoute(
 
 /**
  * Maqueta el texto en páginas con el tamaño real de la pantalla, fuera del hilo de interfaz (docs/02
- * §5). Con la misma geometría y la misma letra que el modo 5.
+ * §5). Con la misma geometría y la misma letra que el modo 5, y las columnas que congeló la lectura.
  */
 @Composable
 private fun MeasurePages(
@@ -105,8 +124,14 @@ private fun MeasurePages(
     Box(Modifier.fillMaxSize().background(LocalReaderColors.current.background).onSizeChanged { size = it })
     LaunchedEffect(material, size) {
         if (size == IntSize.Zero) return@LaunchedEffect
-        val page =
-            pageGeometry(size.width.toFloat(), size.height.toFloat(), density, material.snapshot.horizontalMarginDp)
+        val snapshot = material.snapshot
+        val page = pageGeometry(
+            widthPx = size.width.toFloat(),
+            heightPx = size.height.toFloat(),
+            density = density,
+            horizontalMarginDp = snapshot.horizontalMarginDp,
+            columns = snapshot.columnCount,
+        )
         val compiler = PageCompiler(measurer, pagedTextStyle(), page)
         onMeasured(withContext(Dispatchers.Default) { compiler.compile(material) })
     }

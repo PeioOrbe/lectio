@@ -1,15 +1,25 @@
 package app.lectio.feature.library
 
 import app.cash.turbine.test
+import app.lectio.core.model.QuestionType
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
+import app.lectio.core.model.UserPreferences
 import app.lectio.domain.ChangeGenre
 import app.lectio.domain.EnsureSegments
 import app.lectio.domain.IdSource
 import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.ObserveTextReadings
 import app.lectio.domain.RemoveText
+import app.lectio.domain.ScoringAnswer
 import app.lectio.engine.tokenizer.SpanishProfile
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Clock
 import java.time.Instant
@@ -222,16 +232,91 @@ class TextDetailViewModelTest : StringSpec({
             }
         }
     }
+
+    "las lecturas del texto llegan a la ficha, con su comprensión contada si son pocos ítems" {
+        runTest {
+            val questions = FakeQuestionRepository(
+                scoring = mapOf(
+                    ("s1" to 0) to listOf(
+                        ScoringAnswer(QuestionType.LITERAL, isCorrect = true, optionCount = 4),
+                        ScoringAnswer(QuestionType.INFERENCE, isCorrect = true, optionCount = 4),
+                        ScoringAnswer(QuestionType.MAIN_IDEA, isCorrect = false, optionCount = 4),
+                    ),
+                ),
+            )
+            val viewModel = viewModel(
+                texts = readableText(),
+                sessions = FakeSessionRepository(listOf(readingStep()), listOf(Fixtures.session("s1"))),
+                questions = questions,
+            )
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+
+                val row = awaitUntil { it.content?.readings?.isNotEmpty() == true }
+                    .content.shouldNotBeNull().readings.single()
+                row.key shouldBe "s1#0"
+                row.plan shouldBe SessionPlanKind.READING
+                row.stepNumber.shouldBeNull()
+                row.comprehension shouldBe ReadingScore.Count(correct = 2, of = 3)
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    "si las lecturas no se pueden leer, la ficha carga igual, sin ellas" {
+        runTest {
+            val viewModel = viewModel(
+                texts = readableText(),
+                sessions = FakeSessionRepository(listOf(readingStep()), listOf(Fixtures.session("s1"))),
+                questions = FakeQuestionRepository(fail = true),
+            )
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+
+                val state = awaitUntil { !it.loading }
+                state.failed shouldBe false
+                state.content.shouldNotBeNull().readings.shouldBeEmpty()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
 })
 
 private const val TEXT_ID = "t1"
 
+/** Un texto que se puede leer, de un trozo. */
+private fun readableText() = FakeTextRepository(record = Fixtures.text(), segments = listOf(Fixtures.segment("k1")))
+
+/** Una lectura libre del trozo, con su comprensión: sus respuestas se cuentan. */
+private fun readingStep() = SessionStepRecord(
+    sessionId = "s1",
+    stepIndex = 0,
+    kind = SessionStepRecord.kindFor(ReadingMode.RSVP),
+    mode = ReadingMode.RSVP,
+    textId = TEXT_ID,
+    segmentId = "k1",
+    config = SessionConfigSnapshot.of(UserPreferences(), "NONE", null),
+    startedAt = Instant.parse("2026-09-20T08:00:00Z"),
+    completed = true,
+    comprehension = 2.0 / 3,
+)
+
 /** La ficha con los puertos de mentira; los casos de uso son los de verdad. */
-private fun viewModel(texts: FakeTextRepository = FakeTextRepository()): TextDetailViewModel {
-    val sessions = FakeSessionRepository()
+private fun viewModel(
+    texts: FakeTextRepository = FakeTextRepository(),
+    sessions: FakeSessionRepository = FakeSessionRepository(),
+    questions: FakeQuestionRepository = FakeQuestionRepository(),
+): TextDetailViewModel {
     val clock = Clock.fixed(Instant.parse("2026-09-20T09:00:00Z"), ZoneOffset.UTC)
     return TextDetailViewModel(
         observeOverview = ObserveTextOverview(texts, sessions),
+        observeReadings = ObserveTextReadings(sessions, questions),
         ensureSegments = EnsureSegments(texts, FakeSettingsRepository(), SpanishProfile(), IdSource { "s1" }),
         changeGenre = ChangeGenre(texts),
         removeText = RemoveText(texts, sessions, clock),

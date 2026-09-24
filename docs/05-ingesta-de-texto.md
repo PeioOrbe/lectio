@@ -1109,17 +1109,27 @@ si ninguna sesión leyó todavía un trozo.
 
 ### 5.3 Leer por trozos
 
-Cada sesión es un trozo, con su `segmentId` (doc. 10 §68d, §69b). Antes de empezar, sobre la cuenta atrás,
+Cada lectura es un trozo, con su `segmentId` (doc. 10 §68d, §69b). Antes de empezar, sobre la cuenta atrás,
 una línea dice qué se va a leer: «Capítulo 3 · trozo 2 de 5», o «Trozo 2 de 12» si el texto no tiene
 títulos. Solo en la primera cuenta atrás de cada lectura (doc. 07 §2.1).
 
-**Seguir o repetir** (doc. 10 §70d). *Seguir* sale del avance del libro, no de la última sesión: es el
-trozo de la última sesión si quedó a medias; si se completó, el siguiente **sin leer**, y si detrás no
-queda ninguno sin leer, el primero sin leer desde el principio; sin sesiones con trozo, el primero; nada,
-si el texto está terminado. «Sin leer» en lugar de «el siguiente» es lo que pide *repetir*: quien relee el
-trozo de ayer deja esa relectura como última sesión completada, y proponerle el siguiente a ella lo
-mandaría a un trozo ya leído. *Repetir* es el trozo de la última sesión completada. Una sesión de la fase
-1, sin trozo, cuenta como si no hubiera última sesión.
+**Desde la v7, la unidad del progreso es el paso, no la sesión** (fase 6, doc. 03 §2.1 y §2.4). Una sesión
+completa lee cuatro o cinco trozos, de textos distintos, en pasos distintos, y **su fila no nombra ninguno**:
+`session.textId` y `session.segmentId` van nulos en toda sesión con plan. Así que todo lo de aquí abajo se lee
+de `session_step` —los pasos que leen un trozo y llegaron a empezar—, no de las filas de sesión: el trozo por
+el que seguir, los trozos ya leídos y la última lectura. En una lectura de un texto el paso 0 es espejo de la
+sesión, así que para ellas sale exactamente lo que salía; la regla, entera, sigue viviendo en
+`ReadingSuggestion` (`:domain`).
+
+**Seguir o repetir** (doc. 10 §70d). *Seguir* sale del avance del libro, no de la última lectura: es el
+trozo de la última lectura si quedó a medias; si se completó, el siguiente **sin leer**, y si detrás no
+queda ninguno sin leer, el primero sin leer desde el principio; sin ninguna lectura con trozo, el primero;
+nada, si el texto está terminado. «Sin leer» en lugar de «el siguiente» es lo que pide *repetir*: quien relee
+el trozo de ayer deja esa relectura como última lectura completada, y proponerle el siguiente a ella lo
+mandaría a un trozo ya leído. *Repetir* es el trozo de la última lectura completada. Una sesión de la fase
+1, sin trozo, cuenta como si no hubiera última lectura. Para decidir por dónde seguir cuentan las lecturas
+de una sesión de un texto y también las de una sesión con plan: leer un trozo en el paso 3 de una completa
+avanza el libro igual.
 
 Al terminar un trozo, el resumen ofrece **Siguiente trozo** —el que propone la ficha, salvo que sea el que
 se acaba de leer— y **Repetir este trozo**, cada uno en una sesión nueva. El título del resumen dice
@@ -1153,7 +1163,9 @@ lectura. Sustituye al inicio de la fase 1, que hacía de biblioteca (doc. 07 §8
 - **Orden**: la última lectura o, si no hay, la fecha de importación, la más reciente primero, y a
   igualdad, por título. No hay control de ordenación: con la búsqueda y los filtros, un selector más
   sería un ajuste que nadie toca.
-- **Progreso** por trozos: «4 de 12 trozos», «Terminado» o «Sin trocear todavía». La última lectura se
+- **Progreso** por trozos: «4 de 12 trozos», «Terminado» o «Sin trocear todavía», contando los **pasos**
+  que completaron un trozo y no las filas de sesión (§5.3, doc. 03 §2.1). La última lectura es la del último
+  paso que empezó a leerlo, sea de una lectura de un texto o de una sesión con plan, y se
   cuenta en días mientras es reciente («Leído hoy», «Leído hace 3 días») y con su fecha a partir de 30.
   Un texto **leído entero antes de que hubiera trozos** (fase 1) no está terminado: ningún trozo está
   leído, y releerlo por trozos sigue pendiente. El dominio lo distingue de un texto que nadie ha abierto

@@ -23,9 +23,9 @@ enum class SettingsSection {
     APPEARANCE,
 
     /**
-     * La sección 6 de docs/07 §9, que llega por partes: en la fase 2, el tamaño del trozo de lectura
-     * (docs/10 §68d). La duración de la sesión, el objetivo de comprensión y los umbrales del
-     * adaptativo son de las fases 3, 5 y 6.
+     * La sección 6 de docs/07 §9, que llega por partes: el tamaño del trozo de lectura (fase 2, docs/10
+     * §68d), la comprensión (fase 3: la fórmula, las preguntas por bloque y la seguridad) y, en la fase
+     * 6, la sesión que «Entrenar» ofrece primero y la distancia a la pantalla (docs/07 §9).
      */
     TRAINING,
 }

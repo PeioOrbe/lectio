@@ -1,8 +1,11 @@
 package app.lectio.feature.settings
 
 import app.lectio.core.model.ChunkSizeLimits
+import app.lectio.core.model.EyeDistanceLimits
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.SettingsRepository
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
@@ -15,8 +18,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * El tamaño del trozo por los ajustes (docs/10 §68d): se guarda coherente y «Restaurar» de
- * Entrenamiento vuelve a 400–600 sin tocar el resto.
+ * La sección de Entrenamiento (docs/07 §9): el tamaño del trozo (docs/10 §68d), la sesión que
+ * «Entrenar» ofrece primero y la distancia a la pantalla (fase 6) se guardan coherentes, y «Restaurar»
+ * devuelve todo lo que la sección enseña sin tocar el resto.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest : StringSpec({
@@ -44,6 +48,46 @@ class SettingsViewModelTest : StringSpec({
         settings.current.chunkMinWords shouldBe defaults.chunkMinWords
         settings.current.chunkMaxWords shouldBe defaults.chunkMaxWords
         settings.current.defaultWpm shouldBe 425
+    }
+
+    "«Restaurar» en Entrenamiento devuelve todo lo que la sección enseña, no solo el trozo (docs/07 §9)" {
+        val touched = UserPreferences(
+            chunkMinWords = 900,
+            chunkMaxWords = 1_500,
+            scoreFormulaId = "thresholded_v1",
+            questionsPerBlock = 8,
+            confidenceRatingEnabled = false,
+            defaultSessionKind = SessionPlanKind.SHORT,
+            eyeDistanceCm = 42,
+            defaultWpm = 425,
+        )
+        val settings = FakeSettings(touched)
+        SettingsViewModel(settings).onIntent(SettingsIntent.Reset(SettingsSection.TRAINING))
+        val defaults = UserPreferences()
+        settings.current shouldBe defaults.copy(defaultWpm = 425)
+        withClue("la distancia vuelve a «sin introducir», que es su valor por defecto: no hay una inventada") {
+            settings.current.eyeDistanceCm shouldBe EyeDistanceLimits.NOT_ENTERED
+        }
+    }
+
+    "la sesión que «Entrenar» ofrece primero se guarda, y solo puede ser la completa o la corta" {
+        val settings = FakeSettings()
+        val viewModel = SettingsViewModel(settings)
+        viewModel.onIntent(SettingsIntent.Change { it.copy(defaultSessionKind = SessionPlanKind.SHORT) })
+        settings.current.defaultSessionKind shouldBe SessionPlanKind.SHORT
+        viewModel.onIntent(SettingsIntent.Change { it.copy(defaultSessionKind = SessionPlanKind.BASELINE) })
+        settings.current.defaultSessionKind shouldBe UserPreferences().defaultSessionKind
+    }
+
+    "la distancia a la pantalla se guarda acotada a 20–80 cm, y 0 es «sin introducir»" {
+        val settings = FakeSettings()
+        val viewModel = SettingsViewModel(settings)
+        viewModel.onIntent(SettingsIntent.Change { it.copy(eyeDistanceCm = 38) })
+        settings.current.eyeDistanceCm shouldBe 38
+        viewModel.onIntent(SettingsIntent.Change { it.copy(eyeDistanceCm = 200) })
+        settings.current.eyeDistanceCm shouldBe EyeDistanceLimits.MAX_CM
+        viewModel.onIntent(SettingsIntent.Change { it.copy(eyeDistanceCm = EyeDistanceLimits.NOT_ENTERED) })
+        settings.current.eyeDistanceCm shouldBe EyeDistanceLimits.NOT_ENTERED
     }
 
     "«Restaurar» en otra sección no toca el tamaño del trozo" {

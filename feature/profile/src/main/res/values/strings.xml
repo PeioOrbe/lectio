@@ -6,6 +6,51 @@
   el de partida de una sesión, que es una consigna (docs/10 §179a).
 -->
 <resources>
+    <!--
+      El anfitrión de una sesión con plan (docs/02 §4, docs/07 §7.1–7.2, fase 6): el paso
+      que toca, «3 de 11 · Campo visual · unos 3 min», y salir. El único WPM es el que fija el plan a una
+      lectura, que es una consigna (docs/10 §179a). Los minutos son orientativos (docs/07 §7.1).
+    -->
+    <string name="training_session_title_full">Sesión completa</string>
+    <string name="training_session_title_short">Sesión corta</string>
+    <string name="training_session_title_baseline">Línea base</string>
+    <string name="training_session_header">%1$d de %2$d · %3$s · %4$s</string>
+    <string name="training_session_header_untimed">%1$d de %2$d · %3$s</string>
+    <plurals name="training_session_minutes">
+        <item quantity="one">un minuto</item>
+        <item quantity="other">unos %1$d min</item>
+    </plurals>
+    <string name="training_session_under_a_minute">menos de un minuto</string>
+    <string name="training_session_text">«%1$s»</string>
+    <string name="training_session_warmup_desc">Seguimiento suave, cambios de foco y parpadeo consciente. Se puede saltar, y el salto queda anotado.</string>
+    <string name="training_session_fixation_desc">Un trozo en fijaciones guiadas, con la guía alta.</string>
+    <string name="training_session_drill_desc">Si lo dejas a medias, empieza de nuevo: sus datos se guardan al terminarlo.</string>
+    <string name="training_session_rsvp_desc">Palabra a palabra, sin ORP.</string>
+    <string name="training_session_rsvp_orp_desc">Palabra a palabra, con ORP.</string>
+    <string name="training_session_chunked_desc">Un trozo con las palabras por fijación de tu nivel: con una sola, palabra a palabra.</string>
+    <string name="training_session_level_desc">El texto de tu nivel. Su comprensión es la que cuenta para el nivel.</string>
+    <string name="training_session_columns_desc">El trozo maquetado en dos columnas estrechas, cronometrado.</string>
+    <!--
+      Sin decir cuántas: antes de prepararlas no se sabe si llevarán la trampa (docs/06 §3.1), y el
+      cuestionario las cuenta con ella; decir «3» y enseñar «1 de 4» delataría que una es distinta.
+    -->
+    <string name="training_session_questions_desc">Preguntas sobre la lectura del paso %1$d.</string>
+    <string name="training_session_retention_desc">Preguntas sobre la lectura del paso %1$d, hecha hace un rato: miden lo que recuerdas de ella.</string>
+    <string name="training_session_target_wpm">A %1$d WPM, el ritmo que fija el plan.</string>
+    <string name="training_session_pair_wpm">A %1$d WPM, el mismo en las dos lecturas del par, que solo se diferencian en el ORP. En ellas la velocidad no se cambia.</string>
+    <string name="training_session_start">Empezar</string>
+    <string name="training_session_skip">Saltar</string>
+    <string name="training_session_exit">Salir</string>
+    <string name="training_session_exit_title">¿Salir de la sesión?</string>
+    <string name="training_session_exit_body">La sesión se cierra como incompleta. Lo que ya hiciste se conserva, y los pasos que ya se midieron cuentan.</string>
+    <string name="training_session_exit_confirm">Salir</string>
+    <string name="training_session_exit_cancel">Seguir</string>
+    <string name="training_session_finishing">Cerrando la sesión…</string>
+    <string name="training_session_closed">Esta sesión ya está cerrada, así que no queda ningún paso que seguir. Lo que se hizo en ella se conserva.</string>
+    <string name="training_session_error">No se pudo leer la sesión.</string>
+    <string name="training_session_retry">Reintentar</string>
+    <string name="training_session_home">Volver al inicio</string>
+
     <!-- perfil -->
     <string name="profile_title">Perfil y niveles</string>
     <string name="profile_current_level">Nivel actual</string>
@@ -22,9 +67,9 @@
         <item quantity="one">La última sesión quedó por debajo del %2$d %% de comprensión: puedes volver al nivel %3$d. Es una propuesta, no una obligación.</item>
         <item quantity="other">Las %1$d últimas sesiones quedaron por debajo del %2$d %% de comprensión: puedes volver al nivel %3$d. Es una propuesta, no una obligación.</item>
     </plurals>
-    <!-- los niveles 2 y 4: su palanca no la aplica la sesión de un bloque de hoy (capa F), y se dice -->
-    <string name="profile_groups_pending">Los grupos de %1$d se aplican en el bloque de grupos de la sesión completa, que todavía no existe. La sesión de «Entrenar» de este nivel aplica la guía %2$d y el texto del nivel.</string>
-    <string name="profile_level_groups_pending">Los grupos se aplican en la sesión completa, que todavía no existe.</string>
+    <!-- niveles 2 y 4: los grupos no se aplican donde se mide la comprensión que cuenta para el nivel (docs/07 §6) -->
+    <string name="profile_groups_note">Los grupos de %1$d se aplican en el paso de grupos de la sesión completa, que no lleva preguntas. La comprensión que cuenta para el nivel se mide en el texto del nivel, con fijaciones guiadas, guía %2$d.</string>
+    <string name="profile_level_groups_note">Los grupos se aplican en el paso de grupos de la completa, sin preguntas; la comprensión que cuenta se mide en el texto del nivel, con fijaciones guiadas.</string>
     <string name="profile_levels_title">Los nueve niveles</string>
     <string name="profile_level_locked">Bloqueado</string>
     <string name="profile_level_unlocked">Desbloqueado</string>
@@ -34,8 +79,20 @@
     <string name="profile_choose_level">Elegir</string>
     <string name="profile_levels_note">No se salta: solo se puede pasar a un nivel ya desbloqueado. El modo libre está siempre disponible desde la biblioteca, y sus sesiones cuentan para las estadísticas pero no para los niveles.</string>
     <string name="profile_baseline_title">Línea base</string>
-    <string name="profile_baseline_not_done">Sin hacer. Se mide en lectura convencional con textos del corpus revisado, que todavía no está disponible.</string>
+    <string name="profile_baseline_not_done">Sin hacer.</string>
     <string name="profile_baseline_measured">%1$d WPM con %2$s de comprensión, medida el %3$s.</string>
+    <string name="profile_baseline_what">Son dos textos de géneros distintos leídos a tu ritmo, con sus preguntas, y dos ejercicios: unos 20 minutos. Es el punto de partida con el que se comparan las sesiones.</string>
+    <string name="profile_baseline_second_round">Queda la segunda ronda, una semana después de la primera: sirve para estimar cuánto de la diferencia es práctica de hacer tests.</string>
+    <string name="profile_baseline_contaminated">Has entrenado desde la primera ronda, así que la segunda ya no estima solo la práctica de hacer tests. Queda registrado.</string>
+    <string name="profile_baseline_missing_texts">Faltan textos reservados para la línea base: hay %1$d de los %2$d que necesita, de géneros distintos y sin leer.</string>
+    <string name="profile_baseline_available_on">Se podrá hacer a partir del %1$s.</string>
+    <string name="profile_baseline_unsigned">Las preguntas del corpus todavía no están revisadas, así que la comprensión saldrá «sin medir» y esta pasada no servirá como línea base. La lectura y su tiempo se guardan igual.</string>
+    <!-- lo que no se puede deshacer: la pasada gasta sus textos aunque no mida (docs/10 §84b) -->
+    <string name="profile_baseline_spends">Y gastará los %1$d textos reservados que lea: un texto de línea base ya leído no sirve como medida inicial, y quedan %2$d sin leer.</string>
+    <string name="profile_baseline_not_blocking">Mientras tanto se puede entrenar: no está bloqueado.</string>
+    <string name="profile_baseline_start">Hacer la línea base</string>
+    <string name="profile_baseline_start_second">Hacer la segunda ronda</string>
+    <string name="profile_baseline_start_failed">No se pudo empezar la línea base. Inténtalo otra vez.</string>
     <string name="profile_totals_title">Totales</string>
     <string name="profile_total_sessions">Sesiones cerradas</string>
     <string name="profile_total_minutes">Minutos de lectura</string>
@@ -45,26 +102,65 @@
     <string name="profile_error">No se pudo leer el perfil.</string>
     <string name="profile_change_failed">No se pudo pasar al nivel %1$d.</string>
 
-    <!-- entrenar -->
-    <string name="train_mode">Modo 5 · fijaciones guiadas sobre la página · guía %1$d · %2$s</string>
-    <plurals name="train_fixations">
-        <item quantity="one">%1$d fijación por renglón</item>
-        <item quantity="other">%1$d fijaciones por renglón</item>
+    <!-- entrenar: la completa o la corta y su plan (docs/07 §7.1–7.2, fase 6) -->
+    <string name="train_kind_title">Qué sesión</string>
+    <string name="train_kind_full">Sesión completa</string>
+    <string name="train_kind_full_desc">Once pasos, unos 27 minutos con la fatiga y el resumen.</string>
+    <string name="train_kind_short">Sesión corta</string>
+    <string name="train_kind_short_desc">Cuatro pasos, unos 8 minutos con la fatiga y el resumen.</string>
+    <string name="train_kind_note">La que sale elegida al entrar se cambia en Ajustes › Entrenamiento.</string>
+    <!-- la racha y el umbral son los de AdaptiveConfig, no se escriben aquí (docs/10 §137) -->
+    <plurals name="train_fatigue_shorten">
+        <item quantity="one">Fatiga visual por encima de %2$d en tu última sesión: se propone la corta antes que bajar la velocidad. La completa sigue disponible.</item>
+        <item quantity="other">Fatiga visual por encima de %2$d en tus %1$d últimas sesiones seguidas: se propone la corta antes que bajar la velocidad. La completa sigue disponible.</item>
     </plurals>
+    <plurals name="train_fatigue_rest">
+        <item quantity="one">Fatiga visual por encima de %2$d en tu última sesión: se proponen dos días sin entrenar. Si entrenas hoy, se propone la corta.</item>
+        <item quantity="other">Fatiga visual por encima de %2$d en tus %1$d últimas sesiones seguidas: se proponen dos días sin entrenar. Si entrenas hoy, se propone la corta.</item>
+    </plurals>
+    <!-- niveles 2 y 4 en la corta: la palanca actúa en el paso de grupos, que solo tiene la completa (G133) -->
+    <string name="train_lever_outside_plan">La sesión corta no tiene paso de grupos: los grupos de %1$d de este nivel solo se aplican en la completa.</string>
+    <string name="train_steps_title">El plan</string>
+    <string name="train_step_title">%1$d · %2$s</string>
+    <string name="train_minutes">%1$d min</string>
+    <string name="train_seconds">%1$d s</string>
+    <string name="train_minutes_seconds">%1$d min %2$d s</string>
+    <string name="train_step_warmup_note">Se puede saltar.</string>
+    <!-- lo que el plan añade al nombre del paso, que es el de toda la app (planStepName, en :core:ui) -->
+    <string name="train_step_guide">Guía %1$d.</string>
+    <plurals name="train_step_questions_about">
+        <item quantity="one">%1$d pregunta sobre el paso %2$d.</item>
+        <item quantity="other">%1$d preguntas sobre el paso %2$d.</item>
+    </plurals>
+    <plurals name="train_step_questions_kept">
+        <item quantity="one">%1$d pregunta guardada del paso %2$d, unos minutos después.</item>
+        <item quantity="other">%1$d preguntas guardadas del paso %2$d, unos minutos después.</item>
+    </plurals>
+    <string name="train_step_level_note">Su comprensión es la que cuenta para el nivel.</string>
+    <!-- el paso del nivel que es un sondeo no cuenta para el nivel (docs/07 §6) -->
+    <string name="train_step_level_probe_note">Es un sondeo: su comprensión no cuenta para el nivel.</string>
+    <string name="train_step_text">%1$s · %2$s</string>
     <string name="train_chunk">Trozo %1$d de %2$d</string>
     <string name="train_chunk_chapter">%1$s · trozo %2$d de %3$d</string>
     <string name="train_whole_text">Texto completo, en un solo trozo · %1$s</string>
-    <string name="train_groups_pending">Los grupos de %1$d se aplican en el bloque de grupos de la sesión completa, que todavía no existe. Esta sesión aplica la guía %2$d y el texto del nivel.</string>
-    <string name="train_start_wpm_adaptive">Empieza a %1$d WPM, el objetivo del adaptativo para este modo y este género.</string>
-    <string name="train_start_wpm_settings">Empieza a %1$d WPM, el WPM inicial de los ajustes: el adaptativo fijará uno en cuanto tenga sesiones medidas en este modo y este género.</string>
-    <string name="train_probe">Sesión de sondeo: un poco por encima de la velocidad sostenible, para comprobar si el techo se movió.</string>
-    <string name="train_questionnaire_note">Al terminar de leer, el cuestionario de comprensión forma parte de la sesión.</string>
+    <string name="train_step_wpm_adaptive">Empieza a %1$d WPM, el objetivo del adaptativo.</string>
+    <string name="train_step_wpm_settings">Empieza a %1$d WPM, el inicial de Ajustes.</string>
+    <string name="train_step_wpm_probe">Empieza a %1$d WPM, el sondeo que anunció el último ajuste del adaptativo.</string>
+    <string name="train_step_pair">El mismo WPM en los dos pasos del par, sin cambiarlo al leer: es la condición del par.</string>
+    <string name="train_step_probe">Sondeo: un poco por encima de la velocidad sostenible, a propósito, para comprobar si el techo se movió.</string>
+    <string name="train_wpm_note">Los WPM son de partida: una consigna, no un resultado. Los fija el adaptativo para cada modo y género; mientras no tiene sesiones medidas de uno, se usa el WPM inicial de Ajustes.</string>
+    <string name="train_minutes_note">Los minutos son orientativos: cada lectura lee su trozo entero. Al terminar los pasos, la pantalla de fatiga y el resumen.</string>
     <string name="train_start">Empezar</string>
+    <string name="train_start_error">No se pudo empezar la sesión. Vuelve a intentarlo.</string>
     <string name="train_no_text_chunk">No hay ningún texto con trozos sin leer. Importa o pega un texto para seguir con el programa.</string>
+    <!-- niveles 1–5: hay trozos sin leer, pero los demás pasos de lectura se los llevan antes que el del nivel -->
+    <string name="train_no_text_chunk_after">Esta sesión lee %1$d trozos sin leer, uno por paso de lectura: los demás pasos se llevan los que quedan, y para el texto del nivel no sobra ninguno. Importa o pega un texto para seguir con el programa.</string>
     <string name="train_no_text_range">Este nivel pide un texto completo, de un solo trozo, de entre %1$d y %2$d palabras, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_long">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_complex">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más y dificultad por encima de %2$.2f, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_whole_note">Un texto propio queda en un solo trozo si no tiene títulos que lo dividan en capítulos y el máximo de palabras por trozo de Ajustes › Entrenamiento es igual o mayor que el texto. Se trocea al importarlo, y uno ya troceado conserva sus trozos.</string>
+    <string name="train_no_chunks_pair">La sesión completa lee %1$d trozos sin leer además del texto del nivel, y %2$d de ellos seguidos de un mismo texto propio: el par con y sin ORP lee dos trozos seguidos, que es como se equipara su dificultad. En la biblioteca no hay ningún texto propio con dos trozos seguidos sin leer. Importa uno.</string>
+    <string name="train_no_chunks_single">El paso de fijaciones de esta sesión lee un trozo sin leer, y en la biblioteca no queda ninguno. Importa o pega un texto.</string>
     <string name="train_go_library">Ir a la biblioteca</string>
     <string name="train_import">Importar un archivo</string>
     <string name="train_error">No se pudo preparar la sesión. Se vuelve a intentar cada vez que vuelves a esta pantalla.</string>

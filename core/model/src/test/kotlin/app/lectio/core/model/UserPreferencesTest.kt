@@ -167,6 +167,32 @@ class UserPreferencesTest : StringSpec({
             ChunkingDefaults.TIMING_PROPORTIONAL
     }
 
+    // Fase 6 (docs/07 §9): 0 es «sin introducir», y lo demás cae entre 20 y 80 cm.
+    "la distancia ojo-pantalla queda sin introducir o entre 20 y 80 cm, y volver a recortar no cambia nada" {
+        checkAll(Arb.int(-1_000..1_000)) { cm ->
+            val c = UserPreferences(eyeDistanceCm = cm).coherent()
+            val inRange = c.eyeDistanceCm in EyeDistanceLimits.MIN_CM..EyeDistanceLimits.MAX_CM
+            withClue(cm) { (c.eyeDistanceCm == EyeDistanceLimits.NOT_ENTERED || inRange) shouldBe true }
+            c.coherent() shouldBe c
+        }
+        // pedida -> la que queda: una negativa no se ha introducido, y una fuera del intervalo se acota
+        listOf(0 to 0, -5 to 0, 1 to 20, 19 to 20, 20 to 20, 45 to 45, 80 to 80, 81 to 80, 300 to 80)
+            .forEach { (asked, expected) ->
+                withClue(asked) { UserPreferences(eyeDistanceCm = asked).coherent().eyeDistanceCm shouldBe expected }
+            }
+        UserPreferences().eyeDistanceCm shouldBe EyeDistanceLimits.NOT_ENTERED
+    }
+
+    "la sesión por defecto es la completa, y solo puede ser la completa o la corta" {
+        UserPreferences().defaultSessionKind shouldBe SessionPlanKind.FULL
+        SessionPlanKind.entries.forEach { kind ->
+            val expected = if (kind == SessionPlanKind.SHORT) SessionPlanKind.SHORT else SessionPlanKind.FULL
+            withClue(kind) {
+                UserPreferences(defaultSessionKind = kind).coherent().defaultSessionKind shouldBe expected
+            }
+        }
+    }
+
     // El nivel 1 de docs/07 §6 parte con toda la ayuda; bajarla es lo que propone el adaptativo.
     "los ajustes nacen con la guía al máximo y una palabra por fijación" {
         val defaults = UserPreferences()

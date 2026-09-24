@@ -129,11 +129,16 @@ data class CorpusQuestion(
     val options: List<String>,
     val correctIndex: Int,
     /**
-     * Dónde está la respuesta, en `[sourceCharStart, sourceCharEnd)`. Los dos o ninguno.
+     * Dónde está la respuesta, en `[sourceCharStart, sourceCharEnd)` **del cuerpo de este fichero**
+     * (`CorpusText.text`, verbatim y sin normalizar). Los dos o ninguno.
      * Obligatorios en `LITERAL`, `DETAIL`, `INFERENCE`, `CAUSAL` y `RETENTION`; opcionales en
      * `MAIN_IDEA`, que puede apuntar a un tramo largo o no apuntar, porque la idea central no está
      * en ninguna frase suelta; **prohibidos** si [trap] es cierto, porque una trampa con evidencia es
      * una contradicción por construcción.
+     *
+     * Un texto del corpus se carga como **un solo trozo que empieza en 0** (`ImportCuratedText`), así
+     * que estos offsets son ya los del cuerpo del trozo, que es la convención que comparten los dos
+     * orígenes de preguntas (`GeneratedQuestion.sourceCharStart`).
      */
     val sourceCharStart: Int? = null,
     val sourceCharEnd: Int? = null,
@@ -243,8 +248,15 @@ object CorpusSchema {
      */
     const val MIN_WORDS = 200
 
+    /**
+     * Seis que puntúan por conjunto, uno de cada tipo. Una sesión corta que lee un texto del corpus
+     * pregunta estas seis y no cuatro (docs/07 §7.2): con cuatro, la variante quedaría
+     * gastada con dos ítems sin preguntar.
+     */
+    const val SCORING_QUESTIONS_PER_SET = 6
+
     /** Siete por conjunto: seis que puntúan y una trampa (docs/10 §77d y §78b). */
-    const val QUESTIONS_PER_SET = 7
+    const val QUESTIONS_PER_SET = SCORING_QUESTIONS_PER_SET + 1
 
     /** Cuatro opciones (docs/10 §75b). */
     const val OPTIONS_PER_QUESTION = 4

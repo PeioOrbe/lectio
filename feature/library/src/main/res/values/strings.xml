@@ -5,9 +5,9 @@
   `library_` (docs/07 §10). Cada <string> existe también en values-en: TranslationsTest lo
   comprueba, y ForbiddenClaimsTest lee estas cadenas como las de cualquier otro módulo.
 
-  Los <plurals> se quedan fuera de esos dos tests: StringResources (:core:i18n) recorre los
-  elementos <string> y no mira dentro de <plurals>, así que sus <item> ni se traducen a la fuerza
-  ni pasan por la lista de docs/00 §4. Al escribir uno, se comprueba a mano.
+  Los <plurals> entran en los dos tests igual que los <string>: StringResources (:core:i18n) recorre
+  también sus <item>, cada uno con la clave `nombre#quantity`, así que se traducen a la fuerza y pasan
+  por la lista de docs/00 §4. No hay nada que comprobar a mano.
 
   Aquí no aparece ningún WPM: en esta pantalla no se ha medido comprensión, y un WPM de resultado
   sin su comprensión no se muestra (CLAUDE.md, regla 2).
@@ -123,4 +123,26 @@
     <string name="library_read_paced_hint">Texto normal con un resalte que avanza por los renglones a tu velocidad de partida; puedes seguirlo o no. Si ayuda o no es algo que la aplicación no da por hecho: se guarda como una condición aparte, no como lectura de control.</string>
     <string name="library_read_guided">Leer con fijaciones guiadas</string>
     <string name="library_read_guided_hint">Texto normal con una zona que avanza por cada renglón, para fijar la mirada en ella. Es una propuesta del método de Campayo: la aplicación mide con qué comprensión lo lees.</string>
+
+    <!-- las lecturas de un texto (fase 6): los pasos que lo leyeron, de cualquier sesión, cada uno con su
+         comprensión o «sin medir» (CLAUDE.md, regla 2); ningún WPM, como en el resto de la ficha -->
+    <string name="library_readings">Lecturas</string>
+    <string name="library_reading_when">%1$s · %2$s</string>
+    <string name="library_reading_chunk">Trozo %1$d de %2$d</string>
+    <string name="library_reading_whole">Texto entero</string>
+    <string name="library_reading_plan">%1$s, paso %2$d de %3$d · %4$s</string>
+    <string name="library_reading_plan_full">Sesión completa</string>
+    <string name="library_reading_plan_short">Sesión corta</string>
+    <string name="library_reading_plan_baseline">Línea base</string>
+    <string name="library_reading_percent">Comprensión: %1$d %%</string>
+    <string name="library_reading_count">Comprensión: %1$d de %2$d</string>
+    <string name="library_reading_not_measured">Comprensión: sin medir</string>
+    <string name="library_reading_unfinished">%1$s · sin terminar</string>
+    <string name="library_mode_conventional">Lectura convencional</string>
+    <string name="library_mode_conventional_paced">Convencional con marcapasos</string>
+    <string name="library_mode_rsvp">RSVP</string>
+    <string name="library_mode_rsvp_orp">RSVP con ORP</string>
+    <string name="library_mode_chunked">Grupos de palabras</string>
+    <string name="library_mode_guided">Fijaciones guiadas</string>
+    <string name="library_mode_other">Otro modo</string>
 </resources>

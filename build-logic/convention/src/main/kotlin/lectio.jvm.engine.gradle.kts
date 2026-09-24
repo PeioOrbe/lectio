@@ -1,8 +1,8 @@
-import app.lectio.buildlogic.CheckPresentationTiming
 import app.lectio.buildlogic.forbidAndroidDependencies
 import app.lectio.buildlogic.forbidProjectDependencies
 import app.lectio.buildlogic.intVersionOf
 import app.lectio.buildlogic.lib
+import app.lectio.buildlogic.registerPresentationTimingCheck
 
 // Módulo de Kotlin puro: los nueve motores, :domain, :core:model y las herramientas de tools/.
 // Aquí no entra Android, y no por convención de equipo sino por el tipo de plugin (docs/02 §2 y
@@ -80,11 +80,5 @@ if (path.startsWith(":engine:")) {
     }
 
     // CLAUDE.md, regla 4, comprobada sin depender de la resolución de tipos de detekt.
-    val checkPresentationTiming = tasks.register<CheckPresentationTiming>("checkPresentationTiming") {
-        group = "verification"
-        description = "Prohíbe delay, Thread.sleep y currentTimeMillis en el código del motor."
-        sources.from(fileTree("src/main/kotlin") { include("**/*.kt") })
-        marker.set(layout.buildDirectory.file("checks/presentation-timing.ok"))
-    }
-    tasks.named("check") { dependsOn(checkPresentationTiming) }
+    registerPresentationTimingCheck("el código del motor")
 }

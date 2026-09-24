@@ -1,17 +1,11 @@
 package app.lectio.feature.reader
 
 import android.content.Context
-import android.os.Build
-import android.os.PowerManager
 import android.provider.Settings
-import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,23 +15,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
-import androidx.core.content.ContextCompat
-import androidx.core.content.pm.PackageInfoCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.designsystem.theme.LocalReaderColors
-import app.lectio.core.designsystem.theme.colors
 import app.lectio.core.model.ReaderTheme
-import app.lectio.domain.DeviceContext
+import app.lectio.core.ui.presentation.PresentationWindowEffects
+import app.lectio.core.ui.presentation.deviceContext
 import app.lectio.domain.ReadingMaterial
 import app.lectio.feature.reader.block.BlockCompiler
 import app.lectio.feature.reader.block.Presented
@@ -63,10 +51,17 @@ import kotlinx.coroutines.withContext
  *
  * Con [levelId] la lectura es una sesión del programa de niveles (docs/07 §6, fase 5): modo 5 con la
  * presentación del nivel, y al terminar va derecha al cuestionario por [onMeasure], sin resumen.
+ *
+ * Con [stepIndex] (y [sessionId]) se lee **ese paso** de una sesión con plan (docs/02 §4):
+ * el texto, el trozo, el modo y la configuración salen del paso, así que [textId], [segmentId], [guided]
+ * y [levelId] no cuentan. Al terminar el texto el paso queda cerrado y la sesión abierta, y se llama a
+ * [onStepDone] —ni resumen, ni trozo siguiente, ni cuestionario, que son otros pasos—. Salir, confirmado,
+ * cierra la sesión entera como incompleta y llama a [onExit], que tiene que llevar al inicio.
  */
 @Composable
 fun ReaderRoute(
-    textId: String,
+    /** El texto de una lectura libre o del programa; con [stepIndex], lo dice el paso y puede ser null. */
+    textId: String?,
     segmentId: String?,
     sessionId: String?,
     /** El modo 5 (docs/07 §2.3) en vez del RSVP; al retomar una sesión manda la sesión. */
@@ -77,12 +72,16 @@ fun ReaderRoute(
     onMeasure: (sessionId: String) -> Unit,
     /** El nivel que planificó la sesión (`PlanProgramSession`); null en una lectura libre. */
     levelId: Int? = null,
+    /** El paso de la sesión con plan [sessionId] que se lee; null en una lectura de un texto. */
+    stepIndex: Int? = null,
+    /** El paso está hecho: la navegación vuelve al anfitrión de la sesión. */
+    onStepDone: (sessionId: String) -> Unit = {},
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(textId, segmentId, sessionId, guided, levelId) {
-        viewModel.start(textId, segmentId, sessionId, guided, levelId)
+    LaunchedEffect(textId, segmentId, sessionId, guided, levelId, stepIndex) {
+        viewModel.start(textId, segmentId, sessionId, guided, levelId, stepIndex)
     }
-    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure)
+    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure, onStepDone)
 }
 
 /**
@@ -97,15 +96,27 @@ fun CalibrationRoute(
 ) {
     LaunchedEffect(viewModel) { viewModel.startCalibration() }
     // no hay texto ni trozos: la calibración no pide nunca otro trozo
-    ReaderHost(viewModel, onExit, onOpenSettings = onExit, onReadChunk = { _, _, _ -> }, onMeasure = {})
+    ReaderHost(
+        viewModel = viewModel,
+        onExit = onExit,
+        onOpenSettings = onExit,
+        onReadChunk = { _, _, _ -> },
+        onMeasure = {},
+        onStepDone = {},
+    )
 }
 
 /**
  * Además del ViewModel, resuelve lo que solo la interfaz sabe: el tamaño real de la pantalla
  * para medir el texto, el dispositivo (modelo, refresco, ahorro de batería), y las obligaciones
  * de docs/02 §2.3: pantalla encendida, modo inmersivo y el modo de pantalla más alto durante el
- * bloque (hueco G8).
+ * bloque (hueco G8), que hace `PresentationWindowEffects` de `:core:ui`.
+ *
+ * El tema es el del lector con los colores del tema congelado ([LectioReaderTheme]), como en el modo 1:
+ * el de la app sin color dinámico dejaba el texto de un botón relleno —«Siguiente trozo»— en el morado
+ * de Material sobre el ancla, y la hoja del panel con el fondo del tema oscuro en el sepia.
  */
+@Suppress("LongParameterList") // un destino de navegación por evento, cada uno con su nombre
 @Composable
 private fun ReaderHost(
     viewModel: ReaderViewModel,
@@ -113,6 +124,7 @@ private fun ReaderHost(
     onOpenSettings: () -> Unit,
     onReadChunk: (textId: String, segmentId: String, guided: Boolean) -> Unit,
     onMeasure: (sessionId: String) -> Unit,
+    onStepDone: (sessionId: String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val material by viewModel.material.collectAsStateWithLifecycle()
@@ -125,25 +137,24 @@ private fun ReaderHost(
                 ReaderEvent.Exit -> onExit()
                 is ReaderEvent.ReadChunk -> onReadChunk(event.textId, event.segmentId, event.guided)
                 is ReaderEvent.Measure -> onMeasure(event.sessionId)
+                is ReaderEvent.StepDone -> onStepDone(event.sessionId)
             }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onIntent(ReaderIntent.WentToBackground) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onIntent(ReaderIntent.CameToForeground) }
-    ReaderWindowEffects()
+    PresentationWindowEffects()
 
     val theme = (state as? ReaderUiState.Reading)?.theme ?: material?.snapshot?.readerTheme ?: ReaderTheme.DARK
-    LectioTheme(darkTheme = theme == ReaderTheme.DARK || theme == ReaderTheme.HIGH_CONTRAST, dynamicColor = false) {
-        CompositionLocalProvider(LocalReaderColors provides theme.colors()) {
-            ReaderDensity {
-                val m = material
-                if (state == ReaderUiState.Loading && m != null) {
-                    MeasureAndCompile(m, guided) { compiled ->
-                        viewModel.onCompiled(compiled, deviceContext(context), animationsDisabled(context))
-                    }
-                } else {
-                    ReaderScreen(state, viewModel::onIntent, onOpenSettings)
+    LectioReaderTheme(theme) {
+        ReaderDensity {
+            val m = material
+            if (state == ReaderUiState.Loading && m != null) {
+                MeasureAndCompile(m, guided) { compiled ->
+                    viewModel.onCompiled(compiled, deviceContext(context), animationsDisabled(context))
                 }
+            } else {
+                ReaderScreen(state, viewModel::onIntent, onOpenSettings)
             }
         }
     }
@@ -191,53 +202,6 @@ private fun MeasureAndCompile(
         val compiled = withContext(Dispatchers.Default) { compiler.compile(material) }
         onCompiled(compiled)
     }
-}
-
-/** Pantalla encendida, barras ocultas y el modo de pantalla de mayor refresco mientras dure el lector. */
-@Composable
-internal fun ReaderWindowEffects() {
-    val activity = LocalActivity.current
-    val view = LocalView.current
-    DisposableEffect(activity, view) {
-        val window = activity?.window ?: return@DisposableEffect onDispose {}
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val insets = WindowCompat.getInsetsController(window, view)
-        insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        insets.hide(WindowInsetsCompat.Type.systemBars())
-        val previousMode = window.attributes.preferredDisplayModeId
-        window.attributes = window.attributes.also { it.preferredDisplayModeId = highestRefreshMode(activity) }
-        onDispose {
-            window.attributes = window.attributes.also { it.preferredDisplayModeId = previousMode }
-            insets.show(WindowInsetsCompat.Type.systemBars())
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
-}
-
-/** El modo con más refresco entre los de la misma resolución que el actual; 0 si no hay otro. */
-private fun highestRefreshMode(context: Context): Int {
-    val display = ContextCompat.getDisplayOrDefault(context)
-    val current = display.mode
-    return display.supportedModes
-        .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-        .maxByOrNull { it.refreshRate }
-        ?.takeIf { it.refreshRate > current.refreshRate }
-        ?.modeId ?: 0
-}
-
-/**
- * El dispositivo tal como está ahora (docs/03 §2.3). Lo comparten el lector y el modo 1: los dos
- * abren sesión y las dos filas tienen que describir la misma máquina de la misma manera.
- */
-internal fun deviceContext(context: Context): DeviceContext {
-    val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-    val info = context.packageManager.getPackageInfo(context.packageName, 0)
-    return DeviceContext(
-        deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
-        appVersionCode = PackageInfoCompat.getLongVersionCode(info).toInt(),
-        displayRefreshHz = ContextCompat.getDisplayOrDefault(context).mode.refreshRate,
-        powerSaveActive = power.isPowerSaveMode,
-    )
 }
 
 /** Con las animaciones desactivadas en Opciones de desarrollador, la medición puede verse afectada (docs/02 §2.3). */

@@ -1,8 +1,10 @@
 package app.lectio.core.datastore
 
 import app.lectio.core.model.AppThemeMode
+import app.lectio.core.model.EyeDistanceLimits
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
 import io.kotest.core.spec.style.StringSpec
@@ -89,6 +91,45 @@ class PreferencesMapperTest : StringSpec({
         val prefs = PreferencesMapper.toPreferences(proto)
         prefs.chunkMinWords shouldBe 0
         prefs.chunkMaxWords shouldBe 0
+    }
+
+    // Fase 6 (docs/07 §9): el grupo 90
+    "la distancia ojo-pantalla y la sesión por defecto van y vuelven tal cual, también las incoherentes" {
+        checkAll(seeded, Arb.int(), Arb.enum<SessionPlanKind>()) { cm, kind ->
+            val prefs = UserPreferences(eyeDistanceCm = cm, defaultSessionKind = kind)
+            PreferencesMapper.toPreferences(PreferencesMapper.toProto(prefs)) shouldBe prefs
+        }
+    }
+
+    "un Proto de antes de la fase 6 da la distancia sin introducir y la sesión completa" {
+        val old = PreferencesMapper.toProto(
+            UserPreferences(eyeDistanceCm = 40, defaultSessionKind = SessionPlanKind.SHORT),
+        )
+            .toBuilder()
+            .clearEyeDistanceCm()
+            .clearDefaultSessionKind()
+            .build()
+        old.hasEyeDistanceCm().shouldBeFalse()
+        old.hasDefaultSessionKind().shouldBeFalse()
+        val prefs = PreferencesMapper.toPreferences(old)
+        prefs.eyeDistanceCm shouldBe EyeDistanceLimits.NOT_ENTERED
+        prefs.defaultSessionKind shouldBe SessionPlanKind.FULL
+    }
+
+    "una distancia guardada a 0 se lee como 0, sin introducir, y una de 35 como 35" {
+        PreferencesMapper.toPreferences(userSettings { eyeDistanceCm = 0 }).eyeDistanceCm shouldBe 0
+        PreferencesMapper.toPreferences(userSettings { eyeDistanceCm = 35 }).eyeDistanceCm shouldBe 35
+    }
+
+    "la sesión por defecto se guarda por ordinal + 1, y un número que no conoce da la completa" {
+        SessionPlanKind.entries.forEach { kind ->
+            PreferencesMapper.toProto(UserPreferences(defaultSessionKind = kind)).defaultSessionKindValue shouldBe
+                kind.ordinal + 1
+        }
+        PreferencesMapper.toPreferences(userSettings { defaultSessionKindValue = 99 }).defaultSessionKind shouldBe
+            SessionPlanKind.FULL
+        PreferencesMapper.toPreferences(userSettings { defaultSessionKind = SessionKindProto.SESSION_KIND_UNSPECIFIED })
+            .defaultSessionKind shouldBe SessionPlanKind.FULL
     }
 
     "un peso de pregunta que falta toma el valor por defecto" {

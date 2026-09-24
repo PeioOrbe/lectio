@@ -8,6 +8,7 @@ import app.lectio.domain.AdaptiveRepository
 import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.ApplySessionOutcome
 import app.lectio.domain.ChangeCurrentLevel
+import app.lectio.domain.DrillRepository
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.IdSource
 import app.lectio.domain.LevelRepository
@@ -115,6 +116,8 @@ class SessionLoadFailureTest {
             fatigue = untouched<FatigueRepository>(),
             pending = ApplyPendingOutcomes(sessions, apply),
             changeLevel = ChangeCurrentLevel(levels, profiles),
+            drills = untouched<DrillRepository>(),
+            questions = untouched<QuestionRepository>(),
         )
     }
 

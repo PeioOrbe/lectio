@@ -3,6 +3,7 @@ package app.lectio.feature.comprehension
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionPlanKind
 import java.time.Instant
 
 /** Las escalas de docs/03 §2.6, en el orden en que se preguntan (docs/07 §7.3). */
@@ -12,7 +13,10 @@ enum class FatigueScale {
     PERCEIVED_DIFFICULTY,
     CONCENTRATION,
 
-    /** Solo en los modos de una palabra o un grupo cada vez: por qué también en el modo 4, en [scalesFor]. */
+    /**
+     * Solo en los modos de una palabra o un grupo cada vez y en la sesión completa, que los tiene: por qué
+     * también en el modo 4, en [scalesFor].
+     */
     SUBVOCALIZATION,
 }
 
@@ -78,32 +82,48 @@ sealed interface FatigueIntent {
 }
 
 /**
- * Qué escalas se piden según el modo de la sesión (docs/10 §135d).
+ * Qué escalas se piden en una sesión (docs/10 §135d, docs/07 §7.1–7.3): lo decide la clase de sesión
+ * ([SessionPlanKind]) y, en una lectura de un texto, su modo.
  *
- * **Las cuatro, mientras no exista la sesión corta de docs/07 §7.2**: §135d pide dos en ella
- * —la visual y la mental— y cuatro en la larga, y hoy una sesión es un bloque, sin corta ni larga.
- * Cuando la corta llegue (fase 6), esta función tendrá que saber de qué sesión se trata, y
- * `FatigueReportRecord` ya deja la dificultad y la concentración anulables para decir «no se
- * preguntó».
- *
- * **La subvocalización, en las familias palabra a palabra y grupos** (`WORD_BY_WORD` y `CHUNKED`),
- * como dicen la línea ✅ de docs/10 §135d, docs/03 §2.6 («en los modos de una palabra o un grupo
- * cada vez») y docs/09 G128. Entra el modo 4 porque presenta un grupo cada vez en la misma línea
- * temporal que el RSVP (docs/09 G67), con el ritmo impuesto igual, que es lo que hace la pregunta
- * pertinente. Sobre una página, con o sin ritmo —las zonas del modo 5 incluidas—, no.
+ * - **Completa** (`FULL`): las cuatro y la subvocalización, porque su plan tiene lecturas palabra a
+ *   palabra (el par) y por grupos (docs/07 §7.1, bloque 10).
+ * - **Corta** (`SHORT`): solo la visual y la mental (docs/07 §7.2, bloque 5: «2 escalas»), que son las
+ *   dos que lee la modulación por fatiga (docs/04 §6.4). La dificultad y la concentración quedan a null
+ *   en el informe, «no se preguntó» (`FatigueReportRecord`).
+ * - **Línea base** (`BASELINE`): las cuatro, sin subvocalización: lee sobre la página, en el modo 1.
+ * - **Lectura de un texto** (`READING`): como en la fase 5, por su modo ([scalesFor] con el modo).
  */
-fun scalesFor(mode: ReadingMode): List<FatigueScale> {
-    val base = listOf(
-        FatigueScale.VISUAL,
-        FatigueScale.MENTAL,
-        FatigueScale.PERCEIVED_DIFFICULTY,
-        FatigueScale.CONCENTRATION,
-    )
-    return when (ModeFamily.of(mode)) {
-        ModeFamily.WORD_BY_WORD, ModeFamily.CHUNKED -> base + FatigueScale.SUBVOCALIZATION
-        ModeFamily.PACED_PAGE, ModeFamily.FREE_PAGE, null -> base
-    }
+fun scalesFor(
+    planKind: SessionPlanKind,
+    mode: ReadingMode,
+): List<FatigueScale> = when (planKind) {
+    SessionPlanKind.FULL -> FOUR_SCALES + FatigueScale.SUBVOCALIZATION
+    SessionPlanKind.SHORT -> listOf(FatigueScale.VISUAL, FatigueScale.MENTAL)
+    SessionPlanKind.BASELINE -> FOUR_SCALES
+    SessionPlanKind.READING -> scalesFor(mode)
 }
+
+/**
+ * Qué escalas se piden en una lectura de un texto según su modo (docs/10 §135d): las cuatro, y la
+ * subvocalización **en las familias palabra a palabra y grupos** (`WORD_BY_WORD` y `CHUNKED`), como
+ * dicen la línea ✅ de docs/10 §135d, docs/03 §2.6 («en los modos de una palabra o un grupo cada vez»)
+ * y docs/09 G128. Entra el modo 4 porque presenta un grupo cada vez en la misma línea temporal que el
+ * RSVP (docs/09 G67), con el ritmo impuesto igual, que es lo que hace la pregunta pertinente. Sobre una
+ * página, con o sin ritmo —las zonas del modo 5 incluidas—, no. Las sesiones con plan, en [scalesFor]
+ * con su clase.
+ */
+fun scalesFor(mode: ReadingMode): List<FatigueScale> = when (ModeFamily.of(mode)) {
+    ModeFamily.WORD_BY_WORD, ModeFamily.CHUNKED -> FOUR_SCALES + FatigueScale.SUBVOCALIZATION
+    ModeFamily.PACED_PAGE, ModeFamily.FREE_PAGE, null -> FOUR_SCALES
+}
+
+/** Las cuatro de siempre, en el orden en que se preguntan. */
+private val FOUR_SCALES = listOf(
+    FatigueScale.VISUAL,
+    FatigueScale.MENTAL,
+    FatigueScale.PERCEIVED_DIFFICULTY,
+    FatigueScale.CONCENTRATION,
+)
 
 /**
  * El informe tal como se guarda (docs/03 §2.6). Exige [FatigueUiState.Form.canSave]: sin todas las

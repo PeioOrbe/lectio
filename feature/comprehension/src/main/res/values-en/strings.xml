@@ -34,7 +34,8 @@
 
     <string name="comprehension_unmeasured_title">Comprehension not measured</string>
     <string name="comprehension_unmeasured_no_questions">No questions could be prepared for this chunk. Not measuring is better than measuring badly.</string>
-    <string name="comprehension_unmeasured_no_curated">No unused corpus variants are left for this text, and a comparable measurement can only use those.</string>
+    <string name="comprehension_unmeasured_no_curated">This text has no unused quality-A curated variant, and a comparable measurement can only use those.</string>
+    <string name="comprehension_unmeasured_curated_unsigned">The corpus questions for this text have not been reviewed yet, so they are not quality A and a comparable measurement cannot use them. They are still unspent. The reading and its time have been saved.</string>
     <string name="comprehension_unmeasured_incomplete">The block was not finished, so there is nothing to ask about what was not read.</string>
     <string name="comprehension_unmeasured_no_variant">A delayed test on a corpus text needs a third batch of questions, and it has not been written yet: each text ships two, and the questionnaire you answered on reading day already used its own. Asking those same questions again would tell you how much of the questionnaire you remember, not how much of the text.</string>
 
@@ -45,6 +46,26 @@
     <string name="comprehension_type_detail">detail</string>
     <string name="comprehension_type_retention">retention</string>
     <string name="comprehension_unmeasured_reserved">This text is reserved for the baseline, so neither training nor a delayed test spends its questions: if they did, the measurement that needs them untouched would be left without them.</string>
+
+    <string name="comprehension_step_continue">Continue</string>
+    <plurals name="comprehension_step_retention_ago">
+        <item quantity="one">Questions about what you read %1$d minute ago.</item>
+        <item quantity="other">Questions about what you read %1$d minutes ago.</item>
+    </plurals>
+    <string name="comprehension_step_retention_just_now">Questions about what you read less than a minute ago.</string>
+    <string name="comprehension_step_retention_earlier">Questions about what you read earlier in this session.</string>
+    <string name="comprehension_step_retention_note">They measure what you remember of that reading. They do not change its comprehension, which comes from the questions right after it.</string>
+    <string name="comprehension_step_retention_label">Retention</string>
+    <string name="comprehension_step_tally">%1$d of %2$d</string>
+    <string name="comprehension_step_tally_note">With fewer than four questions you get the number of correct answers and not a percentage, which would say more than they measure.</string>
+    <string name="comprehension_step_pair_note">For the adaptive system, the two readings of the pair are a single measurement, with the questions of both.</string>
+    <string name="comprehension_unmeasured_not_enough">When the questions of that reading were split, fewer than two were left for now, and a single one measures nothing.</string>
+    <string name="comprehension_unmeasured_skipped">This step was skipped, so there are no questions to answer.</string>
+    <string name="comprehension_step_failed">The questions for this step could not be prepared. Go back to the session to try again.</string>
+    <string name="comprehension_step_back">Back to the session</string>
+    <string name="comprehension_step_save_failed">Your answers could not be saved, so the step is still pending. Go back to the session to answer it again.</string>
+    <string name="comprehension_step_retention_not_enough">The retention questions about this reading, the ones in a few minutes, stay unmeasured: when the questions were split, fewer than two were left for them, and a single one measures nothing.</string>
+    <string name="comprehension_step_retention_unmeasured_too">The retention questions about this reading, the ones in a few minutes, will not be asked either: they stay unmeasured for the same reason.</string>
 
     <string name="fatigue_title">How did it go?</string>
     <string name="fatigue_hint">From 0 to 10. The scales start empty on purpose: tap each one.</string>
@@ -82,6 +103,8 @@
     <string name="adjustment_target_changed">Target speed: %1$d → %2$d WPM</string>
     <string name="adjustment_target_same">Target speed: %1$d WPM, unchanged</string>
     <string name="adjustment_reason_not_measured">Without measured comprehension there is no basis to move anything: the target stays as it was.</string>
+    <string name="adjustment_reason_columns">Continuous text in columns does not feed the adaptive system: its lines are much shorter than those of a single-column page, so its speed is not comparable with the target they share, and counting it would move that target with nothing behind it. The target stays as it was; its comprehension is saved all the same.</string>
+    <string name="adjustment_reason_not_in_curve">This session does not feed the adaptive system: it measures a condition the system does not govern —a baseline, a transfer test or an experiment—, and counting it would move the target silently. It stays as it was; what was measured is saved all the same.</string>
     <string name="adjustment_reason_rule_increase">%1$d sessions in a row with comprehension at %2$d %% or more.</string>
     <string name="adjustment_reason_rule_hold">Comprehension at %1$d %% or more, and not yet %2$d sessions in a row at %3$d %% or more: it stays.</string>
     <string name="adjustment_reason_rule_decrease">Comprehension below %1$d %%: the target goes down.</string>
@@ -121,6 +144,63 @@
     <string name="adjustment_demotion_declined">You stay at level %1$d.</string>
     <string name="adjustment_demotion_failed">The level could not be changed. Try again.</string>
     <string name="adjustment_done">Done</string>
+
+    <!--
+      The summary of a planned session (docs/07 §7.4). Rule 2: a reading without comprehension says it
+      was not measured, and its WPM is not shown. The pair and the retention are counts, not percentages.
+    -->
+    <string name="plan_kind_full">Full session</string>
+    <string name="plan_kind_short">Short session</string>
+    <string name="plan_kind_baseline">Baseline</string>
+    <string name="plan_kind_reading">Reading</string>
+    <string name="plan_header_level">%1$s · Level %2$d</string>
+    <string name="plan_incomplete">A step was left unfinished, so the session counts as incomplete. What was measured still counts, each step on its own.</string>
+    <string name="plan_principal">Level text · %1$s · %2$s</string>
+    <string name="plan_section_steps">Steps</string>
+    <string name="plan_step_done">done</string>
+    <string name="plan_step_skipped">skipped</string>
+    <string name="plan_step_exercise_level">%1$s · level %2$s</string>
+    <string name="plan_step_wpm">%1$d WPM</string>
+    <string name="plan_comprehension_percent">%1$d %%</string>
+    <string name="plan_comprehension_count">%1$d of %2$d</string>
+    <string name="plan_step_not_done">not done</string>
+    <string name="plan_step_incomplete">unfinished: comprehension not measured</string>
+    <string name="plan_step_no_questions">no questions: comprehension not measured</string>
+    <string name="plan_step_unmeasured_not_answered">questions unanswered: comprehension not measured</string>
+    <string name="plan_step_unmeasured_skipped">questions skipped: comprehension not measured</string>
+    <string name="plan_step_unmeasured_no_quality_a">no quality-A questions: comprehension not measured</string>
+    <string name="plan_step_unmeasured_no_questions">no questions could be prepared: comprehension not measured</string>
+    <string name="plan_step_unmeasured_nothing_scored">no question scored: comprehension not measured</string>
+    <string name="plan_step_excluded">excluded from analysis</string>
+    <string name="plan_step_threshold">threshold %1$s</string>
+    <string name="plan_step_threshold_missing">threshold not available</string>
+    <string name="plan_step_not_counted">does not count: the screen did not present what was asked</string>
+    <string name="plan_pair_without">RSVP without ORP %1$d of %2$d</string>
+    <string name="plan_pair_without_unmeasured">RSVP without ORP not measured</string>
+    <string name="plan_pair_without_not_done">RSVP without ORP not done</string>
+    <string name="plan_pair_with">with ORP %1$d of %2$d</string>
+    <string name="plan_pair_with_unmeasured">with ORP not measured</string>
+    <string name="plan_pair_with_not_done">with ORP not done</string>
+    <string name="plan_pair_wpm">both at %1$d WPM</string>
+    <string name="plan_pair_few_items">Three questions per block: a difference between the two says nothing on its own.</string>
+    <string name="plan_pair_not_experiment">This pair does not count for the experiment comparing RSVP with and without ORP: its texts are your own, and questions on your own texts are generated automatically.</string>
+    <string name="plan_retention">Retention (%1$s): %2$d of %3$d, after %4$d min</string>
+    <string name="plan_retention_no_delay">Retention (%1$s): %2$d of %3$d</string>
+    <string name="plan_retention_not_enough">Retention: not done; the question set was too small for it.</string>
+    <string name="plan_retention_no_questions">Retention: not done; there were no questions to keep.</string>
+    <string name="plan_retention_source">Retention: not done; the reading it asked about was not finished.</string>
+    <string name="plan_retention_not_done">Retention: not done.</string>
+    <string name="plan_reading_unknown">the reading</string>
+    <string name="plan_bucket">%1$s · %2$s</string>
+    <string name="plan_no_adaptive">No reading in this session has an adaptive adjustment.</string>
+    <string name="plan_family_word_by_word">Word by word</string>
+    <string name="plan_family_chunked">Word groups</string>
+    <string name="plan_family_paced_page">Paced page</string>
+    <string name="plan_family_free_page">Free page</string>
+    <string name="plan_genre_narrative">narrative texts</string>
+    <string name="plan_genre_informative">informative texts</string>
+    <string name="plan_genre_argumentative">argumentative texts</string>
+    <string name="plan_genre_specialized">specialised texts</string>
 
     <string name="adjustment_mode_conventional">Conventional reading</string>
     <string name="adjustment_mode_conventional_paced">Conventional with pacer</string>

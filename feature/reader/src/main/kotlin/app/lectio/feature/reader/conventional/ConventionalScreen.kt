@@ -48,11 +48,11 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.designsystem.theme.ReaderColors
 import app.lectio.core.designsystem.theme.colors
+import app.lectio.core.ui.presentation.rememberShownItem
 import app.lectio.feature.reader.R
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.components.drawPage
 import app.lectio.feature.reader.components.readerGeometry
-import app.lectio.feature.reader.components.rememberShownItem
 
 /**
  * **Modo 1 — lectura convencional** (docs/07 §2.4), con o sin marcapasos: la página de texto real,
@@ -89,7 +89,7 @@ fun ConventionalScreen(
 
         is ConventionalUiState.Reading -> {
             ReadingPage(state, onIntent)
-            if (state.exitRequested) ExitDialog(onIntent)
+            if (state.exitRequested) ExitDialog(state.planned, onIntent)
         }
     }
 }
@@ -109,6 +109,9 @@ private fun ReadingPage(
         onIntent(ConventionalIntent.RereadMark)
     }
     val currentMark by rememberUpdatedState(mark)
+    // El cronómetro es la medida de este modo, y mide desde que la página se ve: el primer fotograma en
+    // que este contenido se dibuja, no la emisión del estado (docs/07 §2.4). Un solo fotograma y ya está.
+    LaunchedEffect(state.block) { onIntent(ConventionalIntent.PageShown(withFrameNanos { it })) }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -128,10 +131,11 @@ private fun ReadingPage(
             }
         } else {
             val shown = rememberShownItem(
-                runner = pacer,
+                clock = pacer.clock,
+                firstItem = pacer.currentItem,
                 presenting = state.pacerRunning,
                 onFrame = {},
-                onBlockEnded = { onIntent(ConventionalIntent.PacerEnded) },
+                onEnded = { onIntent(ConventionalIntent.PacerEnded) },
             )
             Canvas(Modifier.fillMaxSize()) {
                 val i = shown.index.intValue.coerceIn(0, state.block.size - 1)
@@ -252,12 +256,18 @@ private fun pageText(
     return all.substring(layout.getLineStart(lines.first), layout.getLineEnd(lines.last)).trim()
 }
 
+/** Salir sin terminar. En un paso de una sesión con plan, lo que se cierra es la sesión entera. */
 @Composable
-private fun ExitDialog(onIntent: (ConventionalIntent) -> Unit) {
+private fun ExitDialog(
+    planned: Boolean,
+    onIntent: (ConventionalIntent) -> Unit,
+) {
     AlertDialog(
         onDismissRequest = { onIntent(ConventionalIntent.CancelExit) },
         title = { Text(stringResource(R.string.conventional_exit_title)) },
-        text = { Text(stringResource(R.string.conventional_exit_body)) },
+        text = {
+            Text(stringResource(if (planned) R.string.reader_exit_step_body else R.string.conventional_exit_body))
+        },
         confirmButton = {
             TextButton(onClick = { onIntent(ConventionalIntent.ConfirmExit) }) {
                 Text(stringResource(R.string.conventional_exit_confirm))

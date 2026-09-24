@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.designsystem.theme.colors
 import app.lectio.core.model.ReaderTheme
@@ -57,11 +58,14 @@ class ChunkScreenshotTest {
         )
     }
 
-    /** Con la comprensión «sin medir» al lado del WPM real, como manda la regla 2 de CLAUDE.md. */
+    /**
+     * Con la comprensión «sin medir» al lado del WPM real, como manda la regla 2 de CLAUDE.md. Con el tema
+     * del lector, como la ruta (fase 6): «Siguiente trozo» lleva el fondo sobre el ancla.
+     */
     @Test
     fun resumenDeUnTrozoConSeguirYRepetir() {
         compose.setContent {
-            LectioTheme(darkTheme = true, dynamicColor = false) {
+            LectioReaderTheme(ReaderTheme.DARK) {
                 BlockSummaryScreen(
                     BlockSummary(
                         wordsPresented = 468,

@@ -8,21 +8,27 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.lectio.core.database.dao.TextReadingRow
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
 import app.lectio.core.database.entity.UserProfileEntity
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.BlockKind
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.TimingModeId
+import io.kotest.assertions.withClue
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -297,7 +303,9 @@ class MigrationTest {
         measured.role shouldBe SessionRole.NOT_RECORDED
         SessionRole.of(measured.role).shouldBeNull()
         measured.comprehension shouldBe 0.85
-        db.sessionDao().measuredForAnalysis().map { it.id } shouldContainExactly listOf("s1")
+        withClue("una sesión medida y completa migra dentro del análisis, como estaba") {
+            measured.excludedFromAnalysis.shouldBeFalse()
+        }
         db.profileDao().get("local") shouldBe UserProfileEntity(
             id = "local", createdAt = Instant.ofEpochMilli(1_758_050_000_000), displayName = null, baselineWpm = null,
             baselineComprehension = null, baselineMeasuredAt = null, currentLevel = 1, maxWpmEverRecorded = 271,
@@ -311,6 +319,93 @@ class MigrationTest {
             (1..LectioDatabase.LEVEL_COUNT).map { it to (it == 1) }
         db.fatigueDao().observeAll().first().shouldBeEmpty()
         db.close()
+    }
+
+    /**
+     * La v7 (fase 6): toda sesión pasa a tener pasos (docs/03 §2.4). Tres sesiones de la
+     * v6 —una cerrada y medida del programa con dos fragmentos, una abierta con uno, y una cerrada sin
+     * ninguno—, con los tramos, los eventos y las respuestas que cuelgan de ellas. El paso 0 de cada una
+     * tiene que salir igual a ella campo a campo, y nada de lo que había puede perderse en cascada.
+     */
+    @Test
+    fun laVersion6ConTresSesionesYSusFragmentosMigraALa7ConElPasoCeroDeCadaUna() = runTest {
+        helper.createDatabase(6).use { v6 ->
+            v6.insert("text", V5_TEXT)
+            v6.insert("text", V5_TEXT + mapOf("id" to "t2", "title" to "Otro texto", "contentHash" to "hash-t2"))
+            v6.insert("text_segment", V3_SEGMENT)
+            v6.insert("text_segment", V3_SEGMENT + mapOf("id" to "g2", "orderIndex" to 1, "contentHash" to "hash-g2"))
+            listOf(V6_CLOSED_SESSION, V6_OPEN_SESSION, V6_WHOLE_TEXT_SESSION, V6_ABANDONED_SESSION).forEach {
+                v6.insert("session", it)
+            }
+            // el segundo fragmento de s1 entra antes que el primero: el tipo lo decide el orden, no la fila
+            listOf(V6_SECOND_BLOCK, V6_BLOCK, V6_OPEN_BLOCK).forEach { v6.insert("session_block", it) }
+            V6_BLOCK_SEGMENTS.forEach { v6.insert("block_segment", it) }
+            V6_EVENTS.forEach { v6.insert("interaction_event", it) }
+            V6_ANSWERS.forEach { v6.insert("answer", it) }
+        }
+        helper.runMigrationsAndValidate(7, listOf(LectioDatabase.MIGRATION_6_7)).use { v7 ->
+            v7.assertStepZeroOfEachSessionAndNothingLost()
+        }
+
+        val db = openLectio()
+        val sessions = db.sessionDao()
+        val closed = sessions.get("s1")!!
+        closed shouldBe expectedSession.copy(
+            segmentId = "g1", levelId = 1, plannedBy = SessionOrigin.LEVEL_PROGRAM, role = "STANDARD",
+            comprehension = 0.85, comprehensionCorrected = 0.8, effectiveWpm = 216.4,
+            scoreFormulaId = "chance_corrected_v1",
+            config = expectedSession.config.copy(questionsPerBlock = 6, optionCount = 4),
+        )
+        // leído con Room, cada paso 0 es su sesión campo a campo; el tipo, el del primer fragmento o el del modo
+        sessions.stepsOf("s1") shouldContainExactly listOf(stepZeroOf(closed, kind = BlockKind.RSVP_ORP))
+        sessions.stepsOf("s2") shouldContainExactly listOf(stepZeroOf(sessions.get("s2")!!, kind = BlockKind.CHUNKED))
+        sessions.stepsOf("s3") shouldContainExactly listOf(stepZeroOf(sessions.get("s3")!!, kind = BlockKind.REAL_TEXT))
+        sessions.stepsOf("s4") shouldContainExactly listOf(stepZeroOf(sessions.get("s4")!!, kind = BlockKind.RSVP))
+        sessions.step("s4", 0)!!.status shouldBe StepStatus.DONE
+        sessions.step("s1", 0)!!.forLevel.shouldBeTrue()
+        sessions.step("s2", 0)!!.status shouldBe StepStatus.PENDING
+        db.blockDao().blocksOf("s1").map { it.id to it.stepIndex } shouldContainExactly listOf("b1" to 0, "b2" to 0)
+        db.blockDao().segmentsOf("b1").size shouldBe 2
+        db.blockDao().eventsOf("b1").size shouldBe 2
+        db.answerDao().answersOf("s1").map { it.stepIndex to it.answeredAt }.toSet() shouldBe setOf(0 to null)
+
+        // la biblioteca y las guardas dan lo mismo que cuando leían session
+        sessions.completedSegmentIds("t1") shouldContainExactly listOf("g1")
+        sessions.latestCompletedOfText("t1")!!.sessionId shouldBe "s1"
+        sessions.hasSessions("t2").shouldBeTrue()
+        sessions.observeReadingSummaries().first().associateBy { it.textId } shouldBe mapOf(
+            "t1" to TextReadingRow("t1", Instant.ofEpochMilli(S2_STARTED_AT), 1, readWholeBeforeChunks = false),
+            "t2" to TextReadingRow("t2", Instant.ofEpochMilli(S3_STARTED_AT), 0, readWholeBeforeChunks = true),
+        )
+        db.textDao().hasReadSegments("t1").shouldBeTrue()
+        db.textDao().delete("t2") shouldBe 0
+
+        // la única diferencia deliberada (docs/10 §103, precisado): la abierta se retoma desde su último
+        // fragmento guardado, 40 minutos después de empezar, y no desde su comienzo
+        val since = Instant.ofEpochMilli(S2_STARTED_AT + 35 * MINUTE)
+        sessions.latestOpenSince(since)!!.id shouldBe "s2"
+        sessions.openBefore(since).shouldBeEmpty()
+        db.close()
+    }
+
+    /**
+     * Una sesión de la v6 sin fragmentos toma el tipo de su modo, con la tabla que la migración lleva en
+     * SQL: tiene que ser la misma que `SessionStepRecord.kindFor`, que es la que usa el espejo.
+     */
+    @Test
+    fun unaSesionSinFragmentosTomaElTipoDeSuModoConLaMismaTablaQueElEspejo() = runTest {
+        helper.createDatabase(6).use { v6 ->
+            v6.insert("text", V5_TEXT)
+            ReadingMode.entries.forEach { mode ->
+                v6.insert("session", V6_SESSION + mapOf("id" to mode.name, "mode" to mode.name))
+            }
+        }
+        helper.runMigrationsAndValidate(7, listOf(LectioDatabase.MIGRATION_6_7)).use { v7 ->
+            val kinds = v7.prepare("SELECT sessionId, kind FROM session_step").use {
+                buildMap { while (it.step()) put(it.getText(0), it.getText(1)) }
+            }
+            kinds shouldBe ReadingMode.entries.associate { it.name to SessionStepRecord.kindFor(it).name }
+        }
     }
 
     /**
@@ -406,6 +501,104 @@ class MigrationTest {
         it.getLong(13) shouldBe 0L
         it.step().shouldBeFalse() // una sola fila
     }
+
+    /**
+     * Lo que [laVersion6ConTresSesionesYSusFragmentosMigraALa7ConElPasoCeroDeCadaUna] comprueba en SQL
+     * sobre la base migrada: un paso 0 por sesión, igual a ella en cada columna que comparten, y nada
+     * perdido en cascada.
+     */
+    private fun SQLiteConnection.assertStepZeroOfEachSessionAndNothingLost() {
+        count("SELECT COUNT(*) FROM session WHERE planKind = 'READING'") shouldBe 4L
+        count("SELECT COUNT(*) FROM session_step WHERE stepIndex = 0") shouldBe 4L
+        count("SELECT COUNT(*) FROM session_step") shouldBe 4L
+
+        // cada columna que el paso comparte con su sesión, las 27 de la lectura, el resultado y el
+        // dispositivo (refresco y ahorro de batería) y las 56 de la configuración, igual en cada fila:
+        // la lista sale del esquema, no de la migración
+        val shared = columns("session_step").map { it.first }.toSet()
+            .intersect(columns("session").map { it.first }.toSet())
+        shared.size shouldBe 27 + 56
+        shared.forEach { column ->
+            withClue(column) {
+                count(
+                    "SELECT COUNT(*) FROM session_step AS st JOIN session AS s ON s.id = st.sessionId " +
+                        "WHERE st.`$column` IS NOT s.`$column`",
+                ) shouldBe 0L
+            }
+        }
+        assertComputedColumnsOfStepZero()
+
+        // nada se borró en cascada, y fragmentos y respuestas son del paso 0
+        count("SELECT COUNT(*) FROM session_block") shouldBe 3L
+        count("SELECT COUNT(*) FROM session_block WHERE stepIndex = 0") shouldBe 3L
+        count("SELECT COUNT(*) FROM block_segment") shouldBe V6_BLOCK_SEGMENTS.size.toLong()
+        count("SELECT COUNT(*) FROM interaction_event") shouldBe V6_EVENTS.size.toLong()
+        count("SELECT COUNT(*) FROM answer") shouldBe V6_ANSWERS.size.toLong()
+        count("SELECT COUNT(*) FROM answer WHERE stepIndex = 0 AND answeredAt IS NULL") shouldBe
+            V6_ANSWERS.size.toLong()
+        // lo que la v6 no sabía queda **nulo**, que es «no se midió» y no un cero: la dificultad del
+        // trozo que leyó el paso (su fila solo guarda la del texto) y el periodo de fotograma medido de
+        // cada fragmento, que hasta la v7 no se medía
+        count("SELECT COUNT(*) FROM session_step WHERE segmentDifficultyScore IS NULL") shouldBe 4L
+        count("SELECT COUNT(*) FROM session_block WHERE framePeriodNanos IS NULL") shouldBe 3L
+
+        // los ejercicios nacen vacíos: antes de la v7 no los había
+        count("SELECT COUNT(*) FROM drill_result") shouldBe 0L
+        count("SELECT COUNT(*) FROM drill_trial") shouldBe 0L
+    }
+
+    /** El primer valor de la primera fila de [sql], un recuento. */
+    private fun SQLiteConnection.count(sql: String): Long = prepare(sql).use {
+        it.step().shouldBeTrue()
+        it.getLong(0)
+    }
+
+    /**
+     * Lo que el paso 0 de cada sesión de [laVersion6ConTresSesionesYSusFragmentosMigraALa7ConElPasoCeroDeCadaUna]
+     * no copia de una columna de su sesión: el tipo, el estado, `forLevel`, `completedAt`, el plan vacío y
+     * sin motivo para saltarlo.
+     */
+    private fun SQLiteConnection.assertComputedColumnsOfStepZero() = prepare(
+        "SELECT st.sessionId, st.kind, st.status, st.plannedMillis, st.forLevel, st.targetWpm IS NULL, " +
+            "st.drillType IS NULL, st.aboutStepIndex IS NULL, st.delayBucket IS NULL, st.questionCount IS NULL, " +
+            "st.questionSetId IS NULL, st.questionIds, st.completedAt IS s.endedAt, st.accuracy IS NULL, " +
+            "st.skipReason IS NULL " +
+            "FROM session_step AS st JOIN session AS s ON s.id = st.sessionId ORDER BY st.sessionId",
+    ).use {
+        listOf(
+            // el tipo de su primer fragmento por orden, no el del segundo; cerrada; del programa de niveles
+            StepZero("s1", "RSVP_ORP", "DONE", forLevel = 1L),
+            // el fragmento manda sobre el modo, que daría REAL_TEXT; abierta
+            StepZero("s2", "CHUNKED", "PENDING", forLevel = 0L),
+            // sin fragmentos, el de su modo, CONVENTIONAL
+            StepZero("s3", "REAL_TEXT", "DONE", forLevel = 0L),
+            // abandonada: cerrada e incompleta. El estado sale de endedAt, no de completed
+            StepZero("s4", "RSVP", "DONE", forLevel = 0L),
+        ).forEach { expected ->
+            it.step().shouldBeTrue()
+            withClue(expected.sessionId) {
+                it.getText(0) shouldBe expected.sessionId
+                it.getText(1) shouldBe expected.kind
+                it.getText(2) shouldBe expected.status
+                it.getLong(3) shouldBe 0L // sin minutos: la v6 no los planificaba
+                it.getLong(4) shouldBe expected.forLevel
+                (5..10).forEach { column -> it.getLong(column) shouldBe 1L } // sin plan, ejercicio ni preguntas
+                it.getText(11) shouldBe "[]"
+                it.getLong(12) shouldBe 1L // completedAt es el endedAt de la sesión, nulo si está abierta
+                it.getLong(13) shouldBe 1L
+                it.getLong(14) shouldBe 1L // ninguno se saltó
+            }
+        }
+        it.step().shouldBeFalse()
+    }
+
+    /** Lo que se espera de un paso 0 migrado en [assertComputedColumnsOfStepZero]. */
+    private data class StepZero(
+        val sessionId: String,
+        val kind: String,
+        val status: String,
+        val forLevel: Long,
+    )
 
     /** Las nueve filas de `level_progress` que deja la v5 → v6 con el reloj fijo en [MIGRATED_AT]. */
     private fun SQLiteConnection.assertNineLevelsWithTheFirstUnlocked() = prepare(
@@ -570,13 +763,143 @@ class MigrationTest {
         /** El instante de la migración a la v6 en las pruebas, con reloj fijo. */
         val MIGRATED_AT: Instant = Instant.ofEpochMilli(1_758_400_000_000)
 
+        const val MINUTE = 60_000L
+
+        /** Cuándo empezaron la sesión abierta y la del texto entero de la v6. */
+        const val S2_STARTED_AT = 1_758_300_000_000L
+        const val S3_STARTED_AT = 1_758_200_000_000L
+
+        /** Cuándo empezó la abandonada: antes que todas, para no mover la última lectura de t1. */
+        const val S4_STARTED_AT = 1_758_000_000_000L
+
+        /** [V5_SESSION] en la v6, que ya dice su papel. */
+        val V6_SESSION: Map<String, Any?> = V5_SESSION + ("role" to "STANDARD")
+
+        /** Cerrada, completa y medida, del programa de niveles, sobre el trozo g1, con dos fragmentos. */
+        val V6_CLOSED_SESSION: Map<String, Any?> = V6_SESSION + mapOf(
+            "levelId" to 1,
+            "plannedBy" to "LEVEL_PROGRAM",
+            "comprehension" to 0.85,
+            "comprehensionCorrected" to 0.8,
+            "effectiveWpm" to 216.4,
+            "scoreFormulaId" to "chance_corrected_v1",
+        )
+
+        /** Abierta en el modo 5 sobre el trozo g2, con un fragmento guardado 40 minutos después de empezar. */
+        val V6_OPEN_SESSION: Map<String, Any?> = V6_SESSION + mapOf(
+            "id" to "s2", "mode" to "GUIDED_FIXATIONS", "segmentId" to "g2", "startedAt" to S2_STARTED_AT,
+            "endedAt" to null, "completed" to false, "excludedFromAnalysis" to true, "wordsPresented" to 300,
+            "activeMillis" to 60_000L,
+        )
+
+        /**
+         * Cerrada y completa, en el modo 1, sobre el texto entero de t2 y sin fragmentos, y con el papel
+         * sin registrar de las filas de la v5: el centinela se copia al paso tal cual.
+         */
+        val V6_WHOLE_TEXT_SESSION: Map<String, Any?> = V6_SESSION + mapOf(
+            "id" to "s3", "textId" to "t2", "segmentId" to null, "mode" to "CONVENTIONAL", "role" to "UNKNOWN",
+            "startedAt" to S3_STARTED_AT, "endedAt" to S3_STARTED_AT + 10 * MINUTE, "nominalWpm" to 0,
+            "nominalMillis" to 0L,
+        )
+
+        /**
+         * Cerrada **incompleta**, sin fragmentos y fuera del análisis: una que se abandonó (salir del modo 1,
+         * o el barrido de los 30 minutos), un sondeo. Es la única en que `endedAt` y `completed` no dicen lo
+         * mismo, y su paso 0 tiene que salir `DONE` y con `completedAt` en su `endedAt`: la sesión ya no se
+         * escribe, así que nada lo corregiría después.
+         */
+        val V6_ABANDONED_SESSION: Map<String, Any?> = V6_SESSION + mapOf(
+            "id" to "s4", "mode" to "RSVP", "segmentId" to "g2", "role" to "PROBE",
+            "startedAt" to S4_STARTED_AT, "endedAt" to S4_STARTED_AT + 5 * MINUTE, "completed" to false,
+            "excludedFromAnalysis" to true, "wordsPresented" to 120, "activeMillis" to 25_000L,
+        )
+
+        /** Un fragmento de la v6: las 26 columnas de `session_block`, sin paso. El primero de s1. */
+        val V6_BLOCK: Map<String, Any?> = mapOf(
+            "id" to "b1", "sessionId" to "s1", "orderIndex" to 0, "kind" to "RSVP_ORP", "mode" to "RSVP_ORP",
+            "startedAt" to 1_758_100_000_500L, "endedAt" to 1_758_100_400_000L, "nominalWpm" to 275,
+            "achievedWpm" to 268.0, "wordsPresented" to 400, "charsPresented" to 1_950, "syllablesPresented" to 840,
+            "itemsPresented" to 430, "activeMillis" to 90_000L, "nominalMillis" to 87_000L, "backtrackCount" to 1,
+            "timingErrorMeanNanos" to 2_000_000L, "timingJitterP95Nanos" to 4_000_000L, "timingValid" to true,
+            "timingErrorSignedNanos" to -500_000L, "timingEventCount" to 420, "comprehension" to null,
+            "comprehensionCorrected" to null, "accuracy" to null, "startWordIndex" to 0, "endWordIndex" to 399,
+        )
+
+        /**
+         * El segundo de s1, con otro tipo: inventado para ver que el paso toma el del **primero** por
+         * `orderIndex`, aunque se inserte antes.
+         */
+        val V6_SECOND_BLOCK: Map<String, Any?> = V6_BLOCK + mapOf(
+            "id" to "b2",
+            "orderIndex" to 1,
+            "kind" to "RSVP",
+            "startedAt" to 1_758_100_400_500L,
+            "endedAt" to 1_758_100_900_000L,
+            "startWordIndex" to 400,
+            "endWordIndex" to 811,
+        )
+
+        /** El de la sesión abierta: 40 minutos después de empezar, y de otro tipo que su modo. */
+        val V6_OPEN_BLOCK: Map<String, Any?> = V6_BLOCK + mapOf(
+            "id" to "b3",
+            "sessionId" to "s2",
+            "kind" to "CHUNKED",
+            "mode" to "GUIDED_FIXATIONS",
+            "startedAt" to S2_STARTED_AT + 500L,
+            "endedAt" to S2_STARTED_AT + 40 * MINUTE,
+        )
+
+        val V6_BLOCK_SEGMENTS: List<Map<String, Any?>> = listOf(
+            "b1" to 0,
+            "b1" to 1,
+            "b2" to 0,
+            "b3" to 0,
+        ).map { (block, index) ->
+            mapOf(
+                "blockId" to block, "segmentIndex" to index, "nominalWpm" to 275 + 25 * index, "startItem" to 0,
+                "wordsPresented" to 200, "activeMillis" to 45_000L, "nominalMillis" to 43_500L,
+                "timingErrorMeanNanos" to 2_000_000L, "timingJitterP95Nanos" to 4_000_000L,
+            )
+        }
+
+        val V6_EVENTS: List<Map<String, Any?>> = listOf(
+            Triple("b1", "BACK", 35),
+            Triple("b1", "SPEED_UP", 300),
+            Triple("b2", "PAUSE", null),
+        ).map { (block, type, after) ->
+            mapOf(
+                "blockId" to block,
+                "segmentIndex" to 0,
+                "atOffsetNanos" to 1_000_000_000L,
+                "type" to type,
+                "wordIndex" to 40,
+                "valueAfter" to after,
+            )
+        }
+
+        /** Las respuestas de s1, como las guardaba la fase 3: sin fragmento y en la ventana inmediata. */
+        val V6_ANSWERS: List<Map<String, Any?>> = (0 until 3).map { i ->
+            mapOf(
+                "sessionId" to "s1",
+                "blockId" to null,
+                "questionId" to "set#$i",
+                "selectedIndex" to if (i == 2) null else 1,
+                "isCorrect" to (i == 0),
+                "responseMillis" to 4_200L,
+                "confidence" to 3,
+                "delayBucket" to "IMMEDIATE",
+            )
+        }
+
         /** [V1_SESSION] leída por Room en la v2: igual, campo a campo. */
         val expectedSession = SessionEntity(
             id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_758_100_000_000),
             endedAt = Instant.ofEpochMilli(1_758_100_900_000), mode = ReadingMode.RSVP_ORP, textId = "t1",
             segmentId = null, levelId = null, plannedBy = SessionOrigin.FREE,
             // centinela de la v6: aquella sesión no dijo su papel, y no se deduce (como reservedFor)
-            role = "UNKNOWN", experimentRunId = null,
+            role = "UNKNOWN",
+            // un hecho de la v7, no un centinela: hasta entonces toda sesión leía un texto (G12)
+            planKind = SessionPlanKind.READING, experimentRunId = null,
             experimentArm = null, textGenre = TextGenre.ENSAYO, textDifficultyScore = 0.5,
             difficultyFormulaId = "DIFFICULTY_1", wordsPresented = 812,
             charsPresented = 3_950, syllablesPresented = 1_702, activeMillis = 180_000, nominalWpm = 275,

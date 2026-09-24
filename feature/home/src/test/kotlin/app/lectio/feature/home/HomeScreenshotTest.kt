@@ -1,9 +1,13 @@
 package app.lectio.feature.home
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.testing.LectioScreenshots
 import app.lectio.engine.adaptive.LevelTable
@@ -16,9 +20,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Capturas de la pantalla de inicio (docs/10 §156b): «Entrenar» con su nivel, la sesión que se puede
- * retomar, el trozo con el que seguir, las tres entradas y los textos recientes; y el inicio recién
- * instalado, sin textos y en el nivel 1. Ningún WPM en ninguna de las dos (docs/07 §8). Roborazzi
- * las compara con `src/test/screenshots`.
+ * retomar —una lectura de un texto o una sesión con plan—, el trozo con el que seguir, las entradas y los
+ * textos recientes; el inicio recién instalado, sin textos y en el nivel 1; y con la letra al 200 %.
+ * Ningún WPM en ninguna (docs/07 §8). Roborazzi las compara con `src/test/screenshots`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -77,6 +81,58 @@ class HomeScreenshotTest {
         )
     }
 
+    /**
+     * Una sesión completa a medias: la tarjeta de retomar dice qué es y por dónde va, «paso 5 de 11», y
+     * que la ventana cuenta desde la última actividad; debajo, la entrada «Ejercicios» con las demás.
+     */
+    @Test
+    fun inicioConUnaSesionConPlanParaRetomar() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                HomeScreen(state = planState(), onIntent = {})
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/home_resume_plan.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    /** Lo mismo con la letra del sistema al 200 % (docs/07 §10): las tarjetas crecen y la lista rueda. */
+    @Test
+    fun inicioConLetraGrande() {
+        compose.setContent {
+            val base = LocalDensity.current
+            // la escala de fuente no es un cualificador de recursos: se emula con la densidad
+            CompositionLocalProvider(LocalDensity provides Density(base.density, LARGE_FONT_SCALE * base.fontScale)) {
+                LectioTheme(dynamicColor = false) {
+                    HomeScreen(state = planState(), onIntent = {})
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/home_large_font.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    private fun planState() = HomeUiState(
+        loading = false,
+        train = TrainCard(LevelTable()[2]),
+        resumePlan = PlanResumeCard(sessionId = "p", kind = SessionPlanKind.FULL, nextStep = 5, stepCount = 11),
+        continueReading = ContinueCard(
+            textId = "2",
+            segmentId = "k4",
+            title = "Sobre la memoria",
+            chapter = "Capítulo 3",
+            chunkNumber = 5,
+            chunkCount = 8,
+        ),
+        recent = listOf(recent("2", "Sobre la memoria", words = 4_800, difficulty = 0.7)),
+    )
+
     private fun recent(
         id: String,
         title: String,
@@ -91,3 +147,6 @@ class HomeScreenshotTest {
         difficulty = difficulty,
     )
 }
+
+/** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
+private const val LARGE_FONT_SCALE = 2f

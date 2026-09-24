@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stats_title">Statistics</string>
-    <string name="stats_sessions">%1$d sessions, %2$d with comprehension measured</string>
-    <string name="stats_nothing_measured">No session has its comprehension measured yet, so there are no averages to show. Answer the questions after a chunk and they will appear here.</string>
+    <string name="stats_sessions">%1$d readings in %2$d sessions; %3$d with comprehension measured</string>
+    <string name="stats_nothing_measured">No reading has its comprehension measured yet, so there are no averages to show. Answer the questions after a chunk and they will appear here.</string>
     <string name="stats_mean_effective">Mean effective speed</string>
     <string name="stats_mean_wpm">Mean actual WPM</string>
     <string name="stats_mean_comprehension">Mean comprehension</string>
-    <string name="stats_unmeasured_note">Averages cover measured sessions that count towards the analysis. Left out: %1$d without a measurement and %2$d excluded.</string>
+    <string name="stats_unmeasured_note">Averages cover measured readings that count towards the analysis. Left out: %1$d without a measurement and %2$d excluded.</string>
     <string name="stats_effective">Effective speed</string>
     <string name="stats_percent">%1$d %%</string>
     <string name="stats_excluded">Excluded from analysis: it was left unfinished, the timing was not valid, the text extracted badly, or battery saver was on.</string>
@@ -14,10 +14,11 @@
     <string name="stats_caveat">A single reader, with no control group. A change in these numbers may come from the training, from the practice of taking these tests, or from both. The most informative comparison is with your own baseline, and even that is an observation, not a demonstration.</string>
     <string name="stats_effective_note">Combining speed and comprehension into a single number is this app’s own idea, not an established measure: it compares your own sessions with each other.</string>
     <plurals name="stats_mode_heading">
-        <item quantity="one">%1$s · %2$d measured session</item>
-        <item quantity="other">%1$s · %2$d measured sessions</item>
+        <item quantity="one">%1$s · %2$d measured reading</item>
+        <item quantity="other">%1$s · %2$d measured readings</item>
     </plurals>
     <string name="stats_mode_conventional">Conventional reading</string>
+    <string name="stats_mode_conventional_columns">Text in two columns</string>
     <string name="stats_mode_conventional_paced">Conventional with pacer</string>
     <string name="stats_mode_rsvp">RSVP</string>
     <string name="stats_mode_rsvp_orp">RSVP with ORP</string>
@@ -28,5 +29,32 @@
     <string name="stats_mode_comprehension_test">Comprehension test</string>
     <string name="stats_mode_adaptive">Adaptive training</string>
     <string name="stats_mode_skimming">Skimming</string>
-    <string name="stats_by_mode_note">One average per mode: reading word by word, in groups or on a page are different conditions, and an average of all of them together would describe none.</string>
+    <string name="stats_by_mode_note">One average per mode: reading word by word, in groups or on a page are different conditions, and an average of all of them together would describe none. Text in two columns is kept apart from conventional reading: with lines of about 18 characters it is not the same condition.</string>
+
+    <!-- Since phase 6 averages come from readings (the steps that read), not sessions. Drills: last threshold, no trend below five. -->
+    <string name="stats_plans_note">In full and short sessions, each measured reading counts in the average of its own mode, with its own comprehension; one without questions, like the fixations and word groups of the full session, is left out as not measured.</string>
+    <string name="stats_plan_full">Full session</string>
+    <string name="stats_plan_short">Short session</string>
+    <string name="stats_plan_baseline">Baseline</string>
+    <string name="stats_plan_row_note">These figures are the level text’s; its other measured readings count in the averages of their mode.</string>
+    <string name="stats_plan_row_not_read">It closed before the level text: there is no reading to summarise here.</string>
+    <string name="stats_baseline_row">The baseline reads two texts and neither one sums up the session: each counts in the averages of its mode.</string>
+    <!-- G51: with fewer than four questions (the full session's pair, three each) a reading is not a measurement on its own. -->
+    <plurals name="stats_counted_note">
+        <item quantity="one">Left out of the averages: %1$d reading with fewer than four questions, like those in the full session’s pair. With so few, a percentage would suggest a precision that is not there. As counts: %2$s.</item>
+        <item quantity="other">Left out of the averages: %1$d readings with fewer than four questions, like those in the full session’s pair. With so few, a percentage would suggest a precision that is not there. As counts: %2$s.</item>
+    </plurals>
+    <string name="stats_counted_mode">%1$s, %2$d of %3$d</string>
+    <string name="stats_failed">The statistics could not be read. Open the screen again.</string>
+    <string name="stats_drills_title">Drills</string>
+    <plurals name="stats_drill_heading">
+        <item quantity="one">%1$s · %2$d pass</item>
+        <item quantity="other">%1$s · %2$d passes</item>
+    </plurals>
+    <string name="stats_drill_last">Last threshold, level %1$s: %2$s</string>
+    <string name="stats_drill_none_counted">No pass counts yet: in all of them the screen did not present what was asked.</string>
+    <string name="stats_drill_trend">Line fitted to %1$d thresholds at level %2$s: from %3$s to %4$s</string>
+    <string name="stats_drill_no_trend">Not enough data for a trend yet: %1$d thresholds at this level are needed, and there are %2$d.</string>
+    <string name="stats_drills_levels">Thresholds from different levels are not compared: each goes with its own. A bound (≥, ≤) is not a measurement and is left out of the trend.</string>
+    <string name="stats_drills_evidence">Improvement in these drills may be specific to the task: people usually get better at what they practise and not at different tasks (Simons et al., 2016).</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.drawText
 import app.lectio.core.designsystem.theme.ReaderColors
 import app.lectio.core.model.GuideLevel
+import app.lectio.core.ui.presentation.rememberShownItem
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
 
@@ -46,7 +47,7 @@ fun PagedSurface(
     modifier: Modifier = Modifier,
     showContent: Boolean = true,
 ) {
-    val shown = rememberShownItem(runner, presenting, onFrame, onBlockEnded)
+    val shown = rememberShownItem(runner.clock, runner.currentItem, presenting, onFrame, onBlockEnded)
     // Si la página ya estaba a la vista con su zona —la fijación de 1 s tras un toque—, la zona no se
     // apaga un fotograma al arrancar el reloj: el ítem es el mismo. Tras la cuenta atrás, que no
     // enseña la página, la zona sí espera a su primer fotograma, que es cuando empieza a contar.
@@ -71,9 +72,16 @@ private class VisibleBefore {
 }
 
 /**
- * La página [page] en la columna de la pantalla, con la zona del ítem [i] si [highlight] y si la zona
- * está en esa página. En el modo 5 la página es la de la zona; en el modo 1 con marcapasos es la que
- * pasa quien lee, y el resalte solo se ve cuando coinciden (docs/07 §2.4: se puede ignorar).
+ * La página [page] en la pantalla, columna a columna, con la zona del ítem [i] si [highlight] y si la
+ * zona está en esa página. En el modo 5 la página es la de la zona; en el modo 1 con marcapasos es la
+ * que pasa quien lee, y el resalte solo se ve cuando coinciden (docs/07 §2.4: se puede ignorar).
+ *
+ * Cada columna es un tramo de renglones del mismo texto maquetado (`PagedLayout`): se dibuja el texto
+ * entero desplazado hasta ella y recortado a sus renglones, del primero al final del último —y no a la
+ * altura de la página, que dejaba asomar por abajo el comienzo del renglón siguiente, el que abre la
+ * otra columna o la otra página—. La zona está en coordenadas del texto y se pinta solo en la columna
+ * de su renglón; su punto de fijación va bajo el renglón y puede salir de su caja, así que se recorta a
+ * la página y no a los renglones.
  */
 @Suppress("LongParameterList") // lo que decide qué se pinta, sin estado propio
 internal fun DrawScope.drawPage(
@@ -85,30 +93,61 @@ internal fun DrawScope.drawPage(
     highlight: Boolean,
 ) {
     val z = block.zones
-    val top = block.paged.pageTop(page)
-    val guide = block.guide
     val hasZone = highlight && !z.left[i].isNaN() && z.page[i] == page
-    val layout = block.paged.layout
-    translate(left = block.geometry.columnLeft, top = block.geometry.pageTop - top) {
-        clipRect(left = -size.width, top = top, right = size.width * 2, bottom = top + block.geometry.pageHeight) {
-            if (hasZone && guide.highlightsZone) drawZone(block, i, colors, g)
-            // Con guía 3 la página se atenúa también mientras la zona espera al reloj: si no, el primer
-            // fotograma tras la cuenta atrás salía a plena luz y la página destellaba (revisión de E).
-            // Lo que no se atenúa es una página cuya zona está en otra, la del marcapasos del modo 1.
-            val dimmed = guide.dimsRest && (hasZone || !highlight)
+    // Con guía 3 la página se atenúa también mientras la zona espera al reloj: si no, el primer
+    // fotograma tras la cuenta atrás salía a plena luz y la página destellaba (revisión de E).
+    // Lo que no se atenúa es una página cuya zona está en otra, la del marcapasos del modo 1.
+    val dimmed = block.guide.dimsRest && (hasZone || !highlight)
+    // con los extremos en enteros, y no con slotsOf, que es un IntRange nuevo en cada redibujo (docs/02 §5)
+    for (slot in page * block.paged.columns until block.paged.endSlotOf(page)) {
+        drawSlot(block, slot, zone = if (hasZone) i else NO_ZONE, dimmed, colors, g)
+    }
+}
+
+/**
+ * La columna [slot] de la página: sus renglones, recortados del primero al final del último, y la zona
+ * [zone] si cae en ella ([NO_ZONE] si la página no tiene zona que pintar).
+ */
+@Suppress("LongParameterList") // lo que decide qué se pinta, sin estado propio
+private fun DrawScope.drawSlot(
+    block: PagedBlock,
+    slot: Int,
+    zone: Int,
+    dimmed: Boolean,
+    colors: ReaderColors,
+    g: ReaderGeometry,
+) {
+    val paged = block.paged
+    val z = block.zones
+    val guide = block.guide
+    val layout = paged.layout
+    val top = paged.slotTop(slot)
+    val linesBottom = paged.slotBottom(slot)
+    val pageBottom = top + block.geometry.pageHeight
+    val zoneHere = zone != NO_ZONE && z.top[zone] >= top && z.top[zone] < linesBottom
+    translate(left = block.geometry.leftOf(paged.columnOf(slot)), top = block.geometry.pageTop - top) {
+        clipRect(left = -size.width, top = top, right = size.width * 2, bottom = minOf(linesBottom, pageBottom)) {
+            if (zoneHere && guide.highlightsZone) drawZone(block, zone, colors, g)
             drawText(
                 layout,
                 color = if (dimmed) colors.onBackground.copy(alpha = DIMMED_ALPHA) else colors.onBackground,
             )
-            if (dimmed && hasZone) {
-                clipRect(left = z.left[i], top = z.top[i], right = z.right[i], bottom = z.bottom[i]) {
+            if (dimmed && zoneHere) {
+                clipRect(left = z.left[zone], top = z.top[zone], right = z.right[zone], bottom = z.bottom[zone]) {
                     drawText(layout, color = colors.onBackground)
                 }
             }
-            if (hasZone && guide.showsFixationPoint) drawPoint(block, i, colors, g)
+        }
+        if (zoneHere && guide.showsFixationPoint) {
+            clipRect(left = -size.width, top = top, right = size.width * 2, bottom = pageBottom) {
+                drawPoint(block, zone, colors, g)
+            }
         }
     }
 }
+
+/** Sin zona que pintar en la página. */
+private const val NO_ZONE = -1
 
 /** El fondo de la zona activa, algo más ancho que el texto para que no roce las letras. */
 private fun DrawScope.drawZone(

@@ -1,2 +1,2 @@
-- [Patrones de error entre motores](patrones-errores-motores.md) — 20 patrones: tautologías, % a la magnitud equivocada, criterios sin plazo, guardas en una rama y no en su gemela
-- [Sonda Java sin editar el repo](sonda-java-sin-editar.md) — probar entradas contra las clases compiladas de los :engine:* y buscar asignaciones con javap
+- [Patrones de error entre motores](patrones-errores-motores.md) — 26 patrones: tautologías, % a la magnitud equivocada, snapshot ignorado, dos fuentes para una magnitud, reglas inalcanzables
+- [Sonda Java sin editar el repo](sonda-java-sin-editar.md) — probar entradas contra las clases compiladas de los :engine:* (también en worktrees) y buscar asignaciones con javap

@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionSetRecord
+import app.lectio.core.model.QuestionType
 import app.lectio.qgen.api.GeneratedQuestionSet
 
 /**
@@ -58,7 +59,30 @@ interface QuestionRepository {
      * observación entra en la curva (docs/04 §6.2).
      */
     suspend fun scoringAnswerCount(sessionId: String): Int
+
+    /**
+     * Las respuestas de un **paso de lectura** que puntúan (docs/04 §6.6): las de la
+     * ventana inmediata que cuelgan de él (`answer.stepIndex`), sin la trampa (docs/06 §3.1), con lo
+     * que la medida necesita de su pregunta. Cuántas son es el peso con que el paso entra en la curva
+     * (docs/04 §6.2); juntas, las de los dos pasos del par dan la comprensión de su observación, que es
+     * una sola. Las de retención (`MIN_10` y posteriores) no dicen cómo se leyó y no salen. En una
+     * sesión de un texto todas cuelgan del paso 0, y son las de [scoringAnswerCount].
+     */
+    suspend fun scoringAnswersOf(
+        sessionId: String,
+        stepIndex: Int,
+    ): List<ScoringAnswer>
 }
+
+/**
+ * Una respuesta que puntúa, con lo que la medida necesita de su pregunta: su tipo, que la pondera
+ * (docs/06 §6), si acertó, y la *k* de su corrección por azar (docs/04 §7.1).
+ */
+data class ScoringAnswer(
+    val type: QuestionType,
+    val isCorrect: Boolean,
+    val optionCount: Int,
+)
 
 /**
  * El identificador de un conjunto, **derivado de lo que lo define**: quién lo escribió, con qué
@@ -83,3 +107,11 @@ fun stableQuestionIdOf(
     setId: String,
     orderIndex: Int,
 ): String = "$setId#$orderIndex"
+
+/**
+ * El conjunto de una pregunta, a partir de su identificador: el inverso de [stableQuestionIdOf].
+ * Lo usa un paso de preguntas para volver a cargar las que enseña (`session_step.questionIds`,
+ * docs/06 §7), que en la línea base son de dos variantes. Un identificador de
+ * conjunto no lleva `#` ([stableIdOf]: generador, versión, hash hexadecimal y variante).
+ */
+fun questionSetIdOf(questionId: String): String = questionId.substringBeforeLast('#')

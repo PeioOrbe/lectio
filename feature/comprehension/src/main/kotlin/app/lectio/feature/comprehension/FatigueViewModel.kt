@@ -18,8 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * La fatiga de una sesión ya cerrada (docs/07 §7.3). Qué escalas se piden lo decide el modo de la
- * sesión ([scalesFor]); guardar escribe la fila y pasa al resumen, que es quien la lee: el ajuste
+ * La fatiga de una sesión ya cerrada (docs/07 §7.3). Qué escalas se piden lo deciden la clase de sesión
+ * y, en una lectura de un texto, su modo ([scalesFor]): la corta pregunta dos, la completa cinco
+ * (docs/07 §7.1–7.2). Guardar escribe la fila y pasa al resumen, que es quien la lee: el ajuste
  * entra con la fatiga de su sesión o sin ella, y no se rehace después (`ApplySessionOutcome`).
  *
  * `secondsSinceSessionEnd` se mide contra el reloj de pared: es «cuándo se rellenó», una fecha, y
@@ -53,7 +54,7 @@ class FatigueViewModel @Inject constructor(
         _state.value = runCatching {
             val session = checkNotNull(sessions.get(sessionId)) { "no hay sesión $sessionId" }
             endedAt = session.endedAt
-            FatigueUiState.Form(scales = scalesFor(session.mode))
+            FatigueUiState.Form(scales = scalesFor(session.planKind, session.mode))
         }.onFailure { if (it is CancellationException) throw it }
             .getOrElse {
                 Log.w(TAG, "no se pudo abrir la fatiga de la sesión $sessionId", it)

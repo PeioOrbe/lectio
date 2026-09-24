@@ -12,6 +12,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -378,7 +379,8 @@ class FileTextRepositoryTest {
     ) = SessionEntity(
         id = id, profileId = "local", startedAt = Instant.ofEpochMilli(1_000), endedAt = null,
         mode = ReadingMode.RSVP, textId = textId, segmentId = segmentId, levelId = null,
-        plannedBy = SessionOrigin.FREE, role = "STANDARD", experimentRunId = null, experimentArm = null,
+        plannedBy = SessionOrigin.FREE, role = "STANDARD", planKind = SessionPlanKind.READING,
+        experimentRunId = null, experimentArm = null,
         textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.4, difficultyFormulaId = "DIFFICULTY_1",
         wordsPresented = 0, charsPresented = 0,
         syllablesPresented = 0, activeMillis = 0, nominalWpm = 300, nominalMillis = 0, achievedWpm = 0.0,

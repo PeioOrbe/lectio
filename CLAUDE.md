@@ -120,15 +120,15 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 ## Estado
 
 Fase actual: **7 — retención y dashboard, arrancada el 24-09-2026**, en la rama `fase-7-retencion`,
-que sale de `fase-5-adaptativo` —no de `main`— porque la fase 5 está cerrada y en revisión con el
-**PR #11**, con el CI en verde, igual que la 4 salió de la 3 antes de fusionarse. Son las pruebas
+que salió de `fase-5-adaptativo` antes de que la 5 se fusionara, igual que la 4 salió de la 3, y que
+lleva ya `main` con las fases 5 y 6 dentro. Son las pruebas
 diferidas con WorkManager, el dashboard entero con Vico y la exportación (`docs/08` §8). `docs/08` no
 le puso criterio de aceptación, como sí tienen las fases 1, 2 y 3: se le propone uno al abrirla.
 
-La **fase 6 se está construyendo en paralelo** y no tiene rama en el remoto, así que desde aquí no se
-ve. Choca con esta en `lectio.db`, en `libs.versions.toml`, en `settings.gradle.kts` y en las tarjetas
-de `:feature:stats`. Decidido: **la v7 es de la fase 6** (`drill_result`) y la retención es la **v8**.
-Esta rama, por tanto, no puede cerrar su esquema hasta que la 6 esté dentro.
+La **fase 6 está fusionada en `main`** con el PR #12 (24-09-2026), y con ella la 5 (PR #11). El
+24-09-2026 se le trajo `main` a esta rama: seis conflictos, todos en el cauce de preguntas que las dos
+fases tocaron. Como estaba decidido, la **v7 es de la fase 6** (`drill_result`) y la retención es la
+**v8**, que ya se puede escribir porque la v7 existe.
 
 Decidido al abrir, las cuatro que bloqueaban: **la v8** (arriba); **los 6 ítems de la variante C van
 enteros a la ventana de 24 h**, y la de 10 minutos espera a la fase 6, que es la que trae su bloque
@@ -137,7 +137,7 @@ anfitrión —resuelve de un golpe que `docs/06` §7 se contradiga sola y que 3 
 capaz de destruir datos (regla 3); y **`predictError` se añade a `:engine:adaptive`**, porque la
 covarianza es privada y sin él no hay banda de confianza que dibujar (§125b). Tuyas también: **§96
 b+d**, **§127 d** y **§173 b**. Aplicadas con su recomendación (`docs/10` §180c): §87b, §94b, §95b,
-§97b, §124d, §125b, §140b, §141b, §142d, §143a y §144b. Los huecos de la fase siguen en **G153**.
+§97b, §124d, §125b, §140b, §141b, §142d, §143a y §144b. Los huecos de la fase siguen en **G221**, detrás de los de la 6.
 
 **La variante C del corpus no existe** —los doce textos traen A y B—, así que la retención diferida en
 texto curado dice «sin medir», que es lo que `docs/06` §7 ya escribió que pasaría. En texto propio se
@@ -147,18 +147,18 @@ mide con preguntas generadas. Escribir la C son 72 ítems y va detrás de A5, no
 cimiento, no la fase: la entidad, el record y el DAO de `retention_probe` —escritos y **sin cablear a
 `@Database`**, que es de la v8—; `Purpose.RETENTION` con su camino en el resolutor; la recarga del
 corpus que recalifica, que es lo que cierra A5 sin tocar código; y `predictError` con `fittedCurve`.
-Las 29 decisiones, **G153–G181**, en `docs/09` §13. Las dos que más arrastran:
+Las 29 decisiones, **G221–G249**, en `docs/09` §14. Las dos que más arrastran:
 
 - **La sonda servía las preguntas de la prueba inmediata.** `stableIdOf` sale de
   `generatorId:generatorVersion:segmentHash:variant` y **la semilla no entra**, así que salarla no
   bastaba: mismo identificador, `persist` devolvía el conjunto viejo y la sonda preguntaba lo que el
-  lector acababa de responder (G153, G154).
+  lector acababa de responder (G221, G222).
 - **La recarga del corpus no subía la calidad.** Con «solo lo que falta» ningún conjunto subía nunca a
-  A, y ese es el camino por el que este documento promete cerrar A5 (G172, G173).
+  A, y ese es el camino por el que este documento promete cerrar A5 (G240, G241).
 
 Y un hallazgo sobre la fase 5: el test «la curva recupera w50 dentro del 8 %» **corría sin semilla** y
 se sostenía por la suerte del sorteo. Al fijarla aparece el límite de información que `docs/04` §6.5 ya
-había escrito. Ahora cuenta fallos, con una cota puesta a mano —no medida— e imprime el recuento (G181).
+había escrito. Ahora cuenta fallos, con una cota puesta a mano —no medida— e imprime el recuento (G249).
 
 **Este contenedor no compila.** No trae SDK de Android y la red deniega `dl.google.com`, donde vive
 AGP: no arranca ni un módulo de Kotlin puro, porque el `build.gradle.kts` raíz declara los plugins de
@@ -170,7 +170,115 @@ final, en una máquina con Gradle.
 
 Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
 `fase-5-adaptativo`, que va a su PR. Sale de `main` con la fase 4 ya fusionada (PR #10). Es la última
-del camino corto de la v1 (`docs/08`
+del camino corto de la v1 (`docs/08`Fase anterior: **6 — ejercicios, abierta el 23-09-2026 y cerrada el 24-09-2026** en la rama
+`fase-6-ejercicios`, que salió de
+`fase-5-adaptativo` antes de que la fase 5 se fusionara (como la 4 salió de la 3) y que lleva ya `main`
+con ella dentro (PR #11, fusionado el 24-09-2026). **Aprobada con
+«empieza»**, con todas las recomendaciones (las decisiones, en la cabecera de `docs/10`; el criterio de
+aceptación, en `docs/08` §8):
+- **§115**: solo la distancia introducida a mano; la cámara frontal espera a la fase 10.
+- **§119c**: columnas con palabras sueltas (el ejercicio con escalera) y con texto continuo en dos
+  columnas (cronometrado, con preguntas). **§120 b+d**: calentamiento de 2 min (1 en la corta), saltable.
+- **§103**: los 30 minutos para retomar cuentan desde el último bloque guardado, no desde `startedAt`.
+- **«Entrenar»** ofrece la completa (~27 min) y la corta (~8 min); la de por defecto, en Ajustes; con la
+  racha de fatiga ≥ 3, la corta primero. La sesión de un bloque de la fase 5 desaparece.
+- **Cada bloque de lectura lee un trozo entero**; los minutos de `docs/07` §7.1 son orientativos. Los
+  bloques 4 y 5 leen dos trozos seguidos del mismo texto, **propio si lo hay**: los curados no se gastan
+  en el par mientras el corpus sea el del MVP.
+- **El bloque 9 entra ya**: 4 y 5 generan 6 preguntas, enseñan 3 y guardan 3 para los 10 minutos.
+- Aplicadas sin preguntar: §116b, §117b, §121d, escaleras al 80 %, exposiciones en fotogramas,
+  `drill_trial`, `COUNTING` en lugar de `FLASH_RECALL`, orden 4/5 y rotación por contador, campo visual y
+  «elemento distinto» en la línea base, y nada congelado cambia a mitad de una sesión de varios bloques.
+
+Qué pide la fase (`docs/08` §8): campo visual con escalera, lectura en columnas, los seis ejercicios de
+procesamiento, calentamiento visual y las sesiones completa (27 min) y corta (8 min) de `docs/07` §7.1–7.2.
+Arrastra de la fase 5 la **sesión de varios bloques** —bloques con su texto y su snapshot, el par con y
+sin ORP del resumen, la palanca de grupos (G133)— y de la fase 3 los dos ejercicios de la línea base
+(`docs/10` §84d). No es del camino corto de la v1 (`docs/10` §166d): es la primera ampliación tras él.
+Fuera, a propósito: el modo exploración (§171), los ejercicios de retentiva de `docs/06` §8 y la tarjeta
+«Ejercicios» del dashboard (fase 7).
+
+**Hecha**, en seis oleadas de agentes con revisión adversarial (tres lentes por tarea, cada arreglo con
+test probado por mutación) y el CI entero en verde tras cada integración. Las decisiones que tomó el
+código, **G153–G220**, están en `docs/09` §13; las conjeturas 🟦, en `docs/01` §2.13. Los contratos que
+compartían las tareas se repartieron al cerrar en `docs/02`, `03`, `04`, `05`, `06`, `07`, `09` y `10`, y
+el documento temporal que los fijaba ya no existe. El vocabulario que fijaron: una **sesión** tiene
+**pasos** (los «bloques» de `docs/07` §7.1), y un paso de lectura interrumpido deja varios **fragmentos**
+(las filas de `session_block`, G17).
+
+- **`:engine:drills`** (el ensayo en fotogramas con su comprobación **exacta** —cualquier desvío de un
+  fotograma queda marcado y el ensayo se repite—, la escalera al 80 % con umbral censurado, los ocho
+  generadores con semilla, la geometría del campo visual, los niveles y el calentamiento).
+- **`lectio.db` v7**: `session_step`, con el paso 0 de una sesión de un texto como **espejo** de la
+  sesión; `drill_result` y `drill_trial`; el `stepIndex` de los fragmentos y de las respuestas.
+- **`:domain`**: los planes de la completa (once pasos), la corta (cuatro) y la línea base (seis); empezar,
+  seguir y cerrar una sesión con plan; la lectura y las preguntas de un paso con el reparto 3+3 del par y
+  la retención a 10 minutos; y el adaptativo y los niveles **por pasos** —el par es **una** observación y
+  todas las actualizaciones de una sesión van en una transacción—.
+- **Pantallas**: el anfitrión `TrainingSession`, el lector y el modo 1 leyendo un paso, el texto continuo
+  en dos columnas, el cuestionario por pasos, el resumen y la fatiga por pasos, las estadísticas por pasos
+  con su apartado de ejercicios, «Entrenar» con las dos sesiones, Ajustes, el inicio y la ficha del texto.
+- **`:feature:drills`** (módulo **40**, el único nuevo: **40** en total) con los ocho ejercicios y el
+  calentamiento.
+
+El CI pasa entero: **269 suites y 2.373 tests**, 0 fallos (la fase empezó con 177 y 1.569). El APK de
+depuración son 21 MB.
+
+**Lo que de verdad importa de la fase, en tres cosas:**
+- **La prueba en el emulador encontró que nada de la fase era alcanzable en la app.** Un puente de
+  pantallas de relleno que una oleada dejó en `app/navigation` hacía que el `NavHost` resolviera a ellas
+  en vez de a las de los módulos: en «Entrenar», «Empezar» no hacía nada y dejaba una sesión huérfana por
+  toque. 263 suites en verde no lo vieron, porque **ningún test recorría la navegación con los módulos
+  reales**. Ahora hay tres guardas en `:app` que lo detectan, probadas volviendo a interponer una.
+- **La evidencia del corrector citaba el pasaje equivocado** en todo trozo que no fuera el primero —un
+  fallo de la fase 3 que no se veía porque en el trozo 1 los dos offsets coinciden—. La convención («los
+  offsets son del cuerpo del trozo») quedó escrita donde se generan y donde se leen, con un test por
+  origen.
+- **Dos afirmaciones falsas sobre por qué algo no se había medido**, que es justo lo que vigila P1: la
+  línea base decía que no quedaban variantes del corpus cuando lo que les falta es tu firma (A5), y el
+  resumen de una lectura en columnas decía «sin comprensión medida» de una lectura que sí se corrigió.
+
+Decidido al integrar (24-09-2026), lo que la revisión dejó como decisión y no como parche: en los
+ejercicios, **el acierto que se guarda y se enseña es el de todos los ensayos que cuentan**, y la regla de
+parada de niveles lee **la tasa de los ensayos que mueven la escalera** (G217). En el campo visual, uno de
+cada cuatro ensayos va a la izquierda a propósito (`docs/10` §117b) y se acierta cerca del azar: con él
+dentro, el acierto de la pasada ronda el 69 %, por debajo del corte del 70 %, y el nivel no subiría nunca
+aunque el umbral llegue al corte. El 70 % está calibrado contra la tasa de la escalera (`docs/04` §8).
+
+**Del criterio de aceptación** (`docs/08` §8, punto por punto en su tabla): cumplidos los ejercicios con
+su observador simulado y su reproducibilidad por semilla, la marca de cualquier estímulo desviado un
+fotograma, el par con y sin ORP en el resumen, la migración v6 → v7 con su test, el CI entero, y **la
+sesión completa y la corta de principio a fin en el emulador con las tres formas de retomar** (que solo
+se cumplió tras borrar el puente). **No cumplido:** leerla en tu móvil. Sin ejecutar con datos reales: la
+migración v6 → v7.
+
+**Abierto al cerrar**, por orden de urgencia (el detalle, en `docs/09` §13):
+- **Tu parte:** probar en tu móvil una sesión completa y una corta, y **A5**, la revisión de los 168 ítems.
+  Hasta A5 la línea base se puede recorrer pero **no mide**: el corpus viaja como calidad B y una medida
+  comparable solo admite A. La app lo dice antes de empezar, y avisa de que la pasada **gasta** los textos
+  reservados que lea. Siguen leer un PDF tuyo (fase 2) y `docs/10` §168–170.
+- **El experimento C se queda sin datos** con el corpus del MVP: el par lee dos trozos seguidos del mismo
+  texto y cada texto curado es de un solo trozo, así que el par es siempre de un texto propio con
+  preguntas generadas, y la regla de oro lo deja fuera. Sin decidir: si el par admite dos curados de la
+  misma familia de género —dos conjuntos más por sesión, fuera del presupuesto de `docs/06` §2.5— o si C
+  se retira (`docs/08` §3).
+- **Un test intermitente de `:feature:import`** hizo fallar una pasada del CI. El mecanismo está
+  diagnosticado y arreglado (un test con hilos de verdad no recogía su ámbito, y la excepción se
+  atribuía al test siguiente), pero el bucle de veinte pasadas **no lo reproduce en esta máquina**: la
+  prueba de que estaba roto es una sonda del mecanismo, no el bucle.
+- Dos corrutinas de `ImportFileViewModel` llaman a Android sin pasar por su envoltorio, y en
+  `viewModelScope` una excepción no absorbida se lleva el proceso.
+- Nada impide escribir otro test que ponga un dispatcher real como `Dispatchers.Main` sin recoger su
+  ámbito: no hay guarda.
+- Los números de la fase son conjeturas 🟦 (`docs/01` §2.13): los cortes de subida de nivel, el 0,69 de
+  la regla de parada, las tolerancias del periodo de fotograma, la geometría del campo visual, el hueco
+  entre columnas y los 220 caracteres de la evidencia.
+- El aviso de TalkBack de `docs/07` §10, ahora también en los ejercicios.
+
+Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
+`fase-5-adaptativo`, **fusionada en `main` con el PR #11 el 24-09-2026** (merge `a185b03`); la rama se
+conserva. Salió de `main` con la fase 4 ya fusionada (PR #10).
+Es la última del camino corto de la v1 (`docs/08`
 §8.1): escalera micro, ajuste psicométrico meso, mesetas y sondeos, modulación por fatiga, los nueve
 niveles con su desbloqueo, la pantalla de fatiga, el perfil y `tools/simulator` con sus tres criterios
 de `docs/04` §6.5, que bloquean (`docs/10` §159a). Aprobada con «empieza» (todas las recomendaciones:
@@ -291,7 +399,7 @@ volver a imprimir las tablas antes de darlos por fijados.
 
 Hecha **A3**: los dos textos del piloto rehechos, en el esquema v1 y por su revisión 2, con cero errores del validador. Un segundo revisor respondió los veintiocho ítems a ciegas y los acertó todos; `docs/corpus/borradores/validacion-r2.md` explica por qué eso **no** es un veredicto sobre los ítems —el filtro 1 mide una propiedad de **este** lector (`docs/06` §2.3)—, qué doce defectos generales dejó (arreglados) y qué siete quedan abiertos para ti.
 
-Hecha **A4**: el corpus del MVP está escrito. **Doce textos y 168 ítems, cero errores del validador**; cinco de divulgación, cinco de narrativa sencilla, un ensayo y una noticia, con el jurídico fuera a propósito. Cuatro están reservados para la línea base (`div-004` y `nar-004` la primera ronda, `div-002` y `nar-005` la segunda): **no se entrena con ellos**.
+Hecha **A4**: el corpus del MVP está escrito. **Doce textos y 168 ítems, cero errores del validador**; cinco de divulgación, cinco de narrativa sencilla, un ensayo y una noticia, con el jurídico fuera a propósito. Cuatro están reservados para la línea base (`div-002`, `div-004`, `nar-004` y `nar-005`): **no se entrena con ellos**. El corpus **no dice a qué ronda va cada uno** —`reservedFor: BASELINE` y nada más—, y el reparto por rondas que esta línea daba antes («`div-004` y `nar-004` la primera») era prosa que el código no podía cumplir: cada ronda toma dos reservados sin leer de géneros distintos (`PlanBaselineSession`, fase 6), y con el corpus del MVP eso es `div-002` y `nar-004` la primera y `div-004` y `nar-005` la segunda. Las dos parejas valen igual —un texto de cada género, los cuatro elegidos con el mismo criterio—; si alguna vez importa qué par mide primero, el dato tiene que ir en el corpus (`baselineRound`), y eso está **sin decidir**.
 
 La capa mecánica converge y está cerrada. La otra no, y es el resultado de la fase: iterar los ítems contra un revisor de máquina **no converge** —cada ronda arregla lo que señaló la anterior y la siguiente señala otra cosa—, que es justo lo que `docs/06` §2.3 decía antes de empezar: el filtro 1 mide una propiedad de **este** lector. `docs/corpus/borradores/validacion-a4.md` lo cuenta con las cifras, y `revisiones/` trae por texto lo que encontró la máquina, para usarlo como pista.
 

@@ -12,9 +12,13 @@
 >
 > **Decisiones de la fase 2 (19-09-2026):** con la propuesta de la fase se aprobaron §59 a §72, cada una con su línea ✅: §59d, §62b, §63b, §64b, §65b, §66d, §67b, §68d, §69b, §70d, §71b y §72a. §60 queda en detectar el PDF escaneado sin OCR, y §61 espera al OCR. Se aprobaron también la definición de `SpanishSyllables.isPlausible`, que cierra el hueco H6 (doc. 09 §4), y el léxico para unir palabras cortadas (doc. 05 §3.4).
 >
+> **Decisiones de la fase 3 (20-09-2026):** con la propuesta de la fase se aprobaron las dos 🟠 que bloqueaban la fase —**§76b** y **§122d**— y **§123**, cuya recomendación era compuesta; y se aplicaron con su recomendación §74b, §75b, §77d, §78b, §79b, §80b, §81d, §82d, §85b, §86b, §126b y §128d. Cada una lleva su línea ✅. §85 se aplica sin bloquear el entrenamiento una semana, y §78 se resuelve con un campo en vez de con un séptimo tipo de pregunta. La **línea base entra parcial** en esta fase (nota en §84), así que §54 sigue abierta y pasa a la fase 4.
+>
 > **Decisiones de la fase 5 (21-09-2026):** con la propuesta de la fase se aprobaron las dos compuestas que la bloqueaban, **§89** (sondeos, leídos como doc. 04 §6.5) y **§137** (c escalando a d), y dos que este documento no tiene —qué es una sesión del programa en esta fase, y que el nivel 7 mantiene su prueba de transferencia aunque llegue en la fase 8—; y se aplicaron con su recomendación §87b, §88b, §90b, §91b, §92b (con las familias escritas), §118b, §125b, §135d, §136b y §159a. Cada una lleva su línea ✅. §159a se cumple en la forma —el simulador bloquea— y no en el fondo: al cerrar la fase (23-09-2026) se decidió que el algoritmo entre igualmente, con lo que no se cumple escrito (ver su línea), y que la sesión de varios bloques de doc. 07 §7.1 pase a la fase 6.
 >
-> **Decisiones de la fase 3 (20-09-2026):** con la propuesta de la fase se aprobaron las dos 🟠 que bloqueaban la fase —**§76b** y **§122d**— y **§123**, cuya recomendación era compuesta; y se aplicaron con su recomendación §74b, §75b, §77d, §78b, §79b, §80b, §81d, §82d, §85b, §86b, §126b y §128d. Cada una lleva su línea ✅. §85 se aplica sin bloquear el entrenamiento una semana, y §78 se resuelve con un campo en vez de con un séptimo tipo de pregunta. La **línea base entra parcial** en esta fase (nota en §84), así que §54 sigue abierta y pasa a la fase 4.
+> **Decisiones de la fase 6 (23-09-2026):** con la propuesta de la fase, aprobada con «empieza», se aprobaron las que la bloqueaban —**§115** (solo la distancia a mano en esta fase), **§119c**, **§120 b + d** y **§103** (la ventana de retomar cuenta desde el último bloque guardado)— y cuatro que este documento no tiene: qué es «Entrenar» (la sesión completa y la corta, con la de por defecto en Ajustes y la corta primero con la racha de fatiga ≥ 3), que **cada bloque de lectura lee un trozo entero** con los minutos de doc. 07 §7.1 como orientativos, que los bloques 4 y 5 leen dos trozos seguidos del mismo texto, **propio si lo hay**, sin gastar el corpus del MVP en el par, y que **el bloque 9 entra ya**: 4 y 5 generan 6 preguntas, enseñan 3 y guardan 3 para los 10 minutos. Se aplicaron con su recomendación §116b, §117b y §121d. Cada una lleva su línea ✅. §171b («a partir de la fase 6») no entra en esta fase: doc. 08 no la pone aquí y el modo exploración no tiene todavía criterio ni preguntas.
+>
+> **Cierre de la fase 6 (24-09-2026):** con la fase hecha quedan **§84d y §85b** (la línea base entera, como sesión con plan de seis pasos; sus estados, en sus preguntas) y **§115b**, **§116b**, **§117b**, **§119c**, **§120 b+d** y **§121d**, cada una con su línea de lo que el código hizo de verdad. **§103** se reescribe: la ventana de 30 minutos cuenta desde la **última actividad guardada** —el comienzo, el cierre de un fragmento o el final de un paso—, que es más de lo que decía «desde el último bloque guardado». **§137** gana su efecto concreto: con la racha ≥ 3, «Entrenar» ofrece primero la sesión corta. **§118b** se extiende a la práctica libre de un ejercicio, que cuenta para el nivel del ejercicio y no para los nueve de lectura. **§171** queda anotada como no hecha, con su motivo. Y una decisión de quien integró que no tiene pregunta: en los ejercicios, el acierto que se guarda y se enseña es el de **todos** los ensayos que cuentan, y la regla de parada de niveles lee **la tasa de los que mueven la escalera** (doc. 09 G217). Lo que la fase deja abierto, en doc. 09 §13; el criterio de aceptación con su veredicto, en doc. 08 §8.
 
 ---
 
@@ -907,6 +911,8 @@
 
 *Estado (20-09-2026): la línea base entra **parcial** en la fase 3. Los dos textos de **b** se leen con un modo 1 mínimo —texto maquetado y cronometrado— que la fase 3 estrena para esto; los dos ejercicios que añade **d** esperan a la fase 6, que es cuando existen (doc. 08 §8).*
 
+*Estado (24-09-2026, fase 6): **hecha entera**. Es una sesión con plan de seis pasos —los dos textos en el modo 1 con sus diez preguntas, el campo visual y el elemento distinto—, que planifica `PlanBaselineSession` y lleva el mismo anfitrión que la completa y la corta (`docs/07` §6.2). Se abre desde la tarjeta del perfil (doc. 07 §6). Los diez ítems de **b** son **las dos variantes curadas del texto a la vez**, sin reparto (doc. 06 §2.4 y §7). **Lo que falta sigue siendo A5**: mientras el corpus no esté firmado, la regla de oro no admite sus preguntas, la comprensión sale «sin medir», el perfil no escribe la línea base y la pantalla lo dice antes de empezar.*
+
 **85. ¿Se repite la línea base antes de empezar, para estimar el efecto de práctica?** (doc. 08 §4.4)
 - a) No
 - b) **Sí: dos líneas base separadas por una semana, sin entrenar entre medias**
@@ -916,6 +922,8 @@
 → *Recomiendo **b** si vas a tomarte en serio la parte experimental. Cuesta dos sesiones y te dice cuánto de la "mejora" es simplemente práctica de hacer tests.*
 
 ✅ **Decidido: b, sin bloquear** (20-09-2026). Dos líneas base separadas por una semana. La primera es obligatoria y es la que desbloquea el entrenamiento (§83b); la segunda se propone a los siete días y no se impone. Al pie de la letra, «sin entrenar entre medias» obligaría a la app a bloquear el entrenamiento una semana entera, y eso se descartó: si se entrena antes, la segunda línea base queda registrada como contaminada para el efecto de práctica, que es lo que el doc. 08 §4.4 necesita saber.
+
+*Estado (24-09-2026, fase 6): **hecho**. La ronda que toca es la de líneas base **medidas** más una, hasta dos; los textos de cada ronda son los reservados que quedan sin leer —empezar a leer uno ya lo gasta—, de géneros distintos, y la primera los gasta. La segunda se ofrece a los siete días de la primera y la tarjeta del perfil dice la fecha si todavía no toca. **La contaminación no se guarda en ninguna columna**: se deduce de las sesiones de entrenamiento que hay entre las dos rondas (`BaselineRounds.contaminatedBetween`), que es donde ya está el hecho, y la tarjeta lo dice, también con las dos rondas medidas. El perfil conserva la **primera** ronda medida como referencia y la segunda no la sustituye: su resultado vive en sus pasos.*
 
 **86. Objetivo de comprensión por defecto**
 - a) 80 %
@@ -1101,6 +1109,10 @@
 
 ✅ **Decidido: b + d** (17-09-2026, por recomendación).
 
+✅ **Precisado el 23-09-2026, al abrir la fase 6:** los 30 minutos cuentan desde el último bloque guardado, no desde `startedAt`, en todas las sesiones. Con la sesión completa de 27 minutos (doc. 07 §7.1), contar desde el comienzo dejaba cinco minutos para retomar una sesión interrumpida en el minuto 25.
+
+✅ **Hecho el 24-09-2026, y es algo más:** cuentan desde la **última actividad guardada**, que es el mayor de tres instantes —el comienzo de la sesión, el cierre de un fragmento y el final de un paso—, con una subconsulta en `latestOpenSince` y `openBefore` y sin columna nueva (doc. 03 §2.3). Hacía falta: una sesión con plan cuyo último paso terminado es un ejercicio o el calentamiento no deja ningún fragmento, así que «desde el último bloque guardado» la habría dejado sin retomar. `canResume` admite las sesiones con plan, que se retoman por su **primer paso pendiente** desde su anfitrión (doc. 07 §7); una del modo 1 sigue sin retomarse nunca.
+
 **104. Si llega una llamada o la app pasa a segundo plano**
 - a) Pausa automática
 - b) **Pausa automática y, al volver, cuenta atrás de 3**
@@ -1219,6 +1231,10 @@
 
 ✅ **Decidido: d** (17-09-2026, por recomendación).
 
+✅ **En la fase 6, solo b** (23-09-2026, preguntado por ser 🟠): la distancia se introduce a mano, con un recordatorio antes de cada ejercicio de campo visual, y cada resultado guarda `eyeDistanceMethod = USER_ENTERED`. La **c** —cámara frontal con ML Kit, CameraX y el permiso de cámara, y la menos precisa— espera a la fase 10, con el eye tracking, que usa la misma cámara. La decisión **d** sigue en pie: el campo que distingue los métodos existe desde el primer resultado.
+
+*Estado (24-09-2026, fase 6): **hecho**. La distancia es un ajuste (Ajustes → Entrenamiento, de 20 a 80 cm, «sin introducir» hasta que se introduce) que **no va a `SessionConfigSnapshot`**: no cambia cómo se presenta un texto, y cada pasada guarda la suya en `drill_result.eyeDistanceCm` con `eyeDistanceMethod = USER_ENTERED` (doc. 03 §2.8 y §3). Si falta, la introducción del campo visual la pide y la guarda allí; si está, la recuerda y dice **cuántos grados caben** a la derecha del punto con esa pantalla y esa distancia, o que el nivel no cabe, y entonces no se puede empezar. Los grados salen de la densidad **física** (`xdpi`), no de los dp (doc. 04 §8.1). Las series de umbrales se separan por método, aunque hoy solo exista uno.*
+
 **116. ¿Máscara tras el estímulo en los ejercicios de flash?**
 - a) No
 - b) **Sí, 100 ms**
@@ -1227,6 +1243,10 @@
 
 → *Recomiendo **b**. Sin máscara el ejercicio mide memoria icónica, no percepción.*
 
+✅ **Decidido: b** (23-09-2026, al abrir la fase 6, sin preguntar (§180c)): 100 ms de máscara tras cada estímulo, contados en fotogramas como el estímulo.
+
+*Estado (24-09-2026, fase 6): **hecho**, en los ocho ejercicios. 100 ms redondeados a fotogramas enteros con un mínimo de uno: 6 a 60 Hz, 9 a 90, 12 a 120 y 14 a 144 (97,2 ms). La máscara es un **rayado dibujado** sobre el sitio de cada palabra y no un carácter, que dependería de la fuente. Una máscara **más corta** de lo pedido marca el ensayo (`SHORT_MASK`), en fotogramas o en tiempo; más larga no importa, porque lo que la máscara tiene que garantizar es que la imagen retiniana no se siga procesando. La pantalla de respuesta la sustituye un fotograma después de su final medido, así que el tiempo de respuesta se cuenta desde ahí (doc. 04 §8 y §8.1).*
+
 **117. Asimetría del entrenamiento de campo visual**
 - a) Simétrico izquierda/derecha
 - b) **Asimétrico: más hacia la derecha** (doc. 01 §1)
@@ -1234,6 +1254,10 @@
 - d) Configurable
 
 → *Recomiendo **b**. Un ejercicio simétrico gasta la mitad del esfuerzo donde no hay nada que ganar.*
+
+✅ **Decidido: b** (23-09-2026, al abrir la fase 6, sin preguntar (§180c)): en vertical, el punto de fijación va a la izquierda del centro para que quepa más recorrido a la derecha, y la pantalla dice cuántos grados caben.
+
+*Estado (24-09-2026, fase 6): **hecho**, con las proporciones escritas y marcadas como conjeturas 🟦 (doc. 01 §2.13): el punto al **35 % del ancho** y **tres de cada cuatro ensayos a la derecha**, uno por tanda de cuatro en un sitio sorteado con semilla. Los de la izquierda van a la misma excentricidad o a la mayor que cabe y **no mueven la escalera**, que es la de la derecha: son otra condición, y mezclarlas mediría la media de dos umbrales. Eso arrastró una decisión que no está en este cuestionario: el acierto de la pasada incluye los dos lados y la regla de parada de niveles lee solo la tasa de la escalera (doc. 09 G217). En un móvil de 65 mm a 35 cm caben unos 5,5° a la derecha y 2,3° a la izquierda.*
 
 **118. ¿Los ejercicios cuentan para desbloquear niveles?**
 - a) Sí
@@ -1245,6 +1269,8 @@
 
 ✅ **Decidido: b** (21-09-2026, al abrir la fase 5, sin preguntar (§180c)): solo las sesiones del programa con comprensión medida cuentan (doc. 07 §6).
 
+✅ **Extendido el 24-09-2026, con los ejercicios hechos:** una pasada de un ejercicio —en práctica libre o dentro de una sesión— **cuenta para el nivel de ese ejercicio** (A–G en el campo visual, 1–4 en los demás, doc. 04 §8.1) y **no para los nueve niveles de lectura**, que siguen desbloqueándose solo por comprensión. Son dos escalas distintas y la pantalla de Ejercicios lo dice; las dos fuentes de pasadas cuentan juntas para el nivel del ejercicio, porque miden lo mismo (doc. 07 §4).
+
 **119. Ejercicio de lectura en columnas: con palabras sueltas o texto continuo**
 - a) Solo palabras sueltas (como en el encargo)
 - b) Solo texto continuo en dos columnas
@@ -1252,6 +1278,10 @@
 - d) Sueltas al principio, continuo después
 
 → *Recomiendo **c/d**.*
+
+✅ **Decidido: c** (23-09-2026, al abrir la fase 6, preguntado por ser compuesta): las palabras sueltas son el ejercicio con escalera —ritmo y separación—, y el texto continuo en dos columnas estrechas es una variante cronometrada como el modo 1, con sus preguntas al final. Las dos están disponibles desde el principio.
+
+*Estado (24-09-2026, fase 6): **hechas las dos, y no son la misma cosa**. Las palabras sueltas son un ejercicio con escalera sobre el **ritmo** —la separación la fija el nivel, porque una escalera de dos dimensiones no tiene un umbral único (doc. 04 §8.1)—, con la guía saltando de casilla y solo la guiada enseñando su palabra; su umbral se enseña en **ms por salto y nunca en WPM** (regla 2). El texto continuo es el modo 1 con `columnCount = 2`, se abre desde **Ejercicios** y **no es un paso de ningún plan**; va sin marcapasos, **no alimenta la curva** del adaptativo y en las estadísticas va separado de la lectura convencional, porque con renglones de unos 18 caracteres no es la misma condición (doc. 07 §2.4, §4.1 y §8).*
 
 **120. Duración del calentamiento visual**
 - a) 1 min
@@ -1261,6 +1291,10 @@
 
 → *Recomiendo **b + d**.*
 
+✅ **Decidido: b + d** (23-09-2026, al abrir la fase 6, preguntado por ser compuesta): 2 minutos en la sesión completa y 1 en la corta (doc. 07 §7.2), saltable con un toque; el salto queda registrado.
+
+*Estado (24-09-2026, fase 6): **hecho**. Los minutos salen del paso (`session_step.plannedMillis`), que es también de donde el anfitrión saca los que anuncia. «Saltar» deja el paso `SKIPPED` con `skipReason = SKIPPED_BY_READER` y su `completedAt` —así cuenta como actividad para retomar— y **no hace la sesión incompleta** (doc. 07 §7). Pasar a segundo plano **pausa** el guion y sigue al volver, no lo abandona: el calentamiento no mide nada que una pausa estropee. En práctica libre no se guarda nada. La línea base no lleva calentamiento: un calentamiento entrena, y esto mide antes de entrenar (doc. 07 §6.2).*
+
 **121. ¿Qué incluye el calentamiento?**
 - a) Seguimiento suave de un punto
 - b) Cambios de foco cerca/lejos
@@ -1268,6 +1302,10 @@
 - d) **Los tres**
 
 → *Recomiendo **d**, sin afirmar que mejora el rendimiento: es higiene visual antes de forzar la vista, y así se presenta.*
+
+✅ **Decidido: d** (23-09-2026, al abrir la fase 6, sin preguntar (§180c)): seguimiento suave, cambios de foco y parpadeo consciente, presentados como higiene visual y sin decir que mejoren nada.
+
+*Estado (24-09-2026, fase 6): **hecho**, con el reparto escrito y marcado 🟦: 50 % seguimiento suave de un punto que dibuja una figura de Lissajous de 8 × 6 s, 30 % cambios de foco alternando cada 6 s y 20 % parpadeo, 1 s con los ojos cerrados de cada 4 (doc. 04 §8.1, doc. 01 §2.13). Es una función pura del tiempo del fotograma, sin asignar memoria en el bucle, y **no mide nada**: la pantalla no lleva etiqueta 🟦 junto a un dato porque no hay dato, y la tarjeta del calentamiento sí la lleva cuando afirma algo (doc. 07 §4).*
 
 ---
 
@@ -1434,6 +1472,8 @@
 → *Recomiendo **c**, escalando a **d** si continúa.*
 
 ✅ **Decidido: c, escalando a d** (21-09-2026, al abrir la fase 5, preguntado por ser compuesta). La racha cuenta sesiones **seguidas** cuya fatiga visual **supera** 7 (> 7, la muestra de cada sesión y no una media; una sesión sin informe la corta) y es de la persona, no del bucket (`user_profile.fatigueStreak`, doc. 03 §2.8): con tres, la app propone acortar la sesión antes que bajar la velocidad, con el dato de Benedetto et al. (2015); con seis (🟦: «si continúa» no daba cifra, y se tomó el doble), dos días de descanso. Propone, no bloquea. El freno de doc. 04 §6.4 es otra cosa y sigue sobre la media de las tres últimas (≥ 7).
+
+✅ **Precisado el 24-09-2026, con la fase 6:** «proponer acortar la sesión» tiene ya un efecto concreto, y no solo un consejo de texto. Con la racha ≥ 3, **«Entrenar» ofrece primero la sesión corta** en lugar de la que diga Ajustes (doc. 07 §6 y §7.2); las dos siguen a un toque y **la elegida a mano manda**, porque la app propone y no impone. La racha se lee después del barrido de sesiones pendientes que «Entrenar» ejecuta, no antes: leída antes, la sesión que acababa de cerrar la racha no contaba todavía y la corta no llegaba a ofrecerse.
 
 **138. Límite diario de entrenamiento**
 - a) Ninguno
@@ -1756,6 +1796,8 @@
 - d) Sí, y además como habilidad con nivel propio
 
 → *Recomiendo **b**. Rayner et al. (2016) admiten que estos programas pueden formar buenos lectores en diagonal; es la promesa más defendible del género.*
+
+✅ **Sigue sin responder, y en la fase 6 no entra** (24-09-2026): **b** dice «a partir de la fase 6» y la fase 6 está cerrada sin modo exploración. Doc. 08 §8 no lo pone aquí, y el modo no tiene todavía ni criterio de éxito ni preguntas: su medida es «tiempo hasta localizar información» y no comprensión completa (doc. 07 §3), así que necesita un tipo de ítem que doc. 06 no tiene. Queda pendiente y sin fase.
 
 **172. ¿Modo "solo lectura" sin entrenamiento?** (usar la app para leer, sin medir)
 - a) No: todo es entrenamiento

@@ -44,6 +44,15 @@ class SpanishFrequencyListTest : StringSpec({
         }
     }
 
+    "las formas salen en el orden de la lista, las primeras que se piden y ninguna repetida" {
+        val forms = SpanishFrequencyList.forms()
+        forms.take(4) shouldBe listOf("de", "que", "no", "a")
+        forms.size shouldBe forms.distinct().size
+        forms.forAll { lexicon.isRare(it).shouldBeFalse() }
+        SpanishFrequencyList.forms(limit = 10).size shouldBe 10
+        forms.contains("comprensión").shouldBeFalse()
+    }
+
     "con la lista, el tokenizador marca las raras y no las funcionales" {
         // «amplia» también es rara en subtítulos: la lista es de lengua hablada
         val text = "La casa tiene una comprensión extraordinariamente buena."

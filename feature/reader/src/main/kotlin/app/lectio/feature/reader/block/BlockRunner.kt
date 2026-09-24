@@ -5,6 +5,7 @@ import app.lectio.domain.InteractionDraft
 import app.lectio.domain.SegmentDraft
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.rsvp.RsvpPlan
+import app.lectio.engine.scheduling.FrameIntervals
 import app.lectio.engine.scheduling.PresentationClock
 import app.lectio.engine.scheduling.PresentationScheduler
 import app.lectio.engine.scheduling.TimingRecorder
@@ -39,7 +40,13 @@ class BlockRunner(
         private set
 
     val recorder = TimingRecorder(items.size, frameNanos)
-    val clock = PresentationClock(recorder)
+
+    /**
+     * El reloj, midiendo además el periodo de fotograma **real** (`FrameIntervals`): el jitter del
+     * registro no lo ve, porque cuantiza con el periodo declarado (`FramePeriodCheck`). Lo que mida va
+     * al fragmento (`session_block.framePeriodNanos`) y no cambia su `timingValid`.
+     */
+    val clock = PresentationClock(recorder, FrameIntervals())
     val interactions = ArrayList<InteractionDraft>()
     val segments = ArrayList<SegmentDraft>().apply { add(SegmentDraft(0, initialWpm, firstItem, 0L)) }
 

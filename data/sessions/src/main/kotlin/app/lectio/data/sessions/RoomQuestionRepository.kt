@@ -11,6 +11,7 @@ import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionSetRecord
 import app.lectio.domain.QuestionRepository
+import app.lectio.domain.ScoringAnswer
 import app.lectio.domain.StoredQuestionSet
 import app.lectio.domain.stableIdOf
 import app.lectio.domain.stableQuestionIdOf
@@ -86,9 +87,11 @@ class RoomQuestionRepository @Inject constructor(
     override suspend fun unusedSetsFor(segmentHash: String): List<StoredQuestionSet> =
         questions.findUnused(segmentHash, QualityTier.A).map { withQuestions(it) }
 
+    /** Una respuesta sin `answeredAt` se guarda con el instante de guardarla: desde la v7 ninguna fila queda sin él. */
     override suspend fun saveAnswers(answers: List<AnswerRecord>) {
         if (answers.isEmpty()) return
-        this.answers.insertAnswers(answers.map { it.toEntity() })
+        val now = Instant.now(clock)
+        this.answers.insertAnswers(answers.map { it.toEntity(stampedAt = now) })
     }
 
     override suspend fun answersOf(sessionId: String): List<AnswerRecord> =
@@ -99,6 +102,13 @@ class RoomQuestionRepository @Inject constructor(
 
     override suspend fun scoringAnswerCount(sessionId: String): Int =
         answers.scoringAnswerCount(sessionId, DelayBucket.IMMEDIATE)
+
+    override suspend fun scoringAnswersOf(
+        sessionId: String,
+        stepIndex: Int,
+    ): List<ScoringAnswer> = answers.scoringAnswersOf(sessionId, stepIndex, DelayBucket.IMMEDIATE).map {
+        ScoringAnswer(type = it.type, isCorrect = it.isCorrect, optionCount = it.optionCount)
+    }
 
     private suspend fun withQuestions(set: QuestionSetEntity) =
         StoredQuestionSet(set.toRecord(), questions.questionsOf(set.id).map { it.toRecord() })
@@ -140,9 +150,15 @@ private fun AnswerEntity.toRecord() = AnswerRecord(
     responseMillis = responseMillis,
     confidence = confidence,
     delayBucket = delayBucket,
+    stepIndex = stepIndex,
+    answeredAt = answeredAt,
 )
 
-private fun AnswerRecord.toEntity() = AnswerEntity(
+/**
+ * La fila de una respuesta. Sin `answeredAt`, [stampedAt]: el instante en que se guarda, que es el de
+ * entregar el cuestionario (v7); las filas anteriores a la v7 son las únicas que lo tienen nulo.
+ */
+internal fun AnswerRecord.toEntity(stampedAt: Instant) = AnswerEntity(
     sessionId = sessionId,
     blockId = blockId,
     questionId = questionId,
@@ -151,4 +167,6 @@ private fun AnswerRecord.toEntity() = AnswerEntity(
     responseMillis = responseMillis,
     confidence = confidence,
     delayBucket = delayBucket,
+    stepIndex = stepIndex,
+    answeredAt = answeredAt ?: stampedAt,
 )

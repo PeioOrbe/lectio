@@ -2,9 +2,9 @@ package app.lectio.feature.reader
 
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.asPaged
 import app.lectio.domain.applyTo
 import app.lectio.engine.adaptive.LevelDefinition
-import app.lectio.feature.reader.paged.asPaged
 
 /**
  * Con qué configuración se presenta una lectura, libre o del programa de niveles (docs/07 §6), y

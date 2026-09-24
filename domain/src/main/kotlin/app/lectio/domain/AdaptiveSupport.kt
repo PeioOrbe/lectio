@@ -3,11 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.AdaptiveStateRecord
 import app.lectio.core.model.AdaptiveUpdateRecord
-import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
-import app.lectio.core.model.SessionOrigin
-import app.lectio.core.model.SessionRecord
-import app.lectio.core.model.SessionRole
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.UserProfileRecord
 import app.lectio.engine.adaptive.AdaptiveConfig
@@ -17,99 +13,16 @@ import app.lectio.engine.adaptive.AdjustmentReason
 import app.lectio.engine.adaptive.CurveParams
 import app.lectio.engine.adaptive.Estimate
 import app.lectio.engine.adaptive.FatigueAdvice
-import app.lectio.engine.adaptive.LevelSession
 import app.lectio.engine.adaptive.Lever
-import app.lectio.engine.adaptive.Observation
 import app.lectio.engine.adaptive.PlateauAdvice
 import java.time.Instant
 
 /*
- * Lo que comparten los casos de uso del adaptativo (docs/04 §6): cómo una sesión se vuelve bucket
- * y observación, cómo el estado y el ajuste del motor van y vuelven de los registros de
- * `:core:model`, y de dónde parte un bucket que todavía no tiene estado.
+ * Lo que comparten los casos de uso del adaptativo (docs/04 §6): cómo el estado y el ajuste del
+ * motor van y vuelven de los registros de `:core:model`, y de dónde parte un bucket que todavía no
+ * tiene estado. Cómo los pasos de una sesión se vuelven buckets y observaciones está en
+ * AdaptiveSteps.kt.
  */
-
-/**
- * El bucket de una sesión (docs/10 §92b): su perfil, la familia de su modo y la de su género. `null`
- * si el modo no tiene familia —un ejercicio, una prueba sobre texto ya leído—: entonces no hay
- * adaptativo para esa sesión, aunque siga contando para el perfil.
- */
-fun SessionRecord.adaptiveBucket(): AdaptiveBucket? =
-    ModeFamily.of(mode)?.let { AdaptiveBucket(profileId, it, GenreFamily.of(textGenre)) }
-
-/**
- * El WPM de una sesión en el eje de su familia (docs/03 §6, `AdaptiveUpdateRecord.observedWpm`):
- * el **nominal** donde el ritmo lo impone la app —palabra a palabra, grupos y página con
- * marcapasos—, porque es la palanca que el controlador mueve; y el **real** en la página libre,
- * donde nadie impone ritmo y el nominal es 0.
- */
-fun SessionRecord.observedWpm(family: ModeFamily): Double = when (family) {
-    ModeFamily.WORD_BY_WORD, ModeFamily.CHUNKED, ModeFamily.PACED_PAGE -> nominalWpm.toDouble()
-    ModeFamily.FREE_PAGE -> achievedWpm
-}
-
-/** Si la sesión es una observación: cerrada, con comprensión medida y dentro del análisis. */
-val SessionRecord.isMeasuredForAnalysis: Boolean
-    get() = !isOpen && comprehension != null && !excludedFromAnalysis
-
-/**
- * Si la sesión alimenta la curva de su bucket (docs/09 §12, G98): las libres y las del programa. La
- * línea base solo da el prior, que sale del perfil ([initialAdaptiveState]) y no de la curva; los
- * experimentos y la transferencia no dan nada, porque miden una condición que el adaptativo no
- * gobierna y contarlas movería en silencio las rachas, la curva y el objetivo del bucket.
- *
- * Estas sesiones pasan igual por el controlador, sin observación ([SessionObservations]): como
- * `NOT_MEASURED` solo mueven la fatiga, que es de la persona (G111), y el barrido no necesita
- * tratarlas aparte, ni dejarlas fuera y que `closedWithoutOutcome` las devuelva siempre.
- */
-val SessionRecord.feedsCurve: Boolean
-    get() = plannedBy == SessionOrigin.FREE || plannedBy == SessionOrigin.LEVEL_PROGRAM
-
-/** Si la sesión fue un sondeo (docs/04 §6.5). Las filas anteriores a la v6 no lo fueron: el sondeo no existía. */
-val SessionRecord.isProbe: Boolean
-    get() = SessionRole.of(role) == SessionRole.PROBE
-
-/**
- * Si la sesión cuenta para el nivel que la planificó (docs/07 §6, docs/10 §118b): del programa, con
- * su nivel, medida y dentro del análisis, y no un sondeo, que lee por encima del techo a propósito
- * y no mide el nivel. Es **el** filtro, escrito una vez: lo aplican `ApplySessionOutcome` al
- * cerrar cada sesión, `ObserveLevelStatus` para la pantalla de niveles y `PlanProgramSession`
- * para los géneros que ya cuentan; si uno de los tres contara sesiones distintas, el perfil y el
- * resumen dirían dos cosas del mismo nivel.
- */
-val SessionRecord.countsForLevel: Boolean
-    get() = plannedBy == SessionOrigin.LEVEL_PROGRAM && levelId != null && isMeasuredForAnalysis && !isProbe
-
-/** Las sesiones que cuentan para un nivel, tal como las lee `LevelProgression`: en orden, la más reciente al final. */
-fun List<SessionRecord>.toLevelSessions(): List<LevelSession> =
-    filter { it.countsForLevel }.sortedBy { it.startedAt }.map { LevelSession(it.comprehension!!, it.textGenre) }
-
-/**
- * La observación que una sesión de un solo bloque aporta a su bucket (docs/04 §6.2), o `null` si
- * no aporta ninguna. Hasta la capa F, que traerá varios bloques por sesión, una sesión es una
- * observación: el WPM en el eje de su familia, la comprensión corregida por azar de la sesión y,
- * como peso, las respuestas que puntuaron.
- */
-class SessionObservations(private val questions: QuestionRepository) {
-    /**
-     * `null` cuando la sesión no es una observación ([isMeasuredForAnalysis]), cuando su origen no
-     * alimenta la curva ([feedsCurve]: línea base, experimento, transferencia) y también, sin fingir
-     * lo contrario, cuando no hay eje o no hay peso: un WPM que no es positivo —una página libre sin
-     * tiempo activo— o ninguna respuesta que puntúe no describen cómo se leyó, y una observación
-     * así el motor la rechaza. Es raro: con comprensión medida hay al menos cuatro ítems (docs/09
-     * §10, G51).
-     */
-    suspend fun of(
-        session: SessionRecord,
-        family: ModeFamily,
-    ): Observation? {
-        val corrected = session.comprehensionCorrected
-        if (!session.isMeasuredForAnalysis || !session.feedsCurve || corrected == null) return null
-        val wpm = session.observedWpm(family)
-        val weight = questions.scoringAnswerCount(session.id)
-        return if (wpm > 0.0 && weight > 0) Observation(wpm, corrected, weight.toDouble(), session.isProbe) else null
-    }
-}
 
 /**
  * La configuración del controlador para un bucket de [family], con lo que el snapshot no congela:
@@ -136,14 +49,13 @@ fun adaptiveConfigOf(
  * Una línea base por debajo del suelo del objetivo —un `minWpm` subido en Ajustes después de
  * medirla— se sube al suelo: el motor no admite un objetivo de partida por debajo de él.
  *
- * **La rama de la línea base no se ejecuta hoy fuera de los tests.** Ningún caso de uso escribe
- * `baselineWpm`, `baselineComprehension` ni `baselineMeasuredAt`: `ConventionalViewModel` abre
- * sesiones con `origin = BASELINE`, pero nada las cierra en el perfil, así que todo bucket parte del
- * prior de la configuración. Falta el caso de uso que guarde la línea base al cerrar su sesión, y
- * queda para cuando A5 la haga posible (docs/10 §83b, CLAUDE.md «Estado»). Lo mismo con
- * `UserProfileRecord.preferredWordsPerFixation`: nace con su centinela, nadie la lee ni la rellena
- * desde `UserSettings.wordsPerFixation`, y el consejo de palanca de docs/04 §6.5 sale del snapshot
- * (`PlateauAdvice.leverFor`), no de ella. Son promesas del modelo sin escritura que las sostenga.
+ * **La rama de la línea base ya tiene quien la escriba** (fase 6): [RecordBaseline], al cerrarse una
+ * sesión de línea base con sus dos lecturas medidas. **Pero mientras el corpus no esté firmado (A5) no
+ * escribe nada**, porque la regla de oro no admite sus preguntas y las dos lecturas quedan sin
+ * comprensión: hasta entonces todo bucket sigue partiendo del prior de la configuración. Lo que no tiene
+ * quien lo escriba es `UserProfileRecord.preferredWordsPerFixation`: nace con su centinela, nadie la lee
+ * ni la rellena desde `UserSettings.wordsPerFixation`, y el consejo de palanca de docs/04 §6.5 sale del
+ * snapshot (`PlateauAdvice.leverFor`), no de ella. Es una promesa del modelo sin escritura que la sostenga.
  */
 fun initialAdaptiveState(
     profile: UserProfileRecord,

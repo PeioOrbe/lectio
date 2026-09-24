@@ -15,4 +15,17 @@
 
     <string name="home_recent_title">Recent texts</string>
     <string name="home_empty_body">Paste a text or import a file to get started.</string>
+
+    <plurals name="home_resume_reading">
+        <item quantity="one">“%2$s”, %1$,d word read.</item>
+        <item quantity="other">“%2$s”, %1$,d words read.</item>
+    </plurals>
+    <string name="home_resume_plan">%1$s · step %2$d of %3$d</string>
+    <string name="home_resume_plan_done">%1$s · all steps done: fatigue and summary are left</string>
+    <string name="home_plan_full">Full session</string>
+    <string name="home_plan_short">Short session</string>
+    <string name="home_plan_baseline">Baseline</string>
+    <string name="home_resume_window">It can be resumed as long as 30 minutes do not pass without activity.</string>
+
+    <string name="home_drills_subtitle">Visual field, processing speed and warm-up, on their own</string>
 </resources>

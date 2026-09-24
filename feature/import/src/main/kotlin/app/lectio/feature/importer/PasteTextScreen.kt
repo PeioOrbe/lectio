@@ -105,9 +105,13 @@ private fun PasteForm(
                     )
                 },
                 isError = state.error != null,
+                // Acotado por arriba: sin tope, el campo crecía con el texto pegado y «Guardar y leer»
+                // quedaba muy por debajo del borde, con el arrastre comido por el campo, que se queda el
+                // gesto para su propio desplazamiento. Con un tope, el texto rueda dentro del campo y el
+                // botón se queda a la vista.
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 240.dp),
+                    .heightIn(min = FIELD_MIN_HEIGHT_DP.dp, max = FIELD_MAX_HEIGHT_DP.dp),
             )
             Button(
                 onClick = { onIntent(PasteTextIntent.Save) },
@@ -155,6 +159,10 @@ private fun GenreSelector(
         }
     }
 }
+
+/** Lo que el campo del cuerpo ocupa como poco y como mucho: con el tope, el botón queda alcanzable. */
+private const val FIELD_MIN_HEIGHT_DP = 240
+private const val FIELD_MAX_HEIGHT_DP = 320
 
 @Preview(name = "es", locale = "es", showBackground = true)
 @Preview(name = "en, oscuro", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)

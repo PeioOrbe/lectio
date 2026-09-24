@@ -1,20 +1,29 @@
 package app.lectio.feature.library
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextSource
+import app.lectio.core.model.UserPreferences
 import app.lectio.domain.Removal
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.TextReading
 import app.lectio.engine.ingest.QualityConfig
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * El mapeo de la ficha (docs/05 §6): seguir o repetir (docs/10 §70d), los capítulos con sus trozos
- * (§65b), el aviso de calidad de la extracción (docs/05 §7) y qué se dice al quitar un texto
- * (docs/03 §2.1).
+ * (§65b), el aviso de calidad de la extracción (docs/05 §7), qué se dice al quitar un texto
+ * (docs/03 §2.1) y sus lecturas con su comprensión (fase 6).
  */
 class TextDetailMappingTest : StringSpec({
 
@@ -255,4 +264,99 @@ class TextDetailMappingTest : StringSpec({
         withClue("sin sesiones") { removalMessage(Removal.DELETED) shouldBe R.string.library_deleted }
         withClue("curado: no se llega a ofrecer") { removalMessage(Removal.NOT_ALLOWED).shouldBeNull() }
     }
+
+    "las lecturas salen con su trozo, su sesión y su paso si tenía plan, y su día en la zona del dispositivo" {
+        val overview = Fixtures.overview(
+            chapters = listOf(
+                Fixtures.chapter(null, "", listOf(Fixtures.chunk("s1", 0, read = true), Fixtures.chunk("s2", 1))),
+            ),
+        )
+        val readings = listOf(
+            reading("f", 5, "s2", SessionPlanKind.FULL, 11, ReadingMode.RSVP_ORP, startedAt = "2026-09-23T23:30:00Z"),
+            reading("l", 0, "s1", SessionPlanKind.READING, 1, ReadingMode.RSVP, completed = false),
+        )
+
+        val rows = overview.toContent(expanded = null, readings = readings, zone = ZoneId.of("Europe/Madrid")).readings
+
+        rows.map { it.key } shouldBe listOf("f#5", "l#0")
+        rows[0].apply {
+            withClue("a las 23:30 UTC ya es el 24 en Madrid: el día es el del usuario") {
+                epochDay shouldBe LocalDate.of(2026, 9, 24).toEpochDay()
+            }
+            chunkNumber shouldBe 2
+            chunkCount shouldBe 2
+            plan shouldBe SessionPlanKind.FULL
+            stepNumber shouldBe 6
+            stepCount shouldBe 11
+            mode shouldBe ReadingMode.RSVP_ORP
+            finished shouldBe true
+        }
+        rows[1].apply {
+            withClue("una lectura de un texto no dice paso: su sesión no tiene plan") {
+                stepNumber.shouldBeNull()
+                stepCount.shouldBeNull()
+            }
+            chunkNumber shouldBe 1
+            finished shouldBe false
+        }
+    }
+
+    "un trozo que ya no está entre los del texto, o el texto entero de la fase 1, sale sin número" {
+        val overview = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", listOf(Fixtures.chunk("s1", 0)))))
+        val rows = overview.toContent(
+            expanded = null,
+            readings = listOf(
+                reading("a", 0, "otro", SessionPlanKind.READING, 1, ReadingMode.RSVP),
+                reading("b", 0, null, SessionPlanKind.READING, 1, ReadingMode.RSVP),
+            ),
+        ).readings
+        rows.map { it.chunkNumber } shouldBe listOf(null, null)
+    }
+
+    "la comprensión: «sin medir» sin ella, porcentaje bruto con una medida y recuento con menos de cuatro ítems" {
+        val overview = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", listOf(Fixtures.chunk("s1", 0)))))
+        fun scoreOf(reading: TextReading) =
+            overview.toContent(expanded = null, readings = listOf(reading)).readings.single().comprehension
+
+        val base = reading("a", 0, "s1", SessionPlanKind.READING, 1, ReadingMode.RSVP)
+        scoreOf(base) shouldBe ReadingScore.NotMeasured
+        scoreOf(base.copy(step = base.step.copy(comprehension = 0.834), scoredItems = 6, correctItems = 5)) shouldBe
+            ReadingScore.Percent(83)
+        withClue("docs/06 §7: con tres ítems, «2 de 3», no «67 %»") {
+            scoreOf(base.copy(step = base.step.copy(comprehension = 0.66), scoredItems = 3, correctItems = 2)) shouldBe
+                ReadingScore.Count(correct = 2, of = 3)
+        }
+        withClue("sin respuestas que contar, lo que se guardó: «0 de 0» no diría nada") {
+            scoreOf(base.copy(step = base.step.copy(comprehension = 0.5), scoredItems = 0, correctItems = 0)) shouldBe
+                ReadingScore.Percent(50)
+        }
+    }
 })
+
+@Suppress("LongParameterList") // cada hecho de la lectura con su nombre; el test pone solo los suyos
+private fun reading(
+    sessionId: String,
+    stepIndex: Int,
+    segmentId: String?,
+    plan: SessionPlanKind,
+    stepCount: Int,
+    mode: ReadingMode,
+    completed: Boolean = true,
+    startedAt: String = "2026-09-20T10:00:00Z",
+) = TextReading(
+    step = SessionStepRecord(
+        sessionId = sessionId,
+        stepIndex = stepIndex,
+        kind = SessionStepRecord.kindFor(mode),
+        mode = mode,
+        textId = "t1",
+        segmentId = segmentId,
+        config = SessionConfigSnapshot.of(UserPreferences(), "NONE", null),
+        startedAt = Instant.parse(startedAt),
+        completed = completed,
+    ),
+    planKind = plan,
+    stepCount = stepCount,
+    scoredItems = 0,
+    correctItems = 0,
+)

@@ -21,13 +21,17 @@ import java.time.Instant
  * [syllablesPresented], [startedAt] y [endedAt], [nominalMillis], y el timing por bloque que
  * docs/02 §2.3 pide y el agregado de sesión no conserva: [timingValid], [timingErrorSignedNanos]
  * y [timingEventCount].
+ *
+ * Desde la v7 es un **fragmento** de un paso (docs/03 §2.4): lo leído en un paso de
+ * `session_step` entre dos puntos de guardado (G17), con el paso en [stepIndex]. El texto, el trozo y
+ * la configuración son los de su paso: el fragmento no los repite.
  */
 @Entity(
     tableName = "session_block",
     foreignKeys = [
         ForeignKey(SessionEntity::class, ["id"], ["sessionId"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index("sessionId")],
+    indices = [Index("sessionId"), Index("sessionId", "stepIndex")],
 )
 data class SessionBlockEntity(
     @PrimaryKey val id: String,
@@ -60,6 +64,16 @@ data class SessionBlockEntity(
     val timingErrorSignedNanos: Long,
     /** Apariciones medidas: todas menos la primera de cada tramo. */
     val timingEventCount: Int,
+    /**
+     * El periodo de fotograma **medido** mientras se presentaba (la mediana de los intervalos entre
+     * fotogramas, sin los que cruzan una pausa), para compararlo con el declarado de la sesión: si el
+     * refresco real no era el que se creía, todos los milisegundos están mal en la misma proporción y
+     * [timingValid] no lo ve, porque compara instantes contra una línea temporal cuantizada con ese
+     * mismo periodo. null = no se midió: las filas anteriores a la v7, el modo 1 sin marcapasos —que no
+     * presenta nada— y lo que no dio bastantes intervalos. **No entra en [timingValid]**: es su propia
+     * marca, y no cambia la validez de nada que ya esté guardado.
+     */
+    val framePeriodNanos: Long?,
     val comprehension: Double?,
     val comprehensionCorrected: Double?,
     val accuracy: Double?,
@@ -67,6 +81,11 @@ data class SessionBlockEntity(
     val startWordIndex: Int,
     /** Última palabra a la que llegó el bloque. */
     val endWordIndex: Int,
+    /**
+     * El paso de `session_step` del que es fragmento (v7). 0 en las filas anteriores, y no es un
+     * centinela: hasta la v7 toda sesión tenía un solo paso, el que la migración escribe como 0.
+     */
+    val stepIndex: Int,
 )
 
 /**

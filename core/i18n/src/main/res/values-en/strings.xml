@@ -76,7 +76,6 @@
     <string name="home_paste_text">Paste a text</string>
     <string name="home_empty">No texts yet. Paste one to start reading.</string>
     <string name="home_resume_title">Unfinished session</string>
-    <string name="home_resume_body">“%1$s”, %2$d words read. It can be resumed for 30 minutes.</string>
     <string name="home_resume_action">Resume</string>
     <string name="home_untitled">Untitled</string>
 
@@ -244,4 +243,43 @@
     <string name="settings_margin_desc">Margin on each side of the text area.</string>
     <string name="settings_app_theme_desc">Light, dark or system in the rest of the app; high contrast uses dark without dynamic colours.</string>
     <string name="app_theme_system">System theme</string>
+
+    <!-- Phase 6: the text-independent drills (docs/07 §4–§5), by name. -->
+    <string name="drill_type_odd_one_out">Odd one out</string>
+    <string name="drill_type_target_detection">Target word</string>
+    <string name="drill_type_number_flash">Number flash</string>
+    <string name="drill_type_letter_flash">Letter flash</string>
+    <string name="drill_type_counting">Counting</string>
+    <string name="drill_type_word_group_flash">Word group flash</string>
+    <string name="drill_type_visual_field">Visual field</string>
+    <string name="drill_type_column_switch">Columns</string>
+
+    <!-- A drill threshold in its unit (docs/04 §8.1). The columns one is a pace, in ms per jump, never WPM. -->
+    <string name="drill_threshold_ms">%1$d ms</string>
+    <string name="drill_threshold_jump_ms">%1$d ms per jump</string>
+    <string name="drill_threshold_digits">%1$.1f digits</string>
+    <string name="drill_threshold_letters">%1$.1f letters</string>
+    <string name="drill_threshold_series">series of %1$.1f words</string>
+    <string name="drill_threshold_words">%1$.1f words</string>
+    <string name="drill_threshold_degrees">%1$.1f°</string>
+    <string name="drill_threshold_at_most">≤ %1$s</string>
+    <string name="drill_threshold_at_least">≥ %1$s</string>
+    <string name="drill_threshold_none">no threshold</string>
+
+    <!-- Phase 6: the name of each step of a planned session, in one place for the three screens that show
+         it (planStepName, in :core:ui). With one word per fixation the groups step shows one word at a
+         time, and that is what it is called. -->
+    <string name="plan_step_name_warmup">Visual warm-up</string>
+    <string name="plan_step_name_fixation">Guided fixations</string>
+    <string name="plan_step_name_rsvp">RSVP without ORP</string>
+    <string name="plan_step_name_rsvp_orp">RSVP with ORP</string>
+    <string name="plan_step_name_word_by_word">One word at a time</string>
+    <string name="plan_step_name_chunked">Groups of %1$d words</string>
+    <string name="plan_step_name_chunked_unknown">Groups of words</string>
+    <string name="plan_step_name_columns">Reading in columns</string>
+    <string name="plan_step_name_level_text">Level text</string>
+    <string name="plan_step_name_reading">Reading</string>
+    <string name="plan_step_name_questions">Questions</string>
+    <string name="plan_step_name_retention">Retention</string>
+    <string name="plan_step_name_drill">Drill</string>
 </resources>

@@ -42,9 +42,41 @@ class FakeFatigueRepository : FatigueRepository {
         reports.map { all -> all.values.sortedByDescending { it.recordedAt } }
 }
 
-class FakeAdaptiveRepository : AdaptiveRepository {
+/**
+ * [commitSession] escribe la racha en [profiles], como la transacción de Room la de `user_profile`: sin
+ * él, un arnés que cierre una sesión falla, en vez de dejar la racha sin escribir en silencio.
+ */
+class FakeAdaptiveRepository(
+    private val profiles: FakeProfileRepository? = null,
+) : AdaptiveRepository {
     private val states = MutableStateFlow<Map<AdaptiveBucket, AdaptiveStateRecord>>(emptyMap())
     private val updates = MutableStateFlow<List<AdaptiveUpdateRecord>>(emptyList())
+
+    /** Cuántas veces se llamó a [commitSession]: una por sesión cerrada, toque los buckets que toque. */
+    var sessionCommits = 0
+        private set
+
+    /**
+     * Como la transacción de Room: primero comprueba todo —ids y pares de sesión y bucket nuevos, el
+     * perfil con fila— y solo entonces escribe; si algo no entra, no queda nada.
+     */
+    override suspend fun commitSession(commit: AdaptiveCommit) {
+        val linked = checkNotNull(profiles) { "el arnés cierra una sesión sin enlazar el perfil" }
+        checkNotNull(linked.get(commit.profileId)) { "el perfil ${commit.profileId} no tiene fila" }
+        commit.buckets.forEach { (_, update) ->
+            check(updates.value.none { it.id == update.id }) { "ajuste repetido: ${update.id}" }
+            check(updates.value.none { it.sessionId == update.sessionId && it.bucket == update.bucket }) {
+                "la sesión ${update.sessionId} ya dejó su ajuste en ${update.bucket}"
+            }
+        }
+        check(commit.buckets.map { it.update.id }.distinct().size == commit.buckets.size) { "ajuste repetido" }
+        sessionCommits++
+        commit.buckets.forEach { (state, update) ->
+            updates.value += update
+            states.value += state.bucket to state
+        }
+        linked.setFatigueStreak(commit.profileId, commit.fatigueStreak)
+    }
 
     override suspend fun get(bucket: AdaptiveBucket): AdaptiveStateRecord? = states.value[bucket]
 
@@ -223,6 +255,32 @@ class FakeProfileRepository(
             maxWpmEverRecorded = maxOf(it.maxWpmEverRecorded, achievedWpm),
             bestComprehension = maxOf(it.bestComprehension ?: comprehension, comprehension),
         )
+    }
+
+    /**
+     * Como la sentencia de la base: solo escribe si no había línea base (docs/10 §85b). [baselineWrites]
+     * cuenta las llamadas —no las escrituras—: la regla vive en el repositorio de verdad
+     * (`RoomProfileRepository`, probado en `:data:sessions`), y lo que un test de `:domain` puede
+     * comprobar de [RecordBaseline] es que con la línea base ya escrita no vuelva a pedirla.
+     */
+    var baselineWrites = 0
+        private set
+
+    override suspend fun recordBaseline(
+        id: String,
+        wpm: Int,
+        comprehension: Double,
+        measuredAt: Instant,
+    ): Boolean {
+        baselineWrites++
+        val current = checkNotNull(profiles.value[id]) { "el perfil $id no tiene fila" }
+        if (current.baselineMeasuredAt != null) return false
+        profiles.value += id to current.copy(
+            baselineWpm = wpm,
+            baselineComprehension = comprehension,
+            baselineMeasuredAt = measuredAt,
+        )
+        return true
     }
 
     /** Lo que suma el cierre de una sesión (`SessionRepository.close`), en la fila de su perfil. */

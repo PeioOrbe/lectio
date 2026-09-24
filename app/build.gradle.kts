@@ -42,6 +42,7 @@ dependencies {
     implementation(project(":tracking:api"))
     implementation(project(":feature:home"))
     implementation(project(":feature:comprehension"))
+    implementation(project(":feature:drills"))
     implementation(project(":feature:import"))
     implementation(project(":feature:library"))
     implementation(project(":feature:profile"))
@@ -68,4 +69,12 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+
+    // El grafo de la navegación de verdad, con sus rutas tipadas y sin Hilt: se arma y se recorre sin pintar
+    // ninguna pantalla (LectioNavGraphTest, SessionNavigationTest). De aquí salen el runner de androidx.test
+    // y `ApplicationProvider`. Robolectric es JUnit 4: corre en la plataforma de kotest con el motor vintage.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testRuntimeOnly(libs.junit.vintage.engine)
 }

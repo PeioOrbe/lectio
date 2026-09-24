@@ -7,8 +7,12 @@ metadata:
 
 Patrones vistos en revisiones de motores. Primera: `engine/tokenizer` (18-09-2026). Segunda: `rsvp`,
 `orp`, `scheduling`, `difficulty` (18-09-2026, rama fase-1-lector). Tercera: `engine/adaptive`
-(21-09-2026, fase 5). Cuarta: `recencyHalfLife` y `:tools:simulator` (21-09-2026, fase 5). Las
-constantes de docs/04 estaban bien copiadas en los cuatro lotes; los fallos estaban alrededor.
+(21-09-2026, fase 5). Cuarta: `recencyHalfLife` y `:tools:simulator` (21-09-2026, fase 5). Séptima:
+`engine/drills` (23-09-2026, fase 6; §8.1 lo escribió quien implementó, así que la especificación
+«de verdad» es §6.1, §8 tabla, docs/07 §4–5, docs/10 §115–121 y docs/04 §8.1). Novena: la regla
+de parada de niveles leída en la tasa de la escalera (24-09-2026, fase 6). Las
+constantes de docs/04 estaban bien copiadas en todos los lotes; los fallos estaban alrededor
+(otra vez en drills: estadística de la censura, semillas, regla de niveles).
 
 1. **Heurísticas añadidas que no están en docs/04.** El código "mejora" la regla (tokenizador:
    abreviaturas; ORP: el ancla se calcula sin los signos finales, no solo sin los de apertura de
@@ -99,6 +103,49 @@ fórmulas y constantes; en especial 2 y 3, que ya salieron dos veces. Ver [[sond
    decisión que cambia el estado de un criterio, grep de las frases que lo afirmaban.
    Lote 6 (cierre fase 5): constantes, orden de operaciones, cotas y tabla de §6.5 reproducidos
    exactos (se corrió el simulador desde build/classes: mismas cifras); los fallos, otra vez alrededor.
+
+21. **Clasificar con una tasa puntual igual al objetivo y n diminuto (NUEVO, drills, 23-09-2026).**
+   La censura «≥ tope/≤ suelo» de `DrillStaircase` exige ≥5 ensayos en la casilla extrema con tasa
+   ≥ 0,80 y **sustituye** a la media de reversiones: con el umbral a 1 casilla del extremo, 17–29 %
+   de pasadas mal censuradas (sonda Java, 2.000 pasadas). Los tests ponían el umbral «lejos de los
+   extremos». Probar siempre un observador a 1–2 casillas de cada extremo y medir la tasa de error.
+22. **Semilla por ensayo `semillaPasada + índice` (NUEVO, drills).** Pasadas p y p+1 dan los mismos
+   estímulos desplazados uno (24 de 24). El test «otra semilla, otros estímulos» compara listas
+   enteras y no lo ve. Buscar derivaciones aditivas de semillas; pedir mezclar la de la pasada antes.
+23. **Regla de progreso que exige tocar un límite elegido «holgado» (NUEVO, drills).** Subir de
+   nivel = umbral censurado en el extremo difícil, con extremos de 1 fotograma, 12 cifras…: con las
+   curvas del propio simulador, P(extremo) ≈ azar en 7 de 8 ejercicios. Cruzar la regla con los
+   límites por defecto y con el observador simulado, no solo con filas sintéticas.
+
+24. **Dos fuentes para la misma magnitud (NUEVO, D2 fase 6, 23-09-2026).** La observación de un
+   paso solo usa la comprensión **guardada** en el paso; la del par la **recalcula** de las respuestas
+   inmediatas. Un escritor posterior (la retención que completa el paso de lectura) puede pisar la
+   guardada y solo una de las dos ramas lo nota. Buscar ramas que lean lo mismo de sitios distintos.
+25. **Patrón 10 SE REPITE en el dominio.** El snapshot congela `questionTypeWeights` (docs/06 §6: «se
+   guardan por sesión») y `ScoreAnswers` y la comprensión conjunta del par usan los pesos por defecto.
+26. **Sub-medidas con pocos ítems que se cuelan en un máximo mostrado (NUEVO).** El par son 3+3 ítems
+   (§3.4: un % de tres ítems finge resolución) y el adaptativo lo junta, pero `recordMaxima` toma el
+   mejor paso suelto → «mejor comprensión 100 %» del perfil con 3 ítems.
+   Lote 8 (D2, adaptativo por pasos): lógica de buckets, racha, par, historial y reconstrucción
+   conformes; otra vez los fallos alrededor (KDoc del motor caducado, patrón 20).
+
+27. **Se actualiza el documento temporal de la fase y no el durable (NUEVO, 24-09-2026).** Un cambio de
+   esquema tocó `docs/03` §2.4 (temporal, se reparte al cerrar la fase) y `docs/04`,
+   pero dejó `docs/03` §2 con la `data class` de la entidad sin las columnas nuevas y la prosa
+   diciendo «los **tres** recuentos» cuando ya son cinco. Al revisar un cambio de columnas: grep del
+   nombre de la tabla en `docs/03` **además** del documento de la fase.
+28. **Un `null` de P1 metido en una ventana deslizante tapa el veredicto (NUEVO).** Al volver nulable
+   una tasa («sin medir no es un cero»), la pasada sin medida sigue ocupando una de las dos casillas
+   de `takeLast(2)` y con `all { rate != null && rate < corte }` **cancela** una parada que las dos
+   anteriores ya habían establecido. Lo coherente es excluirla de la lista, como a las que no
+   cuentan. Buscar siempre: ¿la magnitud nueva puede ser null? ¿entra en algún `takeLast`/`all`?
+29. **Comprobar el número con el motor antes de llamarlo mal copiado (SE CONFIRMA, lo contrario del 12).**
+   «El acierto de la pasada del campo visual ronda el 0,69» parecía no cerrar (0,75·0,80 + 0,25·0,25
+   = 0,66), pero la sonda da 0,685: la tasa **empírica** de la escalera no es su objetivo del 0,80
+   sino 0,829, porque la pasada arranca en el extremo fácil. Una tasa objetivo no es la tasa medida
+   de la pasada entera. Los premisas conjeturales alrededor (aquí, que la izquierda se acierte cerca
+   del azar) sí faltaban marcar 🟦: el `Observer` de los tests ignora `trial.side`, así que ninguna
+   simulación del repo reproduce ese régimen.
 
 18. **Métrica de retraso de detección contaminada por falsas alarmas (NUEVO, 2c).** «Primera
    alarma hacia arriba tras el escalón» cuenta también las falsas: con 8 arranques/100 sesiones,

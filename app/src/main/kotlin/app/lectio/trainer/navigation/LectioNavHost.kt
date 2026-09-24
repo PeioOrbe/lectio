@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -21,10 +22,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.DrillType
 import app.lectio.core.model.SessionOrigin
 import app.lectio.feature.comprehension.AdjustmentRoute
 import app.lectio.feature.comprehension.ComprehensionRoute
 import app.lectio.feature.comprehension.FatigueRoute
+import app.lectio.feature.drills.DrillsRoute
+import app.lectio.feature.drills.run.DrillRunRoute
+import app.lectio.feature.drills.warmup.WarmupRoute
 import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
@@ -32,6 +37,7 @@ import app.lectio.feature.library.LibraryRoute
 import app.lectio.feature.library.TextDetailRoute
 import app.lectio.feature.profile.ProfileRoute
 import app.lectio.feature.profile.TrainRoute
+import app.lectio.feature.profile.session.TrainingSessionRoute
 import app.lectio.feature.reader.CalibrationRoute
 import app.lectio.feature.reader.ReaderRoute
 import app.lectio.feature.reader.conventional.ConventionalRoute
@@ -43,6 +49,17 @@ import app.lectio.trainer.SharedContent
  * La navegación de docs/02 §4. [shared] es lo que otra app compartió con Lectio (docs/05 §2.4): en
  * cuanto llega se abre su pantalla y se avisa con [onSharedOpened] para no abrirlo dos veces. El
  * texto compartido no viaja en la ruta: la pantalla de pegar lo pide con [sharedText].
+ *
+ * **Una sesión con plan** (fase 6, docs/02 §4) va por su anfitrión, `TrainingSession`: se
+ * llega desde «Entrenar» al empezarla y desde el inicio al retomarla. El anfitrión abre la pantalla del
+ * paso que toca ([StepRoutes]) encima de él; el paso, hecho, vuelve a un anfitrión **nuevo** que sustituye
+ * al de debajo y pregunta otra vez a la base, así que atrás nunca lleva a un paso ya hecho, y nunca hay dos
+ * anfitriones. Salir de un paso sin terminarlo —atrás, o salir de una lectura— vuelve al anfitrión de
+ * debajo, que al pasar a primer plano pregunta lo mismo: sigue con ese paso, o va al inicio si el paso cerró
+ * la sesión al salir. Sin pasos pendientes, la fatiga sustituye al anfitrión, y el resumen, al terminar,
+ * vuelve a donde se empezó: «Entrenar» o el inicio. Cómo se mueve la pila en cada caso está en
+ * SessionNavigation.kt, que se prueba aparte. Ninguna de estas pantallas barre las sesiones pendientes
+ * (G124): lo hace el inicio al pasar a primer plano.
  */
 @Composable
 fun LectioNavHost(
@@ -60,164 +77,244 @@ fun LectioNavHost(
         }
         onSharedOpened()
     }
+    NavHost(navController = navController, startDestination = Home) {
+        lectioGraph(navController, sharedText, onSharedTextTaken)
+    }
+}
+
+/**
+ * El grafo entero: cada destino de Destinations.kt con la pantalla de su módulo `:feature:*`.
+ *
+ * Vive aparte de [LectioNavHost] para poder **construirlo en un test sin pintar ninguna pantalla**
+ * (`LectioNavGraphTest`): el contenido de cada destino es una lambda que solo se ejecuta al enseñarlo, así
+ * que el grafo se puede armar y mirar sin Hilt. Se separó al descubrir que un puente de pantallas de relleno
+ * en este mismo paquete había ocupado cuatro destinos —`ReaderRoute`, `ConventionalRoute`, `TrainRoute` y
+ * `HomeRoute`— sin que nada fallara: ningún test recorría la navegación con los módulos de verdad. Lo que lo
+ * vigila ahora está en `LectioNavGraphTest` (que todos los destinos están registrados) y en
+ * `NavHostWiringTest` (que cada uno lo pinta su módulo).
+ */
+// Es la tabla de destinos de docs/02 §4, no lógica: repartirla en trozos por longitud deja el grafo
+// en cuatro sitios y se lee peor que la lista entera.
+@Suppress("LongMethod")
+internal fun NavGraphBuilder.lectioGraph(
+    navController: NavHostController,
+    sharedText: () -> String? = { null },
+    onSharedTextTaken: () -> Unit = {},
+) {
     val readChunk: (String, String) -> Unit = { textId, segmentId ->
         navController.navigate(Reader(textId, segmentId))
     }
-    NavHost(navController = navController, startDestination = Home) {
-        composable<Home> {
-            HomeRoute(
-                onTrain = { navController.navigate(Train) },
-                onOpenProfile = { navController.navigate(Profile) },
-                onOpenLibrary = { navController.navigate(Library) },
-                onImportFile = { navController.navigate(ImportFile()) },
-                onPasteText = { navController.navigate(Import()) },
-                onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
-                onReadChunk = readChunk,
-                onResumeSession = { sessionId, textId ->
-                    navController.navigate(Reader(textId, sessionId = sessionId))
-                },
-                onOpenSettings = { navController.navigate(Settings) },
-            )
-        }
-        composable<Import> { entry ->
-            val route = entry.toRoute<Import>()
-            val prefill = remember(route) { if (route.shared) sharedText().also { onSharedTextTaken() } else null }
-            PasteTextRoute(
-                prefill = prefill,
-                onSaved = { saved ->
-                    // del texto recién pegado se pasa al lector, en su primer trozo; atrás vuelve a Inicio
-                    navController.navigate(Reader(saved.textId, saved.segmentId)) { popUpTo<Home>() }
-                },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable<ImportFile> { entry ->
-            val route = entry.toRoute<ImportFile>()
-            ImportFileRoute(
-                uri = route.uri,
-                onOpenReader = { textId, segmentId ->
-                    // tras revisar se empieza a leer; atrás desde el lector vuelve a la ficha del texto
-                    navController.navigate(TextDetail(textId)) { popUpTo<Home>() }
-                    navController.navigate(Reader(textId, segmentId))
-                },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable<Library> {
-            LibraryRoute(
-                onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
-                onImportFile = { navController.navigate(ImportFile()) },
-                onPasteText = { navController.navigate(Import()) },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable<TextDetail> { entry ->
-            val route = entry.toRoute<TextDetail>()
-            TextDetailRoute(
-                textId = route.textId,
-                onRead = readChunk,
-                onReadConventional = { textId, segmentId ->
-                    navController.navigate(Conventional(textId, segmentId))
-                },
-                onReadGuided = { textId, segmentId ->
-                    navController.navigate(Reader(textId, segmentId, guided = true))
-                },
-                onReadPaced = { textId, segmentId ->
-                    navController.navigate(Conventional(textId, segmentId, paced = true))
-                },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable<Reader> { entry ->
-            val route = entry.toRoute<Reader>()
-            ReaderRoute(
-                textId = route.textId,
-                segmentId = route.segmentId,
-                sessionId = route.sessionId,
-                guided = route.guided,
-                levelId = route.levelId,
-                onExit = { navController.popBackStack() },
-                onOpenSettings = { navController.navigate(Settings) },
-                // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
-                // empezó a leer
-                onReadChunk = { textId, segmentId, guided ->
-                    navController.navigate(Reader(textId, segmentId, guided = guided)) {
-                        popUpTo<Reader> { inclusive = true }
-                    }
-                },
-                // El cuestionario sustituye al lector: al terminarlo, atrás vuelve a donde se
-                // empezó a leer y no a un resumen que ya no dice la verdad, porque la comprensión
-                // acaba de medirse.
-                onMeasure = { sessionId ->
-                    navController.navigate(Comprehension(sessionId)) { popUpTo<Reader> { inclusive = true } }
-                },
-            )
-        }
-        composable<Conventional> { entry ->
-            val route = entry.toRoute<Conventional>()
-            ConventionalRoute(
-                textId = route.textId,
-                segmentId = route.segmentId,
-                origin = SessionOrigin.entries.firstOrNull { it.name == route.origin } ?: SessionOrigin.FREE,
-                paced = route.paced,
-                onExit = { navController.popBackStack() },
-                // Igual que en el lector: el cuestionario sustituye a la lectura en la pila, para
-                // que atrás vuelva a la ficha del texto y no a un texto que ya se leyó.
-                onMeasure = { sessionId ->
-                    navController.navigate(Comprehension(sessionId)) {
-                        popUpTo<Conventional> { inclusive = true }
-                    }
-                },
-            )
-        }
-        // El cierre de una sesión en tres pantallas (docs/02 §2.2 y §4): cuestionario → fatiga →
-        // resumen. Cada una sustituye a la anterior en la pila, para que atrás desde cualquiera
-        // vuelva a donde se empezó a leer y no a una medida que ya se hizo.
-        composable<Comprehension> {
-            ComprehensionRoute(
-                onDone = { sessionId ->
-                    navController.navigate(Fatigue(sessionId)) { popUpTo<Comprehension> { inclusive = true } }
-                },
-            )
-        }
-        composable<Fatigue> {
-            FatigueRoute(
-                onSaved = { sessionId ->
-                    navController.navigate(Adjustment(sessionId)) { popUpTo<Fatigue> { inclusive = true } }
-                },
-                // salir sin guardar: la sesión sigue cerrada, y su ajuste lo hará más tarde el barrido de
-                // pendientes, sin la fatiga (ApplyPendingOutcomes dice cuándo corre)
-                onExit = { navController.popBackStack() },
-            )
-        }
-        composable<Adjustment> {
-            AdjustmentRoute(onDone = { navController.popBackStack() })
-        }
-        composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
-            CalibrationRoute(onExit = { navController.popBackStack() })
-        }
-        composable<Settings> {
-            SettingsRoute(
-                onBack = { navController.popBackStack() },
-                onOpenTimingCheck = { navController.navigate(Calibration) },
-            )
-        }
-        composable<Train> {
-            // «Entrenar» → el lector con el nivel (docs/02 §4): al terminar, el cuestionario sustituye
-            // al lector y atrás vuelve aquí, donde el plan ya es el trozo siguiente
-            TrainRoute(
-                onStart = { textId, segmentId, levelId ->
-                    navController.navigate(Reader(textId, segmentId, levelId = levelId))
-                },
-                onOpenLibrary = { navController.navigate(Library) },
-                onImportFile = { navController.navigate(ImportFile()) },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable<Drills> { PendingScreen(I18nR.string.nav_drills) }
-        composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
-        composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
-        composable<Profile> { ProfileRoute(onBack = { navController.popBackStack() }) }
+    // Un paso hecho vuelve a un anfitrión nuevo, que sustituye al de debajo y al paso (SessionNavigation.kt).
+    val backToHost: (String) -> Unit = navController::showSessionHost
+    composable<Home> {
+        HomeRoute(
+            onTrain = { navController.navigate(Train) },
+            onOpenProfile = { navController.navigate(Profile) },
+            onOpenLibrary = { navController.navigate(Library) },
+            onImportFile = { navController.navigate(ImportFile()) },
+            onPasteText = { navController.navigate(Import()) },
+            onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
+            onReadChunk = readChunk,
+            onResumeSession = { sessionId, textId ->
+                navController.navigate(Reader(textId, sessionId = sessionId))
+            },
+            onOpenSettings = { navController.navigate(Settings) },
+            // una sesión con plan se retoma por su anfitrión, que sigue por su primer paso pendiente; un
+            // doble toque no deja dos
+            onResumePlan = navController::showSessionHost,
+            onOpenDrills = { navController.navigate(Drills) },
+        )
+    }
+    composable<Import> { entry ->
+        val route = entry.toRoute<Import>()
+        val prefill = remember(route) { if (route.shared) sharedText().also { onSharedTextTaken() } else null }
+        PasteTextRoute(
+            prefill = prefill,
+            onSaved = { saved ->
+                // del texto recién pegado se pasa al lector, en su primer trozo; atrás vuelve a Inicio
+                navController.navigate(Reader(saved.textId, saved.segmentId)) { popUpTo<Home>() }
+            },
+            onBack = { navController.popBackStack() },
+        )
+    }
+    composable<ImportFile> { entry ->
+        val route = entry.toRoute<ImportFile>()
+        ImportFileRoute(
+            uri = route.uri,
+            onOpenReader = { textId, segmentId ->
+                // tras revisar se empieza a leer; atrás desde el lector vuelve a la ficha del texto
+                navController.navigate(TextDetail(textId)) { popUpTo<Home>() }
+                navController.navigate(Reader(textId, segmentId))
+            },
+            onBack = { navController.popBackStack() },
+        )
+    }
+    composable<Library> {
+        LibraryRoute(
+            onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
+            onImportFile = { navController.navigate(ImportFile()) },
+            onPasteText = { navController.navigate(Import()) },
+            onBack = { navController.popBackStack() },
+        )
+    }
+    composable<TextDetail> { entry ->
+        val route = entry.toRoute<TextDetail>()
+        TextDetailRoute(
+            textId = route.textId,
+            onRead = readChunk,
+            onReadConventional = { textId, segmentId ->
+                navController.navigate(Conventional(textId, segmentId))
+            },
+            onReadGuided = { textId, segmentId ->
+                navController.navigate(Reader(textId, segmentId, guided = true))
+            },
+            onReadPaced = { textId, segmentId ->
+                navController.navigate(Conventional(textId, segmentId, paced = true))
+            },
+            onBack = { navController.popBackStack() },
+        )
+    }
+    composable<Reader> { entry ->
+        val route = entry.toRoute<Reader>()
+        ReaderRoute(
+            textId = route.textId,
+            segmentId = route.segmentId,
+            sessionId = route.sessionId,
+            guided = route.guided,
+            levelId = route.levelId,
+            stepIndex = route.stepIndex,
+            // en un paso, al anfitrión de debajo: si al salir se cerró la sesión, él lleva al inicio
+            onExit = { navController.leaveStep() },
+            onOpenSettings = { navController.navigate(Settings) },
+            // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
+            // empezó a leer
+            onReadChunk = { textId, segmentId, guided ->
+                navController.navigate(Reader(textId, segmentId, guided = guided)) {
+                    popUpTo<Reader> { inclusive = true }
+                }
+            },
+            // El cuestionario sustituye al lector: al terminarlo, atrás vuelve a donde se
+            // empezó a leer y no a un resumen que ya no dice la verdad, porque la comprensión
+            // acaba de medirse.
+            onMeasure = { sessionId ->
+                navController.navigate(Comprehension(sessionId)) { popUpTo<Reader> { inclusive = true } }
+            },
+            onStepDone = backToHost,
+        )
+    }
+    composable<Conventional> { entry ->
+        val route = entry.toRoute<Conventional>()
+        val origin = SessionOrigin.entries.firstOrNull { it.name == route.origin } ?: SessionOrigin.FREE
+        ConventionalRoute(
+            textId = route.textId,
+            segmentId = route.segmentId,
+            origin = origin,
+            paced = route.paced,
+            sessionId = route.sessionId,
+            stepIndex = route.stepIndex,
+            columns = route.columns,
+            onExit = { navController.leaveStep() },
+            // Igual que en el lector, y con el `purpose` del origen (SessionNavigation.kt).
+            onMeasure = { sessionId -> navController.conventionalToQuestions(sessionId, origin) },
+            onStepDone = backToHost,
+        )
+    }
+    // El cierre de una sesión en tres pantallas (docs/02 §2.2 y §4): cuestionario → fatiga →
+    // resumen. Cada una sustituye a la anterior en la pila, para que atrás desde cualquiera
+    // vuelva a donde se empezó a leer y no a una medida que ya se hizo. Las preguntas de un paso no
+    // cierran nada: vuelven al anfitrión, y atrás, al de debajo, que enseña el primer paso pendiente.
+    composable<Comprehension> { entry ->
+        val route = entry.toRoute<Comprehension>()
+        ComprehensionRoute(
+            onDone = { sessionId ->
+                navController.navigate(Fatigue(sessionId)) { popUpTo<Comprehension> { inclusive = true } }
+            },
+            stepIndex = route.stepIndex,
+            onStepDone = backToHost,
+        )
+    }
+    composable<Fatigue> {
+        FatigueRoute(
+            onSaved = { sessionId ->
+                navController.navigate(Adjustment(sessionId)) { popUpTo<Fatigue> { inclusive = true } }
+            },
+            // salir sin guardar: la sesión sigue cerrada, y su ajuste lo hará más tarde el barrido de
+            // pendientes, sin la fatiga (ApplyPendingOutcomes dice cuándo corre)
+            onExit = { navController.popBackStack() },
+        )
+    }
+    composable<Adjustment> {
+        AdjustmentRoute(onDone = { navController.popBackStack() })
+    }
+    composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
+        CalibrationRoute(onExit = { navController.popBackStack() })
+    }
+    composable<Settings> {
+        SettingsRoute(
+            onBack = { navController.popBackStack() },
+            onOpenTimingCheck = { navController.navigate(Calibration) },
+        )
+    }
+    composable<Train> {
+        // «Entrenar» → el anfitrión de la sesión recién empezada (docs/02 §4). «Entrenar» se queda
+        // debajo: el resumen, al terminar, vuelve aquí, donde el plan ya es el de la próxima.
+        TrainRoute(
+            onStartSession = navController::showSessionHost,
+            onOpenLibrary = { navController.navigate(Library) },
+            onImportFile = { navController.navigate(ImportFile()) },
+            onBack = { navController.popBackStack() },
+        )
+    }
+    composable<TrainingSession> {
+        TrainingSessionRoute(
+            onOpenStep = navController::openStep,
+            // la sesión ya está cerrada: la fatiga sustituye al anfitrión, como al cuestionario libre
+            onFinished = navController::hostToFatigue,
+            onLeave = navController::leaveToHome,
+        )
+    }
+    composable<Drills> {
+        DrillsRoute(
+            onOpenDrill = { type -> navController.navigate(DrillRun(type.name)) },
+            onOpenWarmup = { navController.navigate(Warmup()) },
+            // el texto continuo en dos columnas (docs/10 §119c): el modo 1 libre, que va a sus
+            // preguntas, a la fatiga y al resumen, y al terminar vuelve aquí
+            onOpenColumnsText = navController::openColumnsText,
+            onBack = { navController.popBackStack() },
+        )
+    }
+    // Una pasada o el calentamiento: libres, vuelven a la lista; como paso de una sesión, hechos vuelven a
+    // un anfitrión nuevo, y abandonados, al de debajo, que vuelve a ofrecer el paso: un ejercicio
+    // interrumpido no deja nada y se repite entero (docs/04 §8.1).
+    composable<DrillRun> { entry ->
+        val route = entry.toRoute<DrillRun>()
+        DrillRunRoute(
+            drillType = DrillType.valueOf(route.drillType),
+            sessionId = route.sessionId,
+            stepIndex = route.stepIndex,
+            onExit = { navController.popBackStack() },
+            onStepDone = backToHost,
+        )
+    }
+    composable<Warmup> { entry ->
+        val route = entry.toRoute<Warmup>()
+        WarmupRoute(
+            sessionId = route.sessionId,
+            stepIndex = route.stepIndex,
+            minutes = route.minutes,
+            onExit = { navController.popBackStack() },
+            onStepDone = backToHost,
+        )
+    }
+    composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
+    composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
+    // «Hacer la línea base» → el anfitrión de su sesión, como «Entrenar»: el perfil se queda debajo,
+    // y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice lo que la sesión dejó.
+    composable<Profile> {
+        ProfileRoute(
+            onBack = { navController.popBackStack() },
+            onStartSession = navController::showSessionHost,
+        )
     }
 }
 

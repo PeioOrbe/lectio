@@ -2,39 +2,87 @@ package app.lectio.feature.stats
 
 import app.lectio.core.model.ReadingMode
 import io.kotest.assertions.withClue
+import io.kotest.common.ExperimentalKotest
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
-import java.time.Instant
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.bind
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.double
+import io.kotest.property.arbitrary.enum
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.orNull
+import io.kotest.property.checkAll
+import kotlin.math.roundToInt
 
 /**
  * **La regla 2 de `CLAUDE.md` en una pantalla de listas.**
  *
  * Una media de WPM que incluyera sesiones sin comprensión sería exactamente el número que el
  * proyecto no enseña: sube con las sesiones rápidas y mal medidas, y nada la respalda. Estos
- * tests fijan que las tres medias van sobre el mismo subconjunto, que el resto se dice aparte y,
- * desde la fase 4, que cada modo tiene las suyas.
+ * tests fijan que las tres medias van sobre el mismo subconjunto, que el resto se dice aparte,
+ * desde la fase 4, que cada modo tiene las suyas y, desde la fase 6, que salen de las lecturas (los
+ * pasos que leen) y no de las sesiones, y que una lectura de menos de cuatro ítems no entra en ellas (G51).
  */
+@OptIn(ExperimentalKotest::class) // checkAll con PropTestConfig, que es donde va la semilla
 class StatsSummaryTest : StringSpec({
 
+    /** Una lectura: la de una sesión de un texto, o un paso de lectura de una sesión con plan. */
+    @Suppress("UnusedParameter") // el nombre dice en cada caso qué lectura es
     fun row(
-        id: String,
+        name: String,
         wpm: Double,
         comprehension: Double?,
         effective: Double? = comprehension?.let { wpm * it },
         mode: ReadingMode = ReadingMode.RSVP,
-    ) = SessionRow(
-        id = id,
-        title = "El suelo que baja",
-        startedAt = Instant.EPOCH,
+    ) = ReadingRow(
         mode = mode,
         achievedWpm = wpm,
         comprehension = comprehension,
         effectiveWpm = effective,
         excluded = false,
     )
+
+    "la velocidad efectiva no se pinta nunca sin su etiqueta: se anuncia haya medias o no (P2)" {
+        // Una lectura medida pero fuera del análisis no entra en las medias y **conserva** su efectiva:
+        // la fila la pinta, y la nota «es una hipótesis de esta app» salía después del retorno de arriba.
+        fun sessionRow(effective: Double?) = SessionRow(
+            id = "s",
+            title = "Un texto",
+            startedAt = java.time.Instant.EPOCH,
+            mode = ReadingMode.RSVP,
+            achievedWpm = 420.0,
+            comprehension = 0.8,
+            effectiveWpm = effective,
+            excluded = true,
+        )
+
+        val excluded = row("fuera del análisis", wpm = 420.0, comprehension = 0.8).copy(excluded = true)
+        val state = StatsUiState(
+            loading = false,
+            sessions = listOf(sessionRow(effective = 312.0)),
+            summary = summaryOf(listOf(excluded)),
+        )
+        withClue("sin medias, pero la fila pinta una efectiva: la etiqueta hace falta igual") {
+            state.summary.measured shouldBe 0
+            state.showsEffectiveWpm shouldBe true
+        }
+        withClue("con medias, siempre") {
+            StatsUiState(
+                loading = false,
+                summary = summaryOf(listOf(row("medida", wpm = 420.0, comprehension = 0.8))),
+            ).showsEffectiveWpm shouldBe true
+        }
+        withClue("y sin ninguna efectiva que pintar, no se anuncia lo que no sale") {
+            StatsUiState(loading = false, sessions = listOf(sessionRow(effective = null)))
+                .showsEffectiveWpm shouldBe false
+        }
+    }
 
     "sin sesiones no hay medias, y eso no es un cero" {
         val resumen = summaryOf(emptyList())
@@ -125,4 +173,48 @@ class StatsSummaryTest : StringSpec({
         resumen.byMode[1].meanWpm shouldBe (440.0 plusOrMinus 0.01)
         resumen.byMode[1].meanComprehension shouldBe (0.70 plusOrMinus 0.001)
     }
+
+    "ninguna lectura de menos de cuatro ítems entra en una media en porcentaje: va al recuento, y cada una a un sitio" {
+        // G51: con menos de cuatro ítems un porcentaje es el ruido. Sin ítems conocidos (una sesión de un
+        // texto), la comprensión existe solo con cuatro o más, y cuenta como medida.
+        val reading = Arb.bind(
+            Arb.enum<ReadingMode>(),
+            Arb.double(100.0..900.0, includeNaNs = false),
+            Arb.int(1..8).orNull(0.3),
+            Arb.double(0.0..1.0, includeNaNs = false).orNull(0.2),
+            Arb.boolean(),
+        ) { mode, wpm, items, fraction, excluded ->
+            val comprehension = fraction?.let { f -> items?.let { (f * it).roundToInt().toDouble() / it } ?: f }
+            ReadingRow(mode, wpm, comprehension, comprehension?.let { wpm * it }, excluded, items = items)
+        }
+        checkAll(PropTestConfig(seed = SEED), Arb.list(reading, 0..30)) { readings ->
+            val summary = summaryOf(readings)
+            val inAnalysis = readings.filter { it.comprehension != null && !it.excluded }
+            val measured = inAnalysis.filter { it.items == null || it.items >= FLOOR }
+            val few = inAnalysis.filter { it.items != null && it.items < FLOOR }
+
+            summary.measured shouldBe measured.size
+            summary.byMode.sumOf { it.measured } shouldBe measured.size
+            ReadingMode.entries.forEach { mode ->
+                val rows = measured.filter { it.mode == mode }
+                summary.byMode.singleOrNull { it.mode == mode }?.let {
+                    it.measured shouldBe rows.size
+                    it.meanComprehension shouldBe (rows.mapNotNull { r -> r.comprehension }.average() plusOrMinus 1e-9)
+                }
+            }
+            summary.counted.sumOf { it.readings } shouldBe few.size
+            summary.counted.sumOf { it.items } shouldBe few.sumOf { checkNotNull(it.items) }
+            withClue("los aciertos son los de cada lectura: su bruta por sus ítems, que el generador hizo exacta") {
+                summary.counted.sumOf { it.correct } shouldBe
+                    few.sumOf { (checkNotNull(it.comprehension) * checkNotNull(it.items)).roundToInt() }
+                summary.counted.all { it.correct in 0..it.items } shouldBe true
+            }
+            summary.total shouldBe summary.measured + summary.fewItems + summary.unmeasured
+        }
+    }
 })
+
+private const val SEED = 20_260_924L
+
+/** El suelo de G51 (`StepQuestionSplit.MIN_SCORING_ITEMS`), escrito aquí para no probar el código con el código. */
+private const val FLOOR = 4

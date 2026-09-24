@@ -1,6 +1,7 @@
 package app.lectio.feature.comprehension
 
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionPlanKind
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -16,7 +17,8 @@ import java.time.Instant
 
 /**
  * Lo que la pantalla de fatiga deduce de su estado (docs/07 §7.3, docs/10 §135d y §136b): qué
- * escalas se piden según el modo, cuándo se puede guardar y qué fila sale de lo respondido.
+ * escalas se piden según la clase de sesión y el modo, cuándo se puede guardar y qué fila sale de lo
+ * respondido.
  */
 class FatigueUiStateTest : StringSpec({
 
@@ -39,12 +41,47 @@ class FatigueUiStateTest : StringSpec({
         scalesFor(ReadingMode.GUIDED_FIXATIONS) shouldContainExactly four
     }
 
-    "mientras no exista la sesión corta, las cuatro escalas se piden en todos los modos, en su orden" {
-        // docs/10 §135d pide cuatro en la sesión larga y dos en la corta (docs/07 §7.2), que llega en
-        // la fase 6: hoy una sesión es un bloque, y la diferencia es de duración, no de modo.
+    "en una lectura de un texto, las cuatro escalas se piden en todos los modos, en su orden" {
+        // La corta y la completa se distinguen por su clase de sesión, no por el modo: una lectura de
+        // un texto es la de la fase 5, y pregunta las cuatro.
         checkAll(Exhaustive.enum<ReadingMode>()) { mode ->
             scalesFor(mode).take(four.size) shouldContainExactly four
+            scalesFor(SessionPlanKind.READING, mode) shouldContainExactly scalesFor(mode)
         }
+    }
+
+    "la corta pregunta solo la visual y la mental, sea cual sea el modo de la sesión" {
+        // docs/07 §7.2 («Fatiga (2 escalas)») y docs/10 §135d: las dos que lee la modulación por fatiga
+        checkAll(Exhaustive.enum<ReadingMode>()) { mode ->
+            scalesFor(SessionPlanKind.SHORT, mode) shouldContainExactly
+                listOf(FatigueScale.VISUAL, FatigueScale.MENTAL)
+        }
+    }
+
+    "la completa pregunta las cuatro y la subvocalización: tiene palabra a palabra y grupos" {
+        // la fila de una sesión con plan va en el modo ADAPTIVE, que no tiene familia: por el modo
+        // saldrían cuatro, y la completa lee el par palabra a palabra y un bloque de grupos
+        scalesFor(SessionPlanKind.FULL, ReadingMode.ADAPTIVE) shouldContainExactly
+            four + FatigueScale.SUBVOCALIZATION
+    }
+
+    "la línea base pregunta las cuatro: lee sobre la página, y no hay subvocalización que preguntar" {
+        scalesFor(SessionPlanKind.BASELINE, ReadingMode.ADAPTIVE) shouldContainExactly four
+    }
+
+    "en la corta la fila deja la dificultad y la concentración a null: no se preguntaron" {
+        val form = FatigueUiState.Form(
+            scales = scalesFor(SessionPlanKind.SHORT, ReadingMode.ADAPTIVE),
+            ratings = mapOf(FatigueScale.VISUAL to 8, FatigueScale.MENTAL to 4),
+        )
+        withClue("con las dos que se piden basta: las otras no se preguntaron") { form.canSave.shouldBeTrue() }
+        val report = form.toReport("s1", Instant.EPOCH, 0)
+
+        report.visualFatigue shouldBe 8
+        report.mentalFatigue shouldBe 4
+        report.perceivedDifficulty.shouldBeNull()
+        report.concentration.shouldBeNull()
+        report.subvocalization.shouldBeNull()
     }
 
     "no se guarda hasta que todas las escalas pedidas están tocadas, la subvocalización incluida" {
