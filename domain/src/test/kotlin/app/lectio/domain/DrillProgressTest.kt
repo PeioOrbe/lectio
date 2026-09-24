@@ -65,6 +65,20 @@ class DrillProgressTest : StringSpec({
         verdict.level shouldBe 1
     }
 
+    "una fila sin un ensayo que mueva la escalera no deja tasa: ni detiene ni tapa una parada" {
+        val bad = saved(DrillRuns.run(DrillType.ODD_ONE_OUT, seed = 21L) { DrillRuns.wrong(it.answer) })
+        val again = saved(DrillRuns.run(DrillType.ODD_ONE_OUT, seed = 22L) { DrillRuns.wrong(it.answer) })
+        // la pasada se cortó antes de su primer ensayo válido: los recuentos de la escalera son 0, y eso
+        // se reconstruye como «sin medir», no como un 0 % (docs/00 P1)
+        val noRate = again.copy(id = "sin", staircaseTrialCount = 0, staircaseCorrectCount = 0)
+        DrillProgress.outcomeOf(noRate).staircaseAccuracy.shouldBeNull()
+        DrillProgress.verdict(DrillType.ODD_ONE_OUT, listOf(noRate, noRate.copy(id = "sin2")))
+            .stalled.shouldBeFalse()
+        // y la parada que dejaron las dos anteriores sigue en pie: la ventana son las dos últimas medidas
+        DrillProgress.verdict(DrillType.ODD_ONE_OUT, listOf(bad, again)).stalled.shouldBeTrue()
+        DrillProgress.verdict(DrillType.ODD_ONE_OUT, listOf(bad, again, noRate)).stalled.shouldBeTrue()
+    }
+
     "una pasada de campo visual que llega al corte sube de nivel aunque falle toda la izquierda" {
         // la derecha mueve la escalera y aquí se resuelve hasta 5°, por encima del corte de 4°; la izquierda
         // va con la atención puesta a la derecha y se falla entera: es otra condición (docs/10 §117b). El

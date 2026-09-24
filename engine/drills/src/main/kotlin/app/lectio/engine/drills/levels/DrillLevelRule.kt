@@ -9,7 +9,8 @@ package app.lectio.engine.drills.levels
  *   enseña; **la regla no lo lee** (ver [staircaseAccuracy]).
  * @property staircaseAccuracy la tasa de los ensayos que cuentan **y** mueven la escalera
  *   (`staircaseCorrectCount / staircaseTrialCount`): la que decide [DrillLevelVerdict.stalled]. null si
- *   no hubo ninguno —«sin medir», no un cero—, y entonces la pasada no detiene nada. En los siete
+ *   no hubo ninguno —«sin medir», no un cero—, y entonces la pasada queda fuera de esa ventana: ni
+ *   detiene ni tapa la parada de las anteriores. En los siete
  *   ejercicios en que todos los ensayos que cuentan mueven la escalera es igual a [accuracy].
  * @property reachesAdvance su umbral alcanza el de subir de nivel (`DrillConfig.reachesAdvance`).
  * @property timingValid el periodo de fotograma medido es el declarado (`drill_result.timingValid`).
@@ -63,10 +64,10 @@ data class DrillLevelVerdict(
  *   configuración, o censurado en el extremo difícil —la escalera pedía más de lo que el nivel
  *   permite—. El acierto de la pasada no entra: con una escalera al 80 % es el 80 % por
  *   construcción, y lo que cambia con la práctica es el umbral;
- * - no se sube mientras las dos últimas pasadas que cuentan en el nivel estén por debajo del 70 %
- *   («la progresión se detiene cuando los aciertos caen por debajo del 70 % de forma sostenida»), y
- *   ese 70 % se lee en la tasa de los ensayos que mueven la escalera ([PassOutcome.staircaseAccuracy]),
- *   no en el acierto de la pasada entera;
+ * - no se sube mientras las dos últimas pasadas que cuentan en el nivel **y dejaron tasa** estén por
+ *   debajo del 70 % («la progresión se detiene cuando los aciertos caen por debajo del 70 % de forma
+ *   sostenida»), y ese 70 % se lee en la tasa de los ensayos que mueven la escalera
+ *   ([PassOutcome.staircaseAccuracy]), no en el acierto de la pasada entera;
  * - nunca se baja solo, y nunca pasa del último;
  * - no cuentan las pasadas con el timing no válido ni las paradas por marcados
  *   ([PassOutcome.counts]): sus exposiciones no fueron las pedidas.
@@ -81,6 +82,10 @@ data class DrillLevelVerdict(
  * en la tasa de la escalera, una pasada por debajo del 70 % está atascada en el extremo fácil, lejos del
  * corte, y no subiría de todos modos: la condición casi nunca bloquea a la primera, y su efecto es
  * [DrillLevelVerdict.stalled], que la pantalla enseña con esa cifra y no con la de la pasada.
+ *
+ * Una pasada **sin ninguna** tasa de escalera no entra en la ventana de la parada: no detiene, y tampoco
+ * borra la parada que dejaron las anteriores. Lo que no se midió no pesa en el veredicto en ningún
+ * sentido (docs/00 P1).
  */
 object DrillLevelRule {
     /**
@@ -96,12 +101,10 @@ object DrillLevelRule {
     ): DrillLevelVerdict {
         require(currentLevel in 1..levelCount) { "nivel $currentLevel fuera de 1..$levelCount" }
         val here = passes.filter { it.level == currentLevel && it.counts }
-        val recent = here.takeLast(config.stallPasses)
-        val stalled = recent.size == config.stallPasses &&
-            recent.all { pass ->
-                val rate = pass.staircaseAccuracy
-                rate != null && rate < config.stallAccuracy
-            }
+        // la ventana de la parada son las dos últimas pasadas **medidas**: una sin ningún ensayo que mueva
+        // la escalera no tiene tasa, así que ni detiene ni tapa la parada que dejaron las anteriores
+        val rates = here.mapNotNull { it.staircaseAccuracy }.takeLast(config.stallPasses)
+        val stalled = rates.size == config.stallPasses && rates.all { it < config.stallAccuracy }
         val last = here.lastOrNull()
         val advances = !stalled &&
             currentLevel < levelCount &&

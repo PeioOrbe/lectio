@@ -74,6 +74,18 @@ class DrillLevelRuleTest : StringSpec({
                 advanced = false,
                 stalled = false,
             ),
+            // …y tampoco tapa la parada que dejaron las dos anteriores: la ventana son las dos últimas
+            // pasadas **medidas**, y una que no midió nada no pesa en el veredicto en ningún sentido
+            Row(
+                listOf(
+                    pass(0.62, reaches = false),
+                    pass(0.65, reaches = false),
+                    pass(0.0, reaches = false, staircaseAccuracy = null),
+                ),
+                2,
+                advanced = false,
+                stalled = true,
+            ),
             // una sola por debajo no es «de forma sostenida»
             Row(listOf(pass(0.9, reaches = false), pass(0.6, reaches = false)), 2, advanced = false, stalled = false),
             // sin pasadas en el nivel, nada
