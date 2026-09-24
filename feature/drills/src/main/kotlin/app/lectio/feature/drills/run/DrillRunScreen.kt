@@ -183,7 +183,6 @@ private fun TargetContent(
         Text(state.target, style = DrillStimulusStyle, color = LocalReaderColors.current.onBackground)
         Button(
             onClick = { onIntent(DrillRunIntent.TargetSeen) },
-            colors = passButtonColors(),
             modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp),
         ) {
             Text(stringResource(R.string.drills_target_ready))

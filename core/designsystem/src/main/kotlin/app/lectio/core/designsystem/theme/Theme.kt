@@ -2,6 +2,7 @@ package app.lectio.core.designsystem.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -71,10 +72,30 @@ fun LectioReaderTheme(
     readerTheme: ReaderTheme = ReaderTheme.DARK,
     content: @Composable () -> Unit,
 ) {
+    CompositionLocalProvider(LocalReaderColors provides readerTheme.colors()) {
+        MaterialTheme(
+            colorScheme = readerColorScheme(readerTheme),
+            typography = LectioTypography,
+            content = content,
+        )
+    }
+}
+
+/**
+ * El esquema de Material del lector, sacado de los colores de [readerTheme]: el acento es el ancla del
+ * tema, y el fondo y el texto son los suyos.
+ *
+ * **`onPrimary` es el fondo del tema.** Sin fijarlo, Material pone el suyo —un morado oscuro en el
+ * esquema oscuro— y el texto de un botón relleno salía morado sobre el ancla naranja, por debajo del
+ * 4,5:1 de WCAG AA (lo encontró la fase 6 en los ejercicios). El fondo sobre el ancla es el mismo par
+ * que el ancla sobre el fondo, que `ReaderColorsTest` exige por encima de 4,5:1 en todos los temas.
+ */
+fun readerColorScheme(readerTheme: ReaderTheme): ColorScheme {
     val readerColors = readerTheme.colors()
-    val colorScheme = when (readerTheme) {
+    return when (readerTheme) {
         ReaderTheme.LIGHT, ReaderTheme.SEPIA -> lightColorScheme(
             primary = readerColors.anchor,
+            onPrimary = readerColors.background,
             background = readerColors.background,
             onBackground = readerColors.onBackground,
             surface = readerColors.background,
@@ -83,18 +104,11 @@ fun LectioReaderTheme(
 
         ReaderTheme.DARK, ReaderTheme.HIGH_CONTRAST -> darkColorScheme(
             primary = readerColors.anchor,
+            onPrimary = readerColors.background,
             background = readerColors.background,
             onBackground = readerColors.onBackground,
             surface = readerColors.background,
             onSurface = readerColors.onBackground,
-        )
-    }
-
-    CompositionLocalProvider(LocalReaderColors provides readerColors) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = LectioTypography,
-            content = content,
         )
     }
 }

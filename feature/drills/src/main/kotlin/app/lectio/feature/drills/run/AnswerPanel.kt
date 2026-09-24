@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,7 +24,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.model.DrillType
 import app.lectio.engine.drills.stimulus.AnswerFormat
 import app.lectio.engine.drills.stimulus.StimulusGenerator
@@ -180,7 +177,6 @@ private fun Keypad(
         Button(
             onClick = { onIntent(DrillRunIntent.Answer(typed)) },
             enabled = typed.isNotEmpty(),
-            colors = passButtonColors(),
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = TOUCH_TARGET_DP.dp),
@@ -215,7 +211,6 @@ private fun Selection(
     Button(
         onClick = { onIntent(DrillRunIntent.Answer(answer.encodeSelection(state.selected))) },
         enabled = state.selected.size == selectionSize(state.trial),
-        colors = passButtonColors(),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = TOUCH_TARGET_DP.dp),
@@ -223,15 +218,6 @@ private fun Selection(
         Text(stringResource(R.string.drills_answer))
     }
 }
-
-/**
- * El botón principal dentro de la pasada, con el texto del color del fondo del lector sobre el acento: el
- * esquema del lector no fija `onPrimary`, y el de Material deja un morado que se lee mal sobre el ancla.
- */
-@Composable
-internal fun passButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
-    contentColor = LocalReaderColors.current.background,
-)
 
 /** El relleno a cada lado del número de una posición: el botón se queda en los 48 dp del toque. */
 private const val POSITION_PADDING_DP = 8
