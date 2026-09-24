@@ -134,10 +134,16 @@ sealed interface StepSummary {
         val excluded: Boolean,
     ) : StepSummary
 
+    /**
+     * @property excluded hecho, con una pasada que cuenta, pero el paso quedó fuera del análisis: con el
+     *   ahorro de batería activo (`RecordDrillRun`, docs/10 §106d), como una lectura. Se dice igual que en
+     *   ellas. Una pasada que no cuenta ya lo dice ([ExerciseResult.Done.counts]) y no lo repite.
+     */
     data class Exercise(
         override val index: Int,
         val type: DrillType,
         val result: ExerciseResult,
+        val excluded: Boolean,
     ) : StepSummary
 }
 
@@ -257,7 +263,15 @@ private fun stepSummaryOf(
     return when {
         step.kind == BlockKind.WARMUP -> StepSummary.Warmup(step.stepIndex, done = step.status == StepStatus.DONE)
         step.kind == BlockKind.TEST -> null
-        drill != null -> StepSummary.Exercise(step.stepIndex, drill, exerciseOf(step, sources.drills))
+        drill != null -> {
+            val result = exerciseOf(step, sources.drills)
+            StepSummary.Exercise(
+                index = step.stepIndex,
+                type = drill,
+                result = result,
+                excluded = result is ExerciseResult.Done && result.counts && step.excludedFromAnalysis,
+            )
+        }
         step.textId != null -> {
             val result = readingResultOf(step, steps, sources.immediate[step.stepIndex].orEmpty())
             StepSummary.Reading(

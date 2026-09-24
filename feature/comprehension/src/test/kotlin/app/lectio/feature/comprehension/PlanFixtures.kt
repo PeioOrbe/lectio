@@ -121,6 +121,7 @@ internal object PlanFixtures {
         questionIds = List(count) { "set-$about#$it" },
     )
 
+    /** Un ejercicio; hecho, con una pasada que cuenta y sin el ahorro de batería: dentro del análisis. */
     fun drill(
         index: Int,
         type: DrillType,
@@ -129,6 +130,7 @@ internal object PlanFixtures {
     ) = SessionStepRecord(
         sessionId = SESSION, stepIndex = index, kind = kind, mode = ReadingMode.PERIPHERAL_DRILL, status = status,
         config = snapshot, drillType = type, completed = status == StepStatus.DONE, accuracy = 0.8,
+        excludedFromAnalysis = status != StepStatus.DONE,
     )
 
     fun warmup(skipped: Boolean = true) = SessionStepRecord(

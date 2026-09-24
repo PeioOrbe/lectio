@@ -22,7 +22,9 @@ import app.lectio.feature.comprehension.PlanFixtures.fullSources
 import app.lectio.feature.comprehension.PlanFixtures.fullSteps
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -188,6 +190,29 @@ class PlanSummaryTest : StringSpec({
         val exercise = state.steps.filterIsInstance<StepSummary.Exercise>().single()
 
         exercise.result.shouldBeInstanceOf<ExerciseResult.Done>().counts shouldBe false
+    }
+
+    "un ejercicio hecho con el ahorro de batería dice que quedó fuera del análisis, como una lectura" {
+        // RecordDrillRun deja el paso fuera del análisis si la pasada no cuenta o con el ahorro de
+        // batería activo (docs/10 §106d); la pasada, que no guarda el ahorro, cuenta igual
+        fun exercise(
+            excluded: Boolean,
+            timingValid: Boolean = true,
+        ): StepSummary.Exercise {
+            val steps = fullSteps().map { if (it.stepIndex == 2) it.copy(excludedFromAnalysis = excluded) else it }
+            val drills = listOf(PlanFixtures.visualField(timingValid = timingValid))
+            return planReadyStateOf(fullSources(steps = steps, drills = drills))
+                .steps.filterIsInstance<StepSummary.Exercise>().single()
+        }
+
+        stepDetailParts(exercise(excluded = true)) shouldContain UiLine(R.string.plan_step_excluded)
+        stepDetailParts(exercise(excluded = false)) shouldNotContain UiLine(R.string.plan_step_excluded)
+        withClue("una pasada que no cuenta ya dice por qué: no se añade «fuera del análisis»") {
+            stepDetailParts(exercise(excluded = true, timingValid = false)).let {
+                it shouldContain UiLine(R.string.plan_step_not_counted)
+                it shouldNotContain UiLine(R.string.plan_step_excluded)
+            }
+        }
     }
 
     "un ejercicio que no se hizo lo dice" {

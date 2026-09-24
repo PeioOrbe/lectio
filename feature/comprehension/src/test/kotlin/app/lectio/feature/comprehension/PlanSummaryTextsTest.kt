@@ -127,7 +127,7 @@ class PlanSummaryTextsTest : StringSpec({
             threshold = DrillThresholdLabel(DrillThresholdKind.DEGREES, 5.5, DrillThresholdBound.AT_LEAST),
             counts = false,
         )
-        val step = StepSummary.Exercise(2, DrillType.VISUAL_FIELD, done)
+        val step = StepSummary.Exercise(2, DrillType.VISUAL_FIELD, done, excluded = false)
 
         stepTitleLine(step) shouldBe
             UiLine(R.string.plan_step_exercise_level, listOf(UiLine(I18nR.string.drill_type_visual_field), "B"))
@@ -143,8 +143,12 @@ class PlanSummaryTextsTest : StringSpec({
             ),
             UiLine(R.string.plan_step_not_counted),
         )
-        stepDetailParts(StepSummary.Exercise(2, DrillType.VISUAL_FIELD, ExerciseResult.NotDone)) shouldContainExactly
-            listOf(UiLine(R.string.plan_step_not_done))
+        stepDetailParts(StepSummary.Exercise(2, DrillType.VISUAL_FIELD, ExerciseResult.NotDone, excluded = false))
+            .shouldContainExactly(listOf(UiLine(R.string.plan_step_not_done)))
+        withClue("hecho con el ahorro de batería: su umbral y que quedó fuera del análisis, como una lectura") {
+            stepDetailParts(StepSummary.Exercise(2, DrillType.VISUAL_FIELD, done.copy(counts = true), excluded = true))
+                .last() shouldBe UiLine(R.string.plan_step_excluded)
+        }
     }
 
     "el umbral de las columnas va en milisegundos por salto y entero: nunca en WPM (regla 2)" {

@@ -63,7 +63,8 @@ fun stepDetailParts(step: StepSummary): List<UiLine> = when (step) {
     is StepSummary.Warmup -> listOf(line(if (step.done) R.string.plan_step_done else R.string.plan_step_skipped))
     is StepSummary.Reading -> readingParts(step.result) +
         listOfNotNull(line(R.string.plan_step_excluded).takeIf { step.excluded })
-    is StepSummary.Exercise -> exerciseParts(step.result)
+    is StepSummary.Exercise -> exerciseParts(step.result) +
+        listOfNotNull(line(R.string.plan_step_excluded).takeIf { step.excluded })
 }
 
 private fun readingParts(result: ReadingResult): List<UiLine> = when (result) {
