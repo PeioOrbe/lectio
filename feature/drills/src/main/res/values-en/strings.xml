@@ -127,7 +127,8 @@
     <string name="drills_series_few">There is not enough data for a trend yet: 5 passes are needed.</string>
     <string name="drills_level_up">Up to level %1$s: the threshold reached the level\'s cut-off.</string>
     <string name="drills_level_stay">You stay at level %1$s. You move up when the threshold reaches %2$s.</string>
-    <string name="drills_level_stalled">Progress has stalled: in the last two passes, the trials that move the staircase were below 70% correct. The level never goes down by itself.</string>
+    <string name="drills_level_stalled">Progress has stalled: the last two passes were below 70% correct. The level never goes down by itself.</string>
+    <string name="drills_level_stalled_staircase">Progress has stalled: in the last two passes, the trials that move the staircase were below 70% correct. The level never goes down by itself.</string>
     <string name="drills_level_last">This is the last level of this drill.</string>
     <string name="drills_done">Done</string>
     <string name="drills_another">Another pass</string>

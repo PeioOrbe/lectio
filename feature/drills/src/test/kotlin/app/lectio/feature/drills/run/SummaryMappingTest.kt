@@ -19,6 +19,7 @@ import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 
@@ -52,6 +53,28 @@ class SummaryMappingTest : StringSpec({
         summary.stoppedByTime.shouldBeFalse()
         summary.series shouldHaveSize 1
         summary.inSession.shouldBeFalse()
+    }
+
+    "si ningún ensayo que cuenta movió la escalera no hay segunda cifra: 0 de 0 no es un 0 %" {
+        // la pasada se cortó con los de la derecha marcados y solo quedan los de la izquierda: la tasa de la
+        // escalera es «sin medir» (null en el motor) y no detiene nada, así que el resumen no la enseña
+        val full = DrillFixtures.pass(DrillType.VISUAL_FIELD)
+        val left = full.trials.filter { it.side == Side.LEFT.name && !it.flagged }
+        val onlyLeft = full.copy(
+            trials = left,
+            trialCount = left.size,
+            correctCount = left.count { it.isCorrect },
+            staircaseTrialCount = 0,
+            staircaseCorrectCount = 0,
+            flaggedCount = 0,
+            accuracy = left.count { it.isCorrect }.toDouble() / left.size,
+        )
+        onlyLeft.staircaseAccuracy.shouldBeNull()
+        val saved = DrillFixtures.saved(onlyLeft, second = 40)
+        val summary = SummaryMapping.summary(onlyLeft, saved, listOf(saved), inSession = false)
+        summary.counted shouldBeGreaterThan 0
+        summary.staircaseCounted shouldBe 0
+        summary.staircaseDiffers.shouldBeFalse()
     }
 
     "un umbral en un extremo llega al resumen como el límite que es, y el de la serie también" {

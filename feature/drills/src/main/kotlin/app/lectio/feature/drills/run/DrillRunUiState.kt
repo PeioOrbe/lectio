@@ -147,8 +147,12 @@ sealed interface DrillRunUiState {
         /**
          * No todos los ensayos que cuentan mueven la escalera: hay que enseñar las dos cifras. Solo pasa en
          * el campo visual, donde uno de cada cuatro va a la izquierda.
+         *
+         * Con [staircaseCounted] a cero **no hay** segunda cifra: la tasa de la escalera es «sin medir», no
+         * un 0 % (`DrillPassResult.staircaseAccuracy` es null y la pasada no detiene nada), así que no se
+         * enseña un porcentaje fabricado con denominador cero.
          */
-        val staircaseDiffers: Boolean get() = staircaseCounted != counted
+        val staircaseDiffers: Boolean get() = staircaseCounted != counted && staircaseCounted > 0
     }
 
     companion object {

@@ -84,7 +84,8 @@ internal fun SummaryContent(
         }
     }
     Series(state.series)
-    Text(levelText(state.level), style = MaterialTheme.typography.bodyLarge)
+    // la parada se explica con la cifra que se ve: la de la escalera solo se enseña cuando hay dos
+    Text(levelText(state.level, state.staircaseDiffers), style = MaterialTheme.typography.bodyLarge)
     FamilyNotes(state.family)
     if (state.inSession) {
         Button(
@@ -234,11 +235,20 @@ internal fun seriesHeights(series: List<ThresholdView>): List<Float?> {
     }
 }
 
+/**
+ * Lo que se dice del nivel. La parada nombra «los ensayos que mueven la escalera» solo si esa cifra está
+ * en la pantalla ([staircaseShown]); en los demás ejercicios es la única que hay y se habla de la pasada.
+ */
 @Composable
-private fun levelText(level: LevelNews): String = when (level) {
+private fun levelText(
+    level: LevelNews,
+    staircaseShown: Boolean,
+): String = when (level) {
     is LevelNews.Up -> stringResource(R.string.drills_level_up, level.levelName)
     is LevelNews.Stay -> stringResource(R.string.drills_level_stay, level.levelName, thresholdText(level.cut))
-    LevelNews.Stalled -> stringResource(R.string.drills_level_stalled)
+    LevelNews.Stalled -> stringResource(
+        if (staircaseShown) R.string.drills_level_stalled_staircase else R.string.drills_level_stalled,
+    )
     LevelNews.Last -> stringResource(R.string.drills_level_last)
 }
 

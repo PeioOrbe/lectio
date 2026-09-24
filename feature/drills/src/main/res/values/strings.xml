@@ -133,7 +133,8 @@
     <string name="drills_series_few">Aún no hay datos suficientes para una tendencia: hacen falta 5 pasadas.</string>
     <string name="drills_level_up">Sube al nivel %1$s: el umbral llegó al corte del nivel.</string>
     <string name="drills_level_stay">Sigues en el nivel %1$s. Se sube cuando el umbral llega a %2$s.</string>
-    <string name="drills_level_stalled">La progresión está detenida: en las dos últimas pasadas, los ensayos que mueven la escalera quedaron por debajo del 70&#160;% de aciertos. El nivel no baja solo.</string>
+    <string name="drills_level_stalled">La progresión está detenida: las dos últimas pasadas quedaron por debajo del 70&#160;% de aciertos. El nivel no baja solo.</string>
+    <string name="drills_level_stalled_staircase">La progresión está detenida: en las dos últimas pasadas, los ensayos que mueven la escalera quedaron por debajo del 70&#160;% de aciertos. El nivel no baja solo.</string>
     <string name="drills_level_last">Es el último nivel de este ejercicio.</string>
     <string name="drills_done">Terminar</string>
     <string name="drills_another">Otra pasada</string>
