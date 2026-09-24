@@ -145,6 +145,38 @@ sin ORP del resumen, la palanca de grupos (G133)— y de la fase 3 los dos ejerc
 Fuera, a propósito: el modo exploración (§171), los ejercicios de retentiva de `docs/06` §8 y la tarjeta
 «Ejercicios» del dashboard (fase 7).
 
+**Hecho hasta ahora**, en cuatro oleadas de agentes con revisión adversarial (tres lentes por tarea) y el
+CI entero en verde tras cada integración. Los contratos que comparten las tareas están en
+`docs/fase-6-diseno.md`, un documento **temporal** que se reparte en `docs/02`, `03`, `04`, `07` y `09` al
+cerrar la fase. El vocabulario que fija: una **sesión** tiene **pasos** (los «bloques» de `docs/07` §7.1),
+y un paso de lectura interrumpido deja varios **fragmentos** (las filas de `session_block`, G17).
+
+- **Oleada 1.** `:engine:drills` (el ensayo en fotogramas con su comprobación exacta, la escalera al 80 %
+  con umbral censurado, los ocho generadores con semilla, la geometría del campo visual, los niveles y el
+  calentamiento); **`lectio.db` v7** con `session_step`, el espejo del paso 0 de las sesiones de un texto,
+  `drill_result` y `drill_trial`, los puertos y los dos ajustes nuevos; y el **arnés de tests** del lector,
+  que no tenía, con el `ReaderViewModel` partido en `ReadingPass` + `SessionBinding` y el bucle de
+  fotograma subido a `:core:ui`.
+- **Oleada 2.** En `:domain`: `PlanTrainingSession`, `StartTrainingSession`, `NextStep`,
+  `FinishTrainingSession`, la lectura y las preguntas de un paso, y el adaptativo y los niveles **por
+  pasos** (el par es una sola observación, todas las actualizaciones de una sesión en una transacción);
+  y `:feature:drills`, el módulo **40**, con los ejercicios y el calentamiento en pantalla.
+- **Oleada 3.** El lector y el modo 1 leyendo un paso, el texto continuo en dos columnas, el cuestionario
+  sobre un paso, el **anfitrión** `TrainingSession` con la navegación entera, el resumen y la fatiga por
+  pasos, las estadísticas por pasos con su apartado de ejercicios, y «Entrenar», Ajustes, el inicio y la
+  ficha del texto.
+- **Oleada 4**, en marcha: la línea base como sesión con plan y la regla de niveles de los ejercicios.
+
+CI tras la oleada 3: **260 suites y 2.279 tests**, 0 fallos (la fase empezó con 177 y 1.569). Un módulo
+nuevo, `:feature:drills`: **40** en total.
+
+Decidido al integrar (24-09-2026), lo que la revisión dejó como decisión y no como parche: en los
+ejercicios, **el acierto que se guarda y se enseña es el de todos los ensayos que cuentan**, y la regla de
+parada de niveles lee **la tasa de los ensayos que mueven la escalera**. En el campo visual, uno de cada
+cuatro ensayos va a la izquierda a propósito (`docs/10` §117b) y se acierta cerca del azar: con él dentro,
+el acierto de la pasada ronda el 69 %, por debajo del corte del 70 %, y el nivel no subiría nunca aunque
+el umbral llegue al corte. El 70 % está calibrado contra la tasa de la escalera (`docs/04` §8).
+
 Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
 `fase-5-adaptativo`, en revisión con el **PR #11**. Sale de `main` con la fase 4 ya fusionada (PR #10).
 Es la última del camino corto de la v1 (`docs/08`
