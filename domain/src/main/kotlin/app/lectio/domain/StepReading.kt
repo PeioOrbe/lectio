@@ -147,24 +147,36 @@ class PrepareStepReading(
  *   pantalla de refresco adaptativo puede leer 60 Hz donde el lector presenta a 120. Quien convierta a
  *   fotogramas los errores de las muestras con el refresco de la sesión (docs/08 §7) lo haría con un
  *   periodo equivocado. Después no se toca: la fila describe las lecturas de la sesión desde la primera.
- *   Si una posterior se presentara con otro refresco no hay dónde escribirlo —el paso no lo guarda—, y
- *   cada fragmento mide su timing con el periodo con que se presentó.
+ * - **El paso guarda los dos**, su refresco y su ahorro de batería, con [stepIndex]: una sesión de 27
+ *   minutos presenta en cuatro modos y una pantalla de refresco adaptativo puede cambiar de tasa entre dos
+ *   pasos, y entonces la fila de la sesión ya no describe a los posteriores. Con eso, cada paso se puede
+ *   convertir a fotogramas con el periodo con que se presentó, y se sabe **en cuál** se activó el ahorro,
+ *   que en la fila queda marcado para siempre desde la primera vez que se ve.
  *
  * Una sesión que no existe, cerrada o de un texto no se toca: la de un texto la retoma
  * [SessionLifecycle.resume], que la cierra si el refresco cambió.
  */
 suspend fun SessionRepository.noteStepDevice(
     sessionId: String,
+    stepIndex: Int,
     device: DeviceContext,
 ): Boolean {
     val session = get(sessionId)?.takeIf { it.isOpen && it.planKind != SessionPlanKind.READING } ?: return false
-    val firstReading = stepsOf(sessionId).none { it.textId != null && it.startedAt != null }
+    val steps = stepsOf(sessionId)
+    val firstReading = steps.none { it.textId != null && it.startedAt != null }
     val marks = device.powerSaveActive && !session.powerSaveActive
     val noted = session.copy(
         powerSaveActive = session.powerSaveActive || device.powerSaveActive,
         displayRefreshHz = if (firstReading) device.displayRefreshHz else session.displayRefreshHz,
     )
     if (noted != session) update(noted)
+    steps.firstOrNull { it.stepIndex == stepIndex }?.let { step ->
+        val withDevice = step.copy(
+            displayRefreshHz = device.displayRefreshHz,
+            powerSaveActive = device.powerSaveActive,
+        )
+        if (withDevice != step) updateStep(withDevice)
+    }
     return marks
 }
 

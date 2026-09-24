@@ -74,6 +74,13 @@ data class DrillResultEntity(
     val accuracy: Double,
     /** El periodo de fotograma medido en las fijaciones coincidió con el declarado. */
     val timingValid: Boolean,
+    /**
+     * El ahorro de batería estaba activo en la pasada (docs/10 §106d). En una pasada de un paso lo dice
+     * además `session_step`; en la **práctica libre** no hay paso, y sin esto no quedaba rastro de que el
+     * sistema estuviera limitando el refresco, aunque la pasada cuente para la regla de niveles y para el
+     * apartado «Ejercicios» de las estadísticas. Por lo mismo están aquí [deviceModel] y [appVersionCode].
+     */
+    val powerSaveActive: Boolean,
     /** No es un resultado: el tope de la escalera del campo visual, o la separación de las columnas, en grados. */
     val eccentricityDeg: Double?,
     /** Las medidas con métodos distintos no se comparan en el mismo gráfico (docs/04 §8). */

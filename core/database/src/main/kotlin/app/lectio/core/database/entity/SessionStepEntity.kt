@@ -59,7 +59,15 @@ data class SessionStepEntity(
     val textId: String?,
     val segmentId: String?,
     val textGenre: TextGenre?,
+    /** La del **texto entero**, como en `session`; la del trozo que lee es [segmentDifficultyScore]. */
     val textDifficultyScore: Double?,
+    /**
+     * La del **trozo** que lee el paso (`text_segment.difficultyScore`), que es con la que se equiparan
+     * dos lecturas: un libro no es homogéneo (docs/03 §2.1). null = no se congeló y lo que hay es la del
+     * texto: los pasos migrados y el paso 0 espejo de una sesión de un texto.
+     */
+    val segmentDifficultyScore: Double?,
+    /** La fórmula de las dos dificultades: el texto y su trozo se miden con la misma. */
     val difficultyFormulaId: String?,
     /** El WPM que fijó el plan; null en los pasos sin ritmo impuesto y en los migrados. */
     val targetWpm: Int?,
@@ -97,6 +105,14 @@ data class SessionStepEntity(
     val timingJitterP95Nanos: Long,
     val extractionQualityLow: Boolean,
     val excludedFromAnalysis: Boolean,
+    /**
+     * El refresco declarado con que se presentó **este** paso; null si no se anotó (los migrados y los
+     * que no presentan). La fila de la sesión guarda el de su primera lectura, y una pantalla de refresco
+     * adaptativo puede cambiar de tasa entre dos pasos de la misma sesión.
+     */
+    val displayRefreshHz: Float?,
+    /** El ahorro de batería estaba activo al presentar este paso (docs/10 §106d); null si no se anotó. */
+    val powerSaveActive: Boolean?,
     /** 0..1 bruta; null = sin medir (CLAUDE.md, regla 2). En un paso de lectura, la de sus preguntas. */
     val comprehension: Double?,
     val comprehensionCorrected: Double?,

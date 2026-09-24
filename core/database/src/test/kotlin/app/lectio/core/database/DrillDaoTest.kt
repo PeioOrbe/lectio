@@ -141,7 +141,7 @@ class DrillDaoTest {
         meanResponseMillis = 812.5, thresholdEstimate = 12.5,
         thresholdUnit = "DEGREES", thresholdMillis = null, thresholdCensoring = "AT_CEILING",
         censoredAtHardEnd = true, countedReversals = 2, stopReason = "MAX_TRIALS", accuracy = 0.5,
-        timingValid = true, eccentricityDeg = 12.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED,
+        timingValid = true, powerSaveActive = false, eccentricityDeg = 12.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED,
         eyeDistanceCm = 40.0, startedAt = ms(1_000), completedAt = ms(5_000),
     )
 
@@ -161,7 +161,8 @@ class DrillDaoTest {
         startedAt = ms(1_000), endedAt = ms(90_000), nominalWpm = 0, achievedWpm = 0.0, wordsPresented = 0,
         charsPresented = 0, syllablesPresented = 0, itemsPresented = 0, activeMillis = 89_000, nominalMillis = 0,
         backtrackCount = 0, timingErrorMeanNanos = 0, timingJitterP95Nanos = 0, timingValid = true,
-        timingErrorSignedNanos = 0, timingEventCount = 0, comprehension = null, comprehensionCorrected = null,
+        timingErrorSignedNanos = 0, timingEventCount = 0, framePeriodNanos = null,
+        comprehension = null, comprehensionCorrected = null,
         accuracy = 0.8, startWordIndex = -1, endWordIndex = -1, stepIndex = 2,
     )
 }

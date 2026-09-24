@@ -138,7 +138,7 @@ class RoomDrillRepositoryTest {
         staircaseCorrectCount = 1, flaggedCount = 1,
         meanResponseMillis = 640.0, thresholdEstimate = null, thresholdUnit = "DEGREES", thresholdMillis = null,
         thresholdCensoring = "NONE", censoredAtHardEnd = false, countedReversals = 1, stopReason = "STOPPED_EARLY",
-        accuracy = 1.0, timingValid = true, eccentricityDeg = 9.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED,
+        accuracy = 1.0, timingValid = true, powerSaveActive = false, eccentricityDeg = 9.5, eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED,
         eyeDistanceCm = 35.0, startedAt = Instant.ofEpochMilli(1_000), completedAt = Instant.ofEpochMilli(5_000),
     )
 
@@ -194,7 +194,7 @@ class RoomDrillRepositoryTest {
         startedAt = Instant.ofEpochMilli(1_000), endedAt = Instant.ofEpochMilli(5_000), nominalWpm = 0,
         achievedWpm = 0.0, wordsPresented = 0, charsPresented = 0, syllablesPresented = 0, itemsPresented = 0,
         activeMillis = 4_000, nominalMillis = 0, backtrackCount = 0, timingErrorMeanNanos = 0,
-        timingJitterP95Nanos = 0, timingValid = true, timingErrorSignedNanos = 0, timingEventCount = 0,
+        timingJitterP95Nanos = 0, timingValid = true, timingErrorSignedNanos = 0, timingEventCount = 0, framePeriodNanos = null,
         comprehension = null, comprehensionCorrected = null, accuracy = 0.8, startWordIndex = -1, endWordIndex = -1,
         stepIndex = 0,
     )

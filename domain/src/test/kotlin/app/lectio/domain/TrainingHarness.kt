@@ -73,8 +73,11 @@ class TrainingHarness(
             reservedFor = ImportProvenance.NO_RESERVATION,
             extractionQuality = extractionQuality,
         )
+        // cada trozo con su propia dificultad, distinta de la del texto (0,5): un libro no es homogéneo
+        // (docs/03 §2.1), y es la del trozo la que el paso congela
         val segments = List(chunks) { i ->
-            TestRecords.segment("${id}k$i", id, SegmentKind.CHUNK, i, i * 100, (i + 1) * 100).copy(wordCount = 500)
+            TestRecords.segment("${id}k$i", id, SegmentKind.CHUNK, i, i * 100, (i + 1) * 100)
+                .copy(wordCount = 500, difficultyScore = CHUNK_DIFFICULTY_BASE + i * CHUNK_DIFFICULTY_STEP)
         }
         texts.put(record, "x".repeat(chunks * 100), segments)
         return record
@@ -176,3 +179,9 @@ class TrainingHarness(
         const val ACTIVE_MILLIS = 100_000L
     }
 }
+
+/** La dificultad del primer trozo de un texto de [TrainingHarness.own]; la del texto es 0,5. */
+private const val CHUNK_DIFFICULTY_BASE = 0.30
+
+/** Lo que sube de un trozo al siguiente: así ningún par de trozos comparte dificultad. */
+private const val CHUNK_DIFFICULTY_STEP = 0.05

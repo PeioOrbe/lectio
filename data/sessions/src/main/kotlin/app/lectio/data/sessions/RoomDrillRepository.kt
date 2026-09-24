@@ -56,7 +56,7 @@ internal fun DrillResultRecord.toEntity() = DrillResultEntity(
     flaggedCount = flaggedCount, meanResponseMillis = meanResponseMillis, thresholdEstimate = thresholdEstimate,
     thresholdUnit = thresholdUnit, thresholdMillis = thresholdMillis, thresholdCensoring = thresholdCensoring,
     censoredAtHardEnd = censoredAtHardEnd, countedReversals = countedReversals, stopReason = stopReason,
-    accuracy = accuracy, timingValid = timingValid,
+    accuracy = accuracy, timingValid = timingValid, powerSaveActive = powerSaveActive,
     eccentricityDeg = eccentricityDeg, eyeDistanceMethod = eyeDistanceMethod, eyeDistanceCm = eyeDistanceCm,
     startedAt = startedAt, completedAt = completedAt,
 )
@@ -70,7 +70,7 @@ internal fun DrillResultEntity.toRecord() = DrillResultRecord(
     flaggedCount = flaggedCount, meanResponseMillis = meanResponseMillis, thresholdEstimate = thresholdEstimate,
     thresholdUnit = thresholdUnit, thresholdMillis = thresholdMillis, thresholdCensoring = thresholdCensoring,
     censoredAtHardEnd = censoredAtHardEnd, countedReversals = countedReversals, stopReason = stopReason,
-    accuracy = accuracy, timingValid = timingValid,
+    accuracy = accuracy, timingValid = timingValid, powerSaveActive = powerSaveActive,
     eccentricityDeg = eccentricityDeg, eyeDistanceMethod = eyeDistanceMethod, eyeDistanceCm = eyeDistanceCm,
     startedAt = startedAt, completedAt = completedAt,
 )

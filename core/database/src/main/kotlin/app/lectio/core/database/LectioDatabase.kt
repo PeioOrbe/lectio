@@ -301,7 +301,10 @@ abstract class LectioDatabase : RoomDatabase() {
          *
          * `session.planKind` llega como `READING`, `session_block.stepIndex` y `answer.stepIndex` como
          * 0 —fragmentos y respuestas eran del único paso que tenía su sesión—, y `answer.answeredAt`
-         * nulo: no se registró. `drill_result` y `drill_trial` nacen vacías. Los `DEFAULT` del
+         * nulo, y `session_block.framePeriodNanos` también: no se midió. La dificultad del **trozo** del
+         * paso 0 (`segmentDifficultyScore`) queda nula: la fila de la sesión solo guarda la del texto, y
+         * deducirla de `text_segment` hoy sería inventar lo que no se congeló entonces. `drill_result` y
+         * `drill_trial` nacen vacías. Los `DEFAULT` del
          * `ALTER TABLE` solo están para añadir columnas NOT NULL a una tabla con filas, como en la v2 → v3.
          *
          * Pensada para el SQLite de la API 26 (3.18): sin `UPDATE … FROM` (3.33), con `INSERT … SELECT`
@@ -313,6 +316,7 @@ abstract class LectioDatabase : RoomDatabase() {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("ALTER TABLE `session` ADD COLUMN `planKind` TEXT NOT NULL DEFAULT 'READING'")
                 connection.execSQL("ALTER TABLE `session_block` ADD COLUMN `stepIndex` INTEGER NOT NULL DEFAULT 0")
+                connection.execSQL("ALTER TABLE `session_block` ADD COLUMN `framePeriodNanos` INTEGER")
                 connection.execSQL("ALTER TABLE `answer` ADD COLUMN `stepIndex` INTEGER")
                 connection.execSQL("ALTER TABLE `answer` ADD COLUMN `answeredAt` INTEGER")
                 connection.execSQL("UPDATE `answer` SET `stepIndex` = 0")
@@ -621,6 +625,7 @@ private val CREATE_V7 = listOf(
         `segmentId` TEXT,
         `textGenre` TEXT,
         `textDifficultyScore` REAL,
+        `segmentDifficultyScore` REAL,
         `difficultyFormulaId` TEXT,
         `targetWpm` INTEGER,
         `drillType` TEXT,
@@ -644,6 +649,8 @@ private val CREATE_V7 = listOf(
         `timingJitterP95Nanos` INTEGER NOT NULL,
         `extractionQualityLow` INTEGER NOT NULL,
         `excludedFromAnalysis` INTEGER NOT NULL,
+        `displayRefreshHz` REAL,
+        `powerSaveActive` INTEGER,
         `comprehension` REAL,
         `comprehensionCorrected` REAL,
         `effectiveWpm` REAL,
@@ -740,6 +747,7 @@ private val CREATE_V7 = listOf(
         `stopReason` TEXT NOT NULL,
         `accuracy` REAL NOT NULL,
         `timingValid` INTEGER NOT NULL,
+        `powerSaveActive` INTEGER NOT NULL,
         `eccentricityDeg` REAL,
         `eyeDistanceMethod` TEXT,
         `eyeDistanceCm` REAL,
@@ -858,7 +866,7 @@ private val STEP_ZERO_COPIED: List<String> = listOf(
     "startedAt", "completed", "wordsPresented", "charsPresented", "syllablesPresented", "activeMillis",
     "nominalMillis", "nominalWpm", "achievedWpm", "backtrackCount", "timingValid", "timingJitterP95Nanos",
     "extractionQualityLow", "excludedFromAnalysis", "comprehension", "comprehensionCorrected", "effectiveWpm",
-    "scoreFormulaId",
+    "scoreFormulaId", "displayRefreshHz", "powerSaveActive",
 ) + SNAPSHOT_COLUMNS
 
 /**

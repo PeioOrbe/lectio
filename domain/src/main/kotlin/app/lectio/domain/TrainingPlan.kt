@@ -103,6 +103,10 @@ data class PlannedStep(
      * El paso de [sessionId], `PENDING` y sin resultado. La calidad de la extracción de su texto se
      * escribe ya: es un hecho del texto al planificar, y el paso la necesita al cerrarse para decir si
      * queda fuera del análisis.
+     *
+     * Congela **las dos dificultades**: la del texto entero, que es lo que la fila de la sesión guarda
+     * desde la fase 1, y la del **trozo** que lee el paso, que es con la que se equiparan dos lecturas al
+     * comparar modos (docs/03 §6). Un paso que no lee no tiene ninguna de las dos.
      */
     fun toRecord(sessionId: String): SessionStepRecord = SessionStepRecord(
         sessionId = sessionId,
@@ -117,6 +121,9 @@ data class PlannedStep(
         segmentId = reading?.segment?.id,
         textGenre = reading?.text?.genre,
         textDifficultyScore = reading?.text?.difficultyScore,
+        // la del trozo que de verdad se lee: un libro no es homogéneo (docs/03 §2.1), y el análisis por
+        // modo equipara lecturas, no libros. La del texto se congela igual, que es lo que la sesión guarda.
+        segmentDifficultyScore = reading?.segment?.difficultyScore,
         difficultyFormulaId = reading?.text?.difficultyFormulaId,
         targetWpm = targetWpm,
         config = config,

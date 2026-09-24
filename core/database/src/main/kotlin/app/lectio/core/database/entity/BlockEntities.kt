@@ -64,6 +64,16 @@ data class SessionBlockEntity(
     val timingErrorSignedNanos: Long,
     /** Apariciones medidas: todas menos la primera de cada tramo. */
     val timingEventCount: Int,
+    /**
+     * El periodo de fotograma **medido** mientras se presentaba (la mediana de los intervalos entre
+     * fotogramas, sin los que cruzan una pausa), para compararlo con el declarado de la sesión: si el
+     * refresco real no era el que se creía, todos los milisegundos están mal en la misma proporción y
+     * [timingValid] no lo ve, porque compara instantes contra una línea temporal cuantizada con ese
+     * mismo periodo. null = no se midió: las filas anteriores a la v7, el modo 1 sin marcapasos —que no
+     * presenta nada— y lo que no dio bastantes intervalos. **No entra en [timingValid]**: es su propia
+     * marca, y no cambia la validez de nada que ya esté guardado.
+     */
+    val framePeriodNanos: Long?,
     val comprehension: Double?,
     val comprehensionCorrected: Double?,
     val accuracy: Double?,

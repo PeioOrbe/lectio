@@ -112,6 +112,8 @@ class RecordDrillRun(
             stopReason = pass.stopReason.name,
             accuracy = pass.accuracy,
             timingValid = pass.timingValid,
+            // la práctica libre no tiene paso del que sacarlo, y su pasada cuenta igual para el nivel
+            powerSaveActive = run.device.powerSaveActive,
             eccentricityDeg = pass.eccentricityDeg,
             // en la fase 6 la distancia solo se introduce a mano (docs/10 §115); la cámara, en la 10
             eyeDistanceMethod = pass.eyeDistanceCm?.let { EyeDistanceMethod.USER_ENTERED },
@@ -179,6 +181,9 @@ class RecordDrillRun(
         completed = true,
         activeMillis = run.activeNanos / NANOS_PER_MILLI,
         timingValid = run.pass.timingValid,
+        // con qué se presentó **este** paso: la fila de la sesión lleva el refresco de su primera lectura
+        displayRefreshHz = run.device.displayRefreshHz,
+        powerSaveActive = run.device.powerSaveActive,
         excludedFromAnalysis = !run.pass.levelOutcome().counts || run.device.powerSaveActive,
         accuracy = run.pass.accuracy,
     )

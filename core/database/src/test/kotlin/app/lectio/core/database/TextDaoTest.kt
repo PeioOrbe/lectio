@@ -299,7 +299,7 @@ class TextDaoTest {
         mode = ReadingMode.RSVP, startedAt = Instant.ofEpochMilli(1_000), endedAt = Instant.ofEpochMilli(2_000),
         nominalWpm = 300, achievedWpm = 290.0, wordsPresented = 10, charsPresented = 50, syllablesPresented = 20,
         itemsPresented = 10, activeMillis = 1_000, nominalMillis = 1_000, backtrackCount = 0, timingErrorMeanNanos = 0,
-        timingJitterP95Nanos = 0, timingValid = true, timingErrorSignedNanos = 0, timingEventCount = 9,
+        timingJitterP95Nanos = 0, timingValid = true, timingErrorSignedNanos = 0, timingEventCount = 9, framePeriodNanos = null,
         comprehension = null, comprehensionCorrected = null, accuracy = null, startWordIndex = 0, endWordIndex = 9,
         stepIndex = stepIndex,
     )

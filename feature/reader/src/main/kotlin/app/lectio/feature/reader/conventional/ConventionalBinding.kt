@@ -230,7 +230,7 @@ internal class StepConventional(
         m: ReadingMaterial,
         device: DeviceContext,
     ): Instant {
-        tolerantly { use.sessions.noteStepDevice(sessionId, device) }
+        tolerantly { use.sessions.noteStepDevice(sessionId, stepIndex, device) }
         val startedAt = clock.instant()
         // después de noteStepDevice, que mira el startedAt de los pasos para saber si es la primera lectura
         tolerantly { use.sessions.markStepStarted(sessionId, stepIndex, startedAt) }

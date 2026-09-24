@@ -100,6 +100,13 @@ data class DrillResultRecord(
     /** El periodo de fotograma medido durante las fijaciones coincidió con el declarado. */
     val timingValid: Boolean,
     /**
+     * El ahorro de batería estaba activo en la pasada (docs/10 §106d). Una pasada de **práctica libre**
+     * no tiene paso ni sesión de los que sacarlo, y sin esto contaba en la regla de niveles y en el
+     * apartado «Ejercicios» de las estadísticas como cualquier otra, sin que nada dijera que el sistema
+     * estaba limitando el refresco. Como [deviceModel] y [appVersionCode], que están aquí por lo mismo.
+     */
+    val powerSaveActive: Boolean,
+    /**
      * **No es un resultado.** En el campo visual, la excentricidad máxima que cabía a la derecha del
      * punto de fijación, en grados: el tope de la escalera, que depende de la pantalla y de la
      * distancia (el umbral está en [thresholdEstimate], y si toca ese tope lo dice

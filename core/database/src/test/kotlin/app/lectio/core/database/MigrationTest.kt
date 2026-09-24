@@ -510,11 +510,12 @@ class MigrationTest {
         count("SELECT COUNT(*) FROM session_step WHERE stepIndex = 0") shouldBe 4L
         count("SELECT COUNT(*) FROM session_step") shouldBe 4L
 
-        // cada columna que el paso comparte con su sesión, las 25 de la lectura y el resultado y las
-        // 56 de la configuración, igual en cada fila: la lista sale del esquema, no de la migración
+        // cada columna que el paso comparte con su sesión, las 27 de la lectura, el resultado y el
+        // dispositivo (refresco y ahorro de batería) y las 56 de la configuración, igual en cada fila:
+        // la lista sale del esquema, no de la migración
         val shared = columns("session_step").map { it.first }.toSet()
             .intersect(columns("session").map { it.first }.toSet())
-        shared.size shouldBe 25 + 56
+        shared.size shouldBe 27 + 56
         shared.forEach { column ->
             withClue(column) {
                 count(
@@ -533,6 +534,12 @@ class MigrationTest {
         count("SELECT COUNT(*) FROM answer") shouldBe V6_ANSWERS.size.toLong()
         count("SELECT COUNT(*) FROM answer WHERE stepIndex = 0 AND answeredAt IS NULL") shouldBe
             V6_ANSWERS.size.toLong()
+        // lo que la v6 no sabía queda **nulo**, que es «no se midió» y no un cero: la dificultad del
+        // trozo que leyó el paso (su fila solo guarda la del texto) y el periodo de fotograma medido de
+        // cada fragmento, que hasta la v7 no se medía
+        count("SELECT COUNT(*) FROM session_step WHERE segmentDifficultyScore IS NULL") shouldBe 4L
+        count("SELECT COUNT(*) FROM session_block WHERE framePeriodNanos IS NULL") shouldBe 3L
+
         // los ejercicios nacen vacíos: antes de la v7 no los había
         count("SELECT COUNT(*) FROM drill_result") shouldBe 0L
         count("SELECT COUNT(*) FROM drill_trial") shouldBe 0L

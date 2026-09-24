@@ -387,22 +387,37 @@ class StepReadingTest : StringSpec({
             // la sesión la empezó «Entrenar» a 60 Hz, sin haber pedido el modo de más refresco
             val presenting = DeviceContext("test", appVersionCode = 1, displayRefreshHz = 120f, powerSaveActive = false)
 
-            world.sessions.noteStepDevice(StepPlans.SESSION, presenting).shouldBeFalse()
+            world.sessions.noteStepDevice(StepPlans.SESSION, StepPlans.RSVP, presenting).shouldBeFalse()
             checkNotNull(world.sessions.get(StepPlans.SESSION)).displayRefreshHz shouldBe 120f
+            withClue("y el paso guarda el suyo: la fila solo describe la primera lectura de la sesión") {
+                val step = checkNotNull(world.sessions.step(StepPlans.SESSION, StepPlans.RSVP))
+                step.displayRefreshHz shouldBe 120f
+                step.powerSaveActive shouldBe false
+            }
 
             world.read(StepPlans.RSVP)
             withClue("empezada la primera lectura, el refresco ya no se toca; el ahorro de batería sí, y lo dice") {
                 val saving = presenting.copy(displayRefreshHz = 90f, powerSaveActive = true)
-                world.sessions.noteStepDevice(StepPlans.SESSION, saving).shouldBeTrue()
+                world.sessions.noteStepDevice(StepPlans.SESSION, StepPlans.RSVP_ORP, saving).shouldBeTrue()
                 val session = checkNotNull(world.sessions.get(StepPlans.SESSION))
                 session.displayRefreshHz shouldBe 120f
                 session.powerSaveActive.shouldBeTrue()
-                world.sessions.noteStepDevice(StepPlans.SESSION, saving).shouldBeFalse()
+                world.sessions.noteStepDevice(StepPlans.SESSION, StepPlans.RSVP_ORP, saving).shouldBeFalse()
+            }
+            withClue("el paso posterior sí dice a cuánto se presentó y que el ahorro ya estaba puesto") {
+                val step = checkNotNull(world.sessions.step(StepPlans.SESSION, StepPlans.RSVP_ORP))
+                step.displayRefreshHz shouldBe 90f
+                step.powerSaveActive shouldBe true
+                withClue("el primero no se toca: se presentó a 120 Hz y sin ahorro") {
+                    val first = checkNotNull(world.sessions.step(StepPlans.SESSION, StepPlans.RSVP))
+                    first.displayRefreshHz shouldBe 120f
+                    first.powerSaveActive shouldBe false
+                }
             }
             withClue("una sesión de un texto la retoma SessionLifecycle.resume, no esto") {
                 val reading = TestRecords.session("r", "a", "a1", startedAtMillis = 0, completed = false, open = true)
                 world.sessions.create(reading)
-                world.sessions.noteStepDevice("r", presenting.copy(powerSaveActive = true)).shouldBeFalse()
+                world.sessions.noteStepDevice("r", 0, presenting.copy(powerSaveActive = true)).shouldBeFalse()
                 world.sessions.get("r") shouldBe reading
             }
         }

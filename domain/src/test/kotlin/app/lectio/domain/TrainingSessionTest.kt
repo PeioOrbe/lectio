@@ -74,6 +74,20 @@ class TrainingSessionTest : StringSpec({
             steps[8].forLevel.shouldBeTrue()
             steps[8].targetWpm shouldBe 250
             steps[1].textGenre shouldBe h.texts.get("x")!!.genre
+            withClue("cada paso congela la dificultad de **su trozo**, no solo la del libro (docs/03 §2.1)") {
+                val chunks = h.texts.segments("x", SegmentKind.CHUNK)
+                steps.filter { it.textId != null }.forEach { step ->
+                    step.textDifficultyScore shouldBe h.texts.get("x")!!.difficultyScore
+                    step.segmentDifficultyScore shouldBe chunks.single { it.id == step.segmentId }.difficultyScore
+                }
+                withClue("y no son la misma cifra: el par lee dos trozos seguidos, y no son igual de difíciles") {
+                    steps[3].segmentDifficultyScore shouldNotBe steps[5].segmentDifficultyScore
+                    steps[3].segmentDifficultyScore shouldNotBe steps[3].textDifficultyScore
+                }
+            }
+            withClue("un paso que no lee no tiene ninguna de las dos") {
+                steps.filter { it.textId == null }.forEach { it.segmentDifficultyScore.shouldBeNull() }
+            }
         }
     }
 

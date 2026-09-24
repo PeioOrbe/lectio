@@ -12,6 +12,7 @@ import app.lectio.core.model.UserPreferences
 import app.lectio.engine.drills.StopReason
 import app.lectio.engine.drills.field.Side
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -173,15 +174,33 @@ class RecordDrillRunTest : StringSpec({
         }
     }
 
-    "con el ahorro de batería el paso queda fuera del análisis, como una lectura" {
+    "con el ahorro de batería el paso queda fuera del análisis, como una lectura, y la pasada lo guarda" {
         val sessions = FakeSessionRepository()
         plan(sessions)()
         val pass = DrillRuns.run(DrillType.VISUAL_FIELD)
         pass.timingValid.shouldBeTrue()
-        RecordDrillRun(FakeDrillRepository(sessions), sessions, ids(), clock)(
+        val saved = RecordDrillRun(FakeDrillRepository(sessions), sessions, ids(), clock)(
             FinishedDrillRun(pass, started, 1L, device.copy(powerSaveActive = true), "f", 1),
         ).shouldNotBeNull()
         sessions.step("f", 1).shouldNotBeNull().excludedFromAnalysis.shouldBeTrue()
+        saved.powerSaveActive.shouldBeTrue()
+        withClue("y el paso dice además con qué se presentó: el refresco de esta pantalla y el ahorro") {
+            val step = sessions.step("f", 1).shouldNotBeNull()
+            step.displayRefreshHz shouldBe 60f
+            step.powerSaveActive shouldBe true
+        }
+    }
+
+    "una pasada de práctica libre guarda el ahorro de batería: no tiene paso que lo diga" {
+        val drills = FakeDrillRepository()
+        val pass = DrillRuns.run(DrillType.ODD_ONE_OUT)
+        val record = RecordDrillRun(drills, FakeSessionRepository(), ids(), clock)
+
+        record(FinishedDrillRun(pass, started, 1L, device)).shouldNotBeNull().powerSaveActive.shouldBeFalse()
+        withClue("sin esto, una pasada con el ahorro puesto contaba para el nivel sin dejar rastro") {
+            record(FinishedDrillRun(pass, started, 1L, device.copy(powerSaveActive = true)))
+                .shouldNotBeNull().powerSaveActive.shouldBeTrue()
+        }
     }
 
     "un paso de otro ejercicio o que no existe no se toca" {

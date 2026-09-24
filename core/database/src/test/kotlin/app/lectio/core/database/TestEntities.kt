@@ -104,6 +104,8 @@ internal fun stepZeroOf(
     plannedMillis = 0,
     forLevel = session.plannedBy == SessionOrigin.LEVEL_PROGRAM, role = session.role, textId = session.textId,
     segmentId = session.segmentId, textGenre = session.textGenre, textDifficultyScore = session.textDifficultyScore,
+    // la fila de la sesión no guarda la dificultad del trozo: el paso 0 no puede inventarla
+    segmentDifficultyScore = null,
     difficultyFormulaId = session.difficultyFormulaId, targetWpm = null, drillType = null, aboutStepIndex = null,
     delayBucket = null, questionCount = null, questionSetId = null, questionIds = emptyList(),
     startedAt = session.startedAt, completedAt = session.endedAt, completed = session.completed,
@@ -112,7 +114,9 @@ internal fun stepZeroOf(
     nominalMillis = session.nominalMillis, nominalWpm = session.nominalWpm, achievedWpm = session.achievedWpm,
     backtrackCount = session.backtrackCount, timingValid = session.timingValid,
     timingJitterP95Nanos = session.timingJitterP95Nanos, extractionQualityLow = session.extractionQualityLow,
-    excludedFromAnalysis = session.excludedFromAnalysis, comprehension = session.comprehension,
+    excludedFromAnalysis = session.excludedFromAnalysis,
+    displayRefreshHz = session.displayRefreshHz, powerSaveActive = session.powerSaveActive,
+    comprehension = session.comprehension,
     comprehensionCorrected = session.comprehensionCorrected, effectiveWpm = session.effectiveWpm,
     scoreFormulaId = session.scoreFormulaId, accuracy = null, config = session.config,
 )

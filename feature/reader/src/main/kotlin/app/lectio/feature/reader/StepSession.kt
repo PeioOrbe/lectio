@@ -100,7 +100,7 @@ internal class StepSession(
     ): Opening {
         val r = checkNotNull(reading) { "el paso $stepIndex de $sessionId se abre después de prepararlo" }
         progress = r.progress(compiled.items)
-        markedNow = tolerantly { use.sessions.noteStepDevice(sessionId, device) } == true
+        markedNow = tolerantly { use.sessions.noteStepDevice(sessionId, stepIndex, device) } == true
         return Opening(r.wpm, r.startWord)
     }
 

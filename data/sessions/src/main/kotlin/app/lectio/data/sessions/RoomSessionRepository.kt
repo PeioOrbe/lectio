@@ -296,6 +296,7 @@ internal fun BlockRecord.toEntity() = SessionBlockEntity(
     activeMillis = activeMillis, nominalMillis = nominalMillis, backtrackCount = backtrackCount,
     timingErrorMeanNanos = timingErrorMeanNanos, timingJitterP95Nanos = timingJitterP95Nanos,
     timingValid = timingValid, timingErrorSignedNanos = timingErrorSignedNanos, timingEventCount = timingEventCount,
+    framePeriodNanos = framePeriodNanos,
     comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, accuracy = accuracy,
     startWordIndex = startWordIndex, endWordIndex = endWordIndex, stepIndex = stepIndex,
 )
@@ -307,6 +308,7 @@ internal fun SessionBlockEntity.toRecord() = BlockRecord(
     activeMillis = activeMillis, nominalMillis = nominalMillis, backtrackCount = backtrackCount,
     timingErrorMeanNanos = timingErrorMeanNanos, timingJitterP95Nanos = timingJitterP95Nanos,
     timingValid = timingValid, timingErrorSignedNanos = timingErrorSignedNanos, timingEventCount = timingEventCount,
+    framePeriodNanos = framePeriodNanos,
     comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, accuracy = accuracy,
     startWordIndex = startWordIndex, endWordIndex = endWordIndex, stepIndex = stepIndex,
 )
@@ -314,7 +316,8 @@ internal fun SessionBlockEntity.toRecord() = BlockRecord(
 internal fun SessionStepRecord.toEntity() = SessionStepEntity(
     sessionId = sessionId, stepIndex = stepIndex, kind = kind, mode = mode, status = status, skipReason = skipReason,
     plannedMillis = plannedMillis, forLevel = forLevel, role = role, textId = textId, segmentId = segmentId,
-    textGenre = textGenre, textDifficultyScore = textDifficultyScore, difficultyFormulaId = difficultyFormulaId,
+    textGenre = textGenre, textDifficultyScore = textDifficultyScore,
+    segmentDifficultyScore = segmentDifficultyScore, difficultyFormulaId = difficultyFormulaId,
     targetWpm = targetWpm, drillType = drillType, aboutStepIndex = aboutStepIndex, delayBucket = delayBucket,
     questionCount = questionCount, questionSetId = questionSetId, questionIds = questionIds, startedAt = startedAt,
     completedAt = completedAt, completed = completed, wordsPresented = wordsPresented,
@@ -322,6 +325,7 @@ internal fun SessionStepRecord.toEntity() = SessionStepEntity(
     nominalMillis = nominalMillis, nominalWpm = nominalWpm, achievedWpm = achievedWpm,
     backtrackCount = backtrackCount, timingValid = timingValid, timingJitterP95Nanos = timingJitterP95Nanos,
     extractionQualityLow = extractionQualityLow, excludedFromAnalysis = excludedFromAnalysis,
+    displayRefreshHz = displayRefreshHz, powerSaveActive = powerSaveActive,
     comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, effectiveWpm = effectiveWpm,
     scoreFormulaId = scoreFormulaId, accuracy = accuracy, config = config,
 )
@@ -329,7 +333,8 @@ internal fun SessionStepRecord.toEntity() = SessionStepEntity(
 internal fun SessionStepEntity.toRecord() = SessionStepRecord(
     sessionId = sessionId, stepIndex = stepIndex, kind = kind, mode = mode, status = status, skipReason = skipReason,
     plannedMillis = plannedMillis, forLevel = forLevel, role = role, textId = textId, segmentId = segmentId,
-    textGenre = textGenre, textDifficultyScore = textDifficultyScore, difficultyFormulaId = difficultyFormulaId,
+    textGenre = textGenre, textDifficultyScore = textDifficultyScore,
+    segmentDifficultyScore = segmentDifficultyScore, difficultyFormulaId = difficultyFormulaId,
     targetWpm = targetWpm, drillType = drillType, aboutStepIndex = aboutStepIndex, delayBucket = delayBucket,
     questionCount = questionCount, questionSetId = questionSetId, questionIds = questionIds, startedAt = startedAt,
     completedAt = completedAt, completed = completed, wordsPresented = wordsPresented,
@@ -337,6 +342,7 @@ internal fun SessionStepEntity.toRecord() = SessionStepRecord(
     nominalMillis = nominalMillis, nominalWpm = nominalWpm, achievedWpm = achievedWpm,
     backtrackCount = backtrackCount, timingValid = timingValid, timingJitterP95Nanos = timingJitterP95Nanos,
     extractionQualityLow = extractionQualityLow, excludedFromAnalysis = excludedFromAnalysis,
+    displayRefreshHz = displayRefreshHz, powerSaveActive = powerSaveActive,
     comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, effectiveWpm = effectiveWpm,
     scoreFormulaId = scoreFormulaId, accuracy = accuracy, config = config,
 )

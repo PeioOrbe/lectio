@@ -172,7 +172,7 @@ internal object StatsFixtures {
         meanResponseMillis = 900.0, thresholdEstimate = value,
         thresholdUnit = unit.name, thresholdMillis = millis, thresholdCensoring = censoring.name,
         censoredAtHardEnd = censoring == Censoring.AT_CEILING, countedReversals = 8, stopReason = "MAX_TRIALS",
-        accuracy = 0.8, timingValid = timingValid, eccentricityDeg = null,
+        accuracy = 0.8, timingValid = timingValid, powerSaveActive = false, eccentricityDeg = null,
         eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED.takeIf { unit == ParameterUnit.DEGREES },
         eyeDistanceCm = 35.0.takeIf { unit == ParameterUnit.DEGREES },
         startedAt = START.plusSeconds(minutes * 60), completedAt = START.plusSeconds(minutes * 60 + 180),

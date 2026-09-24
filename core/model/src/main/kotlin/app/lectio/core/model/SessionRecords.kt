@@ -109,6 +109,19 @@ data class BlockRecord(
     val timingErrorSignedNanos: Long,
     /** Apariciones medidas: todas menos la primera de cada tramo. */
     val timingEventCount: Int,
+    /**
+     * El periodo de fotograma **medido** durante el fragmento: la mediana de los intervalos entre
+     * fotogramas consecutivos, sin los que cruzan una pausa (`FrameIntervals`). Comparado con el
+     * declarado (`frameNanosOf(session.displayRefreshHz)`) dice si el refresco real era el que se creía
+     * —si no, `nominalMillis`, el WPM renormalizado y los milisegundos por palabra están mal en la
+     * misma proporción, y [timingValid] no lo ve, porque compara los instantes con una línea temporal
+     * cuantizada con ese mismo periodo—.
+     *
+     * null = **no se midió**: los fragmentos anteriores a la v7, los de un ejercicio sin bastantes
+     * intervalos y las lecturas del modo 1 sin marcapasos, que no presentan nada (su medida es el
+     * cronómetro, no la línea temporal). No cambia [timingValid] de nada guardado: es su propia marca.
+     */
+    val framePeriodNanos: Long? = null,
     val comprehension: Double?,
     val comprehensionCorrected: Double?,
     val accuracy: Double?,
@@ -165,7 +178,24 @@ data class SessionStepRecord(
     val segmentId: String? = null,
     /** El género y la dificultad del texto al planificar el paso: después pueden cambiar. */
     val textGenre: TextGenre? = null,
+    /**
+     * La dificultad del **texto entero**, no la del trozo que lee este paso: es la que la sesión
+     * congela desde la fase 1. Para equiparar lo que se leyó de verdad está
+     * [segmentDifficultyScore], que es lo que el paso lee (docs/03 §2.1: la dificultad se recalcula
+     * por segmento «porque un libro no es homogéneo»).
+     */
     val textDifficultyScore: Double? = null,
+    /**
+     * La dificultad del **trozo** que lee el paso (`text_segment.difficultyScore`), congelada al
+     * planificar. Es con la que se equiparan dos lecturas al comparar modos: el paso 8 de una completa
+     * puede ser un diálogo y el 9 una digresión técnica del mismo libro.
+     *
+     * null = **no se congeló la del trozo**, y lo que hay es la del texto ([textDifficultyScore]): los
+     * pasos migrados a la v7, y el paso 0 espejo de una sesión de un texto, que sale de la fila de la
+     * sesión y esa no la guarda. No es un cero ni «da igual»: es que no se sabe.
+     */
+    val segmentDifficultyScore: Double? = null,
+    /** Con qué fórmula se midieron las dos dificultades: el texto y su trozo se miden con la misma. */
     val difficultyFormulaId: String? = null,
     /** El WPM que fijó el plan; null en los pasos sin ritmo impuesto y en los migrados. */
     val targetWpm: Int? = null,
@@ -209,6 +239,22 @@ data class SessionStepRecord(
     val timingJitterP95Nanos: Long = 0L,
     val extractionQualityLow: Boolean = false,
     val excludedFromAnalysis: Boolean = true,
+    /**
+     * El refresco declarado de la pantalla que presentó **este** paso, con el que se construyó su línea
+     * temporal (`frameNanosOf`). null = no se anotó: los pasos migrados y los que no presentan nada.
+     *
+     * Va en el paso y no solo en la sesión porque una sesión de 27 minutos presenta en cuatro modos y
+     * una pantalla de refresco adaptativo puede cambiar de tasa entre dos pasos: quien convierta a
+     * fotogramas los errores de sus muestras (docs/08 §7) necesita el periodo con que se presentó cada
+     * uno, no el de la primera lectura de la sesión.
+     */
+    val displayRefreshHz: Float? = null,
+    /**
+     * El ahorro de batería estaba activo al presentar **este** paso (docs/10 §106d). null = no se anotó.
+     * La fila de la sesión lo marca para siempre en cuanto se ve una vez, así que no dice en qué paso se
+     * activó; la exclusión del paso sigue saliendo de la sesión, y esto dice dónde empezó.
+     */
+    val powerSaveActive: Boolean? = null,
     /** 0..1 bruta; null = sin medir (CLAUDE.md, regla 2). */
     val comprehension: Double? = null,
     val comprehensionCorrected: Double? = null,
@@ -270,7 +316,10 @@ data class SessionStepRecord(
          *
          * De la sesión salen el modo, el estado (`DONE` si está cerrada, `PENDING` si no), `forLevel`
          * (`plannedBy = LEVEL_PROGRAM`), el papel, el texto con su género y su dificultad, la
-         * configuración, `startedAt`, `completedAt` (su `endedAt`) y todos los resultados. Lo que la
+         * configuración, el dispositivo (refresco y ahorro de batería), `startedAt`, `completedAt` (su
+         * `endedAt`) y todos los resultados. Lo único que no puede salir de ella es la dificultad del
+         * **trozo** ([segmentDifficultyScore]), que la fila de la sesión no guarda: queda nula, que es
+         * «no se congeló la del trozo». Lo que la
          * sesión no tiene —el tipo, los minutos, el WPM del plan, el ejercicio, las preguntas y los
          * aciertos— se conserva de [previous] si ya había un paso 0, y si no toma el valor de un paso
          * sin plan: el tipo por [kindFor], los minutos a 0 y lo demás nulo o vacío. Por eso escribir
@@ -316,6 +365,8 @@ data class SessionStepRecord(
                 timingJitterP95Nanos = session.timingJitterP95Nanos,
                 extractionQualityLow = session.extractionQualityLow,
                 excludedFromAnalysis = session.excludedFromAnalysis,
+                displayRefreshHz = session.displayRefreshHz,
+                powerSaveActive = session.powerSaveActive,
                 comprehension = session.comprehension,
                 comprehensionCorrected = session.comprehensionCorrected,
                 effectiveWpm = session.effectiveWpm,
