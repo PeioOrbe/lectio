@@ -51,6 +51,10 @@ class ProfileScreenTest {
         withClue("y que entrenar no está bloqueado (docs/09 §10)") {
             compose.onNodeWithText("no está bloqueado", substring = true).assertExists()
         }
+        withClue("y lo que la pasada **gasta** aunque no mida: «se guardan igual» se leía como «no pierdo nada»") {
+            compose.onNodeWithText("gastará los 2 textos reservados", substring = true).assertExists()
+            compose.onNodeWithText("quedan 4 sin leer", substring = true).assertExists()
+        }
     }
 
     @Test
