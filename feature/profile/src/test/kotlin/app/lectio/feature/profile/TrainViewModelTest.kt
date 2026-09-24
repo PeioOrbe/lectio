@@ -9,15 +9,18 @@ import app.lectio.engine.adaptive.FatigueAdvice
 import io.kotest.assertions.withClue
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -156,6 +159,49 @@ class TrainViewModelTest {
             it?.selected shouldBe SessionPlanKind.SHORT
             it?.fatigueAdvice shouldBe FatigueAdvice.SHORTEN_SESSION
         }
+    }
+
+    @Test
+    fun unEmpezarMientrasSeVuelveAPlanificarNoEscribeElPlanViejo() = runTest(dispatcher) {
+        val rig = TrainRig(prefs = UserPreferences(defaultSessionKind = SessionPlanKind.SHORT))
+        val train = rig.viewModel()
+        train.refresh()
+        advanceUntilIdle()
+        train.uiState.value.content.shouldBeInstanceOf<TrainContent.Ready>()
+
+        // vuelve de una sesión: el plan de antes puede leer un trozo que esa sesión ya leyó
+        train.refresh()
+        train.start(DEVICE)
+        advanceUntilIdle()
+
+        rig.sessions.created.shouldBeEmpty()
+        train.startedSession.value.shouldBeNull()
+    }
+
+    @Test
+    fun elegirOtraClaseAMitadDeUnaCargaDescartaLaCargaVieja() = runTest(dispatcher) {
+        val rig = TrainRig()
+        val train = rig.viewModel()
+        train.refresh()
+        advanceUntilIdle()
+
+        // la corta se queda a medias de planificar, y entretanto se elige la completa
+        val gate = CompletableDeferred<Unit>()
+        rig.sessions.hold = gate
+        train.onIntent(TrainIntent.Choose(SessionPlanKind.SHORT))
+        runCurrent()
+        train.onIntent(TrainIntent.Choose(SessionPlanKind.FULL))
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        withClue("se enseña la completa, sin plan en esta biblioteca, y no la corta que llegó tarde") {
+            train.uiState.value.choice?.selected shouldBe SessionPlanKind.FULL
+            train.uiState.value.content.shouldBeInstanceOf<TrainContent.Missing>()
+        }
+        train.start(DEVICE)
+        advanceUntilIdle()
+        rig.sessions.created.shouldBeEmpty()
     }
 
     private companion object {
