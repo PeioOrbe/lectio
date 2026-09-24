@@ -147,7 +147,14 @@ class ImportFileViewModel internal constructor(
         reset()
         _uiState.value = ImportFileUiState(step = ImportStep.Opening)
         workJob = viewModelScope.launch {
-            val described = files.describe(uri)
+            // Describir es preguntarle al proveedor de la URI, y uno que no la conozca lanza
+            // `IllegalArgumentException` («Unknown URI»), que `AndroidImportFiles.describe` no captura.
+            // Sin esto la excepción sube desde `viewModelScope` al manejador por defecto y se lleva el
+            // proceso; un fichero del que no se sabe ni el nombre es un fichero que no se puede leer.
+            val described = attempt { files.describe(uri) }.getOrElse {
+                fail(ImportProblem.UNREADABLE, it.message)
+                return@launch
+            }
             ref = described
             _uiState.update { it.copy(fileName = described.displayName) }
             if (importer.canRead(described)) open(described) else fail(ImportProblem.UNSUPPORTED)
@@ -238,7 +245,11 @@ class ImportFileViewModel internal constructor(
         if (page in rendering || thumbnailCache.touch(page)) return
         rendering += page
         viewModelScope.launch {
-            val bitmap = source.render(page)
+            // Una miniatura que no se puede dibujar es la degradación prevista de docs/05 §5: null, y
+            // la rejilla se queda con el marco. `PdfThumbnails.render` se traga lo que falla dentro de
+            // `draw`, pero `renderer.pageCount` se lee antes del `try` y lanza si el sistema cerró el
+            // `PdfRenderer` por su cuenta; esa excepción no puede tumbar la importación.
+            val bitmap = attempt { source.render(page) }.getOrNull()
             rendering -= page
             if (bitmap != null && thumbnails === source) {
                 thumbnailCache.put(page, bitmap)
