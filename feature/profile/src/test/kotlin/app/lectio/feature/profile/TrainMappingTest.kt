@@ -54,7 +54,11 @@ class TrainMappingTest : StringSpec({
         }
         steps[8].guideLevel shouldBe 3
         steps[8].forLevel.shouldBeTrue()
+        withClue("el paso del nivel que no es un sondeo cuenta para el nivel") {
+            steps[8].countsForLevel.shouldBeTrue()
+        }
         steps.count { it.forLevel } shouldBe 1
+        steps.count { it.countsForLevel } shouldBe 1
         // las preguntas nombran la lectura por su número, no por su índice
         steps[4].questionCount shouldBe 3
         steps[4].aboutNumber shouldBe 4
@@ -92,6 +96,13 @@ class TrainMappingTest : StringSpec({
         steps[2].pace shouldBe StepPace(345, fromAdaptive = true, probe = true, fixedInPair = false)
         steps[2].guideLevel shouldBe 1
         steps[3].questionCount shouldBe 4
+    }
+
+    "el paso del nivel en sondeo sigue siendo el del nivel, pero su comprensión no cuenta (docs/07 §6)" {
+        val steps = TrainMapping.content(TrainSamples.short()).shouldBeInstanceOf<TrainContent.Ready>().steps
+        steps[2].forLevel.shouldBeTrue()
+        steps[2].countsForLevel.shouldBeFalse()
+        steps.none { it.countsForLevel }.shouldBeTrue()
     }
 
     "la palanca de grupos se da por aplicada solo si el plan tiene paso de grupos: la corta de los niveles 2 y 4, no" {

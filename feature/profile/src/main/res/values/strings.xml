@@ -133,6 +133,8 @@
     <string name="train_step_columns">Lectura en columnas</string>
     <string name="train_step_level_text">Texto del nivel, fijaciones guiadas, guía %1$d</string>
     <string name="train_step_level_note">Su comprensión es la que cuenta para el nivel.</string>
+    <!-- el paso del nivel que es un sondeo no cuenta para el nivel (docs/07 §6) -->
+    <string name="train_step_level_probe_note">Es un sondeo: su comprensión no cuenta para el nivel.</string>
     <plurals name="train_step_questions">
         <item quantity="one">%1$d pregunta sobre el paso %2$d</item>
         <item quantity="other">%1$d preguntas sobre el paso %2$d</item>
@@ -147,6 +149,7 @@
     <string name="train_whole_text">Texto completo, en un solo trozo · %1$s</string>
     <string name="train_step_wpm_adaptive">Empieza a %1$d WPM, el objetivo del adaptativo.</string>
     <string name="train_step_wpm_settings">Empieza a %1$d WPM, el inicial de Ajustes.</string>
+    <string name="train_step_wpm_probe">Empieza a %1$d WPM, el sondeo que anunció el último ajuste del adaptativo.</string>
     <string name="train_step_pair">El mismo WPM en los dos pasos del par, sin cambiarlo al leer: es la condición del par.</string>
     <string name="train_step_probe">Sondeo: un poco por encima de la velocidad sostenible, a propósito, para comprobar si el techo se movió.</string>
     <string name="train_wpm_note">Los WPM son de partida: una consigna, no un resultado. Los fija el adaptativo para cada modo y género; mientras no tiene sesiones medidas de uno, se usa el WPM inicial de Ajustes.</string>

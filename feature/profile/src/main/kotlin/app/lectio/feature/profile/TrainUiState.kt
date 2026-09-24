@@ -123,7 +123,8 @@ enum class TrainStepKind {
  *   niveles 2 y 4 actúa aquí: G133).
  * @property questionCount en unas preguntas, cuántas enseña.
  * @property aboutNumber en unas preguntas, el número del paso de lectura por el que pregunta.
- * @property forLevel su comprensión es la que cuenta para el nivel.
+ * @property forLevel es el paso del nivel: el que lee el texto que pide el nivel. Su comprensión cuenta para
+ *   el nivel salvo si es un sondeo ([countsForLevel]).
  */
 data class TrainStep(
     val number: Int,
@@ -137,7 +138,13 @@ data class TrainStep(
     val questionCount: Int? = null,
     val aboutNumber: Int? = null,
     val forLevel: Boolean = false,
-)
+) {
+    /**
+     * Su comprensión cuenta para el nivel: es el paso del nivel y no es un sondeo. Un sondeo lee por encima
+     * de la velocidad sostenible a propósito y no cuenta para el nivel (docs/07 §6, `countsForLevelIn`).
+     */
+    val countsForLevel: Boolean get() = forLevel && pace?.probe != true
+}
 
 /**
  * El texto de un paso que lee.
@@ -155,7 +162,8 @@ data class StepText(
  * El WPM de partida de un paso que lee: una consigna, no un resultado (docs/10 §179a).
  *
  * @property fromAdaptive lo fijó el adaptativo para su bucket; si no, es el WPM inicial de Ajustes.
- * @property probe es un sondeo (docs/04 §6.5): por encima de la velocidad sostenible, a propósito.
+ * @property probe es un sondeo (docs/04 §6.5): por encima de la velocidad sostenible, a propósito. Su WPM es
+ *   el que anunció el último ajuste del bucket, no su objetivo.
  * @property fixedInPair es un paso del par: los dos van al mismo WPM y el lector no deja cambiarlo.
  */
 data class StepPace(

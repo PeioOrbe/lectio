@@ -277,17 +277,31 @@ private fun questions(
     return pluralStringResource(plural, count, count, step.aboutNumber ?: 0)
 }
 
-/** Lo que se dice debajo de un paso: el WPM con su procedencia, el par, el sondeo, el nivel, el salto. */
+/**
+ * Lo que se dice debajo de un paso: el WPM con su procedencia, el par, el sondeo, el nivel, el salto. El WPM de
+ * un sondeo es el que anunció el último ajuste, no el objetivo del bucket, y el paso del nivel que es un sondeo
+ * no cuenta para el nivel (docs/07 §6): se dice, en vez de las frases del paso que sí cuenta.
+ */
 @Composable
 private fun stepNotes(step: TrainStep): List<String> = buildList {
     if (step.kind == TrainStepKind.WARMUP) add(stringResource(R.string.train_step_warmup_note))
     step.pace?.let { pace ->
-        val source = if (pace.fromAdaptive) R.string.train_step_wpm_adaptive else R.string.train_step_wpm_settings
+        val source = when {
+            pace.probe -> R.string.train_step_wpm_probe
+            pace.fromAdaptive -> R.string.train_step_wpm_adaptive
+            else -> R.string.train_step_wpm_settings
+        }
         add(stringResource(source, pace.wpm))
         if (pace.fixedInPair) add(stringResource(R.string.train_step_pair))
         if (pace.probe) add(stringResource(R.string.train_step_probe))
     }
-    if (step.forLevel) add(stringResource(R.string.train_step_level_note))
+    if (step.forLevel) {
+        add(
+            stringResource(
+                if (step.countsForLevel) R.string.train_step_level_note else R.string.train_step_level_probe_note,
+            ),
+        )
+    }
 }
 
 /** «Capítulo 3 · trozo 2 de 5», «Trozo 2 de 12» o «Texto completo, en un solo trozo · 720 palabras». */

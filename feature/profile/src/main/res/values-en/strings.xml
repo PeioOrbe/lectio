@@ -116,6 +116,7 @@
     <string name="train_step_columns">Reading in columns</string>
     <string name="train_step_level_text">Level text, guided fixations, guide %1$d</string>
     <string name="train_step_level_note">Its comprehension is the one that counts for the level.</string>
+    <string name="train_step_level_probe_note">It is a probe: its comprehension does not count for the level.</string>
     <plurals name="train_step_questions">
         <item quantity="one">%1$d question about step %2$d</item>
         <item quantity="other">%1$d questions about step %2$d</item>
@@ -130,6 +131,7 @@
     <string name="train_whole_text">Whole text, in a single chunk · %1$s</string>
     <string name="train_step_wpm_adaptive">Starts at %1$d WPM, the adaptive target.</string>
     <string name="train_step_wpm_settings">Starts at %1$d WPM, the initial WPM from settings.</string>
+    <string name="train_step_wpm_probe">Starts at %1$d WPM, the probe announced by the last adaptive update.</string>
     <string name="train_step_pair">The same WPM in both steps of the pair, not changed while reading: that is the condition of the pair.</string>
     <string name="train_step_probe">Probe: slightly above the sustainable speed, on purpose, to check whether the ceiling moved.</string>
     <string name="train_wpm_note">These WPM are starting speeds: an instruction, not a result. The adaptive controller sets them for each mode and genre; until it has measured sessions for one, the initial WPM from settings is used.</string>
