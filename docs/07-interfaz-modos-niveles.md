@@ -390,6 +390,13 @@ El perfil enseña el nivel vigente con su palanca y su criterio en palabras, **l
 - **Lo que la pasada va a poder medir, antes de empezarla.** Mientras el corpus no esté revisado (A5) la regla de oro no admite sus preguntas (doc. 06 §1), así que la comprensión saldrá «sin medir», el perfil **no** escribirá la línea base —un WPM sin su comprensión no es un resultado, y el prior de la curva se construye con los dos juntos (doc. 04 §6.2)— y la pasada no servirá como línea base. La lectura y su tiempo se guardan igual, en sus pasos.
 - **Y que el entrenamiento no está bloqueado** mientras tanto, aunque §83b lo pida: es la decisión de la fase 3 (doc. 09 §10), y se dice aquí en lugar de bloquear.
 
+### 6.1 Qué cambió al adoptar esta tabla
+
+La tabla anterior movía dos o tres palancas a la vez en los niveles 2, 5 y 7, contra su propia regla, y fijaba el WPM en los niveles 2 y 5, donde chocaba con el adaptativo (doc. 09 §7.5, hueco H11). Respecto a ella se pierden dos cosas:
+
+- la **"mayor densidad"** del nivel 7, que no estaba definida en ninguna parte;
+- el nivel 9 como **"velocidad alta con comprensión ≥ 85 % en texto nuevo"**, que pasa a ser tarea del adaptativo dentro de cada nivel: es él quien busca la velocidad sostenible, y el nivel solo fija el material y la guía.
+
 ### 6.2 El plan de la línea base
 
 Lo planifica `PlanBaselineSession`, lo escribe `StartTrainingSession` y lo lleva el mismo anfitrión que la completa y la corta (§7). Son **seis pasos**, unos 21 minutos —los «unos 20» de doc. 10 §84d, repartidos 🟦; como en el resto de la fase, los minutos son orientativos y cada lectura lee su texto entero—:
@@ -412,13 +419,6 @@ Las reglas que la separan de las otras dos sesiones con plan:
 - **La línea base no lleva calentamiento**: un calentamiento entrena, y esto mide antes de entrenar.
 - **Las rondas** (doc. 10 §85b): la que toca es el número de líneas base **medidas** más una, hasta dos, así que una pasada sin comprensión no la hace avanzar. La segunda se ofrece a los siete días de la primera y no se impone.
 - **Lo que deja en el perfil** (`RecordBaseline`, desde `ApplySessionOutcome`): `baselineWpm`, `baselineComprehension` y `baselineMeasuredAt`, **solo** si las dos lecturas están medidas y dentro del análisis, y **solo la primera vez** —la primera ronda es la referencia y la segunda no la sustituye; su resultado vive en sus pasos—. El WPM es la **media** de los WPM reales de las dos lecturas 🟦 y la comprensión, la media de sus brutas (doc. 01 §2.13). Hasta A5 la regla de oro no admite las preguntas del corpus, las dos lecturas quedan sin comprensión y **el perfil no escribe nada**: la sesión se guarda igual, y la pantalla lo dice antes de empezar y al terminar.
-
-### 6.1 Qué cambió al adoptar esta tabla
-
-La tabla anterior movía dos o tres palancas a la vez en los niveles 2, 5 y 7, contra su propia regla, y fijaba el WPM en los niveles 2 y 5, donde chocaba con el adaptativo (doc. 09 §7.5, hueco H11). Respecto a ella se pierden dos cosas:
-
-- la **"mayor densidad"** del nivel 7, que no estaba definida en ninguna parte;
-- el nivel 9 como **"velocidad alta con comprensión ≥ 85 % en texto nuevo"**, que pasa a ser tarea del adaptativo dentro de cada nivel: es él quien busca la velocidad sostenible, y el nivel solo fija el material y la guía.
 
 ---
 
