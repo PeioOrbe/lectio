@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.SessionPlanKind
-import app.lectio.core.ui.text.drillTypeLabel
+import app.lectio.core.ui.text.planStepName
 import app.lectio.feature.profile.R
 
 /**
@@ -231,28 +231,21 @@ private fun header(step: StepCard): String {
     }
 }
 
-/** El nombre del paso: el ejercicio por su nombre; lo demás, por lo que es en docs/07 §7.1–7.2. */
+/**
+ * El nombre del paso, el mismo que el plan de «Entrenar» y el resumen (`planStepName`, en :core:ui):
+ * estaba escrito aquí otra vez, y el bloque 6 salía «Lectura por grupos» cuando lo que se presenta en el
+ * nivel 1 es palabra a palabra.
+ */
 @Composable
 private fun label(step: StepCard): String {
-    step.drillType?.let { return stringResource(drillTypeLabel(it)) }
-    return stringResource(
-        when (step.kind) {
-            BlockKind.WARMUP -> R.string.training_session_step_warmup
-            BlockKind.FIXATION -> R.string.training_session_step_fixation
-            BlockKind.RSVP -> R.string.training_session_step_rsvp
-            BlockKind.RSVP_ORP -> R.string.training_session_step_rsvp_orp
-            BlockKind.CHUNKED -> R.string.training_session_step_chunked
-            BlockKind.REAL_TEXT ->
-                if (step.forLevel) R.string.training_session_step_level else R.string.training_session_step_reading
-            BlockKind.COLUMNS -> R.string.training_session_step_columns
-            BlockKind.TEST -> if (step.retention) {
-                R.string.training_session_step_retention
-            } else {
-                R.string.training_session_step_questions
-            }
-            BlockKind.VISUAL_FIELD, BlockKind.DRILL -> R.string.training_session_step_drill
-        },
+    val name = planStepName(
+        kind = step.kind,
+        drillType = step.drillType,
+        forLevel = step.forLevel,
+        retention = step.retention,
+        wordsPerFixation = step.wordsPerFixation,
     )
+    return stringResource(name.res, *name.args.toTypedArray())
 }
 
 /** Qué se hace en el paso y lo que conviene saber antes, en frases cortas. */

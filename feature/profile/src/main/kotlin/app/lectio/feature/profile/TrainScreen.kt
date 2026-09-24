@@ -32,8 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.SessionPlanKind
-import app.lectio.core.ui.text.drillTypeLabel
 import app.lectio.core.ui.text.levelLabel
+import app.lectio.core.ui.text.planStepName
 import app.lectio.domain.ReadingRequirement
 import app.lectio.domain.TextRequirement
 import app.lectio.engine.adaptive.FatigueAdvice
@@ -248,33 +248,22 @@ private fun StepRow(step: TrainStep) {
     }
 }
 
-/** El nombre del paso por su tipo, con lo que lo distingue: la guía, las palabras, el ejercicio. */
-@Suppress("CyclomaticComplexMethod") // un caso por tipo de paso, sin lógica anidada
+/**
+ * El nombre del paso, el mismo que el anfitrión de la sesión y el resumen (`planStepName`, en :core:ui).
+ * Estaba escrito aquí otra vez, y el bloque 6 salía «Grupos de 1 palabra»: con una palabra por fijación
+ * no hay grupo, se presenta palabra a palabra. Lo que este plan añade —la guía, cuántas preguntas y
+ * sobre qué paso— va en sus notas ([stepNotes]), que es detalle del paso y no otro nombre.
+ */
 @Composable
-private fun stepName(step: TrainStep): String = when (step.kind) {
-    TrainStepKind.WARMUP -> stringResource(R.string.train_step_warmup)
-    TrainStepKind.FIXATION -> stringResource(R.string.train_step_fixation, step.guideLevel ?: 0)
-    TrainStepKind.VISUAL_FIELD, TrainStepKind.DRILL ->
-        step.drillType?.let { stringResource(drillTypeLabel(it)) }.orEmpty()
-    TrainStepKind.RSVP -> stringResource(R.string.train_step_rsvp)
-    TrainStepKind.RSVP_ORP -> stringResource(R.string.train_step_rsvp_orp)
-    TrainStepKind.CHUNKED -> {
-        val words = step.wordsPerFixation ?: 1
-        pluralStringResource(R.plurals.train_step_chunked, words, words)
-    }
-    TrainStepKind.COLUMNS -> stringResource(R.string.train_step_columns)
-    TrainStepKind.LEVEL_TEXT -> stringResource(R.string.train_step_level_text, step.guideLevel ?: 0)
-    TrainStepKind.QUESTIONS -> questions(R.plurals.train_step_questions, step)
-    TrainStepKind.RETENTION -> questions(R.plurals.train_step_retention, step)
-}
-
-@Composable
-private fun questions(
-    plural: Int,
-    step: TrainStep,
-): String {
-    val count = step.questionCount ?: 0
-    return pluralStringResource(plural, count, count, step.aboutNumber ?: 0)
+private fun stepName(step: TrainStep): String {
+    val name = planStepName(
+        kind = step.kind.blockKind,
+        drillType = step.drillType,
+        forLevel = step.kind == TrainStepKind.LEVEL_TEXT,
+        retention = step.kind == TrainStepKind.RETENTION,
+        wordsPerFixation = step.wordsPerFixation,
+    )
+    return stringResource(name.res, *name.args.toTypedArray())
 }
 
 /**
@@ -285,6 +274,15 @@ private fun questions(
 @Composable
 private fun stepNotes(step: TrainStep): List<String> = buildList {
     if (step.kind == TrainStepKind.WARMUP) add(stringResource(R.string.train_step_warmup_note))
+    step.guideLevel?.let { add(stringResource(R.string.train_step_guide, it)) }
+    step.questionCount?.let { count ->
+        val plural = if (step.kind == TrainStepKind.RETENTION) {
+            R.plurals.train_step_questions_kept
+        } else {
+            R.plurals.train_step_questions_about
+        }
+        add(pluralStringResource(plural, count, count, step.aboutNumber ?: 0))
+    }
     step.pace?.let { pace ->
         val source = when {
             pace.probe -> R.string.train_step_wpm_probe

@@ -62,6 +62,11 @@ data class StepCard(
     val paired: Boolean = false,
     val forLevel: Boolean = false,
     val aboutIndex: Int? = null,
+    /**
+     * Las palabras por fijación congeladas en el paso, para nombrar el de grupos: con una se presenta
+     * palabra a palabra, y el paso se llama así (`planStepName`). null en los pasos que no son de grupos.
+     */
+    val wordsPerFixation: Int? = null,
 ) {
     /** El calentamiento se puede saltar (docs/10 §120 b+d); ningún otro paso. */
     val skippable: Boolean get() = kind == BlockKind.WARMUP

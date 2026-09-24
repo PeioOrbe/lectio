@@ -280,4 +280,23 @@
     <string name="drill_threshold_at_most">≤ %1$s</string>
     <string name="drill_threshold_at_least">≥ %1$s</string>
     <string name="drill_threshold_none">sin umbral</string>
+
+    <!-- Fase 6: el nombre de cada paso de una sesión con plan (docs/07 §7.1–7.2), en un solo sitio para las
+         tres pantallas que lo enseñan: el plan de «Entrenar», el anfitrión de la sesión y el resumen
+         (planStepName, en :core:ui). Con una palabra por fijación el paso de grupos presenta palabra a
+         palabra, y se llama así: es lo que se ve. Lo que añade cada pantalla —la guía, cuántas preguntas,
+         a qué WPM— va en sus propias líneas. -->
+    <string name="plan_step_name_warmup">Calentamiento visual</string>
+    <string name="plan_step_name_fixation">Fijaciones guiadas</string>
+    <string name="plan_step_name_rsvp">RSVP sin ORP</string>
+    <string name="plan_step_name_rsvp_orp">RSVP con ORP</string>
+    <string name="plan_step_name_word_by_word">Palabra a palabra</string>
+    <string name="plan_step_name_chunked">Grupos de %1$d palabras</string>
+    <string name="plan_step_name_chunked_unknown">Grupos de palabras</string>
+    <string name="plan_step_name_columns">Lectura en columnas</string>
+    <string name="plan_step_name_level_text">Texto del nivel</string>
+    <string name="plan_step_name_reading">Lectura</string>
+    <string name="plan_step_name_questions">Preguntas</string>
+    <string name="plan_step_name_retention">Retención</string>
+    <string name="plan_step_name_drill">Ejercicio</string>
 </resources>

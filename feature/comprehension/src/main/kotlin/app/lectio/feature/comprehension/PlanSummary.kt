@@ -152,16 +152,22 @@ sealed interface StepSummary {
     ) : StepSummary
 
     /**
+     * @property kind el tipo de paso del plan, que es lo que lo nombra (`planStepName`): el mismo nombre
+     *   que enseñan «Entrenar» y el anfitrión. El modo era el nombre aquí, y el bloque 6 salía «RSVP»
+     *   mientras las otras dos pantallas lo llamaban de otras dos formas.
      * @property forLevel es el texto del nivel: el que cuenta para el nivel (docs/fase-6-diseno.md §5).
+     * @property wordsPerFixation las congeladas en el paso, para nombrar el de grupos; null en los demás.
      * @property excluded medida pero fuera del análisis (timing, extracción, ahorro de batería): se enseña y
      *   se dice que no entra en el adaptativo ni en las medias.
      */
     data class Reading(
         override val index: Int,
+        val kind: BlockKind,
         val mode: ReadingMode,
         val forLevel: Boolean,
         val result: ReadingResult,
         val excluded: Boolean,
+        val wordsPerFixation: Int? = null,
     ) : StepSummary
 
     /**
@@ -318,10 +324,12 @@ private fun stepSummaryOf(
             )
             StepSummary.Reading(
                 index = step.stepIndex,
+                kind = step.kind,
                 mode = step.mode,
                 forLevel = step.forLevel,
                 result = result,
                 excluded = result is ReadingResult.Measured && step.excludedFromAnalysis,
+                wordsPerFixation = step.config.wordsPerFixation.takeIf { step.kind == BlockKind.CHUNKED },
             )
         }
         else -> null

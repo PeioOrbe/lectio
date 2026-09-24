@@ -265,4 +265,21 @@
     <string name="drill_threshold_at_most">≤ %1$s</string>
     <string name="drill_threshold_at_least">≥ %1$s</string>
     <string name="drill_threshold_none">no threshold</string>
+
+    <!-- Phase 6: the name of each step of a planned session, in one place for the three screens that show
+         it (planStepName, in :core:ui). With one word per fixation the groups step shows one word at a
+         time, and that is what it is called. -->
+    <string name="plan_step_name_warmup">Visual warm-up</string>
+    <string name="plan_step_name_fixation">Guided fixations</string>
+    <string name="plan_step_name_rsvp">RSVP without ORP</string>
+    <string name="plan_step_name_rsvp_orp">RSVP with ORP</string>
+    <string name="plan_step_name_word_by_word">One word at a time</string>
+    <string name="plan_step_name_chunked">Groups of %1$d words</string>
+    <string name="plan_step_name_chunked_unknown">Groups of words</string>
+    <string name="plan_step_name_columns">Reading in columns</string>
+    <string name="plan_step_name_level_text">Level text</string>
+    <string name="plan_step_name_reading">Reading</string>
+    <string name="plan_step_name_questions">Questions</string>
+    <string name="plan_step_name_retention">Retention</string>
+    <string name="plan_step_name_drill">Drill</string>
 </resources>

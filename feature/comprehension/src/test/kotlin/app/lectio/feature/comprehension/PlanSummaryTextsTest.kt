@@ -1,6 +1,7 @@
 package app.lectio.feature.comprehension
 
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.ModeFamily
@@ -49,12 +50,13 @@ class PlanSummaryTextsTest : StringSpec({
     "una lectura medida da su WPM y su comprensión, juntos: «350 WPM · 2 de 3»" {
         val step = StepSummary.Reading(
             index = 3,
+            kind = BlockKind.RSVP,
             mode = ReadingMode.RSVP,
             forLevel = false,
             result = ReadingResult.Measured(350, ComprehensionShown.Count(AnswerTally(2, 3))),
             excluded = false,
         )
-        stepTitleLine(step) shouldBe UiLine(R.string.adjustment_mode_rsvp)
+        stepTitleLine(step) shouldBe UiLine(I18nR.string.plan_step_name_rsvp)
         stepDetailParts(step) shouldContainExactly listOf(
             UiLine(wpmLine, listOf(350)),
             UiLine(R.string.plan_comprehension_count, listOf(2, 3)),
@@ -80,7 +82,8 @@ class PlanSummaryTextsTest : StringSpec({
                     raw?.let { ComprehensionShown.Percent(it) } ?: ComprehensionShown.Count(AnswerTally(1, 3)),
                 )
             }
-            val parts = stepDetailParts(StepSummary.Reading(0, mode, forLevel = false, result, excluded))
+            val parts =
+                stepDetailParts(StepSummary.Reading(0, BlockKind.RSVP, mode, forLevel = false, result, excluded))
             val showsWpm = parts.any { it.res == wpmLine }
             val showsComprehension = parts.any {
                 it.res == R.string.plan_comprehension_percent || it.res == R.string.plan_comprehension_count
@@ -92,7 +95,9 @@ class PlanSummaryTextsTest : StringSpec({
 
     "una lectura sin medir dice por qué, sin WPM" {
         fun parts(result: ReadingResult) =
-            stepDetailParts(StepSummary.Reading(1, ReadingMode.GUIDED_FIXATIONS, false, result, excluded = false))
+            stepDetailParts(
+                StepSummary.Reading(1, BlockKind.FIXATION, ReadingMode.GUIDED_FIXATIONS, false, result, false),
+            )
         parts(ReadingResult.NoQuestions) shouldContainExactly listOf(UiLine(R.string.plan_step_no_questions))
         withClue("y cada motivo lleva su frase: el «sin medir» a secas no decía qué arreglar") {
             UnmeasuredWhy.entries.map { why -> parts(ReadingResult.Unmeasured(why)).single() }
@@ -107,18 +112,36 @@ class PlanSummaryTextsTest : StringSpec({
     "el texto del nivel se nombra como tal, y una lectura fuera del análisis lo dice" {
         val step = StepSummary.Reading(
             8,
+            BlockKind.REAL_TEXT,
             ReadingMode.GUIDED_FIXATIONS,
             forLevel = true,
             ReadingResult.Measured(298, ComprehensionShown.Percent(0.83)),
             excluded = true,
         )
-        stepTitleLine(step) shouldBe
-            UiLine(R.string.plan_step_level_reading, listOf(UiLine(R.string.adjustment_mode_guided)))
+        stepTitleLine(step) shouldBe UiLine(I18nR.string.plan_step_name_level_text)
         stepDetailParts(step) shouldContainExactly listOf(
             UiLine(wpmLine, listOf(298)),
             UiLine(R.string.plan_comprehension_percent, listOf(83)),
             UiLine(R.string.plan_step_excluded),
         )
+    }
+
+    "el paso de grupos se llama por lo que presenta: con una palabra por fijación, palabra a palabra" {
+        // D3 del emulador: se llamaba «Grupos de 1 palabra» en Entrenar, «Lectura por grupos» en el
+        // anfitrión y «RSVP» aquí. El nombre sale ya de planStepName, uno para las tres pantallas.
+        fun title(words: Int) = stepTitleLine(
+            StepSummary.Reading(
+                index = 7,
+                kind = BlockKind.CHUNKED,
+                mode = if (words <= 1) ReadingMode.RSVP else ReadingMode.CHUNKED,
+                forLevel = false,
+                result = ReadingResult.NoQuestions,
+                excluded = false,
+                wordsPerFixation = words,
+            ),
+        )
+        title(1) shouldBe UiLine(I18nR.string.plan_step_name_word_by_word)
+        title(3) shouldBe UiLine(I18nR.string.plan_step_name_chunked, listOf(3))
     }
 
     "el calentamiento, hecho o saltado" {

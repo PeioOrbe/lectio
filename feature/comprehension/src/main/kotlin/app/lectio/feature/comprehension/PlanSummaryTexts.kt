@@ -2,11 +2,14 @@ package app.lectio.feature.comprehension
 
 import androidx.annotation.StringRes
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.BlockKind
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.ui.text.DrillThresholdBound
 import app.lectio.core.ui.text.DrillThresholdLabel
+import app.lectio.core.ui.text.PlanStepName
 import app.lectio.core.ui.text.drillTypeLabel
+import app.lectio.core.ui.text.planStepName
 import kotlin.math.roundToInt
 
 /*
@@ -43,17 +46,29 @@ fun planHeaderLine(
 /** El nombre de un modo de docs/07 §3, como argumento de otra frase. */
 fun modeLine(mode: ReadingMode): UiLine = line(modeLabel(mode))
 
-/** El título de un paso en la lista: el calentamiento, el modo de una lectura, el ejercicio y su nivel. */
+/**
+ * El título de un paso en la lista, con el **mismo nombre** que el plan de «Entrenar» y el anfitrión
+ * (`planStepName`, en :core:ui), y el nivel del ejercicio al lado. Aquí el nombre era el modo del paso,
+ * así que el bloque 6 salía «RSVP» y en las otras dos pantallas «Grupos de 1 palabra» y «Lectura por
+ * grupos»: tres nombres para un paso, dos de ellos falsos.
+ */
 fun stepTitleLine(step: StepSummary): UiLine = when (step) {
-    is StepSummary.Warmup -> line(R.string.plan_step_warmup)
-    is StepSummary.Reading ->
-        if (step.forLevel) line(R.string.plan_step_level_reading, modeLine(step.mode)) else modeLine(step.mode)
+    is StepSummary.Warmup -> nameLine(planStepName(BlockKind.WARMUP))
+    is StepSummary.Reading -> nameLine(
+        planStepName(
+            kind = step.kind,
+            forLevel = step.forLevel,
+            wordsPerFixation = step.wordsPerFixation,
+        ),
+    )
     is StepSummary.Exercise -> {
         val name = line(drillTypeLabel(step.type))
         val level = (step.result as? ExerciseResult.Done)?.levelName
         if (level == null) name else line(R.string.plan_step_exercise_level, name, level)
     }
 }
+
+private fun nameLine(name: PlanStepName): UiLine = UiLine(name.res, name.args)
 
 /**
  * Lo que dejó un paso, por partes que la pantalla une con su separador. Una lectura medida da su WPM

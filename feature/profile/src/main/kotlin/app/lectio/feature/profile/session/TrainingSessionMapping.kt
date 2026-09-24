@@ -27,6 +27,7 @@ internal object TrainingSessionMapping {
             paired = step.kind == BlockKind.RSVP || step.kind == BlockKind.RSVP_ORP,
             forLevel = step.forLevel,
             aboutIndex = step.aboutStepIndex,
+            wordsPerFixation = step.config.wordsPerFixation.takeIf { step.kind == BlockKind.CHUNKED },
         )
     }
 

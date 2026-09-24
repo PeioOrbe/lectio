@@ -187,10 +187,8 @@
     <string name="plan_incomplete">Algún paso quedó a medias, así que la sesión cuenta como incompleta. Lo que se midió cuenta igual, cada paso con lo suyo.</string>
     <string name="plan_principal">Texto del nivel · %1$s · %2$s</string>
     <string name="plan_section_steps">Pasos</string>
-    <string name="plan_step_warmup">Calentamiento</string>
     <string name="plan_step_done">hecho</string>
     <string name="plan_step_skipped">saltado</string>
-    <string name="plan_step_level_reading">%1$s · texto del nivel</string>
     <string name="plan_step_exercise_level">%1$s · nivel %2$s</string>
     <string name="plan_step_wpm">%1$d WPM</string>
     <string name="plan_comprehension_percent">%1$d %%</string>

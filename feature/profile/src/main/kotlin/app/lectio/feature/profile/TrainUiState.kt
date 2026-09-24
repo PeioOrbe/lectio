@@ -1,5 +1,6 @@
 package app.lectio.feature.profile
 
+import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.domain.ReadingRequirement
@@ -112,6 +113,26 @@ enum class TrainStepKind {
 
     /** Las preguntas guardadas de una lectura, unos minutos después (el bloque 9). */
     RETENTION,
+    ;
+
+    /**
+     * El tipo de paso que guarda la sesión, para nombrarlo con el resto de la app (`planStepName`, en
+     * :core:ui). Este enum es de la pantalla y distingue lo que ella distingue —el texto del nivel y las
+     * dos clases de preguntas—; el paso guardado lo dice con `forLevel` y con su `delayBucket`.
+     */
+    val blockKind: BlockKind
+        get() = when (this) {
+            WARMUP -> BlockKind.WARMUP
+            FIXATION -> BlockKind.FIXATION
+            VISUAL_FIELD -> BlockKind.VISUAL_FIELD
+            DRILL -> BlockKind.DRILL
+            RSVP -> BlockKind.RSVP
+            RSVP_ORP -> BlockKind.RSVP_ORP
+            CHUNKED -> BlockKind.CHUNKED
+            COLUMNS -> BlockKind.COLUMNS
+            LEVEL_TEXT -> BlockKind.REAL_TEXT
+            QUESTIONS, RETENTION -> BlockKind.TEST
+        }
 }
 
 /**

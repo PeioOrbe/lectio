@@ -156,10 +156,8 @@
     <string name="plan_incomplete">A step was left unfinished, so the session counts as incomplete. What was measured still counts, each step on its own.</string>
     <string name="plan_principal">Level text · %1$s · %2$s</string>
     <string name="plan_section_steps">Steps</string>
-    <string name="plan_step_warmup">Warm-up</string>
     <string name="plan_step_done">done</string>
     <string name="plan_step_skipped">skipped</string>
-    <string name="plan_step_level_reading">%1$s · level text</string>
     <string name="plan_step_exercise_level">%1$s · level %2$s</string>
     <string name="plan_step_wpm">%1$d WPM</string>
     <string name="plan_comprehension_percent">%1$d %%</string>

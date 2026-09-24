@@ -13,24 +13,13 @@
         <item quantity="other">about %1$d min</item>
     </plurals>
     <string name="training_session_under_a_minute">under a minute</string>
-    <string name="training_session_step_warmup">Visual warm-up</string>
-    <string name="training_session_step_fixation">Fixations</string>
-    <string name="training_session_step_rsvp">RSVP without ORP</string>
-    <string name="training_session_step_rsvp_orp">RSVP with ORP</string>
-    <string name="training_session_step_chunked">Reading in groups</string>
-    <string name="training_session_step_level">Level text</string>
-    <string name="training_session_step_reading">Reading</string>
-    <string name="training_session_step_columns">Reading in columns</string>
-    <string name="training_session_step_questions">Questions</string>
-    <string name="training_session_step_retention">Retention</string>
-    <string name="training_session_step_drill">Drill</string>
     <string name="training_session_text">“%1$s”</string>
     <string name="training_session_warmup_desc">Smooth pursuit, focus changes and conscious blinking. It can be skipped, and the skip is recorded.</string>
     <string name="training_session_fixation_desc">A chunk with guided fixations and a high guide.</string>
     <string name="training_session_drill_desc">If you leave it halfway, it starts again: its data are saved when it is finished.</string>
     <string name="training_session_rsvp_desc">Word by word, without ORP.</string>
     <string name="training_session_rsvp_orp_desc">Word by word, with ORP.</string>
-    <string name="training_session_chunked_desc">A chunk read in groups, with the words per fixation of your level.</string>
+    <string name="training_session_chunked_desc">A chunk with the words per fixation of your level: with a single one, one word at a time.</string>
     <string name="training_session_level_desc">The text of your level. Its comprehension is the one that counts for the level.</string>
     <string name="training_session_columns_desc">The chunk laid out in two narrow columns, timed.</string>
     <string name="training_session_questions_desc">Questions about the reading of step %1$d.</string>
@@ -116,27 +105,18 @@
     <string name="train_minutes">%1$d min</string>
     <string name="train_seconds">%1$d s</string>
     <string name="train_minutes_seconds">%1$d min %2$d s</string>
-    <string name="train_step_warmup">Visual warm-up</string>
     <string name="train_step_warmup_note">It can be skipped.</string>
-    <string name="train_step_fixation">Guided fixations, guide %1$d</string>
-    <string name="train_step_rsvp">RSVP without ORP</string>
-    <string name="train_step_rsvp_orp">RSVP with ORP</string>
-    <plurals name="train_step_chunked">
-        <item quantity="one">Groups of %1$d word</item>
-        <item quantity="other">Groups of %1$d words</item>
+    <string name="train_step_guide">Guide %1$d.</string>
+    <plurals name="train_step_questions_about">
+        <item quantity="one">%1$d question about step %2$d.</item>
+        <item quantity="other">%1$d questions about step %2$d.</item>
     </plurals>
-    <string name="train_step_columns">Reading in columns</string>
-    <string name="train_step_level_text">Level text, guided fixations, guide %1$d</string>
+    <plurals name="train_step_questions_kept">
+        <item quantity="one">%1$d question kept from step %2$d, a few minutes later.</item>
+        <item quantity="other">%1$d questions kept from step %2$d, a few minutes later.</item>
+    </plurals>
     <string name="train_step_level_note">Its comprehension is the one that counts for the level.</string>
     <string name="train_step_level_probe_note">It is a probe: its comprehension does not count for the level.</string>
-    <plurals name="train_step_questions">
-        <item quantity="one">%1$d question about step %2$d</item>
-        <item quantity="other">%1$d questions about step %2$d</item>
-    </plurals>
-    <plurals name="train_step_retention">
-        <item quantity="one">Retention: %1$d question kept from step %2$d, some minutes later</item>
-        <item quantity="other">Retention: %1$d questions kept from step %2$d, some minutes later</item>
-    </plurals>
     <string name="train_step_text">%1$s · %2$s</string>
     <string name="train_chunk">Chunk %1$d of %2$d</string>
     <string name="train_chunk_chapter">%1$s · chunk %2$d of %3$d</string>
