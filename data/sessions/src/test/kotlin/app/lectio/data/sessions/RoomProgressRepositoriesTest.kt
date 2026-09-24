@@ -14,6 +14,7 @@ import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Clock
 import java.time.Instant
@@ -138,6 +139,30 @@ class RoomProgressRepositoriesTest {
         shouldThrow<IllegalStateException> { profiles.setCurrentLevel("otro", 2) }
         shouldThrow<IllegalStateException> { profiles.setFatigueStreak("otro", 1) }
         shouldThrow<IllegalStateException> { profiles.recordResult("otro", 300, 0.9) }
+    }
+
+    /**
+     * La línea base la escribe la **sentencia** y solo si no había ninguna (`WHERE baselineMeasuredAt IS
+     * NULL`, docs/10 §85b): la primera ronda es la referencia y la segunda no la sustituye, y así dos
+     * cierres a la vez tampoco. Quien llama no decide nada, así que la regla se prueba aquí.
+     */
+    @Test
+    fun laLineaBaseSeEscribeUnaVezYLaSegundaRondaNoLaSustituye() = runTest {
+        val at = Instant.ofEpochMilli(9_000)
+        profiles.recordBaseline("local", wpm = 230, comprehension = 0.8, measuredAt = at).shouldBeTrue()
+        val first = profiles.get("local").shouldNotBeNull()
+        first.baselineWpm shouldBe 230
+        first.baselineComprehension shouldBe 0.8
+        first.baselineMeasuredAt shouldBe at
+
+        val later = at.plusMillis(1_000)
+        withClue("la segunda ronda mide el efecto de práctica y vive en sus pasos, no en el perfil") {
+            profiles.recordBaseline("local", wpm = 300, comprehension = 0.7, measuredAt = later).shouldBeFalse()
+            profiles.get("local") shouldBe first
+        }
+        withClue("0 filas por «ya había una» es false; por «no hay perfil», un fallo ruidoso") {
+            shouldThrow<IllegalStateException> { profiles.recordBaseline("otro", 230, 0.8, at) }
+        }
     }
 
     private companion object {

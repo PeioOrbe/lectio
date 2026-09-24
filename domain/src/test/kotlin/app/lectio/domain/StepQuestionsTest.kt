@@ -362,8 +362,12 @@ class StepQuestionsTest : StringSpec({
                 ready.questions.count { it.isTrap } shouldBe 1
             }
             withClue("variante a variante, cada una en su orden: el orderIndex se repite entre conjuntos") {
-                ready.questions.map { it.questionSetId }.distinct() shouldContainExactly
-                    listOf(stableIdOf(a), stableIdOf(b))
+                ready.questions.map { it.questionSetId } shouldContainExactly
+                    List(7) { stableIdOf(a) } + List(6) { stableIdOf(b) }
+                withClue("y dentro de cada bloque, por su orderIndex: los siete de la A y los seis de la B") {
+                    ready.questions.take(7).map { it.orderIndex } shouldContainExactly (0..6).toList()
+                    ready.questions.drop(7).map { it.orderIndex } shouldContainExactly (0..5).toList()
+                }
             }
             world.step(StepPlans.TEST_LEVEL).let {
                 it.questionCount shouldBe 12

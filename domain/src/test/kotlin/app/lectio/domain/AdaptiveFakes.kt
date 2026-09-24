@@ -257,13 +257,22 @@ class FakeProfileRepository(
         )
     }
 
-    /** Como la sentencia de la base: solo escribe si no había línea base (docs/10 §85b). */
+    /**
+     * Como la sentencia de la base: solo escribe si no había línea base (docs/10 §85b). [baselineWrites]
+     * cuenta las llamadas —no las escrituras—: la regla vive en el repositorio de verdad
+     * (`RoomProfileRepository`, probado en `:data:sessions`), y lo que un test de `:domain` puede
+     * comprobar de [RecordBaseline] es que con la línea base ya escrita no vuelva a pedirla.
+     */
+    var baselineWrites = 0
+        private set
+
     override suspend fun recordBaseline(
         id: String,
         wpm: Int,
         comprehension: Double,
         measuredAt: Instant,
     ): Boolean {
+        baselineWrites++
         val current = checkNotNull(profiles.value[id]) { "el perfil $id no tiene fila" }
         if (current.baselineMeasuredAt != null) return false
         profiles.value += id to current.copy(

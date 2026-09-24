@@ -12,6 +12,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.engine.adaptive.AdaptiveConfig
+import app.lectio.qgen.api.GeneratorIds
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -29,6 +30,10 @@ import kotlinx.coroutines.test.runTest
  * deja— en el perfil.
  */
 class BaselineTest : StringSpec({
+
+    /** Los trozos de los dos textos que se lleva la primera ronda, para darles sus variantes curadas. */
+    val divSegment = "div-ak0"
+    val narSegment = "nar-ak0"
 
     /** Los cuatro textos reservados del corpus del MVP: dos por ronda, de dos géneros. */
     suspend fun TrainingHarness.reservedCorpus() {
@@ -151,6 +156,46 @@ class BaselineTest : StringSpec({
         }
     }
 
+    "la ronda puede medirse solo si los dos textos tienen variante curada sin usar (regla 8)" {
+        runTest {
+            val set = StepPlans.questionSet("h", scoring = 6, generatorId = GeneratorIds.CURATED, variant = "A")
+            val both = TrainingHarness(
+                curated = ScriptedCurated(
+                    unusedBySegment = mapOf(divSegment to listOf(set), narSegment to listOf(set)),
+                ),
+            )
+            both.reservedCorpus()
+            both.baseline.progress().measurable shouldBe true
+
+            val half = TrainingHarness(curated = ScriptedCurated(unusedBySegment = mapOf(divSegment to listOf(set))))
+            half.reservedCorpus()
+            withClue("una medida comparable son los dos textos: con uno no se puede medir la ronda") {
+                half.baseline.progress().measurable shouldBe false
+            }
+        }
+    }
+
+    "con el corpus sin firmar hay conjunto, pero no de calidad A sin usar: la ronda no mide (A5)" {
+        runTest {
+            val set = StepPlans.questionSet("h", scoring = 6, generatorId = GeneratorIds.CURATED, variant = "A")
+            val segments = listOf(divSegment, narSegment)
+            val h = TrainingHarness(
+                curated = ScriptedCurated(
+                    // lo que hay hoy: `find` lo encuentra y sirve para entrenar; `findUnused`, no
+                    bySegment = segments.associateWith { set },
+                    unusedBySegment = segments.associateWith { emptyList() },
+                ),
+            )
+            h.reservedCorpus()
+
+            val progress = h.baseline.progress()
+            progress.plan.shouldBeInstanceOf<TrainingPlan.Ready>()
+            withClue("se puede leer y cronometrar, pero la comprensión saldrá «sin medir»") {
+                progress.measurable shouldBe false
+            }
+        }
+    }
+
     "un texto reservado leído a medias ya está gastado: la ronda no vuelve a ofrecerlo" {
         runTest {
             val h = TrainingHarness()
@@ -224,6 +269,9 @@ class BaselineTest : StringSpec({
             progress.measured.map { it.wpm } shouldContainExactly listOf(220, 300)
             withClue("la primera es la referencia: la segunda no la sustituye (docs/10 §85b)") {
                 h.profiles.local().baselineWpm shouldBe 220
+                withClue("y no se pide escribirla otra vez: lo ve RecordBaseline con el perfil delante") {
+                    h.profiles.baselineWrites shouldBe 1
+                }
             }
         }
     }
