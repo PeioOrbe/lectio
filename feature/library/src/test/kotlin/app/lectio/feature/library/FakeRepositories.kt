@@ -31,7 +31,8 @@ import kotlinx.coroutines.flow.flowOf
  * una excepción y no un `TODO`, para que la prueba de «esto falla y la pantalla lo dice» siga
  * probando lo mismo cuando los casos de uso de la oleada 2 estén escritos.
  */
-@Suppress("TooManyFunctions") // el puerto los tiene; una implementación de mentira los tiene todos
+// el puerto tiene muchas funciones, y cada comportamiento que una prueba cambia es un parámetro con su nombre
+@Suppress("TooManyFunctions", "LongParameterList")
 internal class FakeTextRepository(
     private val notes: List<String> = emptyList(),
     private val notesFail: Boolean = false,
