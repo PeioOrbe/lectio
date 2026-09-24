@@ -19,6 +19,8 @@ import io.kotest.property.checkAll
 /** Cuándo sube de nivel un ejercicio (docs/07 §4) y los niveles como datos. */
 class DrillLevelRuleTest : StringSpec({
 
+    // una pasada con lo que cada caso cambia, cada cosa con su nombre
+    @Suppress("LongParameterList")
     fun pass(
         accuracy: Double,
         reaches: Boolean,
