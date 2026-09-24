@@ -1,5 +1,6 @@
 package app.lectio.feature.comprehension
 
+import androidx.lifecycle.SavedStateHandle
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
@@ -7,6 +8,7 @@ import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionSetRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
@@ -14,13 +16,25 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.CuratedSource
+import app.lectio.domain.PrepareQuestions
+import app.lectio.domain.PrepareStepQuestions
 import app.lectio.domain.QuestionRepository
+import app.lectio.domain.QuestionResolver
+import app.lectio.domain.ScoreAnswers
+import app.lectio.domain.ScoreStepQuestions
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SessionWriteRules
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.StoredQuestionSet
 import app.lectio.domain.TextRepository
+import app.lectio.qgen.api.GeneratedQuestion
+import app.lectio.qgen.api.GeneratedQuestionSet
+import app.lectio.qgen.api.QuestionGenerator
+import app.lectio.qgen.api.QuestionSetCache
 import java.lang.reflect.Proxy
 import java.time.Clock
 import java.time.Instant
@@ -146,6 +160,13 @@ internal object StepFixtures {
         startedAt = READ_AT.takeIf { prepared },
     )
 
+    /** El trozo que lee la sesión de un texto del cuestionario libre. */
+    val SEGMENT = TextSegmentRecord(
+        id = "k1", textId = TEXT, kind = SegmentKind.CHUNK, label = "", orderIndex = 0, charStart = 0,
+        charEnd = CONTENT.length, contentHash = "h1", wordCount = 16, syllableCount = 32, difficultyScore = 0.4,
+        genreOverride = null, hasQuestionSet = true,
+    )
+
     /** La retención del paso 10, con las impares que le dejó el paso 4 o sin ellas. */
     fun retention(prepared: Boolean = true) = SessionStepRecord(
         sessionId = SESSION,
@@ -171,17 +192,57 @@ internal class MovableClock(var now: Instant) : Clock() {
 }
 
 /**
+ * El cuestionario con los casos de uso de verdad sobre los dobles de este fichero: el de un paso con
+ * [stepIndex], el libre sin él. El libre prepara con el corpus curado, que da [StepFixtures.SET] para
+ * cualquier trozo.
+ */
+internal fun stepViewModel(
+    sessions: StepSessions,
+    clock: MovableClock,
+    stepIndex: Int?,
+    texts: StepTexts = StepTexts(),
+    set: StoredQuestionSet = StepFixtures.SET,
+): ComprehensionViewModel {
+    val questions = StepQuestionRepository(sessions, set)
+    val settings = StepSettings()
+    val prepare = PrepareQuestions(
+        QuestionResolver(CuratedSet(), unexpected<QuestionGenerator>(), unexpected<QuestionSetCache>()),
+        questions,
+        texts,
+    )
+    return ComprehensionViewModel(
+        savedState = SavedStateHandle(
+            listOfNotNull("sessionId" to StepFixtures.SESSION, stepIndex?.let { "stepIndex" to it }).toMap(),
+        ),
+        sessions = sessions,
+        texts = texts,
+        prepare = prepare,
+        score = ScoreAnswers(questions),
+        settings = settings,
+        prepareStep = PrepareStepQuestions(sessions, texts, questions, prepare, clock),
+        scoreStep = ScoreStepQuestions(sessions, questions, settings, clock),
+        clock = clock,
+    )
+}
+
+/**
  * La sesión y sus pasos en memoria, con la regla de escritura de Room para completar un paso de
  * preguntas (`SessionWriteRules.requireQuestionStep`) y sus respuestas, que lee [StepQuestionRepository].
+ * Con [failWrites], completar un paso falla sin escribir nada, como una transacción que no se hizo.
  */
 internal class StepSessions(
     var session: SessionRecord? = StepFixtures.session(),
     steps: List<SessionStepRecord>,
+    var failWrites: Boolean = false,
 ) : SessionRepository by unexpected<SessionRepository>() {
     val steps: MutableMap<Int, SessionStepRecord> = steps.associateBy { it.stepIndex }.toMutableMap()
     val answers = mutableListOf<AnswerRecord>()
 
     override suspend fun get(id: String): SessionRecord? = session?.takeIf { it.id == id }
+
+    override suspend fun update(session: SessionRecord) {
+        this.session = session
+    }
 
     override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
         steps.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }
@@ -205,6 +266,7 @@ internal class StepSessions(
         retentionStep: SessionStepRecord?,
     ): Boolean {
         SessionWriteRules.requireQuestionStep(step, answers, readingStep, retentionStep)
+        check(!failWrites) { "la base no escribe" }
         if (checkNotNull(steps[step.stepIndex]).status != StepStatus.PENDING) return false
         listOfNotNull(step, readingStep, retentionStep).forEach { steps[it.stepIndex] = it }
         this.answers += answers
@@ -212,22 +274,57 @@ internal class StepSessions(
     }
 }
 
-/** El conjunto de [StepFixtures.SET] y las respuestas guardadas en [sessions]. */
+/**
+ * El conjunto guardado —[StepFixtures.SET] si no se dice otro— y las respuestas guardadas en [sessions]:
+ * las de un paso, con él (`completeQuestionStep`); las del cuestionario libre, sueltas (`saveAnswers`), y
+ * sin clave natural, como en Room: guardarlas dos veces las duplica.
+ */
 internal class StepQuestionRepository(
     private val sessions: StepSessions,
+    private val stored: StoredQuestionSet = StepFixtures.SET,
 ) : QuestionRepository by unexpected<QuestionRepository>() {
-    override suspend fun load(setId: String): StoredQuestionSet? = StepFixtures.SET.takeIf { it.set.id == setId }
+    override suspend fun load(setId: String): StoredQuestionSet? = stored.takeIf { it.set.id == setId }
+
+    override suspend fun persist(
+        set: GeneratedQuestionSet,
+        segmentId: String?,
+    ): StoredQuestionSet = stored
+
+    override suspend fun saveAnswers(answers: List<AnswerRecord>) {
+        sessions.answers += answers
+    }
 
     override suspend fun answersOf(sessionId: String): List<AnswerRecord> =
         sessions.answers.filter { it.sessionId == sessionId }
 }
 
-/** El texto de [StepFixtures.TEXT], lo único que la corrección lee de la biblioteca. */
-internal class StepTexts : TextRepository by unexpected<TextRepository>() {
+/**
+ * El texto de [StepFixtures.TEXT] y su trozo, lo único que el cuestionario lee de la biblioteca. Con
+ * [brokenContent], leer el texto falla: la evidencia de la corrección no se puede sacar.
+ */
+internal class StepTexts(var brokenContent: Boolean = false) : TextRepository by unexpected<TextRepository>() {
     override suspend fun content(id: String): String {
         check(id == StepFixtures.TEXT) { "no existe el texto $id" }
+        check(!brokenContent) { "el fichero del texto no se lee" }
         return StepFixtures.CONTENT
     }
+
+    override suspend fun segment(id: String): TextSegmentRecord? = StepFixtures.SEGMENT.takeIf { it.id == id }
+
+    /** Sin ficha: el texto no está reservado para nada. */
+    override suspend fun get(id: String): TextRecord? = null
+}
+
+/** El corpus curado, con un conjunto para cualquier trozo, que [StepQuestionRepository.persist] guarda como el suyo. */
+private class CuratedSet : CuratedSource by unexpected<CuratedSource>() {
+    override suspend fun find(segment: TextSegmentRecord): GeneratedQuestionSet = GeneratedQuestionSet(
+        segmentHash = segment.contentHash,
+        generatorId = "curated",
+        generatorVersion = "1",
+        qualityTier = QualityTier.B,
+        language = "es",
+        questions = listOf(GeneratedQuestion(QuestionType.LITERAL, "¿Qué?", listOf("Esto", "Aquello"), 0)),
+    )
 }
 
 internal class StepSettings(initial: UserPreferences = UserPreferences()) : SettingsRepository {

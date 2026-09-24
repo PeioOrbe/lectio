@@ -36,7 +36,8 @@ import app.lectio.feature.comprehension.components.labelRes
  * El de un **paso** de una sesión con plan (con [StepContext]) es el mismo con tres diferencias: el botón
  * del final es «Continuar», porque se sigue con el paso siguiente y no con la fatiga; una retención dice
  * antes de las preguntas hace cuántos minutos se leyó lo que preguntan; y en la corrección, con menos de
- * cuatro ítems, los aciertos van en recuento ([TallyCard]).
+ * cuatro ítems, los aciertos van en recuento ([TallyCard]). En unas inmediatas, la corrección y «sin medir»
+ * dicen además si la retención de esa lectura queda sin medir.
  */
 @Composable
 fun ComprehensionScreen(
@@ -56,7 +57,7 @@ fun ComprehensionScreen(
                 is ComprehensionUiState.Unmeasured -> UnmeasuredBody(state, onDone)
                 is ComprehensionUiState.Answering -> AnsweringBody(state, onIntent)
                 is ComprehensionUiState.Reviewed -> ReviewedBody(state, onDone)
-                ComprehensionUiState.Failed -> FailedBody(onDone)
+                is ComprehensionUiState.Failed -> FailedBody(state.failure, onDone)
             }
         }
     }
@@ -125,10 +126,32 @@ private fun ReviewedFigures(state: ComprehensionUiState.Reviewed) {
     }
 }
 
+/**
+ * En unas inmediatas, que su retención —las preguntas diferidas sobre la misma lectura— queda sin medir, y
+ * por qué: el anfitrión no llega nunca a un paso saltado, así que es aquí donde se dice (docs/06 §7).
+ */
 @Composable
-private fun FailedBody(onDone: () -> Unit) {
+private fun RetentionUnmeasuredNote(step: StepContext?) {
+    val reason = step?.retentionUnmeasured ?: return
+    val text = if (reason == UnmeasuredReason.NOT_ENOUGH_ITEMS) {
+        R.string.comprehension_step_retention_not_enough
+    } else {
+        R.string.comprehension_step_retention_unmeasured_too
+    }
+    Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun FailedBody(
+    failure: StepFailure,
+    onDone: () -> Unit,
+) {
+    val text = when (failure) {
+        StepFailure.PREPARE -> R.string.comprehension_step_failed
+        StepFailure.SAVE -> R.string.comprehension_step_save_failed
+    }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
-        Text(stringResource(R.string.comprehension_step_failed), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
         Box(Modifier.weight(1f))
         Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.comprehension_step_back))
@@ -208,6 +231,7 @@ private fun ReviewedBody(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            RetentionUnmeasuredNote(state.step)
             if (state.trapFailed) {
                 Text(
                     stringResource(R.string.comprehension_review_trap_failed),
@@ -256,6 +280,7 @@ private fun UnmeasuredBody(
             UnmeasuredReason.SKIPPED -> R.string.comprehension_unmeasured_skipped
         }
         Text(stringResource(reason), style = MaterialTheme.typography.bodyLarge)
+        RetentionUnmeasuredNote(state.step)
         // El WPM se sigue viendo, con «sin medir» al lado: es lo que manda la regla 2, y esconderlo
         // no lo haría más honesto, solo menos útil. Una retención no leyó nada y no lleva ninguno.
         state.result?.let { BlockResultCard(it) }

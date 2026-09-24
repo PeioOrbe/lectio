@@ -72,10 +72,23 @@ sealed interface ComprehensionUiState {
     ) : ComprehensionUiState
 
     /**
-     * Las preguntas de un paso no se pudieron preparar ni leer (docs/07 §8: un fallo se dice, no se deja
-     * cargando). El paso sigue pendiente: al volver al anfitrión de la sesión se puede intentar otra vez.
+     * Las preguntas de un paso no se pudieron preparar, o lo respondido no se pudo guardar (docs/07 §8: un
+     * fallo se dice, no se deja cargando), y cada cosa se dice con su frase ([StepFailure]). En los dos casos
+     * el paso sigue pendiente: al volver al anfitrión de la sesión se puede intentar otra vez.
      */
-    data object Failed : ComprehensionUiState
+    data class Failed(val failure: StepFailure) : ComprehensionUiState
+}
+
+/** Qué falló en el cuestionario de un paso. */
+enum class StepFailure {
+    /** Preparar o leer las preguntas: todavía no se había respondido nada. */
+    PREPARE,
+
+    /**
+     * Guardar lo respondido: la transacción del paso no se hizo, así que el paso sigue pendiente y hay que
+     * responderlo otra vez. Lo que falle después de guardarlo no llega aquí: la corrección se enseña igual.
+     */
+    SAVE,
 }
 
 /**
@@ -97,6 +110,14 @@ data class StepContext(
      * del par son una sola observación (docs/fase-6-diseno.md §5), y el recuento lo dice.
      */
     val paired: Boolean = false,
+    /**
+     * En unas inmediatas, por qué la retención de la misma lectura —el paso diferido que pregunta por ella—
+     * quedó sin medir; null si se hará, o si esto ya es la retención. El anfitrión sigue por el primer paso
+     * pendiente y nunca llega a uno saltado, así que es aquí donde se dice (docs/06 §7: «la pantalla lo
+     * dice»): con [UnmeasuredReason.NOT_ENOUGH_ITEMS], que al repartirlas no quedaron dos para ella; con los
+     * demás, que se salta por lo mismo que estas.
+     */
+    val retentionUnmeasured: UnmeasuredReason? = null,
 )
 
 /** Aciertos entre los ítems que puntúan, la trampa fuera: «2 de 3». */

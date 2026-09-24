@@ -61,6 +61,9 @@
     <string name="comprehension_unmeasured_skipped">This step was skipped, so there are no questions to answer.</string>
     <string name="comprehension_step_failed">The questions for this step could not be prepared. Go back to the session to try again.</string>
     <string name="comprehension_step_back">Back to the session</string>
+    <string name="comprehension_step_save_failed">Your answers could not be saved, so the step is still pending. Go back to the session to answer it again.</string>
+    <string name="comprehension_step_retention_not_enough">The retention questions about this reading, the ones in a few minutes, stay unmeasured: when the questions were split, fewer than two were left for them, and a single one measures nothing.</string>
+    <string name="comprehension_step_retention_unmeasured_too">The retention questions about this reading, the ones in a few minutes, will not be asked either: they stay unmeasured for the same reason.</string>
 
     <string name="fatigue_title">How did it go?</string>
     <string name="fatigue_hint">From 0 to 10. The scales start empty on purpose: tap each one.</string>

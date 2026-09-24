@@ -1,9 +1,12 @@
 package app.lectio.feature.comprehension
 
+import android.util.Log
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepSkipReason
+import app.lectio.core.model.StepStatus
 import app.lectio.domain.PrepareStepQuestions
 import app.lectio.domain.ScoreStepQuestions
 import app.lectio.domain.Selection
@@ -16,6 +19,7 @@ import app.lectio.engine.metrics.ScoreFormula
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 
 /**
  * El cuestionario de un paso `TEST` de una sesión con plan (docs/fase-6-diseno.md §3.4, docs/06 §7): lo
@@ -35,6 +39,12 @@ import java.time.Instant
  *   inmediata, y la retención no la cambia.
  * - **La retención dice el retraso real** (docs/06 §7): antes de responder, los minutos que han pasado
  *   desde que terminó la lectura; en la corrección, los que había al responder.
+ * - **Las inmediatas dicen si su retención queda sin medir** ([StepContext.retentionUnmeasured]): el
+ *   reparto la salta si no le quedan dos ítems, y se salta con ellas si ellas no se miden; el anfitrión
+ *   nunca llega a un paso saltado, así que si no se dice aquí no se dice nunca.
+ * - **Guardado, no se pierde**: si lo que falla es leer el texto para la evidencia, después de guardar, la
+ *   corrección se enseña sin evidencia; un fallo antes de guardar deja el paso pendiente y lo dice
+ *   ([StepFailure.SAVE]).
  */
 @Suppress("LongParameterList") // el paso, sus dos casos de uso y lo que se lee para enseñarlo, cada uno con su nombre
 internal class StepQuestionnaire(
@@ -53,12 +63,14 @@ internal class StepQuestionnaire(
                 questions = prepared.questions,
                 index = 0,
                 askConfidence = askConfidence,
-                step = contextOf(prepared.step, readingOf(prepared.step), clock.instant()),
+                step = contextOf(prepared.step, readingOf(prepared.step), clock.instant())
+                    .copy(retentionUnmeasured = retentionUnmeasured(prepared.step)),
             )
 
             is StepQuestions.Unmeasured -> {
                 val reading = readingOf(prepared.step)
                 val context = contextOf(prepared.step, reading, clock.instant())
+                    .copy(retentionUnmeasured = retentionUnmeasured(prepared.step))
                 ComprehensionUiState.Unmeasured(
                     reason = reasonOf(prepared.reason),
                     result = if (context.retention) null else unmeasuredResultOf(reading),
@@ -96,7 +108,7 @@ internal class StepQuestionnaire(
         chosen: Map<String, Int?>,
     ): ComprehensionUiState.Reviewed {
         val reading = scored.reading
-        val content = reading.textId?.let { texts.content(it) }
+        val content = reading.textId?.let { contentOf(it) }
         val items = questions.map { question ->
             val selected = chosen[question.id]
             ReviewedItem(
@@ -127,9 +139,36 @@ internal class StepQuestionnaire(
                 retention = retention,
                 delayMinutes = scored.delay?.let(::wholeMinutes),
                 paired = reading.isPaired,
+                retentionUnmeasured = retentionUnmeasured(scored.step),
             ),
             tally = Tally(correct = scoring.count { it.isCorrect }, scoring = scoring.size),
         )
+    }
+
+    /**
+     * El texto de la lectura, para la evidencia de cada pregunta; null si no se puede leer. Se lee **después**
+     * de guardar lo respondido, y un fallo aquí no debe esconder una corrección ya guardada —el paso ya está
+     * hecho y el anfitrión sigue con el siguiente, así que no habría otra ocasión de verla—: se enseña sin
+     * evidencia, y el fallo va al registro.
+     */
+    private suspend fun contentOf(textId: String): String? = runCatching { texts.content(textId) }
+        .onFailure { if (it is CancellationException) throw it }
+        .onFailure { Log.w(TAG, "no se pudo leer el texto $textId para la evidencia del paso $stepIndex", it) }
+        .getOrNull()
+
+    /**
+     * Si [step] son unas inmediatas y su retención —el paso diferido que pregunta por la misma lectura— quedó
+     * saltada, por qué; null si no.
+     */
+    private suspend fun retentionUnmeasured(step: SessionStepRecord): UnmeasuredReason? {
+        if (step.delayBucket.isDelayed) return null
+        val retention = sessions.stepsOf(sessionId).firstOrNull {
+            it.kind == BlockKind.TEST &&
+                it.stepIndex != step.stepIndex &&
+                it.aboutStepIndex == step.aboutStepIndex &&
+                it.delayBucket.isDelayed
+        }
+        return retention?.takeIf { it.status == StepStatus.SKIPPED }?.let { reasonOf(it.skipReason) }
     }
 
     /** El paso de lectura por el que pregunta [step]. */
@@ -139,6 +178,8 @@ internal class StepQuestionnaire(
     }
 
     private companion object {
+        const val TAG = "Lectio"
+
         /** Lo que cuenta la cabecera de la retención: el retraso real de [reading] a [now]. */
         fun contextOf(
             step: SessionStepRecord,
@@ -171,6 +212,14 @@ internal class StepQuestionnaire(
             StepUnmeasuredReason.NO_QUESTIONS -> UnmeasuredReason.NO_QUESTIONS
             StepUnmeasuredReason.NOT_ENOUGH_ITEMS -> UnmeasuredReason.NOT_ENOUGH_ITEMS
             StepUnmeasuredReason.SKIPPED_BY_READER -> UnmeasuredReason.SKIPPED
+        }
+
+        /** Por qué quedó saltado un paso de preguntas, con la frase de «sin medir» que le toca. */
+        fun reasonOf(reason: StepSkipReason?): UnmeasuredReason = when (reason) {
+            StepSkipReason.NOT_ENOUGH_ITEMS -> UnmeasuredReason.NOT_ENOUGH_ITEMS
+            StepSkipReason.SOURCE_NOT_DONE -> UnmeasuredReason.BLOCK_INCOMPLETE
+            StepSkipReason.SKIPPED_BY_READER -> UnmeasuredReason.SKIPPED
+            StepSkipReason.NO_QUESTIONS, null -> UnmeasuredReason.NO_QUESTIONS
         }
 
         /** Unas preguntas diferidas —la retención— y no las inmediatas. */

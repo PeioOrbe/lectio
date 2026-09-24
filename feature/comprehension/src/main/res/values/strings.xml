@@ -70,6 +70,9 @@
     <string name="comprehension_unmeasured_skipped">Este paso se saltó, así que no hay preguntas que responder.</string>
     <string name="comprehension_step_failed">No se pudieron preparar las preguntas de este paso. Vuelve a la sesión para intentarlo otra vez.</string>
     <string name="comprehension_step_back">Volver a la sesión</string>
+    <string name="comprehension_step_save_failed">No se pudieron guardar tus respuestas, así que el paso sigue pendiente. Vuelve a la sesión para responderlo otra vez.</string>
+    <string name="comprehension_step_retention_not_enough">Las preguntas de retención sobre esta lectura, las de dentro de unos minutos, quedan sin medir: al repartirlas no quedaron dos para ellas, y con una sola no se mide nada.</string>
+    <string name="comprehension_step_retention_unmeasured_too">Las preguntas de retención sobre esta lectura, las de dentro de unos minutos, tampoco se harán: quedan sin medir por lo mismo.</string>
 
     <!--
       La fatiga (docs/07 §7.3, docs/03 §2.6). Las escalas empiezan vacías y hay que tocarlas

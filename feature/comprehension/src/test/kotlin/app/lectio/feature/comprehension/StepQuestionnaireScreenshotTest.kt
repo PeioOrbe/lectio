@@ -19,7 +19,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * El cuestionario de un paso de una sesión con plan (docs/fase-6-diseno.md §3.4, docs/06 §7): la retención
  * con su retraso real antes de responder, su corrección en recuento y sin WPM, la corrección de un paso del
- * par —su WPM con «2 de 3», no un porcentaje (G51)—, un paso «sin medir» que sigue con «Continuar», y la
+ * par —su WPM con «2 de 3», no un porcentaje (G51)—, la de unas inmediatas cuya retención no se mide, un
+ * paso «sin medir» que sigue con «Continuar» y dice que su retención tampoco se hará, y la
  * retención con la letra del sistema al 200 % (docs/07 §10).
  */
 @RunWith(AndroidJUnit4::class)
@@ -83,13 +84,32 @@ class StepQuestionnaireScreenshotTest {
     }
 
     @Test
+    fun correccionDeUnasInmediatasSinRetencion() {
+        // un trozo de cuatro ítems: 3 + 1, y la retención no se mide
+        capture(
+            "comprehension_step_reviewed_no_retention",
+            ComprehensionUiState.Reviewed(
+                items = listOf(
+                    ReviewedItem(question(0), selectedIndex = 0, isCorrect = true, evidence = "la tubería del pozo"),
+                    ReviewedItem(question(2), selectedIndex = 1, isCorrect = false, evidence = null),
+                ),
+                result = result(comprehension = comprehensionOf(correct = 2)),
+                trapFailed = false,
+                step = StepContext(paired = true, retentionUnmeasured = UnmeasuredReason.NOT_ENOUGH_ITEMS),
+                tally = Tally(correct = 2, scoring = 3),
+            ),
+        )
+    }
+
+    @Test
     fun pasoSinMedirQueSigue() {
         capture(
             "comprehension_step_unmeasured",
             ComprehensionUiState.Unmeasured(
                 reason = UnmeasuredReason.BLOCK_INCOMPLETE,
                 result = result(comprehension = null),
-                step = StepContext(paired = true),
+                // su retención se salta con él, y lo dice
+                step = StepContext(paired = true, retentionUnmeasured = UnmeasuredReason.BLOCK_INCOMPLETE),
             ),
         )
     }

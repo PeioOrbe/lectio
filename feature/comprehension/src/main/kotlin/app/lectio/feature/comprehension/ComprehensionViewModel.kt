@@ -119,21 +119,26 @@ class ComprehensionViewModel @Inject constructor(
      */
     private suspend fun loadStep(step: StepQuestionnaire) {
         val askConfidence = settings.preferences.first().confidenceRatingEnabled
-        _state.value = attempt("no se pudieron preparar las preguntas del paso $stepIndex de $sessionId") {
-            step.load(askConfidence)
-        }
+        _state.value = attempt(
+            StepFailure.PREPARE,
+            "no se pudieron preparar las preguntas del paso $stepIndex de $sessionId",
+        ) { step.load(askConfidence) }
         questionStartedAt = System.nanoTime()
     }
 
-    /** [block], o [ComprehensionUiState.Failed] con el fallo en el registro; la cancelación sigue su camino. */
+    /**
+     * [block], o [ComprehensionUiState.Failed] con [failure] —qué se dice— y el fallo en el registro; la
+     * cancelación sigue su camino.
+     */
     private suspend fun attempt(
+        failure: StepFailure,
         what: String,
         block: suspend () -> ComprehensionUiState,
     ): ComprehensionUiState = runCatching { block() }
         .onFailure { if (it is CancellationException) throw it }
         .getOrElse {
             Log.w(TAG, what, it)
-            ComprehensionUiState.Failed
+            ComprehensionUiState.Failed(failure)
         }
 
     private suspend fun load() {
@@ -222,10 +227,12 @@ class ComprehensionViewModel @Inject constructor(
                 if (step == null) {
                     correct(answering)
                 } else {
-                    // un paso lo puntúa y lo guarda con él StepQuestionnaire, que no cierra la sesión
-                    _state.value = attempt("no se pudieron guardar las respuestas del paso $stepIndex de $sessionId") {
-                        step.correct(answering.questions, selectionsOf(answering))
-                    }
+                    // un paso lo puntúa y lo guarda con él StepQuestionnaire, que no cierra la sesión; si falla,
+                    // es antes de guardar (lo de después no llega aquí), y el paso sigue pendiente
+                    _state.value = attempt(
+                        StepFailure.SAVE,
+                        "no se pudieron guardar las respuestas del paso $stepIndex de $sessionId",
+                    ) { step.correct(answering.questions, selectionsOf(answering)) }
                 }
             }
         } else {

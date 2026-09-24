@@ -1,24 +1,15 @@
 package app.lectio.feature.comprehension
 
 import android.util.Log
-import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
-import app.lectio.domain.CuratedSource
-import app.lectio.domain.PrepareQuestions
-import app.lectio.domain.PrepareStepQuestions
-import app.lectio.domain.QuestionResolver
-import app.lectio.domain.ScoreAnswers
-import app.lectio.domain.ScoreStepQuestions
+import app.lectio.domain.StoredQuestionSet
 import app.lectio.feature.comprehension.StepFixtures.IMMEDIATE
 import app.lectio.feature.comprehension.StepFixtures.READING
 import app.lectio.feature.comprehension.StepFixtures.READ_AT
 import app.lectio.feature.comprehension.StepFixtures.RETENTION
-import app.lectio.feature.comprehension.StepFixtures.SESSION
-import app.lectio.qgen.api.QuestionGenerator
-import app.lectio.qgen.api.QuestionSetCache
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.doubles.plusOrMinus
@@ -157,6 +148,49 @@ class StepQuestionnaireTest {
         withClue("su retención se salta con él: no hay de qué preguntar") {
             sessions.steps.getValue(RETENTION).status shouldBe StepStatus.SKIPPED
         }
+        withClue("y se dice aquí: el anfitrión no llega nunca a un paso saltado") {
+            unmeasured.step.shouldNotBeNull().retentionUnmeasured shouldBe UnmeasuredReason.BLOCK_INCOMPLETE
+        }
+    }
+
+    @Test
+    fun siAlRepartirNoQuedaronDosParaLaRetenciónLasInmediatasLoDicen() = runTest(dispatcher) {
+        // un trozo que dio cuatro ítems: 3 + 1, y la retención queda saltada en la misma escritura. Se abre
+        // el paso 4, que es el que ofrece el anfitrión; al 10 no llega nunca
+        val four = StepFixtures.SET.copy(
+            questions = StepFixtures.SET.questions.filter { it.orderIndex in 0..3 || it.isTrap },
+        )
+        val sessions = StepSessions(
+            steps = listOf(
+                StepFixtures.reading(),
+                StepFixtures.immediate(prepared = false),
+                StepFixtures.retention(prepared = false),
+            ),
+        )
+        val vm = viewModel(sessions, MovableClock(READ_AT.plusSeconds(30)), stepIndex = IMMEDIATE, set = four)
+        advanceUntilIdle()
+
+        sessions.steps.getValue(RETENTION).skipReason shouldBe StepSkipReason.NOT_ENOUGH_ITEMS
+        val answering = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Answering>()
+        answering.step.shouldNotBeNull().retentionUnmeasured shouldBe UnmeasuredReason.NOT_ENOUGH_ITEMS
+
+        answer(vm, *IntArray(answering.total))
+        advanceUntilIdle()
+        val reviewed = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Reviewed>()
+        withClue("la corrección, que es lo último que se ve de esta lectura, lo sigue diciendo") {
+            reviewed.step.shouldNotBeNull().retentionUnmeasured shouldBe UnmeasuredReason.NOT_ENOUGH_ITEMS
+        }
+    }
+
+    @Test
+    fun conSuRetenciónPreparadaLasInmediatasNoDicenNada() = runTest(dispatcher) {
+        val sessions =
+            StepSessions(steps = listOf(StepFixtures.reading(), StepFixtures.immediate(), StepFixtures.retention()))
+        val vm = viewModel(sessions, MovableClock(READ_AT.plusSeconds(30)), stepIndex = IMMEDIATE)
+        advanceUntilIdle()
+
+        vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Answering>().step.shouldNotBeNull()
+            .retentionUnmeasured.shouldBeNull()
     }
 
     @Test
@@ -200,7 +234,42 @@ class StepQuestionnaireTest {
         val vm = viewModel(sessions, MovableClock(READ_AT), stepIndex = IMMEDIATE)
         advanceUntilIdle()
 
-        vm.state.value shouldBe ComprehensionUiState.Failed
+        vm.state.value shouldBe ComprehensionUiState.Failed(StepFailure.PREPARE)
+        ShadowLog.getLogsForTag("Lectio").single { it.type == Log.WARN }.throwable.shouldNotBeNull()
+    }
+
+    @Test
+    fun siNoSePuedenGuardarLasRespuestasSeDiceQueNoSeGuardaronYElPasoSiguePendiente() = runTest(dispatcher) {
+        val sessions =
+            StepSessions(steps = listOf(StepFixtures.reading(), StepFixtures.immediate()), failWrites = true)
+        val vm = viewModel(sessions, MovableClock(READ_AT.plusSeconds(30)), stepIndex = IMMEDIATE)
+        advanceUntilIdle()
+
+        answer(vm, 0, 0, 0, 0)
+        advanceUntilIdle()
+
+        withClue("lo que falló es guardar, no preparar: las preguntas se enseñaron") {
+            vm.state.value shouldBe ComprehensionUiState.Failed(StepFailure.SAVE)
+        }
+        sessions.steps.getValue(IMMEDIATE).status shouldBe StepStatus.PENDING
+        sessions.answers shouldBe emptyList()
+    }
+
+    @Test
+    fun unFalloTrasGuardarNoEscondeLaCorrecciónYaGuardada() = runTest(dispatcher) {
+        // guardado, el paso está hecho y el anfitrión seguirá con el siguiente: no habría otra ocasión de verla
+        val sessions = StepSessions(steps = listOf(StepFixtures.reading(), StepFixtures.immediate()))
+        val texts = StepTexts(brokenContent = true)
+        val vm = viewModel(sessions, MovableClock(READ_AT.plusSeconds(30)), stepIndex = IMMEDIATE, texts = texts)
+        advanceUntilIdle()
+
+        answer(vm, 0, 1, 0, 0)
+        advanceUntilIdle()
+
+        val reviewed = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Reviewed>()
+        reviewed.tally shouldBe Tally(correct = 2, scoring = 3)
+        withClue("sin el texto, sin evidencia") { reviewed.items.map { it.evidence }.toSet() shouldBe setOf(null) }
+        sessions.steps.getValue(IMMEDIATE).status shouldBe StepStatus.DONE
         ShadowLog.getLogsForTag("Lectio").single { it.type == Log.WARN }.throwable.shouldNotBeNull()
     }
 
@@ -221,6 +290,31 @@ class StepQuestionnaireTest {
         unmeasured.result.shouldNotBeNull().achievedWpm shouldBe (250.0 plusOrMinus 0.001)
     }
 
+    @Test
+    fun dosToquesEnCorregirNoGuardanDosVecesLasRespuestasDelCuestionarioLibre() = runTest(dispatcher) {
+        // una sesión de un texto terminada: el cuestionario libre, que guarda las respuestas por su cuenta
+        val sessions = StepSessions(
+            session = StepFixtures.session()
+                .copy(textId = "t1", segmentId = "k1", completed = true, achievedWpm = 250.0),
+            steps = emptyList(),
+        )
+        val vm = viewModel(sessions, MovableClock(READ_AT), stepIndex = null)
+        advanceUntilIdle()
+        val answering = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Answering>()
+        repeat(answering.total - 1) { vm.onIntent(ComprehensionIntent.Next) }
+        vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Answering>().isLast shouldBe true
+
+        // el segundo toque llega antes de que acabe la primera corrección
+        vm.onIntent(ComprehensionIntent.Next)
+        vm.onIntent(ComprehensionIntent.Next)
+        advanceUntilIdle()
+
+        vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Reviewed>()
+        withClue("una fila por pregunta: sin clave natural, guardarlas dos veces las contaría dos veces") {
+            sessions.answers shouldHaveSize answering.total
+        }
+    }
+
     /** Responde las preguntas en orden con [options] y pulsa «Corregir» en la última. */
     private fun TestScope.answer(
         vm: ComprehensionViewModel,
@@ -237,36 +331,7 @@ class StepQuestionnaireTest {
         sessions: StepSessions,
         clock: MovableClock,
         stepIndex: Int?,
-    ): ComprehensionViewModel {
-        val questions = StepQuestionRepository(sessions)
-        val texts = StepTexts()
-        val settings = StepSettings()
-        val prepare = PrepareQuestions(
-            QuestionResolver(
-                unexpected<CuratedSource>(),
-                unexpected<QuestionGenerator>(),
-                unexpected<QuestionSetCache>(),
-            ),
-            questions,
-            texts,
-        )
-        return ComprehensionViewModel(
-            savedState = SavedStateHandle(
-                listOfNotNull(
-                    "sessionId" to SESSION,
-                    stepIndex?.let {
-                        "stepIndex" to it
-                    },
-                ).toMap(),
-            ),
-            sessions = sessions,
-            texts = texts,
-            prepare = prepare,
-            score = ScoreAnswers(questions),
-            settings = settings,
-            prepareStep = PrepareStepQuestions(sessions, texts, questions, prepare, clock),
-            scoreStep = ScoreStepQuestions(sessions, questions, settings, clock),
-            clock = clock,
-        )
-    }
+        texts: StepTexts = StepTexts(),
+        set: StoredQuestionSet = StepFixtures.SET,
+    ): ComprehensionViewModel = stepViewModel(sessions, clock, stepIndex, texts, set)
 }
