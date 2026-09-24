@@ -14,50 +14,80 @@ import app.lectio.engine.tokenizer.Token
  * solo es cierto si los renglones y las páginas son los mismos en los dos.
  *
  * Las páginas cambian sin animación (docs/10 §57b): el desplazamiento continuo mete una variable de
- * control motor que no se quiere medir. Una página son los renglones enteros que caben en
- * [pageHeightPx]; ninguno se parte entre dos.
+ * control motor que no se quiere medir. Una **columna** son los renglones enteros que caben en
+ * [pageHeightPx]; ninguno se parte entre dos. Una página tiene [columns] columnas: una, o dos estrechas
+ * en el texto continuo en columnas del modo 1 (docs/10 §119c), la maquetación de periódico, que se leen
+ * como en el papel: la de la izquierda de arriba abajo y después la de la derecha. El texto se maqueta
+ * una sola vez a la anchura de una columna, y cada columna es un tramo seguido de sus renglones.
  */
 class PagedLayout(
-    /** El texto entero, maquetado a la anchura de la columna. */
+    /** El texto entero, maquetado a la anchura de una columna. */
     val layout: TextLayoutResult,
     val pageHeightPx: Float,
+    /** Las columnas de cada página, desde 1. */
+    val columns: Int = 1,
 ) {
-    private val firstLineOfPage: IntArray
-    private val pageOfLine: IntArray
+    private val firstLineOfSlot: IntArray
+    private val slotOfLine: IntArray
 
     init {
+        require(columns >= 1) { "una página tiene al menos una columna" }
         val lines = layout.lineCount
-        val pageOf = IntArray(lines)
+        val slotOf = IntArray(lines)
         val firsts = ArrayList<Int>()
-        var page = -1
+        var slot = -1
         var top = 0f
         for (line in 0 until lines) {
             val bottom = layout.getLineBottom(line)
-            // un renglón que no cabe en la página en curso abre otra; el primero de todos, siempre
-            if (page < 0 || bottom - top > pageHeightPx) {
-                page++
+            // un renglón que no cabe en la columna en curso abre otra; el primero de todos, siempre
+            if (slot < 0 || bottom - top > pageHeightPx) {
+                slot++
                 firsts += line
                 top = layout.getLineTop(line)
             }
-            pageOf[line] = page
+            slotOf[line] = slot
         }
         if (firsts.isEmpty()) firsts += 0
-        firstLineOfPage = firsts.toIntArray()
-        pageOfLine = pageOf
+        firstLineOfSlot = firsts.toIntArray()
+        slotOfLine = slotOf
     }
 
-    val pageCount: Int get() = firstLineOfPage.size
+    /** Cuántas columnas llena el texto, contando todas las páginas. */
+    val slotCount: Int get() = firstLineOfSlot.size
 
-    fun pageOfLine(line: Int): Int = pageOfLine[line]
+    val pageCount: Int get() = (slotCount + columns - 1) / columns
 
-    /** Dónde empieza la página [page] en el texto maquetado: lo que se resta para dibujarla arriba. */
-    fun pageTop(page: Int): Float = if (layout.lineCount == 0) 0f else layout.getLineTop(firstLineOfPage[page])
+    fun pageOfLine(line: Int): Int = slotOfLine[line] / columns
 
-    /** Los renglones de la página [page]. */
-    fun linesOf(page: Int): IntRange {
-        val first = firstLineOfPage[page]
-        val last = if (page + 1 < pageCount) firstLineOfPage[page + 1] - 1 else layout.lineCount - 1
+    /** Las columnas de la página [page], en el orden en que se leen; la última página puede traer menos. */
+    fun slotsOf(page: Int): IntRange = page * columns until minOf((page + 1) * columns, slotCount)
+
+    /** En qué columna de su página cae [slot], desde 0 a la izquierda. */
+    fun columnOf(slot: Int): Int = slot % columns
+
+    /** Dónde empieza la columna [slot] en el texto maquetado: lo que se resta para dibujarla arriba. */
+    fun slotTop(slot: Int): Float = if (layout.lineCount == 0) 0f else layout.getLineTop(firstLineOfSlot[slot])
+
+    /** Dónde acaba su último renglón: por debajo empieza el primero de la columna siguiente. */
+    fun slotBottom(slot: Int): Float {
+        val lines = linesOfSlot(slot)
+        return if (lines.isEmpty()) slotTop(slot) else layout.getLineBottom(lines.last)
+    }
+
+    /** Los renglones de la columna [slot]. */
+    fun linesOfSlot(slot: Int): IntRange {
+        val first = firstLineOfSlot[slot]
+        val last = if (slot + 1 < slotCount) firstLineOfSlot[slot + 1] - 1 else layout.lineCount - 1
         return first..last
+    }
+
+    /** Dónde empieza la página [page] en el texto maquetado: el comienzo de su primera columna. */
+    fun pageTop(page: Int): Float = slotTop(page * columns)
+
+    /** Los renglones de la página [page], los de todas sus columnas, en el orden en que se leen. */
+    fun linesOf(page: Int): IntRange {
+        val slots = slotsOf(page)
+        return linesOfSlot(slots.first).first..linesOfSlot(slots.last).last
     }
 
     /**

@@ -1,33 +1,55 @@
 package app.lectio.feature.reader
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.asPaged
+import app.lectio.core.model.coherent
+import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.ApplySessionOutcome
+import app.lectio.domain.CompleteReadingStep
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.ImportPastedText
 import app.lectio.domain.LevelRepository
+import app.lectio.domain.PlannedStep
+import app.lectio.domain.PlannedText
 import app.lectio.domain.PrepareReading
+import app.lectio.domain.PrepareStepReading
 import app.lectio.domain.QuestionRepository
 import app.lectio.domain.RecordConventionalBlock
+import app.lectio.domain.RecordConventionalStep
 import app.lectio.domain.SeedSource
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.StartTrainingSession
 import app.lectio.domain.SuggestedStart
+import app.lectio.domain.TrainingPlan
+import app.lectio.domain.conventionalPage
+import app.lectio.engine.adaptive.LevelTable
 import app.lectio.engine.tokenizer.SpanishProfile
 import app.lectio.feature.reader.conventional.ConventionalEvent
 import app.lectio.feature.reader.conventional.ConventionalIntent
+import app.lectio.feature.reader.conventional.ConventionalStepUseCases
 import app.lectio.feature.reader.conventional.ConventionalUiState
 import app.lectio.feature.reader.conventional.ConventionalUseCases
 import app.lectio.feature.reader.conventional.ConventionalViewModel
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.comparables.shouldBeGreaterThan as shouldComeAfter
+import io.kotest.matchers.floats.shouldBeLessThan
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -270,6 +292,108 @@ class ConventionalViewModelTest {
         rig.profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldNotBeNull().totalSessions shouldBe 1
     }
 
+    @Test
+    fun elModo1DeUnPasoCierraElPasoYNoLaSesionYDicePasoHecho() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+        val vm = rig.viewModel()
+        rig.openStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        val step = checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP))
+        rig.sessions.all.map { it.id } shouldContainExactly listOf(sessionId)
+        vm.reading().planned shouldBe true
+        vm.reading().pacer.shouldBeNull()
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.send(vm, ConventionalIntent.RereadMark)
+        rig.nanos += 45 * SECOND
+        rig.send(vm, ConventionalIntent.Finish)
+
+        val block = rig.sessions.blocks.single()
+        block.stepIndex shouldBe CONVENTIONAL_STEP
+        block.mode shouldBe ReadingMode.CONVENTIONAL
+        block.activeMillis shouldBe 45_000L
+        // el bloque empieza con la lectura, no con la sesión, que empezó antes
+        block.startedAt shouldComeAfter checkNotNull(rig.sessions.get(sessionId)).startedAt
+        rig.sessions.events.map { it.blockId } shouldContainExactly listOf(block.id)
+        val done = checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP))
+        done.status shouldBe StepStatus.DONE
+        done.completed shouldBe true
+        done.wordsPresented shouldBe checkNotNull(rig.texts.segment(checkNotNull(step.segmentId))).wordCount
+        block.wordsPresented shouldBe done.wordsPresented
+        checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe true
+        rig.events shouldContainExactly listOf(ConventionalEvent.StepDone(sessionId))
+        rig.profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldNotBeNull().totalSessions shouldBe 0
+    }
+
+    @Test
+    fun salirDeUnPasoDelModo1CierraLaSesionEnteraYDejaElPasoComoEstaba() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+        val vm = rig.viewModel()
+        rig.openStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        rig.send(vm, ConventionalIntent.RequestExit, ConventionalIntent.ConfirmExit, ConventionalIntent.Finish)
+
+        rig.sessions.blocks.shouldBeEmpty()
+        checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP)).status shouldBe StepStatus.PENDING
+        val closed = checkNotNull(rig.sessions.get(sessionId))
+        closed.isOpen shouldBe false
+        closed.completed shouldBe false
+        rig.events shouldContainExactly listOf(ConventionalEvent.Exit)
+    }
+
+    @Test
+    fun enDosColumnasCongelaColumnCount2YMideComoElModo1() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val single = rig.viewModel(collect = false).also { rig.open(it, text.id) }.reading()
+
+        val vm = rig.viewModel()
+        vm.start(text.id, segmentId = null, origin = SessionOrigin.FREE, paced = false, columns = 2)
+        rig.settle()
+        val snapshot = vm.uiState.value.shouldBeInstanceOf<ConventionalUiState.Measuring>().material.snapshot
+        snapshot.columnCount shouldBe 2
+        withClue("lo demás, como en una columna: una fijación por renglón, guía 0 y sin marcapasos") {
+            snapshot shouldBe rig.sessions.all.first().config.copy(columnCount = 2)
+        }
+        rig.measure(vm)
+
+        val reading = vm.reading()
+        reading.block.paged.columns shouldBe 2
+        reading.block.geometry.columns shouldBe 2
+        withClue("dos columnas estrechas: cada una, algo menos de la mitad de la de una columna") {
+            (reading.block.geometry.columnWidth * 2) shouldBeLessThan single.block.geometry.columnWidth
+        }
+        val session = rig.sessions.all.last()
+        session.mode shouldBe ReadingMode.CONVENTIONAL
+        session.config.columnCount shouldBe 2
+
+        // la marca de relectura dice la primera palabra de la página a la vista, que abre su columna izquierda
+        rig.send(vm, ConventionalIntent.TurnPage(+1))
+        rig.send(vm, ConventionalIntent.RereadMark)
+        repeat(vm.reading().pageCount) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.nanos += 50 * SECOND
+        rig.send(vm, ConventionalIntent.Finish)
+
+        val block = rig.sessions.blocks.single()
+        block.activeMillis shouldBe 50_000L
+        block.wordsPresented shouldBe text.wordCount
+        val mark = rig.sessions.events.single()
+        val items = reading.block.items
+        val firstOnPage1 = (0 until items.size).first { reading.block.zones.page[it] == 1 && items.wordsIn[it] > 0 }
+        mark.wordIndex shouldBe items.wordIndex[firstOnPage1]
+        rig.sessions.all.last().completed shouldBe true
+        rig.events shouldContainExactly listOf(ConventionalEvent.Measure(session.id))
+    }
+
+    @Test
+    fun laLineaBaseLeeEnUnaColumnaLaPidaQuienLaPida() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id, origin = SessionOrigin.BASELINE, columns = 2)
+        rig.sessions.all.single().config.columnCount shouldBe 1
+        vm.reading().block.paged.columns shouldBe 1
+    }
+
     private fun conventional(body: suspend CoroutineScope.(ConventionalRig) -> Unit) =
         runTest(main) { body(ConventionalRig(this)) }
 
@@ -280,6 +404,9 @@ class ConventionalViewModelTest {
 
         /** Unas setecientas palabras: varias páginas en la pantalla del test. */
         val PAGES = (1..3).joinToString("\n\n") { LONG }
+
+        /** El paso del modo 1 de la sesión con plan de [ConventionalRig.baselineLike]. */
+        const val CONVENTIONAL_STEP = 0
     }
 }
 
@@ -301,6 +428,10 @@ private class ConventionalRig(
     private val ids = CountingIds("s")
     private val blockIds = CountingIds("b")
     private val textIds = CountingIds("t")
+    private val lifecycle = SessionLifecycle(sessions, clock, ids)
+
+    /** Empieza sesiones con plan como «Entrenar» o la línea base (`StartTrainingSession`). */
+    val startTraining = StartTrainingSession(sessions, clock, ids)
     val device = DeviceContext("rig", appVersionCode = 1, displayRefreshHz = 60f, powerSaveActive = false)
     val events = mutableListOf<ConventionalEvent>()
 
@@ -313,11 +444,18 @@ private class ConventionalRig(
             sessions, untouched<QuestionRepository>(), NoAdaptiveState(), untouched<FatigueRepository>(),
             untouched<LevelRepository>(), profiles, settings, clock, CountingIds("u"),
         )
+        val prepare = PrepareReading(texts, settings, profile, SeedSource { ReaderRig.SEED })
         val use = ConventionalUseCases(
-            prepare = PrepareReading(texts, settings, profile, SeedSource { ReaderRig.SEED }),
-            lifecycle = SessionLifecycle(sessions, clock, ids),
+            prepare = prepare,
+            lifecycle = lifecycle,
             record = RecordConventionalBlock(sessions, blockIds, clock),
             suggestedStart = SuggestedStart(NoAdaptiveState(), settings, ApplyPendingOutcomes(sessions, apply)),
+            steps = ConventionalStepUseCases(
+                prepare = PrepareStepReading(sessions, prepare),
+                record = RecordConventionalStep(sessions, blockIds, clock),
+                complete = CompleteReadingStep(sessions, texts, clock),
+                abandon = AbandonTrainingSession(sessions, lifecycle),
+            ),
         )
         val vm = ConventionalViewModel(use, clock, nanoTime = { nanos })
         if (collect) collect(vm)
@@ -339,8 +477,24 @@ private class ConventionalRig(
         textId: String,
         origin: SessionOrigin = SessionOrigin.FREE,
         paced: Boolean = false,
+        columns: Int = 1,
     ) {
-        vm.start(textId, segmentId = null, origin = origin, paced = paced)
+        vm.start(textId, segmentId = null, origin = origin, paced = paced, columns = columns)
+        settle()
+        measure(vm)
+    }
+
+    /**
+     * Lo que hace la ruta al abrir un paso del modo 1 de una sesión con plan: la navegación trae el texto
+     * del paso, pero lo que se lee lo dice el paso.
+     */
+    fun openStep(
+        vm: ConventionalViewModel,
+        textId: String,
+        sessionId: String,
+        stepIndex: Int,
+    ) {
+        vm.start(textId, null, SessionOrigin.FREE, paced = false, sessionId = sessionId, stepIndex = stepIndex)
         settle()
         measure(vm)
     }
@@ -373,6 +527,54 @@ private class ConventionalRig(
     }
 
     fun settle() = test.advanceUntilIdle()
+
+    /**
+     * Una sesión con plan con la forma de la línea base (docs/fase-6-diseno.md §3.3), empezada como la
+     * empieza «Entrenar»: el primer trozo de [textId] en el modo 1 —con la configuración que el plan le
+     * congela, `conventionalPage`—, sus preguntas, y un paso del nivel sobre otro texto que la sesión con
+     * plan necesita para nacer. Devuelve su id.
+     */
+    suspend fun baselineLike(textId: String): String {
+        val other = import("Otro texto, para el paso del nivel. Dos frases bastan.")
+        val prefs = settings.current.coherent()
+        val plain = SessionConfigSnapshot.of(prefs, "NONE", orpAbSeed = null)
+        suspend fun read(id: String) = PlannedText(
+            text = checkNotNull(texts.get(id)),
+            segment = texts.segments(id, SegmentKind.CHUNK).first(),
+            chunkPosition = null,
+        )
+        val steps = listOf(
+            PlannedStep(
+                index = 0,
+                kind = BlockKind.REAL_TEXT,
+                mode = ReadingMode.CONVENTIONAL,
+                plannedMillis = 60_000L,
+                config = plain.conventionalPage(pacerWpm = null),
+                reading = read(textId),
+            ),
+            PlannedStep(
+                index = 1,
+                kind = BlockKind.TEST,
+                mode = ReadingMode.COMPREHENSION_TEST,
+                plannedMillis = 60_000L,
+                config = plain,
+                aboutStepIndex = 0,
+                delayBucket = DelayBucket.IMMEDIATE,
+                questionCount = 10,
+            ),
+            PlannedStep(
+                index = 2,
+                kind = BlockKind.REAL_TEXT,
+                mode = ReadingMode.GUIDED_FIXATIONS,
+                plannedMillis = 60_000L,
+                config = plain.asPaged(),
+                forLevel = true,
+                reading = read(other.id),
+                targetWpm = prefs.defaultWpm,
+            ),
+        )
+        return startTraining(TrainingPlan.Ready(SessionPlanKind.BASELINE, LevelTable()[1], steps), device)
+    }
 }
 
 private fun ConventionalViewModel.reading(): ConventionalUiState.Reading = uiState.value.shouldBeInstanceOf()

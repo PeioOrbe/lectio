@@ -13,14 +13,16 @@ import org.robolectric.RuntimeEnvironment
 
 /**
  * [m] maquetado en páginas como lo maqueta la ruta del modo 1 y del modo 5, con la pantalla de las
- * capturas (411 × 891 dp). Solo bajo Robolectric: una página necesita la maquetación de verdad.
+ * capturas (411 × 891 dp) y las columnas que congeló. Solo bajo Robolectric: una página necesita la
+ * maquetación de verdad.
  */
 internal fun measuredPages(m: ReadingMaterial): PagedBlock {
     val context = RuntimeEnvironment.getApplication()
     val density = Density(context)
     val measurer = TextMeasurer(createFontFamilyResolver(context), density, LayoutDirection.Ltr, cacheSize = 0)
     val margin = m.snapshot.horizontalMarginDp
-    val page = pageGeometry(WIDTH_DP * density.density, HEIGHT_DP * density.density, density, margin)
+    val page =
+        pageGeometry(WIDTH_DP * density.density, HEIGHT_DP * density.density, density, margin, m.snapshot.columnCount)
     return PageCompiler(measurer, pagedTextStyle(), page).compile(m)
 }
 

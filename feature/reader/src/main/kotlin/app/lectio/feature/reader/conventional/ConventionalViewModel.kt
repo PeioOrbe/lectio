@@ -4,14 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionOrigin
-import app.lectio.core.model.SessionRecord
+import app.lectio.domain.AbandonTrainingSession
+import app.lectio.domain.CompleteReadingStep
+import app.lectio.domain.ConventionalColumns
 import app.lectio.domain.ConventionalReading
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.PacerOutcome
 import app.lectio.domain.PacerTimeline
 import app.lectio.domain.PrepareReading
+import app.lectio.domain.PrepareStepReading
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordConventionalBlock
+import app.lectio.domain.RecordConventionalStep
 import app.lectio.domain.RereadMark
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SuggestedStart
@@ -21,6 +25,7 @@ import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
+import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -63,6 +68,9 @@ sealed interface ConventionalEvent {
     data object Exit : ConventionalEvent
 
     data class Measure(val sessionId: String) : ConventionalEvent
+
+    /** El paso de una sesión con plan está hecho, con la sesión abierta (docs/fase-6-diseno.md §4). */
+    data class StepDone(val sessionId: String) : ConventionalEvent
 }
 
 /** El texto en pantalla, mientras se lee. */
@@ -91,6 +99,8 @@ sealed interface ConventionalUiState {
         /** La vibración de los ajustes, congelada en la sesión (docs/03 §2.3). */
         val hapticsEnabled: Boolean,
         val exitRequested: Boolean = false,
+        /** Es un paso de una sesión con plan: salir cierra la sesión entera (docs/fase-6-diseno.md §4). */
+        val planned: Boolean = false,
     ) : ConventionalUiState {
         val pageCount: Int get() = block.paged.pageCount
     }
@@ -118,8 +128,12 @@ sealed interface ConventionalUiState {
  * tiempo en segundo plano ([ReadingStopwatch]): el tiempo de lectura es **la medida** de este modo.
  *
  * Aquí viven la página, el cronómetro, las marcas y el marcapasos; la sesión con que se lee —qué texto,
- * con qué se congela, cómo se abre y qué pasa al terminar— la lleva un [ConventionalBinding], hoy
- * [FreeConventional].
+ * con qué se congela, cómo se abre y qué pasa al terminar— la lleva un [ConventionalBinding]:
+ * [FreeConventional], que abre su sesión y la cierra, o [StepConventional], el paso de una sesión con plan.
+ *
+ * **En dos columnas** (docs/10 §119c) la página se maqueta en dos columnas estrechas, y lo demás es igual:
+ * el cronómetro, «he terminado» en la última página, las marcas de relectura con la primera palabra de la
+ * página a la vista. Lo decide la configuración congelada (`columnCount`), no la pantalla.
  */
 @HiltViewModel
 class ConventionalViewModel internal constructor(
@@ -130,13 +144,28 @@ class ConventionalViewModel internal constructor(
     nanoTime: () -> Long,
 ) : ViewModel() {
     @Inject
+    @Suppress("LongParameterList") // un caso de uso por dependencia, como los inyecta Hilt
     constructor(
         prepare: PrepareReading,
         lifecycle: SessionLifecycle,
         record: RecordConventionalBlock,
         suggestedStart: SuggestedStart,
+        prepareStep: PrepareStepReading,
+        recordStep: RecordConventionalStep,
+        completeStep: CompleteReadingStep,
+        abandonSession: AbandonTrainingSession,
         clock: Clock,
-    ) : this(ConventionalUseCases(prepare, lifecycle, record, suggestedStart), clock, System::nanoTime)
+    ) : this(
+        ConventionalUseCases(
+            prepare,
+            lifecycle,
+            record,
+            suggestedStart,
+            ConventionalStepUseCases(prepareStep, recordStep, completeStep, abandonSession),
+        ),
+        clock,
+        System::nanoTime,
+    )
 
     private val _uiState = MutableStateFlow<ConventionalUiState>(ConventionalUiState.Loading)
     val uiState: StateFlow<ConventionalUiState> = _uiState.asStateFlow()
@@ -152,9 +181,15 @@ class ConventionalViewModel internal constructor(
 
     private var material: ReadingMaterial? = null
 
-    /** Con qué sesión se lee (hoy, [FreeConventional]); null hasta que arranca. */
+    /** Con qué sesión se lee; null hasta que arranca. */
     private var binding: ConventionalBinding? = null
-    private var session: SessionRecord? = null
+
+    /**
+     * Cuándo empezó la lectura en marcha, en reloj de pared; null antes de maquetar y en cuanto se
+     * termina o se sale, para que un «he terminado» doble o uno que llega con la salida no hagan nada.
+     */
+    private var startedAt: Instant? = null
+    private var opening = false
 
     /** La medida de este modo, sin el tiempo en segundo plano (docs/10 §104b). */
     private val stopwatch = ReadingStopwatch(nanoTime)
@@ -163,14 +198,27 @@ class ConventionalViewModel internal constructor(
     /** La primera palabra de cada página, para las marcas de relectura. */
     private var firstWordOfPage = IntArray(0)
 
+    /**
+     * Una lectura libre de [textId] —o de la línea base, según [origin]— con marcapasos si [paced] y en
+     * [columns] columnas. Con [stepIndex] (y [sessionId]) es **ese paso** de una sesión con plan: el texto,
+     * el trozo, el marcapasos y las columnas los dice el paso, y lo demás que llegue se ignora.
+     */
+    @Suppress("LongParameterList") // los argumentos de la ruta del modo 1, uno a uno
     fun start(
         textId: String,
         segmentId: String?,
         origin: SessionOrigin,
         paced: Boolean,
+        columns: Int = ConventionalColumns.ONE,
+        sessionId: String? = null,
+        stepIndex: Int? = null,
     ) {
-        if (_uiState.value !is ConventionalUiState.Loading || material != null) return
-        val b = FreeConventional(use, textId, segmentId, origin, paced)
+        if (_uiState.value !is ConventionalUiState.Loading || material != null || binding != null) return
+        val b = if (sessionId != null && stepIndex != null) {
+            StepConventional(use.steps, sessionId, stepIndex, clock)
+        } else {
+            FreeConventional(use, textId, segmentId, origin, paced, columns)
+        }
         binding = b
         viewModelScope.launch {
             val m = runCatching { b.prepare() }.getOrElse {
@@ -192,10 +240,11 @@ class ConventionalViewModel internal constructor(
     ) {
         val m = material
         val b = binding
-        if (m == null || b == null || session != null) return
+        if (m == null || b == null || startedAt != null || opening) return
+        opening = true
         firstWordOfPage = IntArray(block.paged.pageCount) { page -> firstWordOn(block, page) }
         viewModelScope.launch {
-            session = b.open(m, device)
+            startedAt = b.open(m, device)
             stopwatch.start()
             val pacer = m.snapshot.pacerWpm?.let {
                 val frameNanos = frameNanosOf(device.displayRefreshHz)
@@ -210,6 +259,7 @@ class ConventionalViewModel internal constructor(
                 marks = 0,
                 reachedEnd = block.paged.pageCount == 1,
                 hapticsEnabled = m.snapshot.hapticsEnabled,
+                planned = b is StepConventional,
             )
         }
     }
@@ -255,17 +305,18 @@ class ConventionalViewModel internal constructor(
     }
 
     /**
-     * Salir sin terminar: la sesión, si ya había, se cierra como incompleta ([ConventionalBinding.abandon]).
-     * Se suelta antes de cerrarla, para que un «he terminado» que llegue a la vez no la use.
+     * Salir sin terminar: la lectura en marcha, si la había, se abandona ([ConventionalBinding.abandon]):
+     * la sesión libre se cierra como incompleta, y un paso cierra la sesión con plan entera. Se suelta
+     * antes, para que un «he terminado» que llegue a la vez no la use.
      */
     private fun leave() {
-        val open = session
-        session = null
-        if (open == null) {
+        val reading = startedAt != null
+        startedAt = null
+        if (!reading) {
             _events.trySend(ConventionalEvent.Exit)
         } else {
             viewModelScope.launch {
-                binding?.abandon(open)
+                binding?.abandon()
                 _events.send(ConventionalEvent.Exit)
             }
         }
@@ -281,18 +332,18 @@ class ConventionalViewModel internal constructor(
      */
     private fun finish() {
         val b = binding ?: return
-        val open = session
+        val began = startedAt
         val m = material
         // antes de la última página no hay «he terminado»: lo que hay es salir (RequestExit)
         val s = (_uiState.value as? ConventionalUiState.Reading)?.takeIf { it.reachedEnd }
-        if (open == null || m == null || s == null) return
-        session = null
+        if (began == null || m == null || s == null) return
+        startedAt = null
         val elapsed = stopwatch.activeNanos()
         viewModelScope.launch {
             val metrics = TextMetrics.of(m.content, m.tokens)
             val words = m.segment?.wordCount ?: m.text.wordCount
             val reading = ConventionalReading(
-                startedAt = open.startedAt,
+                startedAt = began,
                 elapsedNanos = elapsed,
                 words = words,
                 chars = metrics.charCount,
@@ -309,7 +360,12 @@ class ConventionalViewModel internal constructor(
                 },
             )
             when (b) {
-                is FreeConventional -> _events.send(ConventionalEvent.Measure(b.complete(open, reading).id))
+                is FreeConventional -> _events.send(ConventionalEvent.Measure(b.complete(reading).id))
+                // el paso cerrado y la sesión abierta: la navegación vuelve al anfitrión de la sesión
+                is StepConventional -> {
+                    b.complete(reading)
+                    _events.send(ConventionalEvent.StepDone(b.sessionId))
+                }
             }
         }
     }

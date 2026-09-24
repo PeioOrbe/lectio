@@ -89,7 +89,7 @@ fun ConventionalScreen(
 
         is ConventionalUiState.Reading -> {
             ReadingPage(state, onIntent)
-            if (state.exitRequested) ExitDialog(onIntent)
+            if (state.exitRequested) ExitDialog(state.planned, onIntent)
         }
     }
 }
@@ -253,12 +253,18 @@ private fun pageText(
     return all.substring(layout.getLineStart(lines.first), layout.getLineEnd(lines.last)).trim()
 }
 
+/** Salir sin terminar. En un paso de una sesión con plan, lo que se cierra es la sesión entera. */
 @Composable
-private fun ExitDialog(onIntent: (ConventionalIntent) -> Unit) {
+private fun ExitDialog(
+    planned: Boolean,
+    onIntent: (ConventionalIntent) -> Unit,
+) {
     AlertDialog(
         onDismissRequest = { onIntent(ConventionalIntent.CancelExit) },
         title = { Text(stringResource(R.string.conventional_exit_title)) },
-        text = { Text(stringResource(R.string.conventional_exit_body)) },
+        text = {
+            Text(stringResource(if (planned) R.string.reader_exit_step_body else R.string.conventional_exit_body))
+        },
         confirmButton = {
             TextButton(onClick = { onIntent(ConventionalIntent.ConfirmExit) }) {
                 Text(stringResource(R.string.conventional_exit_confirm))

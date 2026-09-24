@@ -49,7 +49,7 @@ class PageCompiler(
         val snapshot = material.snapshot
         val column = Constraints(maxWidth = geometry.columnWidth.toInt())
         val layout = measurer.measure(text, style, constraints = column)
-        val paged = PagedLayout(layout, geometry.pageHeight)
+        val paged = PagedLayout(layout, geometry.pageHeight, geometry.columns)
         val lines = paged.tokenLines(tokens)
         val widths = FloatArray(lines.size) { geometry.columnWidth }
         // dentro de un renglón, el ancho de un tramo se lee de la maquetación
