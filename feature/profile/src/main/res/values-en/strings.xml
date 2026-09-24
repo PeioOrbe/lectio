@@ -3,6 +3,59 @@
   Las mismas claves que values/strings.xml, en inglés (docs/07 §10).
 -->
 <resources>
+    <string name="training_session_title_full">Full session</string>
+    <string name="training_session_title_short">Short session</string>
+    <string name="training_session_title_baseline">Baseline</string>
+    <string name="training_session_header">%1$d of %2$d · %3$s · %4$s</string>
+    <string name="training_session_header_untimed">%1$d of %2$d · %3$s</string>
+    <plurals name="training_session_minutes">
+        <item quantity="one">about 1 min</item>
+        <item quantity="other">about %1$d min</item>
+    </plurals>
+    <string name="training_session_under_a_minute">under a minute</string>
+    <string name="training_session_step_warmup">Visual warm-up</string>
+    <string name="training_session_step_fixation">Fixations</string>
+    <string name="training_session_step_rsvp">RSVP without ORP</string>
+    <string name="training_session_step_rsvp_orp">RSVP with ORP</string>
+    <string name="training_session_step_chunked">Reading in groups</string>
+    <string name="training_session_step_level">Level text</string>
+    <string name="training_session_step_reading">Reading</string>
+    <string name="training_session_step_columns">Reading in columns</string>
+    <string name="training_session_step_questions">Questions</string>
+    <string name="training_session_step_retention">Retention</string>
+    <string name="training_session_step_drill">Drill</string>
+    <string name="training_session_text">“%1$s”</string>
+    <string name="training_session_warmup_desc">Smooth pursuit, focus changes and conscious blinking. It can be skipped, and the skip is recorded.</string>
+    <string name="training_session_fixation_desc">A chunk with guided fixations and a high guide.</string>
+    <string name="training_session_drill_desc">If you leave it halfway, it starts again: its data are saved when it is finished.</string>
+    <string name="training_session_rsvp_desc">Word by word, without ORP.</string>
+    <string name="training_session_rsvp_orp_desc">Word by word, with ORP.</string>
+    <string name="training_session_chunked_desc">A chunk read in groups, with the words per fixation of your level.</string>
+    <string name="training_session_level_desc">The text of your level. Its comprehension is the one that counts for the level.</string>
+    <string name="training_session_columns_desc">The chunk laid out in two narrow columns, timed.</string>
+    <plurals name="training_session_questions_desc">
+        <item quantity="one">%1$d question about the reading of step %2$d.</item>
+        <item quantity="other">%1$d questions about the reading of step %2$d.</item>
+    </plurals>
+    <plurals name="training_session_retention_desc">
+        <item quantity="one">%1$d question about the reading of step %2$d, done a while ago: it measures what you remember of it.</item>
+        <item quantity="other">%1$d questions about the reading of step %2$d, done a while ago: they measure what you remember of it.</item>
+    </plurals>
+    <string name="training_session_target_wpm">At %1$d WPM, the pace set by the plan.</string>
+    <string name="training_session_pair_wpm">At %1$d WPM, the same in both readings of the pair, which differ only in the ORP. The speed does not change in them.</string>
+    <string name="training_session_start">Start</string>
+    <string name="training_session_skip">Skip</string>
+    <string name="training_session_exit">Leave</string>
+    <string name="training_session_exit_title">Leave the session?</string>
+    <string name="training_session_exit_body">The session is closed as incomplete. What you already did is kept, and the steps already measured count.</string>
+    <string name="training_session_exit_confirm">Leave</string>
+    <string name="training_session_exit_cancel">Stay</string>
+    <string name="training_session_finishing">Closing the session…</string>
+    <string name="training_session_closed">This session is already closed, so there is no step left to continue. What was done in it is kept.</string>
+    <string name="training_session_error">The session could not be read.</string>
+    <string name="training_session_retry">Try again</string>
+    <string name="training_session_home">Back to home</string>
+
     <string name="profile_title">Profile and levels</string>
     <string name="profile_current_level">Current level</string>
     <string name="profile_criterion">For level %1$d: %2$s; you have %3$d.</string>

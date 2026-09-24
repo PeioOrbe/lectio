@@ -6,6 +6,64 @@
   el de partida de una sesión, que es una consigna (docs/10 §179a).
 -->
 <resources>
+    <!--
+      El anfitrión de una sesión con plan (docs/fase-6-diseno.md §4, docs/07 §7.1–7.2, fase 6): el paso
+      que toca, «3 de 11 · Campo visual · unos 3 min», y salir. El único WPM es el que fija el plan a una
+      lectura, que es una consigna (docs/10 §179a). Los minutos son orientativos (docs/07 §7.1).
+    -->
+    <string name="training_session_title_full">Sesión completa</string>
+    <string name="training_session_title_short">Sesión corta</string>
+    <string name="training_session_title_baseline">Línea base</string>
+    <string name="training_session_header">%1$d de %2$d · %3$s · %4$s</string>
+    <string name="training_session_header_untimed">%1$d de %2$d · %3$s</string>
+    <plurals name="training_session_minutes">
+        <item quantity="one">un minuto</item>
+        <item quantity="other">unos %1$d min</item>
+    </plurals>
+    <string name="training_session_under_a_minute">menos de un minuto</string>
+    <string name="training_session_step_warmup">Calentamiento visual</string>
+    <string name="training_session_step_fixation">Fijaciones</string>
+    <string name="training_session_step_rsvp">RSVP sin ORP</string>
+    <string name="training_session_step_rsvp_orp">RSVP con ORP</string>
+    <string name="training_session_step_chunked">Lectura por grupos</string>
+    <string name="training_session_step_level">Texto del nivel</string>
+    <string name="training_session_step_reading">Lectura</string>
+    <string name="training_session_step_columns">Lectura en columnas</string>
+    <string name="training_session_step_questions">Preguntas</string>
+    <string name="training_session_step_retention">Retención</string>
+    <string name="training_session_step_drill">Ejercicio</string>
+    <string name="training_session_text">«%1$s»</string>
+    <string name="training_session_warmup_desc">Seguimiento suave, cambios de foco y parpadeo consciente. Se puede saltar, y el salto queda anotado.</string>
+    <string name="training_session_fixation_desc">Un trozo en fijaciones guiadas, con la guía alta.</string>
+    <string name="training_session_drill_desc">Si lo dejas a medias, empieza de nuevo: sus datos se guardan al terminarlo.</string>
+    <string name="training_session_rsvp_desc">Palabra a palabra, sin ORP.</string>
+    <string name="training_session_rsvp_orp_desc">Palabra a palabra, con ORP.</string>
+    <string name="training_session_chunked_desc">Un trozo por grupos, con las palabras por fijación de tu nivel.</string>
+    <string name="training_session_level_desc">El texto de tu nivel. Su comprensión es la que cuenta para el nivel.</string>
+    <string name="training_session_columns_desc">El trozo maquetado en dos columnas estrechas, cronometrado.</string>
+    <plurals name="training_session_questions_desc">
+        <item quantity="one">%1$d pregunta sobre la lectura del paso %2$d.</item>
+        <item quantity="other">%1$d preguntas sobre la lectura del paso %2$d.</item>
+    </plurals>
+    <plurals name="training_session_retention_desc">
+        <item quantity="one">%1$d pregunta sobre la lectura del paso %2$d, hecha hace un rato: mide lo que recuerdas de ella.</item>
+        <item quantity="other">%1$d preguntas sobre la lectura del paso %2$d, hecha hace un rato: miden lo que recuerdas de ella.</item>
+    </plurals>
+    <string name="training_session_target_wpm">A %1$d WPM, el ritmo que fija el plan.</string>
+    <string name="training_session_pair_wpm">A %1$d WPM, el mismo en las dos lecturas del par, que solo se diferencian en el ORP. En ellas la velocidad no se cambia.</string>
+    <string name="training_session_start">Empezar</string>
+    <string name="training_session_skip">Saltar</string>
+    <string name="training_session_exit">Salir</string>
+    <string name="training_session_exit_title">¿Salir de la sesión?</string>
+    <string name="training_session_exit_body">La sesión se cierra como incompleta. Lo que ya hiciste se conserva, y los pasos que ya se midieron cuentan.</string>
+    <string name="training_session_exit_confirm">Salir</string>
+    <string name="training_session_exit_cancel">Seguir</string>
+    <string name="training_session_finishing">Cerrando la sesión…</string>
+    <string name="training_session_closed">Esta sesión ya está cerrada, así que no queda ningún paso que seguir. Lo que se hizo en ella se conserva.</string>
+    <string name="training_session_error">No se pudo leer la sesión.</string>
+    <string name="training_session_retry">Reintentar</string>
+    <string name="training_session_home">Volver al inicio</string>
+
     <!-- perfil -->
     <string name="profile_title">Perfil y niveles</string>
     <string name="profile_current_level">Nivel actual</string>
