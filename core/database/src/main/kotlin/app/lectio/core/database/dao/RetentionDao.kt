@@ -18,6 +18,10 @@ import kotlinx.coroutines.flow.Flow
  * `completedAt IS NULL` y no un estado aparte que alguien tendría que mantener.
  */
 @Dao
+// Once consultas: las cuatro escrituras, las cinco lecturas que la app necesita y la de la
+// exportación. Partir un DAO en dos no parte la tabla, y dejaría las consultas de una misma tabla
+// en dos sitios donde buscarlas.
+@Suppress("TooManyFunctions")
 interface RetentionDao {
 
     /**

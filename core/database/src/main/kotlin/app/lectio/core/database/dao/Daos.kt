@@ -265,6 +265,7 @@ interface TextDao {
      */
     @Query("SELECT * FROM text ORDER BY importedAt")
     suspend fun allForExport(): List<TextEntity>
+
     /**
      * Todas las filas para el volcado de copia de seguridad (docs/03 §5). **Incluye las retiradas**
      * (`removedAt` no nulo), al contrario que [observeAll]: si no fueran, restaurar resucitaría un
@@ -639,6 +640,7 @@ interface SessionDao {
      */
     @Query("SELECT * FROM session ORDER BY startedAt")
     suspend fun allForExport(): List<SessionEntity>
+
     /**
      * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
      * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
@@ -668,12 +670,14 @@ interface BlockDao {
      */
     @Query("SELECT * FROM session_block ORDER BY sessionId, orderIndex")
     suspend fun allForExport(): List<SessionBlockEntity>
+
     /**
      * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
      * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
      */
     @Query("SELECT * FROM block_segment ORDER BY blockId, segmentIndex")
     suspend fun allSegmentsForExport(): List<BlockSegmentEntity>
+
     /**
      * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
      * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.

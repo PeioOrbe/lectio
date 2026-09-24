@@ -229,6 +229,7 @@ interface AdaptiveDao {
      */
     @Query("SELECT * FROM adaptive_state ORDER BY profileId, modeFamily, genreFamily")
     suspend fun allStatesForExport(): List<AdaptiveStateEntity>
+
     /**
      * Todas las filas para el volcado de copia de seguridad (docs/03 §5): `lectio-full.json` es de
      * dónde se restaura, y una tabla que no viaje es una tabla que se pierde al cambiar de móvil.

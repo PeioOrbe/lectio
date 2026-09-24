@@ -87,6 +87,7 @@ interface DrillDao {
      */
     @Query("SELECT * FROM drill_result ORDER BY startedAt")
     suspend fun allForExport(): List<DrillResultEntity>
+
     /**
      * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
      * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.

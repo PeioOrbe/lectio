@@ -114,7 +114,7 @@ class RoomQuestionRepository @Inject constructor(
         StoredQuestionSet(set.toRecord(), questions.questionsOf(set.id).map { it.toRecord() })
 }
 
-private fun QuestionSetEntity.toRecord() = QuestionSetRecord(
+internal fun QuestionSetEntity.toRecord() = QuestionSetRecord(
     id = id,
     segmentId = segmentId,
     segmentHash = segmentHash,
@@ -126,7 +126,7 @@ private fun QuestionSetEntity.toRecord() = QuestionSetRecord(
     language = language,
 )
 
-private fun QuestionEntity.toRecord() = QuestionRecord(
+internal fun QuestionEntity.toRecord() = QuestionRecord(
     id = id,
     questionSetId = questionSetId,
     orderIndex = orderIndex,
@@ -141,7 +141,7 @@ private fun QuestionEntity.toRecord() = QuestionRecord(
     discriminationHint = discriminationHint,
 )
 
-private fun AnswerEntity.toRecord() = AnswerRecord(
+internal fun AnswerEntity.toRecord() = AnswerRecord(
     sessionId = sessionId,
     blockId = blockId,
     questionId = questionId,
