@@ -63,6 +63,18 @@ enum class UnmeasuredReason {
     /** Se agotaron las variantes de calidad A sin usar del corpus (docs/06 §2.5). */
     NO_UNUSED_CURATED,
 
+    /**
+     * Una sonda de retención diferida sobre un texto del corpus: le tocaría la variante **C**, y
+     * la C **no está escrita todavía** (docs/06 §7 y §2.4). Los doce textos del MVP traen la A y
+     * la B, y la prueba inmediata de la sesión ya las usó.
+     *
+     * No es lo mismo que [NO_UNUSED_CURATED], y por eso es un motivo aparte: allí las variantes
+     * existían y se gastaron; aquí nunca se escribieron. Tampoco es [NO_QUESTIONS]: no es que
+     * ningún generador pudiera, es que servir la A o la B mediría memoria de la prueba y no del
+     * texto, y quemaría una variante que una medida comparable necesita virgen (docs/10 §97b).
+     */
+    NO_PARALLEL_VARIANT,
+
     /** El bloque no se terminó: preguntar por lo que no se leyó no mide comprensión. */
     BLOCK_INCOMPLETE,
 

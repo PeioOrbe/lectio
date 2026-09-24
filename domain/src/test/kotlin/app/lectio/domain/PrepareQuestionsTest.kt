@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionType
@@ -21,6 +22,7 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 import java.time.Instant
 
 /**
@@ -100,6 +102,9 @@ class PrepareQuestionsTest : StringSpec({
         ),
     )
 
+    /** El cuerpo del texto de la prueba. Lo mismo que se guarda y lo que se le pasa al resolutor. */
+    val body = "El terreno de alrededor ha bajado."
+
     class AlwaysCurated(private val set: GeneratedQuestionSet?) : CuratedSource {
         override suspend fun find(segment: TextSegmentRecord) = set
 
@@ -143,17 +148,21 @@ class PrepareQuestionsTest : StringSpec({
         reservedFor: String,
         purpose: Purpose,
         curated: GeneratedQuestionSet? = generated,
+        bucket: DelayBucket = DelayBucket.HOURS_24,
     ): StoredQuestionSet? {
         val texts = FakeTextRepository()
-        texts.save(text(reservedFor), "El terreno de alrededor ha bajado.", listOf(segment))
+        texts.save(text(reservedFor), body, listOf(segment))
         val questions = FakeQuestionRepository()
         val resolver = QuestionResolver(AlwaysCurated(curated), AlwaysLocal(generated), NoCache())
 
         return PrepareQuestions(resolver, questions, texts)(
-            text = "El terreno de alrededor ha bajado.",
+            text = body,
             segment = segment,
             spec = QuestionSpec(seed = 1L),
             purpose = purpose,
+            // Una ventana de verdad también en los propósitos que la ignoran: así, lo que para a
+            // una sonda en estas pruebas es la reserva del texto y nunca la falta de ventana.
+            bucket = bucket,
         )
     }
 
@@ -196,6 +205,34 @@ class PrepareQuestionsTest : StringSpec({
     "pero sobre un texto sin reserva sí puede generar las suyas" {
         withClue("es el caso de docs/06 §7 para los 7 días: texto propio y preguntas generadas") {
             prepareWith(ImportProvenance.NO_RESERVATION, Purpose.RETENTION, curated = null).shouldNotBeNull()
+        }
+    }
+
+    "la prueba inmediata y las dos ventanas diferidas se guardan como tres conjuntos distintos" {
+        // Aquí es donde el defecto se veía de verdad: el resolutor podía devolver ítems distintos
+        // y daba igual, porque `persist` deriva la fila de `stableIdOf` —que no mira la semilla— y
+        // devolvía el conjunto ya guardado. La sonda acababa sirviendo, palabra por palabra, las
+        // preguntas de la prueba inmediata (docs/10 §97b, docs/06 §7).
+        val texts = FakeTextRepository()
+        texts.save(text(ImportProvenance.NO_RESERVATION), body, listOf(segment))
+        val questions = FakeQuestionRepository()
+        val resolver = QuestionResolver(AlwaysCurated(null), AlwaysLocal(generated), NoCache())
+        val prepare = PrepareQuestions(resolver, questions, texts)
+
+        suspend fun setIdOf(
+            purpose: Purpose,
+            bucket: DelayBucket?,
+        ): String? = prepare(body, segment, QuestionSpec(seed = 1L), purpose, bucket)?.set?.id
+
+        val ids = listOfNotNull(
+            setIdOf(Purpose.TRAINING, null),
+            setIdOf(Purpose.RETENTION, DelayBucket.HOURS_24),
+            setIdOf(Purpose.RETENTION, DelayBucket.DAYS_7),
+        )
+
+        withClue("tres conjuntos guardados, no uno servido tres veces: $ids") {
+            ids.size shouldBe 3
+            ids.toSet().size shouldBe 3
         }
     }
 })

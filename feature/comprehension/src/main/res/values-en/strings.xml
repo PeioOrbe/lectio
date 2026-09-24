@@ -36,6 +36,7 @@
     <string name="comprehension_unmeasured_no_questions">No questions could be prepared for this chunk. Not measuring is better than measuring badly.</string>
     <string name="comprehension_unmeasured_no_curated">No unused corpus variants are left for this text, and a comparable measurement can only use those.</string>
     <string name="comprehension_unmeasured_incomplete">The block was not finished, so there is nothing to ask about what was not read.</string>
+    <string name="comprehension_unmeasured_no_variant">A delayed test on a corpus text needs a third batch of questions, and it has not been written yet: each text ships two, and the questionnaire you answered on reading day already used its own. Asking those same questions again would tell you how much of the questionnaire you remember, not how much of the text.</string>
 
     <string name="comprehension_type_literal">explicit information</string>
     <string name="comprehension_type_main_idea">main idea</string>

@@ -82,6 +82,7 @@ class ImportCuratedTextTest : StringSpec({
         load shouldBe CorpusLoad.Updated(
             id = FILE_ID,
             added = 1,
+            requalified = 0,
             tierA = 1,
             demotions = listOf("$FILE_ID B: sin firma"),
         )
@@ -92,18 +93,30 @@ class ImportCuratedTextTest : StringSpec({
         f.questions.setsFor(f.hash()).last().set.segmentId shouldBe SEGMENT_ID
     }
 
-    "un conjunto ya respondido se queda como estaba cuando llega la variante nueva (docs/06 §2.2)" {
+    "un conjunto ya respondido llega a persist con la variante nueva y vuelve intacto (docs/06 §2.2)" {
         val f = CorpusFixture()
         f.import(corpusText())
         val answered = f.questions.setsFor(f.hash()).first { it.set.variant == "A" }
         f.questions.saveAnswers(listOf(answerTo(answered.questions.first())))
         f.questions.persisted.clear()
+        // La A revisada y la C nueva en el mismo fichero. Sin esta calidad distinta, la A quedaría
+        // filtrada antes de `persist` y el caso no probaría la protección que dice probar: el
+        // conjunto llega a escribirse y es el repositorio quien se niega.
+        f.reader.tiers = mapOf("A" to QualityTier.A, "C" to QualityTier.A)
 
-        f.import(corpusText(variants = listOf("A", "B", "C")))
+        val load = f.import(corpusText(variants = listOf("A", "B", "C")))
 
+        f.questions.persisted shouldContainExactly listOf(setIdOf(f.hash(), "A"), setIdOf(f.hash(), "C"))
         // Las respuestas guardadas apuntan a estos ítems: cambiarlos convertiría una medida en otra.
         f.questions.load(answered.set.id) shouldBe answered
-        f.questions.persisted shouldContainExactly listOf(setIdOf(f.hash(), "C"))
+        // Y no se cuenta como recalificada, porque no lo fue: sigue en la calidad con la que se midió.
+        load shouldBe CorpusLoad.Updated(
+            id = FILE_ID,
+            added = 1,
+            requalified = 0,
+            tierA = 1,
+            demotions = emptyList(),
+        )
     }
 
     "una revisión del fichero entra como conjuntos nuevos y deja los viejos donde estaban" {
@@ -115,7 +128,13 @@ class ImportCuratedTextTest : StringSpec({
 
         // La revisión viaja en `generatorVersion` (docs/06 §2.2), que es parte del identificador del
         // conjunto: el de la revisión anterior se queda, porque es al que apuntan sus respuestas.
-        load shouldBe CorpusLoad.Updated(id = FILE_ID, added = 2, tierA = 0, demotions = emptyList())
+        load shouldBe CorpusLoad.Updated(
+            id = FILE_ID,
+            added = 2,
+            requalified = 0,
+            tierA = 0,
+            demotions = emptyList(),
+        )
         f.questions.setsFor(f.hash()).map { it.set.generatorVersion } shouldContainExactly
             listOf(versionOf(1), versionOf(1), versionOf(2), versionOf(2))
     }
@@ -134,8 +153,9 @@ class ImportCuratedTextTest : StringSpec({
         load shouldBe CorpusLoad.Updated(
             id = FILE_ID,
             added = 0,
-            tierA = 0,
-            upgraded = 2,
+            requalified = 2,
+            // `tierA` cuenta lo escrito ahora, añadido o recalificado: los dos han quedado en A.
+            tierA = 2,
             demotions = emptyList(),
         )
         f.questions.setsFor(f.hash()).map { it.set.qualityTier } shouldContainExactly
@@ -186,16 +206,29 @@ class ImportCuratedTextTest : StringSpec({
     "el resumen del registro distingue los cuatro casos" {
         val summary = listOf(
             CorpusLoad.Loaded("div-001", sets = 2, tierA = 1, demotions = listOf("div-001 B: sin firma")),
-            CorpusLoad.Updated("nar-002", added = 1, tierA = 1, demotions = emptyList()),
+            CorpusLoad.Updated("nar-002", added = 1, requalified = 1, tierA = 2, demotions = emptyList()),
             CorpusLoad.Skipped("div-003"),
             CorpusLoad.Rejected("nar-004", "el fichero usa el esquema 2"),
         ).summary()
 
-        summary shouldContain "1 cargados, 1 ampliados, 1 ya estaban, 1 rechazados"
-        summary shouldContain "conjuntos de calidad A: 2 de 3"
-        summary shouldContain "ampliado nar-002: 1 conjunto(s) nuevos"
+        summary shouldContain "1 cargados, 1 actualizados, 1 ya estaban, 1 rechazados"
+        // El denominador cuenta lo escrito, añadido o recalificado: 2 del cargado más 2 del
+        // actualizado. Con solo `added`, la mañana en que se cierra A5 se leería «de 0».
+        summary shouldContain "conjuntos de calidad A: 3 de 4"
+        summary shouldContain "actualizado nar-002: 1 conjunto(s) nuevos, 1 recalificado(s)"
         summary shouldContain "rechazado nar-004: el fichero usa el esquema 2"
         summary shouldContain "div-001 B: sin firma"
+    }
+
+    "el resumen dice cuándo no se escribió nada porque lo pendiente ya estaba respondido" {
+        val summary = listOf(
+            CorpusLoad.Updated("div-001", added = 0, requalified = 0, tierA = 0, demotions = emptyList()),
+        ).summary()
+
+        // Es el caso de un texto cuyas dos variantes se gastaron antes de A5: el fichero pide
+        // subirlas y `persist` se niega. Sin esta coletilla, el registro parecería un fallo.
+        summary shouldContain "actualizado div-001: 0 conjunto(s) nuevos, 0 recalificado(s)"
+        summary shouldContain "(lo pendiente ya estaba respondido)"
     }
 })
 

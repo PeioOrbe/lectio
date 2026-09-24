@@ -58,6 +58,16 @@ interface QuestionDao {
      * El primer conjunto de la calidad pedida sobre ese segmento **del que nadie ha respondido
      * nada**. Es la consulta que sostiene la regla de oro: un conjunto con una sola respuesta ya no
      * sirve para una medida comparable, porque el lector recuerda la pregunta y no el texto.
+     *
+     * El orden tiene dos mitades y las dos importan:
+     *
+     *  - **Por variante primero**, ascendente: se agotan las revisiones de la A antes de pasar a la
+     *    B, en vez de ir saltando de una variante a otra.
+     *  - **Dentro de cada variante, el más reciente primero**, igual que [setsForSegment]. Un
+     *    fichero del corpus puede llegar revisado (`revision` en docs/06 §2.2): la revisión entra
+     *    como conjunto nuevo y la anterior se queda —a ella apuntan sus respuestas—, así que de una
+     *    misma variante puede haber dos sin responder. Servir la vieja sería medir una línea base
+     *    con los ítems que la revisión venía a corregir (docs/06 §1).
      */
     @Query(
         """
@@ -68,7 +78,7 @@ interface QuestionDao {
             JOIN question AS q ON q.id = a.questionId
             WHERE q.questionSetId = qs.id
           )
-        ORDER BY qs.variant, qs.createdAt
+        ORDER BY qs.variant, qs.createdAt DESC
         """,
     )
     suspend fun findUnused(

@@ -39,6 +39,12 @@
     <string name="comprehension_unmeasured_no_questions">No se pudieron preparar preguntas para este trozo. Es preferible no medir a medir mal.</string>
     <string name="comprehension_unmeasured_no_curated">No quedan variantes del corpus sin usar para este texto, y una medida comparable solo puede hacerse con ellas.</string>
     <string name="comprehension_unmeasured_incomplete">El bloque no se terminó, así que no hay nada que preguntar sobre lo que no se leyó.</string>
+    <!--
+      docs/06 §7: a las ventanas diferidas les toca una tercera variante de preguntas, y todavía no
+      está escrita. Servir las de la prueba inmediata mediría lo que el lector recuerda del
+      cuestionario, no del texto, así que aquí se dice «sin medir» (docs/10 §97b).
+    -->
+    <string name="comprehension_unmeasured_no_variant">Una prueba diferida sobre un texto del corpus necesita una tercera tanda de preguntas, y todavía no está escrita: cada texto trae dos y el cuestionario del día de la lectura ya usó las suyas. Repetir esas mismas preguntas diría cuánto recuerdas del cuestionario, no del texto.</string>
 
     <string name="comprehension_type_literal">información explícita</string>
     <string name="comprehension_type_main_idea">idea principal</string>

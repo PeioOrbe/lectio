@@ -20,8 +20,12 @@ class LoadCorpus(
 
 /**
  * Un resumen de una línea para el registro. Los cuatro casos por separado: un texto que entra
- * entero no es lo mismo que uno que ya estaba y recibe conjuntos nuevos (`CorpusLoad.Updated`), y
- * el recuento de calidad A es el de los conjuntos que han entrado **en este arranque**.
+ * entero no es lo mismo que uno que ya estaba y recibe conjuntos nuevos o recalificados
+ * (`CorpusLoad.Updated`), y el recuento de calidad A es el de los conjuntos que se han escrito
+ * **en este arranque**, que es lo que hay que poder leer la mañana en que se cierra A5.
+ *
+ * El denominador es `changed` y no `added`: una pasada que solo recalifica escribe conjuntos sin
+ * añadir ninguno, y contarla como «0 de 0» escondería justo el arranque que importa.
  */
 fun List<CorpusLoad>.summary(): String {
     val loaded = filterIsInstance<CorpusLoad.Loaded>()
@@ -29,14 +33,19 @@ fun List<CorpusLoad>.summary(): String {
     val rejected = filterIsInstance<CorpusLoad.Rejected>()
     // Fuera del `buildString`: dentro, `count {}` sería el de `CharSequence` y contaría caracteres.
     val skipped = filterIsInstance<CorpusLoad.Skipped>().size
-    val sets = loaded.sumOf { it.sets } + updated.sumOf { it.added }
+    val sets = loaded.sumOf { it.sets } + updated.sumOf { it.changed }
     val tierA = loaded.sumOf { it.tierA } + updated.sumOf { it.tierA }
     return buildString {
-        append("corpus: ${loaded.size} cargados, ${updated.size} ampliados, $skipped ya estaban")
+        append("corpus: ${loaded.size} cargados, ${updated.size} actualizados, $skipped ya estaban")
         append(", ${rejected.size} rechazados")
         append("; conjuntos de calidad A: $tierA de $sets")
         rejected.forEach { append("\n  rechazado ${it.id}: ${it.reason}") }
-        updated.forEach { append("\n  ampliado ${it.id}: ${it.added} conjunto(s) nuevos") }
+        updated.forEach {
+            append("\n  actualizado ${it.id}: ${it.added} conjunto(s) nuevos, ${it.requalified} recalificado(s)")
+            // Se intentó escribir y no cambió nada: lo pendiente ya estaba respondido y conserva la
+            // calidad con la que se midió (docs/06 §2.2). Decirlo evita leerlo como un fallo.
+            if (it.changed == 0) append(" (lo pendiente ya estaba respondido)")
+        }
         loaded.flatMap { it.demotions }.forEach { append("\n  $it") }
         updated.flatMap { it.demotions }.forEach { append("\n  $it") }
     }

@@ -66,6 +66,18 @@ class ComprehensionViewModel @Inject constructor(
         ?.let { name -> Purpose.entries.firstOrNull { it.name == name } }
         ?: Purpose.TRAINING
 
+    /**
+     * Qué ventana se pregunta (docs/06 §7). **Hoy siempre la inmediata**, que es la que abre el
+     * lector al terminar un bloque, y es lo único que esta pantalla sabe hacer.
+     *
+     * Una sonda diferida **no se abre por aquí todavía**, y no es un olvido de un argumento: al
+     * corregir, [correct] escribe la comprensión y la velocidad efectiva **en la fila de la
+     * sesión**, y una sonda que hiciera eso taparía la comprensión del día de la lectura con la de
+     * una semana después. El resultado de una sonda va a su propia fila (`retention_probe`), así
+     * que quien traiga las sondas tiene que decidir antes dónde escribe, no solo qué pregunta.
+     */
+    private val delayBucket: DelayBucket = DelayBucket.IMMEDIATE
+
     private val _state = MutableStateFlow<ComprehensionUiState>(ComprehensionUiState.Loading)
     val state: StateFlow<ComprehensionUiState> = _state.asStateFlow()
 
@@ -97,15 +109,21 @@ class ComprehensionViewModel @Inject constructor(
                     seed = it.contentHash.hashCode().toLong(),
                 ),
                 purpose = purpose,
+                bucket = delayBucket,
             )
         }
 
-        val reserved = segment?.let { texts.get(it.textId)?.reservedFor } in RESERVED
+        val record = segment?.let { texts.get(it.textId) }
+        // La reserva de docs/06 §2.2 para a todo lo que **gastaría** las preguntas, que es entrenar
+        // y también sondar la retención, no solo entrenar: preguntar por `Purpose.TRAINING` dejaba
+        // a la sonda sobre un texto reservado con un «no se pudo» genérico donde hay una razón
+        // concreta. Es el mismo reparto que hace `PrepareQuestions.allowedOnReservedText`.
+        val blockedByReservation = record?.reservedFor in RESERVED && !purpose.requiresCurated
         stored = set
         questionStartedAt = System.nanoTime()
         _state.value = if (set == null) {
             ComprehensionUiState.Unmeasured(
-                reasonFor(session.completed, segment == null, reserved && purpose == Purpose.TRAINING),
+                reasonFor(session.completed, segment == null, blockedByReservation, record?.isCurated == true),
                 result,
             )
         } else {
@@ -117,15 +135,26 @@ class ComprehensionViewModel @Inject constructor(
         }
     }
 
-    /** Cada motivo se dice distinto porque cada uno se arregla distinto. */
+    /**
+     * Cada motivo se dice distinto porque cada uno se arregla distinto.
+     *
+     * El orden importa: la reserva va antes que todo lo demás porque es lo primero que para a la
+     * petición —lo comprueba `PrepareQuestions` antes de llamar al resolutor— y la variante que
+     * falta va antes que «no quedan curadas sin usar» porque no es lo mismo haberlas gastado que
+     * no haberlas escrito todavía.
+     */
     private fun reasonFor(
         completed: Boolean,
         withoutSegment: Boolean,
         reserved: Boolean,
+        curatedText: Boolean,
     ): UnmeasuredReason = when {
         !completed -> UnmeasuredReason.BLOCK_INCOMPLETE
         withoutSegment -> UnmeasuredReason.NO_QUESTIONS
         reserved -> UnmeasuredReason.RESERVED_TEXT
+        // Una sonda diferida sobre un texto del corpus: le tocaría la variante C y la C no existe
+        // todavía (docs/06 §7). No es que no se pudiera generar nada, es que no se debe.
+        purpose == Purpose.RETENTION && curatedText -> UnmeasuredReason.NO_PARALLEL_VARIANT
         purpose.requiresCurated -> UnmeasuredReason.NO_UNUSED_CURATED
         else -> UnmeasuredReason.NO_QUESTIONS
     }
@@ -186,7 +215,7 @@ class ComprehensionViewModel @Inject constructor(
                 confidence = answering.confidence[question.id],
             )
         }
-        val scored = score(set, selections, sessionId, blockId, DelayBucket.IMMEDIATE)
+        val scored = score(set, selections, sessionId, blockId, delayBucket)
         // La fórmula en vigor cuando se mide, y se congela en la sesión: cambiarla mañana en
         // Ajustes recalcula el histórico en vez de invalidarlo (docs/04 §7.2, docs/10 §122d).
         val chosen = settings.preferences.first().scoreFormulaId

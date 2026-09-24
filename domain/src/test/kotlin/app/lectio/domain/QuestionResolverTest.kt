@@ -354,4 +354,22 @@ class QuestionResolverTest : StringSpec({
         }
         local.calls shouldBe 0
     }
+
+    "entrenando no se sirve el conjunto de una sonda, aunque sea lo que hay en la caché" {
+        // Consecuencia de que cada ventana tenga conjunto propio: desde la fase 7 hay más de un
+        // conjunto generado por segmento, y la caché busca por el hash del segmento sin saber de
+        // propósitos. Si sirviera el de una sonda, el lector vería entrenando las preguntas que
+        // esa sonda va a hacerle, y lo que la sonda mediría entonces sería la lectura de ayer.
+        val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(localC))
+        val probe = QuestionResolver(FakeCurated(), local, RecordingCache())
+            .forSegment("texto", segment, spec, Purpose.RETENTION, DelayBucket.HOURS_24)
+            .shouldNotBeNull()
+
+        val cache = RecordingCache(stored = probe)
+        val resolver = QuestionResolver(FakeCurated(), local, cache)
+
+        withClue("se genera de nuevo en vez de servir el de la sonda") {
+            resolver.forSegment("texto", segment, spec, Purpose.TRAINING) shouldBe localC
+        }
+    }
 })
