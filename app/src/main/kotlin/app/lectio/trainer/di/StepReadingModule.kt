@@ -39,9 +39,10 @@ object StepReadingModule {
     @Provides
     fun recordConventionalStep(
         sessions: SessionRepository,
+        texts: TextRepository,
         ids: IdSource,
         clock: Clock,
-    ): RecordConventionalStep = RecordConventionalStep(sessions, ids, clock)
+    ): RecordConventionalStep = RecordConventionalStep(sessions, texts, ids, clock)
 
     @Provides
     fun completeReadingStep(

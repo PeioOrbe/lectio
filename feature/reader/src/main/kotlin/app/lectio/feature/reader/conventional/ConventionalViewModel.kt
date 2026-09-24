@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionOrigin
 import app.lectio.domain.AbandonTrainingSession
-import app.lectio.domain.CompleteReadingStep
 import app.lectio.domain.ConventionalColumns
 import app.lectio.domain.ConventionalReading
 import app.lectio.domain.DeviceContext
@@ -154,7 +153,6 @@ class ConventionalViewModel internal constructor(
         sessions: SessionRepository,
         prepareStep: PrepareStepReading,
         recordStep: RecordConventionalStep,
-        completeStep: CompleteReadingStep,
         abandonSession: AbandonTrainingSession,
         clock: Clock,
     ) : this(
@@ -163,7 +161,7 @@ class ConventionalViewModel internal constructor(
             lifecycle,
             record,
             suggestedStart,
-            ConventionalStepUseCases(sessions, prepareStep, recordStep, completeStep, abandonSession),
+            ConventionalStepUseCases(sessions, prepareStep, recordStep, abandonSession),
         ),
         clock,
         System::nanoTime,

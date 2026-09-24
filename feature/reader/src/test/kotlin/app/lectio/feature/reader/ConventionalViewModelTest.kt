@@ -18,7 +18,6 @@ import app.lectio.core.model.coherent
 import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.ApplySessionOutcome
-import app.lectio.domain.CompleteReadingStep
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.ImportPastedText
@@ -506,8 +505,7 @@ private class ConventionalRig(
             steps = ConventionalStepUseCases(
                 sessions = sessions,
                 prepare = PrepareStepReading(sessions, prepare),
-                record = RecordConventionalStep(sessions, blockIds, clock),
-                complete = CompleteReadingStep(sessions, texts, clock),
+                record = RecordConventionalStep(sessions, texts, blockIds, clock),
                 abandon = AbandonTrainingSession(sessions, lifecycle),
             ),
         )

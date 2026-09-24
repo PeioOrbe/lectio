@@ -11,6 +11,7 @@ import app.lectio.core.model.StepStatus
 import app.lectio.core.model.UserPreferences
 import app.lectio.engine.rsvp.RsvpItems
 import java.time.Clock
+import java.time.Instant
 
 /*
  * Leer un paso de una sesión con plan (docs/fase-6-diseno.md §3 y §4): prepararlo, guardar sus
@@ -139,8 +140,8 @@ class PrepareStepReading(
  *
  * - **El ahorro de batería** activo ahora marca la sesión, como si lo hubiera estado al empezar (G18), y
  *   los pasos que se cierren desde ahora quedan fuera del análisis (docs/fase-6-diseno.md §5). Devuelve si
- *   la marca **ahora**: docs/10 §106d pide aviso **y** marca, así que quien lee lo sabe antes de empezar
- *   aunque no sea la primera lectura de la sesión, y puede apagarlo y seguir.
+ *   la marca **ahora**: docs/10 §106d pide aviso **y** marca, así que quien lee sabe antes de empezar que
+ *   lo que lea desde ahora no cuenta, aunque no sea la primera lectura de la sesión.
  * - **El refresco** lo toma la fila en la **primera lectura** de la sesión —ningún paso que lee ha
  *   empezado—: la sesión la abre «Entrenar», que no presenta nada ni pide el modo de más refresco, y en una
  *   pantalla de refresco adaptativo puede leer 60 Hz donde el lector presenta a 120. Quien convierta a
@@ -280,6 +281,9 @@ class RecordStepBlock(
  * pasos de preguntas: los que preguntan por una lectura incompleta se saltan al llegar a ellos, y los
  * de una completa pero excluida preguntan igual (`PrepareStepQuestions`). Cerrar otra vez un paso ya
  * cerrado lo devuelve como está.
+ *
+ * El paso del modo 1 no se cierra aquí: [RecordConventionalStep] lo cierra con la misma regla
+ * ([closedIn]) en la escritura que guarda su lectura.
  */
 class CompleteReadingStep(
     private val sessions: SessionRepository,
@@ -295,20 +299,34 @@ class CompleteReadingStep(
         val step = requireNotNull(sessions.step(sessionId, stepIndex)) {
             "la sesión $sessionId no tiene el paso $stepIndex"
         }
-        val textId = requireNotNull(step.textId) { "el paso $stepIndex de $sessionId no lee ningún texto" }
+        requireNotNull(step.textId) { "el paso $stepIndex de $sessionId no lee ningún texto" }
         if (step.status != StepStatus.PENDING) return step
-        val qualityLow = step.extractionQualityLow ||
-            texts.get(textId)?.let { it.extractionQuality < SessionLifecycle.LOW_EXTRACTION_QUALITY } == true
-        val done = step.copy(
-            status = StepStatus.DONE,
-            completed = completed,
-            completedAt = clock.instant(),
-            extractionQualityLow = qualityLow,
-            excludedFromAnalysis = !completed || !step.timingValid || qualityLow || session.powerSaveActive,
-        )
+        val done = step.closedIn(session, texts, completed, clock.instant())
         sessions.updateStep(done)
         return done
     }
+}
+
+/**
+ * El paso de lectura cerrado en [at] (docs/fase-6-diseno.md §5): `DONE`, [completed] y fuera del análisis
+ * si no se completó, si su timing no fue válido, si su texto se extrajo mal —lo marcó el plan o lo dice
+ * el texto ahora— o si [session] va con el ahorro de batería. Sus agregados son los que trae.
+ */
+internal suspend fun SessionStepRecord.closedIn(
+    session: SessionRecord,
+    texts: TextRepository,
+    completed: Boolean,
+    at: Instant,
+): SessionStepRecord {
+    val qualityLow = extractionQualityLow ||
+        textId?.let { texts.get(it) }?.let { it.extractionQuality < SessionLifecycle.LOW_EXTRACTION_QUALITY } == true
+    return copy(
+        status = StepStatus.DONE,
+        completed = completed,
+        completedAt = at,
+        extractionQualityLow = qualityLow,
+        excludedFromAnalysis = !completed || !timingValid || qualityLow || session.powerSaveActive,
+    )
 }
 
 /** Los agregados de un paso de lectura a partir de lo acumulado en su texto, como `withProgress` en la sesión. */

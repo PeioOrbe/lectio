@@ -5,7 +5,6 @@ import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.domain.AbandonTrainingSession
-import app.lectio.domain.CompleteReadingStep
 import app.lectio.domain.ConventionalColumns
 import app.lectio.domain.ConventionalReading
 import app.lectio.domain.DeviceContext
@@ -73,8 +72,8 @@ internal class ConventionalStepUseCases(
     /** La fila de la sesión, que toma el dispositivo del paso (`noteStepDevice`), como en el lector. */
     val sessions: SessionRepository,
     val prepare: PrepareStepReading,
+    /** Guarda la lectura del paso y lo cierra, en una escritura. */
     val record: RecordConventionalStep,
-    val complete: CompleteReadingStep,
     /** Salir de un paso cierra la sesión entera (docs/fase-6-diseno.md §4). */
     val abandon: AbandonTrainingSession,
 )
@@ -185,14 +184,15 @@ internal class FreeConventional(
  *   fila de la sesión como en el lector (`noteStepDevice`): el ahorro de batería activo ahora la marca, y
  *   el paso queda fuera del análisis al cerrarse; en la primera lectura de la sesión, la fila toma además
  *   el refresco de esta pantalla, que con marcapasos es el de su resalte.
- * - **«He terminado»** ([complete]) guarda la lectura como el fragmento del paso
- *   (`RecordConventionalStep`) y cierra el paso completo (`CompleteReadingStep`); la sesión sigue abierta
- *   y el lector dice «paso hecho».
+ * - **«He terminado»** ([complete]) guarda la lectura como el fragmento del paso y cierra el paso
+ *   completo, en una transacción (`RecordConventionalStep`); la sesión sigue abierta y el lector dice
+ *   «paso hecho».
  * - **Salir** cierra la sesión entera como incompleta (`AbandonTrainingSession`). El paso se queda como
  *   estaba: el modo 1 no guarda nada hasta «he terminado», y lo que no se guardó no se puede cerrar.
  *
- * El cronómetro del modo 1 no se retoma: si el proceso muere a media lectura, el paso sigue pendiente y
- * sin nada guardado, y volver a él lo lee otra vez desde el principio, como un ejercicio interrumpido.
+ * El cronómetro del modo 1 no se retoma: si el proceso muere a media lectura, o entre «he terminado» y
+ * la escritura, el paso sigue pendiente y sin nada guardado, y volver a él lo lee otra vez desde el
+ * principio, como un ejercicio interrumpido. Un paso pendiente con su lectura guardada no existe.
  */
 internal class StepConventional(
     private val use: ConventionalStepUseCases,
@@ -226,9 +226,8 @@ internal class StepConventional(
         use.abandon(sessionId)
     }
 
-    /** «He terminado»: el fragmento del paso y el paso cerrado, completo; la sesión sigue abierta. */
+    /** «He terminado»: el fragmento del paso y el paso cerrado, completo, a la vez; la sesión sigue abierta. */
     suspend fun complete(reading: ConventionalReading) {
         use.record(sessionId, stepIndex, reading)
-        use.complete(sessionId, stepIndex, completed = true)
     }
 }

@@ -130,17 +130,25 @@ class RecordConventionalBlock(
  *
  * - **El paso** hereda el fragmento, como la sesión de un texto hereda su único bloque: una lectura del
  *   modo 1 se guarda entera al decir «he terminado» y no tiene puntos de guardado. Empieza (`startedAt`)
- *   cuando empezó la lectura.
+ *   cuando empezó la lectura, y **queda cerrado**: `DONE`, completo y con su exclusión del análisis, la
+ *   regla de [CompleteReadingStep] ([closedIn]). «He terminado» es el final de la lectura: no hay nada
+ *   más que guardar en el paso.
  * - **La sesión** lee varios textos: se le **suma** lo que el fragmento añadió al paso, como en
  *   [RecordStepBlock], y su velocidad no se toca (G90). Las marcas de relectura no son pausas ni cambios
  *   de velocidad: la sesión no las cuenta.
  * - **El fragmento** es del tipo y del modo del paso, y su `orderIndex` sigue al mayor de la sesión.
  *
- * Las tres cosas en una transacción ([SessionRepository.saveStepBlock] con la sesión). Cerrar el paso es
- * aparte, con [CompleteReadingStep], como en el lector.
+ * Las tres cosas en una transacción ([SessionRepository.saveStepBlock] con la sesión), con el paso ya
+ * cerrado. Eran dos escrituras, guardar y cerrar, y si la pantalla se cerraba o el proceso moría entre
+ * las dos el paso quedaba pendiente **con** su fragmento: al retomar se volvía a leer desde la primera
+ * página, con el texto ya conocido, y la lectura de control de la línea base era una relectura (revisión
+ * de E1). Guardado y cerrado a la vez, un paso cerrado no admite otra lectura, y uno pendiente no tiene
+ * ninguna: se lee entero, como un ejercicio interrumpido.
  */
 class RecordConventionalStep(
     private val sessions: SessionRepository,
+    /** La calidad de extracción del texto del paso, para su exclusión del análisis. */
+    private val texts: TextRepository,
     private val ids: IdSource,
     private val clock: Clock,
 ) {
@@ -159,18 +167,19 @@ class RecordConventionalStep(
         require(step.textId != null) { "el paso $stepIndex de $sessionId no lee ningún texto" }
         require(step.mode in CONVENTIONAL_MODES) { "el paso $stepIndex de $sessionId no es del modo 1: ${step.mode}" }
         check(step.status == StepStatus.PENDING) { "el paso $stepIndex de $sessionId ya está ${step.status}" }
+        val now = clock.instant()
         val fragment = ConventionalFragment.of(
             blockId = ids.newId(),
             sessionId = sessionId,
             orderIndex = sessions.blocksOf(sessionId).maxOfOrNull { it.orderIndex + 1 } ?: 0,
             spec = BlockSpec(step.mode, step.kind),
             reading = reading,
-            endedAt = clock.instant(),
+            endedAt = now,
             timingSampleRate = step.config.timingSampleRate,
             stepIndex = stepIndex,
         )
         val block = fragment.block
-        val after = step.copy(
+        val read = step.copy(
             startedAt = step.startedAt ?: reading.startedAt,
             wordsPresented = reading.words,
             charsPresented = reading.chars,
@@ -183,6 +192,7 @@ class RecordConventionalStep(
             timingValid = block.timingValid,
             timingJitterP95Nanos = block.timingJitterP95Nanos,
         )
+        val after = read.closedIn(session, texts, completed = true, at = now)
         val updated = session.accumulating(step, after, interactions = emptyList())
         sessions.saveStepBlock(after, block, fragment.segments, fragment.samples, fragment.events, session = updated)
         return RecordedStepBlock(updated, after, block)

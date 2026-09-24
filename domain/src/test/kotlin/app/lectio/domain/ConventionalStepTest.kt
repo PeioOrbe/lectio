@@ -29,8 +29,8 @@ import kotlinx.coroutines.test.runTest
 class ConventionalStepTest : StringSpec({
 
     /** Una línea base mínima: el texto 1 en el modo 1 y sus preguntas, sobre los dobles de [StepWorld]. */
-    suspend fun StepWorld.baseline() = plan(
-        session = StepPlans.session(planKind = SessionPlanKind.BASELINE),
+    suspend fun StepWorld.baseline(powerSave: Boolean = false) = plan(
+        session = StepPlans.session(powerSave = powerSave, planKind = SessionPlanKind.BASELINE),
         steps = listOf(
             SessionStepRecord(
                 sessionId = StepPlans.SESSION,
@@ -69,7 +69,7 @@ class ConventionalStepTest : StringSpec({
             val world = StepWorld()
             world.baseline()
             val before = checkNotNull(world.sessions.get(StepPlans.SESSION))
-            val record = RecordConventionalStep(world.sessions, CountingIds("b"), world.clock)
+            val record = RecordConventionalStep(world.sessions, world.texts, CountingIds("b"), world.clock)
 
             val saved = record(StepPlans.SESSION, 0, reading(words = 6))
 
@@ -86,7 +86,11 @@ class ConventionalStepTest : StringSpec({
             world.sessions.events.map { it.type } shouldContainExactly listOf(InteractionType.REREAD_MARK)
 
             val step = world.step(0)
-            step.status shouldBe StepStatus.PENDING
+            withClue("«he terminado» cierra el paso con su fragmento, en la misma escritura") {
+                (step.status to step.completed) shouldBe (StepStatus.DONE to true)
+                step.completedAt shouldBe block.endedAt
+                step.excludedFromAnalysis shouldBe false
+            }
             step.startedAt shouldBe Instant.ofEpochMilli(40_000)
             step.wordsPresented shouldBe 6
             step.activeMillis shouldBe 60_000L
@@ -103,11 +107,24 @@ class ConventionalStepTest : StringSpec({
             }
             session.isOpen shouldBe true
 
-            withClue("el paso se cierra aparte, y ya cerrado no admite otro fragmento") {
-                world.completeStep()(StepPlans.SESSION, 0, completed = true).status shouldBe StepStatus.DONE
+            withClue("ya cerrado, no admite otro fragmento: una relectura no sustituye a la lectura guardada") {
                 shouldThrow<IllegalStateException> { record(StepPlans.SESSION, 0, reading(words = 6)) }
                 world.sessions.blocks shouldHaveSize 1
             }
+        }
+    }
+
+    "el paso del modo 1 se cierra con su exclusión, como el del lector: el ahorro de batería lo deja fuera" {
+        runTest {
+            val world = StepWorld()
+            world.baseline(powerSave = true)
+            val record = RecordConventionalStep(world.sessions, world.texts, CountingIds("b"), world.clock)
+
+            record(StepPlans.SESSION, 0, reading(words = 6))
+
+            val step = world.step(0)
+            (step.status to step.completed) shouldBe (StepStatus.DONE to true)
+            step.excludedFromAnalysis shouldBe true
         }
     }
 
@@ -115,7 +132,7 @@ class ConventionalStepTest : StringSpec({
         runTest {
             val world = StepWorld()
             world.plan()
-            val record = RecordConventionalStep(world.sessions, CountingIds("b"), world.clock)
+            val record = RecordConventionalStep(world.sessions, world.texts, CountingIds("b"), world.clock)
             shouldThrow<IllegalArgumentException> { record(StepPlans.SESSION, StepPlans.RSVP, reading(words = 6)) }
             shouldThrow<IllegalArgumentException> { record(StepPlans.SESSION, StepPlans.WARMUP, reading(words = 6)) }
             world.sessions.blocks shouldHaveSize 0
