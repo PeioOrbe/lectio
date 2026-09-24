@@ -1135,6 +1135,15 @@ Tres formatos, desde Ajustes → Datos:
 
 El `README.md` del paquete se genera automáticamente e incluye el diccionario de cada columna, las unidades y una advertencia sobre `timingValid`. Sin diccionario, un CSV de 40 columnas es inútil dentro de seis meses.
 
+Lo que fijó la fase 7 al escribir `:data:export` (el módulo 41), por si alguna vez se lee un CSV de estos sin tener el código delante:
+
+- **Separador de campos `,` y separador decimal `.`**, no la coma decimal del español, y todo número formateado con `Locale.ROOT`. Con el móvil en español, `String.format("%.3f", 0,85)` da «0,85» y **parte la columna en dos**; y `,` + `.` es lo que leen `read.csv` y `pandas.read_csv` sin argumentos.
+- **Una celda vacía es «no hay dato», nunca un cero.** Es la misma distinción que P1 hace en la interfaz, en el único sitio donde de verdad se puede perder: una `comprehension` vacía significa que esa lectura no tuvo preguntas que puntuaran; un cero significaría que se respondieron y se fallaron todas.
+- **La regla 2 en un fichero de datos.** Se exporta **todo**, también las sesiones sin comprensión: quitarlas sesgaría el fichero, porque se irían justo las lecturas libres, que son la mayoría, y quien mirase las que quedan concluiría otra cosa. La regla se cumple donde importa, que es que un WPM no se pueda leer como validado por error: `comprehension_measured` va como columna propia —para que un filtro no dependa de cómo trate los vacíos la herramienta de turno—, `effective_wpm` sale vacío cuando no hay comprensión, y el `README` lo dice con esas palabras.
+- **Una fila que no case con su cabecera no se escribe.** Es el fallo más caro de un CSV: no rompe nada al escribirlo, desplaza todas las columnas de la derecha, y quien lo lea analizará una variable creyendo que es otra. Vale más una exportación que no sale que una que miente.
+- **El orden de las columnas es contrato** y no cambia: un script que lee por posición se rompería en silencio. Las columnas nuevas van al final.
+- **`experiments.csv` no viaja todavía**, y el `README` dice que no es un fichero vacío a propósito sino que su tabla llega con la fase 8. `drills.csv` sí, desde que la fase 6 trajo `drill_result`.
+
 **Dos cosas que el diccionario tiene que decir bien** (v7, fase 6):
 
 - **`session.retentionImmediate` no es la retención** y no se ofrece como tal: es una columna muerta (§2.3). La retención es un paso con `delayBucket = MIN_10` en `steps.csv`, y sus respuestas están en `answers.csv` con el `stepIndex` de la lectura por la que preguntan.

@@ -147,7 +147,7 @@ mide con preguntas generadas. Escribir la C son 72 ítems y va detrás de A5, no
 cimiento, no la fase: la entidad, el record y el DAO de `retention_probe` —escritos y **sin cablear a
 `@Database`**, que es de la v8—; `Purpose.RETENTION` con su camino en el resolutor; la recarga del
 corpus que recalifica, que es lo que cierra A5 sin tocar código; y `predictError` con `fittedCurve`.
-Las 29 decisiones, **G221–G249**, en `docs/09` §14. Las dos que más arrastran:
+Las decisiones de la capa 0, **G221–G249**, en `docs/09` §14. Las dos que más arrastran:
 
 - **La sonda servía las preguntas de la prueba inmediata.** `stableIdOf` sale de
   `generatorId:generatorVersion:segmentHash:variant` y **la semilla no entra**, así que salarla no
@@ -162,6 +162,25 @@ sus cuarenta curvas son siempre las mismas y con ellas el 8 % se cumple. **Con o
 que el 8 % no es una propiedad del ajuste sino de esas cuarenta curvas, y debajo está el límite de
 información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos, con una cota puesta a mano
 —no medida— e imprime el recuento (G249).
+
+**Hechas después**, con `main` ya dentro (las decisiones, **G250–G258**):
+
+- **La v8.** `retention_probe` cableada a `@Database`, con su migración, su DAO por Hilt y su test.
+  El `8.json` lo escribe KSP al compilar: el CI lo genera para su pasada pero **no queda en git**.
+  Hay que compilar una vez en una máquina con Gradle y comprometerlo, o la v8 → v9 se quedará sin
+  esquema contra el que validar.
+- **La capa C, su mitad de Kotlin puro.** El puerto `RetentionScheduler`, `ScheduleRetention` y
+  `RescheduleRetention`. Programa **solo las dos ventanas largas**: la de 10 minutos la trajo la
+  fase 6 con su reparto 3 + 3, así que la mitad de la decisión de apertura que la aparcaba «hasta
+  que tenga bloque anfitrión» ya no aplica (G251). Y las exclusiones de `androidx.work.workdb` del
+  respaldo, que van **antes** de meter WorkManager y no después.
+- **La capa G, su núcleo.** `:data:export` (módulo **41**) con el CSV y el diccionario de variables.
+  Sin dependencias externas nuevas.
+
+**Lo que bloquea de verdad**: `dl.google.com`. Sin él no se puede comprobar la versión de WorkManager
+—y la cabecera del catálogo prohíbe inventarla—, así que la mitad Android de la capa C está parada;
+y sin compilar no se regraban capturas, que es lo que deja el dashboard (capa F) fuera de alcance.
+Por eso la fase avanza por donde puede: primero lo que es Kotlin puro o no toca pantalla.
 
 **Este contenedor no compila.** No trae SDK de Android y la red deniega `dl.google.com`, donde vive
 AGP: no arranca ni un módulo de Kotlin puro, porque el `build.gradle.kts` raíz declara los plugins de
