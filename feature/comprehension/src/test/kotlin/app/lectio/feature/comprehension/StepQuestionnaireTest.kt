@@ -16,6 +16,7 @@ import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Duration
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +92,31 @@ class StepQuestionnaireTest {
             sessions.answers shouldHaveSize 4
             sessions.answers.map { it.stepIndex }.toSet() shouldBe setOf(READING)
             sessions.answers.map { it.delayBucket }.toSet() shouldBe setOf(DelayBucket.IMMEDIATE)
+        }
+    }
+
+    @Test
+    fun laEvidenciaSaleDelTrozoQueSeLeyóYNoDelTextoEntero() = runTest(dispatcher) {
+        // El defecto D1 del emulador: con un trozo que no es el primero, la evidencia se recortaba
+        // sobre el documento y citaba el preámbulo, que en ese paso no se había leído. Los offsets de
+        // una pregunta son del cuerpo del trozo (GeneratedQuestion.sourceCharStart).
+        val sessions = StepSessions(
+            steps = listOf(StepFixtures.reading(segmentId = "k2"), StepFixtures.immediate()),
+        )
+        val texts = StepTexts(document = StepFixtures.DOCUMENT, segments = listOf(StepFixtures.SECOND_CHUNK))
+        val vm = viewModel(sessions, MovableClock(READ_AT.plusSeconds(30)), stepIndex = IMMEDIATE, texts = texts)
+        advanceUntilIdle()
+
+        answer(vm, 0, 1, 0, 0)
+        advanceUntilIdle()
+
+        val reviewed = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Reviewed>()
+        val evidence = reviewed.items.first().evidence.shouldNotBeNull()
+        withClue("el tramo 0..40 es del cuerpo del trozo, así que cita lo que se leyó") {
+            evidence shouldBe StepFixtures.CONTENT.substring(0, 40).trim()
+        }
+        withClue("y no puede caer en el preámbulo, que es de otro trozo") {
+            StepFixtures.PREAMBLE shouldNotContain evidence
         }
     }
 
@@ -288,6 +314,30 @@ class StepQuestionnaireTest {
         unmeasured.reason shouldBe UnmeasuredReason.BLOCK_INCOMPLETE
         unmeasured.step.shouldBeNull()
         unmeasured.result.shouldNotBeNull().achievedWpm shouldBe (250.0 plusOrMinus 0.001)
+    }
+
+    @Test
+    fun enElCuestionarioLibreLaEvidenciaTambiénSaleDelTrozoQueSeLeyó() = runTest(dispatcher) {
+        // La misma vía sin paso: una sesión de un texto terminada sobre el segundo trozo (D1 afecta a las dos)
+        val sessions = StepSessions(
+            session = StepFixtures.session()
+                .copy(textId = "t1", segmentId = "k2", completed = true, achievedWpm = 250.0),
+            steps = emptyList(),
+        )
+        val texts = StepTexts(document = StepFixtures.DOCUMENT, segments = listOf(StepFixtures.SECOND_CHUNK))
+        val vm = viewModel(sessions, MovableClock(READ_AT), stepIndex = null, texts = texts)
+        advanceUntilIdle()
+
+        val answering = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Answering>()
+        answer(vm, *IntArray(answering.total))
+        advanceUntilIdle()
+
+        val reviewed = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Reviewed>()
+        val evidence = reviewed.items.first().evidence.shouldNotBeNull()
+        evidence shouldBe StepFixtures.CONTENT.substring(0, 40).trim()
+        withClue("y no puede caer en el preámbulo, que es de otro trozo") {
+            StepFixtures.PREAMBLE shouldNotContain evidence
+        }
     }
 
     @Test

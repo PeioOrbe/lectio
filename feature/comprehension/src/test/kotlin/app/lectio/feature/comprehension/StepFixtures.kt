@@ -77,8 +77,18 @@ internal object StepFixtures {
         questions = (0 until 6).map { question(it, type = QuestionType.entries[it]) } + question(6, trap = true),
     )
 
-    /** El texto: la evidencia de cada pregunta son sus primeros 41 caracteres (`question`). */
+    /** El trozo que se leyó: la evidencia de cada pregunta son sus primeros 41 caracteres (`question`). */
     const val CONTENT = "La tubería del pozo sobresale del suelo porque el terreno se hunde con los años."
+
+    /**
+     * Lo que va **antes** del trozo en el documento. Ninguna de sus palabras está en [CONTENT], así que
+     * una evidencia recortada aquí se reconoce a simple vista, que es lo que se vio en el emulador.
+     */
+    const val PREAMBLE = "Este prólogo pertenece a otro trozo y nadie ha preguntado por él: " +
+        "habla de relojería suiza, de pastoreo trashumante y de ajedrez por correspondencia.\n\n"
+
+    /** El documento entero, de dos trozos: [PREAMBLE] y después [CONTENT]. */
+    const val DOCUMENT = PREAMBLE + CONTENT
 
     fun session(planKind: SessionPlanKind = SessionPlanKind.FULL) = SessionRecord(
         id = SESSION,
@@ -125,14 +135,17 @@ internal object StepFixtures {
     )
 
     /** La lectura del paso 3, el RSVP del par, terminada a 300 WPM. */
-    fun reading(completed: Boolean = true) = SessionStepRecord(
+    fun reading(
+        completed: Boolean = true,
+        segmentId: String = "k1",
+    ) = SessionStepRecord(
         sessionId = SESSION,
         stepIndex = READING,
         kind = BlockKind.RSVP,
         mode = ReadingMode.RSVP,
         status = StepStatus.DONE,
         textId = TEXT,
-        segmentId = "k1",
+        segmentId = segmentId,
         targetWpm = 300,
         config = CONFIG,
         startedAt = READ_AT.minusSeconds(200),
@@ -160,11 +173,21 @@ internal object StepFixtures {
         startedAt = READ_AT.takeIf { prepared },
     )
 
-    /** El trozo que lee la sesión de un texto del cuestionario libre. */
+    /** El trozo que lee la sesión de un texto del cuestionario libre: el **primero**, el que empieza en 0. */
     val SEGMENT = TextSegmentRecord(
         id = "k1", textId = TEXT, kind = SegmentKind.CHUNK, label = "", orderIndex = 0, charStart = 0,
         charEnd = CONTENT.length, contentHash = "h1", wordCount = 16, syllableCount = 32, difficultyScore = 0.4,
         genreOverride = null, hasQuestionSet = true,
+    )
+
+    /**
+     * El **segundo** trozo de [DOCUMENT], el que empieza pasado [PREAMBLE]. Es el caso que destapó el
+     * defecto: con el primero los offsets del trozo y los del documento coinciden y no se nota nada.
+     */
+    val SECOND_CHUNK = TextSegmentRecord(
+        id = "k2", textId = TEXT, kind = SegmentKind.CHUNK, label = "", orderIndex = 1,
+        charStart = PREAMBLE.length, charEnd = DOCUMENT.length, contentHash = "h2", wordCount = 16,
+        syllableCount = 32, difficultyScore = 0.4, genreOverride = null, hasQuestionSet = true,
     )
 
     /** La retención del paso 10, con las impares que le dejó el paso 4 o sin ellas. */
@@ -299,17 +322,23 @@ internal class StepQuestionRepository(
 }
 
 /**
- * El texto de [StepFixtures.TEXT] y su trozo, lo único que el cuestionario lee de la biblioteca. Con
- * [brokenContent], leer el texto falla: la evidencia de la corrección no se puede sacar.
+ * El texto de [StepFixtures.TEXT] y sus trozos, lo único que el cuestionario lee de la biblioteca. Con
+ * [brokenContent], leer el texto falla: la evidencia de la corrección no se puede sacar. Por defecto el
+ * documento es un solo trozo ([StepFixtures.SEGMENT]); con [document] y [segments] se le pone el
+ * preámbulo delante y el trozo que se leyó es el segundo.
  */
-internal class StepTexts(var brokenContent: Boolean = false) : TextRepository by unexpected<TextRepository>() {
+internal class StepTexts(
+    var brokenContent: Boolean = false,
+    private val document: String = StepFixtures.CONTENT,
+    private val segments: List<TextSegmentRecord> = listOf(StepFixtures.SEGMENT),
+) : TextRepository by unexpected<TextRepository>() {
     override suspend fun content(id: String): String {
         check(id == StepFixtures.TEXT) { "no existe el texto $id" }
         check(!brokenContent) { "el fichero del texto no se lee" }
-        return StepFixtures.CONTENT
+        return document
     }
 
-    override suspend fun segment(id: String): TextSegmentRecord? = StepFixtures.SEGMENT.takeIf { it.id == id }
+    override suspend fun segment(id: String): TextSegmentRecord? = segments.firstOrNull { it.id == id }
 
     /** Sin ficha: el texto no está reservado para nada. */
     override suspend fun get(id: String): TextRecord? = null

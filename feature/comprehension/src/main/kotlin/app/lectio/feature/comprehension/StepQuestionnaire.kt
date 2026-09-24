@@ -108,14 +108,14 @@ internal class StepQuestionnaire(
         chosen: Map<String, Int?>,
     ): ComprehensionUiState.Reviewed {
         val reading = scored.reading
-        val content = reading.textId?.let { contentOf(it) }
+        val passage = reading.segmentId?.let { passageOf(it) }
         val items = questions.map { question ->
             val selected = chosen[question.id]
             ReviewedItem(
                 question = question,
                 selectedIndex = selected,
                 isCorrect = selected == question.correctIndex,
-                evidence = evidenceOf(question.sourceCharStart, question.sourceCharEnd, content),
+                evidence = evidenceOf(question.sourceCharStart, question.sourceCharEnd, passage),
             )
         }
         val scoring = items.filterNot { it.question.isTrap }
@@ -146,14 +146,17 @@ internal class StepQuestionnaire(
     }
 
     /**
-     * El texto de la lectura, para la evidencia de cada pregunta; null si no se puede leer. Se lee **después**
-     * de guardar lo respondido, y un fallo aquí no debe esconder una corrección ya guardada —el paso ya está
-     * hecho y el anfitrión sigue con el siguiente, así que no habría otra ocasión de verla—: se enseña sin
-     * evidencia, y el fallo va al registro.
+     * El **pasaje que se leyó** —el cuerpo del trozo de la lectura, no el texto entero— para la evidencia de
+     * cada pregunta; null si no se puede leer. Es el trozo del que se generaron, así que es la cadena sobre
+     * la que valen sus offsets ([passageOf]).
+     *
+     * Se lee **después** de guardar lo respondido, y un fallo aquí no debe esconder una corrección ya
+     * guardada —el paso ya está hecho y el anfitrión sigue con el siguiente, así que no habría otra ocasión
+     * de verla—: se enseña sin evidencia, y el fallo va al registro.
      */
-    private suspend fun contentOf(textId: String): String? = runCatching { texts.content(textId) }
+    private suspend fun passageOf(segmentId: String): String? = runCatching { texts.passageOf(segmentId) }
         .onFailure { if (it is CancellationException) throw it }
-        .onFailure { Log.w(TAG, "no se pudo leer el texto $textId para la evidencia del paso $stepIndex", it) }
+        .onFailure { Log.w(TAG, "no se pudo leer el trozo $segmentId para la evidencia del paso $stepIndex", it) }
         .getOrNull()
 
     /**
@@ -234,17 +237,37 @@ internal class StepQuestionnaire(
 }
 
 /**
- * El trozo del texto donde estaba la respuesta, para enseñarlo al corregir (docs/06 §2.2): lo usan el
- * cuestionario libre y el de un paso. null en la idea principal y en la trampa, que no tienen evidencia.
+ * El **cuerpo del trozo** [segmentId], que es el pasaje sobre el que valen los offsets de sus preguntas
+ * (`GeneratedQuestion.sourceCharStart`): `texto.substring(charStart, charEnd)`, **sin `trim`**, que es la
+ * cadena exacta que recibió el generador. null si el trozo ya no está.
+ *
+ * No es el texto entero. Los dos coinciden solo en el primer trozo —y en un texto curado, que se carga
+ * como un trozo único que empieza en 0—, y en cualquier otro recortar sobre el texto entero cita un
+ * pasaje que no se leyó (defecto D1 del emulador).
+ */
+internal suspend fun TextRepository.passageOf(segmentId: String): String? {
+    val segment = segment(segmentId) ?: return null
+    val content = content(segment.textId)
+    val start = segment.charStart.coerceIn(0, content.length)
+    val end = segment.charEnd.coerceIn(start, content.length)
+    return content.substring(start, end)
+}
+
+/**
+ * El tramo del **pasaje que se leyó** donde estaba la respuesta, para enseñarlo al corregir (docs/06
+ * §2.2): lo usan el cuestionario libre y el de un paso. null en la idea principal y en la trampa, que no
+ * tienen evidencia, y null si no se pudo leer el pasaje.
+ *
+ * [passage] es el cuerpo del trozo del que salieron las preguntas ([passageOf]), nunca el texto entero.
  */
 internal fun evidenceOf(
     start: Int?,
     end: Int?,
-    content: String?,
-): String? = if (start == null || end == null || content == null) {
+    passage: String?,
+): String? = if (start == null || end == null || passage == null) {
     null
 } else {
-    content.substring(start.coerceIn(0, content.length), end.coerceIn(0, content.length))
+    passage.substring(start.coerceIn(0, passage.length), end.coerceIn(0, passage.length))
         .trim()
         .ifBlank { null }
 }

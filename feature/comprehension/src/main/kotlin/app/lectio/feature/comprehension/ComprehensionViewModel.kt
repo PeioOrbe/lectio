@@ -295,14 +295,17 @@ class ComprehensionViewModel @Inject constructor(
             ),
         )
 
-        val content = session.segmentId?.let { texts.segment(it) }?.let { texts.content(it.textId) }
+        // El cuerpo del **trozo** que se leyó, que es donde apuntan los offsets de sus preguntas
+        // (`GeneratedQuestion.sourceCharStart`): sobre el texto entero, cualquier trozo que no sea el
+        // primero citaría un pasaje que no se leyó.
+        val passage = session.segmentId?.let { texts.passageOf(it) }
         _state.value = ComprehensionUiState.Reviewed(
             items = answering.questions.map { question ->
                 ReviewedItem(
                     question = question,
                     selectedIndex = answering.selected[question.id],
                     isCorrect = answering.selected[question.id] == question.correctIndex,
-                    evidence = evidenceOf(question.sourceCharStart, question.sourceCharEnd, content),
+                    evidence = evidenceOf(question.sourceCharStart, question.sourceCharEnd, passage),
                 )
             },
             result = resultOf(session, scored.comprehension).copy(
