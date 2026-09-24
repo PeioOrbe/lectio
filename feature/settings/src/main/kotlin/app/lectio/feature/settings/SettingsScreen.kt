@@ -288,7 +288,8 @@ private fun SessionSettings(
  * La distancia ojo-pantalla, a mano (docs/10 §115: la cámara frontal espera a la fase 10). Sin introducir
  * no hay número que enseñar: una distancia por defecto sería inventada. Desde ahí, «+» lleva al mínimo
  * de [EyeDistanceLimits] y sube de centímetro en centímetro; «−» en el mínimo la deja otra vez sin
- * introducir, y el campo visual la volverá a pedir.
+ * introducir, y el campo visual la volverá a pedir ([SettingsSteps.eyeDistanceDown] y
+ * [SettingsSteps.eyeDistanceUp]).
  */
 @Composable
 private fun EyeDistanceRow(
@@ -303,12 +304,8 @@ private fun EyeDistanceRow(
         } else {
             stringResource(R.string.settings_eye_distance_not_entered)
         },
-        onDown = {
-            onChange(if (!entered || value <= EyeDistanceLimits.MIN_CM) EyeDistanceLimits.NOT_ENTERED else value - 1)
-        },
-        onUp = {
-            onChange(if (!entered) EyeDistanceLimits.MIN_CM else minOf(value + 1, EyeDistanceLimits.MAX_CM))
-        },
+        onDown = { onChange(SettingsSteps.eyeDistanceDown(value)) },
+        onUp = { onChange(SettingsSteps.eyeDistanceUp(value)) },
     )
 }
 

@@ -1,5 +1,6 @@
 package app.lectio.feature.settings
 
+import app.lectio.core.model.EyeDistanceLimits
 import kotlin.math.round
 import kotlin.math.roundToInt
 
@@ -30,6 +31,25 @@ internal object SettingsSteps {
         direction,
         range.start.toDouble()..range.endInclusive.toDouble(),
     ).toFloat()
+
+    /**
+     * «−» en la distancia a la pantalla: un centímetro menos, y en el mínimo de [EyeDistanceLimits] —o sin
+     * introducir— la deja sin introducir, para que el campo visual la vuelva a pedir. No puede pedir un
+     * valor por debajo del mínimo: `coherent()` lo subiría al mínimo, y la distancia no volvería nunca a
+     * «sin introducir».
+     */
+    fun eyeDistanceDown(value: Int): Int = if (value <= EyeDistanceLimits.MIN_CM) {
+        EyeDistanceLimits.NOT_ENTERED
+    } else {
+        value - 1
+    }
+
+    /** «+» en la distancia: sin introducir, el mínimo; si no, un centímetro más, hasta el máximo. */
+    fun eyeDistanceUp(value: Int): Int = if (value == EyeDistanceLimits.NOT_ENTERED) {
+        EyeDistanceLimits.MIN_CM
+    } else {
+        minOf(value + 1, EyeDistanceLimits.MAX_CM)
+    }
 
     private const val DECIMALS = 100.0
 }
