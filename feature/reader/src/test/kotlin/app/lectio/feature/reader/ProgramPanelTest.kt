@@ -1,6 +1,9 @@
 package app.lectio.feature.reader
 
 import android.content.Context
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
@@ -81,15 +84,19 @@ class ProgramPanelTest {
         compose.onNodeWithText(context.getString(I18nR.string.reader_panel_words_per_fixation)).assertExists()
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Test
     fun enUnPasoDelParNoSeOfreceNadaCongeladoNiLaVelocidad() {
         compose.setContent {
             LectioReaderTheme(ReaderTheme.DARK) {
-                ControlSheetContent(
-                    readingState(programLevel = null, planned = true, speedLocked = true),
-                    onIntent = {},
-                    onOpenSettings = {},
-                )
+                // sobre el fondo y con el color de texto de la hoja, como se ve en el lector
+                Surface(color = BottomSheetDefaults.ContainerColor) {
+                    ControlSheetContent(
+                        readingState(programLevel = null, planned = true, speedLocked = true),
+                        onIntent = {},
+                        onOpenSettings = {},
+                    )
+                }
             }
         }
         compose.waitForIdle()

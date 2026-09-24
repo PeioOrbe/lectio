@@ -39,8 +39,11 @@ class PagedLayout(
         var top = 0f
         for (line in 0 until lines) {
             val bottom = layout.getLineBottom(line)
-            // un renglón que no cabe en la columna en curso abre otra; el primero de todos, siempre
-            if (slot < 0 || bottom - top > pageHeightPx) {
+            // un renglón que no cabe en la columna en curso abre otra; el primero de todos, siempre. El
+            // hueco entre dos párrafos no abre ninguna: se queda al final de la anterior, por debajo de
+            // la página y sin nada que ver, para que la siguiente empiece con texto. Si no, la columna de
+            // la derecha empezaba un renglón más abajo que la de la izquierda, y una página, en blanco
+            if (slot < 0 || (bottom - top > pageHeightPx && !isGap(line))) {
                 slot++
                 firsts += line
                 top = layout.getLineTop(line)
@@ -89,6 +92,9 @@ class PagedLayout(
         val slots = slotsOf(page)
         return linesOfSlot(slots.first).first..linesOfSlot(slots.last).last
     }
+
+    /** Un renglón sin nada que ver: el hueco que deja un salto de párrafo. */
+    private fun isGap(line: Int): Boolean = layout.getLineEnd(line, visibleEnd = true) <= layout.getLineStart(line)
 
     /**
      * Los tokens de cada renglón, en orden: los que **empiezan** en él. La maquetación no pone guiones
