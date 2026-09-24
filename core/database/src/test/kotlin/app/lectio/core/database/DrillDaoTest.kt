@@ -151,7 +151,7 @@ class DrillDaoTest {
             expected = "casa", given = if (i == 1) null else "casa", isCorrect = i != 1, responseMillis = 700L + i,
             plannedStimulusFrames = 3, shownStimulusFrames = if (i == 2) 4 else 3, stimulusNanos = 50_000_000L,
             maskNanos = 100_000_000L, flagged = i == 2, flagReason = if (i == 2) "STIMULUS_FRAMES" else null,
-            eccentricityDeg = 10.0 + i, side = "RIGHT",
+            eccentricityDeg = 10.0 + i, side = "RIGHT", drivesStaircase = true,
         )
     }
 

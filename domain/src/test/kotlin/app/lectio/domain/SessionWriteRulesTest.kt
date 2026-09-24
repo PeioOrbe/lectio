@@ -86,7 +86,8 @@ class SessionWriteRulesTest : StringSpec({
 
     /**
      * Tres ensayos del campo visual: el 0 a la izquierda, acertado —cuenta para la pasada y no mueve la
-     * escalera—; el 1 a la derecha, fallado; y el 2 marcado (acertado, pero no cuenta).
+     * escalera, y lo dice su `drivesStaircase`—; el 1 a la derecha, fallado; y el 2 marcado (acertado, pero
+     * no cuenta).
      */
     fun trials(resultId: String) = (0 until 3).map { i ->
         DrillTrialRecord(
@@ -94,7 +95,7 @@ class SessionWriteRulesTest : StringSpec({
             given = "a", isCorrect = i != 1, responseMillis = 600L, plannedStimulusFrames = 6,
             shownStimulusFrames = if (i == 2) 7 else 6, stimulusNanos = 50_000_000L, maskNanos = 100_000_000L,
             flagged = i == 2, flagReason = if (i == 2) "STIMULUS_FRAMES" else null, eccentricityDeg = 8.0,
-            side = if (i == 0) "LEFT" else "RIGHT",
+            side = if (i == 0) "LEFT" else "RIGHT", drivesStaircase = i != 0,
         )
     }
 
@@ -233,6 +234,28 @@ class SessionWriteRulesTest : StringSpec({
         }
         drills.get("r1").shouldBeNull()
         sessions.step("f", 3) shouldBe plan[3]
+    }
+
+    "un ensayo que no mueve la escalera y tampoco fue a la izquierda cuadra: la marca se guarda" {
+        val sessions = FakeSessionRepository()
+        sessions.createWithSteps(full, plan)
+        val drills = FakeDrillRepository(sessions)
+        // el ensayo 2, sin marcar, sobre el punto de fijación (`CENTER`, el nivel C del campo visual): cuenta
+        // para la pasada y no mueve la escalera. Deducirlo de `side != 'LEFT'` lo contaría entre los suyos, no
+        // cuadraría con el recuento del motor y tiraría al guardar una pasada ya terminada
+        val withCenter = trials("r1").map { trial ->
+            if (trial.trialIndex == 2) {
+                trial.copy(side = "CENTER", flagged = false, flagReason = null, drivesStaircase = false)
+            } else {
+                trial
+            }
+        }
+        val run = result("r1").copy(
+            trialCount = 3, flaggedCount = 0, correctCount = 2, staircaseTrialCount = 1, staircaseCorrectCount = 0,
+            accuracy = 2.0 / 3,
+        )
+        drills.saveRun(run, withCenter, block("fb", "f", 3), drillDone).shouldBeTrue()
+        drills.trialsOf("r1").count { it.drivesStaircase } shouldBe 1
     }
 
     "reintentar la pasada de un paso ya hecho devuelve false, como Room, y no deja otra" {

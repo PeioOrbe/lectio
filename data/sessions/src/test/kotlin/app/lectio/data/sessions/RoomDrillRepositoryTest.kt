@@ -149,7 +149,7 @@ class RoomDrillRepositoryTest {
             expected = "año", given = "año", isCorrect = i != 2, responseMillis = 600L, plannedStimulusFrames = 6,
             shownStimulusFrames = if (i == 2) 7 else 6, stimulusNanos = 50_000_000L, maskNanos = 100_000_000L,
             flagged = i == 2, flagReason = if (i == 2) "STIMULUS_FRAMES" else null, eccentricityDeg = 8.0 + i,
-            side = if (i == 0) "RIGHT" else "LEFT",
+            side = if (i == 0) "RIGHT" else "LEFT", drivesStaircase = i == 0,
         )
     }
 

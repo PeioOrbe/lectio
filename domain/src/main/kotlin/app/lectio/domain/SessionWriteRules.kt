@@ -130,8 +130,9 @@ object SessionWriteRules {
      * [DrillRepository.saveRun]: los ensayos son de la pasada y sus recuentos cuadran con ellos
      * —`trialCount`, todos, marcados incluidos; `flaggedCount`, los marcados; `correctCount`, los
      * aciertos de los que cuentan; `staircaseTrialCount` y `staircaseCorrectCount`, los que además mueven
-     * la escalera, los que no fueron a la izquierda (`side != 'LEFT'`), y sus aciertos—; [block] y [step]
-     * van juntos y solo en una pasada de sesión, los tres del mismo paso, y el paso llega `DONE`.
+     * la escalera —los marcados con `drivesStaircase`, que el motor decide y no se deduce del lado— y sus
+     * aciertos—; [block] y [step] van juntos y solo en una pasada de sesión, los tres del mismo paso, y el
+     * paso llega `DONE`.
      */
     fun requireDrillRun(
         result: DrillResultRecord,
@@ -147,10 +148,10 @@ object SessionWriteRules {
         require(result.correctCount == trials.count { !it.flagged && it.isCorrect }) {
             "correctCount son los aciertos de los ensayos que cuentan, los no marcados"
         }
-        val driving = trials.filter { !it.flagged && it.side != LEFT_SIDE }
+        val driving = trials.filter { !it.flagged && it.drivesStaircase }
         require(result.staircaseTrialCount == driving.size) {
-            "staircaseTrialCount son los ensayos que cuentan y mueven la escalera, los que no fueron a la " +
-                "izquierda: ${result.staircaseTrialCount} y hay ${driving.size}"
+            "staircaseTrialCount son los ensayos que cuentan y mueven la escalera: " +
+                "${result.staircaseTrialCount} y hay ${driving.size}"
         }
         require(result.staircaseCorrectCount == driving.count { it.isCorrect }) {
             "staircaseCorrectCount son los aciertos de los ensayos que mueven la escalera"
@@ -172,10 +173,4 @@ object SessionWriteRules {
         sessionId: String,
         stepIndex: Int,
     ): Boolean = this.sessionId == sessionId && this.stepIndex == stepIndex
-
-    /**
-     * El lado que **no** mueve la escalera (`Side.LEFT` de `:engine:drills`, en `drill_trial.side`): en el
-     * campo visual es otra condición (docs/10 §117b), y fuera de él ningún ensayo lleva ese lado.
-     */
-    private const val LEFT_SIDE = "LEFT"
 }

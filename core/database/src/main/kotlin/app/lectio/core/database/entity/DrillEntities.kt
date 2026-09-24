@@ -118,4 +118,11 @@ data class DrillTrialEntity(
     val eccentricityDeg: Double?,
     /** `LEFT`, `RIGHT` o `CENTER`. */
     val side: String?,
+    /**
+     * Si el ensayo movió la escalera, o la habría movido de no estar [flagged]: lo que decidió el motor, no
+     * lo que se deduzca de [side]. `DrillResultEntity.staircaseTrialCount` son los no marcados con esta
+     * marca, y así una condición futura que no vaya a la izquierda y tampoco mueva la escalera se guarda
+     * como es.
+     */
+    val drivesStaircase: Boolean,
 )

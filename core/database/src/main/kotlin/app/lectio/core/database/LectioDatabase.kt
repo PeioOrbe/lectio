@@ -766,6 +766,7 @@ private val CREATE_V7 = listOf(
         `flagReason` TEXT,
         `eccentricityDeg` REAL,
         `side` TEXT,
+        `drivesStaircase` INTEGER NOT NULL,
         PRIMARY KEY(`drillResultId`, `trialIndex`),
         FOREIGN KEY(`drillResultId`) REFERENCES `drill_result`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
     )

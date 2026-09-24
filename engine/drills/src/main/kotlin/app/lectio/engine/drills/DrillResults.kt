@@ -17,8 +17,10 @@ import app.lectio.engine.drills.trial.FramePeriodVerdict
  * @property stimulusNanos y [maskNanos]: lo medido entre marcas de fotograma, o -1 si no se sabe
  *   (el ensayo se cortó con la fase en pantalla; va marcado).
  * @property side el nombre de `Side`, o null fuera del campo visual.
- * @property drivesStaircase si movió (o habría movido, de no estar marcado) la escalera. No tiene
- *   columna: se deduce de [side] (los de la izquierda no la mueven).
+ * @property drivesStaircase si movió (o habría movido, de no estar marcado) la escalera. Tiene columna
+ *   (`drill_trial.drivesStaircase`) y **no** se deduce de [side]: hoy son lo mismo —solo la izquierda del
+ *   campo visual queda fuera—, pero quien lo decide es el motor, y la regla de escritura comprueba
+ *   `staircaseTrialCount` contra esta marca, no contra el lado.
  */
 data class DrillTrialRecord(
     val trialIndex: Int,

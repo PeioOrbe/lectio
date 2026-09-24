@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "ee87eb7012811c386dbfb3453fc1b261",
+    "identityHash": "4e0fdd5f728f24e33005b09ac1505677",
     "entities": [
       {
         "tableName": "text",
@@ -3037,7 +3037,7 @@
       },
       {
         "tableName": "drill_trial",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`drillResultId` TEXT NOT NULL, `trialIndex` INTEGER NOT NULL, `parameterValue` REAL NOT NULL, `stimulus` TEXT NOT NULL, `expected` TEXT NOT NULL, `given` TEXT, `isCorrect` INTEGER NOT NULL, `responseMillis` INTEGER NOT NULL, `plannedStimulusFrames` INTEGER NOT NULL, `shownStimulusFrames` INTEGER NOT NULL, `stimulusNanos` INTEGER NOT NULL, `maskNanos` INTEGER NOT NULL, `flagged` INTEGER NOT NULL, `flagReason` TEXT, `eccentricityDeg` REAL, `side` TEXT, PRIMARY KEY(`drillResultId`, `trialIndex`), FOREIGN KEY(`drillResultId`) REFERENCES `drill_result`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`drillResultId` TEXT NOT NULL, `trialIndex` INTEGER NOT NULL, `parameterValue` REAL NOT NULL, `stimulus` TEXT NOT NULL, `expected` TEXT NOT NULL, `given` TEXT, `isCorrect` INTEGER NOT NULL, `responseMillis` INTEGER NOT NULL, `plannedStimulusFrames` INTEGER NOT NULL, `shownStimulusFrames` INTEGER NOT NULL, `stimulusNanos` INTEGER NOT NULL, `maskNanos` INTEGER NOT NULL, `flagged` INTEGER NOT NULL, `flagReason` TEXT, `eccentricityDeg` REAL, `side` TEXT, `drivesStaircase` INTEGER NOT NULL, PRIMARY KEY(`drillResultId`, `trialIndex`), FOREIGN KEY(`drillResultId`) REFERENCES `drill_result`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "drillResultId",
@@ -3130,6 +3130,12 @@
             "fieldPath": "side",
             "columnName": "side",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "drivesStaircase",
+            "columnName": "drivesStaircase",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -3156,7 +3162,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ee87eb7012811c386dbfb3453fc1b261')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4e0fdd5f728f24e33005b09ac1505677')"
     ]
   }
 }

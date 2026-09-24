@@ -80,7 +80,7 @@ internal fun DrillTrialRecord.toEntity() = DrillTrialEntity(
     expected = expected, given = given, isCorrect = isCorrect, responseMillis = responseMillis,
     plannedStimulusFrames = plannedStimulusFrames, shownStimulusFrames = shownStimulusFrames,
     stimulusNanos = stimulusNanos, maskNanos = maskNanos, flagged = flagged, flagReason = flagReason,
-    eccentricityDeg = eccentricityDeg, side = side,
+    eccentricityDeg = eccentricityDeg, side = side, drivesStaircase = drivesStaircase,
 )
 
 internal fun DrillTrialEntity.toRecord() = DrillTrialRecord(
@@ -88,5 +88,5 @@ internal fun DrillTrialEntity.toRecord() = DrillTrialRecord(
     expected = expected, given = given, isCorrect = isCorrect, responseMillis = responseMillis,
     plannedStimulusFrames = plannedStimulusFrames, shownStimulusFrames = shownStimulusFrames,
     stimulusNanos = stimulusNanos, maskNanos = maskNanos, flagged = flagged, flagReason = flagReason,
-    eccentricityDeg = eccentricityDeg, side = side,
+    eccentricityDeg = eccentricityDeg, side = side, drivesStaircase = drivesStaircase,
 )

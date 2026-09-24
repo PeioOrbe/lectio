@@ -45,9 +45,9 @@ data class DrillResultRecord(
     /** Aciertos entre los ensayos que cuentan (los no marcados). */
     val correctCount: Int,
     /**
-     * Los ensayos que cuentan **y** mueven la escalera: los no marcados que no fueron a la izquierda del
-     * campo visual (`drill_trial.side != 'LEFT'`). En los siete ejercicios sin lados son todos los que
-     * cuentan, y entonces [staircaseCorrectCount] y [correctCount] coinciden.
+     * Los ensayos que cuentan **y** mueven la escalera: los no marcados con `drill_trial.drivesStaircase`
+     * —en el campo visual, los que no fueron a la izquierda—. En los siete ejercicios sin lados son todos
+     * los que cuentan, y entonces [staircaseCorrectCount] y [correctCount] coinciden.
      *
      * Van los dos recuentos y no la tasa: así la regla de escritura los comprueba exactos contra las filas
      * de `drill_trial` —una tasa habría que reconstruirla con su división y compararla con tolerancia—, con
@@ -136,4 +136,12 @@ data class DrillTrialRecord(
     val eccentricityDeg: Double?,
     /** `LEFT`, `RIGHT` o `CENTER`; null si el ejercicio no tiene lado. */
     val side: String?,
+    /**
+     * Si este ensayo movió la escalera —o la habría movido, de no estar [flagged]—, tal como lo decidió
+     * `:engine:drills`. **No se deduce de [side]**: hoy coinciden porque solo la izquierda del campo visual
+     * queda fuera, pero el que decide es el motor, y `staircaseTrialCount` se comprueba contra esta marca
+     * (`SessionWriteRules.requireDrillRun`). Con dos definiciones de lo mismo, un ejercicio futuro con un
+     * ensayo que no mueva la escalera y no vaya a la izquierda tiraría al guardar una pasada ya terminada.
+     */
+    val drivesStaircase: Boolean,
 )

@@ -200,6 +200,7 @@ class RecordDrillRun(
         flagReason = flagReason,
         eccentricityDeg = eccentricityDeg,
         side = side,
+        drivesStaircase = drivesStaircase,
     )
 
     companion object {
