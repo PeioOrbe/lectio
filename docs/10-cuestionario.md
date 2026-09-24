@@ -909,6 +909,8 @@
 
 *Estado (20-09-2026): la línea base entra **parcial** en la fase 3. Los dos textos de **b** se leen con un modo 1 mínimo —texto maquetado y cronometrado— que la fase 3 estrena para esto; los dos ejercicios que añade **d** esperan a la fase 6, que es cuando existen (doc. 08 §8).*
 
+*Estado (24-09-2026, fase 6): **hecha entera**. Es una sesión con plan de seis pasos —los dos textos en el modo 1 con sus diez preguntas, el campo visual y el elemento distinto—, que planifica `PlanBaselineSession` y lleva el mismo anfitrión que la completa y la corta (`docs/fase-6-diseno.md` §3.3). Se abre desde la tarjeta del perfil (doc. 07 §6). Los diez ítems de **b** son **las dos variantes curadas del texto a la vez**, sin reparto (doc. 06 §2.4 y §7). **Lo que falta sigue siendo A5**: mientras el corpus no esté firmado, la regla de oro no admite sus preguntas, la comprensión sale «sin medir», el perfil no escribe la línea base y la pantalla lo dice antes de empezar.*
+
 **85. ¿Se repite la línea base antes de empezar, para estimar el efecto de práctica?** (doc. 08 §4.4)
 - a) No
 - b) **Sí: dos líneas base separadas por una semana, sin entrenar entre medias**
@@ -918,6 +920,8 @@
 → *Recomiendo **b** si vas a tomarte en serio la parte experimental. Cuesta dos sesiones y te dice cuánto de la "mejora" es simplemente práctica de hacer tests.*
 
 ✅ **Decidido: b, sin bloquear** (20-09-2026). Dos líneas base separadas por una semana. La primera es obligatoria y es la que desbloquea el entrenamiento (§83b); la segunda se propone a los siete días y no se impone. Al pie de la letra, «sin entrenar entre medias» obligaría a la app a bloquear el entrenamiento una semana entera, y eso se descartó: si se entrena antes, la segunda línea base queda registrada como contaminada para el efecto de práctica, que es lo que el doc. 08 §4.4 necesita saber.
+
+*Estado (24-09-2026, fase 6): **hecho**. La ronda que toca es la de líneas base **medidas** más una, hasta dos; los textos de cada ronda son los reservados que quedan sin leer, de géneros distintos, y la primera los gasta. La segunda se ofrece a los siete días de la primera y la tarjeta del perfil dice la fecha si todavía no toca. **La contaminación no se guarda en ninguna columna**: se deduce de las sesiones de entrenamiento que hay entre las dos rondas (`BaselineRounds.contaminatedSince`), que es donde ya está el hecho, y la tarjeta lo dice. El perfil conserva la **primera** ronda medida como referencia y la segunda no la sustituye: su resultado vive en sus pasos.*
 
 **86. Objetivo de comprensión por defecto**
 - a) 80 %

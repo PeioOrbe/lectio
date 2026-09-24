@@ -378,7 +378,16 @@ El **paso del nivel** (`forLevel`: el bloque 7 de la completa, el paso 2 de la c
 - En una sesión del programa el panel y los atajos no ofrecen cambiar la guía ni las palabras por fijación: las fija el nivel. Una sesión del programa retomada sigue siéndolo, con su nivel y su papel.
 - El WPM de partida de cada paso que lee sale del objetivo de su bucket —la familia de su modo por la familia del género de su texto— (`SuggestedStart`, una vez por bucket al planificar), acotado a los límites de Ajustes, o del sondeo que anunció el último ajuste, que solo cae en un paso con preguntas; sin estado, del WPM inicial de Ajustes. Se enseña con su procedencia: es una consigna, no un resultado (doc. 10 §179a).
 
-El perfil enseña el nivel vigente con su palanca y su criterio en palabras, la línea base («sin hacer»: además de A5 faltan la entrada que abre una sesión de línea base —el modo 1 con `origin = BASELINE` y el cuestionario con `purpose = BASELINE`— y el caso de uso que, al cerrarla medida, escribe `baselineWpm`, `baselineComprehension` y `baselineMeasuredAt` en el perfil; doc. 09 §10), los totales (sesiones, minutos, palabras) y la mejor comprensión, y la lista de los nueve niveles con su estado; «Elegir» solo entre los desbloqueados. **No enseña el mayor WPM registrado**: su comprensión es de otra sesión (regla 2).
+El perfil enseña el nivel vigente con su palanca y su criterio en palabras, **la línea base** (abajo), los totales (sesiones, minutos, palabras) y la mejor comprensión, y la lista de los nueve niveles con su estado; «Elegir» solo entre los desbloqueados. **No enseña el mayor WPM registrado**: su comprensión es de otra sesión (regla 2).
+
+**La tarjeta de la línea base** (fase 6; doc. 10 §83b, §84d y §85b) dice en qué punto está y la abre:
+
+- **Qué es**, siempre: dos textos de géneros distintos leídos a tu ritmo con sus preguntas, y dos ejercicios; unos 20 minutos. Es el punto de partida con el que se comparan las sesiones.
+- **Medida**, el WPM **con** su comprensión y la fecha (regla 2), que es lo que el perfil guarda (`baselineWpm`, `baselineComprehension`, `baselineMeasuredAt`). Sin medir, «sin hacer».
+- **«Hacer la línea base»** cuando se puede: escribe la sesión con todos sus pasos (`StartTrainingSession`) y lleva a su anfitrión, el mismo de «Entrenar» (`docs/fase-6-diseno.md` §4). La sesión es la de §3.3 de ese documento y nace con `plannedBy = BASELINE` y **sin nivel**: se mide antes de entrenar, así que no cuenta para ninguno ni alimenta la curva (doc. 09 G98 y G143).
+- **Cuándo se podrá, si no ahora**: la segunda ronda se ofrece a los siete días de la primera y se propone, no se impone (§85b); si se ha entrenado entre medias, se dice que la segunda ya no estima solo la práctica de hacer tests. Y si faltan textos reservados sin leer, cuántos hay de los que pide, en vez de un botón que no haría nada.
+- **Lo que la pasada va a poder medir, antes de empezarla.** Mientras el corpus no esté revisado (A5) la regla de oro no admite sus preguntas (doc. 06 §1), así que la comprensión saldrá «sin medir», el perfil **no** escribirá la línea base —un WPM sin su comprensión no es un resultado, y el prior de la curva se construye con los dos juntos (doc. 04 §6.2)— y la pasada no servirá como línea base. La lectura y su tiempo se guardan igual, en sus pasos.
+- **Y que el entrenamiento no está bloqueado** mientras tanto, aunque §83b lo pida: es la decisión de la fase 3 (doc. 09 §10), y se dice aquí en lugar de bloquear.
 
 ### 6.1 Qué cambió al adoptar esta tabla
 

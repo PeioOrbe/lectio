@@ -162,9 +162,51 @@ Fatiga con dos escalas (visual y mental) y resumen.
 
 ### 3.3 `BASELINE` — línea base (doc. 10 §84d y §85b)
 
-Pasos: texto 1 en el modo 1 → 10 preguntas (variantes A y B, `Purpose.BASELINE`) → texto 2 → 10 preguntas
-→ campo visual → elemento distinto. Los textos, los reservados de la ronda. Hasta A5 las preguntas salen
-«sin medir» (la regla de oro no admite calidad B), y la pantalla lo dice. Es de la oleada 4.
+| Paso | `kind` | `mode` | Qué |
+|---|---|---|---|
+| 0 | `REAL_TEXT` | `CONVENTIONAL` | texto 1 de la ronda, 5 min |
+| 1 | `TEST` | `COMPREHENSION_TEST` | 10 inmediatas sobre el paso 0 |
+| 2 | `REAL_TEXT` | `CONVENTIONAL` | texto 2 de la ronda, 5 min |
+| 3 | `TEST` | `COMPREHENSION_TEST` | 10 inmediatas sobre el paso 2 |
+| 4 | `VISUAL_FIELD` | `PERIPHERAL_DRILL` | campo visual con escalera |
+| 5 | `DRILL` | `PERIPHERAL_DRILL` | elemento distinto (`ODD_ONE_OUT`) |
+
+Unos 20 minutos, los de §84d. Lo planifica `PlanBaselineSession`, lo escribe `StartTrainingSession` y lo
+lleva el mismo anfitrión que la completa y la corta (§4).
+
+- **Ningún paso es `forLevel`** y la sesión nace **sin nivel**, con `plannedBy = BASELINE`: se mide antes
+  de entrenar (§83b), así que no cuenta para ningún nivel ni alimenta la curva (`countsForLevelIn`,
+  `feedsCurve`). Lo «principal» de su fila —género y dificultad del texto, configuración congelada, WPM de
+  partida y papel— sale de su **primera lectura**, que es lo que `TrainingPlan.Ready.principal` devuelve
+  cuando no hay paso del nivel.
+- **Los dos textos leen en el modo 1, en una columna y sin marcapasos**, con la misma configuración
+  congelada (`conventionalPage`) y **sin `targetWpm`**: es la condición de control (doc. 07 §2.4), y el
+  ritmo lo pone quien lee, que es lo que se mide. La fila de la sesión lleva WPM pedido 0, como una
+  lectura libre del modo 1.
+- **Los textos son los reservados de la ronda**: los del corpus con `reservedFor = BASELINE` (doc. 06
+  §2.2) que **no se han leído**, dos de géneros distintos (§84b), en orden estable por género e
+  identificador. Cuál toca a cada ronda sale de lo que queda sin leer y no de una lista de identificadores:
+  leer uno lo gasta, y a la segunda ronda le quedan los otros dos. Sin dos así, el plan dice cuántos hay de
+  los que pide (`TrainingPlan.Missing.baseline`).
+- **Las preguntas son las dos variantes del texto a la vez, sin reparto** (doc. 06 §2.4 y §7): una medida
+  comparable son 10–12 ítems, y partir un conjunto perdería la mitad para siempre. `PrepareStepQuestions`
+  las pide todas (`CuratedSource.findAllUnused`), las enseña variante a variante —cada una en su orden,
+  porque el `orderIndex` se repite entre conjuntos— y deja **una sola trampa**, la de la primera: dos
+  medirían lo mismo dos veces (G61). El `questionSetId` del paso es el de la primera, que es la referencia
+  (§2.1), y `questionCount` queda con los ítems que puntúan de verdad. Ningún paso de línea base tiene
+  retención.
+- **Las rondas** (§85b): la que toca es la número de líneas base **medidas** más una, hasta dos. La segunda
+  se ofrece a los siete días de la primera y no se impone. **La contaminación no se guarda en ninguna
+  columna**: «se entrenó entre las dos rondas» es un hecho de las sesiones que hay en medio —cada una con
+  su `startedAt` y su `plannedBy`—, y se deduce de ellas (`BaselineRounds.contaminatedSince`); una columna
+  que lo repitiera podría acabar diciendo lo contrario que ellas, y el paquete de investigación (doc. 03
+  §5) exporta las sesiones, así que allí se ve igual.
+- **Lo que deja en el perfil** (`RecordBaseline`, desde `ApplySessionOutcome`): `baselineWpm`,
+  `baselineComprehension` y `baselineMeasuredAt`, **solo** si las dos lecturas están medidas y dentro del
+  análisis (`isMeasuredIn`), y solo la primera vez —la primera ronda es la referencia—. El WPM es la media
+  de las dos lecturas 🟦 y la comprensión, la media de sus brutas. Hasta A5 la regla de oro no admite las
+  preguntas del corpus, las dos lecturas quedan sin comprensión y **el perfil no escribe nada**: la sesión
+  se guarda igual, y la pantalla lo dice antes de empezar y al terminar (doc. 07 §6).
 
 ### 3.4 Preguntas de los pasos `TEST`
 
