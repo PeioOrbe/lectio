@@ -125,7 +125,9 @@ class BaselineTest : StringSpec({
             h.reserved("div-b", TextGenre.DIVULGACION)
 
             val missing = h.baseline().shouldBeInstanceOf<TrainingPlan.Missing>()
-            missing.baseline shouldBe BaselineRequirement(round = 1, texts = BASELINE_TEXTS, available = 2)
+            withClue("los dos son del mismo género, así que sirve uno: la tarjeta cuenta lo que sirve") {
+                missing.baseline shouldBe BaselineRequirement(round = 1, texts = BASELINE_TEXTS, available = 1)
+            }
         }
     }
 

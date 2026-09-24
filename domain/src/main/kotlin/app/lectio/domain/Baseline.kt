@@ -93,6 +93,10 @@ fun measuredBaselineOf(
  * Lo que le falta a la línea base para poder hacerse: [texts] textos del corpus reservados para ella
  * (`reservedFor = BASELINE`, docs/06 §2.2), de géneros distintos y sin leer, y solo hay [available].
  *
+ * [available] cuenta los que **sirven** y no los que quedan: un texto por género, porque la ronda pide
+ * géneros distintos (docs/10 §84b) y dos del mismo valen por uno. Así la cifra de la tarjeta no dice
+ * «hay 2 de los 2 que necesita» con el botón apagado.
+ *
  * Con el corpus del MVP son cuatro, dos por ronda (docs/06 §2.4). Se quedan sin ellos si se leyeron ya
  * —leer un texto lo contamina para siempre como medida inicial— o si no están en la biblioteca, que es lo
  * que pasa si el corpus no se ha cargado.
@@ -245,7 +249,12 @@ class PlanBaselineSession(
                 level = level,
                 levelText = null,
                 reading = null,
-                baseline = BaselineRequirement(round, BASELINE_TEXTS, available = available().size),
+                // lo que **sirve**, no cuántos quedan: dos del mismo género valen por uno (docs/10 §84b)
+                baseline = BaselineRequirement(
+                    round,
+                    BASELINE_TEXTS,
+                    available = available().distinctBy { it.text.genre }.size,
+                ),
             )
         }
         return TrainingPlan.Ready(SessionPlanKind.BASELINE, level, PlanSteps.baseline(picked, config()))
