@@ -13,6 +13,7 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.engine.tokenizer.SpanishProfile
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Duration
@@ -23,7 +24,11 @@ import java.time.Instant
  * pasos, el perfil en el nivel 1 y el adaptativo sin estado hasta que [bucketWith] le ponga uno, con un
  * reloj que avanza cuando el test lo dice.
  */
-class TrainingHarness(prefs: UserPreferences = UserPreferences()) {
+class TrainingHarness(
+    prefs: UserPreferences = UserPreferences(),
+    /** El corpus curado: vacío es el de hoy, sin firmar (A5), donde una medida sale «sin medir». */
+    val curated: ScriptedCurated = ScriptedCurated(),
+) {
     val clock = MutableClock(Instant.ofEpochMilli(1_000_000_000))
     val profiles = FakeProfileRepository()
 
@@ -41,6 +46,8 @@ class TrainingHarness(prefs: UserPreferences = UserPreferences()) {
     val program = PlanProgramSession(texts, sessions, profiles)
     val seeds = CountingSeeds()
     val plan = PlanTrainingSession(texts, sessions, settings, program, suggest, SpanishProfile(), seeds)
+    val baseline =
+        PlanBaselineSession(texts, sessions, settings, profiles, curated, clock, SpanishProfile(), seeds)
     private val ids = CountingIds("s")
     val lifecycle = SessionLifecycle(sessions, clock, ids)
     val start = StartTrainingSession(sessions, clock, ids)
@@ -95,6 +102,15 @@ class TrainingHarness(prefs: UserPreferences = UserPreferences()) {
 
     /** Planifica y empieza una sesión [kind]; devuelve su id. */
     suspend fun started(kind: SessionPlanKind): String = start(ready(kind), device)
+
+    /** El plan de la ronda de línea base que toca, que tiene que haberlo. */
+    suspend fun baselineReady(): TrainingPlan.Ready = baseline().shouldBeInstanceOf<TrainingPlan.Ready>()
+
+    /** Un texto del corpus reservado para la línea base (docs/06 §2.2), de un solo trozo. */
+    fun reserved(
+        id: String,
+        genre: TextGenre,
+    ): TextRecord = single(id, genre = genre, reservedFor = CorpusReservation.BASELINE.name)
 
     /** Lo que dejaría la pantalla de un paso al terminarlo entero: `DONE`, completo y con sus cifras. */
     suspend fun done(

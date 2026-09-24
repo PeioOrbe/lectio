@@ -87,13 +87,21 @@ class ScriptedLocalGenerator(
     }
 }
 
-/** El corpus curado de mentira: el conjunto que se le dé para cada trozo, o ninguno. */
+/**
+ * El corpus curado de mentira: el conjunto que se le dé para cada trozo, o ninguno. [unusedBySegment]
+ * son las variantes sin usar de un trozo, que una medida comparable gasta **todas a la vez** (docs/06
+ * §2.4); si no se dicen, la única que haya en [bySegment].
+ */
 class ScriptedCurated(
     private val bySegment: Map<String, GeneratedQuestionSet> = emptyMap(),
+    private val unusedBySegment: Map<String, List<GeneratedQuestionSet>> = emptyMap(),
 ) : CuratedSource {
     override suspend fun find(segment: TextSegmentRecord) = bySegment[segment.id]
 
-    override suspend fun findUnused(segment: TextSegmentRecord) = bySegment[segment.id]
+    override suspend fun findUnused(segment: TextSegmentRecord) = findAllUnused(segment).firstOrNull()
+
+    override suspend fun findAllUnused(segment: TextSegmentRecord) =
+        unusedBySegment[segment.id] ?: listOfNotNull(bySegment[segment.id])
 }
 
 object StepPlans {

@@ -346,6 +346,38 @@ class StepQuestionsTest : StringSpec({
         }
     }
 
+    "un paso de línea base pregunta las dos variantes curadas a la vez, sin reparto y con una sola trampa" {
+        runTest {
+            val a = StepPlans.questionSet("hash-b1", scoring = 6, generatorId = GeneratorIds.CURATED, variant = "A")
+            val b = StepPlans.questionSet("hash-b1", scoring = 6, generatorId = GeneratorIds.CURATED, variant = "B")
+            val world = StepWorld(curated = ScriptedCurated(unusedBySegment = mapOf("b1" to listOf(a, b))))
+            world.plan(StepPlans.session(planKind = SessionPlanKind.BASELINE))
+            world.finishReading(StepPlans.LEVEL)
+
+            val ready = world.ready(StepPlans.TEST_LEVEL)
+            withClue("10–12 ítems: las dos variantes del mismo texto (docs/06 §2.4 y §7, docs/10 §84b)") {
+                ready.questions.count { !it.isTrap } shouldBe 12
+            }
+            withClue("dos trampas medirían lo mismo dos veces (docs/06 §3.1, G61)") {
+                ready.questions.count { it.isTrap } shouldBe 1
+            }
+            withClue("variante a variante, cada una en su orden: el orderIndex se repite entre conjuntos") {
+                ready.questions.map { it.questionSetId }.distinct() shouldContainExactly
+                    listOf(stableIdOf(a), stableIdOf(b))
+            }
+            world.step(StepPlans.TEST_LEVEL).let {
+                it.questionCount shouldBe 12
+                it.questionIds shouldHaveSize 13
+                withClue("la referencia es el conjunto de la primera (docs/fase-6-diseno.md §2.1)") {
+                    it.questionSetId shouldBe stableIdOf(a)
+                }
+            }
+            withClue("regla 8: una medida no pasa por el generador local ni por descuido") {
+                world.local.specs.shouldBeEmpty()
+            }
+        }
+    }
+
     // --- idempotencia ---------------------------------------------------------------------------
 
     "preparar dos veces enseña las mismas, también tras morir la app, sin volver a pedirlas" {
