@@ -132,6 +132,42 @@ class PrepareStepReading(
 }
 
 /**
+ * El dispositivo con que empieza a leerse un paso de una sesión con plan, en la fila de la sesión (docs/03
+ * §2.3), que es la que lo guarda para las lecturas: el paso no tiene columnas del dispositivo
+ * (docs/fase-6-diseno.md §2.1). Lo llaman el lector y el modo 1 al empezar la lectura de un paso, con el
+ * dispositivo de la pantalla que presenta, que ya pidió el modo de más refresco (`PresentationWindowEffects`).
+ *
+ * - **El ahorro de batería** activo ahora marca la sesión, como si lo hubiera estado al empezar (G18), y
+ *   los pasos que se cierren desde ahora quedan fuera del análisis (docs/fase-6-diseno.md §5). Devuelve si
+ *   la marca **ahora**: docs/10 §106d pide aviso **y** marca, así que quien lee lo sabe antes de empezar
+ *   aunque no sea la primera lectura de la sesión, y puede apagarlo y seguir.
+ * - **El refresco** lo toma la fila en la **primera lectura** de la sesión —ningún paso que lee ha
+ *   empezado—: la sesión la abre «Entrenar», que no presenta nada ni pide el modo de más refresco, y en una
+ *   pantalla de refresco adaptativo puede leer 60 Hz donde el lector presenta a 120. Quien convierta a
+ *   fotogramas los errores de las muestras con el refresco de la sesión (docs/08 §7) lo haría con un
+ *   periodo equivocado. Después no se toca: la fila describe las lecturas de la sesión desde la primera.
+ *   Si una posterior se presentara con otro refresco no hay dónde escribirlo —el paso no lo guarda—, y
+ *   cada fragmento mide su timing con el periodo con que se presentó.
+ *
+ * Una sesión que no existe, cerrada o de un texto no se toca: la de un texto la retoma
+ * [SessionLifecycle.resume], que la cierra si el refresco cambió.
+ */
+suspend fun SessionRepository.noteStepDevice(
+    sessionId: String,
+    device: DeviceContext,
+): Boolean {
+    val session = get(sessionId)?.takeIf { it.isOpen && it.planKind != SessionPlanKind.READING } ?: return false
+    val firstReading = stepsOf(sessionId).none { it.textId != null && it.startedAt != null }
+    val marks = device.powerSaveActive && !session.powerSaveActive
+    val noted = session.copy(
+        powerSaveActive = session.powerSaveActive || device.powerSaveActive,
+        displayRefreshHz = if (firstReading) device.displayRefreshHz else session.displayRefreshHz,
+    )
+    if (noted != session) update(noted)
+    return marks
+}
+
+/**
  * Los dos pasos del **par** de la sesión completa (docs/fase-6-diseno.md §3.1): la lectura RSVP y la
  * RSVP con ORP, dos trozos seguidos del mismo texto al mismo WPM del plan. Son los únicos pasos del
  * plan con esos dos tipos; si falta uno de los dos, no hay par y devuelve vacío. Los dos llevan el

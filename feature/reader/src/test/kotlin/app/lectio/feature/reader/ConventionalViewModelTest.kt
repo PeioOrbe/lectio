@@ -396,6 +396,30 @@ class ConventionalViewModelTest {
     }
 
     @Test
+    fun elDispositivoDeUnPasoDelModo1VaALaSesionComoEnElLector() = conventional { rig ->
+        val text = rig.import(PAGES)
+        // «Entrenar» o la línea base la empiezan sin ahorro de batería y sin pedir el modo de más refresco
+        val sessionId = rig.baselineLike(text.id)
+        rig.device = rig.device.copy(powerSaveActive = true, displayRefreshHz = 120f)
+        val vm = rig.viewModel()
+        rig.openStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        val session = checkNotNull(rig.sessions.get(sessionId))
+        session.powerSaveActive shouldBe true
+        withClue("es la primera lectura de la sesión: la fila toma el refresco de la pantalla que presenta") {
+            session.displayRefreshHz shouldBe 120f
+        }
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.nanos += 45 * SECOND
+        rig.send(vm, ConventionalIntent.Finish)
+        val done = checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP))
+        (done.status to done.completed) shouldBe (StepStatus.DONE to true)
+        withClue("con la sesión marcada, el paso queda fuera del análisis (docs/fase-6-diseno.md §5)") {
+            done.excludedFromAnalysis shouldBe true
+        }
+    }
+
+    @Test
     fun unPasoQueNoEsDelModo1NoSeLeeEnSuPantalla() = conventional { rig ->
         val text = rig.import(PAGES)
         val sessionId = rig.baselineLike(text.id, mode = ReadingMode.RSVP) { it }
@@ -459,7 +483,9 @@ private class ConventionalRig(
 
     /** Empieza sesiones con plan como «Entrenar» o la línea base (`StartTrainingSession`). */
     val startTraining = StartTrainingSession(sessions, clock, ids)
-    val device = DeviceContext("rig", appVersionCode = 1, displayRefreshHz = 60f, powerSaveActive = false)
+
+    /** El dispositivo que la ruta pasaría al maquetar: 60 Hz y sin ahorro de batería. */
+    var device = DeviceContext("rig", appVersionCode = 1, displayRefreshHz = 60f, powerSaveActive = false)
     val events = mutableListOf<ConventionalEvent>()
 
     /** Lo que devuelve `System.nanoTime` para el cronómetro. */
@@ -478,6 +504,7 @@ private class ConventionalRig(
             record = RecordConventionalBlock(sessions, blockIds, clock),
             suggestedStart = SuggestedStart(NoAdaptiveState(), settings, ApplyPendingOutcomes(sessions, apply)),
             steps = ConventionalStepUseCases(
+                sessions = sessions,
                 prepare = PrepareStepReading(sessions, prepare),
                 record = RecordConventionalStep(sessions, blockIds, clock),
                 complete = CompleteReadingStep(sessions, texts, clock),

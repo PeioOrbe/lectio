@@ -46,8 +46,8 @@ internal sealed interface SessionBinding : FragmentSink {
 
     /**
      * Si los avisos previos (ahorro de batería, animaciones) salen al empezar esta lectura: en una
-     * lectura de un texto, sí; en una sesión con plan, solo en su primera lectura, no en cada paso.
-     * Vale después de [prepare].
+     * lectura de un texto, sí; en una sesión con plan, en su primera lectura y no en cada paso, y en el
+     * paso en que el ahorro de batería la marca. Vale después de [open].
      */
     val warnsAtStart: Boolean
 

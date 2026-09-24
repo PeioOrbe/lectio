@@ -23,6 +23,7 @@ import app.lectio.domain.conventionalPage
 import app.lectio.domain.groupsWords
 import app.lectio.domain.readerMode
 import app.lectio.engine.adaptive.LevelTable
+import app.lectio.engine.scheduling.frameNanosOf
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -337,6 +338,72 @@ class ReaderStepTest : StringSpec({
                 vm.material.value.shouldBeNull()
                 rig.send(vm, ReaderIntent.Leave)
                 rig.events.last() shouldBe ReaderEvent.Exit
+            }
+        }
+    }
+
+    "el ahorro de batería que se enciende a mitad de la sesión avisa en el paso que ya lo lleva (docs/10 §106d)" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val first = rig.viewModel()
+            rig.openStep(first, plan.id, PAIR_FIRST)
+            first.uiState.value.shouldBeInstanceOf<ReaderUiState.Reading>()
+            rig.go(first)
+            rig.toEnd(first)
+            rig.sessions.get(plan.id).shouldNotBeNull().powerSaveActive shouldBe false
+
+            // lo enciende quien lee, o el sistema con poca batería, antes del paso siguiente
+            rig.device = rig.device.copy(powerSaveActive = true)
+            val next = rig.viewModel()
+            rig.openStep(next, plan.id, PAIR_SECOND)
+            withClue("no es la primera lectura, pero desde ahora los pasos quedan fuera del análisis: se avisa") {
+                next.uiState.value shouldBe ReaderUiState.Warnings(powerSaveActive = true, animationsDisabled = false)
+                rig.sessions.get(plan.id).shouldNotBeNull().powerSaveActive shouldBe true
+            }
+            rig.send(next, ReaderIntent.DismissWarnings)
+            rig.readsOnStep(next)
+        }
+    }
+
+    "un paso retomado no repite los avisos previos: salieron en su primera lectura" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            rig.device = rig.device.copy(powerSaveActive = true)
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, PAIR_FIRST)
+            vm.uiState.value.shouldBeInstanceOf<ReaderUiState.Warnings>()
+            rig.send(vm, ReaderIntent.DismissWarnings)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            // el sistema mata la app en segundo plano: el fragmento queda guardado
+            rig.send(vm, ReaderIntent.WentToBackground)
+            rig.sessions.blocks.single().stepIndex shouldBe PAIR_FIRST
+
+            val again = rig.viewModel()
+            rig.openStep(again, plan.id, PAIR_FIRST)
+            again.reading().resumed shouldBe true
+        }
+    }
+
+    "la primera lectura de la sesión le pone el refresco de la pantalla que presenta; las siguientes no lo tocan" {
+        readerTest(CHUNKS) { rig ->
+            // «Entrenar» empieza la sesión sin haber pedido el modo de más refresco
+            val plan = rig.trainingSession()
+            rig.sessions.get(plan.id).shouldNotBeNull().displayRefreshHz shouldBe 60f
+
+            rig.device = rig.device.copy(displayRefreshHz = 120f)
+            val first = rig.viewModel()
+            rig.openStep(first, plan.id, PAIR_FIRST)
+            first.reading().runner.frameNanos shouldBe frameNanosOf(120f)
+            rig.sessions.get(plan.id).shouldNotBeNull().displayRefreshHz shouldBe 120f
+            rig.go(first)
+            rig.toEnd(first)
+
+            rig.device = rig.device.copy(displayRefreshHz = 90f)
+            val next = rig.viewModel()
+            rig.openStep(next, plan.id, GROUPS)
+            withClue("la fila describe las lecturas de la sesión desde la primera") {
+                rig.sessions.get(plan.id).shouldNotBeNull().displayRefreshHz shouldBe 120f
             }
         }
     }

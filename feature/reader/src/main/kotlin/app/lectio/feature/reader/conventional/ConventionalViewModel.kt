@@ -18,6 +18,7 @@ import app.lectio.domain.RecordConventionalBlock
 import app.lectio.domain.RecordConventionalStep
 import app.lectio.domain.RereadMark
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.SessionRepository
 import app.lectio.domain.SuggestedStart
 import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.engine.scheduling.frameNanosOf
@@ -150,6 +151,7 @@ class ConventionalViewModel internal constructor(
         lifecycle: SessionLifecycle,
         record: RecordConventionalBlock,
         suggestedStart: SuggestedStart,
+        sessions: SessionRepository,
         prepareStep: PrepareStepReading,
         recordStep: RecordConventionalStep,
         completeStep: CompleteReadingStep,
@@ -161,7 +163,7 @@ class ConventionalViewModel internal constructor(
             lifecycle,
             record,
             suggestedStart,
-            ConventionalStepUseCases(prepareStep, recordStep, completeStep, abandonSession),
+            ConventionalStepUseCases(sessions, prepareStep, recordStep, completeStep, abandonSession),
         ),
         clock,
         System::nanoTime,

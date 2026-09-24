@@ -15,8 +15,11 @@ import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.RecordConventionalBlock
 import app.lectio.domain.RecordConventionalStep
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.SessionRepository
 import app.lectio.domain.SuggestedStart
 import app.lectio.domain.conventionalPage
+import app.lectio.domain.noteStepDevice
+import app.lectio.feature.reader.tolerantly
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -67,6 +70,8 @@ internal class ConventionalUseCases(
 
 /** Los casos de uso de un paso del modo 1, juntos. */
 internal class ConventionalStepUseCases(
+    /** La fila de la sesión, que toma el dispositivo del paso (`noteStepDevice`), como en el lector. */
+    val sessions: SessionRepository,
     val prepare: PrepareStepReading,
     val record: RecordConventionalStep,
     val complete: CompleteReadingStep,
@@ -176,7 +181,10 @@ internal class FreeConventional(
  * el paso —el plan los congela con `conventionalPage`, y aquí se presentan tal cual: con marcapasos solo
  * si el paso es `CONVENTIONAL_PACED`—.
  *
- * - **Abrir** no abre nada: la lectura empieza cuando la página está maquetada.
+ * - **Abrir** no abre nada: la lectura empieza cuando la página está maquetada. El dispositivo va a la
+ *   fila de la sesión como en el lector (`noteStepDevice`): el ahorro de batería activo ahora la marca, y
+ *   el paso queda fuera del análisis al cerrarse; en la primera lectura de la sesión, la fila toma además
+ *   el refresco de esta pantalla, que con marcapasos es el de su resalte.
  * - **«He terminado»** ([complete]) guarda la lectura como el fragmento del paso
  *   (`RecordConventionalStep`) y cierra el paso completo (`CompleteReadingStep`); la sesión sigue abierta
  *   y el lector dice «paso hecho».
@@ -209,7 +217,10 @@ internal class StepConventional(
     override suspend fun open(
         m: ReadingMaterial,
         device: DeviceContext,
-    ): Instant = clock.instant()
+    ): Instant {
+        tolerantly { use.sessions.noteStepDevice(sessionId, device) }
+        return clock.instant()
+    }
 
     override suspend fun abandon() {
         use.abandon(sessionId)

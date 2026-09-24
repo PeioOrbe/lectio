@@ -277,7 +277,8 @@ class ReaderViewModel internal constructor(
                 planned = binding is StepSession,
                 speedLocked = (binding as? StepSession)?.speedLocked == true,
             )
-            // una vez por lectura; en una sesión con plan, una vez por sesión (StepSession.firstReading)
+            // una vez por lectura; en una sesión con plan, una vez por sesión y en el paso en que el ahorro
+            // de batería la marca (StepSession.warnsAtStart)
             val warn = !warningsShown &&
                 binding?.warnsAtStart != false &&
                 (device.powerSaveActive || animationsDisabled)

@@ -379,4 +379,32 @@ class StepReadingTest : StringSpec({
             world.sessions.blocks.shouldBeEmpty()
         }
     }
+
+    "el dispositivo de un paso va a la sesión: el ahorro de batería la marca y la primera lectura le da su refresco" {
+        runTest {
+            val world = StepWorld()
+            world.plan()
+            // la sesión la empezó «Entrenar» a 60 Hz, sin haber pedido el modo de más refresco
+            val presenting = DeviceContext("test", appVersionCode = 1, displayRefreshHz = 120f, powerSaveActive = false)
+
+            world.sessions.noteStepDevice(StepPlans.SESSION, presenting).shouldBeFalse()
+            checkNotNull(world.sessions.get(StepPlans.SESSION)).displayRefreshHz shouldBe 120f
+
+            world.read(StepPlans.RSVP)
+            withClue("empezada la primera lectura, el refresco ya no se toca; el ahorro de batería sí, y lo dice") {
+                val saving = presenting.copy(displayRefreshHz = 90f, powerSaveActive = true)
+                world.sessions.noteStepDevice(StepPlans.SESSION, saving).shouldBeTrue()
+                val session = checkNotNull(world.sessions.get(StepPlans.SESSION))
+                session.displayRefreshHz shouldBe 120f
+                session.powerSaveActive.shouldBeTrue()
+                world.sessions.noteStepDevice(StepPlans.SESSION, saving).shouldBeFalse()
+            }
+            withClue("una sesión de un texto la retoma SessionLifecycle.resume, no esto") {
+                val reading = TestRecords.session("r", "a", "a1", startedAtMillis = 0, completed = false, open = true)
+                world.sessions.create(reading)
+                world.sessions.noteStepDevice("r", presenting.copy(powerSaveActive = true)).shouldBeFalse()
+                world.sessions.get("r") shouldBe reading
+            }
+        }
+    }
 })

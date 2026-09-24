@@ -13,6 +13,7 @@ import app.lectio.domain.RecordStepBlock
 import app.lectio.domain.SessionLifecycle.Companion.canResume
 import app.lectio.domain.SessionProgress
 import app.lectio.domain.StepReading
+import app.lectio.domain.noteStepDevice
 import app.lectio.feature.reader.block.Presented
 
 /**
@@ -26,9 +27,13 @@ import app.lectio.feature.reader.block.Presented
  *   de este lector (el modo 1 va por su pantalla) no se lee: el lector dice que el paso no está.
  * - **Abrir** ([open]). Nada que abrir: el progreso es el del paso repuesto con sus fragmentos
  *   ([StepReading.progress]), y la pasada empieza en su palabra. Retomar tras matar el proceso es esto
- *   mismo: los fragmentos de este paso y ningún otro. Si el ahorro de batería está activo ahora, la
- *   sesión queda marcada como si lo hubiera estado al empezar (G18), y los pasos que se cierren desde
- *   ahora quedan fuera del análisis.
+ *   mismo: los fragmentos de este paso y ningún otro. El dispositivo va a la fila de la sesión
+ *   (`noteStepDevice`): si el ahorro de batería está activo ahora, la sesión queda marcada como si lo
+ *   hubiera estado al empezar (G18) y los pasos que se cierren desde ahora quedan fuera del análisis; en
+ *   la primera lectura de la sesión, la fila toma además el refresco de la pantalla que presenta.
+ * - **Los avisos previos** ([warnsAtStart]) salen una vez por sesión, en su primera lectura, y además en
+ *   el paso en que el ahorro de batería marca la sesión: docs/10 §106d pide aviso **y** marca, y encendido
+ *   a mitad de la sesión deja fuera del análisis los pasos que quedan.
  * - **Cada fragmento** va a `RecordStepBlock` con su `stepIndex`, también en el punto de guardado (G17).
  * - **Al terminar el texto** ([finish]) se cierra el paso con `CompleteReadingStep` —completo solo si se
  *   vio todo— y la sesión sigue abierta: el lector dice «paso hecho» a la navegación, que vuelve al
@@ -40,10 +45,10 @@ import app.lectio.feature.reader.block.Presented
  *   hecho guardado. Si este paso llegó a leerse, se cierra antes, incompleto: lo leído queda como un paso
  *   hecho a medias y no como uno pendiente de una sesión cerrada.
  *
- * **El refresco** no se comprueba contra el de la sesión: la sesión con plan no se puede reabrir en otra,
- * como una de un texto (G18), y abandonar 27 minutos por eso sería desproporcionado. Cada fragmento mide
- * su timing con el periodo de fotograma de ahora, así que su validez es la de lo que se presentó; lo que
- * no queda escrito es que ese paso se leyó con otro refresco que el de la fila de la sesión.
+ * **El refresco** no cierra nada: la sesión con plan no se puede reabrir en otra, como una de un texto
+ * (G18), y abandonar 27 minutos por eso sería desproporcionado. La fila lo toma de la primera lectura; cada
+ * fragmento mide su timing con el periodo de fotograma de ahora, así que su validez es la de lo que se
+ * presentó. Lo que no queda escrito es que un paso posterior se leyera con otro refresco que el de la fila.
  */
 internal class StepSession(
     private val use: ReaderUseCases,
@@ -67,10 +72,13 @@ internal class StepSession(
     var firstReading = true
         private set
 
+    /** Si el ahorro de batería marcó la sesión al abrir este paso. Vale después de [open]. */
+    private var markedNow = false
+
     private var reading: StepReading? = null
     private var progress: SessionProgress? = null
 
-    override val warnsAtStart: Boolean get() = firstReading
+    override val warnsAtStart: Boolean get() = firstReading || markedNow
 
     override suspend fun prepare(): ReadingMaterial? {
         val r = tolerantly { use.steps.prepare(sessionId, stepIndex) }?.takeIf { it.step.mode.canResume }
@@ -92,13 +100,7 @@ internal class StepSession(
     ): Opening {
         val r = checkNotNull(reading) { "el paso $stepIndex de $sessionId se abre después de prepararlo" }
         progress = r.progress(compiled.items)
-        if (device.powerSaveActive && !r.session.powerSaveActive) {
-            // como al retomar una sesión de un texto (SessionLifecycle.resume): se relee por si otro paso la cambió
-            tolerantly {
-                use.sessions.get(sessionId)?.takeIf { it.isOpen && !it.powerSaveActive }
-                    ?.let { use.sessions.update(it.copy(powerSaveActive = true)) }
-            }
-        }
+        markedNow = tolerantly { use.sessions.noteStepDevice(sessionId, device) } == true
         return Opening(r.wpm, r.startWord)
     }
 
