@@ -199,6 +199,28 @@ información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos,
   `:feature:comprehension` entero. Con él, un `AnswerEntity` sin las dos columnas de la v7, un
   `CountingIds` duplicado y seis avisos de estilo. **Ninguno venía de `main`.**
 
+**El CI vuelve a estar verde** en el commit `b436829` (pasada 61), la primera pasada limpia desde
+`c052a5e`. Valida de golpe todo lo que se había apilado: los registros de `:core:model` como
+`@Serializable`, el volcado, `RoomRetentionRepository`, `RoomDataExporter`, las dieciocho consultas de
+exportación, las dos dependencias nuevas entre módulos y las seis tablas que le faltaban al volcado. No
+hay recuento de tests de esa pasada: el paso «Informes» se salta cuando va bien.
+
+**La restauración, por su mitad de decisiones** (`FullJsonReader` y `RestorePlan`, decisiones
+**G277–G285**). Falta escribir en Room. Lo que fija:
+
+- **Un fichero que no se entiende se rechaza diciendo por qué**, con tres negativas distintas
+  —`NotABackup`, `WrongSchema`, `BrokenTable`—, porque cada una se arregla distinto. Un volcado de otra
+  versión del esquema **no se intenta**: dejaría columnas a su valor por defecto sin avisar, y un valor
+  por defecto en una medida es indistinguible de una medida.
+- **Una restauración no es una fusión.** Nunca se reescribe una fila que ya está: una fila que vuelve de
+  una copia no es más reciente que la que hay, es más vieja. Lo garantiza un `IGNORE` por inserción, no
+  el plan, que se ocupa solo de lo que la base no puede decidir: el mismo texto con otro identificador
+  (`contentHash` no es clave primaria) y la integridad de lo que cuelga, en cascada y contada.
+- **El estado del adaptativo, los niveles y el perfil entran enteros**: no cuelgan de ninguna sesión.
+  Filtrarlos haría que restaurar sobre una base con otras sesiones tirara la curva.
+- **El cambio de dispositivo se avisa; la marca de discontinuidad de `docs/10` §25d no se guarda**,
+  porque sería una columna nueva y con el `8.json` sin comprometer no se abre la v9 desde aquí.
+
 **Dónde está el criterio de aceptación**, punto por punto, en la tabla de `docs/08` §8. Resumido: de
 los cinco puntos, **ninguno cumplido**, uno a medias y uno sin confirmar. Y dos cosas que conviene no
 perder de vista:
@@ -208,9 +230,8 @@ perder de vista:
   cita quedaría pendiente para siempre y `probes.csv` se llenaría de sondas con `notifiedAt` vacío,
   que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó».
   Ensuciar la medida es peor que no tener la función.
-- **La restauración de `lectio-full.json` no está escrita.** El criterio pide restaurar «sin perder
-  nada» y `docs/03` §5 pide además detectar conflictos por `contentHash` y `sessionId`. Está el
-  volcado; lo otro es trabajo que la fase no había separado y hay que contarlo aparte.
+- **La restauración está a medias**: el lector del fichero y la política de conflictos sí, la
+  escritura en Room no. Era trabajo que la fase no había separado del volcado.
 
 **Lo que bloquea de verdad**: `dl.google.com`. Sin él no se puede comprobar la versión de WorkManager
 —y la cabecera del catálogo prohíbe inventarla—, así que la mitad Android de la capa C está parada;
