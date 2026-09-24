@@ -58,12 +58,14 @@ class DrillRunViewModelTest : StringSpec({
     fun step(
         type: DrillType,
         status: StepStatus = StepStatus.PENDING,
+        plannedMillis: Long = 3 * 60_000L,
     ) = SessionStepRecord(
         sessionId = "s",
         stepIndex = 2,
         kind = if (type == DrillType.VISUAL_FIELD) BlockKind.VISUAL_FIELD else BlockKind.DRILL,
         mode = ReadingMode.PERIPHERAL_DRILL,
         status = status,
+        plannedMillis = plannedMillis,
         drillType = type,
         config = config,
     )
@@ -253,22 +255,27 @@ class DrillRunViewModelTest : StringSpec({
         h.drills.all.single().stopReason shouldBe StopReason.STOPPED_EARLY.name
     }
 
-    "el tope de 3 minutos cuenta desde «Empezar», no desde la respuesta anterior" {
-        // ensayos de unos 20 s: ninguno por sí solo llega al tope, y la suma lo cruza hacia el noveno
-        val h = harness(listOf(step(DrillType.ODD_ONE_OUT)))
+    "el tope sale de los minutos del paso, y cuenta desde «Empezar», no desde la respuesta anterior" {
+        // El tope del paso rotatorio de la corta son 2 min, no los 3 del campo visual de la completa: con
+        // una constante fija, el ejercicio anunciaba y daba tres donde el plan había dicho dos (D2 del
+        // emulador). Ensayos de unos 20 s: ninguno por sí solo llega al tope, y la suma lo cruza.
+        val minutes = 2
+        val h = harness(listOf(step(DrillType.ODD_ONE_OUT, plannedMillis = minutes * 60_000L)))
         h.vm.start(DrillType.ODD_ONE_OUT, sessionId = "s", stepIndex = 2)
+        val limit = DrillRunViewModel.limitNanosOf(minutes)
+        h.state.shouldBeInstanceOf<DrillRunUiState.Intro>().timeLimitMinutes shouldBe minutes
         val begun = h.now
         h.begin()
         var answered = 0
         while (h.state !is DrillRunUiState.Summary) {
             check(answered < MAX_CAPPED_TRIALS) { "la pasada no se cerró por tiempo en $answered ensayos" }
             // mientras la suma no llega al tope, la pasada sigue
-            (h.now - begun) shouldBeLessThan DrillRunViewModel.SESSION_LIMIT_NANOS
+            (h.now - begun) shouldBeLessThan limit
             h.present()
             h.answer(answerMillis = 20_000)
             answered++
         }
-        (h.now - begun) shouldBeGreaterThanOrEqual DrillRunViewModel.SESSION_LIMIT_NANOS
+        (h.now - begun) shouldBeGreaterThanOrEqual limit
         answered shouldBeGreaterThan 1
         val summary = h.state.shouldBeInstanceOf<DrillRunUiState.Summary>()
         summary.stoppedByTime.shouldBeTrue()

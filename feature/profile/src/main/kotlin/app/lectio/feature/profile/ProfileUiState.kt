@@ -83,6 +83,17 @@ data class BaselineTexts(
 )
 
 /**
+ * Lo que una pasada que **no va a poder medir** se lleva por delante (docs/10 §84b): gasta [spends]
+ * textos reservados, de los [left] que quedan sin leer. Un texto de línea base leído ya no sirve como
+ * medida inicial, y con el corpus del MVP solo hay cuatro: sin decirlo, «la lectura y su tiempo se
+ * guardan igual» se lee como «no pierdo nada».
+ */
+data class BaselineSpend(
+    val spends: Int,
+    val left: Int,
+)
+
+/**
  * La tarjeta de la línea base (docs/07 §6, docs/10 §83b y §85b): dónde está, si se puede empezar ahora y
  * qué hay que saber antes de hacerlo. Ningún WPM sin su comprensión (regla 2).
  *
@@ -93,7 +104,8 @@ data class BaselineTexts(
  *   primera y se propone, no se impone (docs/10 §85b).
  * @property missing los textos reservados que faltan; null si los hay.
  * @property unsigned el corpus todavía no está revisado (A5), así que la comprensión saldrá «sin medir» y
- *   la pasada **no** servirá como línea base. Se dice antes de empezar, que es cuando sirve de algo.
+ *   la pasada **no** servirá como línea base; lleva además cuántos textos reservados gasta y cuántos
+ *   quedan, porque eso es lo que no se puede deshacer. null cuando el corpus sí está revisado.
  * @property contaminated se ha entrenado desde la primera ronda, así que la segunda ya no estima solo el
  *   efecto de práctica (docs/10 §85b).
  * @property starting se está escribiendo la sesión; [startFailed], que no se pudo.
@@ -104,7 +116,7 @@ data class BaselineCard(
     val canStart: Boolean = false,
     val availableAt: Instant? = null,
     val missing: BaselineTexts? = null,
-    val unsigned: Boolean = false,
+    val unsigned: BaselineSpend? = null,
     val contaminated: Boolean = false,
     val starting: Boolean = false,
     val startFailed: Boolean = false,

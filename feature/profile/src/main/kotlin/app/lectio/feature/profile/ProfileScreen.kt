@@ -315,7 +315,10 @@ private fun baselineLines(baseline: BaselineCard): List<String> = buildList {
     if (baseline.contaminated) add(stringResource(R.string.profile_baseline_contaminated))
     baseline.missing?.let { add(stringResource(R.string.profile_baseline_missing_texts, it.available, it.needed)) }
     baseline.availableAt?.let { add(stringResource(R.string.profile_baseline_available_on, it.asDate())) }
-    if (baseline.unsigned) add(stringResource(R.string.profile_baseline_unsigned))
+    baseline.unsigned?.let { spend ->
+        add(stringResource(R.string.profile_baseline_unsigned))
+        add(stringResource(R.string.profile_baseline_spends, spend.spends, spend.left))
+    }
     // §83b pide bloquear el entrenamiento hasta la primera línea base y no se bloquea (docs/09 §10):
     // se dice mientras no la haya, que es cuando la pregunta tiene sentido
     if (baseline.round != null && baseline.measured == null) {

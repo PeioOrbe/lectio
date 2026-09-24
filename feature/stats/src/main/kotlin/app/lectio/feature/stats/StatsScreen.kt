@@ -72,7 +72,7 @@ fun StatsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { SummaryCard(state.summary) }
+            item { SummaryCard(state.summary, state.showsEffectiveWpm) }
             if (state.drills.isNotEmpty()) item { DrillsCard(state.drills) }
             if (state.sessions.isEmpty()) {
                 item { Text(stringResource(R.string.stats_empty), style = MaterialTheme.typography.bodyLarge) }
@@ -84,13 +84,20 @@ fun StatsScreen(
 }
 
 @Composable
-private fun SummaryCard(summary: StatsSummary) {
+private fun SummaryCard(
+    summary: StatsSummary,
+    showsEffectiveWpm: Boolean,
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(R.string.stats_sessions, summary.total, summary.sessions, summary.measured),
                 style = MaterialTheme.typography.titleMedium,
             )
+            // P2: la velocidad efectiva es una hipótesis de esta app. Va **antes** del retorno de abajo:
+            // sin medias, las filas pueden enseñarla igual (una lectura medida pero fuera del análisis la
+            // conserva), y el número salía sin su etiqueta en ninguna parte de la pantalla.
+            if (showsEffectiveWpm) ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(R.string.stats_effective_note))
             if (summary.measured == 0) {
                 // Sin ninguna sesión medida no hay medias que enseñar, y decirlo es más útil que
                 // tres guiones: explica qué falta para que las haya.
@@ -98,8 +105,6 @@ private fun SummaryCard(summary: StatsSummary) {
                 CountedNote(summary)
                 return@Column
             }
-            // P2: la velocidad efectiva es una hipótesis de esta app, y aquí es la cifra grande.
-            ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(R.string.stats_effective_note))
             summary.byMode.forEach { ModeFigures(it) }
             Text(
                 stringResource(R.string.stats_by_mode_note),

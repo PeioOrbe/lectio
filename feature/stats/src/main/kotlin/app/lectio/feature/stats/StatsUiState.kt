@@ -20,7 +20,16 @@ data class StatsUiState(
     val sessions: List<SessionRow> = emptyList(),
     val summary: StatsSummary = StatsSummary(),
     val drills: List<DrillStat> = emptyList(),
-)
+) {
+    /**
+     * La pantalla va a pintar alguna **velocidad efectiva**, así que su etiqueta 🟦 tiene que salir (P2):
+     * es una métrica que se inventa esta app. Con las medias es evidente, pero una fila la enseña también
+     * cuando su lectura quedó fuera del análisis y no hay ninguna media —la exclusión no borra la efectiva
+     * que se calculó al cerrar—, y entonces el número salía sin decir de dónde viene.
+     */
+    val showsEffectiveWpm: Boolean
+        get() = summary.byMode.any { it.meanEffectiveWpm != null } || sessions.any { it.effectiveWpm != null }
+}
 
 /**
  * Una sesión en la lista. [comprehension] nulo es **«sin medir»**, y no un cero: la pantalla tiene

@@ -132,7 +132,16 @@ data class BaselineProgress(
     val plan: TrainingPlan?,
     val measurable: Boolean,
     val contaminated: Boolean,
+    /**
+     * Cuántos textos reservados para la línea base quedan **sin leer**, los que una ronda puede usar.
+     * Con el corpus del MVP son cuatro al empezar y dos tras la primera ronda. Se dice antes de empezar
+     * porque leer uno lo gasta y no hay forma de deshacerlo ([PlanBaselineSession.available]).
+     */
+    val reservedUnread: Int = 0,
 ) {
+    /** Cuántos gasta una pasada: los que lee (docs/10 §84b). */
+    val spendsTexts: Int get() = BASELINE_TEXTS
+
     /** Se puede empezar ahora: queda ronda, ya toca y hay textos para ella. */
     val canStart: Boolean get() = round != null && availableAt == null && plan is TrainingPlan.Ready
 }
@@ -227,21 +236,24 @@ class PlanBaselineSession(
             ?.measuredAt
             ?.plus(BASELINE_ROUND_GAP)
             ?.takeIf { it.isAfter(clock.instant()) }
-        val picked = if (round == null) null else pick()
+        val candidates = available()
+        val picked = if (round == null) null else pick(candidates)
         return BaselineProgress(
             round = round,
             measured = measured,
             availableAt = availableAt,
-            plan = if (round == null) null else plan(round, picked),
+            plan = if (round == null) null else plan(round, picked, candidates),
             measurable = picked != null && picked.all { curated.findUnused(it.segment) != null },
             contaminated = first != null &&
                 rounds.contaminatedBetween(first.measuredAt, measured.getOrNull(1)?.measuredAt ?: clock.instant()),
+            reservedUnread = candidates.size,
         )
     }
 
     private suspend fun plan(
         round: Int,
         picked: List<PlannedText>?,
+        candidates: List<PlannedText>,
     ): TrainingPlan {
         val level = table[currentLevel()]
         if (picked == null) {
@@ -254,7 +266,7 @@ class PlanBaselineSession(
                 baseline = BaselineRequirement(
                     round,
                     BASELINE_TEXTS,
-                    available = available().distinctBy { it.text.genre }.size,
+                    available = candidates.distinctBy { it.text.genre }.size,
                 ),
             )
         }
@@ -278,8 +290,7 @@ class PlanBaselineSession(
     }
 
     /** Los dos textos de la ronda, de géneros distintos; null si no quedan dos así. */
-    private suspend fun pick(): List<PlannedText>? {
-        val candidates = available()
+    private fun pick(candidates: List<PlannedText>): List<PlannedText>? {
         val genres = mutableSetOf<TextGenre>()
         val picked = candidates.filter { genres.add(it.text.genre) }.take(BASELINE_TEXTS)
         return picked.takeIf { it.size == BASELINE_TEXTS }

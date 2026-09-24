@@ -1,9 +1,14 @@
 package app.lectio.feature.importer
 
+import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.testing.LectioScreenshots
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -45,6 +50,35 @@ class PasteTextScreenshotTest {
         )
     }
 
+    /**
+     * Un texto largo pegado: el campo del cuerpo está acotado por arriba, así que rueda por dentro y
+     * «Guardar y leer» sigue a la vista. Sin el tope el campo crecía con el texto y el botón quedaba muy
+     * por debajo del borde, con el arrastre comido por el campo (prueba en el emulador, fase 6).
+     */
+    @Test
+    fun formularioConUnTextoLargo() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                PasteTextScreen(
+                    state = PasteTextUiState(
+                        title = "Un texto largo",
+                        text = LONG_TEXT,
+                        approxWords = 260,
+                    ),
+                    onIntent = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(
+            ApplicationProvider.getApplicationContext<Context>().getString(I18nR.string.paste_save_and_read),
+        ).assertIsDisplayed()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/paste_text_long.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
     /** Texto compartido desde otra app (docs/05 §2.4, docs/10 §67b): llega en el campo y se dice. */
     @Test
     fun textoCompartidoDesdeOtraApp() {
@@ -65,5 +99,13 @@ class PasteTextScreenshotTest {
             "src/test/screenshots/paste_text_shared.png",
             roborazziOptions = LectioScreenshots.options,
         )
+    }
+
+    private companion object {
+        /** Un párrafo repetido hasta pasar de largo lo que el campo puede enseñar de una vez. */
+        val LONG_TEXT = List(10) {
+            "La casa es grande y tiene un jardín con dos árboles que dan sombra por la tarde. " +
+                "Detrás hay un pozo con una tubería que sobresale un poco más cada año."
+        }.joinToString(" ")
     }
 }

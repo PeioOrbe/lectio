@@ -130,7 +130,7 @@
     <string name="drills_timing_invalid">El refresco medido de la pantalla no es el declarado: los milisegundos de esta pasada no son fiables, y no cuenta para el nivel.</string>
     <string name="drills_measured_at">Medido a %1$d cm de la pantalla.</string>
     <string name="drills_series_title">Tus umbrales en este nivel</string>
-    <string name="drills_series_few">Aún no hay datos suficientes para una tendencia: hacen falta 5 pasadas.</string>
+    <string name="drills_series_few">Aún no hay datos suficientes para una tendencia: hacen falta %1$d umbrales de este nivel, y hay %2$d.</string>
     <string name="drills_level_up">Sube al nivel %1$s: el umbral llegó al corte del nivel.</string>
     <string name="drills_level_stay">Sigues en el nivel %1$s. Se sube cuando el umbral llega a %2$s.</string>
     <string name="drills_level_stalled">La progresión está detenida: las dos últimas pasadas quedaron por debajo del 70&#160;% de aciertos. El nivel no baja solo.</string>
@@ -141,7 +141,12 @@
     <string name="drills_continue">Continuar</string>
 
     <!-- Calentamiento -->
-    <string name="drills_warmup_hygiene">Es higiene visual antes de forzar la vista: seguir un punto que se mueve despacio, mirar lejos y cerca, y parpadear a conciencia. No se mide nada, y no se dice que mejore tu lectura.</string>
+    <!--
+      Describe, no afirma: el calentamiento no mide nada, así que ningún dato del lector puede
+      comprobar que sea «higiene visual», y esa frase iba etiquetada como hipótesis de la app junto a
+      «no se mide nada» (revisión de honestidad de la fase 6). Sin etiqueta y sin la afirmación.
+    -->
+    <string name="drills_warmup_what">Seguir un punto que se mueve despacio, mirar lejos y cerca, y parpadear a conciencia. No se mide nada, y no se dice que mejore tu lectura.</string>
     <plurals name="drills_warmup_duration">
         <item quantity="one">Dura %1$d minuto. Se puede saltar.</item>
         <item quantity="other">Dura %1$d minutos. Se puede saltar.</item>

@@ -196,6 +196,24 @@ class BaselineTest : StringSpec({
         }
     }
 
+    "la tarjeta puede decir cuántos textos reservados quedan sin leer, porque la pasada los gasta" {
+        runTest {
+            val h = TrainingHarness()
+            h.reservedCorpus()
+
+            h.baseline.progress().let {
+                it.reservedUnread shouldBe 4
+                it.spendsTexts shouldBe BASELINE_TEXTS
+            }
+            // leer uno lo gasta, también a medias: quedan tres, y a la segunda ronda le faltaría un género
+            val started = h.start(h.baselineReady(), h.device)
+            h.sessions.markStepStarted(started, 0, h.clock.instant())
+            withClue("con dos gastados la segunda ronda se queda sin par, y eso es lo que hay que avisar antes") {
+                h.baseline.progress().reservedUnread shouldBe 3
+            }
+        }
+    }
+
     "un texto reservado leído a medias ya está gastado: la ronda no vuelve a ofrecerlo" {
         runTest {
             val h = TrainingHarness()

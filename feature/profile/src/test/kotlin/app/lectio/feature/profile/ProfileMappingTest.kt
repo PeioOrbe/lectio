@@ -138,7 +138,7 @@ class ProfileMappingTest : StringSpec({
         val card = ProfileMapping.baseline(Samples.profile(), progress = null)
         card.round.shouldBeNull()
         card.canStart shouldBe false
-        card.unsigned shouldBe false
+        card.unsigned.shouldBeNull()
         card.missing.shouldBeNull()
     }
 
@@ -146,7 +146,9 @@ class ProfileMappingTest : StringSpec({
         val card = ProfileMapping.baseline(Samples.profile(), Samples.baselineProgress(measurable = false))
         card.round shouldBe 1
         card.canStart shouldBe true
-        card.unsigned shouldBe true
+        withClue("y lo que la pasada gasta aunque no mida: dos de los cuatro reservados (docs/10 §84b)") {
+            card.unsigned shouldBe BaselineSpend(spends = BASELINE_TEXTS, left = 4)
+        }
         card.missing.shouldBeNull()
     }
 
@@ -178,7 +180,7 @@ class ProfileMappingTest : StringSpec({
         )
         card.round.shouldBeNull()
         card.canStart shouldBe false
-        card.unsigned shouldBe false
+        card.unsigned.shouldBeNull()
     }
 
     "los totales: sesiones, minutos enteros, palabras y la mejor comprensión redondeada" {

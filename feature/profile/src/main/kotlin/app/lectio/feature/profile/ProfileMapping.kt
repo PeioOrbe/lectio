@@ -101,7 +101,9 @@ internal object ProfileMapping {
                 BaselineTexts(available = it.available, needed = it.texts)
             },
             // solo importa antes de empezar: sin ronda o sin textos, lo que falta es otra cosa y se dice
-            unsigned = progress?.round != null && progress.plan is TrainingPlan.Ready && !progress.measurable,
+            unsigned = progress
+                ?.takeIf { it.round != null && it.plan is TrainingPlan.Ready && !it.measurable }
+                ?.let { BaselineSpend(spends = it.spendsTexts, left = it.reservedUnread) },
             contaminated = progress?.contaminated == true,
         )
     }

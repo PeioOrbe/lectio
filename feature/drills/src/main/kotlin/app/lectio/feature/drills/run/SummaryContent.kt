@@ -179,7 +179,8 @@ private fun Warning(text: Int) {
 
 /**
  * Los umbrales comparables, del más antiguo al de ahora: los puntos, a la escala de [seriesHeights], y los
- * números debajo. Con menos de 5 no se dibuja tendencia y se dice (docs/07 §8.3). Un límite censurado va
+ * números debajo. Con menos de [MIN_TREND_POINTS] umbrales de este nivel no se dibuja tendencia y se
+ * dice cuántos hacen falta y cuántos hay (docs/07 §8.3). Un límite censurado va
  * hueco: no es un número como los demás.
  */
 @Composable
@@ -211,8 +212,11 @@ private fun Series(series: List<ThresholdView>) {
     }
     Text(labels.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall)
     if (series.size < MIN_TREND_POINTS) {
+        // Lo que cuenta son los umbrales **de este nivel** que midieron lo pedido, no las pasadas: una
+        // pasada parada, de otro nivel o sin umbral nunca entra, y decir «hacen falta 5 pasadas» con seis
+        // hechas era falso. La misma frase que las estadísticas (revisión de honestidad de la fase 6).
         Text(
-            stringResource(R.string.drills_series_few),
+            stringResource(R.string.drills_series_few, MIN_TREND_POINTS, series.size),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

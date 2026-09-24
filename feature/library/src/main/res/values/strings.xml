@@ -5,9 +5,9 @@
   `library_` (docs/07 §10). Cada <string> existe también en values-en: TranslationsTest lo
   comprueba, y ForbiddenClaimsTest lee estas cadenas como las de cualquier otro módulo.
 
-  Los <plurals> se quedan fuera de esos dos tests: StringResources (:core:i18n) recorre los
-  elementos <string> y no mira dentro de <plurals>, así que sus <item> ni se traducen a la fuerza
-  ni pasan por la lista de docs/00 §4. Al escribir uno, se comprueba a mano.
+  Los <plurals> entran en los dos tests igual que los <string>: StringResources (:core:i18n) recorre
+  también sus <item>, cada uno con la clave `nombre#quantity`, así que se traducen a la fuerza y pasan
+  por la lista de docs/00 §4. No hay nada que comprobar a mano.
 
   Aquí no aparece ningún WPM: en esta pantalla no se ha medido comprensión, y un WPM de resultado
   sin su comprensión no se muestra (CLAUDE.md, regla 2).

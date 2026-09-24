@@ -72,6 +72,7 @@
     <string name="profile_baseline_missing_texts">Texts reserved for the baseline are missing: there are %1$d of the %2$d it needs, of different genres and unread.</string>
     <string name="profile_baseline_available_on">It can be taken from %1$s onwards.</string>
     <string name="profile_baseline_unsigned">The corpus questions have not been reviewed yet, so comprehension will come out as “not measured” and this run will not serve as a baseline. The reading and its time are saved all the same.</string>
+    <string name="profile_baseline_spends">And it will spend the %1$d reserved texts it reads: a baseline text that has been read no longer works as an initial measurement, and %2$d are left unread.</string>
     <string name="profile_baseline_not_blocking">You can train in the meantime: it is not blocked.</string>
     <string name="profile_baseline_start">Take the baseline</string>
     <string name="profile_baseline_start_second">Take the second round</string>

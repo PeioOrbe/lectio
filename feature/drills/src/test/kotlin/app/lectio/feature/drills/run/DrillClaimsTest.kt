@@ -15,10 +15,12 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.feature.drills.DrillFamily
 import app.lectio.feature.drills.DrillsMapping
 import app.lectio.feature.drills.DrillsScreen
+import app.lectio.feature.drills.R
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,15 +72,20 @@ class DrillClaimsTest {
         compose.onAllNodesWithText("umbrales suben", substring = true).fetchSemanticsNodes().shouldBeEmpty()
     }
 
-    /** «Higiene visual antes de forzar la vista» es 🟦 en el calentamiento; en la lista, sin etiqueta, no va. */
+    /**
+     * «Higiene visual antes de forzar la vista» ya no aparece en ninguna parte: el calentamiento no mide
+     * nada, así que ningún dato del lector la comprobaría, y llevaba etiqueta de hipótesis de la app junto
+     * a «no se mide nada». Las dos pantallas del calentamiento describen y no afirman.
+     */
     @Test
-    fun laTarjetaDelCalentamientoSoloDescribe() {
+    fun elCalentamientoSoloDescribe() {
         compose.setContent {
             LectioTheme(dynamicColor = false) { DrillsScreen(DrillsMapping.state(emptyMap()), onIntent = {}) }
         }
         compose.waitForIdle()
         compose.onAllNodesWithText("higiene", substring = true, ignoreCase = true).fetchSemanticsNodes()
             .shouldBeEmpty()
+        context.getString(R.string.drills_warmup_what).lowercase() shouldNotContain "higiene"
     }
 
     private fun show(vararg families: DrillFamily) {

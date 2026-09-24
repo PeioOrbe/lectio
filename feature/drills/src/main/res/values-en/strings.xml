@@ -124,7 +124,7 @@
     <string name="drills_timing_invalid">The measured refresh of the screen is not the declared one: the milliseconds of this pass are not reliable, and it does not count towards the level.</string>
     <string name="drills_measured_at">Measured at %1$d cm from the screen.</string>
     <string name="drills_series_title">Your thresholds at this level</string>
-    <string name="drills_series_few">There is not enough data for a trend yet: 5 passes are needed.</string>
+    <string name="drills_series_few">Not enough data for a trend yet: %1$d thresholds at this level are needed, and there are %2$d.</string>
     <string name="drills_level_up">Up to level %1$s: the threshold reached the level\'s cut-off.</string>
     <string name="drills_level_stay">You stay at level %1$s. You move up when the threshold reaches %2$s.</string>
     <string name="drills_level_stalled">Progress has stalled: the last two passes were below 70% correct. The level never goes down by itself.</string>
@@ -135,7 +135,7 @@
     <string name="drills_continue">Continue</string>
 
     <!-- Warm-up -->
-    <string name="drills_warmup_hygiene">It is visual hygiene before straining your eyes: following a slowly moving dot, looking far and near, and blinking deliberately. Nothing is measured, and it is not claimed to improve your reading.</string>
+    <string name="drills_warmup_what">Following a slowly moving dot, looking far and near, and blinking deliberately. Nothing is measured, and it is not claimed to improve your reading.</string>
     <plurals name="drills_warmup_duration">
         <item quantity="one">It lasts %1$d minute. It can be skipped.</item>
         <item quantity="other">It lasts %1$d minutes. It can be skipped.</item>

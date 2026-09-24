@@ -38,12 +38,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.lectio.core.designsystem.theme.ClaimKind
 import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.designsystem.theme.ReaderColors
 import app.lectio.core.i18n.R as I18nR
-import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.engine.drills.warmup.WarmupCue
 import app.lectio.engine.drills.warmup.WarmupPart
 import app.lectio.engine.drills.warmup.WarmupScript
@@ -126,9 +124,11 @@ private fun ReadyContent(
     state: WarmupUiState.Ready,
     onIntent: (WarmupIntent) -> Unit,
 ) {
-    ClaimNote(
-        ClaimKind.APP_HYPOTHESIS,
-        stringResource(R.string.drills_warmup_hygiene),
+    // Sin etiqueta 🟦: el calentamiento **no mide nada**, así que no hay dato del lector que vaya a
+    // comprobar ninguna hipótesis, y decir las dos cosas juntas era una contradicción. Se describe lo
+    // que se hace y se dice que no se promete nada, como la tarjeta de la lista (docs/04 §8.2).
+    Text(
+        stringResource(R.string.drills_warmup_what),
         style = MaterialTheme.typography.bodyLarge,
     )
     Text(

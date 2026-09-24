@@ -49,8 +49,10 @@ import kotlinx.coroutines.launch
  * de `System.nanoTime` de quien la da, y el tiempo de respuesta se mide desde el fotograma en que terminó
  * la máscara. Al final todo se graba de una vez ([RecordDrillRun]); lo interrumpido no deja nada.
  *
- * **El tiempo máximo del bloque** es de [SESSION_LIMIT_MINUTES] minutos en una sesión (docs/07 §7.1) y
- * se mira al responder: la pasada se cierra con lo hecho, como una parada del motor. En la práctica libre
+ * **El tiempo máximo del bloque** es el que el plan le puso al paso (`plannedMillis`; [DEFAULT_LIMIT_MINUTES]
+ * si el paso no lo dice) y se mira al responder: la pasada se cierra con lo hecho, como una parada del
+ * motor. Sale del paso y no de una constante para que el ejercicio, el anfitrión y la tarjeta del plan
+ * anuncien **el mismo número**: el campo visual de la completa son 3 min y el rotatorio de la corta, 2. En la práctica libre
  * no hay tope: la escalera para sola —a los 70 ensayos, a las 16 reversiones o a los 20 marcados—, hacia
  * los 50 ensayos, y un tope la cortaría antes de tener bastantes reversiones para un umbral.
  *
@@ -83,6 +85,14 @@ class DrillRunViewModel @Inject constructor(
 
     private var args: Args? = null
     private var level = 1
+
+    /**
+     * El tope del bloque, en minutos: **el que el plan le puso al paso** (`session_step.plannedMillis`),
+     * que es el que el anfitrión y la tarjeta del plan anuncian. El campo visual de la completa son 3 min
+     * y el paso rotatorio de la corta, 2; con un tope fijo de 3 el ejercicio prometía y daba tres minutos
+     * donde el plan había dicho dos. null en la práctica libre, que no tiene tope.
+     */
+    private var limitMinutes: Int? = null
     private var words: WordPool? = null
     private var eyeDistanceCm = DrillRunUiState.NO_DISTANCE
     private var editingDistance = false
@@ -169,8 +179,9 @@ class DrillRunViewModel @Inject constructor(
                 level = DrillProgress.verdict(a.type, drills.history(a.type)).level
                 eyeDistanceCm = settings.preferences.first().eyeDistanceCm
                 words = wordPools.wordPool()
-                a.sessionId != null &&
-                    sessions.step(a.sessionId, checkNotNull(a.stepIndex))?.status != StepStatus.PENDING
+                val step = a.sessionId?.let { sessions.step(it, checkNotNull(a.stepIndex)) }
+                limitMinutes = step?.let { minutesOf(it.plannedMillis) } ?: DEFAULT_LIMIT_MINUTES.takeIf { a.inSession }
+                a.sessionId != null && step?.status != StepStatus.PENDING
             }.onSuccess { stepGone ->
                 // el paso ya se hizo (la app murió después de guardarlo): se sigue con la sesión
                 if (stepGone) leave(DrillRunEvent.StepDone(checkNotNull(a.sessionId))) else showIntro()
@@ -204,7 +215,7 @@ class DrillRunViewModel @Inject constructor(
             } else {
                 null
             },
-            timeLimitMinutes = if (a.inSession) SESSION_LIMIT_MINUTES else null,
+            timeLimitMinutes = limitMinutes.takeIf { a.inSession },
         )
     }
 
@@ -346,7 +357,8 @@ class DrillRunViewModel @Inject constructor(
         }
         p.submit(s.trial, t, given, millis)
         lastNanos = maxOf(lastNanos, atNanos)
-        if (args?.inSession == true && atNanos - startNanos >= SESSION_LIMIT_NANOS) p.stop()
+        val limit = limitMinutes?.takeIf { args?.inSession == true }
+        if (limit != null && atNanos - startNanos >= limit * NANOS_PER_MINUTE) p.stop()
         if (p.isFinished) finish() else nextTrial()
     }
 
@@ -495,11 +507,28 @@ class DrillRunViewModel @Inject constructor(
         runCatching(block).onFailure { if (it is CancellationException) throw it }
 
     companion object {
-        /** El tope de un bloque de ejercicio en una sesión (docs/07 §7.1: campo visual, 3 min). */
-        const val SESSION_LIMIT_MINUTES = 3
+        /**
+         * El tope que se usa si el paso no dice minutos (los migrados, con 0): los 3 min del campo visual
+         * de docs/07 §7.1. Lo normal es que el plan lo diga, y entonces es el suyo.
+         */
+        const val DEFAULT_LIMIT_MINUTES = 3
 
-        private const val NANOS_PER_MINUTE = 60_000_000_000L
-        const val SESSION_LIMIT_NANOS = SESSION_LIMIT_MINUTES * NANOS_PER_MINUTE
+        const val NANOS_PER_MINUTE = 60_000_000_000L
+
+        /** Los nanos del tope de [minutes]. */
+        fun limitNanosOf(minutes: Int): Long = minutes * NANOS_PER_MINUTE
+
+        /**
+         * Los minutos del tope de un paso, redondeados como los anuncia el anfitrión
+         * (`TrainingSessionMapping.minutesOf`); null si el paso no los dice. Nunca cero: un tope de cero
+         * cerraría la pasada en el primer ensayo.
+         */
+        fun minutesOf(plannedMillis: Long): Int? = plannedMillis
+            .takeIf { it > 0L }
+            ?.let { ((it + HALF_MINUTE_MILLIS) / MILLIS_PER_MINUTE).toInt().coerceAtLeast(1) }
+
+        private const val MILLIS_PER_MINUTE = 60_000L
+        private const val HALF_MINUTE_MILLIS = 30_000L
 
         /** Lo más que se teclea: el tope de las cifras (12) con holgura. */
         private const val MAX_TYPED = 16

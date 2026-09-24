@@ -87,6 +87,8 @@
     <string name="profile_baseline_missing_texts">Faltan textos reservados para la línea base: hay %1$d de los %2$d que necesita, de géneros distintos y sin leer.</string>
     <string name="profile_baseline_available_on">Se podrá hacer a partir del %1$s.</string>
     <string name="profile_baseline_unsigned">Las preguntas del corpus todavía no están revisadas, así que la comprensión saldrá «sin medir» y esta pasada no servirá como línea base. La lectura y su tiempo se guardan igual.</string>
+    <!-- lo que no se puede deshacer: la pasada gasta sus textos aunque no mida (docs/10 §84b) -->
+    <string name="profile_baseline_spends">Y gastará los %1$d textos reservados que lea: un texto de línea base ya leído no sirve como medida inicial, y quedan %2$d sin leer.</string>
     <string name="profile_baseline_not_blocking">Mientras tanto se puede entrenar: no está bloqueado.</string>
     <string name="profile_baseline_start">Hacer la línea base</string>
     <string name="profile_baseline_start_second">Hacer la segunda ronda</string>

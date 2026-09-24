@@ -111,10 +111,11 @@ class ForbiddenClaimsTest : StringSpec({
                 "se entrena y no en tareas distintas (Simons et al., 2016).",
             "Improvement in these drills may be specific to the task: people usually get better at what they " +
                 "practise and not at different tasks (Simons et al., 2016).",
-            "Es higiene visual antes de forzar la vista: seguir un punto que se mueve despacio, mirar lejos y " +
-                "cerca, y parpadear a conciencia. No se mide nada, y no se dice que mejore tu lectura.",
-            "It is visual hygiene before straining your eyes: following a slowly moving dot, looking far and " +
-                "near, and blinking deliberately. Nothing is measured, and it is not claimed to improve your reading.",
+            // el calentamiento describe y no afirma: «higiene visual» se retiró al no haber dato que la comprobara
+            "Seguir un punto que se mueve despacio, mirar lejos y cerca, y parpadear a conciencia. No se mide " +
+                "nada, y no se dice que mejore tu lectura.",
+            "Following a slowly moving dot, looking far and near, and blinking deliberately. Nothing is " +
+                "measured, and it is not claimed to improve your reading.",
         ).forEach { disclaimer ->
             withClue("«$disclaimer» es un aviso honesto") {
                 FORBIDDEN.filterValues { it.containsMatchIn(disclaimer) }.keys.shouldBeEmpty()

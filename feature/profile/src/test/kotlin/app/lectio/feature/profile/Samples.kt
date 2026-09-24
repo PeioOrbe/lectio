@@ -137,6 +137,8 @@ internal object Samples {
         availableAt: Instant? = null,
         contaminated: Boolean = false,
         measured: List<MeasuredBaseline> = emptyList(),
+        // los cuatro del corpus del MVP al empezar; dos tras la primera ronda (docs/06 §2.2)
+        reservedUnread: Int = 4,
     ) = BaselineProgress(
         round = round,
         measured = measured,
@@ -144,6 +146,7 @@ internal object Samples {
         plan = round?.let { TrainingPlan.Ready(SessionPlanKind.BASELINE, table[1], baselineSteps()) },
         measurable = measurable,
         contaminated = contaminated,
+        reservedUnread = reservedUnread,
     )
 
     /** La ronda que no se puede hacer: faltan textos reservados sin leer. */
