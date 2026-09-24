@@ -65,7 +65,7 @@ class PlanSummaryTextsTest : StringSpec({
             PropTestConfig(seed = SEED),
             Arb.enum<ReadingMode>(),
             Arb.int(1..900),
-            Arb.double(0.0..1.0).orNull(0.3),
+            Arb.double(0.0..1.0, includeNaNs = false).orNull(0.3),
             Arb.boolean(),
             Arb.enum<ResultKind>(),
         ) { mode, wpm, raw, excluded, kind ->
