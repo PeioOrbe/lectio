@@ -48,6 +48,42 @@ class StatsSummaryTest : StringSpec({
         excluded = false,
     )
 
+    "la velocidad efectiva no se pinta nunca sin su etiqueta: se anuncia haya medias o no (P2)" {
+        // Una lectura medida pero fuera del análisis no entra en las medias y **conserva** su efectiva:
+        // la fila la pinta, y la nota «es una hipótesis de esta app» salía después del retorno de arriba.
+        fun sessionRow(effective: Double?) = SessionRow(
+            id = "s",
+            title = "Un texto",
+            startedAt = java.time.Instant.EPOCH,
+            mode = ReadingMode.RSVP,
+            achievedWpm = 420.0,
+            comprehension = 0.8,
+            effectiveWpm = effective,
+            excluded = true,
+        )
+
+        val excluded = row("fuera del análisis", wpm = 420.0, comprehension = 0.8).copy(excluded = true)
+        val state = StatsUiState(
+            loading = false,
+            sessions = listOf(sessionRow(effective = 312.0)),
+            summary = summaryOf(listOf(excluded)),
+        )
+        withClue("sin medias, pero la fila pinta una efectiva: la etiqueta hace falta igual") {
+            state.summary.measured shouldBe 0
+            state.showsEffectiveWpm shouldBe true
+        }
+        withClue("con medias, siempre") {
+            StatsUiState(
+                loading = false,
+                summary = summaryOf(listOf(row("medida", wpm = 420.0, comprehension = 0.8))),
+            ).showsEffectiveWpm shouldBe true
+        }
+        withClue("y sin ninguna efectiva que pintar, no se anuncia lo que no sale") {
+            StatsUiState(loading = false, sessions = listOf(sessionRow(effective = null)))
+                .showsEffectiveWpm shouldBe false
+        }
+    }
+
     "sin sesiones no hay medias, y eso no es un cero" {
         val resumen = summaryOf(emptyList())
 
