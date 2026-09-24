@@ -175,6 +175,12 @@ private fun ReadyPlan(
     onIntent: (TrainIntent) -> Unit,
 ) {
     LevelCard(plan.level)
+    if (plan.leverOutsidePlan) {
+        Text(
+            stringResource(R.string.train_lever_outside_plan, plan.level.presentation.wordsPerFixation),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     Text(stringResource(R.string.train_steps_title), style = MaterialTheme.typography.titleMedium)
     plan.steps.forEach { StepRow(it) }
     Text(

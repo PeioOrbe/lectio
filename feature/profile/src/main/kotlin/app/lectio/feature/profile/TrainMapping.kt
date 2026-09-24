@@ -11,6 +11,7 @@ import app.lectio.domain.TrainingPlan
 import app.lectio.domain.preferredSessionKind
 import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.adaptive.FatigueCap
+import app.lectio.engine.adaptive.LevelLever
 
 /**
  * Del plan del dominio a lo que pinta «Entrenar». Son funciones puras: se prueban sin dominio ni
@@ -38,7 +39,13 @@ internal object TrainMapping {
     }
 
     fun content(plan: TrainingPlan): TrainContent = when (plan) {
-        is TrainingPlan.Ready -> TrainContent.Ready(plan.level, plan.steps.map(::step))
+        is TrainingPlan.Ready -> TrainContent.Ready(
+            level = plan.level,
+            steps = plan.steps.map(::step),
+            // los grupos del nivel solo actúan en el paso de grupos, que la corta no tiene (G133)
+            leverOutsidePlan = plan.level.lever == LevelLever.WORDS_PER_FIXATION &&
+                plan.steps.none { it.kind == BlockKind.CHUNKED },
+        )
         is TrainingPlan.Missing -> TrainContent.Missing(plan.level, plan.levelText, plan.reading)
     }
 

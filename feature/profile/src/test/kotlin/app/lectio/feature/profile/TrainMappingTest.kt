@@ -92,6 +92,17 @@ class TrainMappingTest : StringSpec({
         steps[3].questionCount shouldBe 4
     }
 
+    "la palanca de grupos se da por aplicada solo si el plan tiene paso de grupos: la corta de los niveles 2 y 4, no" {
+        TrainMapping.content(TrainSamples.full()).shouldBeInstanceOf<TrainContent.Ready>()
+            .leverOutsidePlan.shouldBeFalse()
+        val shortAtTwo = TrainSamples.short(levelId = 2)
+        TrainMapping.content(shortAtTwo).shouldBeInstanceOf<TrainContent.Ready>().leverOutsidePlan.shouldBeTrue()
+        withClue("en un nivel cuya palanca no son los grupos, la corta no tiene nada que decir") {
+            TrainMapping.content(TrainSamples.short()).shouldBeInstanceOf<TrainContent.Ready>()
+                .leverOutsidePlan.shouldBeFalse()
+        }
+    }
+
     "sin plan pasa lo que falta tal cual: el texto del nivel, los trozos seguidos del par, o los dos" {
         val requirement = TextRequirement(chunk = true, minWords = 400, maxWords = 600, difficultyAbove = null)
         val pair = ReadingRequirement(chunks = 4, consecutive = 2)

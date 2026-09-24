@@ -59,10 +59,14 @@ sealed interface TrainContent {
     /**
      * Hay plan: el nivel y todos los pasos, en orden, con lo que cada uno lee, sus minutos orientativos
      * y su WPM de partida con su procedencia, que es una consigna y no un resultado (docs/10 §179a).
+     *
+     * @property leverOutsidePlan la palanca del nivel son los grupos (niveles 2 y 4) y este plan no tiene
+     *   paso de grupos, que es donde actúa (G133): la corta. Se dice en vez de darla por aplicada.
      */
     data class Ready(
         val level: LevelDefinition,
         val steps: List<TrainStep>,
+        val leverOutsidePlan: Boolean = false,
     ) : TrainContent
 
     /**

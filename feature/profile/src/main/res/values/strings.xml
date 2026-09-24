@@ -114,6 +114,8 @@
         <item quantity="one">Fatiga visual por encima de %2$d en tu última sesión: se proponen dos días sin entrenar. Si entrenas hoy, se propone la corta.</item>
         <item quantity="other">Fatiga visual por encima de %2$d en tus %1$d últimas sesiones seguidas: se proponen dos días sin entrenar. Si entrenas hoy, se propone la corta.</item>
     </plurals>
+    <!-- niveles 2 y 4 en la corta: la palanca actúa en el paso de grupos, que solo tiene la completa (G133) -->
+    <string name="train_lever_outside_plan">La sesión corta no tiene paso de grupos: los grupos de %1$d de este nivel solo se aplican en la completa.</string>
     <string name="train_steps_title">El plan</string>
     <string name="train_step_title">%1$d · %2$s</string>
     <string name="train_minutes">%1$d min</string>

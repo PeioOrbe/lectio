@@ -98,6 +98,7 @@
         <item quantity="one">Visual fatigue above %2$d in your last session: two days without training are suggested. If you train today, the short session is suggested.</item>
         <item quantity="other">Visual fatigue above %2$d in your last %1$d sessions in a row: two days without training are suggested. If you train today, the short session is suggested.</item>
     </plurals>
+    <string name="train_lever_outside_plan">The short session has no groups step: this level\'s groups of %1$d only apply in the full one.</string>
     <string name="train_steps_title">The plan</string>
     <string name="train_step_title">%1$d · %2$s</string>
     <string name="train_minutes">%1$d min</string>

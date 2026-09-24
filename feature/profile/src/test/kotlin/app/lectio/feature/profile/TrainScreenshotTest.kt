@@ -51,6 +51,18 @@ class TrainScreenshotTest {
         capture("train_short", ready(TrainSamples.short(), streak = 0, chosen = SessionPlanKind.SHORT))
     }
 
+    /**
+     * La corta en el nivel 2: no tiene paso de grupos, que es donde actúa la palanca del nivel (G133), y
+     * lo dice debajo del nivel en vez de darla por aplicada.
+     */
+    @Test
+    fun laCortaEnUnNivelDeGrupos() {
+        capture(
+            "train_short_groups",
+            ready(TrainSamples.short(levelId = 2), streak = 0, chosen = SessionPlanKind.SHORT),
+        )
+    }
+
     /** La racha de fatiga visual propone la corta antes que bajar la velocidad (docs/10 §137c). */
     @Test
     fun laCortaPrimeroPorLaFatiga() {

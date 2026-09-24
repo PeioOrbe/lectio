@@ -99,9 +99,16 @@ internal object TrainSamples {
         return TrainingPlan.Ready(SessionPlanKind.FULL, Samples.table[2], steps)
     }
 
-    /** La corta del nivel 6: un flash de números, un texto completo en sondeo y sus cuatro preguntas. */
-    fun short(): TrainingPlan.Ready {
-        val guided = base.copy(guideLevel = 1, wordsPerFixation = 3)
+    /**
+     * La corta del nivel [levelId] (el 6 por defecto): un flash de números, el texto del nivel en sondeo
+     * —un texto completo en los niveles 6–9, un trozo en los demás— y sus cuatro preguntas.
+     */
+    fun short(levelId: Int = 6): TrainingPlan.Ready {
+        val level = Samples.table[levelId]
+        val guided = base.copy(
+            guideLevel = level.presentation.guideLevel,
+            wordsPerFixation = level.presentation.wordsPerFixation,
+        )
         val steps = listOf(
             PlannedStep(0, BlockKind.WARMUP, ReadingMode.PERIPHERAL_DRILL, minutes(1), guided),
             PlannedStep(
@@ -110,11 +117,12 @@ internal object TrainSamples {
             ),
             PlannedStep(
                 2, BlockKind.REAL_TEXT, ReadingMode.GUIDED_FIXATIONS, minutes(3), guided,
-                forLevel = true, reading = whole(), targetWpm = 345, role = SessionRole.PROBE, wpmFromAdaptive = true,
+                forLevel = true, reading = if (levelId >= WHOLE_TEXT_LEVEL) whole() else chunk(6), targetWpm = 345,
+                role = SessionRole.PROBE, wpmFromAdaptive = true,
             ),
             questions(3, about = 2, count = 4, seconds(90), guided),
         )
-        return TrainingPlan.Ready(SessionPlanKind.SHORT, Samples.table[6], steps)
+        return TrainingPlan.Ready(SessionPlanKind.SHORT, level, steps)
     }
 
     @Suppress("LongParameterList") // el paso, por qué lectura, cuántas, cuánto dura, con qué y cuándo
@@ -131,6 +139,9 @@ internal object TrainSamples {
     )
 
     private fun minutes(n: Long) = n * 60_000L
+
+    /** Desde el nivel 6 el texto del nivel es un texto completo (docs/07 §6). */
+    private const val WHOLE_TEXT_LEVEL = 6
 
     private fun seconds(n: Long) = n * 1_000L
 }
