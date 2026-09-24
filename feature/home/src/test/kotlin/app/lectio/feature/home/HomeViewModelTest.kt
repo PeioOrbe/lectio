@@ -15,6 +15,7 @@ import app.lectio.domain.ApplySessionOutcome
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.IdSource
 import app.lectio.domain.LevelRepository
+import app.lectio.domain.NextStep
 import app.lectio.domain.ObserveLibrary
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.PendingOutcomeException
@@ -161,6 +162,7 @@ class HomeViewModelTest {
             profiles = profiles,
             levelTable = LevelTable(),
             lifecycle = SessionLifecycle(sessions, clock, ids),
+            nextStep = NextStep(sessions),
             applyPending = ApplyPendingOutcomes(sessions, apply),
             sweepDispatcher = dispatcher,
         )

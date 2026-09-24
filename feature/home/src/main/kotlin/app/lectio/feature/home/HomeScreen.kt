@@ -26,10 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.ui.text.difficultyLabel
 import app.lectio.core.ui.text.genreLabel
@@ -39,9 +41,10 @@ import app.lectio.engine.adaptive.LevelTable
 /**
  * El inicio (docs/07 §8), sin estado: recibe el estado y devuelve intents (docs/02 §3.1).
  *
- * Arriba «Entrenar», con el nivel vigente y su palanca (fase 5); después la sesión sin terminar, el
- * trozo con el que seguir, las tres entradas —biblioteca, importar un archivo, pegar un texto— y los
- * textos más recientes, que abren su ficha. En la barra, el perfil y los ajustes. Ningún WPM: un WPM
+ * Arriba «Entrenar», con el nivel vigente y su palanca (fase 5); después la sesión sin terminar —una
+ * lectura de un texto o una sesión con plan, con el paso por el que va—, el trozo con el que seguir, las
+ * entradas —biblioteca, ejercicios, importar un archivo, pegar un texto— y los textos más recientes, que
+ * abren su ficha. En la barra, el perfil y los ajustes. Ningún WPM: un WPM
  * de resultado sin su comprensión no se enseña (CLAUDE.md, regla 2), y el inicio no enseña ninguno
  * en absoluto hasta que llegue el dashboard de §8.1 en la fase 7.
  */
@@ -54,7 +57,8 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(I18nR.string.app_name)) },
+                // con la letra al 200 % las dos acciones dejan poco sitio: el nombre se corta, no se parte
+                title = { Text(stringResource(I18nR.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
                     TextButton(onClick = { onIntent(HomeIntent.OpenProfile) }) {
                         Text(stringResource(R.string.home_profile))
@@ -81,6 +85,11 @@ fun HomeScreen(
                     ResumeCardView(session, onResume = { onIntent(HomeIntent.Resume) })
                 }
             }
+            state.resumePlan?.let { session ->
+                item(key = "resume-plan") {
+                    PlanResumeCardView(session, onResume = { onIntent(HomeIntent.ResumePlan) })
+                }
+            }
             state.continueReading?.let { next ->
                 item(key = "continue") {
                     ContinueCardView(next, onContinue = { onIntent(HomeIntent.ContinueReading) })
@@ -91,6 +100,11 @@ fun HomeScreen(
                     EntryCard(
                         title = stringResource(R.string.home_library),
                         onClick = { onIntent(HomeIntent.OpenLibrary) },
+                    )
+                    EntryCard(
+                        title = stringResource(I18nR.string.nav_drills),
+                        subtitle = stringResource(R.string.home_drills_subtitle),
+                        onClick = { onIntent(HomeIntent.OpenDrills) },
                     )
                     EntryCard(
                         title = stringResource(R.string.home_import_file),
@@ -152,21 +166,68 @@ private fun TrainEntry(
     }
 }
 
+/**
+ * Una lectura de un texto sin terminar: su título y las palabras leídas. La ventana de 30 minutos
+ * cuenta desde la última actividad guardada (docs/fase-6-diseno.md §7), y la tarjeta lo dice así.
+ */
 @Composable
 private fun ResumeCardView(
     session: ResumeCard,
     onResume: () -> Unit,
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+    ResumeFrame(onResume) {
+        Text(
+            pluralStringResource(
+                R.plurals.home_resume_reading,
+                session.wordsRead,
+                session.wordsRead,
+                session.title ?: stringResource(I18nR.string.home_untitled),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/** Una sesión con plan sin terminar: «Sesión completa · paso 5 de 11», que se retoma por su anfitrión. */
+@Composable
+private fun PlanResumeCardView(
+    session: PlanResumeCard,
+    onResume: () -> Unit,
+) {
+    val kind = stringResource(
+        if (session.kind == SessionPlanKind.SHORT) R.string.home_plan_short else R.string.home_plan_full,
+    )
+    val next = session.nextStep
+    val total = session.stepCount
+    ResumeFrame(onResume) {
+        Text(
+            if (next != null && total != null) {
+                stringResource(R.string.home_resume_plan, kind, next, total)
+            } else {
+                stringResource(R.string.home_resume_plan_done, kind)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/** El marco común de las dos tarjetas de retomar: el título, lo que es, la ventana y el botón. */
+@Composable
+private fun ResumeFrame(
+    onResume: () -> Unit,
+    body: @Composable () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(I18nR.string.home_resume_title), style = MaterialTheme.typography.titleMedium)
+            body()
             Text(
-                stringResource(
-                    I18nR.string.home_resume_body,
-                    session.title ?: stringResource(I18nR.string.home_untitled),
-                    session.wordsRead,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
+                stringResource(R.string.home_resume_window),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             Button(onClick = onResume, modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp)) {
@@ -207,7 +268,7 @@ private fun chunkLabel(next: ContinueCard): String = if (next.chapter.isBlank())
     stringResource(R.string.home_continue_chunk_chapter, next.chapter, next.chunkNumber, next.chunkCount)
 }
 
-/** Una entrada del inicio: biblioteca, importar o pegar. */
+/** Una entrada del inicio: biblioteca, ejercicios, importar o pegar. */
 @Composable
 private fun EntryCard(
     title: String,

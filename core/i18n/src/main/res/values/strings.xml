@@ -87,7 +87,6 @@
     <string name="home_paste_text">Pegar un texto</string>
     <string name="home_empty">Todavía no hay textos. Pega uno para empezar a leer.</string>
     <string name="home_resume_title">Sesión sin terminar</string>
-    <string name="home_resume_body">«%1$s», %2$d palabras leídas. Se puede retomar durante 30 minutos.</string>
     <string name="home_resume_action">Retomar</string>
     <string name="home_untitled">Sin título</string>
 

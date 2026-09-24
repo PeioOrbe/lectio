@@ -76,7 +76,6 @@
     <string name="home_paste_text">Paste a text</string>
     <string name="home_empty">No texts yet. Paste one to start reading.</string>
     <string name="home_resume_title">Unfinished session</string>
-    <string name="home_resume_body">“%1$s”, %2$d words read. It can be resumed for 30 minutes.</string>
     <string name="home_resume_action">Resume</string>
     <string name="home_untitled">Untitled</string>
 
