@@ -7,7 +7,6 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.ui.text.DrillThresholdBound
 import app.lectio.core.ui.text.DrillThresholdLabel
-import app.lectio.core.ui.text.PlanStepName
 import app.lectio.core.ui.text.drillTypeLabel
 import app.lectio.core.ui.text.planStepName
 import kotlin.math.roundToInt
@@ -53,22 +52,18 @@ fun modeLine(mode: ReadingMode): UiLine = line(modeLabel(mode))
  * grupos»: tres nombres para un paso, dos de ellos falsos.
  */
 fun stepTitleLine(step: StepSummary): UiLine = when (step) {
-    is StepSummary.Warmup -> nameLine(planStepName(BlockKind.WARMUP))
-    is StepSummary.Reading -> nameLine(
-        planStepName(
-            kind = step.kind,
-            forLevel = step.forLevel,
-            wordsPerFixation = step.wordsPerFixation,
-        ),
-    )
+    is StepSummary.Warmup -> planStepName(BlockKind.WARMUP).asLine()
+    is StepSummary.Reading -> planStepName(
+        kind = step.kind,
+        forLevel = step.forLevel,
+        wordsPerFixation = step.wordsPerFixation,
+    ).asLine()
     is StepSummary.Exercise -> {
         val name = line(drillTypeLabel(step.type))
         val level = (step.result as? ExerciseResult.Done)?.levelName
         if (level == null) name else line(R.string.plan_step_exercise_level, name, level)
     }
 }
-
-private fun nameLine(name: PlanStepName): UiLine = UiLine(name.res, name.args)
 
 /**
  * Lo que dejó un paso, por partes que la pantalla une con su separador. Una lectura medida da su WPM
@@ -89,20 +84,6 @@ private fun readingParts(result: ReadingResult): List<UiLine> = when (result) {
     is ReadingResult.Unmeasured -> listOf(line(unmeasuredLabel(result.why)))
     is ReadingResult.Measured ->
         listOf(line(R.string.plan_step_wpm, result.wpm), comprehensionLine(result.comprehension))
-}
-
-/**
- * Por qué una lectura que el plan preguntaba quedó sin comprensión (docs/07 §7.4). Cada motivo lleva su
- * frase: el de la línea base con el corpus sin firmar es «sin preguntas de calidad A», y no un «sin
- * medir» a secas que no dice nada de lo que hay que arreglar.
- */
-@StringRes
-private fun unmeasuredLabel(why: UnmeasuredWhy): Int = when (why) {
-    UnmeasuredWhy.NOT_ANSWERED -> R.string.plan_step_unmeasured_not_answered
-    UnmeasuredWhy.SKIPPED -> R.string.plan_step_unmeasured_skipped
-    UnmeasuredWhy.NO_QUALITY_A -> R.string.plan_step_unmeasured_no_quality_a
-    UnmeasuredWhy.NO_QUESTIONS -> R.string.plan_step_unmeasured_no_questions
-    UnmeasuredWhy.NOTHING_SCORED -> R.string.plan_step_unmeasured_nothing_scored
 }
 
 /** «83 %» o, con menos de cuatro ítems, «2 de 3» (docs/fase-6-diseno.md §3.4). */

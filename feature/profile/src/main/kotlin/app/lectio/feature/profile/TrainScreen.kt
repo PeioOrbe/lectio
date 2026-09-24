@@ -34,6 +34,7 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.ui.text.levelLabel
 import app.lectio.core.ui.text.planStepName
+import app.lectio.core.ui.text.planStepText
 import app.lectio.domain.ReadingRequirement
 import app.lectio.domain.TextRequirement
 import app.lectio.engine.adaptive.FatigueAdvice
@@ -263,7 +264,7 @@ private fun stepName(step: TrainStep): String {
         retention = step.kind == TrainStepKind.RETENTION,
         wordsPerFixation = step.wordsPerFixation,
     )
-    return stringResource(name.res, *name.args.toTypedArray())
+    return planStepText(name)
 }
 
 /**

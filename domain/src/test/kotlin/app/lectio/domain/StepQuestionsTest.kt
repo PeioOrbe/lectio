@@ -351,7 +351,8 @@ class StepQuestionsTest : StringSpec({
         runTest {
             // Como viaja el corpus del MVP: curado y de calidad B, porque A5 no lo ha revisado. Las dos
             // variantes están ahí sin gastar, y la regla de oro no las admite; decir «no quedan» sería falso.
-            val curated = StepPlans.questionSet("hash-b1", scoring = 6, generatorId = GeneratorIds.CURATED, variant = "A")
+            val curated =
+                StepPlans.questionSet("hash-b1", scoring = 6, generatorId = GeneratorIds.CURATED, variant = "A")
             curated.qualityTier shouldBe QualityTier.B
             val world = StepWorld(curated = ScriptedCurated(unusedBySegment = mapOf("b1" to emptyList())))
             world.questions.persist(curated, StepPlans.b1.id)

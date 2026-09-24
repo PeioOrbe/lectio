@@ -48,6 +48,17 @@ class TrainingSessionMappingTest : StringSpec({
         card(8).forLevel shouldBe true
     }
 
+    "el paso de grupos lleva sus palabras por fijación, que es lo que lo nombra; los demás, no" {
+        // Con una sola por fijación el paso se presenta palabra a palabra y se llama así (planStepName):
+        // el anfitrión decía «Lectura por grupos», que en el nivel 1 es falso (D3 del emulador).
+        card(7).let {
+            it.kind shouldBe BlockKind.CHUNKED
+            it.wordsPerFixation shouldBe SessionFixtures.CONFIG.wordsPerFixation
+        }
+        card(1).wordsPerFixation.shouldBeNull()
+        card(5).wordsPerFixation.shouldBeNull()
+    }
+
     "un ejercicio va por su tipo, sin texto" {
         card(2).drillType shouldBe DrillType.VISUAL_FIELD
         card(2).textTitle.shouldBeNull()

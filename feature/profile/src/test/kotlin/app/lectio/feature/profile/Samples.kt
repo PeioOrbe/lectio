@@ -131,6 +131,7 @@ internal object Samples {
      * la primera ronda, con textos para ella y **sin** variante curada firmada, así que se puede hacer y
      * no va a poder medirse (A5).
      */
+    @Suppress("LongParameterList") // lo que cada caso cambia del progreso de la línea base, con su nombre
     fun baselineProgress(
         round: Int? = 1,
         measurable: Boolean = false,

@@ -117,8 +117,9 @@ class StepQuestionnaireScreenshotTest {
     /**
      * Un paso de **línea base** mientras el corpus no está revisado (A5, docs/10 §83b): la regla de oro no
      * admite corpus de calidad A, y el del MVP viaja como B: las dos variantes del texto siguen intactas
-     * y lo que falta es la revisión, que es lo que el paso dice (`CURATED_UNSIGNED`, no «no quedan»). El WPM de la lectura sale con su «sin medir» al lado (regla 2), y no
-     * hay retención de la que hablar: la línea base no la tiene.
+     * y lo que falta es la revisión, que es lo que el paso dice (`CURATED_UNSIGNED`, no «no quedan»).
+     * El WPM de la lectura sale con su «sin medir» al lado (regla 2), y no hay retención de la que
+     * hablar: la línea base no la tiene.
      */
     @Test
     fun pasoDeLineaBaseSinVarianteCurada() {

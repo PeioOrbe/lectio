@@ -106,7 +106,8 @@ class AdjustmentUiStateTest : StringSpec({
         // Lo que el resumen necesita para no decir «sin comprensión medida» de una lectura corregida.
         notInCurveOf(session()).shouldBeNull()
         notInCurveOf(
-            session(mode = ReadingMode.CONVENTIONAL).copy(config = snapshot.conventionalPage(pacerWpm = null, columns = 2)),
+            session(mode = ReadingMode.CONVENTIONAL)
+                .copy(config = snapshot.conventionalPage(pacerWpm = null, columns = 2)),
         ) shouldBe NotInCurve.COLUMNS
         withClue("una página de una columna es la condición de control, y sí alimenta su bucket") {
             notInCurveOf(

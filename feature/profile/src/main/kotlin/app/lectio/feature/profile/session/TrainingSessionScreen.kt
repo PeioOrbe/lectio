@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.ui.text.planStepName
+import app.lectio.core.ui.text.planStepText
 import app.lectio.feature.profile.R
 
 /**
@@ -245,7 +246,7 @@ private fun label(step: StepCard): String {
         retention = step.retention,
         wordsPerFixation = step.wordsPerFixation,
     )
-    return stringResource(name.res, *name.args.toTypedArray())
+    return planStepText(name)
 }
 
 /** Qué se hace en el paso y lo que conviene saber antes, en frases cortas. */

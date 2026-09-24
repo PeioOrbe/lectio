@@ -1,6 +1,8 @@
 package app.lectio.core.ui.text
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import app.lectio.core.i18n.R
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DrillType
@@ -65,4 +67,14 @@ private fun chunkedName(wordsPerFixation: Int?): PlanStepName = when {
     wordsPerFixation == null -> PlanStepName(R.string.plan_step_name_chunked_unknown)
     wordsPerFixation <= 1 -> PlanStepName(R.string.plan_step_name_word_by_word)
     else -> PlanStepName(R.string.plan_step_name_chunked, listOf(wordsPerFixation))
+}
+
+/**
+ * El nombre ya resuelto, para una pantalla. Sin `vararg`: el único argumento que un nombre lleva es el
+ * número de palabras del paso de grupos, y desplegar un array por cada paso no hace falta.
+ */
+@Composable
+fun planStepText(name: PlanStepName): String = when (val arg = name.args.firstOrNull()) {
+    null -> stringResource(name.res)
+    else -> stringResource(name.res, arg)
 }

@@ -94,10 +94,9 @@ class PlanSummaryTextsTest : StringSpec({
     }
 
     "una lectura sin medir dice por qué, sin WPM" {
-        fun parts(result: ReadingResult) =
-            stepDetailParts(
-                StepSummary.Reading(1, BlockKind.FIXATION, ReadingMode.GUIDED_FIXATIONS, false, result, false),
-            )
+        fun parts(result: ReadingResult) = stepDetailParts(
+            StepSummary.Reading(1, BlockKind.FIXATION, ReadingMode.GUIDED_FIXATIONS, false, result, false),
+        )
         parts(ReadingResult.NoQuestions) shouldContainExactly listOf(UiLine(R.string.plan_step_no_questions))
         withClue("y cada motivo lleva su frase: el «sin medir» a secas no decía qué arreglar") {
             UnmeasuredWhy.entries.map { why -> parts(ReadingResult.Unmeasured(why)).single() }

@@ -41,6 +41,7 @@ fun targetLine(change: TargetChange): UiLine = if (change.targetBefore == change
  * conserva el motivo. Con el objetivo ya en él, decir «el objetivo baja» junto a «sin cambio»
  * sería falso, y se dice que no baja porque está en el mínimo.
  */
+@Suppress("CyclomaticComplexMethod") // un caso por motivo del controlador, sin lógica anidada
 fun reasonLine(change: TargetChange): UiLine {
     val t = change.thresholds
     return when (change.reason) {

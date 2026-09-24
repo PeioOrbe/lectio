@@ -44,6 +44,12 @@ internal object PlanFixtures {
     val START: Instant = Instant.parse("2026-09-24T09:00:00Z")
     val snapshot: SessionConfigSnapshot = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null)
 
+    /**
+     * La configuración del paso de grupos en el nivel 3: dos palabras por fijación. Es lo que nombra el
+     * paso (`planStepName`), y con una sola el modo del paso sería `RSVP` y no `CHUNKED`.
+     */
+    val chunkedConfig: SessionConfigSnapshot = snapshot.copy(wordsPerFixation = 2)
+
     val profile = UserProfileRecord(
         id = "local", createdAt = Instant.EPOCH, displayName = null, baselineWpm = null, baselineComprehension = null,
         baselineMeasuredAt = null, currentLevel = 3, maxWpmEverRecorded = 0, bestComprehension = null,
@@ -154,7 +160,7 @@ internal object PlanFixtures {
         questions(4, about = 3),
         reading(5, BlockKind.RSVP_ORP, ReadingMode.RSVP_ORP, comprehension = 1.0, config = pairConfig),
         questions(6, about = 5),
-        reading(7, BlockKind.CHUNKED, ReadingMode.CHUNKED, wpm = 320.0, targetWpm = 320),
+        reading(7, BlockKind.CHUNKED, ReadingMode.CHUNKED, wpm = 320.0, targetWpm = 320, config = chunkedConfig),
         reading(
             8,
             BlockKind.REAL_TEXT,

@@ -92,31 +92,6 @@ sealed interface ReadingResult {
     ) : ReadingResult
 }
 
-/**
- * Por qué una lectura que el plan preguntaba quedó sin comprensión. Sale del estado y del `skipReason`
- * del paso de preguntas que la nombra (docs/fase-6-diseno.md §3.4), no de una deducción nueva: es el
- * motivo que se guardó cuando pasó.
- */
-enum class UnmeasuredWhy {
-    /** El paso de preguntas quedó pendiente: la sesión se cerró antes de llegar a él. */
-    NOT_ANSWERED,
-
-    /** Quien entrenaba lo saltó. */
-    SKIPPED,
-
-    /**
-     * Una medida comparable —la línea base— sin variante curada de calidad A que usar (docs/06 §1).
-     * Mientras A5 no firme el corpus, es el caso de las dos lecturas de toda línea base.
-     */
-    NO_QUALITY_A,
-
-    /** No se pudieron preparar preguntas para el trozo (docs/06 §3.3). */
-    NO_QUESTIONS,
-
-    /** Se respondieron y no puntuó ninguna: el paso está hecho y no dejó comprensión. */
-    NOTHING_SCORED,
-}
-
 /** Lo que dejó un paso de ejercicio. */
 sealed interface ExerciseResult {
     /** Pendiente o saltado: no se hizo, y un ejercicio interrumpido no guarda nada (docs/fase-6-diseno.md §6). */
@@ -358,23 +333,6 @@ internal fun readingResultOf(
         raw == null -> ReadingResult.Unmeasured(whyOf(asked, requiresCurated))
         else -> ReadingResult.Measured(step.achievedWpm.roundToInt(), shownOf(raw, AnswerTally.of(answers)))
     }
-}
-
-/**
- * Por qué [test], el paso de preguntas inmediatas de una lectura, no dejó comprensión: su estado y el
- * `skipReason` con que se guardó. `NO_QUESTIONS` en una medida comparable ([requiresCurated]) es otra
- * cosa que en una de entrenamiento: allí no hay generador que pueda suplirlo, y lo que falta es una
- * variante curada de calidad A (docs/06 §1).
- */
-private fun whyOf(
-    test: SessionStepRecord,
-    requiresCurated: Boolean,
-): UnmeasuredWhy = when {
-    test.status == StepStatus.PENDING -> UnmeasuredWhy.NOT_ANSWERED
-    test.skipReason == StepSkipReason.SKIPPED_BY_READER -> UnmeasuredWhy.SKIPPED
-    test.status != StepStatus.SKIPPED -> UnmeasuredWhy.NOTHING_SCORED
-    requiresCurated -> UnmeasuredWhy.NO_QUALITY_A
-    else -> UnmeasuredWhy.NO_QUESTIONS
 }
 
 /** Un porcentaje si los ítems miden por sí solos (G51); si no, el recuento. Sin respuestas, la guardada. */

@@ -52,8 +52,9 @@ import kotlinx.coroutines.launch
  * **El tiempo máximo del bloque** es el que el plan le puso al paso (`plannedMillis`; [DEFAULT_LIMIT_MINUTES]
  * si el paso no lo dice) y se mira al responder: la pasada se cierra con lo hecho, como una parada del
  * motor. Sale del paso y no de una constante para que el ejercicio, el anfitrión y la tarjeta del plan
- * anuncien **el mismo número**: el campo visual de la completa son 3 min y el rotatorio de la corta, 2. En la práctica libre
- * no hay tope: la escalera para sola —a los 70 ensayos, a las 16 reversiones o a los 20 marcados—, hacia
+ * anuncien **el mismo número**: el campo visual de la completa son 3 min y el rotatorio de la corta, 2.
+ * En la práctica libre no hay tope: la escalera para sola —a los 70 ensayos, a las 16 reversiones o a
+ * los 20 marcados—, hacia
  * los 50 ensayos, y un tope la cortaría antes de tener bastantes reversiones para un umbral.
  *
  * **Salir o pasar a segundo plano abandona la pasada**: no se guarda nada y el ejercicio se repite entero
