@@ -21,6 +21,7 @@ import app.lectio.domain.TextRepository
 import java.lang.reflect.Proxy
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Los puertos del dominio, de mentira, para probar el ViewModel de la ficha.
@@ -38,6 +39,9 @@ internal class FakeTextRepository(
     // al final de la lista, para no mover los parámetros posicionales que ya usaban las pruebas
     private val bibliography: List<String> = emptyList(),
     private val bibliographyFail: Boolean = false,
+    /** El texto que se observa, con sus [segments]; sin él, observarlo falla y la ficha dice que no se pudo leer. */
+    private val record: TextRecord? = null,
+    private val segments: List<TextSegmentRecord> = emptyList(),
 ) : TextRepository {
     /** Lo último que se guardó con [setGenre]; null si no se llamó. */
     var savedGenre: TextGenre? = null
@@ -90,7 +94,8 @@ internal class FakeTextRepository(
 
     override fun observeAll(): Flow<List<TextRecord>> = unused()
 
-    override fun observe(id: String): Flow<TextRecord?> = unused()
+    override fun observe(id: String): Flow<TextRecord?> =
+        if (record == null) unused() else flowOf(record.takeIf { it.id == id })
 
     override suspend fun segments(
         textId: String,
@@ -99,7 +104,8 @@ internal class FakeTextRepository(
 
     override suspend fun segment(id: String): TextSegmentRecord? = unused()
 
-    override fun observeSegments(textId: String): Flow<List<TextSegmentRecord>> = unused()
+    override fun observeSegments(textId: String): Flow<List<TextSegmentRecord>> =
+        if (record == null) unused() else flowOf(segments.filter { it.textId == textId })
 
     override fun observeChunkCounts(): Flow<Map<String, Int>> = unused()
 
@@ -118,15 +124,23 @@ internal class FakeTextRepository(
     override suspend fun delete(id: String): Boolean = unused()
 }
 
+/**
+ * Las sesiones de la ficha. Sin [readings], todo falla, como antes. Con ellas, el texto no tiene sesiones en
+ * su fila ni trozos leídos enteros, sus lecturas son [readings] y sus sesiones, [sessions].
+ */
 @Suppress("TooManyFunctions") // el puerto los tiene; una implementación de mentira los tiene todos
-internal class FakeSessionRepository : SessionRepository {
+internal class FakeSessionRepository(
+    private val readings: List<SessionStepRecord>? = null,
+    private val sessions: List<SessionRecord> = emptyList(),
+) : SessionRepository {
     override suspend fun create(session: SessionRecord) = unused()
 
     override suspend fun update(session: SessionRecord) = unused()
 
     override suspend fun close(closed: SessionRecord): Boolean = unused()
 
-    override suspend fun get(id: String): SessionRecord? = unused()
+    override suspend fun get(id: String): SessionRecord? =
+        if (readings == null) unused() else sessions.firstOrNull { it.id == id }
 
     override suspend fun saveBlock(
         session: SessionRecord,
@@ -152,11 +166,14 @@ internal class FakeSessionRepository : SessionRepository {
 
     override suspend fun closedWithoutOutcome(): List<SessionRecord> = unused()
 
-    override fun observeOfText(textId: String): Flow<List<SessionRecord>> = unused()
+    override fun observeOfText(textId: String): Flow<List<SessionRecord>> =
+        if (readings == null) unused() else flowOf(emptyList())
 
-    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = unused()
+    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> =
+        if (readings == null) unused() else flowOf(emptySet())
 
-    override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> = unused()
+    override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> =
+        if (readings == null) unused() else flowOf(readings.filter { it.textId == textId })
 
     override suspend fun hasSessions(textId: String): Boolean = unused()
 
@@ -169,7 +186,8 @@ internal class FakeSessionRepository : SessionRepository {
         steps: List<SessionStepRecord>,
     ) = unused()
 
-    override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> = unused()
+    override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
+        if (readings == null) unused() else readings.filter { it.sessionId == sessionId }
 
     override suspend fun step(
         sessionId: String,
@@ -207,11 +225,16 @@ internal class FakeSessionRepository : SessionRepository {
  */
 internal class FakeQuestionRepository(
     private val scoring: Map<Pair<String, Int>, List<ScoringAnswer>> = emptyMap(),
+    /** Las respuestas no se pueden leer: las lecturas del texto fallan, y la ficha no debe caer con ellas. */
+    private val fail: Boolean = false,
 ) : QuestionRepository by unusedPort() {
     override suspend fun scoringAnswersOf(
         sessionId: String,
         stepIndex: Int,
-    ): List<ScoringAnswer> = scoring[sessionId to stepIndex].orEmpty()
+    ): List<ScoringAnswer> {
+        if (fail) error("no se pudieron leer las respuestas de $sessionId")
+        return scoring[sessionId to stepIndex].orEmpty()
+    }
 }
 
 internal class FakeSettingsRepository : SettingsRepository {
