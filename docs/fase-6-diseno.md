@@ -71,14 +71,18 @@ estadísticas, niveles) ven también las sesiones nuevas de un solo texto. Las s
   congelado), `frameNanos: Long`, `displayRefreshHz: Float`, `deviceModel: String`, `appVersionCode: Int`
   (la práctica libre no tiene sesión de la que sacarlos), `fixationFrames`, `maskFrames`,
   `trialCount` (**todos** los ensayos, marcados incluidos: las filas de `drill_trial`), `correctCount`
-  (aciertos de los que cuentan), `flaggedCount`, `meanResponseMillis: Double`, `thresholdEstimate: Double?`
-  (en las unidades del parámetro), `thresholdUnit: String`, `thresholdMillis: Double?` (si el parámetro
-  es una exposición), `thresholdCensoring: String` (`NONE`, `AT_FLOOR` o `AT_CEILING`: el umbral que toca
-  un extremo se guarda como tal, §6), `censoredAtHardEnd: Boolean` (lo que lee la regla de niveles),
+  (aciertos de los que cuentan), `staircaseTrialCount` y `staircaseCorrectCount` (los que cuentan **y**
+  mueven la escalera —los que no fueron a la izquierda, `side != 'LEFT'`— y sus aciertos: su tasa es la que
+  lee la regla de parada de niveles, §6, y van en recuentos y no en tasa para comprobarlos exactos contra
+  las filas y para distinguir «no hay tasa» de un cero), `flaggedCount`, `meanResponseMillis: Double`,
+  `thresholdEstimate: Double?` (en las unidades del parámetro), `thresholdUnit: String`,
+  `thresholdMillis: Double?` (si el parámetro es una exposición), `thresholdCensoring: String` (`NONE`,
+  `AT_FLOOR` o `AT_CEILING`: el umbral que toca un extremo se guarda como tal, §6), `censoredAtHardEnd: Boolean` (lo que lee la regla de niveles),
   `countedReversals: Int`, `stopReason: String`, `accuracy: Double` (`correctCount / (trialCount −
-  flaggedCount)`), `timingValid: Boolean`, `eccentricityDeg: Double?` (**no** es un resultado: en el campo
-  visual, el tope de la escalera; en las columnas, su separación, en grados), `eyeDistanceMethod:
-  EyeDistanceMethod?`, `eyeDistanceCm: Double?`, `startedAt`, `completedAt`. Índices `completedAt`,
+  flaggedCount)`: el acierto de la pasada, el que se enseña, **no** el que decide la parada),
+  `timingValid: Boolean`, `eccentricityDeg: Double?` (**no** es un resultado: en el campo visual, el tope de
+  la escalera; en las columnas, su separación, en grados), `eyeDistanceMethod: EyeDistanceMethod?`,
+  `eyeDistanceCm: Double?`, `startedAt`, `completedAt`. Índices `completedAt`,
   `drillType`, `sessionId`. (Las columnas de la censura, la parada, el dispositivo y la versión, y
   `session_step.skipReason`, las añadió la revisión de la tarea B: §3.4 y §6 las prometían y la lista no
   las tenía.)
@@ -228,8 +232,10 @@ Pasos: texto 1 en el modo 1 → 10 preguntas (variantes A y B, `Purpose.BASELINE
   (un ensayo cuyo estímulo no duró exactamente los fotogramas pedidos, o cuya máscara duró menos, o con una
   pausa, queda **marcado**; no mueve la escalera y se repite con otro estímulo), la escalera al 80 %, el
   umbral (media de reversiones, descartadas las dos primeras; «sin umbral» si no hay bastantes), la regla
-  de niveles (no se avanza mientras las dos últimas pasadas estén por debajo del 70 %), los generadores con
-  semilla, la geometría del campo visual y el guion del calentamiento. Semillas con `SplitMix64Random`.
+  de niveles (no se avanza mientras las dos últimas pasadas que cuentan estén por debajo del 70 % **en la
+  tasa de sus ensayos que mueven la escalera**, que es contra lo que está calibrado ese corte: el acierto de
+  la pasada mezcla los dos lados del campo visual y ronda el 0,69 en una pasada normal, doc. 04 §8), los
+  generadores con semilla, la geometría del campo visual y el guion del calentamiento. Semillas con `SplitMix64Random`.
 - **Grabación**: todo el ejercicio de una vez al terminar —`drill_result`, sus ensayos, el fragmento del paso
   si lo hay y el paso `DONE`— en una transacción. Un ejercicio interrumpido no deja nada y se repite entero.
 - **Validez**: los ensayos marcados no cuentan y se repiten, así que ningún ensayo que cuenta tiene una
@@ -241,6 +247,8 @@ Pasos: texto 1 en el modo 1 → 10 preguntas (variantes A y B, `Purpose.BASELINE
 - **Campo visual**: grados → milímetros con la distancia (`d · tan θ`) → píxeles con la densidad **física**
   (`xdpi`), no con los dp. Punto de fijación a la izquierda del centro (§117b); tres de cada cuatro ensayos a
   la derecha 🟦. La pantalla dice hasta cuántos grados caben y el umbral que toca el tope se guarda como tal.
+  Los de la izquierda no mueven la escalera ni el nivel, pero sus aciertos cuentan en el acierto de la pasada:
+  el resumen enseña las dos cifras y dice cuál decide la parada (doc. 07 §4).
 - **Regla 2**: el umbral de las columnas es un ritmo; se enseña en milisegundos por salto, no en WPM.
 
 ## 7. Retomar (§103, precisado)
