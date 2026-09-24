@@ -69,12 +69,14 @@ internal object ProfileMapping {
     }
 
     /**
-     * La tarjeta de la línea base (docs/07 §6). Lo medido sale del **perfil**, que es donde está la línea
-     * base de verdad (solo se escribe medida, `RecordBaseline`); lo demás —qué ronda toca, si se puede
-     * empezar, qué falta y si la pasada podrá medirse— del dominio.
+     * La tarjeta de la línea base (docs/07 §6). Lo medido y la ronda salen de **la misma fuente**, las
+     * rondas medidas del dominio (`BaselineProgress.measured`): el perfil lo escribe después
+     * `ApplySessionOutcome`, y entre el cierre de la sesión y el barrido la tarjeta decía «Sin hacer» y a
+     * la vez «queda la segunda ronda, dentro de siete días». El perfil es el respaldo: lo que sale de él
+     * cuando el dominio todavía no ha contestado, o cuando ya no queda la sesión que lo midió.
      *
-     * Medida solo si tiene WPM y fecha; la comprensión puede faltar en una fila antigua y entonces se dice
-     * «sin medir» (regla 2).
+     * Medida solo si tiene WPM y fecha; la comprensión puede faltar en una fila antigua del perfil y
+     * entonces se dice «sin medir» (regla 2). Una ronda medida siempre la lleva.
      */
     fun baseline(
         profile: UserProfileRecord,
@@ -82,11 +84,14 @@ internal object ProfileMapping {
     ): BaselineCard {
         val wpm = profile.baselineWpm
         val at = profile.baselineMeasuredAt
-        val measured = if (wpm == null || at == null) {
+        val fromProfile = if (wpm == null || at == null) {
             null
         } else {
             BaselineMeasured(wpm, profile.baselineComprehension?.let(::percent), at)
         }
+        val measured = progress?.measured?.firstOrNull()
+            ?.let { BaselineMeasured(it.wpm, percent(it.comprehension), it.measuredAt) }
+            ?: fromProfile
         return BaselineCard(
             round = progress?.round,
             measured = measured,

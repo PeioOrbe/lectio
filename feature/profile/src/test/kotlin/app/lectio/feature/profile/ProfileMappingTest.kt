@@ -3,7 +3,9 @@ package app.lectio.feature.profile
 import app.lectio.domain.BASELINE_ROUND_GAP
 import app.lectio.domain.BASELINE_TEXTS
 import app.lectio.domain.LevelOverview
+import app.lectio.domain.MeasuredBaseline
 import app.lectio.engine.adaptive.DemotionRule
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -111,6 +113,25 @@ class ProfileMappingTest : StringSpec({
         ).measured shouldBe BaselineMeasured(wpm = 240, comprehensionPercent = 83, at = at)
         ProfileMapping.baseline(Samples.profile(baselineWpm = 240, baselineAt = at)).measured shouldBe
             BaselineMeasured(wpm = 240, comprehensionPercent = null, at = at)
+    }
+
+    "la ronda medida y lo medido salen de la misma fuente, aunque el barrido no haya escrito el perfil" {
+        val at = Instant.parse("2026-09-21T10:00:00Z")
+        val card = ProfileMapping.baseline(
+            // el perfil todavía vacío: la sesión se cerró y `ApplySessionOutcome` aún no ha pasado
+            Samples.profile(),
+            Samples.baselineProgress(
+                round = 2,
+                availableAt = at.plus(BASELINE_ROUND_GAP),
+                measured = listOf(
+                    MeasuredBaseline(sessionId = "b1", measuredAt = at, wpm = 240, comprehension = 0.83),
+                ),
+            ),
+        )
+        withClue("decir «Sin hacer» y a la vez «queda la segunda ronda» es lo que no puede pasar") {
+            card.measured shouldBe BaselineMeasured(wpm = 240, comprehensionPercent = 83, at = at)
+        }
+        card.round shouldBe 2
     }
 
     "sin saber nada de la línea base, la tarjeta no inventa ni ronda ni botón" {
