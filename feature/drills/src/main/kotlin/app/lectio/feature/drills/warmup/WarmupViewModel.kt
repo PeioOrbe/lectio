@@ -67,10 +67,12 @@ class WarmupViewModel @Inject constructor(
         when (intent) {
             WarmupIntent.Start -> begin()
             WarmupIntent.Skip -> if (state.value !is WarmupUiState.SaveFailed) finish(skipped = true)
-            WarmupIntent.Completed -> if (state.value is WarmupUiState.Running) finish(skipped = false)
+            is WarmupIntent.Completed ->
+                if (state.value is WarmupUiState.Running) finish(skipped = false, elapsedNanos = intent.elapsedNanos)
             WarmupIntent.WentToBackground -> pause(true)
             WarmupIntent.CameToForeground -> pause(false)
-            WarmupIntent.Retry -> (state.value as? WarmupUiState.SaveFailed)?.let { finish(it.skipped) }
+            WarmupIntent.Retry ->
+                (state.value as? WarmupUiState.SaveFailed)?.let { finish(it.skipped, it.elapsedNanos) }
             WarmupIntent.Done -> leave(WarmupEvent.Exit)
         }
     }
@@ -93,7 +95,15 @@ class WarmupViewModel @Inject constructor(
         state.value = s.copy(paused = paused)
     }
 
-    private fun finish(skipped: Boolean) {
+    /**
+     * @param elapsedNanos lo que midió el bucle de fotogramas del guion; null si no llegó a correr (se
+     *   saltó). Es lo que el paso guarda como tiempo activo: el paso de un plan guarda lo medido, no una
+     *   constante, como el de un ejercicio o el de una lectura.
+     */
+    private fun finish(
+        skipped: Boolean,
+        elapsedNanos: Long? = null,
+    ) {
         val s = state.value
         val sid = sessionId
         if (sid == null) {
@@ -106,20 +116,27 @@ class WarmupViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 val step = sessions.step(sid, checkNotNull(stepIndex))
-                if (step != null && step.status == StepStatus.PENDING) sessions.updateStep(marked(step, skipped))
+                if (step != null && step.status == StepStatus.PENDING) {
+                    sessions.updateStep(marked(step, skipped, elapsedNanos))
+                }
             }.onFailure { if (it is CancellationException) throw it }
                 .onSuccess { eventChannel.send(WarmupEvent.StepDone(sid)) }
                 .onFailure {
                     finishing = false
-                    state.value = WarmupUiState.SaveFailed(s.minutes, s.inSession, skipped)
+                    state.value = WarmupUiState.SaveFailed(s.minutes, s.inSession, skipped, elapsedNanos)
                 }
         }
     }
 
-    /** El paso hecho —con la duración del guion como tiempo activo— o saltado con su motivo. */
+    /**
+     * El paso hecho —con lo que **midió** el guion como tiempo activo, no con sus minutos nominales— o
+     * saltado con su motivo. Un calentamiento que pierde fotogramas, o que se pausa por segundo plano,
+     * no duró sus dos minutos exactos, y ese tiempo se suma al de la sesión y de ahí al perfil.
+     */
     private fun marked(
         step: SessionStepRecord,
         skipped: Boolean,
+        elapsedNanos: Long?,
     ): SessionStepRecord {
         val now = clock.instant()
         return if (skipped) {
@@ -136,7 +153,7 @@ class WarmupViewModel @Inject constructor(
                 startedAt = startedAt,
                 completedAt = now,
                 completed = true,
-                activeMillis = state.value.minutes * MILLIS_PER_MINUTE,
+                activeMillis = (elapsedNanos ?: 0L) / NANOS_PER_MILLI,
             )
         }
     }
@@ -146,6 +163,7 @@ class WarmupViewModel @Inject constructor(
         const val DEFAULT_MINUTES = 2
 
         private const val MILLIS_PER_MINUTE = 60_000L
+        private const val NANOS_PER_MILLI = 1_000_000L
 
         /** El guion de [minutes] minutos: 2 en la completa, 1 en la corta (docs/07 §7.1–7.2). */
         fun scriptFor(minutes: Int): WarmupScript = when (minutes) {

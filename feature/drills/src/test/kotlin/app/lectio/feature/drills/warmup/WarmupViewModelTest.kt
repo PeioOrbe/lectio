@@ -9,6 +9,7 @@ import app.lectio.core.model.StepStatus
 import app.lectio.core.model.UserPreferences
 import app.lectio.feature.drills.DrillFixtures
 import app.lectio.feature.drills.FakeSessions
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -51,7 +52,7 @@ class WarmupViewModelTest : StringSpec({
         vm.uiState.value.shouldBeInstanceOf<WarmupUiState.Running>().paused.shouldBeTrue()
         vm.onIntent(WarmupIntent.CameToForeground)
         vm.uiState.value.shouldBeInstanceOf<WarmupUiState.Running>().paused.shouldBeFalse()
-        vm.onIntent(WarmupIntent.Completed)
+        vm.onIntent(WarmupIntent.Completed(GUION_NANOS))
         vm.uiState.value shouldBe WarmupUiState.Finished(2, inSession = false)
         vm.onIntent(WarmupIntent.Done)
         withTimeout(1_000) { vm.events.first() } shouldBe WarmupEvent.Exit
@@ -72,12 +73,15 @@ class WarmupViewModelTest : StringSpec({
         vm.start("s", 0, 2)
         vm.uiState.value.inSession.shouldBeTrue()
         vm.onIntent(WarmupIntent.Start)
-        vm.onIntent(WarmupIntent.Completed)
+        // el guion perdió fotogramas y duró 1,5 s menos de sus dos minutos: es lo que se guarda
+        vm.onIntent(WarmupIntent.Completed(GUION_NANOS - 1_500_000_000L))
         withTimeout(1_000) { vm.events.first() } shouldBe WarmupEvent.StepDone("s")
         val done = sessions.steps.getValue("s" to 0)
         done.status shouldBe StepStatus.DONE
         done.completed.shouldBeTrue()
-        done.activeMillis shouldBe 120_000L
+        withClue("el tiempo activo es el que midió su bucle de fotogramas, no los minutos del guion") {
+            done.activeMillis shouldBe 118_500L
+        }
         done.startedAt shouldBe DrillFixtures.CLOCK.instant()
         done.completedAt shouldBe DrillFixtures.CLOCK.instant()
     }
@@ -113,3 +117,6 @@ class WarmupViewModelTest : StringSpec({
         WarmupViewModel.scriptFor(3).totalNanos shouldBe 180_000_000_000L
     }
 })
+
+/** Los dos minutos del guion de la sesión completa, en nanosegundos. */
+private const val GUION_NANOS = 120_000_000_000L

@@ -62,6 +62,12 @@ sealed interface ConventionalIntent {
 
     /** El marcapasos llegó al final del texto; quien lee puede seguir, él ya no avanza. */
     data object PacerEnded : ConventionalIntent
+
+    /**
+     * El primer fotograma en que la página se dibuja, con su marca de `withFrameNanos`: el cronómetro
+     * —que es la medida de este modo— se reajusta a él (docs/07 §2.4).
+     */
+    data class PageShown(val atNanos: Long) : ConventionalIntent
 }
 
 sealed interface ConventionalEvent {
@@ -287,6 +293,10 @@ class ConventionalViewModel internal constructor(
                 s.copy(marks = marks.size)
             }
             ConventionalIntent.PacerEnded -> reading { it.copy(pacerRunning = false) }
+            // la página ya se ve: hasta aquí hubo emisión de estado, maquetado del marcapasos y trazado
+            is ConventionalIntent.PageShown -> if (_uiState.value is ConventionalUiState.Reading) {
+                stopwatch.pageShown(intent.atNanos)
+            }
             ConventionalIntent.WentToBackground -> wentToBackground()
             ConventionalIntent.CameToForeground -> cameToForeground()
         }

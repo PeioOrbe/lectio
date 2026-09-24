@@ -182,7 +182,8 @@ private fun RunningContent(
                 script.isFinished(now)
             }
             if (finished) {
-                onIntent(WarmupIntent.Completed)
+                // el transcurrido que midió este bucle, no los minutos del guion (el paso lo guarda)
+                onIntent(WarmupIntent.Completed(elapsed.longValue))
                 break
             }
         }

@@ -481,6 +481,9 @@ class StepQuestionsTest : StringSpec({
                 withClue("el paso de preguntas no es una observación: la observación es la lectura (§5)") {
                     it.excludedFromAnalysis.shouldBeTrue()
                 }
+                withClue("su tiempo activo es lo que se tardó en responder: tres de 1,5 s y una en blanco") {
+                    it.activeMillis shouldBe 4_500L
+                }
             }
             world.step(StepPlans.RSVP).let {
                 it.comprehension shouldBe expected.raw

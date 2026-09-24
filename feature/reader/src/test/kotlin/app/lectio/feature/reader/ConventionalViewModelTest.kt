@@ -162,6 +162,49 @@ class ConventionalViewModelTest {
         profile.totalWordsProcessed shouldBe text.wordCount
     }
 
+    /**
+     * El cronómetro es la medida de este modo y mide desde que la página **se ve**: `start()` se llama al
+     * abrir, antes de emitir el estado y de construir el marcapasos —que trocea el texto entero—, y hasta
+     * el primer fotograma lo que hay en pantalla es el indicador de carga.
+     */
+    @Test
+    fun elCronometroEmpiezaEnElPrimerFotogramaEnQueLaPaginaSeDibuja() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+
+        // entre abrir y el primer fotograma: maquetar el marcapasos, emitir el estado y trazar la página
+        rig.nanos += 2 * SECOND
+        rig.send(vm, ConventionalIntent.PageShown(rig.nanos))
+        rig.nanos += 40 * SECOND
+        val pages = vm.reading().pageCount
+        repeat(pages - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.send(vm, ConventionalIntent.Finish)
+
+        withClue("los dos segundos de antes del primer fotograma no son lectura") {
+            rig.sessions.blocks.single().activeMillis shouldBe 40_000L
+        }
+    }
+
+    @Test
+    fun unSegundoAvisoDePaginaDibujadaNoAlargaNiAcortaLaMedida() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+
+        rig.nanos += 2 * SECOND
+        rig.send(vm, ConventionalIntent.PageShown(rig.nanos))
+        rig.nanos += 30 * SECOND
+        // otro fotograma más tarde (una recomposición): la medida no se reajusta dos veces
+        rig.send(vm, ConventionalIntent.PageShown(rig.nanos))
+        rig.nanos += 10 * SECOND
+        val pages = vm.reading().pageCount
+        repeat(pages - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.send(vm, ConventionalIntent.Finish)
+
+        rig.sessions.blocks.single().activeMillis shouldBe 40_000L
+    }
+
     @Test
     fun salirConLaLecturaEnMarchaPreguntaYCierraLaSesionIncompleta() = conventional { rig ->
         val text = rig.import(PAGES)

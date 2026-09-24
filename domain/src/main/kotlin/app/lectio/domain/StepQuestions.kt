@@ -572,8 +572,10 @@ data class StepScore(
  * - **las respuestas**, una por pregunta que enseñó el paso (la que no llega en las selecciones
  *   cuenta como dejada en blanco), con el `stepIndex` de la **lectura** por la que preguntan, su
  *   `delayBucket` y su `answeredAt`;
- * - **el paso de preguntas**, `DONE`, con su propia comprensión. No tiene velocidad efectiva —no leyó
- *   nada—, así que su `scoreFormulaId` sigue en `NONE`, y queda **siempre fuera del análisis**
+ * - **el paso de preguntas**, `DONE`, con su propia comprensión y con el tiempo que se tardó en
+ *   responder (la suma de los tiempos de respuesta medidos, una en blanco son 0). No tiene velocidad
+ *   efectiva —no leyó nada—, así que su `scoreFormulaId` sigue en `NONE`, y queda **siempre fuera del
+ *   análisis**
  *   (`excludedFromAnalysis = true`): no es una observación —la observación es la lectura
  *   (docs/fase-6-diseno.md §5)—, y así ninguna consulta de «pasos con comprensión y dentro del
  *   análisis» (los máximos del perfil, las estadísticas) cuenta como lectura una retención a los diez
@@ -642,6 +644,12 @@ class ScoreStepQuestions(
             completed = true,
             startedAt = step.startedAt ?: now,
             completedAt = now,
+            // el tiempo activo de un paso de preguntas es lo que se tardó en responderlas, medido ítem a
+            // ítem con `nanoTime` (una en blanco son 0 ms). Así los cuatro tipos de paso guardan lo que
+            // midieron —la lectura su reloj de bloque, el ejercicio su pasada, el calentamiento su
+            // guion— y el tiempo activo de la sesión, que el perfil suma como minutos, es la suma de
+            // todo lo que se hizo y no una mezcla de unos pasos sí y otros no.
+            activeMillis = answers.sumOf { it.responseMillis },
             comprehension = comprehension?.raw,
             comprehensionCorrected = comprehension?.corrected,
             // no es una observación: lo es la lectura, que lleva su propia exclusión (KDoc)

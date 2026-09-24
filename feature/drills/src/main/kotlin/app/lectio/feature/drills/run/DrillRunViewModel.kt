@@ -64,7 +64,10 @@ import kotlinx.coroutines.launch
  * actividad se pause— hace lo mismo: el ensayo se detiene y, al volver, se repite.
  *
  * **El tiempo de respuesta es de quien responde**: el rato con el diálogo de salir abierto o sin el foco
- * de la ventana, medido con las marcas de `nanoTime` de cada intención, se descuenta.
+ * de la ventana, medido con las marcas de `nanoTime` de cada intención, se descuenta. Y se descuenta
+ * también del **tope del bloque** y del tiempo activo que guarda el paso: si contara, dejar el diálogo
+ * abierto dos minutos cortaría la pasada a los tres de reloj con un minuto de ensayos, con menos
+ * reversiones de las que el umbral pide, y el paso apuntaría como ejercicio el rato parado.
  */
 @HiltViewModel
 // una función por intención de la pasada, cada una corta; y los puertos que la pasada toca, cada uno con su nombre
@@ -114,6 +117,14 @@ class DrillRunViewModel @Inject constructor(
 
     /** Lo que la respuesta en curso lleva detenida: no es tiempo de quien responde. */
     private var responseHeldNanos = 0L
+
+    /**
+     * Lo que la **pasada entera** lleva detenida, ensayo a ensayo: el diálogo de salir y los ratos sin
+     * foco, presentando o respondiendo. Se descuenta del tope del bloque y del tiempo activo del paso:
+     * dejar el diálogo abierto dos minutos no es entrenar dos minutos, y sin descontarlo la pasada se
+     * cortaba a los tres minutos de reloj habiendo hecho ensayos durante uno.
+     */
+    private var heldNanos = 0L
 
     /** Ya se avisó de salir o de que el paso está hecho: un segundo toque no navega otra vez. */
     private var left = false
@@ -349,7 +360,7 @@ class DrillRunViewModel @Inject constructor(
         val r = run
         val t = timing
         if (p == null || r == null || t == null) return
-        releaseResponse(atNanos)
+        release(atNanos)
         // sin el rato detenido; nunca antes del final de la máscara
         val answered = maxOf(atNanos - responseHeldNanos, r.endFrameNanos)
         val millis = if (r.endFrameNanos != TrialRun.NOT_ENDED && atNanos >= r.endFrameNanos) {
@@ -359,8 +370,10 @@ class DrillRunViewModel @Inject constructor(
         }
         p.submit(s.trial, t, given, millis)
         lastNanos = maxOf(lastNanos, atNanos)
+        // el tope son los minutos que el plan puso al paso (N3) y se mide sobre el tiempo activo,
+        // sin el rato detenido, que el tiempo de respuesta ya descuenta (N4)
         val limit = limitMinutes?.takeIf { args?.inSession == true }
-        if (limit != null && atNanos - startNanos >= limit * NANOS_PER_MINUTE) p.stop()
+        if (limit != null && activeNanos(atNanos) >= limit * NANOS_PER_MINUTE) p.stop()
         if (p.isFinished) finish() else nextTrial()
     }
 
@@ -371,10 +384,11 @@ class DrillRunViewModel @Inject constructor(
             is DrillRunUiState.Target -> s.copy(confirmingExit = true)
             is DrillRunUiState.Presenting -> {
                 s.run.pause() // lo que se vea detrás del diálogo no cuenta
+                hold(atNanos)
                 s.copy(confirmingExit = true)
             }
             is DrillRunUiState.Responding -> {
-                holdResponse(atNanos)
+                hold(atNanos)
                 s.copy(confirmingExit = true)
             }
             else -> return
@@ -385,10 +399,13 @@ class DrillRunViewModel @Inject constructor(
         when (val s = state.value) {
             is DrillRunUiState.Target -> state.value = s.copy(confirmingExit = false)
             is DrillRunUiState.Responding -> {
-                releaseResponse(atNanos)
+                release(atNanos)
                 state.value = s.copy(confirmingExit = false)
             }
-            is DrillRunUiState.Presenting -> repeatTrial(s)
+            is DrillRunUiState.Presenting -> {
+                release(atNanos)
+                repeatTrial(s)
+            }
             else -> Unit
         }
     }
@@ -406,11 +423,15 @@ class DrillRunViewModel @Inject constructor(
             is DrillRunUiState.Presenting -> when {
                 !focused && !s.held -> {
                     s.run.pause()
+                    hold(atNanos)
                     state.value = s.copy(held = true)
                 }
-                focused && s.held && !s.confirmingExit -> repeatTrial(s)
+                focused && s.held && !s.confirmingExit -> {
+                    release(atNanos)
+                    repeatTrial(s)
+                }
             }
-            is DrillRunUiState.Responding -> if (focused) releaseResponse(atNanos) else holdResponse(atNanos)
+            is DrillRunUiState.Responding -> if (focused) release(atNanos) else hold(atNanos)
             else -> Unit
         }
     }
@@ -422,16 +443,27 @@ class DrillRunViewModel @Inject constructor(
         if (p.isFinished) finish() else nextTrial()
     }
 
-    /** Desde [atNanos] la respuesta está detenida; si ya lo estaba, sigue desde cuando empezó. */
-    private fun holdResponse(atNanos: Long) {
+    /** Desde [atNanos] la pasada está detenida; si ya lo estaba, sigue desde cuando empezó. */
+    private fun hold(atNanos: Long) {
         if (responseHeldSince == NOT_HELD) responseHeldSince = atNanos
     }
 
-    /** La respuesta sigue en [atNanos]: el rato detenido se descuenta. */
-    private fun releaseResponse(atNanos: Long) {
+    /** La pasada sigue en [atNanos]: el rato detenido se descuenta, del ensayo y de la pasada. */
+    private fun release(atNanos: Long) {
         if (responseHeldSince == NOT_HELD) return
-        responseHeldNanos += maxOf(atNanos - responseHeldSince, 0L)
+        val held = maxOf(atNanos - responseHeldSince, 0L)
+        responseHeldNanos += held
+        heldNanos += held
         responseHeldSince = NOT_HELD
+    }
+
+    /**
+     * El tiempo de la pasada hasta [atNanos] sin lo que estuvo detenida: lo que mide el tope del bloque
+     * y lo que se guarda como tiempo activo del paso. Si sigue detenida ahora mismo, hasta que se detuvo.
+     */
+    private fun activeNanos(atNanos: Long): Long {
+        val holding = if (responseHeldSince == NOT_HELD) 0L else maxOf(atNanos - responseHeldSince, 0L)
+        return atNanos - startNanos - heldNanos - holding
     }
 
     private fun wentToBackground() {
@@ -475,7 +507,7 @@ class DrillRunViewModel @Inject constructor(
         if (a == null || result == null || d == null) return
         state.value = DrillRunUiState.Saving
         viewModelScope.launch {
-            val run = FinishedDrillRun(result, startedAt, lastNanos - startNanos, d, a.sessionId, a.stepIndex)
+            val run = FinishedDrillRun(result, startedAt, activeNanos(lastNanos), d, a.sessionId, a.stepIndex)
             attempt { record(run) }
                 .onSuccess { saved ->
                     finished = null

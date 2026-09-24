@@ -20,6 +20,7 @@ import app.lectio.feature.drills.DrillFixtures
 import app.lectio.feature.drills.FakeDrills
 import app.lectio.feature.drills.FakeSessions
 import app.lectio.feature.drills.FakeSettings
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -281,6 +282,33 @@ class DrillRunViewModelTest : StringSpec({
         summary.stoppedByTime.shouldBeTrue()
         summary.counted shouldBe answered
         h.drills.all.single().stopReason shouldBe StopReason.STOPPED_EARLY.name
+    }
+
+    "el rato detenido no cuenta ni en el tope de 3 minutos ni en el tiempo activo del paso" {
+        // dos minutos con el diálogo abierto sobre la pregunta: son de reloj, no de ejercicio
+        val h = harness(listOf(step(DrillType.ODD_ONE_OUT)))
+        h.vm.start(DrillType.ODD_ONE_OUT, sessionId = "s", stepIndex = 2)
+        val begun = h.now
+        h.begin()
+        h.present()
+        h.now += 1_000 * NANOS_PER_MILLI
+        h.vm.onIntent(DrillRunIntent.RequestExit, h.now)
+        h.now += 200_000 * NANOS_PER_MILLI
+        h.vm.onIntent(DrillRunIntent.CancelExit, h.now)
+        h.answer(answerMillis = 500)
+
+        withClue("con el rato parado dentro, el reloj ya habría pasado los 3 minutos y la pasada estaría cerrada") {
+            val limit = DrillRunViewModel.limitNanosOf(DrillRunViewModel.DEFAULT_LIMIT_MINUTES)
+            (h.now - begun) shouldBeGreaterThanOrEqual limit
+            h.state.shouldBeInstanceOf<DrillRunUiState.Presenting>()
+        }
+        h.runToEnd()
+        val summary = h.state.shouldBeInstanceOf<DrillRunUiState.Summary>()
+        summary.stoppedByTime.shouldBeFalse()
+        withClue("y el paso no apunta como ejercicio los dos minutos del diálogo") {
+            val active = h.sessions.steps.getValue("s" to 2).activeMillis
+            active shouldBeLessThan 120_000L
+        }
     }
 
     "el tiempo con el diálogo de salir abierto no cuenta en el tiempo de respuesta" {

@@ -38,6 +38,8 @@ sealed interface WarmupUiState {
         override val minutes: Int,
         override val inSession: Boolean,
         val skipped: Boolean,
+        /** Lo que midió el guion, para que reintentar guarde lo mismo; null si se saltó. */
+        val elapsedNanos: Long? = null,
     ) : WarmupUiState
 }
 
@@ -46,8 +48,12 @@ sealed interface WarmupIntent {
 
     data object Skip : WarmupIntent
 
-    /** El guion llegó al final. */
-    data object Completed : WarmupIntent
+    /**
+     * El guion llegó al final, en [elapsedNanos] de reloj de fotogramas (sin lo pasado en segundo
+     * plano): es lo que el paso guarda como tiempo activo, medido y no nominal. Los minutos del guion
+     * son lo que se pidió; esto es lo que duró.
+     */
+    data class Completed(val elapsedNanos: Long) : WarmupIntent
 
     data object WentToBackground : WarmupIntent
 

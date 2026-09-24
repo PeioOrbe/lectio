@@ -109,6 +109,9 @@ private fun ReadingPage(
         onIntent(ConventionalIntent.RereadMark)
     }
     val currentMark by rememberUpdatedState(mark)
+    // El cronómetro es la medida de este modo, y mide desde que la página se ve: el primer fotograma en
+    // que este contenido se dibuja, no la emisión del estado (docs/07 §2.4). Un solo fotograma y ya está.
+    LaunchedEffect(state.block) { onIntent(ConventionalIntent.PageShown(withFrameNanos { it })) }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
