@@ -143,6 +143,23 @@ b+d**, **§127 d** y **§173 b**. Aplicadas con su recomendación (`docs/10` §1
 texto curado dice «sin medir», que es lo que `docs/06` §7 ya escribió que pasaría. En texto propio se
 mide con preguntas generadas. Escribir la C son 72 ítems y va detrás de A5, no dentro de esta fase.
 
+**Hecha la capa 0**, con el CI entero en verde (commit `83bb36e`) y dos revisiones adversariales. Es el
+cimiento, no la fase: la entidad, el record y el DAO de `retention_probe` —escritos y **sin cablear a
+`@Database`**, que es de la v8—; `Purpose.RETENTION` con su camino en el resolutor; la recarga del
+corpus que recalifica, que es lo que cierra A5 sin tocar código; y `predictError` con `fittedCurve`.
+Las 29 decisiones, **G153–G181**, en `docs/09` §13. Las dos que más arrastran:
+
+- **La sonda servía las preguntas de la prueba inmediata.** `stableIdOf` sale de
+  `generatorId:generatorVersion:segmentHash:variant` y **la semilla no entra**, así que salarla no
+  bastaba: mismo identificador, `persist` devolvía el conjunto viejo y la sonda preguntaba lo que el
+  lector acababa de responder (G153, G154).
+- **La recarga del corpus no subía la calidad.** Con «solo lo que falta» ningún conjunto subía nunca a
+  A, y ese es el camino por el que este documento promete cerrar A5 (G172, G173).
+
+Y un hallazgo sobre la fase 5: el test «la curva recupera w50 dentro del 8 %» **corría sin semilla** y
+se sostenía por la suerte del sorteo. Al fijarla aparece el límite de información que `docs/04` §6.5 ya
+había escrito. Ahora cuenta fallos, con una cota puesta a mano —no medida— e imprime el recuento (G181).
+
 **Este contenedor no compila.** No trae SDK de Android y la red deniega `dl.google.com`, donde vive
 AGP: no arranca ni un módulo de Kotlin puro, porque el `build.gradle.kts` raíz declara los plugins de
 Android. Dos consecuencias que mandan sobre el orden de la fase: la verificación la hace el CI, y
