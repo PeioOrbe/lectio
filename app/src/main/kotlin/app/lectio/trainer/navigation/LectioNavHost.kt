@@ -29,13 +29,17 @@ import app.lectio.feature.comprehension.FatigueRoute
 import app.lectio.feature.drills.DrillsRoute
 import app.lectio.feature.drills.run.DrillRunRoute
 import app.lectio.feature.drills.warmup.WarmupRoute
+import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
 import app.lectio.feature.library.LibraryRoute
 import app.lectio.feature.library.TextDetailRoute
 import app.lectio.feature.profile.ProfileRoute
+import app.lectio.feature.profile.TrainRoute
 import app.lectio.feature.profile.session.TrainingSessionRoute
 import app.lectio.feature.reader.CalibrationRoute
+import app.lectio.feature.reader.ReaderRoute
+import app.lectio.feature.reader.conventional.ConventionalRoute
 import app.lectio.feature.settings.SettingsRoute
 import app.lectio.feature.stats.StatsRoute
 import app.lectio.trainer.SharedContent
@@ -55,9 +59,6 @@ import app.lectio.trainer.SharedContent
  * vuelve a donde se empezó: «Entrenar» o el inicio. Cómo se mueve la pila en cada caso está en
  * SessionNavigation.kt, que se prueba aparte. Ninguna de estas pantallas barre las sesiones pendientes
  * (G124): lo hace el inicio al pasar a primer plano.
- *
- * `ReaderRoute`, `ConventionalRoute`, `TrainRoute` y `HomeRoute` no se importan: hasta integrar la oleada 3
- * las ocupan los puentes de PendingContracts.kt, con las firmas del contrato (ver su cabecera).
  */
 @Composable
 fun LectioNavHost(
