@@ -199,6 +199,19 @@ información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos,
   `:feature:comprehension` entero. Con él, un `AnswerEntity` sin las dos columnas de la v7, un
   `CountingIds` duplicado y seis avisos de estilo. **Ninguno venía de `main`.**
 
+**Dónde está el criterio de aceptación**, punto por punto, en la tabla de `docs/08` §8. Resumido: de
+los cinco puntos, **ninguno cumplido**, uno a medias y uno sin confirmar. Y dos cosas que conviene no
+perder de vista:
+
+- **Las sondas no se cablean todavía, y es una decisión.** Con `RetentionScheduler` sin implementar,
+  cablear `ScheduleRetention` al cierre de una sesión escribiría filas que **nunca se disparan**: la
+  cita quedaría pendiente para siempre y `probes.csv` se llenaría de sondas con `notifiedAt` vacío,
+  que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó».
+  Ensuciar la medida es peor que no tener la función.
+- **La restauración de `lectio-full.json` no está escrita.** El criterio pide restaurar «sin perder
+  nada» y `docs/03` §5 pide además detectar conflictos por `contentHash` y `sessionId`. Está el
+  volcado; lo otro es trabajo que la fase no había separado y hay que contarlo aparte.
+
 **Lo que bloquea de verdad**: `dl.google.com`. Sin él no se puede comprobar la versión de WorkManager
 —y la cabecera del catálogo prohíbe inventarla—, así que la mitad Android de la capa C está parada;
 y sin compilar no se regraban capturas, que es lo que deja el dashboard (capa F) fuera de alcance.

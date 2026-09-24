@@ -451,6 +451,18 @@ Pruebas diferidas con WorkManager · variantes paralelas · dashboard completo c
 **Criterio de aceptación** (esta fase no lo traía, a diferencia de las fases 1, 2 y 3; se le pone al abrirla): una sonda de 24 h **programada, disparada y respondida** en el móvil del usuario; el paquete de investigación abierto en R o Python con su diccionario de variables, y un `lectio-full.json` restaurado sin perder nada; el gráfico de doc. 07 §8.1 dibujado sobre sesiones reales, con la curva de la fase 5; y el CI entero en verde.
 **Estado:** abierta el 24-09-2026 en la rama `fase-7-retencion`, que sale de `fase-5-adaptativo` —la fase 5 está cerrada y en revisión con el PR #11— y no de `main`, como la fase 4 salió de la 3.
 
+**Dónde está cada punto del criterio** (24-09-2026, con la fase a medias):
+
+| Punto | Estado | Qué falta |
+|---|---|---|
+| Una sonda de 24 h **programada, disparada y respondida** en tu móvil | **No** | Se programa: `ScheduleRetention` decide y `RoomRetentionRepository` escribe la fila, con sus tests. Pero **no la llama nadie** y **la cola no existe**: `RetentionScheduler` no tiene implementación porque es de WorkManager. Sin dispararse, tampoco hay pantalla donde responderla |
+| El paquete de investigación **abierto en R o Python** con su diccionario | **A medias** | Se escribe entero y se vuelve a leer en los tests —doce tablas, `schema.json` contra las cabeceras de verdad, el diccionario—, pero **nadie lo ha abierto en R ni en Python**, y no hay botón que lo produzca: falta la sección de Ajustes → Datos |
+| Un `lectio-full.json` **restaurado** sin perder nada | **No** | Está escrito el volcado, **no la restauración**. Doc. 03 §5 pide además detectar conflictos por `contentHash` y `sessionId`, y eso no existe. Es trabajo que la fase no había separado del volcado y que hay que contar aparte |
+| El gráfico de doc. 07 §8.1 sobre sesiones reales, con la curva de la fase 5 | **No** | `predictError` está y da la banda; el dashboard no. Bloqueado: cualquier cambio de pantalla deja `verifyRoborazziDebug` en rojo mientras no se puedan regrabar las capturas |
+| El CI entero en verde | **No confirmado** | Desde que se trajo `main` no ha habido una pasada verde. La última compiló entero y pasó todos los tests, y falló solo en `ktlint` |
+
+**Por qué las sondas no se cablean todavía**, que es una decisión y no un olvido: con `RetentionScheduler` sin implementar, cablear `ScheduleRetention` al cierre de una sesión escribiría filas de sondas que **nunca se disparan**. El lector no recibiría el aviso, la cita quedaría pendiente para siempre y `probes.csv` se llenaría de sondas con `notifiedAt` vacío —que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó»—. Ensuciar la medida es peor que no tener la función.
+
 Cuatro decisiones al abrirla, todas preguntadas porque ninguna tenía recomendación simple:
 
 1. **`lectio.db` v8, no v7.** La fase 6 se construye en paralelo, no tiene rama en el remoto y su tabla `drill_result` (doc. 03 §2.5) espera la v7. Dos migraciones a la v7 darían dos `7.json` con `identityHash` distinto y una base que Room no abre. La v7 es suya; `retention_probe` es la v8. El coste: esta rama no puede cerrar su esquema hasta que la 6 esté fusionada.
