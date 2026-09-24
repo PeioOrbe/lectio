@@ -6,7 +6,9 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.UserProfileRecord
 import app.lectio.domain.AdaptiveRepository
@@ -29,6 +31,7 @@ import app.lectio.domain.TextRepository
 import app.lectio.engine.adaptive.LevelTable
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.lang.reflect.Proxy
@@ -36,10 +39,12 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -141,32 +146,40 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun unaSesionConPlanAbiertaSeOfreceConElPasoQueTocaContadoDesdeUno() = runTest(dispatcher) {
+        // cuatro pasos hechos de once: toca el quinto (stepIndex 4), «paso 5 de 11»
+        val sessions = HomeSessions(open = Samples.planSession(), steps = Samples.planSteps(done = 4, total = 11))
+        val home = viewModel(sessions)
+        backgroundScope.launch { home.uiState.collect {} }
+        home.onResumed()
+        advanceUntilIdle()
+
+        home.uiState.value.resumePlan shouldBe
+            PlanResumeCard(sessionId = "plan", kind = SessionPlanKind.FULL, nextStep = 5, stepCount = 11)
+        withClue("una sesión con plan no es una lectura de un texto: no sale en la tarjeta de retomar la lectura") {
+            home.uiState.value.resume.shouldBeNull()
+        }
+    }
+
+    @Test
+    fun unaSesionConPlanSinPasosPendientesSeOfreceSinNumeroDePaso() = runTest(dispatcher) {
+        val sessions = HomeSessions(open = Samples.planSession(), steps = Samples.planSteps(done = 4, total = 4))
+        val home = viewModel(sessions)
+        backgroundScope.launch { home.uiState.collect {} }
+        home.onResumed()
+        advanceUntilIdle()
+
+        home.uiState.value.resumePlan shouldBe
+            PlanResumeCard(sessionId = "plan", kind = SessionPlanKind.FULL, nextStep = null, stepCount = null)
+    }
+
+    @Test
     fun elRegistroNombraLaSesionQueDetuvoElBarridoOLaConsultaQueFallo() {
         sweepFailureMessage(PendingOutcomeException("s7", IllegalStateException())) shouldContain "s7"
         sweepFailureMessage(IllegalStateException("la base no abre")) shouldContain "antes de aplicar"
     }
 
-    /** El inicio con los casos de uso de verdad sobre los puertos de mentira. */
-    private fun viewModel(sessions: HomeSessions): HomeViewModel {
-        val texts = HomeTexts()
-        val profiles = HomeProfiles()
-        val clock = Clock.fixed(Instant.parse("2026-09-21T09:00:00Z"), ZoneOffset.UTC)
-        val ids = IdSource { "id" }
-        val apply = ApplySessionOutcome(
-            sessions, untouched<QuestionRepository>(), untouched<AdaptiveRepository>(), untouched<FatigueRepository>(),
-            untouched<LevelRepository>(), profiles, untouched<SettingsRepository>(), clock, ids,
-        )
-        return HomeViewModel(
-            observeLibrary = ObserveLibrary(texts, sessions),
-            observeTextOverview = ObserveTextOverview(texts, sessions),
-            profiles = profiles,
-            levelTable = LevelTable(),
-            lifecycle = SessionLifecycle(sessions, clock, ids),
-            nextStep = NextStep(sessions),
-            applyPending = ApplyPendingOutcomes(sessions, apply),
-            sweepDispatcher = dispatcher,
-        )
-    }
+    private fun viewModel(sessions: HomeSessions): HomeViewModel = homeViewModel(sessions, dispatcher)
 
     /** Una sesión cerrada del RSVP, con bucket: el barrido la recoge. */
     private fun closed(id: String): SessionRecord =
@@ -178,14 +191,41 @@ class HomeViewModelTest {
     }
 }
 
+/** El inicio con los casos de uso de verdad sobre los puertos de mentira; el barrido corre en [sweepDispatcher]. */
+internal fun homeViewModel(
+    sessions: HomeSessions,
+    sweepDispatcher: CoroutineDispatcher,
+): HomeViewModel {
+    val texts = HomeTexts()
+    val profiles = HomeProfiles()
+    val clock = Clock.fixed(Instant.parse("2026-09-21T09:00:00Z"), ZoneOffset.UTC)
+    val ids = IdSource { "id" }
+    val apply = ApplySessionOutcome(
+        sessions, untouched<QuestionRepository>(), untouched<AdaptiveRepository>(), untouched<FatigueRepository>(),
+        untouched<LevelRepository>(), profiles, untouched<SettingsRepository>(), clock, ids,
+    )
+    return HomeViewModel(
+        observeLibrary = ObserveLibrary(texts, sessions),
+        observeTextOverview = ObserveTextOverview(texts, sessions),
+        profiles = profiles,
+        levelTable = LevelTable(),
+        lifecycle = SessionLifecycle(sessions, clock, ids),
+        nextStep = NextStep(sessions),
+        applyPending = ApplyPendingOutcomes(sessions, apply),
+        sweepDispatcher = sweepDispatcher,
+    )
+}
+
 /**
- * Las sesiones que el inicio ve: ninguna que retomar, y [pending] como cerradas sin ajuste. Cuenta
- * los barridos y apunta cada sesión que se busca: buscarla es lo primero que hace aplicarla, y como
- * aquí no existe, aplicarla falla justo después.
+ * Las sesiones que el inicio ve: [open] como la que se puede retomar, con sus pasos [steps] si tiene plan, y
+ * [pending] como cerradas sin ajuste. Cuenta los barridos y apunta cada sesión que se busca y no es la
+ * abierta: buscarla es lo primero que hace aplicarla, y como aquí no existe, aplicarla falla justo después.
  */
-private class HomeSessions(
+internal class HomeSessions(
     private val pending: List<SessionRecord> = emptyList(),
     private val gate: CompletableDeferred<Unit>? = null,
+    private val open: SessionRecord? = null,
+    private val steps: List<SessionStepRecord> = emptyList(),
 ) : SessionRepository by untouched<SessionRepository>() {
     var sweeps = 0
         private set
@@ -202,9 +242,13 @@ private class HomeSessions(
     }
 
     override suspend fun get(id: String): SessionRecord? {
+        if (open?.id == id) return open
         lookedUp += id
         return null
     }
+
+    override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
+        steps.filter { it.sessionId == sessionId }
 
     override suspend fun openBefore(before: Instant): List<SessionRecord> {
         calls += "openBefore"
@@ -213,19 +257,19 @@ private class HomeSessions(
 
     override suspend fun latestOpenSince(since: Instant): SessionRecord? {
         calls += "latestOpenSince"
-        return null
+        return open
     }
 
     override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = flowOf(emptyMap())
 }
 
-private class HomeTexts : TextRepository by untouched<TextRepository>() {
+internal class HomeTexts : TextRepository by untouched<TextRepository>() {
     override fun observeAll(): Flow<List<TextRecord>> = flowOf(emptyList())
 
     override fun observeChunkCounts(): Flow<Map<String, Int>> = flowOf(emptyMap())
 }
 
-private class HomeProfiles : ProfileRepository by untouched<ProfileRepository>() {
+internal class HomeProfiles : ProfileRepository by untouched<ProfileRepository>() {
     override fun observe(id: String): Flow<UserProfileRecord?> = flowOf(null)
 }
 
