@@ -92,11 +92,6 @@ class ProfileMappingTest : StringSpec({
             DemotionProposal(toLevel = 2, streak = 4, thresholdPercent = 65)
     }
 
-    "los niveles de grupos (2 y 4) dicen que su palanca no la aplica la sesión de hoy; los demás, no" {
-        ProfileMapping.state(Samples.fresh()).levels.map { it.definition.id to it.groupsPending } shouldContainExactly
-            (1..9).map { it to (it == 2 || it == 4) }
-    }
-
     "la línea base está sin hacer mientras el perfil no tenga WPM y fecha" {
         ProfileMapping.baseline(Samples.profile()) shouldBe BaselineStatus.NotDone
         ProfileMapping.baseline(Samples.profile(baselineWpm = 240)) shouldBe BaselineStatus.NotDone

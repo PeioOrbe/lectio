@@ -78,9 +78,6 @@
         <item quantity="one">La última sesión quedó por debajo del %2$d %% de comprensión: puedes volver al nivel %3$d. Es una propuesta, no una obligación.</item>
         <item quantity="other">Las %1$d últimas sesiones quedaron por debajo del %2$d %% de comprensión: puedes volver al nivel %3$d. Es una propuesta, no una obligación.</item>
     </plurals>
-    <!-- los niveles 2 y 4: su palanca no la aplica la sesión de un bloque de hoy (capa F), y se dice -->
-    <string name="profile_groups_pending">Los grupos de %1$d se aplican en el bloque de grupos de la sesión completa, que todavía no existe. La sesión de «Entrenar» de este nivel aplica la guía %2$d y el texto del nivel.</string>
-    <string name="profile_level_groups_pending">Los grupos se aplican en la sesión completa, que todavía no existe.</string>
     <string name="profile_levels_title">Los nueve niveles</string>
     <string name="profile_level_locked">Bloqueado</string>
     <string name="profile_level_unlocked">Desbloqueado</string>
@@ -101,26 +98,66 @@
     <string name="profile_error">No se pudo leer el perfil.</string>
     <string name="profile_change_failed">No se pudo pasar al nivel %1$d.</string>
 
-    <!-- entrenar -->
-    <string name="train_mode">Modo 5 · fijaciones guiadas sobre la página · guía %1$d · %2$s</string>
-    <plurals name="train_fixations">
-        <item quantity="one">%1$d fijación por renglón</item>
-        <item quantity="other">%1$d fijaciones por renglón</item>
+    <!-- entrenar: la completa o la corta y su plan (docs/07 §7.1–7.2, fase 6) -->
+    <string name="train_kind_title">Qué sesión</string>
+    <string name="train_kind_full">Sesión completa</string>
+    <string name="train_kind_full_desc">Once pasos, unos 27 minutos con la fatiga y el resumen.</string>
+    <string name="train_kind_short">Sesión corta</string>
+    <string name="train_kind_short_desc">Cuatro pasos, unos 8 minutos con la fatiga y el resumen.</string>
+    <string name="train_kind_note">La que sale elegida al entrar se cambia en Ajustes › Entrenamiento.</string>
+    <!-- la racha y el umbral son los de AdaptiveConfig, no se escriben aquí (docs/10 §137) -->
+    <plurals name="train_fatigue_shorten">
+        <item quantity="one">Fatiga visual por encima de %2$d en tu última sesión: se propone la corta antes que bajar la velocidad. La completa sigue disponible.</item>
+        <item quantity="other">Fatiga visual por encima de %2$d en tus %1$d últimas sesiones seguidas: se propone la corta antes que bajar la velocidad. La completa sigue disponible.</item>
     </plurals>
+    <plurals name="train_fatigue_rest">
+        <item quantity="one">Fatiga visual por encima de %2$d en tu última sesión: se proponen dos días sin entrenar. Si entrenas hoy, se propone la corta.</item>
+        <item quantity="other">Fatiga visual por encima de %2$d en tus %1$d últimas sesiones seguidas: se proponen dos días sin entrenar. Si entrenas hoy, se propone la corta.</item>
+    </plurals>
+    <string name="train_steps_title">El plan</string>
+    <string name="train_step_title">%1$d · %2$s</string>
+    <string name="train_minutes">%1$d min</string>
+    <string name="train_seconds">%1$d s</string>
+    <string name="train_minutes_seconds">%1$d min %2$d s</string>
+    <string name="train_step_warmup">Calentamiento visual</string>
+    <string name="train_step_warmup_note">Se puede saltar.</string>
+    <string name="train_step_fixation">Fijaciones guiadas, guía %1$d</string>
+    <string name="train_step_rsvp">RSVP sin ORP</string>
+    <string name="train_step_rsvp_orp">RSVP con ORP</string>
+    <plurals name="train_step_chunked">
+        <item quantity="one">Grupos de %1$d palabra</item>
+        <item quantity="other">Grupos de %1$d palabras</item>
+    </plurals>
+    <string name="train_step_columns">Lectura en columnas</string>
+    <string name="train_step_level_text">Texto del nivel, fijaciones guiadas, guía %1$d</string>
+    <string name="train_step_level_note">Su comprensión es la que cuenta para el nivel.</string>
+    <plurals name="train_step_questions">
+        <item quantity="one">%1$d pregunta sobre el paso %2$d</item>
+        <item quantity="other">%1$d preguntas sobre el paso %2$d</item>
+    </plurals>
+    <plurals name="train_step_retention">
+        <item quantity="one">Retención: %1$d pregunta guardada del paso %2$d, unos minutos después</item>
+        <item quantity="other">Retención: %1$d preguntas guardadas del paso %2$d, unos minutos después</item>
+    </plurals>
+    <string name="train_step_text">%1$s · %2$s</string>
     <string name="train_chunk">Trozo %1$d de %2$d</string>
     <string name="train_chunk_chapter">%1$s · trozo %2$d de %3$d</string>
     <string name="train_whole_text">Texto completo, en un solo trozo · %1$s</string>
-    <string name="train_groups_pending">Los grupos de %1$d se aplican en el bloque de grupos de la sesión completa, que todavía no existe. Esta sesión aplica la guía %2$d y el texto del nivel.</string>
-    <string name="train_start_wpm_adaptive">Empieza a %1$d WPM, el objetivo del adaptativo para este modo y este género.</string>
-    <string name="train_start_wpm_settings">Empieza a %1$d WPM, el WPM inicial de los ajustes: el adaptativo fijará uno en cuanto tenga sesiones medidas en este modo y este género.</string>
-    <string name="train_probe">Sesión de sondeo: un poco por encima de la velocidad sostenible, para comprobar si el techo se movió.</string>
-    <string name="train_questionnaire_note">Al terminar de leer, el cuestionario de comprensión forma parte de la sesión.</string>
+    <string name="train_step_wpm_adaptive">Empieza a %1$d WPM, el objetivo del adaptativo.</string>
+    <string name="train_step_wpm_settings">Empieza a %1$d WPM, el inicial de Ajustes.</string>
+    <string name="train_step_pair">El mismo WPM en los dos pasos del par, sin cambiarlo al leer: es la condición del par.</string>
+    <string name="train_step_probe">Sondeo: un poco por encima de la velocidad sostenible, a propósito, para comprobar si el techo se movió.</string>
+    <string name="train_wpm_note">Los WPM son de partida: una consigna, no un resultado. Los fija el adaptativo para cada modo y género; mientras no tiene sesiones medidas de uno, se usa el WPM inicial de Ajustes.</string>
+    <string name="train_minutes_note">Los minutos son orientativos: cada lectura lee su trozo entero. Al terminar los pasos, la pantalla de fatiga y el resumen.</string>
     <string name="train_start">Empezar</string>
+    <string name="train_start_error">No se pudo empezar la sesión. Vuelve a intentarlo.</string>
     <string name="train_no_text_chunk">No hay ningún texto con trozos sin leer. Importa o pega un texto para seguir con el programa.</string>
     <string name="train_no_text_range">Este nivel pide un texto completo, de un solo trozo, de entre %1$d y %2$d palabras, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_long">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_complex">Este nivel pide un texto completo, de un solo trozo, de %1$,d palabras o más y dificultad por encima de %2$.2f, y en la biblioteca no hay ninguno sin leer. Importa uno.</string>
     <string name="train_no_text_whole_note">Un texto propio queda en un solo trozo si no tiene títulos que lo dividan en capítulos y el máximo de palabras por trozo de Ajustes › Entrenamiento es igual o mayor que el texto. Se trocea al importarlo, y uno ya troceado conserva sus trozos.</string>
+    <string name="train_no_chunks_pair">La sesión completa lee %1$d trozos sin leer además del texto del nivel, y %2$d de ellos seguidos de un mismo texto propio: el par con y sin ORP lee dos trozos seguidos, que es como se equipara su dificultad. En la biblioteca no hay ningún texto propio con dos trozos seguidos sin leer. Importa uno.</string>
+    <string name="train_no_chunks_single">El paso de fijaciones de esta sesión lee un trozo sin leer, y en la biblioteca no queda ninguno. Importa o pega un texto.</string>
     <string name="train_go_library">Ir a la biblioteca</string>
     <string name="train_import">Importar un archivo</string>
     <string name="train_error">No se pudo preparar la sesión. Se vuelve a intentar cada vez que vuelves a esta pantalla.</string>

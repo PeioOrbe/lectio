@@ -7,6 +7,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.UserProfileRecord
 import app.lectio.domain.AdaptiveRepository
 import app.lectio.domain.ApplyPendingOutcomes
@@ -15,18 +16,24 @@ import app.lectio.domain.FatigueRepository
 import app.lectio.domain.IdSource
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.PlanProgramSession
+import app.lectio.domain.PlanTrainingSession
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.QuestionRepository
+import app.lectio.domain.SeedSource
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
+import app.lectio.domain.StartTrainingSession
 import app.lectio.domain.SuggestedStart
 import app.lectio.domain.TextRepository
+import app.lectio.engine.tokenizer.SpanishProfile
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import java.lang.reflect.Proxy
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,9 +45,10 @@ import org.robolectric.annotation.Config
  * predictivo compone la pantalla en `STARTED` con el cuestionario del programa todavía encima: un
  * barrido entonces aplicaría esa sesión sin su comprensión.
  *
- * Lo que el test ve de cada petición es la primera consulta del plan, el nivel vigente del perfil
- * (`ProfileRepository.get`); como el perfil no existe, el plan falla justo después y no llega a la
- * sugerencia. Los demás puertos fallan si alguien los llama.
+ * Lo que el test ve de cada petición son las lecturas del perfil (`ProfileRepository.get`): dos por
+ * plan, la racha de fatiga que elige la sesión y el nivel vigente que la planifica. Como el perfil no
+ * existe, el plan falla justo después y no llega a la sugerencia. Los demás puertos fallan si alguien los
+ * llama.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -56,7 +64,7 @@ class TrainRouteTest {
         compose.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                 TrainRoute(
-                    onStart = { _, _, _ -> },
+                    onStartSession = {},
                     onOpenLibrary = {},
                     onImportFile = {},
                     onBack = {},
@@ -71,30 +79,49 @@ class TrainRouteTest {
 
         compose.runOnIdle { owner.move(Lifecycle.State.RESUMED) }
         compose.waitForIdle()
-        profiles.requests shouldBe 1
+        profiles.requests shouldBe PER_PLAN
 
-        // volver de verdad —de la fatiga sin guardar, del lector— vuelve a planificar
+        // volver de verdad —de la fatiga sin guardar, de la sesión— vuelve a planificar
         compose.runOnIdle { owner.move(Lifecycle.State.STARTED) }
         compose.runOnIdle { owner.move(Lifecycle.State.RESUMED) }
         compose.waitForIdle()
-        profiles.requests shouldBe 2
+        profiles.requests shouldBe 2 * PER_PLAN
     }
 
     /** «Entrenar» con los casos de uso de verdad sobre los puertos de mentira. */
     private fun trainViewModel(profiles: ProfileRepository): TrainViewModel {
         val sessions = untouched<SessionRepository>()
-        val settings = untouched<SettingsRepository>()
+        val settings = object : SettingsRepository {
+            override val preferences: Flow<UserPreferences> = flowOf(UserPreferences())
+
+            override suspend fun update(transform: (UserPreferences) -> UserPreferences) = error("no se escribe")
+        }
+        val clock = Clock.fixed(Instant.parse("2026-09-21T09:00:00Z"), ZoneOffset.UTC)
         val apply = ApplySessionOutcome(
             sessions, untouched<QuestionRepository>(), untouched<AdaptiveRepository>(), untouched<FatigueRepository>(),
-            untouched<LevelRepository>(), profiles, settings,
-            Clock.fixed(Instant.parse("2026-09-21T09:00:00Z"), ZoneOffset.UTC), IdSource { "id" },
+            untouched<LevelRepository>(), profiles, settings, clock, IdSource { "id" },
         )
         val pending = ApplyPendingOutcomes(sessions, apply)
+        val texts = untouched<TextRepository>()
         return TrainViewModel(
-            plan = PlanProgramSession(untouched<TextRepository>(), sessions, profiles),
-            suggestedStart = SuggestedStart(untouched<AdaptiveRepository>(), settings, pending),
+            plan = PlanTrainingSession(
+                texts,
+                sessions,
+                settings,
+                PlanProgramSession(texts, sessions, profiles),
+                SuggestedStart(untouched<AdaptiveRepository>(), settings, pending),
+                SpanishProfile(),
+                SeedSource { 1L },
+            ),
+            startSession = StartTrainingSession(sessions, clock, IdSource { "sesion" }),
             settings = settings,
+            profiles = profiles,
         )
+    }
+
+    private companion object {
+        /** La racha de fatiga y el nivel vigente: el perfil se lee dos veces por plan. */
+        const val PER_PLAN = 2
     }
 }
 

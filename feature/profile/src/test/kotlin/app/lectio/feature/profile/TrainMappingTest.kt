@@ -1,96 +1,146 @@
 package app.lectio.feature.profile
 
-import app.lectio.core.model.ReadingMode
-import app.lectio.core.model.SessionRole
-import app.lectio.core.model.TextGenre
+import app.lectio.core.model.DrillType
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.UserPreferences
 import app.lectio.domain.ChunkPosition
-import app.lectio.domain.ProgramPlan
-import app.lectio.domain.StartSuggestion
+import app.lectio.domain.ReadingRequirement
 import app.lectio.domain.TextRequirement
+import app.lectio.domain.TrainingPlan
+import app.lectio.engine.adaptive.AdaptiveConfig
+import app.lectio.engine.adaptive.FatigueAdvice
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 
-/** Lo que «Entrenar» enseña del plan (docs/02 §4, docs/07 §6) y de dónde sale su WPM de partida. */
+/**
+ * Lo que «Entrenar» enseña del plan (docs/07 §7.1–7.2, docs/fase-6-diseno.md §3) y qué sesión sale
+ * elegida al entrar (decidido al abrir la fase 6; docs/10 §137c).
+ */
 class TrainMappingTest : StringSpec({
 
-    fun ready(
-        segmentId: String = "k1",
-        position: ChunkPosition? = ChunkPosition(index = 1, total = 5, label = "Capítulo 3"),
-        words: Int = 520,
-        level: Int = 3,
-    ) = ProgramPlan.Ready(
-        level = Samples.table[level],
-        textId = "t",
-        title = "Sobre la memoria",
-        genre = TextGenre.DIVULGACION,
-        segmentId = segmentId,
-        chunkPosition = position,
-        wordCount = words,
-        mode = ReadingMode.GUIDED_FIXATIONS,
-        presentation = Samples.table[level].presentation,
-    )
-
-    "un trozo: el nivel, el texto, «Capítulo 3 · trozo 2 de 5» y el WPM con su procedencia" {
-        val state = TrainMapping.ready(ready(), StartSuggestion(300, SessionRole.STANDARD, fromAdaptive = true), 3)
-        state.level.id shouldBe 3
-        state.textId shouldBe "t"
-        state.segmentId shouldBe "k1"
-        state.chunk shouldBe ChunkLabel(chapter = "Capítulo 3", number = 2, of = 5)
-        state.wordCount shouldBe 520
-        state.fixationsPerLine shouldBe 3
-        state.startWpm shouldBe 300
-        state.startFromAdaptive.shouldBeTrue()
-        state.probe.shouldBeFalse()
-        state.groupsPending.shouldBeFalse()
-    }
-
-    "el texto completo abre su único trozo y no lleva posición, y el WPM de los ajustes lo dice" {
-        val state = TrainMapping.ready(
-            ready(segmentId = "unico", position = null, words = 720, level = 6),
-            StartSuggestion(250, SessionRole.STANDARD, fromAdaptive = false),
-            2,
+    "la completa: once pasos en su orden, con su tipo, sus minutos y el número desde 1" {
+        val steps = TrainMapping.content(TrainSamples.full()).shouldBeInstanceOf<TrainContent.Ready>().steps
+        steps.map { it.kind } shouldContainExactly listOf(
+            TrainStepKind.WARMUP,
+            TrainStepKind.FIXATION,
+            TrainStepKind.VISUAL_FIELD,
+            TrainStepKind.RSVP,
+            TrainStepKind.QUESTIONS,
+            TrainStepKind.RSVP_ORP,
+            TrainStepKind.QUESTIONS,
+            TrainStepKind.CHUNKED,
+            TrainStepKind.LEVEL_TEXT,
+            TrainStepKind.QUESTIONS,
+            TrainStepKind.RETENTION,
         )
-        state.segmentId shouldBe "unico"
-        state.chunk.shouldBeNull()
-        state.wordCount shouldBe 720
-        state.startFromAdaptive.shouldBeFalse()
+        steps.map { it.number } shouldBe (1..11).toList()
+        steps.map { it.plannedSeconds } shouldContainExactly
+            listOf(120L, 180L, 180L, 200L, 40L, 200L, 40L, 180L, 240L, 120L, 60L)
     }
 
-    "un sondeo se dice" {
-        TrainMapping.ready(
-            ready(),
-            StartSuggestion(345, SessionRole.PROBE, fromAdaptive = true),
-            3,
-        ).probe.shouldBeTrue()
+    "cada paso trae lo suyo: la guía, las palabras del nivel, el ejercicio, cuántas preguntas y de qué paso" {
+        val steps = TrainMapping.content(TrainSamples.full()).shouldBeInstanceOf<TrainContent.Ready>().steps
+        steps[1].guideLevel shouldBe 3
+        steps[2].drillType shouldBe DrillType.VISUAL_FIELD
+        withClue("los grupos del nivel 2 aplican su palanca: dos palabras (G133)") { steps[7].wordsPerFixation shouldBe 2 }
+        steps[8].guideLevel shouldBe 3
+        steps[8].forLevel.shouldBeTrue()
+        steps.count { it.forLevel } shouldBe 1
+        // las preguntas nombran la lectura por su número, no por su índice
+        steps[4].questionCount shouldBe 3
+        steps[4].aboutNumber shouldBe 4
+        steps[9].questionCount shouldBe 6
+        steps[9].aboutNumber shouldBe 9
+        withClue("la retención es del primero del par") { steps[10].aboutNumber shouldBe 4 }
+        // lo que no le toca a un paso no se enseña
+        steps[0].guideLevel.shouldBeNull()
+        steps[3].guideLevel.shouldBeNull()
+        steps[3].wordsPerFixation.shouldBeNull()
+        steps[0].text.shouldBeNull()
+        steps[0].pace.shouldBeNull()
+    }
+
+    "los pasos que leen dicen su texto y su trozo, y el WPM de partida con su procedencia" {
+        val steps = TrainMapping.content(TrainSamples.full()).shouldBeInstanceOf<TrainContent.Ready>().steps
+        steps[1].text shouldBe StepText("Sobre la memoria", ChunkLabel("Capítulo 2", number = 3, of = 8), 520)
+        steps[1].pace shouldBe StepPace(250, fromAdaptive = false, probe = false, fixedInPair = false)
+        withClue("los dos del par: el mismo WPM, que no se cambia al leer") {
+            steps[3].pace shouldBe StepPace(325, fromAdaptive = true, probe = false, fixedInPair = true)
+            steps[5].pace shouldBe StepPace(325, fromAdaptive = true, probe = false, fixedInPair = true)
+        }
+        steps[7].pace.shouldNotBeNull().fixedInPair.shouldBeFalse()
+        steps[8].pace.shouldNotBeNull().fixedInPair.shouldBeFalse()
+        steps.filter { it.kind == TrainStepKind.QUESTIONS || it.kind == TrainStepKind.RETENTION }
+            .forEach { it.pace.shouldBeNull() }
+    }
+
+    "la corta: un ejercicio de procesamiento, un texto completo sin posición y un sondeo que se dice" {
+        val steps = TrainMapping.content(TrainSamples.short()).shouldBeInstanceOf<TrainContent.Ready>().steps
+        steps.map { it.kind } shouldContainExactly
+            listOf(TrainStepKind.WARMUP, TrainStepKind.DRILL, TrainStepKind.LEVEL_TEXT, TrainStepKind.QUESTIONS)
+        steps[1].drillType shouldBe DrillType.NUMBER_FLASH
+        steps[2].text shouldBe StepText("El faro", chunk = null, wordCount = 720)
+        steps[2].pace shouldBe StepPace(345, fromAdaptive = true, probe = true, fixedInPair = false)
+        steps[2].guideLevel shouldBe 1
+        steps[3].questionCount shouldBe 4
+    }
+
+    "sin plan pasa lo que falta tal cual: el texto del nivel, los trozos seguidos del par, o los dos" {
+        val requirement = TextRequirement(chunk = true, minWords = 400, maxWords = 600, difficultyAbove = null)
+        val pair = ReadingRequirement(chunks = 4, consecutive = 2)
+        TrainMapping.content(TrainingPlan.Missing(SessionPlanKind.FULL, Samples.table[1], requirement, pair)) shouldBe
+            TrainContent.Missing(Samples.table[1], requirement, pair)
+        TrainMapping.content(TrainingPlan.Missing(SessionPlanKind.FULL, Samples.table[3], null, pair)) shouldBe
+            TrainContent.Missing(Samples.table[3], null, pair)
+    }
+
+    "sale elegida la de Ajustes; sin racha de fatiga no hay consejo" {
+        TrainMapping.choice(UserPreferences(), fatigueStreak = 0, chosen = null).let {
+            it.selected shouldBe SessionPlanKind.FULL
+            it.preferred shouldBe SessionPlanKind.FULL
+            it.fatigueAdvice shouldBe FatigueAdvice.NONE
+        }
+        TrainMapping.choice(UserPreferences(defaultSessionKind = SessionPlanKind.SHORT), 0, chosen = null)
+            .selected shouldBe SessionPlanKind.SHORT
+    }
+
+    "con la racha de fatiga en la de acortar, la corta primero, con el consejo y sus números (docs/10 §137c)" {
+        val config = AdaptiveConfig()
+        val streak = config.fatigueShortenStreak
+        TrainMapping.choice(UserPreferences(), streak - 1, chosen = null).selected shouldBe SessionPlanKind.FULL
+        TrainMapping.choice(UserPreferences(), streak, chosen = null, config = config) shouldBe SessionChoice(
+            selected = SessionPlanKind.SHORT,
+            preferred = SessionPlanKind.SHORT,
+            fatigueAdvice = FatigueAdvice.SHORTEN_SESSION,
+            fatigueStreak = streak,
+            fatigueAbove = config.fatigueStreakAbove,
+        )
+        withClue("si sigue, descansar; y si se entrena, la corta") {
+            TrainMapping.choice(UserPreferences(), config.fatigueRestStreak, chosen = null).let {
+                it.fatigueAdvice shouldBe FatigueAdvice.REST_TWO_DAYS
+                it.selected shouldBe SessionPlanKind.SHORT
+            }
+        }
+    }
+
+    "propone, no obliga: la elegida a mano manda sobre la propuesta, y la propuesta sigue diciéndose" {
+        TrainMapping.choice(UserPreferences(), fatigueStreak = 4, chosen = SessionPlanKind.FULL).let {
+            it.selected shouldBe SessionPlanKind.FULL
+            it.preferred shouldBe SessionPlanKind.SHORT
+            it.fatigueAdvice shouldBe FatigueAdvice.SHORTEN_SESSION
+        }
     }
 
     "una posición sin trozos no da etiqueta: «trozo 0 de 5» no dice nada" {
         TrainMapping.chunkLabel(ChunkPosition(index = -1, total = 5, label = "")).shouldBeNull()
         TrainMapping.chunkLabel(ChunkPosition(index = 0, total = 0, label = "")).shouldBeNull()
         TrainMapping.chunkLabel(null).shouldBeNull()
-    }
-
-    "sin texto, el nivel y su requisito pasan tal cual" {
-        val requirement = TextRequirement(chunk = false, minWords = 600, maxWords = 900, difficultyAbove = null)
-        val state = TrainMapping.noText(ProgramPlan.NoText(Samples.table[6], requirement))
-        state.level.id shouldBe 6
-        state.requirement shouldBe requirement
-        state.groupsPending.shouldBeFalse()
-    }
-
-    "en los niveles de grupos (2 y 4) se dice que esta sesión no aplica su palanca, con plan y sin él" {
-        val suggestion = StartSuggestion(250, SessionRole.STANDARD, fromAdaptive = false)
-        val requirement = TextRequirement(chunk = true, minWords = 400, maxWords = 600, difficultyAbove = null)
-        (1..9).forEach { id ->
-            withClue("nivel $id") {
-                val groups = id == 2 || id == 4
-                TrainMapping.ready(ready(level = id), suggestion, 3).groupsPending shouldBe groups
-                TrainMapping.noText(ProgramPlan.NoText(Samples.table[id], requirement)).groupsPending shouldBe groups
-            }
-        }
     }
 })

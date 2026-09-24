@@ -140,16 +140,6 @@ private fun CurrentLevelCard(row: LevelRow) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.profile_current_level), style = MaterialTheme.typography.labelMedium)
             Text(levelLabel(row.definition), style = MaterialTheme.typography.headlineSmall)
-            if (row.groupsPending) {
-                Text(
-                    stringResource(
-                        R.string.profile_groups_pending,
-                        row.definition.presentation.wordsPerFixation,
-                        row.definition.presentation.guideLevel,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
             Text(criterionText(row.criterion), style = MaterialTheme.typography.bodyMedium)
             row.demotion?.let { demotion ->
                 Text(
@@ -195,10 +185,7 @@ private fun criterionText(criterion: Criterion?): String {
     }
 }
 
-/**
- * Un nivel de la lista: su palanca, su estado, lo que lleva y «Elegir» si se puede pasar a él. Si la
- * palanca son los grupos, que la sesión del programa todavía no aplica, se dice debajo.
- */
+/** Un nivel de la lista: su palanca, su estado, lo que lleva y «Elegir» si se puede pasar a él. */
 @Composable
 private fun LevelRowView(
     row: LevelRow,
@@ -218,13 +205,6 @@ private fun LevelRowView(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (row.groupsPending) {
-                    Text(
-                        stringResource(R.string.profile_level_groups_pending),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
             if (row.selectable) {
                 TextButton(onClick = onChoose) { Text(stringResource(R.string.profile_choose_level)) }

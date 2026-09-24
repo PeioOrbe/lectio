@@ -78,22 +78,12 @@ sealed interface ProgramPlan {
  * fija.
  *
  * `wordsPerFixation` se congela **aunque el modo 5 no lo use**: sobre una página las zonas las
- * decide `fixationsPerLine`, y el bloque de grupos que lo leerá es de la capa F. Se guarda igual
- * porque es la palanca del nivel, y una sesión del nivel 4 tiene que poder decir «tres palabras
- * por fijación» cuando la fase 8 separe los niveles; en el modo 5 no cambia nada de lo que se ve.
+ * decide `fixationsPerLine`. Lo lee el paso de grupos de la sesión completa (fase 6, `PlanSteps`), que
+ * es donde actúa la palanca de los niveles 2 y 4 (cierra G133); en los pasos sobre página se guarda
+ * igual porque es la palanca del nivel, y en el modo 5 no cambia nada de lo que se ve.
  */
 fun LevelPresentation.applyTo(snapshot: SessionConfigSnapshot): SessionConfigSnapshot =
     snapshot.copy(guideLevel = guideLevel, wordsPerFixation = wordsPerFixation)
-
-/**
- * Si la sesión del programa de hoy aplica la palanca propia del nivel. No la aplica cuando es la de
- * grupos (niveles 2 y 4): la sesión es un solo bloque en el modo 5, donde las zonas las decide
- * `fixationsPerLine`, y las palabras por fijación actuarán en el bloque de grupos de la sesión de
- * varios bloques de docs/07 §7.1, que es de la capa F. Hasta entonces las pantallas lo dicen, y no
- * anuncian como aplicada una palanca que no lo está: esta sesión aplica la guía y el texto del nivel.
- */
-val LevelDefinition.programAppliesLever: Boolean
-    get() = lever != LevelLever.WORDS_PER_FIXATION
 
 /**
  * Qué toca leer en un nivel (docs/07 §6). Por defecto, en el nivel vigente del perfil.
