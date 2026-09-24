@@ -55,27 +55,3 @@ fun TrainRoute(
         }
     }
 }
-
-/**
- * La firma de «Entrenar» de la fase 5, que abría el lector con el texto del nivel. **Es un puente**
- * mientras la navegación (`LectioNavHost`, de la tarea E2 de la oleada 3) no llame a la de
- * `onStartSession`: sin él, `:app` no compila en esta rama. «Empezar» escribe la sesión igual, pero no
- * va a ninguna parte, porque el anfitrión de la sesión todavía no existe aquí. Se borra al integrar.
- */
-@Deprecated("La sesión con plan se abre por su anfitrión: usa la de onStartSession")
-@Composable
-fun TrainRoute(
-    @Suppress("UNUSED_PARAMETER") onStart: (textId: String, segmentId: String?, levelId: Int) -> Unit,
-    onOpenLibrary: () -> Unit,
-    onImportFile: () -> Unit,
-    onBack: () -> Unit,
-    viewModel: TrainViewModel = hiltViewModel(),
-) {
-    TrainRoute(
-        onStartSession = {},
-        onOpenLibrary = onOpenLibrary,
-        onImportFile = onImportFile,
-        onBack = onBack,
-        viewModel = viewModel,
-    )
-}

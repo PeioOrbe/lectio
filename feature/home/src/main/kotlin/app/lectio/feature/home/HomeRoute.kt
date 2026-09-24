@@ -13,8 +13,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  *
  * Retomar tiene dos salidas: una lectura de un texto vuelve al lector ([onResumeSession]) y una sesión
  * con plan, a su anfitrión ([onResumePlan], docs/fase-6-diseno.md §4), que sigue por su primer paso
- * pendiente. [onResumePlan] y [onOpenDrills] llevan un valor por defecto solo mientras la navegación
- * (tarea E2 de la oleada 3) no los conecta; sin él, `:app` no compilaría en esta rama.
+ * pendiente. **Ningún callback lleva valor por defecto**: uno sin conectar no hace nada y no se nota, que
+ * es lo que pasó con el puente de pantallas de relleno de la oleada 3 (`NavHostWiringTest`).
  */
 @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
 @Composable
@@ -28,8 +28,8 @@ fun HomeRoute(
     onReadChunk: (textId: String, segmentId: String) -> Unit,
     onResumeSession: (sessionId: String, textId: String) -> Unit,
     onOpenSettings: () -> Unit,
-    onResumePlan: (sessionId: String) -> Unit = {},
-    onOpenDrills: () -> Unit = {},
+    onResumePlan: (sessionId: String) -> Unit,
+    onOpenDrills: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
