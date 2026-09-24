@@ -75,7 +75,7 @@ sealed interface ConventionalEvent {
 
     data class Measure(val sessionId: String) : ConventionalEvent
 
-    /** El paso de una sesión con plan está hecho, con la sesión abierta (docs/fase-6-diseno.md §4). */
+    /** El paso de una sesión con plan está hecho, con la sesión abierta (docs/02 §4). */
     data class StepDone(val sessionId: String) : ConventionalEvent
 }
 
@@ -105,7 +105,7 @@ sealed interface ConventionalUiState {
         /** La vibración de los ajustes, congelada en la sesión (docs/03 §2.3). */
         val hapticsEnabled: Boolean,
         val exitRequested: Boolean = false,
-        /** Es un paso de una sesión con plan: salir cierra la sesión entera (docs/fase-6-diseno.md §4). */
+        /** Es un paso de una sesión con plan: salir cierra la sesión entera (docs/02 §4). */
         val planned: Boolean = false,
     ) : ConventionalUiState {
         val pageCount: Int get() = block.paged.pageCount

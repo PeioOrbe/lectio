@@ -135,7 +135,7 @@ interface TextRepository {
 /**
  * Las sesiones y todo lo que cuelga de ellas (docs/03 §2.3 y §2.4).
  *
- * Desde la v7 **toda sesión tiene pasos** (docs/fase-6-diseno.md §2). En una sesión
+ * Desde la v7 **toda sesión tiene pasos** (docs/03 §2.4). En una sesión
  * [SessionPlanKind.READING] —una lectura de un texto, que es lo que crean hoy el lector, el modo 1 y
  * el programa— el repositorio mantiene el paso 0 como espejo de la sesión ([SessionStepRecord.mirrorOf])
  * en la misma transacción que la escribe: [create], [update], [close] y [saveBlock] no piden nada más
@@ -262,11 +262,11 @@ interface SessionRepository {
      */
     suspend fun pruneSamplesRecordedBefore(before: Instant): Int
 
-    // --- pasos del plan (v7, docs/fase-6-diseno.md §2–§4) ---
+    // --- pasos del plan (v7, docs/03 §2.4 y docs/07 §7.1) ---
 
     /**
      * Crea una sesión **con plan** y todos sus pasos, `PENDING`, en una transacción: o la sesión con
-     * todos sus pasos o nada. El plan no cambia después (docs/fase-6-diseno.md §3).
+     * todos sus pasos o nada. El plan no cambia después (docs/07 §7.1).
      *
      * [session] no puede ser [SessionPlanKind.READING], que tiene su paso 0 por espejo y se crea con
      * [create]; [steps] son todos de [session] y sus índices van de 0 a `steps.size - 1`, sin huecos.
@@ -300,7 +300,7 @@ interface SessionRepository {
     /**
      * Varios pasos al día, todos o ninguno: por ejemplo, al preparar las preguntas del paso 4 de la
      * sesión completa, las suyas y las guardadas del paso de retención en la misma escritura
-     * (docs/fase-6-diseno.md §3.4). Falla sin escribir nada si alguno no existe.
+     * (docs/06 §7). Falla sin escribir nada si alguno no existe.
      */
     suspend fun updateSteps(steps: List<SessionStepRecord>)
 
@@ -332,7 +332,7 @@ interface SessionRepository {
     /**
      * Completa un paso de preguntas, todo en una transacción: las [answers] (con el `stepIndex` de la
      * **lectura** de la que preguntan, no el del paso de preguntas), el paso [step] (ya `DONE`), el paso
-     * de lectura [readingStep] con su comprensión escrita (docs/fase-6-diseno.md §3.4) y, si lo hay, el
+     * de lectura [readingStep] con su comprensión escrita (docs/06 §7) y, si lo hay, el
      * paso de retención [retentionStep] con sus `questionIds`. Una respuesta sin `answeredAt` se guarda
      * con el instante de guardarla. [readingStep] solo va con unas preguntas **inmediatas**: la
      * comprensión de una lectura es la de sus inmediatas, y completar una retención no la toca.
@@ -356,7 +356,7 @@ interface SessionRepository {
     ): Boolean
 
     /**
-     * Los pasos cuya comprensión cuenta para el nivel (`forLevel`, docs/fase-6-diseno.md §5), de todas
+     * Los pasos cuya comprensión cuenta para el nivel (`forLevel`, docs/04 §6.6), de todas
      * las sesiones, al día: vuelve a emitir con cada escritura de un paso. Es lo que la pantalla de
      * niveles cruza con [observeAll], que emite con cada escritura de una sesión; en una sesión de un
      * texto es su paso 0, con `forLevel` si la planificó el programa.

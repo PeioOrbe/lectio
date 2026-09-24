@@ -5,7 +5,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.domain.StepDestination
 
 /**
- * De un paso pendiente de una sesión con plan a la ruta de la pantalla que lo hace (docs/fase-6-diseno.md
+ * De un paso pendiente de una sesión con plan a la ruta de la pantalla que lo hace (docs/02
  * §4). Sin estado: lo prueba `StepRoutesTest`. Todas llevan la sesión y el paso, que es lo que hace que la
  * pantalla trabaje sobre ese paso y, al terminar, no cierre la sesión sino que vuelva al anfitrión.
  *

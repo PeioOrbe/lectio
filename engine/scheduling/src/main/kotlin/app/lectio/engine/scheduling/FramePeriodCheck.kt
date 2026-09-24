@@ -5,7 +5,7 @@ import kotlin.math.abs
 /**
  * Si el periodo real del display, medido mientras se presenta, es el declarado. Lo usan **los dos
  * sitios que presentan**: una pasada de un ejercicio, con los intervalos de sus puntos de fijación
- * (`drill_result.timingValid`, docs/fase-6-diseno.md §6), y el lector y el marcapasos del modo 1, con
+ * (`drill_result.timingValid`, docs/04 §8.1), y el lector y el marcapasos del modo 1, con
  * los de todo el fragmento ([FrameIntervals], `session_block.framePeriodNanos`). Vive aquí, con la
  * línea temporal, porque es la misma pregunta en los dos: si el refresco declarado no es el real,
  * `frameNanos` miente y con él todos los milisegundos.

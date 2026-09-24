@@ -33,7 +33,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 
 /**
  * De lo que dejaron los pasos de una sesión con plan a lo que su resumen enseña (docs/07 §7.4,
- * docs/fase-6-diseno.md §3–§5): qué pasos salen y cómo, cuándo una lectura enseña su WPM (solo con su
+ * docs/07 §7.1 y docs/04 §6.6): qué pasos salen y cómo, cuándo una lectura enseña su WPM (solo con su
  * comprensión: regla 2), el par en recuentos, la retención con su retraso real, un «Qué cambia» por
  * bucket con los umbrales con que se leyó en él, y los ejercicios con su umbral o su límite.
  */
@@ -217,7 +217,7 @@ class PlanSummaryTest : StringSpec({
     }
 
     "cada ejercicio enseña su propia pasada, no la última de la sesión" {
-        // la línea base hace dos ejercicios (docs/fase-6-diseno.md §3.3)
+        // la línea base hace dos ejercicios (docs/07 §6.2)
         val steps = listOf(
             PlanFixtures.warmup(skipped = false),
             PlanFixtures.drill(1, DrillType.VISUAL_FIELD),

@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
 /**
- * Una sesión con plan de principio a fin (docs/fase-6-diseno.md §3 y §4): empezarla con todos sus pasos,
+ * Una sesión con plan de principio a fin (docs/07 §7.1 y docs/02 §4): empezarla con todos sus pasos,
  * seguirla paso a paso, marcar el calentamiento, cerrarla terminada o a medias, y retomarla.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -498,7 +498,7 @@ class TrainingSessionTest : StringSpec({
                 }
             }
             val closed = h.finish(id)
-            // desde el adaptativo por pasos (docs/fase-6-diseno.md §5), lo que se mide y cuenta es el paso
+            // desde el adaptativo por pasos (docs/04 §6.6), lo que se mide y cuenta es el paso
             val level = h.sessions.stepsOf(id).single { it.forLevel }
             level.isMeasuredIn(closed).shouldBeTrue()
             level.isProbe.shouldBeTrue()

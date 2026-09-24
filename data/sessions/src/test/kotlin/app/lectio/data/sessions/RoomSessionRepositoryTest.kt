@@ -266,7 +266,7 @@ class RoomSessionRepositoryTest {
         // una de un texto del programa: su paso 0, espejo con forLevel; una libre, sin él
         repository.create(session.copy(id = "programa", plannedBy = SessionOrigin.LEVEL_PROGRAM, levelId = 1))
         repository.create(session.copy(id = "libre"))
-        // una con plan: el paso que dice su plan (docs/fase-6-diseno.md §5)
+        // una con plan: el paso que dice su plan (docs/04 §6.6)
         repository.createWithSteps(full, planSteps.map { if (it.stepIndex == 3) it.copy(forLevel = true) else it })
         repository.observeForLevelSteps().first().map { it.sessionId to it.stepIndex } shouldContainExactly
             listOf("f" to 3, "programa" to 0)
@@ -310,7 +310,7 @@ class RoomSessionRepositoryTest {
         repository.get("s1")!!.role shouldBe "STANDARD"
     }
 
-    // --- v7: el espejo y los pasos (docs/fase-6-diseno.md §2) ---
+    // --- v7: el espejo y los pasos (docs/03 §2.4) ---
 
     /**
      * Toda vía por la que hoy se escribe una sesión de un texto —crearla, actualizarla, guardar un
@@ -469,7 +469,7 @@ class RoomSessionRepositoryTest {
         repository.stepsOf("g").shouldBeEmpty()
     }
 
-    /** docs/fase-6-diseno.md §3.4: «`SKIPPED` con su motivo», que el resumen necesita para decir por qué. */
+    /** docs/06 §7: «`SKIPPED` con su motivo», que el resumen necesita para decir por qué. */
     @Test
     fun unPasoSaltadoGuardaSuMotivo() = runTest {
         repository.createWithSteps(full, planSteps)

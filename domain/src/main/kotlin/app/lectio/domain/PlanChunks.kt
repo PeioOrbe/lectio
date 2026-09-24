@@ -25,7 +25,7 @@ internal class ChunkRun(
 }
 
 /**
- * Qué trozos leen los pasos de lectura que no son del nivel (docs/fase-6-diseno.md §3.1), a partir de
+ * Qué trozos leen los pasos de lectura que no son del nivel (docs/07 §7.1), a partir de
  * los trozos sin leer de los textos candidatos **en su orden de preferencia**: los propios antes que los
  * del corpus, y entre ellos el de «Seguir leyendo» primero. Funciones puras: quien las llama trae los
  * textos con sus trozos ([ChunkRun]).

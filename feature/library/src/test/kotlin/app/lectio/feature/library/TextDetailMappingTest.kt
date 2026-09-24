@@ -322,7 +322,7 @@ class TextDetailMappingTest : StringSpec({
         scoreOf(base) shouldBe ReadingScore.NotMeasured
         scoreOf(base.copy(step = base.step.copy(comprehension = 0.834), scoredItems = 6, correctItems = 5)) shouldBe
             ReadingScore.Percent(83)
-        withClue("docs/fase-6-diseno.md §3.4: con tres ítems, «2 de 3», no «67 %»") {
+        withClue("docs/06 §7: con tres ítems, «2 de 3», no «67 %»") {
             scoreOf(base.copy(step = base.step.copy(comprehension = 0.66), scoredItems = 3, correctItems = 2)) shouldBe
                 ReadingScore.Count(correct = 2, of = 3)
         }

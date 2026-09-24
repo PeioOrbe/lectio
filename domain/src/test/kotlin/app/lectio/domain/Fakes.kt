@@ -190,7 +190,7 @@ class FakeTextRepository(
  * Como Room desde la v7, una sesión `READING` lleva su paso 0 como espejo ([SessionStepRecord.mirrorOf])
  * en cada escritura de la sesión —crearla, ponerla al día, guardar un bloque y cerrarla—, la biblioteca
  * y las guardas de los textos leen los pasos, y la ventana de retomar cuenta desde la última actividad
- * guardada (docs/fase-6-diseno.md §2 y §7). Con [questions], las respuestas de [completeQuestionStep]
+ * guardada (docs/03 §2.4 y docs/10 §103). Con [questions], las respuestas de [completeQuestionStep]
  * van a sus respuestas, como en Room van a la misma tabla `answer`; sin él, a [answers].
  *
  * Lo que Room comprueba antes de escribir lo comprueba aquí la misma función ([SessionWriteRules]): un

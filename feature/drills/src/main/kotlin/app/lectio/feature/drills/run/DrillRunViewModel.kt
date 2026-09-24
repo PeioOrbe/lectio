@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
  * los 50 ensayos, y un tope la cortaría antes de tener bastantes reversiones para un umbral.
  *
  * **Salir o pasar a segundo plano abandona la pasada**: no se guarda nada y el ejercicio se repite entero
- * (docs/fase-6-diseno.md §6). Pedir salir detiene el ensayo en pantalla; si se sigue, ese ensayo queda
+ * (docs/04 §8.1). Pedir salir detiene el ensayo en pantalla; si se sigue, ese ensayo queda
  * marcado por la pausa y se repite con otro estímulo, que es lo que el motor hace con un reloj detenido.
  * Perder el foco de la ventana con el ensayo en pantalla —la cortina de notificaciones baja sin que la
  * actividad se pause— hace lo mismo: el ensayo se detiene y, al volver, se repite.
@@ -473,7 +473,7 @@ class DrillRunViewModel @Inject constructor(
         state.value = DrillRunUiState.Abandoned(inSession)
     }
 
-    /** Deja la pasada sin guardar nada (docs/fase-6-diseno.md §6); con [event], además se sale. */
+    /** Deja la pasada sin guardar nada (docs/04 §8.1); con [event], además se sale. */
     private fun abandon(event: DrillRunEvent?) {
         (state.value as? DrillRunUiState.Presenting)?.run?.pause()
         pass = null

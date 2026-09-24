@@ -136,7 +136,7 @@ class AdjustmentViewModel @Inject constructor(
     }
 
     /**
-     * Las respuestas de la retención (docs/fase-6-diseno.md §3.4): cuelgan de la lectura por la que
+     * Las respuestas de la retención (docs/06 §7): cuelgan de la lectura por la que
      * pregunta, con su retraso, y son de sus preguntas; sin la trampa, que va con las inmediatas y aquí no
      * puntuaría.
      */
@@ -185,6 +185,6 @@ class AdjustmentViewModel @Inject constructor(
     }
 }
 
-/** El paso de la retención: unas preguntas con retraso sobre una lectura (docs/fase-6-diseno.md §3.4). */
+/** El paso de la retención: unas preguntas con retraso sobre una lectura (docs/06 §7). */
 private val SessionStepRecord.isRetention: Boolean
     get() = kind == BlockKind.TEST && delayBucket != null && delayBucket != DelayBucket.IMMEDIATE

@@ -14,7 +14,7 @@ import dagger.hilt.components.SingletonComponent
 import java.time.Clock
 
 /**
- * Las preguntas de un paso `TEST` de una sesión con plan (fase 6, docs/fase-6-diseno.md §3.4): prepararlas
+ * Las preguntas de un paso `TEST` de una sesión con plan (fase 6, docs/06 §7): prepararlas
  * al llegar al paso, con el reparto 3 + 3 del par y su retención, y puntuarlas con el paso en una
  * transacción. Las usa el cuestionario cuando la navegación le pasa un `stepIndex`. Aparte de
  * [SessionPlanModule], que es el plan y el anfitrión, como en [DomainModule] el dominio no lleva

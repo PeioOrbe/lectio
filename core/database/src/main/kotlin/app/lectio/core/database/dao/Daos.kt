@@ -41,7 +41,7 @@ private const val LAST_ACTIVITY =
         "session.startedAt))"
 
 /**
- * Cuándo un paso protege el texto y el trozo que nombra (docs/fase-6-diseno.md §2, revisión de la tarea
+ * Cuándo un paso protege el texto y el trozo que nombra (docs/03 §2.4, revisión de la tarea
  * B): si empezó —tiene `startedAt` o algún fragmento suyo— o si su sesión sigue abierta y puede
  * retomarlo. Un paso que nunca empezó de una sesión ya cerrada no se leerá nunca: contarlo dejaría el
  * texto sin poder borrarse ni volver a trocearse para siempre, sin haber leído de él una palabra, y un
@@ -364,7 +364,7 @@ interface SessionDao {
     //
     // Desde la v7, lo que se leyó de un texto lo dicen los **pasos** (`session_step`): una sesión con
     // plan lee varios textos y varios trozos, y el `textId` de su fila no los nombra. En una sesión de
-    // un texto el paso 0 es espejo de la sesión (docs/fase-6-diseno.md §2), así que para ellas —las
+    // un texto el paso 0 es espejo de la sesión (docs/03 §2.4), así que para ellas —las
     // de antes de la v7, migradas, y las de hoy— estas consultas dan lo mismo que cuando leían `session`.
 
     /** Las sesiones de un texto, la más reciente primero. */
@@ -441,7 +441,7 @@ interface SessionDao {
     )
     fun observeReadingSummaries(): Flow<List<TextReadingRow>>
 
-    // --- pasos (v7, docs/fase-6-diseno.md §2) ---
+    // --- pasos (v7, docs/03 §2.4) ---
 
     @Insert
     suspend fun insertSteps(steps: List<SessionStepEntity>)
@@ -467,7 +467,7 @@ interface SessionDao {
     fun observeSteps(sessionId: String): Flow<List<SessionStepEntity>>
 
     /**
-     * Los pasos cuya comprensión cuenta para el nivel (`forLevel`, docs/fase-6-diseno.md §5), de todas
+     * Los pasos cuya comprensión cuenta para el nivel (`forLevel`, docs/04 §6.6), de todas
      * las sesiones, al día: lo que la pantalla de niveles cruza con las sesiones. Sin índice propio: la
      * tabla tiene un paso por sesión de un texto y once por sesión completa.
      */
@@ -486,7 +486,7 @@ interface SessionDao {
 
     /**
      * La sesión al día y su paso 0 con ella, o nada: el espejo de una sesión `READING`
-     * (docs/fase-6-diseno.md §2). [mirror] recibe el paso 0 que hay —null si no hay ninguno— y
+     * (docs/03 §2.4). [mirror] recibe el paso 0 que hay —null si no hay ninguno— y
      * devuelve el que tiene que quedar; se lee dentro de la transacción, así que ninguna otra
      * escritura se cuela entre la lectura y la escritura. Si la sesión no existe no escribe nada,
      * como `update`.

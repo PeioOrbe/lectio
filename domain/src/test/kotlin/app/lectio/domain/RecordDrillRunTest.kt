@@ -28,7 +28,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * Grabar una pasada (docs/fase-6-diseno.md §2.1 y §6): el resultado del motor con lo que el motor no sabe
+ * Grabar una pasada (docs/03 §2.8 y docs/04 §8.1): el resultado del motor con lo que el motor no sabe
  * —dispositivo, versión, distancia y su método—, y en una sesión con plan su fragmento y el paso `DONE` en
  * la misma escritura, una sola vez.
  */

@@ -30,7 +30,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * El anfitrión de una sesión con plan (docs/fase-6-diseno.md §4, docs/07 §7): pregunta al dominio qué paso
+ * El anfitrión de una sesión con plan (docs/02 §4, docs/07 §7): pregunta al dominio qué paso
  * toca ([NextStep]) y lo enseña; «Empezar» pide a la navegación la pantalla de ese paso, que hace el paso,
  * lo marca y vuelve aquí; en el calentamiento, «Saltar» lo deja saltado ([CompleteWarmup]); «Salir» cierra
  * la sesión como incompleta ([AbandonTrainingSession]); y cuando no queda ningún paso pendiente la cierra

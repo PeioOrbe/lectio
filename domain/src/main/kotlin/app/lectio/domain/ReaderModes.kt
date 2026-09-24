@@ -11,7 +11,7 @@ import app.lectio.core.model.asPaged
 /*
  * Qué modo es una lectura según lo que congeló (docs/07 §2), en un solo sitio para el lector y para el
  * plan de la sesión: si el plan dijera un modo y el lector presentara otro, el paso se guardaría con un
- * modo que no se vio, y el adaptativo lo contaría en el bucket equivocado (docs/fase-6-diseno.md §5).
+ * modo que no se vio, y el adaptativo lo contaría en el bucket equivocado (docs/04 §6.6).
  */
 
 /**

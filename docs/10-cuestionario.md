@@ -911,7 +911,7 @@
 
 *Estado (20-09-2026): la línea base entra **parcial** en la fase 3. Los dos textos de **b** se leen con un modo 1 mínimo —texto maquetado y cronometrado— que la fase 3 estrena para esto; los dos ejercicios que añade **d** esperan a la fase 6, que es cuando existen (doc. 08 §8).*
 
-*Estado (24-09-2026, fase 6): **hecha entera**. Es una sesión con plan de seis pasos —los dos textos en el modo 1 con sus diez preguntas, el campo visual y el elemento distinto—, que planifica `PlanBaselineSession` y lleva el mismo anfitrión que la completa y la corta (`docs/fase-6-diseno.md` §3.3). Se abre desde la tarjeta del perfil (doc. 07 §6). Los diez ítems de **b** son **las dos variantes curadas del texto a la vez**, sin reparto (doc. 06 §2.4 y §7). **Lo que falta sigue siendo A5**: mientras el corpus no esté firmado, la regla de oro no admite sus preguntas, la comprensión sale «sin medir», el perfil no escribe la línea base y la pantalla lo dice antes de empezar.*
+*Estado (24-09-2026, fase 6): **hecha entera**. Es una sesión con plan de seis pasos —los dos textos en el modo 1 con sus diez preguntas, el campo visual y el elemento distinto—, que planifica `PlanBaselineSession` y lleva el mismo anfitrión que la completa y la corta (`docs/07` §6.2). Se abre desde la tarjeta del perfil (doc. 07 §6). Los diez ítems de **b** son **las dos variantes curadas del texto a la vez**, sin reparto (doc. 06 §2.4 y §7). **Lo que falta sigue siendo A5**: mientras el corpus no esté firmado, la regla de oro no admite sus preguntas, la comprensión sale «sin medir», el perfil no escribe la línea base y la pantalla lo dice antes de empezar.*
 
 **85. ¿Se repite la línea base antes de empezar, para estimar el efecto de práctica?** (doc. 08 §4.4)
 - a) No

@@ -91,7 +91,7 @@ internal fun sessionEntity(
 
 /**
  * El paso 0 de [session] tal como lo escriben la migración 6 → 7 y el espejo del repositorio
- * (docs/fase-6-diseno.md §2), escrito aquí campo a campo y no con el código que lo produce: el tipo,
+ * (docs/03 §2.4), escrito aquí campo a campo y no con el código que lo produce: el tipo,
  * el de [kind] o el de su modo; `DONE` si está cerrada; `forLevel` si la planificó el programa; sin
  * minutos, sin WPM del plan, sin ejercicio ni preguntas; lo demás, copia de la sesión.
  */

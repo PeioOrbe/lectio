@@ -20,7 +20,7 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * Las sesiones con plan en memoria (docs/fase-6-diseno.md §3 y §4): la biblioteca, las sesiones con sus
+ * Las sesiones con plan en memoria (docs/07 §7.1 y docs/02 §4): la biblioteca, las sesiones con sus
  * pasos, el perfil en el nivel 1 y el adaptativo sin estado hasta que [bucketWith] le ponga uno, con un
  * reloj que avanza cuando el test lo dice.
  */

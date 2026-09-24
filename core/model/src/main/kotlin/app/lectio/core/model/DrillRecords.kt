@@ -3,7 +3,7 @@ package app.lectio.core.model
 import java.time.Instant
 
 /*
- * Los ejercicios independientes del texto (docs/07 §4–§5, docs/fase-6-diseno.md §2.1 y §6), en
+ * Los ejercicios independientes del texto (docs/07 §4–§5, docs/03 §2.8 y docs/04 §8.1), en
  * Kotlin puro: el espejo de `drill_result` y `drill_trial` (v7). Una pasada se guarda entera al
  * terminar, con sus ensayos, o no se guarda: un ejercicio interrumpido se repite.
  */
@@ -74,7 +74,7 @@ data class DrillResultRecord(
      * Si el umbral quedó contra un extremo de la rejilla, por el nombre de `Censoring` de
      * `:engine:drills`: `NONE`, un número normal; `AT_FLOOR`, «≤ suelo»; `AT_CEILING`, «≥ tope». Un
      * umbral censurado no es una medida: [thresholdEstimate] es el extremo, no el umbral
-     * (docs/fase-6-diseno.md §6: «el umbral que toca el tope se guarda como tal»).
+     * (docs/04 §8.1: «el umbral que toca el tope se guarda como tal»).
      */
     val thresholdCensoring: String,
     /**

@@ -233,7 +233,7 @@ class RoomQuestionRepositoryTest {
 
     @Test
     fun `las respuestas que puntuan de un paso son las inmediatas que cuelgan de el, con su tipo y su k`() = runTest {
-        // dos lecturas de una sesión con plan, cada una con su conjunto (docs/fase-6-diseno.md §5)
+        // dos lecturas de una sesión con plan, cada una con su conjunto (docs/04 §6.6)
         fun twoTypes(hash: String) = set().copy(
             segmentHash = hash,
             questions = listOf(

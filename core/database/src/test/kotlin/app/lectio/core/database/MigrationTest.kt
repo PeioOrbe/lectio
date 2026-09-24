@@ -322,7 +322,7 @@ class MigrationTest {
     }
 
     /**
-     * La v7 (fase 6): toda sesión pasa a tener pasos (docs/fase-6-diseno.md §2). Tres sesiones de la
+     * La v7 (fase 6): toda sesión pasa a tener pasos (docs/03 §2.4). Tres sesiones de la
      * v6 —una cerrada y medida del programa con dos fragmentos, una abierta con uno, y una cerrada sin
      * ninguno—, con los tramos, los eventos y las respuestas que cuelgan de ellas. El paso 0 de cada una
      * tiene que salir igual a ella campo a campo, y nada de lo que había puede perderse en cascada.

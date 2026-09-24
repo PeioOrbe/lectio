@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * La pila de una sesión con plan (docs/02 §4, docs/fase-6-diseno.md §4), sobre **el grafo de verdad** de
+ * La pila de una sesión con plan (docs/02 §4, docs/02 §4), sobre **el grafo de verdad** de
  * [lectioGraph] con sus rutas tipadas: lo que hace cada función de SessionNavigation.kt, que es lo que
  * LectioNavHost conecta a cada pantalla. No se pinta ninguna pantalla —el contenido de un destino es una
  * lambda que solo corre al enseñarlo—, así que no hace falta Hilt; y al ser el grafo de verdad, un destino

@@ -170,7 +170,7 @@ class QuestionResolverTest : StringSpec({
 
     "un conjunto local guardado con menos ítems de los que se piden se vuelve a generar" {
         // fase 6: un trozo generado una vez pidiendo cuatro no puede dar cuatro a quien pide seis
-        // para repartirlos 3 + 3 (docs/fase-6-diseno.md §3.4); la caché no sabe cuántos se pidieron
+        // para repartirlos 3 + 3 (docs/06 §7); la caché no sabe cuántos se pidieron
         val four = setOf("LOCAL_HEURISTIC", QualityTier.C, scoring = 4)
         val six = setOf("LOCAL_HEURISTIC", QualityTier.C, scoring = 6)
         val local = FakeGenerator("LOCAL_HEURISTIC", Result.success(six))

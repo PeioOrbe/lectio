@@ -9,8 +9,8 @@ import app.lectio.core.model.EyeDistanceMethod
 import java.time.Instant
 
 /**
- * Una pasada de un ejercicio independiente del texto (v7; docs/07 §4–§5, docs/fase-6-diseno.md
- * §2.1 y §6). Va en `lectio.db` y no en `timing.db`: es la medida, no una auditoría del timing.
+ * Una pasada de un ejercicio independiente del texto (v7; docs/07 §4–§5, docs/03
+ * §2.8 y docs/04 §8.1). Va en `lectio.db` y no en `timing.db`: es la medida, no una auditoría del timing.
  *
  * Se escribe **una vez, entera, al terminar**, con sus ensayos y —si es un paso de una sesión— su
  * fragmento y el paso `DONE`, en una transacción (`DrillDao.saveRun`). Un ejercicio interrumpido no
@@ -93,7 +93,7 @@ data class DrillResultEntity(
 
 /**
  * Un ensayo de una pasada (v7), marcado o no: un ensayo cuya exposición no fue exactamente la pedida
- * queda [flagged], no mueve la escalera y se repite con otro estímulo (docs/fase-6-diseno.md §6).
+ * queda [flagged], no mueve la escalera y se repite con otro estímulo (docs/04 §8.1).
  * Cuelga de su pasada como `block_segment` de su fragmento.
  */
 @Entity(

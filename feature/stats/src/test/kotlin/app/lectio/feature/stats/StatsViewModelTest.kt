@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Las estadísticas desde los puertos (docs/fase-6-diseno.md §2 y §5): los pasos de una sesión con plan se
+ * Las estadísticas desde los puertos (docs/03 §2.4 y docs/04 §6.6): los pasos de una sesión con plan se
  * leen de la base una vez, los de una sesión de un texto no se leen (su paso 0 es su espejo), las medias
  * salen de las lecturas, los ejercicios del historial de cada uno, y un fallo de lectura se dice.
  *

@@ -55,7 +55,7 @@ data class SessionRow(
     /**
      * Lo que resume la fila no entra en las series que se analizan: quedó a medias, el timing no fue
      * válido, la extracción del texto era mala o el ahorro de batería estaba puesto (docs/03 §2.3). En
-     * una sesión con plan, con la exclusión del paso del nivel (docs/fase-6-diseno.md §5): la de la
+     * una sesión con plan, con la exclusión del paso del nivel (docs/04 §6.6): la de la
      * sesión dice solo que algún paso quedó a medias, y los medidos cuentan igual.
      */
     val excluded: Boolean,
@@ -68,7 +68,7 @@ data class SessionRow(
 )
 
 /**
- * Una lectura: un paso que leyó un texto (docs/fase-6-diseno.md §1). Una sesión de un texto tiene una,
+ * Una lectura: un paso que leyó un texto (docs/03 §2.4). Una sesión de un texto tiene una,
  * su paso 0, espejo de la sesión; una completa o una corta, varias, cada una en su modo. Es de lo que
  * salen las medias.
  */
@@ -77,7 +77,7 @@ data class ReadingRow(
     val achievedWpm: Double,
     val comprehension: Double?,
     val effectiveWpm: Double?,
-    /** El paso quedó fuera del análisis (docs/fase-6-diseno.md §5): con su propia exclusión, no la de la sesión. */
+    /** El paso quedó fuera del análisis (docs/04 §6.6): con su propia exclusión, no la de la sesión. */
     val excluded: Boolean,
     /**
      * Es el **texto continuo en dos columnas** (docs/10 §119c, `readsInColumns`): el modo 1, pero no la
@@ -96,8 +96,8 @@ data class ReadingRow(
 ) {
     /**
      * Su comprensión es una medida por sí sola (G51, [StepQuestionSplit.measuresAlone]). La de un paso del
-     * par, de tres ítems, no: con tres, un porcentaje finge una resolución que no hay (docs/fase-6-diseno.md
-     * §3.4), así que no entra en una media en porcentaje y se cuenta aparte, en recuento ([CountedMode]).
+     * par, de tres ítems, no: con tres, un porcentaje finge una resolución que no hay (docs/06
+     * §7), así que no entra en una media en porcentaje y se cuenta aparte, en recuento ([CountedMode]).
      */
     val measuresAlone: Boolean get() = items == null || StepQuestionSplit.measuresAlone(items)
 }
@@ -116,7 +116,7 @@ data class ReadingRow(
  *
  * **Una lectura con menos de cuatro ítems no entra en ellas** (G51): las del par de la completa, de tres
  * preguntas cada una, se cuentan aparte, en recuento y por modo ([counted]), como en el resumen de la
- * sesión: «2 de 3», no «67 %» (docs/fase-6-diseno.md §3.4).
+ * sesión: «2 de 3», no «67 %» (docs/06 §7).
  *
  * @property sessions las sesiones cerradas.
  * @property hasPlans alguna es una sesión con plan: entonces las lecturas no son las sesiones, y se dice.

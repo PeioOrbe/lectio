@@ -32,7 +32,7 @@ data class FinishedDrillRun(
 }
 
 /**
- * Graba una pasada de un ejercicio de una vez al terminarla (docs/fase-6-diseno.md §2.1 y §6): el
+ * Graba una pasada de un ejercicio de una vez al terminarla (docs/03 §2.8 y docs/04 §8.1): el
  * [DrillPassResult] del motor pasa a `drill_result` y `drill_trial` con el dispositivo, la versión, la
  * distancia ojo-pantalla y su método; y, si es un paso de una sesión con plan, su fragmento y el paso
  * `DONE` van en la misma transacción ([DrillRepository.saveRun]). Un ejercicio interrumpido no llega
@@ -41,7 +41,7 @@ data class FinishedDrillRun(
  * El paso se lee de [sessions] para copiarlo `DONE` con su resultado: el plan lo escribió el dominio
  * (tipo, modo, ejercicio), y aquí solo se le añade lo medido.
  *
- * **Los aciertos, como dice el contrato** (docs/fase-6-diseno.md §2.1, `SessionWriteRules.requireDrillRun`):
+ * **Los aciertos, como dice el contrato** (docs/03 §2.8, `SessionWriteRules.requireDrillRun`):
  * `correctCount` son los aciertos de todos los ensayos no marcados, de los dos lados en el campo visual, y
  * `accuracy`, `correctCount / (trialCount − flaggedCount)`. Es la misma definición que la del motor
  * (`DrillPassResult`) y la que se enseña, así que se copian de la pasada. Aparte van

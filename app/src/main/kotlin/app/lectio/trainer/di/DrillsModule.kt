@@ -18,7 +18,7 @@ import java.time.Clock
 @Module
 @InstallIn(SingletonComponent::class)
 object DrillsModule {
-    /** Una pasada de un ejercicio, entera y de una vez (docs/fase-6-diseno.md §6). */
+    /** Una pasada de un ejercicio, entera y de una vez (docs/04 §8.1). */
     @Provides
     fun recordDrillRun(
         drills: DrillRepository,

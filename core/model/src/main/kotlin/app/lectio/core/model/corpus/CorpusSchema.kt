@@ -250,7 +250,7 @@ object CorpusSchema {
 
     /**
      * Seis que puntúan por conjunto, uno de cada tipo. Una sesión corta que lee un texto del corpus
-     * pregunta estas seis y no cuatro (docs/fase-6-diseno.md §3.2): con cuatro, la variante quedaría
+     * pregunta estas seis y no cuatro (docs/07 §7.2): con cuatro, la variante quedaría
      * gastada con dos ítems sin preguntar.
      */
     const val SCORING_QUESTIONS_PER_SET = 6

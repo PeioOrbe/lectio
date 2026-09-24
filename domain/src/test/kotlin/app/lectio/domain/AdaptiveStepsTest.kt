@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
 /**
- * El adaptativo y los niveles por pasos (docs/fase-6-diseno.md §5, docs/04 §6): con una sesión con plan
+ * El adaptativo y los niveles por pasos (docs/04 §6.6, docs/04 §6): con una sesión con plan
  * construida en los dobles —sus pasos con su comprensión y sus respuestas por paso—, la observación es
  * el paso de lectura con preguntas inmediatas, el par es una sola, todos los buckets de la sesión van en
  * una escritura, la racha avanza una vez, el nivel cuenta el paso `forLevel` con su género, y el
@@ -573,7 +573,7 @@ class AdaptiveStepsTest : StringSpec({
     }
 })
 
-/** Una lectura de una sesión con plan y sus preguntas inmediatas (docs/fase-6-diseno.md §3.1). */
+/** Una lectura de una sesión con plan y sus preguntas inmediatas (docs/07 §7.1). */
 private data class PlanReading(
     val mode: ReadingMode,
     val genre: TextGenre,

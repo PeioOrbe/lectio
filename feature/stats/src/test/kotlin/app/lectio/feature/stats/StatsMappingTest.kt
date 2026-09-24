@@ -28,7 +28,7 @@ import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
 
 /**
- * De las sesiones y sus pasos a las estadísticas (docs/fase-6-diseno.md §2 y §5, docs/07 §8.3): las
+ * De las sesiones y sus pasos a las estadísticas (docs/03 §2.4 y docs/04 §6.6, docs/07 §8.3): las
  * medias salen de las lecturas, cada paso en su modo; una sesión de un texto da lo mismo que antes, por
  * su espejo; y los ejercicios, con su último umbral y sin tendencia por debajo de cinco umbrales.
  */
@@ -69,7 +69,7 @@ class StatsMappingTest : StringSpec({
         val session = StatsFixtures.session("p", kind = SessionPlanKind.FULL, wpm = 298.0)
         val summary = summaryOf(readingsOf(session, StatsFixtures.fullSteps("p")), sessions = 1, hasPlans = true)
 
-        withClue("con tres ítems un porcentaje finge una resolución que no hay (docs/fase-6-diseno.md §3.4)") {
+        withClue("con tres ítems un porcentaje finge una resolución que no hay (docs/06 §7)") {
             summary.byMode.map { it.mode } shouldContainExactly listOf(ReadingMode.GUIDED_FIXATIONS)
             summary.measured shouldBe 1
         }
@@ -203,7 +203,7 @@ class StatsMappingTest : StringSpec({
             row.mode shouldBe ReadingMode.CONVENTIONAL
             session.mode shouldBe ReadingMode.ADAPTIVE
         }
-        withClue("y ninguno de los dos resume la sesión: sin título y sin números (docs/fase-6-diseno.md §3.3)") {
+        withClue("y ninguno de los dos resume la sesión: sin título y sin números (docs/07 §6.2)") {
             row.title shouldBe ""
             row.achievedWpm.shouldBeNull()
             row.comprehension.shouldBeNull()

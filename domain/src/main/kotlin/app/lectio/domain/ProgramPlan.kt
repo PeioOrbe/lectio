@@ -126,7 +126,7 @@ fun LevelPresentation.applyTo(snapshot: SessionConfigSnapshot): SessionConfigSna
  * **Dentro de una sesión con plan** (fase 6, [PlanTrainingSession]) el paso del nivel no es el único
  * que lee: los trozos que ya leen los otros pasos ([invoke] `reserved`) no se proponen, y el texto que
  * leen (`preferTextId`) se mira primero, porque en los niveles 1–5 el paso del nivel lee el trozo
- * siguiente de ese mismo texto (docs/fase-6-diseno.md §3.1). Sin ellos, la regla es la de siempre.
+ * siguiente de ese mismo texto (docs/07 §7.1). Sin ellos, la regla es la de siempre.
  */
 class PlanProgramSession(
     private val texts: TextRepository,

@@ -66,7 +66,7 @@ import java.time.Clock
  * Versión 7 (fase 6): la sesión de varios pasos y los ejercicios. `session.planKind`,
  * `session_block.stepIndex`, `answer.stepIndex` y `answer.answeredAt`, y tres tablas nuevas
  * —`session_step`, `drill_result` y `drill_trial`—, con [MIGRATION_6_7], que escribe el paso 0 de
- * cada sesión copiándolo de ella (docs/fase-6-diseno.md §2).
+ * cada sesión copiándolo de ella (docs/03 §2.4).
  */
 @Database(
     entities = [
@@ -287,7 +287,7 @@ abstract class LectioDatabase : RoomDatabase() {
         }
 
         /**
-         * v6 → v7 (fase 6): la sesión de varios pasos (docs/fase-6-diseno.md §2) y los ejercicios.
+         * v6 → v7 (fase 6): la sesión de varios pasos (docs/03 §2.4) y los ejercicios.
          *
          * **Toda sesión pasa a tener pasos.** Se crea `session_step` y se escribe el paso 0 de cada
          * sesión que ya había copiándolo de ella: su texto, su trozo, su género y su dificultad
@@ -607,7 +607,7 @@ private val INSERT_PROFILE = """
 
 /**
  * Las tres tablas de la v7, como las genera Room (`schemas/…/7.json`): los pasos de cada sesión
- * (docs/fase-6-diseno.md §2.1), las pasadas de los ejercicios y sus ensayos.
+ * (docs/03 §2.4), las pasadas de los ejercicios y sus ensayos.
  */
 private val CREATE_V7 = listOf(
     """

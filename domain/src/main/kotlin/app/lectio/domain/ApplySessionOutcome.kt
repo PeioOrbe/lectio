@@ -68,8 +68,8 @@ data class LevelOutcome(
 /**
  * El caso de uso central del adaptativo (docs/02 §2.2, docs/04 §6): al cerrar una sesión, pasa lo
  * que dejó cada bucket que tocó por su controlador, guarda los estados nuevos y los ajustes como
- * registro, y mantiene el nivel y el perfil. Desde la v7 lo lee **de los pasos** (docs/fase-6-diseno.md
- * §5, [SessionObservations]): una sesión con plan lee varios textos en varios modos, y cada paso de
+ * registro, y mantiene el nivel y el perfil. Desde la v7 lo lee **de los pasos** (docs/04
+ * §6.6, [SessionObservations]): una sesión con plan lee varios textos en varios modos, y cada paso de
  * lectura con preguntas inmediatas es una observación de **su** bucket. En una sesión de un texto el
  * paso 0 es la sesión, y todo sale como cuando esto leía la fila `session`.
  *
@@ -90,7 +90,7 @@ data class LevelOutcome(
  * sesión es una y se midió, después se decide todo —sin escribir nada más—, se suben los máximos del
  * perfil y se cuenta la sesión en su nivel, y solo al final se escriben los ajustes. Si el proceso muere
  * o algo falla antes, la sesión sigue sin fila en `adaptive_update` y el barrido la vuelve a pasar
- * entera, que es el único camino de una sesión con plan abandonada (docs/fase-6-diseno.md §4); con la
+ * entera, que es el único camino de una sesión con plan abandonada (docs/02 §4); con la
  * marca primero, lo que quedaba detrás no lo repetía nadie más que el resumen, y el nivel y el perfil
  * dejaban de coincidir con el adaptativo para siempre. Lo que
  * va antes se puede repetir sin daño: los máximos los toma la base con `MAX` y no bajan; el nivel
@@ -464,7 +464,7 @@ class ApplySessionOutcome(
      * real y la mejor comprensión— y cada uno sube con lo mejor de la sesión: el WPM, con el del paso
      * más rápido; la comprensión, con la de la mejor **lectura**, el par junto
      * ([SessionObservations.readingComprehensions]): el mejor de sus dos pasos de tres ítems por separado
-     * sería un porcentaje que finge una resolución que no hay (docs/fase-6-diseno.md §3.4). El máximo
+     * sería un porcentaje que finge una resolución que no hay (docs/06 §7). El máximo
      * lo toma la base ([ProfileRepository.recordResult]); [profile] solo ahorra la escritura cuando no
      * hay nada que subir, y como estos máximos solo los escribe el cierre, que va bajo el cerrojo del
      * barrido, lo leído no puede estar por encima de lo guardado. En una sesión de un texto, el paso 0

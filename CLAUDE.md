@@ -147,9 +147,9 @@ Fuera, a propósito: el modo exploración (§171), los ejercicios de retentiva d
 «Ejercicios» del dashboard (fase 7).
 
 **Hecho hasta ahora**, en cuatro oleadas de agentes con revisión adversarial (tres lentes por tarea) y el
-CI entero en verde tras cada integración. Los contratos que comparten las tareas están en
-`docs/fase-6-diseno.md`, un documento **temporal** que se reparte en `docs/02`, `03`, `04`, `07` y `09` al
-cerrar la fase. El vocabulario que fija: una **sesión** tiene **pasos** (los «bloques» de `docs/07` §7.1),
+CI entero en verde tras cada integración. Los contratos que compartían las tareas se repartieron al
+cerrar la fase en `docs/02`, `03`, `04`, `06`, `07`, `09` y `10`; el documento temporal que los fijaba ya
+no existe. El vocabulario que fijaron: una **sesión** tiene **pasos** (los «bloques» de `docs/07` §7.1),
 y un paso de lectura interrumpido deja varios **fragmentos** (las filas de `session_block`, G17).
 
 - **Oleada 1.** `:engine:drills` (el ensayo en fotogramas con su comprobación exacta, la escalera al 80 %

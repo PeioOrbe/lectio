@@ -8,7 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Las palabras de los ejercicios (docs/fase-6-diseno.md §6) sobre la lista de frecuencias de P7
+ * Las palabras de los ejercicios (docs/04 §8.1) sobre la lista de frecuencias de P7
  * (`SpanishFrequencyList`, docs/04 §5.2): las **comunes** —las 5.000 primeras formas, las que la app no
  * llama raras—, de 3 a 8 letras, en minúsculas, en el orden de la lista. Se lee una vez por proceso y en
  * `Dispatchers.Default`: son 5.000 líneas de un recurso.

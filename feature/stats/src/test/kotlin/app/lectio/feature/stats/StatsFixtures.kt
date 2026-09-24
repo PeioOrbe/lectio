@@ -129,7 +129,7 @@ internal object StatsFixtures {
     )
 
     /**
-     * Una **línea base** medida (docs/fase-6-diseno.md §3.3): dos textos en el modo 1 con diez preguntas
+     * Una **línea base** medida (docs/07 §6.2): dos textos en el modo 1 con diez preguntas
      * cada uno, el campo visual y el elemento distinto. **Ningún paso es del nivel**, a propósito.
      */
     fun baselineSteps(sessionId: String): List<SessionStepRecord> = listOf(

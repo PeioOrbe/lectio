@@ -22,7 +22,7 @@
     <string name="home_recent_title">Textos recientes</string>
     <string name="home_empty_body">Pega un texto o importa un archivo para empezar.</string>
 
-    <!-- retomar (docs/10 §103d): la ventana cuenta desde la última actividad guardada (docs/fase-6-diseno.md §7) -->
+    <!-- retomar (docs/10 §103d): la ventana cuenta desde la última actividad guardada (docs/10 §103) -->
     <plurals name="home_resume_reading">
         <item quantity="one">«%2$s», %1$,d palabra leída.</item>
         <item quantity="other">«%2$s», %1$,d palabras leídas.</item>

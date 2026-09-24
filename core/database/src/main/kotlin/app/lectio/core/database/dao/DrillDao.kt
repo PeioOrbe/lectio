@@ -14,7 +14,7 @@ import app.lectio.core.model.StepStatus
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Los ejercicios independientes del texto (v7, docs/fase-6-diseno.md §6). Una pasada se escribe
+ * Los ejercicios independientes del texto (v7, docs/04 §8.1). Una pasada se escribe
  * entera al terminar ([saveRun]) y no se toca después: es el registro de lo que se midió.
  */
 @Suppress("TooManyFunctions") // un DAO por agregado: la pasada, sus ensayos y lo que toca de su sesión

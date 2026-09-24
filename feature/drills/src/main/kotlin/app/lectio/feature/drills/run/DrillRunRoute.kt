@@ -33,7 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Entrada de navegación de una pasada (docs/fase-6-diseno.md §4): en la práctica libre sin [sessionId];
+ * Entrada de navegación de una pasada (docs/02 §4): en la práctica libre sin [sessionId];
  * como paso de una sesión con plan, con [sessionId] y [stepIndex], y al terminar llama a [onStepDone] en
  * vez de cerrar la sesión, que es del anfitrión.
  *
@@ -135,7 +135,7 @@ fun trialLayout(
 /**
  * Lo que la geometría del campo visual sabe de la pantalla (docs/04 §8): los píxeles por milímetro salen de
  * la densidad **física** horizontal ([DisplayMetrics.xdpi]), no de la agrupada de los dp (`densityDpi`),
- * que en un móvil de 403 ppp reales dice 420 y desviaría todos los grados un 4 % (docs/fase-6-diseno.md §6).
+ * que en un móvil de 403 ppp reales dice 420 y desviaría todos los grados un 4 % (docs/04 §8.1).
  */
 internal fun surfaceMetrics(
     widthPx: Int,

@@ -93,7 +93,7 @@ enum class StepFailure {
 
 /**
  * Lo que el cuestionario de un **paso** de una sesión con plan sabe además del libre
- * (docs/fase-6-diseno.md §3.4, docs/06 §7): que al terminar no se va a la fatiga sino al paso siguiente,
+ * (docs/06 §7, docs/06 §7): que al terminar no se va a la fatiga sino al paso siguiente,
  * si son unas preguntas de retención y hace cuánto se leyó lo que preguntan.
  */
 data class StepContext(
@@ -107,7 +107,7 @@ data class StepContext(
     val delayMinutes: Long? = null,
     /**
      * La lectura es un paso del par (RSVP sin y con ORP, docs/07 §7.1): para el adaptativo, los dos pasos
-     * del par son una sola observación (docs/fase-6-diseno.md §5), y el recuento lo dice.
+     * del par son una sola observación (docs/04 §6.6), y el recuento lo dice.
      */
     val paired: Boolean = false,
     /**
@@ -158,7 +158,7 @@ enum class UnmeasuredReason {
     RESERVED_TEXT,
 
     /**
-     * Una retención a la que el reparto 3 + 3 dejó menos de dos ítems (docs/fase-6-diseno.md §3.4): con
+     * Una retención a la que el reparto 3 + 3 dejó menos de dos ítems (docs/06 §7): con
      * uno solo no se mide nada.
      */
     NOT_ENOUGH_ITEMS,

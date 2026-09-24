@@ -136,7 +136,7 @@ class SessionLifecycle(
      * bloques RSVP bajo el modo de control (revisión de la fase 4).
      *
      * Una sesión con plan sí se ofrece, sea cual sea su modo —el de la sesión es `ADAPTIVE`, y cada paso
-     * lleva el suyo—: se retoma por su primer paso pendiente ([NextStep], docs/fase-6-diseno.md §4 y §7).
+     * lleva el suyo—: se retoma por su primer paso pendiente ([NextStep], docs/02 §4 y docs/10 §103).
      */
     suspend fun resumable(): SessionRecord? {
         val limit = clock.instant().minus(RESUME_WINDOW)

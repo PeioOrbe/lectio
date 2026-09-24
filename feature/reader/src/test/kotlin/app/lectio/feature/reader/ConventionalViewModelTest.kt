@@ -501,7 +501,7 @@ class ConventionalViewModelTest {
         rig.send(vm, ConventionalIntent.Finish)
         val done = checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP))
         (done.status to done.completed) shouldBe (StepStatus.DONE to true)
-        withClue("con la sesión marcada, el paso queda fuera del análisis (docs/fase-6-diseno.md §5)") {
+        withClue("con la sesión marcada, el paso queda fuera del análisis (docs/04 §6.6)") {
             done.excludedFromAnalysis shouldBe true
         }
     }
@@ -679,7 +679,7 @@ private class ConventionalRig(
     fun settle() = test.advanceUntilIdle()
 
     /**
-     * Una sesión con plan con la forma de la línea base (docs/fase-6-diseno.md §3.3), empezada como la
+     * Una sesión con plan con la forma de la línea base (docs/07 §6.2), empezada como la
      * empieza el perfil: el primer trozo de [textId] en el modo 1 —con la configuración que el plan le
      * congela, `conventionalPage`— y sus preguntas. **Sin paso del nivel**: una línea base no tiene
      * ninguno, porque se mide antes de entrenar y no cuenta para ningún nivel (docs/10 §83b). Devuelve su

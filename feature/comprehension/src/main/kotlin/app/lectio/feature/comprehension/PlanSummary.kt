@@ -32,8 +32,8 @@ import java.time.Instant
 import kotlin.math.roundToInt
 
 /*
- * El resumen de una sesión con plan —completa, corta, línea base— (docs/07 §7.4, docs/fase-6-diseno.md
- * §3–§5): de sus pasos, sus ejercicios y sus respuestas a lo que la pantalla enseña. Como
+ * El resumen de una sesión con plan —completa, corta, línea base— (docs/07 §7.4, docs/07
+ * §7.1 y docs/04 §6.6): de sus pasos, sus ejercicios y sus respuestas a lo que la pantalla enseña. Como
  * `readyStateOf` para una lectura de un texto, está fuera del ViewModel para probarlo en la JVM: aquí
  * se decide qué se enseña y qué se calla, y la regla 2 de CLAUDE.md se cumple aquí o no se cumple.
  */
@@ -53,7 +53,7 @@ data class AnswerTally(
 }
 
 /**
- * Cómo se enseña la comprensión de una lectura medida (docs/fase-6-diseno.md §3.4, docs/09 G51): un
+ * Cómo se enseña la comprensión de una lectura medida (docs/06 §7, docs/09 G51): un
  * porcentaje si sus ítems bastan para medir por sí solos, y si no, un recuento. Con tres ítems —los de
  * cada paso del par— un porcentaje finge una resolución que no hay: «2 de 3», no «67 %».
  */
@@ -94,7 +94,7 @@ sealed interface ReadingResult {
 
 /** Lo que dejó un paso de ejercicio. */
 sealed interface ExerciseResult {
-    /** Pendiente o saltado: no se hizo, y un ejercicio interrumpido no guarda nada (docs/fase-6-diseno.md §6). */
+    /** Pendiente o saltado: no se hizo, y un ejercicio interrumpido no guarda nada (docs/04 §8.1). */
     data object NotDone : ExerciseResult
 
     /**
@@ -115,7 +115,7 @@ sealed interface ExerciseResult {
 
 /**
  * Un paso del plan en la lista del resumen. Las preguntas no salen como paso: su resultado es la
- * comprensión de la lectura por la que preguntan (docs/fase-6-diseno.md §3.4), y la retención va aparte
+ * comprensión de la lectura por la que preguntan (docs/06 §7), y la retención va aparte
  * ([RetentionSummary]).
  */
 sealed interface StepSummary {
@@ -130,7 +130,7 @@ sealed interface StepSummary {
      * @property kind el tipo de paso del plan, que es lo que lo nombra (`planStepName`): el mismo nombre
      *   que enseñan «Entrenar» y el anfitrión. El modo era el nombre aquí, y el bloque 6 salía «RSVP»
      *   mientras las otras dos pantallas lo llamaban de otras dos formas.
-     * @property forLevel es el texto del nivel: el que cuenta para el nivel (docs/fase-6-diseno.md §5).
+     * @property forLevel es el texto del nivel: el que cuenta para el nivel (docs/04 §6.6).
      * @property wordsPerFixation las congeladas en el paso, para nombrar el de grupos; null en los demás.
      * @property excluded medida pero fuera del análisis (timing, extracción, ahorro de batería): se enseña y
      *   se dice que no entra en el adaptativo ni en las medias.
@@ -172,7 +172,7 @@ sealed interface PairSide {
 
 /**
  * El par de la completa (docs/07 §7.1, bloques 4 y 5): los aciertos de cada uno **como recuentos**
- * —«RSVP sin ORP 2 de 3 · con ORP 3 de 3»— y no porcentajes (docs/fase-6-diseno.md §3.4), porque con tres
+ * —«RSVP sin ORP 2 de 3 · con ORP 3 de 3»— y no porcentajes (docs/06 §7), porque con tres
  * ítems un porcentaje finge una resolución que no hay. Cada lado dice si no se hizo o no se midió.
  *
  * @property wpm el WPM del plan, el mismo en los dos por construcción: la condición del par. Es una
@@ -366,7 +366,7 @@ private fun exerciseOf(
 
 /**
  * El par, si el plan lo tiene y se leyó alguno de los dos: un paso de lectura `RSVP` y otro `RSVP_ORP`
- * (docs/fase-6-diseno.md §3.1). Cada lado, el recuento de sus inmediatas si el paso está medido
+ * (docs/07 §7.1). Cada lado, el recuento de sus inmediatas si el paso está medido
  * ([readingResultOf]), y si no, por qué no. Si no se leyó ninguno, no hay línea del par: la lista de pasos
  * ya dice que no se hicieron.
  */
@@ -398,8 +398,8 @@ private fun pairOf(
 }
 
 /**
- * La retención, si el plan la tiene: el paso de preguntas con retraso (`MIN_10`, docs/fase-6-diseno.md
- * §3.4). Hecha, el recuento de sus respuestas y los minutos reales; saltada, su motivo.
+ * La retención, si el plan la tiene: el paso de preguntas con retraso (`MIN_10`, docs/06
+ * §7). Hecha, el recuento de sus respuestas y los minutos reales; saltada, su motivo.
  */
 private fun retentionOf(
     steps: List<SessionStepRecord>,

@@ -58,7 +58,7 @@ data class LevelOverview(
  * `ApplySessionOutcome` aplica al cerrar una sesión ([countsForLevelIn]): si la pantalla contara
  * sesiones distintas, diría «llevas 2» de un nivel cuyo cierre acaba de decir «llevas 3». Los
  * veredictos no se guardan: se recalculan sobre los pasos `forLevel` de las sesiones —su comprensión y
- * el género de su texto (docs/fase-6-diseno.md §5)—, que es lo que los hace verdad. Se cruzan los pasos
+ * el género de su texto (docs/04 §6.6)—, que es lo que los hace verdad. Se cruzan los pasos
  * con sus sesiones (el nivel, el origen, si está cerrada) y se vuelve a calcular con cualquier cambio
  * en unos o en otras.
  *

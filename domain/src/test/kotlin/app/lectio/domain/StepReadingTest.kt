@@ -23,7 +23,7 @@ import java.time.Instant
 import kotlinx.coroutines.test.runTest
 
 /**
- * Leer un paso de una sesión con plan (docs/fase-6-diseno.md §3 y §4): el material congelado del paso,
+ * Leer un paso de una sesión con plan (docs/07 §7.1 y docs/02 §4): el material congelado del paso,
  * retomar con los fragmentos **de ese paso** solos, los agregados del paso y de la sesión a la vez, y
  * cerrarlo con su exclusión del análisis (§5).
  */

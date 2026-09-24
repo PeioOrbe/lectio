@@ -28,7 +28,7 @@ import java.time.Instant
 import kotlinx.coroutines.test.runTest
 
 /**
- * El plan de las sesiones completa y corta (`PlanTrainingSession`, docs/fase-6-diseno.md §3.1 y §3.2):
+ * El plan de las sesiones completa y corta (`PlanTrainingSession`, docs/07 §7.1–7.2):
  * los pasos y su orden, qué lee cada uno según lo que haya en la biblioteca, los contadores que ordenan
  * el par y hacen rotar la corta, el WPM y el papel de cada paso, y la configuración congelada de cada uno.
  */

@@ -22,7 +22,7 @@ import java.time.Instant
 import kotlinx.coroutines.CancellationException
 
 /**
- * El cuestionario de un paso `TEST` de una sesión con plan (docs/fase-6-diseno.md §3.4, docs/06 §7): lo
+ * El cuestionario de un paso `TEST` de una sesión con plan (docs/06 §7, docs/06 §7): lo
  * que [ComprehensionViewModel] hace en lugar del cuestionario libre cuando la navegación le pasa un
  * `stepIndex`. No trabaja sobre la sesión sino sobre el paso, y al terminar no cierra nada: el anfitrión
  * de la sesión sigue con el paso siguiente.
@@ -32,7 +32,7 @@ import kotlinx.coroutines.CancellationException
  *   el paso quedó saltado; o, si ya estaba puntuado (el proceso murió en la corrección), su corrección.
  * - **Puntuar**: [ScoreStepQuestions], que guarda las respuestas, el paso y, si son las inmediatas, la
  *   comprensión de la lectura, en una transacción, y no escribe dos veces. Las respuestas **no** pasan por
- *   `ScoreAnswers`, que las guardaría otra vez y colgadas del paso 0 (docs/fase-6-diseno.md §3.4).
+ *   `ScoreAnswers`, que las guardaría otra vez y colgadas del paso 0 (docs/06 §7).
  * - **Qué cifra enseña la corrección**: con las inmediatas, los tres números de la lectura (docs/10 §123)
  *   si puntuaron cuatro ítems o más; con menos, su WPM con los aciertos en recuento, «2 de 3» (G51). Con la
  *   retención, solo el recuento y sin WPM: la velocidad de aquella lectura ya salió con su comprensión

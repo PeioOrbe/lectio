@@ -20,7 +20,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 
 /**
- * Lo que «Entrenar» enseña del plan (docs/07 §7.1–7.2, docs/fase-6-diseno.md §3) y qué sesión sale
+ * Lo que «Entrenar» enseña del plan (docs/07 §7.1–7.2, docs/07 §7.1) y qué sesión sale
  * elegida al entrar (decidido al abrir la fase 6; docs/10 §137c).
  */
 class TrainMappingTest : StringSpec({

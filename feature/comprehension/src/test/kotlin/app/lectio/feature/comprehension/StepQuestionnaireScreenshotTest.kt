@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * El cuestionario de un paso de una sesión con plan (docs/fase-6-diseno.md §3.4, docs/06 §7): la retención
+ * El cuestionario de un paso de una sesión con plan (docs/06 §7, docs/06 §7): la retención
  * con su retraso real antes de responder, su corrección en recuento y sin WPM, la corrección de un paso del
  * par —su WPM con «2 de 3», no un porcentaje (G51)—, la de unas inmediatas cuya retención no se mide, un
  * paso «sin medir» que sigue con «Continuar» y dice que su retención tampoco se hará, y la

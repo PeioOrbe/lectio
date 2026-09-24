@@ -61,7 +61,7 @@ interface QuestionRepository {
     suspend fun scoringAnswerCount(sessionId: String): Int
 
     /**
-     * Las respuestas de un **paso de lectura** que puntúan (docs/fase-6-diseno.md §5): las de la
+     * Las respuestas de un **paso de lectura** que puntúan (docs/04 §6.6): las de la
      * ventana inmediata que cuelgan de él (`answer.stepIndex`), sin la trampa (docs/06 §3.1), con lo
      * que la medida necesita de su pregunta. Cuántas son es el peso con que el paso entra en la curva
      * (docs/04 §6.2); juntas, las de los dos pasos del par dan la comprensión de su observación, que es
@@ -104,7 +104,7 @@ fun stableQuestionIdOf(
 /**
  * El conjunto de una pregunta, a partir de su identificador: el inverso de [stableQuestionIdOf].
  * Lo usa un paso de preguntas para volver a cargar las que enseña (`session_step.questionIds`,
- * docs/fase-6-diseno.md §3.4), que en la línea base son de dos variantes. Un identificador de
+ * docs/06 §7), que en la línea base son de dos variantes. Un identificador de
  * conjunto no lleva `#` ([stableIdOf]: generador, versión, hash hexadecimal y variante).
  */
 fun questionSetIdOf(questionId: String): String = questionId.substringBeforeLast('#')

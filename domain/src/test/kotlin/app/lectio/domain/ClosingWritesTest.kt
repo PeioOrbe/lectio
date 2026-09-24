@@ -22,7 +22,7 @@ import kotlinx.coroutines.test.runTest
  * Lo que el cierre de una sesión escribe fuera del adaptativo (docs/03 §2.8, docs/07 §6): lo mejor
  * de cada nivel, el nivel siguiente con el vigente en una sola escritura, y el perfil por columnas,
  * sin pisar lo que otros escriben mientras tanto (revisión de cierre de la fase 5). Y desde la v7, el
- * paso 0 de una sesión de un texto, que se cierra con ella (docs/fase-6-diseno.md §2).
+ * paso 0 de una sesión de un texto, que se cierra con ella (docs/03 §2.4).
  */
 class ClosingWritesTest : StringSpec({
 
@@ -207,7 +207,7 @@ class ClosingWritesTest : StringSpec({
         }
     }
 
-    // docs/fase-6-diseno.md §2: el cierre (`SessionRepository.close`) es una escritura de la sesión más,
+    // docs/03 §2.4: el cierre (`SessionRepository.close`) es una escritura de la sesión más,
     // y en una de un texto su paso 0 se cierra con ella. Lo que lee los pasos —los trozos leídos, la
     // biblioteca, la ventana de retomar— tiene que ver el cierre que suma al perfil.
     "cerrar una sesión de un texto cierra su paso 0 con ella, también la que caduca en la ventana de retomar" {

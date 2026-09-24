@@ -176,7 +176,7 @@ private fun SessionCard(row: SessionRow) {
             if (wpm == null) {
                 // Una sesión con plan sin lectura que la resuma: ni un «0 WPM» que parezca medida. La
                 // **línea base** está siempre aquí, y no porque se cerrara antes: lee dos textos y
-                // ninguno de los dos resume la sesión (docs/fase-6-diseno.md §3.3).
+                // ninguno de los dos resume la sesión (docs/07 §6.2).
                 Text(
                     stringResource(
                         if (row.planKind == SessionPlanKind.BASELINE) {

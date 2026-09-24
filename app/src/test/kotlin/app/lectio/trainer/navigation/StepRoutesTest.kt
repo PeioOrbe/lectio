@@ -12,7 +12,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
 /**
- * De cada paso pendiente a la pantalla que lo hace (docs/fase-6-diseno.md §4): todas las rutas llevan la
+ * De cada paso pendiente a la pantalla que lo hace (docs/02 §4): todas las rutas llevan la
  * sesión y el paso, y cada lectura va a la pantalla de su modo.
  */
 class StepRoutesTest : StringSpec({

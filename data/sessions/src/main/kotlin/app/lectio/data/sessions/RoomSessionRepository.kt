@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.map
  * [blocks]) y las muestras de timing en `timing.db` ([timing]), que queda fuera del respaldo en
  * la nube (docs/03 §5.1).
  *
- * **El espejo** (v7, docs/fase-6-diseno.md §2): en una sesión [SessionPlanKind.READING], [create],
+ * **El espejo** (v7, docs/03 §2.4): en una sesión [SessionPlanKind.READING], [create],
  * [update], [close] y [saveBlock] escriben también su paso 0 en la misma transacción que la sesión
  * (`SessionDao.insertWithSteps`, `updateMirrored`, `closeMirrored`, `saveBlockMirrored`), así que
  * ninguna escritura de la sesión deja el paso 0 desfasado. Lo que el paso 0 copia de la sesión y lo que
@@ -169,7 +169,7 @@ class RoomSessionRepository(
         it.toRecord()
     }
 
-    // --- pasos (v7, docs/fase-6-diseno.md §2) ---
+    // --- pasos (v7, docs/03 §2.4) ---
 
     override suspend fun createWithSteps(
         session: SessionRecord,
@@ -242,7 +242,7 @@ class RoomSessionRepository(
         )
     }
 
-    /** Una sesión `READING` tiene su paso 0 como espejo (docs/fase-6-diseno.md §2); las demás, no. */
+    /** Una sesión `READING` tiene su paso 0 como espejo (docs/03 §2.4); las demás, no. */
     private val SessionRecord.mirrored: Boolean get() = planKind == SessionPlanKind.READING
 
     /** El paso 0 que tiene que quedar a partir del que hay: la regla es [SessionStepRecord.mirrorOf]. */

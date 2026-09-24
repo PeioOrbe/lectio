@@ -282,7 +282,7 @@ class SessionDaoTest {
         }
     }
 
-    // --- v7: los pasos (docs/fase-6-diseno.md §2) ---
+    // --- v7: los pasos (docs/03 §2.4) ---
 
     @Test
     fun laBibliotecaCuentaLosTrozosQueUnaSesionConPlanLeeEnSusPasos() = runTest {

@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * El anfitrión de una sesión con plan (docs/fase-6-diseno.md §4, docs/10 §156b): un paso de cada tipo —el
+ * El anfitrión de una sesión con plan (docs/02 §4, docs/10 §156b): un paso de cada tipo —el
  * calentamiento con «Saltar», una lectura del par con su WPM de consigna, un ejercicio, unas preguntas
  * inmediatas, que no dicen cuántas, y la retención—, el
  * diálogo de salir, la sesión ya cerrada, y el calentamiento con la letra del sistema al 200 % (docs/07 §10).

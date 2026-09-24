@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
  * Con [levelId] la lectura es una sesión del programa de niveles (docs/07 §6, fase 5): modo 5 con la
  * presentación del nivel, y al terminar va derecha al cuestionario por [onMeasure], sin resumen.
  *
- * Con [stepIndex] (y [sessionId]) se lee **ese paso** de una sesión con plan (docs/fase-6-diseno.md §4):
+ * Con [stepIndex] (y [sessionId]) se lee **ese paso** de una sesión con plan (docs/02 §4):
  * el texto, el trozo, el modo y la configuración salen del paso, así que [textId], [segmentId], [guided]
  * y [levelId] no cuentan. Al terminar el texto el paso queda cerrado y la sesión abierta, y se llama a
  * [onStepDone] —ni resumen, ni trozo siguiente, ni cuestionario, que son otros pasos—. Salir, confirmado,

@@ -69,7 +69,7 @@ data class StartSuggestion(
  *
  * **Sin sondeo, cuando no puede serlo** (fase 6). Una sesión con plan pide la sugerencia una vez por
  * bucket, y en un bucket que pide sondeo solo lo lleva un paso que tenga preguntas: los demás van al
- * objetivo del bucket (docs/fase-6-diseno.md §3.1). Con `allowProbe = false` se devuelve ese objetivo
+ * objetivo del bucket (docs/07 §7.1). Con `allowProbe = false` se devuelve ese objetivo
  * con papel `STANDARD`, aunque el último ajuste anuncie un sondeo; el anuncio sigue en pie para el
  * siguiente paso o la siguiente sesión que sí lo lleve.
  */

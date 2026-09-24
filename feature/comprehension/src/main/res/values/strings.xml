@@ -57,7 +57,7 @@
     <string name="comprehension_unmeasured_reserved">Este texto está reservado para la línea base, así que entrenar con él no gasta sus preguntas: si se gastaran, la medida que las necesita vírgenes se quedaría sin ellas.</string>
 
     <!--
-      El cuestionario de un paso de una sesión con plan (docs/fase-6-diseno.md §3.4, docs/06 §7): se
+      El cuestionario de un paso de una sesión con plan (docs/06 §7, docs/06 §7): se
       sigue con el paso siguiente, la retención dice el retraso real y no los diez minutos del plan, y
       con menos de cuatro ítems los aciertos van en recuento (G51). Ningún WPM sin su comprensión al
       lado (regla 2): la retención no enseña ninguno.
@@ -174,7 +174,7 @@
     <string name="adjustment_done">Terminar</string>
 
     <!--
-      El resumen de una sesión con plan (docs/07 §7.4, docs/fase-6-diseno.md §3–§5). Regla 2: una
+      El resumen de una sesión con plan (docs/07 §7.4, docs/07 §7.1 y docs/04 §6.6). Regla 2: una
       lectura sin comprensión dice que no se midió, y su WPM no sale. El par y la retención son
       recuentos y no porcentajes: con tres ítems, un porcentaje finge una resolución que no hay (§3.4).
       El umbral de las columnas se da en ms por salto, nunca en WPM.

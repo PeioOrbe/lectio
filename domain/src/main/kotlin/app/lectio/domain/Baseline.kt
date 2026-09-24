@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
 /*
- * La línea base (docs/10 §83b, §84d y §85b; docs/fase-6-diseno.md §3.3): la medida inicial, dos textos
+ * La línea base (docs/10 §83b, §84d y §85b; docs/07 §6.2): la medida inicial, dos textos
  * convencionales de géneros distintos con diez preguntas cada uno más los dos ejercicios, en dos rondas
  * separadas por una semana. Es una sesión con plan como las demás —la escribe [StartTrainingSession] y la
  * lleva su anfitrión—, y lo propio de ella es qué lee, para qué pregunta y qué deja en el perfil.
@@ -182,7 +182,7 @@ class BaselineRounds(private val sessions: SessionRepository) {
 }
 
 /**
- * El plan de la sesión de línea base (docs/10 §84d y §85b, docs/fase-6-diseno.md §3.3), como datos y
+ * El plan de la sesión de línea base (docs/10 §84d y §85b, docs/07 §6.2), como datos y
  * **sin escribir nada**: lo enseña la tarjeta del perfil (docs/07 §6) y lo escribe [StartTrainingSession],
  * como el de «Entrenar».
  *

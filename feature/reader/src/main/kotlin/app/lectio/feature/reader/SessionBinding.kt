@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
  * Hay dos casos:
  * - [FreeSession], la lectura que abre su propia sesión, libre o del programa, y la cierra al terminar
  *   el texto: la de las fases 1 a 5.
- * - [StepSession], el **paso de una sesión con plan** (`docs/fase-6-diseno.md` §4): se engancha a la
+ * - [StepSession], el **paso de una sesión con plan** (`docs/02` §4): se engancha a la
  *   sesión ya abierta, lee el texto y el snapshot congelados del paso, guarda sus fragmentos con su
  *   `stepIndex`, no deja cambiar nada congelado y al terminar marca el paso y lo dice a la navegación,
  *   sin cerrar la sesión.

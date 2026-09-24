@@ -113,7 +113,7 @@ interface AdaptiveRepository {
 
     /**
      * El cierre de una sesión en **todos** sus buckets y la racha de fatiga de la persona, **en una
-     * transacción** (docs/fase-6-diseno.md §5): cada ajuste con su estado, en el orden de [commit], y la
+     * transacción** (docs/04 §6.6): cada ajuste con su estado, en el orden de [commit], y la
      * racha del perfil, o nada. Una sesión con plan toca varios buckets —el par palabra a palabra, la
      * lectura del nivel en el modo 5—, y el barrido (`closedWithoutOutcome`) da por aplicada una sesión en
      * cuanto tiene **una** fila en `adaptive_update`: con un [commit] por bucket, una muerte del proceso

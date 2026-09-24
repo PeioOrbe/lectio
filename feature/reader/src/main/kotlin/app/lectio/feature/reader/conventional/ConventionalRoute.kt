@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
  * estrechas (docs/10 §119c), el texto continuo en columnas que se abre desde Ejercicios; la línea base
  * tampoco lo admite.
  *
- * Con [stepIndex] (y [sessionId]) se lee **ese paso** de una sesión con plan (docs/fase-6-diseno.md §4):
+ * Con [stepIndex] (y [sessionId]) se lee **ese paso** de una sesión con plan (docs/02 §4):
  * el texto, el trozo, el marcapasos y las columnas los dice el paso. «He terminado» cierra el paso, no la
  * sesión, y llama a [onStepDone]; salir, confirmado, cierra la sesión entera y llama a [onExit], que
  * tiene que llevar al inicio.

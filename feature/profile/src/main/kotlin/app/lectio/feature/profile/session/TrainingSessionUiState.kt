@@ -6,7 +6,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.domain.StepDestination
 
 /**
- * El anfitrión de una sesión con plan (docs/fase-6-diseno.md §4): el paso que toca, cerrando la sesión,
+ * El anfitrión de una sesión con plan (docs/02 §4): el paso que toca, cerrando la sesión,
  * la sesión ya cerrada o un fallo. Todo sale de la base cada vez que la pantalla vuelve a estar delante;
  * nada de lo que enseña vive solo en memoria.
  */

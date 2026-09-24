@@ -12,7 +12,7 @@ import app.lectio.core.model.StepStatus
 
 /**
  * Lo que una escritura de [SessionRepository] o de [DrillRepository] tiene que cumplir y la base no
- * puede imponer (docs/fase-6-diseno.md §2–§6): `drill_result.sessionId` y `answer.stepIndex` no son
+ * puede imponer (docs/03 §2.4 y docs/04 §8.1): `drill_result.sessionId` y `answer.stepIndex` no son
  * claves ajenas, y que un paso esté hecho o que unas respuestas cuelguen de la lectura por la que
  * preguntan no se escribe en SQL.
  *
@@ -84,7 +84,7 @@ object SessionWriteRules {
      * respuesta es de la sesión, cuelga de esa lectura (su `stepIndex`, no el del paso de preguntas ni
      * el 0 por defecto de [AnswerRecord]), lleva el retraso del paso y es de una de sus preguntas.
      *
-     * **Solo unas preguntas inmediatas reescriben la lectura** (docs/fase-6-diseno.md §3.4): la
+     * **Solo unas preguntas inmediatas reescriben la lectura** (docs/06 §7): la
      * comprensión de un paso de lectura es la de sus inmediatas, y la leen el adaptativo, el nivel, los
      * máximos del perfil y el resumen. Una retención (`MIN_10`, el paso 10 de la completa) va sin
      * [readingStep]: con él, su comprensión —la de lo que queda a los diez minutos— sustituiría a la
@@ -105,7 +105,7 @@ object SessionWriteRules {
         }
         require(readingStep == null || step.delayBucket == DelayBucket.IMMEDIATE) {
             "el paso ${step.stepIndex} de ${step.sessionId} es ${step.delayBucket}: solo las inmediatas escriben " +
-                "la comprensión de la lectura (docs/fase-6-diseno.md §3.4), y una retención va sin ella"
+                "la comprensión de la lectura (docs/06 §7), y una retención va sin ella"
         }
         require(
             retentionStep == null ||
@@ -115,7 +115,7 @@ object SessionWriteRules {
             require(answer.sessionId == step.sessionId) { "las respuestas son de la sesión ${step.sessionId}" }
             require(answer.stepIndex == about) {
                 "la respuesta a ${answer.questionId} cuelga del paso ${answer.stepIndex} y no de la lectura " +
-                    "por la que pregunta, el $about (docs/fase-6-diseno.md §2.1)"
+                    "por la que pregunta, el $about (docs/03 §2.4)"
             }
             require(answer.delayBucket == step.delayBucket) {
                 "la respuesta a ${answer.questionId} es ${answer.delayBucket} y el paso, ${step.delayBucket}"

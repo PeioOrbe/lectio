@@ -14,7 +14,7 @@ import app.lectio.core.ui.text.PlanStepName
 
 /**
  * Por qué una lectura que el plan preguntaba quedó sin comprensión. Sale del estado y del `skipReason`
- * del paso de preguntas que la nombra (docs/fase-6-diseno.md §3.4), no de una deducción nueva: es el
+ * del paso de preguntas que la nombra (docs/06 §7), no de una deducción nueva: es el
  * motivo que se guardó cuando pasó.
  */
 enum class UnmeasuredWhy {

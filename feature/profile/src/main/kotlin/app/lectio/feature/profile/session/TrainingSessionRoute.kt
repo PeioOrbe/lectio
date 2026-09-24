@@ -11,7 +11,7 @@ import app.lectio.domain.StepDestination
 
 /**
  * Entrada de navegación del anfitrión de una sesión con plan (destino `TrainingSession(sessionId)`,
- * docs/fase-6-diseno.md §4). El `sessionId` lo lee el ViewModel del `SavedStateHandle`.
+ * docs/02 §4). El `sessionId` lo lee el ViewModel del `SavedStateHandle`.
  *
  * - [onOpenStep]: la pantalla del paso que toca. Qué ruta es lo decide la navegación, que es quien conoce
  *   los destinos; la pantalla del paso lo hace, lo marca y vuelve a un anfitrión nuevo.

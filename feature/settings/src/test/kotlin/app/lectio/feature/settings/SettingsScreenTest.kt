@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * La sesión que «Entrenar» ofrece primero (docs/fase-6-diseno.md §8): tocar la que está elegida pasa a la
+ * La sesión que «Entrenar» ofrece primero (docs/07 §9): tocar la que está elegida pasa a la
  * otra, y lo que se guarda es esa otra. Lo que se comprueba es el cambio que emite la pantalla, aplicado a
  * los ajustes que se enseñan.
  */

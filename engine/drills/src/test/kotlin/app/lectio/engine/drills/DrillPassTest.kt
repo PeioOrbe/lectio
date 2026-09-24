@@ -262,7 +262,7 @@ class DrillPassTest : StringSpec({
         withClue("la izquierda, toda fallada, distingue la cuenta de los dos lados de la de la derecha sola") {
             lefts.none { it.isCorrect }.shouldBeTrue()
         }
-        // docs/fase-6-diseno.md §2.1: los aciertos de todos los no marcados, entre trialCount − flaggedCount
+        // docs/03 §2.4: los aciertos de todos los no marcados, entre trialCount − flaggedCount
         result.correctCount shouldBe rights.count { it.isCorrect }
         result.accuracy shouldBe
             (result.correctCount.toDouble() / (result.trialCount - result.flaggedCount) plusOrMinus 1e-12)

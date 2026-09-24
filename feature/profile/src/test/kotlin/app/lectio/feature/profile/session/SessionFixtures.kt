@@ -32,7 +32,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /*
- * Una sesión completa como la escribe `StartTrainingSession` (docs/fase-6-diseno.md §3.1): sus once
+ * Una sesión completa como la escribe `StartTrainingSession` (docs/07 §7.1): sus once
  * pasos, con los textos y los minutos del plan, en memoria. Los casos de uso del anfitrión son los de
  * verdad sobre estos pasos.
  */

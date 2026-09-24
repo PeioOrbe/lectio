@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /*
- * Una sesión completa reducida a lo que el cuestionario de un paso lee (docs/fase-6-diseno.md §3.1 y
+ * Una sesión completa reducida a lo que el cuestionario de un paso lee (docs/07 §7.1 y
  * §3.4): la lectura del paso 3, el primero del par; sus inmediatas, el paso 4; y su retención, el 10.
  * El conjunto tiene seis ítems que puntúan y la trampa, y está ya repartido como lo deja
  * `PrepareStepQuestions`: las posiciones pares para el 4, con la trampa, y las impares para el 10.

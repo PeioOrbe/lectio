@@ -68,7 +68,7 @@ sealed interface ReaderEvent {
     data class Measure(val sessionId: String) : ReaderEvent
 
     /**
-     * El paso de una sesión con plan está hecho (docs/fase-6-diseno.md §4): cerrado, con la sesión
+     * El paso de una sesión con plan está hecho (docs/02 §4): cerrado, con la sesión
      * abierta. La navegación vuelve al anfitrión de la sesión, que pregunta por el paso siguiente.
      */
     data class StepDone(val sessionId: String) : ReaderEvent

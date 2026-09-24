@@ -136,7 +136,7 @@ class StatsScreenshotTest {
     }
 
     /**
-     * Una **línea base** cerrada: lee dos textos y ninguno resume la sesión (docs/fase-6-diseno.md §3.3),
+     * Una **línea base** cerrada: lee dos textos y ninguno resume la sesión (docs/07 §6.2),
      * así que su fila no enseña ni un «0 WPM» que parezca una medida y dice por qué —y no que se cerrara
      * antes de un texto del nivel, que la línea base no tiene—.
      */

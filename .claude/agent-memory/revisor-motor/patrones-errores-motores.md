@@ -9,7 +9,7 @@ Patrones vistos en revisiones de motores. Primera: `engine/tokenizer` (18-09-202
 `orp`, `scheduling`, `difficulty` (18-09-2026, rama fase-1-lector). Tercera: `engine/adaptive`
 (21-09-2026, fase 5). Cuarta: `recencyHalfLife` y `:tools:simulator` (21-09-2026, fase 5). Séptima:
 `engine/drills` (23-09-2026, fase 6; §8.1 lo escribió quien implementó, así que la especificación
-«de verdad» es §6.1, §8 tabla, docs/07 §4–5, docs/10 §115–121 y fase-6-diseno §6). Novena: la regla
+«de verdad» es §6.1, §8 tabla, docs/07 §4–5, docs/10 §115–121 y docs/04 §8.1). Novena: la regla
 de parada de niveles leída en la tasa de la escalera (24-09-2026, fase 6). Las
 constantes de docs/04 estaban bien copiadas en todos los lotes; los fallos estaban alrededor
 (otra vez en drills: estadística de la censura, semillas, regla de niveles).
@@ -130,7 +130,7 @@ fórmulas y constantes; en especial 2 y 3, que ya salieron dos veces. Ver [[sond
    conformes; otra vez los fallos alrededor (KDoc del motor caducado, patrón 20).
 
 27. **Se actualiza el documento temporal de la fase y no el durable (NUEVO, 24-09-2026).** Un cambio de
-   esquema tocó `docs/fase-6-diseno.md` §2.1 (temporal, se reparte al cerrar la fase) y `docs/04`,
+   esquema tocó `docs/03` §2.4 (temporal, se reparte al cerrar la fase) y `docs/04`,
    pero dejó `docs/03` §2 con la `data class` de la entidad sin las columnas nuevas y la prosa
    diciendo «los **tres** recuentos» cuando ya son cinco. Al revisar un cambio de columnas: grep del
    nombre de la tabla en `docs/03` **además** del documento de la fase.

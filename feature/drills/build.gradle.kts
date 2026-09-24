@@ -15,7 +15,7 @@ android {
 }
 
 dependencies {
-    // BackHandler: salir a mitad de una pasada pregunta antes (docs/fase-6-diseno.md §4).
+    // BackHandler: salir a mitad de una pasada pregunta antes (docs/02 §4).
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
 }

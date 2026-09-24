@@ -17,7 +17,7 @@ import app.lectio.domain.noteStepDevice
 import app.lectio.feature.reader.block.Presented
 
 /**
- * La lectura de un **paso** de una sesión con plan (docs/fase-6-diseno.md §3 y §4, docs/07 §7.1): el
+ * La lectura de un **paso** de una sesión con plan (docs/07 §7.1 y docs/02 §4, docs/07 §7.1): el
  * lector se engancha a la sesión ya abierta —la abrió `StartTrainingSession`— y lee el texto, el trozo y
  * la configuración que el plan congeló para ese paso. No abre ni cierra la sesión, salvo para abandonarla.
  *
@@ -40,7 +40,7 @@ import app.lectio.feature.reader.block.Presented
  *   anfitrión de la sesión. Ni resumen, ni trozo siguiente, ni cuestionario: son otros pasos.
  * - **Nada congelado cambia** ([locks]; decidido al abrir la fase 6): ni el panel ni los atajos ofrecen
  *   lo que congela el snapshot, y volver de Ajustes no reabre nada (no hay G12). En los dos pasos del par
- *   tampoco la velocidad: es la condición de la comparación (docs/fase-6-diseno.md §3.1).
+ *   tampoco la velocidad: es la condición de la comparación (docs/07 §7.1).
  * - **Salir** ([abandon]) cierra la sesión entera como incompleta (`AbandonTrainingSession`), con lo ya
  *   hecho guardado. Si este paso llegó a leerse, se cierra antes, incompleto: lo leído queda como un paso
  *   hecho a medias y no como uno pendiente de una sesión cerrada.
@@ -157,7 +157,7 @@ internal object StepLocks {
         else -> false
     }
 
-    /** Lo que cambia el WPM pedido: lo que el par de la sesión completa no deja tocar (docs/fase-6-diseno.md §3.1). */
+    /** Lo que cambia el WPM pedido: lo que el par de la sesión completa no deja tocar (docs/07 §7.1). */
     fun changesSpeed(intent: ReaderIntent): Boolean = intent == ReaderIntent.SpeedUp || intent == ReaderIntent.SpeedDown
 }
 
@@ -166,6 +166,6 @@ internal class StepUseCases(
     val prepare: PrepareStepReading,
     val record: RecordStepBlock,
     val complete: CompleteReadingStep,
-    /** Salir de un paso cierra la sesión entera (docs/fase-6-diseno.md §4). */
+    /** Salir de un paso cierra la sesión entera (docs/02 §4). */
     val abandon: AbandonTrainingSession,
 )

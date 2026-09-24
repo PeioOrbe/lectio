@@ -71,7 +71,7 @@ data class SessionRecord(
     val config: SessionConfigSnapshot,
     /**
      * Qué clase de sesión es (v7): una lectura de un texto, o una con plan —completa, corta, línea
-     * base— cuyos pasos escribe el dominio (docs/fase-6-diseno.md §2). Por defecto
+     * base— cuyos pasos escribe el dominio (docs/03 §2.4). Por defecto
      * [SessionPlanKind.READING], que es lo que son todas las que se crean hoy y todas las anteriores a
      * la v7: en ellas el repositorio mantiene el paso 0 como espejo de la sesión
      * ([SessionStepRecord.mirrorOf]).
@@ -83,7 +83,7 @@ data class SessionRecord(
 }
 
 /**
- * Un fragmento (docs/fase-6-diseno.md §1): lo leído en un paso entre dos puntos de guardado (G17).
+ * Un fragmento (docs/03 §2.4): lo leído en un paso entre dos puntos de guardado (G17).
  * En el código sigue llamándose bloque, que es como lo llama docs/03 desde la fase 1.
  */
 data class BlockRecord(
@@ -134,7 +134,7 @@ data class BlockRecord(
     val startWordIndex: Int,
     val endWordIndex: Int,
     /**
-     * El paso del plan al que pertenece este fragmento (v7, docs/fase-6-diseno.md §1): un paso de
+     * El paso del plan al que pertenece este fragmento (v7, docs/03 §2.4): un paso de
      * lectura interrumpido deja varios (G17). 0 por defecto, que es el único paso de una sesión
      * [SessionPlanKind.READING] y el de todos los fragmentos anteriores a la v7.
      */
@@ -142,7 +142,7 @@ data class BlockRecord(
 )
 
 /**
- * Un paso del plan de una sesión (`session_step`, v7; docs/fase-6-diseno.md §1 y §2.1): el
+ * Un paso del plan de una sesión (`session_step`, v7; docs/03 §2.4): el
  * calentamiento, una lectura, un ejercicio, unas preguntas. Doc. 07 lo llama «bloque»; aquí bloque
  * sigue siendo el fragmento ([BlockRecord]), como desde G17.
  *
@@ -162,14 +162,14 @@ data class SessionStepRecord(
     val mode: ReadingMode,
     val status: StepStatus = StepStatus.PENDING,
     /**
-     * Por qué un paso [StepStatus.SKIPPED] no se hizo (docs/fase-6-diseno.md §3.4: «`SKIPPED` con su
+     * Por qué un paso [StepStatus.SKIPPED] no se hizo (docs/06 §7: «`SKIPPED` con su
      * motivo»): el resumen tiene que poder decir por qué no hay retención. null en los demás estados y
      * en los pasos migrados, que no se saltaron.
      */
     val skipReason: StepSkipReason? = null,
     /** Los minutos orientativos de docs/07 §7.1–7.2, en milisegundos; 0 en los pasos migrados. */
     val plannedMillis: Long = 0L,
-    /** Su comprensión es la que cuenta para el nivel (docs/fase-6-diseno.md §5). */
+    /** Su comprensión es la que cuenta para el nivel (docs/04 §6.6). */
     val forLevel: Boolean = false,
     /** El nombre de un [SessionRole], o [SessionRole.NOT_RECORDED] si la sesión no lo guardó. */
     val role: String = SessionRole.STANDARD.name,
@@ -178,7 +178,7 @@ data class SessionStepRecord(
      * El texto que lee el paso. **Solo lo llevan los pasos que leen**: la biblioteca cuenta como
      * lectura de un texto todo paso empezado que lo nombre, y las guardas de borrar y de volver a
      * trocear protegen el texto y el trozo de un paso que empezó o cuya sesión sigue abierta
-     * (docs/fase-6-diseno.md §2).
+     * (docs/03 §2.4).
      */
     val textId: String? = null,
     val segmentId: String? = null,
@@ -220,11 +220,11 @@ data class SessionStepRecord(
     val questionCount: Int? = null,
     /**
      * El conjunto de la primera de [questionIds]. Lo que enseña el paso lo dice [questionIds]: en uno
-     * que junta dos variantes —las 10 preguntas de la línea base, docs/fase-6-diseno.md §3.3— el
+     * que junta dos variantes —las 10 preguntas de la línea base, docs/07 §6.2— el
      * conjunto de cada pregunta sale de ella (`question.questionSetId`), no de aquí.
      */
     val questionSetId: String? = null,
-    /** Los ids de las preguntas que enseña, en orden; vacío hasta que se preparan (docs/fase-6-diseno.md §3.4). */
+    /** Los ids de las preguntas que enseña, en orden; vacío hasta que se preparan (docs/06 §7). */
     val questionIds: List<String> = emptyList(),
     // --- resultado: se escribe al terminar; en los migrados, copia de la sesión ---
     /** Reloj de pared: cuándo empezó. null mientras no ha empezado. */
@@ -316,7 +316,7 @@ data class SessionStepRecord(
 
         /**
          * El paso 0 de una sesión [SessionPlanKind.READING]: el espejo que el repositorio escribe en
-         * la misma transacción que la sesión (docs/fase-6-diseno.md §2). Así las consultas que leen
+         * la misma transacción que la sesión (docs/03 §2.4). Así las consultas que leen
          * pasos —la biblioteca, la ventana de retomar, las guardas de los textos— ven igual las
          * sesiones de un texto que las que tienen plan.
          *
@@ -392,7 +392,7 @@ enum class StepSkipReason {
 
     /**
      * El conjunto de preguntas no daba para este paso: con cuatro ítems, 3 + 1 y **sin retención**,
-     * porque un ítem no mide nada (docs/fase-6-diseno.md §3.4).
+     * porque un ítem no mide nada (docs/06 §7).
      */
     NOT_ENOUGH_ITEMS,
 

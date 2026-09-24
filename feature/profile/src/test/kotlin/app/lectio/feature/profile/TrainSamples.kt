@@ -21,7 +21,7 @@ import app.lectio.domain.TrainingPlan
 import java.time.Instant
 
 /**
- * Planes como los que da `PlanTrainingSession` (docs/fase-6-diseno.md §3.1 y §3.2), escritos a mano: los
+ * Planes como los que da `PlanTrainingSession` (docs/07 §7.1–7.2), escritos a mano: los
  * once pasos de la completa en el nivel 2 —el de grupos, cuya palanca aplica el paso 7— y los cuatro de
  * la corta con un ejercicio de procesamiento y un sondeo en el texto del nivel.
  */

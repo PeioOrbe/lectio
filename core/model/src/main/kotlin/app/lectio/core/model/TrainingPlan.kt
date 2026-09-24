@@ -3,7 +3,7 @@ package app.lectio.core.model
 // Tipos compartidos de la fase 6: la sesión de varios bloques (docs/07 §7.1–7.2) y los ejercicios
 // independientes del texto (docs/07 §4–§5, docs/04 §8). Se guardan por su nombre, como el resto de
 // enumeraciones de este módulo: renombrar una constante invalida los datos históricos; se añade al
-// final. El diseño que los usa está en docs/fase-6-diseno.md.
+// final. El diseño que los usa está en docs/07 §6.2 y §7.1–7.2.
 
 /**
  * Qué clase de sesión es (`session.planKind`, v7). Decide cuántos pasos tiene su plan y quién los

@@ -27,7 +27,7 @@ import java.time.Clock
 import javax.inject.Singleton
 
 /**
- * Los casos de uso de la sesión con plan (fase 6, docs/07 §7.1–7.2 y docs/fase-6-diseno.md §3–§4):
+ * Los casos de uso de la sesión con plan (fase 6, docs/07 §7.1–7.2 y docs/07 §7.1 y docs/02 §4):
  * planificar la completa o la corta, empezarla, saber qué paso toca, marcar el calentamiento y
  * cerrarla. Van aparte de [ProgramModule] y [TrainingModule] para que cada módulo de Hilt diga una sola
  * cosa, y como en [DomainModule] el dominio no lleva anotaciones y se construye aquí.

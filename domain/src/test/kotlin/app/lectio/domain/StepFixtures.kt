@@ -34,8 +34,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /*
- * Una sesión con plan escrita a mano, con la forma del de la sesión completa (docs/fase-6-diseno.md
- * §3.1) comprimida en siete pasos —el plan de verdad lo escribe otra tarea—, y lo que hace falta para
+ * Una sesión con plan escrita a mano, con la forma del de la sesión completa (docs/07
+ * §7.1) comprimida en siete pasos —el plan de verdad lo escribe otra tarea—, y lo que hace falta para
  * leer y preguntar sus pasos con los dobles.
  */
 

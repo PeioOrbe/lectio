@@ -51,7 +51,7 @@ data class SessionEntity(
      */
     val role: String,
     /**
-     * Qué clase de sesión es (v7, docs/fase-6-diseno.md §2): `READING`, una lectura de un texto cuyo
+     * Qué clase de sesión es (v7, docs/03 §2.4): `READING`, una lectura de un texto cuyo
      * único paso, el 0, es espejo de la sesión; o `FULL`, `SHORT` y `BASELINE`, con el plan que
      * escribe el dominio. `READING` en las filas anteriores, y no es un centinela sino un hecho: hasta
      * la v7 toda sesión leía un texto con una configuración (G12).

@@ -86,7 +86,7 @@ private fun readingParts(result: ReadingResult): List<UiLine> = when (result) {
         listOf(line(R.string.plan_step_wpm, result.wpm), comprehensionLine(result.comprehension))
 }
 
-/** «83 %» o, con menos de cuatro ítems, «2 de 3» (docs/fase-6-diseno.md §3.4). */
+/** «83 %» o, con menos de cuatro ítems, «2 de 3» (docs/06 §7). */
 fun comprehensionLine(shown: ComprehensionShown): UiLine = when (shown) {
     is ComprehensionShown.Percent -> line(R.string.plan_comprehension_percent, (shown.raw * PERCENT).roundToInt())
     is ComprehensionShown.Count -> line(R.string.plan_comprehension_count, shown.tally.correct, shown.tally.total)

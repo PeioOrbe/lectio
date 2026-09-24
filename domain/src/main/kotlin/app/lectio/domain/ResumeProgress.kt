@@ -48,7 +48,7 @@ fun SessionProgress.restore(
 
 /**
  * Reconstruye el progreso de **un paso** de lectura de una sesión con plan que se retoma
- * (docs/fase-6-diseno.md §4): el progreso es del texto del paso, así que solo cuentan los
+ * (docs/02 §4): el progreso es del texto del paso, así que solo cuentan los
  * fragmentos de ese paso —los de [fragments] que no lo sean se ignoran— y los recuentos son los del
  * paso, no los de la sesión, que suma varios textos. Marcar vistas las palabras de otro paso sería
  * marcar palabras de otro trozo con los índices de este.

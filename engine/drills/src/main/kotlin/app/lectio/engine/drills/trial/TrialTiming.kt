@@ -4,7 +4,7 @@ import app.lectio.engine.scheduling.FramePeriodCheck
 
 /**
  * Por qué un ensayo queda marcado (`drill_trial.flagReason`). Un ensayo marcado no cuenta: no mueve
- * la escalera y se repite con otro estímulo (docs/fase-6-diseno.md §6), así que ningún ensayo que
+ * la escalera y se repite con otro estímulo (docs/04 §8.1), así que ningún ensayo que
  * cuenta tuvo una exposición distinta de la pedida: ni en fotogramas ni, más allá de
  * [TrialRun.CADENCE_TOLERANCE_NANOS], en tiempo. El orden de las constantes es el de
  * [TrialTiming.flagReason].

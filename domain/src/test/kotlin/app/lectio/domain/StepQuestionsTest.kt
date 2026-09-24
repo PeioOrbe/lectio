@@ -51,7 +51,7 @@ private fun StepWorld.prepareStepQuestions() = PrepareStepQuestions(sessions, te
 private fun StepWorld.scoreStepQuestions() = ScoreStepQuestions(sessions, questions, settings, clock)
 
 /**
- * Las preguntas de los pasos `TEST` (docs/fase-6-diseno.md §3.4, docs/06 §7): se preparan al llegar,
+ * Las preguntas de los pasos `TEST` (docs/06 §7, docs/06 §7): se preparan al llegar,
  * con el reparto 3 + 3 del par y su retención en la misma escritura; se puntúan con el paso en una
  * transacción; y las dos cosas son idempotentes.
  */
@@ -216,7 +216,7 @@ class StepQuestionsTest : StringSpec({
 
     "sin cuántas en el plan, el par enseña tres y guarda tres: no los ítems por bloque de la lectura" {
         runTest {
-            // questionCount es nulable (docs/fase-6-diseno.md §2.1); la tabla de §3.1 da tres a los pasos del par
+            // questionCount es nulable (docs/03 §2.4); la tabla de §3.1 da tres a los pasos del par
             val world = StepWorld()
             val unsized = StepPlans.steps().map { if (it.kind == BlockKind.TEST) it.copy(questionCount = null) else it }
             world.plan(steps = unsized)
@@ -294,7 +294,7 @@ class StepQuestionsTest : StringSpec({
 
     "una lectura completa pero fuera del análisis se pregunta igual, y su exclusión sigue en ella" {
         runTest {
-            // timing no válido, texto mal extraído o ahorro de batería (docs/fase-6-diseno.md §5): se leyó
+            // timing no válido, texto mal extraído o ahorro de batería (docs/04 §6.6): se leyó
             // entera, así que no es «no completada»; la exclusión la deja fuera del adaptativo, no sin medir
             val world = StepWorld()
             world.plan()
@@ -401,7 +401,7 @@ class StepQuestionsTest : StringSpec({
             world.step(StepPlans.TEST_LEVEL).let {
                 it.questionCount shouldBe 12
                 it.questionIds shouldHaveSize 13
-                withClue("la referencia es el conjunto de la primera (docs/fase-6-diseno.md §2.1)") {
+                withClue("la referencia es el conjunto de la primera (docs/03 §2.4)") {
                     it.questionSetId shouldBe stableIdOf(a)
                 }
             }
@@ -584,7 +584,7 @@ class StepQuestionsTest : StringSpec({
         }
     }
 
-    "el reparto de docs/fase-6-diseno.md §3.4, fila a fila" {
+    "el reparto de docs/06 §7, fila a fila" {
         fun positions(
             n: Int,
             shown: Int,

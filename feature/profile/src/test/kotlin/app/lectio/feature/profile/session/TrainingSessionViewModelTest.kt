@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 
 /**
- * El anfitrión de una sesión con plan (docs/fase-6-diseno.md §4) con sus casos de uso de verdad —`NextStep`,
+ * El anfitrión de una sesión con plan (docs/02 §4) con sus casos de uso de verdad —`NextStep`,
  * `CompleteWarmup`, `FinishTrainingSession` y `AbandonTrainingSession`— sobre los pasos en memoria: enseña el
  * paso que toca, lo abre una sola vez, salta el calentamiento, sale preguntando, cierra la sesión cuando no
  * queda nada y lleva a la fatiga, y todo lo vuelve a preguntar a la base.

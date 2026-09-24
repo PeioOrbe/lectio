@@ -15,7 +15,7 @@ import app.lectio.core.model.TextGenre
 import java.time.Instant
 
 /**
- * Un paso del plan de una sesión (v7, docs/fase-6-diseno.md §1 y §2.1): el calentamiento, una
+ * Un paso del plan de una sesión (v7, docs/03 §2.4): el calentamiento, una
  * lectura, un ejercicio, unas preguntas. Doc. 07 lo llama «bloque»; en esta base «bloque» sigue
  * siendo el fragmento ([SessionBlockEntity]), que ahora dice de qué paso es.
  *
@@ -46,7 +46,7 @@ data class SessionStepEntity(
     val kind: BlockKind,
     val mode: ReadingMode,
     val status: StepStatus,
-    /** Por qué un paso `SKIPPED` no se hizo; null en los demás y en los migrados (docs/fase-6-diseno.md §3.4). */
+    /** Por qué un paso `SKIPPED` no se hizo; null en los demás y en los migrados (docs/06 §7). */
     val skipReason: StepSkipReason?,
     /** Los minutos orientativos de docs/07 §7.1–7.2, en milisegundos; 0 en los pasos migrados. */
     val plannedMillis: Long,
@@ -83,7 +83,7 @@ data class SessionStepEntity(
     val questionCount: Int?,
     /** El de la primera de [questionIds], que es la referencia: la línea base junta dos variantes. */
     val questionSetId: String?,
-    /** JSON con el conversor de las opciones; vacío hasta que se preparan (docs/fase-6-diseno.md §3.4). */
+    /** JSON con el conversor de las opciones; vacío hasta que se preparan (docs/06 §7). */
     val questionIds: List<String>,
 
     // --- resultado: se escribe al terminar; en los migrados, copia de la sesión ---

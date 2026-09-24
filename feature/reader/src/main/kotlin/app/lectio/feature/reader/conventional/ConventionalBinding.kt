@@ -33,7 +33,7 @@ import kotlinx.coroutines.CancellationException
  * Hay dos casos:
  * - [FreeConventional] abre su propia sesión al maquetar y la cierra con «he terminado» o al salir.
  * - [StepConventional] es el paso de una sesión con plan —la línea base lee sus dos textos en el modo 1
- *   (`docs/fase-6-diseno.md` §3.3)—: se engancha a la sesión ya abierta, lee el texto y el snapshot
+ *   (`docs/07` §6.2)—: se engancha a la sesión ya abierta, lee el texto y el snapshot
  *   congelados del paso y, al terminar, cierra el paso sin cerrar la sesión.
  */
 internal sealed interface ConventionalBinding {
@@ -52,7 +52,7 @@ internal sealed interface ConventionalBinding {
     /**
      * Salir sin terminar. Una lectura libre cierra su sesión como incompleta, fuera del análisis: dejarla
      * abierta hacía que Inicio la ofreciera para retomar, y el cronómetro de este modo no se retoma
-     * (`SessionLifecycle.resumable`). Un paso cierra la sesión con plan entera (docs/fase-6-diseno.md §4).
+     * (`SessionLifecycle.resumable`). Un paso cierra la sesión con plan entera (docs/02 §4).
      */
     suspend fun abandon()
 }
@@ -75,7 +75,7 @@ internal class ConventionalStepUseCases(
     val prepare: PrepareStepReading,
     /** Guarda la lectura del paso y lo cierra, en una escritura. */
     val record: RecordConventionalStep,
-    /** Salir de un paso cierra la sesión entera (docs/fase-6-diseno.md §4). */
+    /** Salir de un paso cierra la sesión entera (docs/02 §4). */
     val abandon: AbandonTrainingSession,
 )
 
@@ -183,7 +183,7 @@ internal class FreeConventional(
 }
 
 /**
- * La lectura del modo 1 de un **paso** de una sesión con plan (docs/fase-6-diseno.md §3.3 y §4): la
+ * La lectura del modo 1 de un **paso** de una sesión con plan (docs/07 §6.2 y docs/02 §4): la
  * línea base lee así sus dos textos. El texto, el trozo y la configuración son los que el plan congeló en
  * el paso —el plan los congela con `conventionalPage`, y aquí se presentan tal cual: con marcapasos solo
  * si el paso es `CONVENTIONAL_PACED`—.

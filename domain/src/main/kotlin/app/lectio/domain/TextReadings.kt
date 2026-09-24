@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
  * contadas, la trampa fuera ([QuestionRepository.scoringAnswersOf]): con menos de las que hacen una
  * medida por sí sola (G51, [StepQuestionSplit.measuresAlone]) —los tres ítems de un paso del par— la
  * comprensión se enseña como recuento, «2 de 3», y no como un porcentaje que fingiría una resolución que
- * no hay (docs/fase-6-diseno.md §3.4).
+ * no hay (docs/06 §7).
  *
  * @property planKind la clase de su sesión: una lectura de un texto, una completa, una corta.
  * @property stepCount los pasos del plan de su sesión, para «paso 9 de 11»; 1 en una lectura de un texto.

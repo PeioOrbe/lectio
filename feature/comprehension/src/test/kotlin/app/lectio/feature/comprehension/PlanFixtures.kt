@@ -34,7 +34,7 @@ import app.lectio.engine.drills.staircase.ParameterUnit
 import java.time.Instant
 
 /**
- * Una sesión completa como la escribe el plan (docs/fase-6-diseno.md §3.1), terminada y medida, con lo
+ * Una sesión completa como la escribe el plan (docs/07 §7.1), terminada y medida, con lo
  * justo cambiado en cada caso: el calentamiento saltado, las fijaciones y los grupos sin preguntas, el
  * campo visual contra su tope, el par a 350 WPM con 2 de 3 y 3 de 3, el texto del nivel con seis
  * preguntas y la retención del primero del par a los once minutos.

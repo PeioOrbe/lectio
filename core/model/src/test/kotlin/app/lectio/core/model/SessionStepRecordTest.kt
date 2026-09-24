@@ -19,7 +19,7 @@ import io.kotest.property.checkAll
 import java.time.Instant
 
 /**
- * El paso 0 de una sesión de un texto como espejo de la sesión (docs/fase-6-diseno.md §2): lo que
+ * El paso 0 de una sesión de un texto como espejo de la sesión (docs/03 §2.4): lo que
  * copia de ella, lo que conserva del paso que ya había y el tipo que le toca por su modo.
  */
 class SessionStepRecordTest : StringSpec({

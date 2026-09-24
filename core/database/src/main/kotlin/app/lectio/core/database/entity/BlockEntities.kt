@@ -22,7 +22,7 @@ import java.time.Instant
  * docs/02 §2.3 pide y el agregado de sesión no conserva: [timingValid], [timingErrorSignedNanos]
  * y [timingEventCount].
  *
- * Desde la v7 es un **fragmento** de un paso (docs/fase-6-diseno.md §1): lo leído en un paso de
+ * Desde la v7 es un **fragmento** de un paso (docs/03 §2.4): lo leído en un paso de
  * `session_step` entre dos puntos de guardado (G17), con el paso en [stepIndex]. El texto, el trozo y
  * la configuración son los de su paso: el fragmento no los repite.
  */

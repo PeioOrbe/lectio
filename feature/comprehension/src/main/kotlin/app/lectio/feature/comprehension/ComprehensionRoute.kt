@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * sesión (docs/02 §4), tanto desde la corrección como desde «sin medir»: una sesión sin comprensión
  * también rellena la fatiga y pasa por el ajuste, que dirá que no había base para mover nada.
  *
- * Con un paso es el cuestionario de un paso de una sesión con plan (docs/fase-6-diseno.md §4), y al
+ * Con un paso es el cuestionario de un paso de una sesión con plan (docs/02 §4), y al
  * terminar, desde la corrección, desde «sin medir» o desde un fallo, llama a [onStepDone] y no a [onDone]:
  * la sesión sigue abierta y el anfitrión sigue con el paso siguiente, o vuelve a ofrecer este si falló.
  * **Lo decide el `stepIndex` del ViewModel**, que es el que hace que trabaje sobre el paso; [stepIndex], el

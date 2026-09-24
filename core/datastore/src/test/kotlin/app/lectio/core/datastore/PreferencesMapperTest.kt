@@ -93,7 +93,7 @@ class PreferencesMapperTest : StringSpec({
         prefs.chunkMaxWords shouldBe 0
     }
 
-    // Fase 6 (docs/fase-6-diseno.md §8): el grupo 90
+    // Fase 6 (docs/07 §9): el grupo 90
     "la distancia ojo-pantalla y la sesión por defecto van y vuelven tal cual, también las incoherentes" {
         checkAll(seeded, Arb.int(), Arb.enum<SessionPlanKind>()) { cm, kind ->
             val prefs = UserPreferences(eyeDistanceCm = cm, defaultSessionKind = kind)

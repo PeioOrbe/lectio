@@ -38,7 +38,7 @@ import app.lectio.core.ui.text.planStepText
 import app.lectio.feature.profile.R
 
 /**
- * El anfitrión de una sesión con plan (docs/fase-6-diseno.md §4), sin estado: el paso que toca
+ * El anfitrión de una sesión con plan (docs/02 §4), sin estado: el paso que toca
  * —«3 de 11 · Campo visual · unos 3 min»— con lo que hay que saber antes de empezarlo, «Empezar», «Saltar»
  * en el calentamiento y «Salir», que pregunta. Rueda entera: con la letra grande no se corta nada (docs/07
  * §10). El único WPM que puede salir es el que fija el plan a una lectura, que es una consigna (docs/10

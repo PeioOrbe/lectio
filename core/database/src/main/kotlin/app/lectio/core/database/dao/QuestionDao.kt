@@ -123,7 +123,7 @@ interface AnswerDao {
     ): Int
 
     /**
-     * Las respuestas que puntúan de un **paso de lectura** (v7, docs/fase-6-diseno.md §5): las de la
+     * Las respuestas que puntúan de un **paso de lectura** (v7, docs/04 §6.6): las de la
      * ventana [bucket] que cuelgan de él (`answer.stepIndex`), sin la trampa, con el tipo y la *k* de
      * su pregunta. Cuántas son es el peso de su observación, y juntas, las del par dan la comprensión
      * de la suya. En el orden de sus preguntas, para que puntuarlas dé siempre lo mismo.

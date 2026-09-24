@@ -10,7 +10,7 @@ import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 
 /**
- * Las palabras de los ejercicios sobre la lista de frecuencias (docs/fase-6-diseno.md §6): comunes, de 3 a
+ * Las palabras de los ejercicios sobre la lista de frecuencias (docs/04 §8.1): comunes, de 3 a
  * 8 letras, en minúsculas y del alfabeto español, en el orden de la lista y con su identificador.
  */
 class FrequencyWordPoolSourceTest : StringSpec({

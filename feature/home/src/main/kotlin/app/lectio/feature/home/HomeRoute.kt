@@ -12,7 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * es la ficha la que dice por cuál (docs/05 §5, docs/10 §70d).
  *
  * Retomar tiene dos salidas: una lectura de un texto vuelve al lector ([onResumeSession]) y una sesión
- * con plan, a su anfitrión ([onResumePlan], docs/fase-6-diseno.md §4), que sigue por su primer paso
+ * con plan, a su anfitrión ([onResumePlan], docs/02 §4), que sigue por su primer paso
  * pendiente. **Ningún callback lleva valor por defecto**: uno sin conectar no hace nada y no se nota, que
  * es lo que pasó con el puente de pantallas de relleno de la oleada 3 (`NavHostWiringTest`).
  */

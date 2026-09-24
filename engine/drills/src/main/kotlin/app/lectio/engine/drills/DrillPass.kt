@@ -101,7 +101,7 @@ class DrillPass(
 
     /**
      * En el campo visual, hasta cuántos grados caben a la derecha: lo que la pantalla dice antes de
-     * empezar (docs/fase-6-diseno.md §6). Null en los demás ejercicios.
+     * empezar (docs/04 §8.1). Null en los demás ejercicios.
      */
     val maxEccentricityDeg: Double? get() = if (fieldLevel != null) staircaseParams.ceiling else null
 
@@ -192,7 +192,7 @@ class DrillPass(
     /** El resultado, con todos los ensayos. Si la pasada no había terminado, la da por parada. */
     fun result(): DrillPassResult {
         stop()
-        // cuentan todos los ensayos no marcados, de los dos lados (docs/fase-6-diseno.md §2.1): la izquierda
+        // cuentan todos los ensayos no marcados, de los dos lados (docs/03 §2.4): la izquierda
         // del campo visual no mueve la escalera, pero sus aciertos son aciertos de la pasada
         val counted = trialRecords.filter { !it.flagged }
         val correct = counted.count { it.isCorrect }

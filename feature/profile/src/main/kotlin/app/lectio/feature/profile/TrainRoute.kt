@@ -12,7 +12,7 @@ import app.lectio.core.ui.presentation.deviceContext
 /**
  * Entrada de navegación de «Entrenar» (destino `Train`, docs/02 §4). «Empezar» escribe la sesión con
  * todos sus pasos y [onStartSession] recibe su id: la navegación va al anfitrión de la sesión
- * (`TrainingSession(sessionId)`, docs/fase-6-diseno.md §4), que lleva paso a paso. El plan se vuelve a
+ * (`TrainingSession(sessionId)`, docs/02 §4), que lleva paso a paso. El plan se vuelve a
  * pedir cada vez que la pantalla pasa a primer plano, que es cuando se vuelve de una sesión.
  *
  * En `RESUMED` y no al componerse, como el inicio (KDoc de `HomeViewModel`): pedir el plan pasa por

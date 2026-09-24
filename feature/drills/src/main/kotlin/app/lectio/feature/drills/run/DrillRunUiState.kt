@@ -106,7 +106,7 @@ sealed interface DrillRunUiState {
      * columnas en ms por salto y nunca en WPM (regla 2)—, «≤»/«≥» si es un límite, los aciertos, los ensayos
      * repetidos, la serie de umbrales anteriores del mismo nivel y el nivel siguiente o por qué no se sube.
      *
-     * @property correct y [counted]: los aciertos entre los ensayos no marcados (docs/fase-6-diseno.md §2.1),
+     * @property correct y [counted]: los aciertos entre los ensayos no marcados (docs/03 §2.4),
      *   de los dos lados en el campo visual; [leftCorrect] de [leftCounted] son los de la izquierda.
      * @property staircaseCorrect y [staircaseCounted]: los de los ensayos que además **mueven la escalera**,
      *   que es la cifra que decide si la progresión se detiene (docs/04 §8). Fuera del campo visual son los
@@ -249,6 +249,6 @@ data class SurfaceMetrics(
 sealed interface DrillRunEvent {
     data object Exit : DrillRunEvent
 
-    /** El paso de la sesión quedó hecho (docs/fase-6-diseno.md §4). */
+    /** El paso de la sesión quedó hecho (docs/02 §4). */
     data class StepDone(val sessionId: String) : DrillRunEvent
 }

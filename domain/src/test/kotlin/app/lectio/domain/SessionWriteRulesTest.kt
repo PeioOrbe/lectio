@@ -193,7 +193,7 @@ class SessionWriteRulesTest : StringSpec({
         sessions.answers.size shouldBe 2
     }
 
-    "la retención no reescribe la lectura: su comprensión es la de las inmediatas (docs/fase-6-diseno.md §3.4)" {
+    "la retención no reescribe la lectura: su comprensión es la de las inmediatas (docs/06 §7)" {
         val sessions = FakeSessionRepository()
         sessions.createWithSteps(full, plan)
         sessions.completeQuestionStep(test, listOf(answer("q#0"), answer("q#2")), read, retention).shouldBeTrue()

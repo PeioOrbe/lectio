@@ -40,7 +40,7 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 
 /**
- * El lector leyendo un **paso** de una sesión con plan (`StepSession`, docs/fase-6-diseno.md §3 y §4),
+ * El lector leyendo un **paso** de una sesión con plan (`StepSession`, docs/07 §7.1 y docs/02 §4),
  * con el arnés de [ReaderRig]: la sesión la empieza `StartTrainingSession` como en «Entrenar», y el lector
  * se engancha a ella por `(sessionId, stepIndex)`. Cada caso nombra la decisión que fija.
  */

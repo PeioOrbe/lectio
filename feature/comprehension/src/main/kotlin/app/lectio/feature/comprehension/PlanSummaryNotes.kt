@@ -19,7 +19,7 @@ private fun line(
 
 /**
  * La línea del par, por partes: «RSVP sin ORP 2 de 3 · con ORP 3 de 3 · los dos a 350 WPM». Recuentos y
- * no porcentajes (docs/fase-6-diseno.md §3.4); un lado sin medir lo dice, y uno que no se leyó dice que no
+ * no porcentajes (docs/06 §7); un lado sin medir lo dice, y uno que no se leyó dice que no
  * se hizo. El WPM, solo si los dos se leyeron ([PairSummary.wpm]).
  */
 fun pairParts(pair: PairSummary): List<UiLine> = listOfNotNull(

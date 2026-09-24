@@ -223,7 +223,7 @@ class TextDaoTest {
         dao.getSegment("t1-chunk-0").shouldNotBeNull()
     }
 
-    // v7 (docs/fase-6-diseno.md §2): una sesión con plan lee varios textos y varios trozos en sus pasos,
+    // v7 (docs/03 §2.4): una sesión con plan lee varios textos y varios trozos en sus pasos,
     // y un paso pendiente es lo que se leerá al retomar. Sus textos y sus trozos se protegen igual.
     @Test
     fun unTextoOUnTrozoQueNombraUnPasoDeUnPlanNoSeBorraNiSeVuelveATrocear() = runTest {

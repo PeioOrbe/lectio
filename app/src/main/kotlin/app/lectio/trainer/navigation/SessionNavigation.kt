@@ -6,7 +6,7 @@ import app.lectio.domain.StepDestination
 import app.lectio.domain.purposeOf
 
 /*
- * Cómo se mueve la pila en una sesión con plan (docs/02 §4, docs/fase-6-diseno.md §4). Vive aparte de
+ * Cómo se mueve la pila en una sesión con plan (docs/02 §4, docs/02 §4). Vive aparte de
  * LectioNavHost, que solo conecta cada pantalla con una de estas, para probarlo sin Hilt sobre las mismas
  * rutas tipadas (SessionNavigationTest): la promesa es que atrás nunca lleva a un paso ya hecho, que nunca
  * hay dos anfitriones de la misma sesión y que la fatiga no deja un anfitrión debajo.

@@ -235,7 +235,7 @@ private fun AppearanceSection(
 /**
  * Entrenamiento (docs/07 §9, sección 6, que llega por partes): el tamaño del trozo de lectura (fase 2,
  * docs/10 §68d), la comprensión (fase 3) y, en la fase 6, la sesión que «Entrenar» ofrece primero y la
- * distancia a la pantalla (docs/fase-6-diseno.md §8). El trozo no lleva el aviso de comparabilidad: no
+ * distancia a la pantalla (docs/07 §9). El trozo no lleva el aviso de comparabilidad: no
  * cambia la presentación y no va al snapshot, porque cada trozo guarda sus palabras y es eso lo que el
  * análisis compara. Los dos límites se acotan entre sí con la separación mínima de [ChunkSizeLimits],
  * que es la condición para que algún final de párrafo caiga dentro del intervalo (docs/10 §69b).
@@ -263,7 +263,7 @@ private fun TrainingSection(
 }
 
 /**
- * La sesión de entrenamiento y la distancia a la pantalla (fase 6, docs/fase-6-diseno.md §8). Ninguna
+ * La sesión de entrenamiento y la distancia a la pantalla (fase 6, docs/07 §9). Ninguna
  * lleva el aviso de comparabilidad, y no por descuido: no van al snapshot. La sesión guarda su propio
  * `planKind`, y la distancia no cambia cómo se presenta un texto: cada resultado de campo visual guarda
  * la suya (`drill_result.eyeDistanceCm`).

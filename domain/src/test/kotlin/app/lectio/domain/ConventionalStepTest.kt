@@ -22,7 +22,7 @@ import java.time.Instant
 import kotlinx.coroutines.test.runTest
 
 /**
- * El modo 1 dentro de una sesión con plan (la línea base, docs/fase-6-diseno.md §3.3): la lectura se
+ * El modo 1 dentro de una sesión con plan (la línea base, docs/07 §6.2): la lectura se
  * guarda como el fragmento de su paso, el paso la hereda y la sesión la suma, y el modo que se presenta
  * sale de lo congelado ([readerMode], [conventionalPage]).
  */

@@ -105,7 +105,7 @@ data class UserPreferences(
     val chunkMinWords: Int = 400,
     /** Palabras máximas de un trozo; solo las supera una frase que no se puede partir (§69b). */
     val chunkMaxWords: Int = 600,
-    // --- ejercicios y sesiones de entrenamiento (fase 6, docs/fase-6-diseno.md §8) ---
+    // --- ejercicios y sesiones de entrenamiento (fase 6, docs/07 §9) ---
     /**
      * La distancia de los ojos a la pantalla, en centímetros, introducida a mano (docs/10 §115: la
      * cámara frontal espera a la fase 10). Con ella el campo visual pasa de grados a milímetros

@@ -17,7 +17,7 @@ import io.kotest.property.checkAll
 
 /**
  * Cómo se reparten los trozos entre los pasos de lectura que no son del nivel (`PlanChunks`,
- * docs/fase-6-diseno.md §3.1): el par, dos seguidos del mismo texto; dentro de un texto, siempre en su
+ * docs/07 §7.1): el par, dos seguidos del mismo texto; dentro de un texto, siempre en su
  * orden; y hay reparto exactamente cuando lo puede haber.
  */
 class PlanChunksTest : StringSpec({

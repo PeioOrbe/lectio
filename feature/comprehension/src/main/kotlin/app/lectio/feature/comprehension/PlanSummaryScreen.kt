@@ -19,7 +19,7 @@ import app.lectio.core.ui.text.genreLabel
 import app.lectio.feature.comprehension.components.BlockResultCard
 
 /**
- * El resumen de una sesión con plan (docs/07 §7.4, docs/fase-6-diseno.md §3–§5), de arriba abajo: la
+ * El resumen de una sesión con plan (docs/07 §7.4, docs/07 §7.1 y docs/04 §6.6), de arriba abajo: la
  * cabecera con la clase de sesión y el nivel; el texto del nivel con los tres números de docs/10 §123,
  * la efectiva destacada; los pasos, cada lectura con su WPM **y** su comprensión o «sin medir» sin WPM
  * (regla 2), cada ejercicio con su umbral en su unidad y el calentamiento hecho o saltado; el par con y
@@ -115,7 +115,7 @@ private fun StepsSection(steps: List<StepSummary>) {
     }
 }
 
-/** La línea del par en recuentos y, debajo, lo que hay que saber para leerla (docs/fase-6-diseno.md §3.4). */
+/** La línea del par en recuentos y, debajo, lo que hay que saber para leerla (docs/06 §7). */
 @Composable
 private fun PairSection(pair: PairSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

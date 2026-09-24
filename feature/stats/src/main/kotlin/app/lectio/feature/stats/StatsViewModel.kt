@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.stateIn
  * biblioteca y no de la sesión porque la sesión guarda el identificador del texto y no su título: si
  * el texto se renombra, la lista dice el nombre de hoy.
  *
- * **Las medias salen de los pasos** (docs/fase-6-diseno.md §2 y §5). Los de una sesión de un texto no se
+ * **Las medias salen de los pasos** (docs/03 §2.4 y docs/04 §6.6). Los de una sesión de un texto no se
  * leen de la base: su paso 0 es el espejo de la sesión ([SessionStepRecord.mirrorOf]), el mismo que el
  * repositorio escribe en la misma transacción, y leer un paso por cada sesión de meses de historial sería
  * leer la base cientos de veces para obtener lo mismo. Los de una sesión con plan sí, una vez por sesión

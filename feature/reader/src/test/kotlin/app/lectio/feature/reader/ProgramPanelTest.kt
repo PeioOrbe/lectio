@@ -46,7 +46,7 @@ import org.robolectric.annotation.GraphicsMode
  * nivel, así que el panel no las ofrece —cambiarlas cerraría la sesión y el nivel las volvería a
  * imponer— y dice qué nivel fija la guía. En una lectura libre las dos filas siguen ahí.
  *
- * Y el de un paso de una sesión con plan (docs/fase-6-diseno.md §4): nada de lo que congela el snapshot,
+ * Y el de un paso de una sesión con plan (docs/02 §4): nada de lo que congela el snapshot,
  * y en el par tampoco la velocidad, con el porqué. La captura es la del par; no hay otra al 200 % de
  * letra porque el lector no sigue la escala del sistema (`ReaderDensity`, docs/07 §10).
  */

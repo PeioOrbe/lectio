@@ -50,7 +50,7 @@ import app.lectio.trainer.SharedContent
  * cuanto llega se abre su pantalla y se avisa con [onSharedOpened] para no abrirlo dos veces. El
  * texto compartido no viaja en la ruta: la pantalla de pegar lo pide con [sharedText].
  *
- * **Una sesión con plan** (fase 6, docs/fase-6-diseno.md §4) va por su anfitrión, `TrainingSession`: se
+ * **Una sesión con plan** (fase 6, docs/02 §4) va por su anfitrión, `TrainingSession`: se
  * llega desde «Entrenar» al empezarla y desde el inicio al retomarla. El anfitrión abre la pantalla del
  * paso que toca ([StepRoutes]) encima de él; el paso, hecho, vuelve a un anfitrión **nuevo** que sustituye
  * al de debajo y pregunta otra vez a la base, así que atrás nunca lleva a un paso ya hecho, y nunca hay dos
@@ -285,7 +285,7 @@ internal fun NavGraphBuilder.lectioGraph(
     }
     // Una pasada o el calentamiento: libres, vuelven a la lista; como paso de una sesión, hechos vuelven a
     // un anfitrión nuevo, y abandonados, al de debajo, que vuelve a ofrecer el paso: un ejercicio
-    // interrumpido no deja nada y se repite entero (docs/fase-6-diseno.md §6).
+    // interrumpido no deja nada y se repite entero (docs/04 §8.1).
     composable<DrillRun> { entry ->
         val route = entry.toRoute<DrillRun>()
         DrillRunRoute(

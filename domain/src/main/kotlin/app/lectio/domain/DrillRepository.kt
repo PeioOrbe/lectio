@@ -8,7 +8,7 @@ import app.lectio.core.model.SessionStepRecord
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Los ejercicios independientes del texto (docs/07 §4–§5, docs/fase-6-diseno.md §6): `drill_result`
+ * Los ejercicios independientes del texto (docs/07 §4–§5, docs/04 §8.1): `drill_result`
  * y `drill_trial` (v7). Lo implementa `:data:sessions` sobre Room.
  *
  * Una pasada se guarda **una vez, entera, al terminar** ([saveRun]): un ejercicio interrumpido no deja

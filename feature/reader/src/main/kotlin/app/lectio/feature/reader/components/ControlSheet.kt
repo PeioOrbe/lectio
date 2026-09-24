@@ -52,7 +52,7 @@ import app.lectio.feature.reader.wpmLabel
  * no se ofrecen, y en el sitio de la guía se dice qué nivel la fija. Cambiarlas cerraría la sesión
  * y el nivel las volvería a imponer al reabrirla.
  *
- * En un paso de una sesión con plan (docs/fase-6-diseno.md §4) no se ofrece **nada** de lo que congela
+ * En un paso de una sesión con plan (docs/02 §4) no se ofrece **nada** de lo que congela
  * el snapshot —nada congelado cambia a mitad de una sesión de varios pasos—, y se dice por qué; en los
  * dos pasos del par tampoco la velocidad, que es la condición de la comparación (§3.1).
  */

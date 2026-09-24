@@ -168,7 +168,7 @@ private fun TrainEntry(
 
 /**
  * Una lectura de un texto sin terminar: su título y las palabras leídas. La ventana de 30 minutos
- * cuenta desde la última actividad guardada (docs/fase-6-diseno.md §7), y la tarjeta lo dice así.
+ * cuenta desde la última actividad guardada (docs/10 §103), y la tarjeta lo dice así.
  */
 @Composable
 private fun ResumeCardView(

@@ -10,7 +10,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Los grados del campo visual salen de la densidad física de la pantalla, `xdpi`, y no de la agrupada de
- * los dp (docs/fase-6-diseno.md §6, docs/07 §4). En Robolectric las dos coinciden por defecto: aquí se
+ * los dp (docs/04 §8.1, docs/07 §4). En Robolectric las dos coinciden por defecto: aquí se
  * separan a mano, como en un móvil de 403 ppp reales que Android agrupa en 420.
  */
 @RunWith(AndroidJUnit4::class)

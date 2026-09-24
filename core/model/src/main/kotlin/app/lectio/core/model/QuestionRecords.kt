@@ -65,7 +65,7 @@ data class AnswerRecord(
     val confidence: Int?,
     val delayBucket: DelayBucket,
     /**
-     * El paso de **lectura** del que pregunta (v7, docs/fase-6-diseno.md §2.1), no el paso de
+     * El paso de **lectura** del que pregunta (v7, docs/03 §2.4), no el paso de
      * preguntas: la inmediata y la de diez minutos sobre la misma lectura llevan el mismo, y las
      * distingue [delayBucket]. 0 por defecto, que es el único paso de una sesión de un texto, y 0 en
      * las filas anteriores a la v7, que eran todas de sesiones de un texto. null solo en una respuesta

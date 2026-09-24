@@ -7,7 +7,7 @@ import app.lectio.engine.drills.staircase.ParameterUnit
 import app.lectio.engine.scheduling.FramePeriodVerdict
 
 /**
- * Un ensayo tal como se guarda: todos los campos de `drill_trial` (docs/fase-6-diseno.md §2.1)
+ * Un ensayo tal como se guarda: todos los campos de `drill_trial` (docs/03 §2.8)
  * salvo el identificador de su pasada, que pone quien graba.
  *
  * @property parameterValue el valor de la escalera en sus unidades (fotogramas, cifras, grados…);
@@ -77,11 +77,11 @@ data class DrillThreshold(
 
 /**
  * El resultado de una pasada: todos los campos de `drill_result` que salen del motor
- * (docs/fase-6-diseno.md §2.1) y sus ensayos. Los que no —`id`, `sessionId`, `stepIndex`,
+ * (docs/03 §2.8) y sus ensayos. Los que no —`id`, `sessionId`, `stepIndex`,
  * `displayRefreshHz`, `eyeDistanceMethod`, `startedAt`, `completedAt`— los pone quien graba.
  *
  * Los **ensayos que cuentan** son todos los no marcados, de los dos lados en el campo visual: una sola
- * definición, la de `drill_result` (docs/fase-6-diseno.md §2.1), la misma que guarda `RecordDrillRun` y
+ * definición, la de `drill_result` (docs/03 §2.8), la misma que guarda `RecordDrillRun` y
  * enseña el resumen. La escalera y su umbral, en cambio, solo los mueven los de la derecha: los de
  * la izquierda son otra condición (docs/10 §117b), y el acierto de cada lado por separado se deduce de
  * las filas de `drill_trial` por su `side`.

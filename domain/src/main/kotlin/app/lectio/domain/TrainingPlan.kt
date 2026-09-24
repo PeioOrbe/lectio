@@ -20,7 +20,7 @@ import app.lectio.engine.adaptive.FatigueCap
 import app.lectio.engine.adaptive.LevelDefinition
 
 /*
- * El plan de una sesión completa o corta (docs/07 §7.1–7.2, docs/fase-6-diseno.md §3), como datos:
+ * El plan de una sesión completa o corta (docs/07 §7.1–7.2, docs/07 §7.1), como datos:
  * qué pasos tiene, qué lee cada uno y con qué configuración y a qué WPM, antes de escribir nada. Lo
  * calcula PlanTrainingSession, lo enseña «Entrenar» y lo escribe StartTrainingSession.
  */
@@ -67,7 +67,7 @@ data class PlannedText(
  *   abrir la fase 6: cada paso de lectura lee un trozo entero, dure lo que dure).
  * @property config la configuración congelada con que se presentará (CLAUDE.md, regla 6). En los pasos
  *   que no leen es la de la sesión, que es la del paso del nivel.
- * @property forLevel su comprensión es la que cuenta para el nivel (docs/fase-6-diseno.md §5): el paso
+ * @property forLevel su comprensión es la que cuenta para el nivel (docs/04 §6.6): el paso
  *   del texto del nivel, uno por plan.
  * @property reading el texto y el trozo que lee; null en los pasos que no leen (calentamiento,
  *   ejercicios, preguntas), que no nombran ningún texto (el contrato de `SessionStepRecord.textId`).
@@ -156,7 +156,7 @@ data class PlannedStep(
  * Los textos del corpus son de un solo trozo, así que los [consecutive] solo los da hoy un texto
  * propio, y es así como lo tiene que decir «Entrenar»: «dos trozos seguidos de un texto propio», no
  * «cuatro trozos», que con ocho curados sin reservar engañaría. Que sin texto propio la completa no
- * tenga plan es provisional: docs/fase-6-diseno.md §3.1 pide curados en ese caso, y cómo hacer el par
+ * tenga plan es provisional: docs/07 §7.1 pide curados en ese caso, y cómo hacer el par
  * con ellos está pendiente de decidir (docs/07 §7.1).
  */
 data class ReadingRequirement(
@@ -170,7 +170,7 @@ sealed interface TrainingPlan {
     val level: LevelDefinition
 
     /**
-     * Hay plan: todos sus pasos, en orden (docs/fase-6-diseno.md §3.1 a §3.3). En la completa y en la
+     * Hay plan: todos sus pasos, en orden (docs/07 §7.1 a §3.3). En la completa y en la
      * corta, exactamente uno es del nivel ([levelStep]); la **línea base** no tiene ninguno, porque no
      * cuenta para ningún nivel (docs/10 §83b: se mide antes de entrenar), y su paso «principal» es su
      * primera lectura ([principal]).
@@ -210,7 +210,7 @@ sealed interface TrainingPlan {
      *
      * @property levelTextAfterOthers el texto del nivel falta **solo** porque los demás pasos de lectura se
      *   llevaron antes los trozos que había —sin ellos sí habría uno—, y esto es lo que se llevaron. En los
-     *   niveles 1–5 esos pasos eligen primero (docs/fase-6-diseno.md §3.1): con cuatro trozos sin leer, la
+     *   niveles 1–5 esos pasos eligen primero (docs/07 §7.1): con cuatro trozos sin leer, la
      *   completa lee los cuatro en los pasos 1 a 7 y al del nivel le falta el quinto. «No hay ningún texto
      *   con trozos sin leer» sería falso: hay, pero no tantos como pide la sesión. Null en los demás casos.
      */

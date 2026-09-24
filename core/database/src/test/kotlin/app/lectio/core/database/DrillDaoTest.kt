@@ -30,7 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Los ejercicios (v7, docs/fase-6-diseno.md §6): una pasada se guarda entera al terminar —resultado,
+ * Los ejercicios (v7, docs/04 §8.1): una pasada se guarda entera al terminar —resultado,
  * ensayos y, si es un paso, su fragmento y el paso—, o no se guarda, y no se guarda dos veces.
  */
 @RunWith(AndroidJUnit4::class)

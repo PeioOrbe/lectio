@@ -5,7 +5,7 @@
 plugins {
     id("lectio.jvm.engine")
 
-    // DrillConfig se congela como JSON en `drill_result.configJson` (docs/fase-6-diseno.md §2.1).
+    // DrillConfig se congela como JSON en `drill_result.configJson` (docs/03 §2.4).
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 

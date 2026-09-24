@@ -319,7 +319,7 @@ class LibraryTest : StringSpec({
         texts.contents.containsKey("n") shouldBe false
     }
 
-    // Un plan se escribe entero al crear la sesión (docs/fase-6-diseno.md §3): un texto que solo nombra un
+    // Un plan se escribe entero al crear la sesión (docs/07 §7.1): un texto que solo nombra un
     // paso que no llegó a empezar se quita mientras la sesión puede retomarse, y se borra cuando se cerró.
     "un texto que solo está en un paso sin empezar de una sesión cerrada se borra, como en Room" {
         val (texts, sessions, _) = library()

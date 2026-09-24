@@ -15,7 +15,7 @@ import app.lectio.engine.adaptive.LevelDefinition
 import java.time.Duration
 
 /**
- * Los pasos de la completa y de la corta (docs/07 §7.1–7.2, docs/fase-6-diseno.md §3.1 y §3.2), con su
+ * Los pasos de la completa y de la corta (docs/07 §7.1–7.2, docs/07 §7.1–7.2), con su
  * texto y su configuración congelada y todavía sin WPM, que pone después [PlanTrainingSession] bucket a
  * bucket. Cada paso toma su índice en el orden en que se añade, y las preguntas nombran la lectura por
  * la que preguntan por el índice que esta recibió.
@@ -58,7 +58,7 @@ internal object PlanSteps {
     /**
      * Los cuatro pasos de la corta, con el paso que rota [rotation]. [others] es el texto de las
      * fijaciones, si le tocan, y [level] el del nivel. Sus preguntas son cuatro, o las seis que puntúan
-     * de la variante si el texto del nivel es del corpus (docs/fase-6-diseno.md §3.2): con cuatro, medio
+     * de la variante si el texto del nivel es del corpus (docs/07 §7.2): con cuatro, medio
      * conjunto curado se gastaría sin preguntar.
      */
     fun short(
@@ -85,7 +85,7 @@ internal object PlanSteps {
     }
 
     /**
-     * Los seis pasos de la línea base (docs/10 §84d, docs/fase-6-diseno.md §3.3): los dos [texts]
+     * Los seis pasos de la línea base (docs/10 §84d, docs/07 §6.2): los dos [texts]
      * reservados de la ronda en el modo 1, cada uno con sus diez preguntas (§84b), y después el campo
      * visual y el elemento distinto, que son el ejercicio de campo visual y el de procesamiento que
      * §84d añade a §84b.
@@ -159,8 +159,8 @@ internal object PlanSteps {
      * Los grupos: un trozo con las palabras por fijación del nivel (docs/07 §7.1, bloque 6; cierra G133).
      * Su modo es el que el lector presenta con esa configuración ([readerMode]), no el nombre del bloque:
      * en el nivel 1 hay una palabra por fijación, y un grupo de una palabra es palabra a palabra. Así el
-     * paso se guarda con el modo que se vio y pide su WPM al bucket de lo que se lee (docs/fase-6-diseno.md
-     * §5); sigue siendo el bloque 6 por su tipo, `CHUNKED`, que no lo confunde con el par.
+     * paso se guarda con el modo que se vio y pide su WPM al bucket de lo que se lee (docs/04
+     * §6.6); sigue siendo el bloque 6 por su tipo, `CHUNKED`, que no lo confunde con el par.
      */
     private fun chunked(
         index: Int,
@@ -315,7 +315,7 @@ internal sealed interface ShortRotation {
 }
 
 /**
- * Las configuraciones congeladas de los pasos de un plan (docs/fase-6-diseno.md §3.1; CLAUDE.md, regla
+ * Las configuraciones congeladas de los pasos de un plan (docs/07 §7.1; CLAUDE.md, regla
  * 6). La base son las preferencias coherentes con la presentación del nivel aplicada (su guía y sus
  * palabras por fijación, `LevelPresentation.applyTo`); cada paso cambia lo suyo:
  * - **sobre página** (el modo 5: fijaciones y el texto del nivel): la letra de la página, sin guía

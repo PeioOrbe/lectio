@@ -17,7 +17,7 @@ import app.lectio.engine.metrics.Comprehension
 import app.lectio.engine.metrics.ScoredItem
 
 /*
- * El adaptativo y los niveles **por pasos** (docs/fase-6-diseno.md §5, docs/04 §6): desde la v7 cada
+ * El adaptativo y los niveles **por pasos** (docs/04 §6.6, docs/04 §6): desde la v7 cada
  * lectura vive en su paso, con su texto, su modo, su configuración, su papel y su comprensión, y una
  * sesión con plan lee varias. Aquí está cómo los pasos de una sesión se vuelven buckets, observaciones
  * y sesiones que cuentan para un nivel. Lo leen igual el cierre (`ApplySessionOutcome`), la
@@ -30,7 +30,7 @@ import app.lectio.engine.metrics.ScoredItem
  */
 
 /**
- * El bucket de un paso (docs/10 §92b, docs/fase-6-diseno.md §5): el perfil de su sesión, la familia
+ * El bucket de un paso (docs/10 §92b, docs/04 §6.6): el perfil de su sesión, la familia
  * del modo **del paso** y la del género del texto **del paso**. `null` si el modo no tiene familia —un
  * ejercicio, unas preguntas, el calentamiento— o si el paso no lee ningún texto.
  */
@@ -51,7 +51,7 @@ fun SessionStepRecord.observedWpm(family: ModeFamily): Double = when (family) {
 
 /**
  * Si el paso está medido y dentro del análisis: su sesión cerrada, su comprensión medida y **el paso**
- * dentro del análisis (docs/fase-6-diseno.md §5: `excludedFromAnalysis` del paso, que quien lo cierra
+ * dentro del análisis (docs/04 §6.6: `excludedFromAnalysis` del paso, que quien lo cierra
  * calcula con su compleción, su timing, la calidad de su texto y el ahorro de batería de la sesión).
  * Una sesión abandonada a mitad conserva los pasos que ya se midieron.
  */
@@ -94,7 +94,7 @@ suspend fun SessionRepository.stepsFor(session: SessionRecord): List<SessionStep
 }
 
 /**
- * Los pasos de [session] que **observan** (docs/fase-6-diseno.md §5): los de lectura —con bucket— que
+ * Los pasos de [session] que **observan** (docs/04 §6.6): los de lectura —con bucket— que
  * tienen preguntas inmediatas, por `stepIndex`. En una sesión con plan, los que un paso de preguntas
  * inmediatas nombra (`aboutStepIndex` con `delayBucket = IMMEDIATE`), se respondieran o no: el plan no
  * cambia, y los buckets que toca una sesión tampoco. En una de un texto, su paso 0, con cuestionario o
@@ -113,7 +113,7 @@ fun observingSteps(
 }
 
 /**
- * Los buckets que toca [session] (docs/fase-6-diseno.md §5), en el orden de su primer paso que observa:
+ * Los buckets que toca [session] (docs/04 §6.6), en el orden de su primer paso que observa:
  * uno por cada combinación de familia de modo y de género de sus pasos que observan. Vacía si no toca
  * ninguno —ningún paso que observe tiene familia—: entonces no hay adaptativo para ella, aunque cuente
  * para el perfil.
@@ -124,7 +124,7 @@ fun adaptiveBucketsOf(
 ): List<AdaptiveBucket> = observingSteps(session, steps).mapNotNull { it.bucketIn(session) }.distinct()
 
 /**
- * Lo que una sesión aporta a uno de sus buckets (docs/04 §6.2, docs/fase-6-diseno.md §5).
+ * Lo que una sesión aporta a uno de sus buckets (docs/04 §6.2, docs/04 §6.6).
  *
  * @property snapshot la configuración congelada con que se leyó en el bucket: la del primer paso que
  *   observa en él, de la que el controlador lee los umbrales y la *k*. En una sesión de un texto, la suya.
@@ -163,7 +163,7 @@ class BucketObservations(
 }
 
 /**
- * Las observaciones de los pasos de una sesión, por bucket (docs/04 §6.2, docs/fase-6-diseno.md §5).
+ * Las observaciones de los pasos de una sesión, por bucket (docs/04 §6.2, docs/04 §6.6).
  *
  * **La observación es el paso de lectura con preguntas inmediatas** ([observingSteps]), medido y dentro
  * del análisis ([isMeasuredIn]), de una sesión que alimenta la curva ([feedsCurve]): el WPM del paso en
@@ -219,7 +219,7 @@ class SessionObservations(private val questions: QuestionRepository) {
      * de sus respuestas inmediatas juntas, como en su observación. Es de la que sale la mejor
      * comprensión del perfil (docs/03 §2.8, `ApplySessionOutcome`): con tres ítems por paso, el mejor de
      * los dos pasos del par por separado da un porcentaje con una resolución que no hay
-     * (docs/fase-6-diseno.md §3.4) —y el máximo de dos medidas ruidosas la infla—, y para el adaptativo el
+     * (docs/06 §7) —y el máximo de dos medidas ruidosas la infla—, y para el adaptativo el
      * par es una sola medida. No depende de que la sesión alimente la curva: la línea base también
      * cuenta para el perfil. Una lectura con pasos juntos y sin respuestas que puntúen no da nada.
      */
@@ -345,7 +345,7 @@ class SessionObservations(private val questions: QuestionRepository) {
     }
 }
 
-// --- niveles (docs/07 §6, docs/fase-6-diseno.md §5) ---
+// --- niveles (docs/07 §6, docs/04 §6.6) ---
 
 /**
  * Si el paso cuenta para el nivel que planificó su sesión (docs/07 §6, docs/10 §118b): el paso cuya

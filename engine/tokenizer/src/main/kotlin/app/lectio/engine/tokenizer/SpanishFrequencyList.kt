@@ -31,7 +31,7 @@ object SpanishFrequencyList {
 
     /**
      * Las [limit] primeras formas de la lista, en su orden de frecuencia, en minúsculas y sin
-     * repetir: la materia de los estímulos de los ejercicios (docs/fase-6-diseno.md §6), que filtra
+     * repetir: la materia de los estímulos de los ejercicios (docs/04 §8.1), que filtra
      * y congela con su identificador la capa de datos. El rango de cada forma es el de [load]: la
      * forma *k* de la lista es la de rango *k* aunque dos líneas den la misma en minúsculas.
      */

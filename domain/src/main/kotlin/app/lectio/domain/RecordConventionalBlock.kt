@@ -130,7 +130,7 @@ class RecordConventionalBlock(
 
 /**
  * Guarda la lectura del modo 1 de un **paso** de una sesión con plan —la línea base lee sus dos textos
- * así (docs/fase-6-diseno.md §3.3)— como el fragmento de ese paso, con su `stepIndex`. El fragmento dice
+ * así (docs/07 §6.2)— como el fragmento de ese paso, con su `stepIndex`. El fragmento dice
  * lo mismo que el de [RecordConventionalBlock] —las palabras y el tiempo de quien lee, el timing del
  * marcapasos si lo hubo, las marcas de relectura—, y lo que cambia es dónde va:
  *

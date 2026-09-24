@@ -104,7 +104,7 @@ interface AdaptiveDao {
     ): Int
 
     /**
-     * El cierre de una sesión en **todos** sus buckets, entero o nada (docs/fase-6-diseno.md §5): los
+     * El cierre de una sesión en **todos** sus buckets, entero o nada (docs/04 §6.6): los
      * ajustes primero, en su orden —el índice único rechaza el de un bucket en el que la sesión ya
      * cerró—, los estados después y la racha de fatiga de [profileId] al final; si algo falla, o el
      * perfil no tiene fila, no queda nada. Una sesión con plan toca varios buckets, y el barrido da

@@ -26,7 +26,7 @@ enum class Side {
  * con el punto en el centro serían 4,3° a cada lado.
  *
  * @param pxPerMm píxeles por milímetro horizontales, físicos.
- * @param eyeDistanceCm la distancia ojo-pantalla que introdujo el usuario (20–80 cm, docs/fase-6-diseno.md §8).
+ * @param eyeDistanceCm la distancia ojo-pantalla que introdujo el usuario (20–80 cm, docs/07 §9).
  * @param widthPx el ancho útil de la superficie del ejercicio.
  * @param marginPx el margen que no se usa a cada lado.
  * @param charWidthPx el ancho que se reserva por carácter: el avance de la letra más ancha de la

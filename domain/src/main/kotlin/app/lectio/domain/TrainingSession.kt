@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /*
- * Una sesión con plan de principio a fin (docs/fase-6-diseno.md §3 y §4): empezarla con todos sus
+ * Una sesión con plan de principio a fin (docs/07 §7.1 y docs/02 §4): empezarla con todos sus
  * pasos, saber cuál toca, marcar el calentamiento y cerrarla, terminada o a medias. Lo usa el
  * anfitrión de la sesión (`TrainingSession`, en :feature:profile), que pregunta por el paso siguiente y
  * navega a él; cada pantalla de paso escribe su paso y vuelve.
@@ -25,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Empieza una sesión con plan: la sesión y **todos** sus pasos, `PENDING`, en una transacción
- * ([SessionRepository.createWithSteps]); el plan no cambia después (docs/fase-6-diseno.md §3).
+ * ([SessionRepository.createWithSteps]); el plan no cambia después (docs/07 §7.1).
  *
  * La fila de la sesión es la del programa de niveles: `planKind` el del plan, modo `ADAPTIVE` —la
  * sesión compuesta, cuyos pasos llevan cada uno su modo (docs/03 §2.2)—, `plannedBy = LEVEL_PROGRAM`
@@ -33,7 +33,7 @@ import kotlinx.coroutines.sync.withLock
  * los del **paso del nivel**, que son los «principales» de la sesión. El dispositivo se registra como en
  * [SessionLifecycle.start]. Devuelve el id de la sesión.
  *
- * **La línea base** (`planKind = BASELINE`, docs/fase-6-diseno.md §3.3) nace igual, con tres diferencias:
+ * **La línea base** (`planKind = BASELINE`, docs/07 §6.2) nace igual, con tres diferencias:
  * `plannedBy = BASELINE` —que es lo que la deja fuera de la curva del adaptativo y de los niveles
  * (`feedsCurve`, `countsForLevelIn`)—, **sin nivel** (`levelId` nulo: se mide antes de entrenar, docs/10
  * §83b) y sin WPM pedido, porque lee el modo 1 y ahí el ritmo lo pone quien lee. Como no tiene paso del
@@ -195,7 +195,7 @@ sealed interface NextStepResult {
 
 /**
  * El paso que toca en una sesión con plan: el primero `PENDING`, por `stepIndex`, o que ya no queda
- * ninguno (docs/fase-6-diseno.md §4). Solo lee. Retomar una sesión con plan es esto mismo: sigue por su
+ * ninguno (docs/02 §4). Solo lee. Retomar una sesión con plan es esto mismo: sigue por su
  * primer paso pendiente, sea una lectura a medias o unas preguntas ya preparadas.
  */
 class NextStep(private val sessions: SessionRepository) {
@@ -247,7 +247,7 @@ class CompleteWarmup(
 }
 
 /**
- * Cierra una sesión con plan terminada: cuando no le queda ningún paso `PENDING` (docs/fase-6-diseno.md
+ * Cierra una sesión con plan terminada: cuando no le queda ningún paso `PENDING` (docs/02
  * §4), por [SessionLifecycle.finish], que suma la sesión al perfil una sola vez y saca su fila de sus
  * pasos ([closedWithSteps]). Es completa si ningún paso quedó abandonado ([abandonedIn]).
  *
@@ -271,7 +271,7 @@ class FinishTrainingSession(
 }
 
 /**
- * Abandona una sesión con plan a mitad: la cierra como incompleta (docs/fase-6-diseno.md §4), por
+ * Abandona una sesión con plan a mitad: la cierra como incompleta (docs/02 §4), por
  * [SessionLifecycle.finish] —o completa, si en realidad no le quedaba ningún paso por hacer, que lo
  * deciden sus pasos—. Lo hecho se conserva —sus pasos se quedan como están— y los pasos ya
  * medidos cuentan cada uno con su propia exclusión (§5); los pendientes no se leerán nunca, y como su

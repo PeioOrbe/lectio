@@ -16,7 +16,7 @@ import java.time.Clock
 
 /**
  * Los casos de uso con los que el lector y el modo 1 leen un **paso** de una sesión con plan (fase 6,
- * docs/fase-6-diseno.md §3–§4): prepararlo con su configuración congelada, guardar sus fragmentos y
+ * docs/07 §7.1 y docs/02 §4): prepararlo con su configuración congelada, guardar sus fragmentos y
  * cerrarlo. Abandonar la sesión desde un paso es `AbandonTrainingSession`, que da [SessionPlanModule].
  * Como en [DomainModule], el dominio no lleva anotaciones y se construye aquí.
  */

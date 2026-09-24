@@ -74,7 +74,7 @@ class ComprehensionViewModel @Inject constructor(
     private val blockId: String? = savedState["blockId"]
 
     /**
-     * El paso `TEST` de una sesión con plan (docs/fase-6-diseno.md §4), si lo es: la clave es la propiedad
+     * El paso `TEST` de una sesión con plan (docs/02 §4), si lo es: la clave es la propiedad
      * de la ruta `Comprehension`. Entonces [purpose] no cuenta —lo decide el paso: la línea base mide y lo
      * demás entrena— y al terminar se vuelve al anfitrión de la sesión, no a la fatiga.
      */

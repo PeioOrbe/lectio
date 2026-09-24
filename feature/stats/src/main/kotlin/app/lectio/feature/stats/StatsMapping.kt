@@ -9,14 +9,14 @@ import app.lectio.core.model.StepStatus
 import app.lectio.domain.readsInColumns
 
 /*
- * De las sesiones y sus pasos a las filas de las estadísticas (docs/fase-6-diseno.md §2 y §5), sin
+ * De las sesiones y sus pasos a las filas de las estadísticas (docs/03 §2.4 y docs/04 §6.6), sin
  * estado: lo prueba `StatsMappingTest`. Desde la v7 toda sesión tiene pasos, y las medias salen de
  * ellos; una sesión de un texto tiene un paso, el 0, espejo de la sesión, así que da lo mismo que antes.
  */
 
 /**
  * Las lecturas de una sesión cerrada: los pasos que leyeron un texto y empezaron, cada uno con su modo,
- * sus números y su propia exclusión (docs/fase-6-diseno.md §5). En una sesión de un texto, su paso 0 —el
+ * sus números y su propia exclusión (docs/04 §6.6). En una sesión de un texto, su paso 0 —el
  * espejo, si no llegó a leerse de la base ([SessionStepRecord.mirrorOf])—, que es la sesión. En una con
  * plan, cada paso de lectura, sin los que no llegaron a empezar: el calentamiento, los ejercicios y las
  * preguntas no leen. Una sesión abierta no tiene todavía ninguna: no hay WPM real ni comprensión que
@@ -67,7 +67,7 @@ private fun immediateItemsOf(
  * La fila de una sesión en la lista. La de un texto, como siempre. La de una sesión con plan, la de su
  * texto del nivel —el paso que su fila resume (`closedWithSteps`)—: su modo, su título, sus números y su
  * exclusión, leídos del paso, porque la fila de la sesión no nombra texto, su modo, `ADAPTIVE`, no es el
- * de ninguna lectura, y su exclusión es la de la sesión entera (docs/fase-6-diseno.md §5). Si ese paso no
+ * de ninguna lectura, y su exclusión es la de la sesión entera (docs/04 §6.6). Si ese paso no
  * llegó a empezar, sin números: no hubo lectura que resumir.
  *
  * La **línea base** no tiene paso del nivel a propósito (docs/10 §83b) y cae en ese caso: sin números y
@@ -97,7 +97,7 @@ fun sessionRowOf(
     val read = principal?.takeIf { it.startedAt != null }
     // Sin paso del nivel —la línea base— el modo sale de su primera lectura: el de la fila es `ADAPTIVE`, que
     // no leyó nadie (`StartTrainingSession`). Sus números y su título siguen fuera: lee dos textos y ninguno
-    // la resume (docs/fase-6-diseno.md §3.3), y la fila lo dice con su propia frase.
+    // la resume (docs/07 §6.2), y la fila lo dice con su propia frase.
     val first = principal ?: steps.sortedBy { it.stepIndex }.firstOrNull { it.textId != null }
     return SessionRow(
         id = session.id,

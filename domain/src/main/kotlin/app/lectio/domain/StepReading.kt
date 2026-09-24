@@ -14,7 +14,7 @@ import java.time.Clock
 import java.time.Instant
 
 /*
- * Leer un paso de una sesión con plan (docs/fase-6-diseno.md §3 y §4): prepararlo, guardar sus
+ * Leer un paso de una sesión con plan (docs/07 §7.1 y docs/02 §4): prepararlo, guardar sus
  * fragmentos y cerrarlo. Lo usa el lector a través de su costura con la sesión (`SessionBinding`)
  * cuando la navegación le pasa un `stepIndex`: se engancha a la sesión ya abierta, lee el texto, el
  * trozo y la configuración congelados del paso, guarda cada fragmento con su `stepIndex` y, al
@@ -46,7 +46,7 @@ class StepReading(
     val wpm: Int,
     /**
      * Si el lector no deja cambiar la velocidad: los dos pasos del par de la sesión completa, que es
-     * la condición de docs/07 §7.1 (docs/fase-6-diseno.md §3.1). En el resto de pasos, sí.
+     * la condición de docs/07 §7.1 (docs/07 §7.1). En el resto de pasos, sí.
      */
     val speedLocked: Boolean,
     /** El papel del paso para el adaptativo (docs/04 §6.5); null si no se guardó. */
@@ -69,7 +69,7 @@ class StepReading(
 /**
  * Prepara la lectura de un paso de una sesión con plan abierta: su texto y su trozo con la
  * configuración congelada del paso ([PrepareReading] con `frozen`), y, si se retoma, la palabra y la
- * velocidad por las que sigue **con los fragmentos de ese paso solos** (docs/fase-6-diseno.md §4). Los
+ * velocidad por las que sigue **con los fragmentos de ese paso solos** (docs/02 §4). Los
  * de los demás pasos son de otro trozo, y a veces de otro texto: sus índices de palabra no dicen nada
  * de este.
  *
@@ -115,8 +115,8 @@ class PrepareStepReading(
     /**
      * El del último tramo si se retoma; si no, el del plan; si no, el de los ajustes. Entre el mínimo
      * de hoy y el tope congelado del paso, como el lector (`ReaderViewModel`): el tope de los ajustes
-     * de hoy cambiaría a mitad de la sesión lo que el plan fijó al planificarla (docs/fase-6-diseno.md
-     * §3.1), y un sondeo se haría a otra velocidad.
+     * de hoy cambiaría a mitad de la sesión lo que el plan fijó al planificarla (docs/07
+     * §7.1), y un sondeo se haría a otra velocidad.
      */
     private suspend fun startWpm(
         step: SessionStepRecord,
@@ -135,11 +135,11 @@ class PrepareStepReading(
 /**
  * El dispositivo con que empieza a leerse un paso de una sesión con plan, en la fila de la sesión (docs/03
  * §2.3), que es la que lo guarda para las lecturas: el paso no tiene columnas del dispositivo
- * (docs/fase-6-diseno.md §2.1). Lo llaman el lector y el modo 1 al empezar la lectura de un paso, con el
+ * (docs/03 §2.4). Lo llaman el lector y el modo 1 al empezar la lectura de un paso, con el
  * dispositivo de la pantalla que presenta, que ya pidió el modo de más refresco (`PresentationWindowEffects`).
  *
  * - **El ahorro de batería** activo ahora marca la sesión, como si lo hubiera estado al empezar (G18), y
- *   los pasos que se cierren desde ahora quedan fuera del análisis (docs/fase-6-diseno.md §5). Devuelve si
+ *   los pasos que se cierren desde ahora quedan fuera del análisis (docs/04 §6.6). Devuelve si
  *   la marca **ahora**: docs/10 §106d pide aviso **y** marca, así que quien lee sabe antes de empezar que
  *   lo que lea desde ahora no cuenta, aunque no sea la primera lectura de la sesión.
  * - **El refresco** lo toma la fila en la **primera lectura** de la sesión —ningún paso que lee ha
@@ -211,7 +211,7 @@ suspend fun SessionRepository.markStepStarted(
 }
 
 /**
- * Los dos pasos del **par** de la sesión completa (docs/fase-6-diseno.md §3.1): la lectura RSVP y la
+ * Los dos pasos del **par** de la sesión completa (docs/07 §7.1): la lectura RSVP y la
  * RSVP con ORP, dos trozos seguidos del mismo texto al mismo WPM del plan. Son los únicos pasos del
  * plan con esos dos tipos; si falta uno de los dos, no hay par y devuelve vacío. Los dos llevan el
  * WPM bloqueado ([StepReading.speedLocked]) y, con un conjunto curado, enseñan 3 preguntas cada uno
@@ -233,7 +233,7 @@ data class RecordedStepBlock(
 )
 
 /**
- * Guarda un fragmento de un paso de lectura (docs/fase-6-diseno.md §1: lo leído entre dos puntos de
+ * Guarda un fragmento de un paso de lectura (docs/03 §2.4: lo leído entre dos puntos de
  * guardado, G17) con su `stepIndex`, y **suma** lo que añade a los agregados del paso y a los de la
  * sesión, las tres cosas en una transacción ([SessionRepository.saveStepBlock] con la sesión).
  *
@@ -313,7 +313,7 @@ class RecordStepBlock(
 
 /**
  * Cierra un paso de lectura: `DONE`, con su `completedAt` y su exclusión del análisis
- * (docs/fase-6-diseno.md §5): fuera si no se completó, si su timing no fue válido, si el texto se
+ * (docs/04 §6.6): fuera si no se completó, si su timing no fue válido, si el texto se
  * extrajo mal o si la sesión va con el ahorro de batería. Sus agregados ya están en él: los fue
  * sumando cada fragmento ([RecordStepBlock]). [completed] es que la lectura llegó al final y se vio
  * entera; lo decide el lector.
@@ -350,7 +350,7 @@ class CompleteReadingStep(
 }
 
 /**
- * El paso de lectura cerrado en [at] (docs/fase-6-diseno.md §5): `DONE`, [completed] y fuera del análisis
+ * El paso de lectura cerrado en [at] (docs/04 §6.6): `DONE`, [completed] y fuera del análisis
  * si no se completó, si su timing no fue válido, si su texto se extrajo mal —lo marcó el plan o lo dice
  * el texto ahora— o si [session] va con el ahorro de batería. Sus agregados son los que trae.
  */

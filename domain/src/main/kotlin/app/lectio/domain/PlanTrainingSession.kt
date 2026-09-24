@@ -14,7 +14,7 @@ import app.lectio.engine.tokenizer.LanguageProfile
 import kotlinx.coroutines.flow.first
 
 /**
- * El plan de la próxima sesión completa o corta (docs/07 §7.1–7.2, docs/fase-6-diseno.md §3.1 y §3.2),
+ * El plan de la próxima sesión completa o corta (docs/07 §7.1–7.2, docs/07 §7.1–7.2),
  * como datos y **sin escribir nada**: lo enseña «Entrenar» y lo escribe [StartTrainingSession].
  *
  * **Los pasos.** La completa: calentamiento (2 min, saltable), fijaciones sobre un trozo con guía 3,
@@ -126,7 +126,7 @@ class PlanTrainingSession(
 
     /**
      * Niveles 1–5: los demás pasos eligen primero, y el del nivel lee el trozo siguiente del texto del
-     * último de ellos, sin los que ya leen (docs/fase-6-diseno.md §3.1). Si entonces no queda trozo para el
+     * último de ellos, sin los que ya leen (docs/07 §7.1). Si entonces no queda trozo para el
      * nivel pero sin reservar sí lo había ([current] tiene texto), lo que falta es un trozo más de los que
      * se llevaron los demás, y se dice así ([TrainingPlan.Missing.levelTextAfterOthers]).
      */
@@ -200,7 +200,7 @@ class PlanTrainingSession(
     /**
      * El WPM y el papel de cada paso que lee: la sugerencia de su bucket —familia de su modo × familia
      * del género de su texto—, pedida una vez por bucket. El sondeo, solo en los pasos con preguntas
-     * inmediatas, que son las observaciones del adaptativo (docs/fase-6-diseno.md §5).
+     * inmediatas, que son las observaciones del adaptativo (docs/04 §6.6).
      */
     private suspend fun withPace(steps: List<PlannedStep>): List<PlannedStep> {
         val observed = steps

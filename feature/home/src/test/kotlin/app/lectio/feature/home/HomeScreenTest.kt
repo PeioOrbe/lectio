@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Lo que el inicio emite y dice de la sesión con plan (docs/fase-6-diseno.md §4 y §7): «Retomar» de su
+ * Lo que el inicio emite y dice de la sesión con plan (docs/02 §4 y docs/10 §103): «Retomar» de su
  * tarjeta es [HomeIntent.ResumePlan] y no el de la lectura de un texto, «Ejercicios» es
  * [HomeIntent.OpenDrills], y cada clase de plan se nombra como es.
  */

@@ -25,7 +25,7 @@ enum class SettingsSection {
     /**
      * La sección 6 de docs/07 §9, que llega por partes: el tamaño del trozo de lectura (fase 2, docs/10
      * §68d), la comprensión (fase 3: la fórmula, las preguntas por bloque y la seguridad) y, en la fase
-     * 6, la sesión que «Entrenar» ofrece primero y la distancia a la pantalla (docs/fase-6-diseno.md §8).
+     * 6, la sesión que «Entrenar» ofrece primero y la distancia a la pantalla (docs/07 §9).
      */
     TRAINING,
 }

@@ -152,7 +152,7 @@ sealed interface ProfileIntent {
 
     /**
      * «Hacer la línea base»: escribe su sesión con todos sus pasos (`StartTrainingSession`) y va a su
-     * anfitrión, como «Entrenar» (docs/fase-6-diseno.md §4).
+     * anfitrión, como «Entrenar» (docs/02 §4).
      */
     data object StartBaseline : ProfileIntent
 }

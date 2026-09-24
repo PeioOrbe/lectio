@@ -360,7 +360,7 @@ internal fun TextOverview.nextUnread(reserved: Set<String>): ChunkEntry? {
 
 /**
  * Los trozos sin leer de un texto, sin los de [reserved], en el orden en que una sesión con plan los
- * leería (docs/fase-6-diseno.md §3.1): desde el propuesto ([ReadingSuggestion.continueWith]) hasta el
+ * leería (docs/07 §7.1): desde el propuesto ([ReadingSuggestion.continueWith]) hasta el
  * final y, detrás, los que quedaron sin leer antes de él, como la regla de seguir y [nextUnread]. Si el
  * propuesto ya está leído —una relectura que quedó a medias—, la cola empieza en el siguiente sin leer.
  *

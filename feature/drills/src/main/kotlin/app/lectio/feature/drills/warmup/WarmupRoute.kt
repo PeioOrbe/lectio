@@ -10,7 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lectio.core.ui.presentation.PresentationWindowEffects
 
 /**
- * Entrada de navegación del calentamiento (docs/fase-6-diseno.md §4): libre, sin [sessionId]; como paso de
+ * Entrada de navegación del calentamiento (docs/02 §4): libre, sin [sessionId]; como paso de
  * una sesión con plan, con [sessionId] y [stepIndex], y al terminarlo o saltarlo llama a [onStepDone]. La
  * pantalla se queda encendida y sin barras mientras dura, como en la presentación.
  */

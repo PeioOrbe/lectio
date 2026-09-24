@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 
 /**
- * El cuestionario sobre un paso `TEST` (docs/fase-6-diseno.md §3.4, docs/06 §7), con los casos de uso de
+ * El cuestionario sobre un paso `TEST` (docs/06 §7, docs/06 §7), con los casos de uso de
  * verdad —`PrepareStepQuestions` y `ScoreStepQuestions`— sobre los pasos en memoria: las inmediatas de un
  * paso del par, que se enseñan en recuento; la retención, que dice su retraso real y no toca la lectura;
  * «sin medir» con su motivo; un paso ya puntuado al volver; y el fallo, que se dice. Sin `stepIndex`, el

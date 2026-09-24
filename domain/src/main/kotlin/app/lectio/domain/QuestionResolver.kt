@@ -110,7 +110,7 @@ class QuestionResolver(
      * hash del trozo y no mira cuántos ítems se pidieron, y el identificador de un conjunto
      * ([stableIdOf]) tampoco: un trozo generado una vez pidiendo cuatro devolvía cuatro para siempre,
      * también a los pasos de la sesión completa que piden seis para repartirlos 3 + 3
-     * (docs/fase-6-diseno.md §3.4). Por eso un conjunto local con menos ítems que puntúan de los
+     * (docs/06 §7). Por eso un conjunto local con menos ítems que puntúan de los
      * pedidos se vuelve a generar **solo con el generador local**: es barato, no sale del dispositivo
      * y la semilla es la del trozo, así que da lo mismo cada vez. Pasar por la cadena entera le
      * enviaría el trozo al remoto cada vez que se pidiera, y el trozo se envía al remoto **una sola

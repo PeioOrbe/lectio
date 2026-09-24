@@ -164,7 +164,7 @@ internal object Samples {
     /** Las dos rondas medidas: no queda ninguna. */
     fun baselineDone() = baselineProgress(round = null, measurable = false)
 
-    /** Los seis pasos de la línea base (docs/fase-6-diseno.md §3.3), para que el plan sea válido. */
+    /** Los seis pasos de la línea base (docs/07 §6.2), para que el plan sea válido. */
     private fun baselineSteps(): List<PlannedStep> {
         val config = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null)
         val first = TrainSamples.whole()

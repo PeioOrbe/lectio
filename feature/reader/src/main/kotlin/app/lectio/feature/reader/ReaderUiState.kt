@@ -55,12 +55,12 @@ sealed interface ReaderUiState {
          */
         val programLevel: Int? = null,
         /**
-         * Es un paso de una sesión con plan (docs/fase-6-diseno.md §4): nada de lo que congela el snapshot
+         * Es un paso de una sesión con plan (docs/02 §4): nada de lo que congela el snapshot
          * se puede cambiar, así que el panel no lo ofrece ni los atajos lo piden (`StepLocks.lockedByPlan`),
          * y salir cierra la sesión entera.
          */
         val planned: Boolean = false,
-        /** Uno de los dos pasos del par: la velocidad tampoco se cambia (docs/fase-6-diseno.md §3.1). */
+        /** Uno de los dos pasos del par: la velocidad tampoco se cambia (docs/07 §7.1). */
         val speedLocked: Boolean = false,
     ) : ReaderUiState {
         val orpEnabled: Boolean get() = snapshot.orpEnabled
@@ -87,7 +87,7 @@ sealed interface ReaderUiState {
 
     /**
      * Fin del texto de un paso de una sesión con plan: el paso está cerrado y la navegación vuelve al
-     * anfitrión de la sesión. No hay resumen: lo que sigue es otro paso (docs/fase-6-diseno.md §4).
+     * anfitrión de la sesión. No hay resumen: lo que sigue es otro paso (docs/02 §4).
      */
     data object StepDone : ReaderUiState
 

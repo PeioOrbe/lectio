@@ -8,7 +8,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 
 /**
- * Del paso que toca a lo que enseña el anfitrión (docs/fase-6-diseno.md §4): «3 de 11 · Campo visual · unos
+ * Del paso que toca a lo que enseña el anfitrión (docs/02 §4): «3 de 11 · Campo visual · unos
  * 3 min».
  */
 class TrainingSessionMappingTest : StringSpec({

@@ -18,7 +18,7 @@ data class TrainCard(val level: LevelDefinition)
 
 /**
  * La lectura de un texto sin terminar que se ofrece retomar (docs/10 §103d): la sesión abierta con
- * actividad guardada en los últimos 30 minutos (docs/fase-6-diseno.md §7), y no hace 30 minutos que
+ * actividad guardada en los últimos 30 minutos (docs/10 §103), y no hace 30 minutos que
  * empezó.
  */
 data class ResumeCard(
@@ -30,7 +30,7 @@ data class ResumeCard(
 )
 
 /**
- * Una sesión con plan sin terminar que se ofrece retomar (docs/fase-6-diseno.md §4 y §7): qué es y por
+ * Una sesión con plan sin terminar que se ofrece retomar (docs/02 §4 y docs/10 §103): qué es y por
  * dónde va, «Sesión completa · paso 5 de 11». Se retoma por su anfitrión, que sigue por el primer paso
  * pendiente; no nombra ningún texto, porque sus pasos leen varios.
  *
@@ -113,7 +113,7 @@ sealed interface HomeIntent {
     /** Retoma la sesión sin terminar (docs/10 §103d). */
     data object Resume : HomeIntent
 
-    /** Retoma la sesión con plan sin terminar, por su anfitrión (docs/fase-6-diseno.md §4). */
+    /** Retoma la sesión con plan sin terminar, por su anfitrión (docs/02 §4). */
     data object ResumePlan : HomeIntent
 
     /** «Ejercicios»: los de campo visual y procesamiento y el calentamiento, sueltos (docs/07 §4–§5). */

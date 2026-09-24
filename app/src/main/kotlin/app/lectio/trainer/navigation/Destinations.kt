@@ -30,7 +30,7 @@ data class TextDetail(val textId: String)
  * El lector, sobre un trozo de un texto (fase 2: se lee por trozos, docs/05 §5); con [sessionId]
  * retoma una sesión abierta (docs/10 §103d), con su trozo.
  *
- * Con [sessionId] y [stepIndex] lee **ese paso** de una sesión con plan (docs/fase-6-diseno.md §4): el
+ * Con [sessionId] y [stepIndex] lee **ese paso** de una sesión con plan (docs/02 §4): el
  * texto, el trozo, el modo y la configuración salen del paso, y [textId] y [segmentId] —los del paso, que
  * los pone `StepRoutes`— solo dicen cuál es. Al terminar no cierra la sesión: marca el paso y vuelve al
  * anfitrión (`TrainingSession`).
@@ -84,7 +84,7 @@ data class Conventional(
  * acepta lo que haya, y una línea base o un experimento **solo** corpus curado sin usar. Viaja por
  * la navegación y no por un ajuste para que no se pueda cambiar a mitad de una medida.
  *
- * Con [stepIndex], las preguntas de ese paso `TEST` de una sesión con plan (docs/fase-6-diseno.md §3.4),
+ * Con [stepIndex], las preguntas de ese paso `TEST` de una sesión con plan (docs/06 §7),
  * que sigue abierta: entonces [purpose] no cuenta —lo decide el paso— y al terminar se vuelve al
  * anfitrión, no a la fatiga.
  */
@@ -124,7 +124,7 @@ data object Library
 data object Train
 
 /**
- * El anfitrión de una sesión con plan (docs/fase-6-diseno.md §4): pregunta qué paso toca, lo enseña y abre
+ * El anfitrión de una sesión con plan (docs/02 §4): pregunta qué paso toca, lo enseña y abre
  * su pantalla; cada paso vuelve a uno nuevo, que vuelve a preguntar a la base. Se llega desde «Entrenar»
  * al empezar la sesión y desde el inicio al retomarla.
  */
@@ -136,7 +136,7 @@ data class TrainingSession(val sessionId: String)
 data object Drills
 
 /**
- * Una pasada de un ejercicio (docs/fase-6-diseno.md §4). [drillType] es el `DrillType` por su nombre. Sin
+ * Una pasada de un ejercicio (docs/02 §4). [drillType] es el `DrillType` por su nombre. Sin
  * [sessionId] es práctica libre; con [sessionId] y [stepIndex], ese paso de esa sesión con plan, que al
  * terminar no cierra la sesión: marca el paso y vuelve al anfitrión.
  */

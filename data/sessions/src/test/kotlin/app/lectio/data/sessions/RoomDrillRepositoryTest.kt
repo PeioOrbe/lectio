@@ -39,7 +39,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Los ejercicios sobre Room (docs/fase-6-diseno.md §6): una pasada entera o nada, un paso que no se
+ * Los ejercicios sobre Room (docs/04 §8.1): una pasada entera o nada, un paso que no se
  * guarda dos veces, lo que no cuadra no entra, y el historial por tipo.
  */
 @RunWith(AndroidJUnit4::class)

@@ -155,7 +155,7 @@ class ScoreAnswers(private val questions: QuestionRepository) {
 
 /**
  * La corrección, sin guardar nada: la comparten [ScoreAnswers], que guarda por su cuenta, y
- * `ScoreStepQuestions`, que guarda las respuestas con su paso (docs/fase-6-diseno.md §3.4).
+ * `ScoreStepQuestions`, que guarda las respuestas con su paso (docs/06 §7).
  */
 internal object AnswerScoring {
     private const val DEFAULT_OPTIONS = 4

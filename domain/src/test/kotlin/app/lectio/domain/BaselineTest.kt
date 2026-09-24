@@ -25,7 +25,7 @@ import java.time.Duration
 import kotlinx.coroutines.test.runTest
 
 /**
- * La línea base como sesión con plan (docs/10 §83b, §84d y §85b, docs/fase-6-diseno.md §3.3): qué lee
+ * La línea base como sesión con plan (docs/10 §83b, §84d y §85b, docs/07 §6.2): qué lee
  * cada ronda, qué pasa cuando no quedan textos reservados, cuándo se ofrece la segunda y qué deja —o no
  * deja— en el perfil.
  */

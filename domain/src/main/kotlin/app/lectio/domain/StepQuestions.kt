@@ -20,7 +20,7 @@ import java.time.Instant
 import kotlinx.coroutines.flow.first
 
 /*
- * Las preguntas de un paso `TEST` de una sesión con plan (docs/fase-6-diseno.md §3.4, docs/06 §7):
+ * Las preguntas de un paso `TEST` de una sesión con plan (docs/06 §7, docs/06 §7):
  * prepararlas al llegar al paso, con el reparto 3 + 3 del par y su retención a los diez minutos, y
  * puntuarlas con el paso en una transacción. Lo usa el cuestionario cuando la navegación le pasa un
  * `stepIndex`: entonces no trabaja sobre la sesión sino sobre el paso, y al terminar no cierra nada.
@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Cómo se reparten las preguntas de un conjunto entre un paso de preguntas y su retención
- * (docs/fase-6-diseno.md §3.4, docs/06 §7), y cuántas hacen falta para qué.
+ * (docs/06 §7, docs/06 §7), y cuántas hacen falta para qué.
  */
 object StepQuestionSplit {
     /**
@@ -54,7 +54,7 @@ object StepQuestionSplit {
      * generador no devuelve conjuntos por debajo; un paso del par enseña tres de un conjunto de seis,
      * y su resultado se guarda —es el dato— pero **no es una medida por sí solo**: se enseña como
      * recuento («2 de 3», no «67 %») y solo entra en el adaptativo junto con su par, que es una
-     * observación de seis ítems (docs/fase-6-diseno.md §3.4 y §5). Lo mismo una retención de dos o tres.
+     * observación de seis ítems (docs/06 §7 y docs/04 §6.6). Lo mismo una retención de dos o tres.
      */
     const val MIN_SCORING_ITEMS = 4
 
@@ -158,7 +158,7 @@ sealed interface StepQuestions {
 }
 
 /**
- * Prepara las preguntas de un paso `TEST` **al llegar a él** (docs/fase-6-diseno.md §3.4): sobre el
+ * Prepara las preguntas de un paso `TEST` **al llegar a él** (docs/06 §7): sobre el
  * trozo del paso de lectura por el que pregunta, con [PrepareQuestions], y las deja escritas en el
  * paso (`questionSetId`, `questionIds`, y en `questionCount` las que puntúan de verdad) para que
  * retomar enseñe las mismas. Es idempotente: un paso que ya tiene sus preguntas las enseña sin volver
@@ -178,13 +178,13 @@ sealed interface StepQuestions {
  *   le quedan [StepQuestionSplit.MIN_KEPT] para la retención, esta queda `SKIPPED` con
  *   `NOT_ENOUGH_ITEMS`. La trampa va con las inmediatas.
  * - **Una variante curada no se parte** si no hay retención que se lleve el resto, salvo en el par: un
- *   paso así la enseña entera (docs/fase-6-diseno.md §3.2: medio conjunto se perdería). Los dos pasos
+ *   paso así la enseña entera (docs/07 §7.2: medio conjunto se perdería). Los dos pasos
  *   del par enseñan tres cada uno, curados o no, para comparar lo mismo con lo mismo.
  * - **Sin medir**: si la lectura no terminó o no llegó al final, el paso queda `SKIPPED` con
  *   `SOURCE_NOT_DONE`; si no hay preguntas, con `NO_QUESTIONS`. Su retención, si todavía no tenía las
  *   suyas, se salta con él y por lo mismo.
  * - **Una lectura completa pero fuera del análisis** (timing no válido, texto mal extraído, ahorro de
- *   batería: docs/fase-6-diseno.md §5) **se pregunta igual**: se leyó entera, así que no es «no
+ *   batería: docs/04 §6.6) **se pregunta igual**: se leyó entera, así que no es «no
  *   completada», y su comprensión es el dato. Lo que la deja fuera del adaptativo y de las medias
  *   (G57) es su `excludedFromAnalysis`, que ya está en ella; saltarla perdería el dato para nada y, en
  *   la línea base, gastaría el texto reservado sin preguntar sus variantes.
@@ -378,7 +378,7 @@ class PrepareStepQuestions(
 
 /**
  * Cuántas preguntas le tocan a un paso y a quién más afectan: el reparto con el otro paso que pregunta
- * por la misma lectura con otro retraso ([partner]; docs/fase-6-diseno.md §3.4). Lo normal es que el
+ * por la misma lectura con otro retraso ([partner]; docs/06 §7). Lo normal es que el
  * paso inmediato se prepare primero y escriba a la vez las de su retención ([fills]). Un paso de
  * retención que llega sin las suyas ([delayed]) se reparte igual y se queda con la parte guardada, sin
  * las que ya enseñó el otro ([taken]); sin paso inmediato, se queda las primeras del reparto.
@@ -458,7 +458,7 @@ private class ShareRequest(
                     it.aboutStepIndex == step.aboutStepIndex &&
                     it.delayBucket.isDelayed != delayed
             }
-            // el reparto 3 + 3: los pasos del par y la lectura con retención (docs/fase-6-diseno.md §3.1)
+            // el reparto 3 + 3: los pasos del par y la lectura con retención (docs/07 §7.1)
             val halved = partner != null || reading.stepIndex in comparedPair(steps)
             return ShareRequest(
                 delayed = delayed,
@@ -577,7 +577,7 @@ data class StepScore(
  *   efectiva —no leyó nada—, así que su `scoreFormulaId` sigue en `NONE`, y queda **siempre fuera del
  *   análisis**
  *   (`excludedFromAnalysis = true`): no es una observación —la observación es la lectura
- *   (docs/fase-6-diseno.md §5)—, y así ninguna consulta de «pasos con comprensión y dentro del
+ *   (docs/04 §6.6)—, y así ninguna consulta de «pasos con comprensión y dentro del
  *   análisis» (los máximos del perfil, las estadísticas) cuenta como lectura una retención a los diez
  *   minutos, ni dos veces la comprensión inmediata. Lo que cuenta es la exclusión de la lectura;
  * - si las preguntas son las **inmediatas**, **el paso de lectura** con su comprensión, su corregida y

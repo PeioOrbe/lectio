@@ -167,7 +167,7 @@ class UserPreferencesTest : StringSpec({
             ChunkingDefaults.TIMING_PROPORTIONAL
     }
 
-    // Fase 6 (docs/fase-6-diseno.md §8): 0 es «sin introducir», y lo demás cae entre 20 y 80 cm.
+    // Fase 6 (docs/07 §9): 0 es «sin introducir», y lo demás cae entre 20 y 80 cm.
     "la distancia ojo-pantalla queda sin introducir o entre 20 y 80 cm, y volver a recortar no cambia nada" {
         checkAll(Arb.int(-1_000..1_000)) { cm ->
             val c = UserPreferences(eyeDistanceCm = cm).coherent()
