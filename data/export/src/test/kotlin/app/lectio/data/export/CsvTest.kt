@@ -36,8 +36,11 @@ class CsvTest : StringSpec({
 
         sinMedir shouldBe listOf("")
         ceroDeVerdad shouldBe listOf("0.000")
-        withClue("y lo mismo con los enteros y los textos") {
-            CsvRow().int(null).long(null).text(null).build() shouldBe listOf("", "", "")
+        withClue("y lo mismo con los enteros, los textos y las banderas") {
+            CsvRow().int(null).long(null).text(null).flag(null).build() shouldBe listOf("", "", "", "")
+        }
+        withClue("una bandera nula no es un 0: «no se registró» no es «se comprobó y estaba apagado»") {
+            CsvRow().flag(false).build() shouldBe listOf("0")
         }
     }
 

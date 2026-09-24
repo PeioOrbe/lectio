@@ -1131,7 +1131,7 @@ Tres formatos, desde Ajustes → Datos:
 |---|---|---|
 | `lectio-sessions.csv` | Una fila por sesión, columnas planas | Abrir en una hoja de cálculo |
 | `lectio-full.json` | Volcado completo, todas las tablas, con la versión de esquema de cada base (`lectio.db` y `timing.db`) | Copia de seguridad y restauración |
-| `lectio-research-bundle.zip` | `sessions.csv`, `steps.csv` (una fila por paso, desde la v7: el modo, el texto, la configuración y el resultado de cada uno), `blocks.csv` (cada fragmento con su `stepIndex`), `segments.csv` (los instantes de `timing.csv` y `events.csv` son relativos a su segmento), `events.csv`, `answers.csv` (con el `stepIndex` de la lectura por la que preguntan y su `answeredAt`), `questions.csv`, `timing.csv`, `drills.csv`, `drill_trials.csv` (cada ensayo, marcados incluidos), `fatigue.csv`, `experiments.csv`, `README.md` con el diccionario de variables y `schema.json` | Análisis en R/Python |
+| `lectio-research-bundle.zip` | `sessions.csv`, `steps.csv` (una fila por paso, desde la v7: el modo, el texto, la configuración y el resultado de cada uno), `blocks.csv` (cada fragmento con su `stepIndex`), `segments.csv` (los instantes de `timing.csv` y `events.csv` son relativos a su segmento), `events.csv`, `answers.csv` (con el `stepIndex` de la lectura por la que preguntan y su `answeredAt`), `questions.csv`, `timing.csv`, `drills.csv`, `drill_trials.csv` (cada ensayo, marcados incluidos), `fatigue.csv`, `probes.csv` (cada sonda de retención diferida, **respondida o no**), `experiments.csv`, `README.md` con el diccionario de variables y `schema.json` | Análisis en R/Python |
 
 El `README.md` del paquete se genera automáticamente e incluye el diccionario de cada columna, las unidades y una advertencia sobre `timingValid`. Sin diccionario, un CSV de 40 columnas es inútil dentro de seis meses.
 
@@ -1143,6 +1143,12 @@ Lo que fijó la fase 7 al escribir `:data:export` (el módulo 41), por si alguna
 - **Una fila que no case con su cabecera no se escribe.** Es el fallo más caro de un CSV: no rompe nada al escribirlo, desplaza todas las columnas de la derecha, y quien lo lea analizará una variable creyendo que es otra. Vale más una exportación que no sale que una que miente.
 - **El orden de las columnas es contrato** y no cambia: un script que lee por posición se rompería en silencio. Las columnas nuevas van al final.
 - **`experiments.csv` no viaja todavía**, y el `README` dice que no es un fichero vacío a propósito sino que su tabla llega con la fase 8. `drills.csv` sí, desde que la fase 6 trajo `drill_result`.
+- **`probes.csv` lo añadió la fase 7** y no estaba en esta lista, porque la lista se escribió antes que la tabla. Va porque **la sonda que nunca se respondió no está en ningún otro sitio**: sus respuestas están en `answers.csv`, pero una fila con `completedAt` vacío es una cita a la que el lector no acudió, y es justo la que desaparece si solo se exportan las respuestas. Una curva de retención dibujada sin ellas sale mejor de lo que fue.
+- **Las tablas vacías viajan con su cabecera y sin filas**, que no es lo mismo que no viajar: un fichero ausente se lee como «esta versión no exportaba eso» y uno de cero filas, como «no hubo ninguno». La única que no viaja es `experiments.csv`, y ahí la diferencia sí existe.
+- **El `schema.json` se genera de las cabeceras de verdad**, no de una lista escrita aparte, y un test compara fichero a fichero lo que declara con la primera línea de cada CSV.
+- **El paquete es reproducible byte a byte** —la marca de tiempo de cada entrada es la de la exportación, no la del reloj al escribir— y el `README.md` va el primero dentro del `.zip`, antes del esquema y de los datos.
+- **Las opciones de un ítem van en cinco columnas fijas** (`option_0..option_4`): son prosa española y cualquier separador puede aparecer dentro de una opción. Cinco es el máximo que el doc. 10 §75 llegó a proponer; un ítem con más falla la exportación en vez de perder opciones en silencio.
+- **`questions.csv` lleva las respuestas correctas**, porque sin ellas no se recalcula ninguna comprensión, y el `README` dice lo que eso implica con N = 1: **leer tu propia exportación gasta el corpus**.
 
 **Dos cosas que el diccionario tiene que decir bien** (v7, fase 6):
 

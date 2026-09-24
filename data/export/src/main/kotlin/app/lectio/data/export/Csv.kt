@@ -72,7 +72,14 @@ class CsvRow {
 
     fun long(value: Long?): CsvRow = add(value?.toString().orEmpty())
 
-    fun flag(value: Boolean): CsvRow = add(if (value) "1" else "0")
+    /**
+     * Un booleano como `1`/`0`.
+     *
+     * Acepta `null` por la misma razón que [number]: hay banderas que pueden no haberse registrado
+     * —el `powerSaveActive` de los pasos migrados—, y un `0` ahí diría «se comprobó y estaba
+     * apagado», que es una afirmación que nadie hizo.
+     */
+    fun flag(value: Boolean?): CsvRow = add(value?.let { if (it) "1" else "0" }.orEmpty())
 
     /**
      * Un número real, con [decimals] decimales y punto decimal.

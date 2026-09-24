@@ -23,7 +23,8 @@ object VariableDictionary {
     ): String = """
         |# Paquete de investigación de Lectio
         |
-        |Exportado el $exportedAt · `lectio.db` v$lectioSchemaVersion · `timing.db` v$timingSchemaVersion · app $appVersionCode
+        |Exportado el $exportedAt · app $appVersionCode
+        |Esquemas: `lectio.db` v$lectioSchemaVersion · `timing.db` v$timingSchemaVersion
         |
         |Estos son los datos de **un solo lector** (N = 1). No hay medias de otras personas con las
         |que comparar, ni las habrá: la app es un instrumento de medida sobre ti.
@@ -73,6 +74,35 @@ object VariableDictionary {
         |  filas, esas velocidades efectivas no son la misma magnitud.
         |- **`text_difficulty` y `text_genre` son los que la sesión congeló**, no los del texto de hoy:
         |  el texto pudo recalcularse después.
+        |- **En `drills.csv`, `accuracy` y la tasa de la escalera son números distintos.** `accuracy`
+        |  sale de todos los ensayos que cuentan; la escalera la mueven solo algunos
+        |  (`drives_staircase` en `drill_trials.csv`), y su tasa es
+        |  `staircase_correct_count / staircase_trial_count`. En el campo visual la diferencia es
+        |  grande: uno de cada cuatro ensayos va a la izquierda a propósito y se acierta cerca del
+        |  azar, así que la pasada ronda el 69 % mientras la escalera va por su 80 %.
+        |- **Un `threshold_estimate` censurado no es una medida del lector**, es el extremo del
+        |  ejercicio: mira `threshold_censoring` y `censored_at_hard_end` antes de usarlo.
+        |
+        |## El retraso de una prueba diferida: la etiqueta no es el dato
+        |
+        |`delay_bucket` (en `steps.csv`, `answers.csv` y `probes.csv`) es **lo que se pidió**, no lo
+        |que pasó. Una prueba «de 24 horas» contestada a las 40 h se registra a las 40 h. El retraso
+        |real es `answers.answered_at` menos el `completed_at` del paso de lectura por el que pregunta
+        |(`steps.csv`, por `session_id` y el `about_step_index` del paso de preguntas). **Analizar el
+        |olvido agrupando por `delay_bucket` es analizar la intención, no la memoria.**
+        |
+        |Y falta la otra mitad: `probes.csv` trae también las sondas que **nunca se respondieron**
+        |(`completed_at` vacío). Sin ellas, una curva de retención se dibuja solo con las citas a las
+        |que se acudió, y sale mejor de lo que fue. `notified_at` separa la sonda que avisó y no se
+        |contestó de la que nunca llegó a avisar: la primera dice algo del lector, la segunda de la app.
+        |
+        |## Este paquete lleva las respuestas correctas
+        |
+        |`questions.csv` incluye `correct_index` y las opciones, porque sin ellos no se puede
+        |recalcular ninguna comprensión. Eso tiene una consecuencia: **leer tu propia exportación gasta
+        |el corpus.** Con N = 1 no hay otra persona a la que preguntar, así que un ítem que te hayas
+        |estudiado ya no mide nada, y la app no tiene forma de saber que lo has visto. Si vas a mirar
+        |este fichero, mira antes cuáles son los textos reservados para la línea base.
         |
         |## Lo que este paquete todavía no trae
         |
@@ -95,7 +125,9 @@ object VariableDictionary {
         || `questions.csv` | pregunta | `question_set_id` |
         || `answers.csv` | respuesta | `session_id`, `question_id` |
         || `timing.csv` | muestra de presentación | `block_id`, `segment_index` |
-        || `drills.csv` | ejercicio completado | `session_id` |
+        || `drills.csv` | ejercicio completado | `session_id`, `step_index` |
+        || `drill_trials.csv` | ensayo de un ejercicio, marcados incluidos | `drill_result_id` |
         || `fatigue.csv` | informe de fatiga | `session_id` |
+        || `probes.csv` | sonda de retención diferida, respondida o no | `origin_session_id` |
     """.trimMargin()
 }
