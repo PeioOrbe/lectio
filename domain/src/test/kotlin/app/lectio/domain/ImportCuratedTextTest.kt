@@ -31,10 +31,16 @@ import kotlinx.coroutines.flow.first
  *
  * El cuerpo de un texto del corpus no cambia nunca dentro de un mismo identificador —los offsets de
  * cada ítem apuntan a él (docs/06 §2.2)—, así que a partir del segundo arranque el texto siempre se
- * reconoce por el hash. Sus conjuntos de preguntas **sí** cambian: la variante C de las ventanas
- * diferidas (docs/06 §7) no existe todavía y llegará en una versión posterior de la app. Si la carga
- * se saltara el fichero entero por el hash del cuerpo, esa variante no entraría nunca en un móvil
- * que ya hubiera arrancado una vez.
+ * reconoce por el hash. Sus conjuntos de preguntas **sí** cambian, de dos maneras:
+ *
+ *  - **aparecen conjuntos nuevos**: la variante C de las ventanas diferidas (docs/06 §7) no existe
+ *    todavía y llegará en una versión posterior de la app;
+ *  - **los mismos vuelven con otra calidad**: es el cierre de A5, donde los doce ficheros pasan a
+ *    `docs/corpus/aceptados` con su `reviewedBy` y su `textSha256` y suben de B a A.
+ *
+ * Si la carga se saltara el fichero entero por el hash del cuerpo, ninguna de las dos cosas entraría
+ * nunca en un móvil que ya hubiera arrancado una vez. Y lo que ya se respondió no se toca en ningún
+ * caso: sube de calidad el conjunto que nadie ha usado, no el que ya midió algo.
  */
 class ImportCuratedTextTest : StringSpec({
 

@@ -28,10 +28,14 @@ interface RetentionDao {
     /**
      * Programa una sonda. **ABORT y no REPLACE**: el índice único de `(originSessionId, delayBucket)`
      * rechaza la segunda del mismo par y esta inserción **falla** con `SQLiteConstraintException`,
-     * como [AdaptiveDao.insertUpdate]. **No es idempotente por sí sola**: quien programa mira antes
-     * con [probeFor] e inserta solo si no hay nada. Si el cierre de la sesión se repite —la app muere
-     * entre programar y volver—, `REPLACE` borraría el `completedAt` y el `score` de una sonda que
-     * quizá ya se respondió, y la curva perdería un punto medido.
+     * como [AdaptiveDao.insertUpdate]. Si el cierre de la sesión se repite —la app muere entre
+     * programar y volver—, `REPLACE` borraría el `completedAt` y el `score` de una sonda que quizá ya
+     * se respondió, y la curva perdería un punto medido.
+     *
+     * **No es idempotente por sí sola**: quien programa mira antes con [probeFor] e inserta solo si no
+     * hay nada, y esa pareja mirar-e-insertar **no es atómica**. Lo que garantiza «una sonda por sesión
+     * y ventana» es el índice, no la comprobación previa: si dos programaciones se cruzan, la segunda
+     * falla aquí, y quien llama tiene que tratar ese fallo como «ya estaba» y no como un error.
      */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(probe: RetentionProbeEntity)
@@ -51,14 +55,16 @@ interface RetentionDao {
         bucket: DelayBucket,
     ): RetentionProbeEntity?
 
-    /** Todas las de una sesión, de la ventana más cercana a la más lejana: lo que el resumen enseña. */
+    /** Todas las de una sesión, de la cita más cercana a la más lejana. */
     @Query("SELECT * FROM retention_probe WHERE originSessionId = :sessionId ORDER BY scheduledFor")
     suspend fun probesOf(sessionId: String): List<RetentionProbeEntity>
 
     /**
      * Las pendientes cuya cita ya pasó, la más antigua primero: lo que el `Worker` recoge al
-     * despertar y lo que la pantalla de inicio ofrece responder. Pendiente es sin responder, aunque
-     * ya se avisara: avisar no cierra nada.
+     * despertar. Pendiente es sin responder, aunque ya se avisara: avisar no cierra nada.
+     *
+     * Dónde se ofrecen para responderlas no lo fija ningún documento todavía: la lista de tarjetas del
+     * inicio de docs/07 §8 no las incluye, y la pantalla es de esta fase.
      */
     @Query("SELECT * FROM retention_probe WHERE completedAt IS NULL AND scheduledFor <= :now ORDER BY scheduledFor")
     suspend fun due(now: Instant): List<RetentionProbeEntity>
@@ -84,9 +90,9 @@ interface RetentionDao {
      * con otra, porque la segunda ya no mediría retención sino la prueba anterior. Devuelve las filas
      * cambiadas, 0 si alguien se adelantó.
      *
-     * [score] es nulable a propósito: una sonda respondida por debajo del suelo de cuatro ítems que
-     * puntúen (docs/09 G51) se cierra **sin** puntuación, y eso es «sin medir» y no un cero
-     * (docs/00 P1).
+     * [score] es nulable a propósito: una sonda que se respondió sin que nada puntuara se cierra
+     * **sin** puntuación, y eso es «sin medir» y no un cero (docs/00 P1). Cuándo pasa eso y por qué no
+     * lleva identificador de fórmula al lado, en el KDoc de [RetentionProbeEntity.score].
      */
     @Query("UPDATE retention_probe SET completedAt = :at, score = :score WHERE id = :id AND completedAt IS NULL")
     suspend fun markCompleted(
@@ -101,13 +107,16 @@ interface RetentionDao {
      *
      * Devuelve una fila por sonda y no una media por ventana, por dos motivos. El primero es docs/06
      * §7: una sonda de 24 h respondida a las 40 h «se agrupa aparte», y esa decisión es del retraso
-     * efectivo —[RetentionProbeEntity.completedAt] menos su cita, más el nominal de la ventana—, que
-     * en SQL no se puede repartir sin meter aquí la tabla de nominales. El segundo es la regla de la
-     * casa: los agregados se calculan fuera de SQL. La curva la arma quien la pinta, con estos puntos
-     * y con el de la ventana inmediata, que no está en esta tabla (`session.retentionImmediate`).
+     * efectivo —[RetentionProbeEntity.completedAt] menos su cita, más el nominal de la ventana; la
+     * derivación entera y el contrato del que depende, en el KDoc de
+     * [RetentionProbeEntity.scheduledFor]—, que en SQL no se puede repartir sin meter aquí la tabla de
+     * nominales. El segundo es la regla de la casa: los agregados se calculan fuera de SQL. La curva
+     * la arma quien la pinta, con estos puntos y con el de la ventana inmediata, que no está en esta
+     * tabla (`session.retentionImmediate`).
      *
-     * El filtro de `excludedFromAnalysis` es G57: `excludedFromAnalysis` significa «esta no entra en
-     * las series que se analizan», y si entrara en la curva el campo no significaría eso.
+     * El filtro de `excludedFromAnalysis` sigue el criterio de docs/09 G57, que lo escribió para las
+     * medias de las estadísticas: el campo significa «esta no entra en las series que se analizan», y
+     * si entrara en la curva de olvido no significaría eso.
      */
     @Query(
         """

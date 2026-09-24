@@ -1,6 +1,7 @@
 package app.lectio.engine.adaptive
 
 import app.lectio.engine.metrics.corrected
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.doubles.plusOrMinus
@@ -120,8 +121,8 @@ class PsychometricFitTest : StringSpec({
     "una velocidad sostenible negativa es 0, con la misma lectura: no hay velocidad" {
         // A apenas por encima del objetivo y una transición ancha: con A = 0,81, w50 = 300 y
         // s = 100, `300 + 100 · ln(0,81/0,80 − 1)` son −138 WPM. La curva se recupera de once
-        // lecturas sin ruido entre 100 y 600, porque el constructor es privado y el 0 tiene que
-        // salir de un ajuste, no de unos parámetros puestos a mano.
+        // lecturas sin ruido entre 100 y 600: el 0 tiene que salir de un ajuste y no de unos
+        // parámetros puestos a mano, que es lo que `curveOnly` admitiría.
         val ancha = CurveParams(0.81, 300.0, 100.0)
         val obs = List(11) { 100.0 + 50.0 * it }.map { Observation(it, CurveSolver.predict(ancha, it), items) }
 
@@ -391,6 +392,47 @@ class PsychometricFitTest : StringSpec({
                 muchas.predictError(wpm) shouldBeLessThan pocas.predictError(wpm)
             }
         }
+    }
+
+    // Reconstruir desde el estado guardado (docs/10 §125b): `adaptive_state` congela la terna y no
+    // la covarianza, así que la curva se recupera entera y la banda no existe.
+
+    "la curva reconstruida desde el estado predice lo mismo que el ajuste del que salió" {
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+        val guardada = PsychometricFit.curveOnly(fit.params, fit.observationCount, fit.fitConfidence)
+
+        guardada.params shouldBe fit.params
+        guardada.observationCount shouldBe fit.observationCount
+        guardada.fitConfidence shouldBe fit.fitConfidence
+        listOf(60.0, 350.0, 430.0, 466.0, 900.0).forEach { wpm ->
+            withClue("a $wpm WPM") { guardada.predict(wpm) shouldBe fit.predict(wpm) }
+        }
+        guardada.sustainableWpm(corrected(0.85, 4)) shouldBe fit.sustainableWpm(corrected(0.85, 4))
+    }
+
+    "la curva reconstruida no trae banda y lo dice, en vez de fingir una" {
+        val fit = PsychometricFit.fit(corregida, config.prior, sinPrior)
+        val guardada = PsychometricFit.curveOnly(fit.params, fit.observationCount, fit.fitConfidence)
+
+        fit.hasErrorBand shouldBe true
+        guardada.hasErrorBand shouldBe false
+        withClue("sin la covarianza guardada no hay banda: el tope es «no se sabe», no un ± estrecho") {
+            guardada.predictError(390.0) shouldBe PsychometricFit.MAX_PREDICT_ERROR
+            guardada.sustainableWpmError(corrected(0.85, 4)) shouldBe PsychometricFit.MAX_ERROR
+        }
+    }
+
+    "un ajuste singular tampoco tiene banda, y se pregunta por el mismo sitio" {
+        val mismoWpm = List(6) { Observation(400.0, 0.8, items) }
+
+        PsychometricFit.fit(mismoWpm, config.prior, sinPrior).hasErrorBand shouldBe false
+    }
+
+    "la curva reconstruida rechaza un recuento negativo o una confianza fuera de 0..1" {
+        val params = CurveParams(0.92, 450.0, 90.0)
+
+        shouldThrow<IllegalArgumentException> { PsychometricFit.curveOnly(params, -1, 0.5) }
+        shouldThrow<IllegalArgumentException> { PsychometricFit.curveOnly(params, 3, 1.5) }
     }
 
     "la banda nunca es negativa, ni NaN, ni más ancha que la escala de comprensión" {

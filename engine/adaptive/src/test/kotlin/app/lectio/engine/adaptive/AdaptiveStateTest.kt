@@ -55,6 +55,17 @@ class AdaptiveStateTest : StringSpec({
         shouldThrow<IllegalArgumentException> { AdaptiveState.fromBaseline(0, 0.85, config) }
     }
 
+    "la curva guardada se lee como curva y sin banda: la covarianza no se guarda con la terna" {
+        val s = AdaptiveState.initial(startTargetWpm = 250, comprehensionTarget = 0.85, config = config)
+        val curva = s.fittedCurve()
+
+        curva.params shouldBe CurveParams(asymptote = s.asymptote, w50 = s.w50, slope = s.slope)
+        curva.observationCount shouldBe s.observationCount
+        curva.fitConfidence shouldBe s.fitConfidence
+        curva.predict(s.w50) shouldBe (s.asymptote / 2 plusOrMinus 1e-9)
+        curva.hasErrorBand shouldBe false
+    }
+
     "el sondeo toca con meseta y una de cada cinco sesiones" {
         val s = AdaptiveState.initial(250, 0.85, config)
 

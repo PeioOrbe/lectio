@@ -55,6 +55,20 @@ data class AdaptiveState(
      */
     fun probeDue(config: AdaptiveConfig): Boolean = plateauDetected && sessionsSinceProbe >= config.probeEvery - 1
 
+    /**
+     * La curva ajustada que este estado congela, leída como [PsychometricFit] para dibujarla
+     * (docs/07 §8.1, docs/10 §125b): es la que gobierna el entrenamiento, no una reajustada aparte.
+     *
+     * **Sin banda**, porque la covarianza no se guarda con la terna: [PsychometricFit.hasErrorBand]
+     * vale `false` y los errores salen a su tope, que es «no se sabe». Entero, en
+     * [PsychometricFit.curveOnly].
+     */
+    fun fittedCurve(): PsychometricFit = PsychometricFit.curveOnly(
+        params = CurveParams(asymptote = asymptote, w50 = w50, slope = slope),
+        observationCount = observationCount,
+        fitConfidence = fitConfidence,
+    )
+
     companion object {
         /**
          * Un bucket que empieza sin línea base: la curva es el prior de la configuración y el

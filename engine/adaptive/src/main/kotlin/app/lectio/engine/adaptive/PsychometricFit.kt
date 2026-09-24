@@ -42,6 +42,20 @@ class PsychometricFit private constructor(
     /** `(JᵀWJ + P)⁻¹ · σ²`, 3 × 3 por filas en el orden (A, w50, s). */
     private val covariance: DoubleArray,
 ) {
+    /**
+     * Si este ajuste trae covarianza, que es lo único con lo que se puede calcular una banda. Es
+     * `false` en dos casos, y en los dos [predictError] y [sustainableWpmError] devuelven su tope
+     * —[MAX_PREDICT_ERROR] y [MAX_ERROR]—, que en esta clase significa «no se sabe»:
+     * - una curva reconstruida desde el estado guardado ([curveOnly]), porque `adaptive_state`
+     *   congela la terna y no la matriz;
+     * - un ajuste cuya matriz normal es singular —sin prior y con todas las observaciones al mismo
+     *   WPM—, donde los datos no determinan la curva en alguna dirección.
+     *
+     * Quien dibuje la banda de docs/07 §8.1 lo mira antes de dibujarla: pintar ese tope como banda
+     * sería enseñar una incertidumbre inventada donde no hay ninguna calculada.
+     */
+    val hasErrorBand: Boolean = covariance.all { it.isFinite() }
+
     val asymptote: Double get() = params.asymptote
     val w50: Double get() = params.w50
     val slope: Double get() = params.slope
@@ -59,9 +73,13 @@ class PsychometricFit private constructor(
      * vertical: aquel da el ± de una velocidad y este el ± de una comprensión, que es lo que hace
      * falta para pintar una banda a lo largo del eje.
      *
-     * **De qué ajuste sale.** La covarianza no se guarda: `adaptive_state` congela la terna
-     * (`asymptote`, `w50`, `slope`) y no la matriz, así que esto **no** es alcanzable desde el
-     * estado persistido. El camino es el que describe docs/03 §6 —«los agregados pesados (curva
+     * **De qué ajuste sale, y por qué no del guardado.** La covarianza no se guarda:
+     * `adaptive_state` congela la terna (`asymptote`, `w50`, `slope`) y no la matriz. La curva que
+     * gobierna el entrenamiento sí se reconstruye entera desde ahí ([curveOnly],
+     * [AdaptiveState.fittedCurve]), pero su banda **no**: sobre esa curva [hasErrorBand] vale
+     * `false` y esto devuelve [MAX_PREDICT_ERROR], que es «no se sabe» y no se pinta como banda.
+     *
+     * Con banda solo hay un camino, el que describe docs/03 §6 —«los agregados pesados (curva
      * psicométrica ajustada) se calculan fuera de SQL: son ajustes iterativos»—: quien pinta llama
      * a [fit] con las observaciones que ya está enseñando y pregunta a esa curva. La consecuencia
      * hay que saberla: esa curva **no es exactamente** la que gobierna el entrenamiento, porque el
@@ -98,8 +116,8 @@ class PsychometricFit private constructor(
      * el gráfico hace bien en no dibujar la curva mucho más allá del rango con observaciones.
      *
      * Nunca pasa de [MAX_PREDICT_ERROR]: la comprensión vive en 0..1, así que una banda más ancha
-     * que la escala entera no dice más que «no se sabe». Eso es también lo que sale cuando la
-     * covarianza no es definida positiva —una matriz casi singular—, nunca «±0».
+     * que la escala entera no dice más que «no se sabe». Eso es también lo que sale cuando no hay
+     * covarianza que usar —[hasErrorBand] en `false`—, nunca «±0».
      */
     fun predictError(wpm: Double): Double {
         require(wpm.isFinite()) { "el WPM tiene que ser un número: $wpm" }
@@ -136,10 +154,11 @@ class PsychometricFit private constructor(
     }
 
     /**
-     * Error típico de [sustainableWpm] por el método delta sobre la covarianza del ajuste: el
-     * «±38» de docs/07 §7.4 y docs/10 §125b. Es 0 cuando el objetivo no se alcanza —no hay
-     * velocidad de la que dar el error— y nunca pasa de [MAX_ERROR]: una banda más ancha que la
-     * escala entera no dice más que «no se sabe».
+     * Error típico —**una** sigma, como [predictError]— de [sustainableWpm], por el método delta
+     * sobre la covarianza del ajuste: el «±38» de docs/07 §7.4 y docs/10 §125b. Es 0 cuando el
+     * objetivo no se alcanza —no hay velocidad de la que dar el error— y nunca pasa de [MAX_ERROR]:
+     * una banda más ancha que la escala entera no dice más que «no se sabe», que es justo lo que
+     * devuelve cuando no hay covarianza que usar ([hasErrorBand] en `false`).
      */
     fun sustainableWpmError(targetCorrected: Double): Double {
         require(targetCorrected.isFinite()) { "el objetivo tiene que ser un número: $targetCorrected" }
@@ -183,6 +202,44 @@ class PsychometricFit private constructor(
         const val MAX_PREDICT_ERROR = 1.0
 
         private const val MIN_TARGET = 1e-6
+
+        /**
+         * La curva que `adaptive_state` congela, **sin banda**: un [PsychometricFit] hecho con la
+         * terna guardada (docs/03 §2.7), para que quien pinte el dashboard dibuje la curva que de
+         * verdad gobierna el entrenamiento —y no otra parecida— sin reimplementar la logística
+         * fuera del motor. [AdaptiveState.fittedCurve] es el atajo desde el estado entero.
+         *
+         * **No trae covarianza, porque no se guarda.** `adaptive_state` tiene `asymptote`, `w50` y
+         * `slope` y no la matriz 3 × 3 del ajuste, así que desde el estado persistido la banda de
+         * docs/07 §8.1 **no se puede reconstruir**: [hasErrorBand] vale `false`, y [predictError] y
+         * [sustainableWpmError] devuelven su tope, que significa «no se sabe». Eso no es una banda
+         * y no se dibuja como tal. Para tener banda solo hay un camino, [fit] sobre observaciones,
+         * con la salvedad que cuenta [predictError]; guardar la covarianza —seis números, porque es
+         * simétrica— dejaría reconstruir las dos cosas, y es un cambio de esquema que nadie ha
+         * decidido.
+         *
+         * @param params la terna guardada.
+         * @param observationCount el recuento que guarda el estado, que es el **acumulado del
+         *   bucket** y no el de la ventana del ajuste (docs/03 §2.7).
+         * @param fitConfidence la confianza que guarda el estado, que sí es la del ajuste. Los dos
+         *   se pasan tal cual y ninguno se deduce del otro: en `adaptive_state` no cuentan lo mismo.
+         */
+        fun curveOnly(
+            params: CurveParams,
+            observationCount: Int,
+            fitConfidence: Double,
+        ): PsychometricFit {
+            require(observationCount >= 0) { "el recuento de observaciones no es negativo: $observationCount" }
+            require(fitConfidence in 0.0..1.0) { "la confianza del ajuste está en 0..1: $fitConfidence" }
+            return PsychometricFit(
+                params = params,
+                observationCount = observationCount,
+                fitConfidence = fitConfidence,
+                // La misma covarianza que deja una matriz singular: no hay información en ninguna
+                // dirección, y las dos bandas salen a su tope.
+                covariance = DoubleArray(Linear3.DIM * Linear3.DIM) { Double.POSITIVE_INFINITY },
+            )
+        }
 
         /**
          * Ajusta la curva a [observations] desde [prior]. Con `priorWeight = 0` y `recencyHalfLife = null`
