@@ -55,6 +55,10 @@ data class DemotionProposal(
  * @property selectable se puede pasar a él: está desbloqueado y no es el vigente (docs/10 §90b: no se salta).
  * @property demotion en el vigente, la racha de sesiones por debajo del umbral de la regla: se propone
  *   volver al anterior. `null` si no hay propuesta.
+ * @property groupsNote la palanca del nivel son los grupos (niveles 2 y 4), que se aplican en el paso de
+ *   grupos de la completa, sin preguntas, mientras la comprensión que cuenta para el nivel se mide en el
+ *   texto del nivel, con fijaciones guiadas (docs/07 §6). La pantalla lo dice: «Grupos de 2» y su criterio
+ *   de comprensión, juntos, harían creer que el 85 % mide la lectura en grupos.
  */
 data class LevelRow(
     val definition: LevelDefinition,
@@ -62,6 +66,7 @@ data class LevelRow(
     val criterion: Criterion?,
     val selectable: Boolean,
     val demotion: DemotionProposal?,
+    val groupsNote: Boolean = false,
 )
 
 /** La línea base (docs/10 §83b): sin hacer hasta que el corpus revisado la haga posible. */

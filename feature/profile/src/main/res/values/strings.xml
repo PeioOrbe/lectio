@@ -78,6 +78,9 @@
         <item quantity="one">La última sesión quedó por debajo del %2$d %% de comprensión: puedes volver al nivel %3$d. Es una propuesta, no una obligación.</item>
         <item quantity="other">Las %1$d últimas sesiones quedaron por debajo del %2$d %% de comprensión: puedes volver al nivel %3$d. Es una propuesta, no una obligación.</item>
     </plurals>
+    <!-- niveles 2 y 4: los grupos no se aplican donde se mide la comprensión que cuenta para el nivel (docs/07 §6) -->
+    <string name="profile_groups_note">Los grupos de %1$d se aplican en el paso de grupos de la sesión completa, que no lleva preguntas. La comprensión que cuenta para el nivel se mide en el texto del nivel, con fijaciones guiadas, guía %2$d.</string>
+    <string name="profile_level_groups_note">Los grupos se aplican en el paso de grupos de la completa, sin preguntas; la comprensión que cuenta se mide en el texto del nivel, con fijaciones guiadas.</string>
     <string name="profile_levels_title">Los nueve niveles</string>
     <string name="profile_level_locked">Bloqueado</string>
     <string name="profile_level_unlocked">Desbloqueado</string>

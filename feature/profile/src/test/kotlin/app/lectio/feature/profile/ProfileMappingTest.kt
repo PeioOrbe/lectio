@@ -57,6 +57,11 @@ class ProfileMappingTest : StringSpec({
         state.current.shouldNotBeNull().criterion.shouldNotBeNull().qualifying shouldBe 1
     }
 
+    "los niveles de grupos, el 2 y el 4, dicen que la comprensión que cuenta no se mide en grupos" {
+        val state = ProfileMapping.state(Samples.atLevel3())
+        state.levels.filter { it.groupsNote }.map { it.definition.id } shouldContainExactly listOf(2, 4)
+    }
+
     "quien bajó a un nivel ya superado lo ve como vigente" {
         val level = Samples.status(1, current = true, unlocked = true, completed = true, qualifying = 3)
         ProfileMapping.stateOf(level) shouldBe LevelState.CURRENT

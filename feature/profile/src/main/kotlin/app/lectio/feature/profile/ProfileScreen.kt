@@ -140,6 +140,16 @@ private fun CurrentLevelCard(row: LevelRow) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.profile_current_level), style = MaterialTheme.typography.labelMedium)
             Text(levelLabel(row.definition), style = MaterialTheme.typography.headlineSmall)
+            if (row.groupsNote) {
+                Text(
+                    stringResource(
+                        R.string.profile_groups_note,
+                        row.definition.presentation.wordsPerFixation,
+                        row.definition.presentation.guideLevel,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Text(criterionText(row.criterion), style = MaterialTheme.typography.bodyMedium)
             row.demotion?.let { demotion ->
                 Text(
@@ -185,7 +195,10 @@ private fun criterionText(criterion: Criterion?): String {
     }
 }
 
-/** Un nivel de la lista: su palanca, su estado, lo que lleva y «Elegir» si se puede pasar a él. */
+/**
+ * Un nivel de la lista: su palanca, su estado, lo que lleva y «Elegir» si se puede pasar a él. Si la
+ * palanca son los grupos, dónde se aplican y dónde se mide la comprensión que cuenta ([LevelRow.groupsNote]).
+ */
 @Composable
 private fun LevelRowView(
     row: LevelRow,
@@ -205,6 +218,13 @@ private fun LevelRowView(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (row.groupsNote) {
+                    Text(
+                        stringResource(R.string.profile_level_groups_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (row.selectable) {
                 TextButton(onClick = onChoose) { Text(stringResource(R.string.profile_choose_level)) }

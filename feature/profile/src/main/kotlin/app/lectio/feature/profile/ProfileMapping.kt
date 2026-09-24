@@ -4,6 +4,7 @@ import app.lectio.core.model.UserProfileRecord
 import app.lectio.domain.LevelOverview
 import app.lectio.domain.LevelStatus
 import app.lectio.engine.adaptive.DemotionRule
+import app.lectio.engine.adaptive.LevelLever
 import kotlin.math.roundToInt
 
 /**
@@ -32,6 +33,7 @@ internal object ProfileMapping {
             streak = demotion.streak,
             thresholdPercent = percent(demotion.thresholdRaw),
         ).takeIf { level.current && level.verdict.proposeDemotion && level.definition.id > 1 },
+        groupsNote = level.definition.lever == LevelLever.WORDS_PER_FIXATION,
     )
 
     /** El vigente manda: quien bajó a un nivel ya superado lo ve como vigente, no como superado. */

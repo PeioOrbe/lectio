@@ -64,6 +64,8 @@
         <item quantity="one">The last session was below %2$d%% comprehension: you can go back to level %3$d. It is a suggestion, not a requirement.</item>
         <item quantity="other">The last %1$d sessions were below %2$d%% comprehension: you can go back to level %3$d. It is a suggestion, not a requirement.</item>
     </plurals>
+    <string name="profile_groups_note">Groups of %1$d are applied in the groups step of the full session, which has no questions. The comprehension that counts for the level is measured on the level text, with guided fixations, guide %2$d.</string>
+    <string name="profile_level_groups_note">Groups are applied in the groups step of the full session, with no questions; the comprehension that counts is measured on the level text, with guided fixations.</string>
     <string name="profile_levels_title">The nine levels</string>
     <string name="profile_level_locked">Locked</string>
     <string name="profile_level_unlocked">Unlocked</string>
