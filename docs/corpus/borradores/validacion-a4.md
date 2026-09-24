@@ -20,13 +20,24 @@ reservado a la prueba de transferencia 3, y entrenar con él la estropearía (`d
 comparable gasta los dos conjuntos del mismo texto y la línea base doble pide dos textos de géneros
 distintos por ronda (`docs/10` §84b y §85b):
 
-| Ronda | Textos |
+| Ronda | Textos (la intención de A4) |
 |---|---|
 | Primera | `div-004` y `nar-004` |
 | Segunda | `div-002` y `nar-005` |
 
 Se eligieron entre los que mejor resistieron la lectura a ciegas. **No entrenes con ellos**: la
 línea base solo se puede medir una vez.
+
+> **El reparto por rondas de esa tabla no lo lleva el corpus** (nota de la fase 6, 24-09-2026). Los cuatro
+> ficheros dicen lo mismo, `reservedFor: BASELINE`, y ningún campo dice a qué ronda va cada uno. La app
+> —`PlanBaselineSession`, `docs/fase-6-diseno.md` §3.3— se lleva los que quedan **sin leer**, dos de
+> géneros distintos y en orden estable por género e identificador, así que con este corpus la **primera
+> ronda lee `div-002` y `nar-004`** y a la segunda le quedan `div-004` y `nar-005`. Las dos parejas valen
+> igual: los cuatro se eligieron con el mismo criterio y cada ronda se lleva un texto de cada género, que
+> es lo que §84b y §85b piden. Si alguna vez importa **qué** par mide primero, el dato tiene que estar en
+> el corpus (un `baselineRound`, o `BASELINE_R1`/`BASELINE_R2` en `reservedFor`) y no en una tabla de
+> prosa: está sin decidir. La línea del **Estado** de `CLAUDE.md` repite el reparto de esta tabla y
+> conviene ajustarla al cerrar la fase.
 
 ## Lo que sí está comprobado
 

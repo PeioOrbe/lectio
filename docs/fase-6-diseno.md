@@ -186,7 +186,10 @@ lleva el mismo anfitrión que la completa y la corta (§4).
 - **Los textos son los reservados de la ronda**: los del corpus con `reservedFor = BASELINE` (doc. 06
   §2.2) que **no se han leído**, dos de géneros distintos (§84b), en orden estable por género e
   identificador. Cuál toca a cada ronda sale de lo que queda sin leer y no de una lista de identificadores:
-  leer uno lo gasta, y a la segunda ronda le quedan los otros dos. **Empezar a leerlo ya lo gasta**: la
+  leer uno lo gasta, y a la segunda ronda le quedan los otros dos. Con el corpus del MVP eso es `div-002` y
+  `nar-004` la primera ronda y `div-004` y `nar-005` la segunda; la tabla de
+  `docs/corpus/borradores/validacion-a4.md` anotaba la pareja al revés y **el corpus no lleva ese dato**,
+  así que el reparto lo decide lo que queda (nota en ese documento). **Empezar a leerlo ya lo gasta**: la
   lectura del modo 1 marca su paso al abrirse (`markStepStarted`), porque media lectura contamina la
   medida inicial igual que una entera y sin esa marca el modo 1 no dejaba ningún rastro hasta «he
   terminado». Sin dos así, el plan dice cuántos hay de
