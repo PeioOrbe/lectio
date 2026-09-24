@@ -261,6 +261,11 @@ fun LectioNavHost(
             DrillsRoute(
                 onOpenDrill = { type -> navController.navigate(DrillRun(type.name)) },
                 onOpenWarmup = { navController.navigate(Warmup()) },
+                // el texto continuo en dos columnas (docs/10 §119c): el modo 1 libre, que va a sus
+                // preguntas, a la fatiga y al resumen, y al terminar vuelve aquí
+                onOpenColumnsText = { textId, segmentId ->
+                    navController.navigate(Conventional(textId, segmentId, columns = StepRoutes.TWO_COLUMNS))
+                },
                 onBack = { navController.popBackStack() },
             )
         }

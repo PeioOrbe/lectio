@@ -31,7 +31,9 @@ import app.lectio.core.ui.text.drillTypeLabel
 /**
  * Los ejercicios (docs/07 §4–§5), sin estado: el calentamiento y los ocho, el campo visual y las columnas
  * primero, cada uno con su nivel y su último umbral con el nivel en que se midió. Tocar uno abre su pasada
- * en práctica libre. Es una sola lista que rueda: con la letra grande no se corta nada (docs/07 §10).
+ * en práctica libre. Tras las columnas con palabras sueltas, las columnas con texto continuo (docs/10
+ * §119c): el trozo de «Seguir leyendo» en dos columnas, o, si no hay texto a medias, por qué no se puede.
+ * Es una sola lista que rueda: con la letra grande no se corta nada (docs/07 §10).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +78,7 @@ fun DrillsScreen(
                     item(key = "warmup") { WarmupCard(onClick = { onIntent(DrillsIntent.OpenWarmup) }) }
                     item(key = "field-title") { SectionTitle(R.string.drills_section_field) }
                     items(state.field, key = { it.type.name }) { DrillCard(it, onIntent) }
+                    item(key = "columns-text") { ColumnsTextCard(state.columnsText, onIntent) }
                     item(key = "processing-title") { SectionTitle(R.string.drills_section_processing) }
                     items(state.processing, key = { it.type.name }) { DrillCard(it, onIntent) }
                 }
@@ -150,6 +153,53 @@ private fun DrillCard(
                 )
             }
         }
+    }
+}
+
+/**
+ * El texto continuo en dos columnas: una lectura del modo 1 cronometrada y con sus preguntas, no un
+ * ejercicio con escalera, así que no lleva nivel ni umbral. Sin trozo que proponer no se abre y lo dice, con
+ * la letra de siempre: una tarjeta desactivada apagaría justo la frase que explica por qué.
+ */
+@Composable
+private fun ColumnsTextCard(
+    text: ColumnsText?,
+    onIntent: (DrillsIntent) -> Unit,
+) {
+    val modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(min = TOUCH_TARGET_DP.dp)
+    if (text == null) {
+        Card(modifier) { ColumnsTextContent(null) }
+    } else {
+        Card(onClick = { onIntent(DrillsIntent.OpenColumnsText(text.textId, text.segmentId)) }, modifier = modifier) {
+            ColumnsTextContent(text)
+        }
+    }
+}
+
+@Composable
+private fun ColumnsTextContent(text: ColumnsText?) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.drills_columns_text_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.drills_columns_text_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            when {
+                text == null -> stringResource(R.string.drills_columns_text_none)
+                text.chunkCount > 1 -> stringResource(
+                    R.string.drills_columns_text_chunk,
+                    text.title,
+                    text.chunkNumber,
+                    text.chunkCount,
+                )
+                else -> stringResource(R.string.drills_columns_text_whole, text.title)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

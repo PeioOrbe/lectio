@@ -15,9 +15,10 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * La lista de ejercicios (docs/07 §4–§5): el calentamiento, el campo visual y las columnas, y los seis de
  * procesamiento, cada uno con su nivel y su último umbral —en ms, en ms por salto, en cifras, «≥ tope», «sin
- * umbral»—, uno sin pasadas, uno cuyas pasadas no midieron lo pedido y uno con la progresión detenida. La
- * lista rueda: la primera captura enseña el principio y la segunda el final, donde están los de abajo. Y con
- * la letra del sistema al 200 %.
+ * umbral»—, uno sin pasadas, uno cuyas pasadas no midieron lo pedido y uno con la progresión detenida, y
+ * las columnas con texto continuo sobre el trozo de «Seguir leyendo» (docs/10 §119c) o, sin texto a medias,
+ * diciendo por qué no se abren. La lista rueda: la primera captura enseña el principio y la segunda el
+ * final, donde están los de abajo. Y con la letra del sistema al 200 %.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = Screenshots.QUALIFIERS)
@@ -39,6 +40,11 @@ class DrillsScreenshotTest {
     }
 
     @Test
+    fun columnasSinTextoAMedias() {
+        compose.capture("drills_list_no_columns_text") { DrillsScreen(SAMPLE.copy(columnsText = null), onIntent = {}) }
+    }
+
+    @Test
     fun listaConLetraGrande() {
         compose.capture("drills_list_large_font", fontScale = Screenshots.LARGE_FONT_SCALE) {
             DrillsScreen(SAMPLE, onIntent = {})
@@ -46,8 +52,8 @@ class DrillsScreenshotTest {
     }
 
     private companion object {
-        /** La nota, el calentamiento, los dos títulos y los ocho ejercicios. */
-        const val LAST_INDEX = 11
+        /** La nota, el calentamiento, los dos títulos, los ocho ejercicios y las columnas con texto continuo. */
+        const val LAST_INDEX = 12
 
         fun item(
             type: DrillType,
@@ -92,6 +98,7 @@ class DrillsScreenshotTest {
                 // sus pasadas no midieron lo pedido: no hay umbral que enseñar, y no es «sin pasadas»
                 item(DrillType.WORD_GROUP_FLASH, "1", 4).copy(hasPasses = true),
             ),
+            columnsText = ColumnsText("t1", "t1-k2", "Sobre la memoria", chunkNumber = 3, chunkCount = 12),
         )
     }
 }

@@ -30,6 +30,11 @@
     <string name="drills_desc_word_group_flash">Varias palabras a la vez: ¿cuáles viste?</string>
     <string name="drills_desc_visual_field">Una palabra lejos del punto que miras: ¿cuál era?</string>
     <string name="drills_desc_column_switch">Dos columnas y una guía que salta entre ellas: ¿qué palabra apareció?</string>
+    <string name="drills_columns_text_title">Columnas · texto continuo</string>
+    <string name="drills_columns_text_desc">El trozo de «Seguir leyendo» maquetado en dos columnas estrechas, como un periódico. Es una lectura cronometrada con sus preguntas al final: no tiene escalera ni umbral.</string>
+    <string name="drills_columns_text_chunk">«%1$s», trozo %2$d de %3$d</string>
+    <string name="drills_columns_text_whole">«%1$s»</string>
+    <string name="drills_columns_text_none">No hay ningún texto a medias con el que seguir. Empieza uno desde la biblioteca y su trozo siguiente saldrá aquí.</string>
 
     <!-- Introducción -->
     <string name="drills_how">Mira el punto hasta que aparezca el estímulo. Después viene una máscara y la pregunta. La escalera ajusta la dificultad a tus aciertos y da un umbral, no un porcentaje.</string>

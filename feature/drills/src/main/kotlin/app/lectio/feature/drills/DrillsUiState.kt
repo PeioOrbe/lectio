@@ -12,8 +12,27 @@ sealed interface DrillsUiState {
     data class Ready(
         val field: List<DrillItem>,
         val processing: List<DrillItem>,
+        /**
+         * El texto continuo en dos columnas (docs/10 §119c), sobre el trozo de «Seguir leyendo»; null si no
+         * hay ningún texto a medias, y entonces la entrada lo dice.
+         */
+        val columnsText: ColumnsText? = null,
     ) : DrillsUiState
 }
+
+/**
+ * El trozo que se leería en dos columnas: el que el inicio propone en «Seguir leyendo».
+ *
+ * @property chunkNumber su número entre los del texto, desde 1.
+ * @property chunkCount cuántos trozos tiene el texto: con uno solo no se dice «trozo 1 de 1».
+ */
+data class ColumnsText(
+    val textId: String,
+    val segmentId: String,
+    val title: String,
+    val chunkNumber: Int,
+    val chunkCount: Int,
+)
 
 /**
  * Un ejercicio de la lista.
@@ -41,6 +60,12 @@ sealed interface DrillsIntent {
     data class Open(val type: DrillType) : DrillsIntent
 
     data object OpenWarmup : DrillsIntent
+
+    /** Leer [segmentId] de [textId] en dos columnas: una lectura del modo 1, con sus preguntas. */
+    data class OpenColumnsText(
+        val textId: String,
+        val segmentId: String,
+    ) : DrillsIntent
 
     data object Back : DrillsIntent
 }

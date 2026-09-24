@@ -24,6 +24,11 @@
     <string name="drills_desc_word_group_flash">Several words at once: which ones did you see?</string>
     <string name="drills_desc_visual_field">A word away from the point you are looking at: which was it?</string>
     <string name="drills_desc_column_switch">Two columns and a guide that jumps between them: which word appeared?</string>
+    <string name="drills_columns_text_title">Columns · continuous text</string>
+    <string name="drills_columns_text_desc">The chunk from “Keep reading” laid out in two narrow columns, like a newspaper. It is a timed reading with its questions at the end: it has no staircase and no threshold.</string>
+    <string name="drills_columns_text_chunk">“%1$s”, chunk %2$d of %3$d</string>
+    <string name="drills_columns_text_whole">“%1$s”</string>
+    <string name="drills_columns_text_none">There is no text in progress to continue. Start one from the library and its next chunk will appear here.</string>
 
     <!-- Introduction -->
     <string name="drills_how">Look at the dot until the stimulus appears. Then comes a mask and the question. The staircase adjusts the difficulty to your answers and gives a threshold, not a percentage.</string>
