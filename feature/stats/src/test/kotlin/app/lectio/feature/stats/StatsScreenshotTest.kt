@@ -128,6 +128,34 @@ class StatsScreenshotTest {
     }
 
     /**
+     * Una **línea base** cerrada: lee dos textos y ninguno resume la sesión (docs/fase-6-diseno.md §3.3),
+     * así que su fila no enseña ni un «0 WPM» que parezca una medida y dice por qué —y no que se cerrara
+     * antes de un texto del nivel, que la línea base no tiene—.
+     */
+    @Test
+    fun laLineaBaseNoTieneUnaLecturaQueLaResuma() {
+        val row = SessionRow(
+            id = "b",
+            title = "",
+            startedAt = Instant.parse("2026-09-21T10:00:00Z"),
+            mode = ReadingMode.ADAPTIVE,
+            achievedWpm = null,
+            comprehension = null,
+            effectiveWpm = null,
+            excluded = false,
+            planKind = SessionPlanKind.BASELINE,
+        )
+        capture(
+            "stats_baseline_row",
+            StatsUiState(
+                loading = false,
+                sessions = listOf(row),
+                summary = summaryOf(readings = emptyList(), sessions = 1, hasPlans = true),
+            ),
+        )
+    }
+
+    /**
      * Una completa con su par, sus grupos sin preguntas y el texto del nivel, una lectura libre del RSVP y
      * una corta abandonada antes de su texto del nivel; el campo visual con cinco umbrales (y su tendencia)
      * y el último contra el tope, y las columnas con dos, en ms por salto.

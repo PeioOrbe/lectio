@@ -169,8 +169,19 @@ private fun SessionCard(row: SessionRow) {
             HorizontalDivider()
             val wpm = row.achievedWpm
             if (wpm == null) {
-                // una sesión con plan cerrada antes de su texto del nivel: ni un «0 WPM» que parezca medida
-                Text(stringResource(R.string.stats_plan_row_not_read), style = MaterialTheme.typography.bodyMedium)
+                // Una sesión con plan sin lectura que la resuma: ni un «0 WPM» que parezca medida. La
+                // **línea base** está siempre aquí, y no porque se cerrara antes: lee dos textos y
+                // ninguno de los dos resume la sesión (docs/fase-6-diseno.md §3.3).
+                Text(
+                    stringResource(
+                        if (row.planKind == SessionPlanKind.BASELINE) {
+                            R.string.stats_baseline_row
+                        } else {
+                            R.string.stats_plan_row_not_read
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 return@Column
             }
             Figure(I18nR.string.reader_summary_wpm_real, wpm.roundToInt().toString())

@@ -37,6 +37,7 @@
     <string name="stats_plan_baseline">Baseline</string>
     <string name="stats_plan_row_note">These figures are the level text’s; its other measured readings count in the averages of their mode.</string>
     <string name="stats_plan_row_not_read">It closed before the level text: there is no reading to summarise here.</string>
+    <string name="stats_baseline_row">The baseline reads two texts and neither one sums up the session: each counts in the averages of its mode.</string>
     <!-- G51: with fewer than four questions (the full session's pair, three each) a reading is not a measurement on its own. -->
     <plurals name="stats_counted_note">
         <item quantity="one">Left out of the averages: %1$d reading with fewer than four questions, like those in the full session’s pair. With so few, a percentage would suggest a precision that is not there. As counts: %2$s.</item>

@@ -41,6 +41,7 @@
     <string name="stats_plan_baseline">Línea base</string>
     <string name="stats_plan_row_note">Los números son los del texto del nivel; sus demás lecturas medidas cuentan en las medias de su modo.</string>
     <string name="stats_plan_row_not_read">Se cerró antes del texto del nivel: no hay lectura que resumir aquí.</string>
+    <string name="stats_baseline_row">La línea base lee dos textos y ninguno resume la sesión: cada uno cuenta en las medias de su modo.</string>
     <!-- G51: con menos de cuatro preguntas (el par de la completa, tres cada una) una lectura no es una medida por sí sola: fuera de las medias y en recuento. -->
     <plurals name="stats_counted_note">
         <item quantity="one">Fuera de las medias, %1$d lectura con menos de cuatro preguntas, como las del par de la sesión completa: con tan pocas, un porcentaje fingiría una precisión que no hay. En recuento: %2$s.</item>
