@@ -194,9 +194,7 @@ private fun PlanResumeCardView(
     session: PlanResumeCard,
     onResume: () -> Unit,
 ) {
-    val kind = stringResource(
-        if (session.kind == SessionPlanKind.SHORT) R.string.home_plan_short else R.string.home_plan_full,
-    )
+    val kind = stringResource(planKindLabel(session.kind))
     val next = session.nextStep
     val total = session.stepCount
     ResumeFrame(onResume) {
@@ -209,6 +207,18 @@ private fun PlanResumeCardView(
             style = MaterialTheme.typography.bodyMedium,
         )
     }
+}
+
+/**
+ * El nombre de una sesión con plan, uno por clase: la línea base no es una «sesión completa» (la ficha del
+ * texto la llama igual, `library_reading_plan_baseline`). Una lectura de un texto no tiene tarjeta con plan
+ * ([PlanResumeCard] no la admite).
+ */
+internal fun planKindLabel(kind: SessionPlanKind): Int = when (kind) {
+    SessionPlanKind.FULL -> R.string.home_plan_full
+    SessionPlanKind.SHORT -> R.string.home_plan_short
+    SessionPlanKind.BASELINE -> R.string.home_plan_baseline
+    SessionPlanKind.READING -> error("una lectura de un texto no tiene tarjeta con plan")
 }
 
 /** El marco común de las dos tarjetas de retomar: el título, lo que es, la ventana y el botón. */

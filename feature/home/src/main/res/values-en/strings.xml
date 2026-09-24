@@ -24,6 +24,7 @@
     <string name="home_resume_plan_done">%1$s · all steps done: fatigue and summary are left</string>
     <string name="home_plan_full">Full session</string>
     <string name="home_plan_short">Short session</string>
+    <string name="home_plan_baseline">Baseline</string>
     <string name="home_resume_window">It can be resumed as long as 30 minutes do not pass without activity.</string>
 
     <string name="home_drills_subtitle">Visual field, processing speed and warm-up, on their own</string>

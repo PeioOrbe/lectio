@@ -43,7 +43,11 @@ data class PlanResumeCard(
     val kind: SessionPlanKind,
     val nextStep: Int?,
     val stepCount: Int?,
-)
+) {
+    init {
+        require(kind != SessionPlanKind.READING) { "una lectura de un texto se retoma con su ResumeCard, no con plan" }
+    }
+}
 
 /**
  * «Seguir leyendo»: el trozo que toca del texto leído más recientemente sin terminar (docs/10 §70d).
