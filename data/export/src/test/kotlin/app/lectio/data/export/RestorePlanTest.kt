@@ -1,0 +1,255 @@
+package app.lectio.data.export
+
+import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.LevelProgressRecord
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
+import app.lectio.core.model.TextSource
+import app.lectio.core.model.UserPreferences
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import java.time.Instant
+
+/**
+ * Qué se escribe de un volcado y qué no (docs/03 §5).
+ *
+ * Lo que se vigila son las dos cosas que la base no puede decidir sola: que el **mismo texto con
+ * otro identificador** no duplique la biblioteca, y que **nada entre apuntando a algo que no existe**.
+ * Lo de «nunca sobrescribir» lo garantiza el `IGNORE` de cada inserción, no este plan.
+ */
+class RestorePlanTest : StringSpec({
+
+    "un texto que ya está con otro id no entra, y se lleva con él lo que colgaba" {
+        // Es el conflicto por `contentHash` que pide docs/03 §5: la misma lectura importada dos
+        // veces. Si entrara, la biblioteca tendría dos veces el mismo texto; y su sesión no puede
+        // entrar sola, porque apuntaría a un `textId` que no se escribe.
+        val backup = ExportData(
+            texts = listOf(text(id = "t-nuevo", hash = "h1")),
+            textSegments = listOf(segment(textId = "t-nuevo")),
+            sessions = listOf(session(id = "s1", textId = "t-nuevo")),
+            probes = listOf(probe("s1")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(textContentHashes = setOf("h1")), "Pixel 8")
+
+        plan.write.texts.shouldBeEmpty()
+        withClue("y en cascada: el trozo, la sesión y su sonda") {
+            plan.write.textSegments.shouldBeEmpty()
+            plan.write.sessions.shouldBeEmpty()
+            plan.write.probes.shouldBeEmpty()
+        }
+        plan.warnings.filterIsInstance<RestoreWarning.DuplicateTexts>().single().count shouldBe 1
+    }
+
+    "una sesión cuyo texto ya estaba CON EL MISMO id sí entra: su texto va a existir" {
+        // La diferencia con el caso anterior: aquí el texto ya está en la base con ese identificador,
+        // así que la referencia se resuelve y la sesión se puede escribir.
+        val backup = ExportData(sessions = listOf(session(id = "s1", textId = "t1")))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(textIds = setOf("t1")), "Pixel 8")
+
+        plan.write.sessions.map { it.id } shouldContainExactly listOf("s1")
+    }
+
+    "una fila que ya está en la base sigue en el plan: no reescribirla es cosa del IGNORE" {
+        // Este plan no quita lo que ya existe, y es deliberado: quitarlo aquí y que además la base lo
+        // ignore sería la misma regla en dos sitios, y en dos sitios se separan.
+        val backup = ExportData(sessions = listOf(session(id = "s1", textId = null)))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(sessionIds = setOf("s1")), "Pixel 8")
+
+        plan.write.sessions.map { it.id } shouldContainExactly listOf("s1")
+    }
+
+    "lo que cuelga de una sesión que no entra tampoco entra, y se cuenta" {
+        val backup = ExportData(
+            sessions = listOf(session(id = "s1", textId = "t-que-no-esta")),
+            probes = listOf(probe("s1"), probe("s1", id = "p2")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.sessions.shouldBeEmpty()
+        plan.write.probes.shouldBeEmpty()
+        val huerfanas = plan.warnings.filterIsInstance<RestoreWarning.Orphans>().single()
+        huerfanas.byTable["sessions"] shouldBe 1
+        huerfanas.byTable["probes"] shouldBe 2
+    }
+
+    "una sesión sin texto entra igual: no todas lo tienen" {
+        val backup = ExportData(sessions = listOf(session(id = "s1", textId = null)))
+
+        RestorePlan.of(backup, ExistingKeys(), "Pixel 8").write.sessions.map { it.id } shouldContainExactly
+            listOf("s1")
+    }
+
+    "un volcado de otro móvil avisa: el timing y la pantalla ya no son los mismos" {
+        // docs/10 §25d. Sin el aviso, un salto de 40 WPM al cambiar de móvil parecería progreso.
+        val backup = ExportData(sessions = listOf(session(id = "s1", textId = null, device = "Pixel 6")))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), currentDevice = "Pixel 8")
+
+        val aviso = plan.warnings.filterIsInstance<RestoreWarning.DifferentDevice>().single()
+        aviso.inBackup shouldBe setOf("Pixel 6")
+        aviso.current shouldBe "Pixel 8"
+    }
+
+    "y restaurar en el mismo móvil no avisa de nada" {
+        val backup = ExportData(sessions = listOf(session(id = "s1", textId = null, device = "Pixel 8")))
+
+        RestorePlan.of(backup, ExistingKeys(), currentDevice = "Pixel 8").warnings.shouldBeEmpty()
+    }
+
+    "el estado del adaptativo entra entero: no cuelga de ninguna sesión" {
+        // Es el estado del lector —la curva, la sostenible, la meseta— y es lo más irreemplazable que
+        // hay. Si se filtrara por sesiones, restaurar en una base con otras sesiones lo tiraría.
+        val nivel = LevelProgressRecord(
+            levelId = 1,
+            unlockedAt = Instant.parse("2026-09-01T10:00:00Z"),
+            completedAt = null,
+            sessionsCompleted = 7,
+            bestComprehension = 0.8,
+            bestSustainableWpm = 380,
+        )
+        val backup = ExportData(levels = listOf(nivel), sessions = listOf(session(id = "s1", textId = "x")))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.sessions.shouldBeEmpty()
+        withClue("la sesión se cae por su texto, pero eso no arrastra al estado") {
+            plan.write.levels shouldContainExactly listOf(nivel)
+        }
+    }
+
+    "el plan de un volcado vacío no escribe nada y no avisa de nada" {
+        val plan = RestorePlan.of(ExportData(), ExistingKeys(), "Pixel 8")
+
+        plan.write.sessions.shouldBeEmpty()
+        plan.warnings.shouldBeEmpty()
+    }
+})
+
+private val SNAPSHOT = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "lex-1", orpAbSeed = null)
+
+private fun text(
+    id: String,
+    hash: String,
+) = TextRecord(
+    id = id,
+    title = "Las mareas",
+    author = null,
+    source = TextSource.PASTED,
+    originalUri = null,
+    contentPath = "texts/$id.txt",
+    contentHash = hash,
+    language = "es",
+    genre = TextGenre.DIVULGACION,
+    genreAssignedBy = AssignedBy.USER,
+    wordCount = 400,
+    charCount = 2_000,
+    syllableCount = 900,
+    sentenceCount = 20,
+    paragraphCount = 4,
+    inflesz = null,
+    fernandezHuerta = null,
+    meanWordLength = 5.0,
+    meanSentenceLength = 20.0,
+    rareWordRatio = null,
+    lexiconId = "lex-1",
+    difficultyScore = 0.5,
+    ocrUsed = false,
+    extractionQuality = 1.0,
+    importedAt = Instant.parse("2026-09-20T10:00:00Z"),
+    lastOpenedAt = null,
+    isCurated = false,
+)
+
+private fun segment(textId: String) = TextSegmentRecord(
+    id = "$textId-seg0",
+    textId = textId,
+    kind = SegmentKind.CHUNK,
+    label = "Trozo 1",
+    orderIndex = 0,
+    charStart = 0,
+    charEnd = 2_000,
+    contentHash = "hseg",
+    wordCount = 400,
+    syllableCount = 900,
+    difficultyScore = 0.5,
+    genreOverride = null,
+    hasQuestionSet = false,
+)
+
+private fun session(
+    id: String,
+    textId: String?,
+    device: String = "Pixel 8",
+) = SessionRecord(
+    id = id,
+    profileId = "local",
+    startedAt = Instant.parse("2026-09-24T17:00:00Z"),
+    endedAt = Instant.parse("2026-09-24T17:10:00Z"),
+    mode = ReadingMode.RSVP,
+    textId = textId,
+    segmentId = null,
+    levelId = null,
+    plannedBy = SessionOrigin.FREE,
+    role = SessionRole.STANDARD.name,
+    experimentRunId = null,
+    experimentArm = null,
+    textGenre = TextGenre.DIVULGACION,
+    textDifficultyScore = 0.5,
+    difficultyFormulaId = "d1",
+    wordsPresented = 400,
+    charsPresented = 2_000,
+    syllablesPresented = 900,
+    activeMillis = 60_000,
+    nominalWpm = 400,
+    nominalMillis = 60_000,
+    achievedWpm = 400.0,
+    comprehension = null,
+    comprehensionCorrected = null,
+    effectiveWpm = null,
+    scoreFormulaId = "NONE",
+    retentionImmediate = null,
+    backtrackCount = 0,
+    pauseCount = 0,
+    speedAdjustCount = 0,
+    completed = true,
+    timingValid = true,
+    extractionQualityLow = false,
+    powerSaveActive = false,
+    excludedFromAnalysis = false,
+    timingJitterP95Nanos = 0,
+    displayRefreshHz = 60f,
+    deviceModel = device,
+    appVersionCode = 42,
+    config = SNAPSHOT,
+)
+
+private fun probe(
+    sessionId: String,
+    id: String = "p1",
+) = RetentionProbeRecord(
+    id = id,
+    originSessionId = sessionId,
+    originBlockId = null,
+    scheduledFor = Instant.parse("2026-09-25T18:00:00Z"),
+    completedAt = null,
+    delayBucket = DelayBucket.HOURS_24,
+    score = null,
+    questionSetId = "qs1",
+    notifiedAt = null,
+)
