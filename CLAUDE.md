@@ -174,8 +174,20 @@ información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos,
   fase 6 con su reparto 3 + 3, así que la mitad de la decisión de apertura que la aparcaba «hasta
   que tenga bloque anfitrión» ya no aplica (G251). Y las exclusiones de `androidx.work.workdb` del
   respaldo, que van **antes** de meter WorkManager y no después.
-- **La capa G, su núcleo.** `:data:export` (módulo **41**) con el CSV y el diccionario de variables.
-  Sin dependencias externas nuevas.
+- **La capa G, entera por su mitad de datos** (las decisiones nuevas, **G259–G265**). `:data:export`
+  (módulo **41**), sin dependencias externas nuevas: las **doce tablas** del paquete, el `.zip` con
+  `java.util.zip`, el `schema.json` y el diccionario de variables; y en `:domain`, el puerto
+  `DataExporter` y la exportación diaria de `docs/10` §24c. Cuatro cosas que no son mecánicas:
+  **`probes.csv` no estaba en la lista de `docs/03` §5** y se añade, porque la sonda que **nunca se
+  respondió** no está en ningún otro sitio y sin ella la retención se dibuja solo con los
+  supervivientes; el `schema.json` **sale de las cabeceras de verdad**, con un test que las compara
+  fichero a fichero; las opciones de un ítem van en **cinco columnas fijas** y un ítem con más falla
+  la exportación en vez de perderlas; y **«diaria» es por día del calendario local**, no por 24 h
+  rodantes, con la marca anotada **solo si la escritura termina bien**.
+- **Doce fallos del CI**, todos míos, el primero tapando a los demás: la inserción de
+  `NO_PARALLEL_VARIANT` se comió el `/**` que abría el KDoc siguiente y tumbó
+  `:feature:comprehension` entero. Con él, un `AnswerEntity` sin las dos columnas de la v7, un
+  `CountingIds` duplicado y seis avisos de estilo. **Ninguno venía de `main`.**
 
 **Lo que bloquea de verdad**: `dl.google.com`. Sin él no se puede comprobar la versión de WorkManager
 —y la cabecera del catálogo prohíbe inventarla—, así que la mitad Android de la capa C está parada;
