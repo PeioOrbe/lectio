@@ -48,11 +48,13 @@ import app.lectio.trainer.SharedContent
  * **Una sesión con plan** (fase 6, docs/fase-6-diseno.md §4) va por su anfitrión, `TrainingSession`: se
  * llega desde «Entrenar» al empezarla y desde el inicio al retomarla. El anfitrión abre la pantalla del
  * paso que toca ([StepRoutes]) encima de él; el paso, hecho, vuelve a un anfitrión **nuevo** que sustituye
- * al de debajo (`popUpTo<TrainingSession> { inclusive = true }`) y pregunta otra vez a la base, así que
- * atrás nunca lleva a un paso ya hecho. Atrás desde un paso sin terminar vuelve al anfitrión de debajo,
- * que al pasar a primer plano pregunta lo mismo. Sin pasos pendientes, la fatiga sustituye al anfitrión, y
- * el resumen, al terminar, vuelve a donde se empezó: «Entrenar» o el inicio. Ninguna de estas pantallas
- * barre las sesiones pendientes (G124): lo hace el inicio al pasar a primer plano.
+ * al de debajo y pregunta otra vez a la base, así que atrás nunca lleva a un paso ya hecho, y nunca hay dos
+ * anfitriones. Salir de un paso sin terminarlo —atrás, o salir de una lectura— vuelve al anfitrión de
+ * debajo, que al pasar a primer plano pregunta lo mismo: sigue con ese paso, o va al inicio si el paso cerró
+ * la sesión al salir. Sin pasos pendientes, la fatiga sustituye al anfitrión, y el resumen, al terminar,
+ * vuelve a donde se empezó: «Entrenar» o el inicio. Cómo se mueve la pila en cada caso está en
+ * SessionNavigation.kt, que se prueba aparte. Ninguna de estas pantallas barre las sesiones pendientes
+ * (G124): lo hace el inicio al pasar a primer plano.
  *
  * `ReaderRoute`, `ConventionalRoute`, `TrainRoute` y `HomeRoute` no se importan: hasta integrar la oleada 3
  * las ocupan los puentes de PendingContracts.kt, con las firmas del contrato (ver su cabecera).
@@ -76,14 +78,8 @@ fun LectioNavHost(
     val readChunk: (String, String) -> Unit = { textId, segmentId ->
         navController.navigate(Reader(textId, segmentId))
     }
-    // Un paso hecho vuelve a un anfitrión nuevo, que sustituye al de debajo y al paso (KDoc).
-    val backToHost: (String) -> Unit = { sessionId ->
-        navController.navigate(TrainingSession(sessionId)) { popUpTo<TrainingSession> { inclusive = true } }
-    }
-    // Salir de una sesión con plan, ya cerrada como incompleta, vuelve al inicio (docs/fase-6-diseno.md §4).
-    val leaveToHome: () -> Unit = {
-        if (!navController.popBackStack<Home>(inclusive = false)) navController.navigate(Home)
-    }
+    // Un paso hecho vuelve a un anfitrión nuevo, que sustituye al de debajo y al paso (SessionNavigation.kt).
+    val backToHost: (String) -> Unit = navController::showSessionHost
     NavHost(navController = navController, startDestination = Home) {
         composable<Home> {
             HomeRoute(
@@ -98,8 +94,9 @@ fun LectioNavHost(
                     navController.navigate(Reader(textId, sessionId = sessionId))
                 },
                 onOpenSettings = { navController.navigate(Settings) },
-                // una sesión con plan se retoma por su anfitrión, que sigue por su primer paso pendiente
-                onResumePlan = { sessionId -> navController.navigate(TrainingSession(sessionId)) },
+                // una sesión con plan se retoma por su anfitrión, que sigue por su primer paso pendiente; un
+                // doble toque no deja dos
+                onResumePlan = navController::showSessionHost,
                 onOpenDrills = { navController.navigate(Drills) },
             )
         }
@@ -161,8 +158,8 @@ fun LectioNavHost(
                 guided = route.guided,
                 levelId = route.levelId,
                 stepIndex = route.stepIndex,
-                // en un paso, salir cierra la sesión entera (docs/fase-6-diseno.md §4) y lleva al inicio
-                onExit = { if (route.stepIndex != null) leaveToHome() else navController.popBackStack() },
+                // en un paso, al anfitrión de debajo: si al salir se cerró la sesión, él lleva al inicio
+                onExit = { navController.leaveStep() },
                 onOpenSettings = { navController.navigate(Settings) },
                 // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
                 // empezó a leer
@@ -190,7 +187,7 @@ fun LectioNavHost(
                 sessionId = route.sessionId,
                 stepIndex = route.stepIndex,
                 columns = route.columns,
-                onExit = { if (route.stepIndex != null) leaveToHome() else navController.popBackStack() },
+                onExit = { navController.leaveStep() },
                 // Igual que en el lector: el cuestionario sustituye a la lectura en la pila, para
                 // que atrás vuelva a la ficha del texto y no a un texto que ya se leyó.
                 onMeasure = { sessionId ->
@@ -241,7 +238,7 @@ fun LectioNavHost(
             // «Entrenar» → el anfitrión de la sesión recién empezada (docs/02 §4). «Entrenar» se queda
             // debajo: el resumen, al terminar, vuelve aquí, donde el plan ya es el de la próxima.
             TrainRoute(
-                onStartSession = { sessionId -> navController.navigate(TrainingSession(sessionId)) },
+                onStartSession = navController::showSessionHost,
                 onOpenLibrary = { navController.navigate(Library) },
                 onImportFile = { navController.navigate(ImportFile()) },
                 onBack = { navController.popBackStack() },
@@ -249,12 +246,10 @@ fun LectioNavHost(
         }
         composable<TrainingSession> {
             TrainingSessionRoute(
-                onOpenStep = { destination -> navController.navigate(StepRoutes.of(destination)) },
+                onOpenStep = navController::openStep,
                 // la sesión ya está cerrada: la fatiga sustituye al anfitrión, como al cuestionario libre
-                onFinished = { sessionId ->
-                    navController.navigate(Fatigue(sessionId)) { popUpTo<TrainingSession> { inclusive = true } }
-                },
-                onLeave = leaveToHome,
+                onFinished = navController::hostToFatigue,
+                onLeave = navController::leaveToHome,
             )
         }
         composable<Drills> {

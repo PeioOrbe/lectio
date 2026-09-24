@@ -69,4 +69,11 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+
+    // La pila de la sesión con plan sobre un NavHost de verdad, con las rutas tipadas y sin Hilt
+    // (SessionNavigationTest). Robolectric es JUnit 4: corre en la plataforma de kotest con el motor vintage.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testRuntimeOnly(libs.junit.vintage.engine)
 }
