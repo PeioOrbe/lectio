@@ -7,6 +7,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.UserProfileRecord
 import app.lectio.domain.AdaptiveRepository
@@ -90,7 +91,10 @@ class TrainRouteTest {
 
     /** «Entrenar» con los casos de uso de verdad sobre los puertos de mentira. */
     private fun trainViewModel(profiles: ProfileRepository): TrainViewModel {
-        val sessions = untouched<SessionRepository>()
+        // no hay pendientes: el barrido de antes de leer la racha no encuentra ninguna
+        val sessions = object : SessionRepository by untouched<SessionRepository>() {
+            override suspend fun closedWithoutOutcome(): List<SessionRecord> = emptyList()
+        }
         val settings = object : SettingsRepository {
             override val preferences: Flow<UserPreferences> = flowOf(UserPreferences())
 
@@ -116,6 +120,7 @@ class TrainRouteTest {
             startSession = StartTrainingSession(sessions, clock, IdSource { "sesion" }),
             settings = settings,
             profiles = profiles,
+            applyPending = pending,
         )
     }
 

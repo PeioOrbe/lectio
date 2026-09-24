@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.PlanTrainingSession
 import app.lectio.domain.ProfileRepository
@@ -34,6 +35,11 @@ import kotlinx.coroutines.launch
  * sesión, el plan es otro. Planificar pasa por `SuggestedStart`, que barre las sesiones pendientes, así
  * que solo se hace en `RESUMED` (KDoc de [TrainRoute]) o a petición de quien entrena.
  *
+ * **Se barre antes de leer la racha de fatiga** ([applyPending]): una sesión cerrada con la fatiga alta que
+ * nadie había aplicado —el proceso murió antes del resumen, o el barrido del inicio sigue en curso— sube la
+ * racha al aplicarse, y si se leyera antes, «la corta primero» con la racha ≥ 3 no saldría hasta volver a
+ * entrar. El barrido es el mismo del proceso (un solo cerrojo), y el de `SuggestedStart` ya no encuentra nada.
+ *
  * Un fallo se dice con la cadena traducida y va al registro con su excepción: los mensajes del
  * dominio están escritos para quien depura, en español y con referencias a la documentación.
  */
@@ -43,6 +49,7 @@ class TrainViewModel @Inject constructor(
     private val startSession: StartTrainingSession,
     private val settings: SettingsRepository,
     private val profiles: ProfileRepository,
+    private val applyPending: ApplyPendingOutcomes,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(TrainUiState())
     val uiState: StateFlow<TrainUiState> = _uiState.asStateFlow()
@@ -122,6 +129,7 @@ class TrainViewModel @Inject constructor(
     }
 
     private suspend fun load() {
+        sweepPending()
         val prefs = settings.preferences.first()
         val streak = profiles.get(SessionLifecycle.LOCAL_PROFILE)?.fatigueStreak ?: 0
         val choice = TrainMapping.choice(prefs, streak, chosen)
@@ -129,6 +137,18 @@ class TrainViewModel @Inject constructor(
         val planned = plan(choice.selected)
         current = planned as? TrainingPlan.Ready
         _uiState.update { it.copy(content = TrainMapping.content(planned)) }
+    }
+
+    /**
+     * Las sesiones pendientes, antes de leer la racha que decide la sesión propuesta. Un fallo no impide
+     * planificar —tampoco lo impide en `SuggestedStart`— y se registra; la cancelación sigue su camino.
+     */
+    private suspend fun sweepPending() {
+        runCatching { applyPending() }
+            .onFailure { failure ->
+                if (failure !is Exception || failure is CancellationException) throw failure
+                Log.w(TAG, "no se pudieron aplicar las sesiones pendientes antes de planificar", failure)
+            }
     }
 
     private companion object {
