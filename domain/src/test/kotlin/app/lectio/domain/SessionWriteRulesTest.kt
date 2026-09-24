@@ -251,7 +251,11 @@ class SessionWriteRulesTest : StringSpec({
             }
         }
         val run = result("r1").copy(
-            trialCount = 3, flaggedCount = 0, correctCount = 2, staircaseTrialCount = 1, staircaseCorrectCount = 0,
+            trialCount = 3,
+            flaggedCount = 0,
+            correctCount = 2,
+            staircaseTrialCount = 1,
+            staircaseCorrectCount = 0,
             accuracy = 2.0 / 3,
         )
         drills.saveRun(run, withCenter, block("fb", "f", 3), drillDone).shouldBeTrue()
