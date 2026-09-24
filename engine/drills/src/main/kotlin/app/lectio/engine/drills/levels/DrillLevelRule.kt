@@ -38,8 +38,11 @@ data class PassOutcome(
  * el 70 % está calibrado contra la tasa de una escalera que converge al 80 % por construcción
  * (docs/04 §8), no contra una media de dos condiciones distintas. En el campo visual, tres de cada
  * cuatro ensayos van a la derecha y mueven la escalera, y el cuarto va a la izquierda con la atención
- * puesta a la derecha, así que se acierta cerca del azar: la media de los dos lados ronda el 0,69 en
- * una pasada que fue exactamente como se esperaba, y con ella la regla no dejaría subir nunca.
+ * puesta a la derecha, así que **se conjetura** que se acierta cerca del azar 🟦: con esa conjetura la
+ * media de los dos lados ronda el 0,69 🟦 en una pasada que fue exactamente como se esperaba, y con ella
+ * la regla no dejaría subir nunca. La cifra es de simulación y no de este lector —su guarda está en
+ * `LevelProgressionTest`, con la izquierda respondida al azar; el `Observer` de los tests no mira el lado
+ * y da más de 0,80—, y medir los dos lados de verdad puede moverla (docs/01 🟦).
  */
 data class LevelRuleConfig(
     val stallAccuracy: Double = 0.70,
@@ -77,8 +80,8 @@ data class DrillLevelVerdict(
  *
  * **Por qué la segunda condición se lee en la escalera.** Leída en el acierto de la pasada, en el campo
  * visual bloqueaba siempre a la primera: los ensayos de la derecha mueven la escalera y convergen al
- * 80 %, y el cuarto de la izquierda se acierta cerca del azar, así que la media queda alrededor del
- * 0,69 —por debajo del corte— en una pasada normal, y el nivel no subía aunque el umbral llegara. Leída
+ * 80 %, y el cuarto de la izquierda se conjetura cerca del azar 🟦, así que la media queda alrededor del
+ * 0,69 🟦 —por debajo del corte— en una pasada normal, y el nivel no subía aunque el umbral llegara. Leída
  * en la tasa de la escalera, una pasada por debajo del 70 % está atascada en el extremo fácil, lejos del
  * corte, y no subiría de todos modos: la condición casi nunca bloquea a la primera, y su efecto es
  * [DrillLevelVerdict.stalled], que la pantalla enseña con esa cifra y no con la de la pasada.

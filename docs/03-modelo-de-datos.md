@@ -811,16 +811,21 @@ data class DrillResultEntity(
     val maskFrames: Int,
     val trialCount: Int,                    // TODOS los ensayos, marcados incluidos: las filas de drill_trial
     val correctCount: Int,                  // aciertos de los que cuentan (los no marcados)
+    val staircaseTrialCount: Int,           // los que cuentan y MUEVEN la escalera (drill_trial.drivesStaircase;
+                                            // en el campo visual, los que no fueron a la izquierda)
+    val staircaseCorrectCount: Int,         // sus aciertos: esta tasa es la que lee la regla de parada (doc. 04 §8)
     val flaggedCount: Int,                  // ensayos repetidos porque su exposición no fue la pedida
     val meanResponseMillis: Double,
     val thresholdEstimate: Double?,         // umbral de la escalera al 80 %, en las unidades del parámetro; null = sin umbral
     val thresholdUnit: String,
     val thresholdMillis: Double?,           // si el parámetro es una exposición
     val thresholdCensoring: String,         // NONE | AT_FLOOR («≤ suelo») | AT_CEILING («≥ tope»)
-    val censoredAtHardEnd: Boolean,         // censurado en el extremo difícil: lo que lee la regla de niveles
+    val censoredAtHardEnd: Boolean,         // censurado en el extremo difícil: lo que la regla de niveles lee
+                                            // para subir (para detener lee los dos recuentos de arriba)
     val countedReversals: Int,              // reversiones promediadas; pocas dan «sin umbral»
     val stopReason: String,                 // MAX_TRIALS | MAX_REVERSALS | TOO_MANY_FLAGGED | STOPPED_EARLY
-    val accuracy: Double,                   // correctCount / (trialCount − flaggedCount); 0 sin ninguno
+    val accuracy: Double,                   // correctCount / (trialCount − flaggedCount); 0 sin ninguno. Es el
+                                            // acierto de la pasada, el que se enseña, NO el que decide la parada
     val timingValid: Boolean,               // el periodo medido en las fijaciones coincide con el declarado
     val eccentricityDeg: Double?,           // NO es un resultado: campo visual, el tope de la escalera (lo que cabe
                                             // en la pantalla); columnas, su separación; ambos en grados
@@ -852,6 +857,9 @@ data class DrillTrialEntity(
     val flagReason: String?,
     val eccentricityDeg: Double?,
     val side: String?,                      // LEFT | RIGHT | CENTER
+    // movió la escalera, o la habría movido de no estar marcado: lo que decidió el motor, no lo que se
+    // deduzca del lado. staircaseTrialCount son los no marcados con esta marca
+    val drivesStaircase: Boolean,
 )
 
 @Entity(tableName = "level_progress")
@@ -885,7 +893,7 @@ data class UserProfileEntity(
 
 **Los ejercicios (v7, fase 6).** `drill_result` y `drill_trial` nacen vacías con la v7 y van en `lectio.db`, no en `timing.db`: son la medida, no una auditoría del timing. `FLASH_RECALL`, que este documento listaba, no correspondía a ningún ejercicio y al «Recuento» de doc. 07 §5 le faltaba el suyo: nace `COUNTING` en su lugar, sin datos guardados todavía. Una pasada se escribe **una vez, entera, al terminar**, con sus ensayos —los marcados también— y, si es un paso de una sesión con plan, su fragmento y el paso `DONE`, en una transacción (`DrillDao.saveRun`); no se escribe nada si el paso ya no estaba pendiente. Un ejercicio interrumpido no deja nada y se repite entero. La distancia ojo-pantalla va en cada resultado, con su método, y no en `SessionConfigSnapshot` (§3).
 
-**Lo que dice cada número de una pasada** (revisión de la tarea B de la fase 6). `trialCount` son **todos** los ensayos, marcados incluidos —tantos como filas en `drill_trial`, que es lo que escribe `:engine:drills`—, y los que cuentan son `trialCount − flaggedCount`; `accuracy` es `correctCount` entre esos. El repositorio comprueba los tres recuentos contra los ensayos antes de guardar (`SessionWriteRules.requireDrillRun`), así que no pueden divergir. Un umbral que toca un extremo de la rejilla **no es una medida**: `thresholdEstimate` es entonces el extremo y `thresholdCensoring` lo dice, como pide doc. fase 6 §6 («el umbral que toca el tope se guarda como tal»); `censoredAtHardEnd` es el dato con que la regla de niveles del ejercicio decide subir, y va aparte porque qué extremo es el difícil depende del parámetro (con exposiciones, el suelo; con cantidades y grados, el tope). `eccentricityDeg` tampoco es un resultado: en el campo visual es el tope de la escalera, lo que cabe en la pantalla a esa distancia, y en las columnas la separación entre ellas. `deviceModel` y `appVersionCode` van en cada pasada porque la práctica libre no tiene sesión de la que sacarlos: cambiar de móvil corta la serie de umbrales (§5.1). Las columnas nacen con la v7, que no está publicada, así que no llevan centinela.
+**Lo que dice cada número de una pasada** (revisión de la tarea B de la fase 6). `trialCount` son **todos** los ensayos, marcados incluidos —tantos como filas en `drill_trial`, que es lo que escribe `:engine:drills`—, y los que cuentan son `trialCount − flaggedCount`; `accuracy` es `correctCount` entre esos, y es el acierto que se **enseña**, no el que decide la parada de la progresión. De los que cuentan, los que además **mueven la escalera** van aparte, en `staircaseTrialCount` y `staircaseCorrectCount` (los ensayos con `drill_trial.drivesStaircase`; en el campo visual, los que no fueron a la izquierda): su tasa es la que lee la regla de parada de niveles, porque el 70 % de doc. 07 §4 está calibrado contra una escalera que converge al 80 % y no contra una media de dos condiciones (doc. 04 §8 y §8.1). Van en recuentos y no en tasa para poder comprobarlos exactos contra las filas y para distinguir «no hay tasa» de un cero: con `staircaseTrialCount = 0` la pasada no detiene nada, y ni el resumen ni la regla fingen un 0 %. El repositorio comprueba los cinco recuentos contra los ensayos antes de guardar (`SessionWriteRules.requireDrillRun`), así que no pueden divergir. Un umbral que toca un extremo de la rejilla **no es una medida**: `thresholdEstimate` es entonces el extremo y `thresholdCensoring` lo dice, como pide doc. fase 6 §6 («el umbral que toca el tope se guarda como tal»); `censoredAtHardEnd` es el dato con que la regla de niveles del ejercicio decide subir, y va aparte porque qué extremo es el difícil depende del parámetro (con exposiciones, el suelo; con cantidades y grados, el tope). `eccentricityDeg` tampoco es un resultado: en el campo visual es el tope de la escalera, lo que cabe en la pantalla a esa distancia, y en las columnas la separación entre ellas. `deviceModel` y `appVersionCode` van en cada pasada porque la práctica libre no tiene sesión de la que sacarlos: cambiar de móvil corta la serie de umbrales (§5.1). Las columnas nacen con la v7, que no está publicada, así que no llevan centinela.
 
 **Las filas que nacen con la v6** (fase 5). `level_progress` nace con sus nueve filas y `user_profile` con la fila `"local"`, que es el `profileId` que todas las sesiones llevan desde la v1 (hueco G7). Las escribe la migración sobre una base que ya existía y `LectioDatabase.seed` —un `RoomDatabase.Callback` en `onCreate`— sobre una base nueva, con la misma consulta. Son **hechos calculados, no conjeturas** (§4): el nivel 1 con `unlockedAt` en el instante de la migración, que es cuando quedó disponible, y los demás cerrados; `createdAt` del perfil, cuándo empezó la primera sesión (abiertas incluidas) o el instante de la migración si no hay ninguna; los totales, sumados en SQL sobre las sesiones **cerradas**; `maxWpmEverRecorded`, el mayor WPM real redondeado **solo** de las sesiones con comprensión medida y dentro del análisis, porque un WPM sin su comprensión no es un resultado (regla 2), y 0 si no hay ninguna; `bestComprehension`, la mejor bruta de esas mismas; `fatigueStreak` a 0, que es un hecho, porque antes de la v6 no había informes de fatiga. La excepción es `preferredWordsPerFixation`, que no se deduce de ninguna sesión y llega con `-1`: el 1 por defecto sería justo «el valor por defecto actual» que §4 prohíbe. `maxWpmEverRecorded` no se enseña en ninguna pantalla: su comprensión es de otra sesión.
 

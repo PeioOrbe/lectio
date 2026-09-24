@@ -90,7 +90,10 @@ estadísticas, niveles) ven también las sesiones nuevas de un solo texto. Las s
   `stimulus: String` (descripción legible y reproducible), `expected: String`, `given: String?`,
   `isCorrect: Boolean`, `responseMillis: Long` (medido con `nanoTime`), `plannedStimulusFrames: Int`,
   `shownStimulusFrames: Int`, `stimulusNanos: Long`, `maskNanos: Long`, `flagged: Boolean`,
-  `flagReason: String?`, `eccentricityDeg: Double?`, `side: String?` (`LEFT`/`RIGHT`/`CENTER`).
+  `flagReason: String?`, `eccentricityDeg: Double?`, `side: String?` (`LEFT`/`RIGHT`/`CENTER`),
+  `drivesStaircase: Boolean` (movió la escalera, o la habría movido de no estar marcado: lo que decidió el
+  motor, y lo que cuenta `staircaseTrialCount`; **no** se deduce del lado, que hoy dice lo mismo pero es otra
+  cosa).
 
 `drill_result` y `drill_trial` van en `lectio.db` (son la medida, no una auditoría del timing). Las
 consultas del dashboard y el paquete de investigación leen los pasos (doc. 03 §5 y §6: `steps.csv` y
@@ -232,9 +235,11 @@ Pasos: texto 1 en el modo 1 → 10 preguntas (variantes A y B, `Purpose.BASELINE
   (un ensayo cuyo estímulo no duró exactamente los fotogramas pedidos, o cuya máscara duró menos, o con una
   pausa, queda **marcado**; no mueve la escalera y se repite con otro estímulo), la escalera al 80 %, el
   umbral (media de reversiones, descartadas las dos primeras; «sin umbral» si no hay bastantes), la regla
-  de niveles (no se avanza mientras las dos últimas pasadas que cuentan estén por debajo del 70 % **en la
-  tasa de sus ensayos que mueven la escalera**, que es contra lo que está calibrado ese corte: el acierto de
-  la pasada mezcla los dos lados del campo visual y ronda el 0,69 en una pasada normal, doc. 04 §8), los
+  de niveles (no se avanza mientras las dos últimas pasadas que cuentan **y dejaron tasa** estén por debajo
+  del 70 % **en la tasa de sus ensayos que mueven la escalera**, que es contra lo que está calibrado ese
+  corte: el acierto de la pasada mezcla los dos lados del campo visual y ronda el 0,69 🟦 en una pasada
+  normal, doc. 04 §8; una pasada sin ningún ensayo que la mueva no detiene ni borra la parada de las
+  anteriores), los
   generadores con semilla, la geometría del campo visual y el guion del calentamiento. Semillas con `SplitMix64Random`.
 - **Grabación**: todo el ejercicio de una vez al terminar —`drill_result`, sus ensayos, el fragmento del paso
   si lo hay y el paso `DONE`— en una transacción. Un ejercicio interrumpido no deja nada y se repite entero.

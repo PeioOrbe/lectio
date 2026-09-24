@@ -1,12 +1,14 @@
 package app.lectio.engine.drills
 
 import app.lectio.core.model.DrillType
+import app.lectio.engine.drills.field.Side
 import app.lectio.engine.drills.levels.DrillLevelRule
 import app.lectio.engine.drills.levels.DrillLevels
 import app.lectio.engine.drills.levels.PassOutcome
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
+import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
@@ -74,6 +76,52 @@ class LevelProgressionTest : StringSpec({
                 adultReaches shouldBeLessThanOrEqual 5
                 trainedReaches shouldBeGreaterThanOrEqual 70
             }
+        }
+    }
+
+    /**
+     * Una pasada del campo visual con la conjetura de docs/04 §8.1 🟦: los ensayos de la derecha los
+     * responde el observador de siempre y los de la izquierda salen **al azar**, porque van con la atención
+     * puesta a la derecha. El [Observer] no mira el lado, así que esta es la única forma de reproducir en el
+     * repositorio la pasada que motivó leer la parada en la tasa de la escalera.
+     */
+    fun fieldWithChanceLeft(
+        seed: Int,
+        ease: (Double) -> Double,
+    ): DrillPassResult {
+        val config = DrillConfig.defaultFor(DrillType.VISUAL_FIELD, 1, Fixtures.PHONE)
+        val pass = DrillPass(config, seed * 31L, Fixtures.POOL, frame)
+        val observer = Observer(random = Random(seed), ease = ease)
+        val guessing = Random(seed + 1_000)
+        while (true) {
+            val trial = pass.nextTrial() ?: break
+            val given = if (trial.side == Side.LEFT) {
+                val spec = trial.answer
+                if (guessing.nextDouble() < spec.guessRate) spec.expected else Fixtures.wrongAnswer(spec)
+            } else {
+                observer.answer(trial)
+            }
+            pass.submit(trial, Fixtures.present(trial).second, given, 600L)
+        }
+        return pass.result()
+    }
+
+    "con la izquierda al azar, el acierto de la pasada cae por debajo del 70 % y la tasa de la escalera no" {
+        // la premisa del cambio de la parada (docs/04 §8.1): con la conjetura 🟦 de que la izquierda se
+        // acierta cerca del azar, la media de los dos lados queda por debajo del corte en una pasada normal
+        val ease = adult.getValue(DrillType.VISUAL_FIELD)
+        val mixed = (1..60).map { fieldWithChanceLeft(it, ease) }
+        val passRate = mixed.map { it.accuracy }.average()
+        val staircaseRate = mixed.mapNotNull { it.staircaseAccuracy }.average()
+        withClue("acierto de pasada $passRate, tasa de escalera $staircaseRate") {
+            (passRate in 0.63..0.73).shouldBeTrue()
+            (staircaseRate in 0.78..0.88).shouldBeTrue()
+        }
+        // y el mismo observador a los dos lados no baja del corte: lo que detenía era la mezcla, no la tarea
+        val symmetric = (1..60).map { result(DrillType.VISUAL_FIELD, it, ease) }
+        val symmetricRate = symmetric.map { it.accuracy }.average()
+        withClue("con el observador simétrico el acierto de pasada es $symmetricRate") {
+            (symmetricRate > 0.80).shouldBeTrue()
         }
     }
 
