@@ -86,9 +86,9 @@ data class LevelOutcome(
  * muerte tras el primer bucket dejaba los demás sin aplicar para siempre; y dentro de cada bucket, el
  * estado avanzado sin ajuste hacía que el siguiente cierre aplicara la misma sesión dos veces sobre él.
  *
- * **Esa transacción es la marca de «aplicada», y va la última**: primero se decide todo —sin escribir
- * nada—, después se suben los máximos del perfil y se cuenta la sesión en su nivel, y solo al final se
- * escriben los ajustes. Si el proceso muere o algo falla antes, la sesión sigue sin fila en
+ * **Esa transacción es la marca de «aplicada», y va la última**: primero se escribe la línea base, si la
+ * sesión es una y se midió, después se decide todo —sin escribir nada más—, se suben los máximos del
+ * perfil y se cuenta la sesión en su nivel, y solo al final se escriben los ajustes. Si el proceso muere o algo falla antes, la sesión sigue sin fila en
  * `adaptive_update` y el barrido la vuelve a pasar entera, que es el único camino de una sesión con plan
  * abandonada (docs/fase-6-diseno.md §4); con la marca primero, lo que quedaba detrás no lo repetía nadie
  * más que el resumen, y el nivel y el perfil dejaban de coincidir con el adaptativo para siempre. Lo que
@@ -107,7 +107,9 @@ data class LevelOutcome(
  * **La línea base** también ([RecordBaseline]), y por aquí porque es donde pasa una sola vez cada sesión
  * cerrada y con barrido para las que se quedaron sin aplicar: si esta sesión es una línea base con sus
  * dos lecturas medidas, sus tres columnas del perfil, y si no, nada (docs/10 §83b). Se repite sin daño:
- * la base solo escribe la primera.
+ * la base solo escribe la primera. **Va antes que la decisión del adaptativo, y el perfil se relee**: los
+ * buckets de sus dos lecturas nacen en este mismo cierre y su prior sale del perfil (docs/04 §6.2, G102),
+ * así que con el perfil de antes la línea base recién medida no habría sido el prior de nada.
  *
  * **La fatiga de la sesión tiene que estar guardada antes de invocarlo** (`FatigueRepository.save`):
  * en docs/07 §7.1 el bloque 10 es la fatiga y el 11 el resumen con el ajuste, y ese orden no es
@@ -163,9 +165,18 @@ class ApplySessionOutcome(
 
         val steps = sessions.stepsFor(session)
         val observed = observations.of(session, steps)
-        val step = adaptiveStep(session, observed, profile, prefs, clock.instant())
-        recordMaxima(profile, session, steps)
-        baseline(profile, session, steps)
+        // La línea base, antes que el adaptativo y con el perfil releído: los buckets que esta misma
+        // sesión toca —las dos lecturas del modo 1— nacen sin estado, y su prior sale del perfil
+        // (`initialAdaptiveState`, docs/04 §6.2 y G102). Con el perfil de antes partían del WPM por
+        // defecto de los ajustes y la línea base recién medida no era prior de nada, para siempre.
+        val current = if (baseline(profile, session, steps)) {
+            profiles.get(session.profileId)
+                ?: error("el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)")
+        } else {
+            profile
+        }
+        val step = adaptiveStep(session, observed, current, prefs, clock.instant())
+        recordMaxima(current, session, steps)
         val level = levelStep(session, levelSustainable(session, steps, observed, step), closedAt)
         // la marca de «aplicada», la última: lo de antes se repite entero si no llega a escribirse
         step.commit?.let { adaptive.commitSession(it) }

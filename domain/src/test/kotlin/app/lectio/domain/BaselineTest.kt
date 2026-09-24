@@ -1,13 +1,17 @@
 package app.lectio.domain
 
+import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.DrillType
+import app.lectio.core.model.GenreFamily
+import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
+import app.lectio.engine.adaptive.AdaptiveConfig
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -291,6 +295,27 @@ class BaselineTest : StringSpec({
                 profile.baselineComprehension shouldBe 0.8
             }
             profile.baselineMeasuredAt shouldBe h.sessions.get(id)!!.endedAt
+        }
+    }
+
+    "el prior de los buckets que toca sale de la línea base, no del WPM por defecto (docs/04 §6.2, G102)" {
+        runTest {
+            val h = TrainingHarness()
+            h.reservedCorpus()
+            h.finishBaseline(h.start(h.baselineReady(), h.device), comprehension = 0.8, wpm = 320.0)
+
+            h.profiles.local().baselineWpm shouldBe 320
+            listOf(TextGenre.DIVULGACION, TextGenre.NARRATIVA_SENCILLA).forEach { genre ->
+                val bucket = AdaptiveBucket(
+                    SessionLifecycle.LOCAL_PROFILE,
+                    ModeFamily.FREE_PAGE,
+                    GenreFamily.of(genre),
+                )
+                val state = h.adaptive.get(bucket).shouldNotBeNull()
+                withClue("$genre: el codo del prior, en la línea base más dos anchos (fromBaseline)") {
+                    state.priorW50 shouldBe 320.0 + 2 * AdaptiveConfig().prior.slope
+                }
+            }
         }
     }
 
