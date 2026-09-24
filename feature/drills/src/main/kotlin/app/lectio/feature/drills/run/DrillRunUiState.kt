@@ -108,6 +108,9 @@ sealed interface DrillRunUiState {
      *
      * @property correct y [counted]: los aciertos entre los ensayos no marcados (docs/fase-6-diseno.md §2.1),
      *   de los dos lados en el campo visual; [leftCorrect] de [leftCounted] son los de la izquierda.
+     * @property staircaseCorrect y [staircaseCounted]: los de los ensayos que además **mueven la escalera**,
+     *   que es la cifra que decide si la progresión se detiene (docs/04 §8). Fuera del campo visual son los
+     *   mismos que [correct] y [counted], y entonces no se enseñan aparte.
      * @property flaggedByTiming los ensayos repetidos porque su exposición no duró lo pedido: dicen algo de
      *   la pantalla (P3).
      * @property flaggedByPause los repetidos porque se detuvieron a mitad —pedir salir, perder el foco—:
@@ -121,6 +124,8 @@ sealed interface DrillRunUiState {
         val threshold: ThresholdView,
         val correct: Int,
         val counted: Int,
+        val staircaseCorrect: Int,
+        val staircaseCounted: Int,
         val leftCorrect: Int,
         val leftCounted: Int,
         val flaggedByTiming: Int,
@@ -138,6 +143,12 @@ sealed interface DrillRunUiState {
 
         /** La pasada se paró por marcados, y la mayoría fueron paradas, no la pantalla. */
         val stoppedByPauses: Boolean get() = stoppedByFlags && flaggedByPause > flaggedByTiming
+
+        /**
+         * No todos los ensayos que cuentan mueven la escalera: hay que enseñar las dos cifras. Solo pasa en
+         * el campo visual, donde uno de cada cuatro va a la izquierda.
+         */
+        val staircaseDiffers: Boolean get() = staircaseCounted != counted
     }
 
     companion object {
@@ -161,7 +172,10 @@ sealed interface LevelNews {
         val cut: ThresholdView,
     ) : LevelNews
 
-    /** Las dos últimas pasadas por debajo del 70 %: la progresión está detenida. */
+    /**
+     * Las dos últimas pasadas con la tasa de sus ensayos que mueven la escalera por debajo del 70 %: la
+     * progresión está detenida. Es esa tasa y no el acierto de la pasada (docs/04 §8, `DrillLevelRule`).
+     */
     data object Stalled : LevelNews
 
     /** Ya es el último nivel. */

@@ -106,7 +106,8 @@
     <string name="drills_threshold_censored_hard">It is the hardest end the level can measure: your threshold is there or beyond. It is a bound, not a measurement.</string>
     <string name="drills_threshold_censored_easy">It is the easiest end of the level, and even there you did not reach 80% correct. It is a bound, not a measurement.</string>
     <string name="drills_accuracy">Correct: %1$d of %2$d (%3$d%%)</string>
-    <string name="drills_accuracy_left">On the left, which does not move the staircase: %1$d of %2$d.</string>
+    <string name="drills_accuracy_staircase">Of those, the ones that move the staircase: %1$d of %2$d (%3$d%%). This is the figure that decides whether progress stalls.</string>
+    <string name="drills_accuracy_left">On the left, which moves neither the staircase nor the level: %1$d of %2$d.</string>
     <plurals name="drills_flagged">
         <item quantity="one">%1$d trial was repeated because its exposure did not last exactly as requested: one frame too many or too few.</item>
         <item quantity="other">%1$d trials were repeated because their exposure did not last exactly as requested: one frame too many or too few.</item>
@@ -126,7 +127,7 @@
     <string name="drills_series_few">There is not enough data for a trend yet: 5 passes are needed.</string>
     <string name="drills_level_up">Up to level %1$s: the threshold reached the level\'s cut-off.</string>
     <string name="drills_level_stay">You stay at level %1$s. You move up when the threshold reaches %2$s.</string>
-    <string name="drills_level_stalled">Progress has stalled: the last two passes were below 70% correct. The level never goes down by itself.</string>
+    <string name="drills_level_stalled">Progress has stalled: in the last two passes, the trials that move the staircase were below 70% correct. The level never goes down by itself.</string>
     <string name="drills_level_last">This is the last level of this drill.</string>
     <string name="drills_done">Done</string>
     <string name="drills_another">Another pass</string>

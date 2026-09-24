@@ -26,6 +26,8 @@ internal object SummaryMapping {
     ): DrillRunUiState.Summary {
         val type = pass.drillType
         val counted = pass.trials.filter { !it.flagged }
+        // los que mueven la escalera son los que no fueron a la izquierda: su tasa es la que decide la parada
+        val driving = counted.filter { it.drivesStaircase }
         val left = counted.filter { it.side == Side.LEFT.name }
         val flagged = pass.trials.filter { it.flagged }
         val comparable = DrillProgress.series(history, type, pass.level, saved.eyeDistanceMethod)
@@ -35,6 +37,8 @@ internal object SummaryMapping {
             threshold = ThresholdView.of(type, pass.threshold),
             correct = counted.count { it.isCorrect },
             counted = counted.size,
+            staircaseCorrect = driving.count { it.isCorrect },
+            staircaseCounted = driving.size,
             leftCorrect = left.count { it.isCorrect },
             leftCounted = left.size,
             flaggedByTiming = flagged.count { !stoppedHalfway(it) },

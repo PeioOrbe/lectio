@@ -112,7 +112,8 @@
     <string name="drills_threshold_censored_hard">Es el extremo más difícil que el nivel permite medir: tu umbral está ahí o más allá. Es un límite, no una medida.</string>
     <string name="drills_threshold_censored_easy">Es el extremo más fácil del nivel, y ni ahí llegaste al 80&#160;% de aciertos. Es un límite, no una medida.</string>
     <string name="drills_accuracy">Aciertos: %1$d de %2$d (%3$d&#160;%%)</string>
-    <string name="drills_accuracy_left">A la izquierda, que no mueve la escalera: %1$d de %2$d.</string>
+    <string name="drills_accuracy_staircase">De ellos, los que mueven la escalera: %1$d de %2$d (%3$d&#160;%%). Es la cifra que decide si la progresión se detiene.</string>
+    <string name="drills_accuracy_left">A la izquierda, que no mueve ni la escalera ni el nivel: %1$d de %2$d.</string>
     <plurals name="drills_flagged">
         <item quantity="one">%1$d ensayo se repitió porque su exposición no duró exactamente lo pedido: un fotograma de más o de menos.</item>
         <item quantity="other">%1$d ensayos se repitieron porque su exposición no duró exactamente lo pedido: un fotograma de más o de menos.</item>
@@ -132,7 +133,7 @@
     <string name="drills_series_few">Aún no hay datos suficientes para una tendencia: hacen falta 5 pasadas.</string>
     <string name="drills_level_up">Sube al nivel %1$s: el umbral llegó al corte del nivel.</string>
     <string name="drills_level_stay">Sigues en el nivel %1$s. Se sube cuando el umbral llega a %2$s.</string>
-    <string name="drills_level_stalled">La progresión está detenida: las dos últimas pasadas quedaron por debajo del 70&#160;% de aciertos. El nivel no baja solo.</string>
+    <string name="drills_level_stalled">La progresión está detenida: en las dos últimas pasadas, los ensayos que mueven la escalera quedaron por debajo del 70&#160;% de aciertos. El nivel no baja solo.</string>
     <string name="drills_level_last">Es el último nivel de este ejercicio.</string>
     <string name="drills_done">Terminar</string>
     <string name="drills_another">Otra pasada</string>

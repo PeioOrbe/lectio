@@ -32,6 +32,10 @@ import kotlin.math.roundToInt
 /**
  * El resumen de una pasada (docs/07 §4–§5): el umbral en su unidad y qué es, los aciertos y lo que no contó,
  * la serie de umbrales del mismo nivel, el nivel, los mismos avisos de P2 que la introducción y cómo seguir.
+ *
+ * Los aciertos van en dos cifras cuando no son la misma (el campo visual): el de la pasada entera, de los dos
+ * lados, y el de los ensayos que mueven la escalera, que es el que decide si la progresión se detiene
+ * (docs/04 §8). Los de la izquierda, aparte: no mueven ni la escalera ni el nivel.
  */
 @Composable
 internal fun SummaryContent(
@@ -47,6 +51,18 @@ internal fun SummaryContent(
         stringResource(R.string.drills_accuracy, state.correct, state.counted, percent(state.correct, state.counted)),
         style = MaterialTheme.typography.bodyLarge,
     )
+    if (state.staircaseDiffers) {
+        // la cifra que decide la parada de la progresión: el acierto de la pasada mezcla dos condiciones
+        Text(
+            stringResource(
+                R.string.drills_accuracy_staircase,
+                state.staircaseCorrect,
+                state.staircaseCounted,
+                percent(state.staircaseCorrect, state.staircaseCounted),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     if (state.leftCounted > 0) {
         Text(
             stringResource(R.string.drills_accuracy_left, state.leftCorrect, state.leftCounted),

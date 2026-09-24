@@ -25,8 +25,9 @@ import org.robolectric.annotation.GraphicsMode
  * de P2 —el campo visual con la distancia y sin ella, las columnas, los de procesamiento en una sesión—, un
  * estímulo del campo visual y uno de las columnas, fijados por la fase del ensayo en el estado, la respuesta
  * de elegir, de teclear, de marcar y de dar una posición —en una fila de un renglón y en una partida—, y el
- * resumen normal, censurado —el de una pasada de verdad, pasado por `SummaryMapping`—, detenido y sin
- * umbral. Las pantallas que no presentan, también con la letra al 200 % (docs/07 §10).
+ * resumen normal, censurado —el de una pasada de verdad, pasado por `SummaryMapping`—, detenido —el del
+ * campo visual, con sus dos cifras de aciertos— y sin umbral. Las pantallas que no presentan, también con la
+ * letra al 200 % (docs/07 §10).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = Screenshots.QUALIFIERS)
@@ -137,6 +138,14 @@ class DrillRunScreenshotTest {
         }
     }
 
+    /** El del campo visual, que es el único con dos cifras de aciertos, también con la letra al 200 %. */
+    @Test
+    fun resumenDelCampoVisualConLetraGrande() {
+        compose.capture("drills_summary_field_large_font", fontScale = Screenshots.LARGE_FONT_SCALE) {
+            DrillRunScreen(STALLED, null, onIntent = {})
+        }
+    }
+
     /** El primer ensayo de una pasada de [type], quieto en su ítem [item]; [MASK] es la máscara. */
     @Composable
     private fun Presenting(
@@ -200,6 +209,8 @@ class DrillRunScreenshotTest {
             threshold = ThresholdView(ThresholdKind.EXPOSURE_MS, 83.3, countedReversals = 12),
             correct = 41,
             counted = 52,
+            staircaseCorrect = 41,
+            staircaseCounted = 52,
             leftCorrect = 0,
             leftCounted = 0,
             flaggedByTiming = 2,
@@ -227,6 +238,9 @@ class DrillRunScreenshotTest {
             threshold = ThresholdView(ThresholdKind.DEGREES, 3.5, Bound.AT_MOST, censoredAtHardEnd = false),
             correct = 23,
             counted = 50,
+            // los 37 de la derecha, los que mueven la escalera: 16 de 37, la cifra que decide la parada
+            staircaseCorrect = 16,
+            staircaseCounted = 37,
             leftCorrect = 7,
             leftCounted = 13,
             flaggedByTiming = 1,
@@ -247,6 +261,8 @@ class DrillRunScreenshotTest {
             threshold = ThresholdView(ThresholdKind.LETTERS, null, countedReversals = 2),
             correct = 14,
             counted = 18,
+            staircaseCorrect = 14,
+            staircaseCounted = 18,
             flaggedByTiming = 0,
             meanResponseMillis = 1_430,
             stoppedByTime = true,

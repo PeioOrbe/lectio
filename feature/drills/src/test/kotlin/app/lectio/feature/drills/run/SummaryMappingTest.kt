@@ -39,6 +39,11 @@ class SummaryMappingTest : StringSpec({
         summary.leftCounted shouldBe pass.trials.count { it.side == Side.LEFT.name && !it.flagged }
         summary.leftCounted shouldBeGreaterThan 0
         summary.leftCorrect shouldBe pass.trials.count { it.side == Side.LEFT.name && it.isCorrect && !it.flagged }
+        // y los que mueven la escalera, los de la derecha, se dicen aparte: son los que deciden la parada
+        summary.staircaseCounted shouldBe summary.counted - summary.leftCounted
+        summary.staircaseCounted shouldBe saved.staircaseTrialCount
+        summary.staircaseCorrect shouldBe saved.staircaseCorrectCount
+        summary.staircaseDiffers.shouldBeTrue()
         summary.flaggedByTiming shouldBe 0
         summary.flaggedByPause shouldBe 0
         summary.eyeDistanceCm shouldBe 35
@@ -58,6 +63,10 @@ class SummaryMappingTest : StringSpec({
             it.threshold.bound shouldBe Bound.AT_LEAST
             it.threshold.censoredAtHardEnd.shouldBeTrue()
             it.series.last().bound shouldBe Bound.AT_LEAST
+            // sin lados, las dos cifras son la misma y el resumen no las repite
+            it.staircaseCounted shouldBe it.counted
+            it.staircaseCorrect shouldBe it.correct
+            it.staircaseDiffers.shouldBeFalse()
         }
         // y la exposición del elemento distinto al suelo: «≤ 17 ms», el extremo difícil
         val floor = DrillFixtures.pass(DrillType.ODD_ONE_OUT)
