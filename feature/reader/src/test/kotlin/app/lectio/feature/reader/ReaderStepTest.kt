@@ -19,6 +19,7 @@ import app.lectio.domain.PlannedText
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.TrainingPlan
 import app.lectio.domain.applyTo
+import app.lectio.domain.conventionalPage
 import app.lectio.domain.groupsWords
 import app.lectio.domain.readerMode
 import app.lectio.engine.adaptive.LevelTable
@@ -339,6 +340,39 @@ class ReaderStepTest : StringSpec({
             }
         }
     }
+
+    "un salto hacia delante deja palabras del paso sin ver: se cierra incompleto y fuera del análisis (G18)" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, GROUPS)
+            rig.go(vm)
+            rig.frames(vm, 2)
+            rig.send(vm, ReaderIntent.ForwardSentence)
+            rig.toEnd(vm)
+
+            val step = rig.step(plan.id, GROUPS)
+            (step.status to step.completed) shouldBe (StepStatus.DONE to false)
+            step.excludedFromAnalysis shouldBe true
+            rig.sessions.get(plan.id).shouldNotBeNull().isOpen shouldBe true
+            rig.events shouldContainExactly listOf(ReaderEvent.StepDone(plan.id))
+        }
+    }
+
+    "un paso del modo 1 no se lee en el lector RSVP: va por su pantalla, y el lector dice que el paso no está" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val vm = rig.viewModel()
+            vm.start(textId = null, segmentId = null, sessionId = plan.id, stepIndex = CONVENTIONAL)
+            rig.settle()
+
+            vm.uiState.value shouldBe ReaderUiState.Error(ErrorReason.STEP_UNAVAILABLE)
+            vm.material.value.shouldBeNull()
+            rig.sessions.blocks.shouldBeEmpty()
+            rig.step(plan.id, CONVENTIONAL).status shouldBe StepStatus.PENDING
+            rig.sessions.get(plan.id).shouldNotBeNull().isOpen shouldBe true
+        }
+    }
 })
 
 /** Lo que el test sabe de la sesión con plan que empezó. */
@@ -348,8 +382,8 @@ private class Plan(val id: String)
  * Una sesión completa en pequeño, empezada como la empieza «Entrenar» (`StartTrainingSession`): el
  * calentamiento, el par sobre dos trozos seguidos de un texto propio con sus preguntas, los grupos del
  * nivel 1 —una palabra por fijación, así que palabra a palabra— sobre otro texto, y el texto del nivel en
- * el modo 5. Con la configuración de cada paso como la congela el plan (`StepConfigs`), y un WPM del plan
- * distinto del de los ajustes, para ver de dónde sale.
+ * el modo 5, y al final un paso del modo 1, que va por su pantalla. Con la configuración de cada paso como
+ * la congela el plan (`StepConfigs`), y un WPM del plan distinto del de los ajustes, para ver de dónde sale.
  */
 private suspend fun ReaderRig.trainingSession(): Plan {
     val pair = import(LONG)
@@ -409,6 +443,15 @@ private suspend fun ReaderRig.trainingSession(): Plan {
             targetWpm = LEVEL_WPM,
         ),
         questions(LEVEL + 1, about = LEVEL, paged),
+        // un paso del modo 1, como los de la línea base: no es de este lector
+        PlannedStep(
+            CONVENTIONAL,
+            BlockKind.REAL_TEXT,
+            ReadingMode.CONVENTIONAL,
+            MINUTE,
+            plain.conventionalPage(pacerWpm = null),
+            reading = read(level),
+        ),
     )
     return Plan(startTraining(TrainingPlan.Ready(SessionPlanKind.FULL, levelOne, steps), device))
 }
@@ -466,10 +509,17 @@ private const val PAIR_FIRST = 1
 private const val PAIR_SECOND = 3
 private const val GROUPS = 5
 private const val LEVEL = 6
+private const val CONVENTIONAL = 8
 
 /** El WPM del plan en el par: distinto del de los ajustes (250), para ver que manda el plan. */
 private const val PAIR_WPM = 300
-private const val GROUPS_WPM = 275
+
+/**
+ * El de los grupos: distinto del par, del nivel y de los ajustes, también tras subirlo un paso (350). Si
+ * coincidiera con el del par, retomar el par a la velocidad del último tramo de la sesión —el de los
+ * grupos— no se distinguiría de retomarlo al WPM del plan.
+ */
+private const val GROUPS_WPM = 325
 private const val LEVEL_WPM = 260
 private const val STEP = 25
 private const val RAISED_MIN = 400

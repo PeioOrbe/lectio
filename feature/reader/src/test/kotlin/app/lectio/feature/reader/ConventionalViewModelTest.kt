@@ -9,6 +9,7 @@ import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
@@ -394,6 +395,32 @@ class ConventionalViewModelTest {
         vm.reading().block.paged.columns shouldBe 1
     }
 
+    @Test
+    fun unPasoQueNoEsDelModo1NoSeLeeEnSuPantalla() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id, mode = ReadingMode.RSVP) { it }
+        val vm = rig.viewModel()
+        rig.startStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        vm.uiState.value.shouldBeInstanceOf<ConventionalUiState.Failed>()
+        rig.sessions.blocks.shouldBeEmpty()
+        checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP)).status shouldBe StepStatus.PENDING
+        checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe true
+    }
+
+    @Test
+    fun unPasoDelModo1ConElMarcapasosCongeladoNoSeLee() = conventional { rig ->
+        val text = rig.import(PAGES)
+        // una condición de control con marcapasos no es una condición de control (docs/10 §54d)
+        val sessionId = rig.baselineLike(text.id) { it.conventionalPage(pacerWpm = 300) }
+        val vm = rig.viewModel()
+        rig.startStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        vm.uiState.value.shouldBeInstanceOf<ConventionalUiState.Failed>()
+        rig.sessions.blocks.shouldBeEmpty()
+        checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe true
+    }
+
     private fun conventional(body: suspend CoroutineScope.(ConventionalRig) -> Unit) =
         runTest(main) { body(ConventionalRig(this)) }
 
@@ -494,9 +521,19 @@ private class ConventionalRig(
         sessionId: String,
         stepIndex: Int,
     ) {
+        startStep(vm, textId, sessionId, stepIndex)
+        measure(vm)
+    }
+
+    /** Arrancar la pantalla sobre un paso, sin maquetar: lo que sale de preparar el paso. */
+    fun startStep(
+        vm: ConventionalViewModel,
+        textId: String,
+        sessionId: String,
+        stepIndex: Int,
+    ) {
         vm.start(textId, null, SessionOrigin.FREE, paced = false, sessionId = sessionId, stepIndex = stepIndex)
         settle()
-        measure(vm)
     }
 
     /** Lo que hace la ruta: maquetar el material en páginas con el tamaño de la pantalla y devolverlo. */
@@ -532,9 +569,14 @@ private class ConventionalRig(
      * Una sesión con plan con la forma de la línea base (docs/fase-6-diseno.md §3.3), empezada como la
      * empieza «Entrenar»: el primer trozo de [textId] en el modo 1 —con la configuración que el plan le
      * congela, `conventionalPage`—, sus preguntas, y un paso del nivel sobre otro texto que la sesión con
-     * plan necesita para nacer. Devuelve su id.
+     * plan necesita para nacer. Devuelve su id. Con [mode] y [frozen], el primer paso es otro modo o
+     * congela otra cosa: lo que la pantalla del modo 1 no tiene que leer.
      */
-    suspend fun baselineLike(textId: String): String {
+    suspend fun baselineLike(
+        textId: String,
+        mode: ReadingMode = ReadingMode.CONVENTIONAL,
+        frozen: (SessionConfigSnapshot) -> SessionConfigSnapshot = { it.conventionalPage(pacerWpm = null) },
+    ): String {
         val other = import("Otro texto, para el paso del nivel. Dos frases bastan.")
         val prefs = settings.current.coherent()
         val plain = SessionConfigSnapshot.of(prefs, "NONE", orpAbSeed = null)
@@ -546,10 +588,10 @@ private class ConventionalRig(
         val steps = listOf(
             PlannedStep(
                 index = 0,
-                kind = BlockKind.REAL_TEXT,
-                mode = ReadingMode.CONVENTIONAL,
+                kind = SessionStepRecord.kindFor(mode),
+                mode = mode,
                 plannedMillis = 60_000L,
-                config = plain.conventionalPage(pacerWpm = null),
+                config = frozen(plain),
                 reading = read(textId),
             ),
             PlannedStep(
