@@ -205,6 +205,9 @@ información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos,
 exportación, las dos dependencias nuevas entre módulos y las seis tablas que le faltaban al volcado. No
 hay recuento de tests de esa pasada: el paso «Informes» se salta cuando va bien.
 
+**Y sigue verde** en `c6f6bfb` (pasada 72), que es la que valida los quince arreglos de la revisión
+adversarial, la guarda de destinos alcanzables y la capa H. Tampoco trae recuento, por lo mismo.
+
 **La restauración, por su mitad de decisiones** (`FullJsonReader` y `RestorePlan`, decisiones
 **G277–G285**). Falta escribir en Room. Lo que fija:
 
@@ -265,6 +268,10 @@ cosa que conviene no perder de vista:
 —y la cabecera del catálogo prohíbe inventarla—, así que la mitad Android de la capa C está parada;
 y sin compilar no se regraban capturas, que es lo que deja el dashboard (capa F) fuera de alcance.
 Por eso la fase avanza por donde puede: primero lo que es Kotlin puro o no toca pantalla.
+
+**Comprobado, no supuesto** (25-09-2026): `maven.google.com` responde, pero solo redirige a
+`dl.google.com`, que es el host denegado; y `androidx.work` **no está en Maven Central**, que sí
+responde. No hay por dónde leer la versión de verdad desde aquí.
 
 **Este contenedor no compila.** No trae SDK de Android y la red deniega `dl.google.com`, donde vive
 AGP: no arranca ni un módulo de Kotlin puro, porque el `build.gradle.kts` raíz declara los plugins de
