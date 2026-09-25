@@ -44,4 +44,16 @@ interface TimingDao {
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun restoreSamples(samples: List<PresentationSampleEntity>): List<Long>
+
+    /**
+     * Los fragmentos que **ya tienen muestras**, para restaurar sin duplicar.
+     *
+     * `presentation_sample` tiene clave primaria autogenerada, así que un `IGNORE` no la deduplica:
+     * hay que saber qué hay. Y no vale mirar si el fragmento existe en `lectio.db`, porque **son dos
+     * ficheros con dos políticas de respaldo**: la copia en la nube se lleva `lectio.db` y deja fuera
+     * `timing.db` (docs/03 §5.1), así que tras un cambio de móvil los fragmentos están y las muestras
+     * no. Esa es justo la situación para la que existe la exportación.
+     */
+    @Query("SELECT DISTINCT blockId FROM presentation_sample")
+    suspend fun blockIdsWithSamples(): List<String>
 }

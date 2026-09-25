@@ -1,5 +1,7 @@
 package app.lectio.data.export
 
+import app.lectio.core.model.AnswerRecord
+
 /**
  * Lo que la base ya tiene, que es contra lo que se detectan los conflictos (docs/03 §5).
  *
@@ -14,6 +16,16 @@ data class ExistingKeys(
     val blockIds: Set<String> = emptySet(),
     val drillIds: Set<String> = emptySet(),
     val questionSetIds: Set<String> = emptySet(),
+    // --- Las tres tablas de clave autogenerada, que no se pueden deduplicar con `IGNORE` ---
+    //
+    // Antes se daban por escritas si su padre ya estaba, y era falso en el caso que más importa:
+    // `presentation_sample` vive en `timing.db`, que la copia en la nube **no** se lleva mientras
+    // que sí se lleva `lectio.db` (docs/03 §5.1). Tras un cambio de móvil los fragmentos están y las
+    // muestras no, y aquella regla tiraba justo lo que la exportación existe para rescatar.
+    /** `"sessionId|questionId|delayBucket|stepIndex"`, con `-1` por un paso nulo. */
+    val answerKeys: Set<String> = emptySet(),
+    val blockIdsWithEvents: Set<String> = emptySet(),
+    val blockIdsWithSamples: Set<String> = emptySet(),
 )
 
 /** Lo que una restauración deja sin escribir, y por qué. Cada caso se dice distinto. */
@@ -33,18 +45,19 @@ sealed interface RestoreWarning {
     data class Orphans(val byTable: Map<String, Int>) : RestoreWarning
 
     /**
-     * Filas de `answer`, `interaction_event` y `presentation_sample` que **no se escriben porque su
-     * sesión o su fragmento ya estaban**.
+     * Filas de `answer`, `interaction_event` y `presentation_sample` que **ya están en la base**.
      *
      * Esas tres tablas tienen clave primaria **autogenerada** y ningún índice único, así que un
      * `IGNORE` no las distingue: volver a insertarlas duplicaría cada respuesta, cada pulsación y
-     * cada muestra de timing, y una comprensión recalculada sobre respuestas duplicadas saldría mal.
+     * cada muestra, y una comprensión recalculada sobre respuestas duplicadas saldría mal.
      *
-     * Lo que sí es exacto es su padre: se escriben **solo con una sesión o un fragmento nuevos**,
-     * porque si el padre ya estaba, sus hijos se escribieron con él —van en la misma transacción al
-     * cerrar la lectura— y ya están.
+     * Se comparan **una a una contra lo que hay**, y no contra si su sesión o su fragmento existen.
+     * Esa era la regla anterior y estaba mal donde más dolía: `presentation_sample` vive en
+     * `timing.db`, que la copia del sistema no se lleva mientras que sí se lleva `lectio.db`, así
+     * que tras cambiar de móvil los fragmentos están y las muestras no. Dar por escritas las
+     * muestras porque su fragmento existía tiraba exactamente lo que la exportación rescata.
      */
-    data class DedupedByParent(val byTable: Map<String, Int>) : RestoreWarning
+    data class AlreadyPresent(val byTable: Map<String, Int>) : RestoreWarning
 
     /**
      * El volcado viene de **otro dispositivo**. docs/10 §25d pide marcar una discontinuidad en las
@@ -59,6 +72,13 @@ sealed interface RestoreWarning {
         val current: String,
     ) : RestoreWarning
 }
+
+/**
+ * La clave con la que se reconoce una respuesta ya escrita. **Tiene que coincidir exactamente con la
+ * que construye `AnswerDao.answerKeys`**: si las dos formas se separaran, la comparación dejaría de
+ * encontrar nada y cada restauración duplicaría todas las respuestas.
+ */
+internal fun AnswerRecord.key(): String = "$sessionId|$questionId|${delayBucket.name}|${stepIndex ?: -1}"
 
 /**
  * Qué se va a escribir de un volcado y qué no (docs/03 §5).
@@ -92,7 +112,12 @@ object RestorePlan {
         currentDevice: String,
     ): Planned {
         val texts = backup.texts.filterNot { it.contentHash in existing.textContentHashes }
-        val duplicates = backup.texts.size - texts.size
+        // Solo es «el mismo texto con otro identificador» si el identificador es otro. Con el mismo
+        // id el `IGNORE` ya hace lo correcto, y anunciarlo como duplicado sería decir algo falso
+        // sobre la biblioteca de quien restaura —el caso más frecuente: restaurar dos veces—.
+        val duplicates = backup.texts.count {
+            it.contentHash in existing.textContentHashes && it.id !in existing.textIds
+        }
 
         // A partir de aquí, «va a estar» significa: o se importa ahora, o ya estaba.
         val textIds = texts.map { it.id }.toSet() + existing.textIds
@@ -100,10 +125,6 @@ object RestorePlan {
         val sessionIds = sessions.map { it.id }.toSet() + existing.sessionIds
         val blocks = backup.blocks.filter { it.sessionId in sessionIds }
         val blockIds = blocks.map { it.id }.toSet() + existing.blockIds
-        // «Recién importado» y no «va a estar»: es lo que necesitan las tres tablas de clave
-        // autogenerada, que ningún `IGNORE` puede deduplicar. Ver `DedupedByParent`.
-        val newSessionIds = sessions.map { it.id }.toSet() - existing.sessionIds
-        val newBlockIds = blocks.map { it.id }.toSet() - existing.blockIds
         val drills = backup.drills.filter { it.sessionId == null || it.sessionId in sessionIds }
         val drillIds = drills.map { it.id }.toSet() + existing.drillIds
         val sets = backup.questions.map { it.second }.distinctBy { it.id }
@@ -111,15 +132,20 @@ object RestorePlan {
 
         val kept = ExportData(
             sessions = sessions,
-            steps = backup.steps.filter { it.sessionId in sessionIds },
+            // También por su propio texto: una sesión con plan tiene `textId` nulo —lo nombran sus
+            // pasos—, así que sin esto entraría con pasos apuntando a un texto que no se importó, y
+            // `session_step` no tiene clave ajena sobre `text` que lo impida.
+            steps = backup.steps.filter {
+                it.sessionId in sessionIds && (it.textId == null || it.textId in textIds)
+            },
             blocks = blocks,
             segments = backup.segments.filter { it.blockId in blockIds },
-            events = backup.events.filter { it.blockId in newBlockIds },
+            events = backup.events.filter { it.blockId in blockIds && it.blockId !in existing.blockIdsWithEvents },
             questions = backup.questions.filter { it.second.id in setIds },
-            // Solo las de una sesión NUEVA: `answer` tiene clave autogenerada y volver a insertarla
-            // duplicaría la respuesta, que es lo que echaría a perder una comprensión recalculada.
-            answers = backup.answers.filter { it.sessionId in newSessionIds },
-            timing = backup.timing.filter { it.blockId in newBlockIds },
+            // Una a una contra las que hay: `answer` tiene clave autogenerada y volver a insertar
+            // una duplicaría la respuesta, que es lo que echaría a perder una comprensión recalculada.
+            answers = backup.answers.filter { it.sessionId in sessionIds && it.key() !in existing.answerKeys },
+            timing = backup.timing.filter { it.blockId in blockIds && it.blockId !in existing.blockIdsWithSamples },
             drills = drills,
             drillTrials = backup.drillTrials.filter { it.drillResultId in drillIds },
             fatigue = backup.fatigue.filter { it.sessionId in sessionIds },
@@ -153,23 +179,23 @@ object RestorePlan {
         return listOfNotNull(
             RestoreWarning.DuplicateTexts(duplicates).takeIf { duplicates > 0 },
             RestoreWarning.Orphans(orphans).takeIf { orphans.isNotEmpty() },
-            RestoreWarning.DedupedByParent(deduped).takeIf { deduped.isNotEmpty() },
+            RestoreWarning.AlreadyPresent(deduped).takeIf { deduped.isNotEmpty() },
             RestoreWarning.DifferentDevice(devices, currentDevice)
                 .takeIf { devices.isNotEmpty() && devices != setOf(currentDevice) },
         )
     }
 
     /**
-     * Las de las tres tablas de clave autogenerada que se dejan fuera **porque su padre ya estaba**,
-     * que no es lo mismo que quedarse huérfanas: ver [RestoreWarning.DedupedByParent].
+     * Las de las tres tablas de clave autogenerada que **ya están en la base**, que no es lo mismo
+     * que quedarse huérfanas: ver [RestoreWarning.AlreadyPresent].
      */
     private fun dedupedOf(
         backup: ExportData,
         existing: ExistingKeys,
     ): Map<String, Int> = mapOf(
-        "answers" to backup.answers.count { it.sessionId in existing.sessionIds },
-        "events" to backup.events.count { it.blockId in existing.blockIds },
-        "timing" to backup.timing.count { it.blockId in existing.blockIds },
+        "answers" to backup.answers.count { it.key() in existing.answerKeys },
+        "events" to backup.events.count { it.blockId in existing.blockIdsWithEvents },
+        "timing" to backup.timing.count { it.blockId in existing.blockIdsWithSamples },
     ).filterValues { it > 0 }
 
     private fun orphansOf(

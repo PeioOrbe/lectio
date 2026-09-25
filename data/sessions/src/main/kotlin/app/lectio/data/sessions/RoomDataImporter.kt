@@ -47,9 +47,11 @@ class RoomDataImporter(
         val planned = RestorePlan.of(backup, existingKeys(), currentDevice)
         val written = write(planned.write)
         return RestoreReport(
-            written = written.filterValues { it > 0 },
-            skipped = skipped(planned.write, written).filterValues { it > 0 },
-            warnings = planned.warnings.map { it.spanish() } + missingBodies(planned.write),
+            written = written.counts.filterValues { it > 0 },
+            skipped = skipped(planned.write, written.counts).filterValues { it > 0 },
+            warnings = planned.warnings.map { it.spanish() } +
+                missingBodies(planned.write) +
+                profileNotOverwritten(written.profileKept),
         )
     }
 
@@ -63,6 +65,12 @@ class RoomDataImporter(
             blockIds = lectio.blockDao().allForExport().map { it.id }.toSet(),
             drillIds = lectio.drillDao().allForExport().map { it.id }.toSet(),
             questionSetIds = lectio.questionDao().allSetsForExport().map { it.id }.toSet(),
+            // Las tres tablas de clave autogenerada, comparadas contra lo que hay de verdad. La de
+            // timing se lee de `timing.db`, que es otro fichero y otra política de respaldo: por eso
+            // no vale mirar si el fragmento existe en `lectio.db`.
+            answerKeys = lectio.answerDao().answerKeys().toSet(),
+            blockIdsWithEvents = lectio.blockDao().blockIdsWithEvents().toSet(),
+            blockIdsWithSamples = timingDb.timingDao().blockIdsWithSamples().toSet(),
         )
     }
 
@@ -71,8 +79,10 @@ class RoomDataImporter(
      * estaba**, así que las escritas se cuentan sin leer la tabla antes ni fiarse de nada.
      */
     @Suppress("LongMethod") // una línea por tabla, y el ORDEN entre ellas es el contrato
-    private suspend fun write(data: ExportData): Map<String, Int> {
+    private suspend fun write(data: ExportData): Written {
+        var estado = StateWrite(emptyMap(), skippedBecauseInUse = false)
         val enBase = lectio.withTransaction {
+            estado = stateRows(data)
             val texts = lectio.textDao()
             val sessions = lectio.sessionDao()
             val blocks = lectio.blockDao()
@@ -99,9 +109,7 @@ class RoomDataImporter(
                     .inserted(),
                 "adaptiveUpdates" to lectio.adaptiveDao().restoreUpdates(data.adaptiveUpdates.map { it.toEntity() })
                     .inserted(),
-                "levels" to lectio.levelDao().restoreLevels(data.levels.map { it.toEntity() }).inserted(),
-                "profiles" to lectio.profileDao().restoreProfiles(data.profiles.map { it.toEntity() }).inserted(),
-            )
+            ) + estado.counts
         }
         // Fuera de la transacción a la fuerza: `timing.db` es otro fichero. Ver el KDoc de la clase.
         // La fecha de poda de cada muestra es el `endedAt` de su fragmento: el volcado no la trae
@@ -114,7 +122,42 @@ class RoomDataImporter(
                 },
             )
             .inserted()
-        return enBase + ("timing" to timing)
+        return Written(enBase + ("timing" to timing), estado.skippedBecauseInUse)
+    }
+
+    /** Lo escrito por tabla, y si el estado del lector se quedó fuera por haber progreso aquí. */
+    private data class Written(
+        val counts: Map<String, Int>,
+        val profileKept: Boolean,
+    )
+
+    /** Lo que [stateRows] escribió, y si no escribió por haber progreso propio en este móvil. */
+    private data class StateWrite(
+        val counts: Map<String, Int>,
+        val skippedBecauseInUse: Boolean,
+    )
+
+    /**
+     * El perfil y los niveles, que **no se pueden restaurar con `IGNORE`**: `LectioDatabase.seed` los
+     * escribe al crear la base, así que sus claves existen siempre y un `IGNORE` descartaría las de
+     * la copia en toda restauración —perdiendo la línea base, el nivel, los totales y la racha—.
+     *
+     * Se pisan **solo si lo que hay es lo recién sembrado**: perfil sin línea base y sin sesiones. Si
+     * este móvil ya tiene progreso propio no se toca nada y se dice, porque elegir entre dos
+     * historiales no es cosa de una restauración (regla 3).
+     */
+    private suspend fun stateRows(data: ExportData): StateWrite {
+        val actual = lectio.profileDao().allForExport().singleOrNull { it.id == LOCAL_PROFILE }
+        val recienSembrado = actual == null || (actual.totalSessions == 0 && actual.baselineWpm == null)
+        if (!recienSembrado) {
+            return StateWrite(mapOf("levels" to 0, "profiles" to 0), skippedBecauseInUse = true)
+        }
+        lectio.levelDao().replaceLevels(data.levels.map { it.toEntity() })
+        lectio.profileDao().replaceProfiles(data.profiles.map { it.toEntity() })
+        return StateWrite(
+            mapOf("levels" to data.levels.size, "profiles" to data.profiles.size),
+            skippedBecauseInUse = false,
+        )
     }
 
     private fun skipped(
@@ -159,11 +202,27 @@ class RoomDataImporter(
         }
     }
 
+    /**
+     * Lo dice cuando el perfil y los niveles de la copia **no** se han escrito porque este móvil ya
+     * tenía progreso propio. Callarlo dejaría a quien restaura creyendo que recuperó su línea base.
+     */
+    private fun profileNotOverwritten(kept: Boolean): List<String> = if (kept) {
+        listOf(
+            "El perfil y los niveles de la copia NO se han restaurado: este móvil ya tiene progreso " +
+                "propio y no se pisa. La línea base, el nivel y los totales siguen siendo los de aquí.",
+        )
+    } else {
+        emptyList()
+    }
+
     private fun List<Long>.inserted(): Int = count { it != SKIPPED_ROW }
 
     private companion object {
         /** Lo que devuelve un `INSERT … ON CONFLICT IGNORE` por cada fila que no escribió. */
         const val SKIPPED_ROW = -1L
+
+        /** El único perfil que existe hasta la fase 5 (hueco G7). */
+        const val LOCAL_PROFILE = "local"
     }
 }
 
@@ -175,8 +234,8 @@ private fun RestoreWarning.spanish(): String = when (this) {
         "$count texto(s) no entran: ya estaban con otro identificador (mismo contenido)."
     is RestoreWarning.Orphans ->
         "No entran por faltarles aquello de lo que cuelgan: " + byTable.entries.joinToString { "${it.value} ${it.key}" }
-    is RestoreWarning.DedupedByParent ->
-        "Ya estaban con su sesión o su fragmento: " + byTable.entries.joinToString { "${it.value} ${it.key}" }
+    is RestoreWarning.AlreadyPresent ->
+        "Ya estaban en la base: " + byTable.entries.joinToString { "${it.value} ${it.key}" }
     is RestoreWarning.DifferentDevice ->
         "La copia viene de otro dispositivo ($inBackup, ahora $current): el timing y la pantalla no " +
             "son los mismos. Conviene volver a medir la línea base y tratar el histórico como otra serie."

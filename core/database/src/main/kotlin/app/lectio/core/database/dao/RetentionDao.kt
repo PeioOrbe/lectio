@@ -119,7 +119,9 @@ interface RetentionDao {
      * [RetentionProbeEntity.scheduledFor]—, que en SQL no se puede repartir sin meter aquí la tabla de
      * nominales. El segundo es la regla de la casa: los agregados se calculan fuera de SQL. La curva
      * la arma quien la pinta, con estos puntos y con el de la ventana inmediata, que no está en esta
-     * tabla (`session.retentionImmediate`).
+     * tabla. **Y tampoco está en `session.retentionImmediate`**, que es una columna muerta: nadie la
+     * escribe. La inmediata es un paso con `delayBucket = MIN_10` y sus respuestas están en `answer`
+     * con el `stepIndex` de la lectura por la que preguntan (docs/03 §2.3).
      *
      * El filtro de `excludedFromAnalysis` sigue el criterio de docs/09 G57, que lo escribió para las
      * medias de las estadísticas: el campo significa «esta no entra en las series que se analizan», y

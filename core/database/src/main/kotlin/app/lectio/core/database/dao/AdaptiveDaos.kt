@@ -342,6 +342,19 @@ interface LevelDao {
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun restoreLevels(levels: List<LevelProgressEntity>): List<Long>
+
+    /**
+     * Restaura pisando lo que haya. **Es la única inserción de la restauración que no es `IGNORE`, y
+     * tiene motivo**: `LectioDatabase.seed` escribe estas filas al crear la base —los nueve niveles y
+     * el perfil `"local"`—, así que sus claves existen **siempre** y un `IGNORE` descartaría las de
+     * la copia en toda restauración. Se perderían la línea base, el nivel alcanzado, los totales y
+     * la racha de fatiga: justo lo irreemplazable de la regla 3.
+     *
+     * Quien llama comprueba antes que lo que hay sea lo recién sembrado y no progreso de verdad
+     * (`RoomDataImporter`): pisar un perfil con sesiones sí sería destruir datos.
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replaceLevels(levels: List<LevelProgressEntity>)
 }
 
 /**
@@ -419,4 +432,17 @@ interface ProfileDao {
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun restoreProfiles(profiles: List<UserProfileEntity>): List<Long>
+
+    /**
+     * Restaura pisando lo que haya. **Es la única inserción de la restauración que no es `IGNORE`, y
+     * tiene motivo**: `LectioDatabase.seed` escribe estas filas al crear la base —los nueve niveles y
+     * el perfil `"local"`—, así que sus claves existen **siempre** y un `IGNORE` descartaría las de
+     * la copia en toda restauración. Se perderían la línea base, el nivel alcanzado, los totales y
+     * la racha de fatiga: justo lo irreemplazable de la regla 3.
+     *
+     * Quien llama comprueba antes que lo que hay sea lo recién sembrado y no progreso de verdad
+     * (`RoomDataImporter`): pisar un perfil con sesiones sí sería destruir datos.
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replaceProfiles(profiles: List<UserProfileEntity>)
 }

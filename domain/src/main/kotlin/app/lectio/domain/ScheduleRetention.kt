@@ -60,9 +60,10 @@ sealed interface RetentionPlan {
  * **Sobre qué texto**: solo sobre texto propio. En un texto del corpus devuelve
  * [RetentionPlan.CuratedWithoutVariant] y no escribe nada, por lo que dice ese caso.
  *
- * **Idempotente**: si la sesión ya tiene sus sondas —el cierre se repitió— devuelve las que hay sin
- * tocarlas. Las citas ya respondidas no se reabren, y el índice único de `retention_probe` es la
- * última defensa si dos cierres corren a la vez (G230).
+ * **Idempotente, y por ventana**: si la sesión ya tiene sus sondas devuelve las que hay sin tocarlas,
+ * y si solo tiene una —el cierre murió a medias— crea **la que falta** en vez de dar la sesión por
+ * programada con la mitad de sus citas. Las citas ya respondidas no se reabren, y el índice único
+ * de `retention_probe` es la última defensa si dos cierres corren a la vez (G230).
  */
 class ScheduleRetention(
     private val probes: RetentionRepository,
@@ -83,10 +84,15 @@ class ScheduleRetention(
         reading: ClosedReading,
         questionSetId: String,
     ): RetentionPlan {
+        // Por ventana y no todo-o-nada: si un cierre anterior escribió una sonda y murió antes de la
+        // otra, mirar solo «¿hay alguna?» daría la sesión por programada con la mitad de sus citas, y
+        // la de 7 días no se crearía nunca. Se completa lo que falte.
         val already = probes.probesOf(reading.sessionId)
-        if (already.isNotEmpty()) return RetentionPlan.Scheduled(already.sortedBy { it.scheduledFor })
+        val yaPuestas = already.map { it.delayBucket }.toSet()
+        val faltan = PLAZO.entries.sortedBy { it.value }.filterNot { it.key in yaPuestas }
+        if (faltan.isEmpty()) return RetentionPlan.Scheduled(already.sortedBy { it.scheduledFor })
 
-        val puestas = PLAZO.entries.sortedBy { it.value }.map { (bucket, plazo) ->
+        val puestas = faltan.map { (bucket, plazo) ->
             // El origen es el fin de la lectura y no el reloj de ahora: es el contrato del que
             // depende que el retraso efectivo de docs/06 §7 se pueda derivar sin guardarlo (G229).
             val probe = RetentionProbeRecord(
@@ -104,7 +110,7 @@ class ScheduleRetention(
             scheduler.schedule(probe.id, bucket, probe.scheduledFor)
             probe
         }
-        return RetentionPlan.Scheduled(puestas)
+        return RetentionPlan.Scheduled((already + puestas).sortedBy { it.scheduledFor })
     }
 }
 

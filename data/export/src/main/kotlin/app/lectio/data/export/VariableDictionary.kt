@@ -78,8 +78,8 @@ object VariableDictionary {
         |### 2. `excluded_from_analysis`
         |
         |Marca las sesiones que la app deja fuera de sus propias medias: incompletas, con la extracción
-        |del texto mala, o con el ahorro de batería activo. Si las incluyes, no estás replicando lo que
-        |la app enseña.
+        |del texto mala, con el ahorro de batería activo, **o con el timing fuera de tolerancia**
+        |(`timing_valid = 0`). Si las incluyes, no estás replicando lo que la app enseña.
         |
         |### 3. Un WPM sin su comprensión no es un resultado
         |
@@ -114,6 +114,13 @@ object VariableDictionary {
     """.trimMargin()
 
     private val DEFERRED_DELAY = """
+        |## `retention_immediate` está siempre vacía: no la uses
+        |
+        |La columna existe en `sessions.csv` por historia y **nadie la escribe**. La retención
+        |inmediata no vive ahí: es un paso con `delay_bucket = MIN_10` en `steps.csv`, y sus respuestas
+        |están en `answers.csv` con el `step_index` de la lectura por la que preguntan. Si la tomas por
+        |una medida vacía concluirás que nunca se midió la retención, y no es eso: está en otro sitio.
+        |
         |## El retraso de una prueba diferida: la etiqueta no es el dato
         |
         |`delay_bucket` (en `steps.csv`, `answers.csv` y `probes.csv`) es **lo que se pidió**, no lo

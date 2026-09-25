@@ -208,6 +208,22 @@ interface AnswerDao {
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun restoreAnswers(answers: List<AnswerEntity>): List<Long>
+
+    /**
+     * Las respuestas que ya hay, por lo que las identifica: sesión, pregunta, ventana y paso.
+     *
+     * `answer` tiene clave primaria autogenerada, así que un `IGNORE` no la deduplica. Se devuelve
+     * la clave compuesta como texto porque es lo único que hace falta —comparar— y evita una fila
+     * proyectada para una sola consulta. El `-1` es el centinela de un `stepIndex` nulo, que en las
+     * respuestas anteriores a la v7 es lo que hay.
+     */
+    @Query(
+        """
+        SELECT sessionId || '|' || questionId || '|' || delayBucket || '|' || COALESCE(stepIndex, -1)
+        FROM answer
+        """,
+    )
+    suspend fun answerKeys(): List<String>
 }
 
 /** Una respuesta que puntúa con lo que la medida necesita de su pregunta ([AnswerDao.scoringAnswersOf]). */

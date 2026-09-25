@@ -761,4 +761,11 @@ interface BlockDao {
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun restoreEvents(events: List<InteractionEventEntity>): List<Long>
+
+    /**
+     * Los fragmentos que **ya tienen eventos**, para restaurar sin duplicar: `interaction_event`
+     * tiene clave primaria autogenerada y un `IGNORE` no la distingue.
+     */
+    @Query("SELECT DISTINCT blockId FROM interaction_event")
+    suspend fun blockIdsWithEvents(): List<String>
 }

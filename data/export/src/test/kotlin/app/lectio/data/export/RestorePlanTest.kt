@@ -2,8 +2,10 @@ package app.lectio.data.export
 
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.LevelProgressRecord
+import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SegmentKind
@@ -11,6 +13,7 @@ import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -96,38 +99,83 @@ class RestorePlanTest : StringSpec({
             listOf("s1")
     }
 
-    "las respuestas de una sesión que YA estaba no se reescriben: se duplicarían" {
-        // `answer`, `interaction_event` y `presentation_sample` tienen clave primaria autogenerada y
-        // ningún índice único, así que un IGNORE no las distingue. Lo único exacto es su padre: si la
-        // sesión ya estaba, sus respuestas se escribieron con ella y ya están.
+    "una respuesta que YA está no se reescribe: se duplicaría" {
+        // `answer` tiene clave primaria autogenerada y ningún índice único, así que un IGNORE no la
+        // distingue. Se compara UNA A UNA contra las que hay, y no contra si su sesión existe: una
+        // sesión restaurada antes sin sus respuestas las necesita.
         val backup = ExportData(
             sessions = listOf(session(id = "s1", textId = null)),
             answers = listOf(answer("s1"), answer("s1", questionId = "q2")),
         )
+        val yaEstan = backup.answers.map { it.key() }.toSet()
 
-        val plan = RestorePlan.of(backup, ExistingKeys(sessionIds = setOf("s1")), "Pixel 8")
+        val plan = RestorePlan.of(
+            backup,
+            ExistingKeys(sessionIds = setOf("s1"), answerKeys = yaEstan),
+            "Pixel 8",
+        )
 
         withClue("la sesión sigue en el plan —la ignora la base— pero sus respuestas no") {
             plan.write.sessions.map { it.id } shouldContainExactly listOf("s1")
             plan.write.answers.shouldBeEmpty()
         }
-        val deduped = plan.warnings.filterIsInstance<RestoreWarning.DedupedByParent>().single()
+        val deduped = plan.warnings.filterIsInstance<RestoreWarning.AlreadyPresent>().single()
         deduped.byTable["answers"] shouldBe 2
         withClue("y no se cuentan como huérfanas: su sesión existe, no falta") {
             plan.warnings.filterIsInstance<RestoreWarning.Orphans>().shouldBeEmpty()
         }
     }
 
-    "las de una sesión nueva sí entran" {
+    "y una respuesta que NO está entra, aunque su sesión ya estuviera" {
         val backup = ExportData(
             sessions = listOf(session(id = "s1", textId = null)),
             answers = listOf(answer("s1")),
         )
 
-        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+        val plan = RestorePlan.of(backup, ExistingKeys(sessionIds = setOf("s1")), "Pixel 8")
 
         plan.write.answers.size shouldBe 1
-        plan.warnings.filterIsInstance<RestoreWarning.DedupedByParent>().shouldBeEmpty()
+        plan.warnings.filterIsInstance<RestoreWarning.AlreadyPresent>().shouldBeEmpty()
+    }
+
+    "las muestras de timing vuelven aunque su fragmento ya esté: viven en OTRA base" {
+        // ESTE es el caso para el que existe la exportación. La copia del sistema se lleva lectio.db
+        // y deja fuera timing.db (docs/03 §5.1), así que al cambiar de móvil los fragmentos están y
+        // las muestras no. Darlas por escritas porque su fragmento existe tiraba justo lo que se
+        // venía a rescatar.
+        val backup = ExportData(timing = listOf(muestra("b1"), muestra("b1", item = 1)))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(blockIds = setOf("b1")), "Pixel 8")
+
+        plan.write.timing.size shouldBe 2
+        plan.warnings.filterIsInstance<RestoreWarning.AlreadyPresent>().shouldBeEmpty()
+    }
+
+    "y no vuelven si ese fragmento YA tiene muestras: se duplicarían" {
+        val backup = ExportData(timing = listOf(muestra("b1")))
+
+        val plan = RestorePlan.of(
+            backup,
+            ExistingKeys(blockIds = setOf("b1"), blockIdsWithSamples = setOf("b1")),
+            "Pixel 8",
+        )
+
+        plan.write.timing.shouldBeEmpty()
+        plan.warnings.filterIsInstance<RestoreWarning.AlreadyPresent>().single().byTable["timing"] shouldBe 1
+    }
+
+    "un paso cuyo texto no entra tampoco entra, aunque su sesión sí" {
+        // Una sesión con plan tiene `textId` nulo —lo nombran sus pasos—, así que pasa el filtro por
+        // esa rama y sin esto entraría con pasos apuntando a un texto que no se importó.
+        val backup = ExportData(
+            sessions = listOf(session(id = "s1", textId = null)),
+            steps = listOf(paso("s1", textId = null), paso("s1", indice = 1, textId = "t-que-no-esta")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.sessions.map { it.id } shouldContainExactly listOf("s1")
+        plan.write.steps.map { it.stepIndex } shouldContainExactly listOf(0)
     }
 
     "un volcado de otro móvil avisa: el timing y la pantalla ya no son los mismos" {
@@ -286,6 +334,38 @@ private fun answer(
     responseMillis = 3_000,
     confidence = null,
     delayBucket = DelayBucket.IMMEDIATE,
+)
+
+private fun muestra(
+    blockId: String,
+    item: Int = 0,
+) = PresentationSampleRecord(
+    blockId = blockId,
+    segmentIndex = 0,
+    itemIndex = item,
+    wordIndex = item,
+    itemChars = 5,
+    itemWords = 1,
+    nominalDurationNanos = 150_000_000,
+    actualDurationNanos = 150_000_000,
+    nominalOnsetNanos = item * 150_000_000L,
+    onsetOffsetNanos = 0,
+    orpIndex = null,
+    orpStrategyId = null,
+    anchorRelaxed = false,
+)
+
+private fun paso(
+    sessionId: String,
+    indice: Int = 0,
+    textId: String?,
+) = SessionStepRecord(
+    sessionId = sessionId,
+    stepIndex = indice,
+    kind = BlockKind.RSVP,
+    mode = ReadingMode.RSVP,
+    textId = textId,
+    config = SNAPSHOT,
 )
 
 private fun probe(

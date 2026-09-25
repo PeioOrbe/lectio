@@ -492,7 +492,8 @@ class PsychometricFitTest : StringSpec({
  *
  * Una décima parte. Es una **cota puesta a mano**, no una tasa medida: con la semilla que fija el
  * proyecto (`kotest.proptest.default.seed`) puede que no falle ninguna, y lo que se sabe es que con
- * otra semilla sí fallan. El test imprime el recuento en cada pasada, que es de donde tiene que
- * salir el número la próxima vez que se toque.
+ * otra semilla sí fallan. El recuento sale **solo cuando el test falla**, que es cuando hace falta:
+ * va en el `withClue` del aserto, así que una pasada verde no lo imprime. Si alguna vez hay que
+ * afinar el número sin esperar a un fallo, hay que sacarlo a un `println` a propósito.
  */
 private const val MAX_TIRADAS_SIN_RECUPERAR = 4

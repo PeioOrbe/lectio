@@ -14,9 +14,10 @@ import java.time.Instant
  * De las cuatro ventanas de docs/06 §7 la fase 7 llena dos, [DelayBucket.HOURS_24] y
  * [DelayBucket.DAYS_7]. La de 10 minutos no se implementa: su bloque anfitrión —el 9 de docs/07
  * §7.1— se fue a la fase 6 con la sesión de varios bloques. Y la inmediata no pasa por aquí: se
- * responde al terminar el bloque, vive en `answer` con `delayBucket = IMMEDIATE` y se resume en
- * `session.retentionImmediate`; la curva de olvido de la tarjeta «Retención» (docs/07 §8.2) junta
- * las dos fuentes, y esta tabla solo pone los puntos diferidos.
+ * responde al terminar el bloque y vive en `answer`, con `delayBucket = IMMEDIATE` y el `stepIndex`
+ * de la lectura por la que pregunta. **No** en `session.retentionImmediate`, que es una columna
+ * muerta que nadie escribe. La curva de olvido de la tarjeta «Retención» (docs/07 §8.2) junta las dos
+ * fuentes, y esta tabla solo pone los puntos diferidos.
  *
  * **Primera desviación de docs/03 §2.5:** [originBlockId], que el documento no tiene y que hoy no
  * resuelve ningún problema: es anticipación, y el KDoc del campo dice a qué se adelanta.
