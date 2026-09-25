@@ -48,6 +48,9 @@ import javax.inject.Singleton
  */
 @Module
 @InstallIn(SingletonComponent::class)
+// Un @Provides por pieza de la capa de datos de las sesiones: repartirlos en dos módulos no
+// repartiría nada, dejaría el grafo de Hilt en dos sitios donde buscarlo.
+@Suppress("TooManyFunctions")
 object SessionsModule {
     @Provides
     @Singleton

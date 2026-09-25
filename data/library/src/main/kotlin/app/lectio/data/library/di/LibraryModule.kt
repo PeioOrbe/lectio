@@ -26,7 +26,5 @@ object LibraryModule {
     /** Solo para la restauración: si el cuerpo de un texto está en el disco (docs/03 §5.1). */
     @Provides
     @Singleton
-    fun textBodyStore(
-        @ApplicationContext context: Context,
-    ): TextBodyStore = FileTextBodyStore(context.filesDir)
+    fun textBodyStore(@ApplicationContext context: Context): TextBodyStore = FileTextBodyStore(context.filesDir)
 }
