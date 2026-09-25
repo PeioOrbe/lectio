@@ -491,24 +491,56 @@ red). Era el cuello de botella de casi todo lo demás:
   que un `:data:retention` propio lo habría separado del repositorio al que llama en cada
   disparo. Escrito en `docs/02` §3 (G294).
 
-**2. Kotlin puro, que no necesita compilar** (lo verifica el CI):
+**2. Kotlin puro, que no necesita compilar** (lo verifica el CI). **Tres de seis, hechas el
+25-09-2026** en dos oleadas de agentes con revisión adversarial de tres lentes; las decisiones,
+**G297–G310** en `docs/09` §14:
 
-- **El caso de uso que abre y cierra una sonda**: cargar la sonda y su segmento, pedir el conjunto por
-  su `DelayBucket`, guardar con `answer.delayBucket` y cerrar con `markCompleted`. La mitad que sirve
-  las preguntas ya está (`QuestionResolver.forRetention`).
-- **El umbral de la ventana de gracia** (`docs/10` §95b) y **la mitad «d» de §96**: contar omisiones
-  seguidas y desactivar las pruebas tras tres. Las dos son decisiones antes de que nadie pinte una
-  curva de olvido.
-- **Los dos ajustes de las sondas en `UserSettings`**, que no existen: el interruptor (§141b) y la
-  hora del aviso (§94b). Con su `SessionConfigSnapshot` si afectan a la presentación.
-- **`ExportStateStore` no tiene implementación**, solo la interfaz, así que la exportación diaria no
-  puede saber si ya exportó hoy. Y falta decidir a qué carpeta escribe.
-- **Los agregados del dashboard**, que es lo más grande y lo más agradecido: escribirlos ahora deja el
-  punto 7 en capa de pintura sobre datos ya probados. Ojo con uno: `adaptive_update` guarda
+- ⬜ **El caso de uso que abre y cierra una sonda**: cargar la sonda y su segmento, pedir el conjunto
+  por su `DelayBucket`, guardar con `answer.delayBucket` y cerrar con `markCompleted`. La mitad que
+  sirve las preguntas ya está (`QuestionResolver.forRetention`), y ahora también los puertos que
+  necesita. **Cuidado con una trampa que la revisión destapó**: `retention_probe.questionSetId`
+  guarda el conjunto que gastó la prueba **inmediata**, no el que hay que hacer, aunque su KDoc
+  dijera lo contrario (ya corregido). La sonda **resuelve** el suyo al abrirse, con
+  `PrepareQuestions(…, Purpose.RETENTION, bucket)`; servir el de la columna preguntaría lo mismo que
+  el lector ya respondió, que es medir memoria del cuestionario y lo que `docs/10` §97b prohíbe.
+- ✅ **El umbral de la ventana de gracia y la mitad «d» de §96.** `RetentionWindows`, en
+  `:engine:metrics` (G297): el plazo nominal con **un solo dueño**, el retraso efectivo con la
+  fórmula del contrato, y la gracia al **25 %** del nominal —decisión del usuario, 🟦 en `docs/01`
+  §2.14 (G298)—. Pasado el umbral la respuesta se acepta igual y se agrupa aparte. Para §96d queda
+  `elapsedProbes(asOf, since, limit)`, con el filtro de tiempo **dentro de la consulta** (G302): sin
+  él, tres lecturas en un día habrían apagado las pruebas ese mismo día contando como omitidas tres
+  citas del futuro. El contador en sí es de la oleada siguiente; el puerto está hecho para que no
+  pueda contar mal.
+- ✅ **Los ajustes de las sondas en `UserSettings`**, que son **cuatro y no dos** (G304): el
+  interruptor (§141b), la hora (§94b) y los dos que hacen **reversible** el apagado automático de
+  §96d. Bloque 100, con 104–109 reservados. **Ninguno va a `SessionConfigSnapshot`**, y está
+  razonado en cada KDoc. Con ellos se arregló el defecto más grave de la oleada, que era de P1:
+  Ajustes prometía en presente unas sondas que nadie programa (G305).
+- ⬜ **`ExportStateStore` no tiene implementación**, solo la interfaz, así que la exportación diaria
+  no puede saber si ya exportó hoy. **La carpeta ya está decidida**: `Documents/Lectio/` vía
+  MediaStore, con el nombre por día (G307).
+- ⬜ **Los agregados del dashboard**, que es lo más grande y lo más agradecido: escribirlos ahora deja
+  el punto 7 en capa de pintura sobre datos ya probados. Ojo con uno: `adaptive_update` guarda
   `sustainableWpm` y su error, **no** `w50`/`slope`, así que la curva de hace N sesiones hay que
-  **reajustarla** desde `observedUpdatesOf`, no leerla.
-- **Dos contradicciones documentales**: `docs/03` §5.1 con los dos XML de respaldo, y `docs/07` §8.2,
-  que sigue pidiendo una «racha» que §127d decidió quitar.
+  **reajustarla** desde `observedUpdatesOf`, no leerla. Se escriben ya contra un `docs/07` §8
+  corregido, y con el **selector de bucket** de §8.1 decidido (G308).
+- ✅ **Las contradicciones documentales, que eran seis y no dos.** Además de las dos contadas
+  —`docs/03` §5.1 con los XML de respaldo y la «racha» de `docs/07` §8.2—, aparecieron cuatro que
+  habría copiado quien escriba el grupo 3: el esbozo de `docs/06` §7 llevaba el plazo nominal **por
+  segunda vez** y encolaba una ventana que el puerto no encola (G309); `docs/03` §5.1 llamaba a la
+  copia diaria por un nombre fijo que habría sobrescrito cada copia con la siguiente (G307);
+  `docs/07` §8.2 nombraba una fórmula del retraso **que no existe** para una sonda diferida, con la
+  que todos los puntos se apilarían en el origen; y `docs/03` §3 no documentaba los cuatro campos
+  nuevos del Proto. Con ellas, la afirmación falsa de que los cuerpos de los textos viajan en el
+  respaldo del sistema, que estaba en **cuatro** sitios y es P1 (G299).
+
+**Lo que costó, y conviene saberlo antes de la oleada siguiente.** Los agentes escriben sin compilar
+—dos Gradle concurrentes sobre el mismo árbol se pisan los bloqueos—, así que la verificación la hace
+quien integra. La revisión adversarial encontró once defectos, once quedaron arreglados y **cero
+roturas de compilación**; pero los dos fallos que de verdad tumbaron el CI no los vio ninguna lente y
+sí el compilador a la primera: un test que comparaba las claves de un `Map` con una lista (kotest lo
+rechaza: un `Set` no promete orden) y dos avisos de estilo. Revisar no sustituye a compilar, y al revés
+tampoco: el compilador no habría visto ninguno de los once.
 
 **3. Detrás del desbloqueo, en la máquina con Gradle:**
 

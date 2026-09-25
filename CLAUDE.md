@@ -278,6 +278,35 @@ trabajador de WorkManager vive en **`:data:sessions`**, sin módulo nuevo (G294)
 aquí: **282 suites y 2.491 tests**, 0 fallos, `verifyRoborazziDebug` incluido —o sea que **las
 capturas sí se pueden verificar y regrabar**, que es lo que tenía el dashboard fuera de alcance.
 
+**Y el grupo 2, tres piezas de seis** (25-09-2026), en dos oleadas de agentes con revisión adversarial
+de tres lentes y el CI entero en verde al integrar: **283 suites y 2.543 tests**, 0 fallos. Las
+decisiones, **G297–G310** en `docs/09` §14; el detalle por pieza, en `docs/08` §8. Hechas: el plazo de
+las ventanas con **un solo dueño** (`RetentionWindows`, en `:engine:metrics`) y la gracia al 25 % 🟦;
+los **cuatro** ajustes de las sondas en `UserSettings` (bloque 100, ninguno al snapshot); y las
+contradicciones documentales, que eran **seis** y no las dos contadas. Pendientes: el caso de uso de la
+sonda, `ExportStateStore` y los agregados del dashboard, que es la grande.
+
+**Lo que de verdad importa del grupo 2, en tres cosas:**
+- **Ajustes prometía en presente unas sondas que nadie programa** (G305). Con el interruptor encendido
+  de fábrica, la pantalla decía «vuelven a preguntar a las 24 horas y a los 7 días» mientras **ninguna
+  línea de producción llama a `ScheduleRetention`**. No se arregla cableándolo —`docs/08` §8 lo deja por
+  escrito: sin el trabajador se escribirían filas que nunca se disparan—, así que se arregla lo que la
+  app **dice**: condicional arriba, el hecho en indicativo debajo, y sin prometer fecha. Es el «sin
+  medir» aplicado a una función.
+- **«Los cuerpos de los textos viajan con el respaldo del sistema» era falso, y estaba en cuatro
+  sitios** (G299): el aviso que ve el lector **al restaurar** y los tres KDoc de los que salió.
+  `<cloud-backup>` excluye `texts/`; `<device-transfer>` no. Ni «viajan» ni «nunca viajan».
+- **Mover un dato a un solo sitio no basta: hay que ir a por las copias** (G309). Después de llevar el
+  plazo nominal a `RetentionWindows`, seguía escrito a mano en el esbozo de `RetentionScheduler` de
+  `docs/06` §7 —que es el **único** código de WorkManager del proyecto, o sea justo de donde iba a
+  copiar el grupo 3—.
+
+**Y una sobre el método**, por si sirve para la oleada siguiente: los agentes escriben sin compilar (dos
+Gradle a la vez sobre el mismo árbol se pisan los bloqueos), así que compila quien integra. La revisión
+adversarial encontró once defectos y **cero roturas de compilación**; los dos fallos que tumbaron el CI
+no los vio ninguna lente y sí el compilador a la primera. Revisar no sustituye a compilar, y al revés
+tampoco: el compilador no habría visto ninguno de los once.
+
 **Comprobado, no supuesto** (25-09-2026): `maven.google.com` responde, pero solo redirige a
 `dl.google.com`, que es el host denegado; y `androidx.work` **no está en Maven Central**, que sí
 responde. No hay por dónde leer la versión de verdad desde aquí.
