@@ -255,6 +255,11 @@ cosa que conviene no perder de vista:
   cita quedaría pendiente para siempre y `probes.csv` se llenaría de sondas con `notifiedAt` vacío,
   que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó».
   Ensuciar la medida es peor que no tener la función.
+- **`:feature:stats` no se puede abrir desde la app**, y no es de esta fase: `Stats` está declarado y
+  registrado, pero **nadie navega a él**. La pantalla de estadísticas es de la fase 3, con lo que le
+  añadieron la 4 y la 6, y lleva inalcanzable desde entonces. Es la forma exacta del defecto que la
+  fase 6 encontró en el emulador. La guarda nueva `ReachableDestinationsTest` lo deja escrito y evita
+  el siguiente; **arreglarlo toca pantalla** y va a la máquina con Gradle (G293).
 
 **Lo que bloquea de verdad**: `dl.google.com`. Sin él no se puede comprobar la versión de WorkManager
 —y la cabecera del catálogo prohíbe inventarla—, así que la mitad Android de la capa C está parada;
