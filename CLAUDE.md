@@ -249,6 +249,10 @@ graves son los tres pérdida de datos en la copia de seguridad (las decisiones, 
   su `textId` es nulo —lo nombran sus pasos—, así que entraban con pasos apuntando a un texto no
   importado, y `session_step` no tiene clave ajena que lo impidiera.
 
+**Qué queda para cerrar la fase**, agrupado y en orden, en `docs/08` §8, justo antes de la tabla del
+criterio: el desbloqueo que hay que traer de una máquina con Gradle, lo que es Kotlin puro y se puede
+escribir sin compilar, lo que va detrás del desbloqueo y lo que es tuyo.
+
 **Dónde está el criterio de aceptación**, punto por punto, en la tabla de `docs/08` §8. Resumido: de
 los cinco puntos, **uno cumplido, dos a medias y dos no**, y los dos que no comparten causa. Y una
 cosa que conviene no perder de vista:

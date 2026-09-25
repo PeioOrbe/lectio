@@ -463,6 +463,66 @@ Pruebas diferidas con WorkManager · variantes paralelas · dashboard completo c
 
 De los cinco puntos: **uno cumplido, dos a medias y dos no**, y los dos que no lo están comparten causa. Las tres piezas que faltan —el trabajador de WorkManager, las notificaciones y las dos pantallas (el dashboard y Ajustes → Datos)— necesitan las dos cosas que este contenedor no tiene: **compilar contra el SDK de Android** y **regrabar capturas**. Lo que sí podía escribirse sin ninguna de las dos está escrito y verificado por el CI.
 
+**Qué queda para cerrarla** (25-09-2026), cruzando lo que esta sección, `docs/03` §5, `docs/06` §7 y
+`docs/07` §8–§9 especifican contra lo que hay escrito. El orden lo manda una sola cosa: cualquier
+cambio de pantalla deja `verifyRoborazziDebug` en rojo hasta que alguien regrabe las capturas, así que
+todo lo que no es interfaz se escribe antes y las pantallas se hacen de una sentada.
+
+**1. El desbloqueo, en una máquina con Gradle y red.** Son minutos, y son el cuello de botella de casi
+todo lo demás:
+
+- **Comprometer el `8.json`** de `LectioDatabase`. No está en git y `.gitignore` no lo excluye: falta
+  porque el contenedor de la fase nunca compiló. Hoy el CI pasa porque lo regenera en su pasada y
+  valida contra el recién generado, no contra un registro histórico. Sin él **no se abre la v9**.
+- **Leer al catálogo cuatro versiones** que no están: `androidx.work:work-runtime-ktx`,
+  `androidx.hilt:hilt-work`, `androidx.work:work-testing` y Vico. Comprobado que desde el contenedor
+  no se pueden leer: `maven.google.com` solo redirige a `dl.google.com`, que la red deniega, y
+  `androidx.work` no está en Maven Central. Vico sí publica en Central. Y Dependabot necesita grupo
+  para Vico, que no cae en ninguno de los suyos.
+- **Decidir dónde vive el trabajador de WorkManager**, que no está escrito en ninguna parte: el árbol
+  de `docs/02` §3 no tiene módulo para él. Las dos salidas son `:data:sessions` —que ya tiene
+  `Context`, Hilt y el proveedor del repositorio— o un `:data:retention` nuevo, que subiría a 42.
+
+**2. Kotlin puro, que no necesita compilar** (lo verifica el CI):
+
+- **El caso de uso que abre y cierra una sonda**: cargar la sonda y su segmento, pedir el conjunto por
+  su `DelayBucket`, guardar con `answer.delayBucket` y cerrar con `markCompleted`. La mitad que sirve
+  las preguntas ya está (`QuestionResolver.forRetention`).
+- **El umbral de la ventana de gracia** (`docs/10` §95b) y **la mitad «d» de §96**: contar omisiones
+  seguidas y desactivar las pruebas tras tres. Las dos son decisiones antes de que nadie pinte una
+  curva de olvido.
+- **Los dos ajustes de las sondas en `UserSettings`**, que no existen: el interruptor (§141b) y la
+  hora del aviso (§94b). Con su `SessionConfigSnapshot` si afectan a la presentación.
+- **`ExportStateStore` no tiene implementación**, solo la interfaz, así que la exportación diaria no
+  puede saber si ya exportó hoy. Y falta decidir a qué carpeta escribe.
+- **Los agregados del dashboard**, que es lo más grande y lo más agradecido: escribirlos ahora deja el
+  punto 7 en capa de pintura sobre datos ya probados. Ojo con uno: `adaptive_update` guarda
+  `sustainableWpm` y su error, **no** `w50`/`slope`, así que la curva de hace N sesiones hay que
+  **reajustarla** desde `observedUpdatesOf`, no leerla.
+- **Dos contradicciones documentales**: `docs/03` §5.1 con los dos XML de respaldo, y `docs/07` §8.2,
+  que sigue pidiendo una «racha» que §127d decidió quitar.
+
+**3. Detrás del desbloqueo, en la máquina con Gradle:**
+
+- **WorkManager y los avisos**: `RetentionScheduler` no tiene implementación, no existe el
+  `RetentionProbeWorker`, `LectioApplication` no inicializa WorkManager y no hay **ninguna**
+  notificación en el proyecto (ni canal, ni permiso). Con ello se cablean por fin `ScheduleRetention`
+  al cierre de una sesión —aparcado a propósito, no olvidado— y `RescheduleRetention` al arrancar, que
+  hoy **solo aparecen en su propia definición**. Y el trabajo periódico que consulte `DecideDailyExport`,
+  que está igual. Rehacer después la comprobación de la regla 7 sobre el manifiesto fusionado.
+- **Las pantallas**: la sección 7 «Datos» de Ajustes no existe —`SettingsSection` tiene seis valores y
+  ninguno es `DATA`—, así que la exportación y la restauración **no tienen botón** aunque la maquinaria
+  esté escrita y verificada; la pantalla donde responder una sonda y su destino desde el aviso; el
+  gráfico de §8.1 y las tarjetas de §8.2; los textos de las tres negativas de `BackupRefusal`; y la
+  entrada a `:feature:stats`, que lleva inalcanzable desde la fase 3 (G293). **«Datos» antes que el
+  dashboard**: cierra dos puntos del criterio sobre lo que ya está probado.
+- **La v9**, detrás del `8.json`: la marca de discontinuidad por cambio de dispositivo (§25d, G285) y
+  la covarianza del ajuste, que sigue sin decidirse.
+
+**4. Del usuario**, en paralelo con todo: **A5**, que no depende de nada y bloquea la línea base y la
+fase 8 —empezando por los cuatro reservados, que no admiten segunda oportunidad—; `docs/10` §168–170;
+y, ya con un APK, los tres puntos del criterio que ningún test sustituye.
+
 **Por qué las sondas no se cablean todavía**, que es una decisión y no un olvido: con `RetentionScheduler` sin implementar, cablear `ScheduleRetention` al cierre de una sesión escribiría filas de sondas que **nunca se disparan**. El lector no recibiría el aviso, la cita quedaría pendiente para siempre y `probes.csv` se llenaría de sondas con `notifiedAt` vacío —que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó»—. Ensuciar la medida es peor que no tener la función.
 
 Cuatro decisiones al abrirla, todas preguntadas porque ninguna tenía recomendación simple:
