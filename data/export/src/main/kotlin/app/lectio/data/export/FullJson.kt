@@ -25,8 +25,13 @@ import kotlinx.serialization.json.encodeToJsonElement
  * qué campo falta— pero conviene saberlo antes de renombrar nada de `:core:model`.
  *
  * **Lo que este fichero NO lleva, y hay que saberlo antes de fiarse de él como copia de seguridad:
- * los cuerpos de los textos.** Viven en `filesDir/texts/` y viajan con el respaldo del sistema, no
- * aquí (docs/03 §5.1). Restaurar solo con este JSON deja las filas de `text` con un `contentPath`
+ * los cuerpos de los textos.** Viven en `filesDir/texts/` y aquí no vienen (docs/03 §5.1). Y
+ * **el respaldo en la nube tampoco se los lleva**: `backup_rules.xml` y el `<cloud-backup>` de
+ * `data_extraction_rules.xml` excluyen los dos `texts/`, porque un libro de 300 páginas se come
+ * el tope de 25 MB que dejaría fuera el histórico entero. Solo viajan en la transferencia entre
+ * dispositivos de Android 12+, que no tiene ese tope y no los excluye.
+ *
+ * Restaurar solo con este JSON deja las filas de `text` con un `contentPath`
  * que apunta a un fichero que no está, y la biblioteca enseñaría textos que no se pueden abrir —que
  * es justo lo que docs/03 §5.1 advierte—. Quien restaure tiene que comprobarlo y decirlo; el volcado
  * no puede arreglarlo solo.

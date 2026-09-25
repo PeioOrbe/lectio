@@ -94,7 +94,10 @@ interface DataImporter {
  * Si el cuerpo de un texto está en el disco.
  *
  * Existe por una razón concreta (docs/03 §5.1): `lectio-full.json` **no lleva los cuerpos de los
- * textos**, que viven en `filesDir/texts/` y viajan con el respaldo del sistema. Restaurar solo con
+ * textos**, que viven en `filesDir/texts/` y **el respaldo en la nube los deja fuera**: `backup_rules.xml` y
+ * el `<cloud-backup>` de `data_extraction_rules.xml` excluyen los dos `texts/`. Solo viajan en la
+ * transferencia entre dispositivos de Android 12+, que no los excluye porque no tiene el tope de
+ * 25 MB. Restaurar solo con
  * el JSON deja filas de `text` cuyo `contentPath` apunta a un fichero que no está, y la biblioteca
  * enseñaría textos que no se pueden abrir. Quien restaura lo comprueba y lo dice.
  */

@@ -189,6 +189,23 @@ class RoomDataImporter(
      * Los textos restaurados cuyo cuerpo **no está en el disco** (docs/03 §5.1, G275). Se comprueba
      * después de escribir porque la fila sí entra: quitarla dejaría las sesiones que la leyeron
      * apuntando a nada. Lo que hace falta es **decirlo**, no esconderlo.
+     *
+     * **El aviso no dice que el cuerpo viaje en el respaldo del sistema, porque no viaja.** Decía eso, y
+     * era falso: `app/src/main/res/xml/backup_rules.xml` lleva `<exclude domain="file" path="texts/" />`
+     * —hasta Android 11 eso vale para la nube y para la transferencia entre dispositivos, porque en ese
+     * formato no hay `requireFlags`— y `data_extraction_rules.xml` repite la exclusión en
+     * `<cloud-backup>`. Está excluido a propósito y por tamaño: un libro de 300 páginas son ~700 KB y
+     * Auto Backup, pasados los 25 MB, no respalda **nada**, ni el histórico (docs/03 §5.1). Así que quien
+     * restaura de la nube y luego importa su volcado se queda sin los cuerpos, y contarle que están a
+     * salvo en un sitio donde no están es exactamente lo que prohíbe P1 (docs/00).
+     *
+     * Lo que el aviso sí dice es **qué puede hacer**: volver a importar el documento original. El
+     * `contentHash` coincide, así que no se duplica nada y `TextRepository.restoreContent` repone el
+     * cuerpo sin tocar la fila ni los trozos, cuyos offsets siguen valiendo porque el contenido es el
+     * mismo (`docs/05`). Lo que este código **no** hace: no reimporta nada por su cuenta, no sabe de qué
+     * fichero salió cada texto —del original no hay copia (docs/10 §28a)— y no distingue por qué falta el
+     * cuerpo; solo mira si el fichero está. En `<device-transfer>` de Android 12+ los textos no están
+     * excluidos, así que por esa vía sí pasan: por eso el aviso habla de la nube y no dice «nunca».
      */
     private suspend fun missingBodies(data: ExportData): List<String> {
         val sin = data.texts.filterNot { bodies.hasBody(it.contentPath) }
@@ -196,8 +213,11 @@ class RoomDataImporter(
             emptyList()
         } else {
             listOf(
-                "${sin.size} texto(s) restaurados sin su cuerpo en el disco: el volcado no lo lleva " +
-                    "(viaja con el respaldo del sistema). La biblioteca los enseñará y no se podrán abrir.",
+                "${sin.size} texto(s) restaurados sin su cuerpo en el disco: no lo lleva el volcado, y el " +
+                    "respaldo en la nube tampoco, que deja fuera los textos importados. La biblioteca los " +
+                    "enseñará y no se podrán abrir hasta que vuelvas a importar el documento original: es " +
+                    "el mismo contenido, así que no se duplica nada y se repone el cuerpo sin tocar la " +
+                    "fila ni sus trozos.",
             )
         }
     }

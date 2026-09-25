@@ -27,6 +27,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.io.ByteArrayOutputStream
 import java.time.Clock
 import java.time.Instant
@@ -127,8 +128,11 @@ class RoomDataImporterTest {
 
     @Test
     fun unTextoRestauradoSinSuCuerpoEnElDiscoSeDice() = runTest {
-        // El volcado no lleva los cuerpos: viajan con el respaldo del sistema (docs/03 §5.1). Sin el
-        // aviso, la biblioteca enseñaría textos que no se pueden abrir y nadie sabría por qué.
+        // El volcado no lleva los cuerpos, y **el respaldo en la nube tampoco**: `files/texts/` está
+        // excluido en backup_rules.xml y en el `<cloud-backup>` de data_extraction_rules.xml, por tamaño
+        // (docs/03 §5.1). Sin el aviso, la biblioteca enseñaría textos que no se pueden abrir y nadie
+        // sabría por qué; con un aviso que los diera por salvados en el respaldo, peor: quien restaura
+        // de la nube no volvería a importar el original, que es lo único que los repone.
         sembrar()
         val json = volcado()
 
@@ -141,6 +145,11 @@ class RoomDataImporterTest {
         withClue("y sin él, se dice; la fila entra igual, porque quitarla dejaría su sesión sin texto") {
             sinCuerpo.warnings.any { it.contains("sin su cuerpo") } shouldBe true
             sinCuerpo.written["texts"] shouldBe 1
+        }
+        withClue("y el aviso no da el cuerpo por salvado en el respaldo, y dice qué hacer (P1, docs/00)") {
+            val aviso = sinCuerpo.warnings.single { it.contains("sin su cuerpo") }
+            aviso shouldNotContain "viaja con el respaldo"
+            aviso shouldContain "importar el documento original"
         }
     }
 
