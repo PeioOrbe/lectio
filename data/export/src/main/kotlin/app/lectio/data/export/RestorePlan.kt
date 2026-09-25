@@ -33,6 +33,20 @@ sealed interface RestoreWarning {
     data class Orphans(val byTable: Map<String, Int>) : RestoreWarning
 
     /**
+     * Filas de `answer`, `interaction_event` y `presentation_sample` que **no se escriben porque su
+     * sesión o su fragmento ya estaban**.
+     *
+     * Esas tres tablas tienen clave primaria **autogenerada** y ningún índice único, así que un
+     * `IGNORE` no las distingue: volver a insertarlas duplicaría cada respuesta, cada pulsación y
+     * cada muestra de timing, y una comprensión recalculada sobre respuestas duplicadas saldría mal.
+     *
+     * Lo que sí es exacto es su padre: se escriben **solo con una sesión o un fragmento nuevos**,
+     * porque si el padre ya estaba, sus hijos se escribieron con él —van en la misma transacción al
+     * cerrar la lectura— y ya están.
+     */
+    data class DedupedByParent(val byTable: Map<String, Int>) : RestoreWarning
+
+    /**
      * El volcado viene de **otro dispositivo**. docs/10 §25d pide marcar una discontinuidad en las
      * series y proponer volver a medir la línea base, porque el timing y la pantalla ya no son los
      * mismos y un salto de 40 WPM parecería progreso.
@@ -86,6 +100,10 @@ object RestorePlan {
         val sessionIds = sessions.map { it.id }.toSet() + existing.sessionIds
         val blocks = backup.blocks.filter { it.sessionId in sessionIds }
         val blockIds = blocks.map { it.id }.toSet() + existing.blockIds
+        // «Recién importado» y no «va a estar»: es lo que necesitan las tres tablas de clave
+        // autogenerada, que ningún `IGNORE` puede deduplicar. Ver `DedupedByParent`.
+        val newSessionIds = sessions.map { it.id }.toSet() - existing.sessionIds
+        val newBlockIds = blocks.map { it.id }.toSet() - existing.blockIds
         val drills = backup.drills.filter { it.sessionId == null || it.sessionId in sessionIds }
         val drillIds = drills.map { it.id }.toSet() + existing.drillIds
         val sets = backup.questions.map { it.second }.distinctBy { it.id }
@@ -96,12 +114,12 @@ object RestorePlan {
             steps = backup.steps.filter { it.sessionId in sessionIds },
             blocks = blocks,
             segments = backup.segments.filter { it.blockId in blockIds },
-            events = backup.events.filter { it.blockId in blockIds },
+            events = backup.events.filter { it.blockId in newBlockIds },
             questions = backup.questions.filter { it.second.id in setIds },
-            // Una respuesta cuelga de su sesión **y** de su pregunta: sin la sesión no se sabe en qué
-            // lectura se dio, y sin la pregunta no se puede volver a puntuar.
-            answers = backup.answers.filter { it.sessionId in sessionIds },
-            timing = backup.timing.filter { it.blockId in blockIds },
+            // Solo las de una sesión NUEVA: `answer` tiene clave autogenerada y volver a insertarla
+            // duplicaría la respuesta, que es lo que echaría a perder una comprensión recalculada.
+            answers = backup.answers.filter { it.sessionId in newSessionIds },
+            timing = backup.timing.filter { it.blockId in newBlockIds },
             drills = drills,
             drillTrials = backup.drillTrials.filter { it.drillResultId in drillIds },
             fatigue = backup.fatigue.filter { it.sessionId in sessionIds },
@@ -115,24 +133,44 @@ object RestorePlan {
             levels = backup.levels,
             profiles = backup.profiles,
         )
-        return Planned(kept, warnings(backup, kept, duplicates, currentDevice))
+        return Planned(
+            kept,
+            warnings(backup, kept, duplicates, existing, currentDevice),
+        )
     }
 
     private fun warnings(
         backup: ExportData,
         kept: ExportData,
         duplicates: Int,
+        existing: ExistingKeys,
         currentDevice: String,
     ): List<RestoreWarning> {
-        val orphans = orphansOf(backup, kept)
+        val deduped = dedupedOf(backup, existing)
+        val orphans = orphansOf(backup, kept).mapValues { (tabla, fuera) -> fuera - (deduped[tabla] ?: 0) }
+            .filterValues { it > 0 }
         val devices = backup.sessions.map { it.deviceModel }.filter { it.isNotBlank() }.toSet()
         return listOfNotNull(
             RestoreWarning.DuplicateTexts(duplicates).takeIf { duplicates > 0 },
             RestoreWarning.Orphans(orphans).takeIf { orphans.isNotEmpty() },
+            RestoreWarning.DedupedByParent(deduped).takeIf { deduped.isNotEmpty() },
             RestoreWarning.DifferentDevice(devices, currentDevice)
                 .takeIf { devices.isNotEmpty() && devices != setOf(currentDevice) },
         )
     }
+
+    /**
+     * Las de las tres tablas de clave autogenerada que se dejan fuera **porque su padre ya estaba**,
+     * que no es lo mismo que quedarse huérfanas: ver [RestoreWarning.DedupedByParent].
+     */
+    private fun dedupedOf(
+        backup: ExportData,
+        existing: ExistingKeys,
+    ): Map<String, Int> = mapOf(
+        "answers" to backup.answers.count { it.sessionId in existing.sessionIds },
+        "events" to backup.events.count { it.blockId in existing.blockIds },
+        "timing" to backup.timing.count { it.blockId in existing.blockIds },
+    ).filterValues { it > 0 }
 
     private fun orphansOf(
         backup: ExportData,

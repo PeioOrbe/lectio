@@ -1,5 +1,6 @@
 package app.lectio.data.export
 
+import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.LevelProgressRecord
@@ -93,6 +94,40 @@ class RestorePlanTest : StringSpec({
 
         RestorePlan.of(backup, ExistingKeys(), "Pixel 8").write.sessions.map { it.id } shouldContainExactly
             listOf("s1")
+    }
+
+    "las respuestas de una sesión que YA estaba no se reescriben: se duplicarían" {
+        // `answer`, `interaction_event` y `presentation_sample` tienen clave primaria autogenerada y
+        // ningún índice único, así que un IGNORE no las distingue. Lo único exacto es su padre: si la
+        // sesión ya estaba, sus respuestas se escribieron con ella y ya están.
+        val backup = ExportData(
+            sessions = listOf(session(id = "s1", textId = null)),
+            answers = listOf(answer("s1"), answer("s1", questionId = "q2")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(sessionIds = setOf("s1")), "Pixel 8")
+
+        withClue("la sesión sigue en el plan —la ignora la base— pero sus respuestas no") {
+            plan.write.sessions.map { it.id } shouldContainExactly listOf("s1")
+            plan.write.answers.shouldBeEmpty()
+        }
+        val deduped = plan.warnings.filterIsInstance<RestoreWarning.DedupedByParent>().single()
+        deduped.byTable["answers"] shouldBe 2
+        withClue("y no se cuentan como huérfanas: su sesión existe, no falta") {
+            plan.warnings.filterIsInstance<RestoreWarning.Orphans>().shouldBeEmpty()
+        }
+    }
+
+    "las de una sesión nueva sí entran" {
+        val backup = ExportData(
+            sessions = listOf(session(id = "s1", textId = null)),
+            answers = listOf(answer("s1")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.answers.size shouldBe 1
+        plan.warnings.filterIsInstance<RestoreWarning.DedupedByParent>().shouldBeEmpty()
     }
 
     "un volcado de otro móvil avisa: el timing y la pantalla ya no son los mismos" {
@@ -237,6 +272,20 @@ private fun session(
     deviceModel = device,
     appVersionCode = 42,
     config = SNAPSHOT,
+)
+
+private fun answer(
+    sessionId: String,
+    questionId: String = "q1",
+) = AnswerRecord(
+    sessionId = sessionId,
+    blockId = null,
+    questionId = questionId,
+    selectedIndex = 0,
+    isCorrect = true,
+    responseMillis = 3_000,
+    confidence = null,
+    delayBucket = DelayBucket.IMMEDIATE,
 )
 
 private fun probe(
