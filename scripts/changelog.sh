@@ -10,6 +10,16 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
+# Un clon superficial no ve toda la historia, y este fichero se genera de ella: regenerarlo en uno
+# **borra en silencio** las entradas de los commits que el clon no tiene. Pasó: en un contenedor con
+# `--depth` se perdían seis, todas de las fases 1 y 2. Sale con error en vez de escribir un registro
+# incompleto; `git fetch --unshallow` lo arregla.
+if [[ -f "$(git rev-parse --git-dir)/shallow" ]]; then
+  echo "El clon es superficial: regenerar aquí borraría las entradas que no están." >&2
+  echo "Ejecuta antes: git fetch --unshallow" >&2
+  exit 1
+fi
+
 TYPES=(feat fix perf refactor test docs build ci chore)
 
 label() {
@@ -30,7 +40,10 @@ label() {
 section() {
   local title=$1 range=$2 body="" type lines
   for type in "${TYPES[@]}"; do
-    lines=$(git log --no-merges --format='%s (%h)' "$range" | grep -E "^${type}(\([^)]*\))?!?: " || true)
+    # --abbrev fijo: `%h` abrevia según el tamaño del repositorio y de la configuración de
+    # quien lo ejecuta, así que sin fijarlo regenerar el fichero en otra máquina cambia los
+    # cientos de hashes a la vez y el cambio de verdad se pierde en el ruido.
+    lines=$(git log --no-merges --abbrev=8 --format='%s (%h)' "$range" | grep -E "^${type}(\([^)]*\))?!?: " || true)
     [[ -z "$lines" ]] && continue
     body+=$'\n'"### $(label "$type")"$'\n\n'
     body+=$(sed -E "s/^${type}\(([^)]*)\)!?: /- **\1:** /; s/^${type}!?: /- /" <<< "$lines")

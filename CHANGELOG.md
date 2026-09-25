@@ -7,6 +7,15 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Funcionalidad
 
+- **data/sessions:** escribir una copia de seguridad en la base (196d0fdf)
+- **data/export:** qué se escribe de un volcado y qué no (d181b2a0)
+- **data/export:** leer un lectio-full.json, con sus tres negativas (b4368299)
+- **data/sessions:** la exportación lee de verdad las dos bases (072db346)
+- **data/export, data/sessions:** el volcado lectio-full.json y las sondas sobre Room (f3456671)
+- **data/export:** las once tablas del paquete y su ensamblado (da7d5659)
+- **data/export:** el CSV del paquete de investigación, y una corrección (8c6684f5)
+- **domain:** el puerto de las sondas de retención y quién las programa (bbf3a88c)
+- **core/database:** lectio.db v8, la sonda de retención en la base (6f51bf77)
 - **engine/scheduling:** el lector y el marcapasos miden el periodo de fotograma real (def6eef7)
 - **core/database:** el paso congela la dificultad de su trozo y con qué se presentó (b1489ca0)
 - **feature/profile:** la tarjeta de la línea base deja de ser estática y la arranca (7a8ee731)
@@ -162,6 +171,13 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Correcciones
 
+- los quince hallazgos de la revisión adversarial de la fase 7 (e6a6712d)
+- los dos avisos de estilo del CI 66 (4b30429d)
+- **data/export:** tres tablas no se pueden deduplicar con IGNORE (58af452a)
+- los tres fallos del CI 59 (8583f8c3)
+- **data/export:** lectio-full.json no era un volcado completo (77299d6e)
+- los doce fallos del CI 53, todos del merge y de las capas C y G (b192ac7d)
+- **feature/import:** el test con hilos de verdad recoge lo que arranca (ecdc89da)
 - **domain:** lo que una columna promete y no cumple, dicho o quitado (d1680075)
 - **feature/drills:** cada paso guarda el tiempo que midió, y el del modo 1 empieza al verse (e454323a)
 - **build-logic:** la guarda de la regla 4 ve las evasiones obvias y no se salta en silencio (fe3d9468)
@@ -185,6 +201,11 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 - **core/database, domain:** drill_trial guarda si el ensayo movió la escalera (c0038e34)
 - **feature/drills:** el resumen explica la parada con la cifra que enseña (22ab24ee)
 - **engine/drills:** la ventana de la parada son las dos últimas pasadas medidas (c34f8c31)
+- **engine/adaptive:** el test de w50 pasaba por suerte del sorteo (83bb36e7)
+- los dos fallos del CI, y la banda dice cuándo no sabe (0ac7c5f5)
+- **domain, core/database, feature/comprehension:** los cuatro hallazgos que quedaban (7c8baa7b)
+- **engine/adaptive:** predictError dice qué es y de qué ajuste sale (f479787b)
+- **domain:** la sonda de retención no puede servir las preguntas de la lectura (425d7b0c)
 - **feature/home:** la tarjeta de retomar llama a cada sesión con plan por su clase, también a la línea base (090cdca0)
 - **feature/profile:** el perfil dice dónde se aplican los grupos y dónde se mide la comprensión del nivel (b52ca9a5)
 - **domain,feature/profile:** sin plan, «Entrenar» no dice que no hay trozos sin leer cuando los hay (c9ea68bc)
@@ -366,6 +387,7 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Tests
 
+- **data/sessions:** el viaje entero de una copia, de una base a otra (30f50776)
 - **app/navigation:** que ninguna pantalla de relleno vuelva a ocupar la de un módulo (ac67a13b)
 - **feature/profile:** el aviso de la línea base dice lo que la pasada gasta (b846adfd)
 - **feature/stats:** la etiqueta de la velocidad efectiva sale haya medias o no (615d38cd)
@@ -414,6 +436,12 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Documentación
 
+- el CI en verde y el estado de la restauración (56aeb522)
+- dónde está cada punto del criterio de aceptación de la fase 7 (a39f9a21)
+- la capa G por su mitad de datos, y lo que decidió (G259–G265) (c052a5ef)
+- lo que decidieron las capas B, C y G de la fase 7 (G250–G258) (a6a2c2b2)
+- el Estado de la fase 6 al cerrarla (52851ecf)
+- CHANGELOG regenerado al cerrar la fase 6 (0b43e580)
 - **07:** §6.2 detrás de §6.1, que es donde le toca (da8c48fb)
 - borrar el documento temporal de la fase 6 y repartir sus 290 referencias (71874a11)
 - **10:** el cierre de la fase 6 en la cabecera, y la línea ✅ de lo que hizo (864e9c62)
@@ -433,6 +461,8 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 - la fase 5 está fusionada en main, y la 6 sale de ahí (9fec20a9)
 - docs/03 al día con drill_result y drill_trial, y la premisa del 0,69 marcada 🟦 (0ceeeb89)
 - las dos cifras de acierto de una pasada y cuál decide la parada (26bdd48e)
+- **09:** §13, los huecos que resolvió la capa 0 de la fase 7 (G153–G181) (69d5832b)
+- abre la fase 7 en la rama fase-7-retencion (51fb6cc2)
 - el Estado de la fase 6 tras integrar las tres primeras oleadas (c64d782b)
 - doc. 07 §6, §8 y §9 con «Entrenar», el inicio y Ajustes de la fase 6 (b701ef9d)
 - **engine/drills:** el KDoc de TrialRun.onFrame dice cuándo se quita la máscara (8e185568)
