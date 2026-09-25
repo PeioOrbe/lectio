@@ -225,7 +225,8 @@ internal fun List<String>.toApartLines(): List<String> =
 
 private val LINE_BREAKS = Regex("\\s*[\\r\\n]+\\s*")
 
-internal fun TextRecord.toEntity() = TextEntity(
+/** Público como [TextEntity.toRecord]: lo usa el importador de copias, en `:data:sessions`. */
+fun TextRecord.toEntity() = TextEntity(
     id = id, title = title, author = author, source = source, originalUri = originalUri,
     contentPath = contentPath, contentHash = contentHash, language = language, genre = genre,
     genreAssignedBy = genreAssignedBy, wordCount = wordCount, charCount = charCount,
@@ -266,7 +267,8 @@ fun TextEntity.toRecord() = TextRecord(
     genreSuggested = genreSuggested,
 )
 
-internal fun TextSegmentRecord.toEntity() = TextSegmentEntity(
+/** Público por lo mismo que [TextRecord.toEntity]. */
+fun TextSegmentRecord.toEntity() = TextSegmentEntity(
     id = id, textId = textId, kind = kind, label = label, orderIndex = orderIndex, charStart = charStart,
     charEnd = charEnd, contentHash = contentHash, wordCount = wordCount, syllableCount = syllableCount,
     difficultyScore = difficultyScore, genreOverride = genreOverride, hasQuestionSet = hasQuestionSet,

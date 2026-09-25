@@ -54,6 +54,17 @@ interface FatigueDao {
      */
     @Query("SELECT * FROM fatigue_report ORDER BY recordedAt")
     suspend fun allForExport(): List<FatigueReportEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreReports(reports: List<FatigueReportEntity>): List<Long>
 }
 
 /**
@@ -236,6 +247,28 @@ interface AdaptiveDao {
      */
     @Query("SELECT * FROM adaptive_update ORDER BY recordedAt")
     suspend fun allUpdatesForExport(): List<AdaptiveUpdateEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreStates(states: List<AdaptiveStateEntity>): List<Long>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreUpdates(updates: List<AdaptiveUpdateEntity>): List<Long>
 }
 
 /**
@@ -298,6 +331,17 @@ interface LevelDao {
      */
     @Query("SELECT * FROM level_progress ORDER BY levelId")
     suspend fun allForExport(): List<LevelProgressEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreLevels(levels: List<LevelProgressEntity>): List<Long>
 }
 
 /**
@@ -364,4 +408,15 @@ interface ProfileDao {
      */
     @Query("SELECT * FROM user_profile ORDER BY id")
     suspend fun allForExport(): List<UserProfileEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreProfiles(profiles: List<UserProfileEntity>): List<Long>
 }

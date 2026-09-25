@@ -57,3 +57,47 @@ interface ExportStateStore {
      */
     suspend fun lastActivityAt(): Instant?
 }
+
+/**
+ * Qué salió de restaurar una copia de seguridad (docs/03 §5).
+ *
+ * Lleva las tres cosas por separado porque significan cosas distintas y mezclarlas engañaría:
+ * **escritas** es lo que la base no tenía, **saltadas** es lo que ya estaba —y no se ha tocado,
+ * que es la promesa de que una restauración no pisa nada— y **avisos** es lo que se dejó fuera a
+ * propósito, con su motivo. Una restauración que dice «listo» sin decir qué no entró es peor que
+ * una que falla.
+ */
+data class RestoreReport(
+    /** Tabla → filas escritas. */
+    val written: Map<String, Int>,
+    /** Tabla → filas que ya estaban. No es un error: es lo normal al restaurar sobre datos. */
+    val skipped: Map<String, Int>,
+    /** Lo que se dejó fuera con su motivo, en las palabras de quien lo decidió. */
+    val warnings: List<String>,
+) {
+    val totalWritten: Int get() = written.values.sum()
+
+    val totalSkipped: Int get() = skipped.values.sum()
+}
+
+/**
+ * Quien sabe restaurar una copia. Lo implementa `:data:sessions`, que es el que escribe en las bases.
+ *
+ * Devuelve el informe o **falla con una excepción**: una restauración a medias deja la base peor que
+ * antes, así que lo que escribe va en una transacción y lo que no se puede escribir no se escribe.
+ */
+interface DataImporter {
+    suspend fun restore(json: String): RestoreReport
+}
+
+/**
+ * Si el cuerpo de un texto está en el disco.
+ *
+ * Existe por una razón concreta (docs/03 §5.1): `lectio-full.json` **no lleva los cuerpos de los
+ * textos**, que viven en `filesDir/texts/` y viajan con el respaldo del sistema. Restaurar solo con
+ * el JSON deja filas de `text` cuyo `contentPath` apunta a un fichero que no está, y la biblioteca
+ * enseñaría textos que no se pueden abrir. Quien restaura lo comprueba y lo dice.
+ */
+interface TextBodyStore {
+    suspend fun hasBody(contentPath: String): Boolean
+}

@@ -2,7 +2,9 @@ package app.lectio.data.library.di
 
 import android.content.Context
 import app.lectio.core.database.dao.TextDao
+import app.lectio.data.library.FileTextBodyStore
 import app.lectio.data.library.FileTextRepository
+import app.lectio.domain.TextBodyStore
 import app.lectio.domain.TextRepository
 import dagger.Module
 import dagger.Provides
@@ -20,4 +22,11 @@ object LibraryModule {
         @ApplicationContext context: Context,
         dao: TextDao,
     ): TextRepository = FileTextRepository(context.filesDir, dao)
+
+    /** Solo para la restauración: si el cuerpo de un texto está en el disco (docs/03 §5.1). */
+    @Provides
+    @Singleton
+    fun textBodyStore(
+        @ApplicationContext context: Context,
+    ): TextBodyStore = FileTextBodyStore(context.filesDir)
 }

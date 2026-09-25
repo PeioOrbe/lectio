@@ -27,6 +27,10 @@ dependencies {
     // remoto y el del dispositivo no entran: son de otra fase, y no estar en el grafo es lo que
     // mantiene la regla 7 (INTERNET solo en :qgen:remote) sin tener que vigilarla.
     implementation(project(":qgen:local"))
+    // `withTransaction`: la restauración cruza once DAO y tiene que ir en una sola transacción,
+    // y `@Transaction` solo alcanza a los métodos de su propio DAO. room-ktx es `implementation`
+    // en :core:database, así que no llega por transitividad.
+    implementation(libs.androidx.room.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

@@ -16,6 +16,7 @@ import app.lectio.core.database.dao.TimingDao
 import app.lectio.data.sessions.FrequencyWordPoolSource
 import app.lectio.data.sessions.RoomAdaptiveRepository
 import app.lectio.data.sessions.RoomDataExporter
+import app.lectio.data.sessions.RoomDataImporter
 import app.lectio.data.sessions.RoomDrillRepository
 import app.lectio.data.sessions.RoomFatigueRepository
 import app.lectio.data.sessions.RoomLevelRepository
@@ -24,12 +25,14 @@ import app.lectio.data.sessions.RoomRetentionRepository
 import app.lectio.data.sessions.RoomSessionRepository
 import app.lectio.domain.AdaptiveRepository
 import app.lectio.domain.DataExporter
+import app.lectio.domain.DataImporter
 import app.lectio.domain.DrillRepository
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.RetentionRepository
 import app.lectio.domain.SessionRepository
+import app.lectio.domain.TextBodyStore
 import app.lectio.domain.WordPoolSource
 import dagger.Module
 import dagger.Provides
@@ -80,6 +83,19 @@ object SessionsModule {
         clock: Clock,
         @ApplicationContext context: Context,
     ): DataExporter = RoomDataExporter(lectio, timing, clock, appVersionCode(context))
+
+    /**
+     * Quien restaura una copia (docs/03 §5). Recibe el modelo de ESTE móvil para poder avisar de que
+     * la copia viene de otro: sin el aviso, un salto de 40 WPM al cambiar de dispositivo parecería
+     * progreso (docs/10 §25d).
+     */
+    @Provides
+    @Singleton
+    fun dataImporter(
+        lectio: LectioDatabase,
+        timing: TimingDatabase,
+        bodies: TextBodyStore,
+    ): DataImporter = RoomDataImporter(lectio, timing, bodies, Build.MODEL)
 
     /**
      * El `versionCode` del paquete instalado, que cada exportación deja escrito: sin él, dos ficheros

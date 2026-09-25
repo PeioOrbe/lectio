@@ -21,6 +21,8 @@ import app.lectio.core.model.QuestionType
  * consulta cara y la que no se puede sustituir por «el primero que haya».
  */
 @Dao
+// Un DAO por agregado: el conjunto y sus ítems, más lo que necesita la regla de oro.
+@Suppress("TooManyFunctions")
 interface QuestionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -110,6 +112,28 @@ interface QuestionDao {
      */
     @Query("SELECT * FROM question ORDER BY questionSetId, orderIndex")
     suspend fun allQuestionsForExport(): List<QuestionEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreSets(sets: List<QuestionSetEntity>): List<Long>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreQuestions(questions: List<QuestionEntity>): List<Long>
 }
 
 /**
@@ -173,6 +197,17 @@ interface AnswerDao {
      */
     @Query("SELECT * FROM answer ORDER BY sessionId, stepIndex")
     suspend fun allForExport(): List<AnswerEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreAnswers(answers: List<AnswerEntity>): List<Long>
 }
 
 /** Una respuesta que puntúa con lo que la medida necesita de su pregunta ([AnswerDao.scoringAnswersOf]). */

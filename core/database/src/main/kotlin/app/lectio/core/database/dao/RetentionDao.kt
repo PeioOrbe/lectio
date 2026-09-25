@@ -141,4 +141,15 @@ interface RetentionDao {
      */
     @Query("SELECT * FROM retention_probe ORDER BY scheduledFor")
     suspend fun allForExport(): List<RetentionProbeEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreProbes(probes: List<RetentionProbeEntity>): List<Long>
 }

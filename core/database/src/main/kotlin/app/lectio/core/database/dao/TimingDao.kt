@@ -2,6 +2,7 @@ package app.lectio.core.database.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import app.lectio.core.database.entity.PresentationSampleEntity
 import java.time.Instant
@@ -32,4 +33,15 @@ interface TimingDao {
      */
     @Query("SELECT * FROM presentation_sample ORDER BY blockId, segmentIndex, itemIndex")
     suspend fun allForExport(): List<PresentationSampleEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreSamples(samples: List<PresentationSampleEntity>): List<Long>
 }
