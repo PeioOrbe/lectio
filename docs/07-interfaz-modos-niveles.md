@@ -615,27 +615,36 @@ Debajo, **las sesiones**, cada una con su WPM real, su comprensión o «sin medi
 ### 8.1 Gráfico principal: WPM × comprensión
 
 ```
+Bucket: palabra a palabra · informativo ▾        (32 observaciones)
 Comprensión (corregida)
 100% ┤
-     │  ●○ = RSVP        ▲△ = convencional      ■□ = grupos
- 95% ┤     (relleno = con ORP)
-     │   ▲
- 90% ┤  ● ▲ ■        ╌╌ curva ajustada
-     │    ●   ■      ▁▁ banda de confianza
- 85% ┼┄┄┄┄┄┄┄●┄┄┄╌╌●╌┄┄┄┄┄┄┄┄┄┄┄┄  ← objetivo
-     │         ■   ╌╌●
- 80% ┤              ○  ╌╌
-     │                  ╌●╌
- 75% ┤                      ╌╌○
-     │                          ╌╌
- 70% ┤                              ╌╌
+     │  ● = con ORP      ○ = sin ORP
+ 95% ┤     (los dos modos de este bucket)
+     │    ○
+ 90% ┤  ● ○        ╌╌ curva ajustada
+     │   ●  ○      ▁▁ banda de confianza
+ 85% ┤      ●  ╌╌●
+     │        ○╌╌
+ 80% ┼┄┄┄┄┄┄┄┄┄┄┄┄╌●╌┄┄┄┄┄┄┄┄┄┄┄┄  ← objetivo (85 % bruto = 80 % corregido)
+     │                ╌╌○
+ 75% ┤                    ╌╌●
+     │                        ╌╌
+ 70% ┤                            ╌╌
      └──┬─────┬─────┬─────┬─────┬─────┬──
        250   350   450   550   650   750  WPM
-                          ↑
-                    435 sostenible
+                   ↑
+              435 sostenible (de este bucket)
 ```
 
-Es el gráfico que responde a la pregunta del proyecto. El objetivo no es empujar los puntos a la derecha: **es empujar la curva entera hacia arriba y a la derecha.** Un selector permite superponer la curva de hace 20 sesiones para ver el desplazamiento.
+**El eje y la línea de objetivo no están en la misma escala, y el dibujo lo dice.** El eje es la comprensión **corregida por azar**, que es sobre la que se ajusta la curva, y el objetivo se configura y se enseña en **bruta** (doc. 10 §175a, doc. 04 §6.2): con `k = 4`, el 85 % bruto es el 80 % corregido, y la línea va donde manda la conversión, no en el 85 % del eje. La versión anterior de este dibujo ponía la línea en el 85 % de un eje corregido, que es un objetivo distinto —más exigente— del que el usuario cree tener puesto. La etiqueta lleva los dos números por eso, y la sostenible sale de donde la curva cruza **esa** línea.
+
+Es el gráfico que responde a la pregunta del proyecto. El objetivo no es empujar los puntos a la derecha: **es empujar la curva entera hacia arriba y a la derecha.** Un selector permite superponer la curva de hace 20 sesiones para ver el desplazamiento, siempre del mismo bucket: dos buckets no son dos momentos de lo mismo.
+
+**Selector de bucket** (decidido el 25-09-2026). Arriba del gráfico va un selector de bucket —familia de modo × familia de género, las dieciséis de doc. 10 §92b— y la nube se filtra al elegido: se dibujan **su** curva, **su** banda y **su** velocidad sostenible. La versión anterior de este dibujo ponía tres familias de modo en la misma nube con una sola curva ajustada, y eso no se puede ajustar: la curva es por bucket (§92b, doc. 04 §6.2), un ajuste sobre modos mezclados no describe ninguno, y el «435 sostenible» del eje no sería de nada en concreto, porque la sostenible se define como el WPM en que la curva **de un bucket** cruza el objetivo de comprensión. Con el selector, cada número del gráfico tiene dueño.
+
+Cómo convive con que «las estadísticas siguen separando por modo» (§92b, su última frase): el bucket agrupa **familias**, y dentro de una hay más de un modo —palabra a palabra lleva RSVP y RSVP con ORP; página con ritmo, fijaciones guiadas y marcapasos—. El selector elige lo que se ajusta; el símbolo de cada punto sigue diciendo **qué modo** lo produjo, que es lo que §92b pide y lo que permite ver el par con y sin ORP en el mismo gráfico. Lo que **no** se hace es ajustar una curva por modo dentro del bucket: el adaptativo no la tiene, y dibujar una que el sistema no usa para decidir nada sería enseñar un modelo inventado.
+
+Un bucket flaco no se disimula: por debajo de las observaciones que la curva necesita (ocho, doc. 04 §6.2) se enseñan los puntos y se dice cuántos hay, sin curva, sin banda y **sin sostenible** —es la regla de §8.3 sobre tendencias, con el umbral que pone la curva en vez de los cinco puntos—. El selector nombra cuántas observaciones tiene cada bucket, para que elegirlo no sea a ciegas, y **abre por defecto el que más tiene**: es el único cuya curva dice algo, y el criterio es determinista, así que dos aperturas seguidas no cambian el gráfico; un empate lo rompe el orden de las familias de §92b.
 
 Implementado con Vico y una capa a medida: dispersión + línea ajustada + banda + línea de objetivo + curvas de isovelocidad efectiva.
 
@@ -643,15 +652,27 @@ Implementado con Vico y una capa a medida: dispersión + línea ajustada + banda
 
 | Tarjeta | Contenido |
 |---|---|
-| **Velocidad sostenible** | Serie temporal con banda de confianza. La métrica principal del progreso, no el WPM máximo |
-| **Comparación de modos** | Barras de velocidad efectiva por modo, solo con textos equiparados por dificultad. Debajo, en letra pequeña, el número de sesiones de cada uno: cuatro sesiones no deciden nada |
-| **Por género** | Mapa de calor género × velocidad sostenible |
-| **Fatiga vs. velocidad** | Dispersión que responde a *"¿a qué velocidad mantengo comprensión sin disparar la fatiga?"* |
-| **Transferencia** | Barras pre/post en texto convencional no entrenado. La tarjeta más importante y la que más tarda en tener datos |
-| **Retención** | Curva de olvido: inmediata / 10 min / 24 h, y 7 días solo en textos propios (doc. 06 §7) |
-| **Retrocesos** | Retrocesos por cada 100 palabras frente a WPM. Si suben con la velocidad, la velocidad es prestada |
-| **Ejercicios** | Umbrales de campo visual y procesamiento, con su correlación con la lectura |
-| **Volumen** | Sesiones, tiempo entrenado, palabras procesadas, racha — deliberadamente en último lugar |
+| **Velocidad sostenible** | Serie temporal con su banda de confianza y el objetivo de comprensión al lado, del bucket que diga el selector de §8.1. La métrica principal del progreso, no el WPM máximo, y **no es un WPM de resultado**: es la abscisa donde la curva del bucket cruza el objetivo (doc. 04 §6.2), así que lleva su comprensión en la definición |
+| **Comparación de modos** | Barras de **velocidad efectiva** por modo —`wpm × comprensión` (doc. 04 §7.2), que no existe sin comprensión medida (doc. 03 §5), así que la tarjeta no puede saltarse la regla 2, y con el aviso de §7.2 en la pantalla donde sale—, solo con textos equiparados por la dificultad congelada del trozo que leyó cada paso (doc. 03 §6). Agrega **pasos** y no filas de sesión, desde la fase 6, y «texto en dos columnas» es una barra propia, aparte de «lectura convencional» (G90, el filtro `readsInColumns` de §8). Debajo, en letra pequeña, cuántas lecturas lleva cada una: cuatro no deciden nada |
+| **Por género** | Mapa de calor de los dieciséis buckets de doc. 10 §92b —familia de modo × familia de género—, con la velocidad sostenible de cada uno como color. No es «género × velocidad sostenible» a secas: sin la familia de modo en el otro eje, cada celda mezclaría buckets con curvas distintas. Una celda sin las observaciones que la curva pide se dibuja vacía y lo dice, y no se rellena con la de otro bucket ni con una media global |
+| **Fatiga vs. velocidad** | Dispersión que responde a *«¿a qué velocidad mantengo comprensión sin disparar la fatiga?»*. Un punto es una **lectura medida**, con su fatiga declarada, su WPM y su comprensión en el punto: sin la comprensión la pregunta de la tarjeta no se puede contestar, y el gráfico sería un WPM de resultado suelto (§8.3). Las lecturas sin comprensión medida no se dibujan y se cuentan aparte, como en las medias de §8 |
+| **Transferencia** | **Velocidad efectiva** en texto convencional no entrenado —modo 1, corpus curado, regla 8—, en la serie contra sesiones de entrenamiento de doc. 08 §4.3, con su línea base marcada y la nota obligatoria de esa sección. No son barras pre/post: con seis pruebas, dos barras esconden justo lo de en medio. La tarjeta más importante y la que más tarda en tener datos |
+| **Retención** | Curva de olvido: inmediata / 10 min / 24 h / 7 días. Las dos diferidas —24 h y 7 días— **solo en textos propios**, no solo la de 7 días: en la fase 7 ninguna se mide sobre texto curado, porque les tocaría la variante C y la C no está escrita (doc. 06 §7 y §2.4); la inmediata y la de 10 minutos sí se miden en los dos. El eje del retraso es el tiempo **desde el fin de la lectura hasta que se respondió**, nunca la etiqueta de la ventana, y se obtiene de dos sitios distintos porque los puntos vienen de dos tablas: en la inmediata y los 10 minutos, `answer.answeredAt` menos el `completedAt` del paso de lectura (doc. 03 §5); en las diferidas, `RetentionWindows.effectiveDelay` (`:engine:metrics`), que es `(completedAt − scheduledFor) + nominal(delayBucket)` —`retention_probe` **no tiene `answeredAt`** (doc. 03 §2.5), y la resta sola daría otra cosa—. Una sonda respondida fuera de plazo va en un grupo aparte, nunca descartada (doc. 10 §95b), con su retraso real y no el nominal. Una sonda sin responder no es un cero: no entra en la curva y se cuenta aparte, porque dibujar la curva sin ella la deja mejor de lo que fue |
+| **Retrocesos** | Retrocesos por cada 100 palabras frente al WPM **pedido** —un control, no un resultado (doc. 10 §179a)—, con la comprensión de cada lectura en el punto. Solo de los modos del lector RSVP: el modo 1 no los mide y sus marcas de relectura no son retrocesos (§3, §7.4). Si suben con la velocidad, la velocidad es prestada; y eso es una frase sobre la comprensión, así que la comprensión tiene que estar en el gráfico para poder decirla |
+| **Ejercicios** | **Dos series sobre el mismo eje de tiempo y ningún coeficiente**: los umbrales de cada ejercicio con su unidad (`drill_result.thresholdEstimate` y su `thresholdUnit`: milisegundos, grados o elementos según el ejercicio, doc. 03 §2.8) y la **velocidad efectiva** de las lecturas del mismo periodo (`wpm × comprensión`, doc. 04 §7.2), que es la medida de lectura que lleva su comprensión dentro y por eso puede ir en esta tarjeta sin saltarse la regla 2. **No hay coeficiente de correlación ni valor p**: con el suelo de cinco puntos de §8.3 un coeficiente sería ruido con tres decimales, y doc. 10 §131 recomienda no mostrar p con N=1. La tarjeta **no afirma que una serie explique la otra** —la mejora en una tarea entrenada suele no transferirse (doc. 01 §2.6)—: enseña si se mueven juntas y deja la conclusión al usuario, como el resto del dashboard. Un umbral que toca un extremo de la rejilla se dibuja como límite y no como medida (doc. 01 §2.13) |
+| **Volumen** | Sesiones, tiempo entrenado y palabras procesadas — deliberadamente en último lugar. **Sin racha de días** (doc. 10 §127d): una racha empuja a sesiones vacías solo por mantenerla, y una sesión vacía es un dato malo en la serie |
+
+**Los tres retrasos de una sonda, con su nombre en el código, porque los documentos usan dos veces la palabra «real».** Quien implemente la curva de olvido tiene que elegir uno, y los tres existen:
+
+1. El **nominal** de la ventana (`RetentionWindows.nominalOf`): 24 h o 7 días. Es lo que se pidió, no lo que pasó: `delayBucket` es una etiqueta de plan (doc. 03 §5). **No va nunca en el eje**; es lo que agrupa los puntos y lo que nombra la serie.
+2. El **retraso efectivo** (`RetentionWindows.effectiveDelay`, doc. 06 §7: «el retraso efectivo se guarda siempre, no el nominal»): del fin de la lectura a la respuesta. **Este es el eje.** Una sonda de 24 h respondida a las 40 h vale 40 h, y una de 7 días respondida puntual vale 7 días. Es la magnitud que doc. 03 §5 llama «retraso real» al hablar de la inmediata y de los 10 minutos, donde se mide con `answeredAt` porque esas respuestas no tienen cita.
+3. Lo que se tardó **de más sobre la cita** (`completedAt − scheduledFor`; `overshoot`, en `RetentionTiming`). Es lo que doc. 10 §95b llama «retraso real» —la misma palabra para otra magnitud—, y **no es lo mismo que el 2**: le falta el nominal. Sirve para una sola cosa, decidir si la respuesta entró en la ventana de gracia (`RetentionWindows.graceLimit`, el 25 % del nominal 🟦, doc. 01 §2.14), y es lo que agrupa aparte a las de fuera de plazo. Solo existe en las diferidas: la inmediata y los 10 minutos no tienen `scheduledFor`.
+
+Confundir el 3 con el 2 es el error concreto que hay que evitar, y tiene una forma reconocible: **una sonda de 7 días respondida puntual daría 0**, y todos los puntos diferidos se apilarían en el origen de la curva. La versión anterior de la fila «Retención» invitaba a ese error por otro camino —nombraba `answeredAt` menos el `completedAt` de la lectura, que es la fórmula de la inmediata y de los 10 minutos, para una fila que **no tiene `answeredAt`**—, y quien no encontrara el campo usaría lo que hay. En el código el contrato canónico está en el KDoc de `RetentionProbeEntity.scheduledFor` y la aritmética, en `RetentionWindows`: la curva no vuelve a derivar ninguna de las tres.
+
+**Qué se corrigió de esta tabla en la fase 7**, porque una tabla de tarjetas es de donde alguien copia al implementar y siete filas describían algo que otro documento ya había cerrado de otra manera: la **racha** de Volumen, que §127d quitó al abrir la fase; el WPM de resultado sin su comprensión en **Retrocesos** y en **Fatiga vs. velocidad**, que §8.3 prohíbe «ni en tarjetas, ni en gráficos, ni en resúmenes» y que en la segunda además dejaba su propia pregunta sin poder contestar; el mapa de calor de **Por género**, que sin la familia de modo en un eje mezclaba buckets con curvas distintas (§92b); y las «barras pre/post» de **Transferencia**, donde doc. 08 §4.3 dibuja una serie y nombra la medida —manda doc. 08, que es donde vive el experimento—. **Velocidad sostenible** no estaba mal, pero decía «serie temporal» de un número que es un WPM: se explicita que su comprensión va en la definición, para que nadie la pinte sola creyendo que cumple la regla 2.
+
+Y dos más al escribir el cimiento de la retención, que son las filas 6 y 7: en **Retención**, la fórmula del eje —la de arriba— y la restricción a texto propio, que se ponía solo en la ventana de 7 días cuando en la fase 7 **ninguna** de las dos diferidas se mide sobre texto curado (`ScheduleRetention` devuelve `CuratedWithoutVariant` y `QuestionResolver.forRetention` devuelve `null`, los dos en `:domain`); y en **Ejercicios**, la única fila que se había quedado sin nombrar su medida —«con su correlación con la lectura»—, que es por donde se colaba un WPM de resultado sin comprensión. Se cierra con **dos series y ningún coeficiente**: qué se dibuja y qué no está en la fila.
 
 ### 8.3 Lo que el dashboard no hace
 
