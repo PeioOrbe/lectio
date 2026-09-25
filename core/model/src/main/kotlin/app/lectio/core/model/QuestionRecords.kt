@@ -106,7 +106,14 @@ data class RetentionProbeRecord(
     val originSessionId: String,
     /** El bloque sobre el que pregunta; null cuando pregunta por la sesión entera. */
     val originBlockId: String?,
-    /** Fin de la lectura más el nominal de [delayBucket]. */
+    /**
+     * Fin de la lectura más el nominal de [delayBucket], que lo pone `RetentionWindows.nominalOf`
+     * (`:engine:metrics`) y nadie más: [delayBucket] es una etiqueta de plan y no lleva duración.
+     *
+     * De aquí sale el retraso de la respuesta, **sin columna que lo guarde**: lo deshace la misma pieza
+     * que puso el nominal (`RetentionWindows.effectiveDelay`), y de qué depende que esa resta sea exacta
+     * está en el KDoc de `RetentionProbeEntity.scheduledFor`, que es el contrato canónico.
+     */
     val scheduledFor: Instant,
     /** null = sin responder. **No cuenta como fallo** (docs/06 §7): saltarse una sonda no es un cero. */
     val completedAt: Instant?,
@@ -116,6 +123,12 @@ data class RetentionProbeRecord(
      * que se respondió sin llegar al suelo de cuatro ítems que puntúen (docs/09 G51).
      */
     val score: Double?,
+    /**
+     * **El conjunto que gastó la prueba inmediata de esa lectura**, no el que la sonda va a preguntar:
+     * es procedencia y lo que **no** hay que repetir (docs/10 §97b). La sonda resuelve el suyo al
+     * abrirse, con `Purpose.RETENTION` y su ventana. El motivo entero, en el KDoc de
+     * `RetentionProbeEntity.questionSetId`.
+     */
     val questionSetId: String,
     /** Cuándo avisó la notificación; null mientras no se haya avisado. */
     val notifiedAt: Instant?,

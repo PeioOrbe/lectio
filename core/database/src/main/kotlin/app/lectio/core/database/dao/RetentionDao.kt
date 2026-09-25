@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
  * `completedAt IS NULL` y no un estado aparte que alguien tendría que mantener.
  */
 @Dao
-// Once consultas: las cuatro escrituras, las cinco lecturas que la app necesita y la de la
+// Trece consultas: las cuatro escrituras, las ocho lecturas que la app necesita y la de la
 // exportación. Partir un DAO en dos no parte la tabla, y dejaría las consultas de una misma tabla
 // en dos sitios donde buscarlas.
 @Suppress("TooManyFunctions")
@@ -110,7 +110,17 @@ interface RetentionDao {
 
     /**
      * Los puntos diferidos de la curva de olvido de la tarjeta «Retención» (docs/07 §8.2), el más
-     * reciente primero: las sondas **medidas** de sesiones que entran en el análisis.
+     * reciente primero: las sondas **respondidas** de sesiones que entran en el análisis, **hayan
+     * medido algo o no**.
+     *
+     * **No filtra por `score IS NOT NULL`, y esa es la corrección de la fase 7.** Lo hacía, y así una
+     * sonda respondida cuyos ítems no puntuaron se caía de la tarjeta por los dos lados: no era un punto
+     * de la curva, y tampoco entraba en el recuento de las no respondidas, porque `completedAt` estaba
+     * puesto. `score = null` con `completedAt` puesto es un caso real —se respondió y no salió nada que
+     * puntuar, ver el KDoc de [RetentionProbeEntity.score]—, es «sin medir» y no un cero, y lo que
+     * docs/00 P1 prohíbe es justo que desaparezca sin decirlo. Quien la lee la reparte en dos casos
+     * (`RetentionCurvePoint`, en `:domain`), que es lo que impide volver a perderla: aquí, en SQL, no hay
+     * tipo con el que obligar a nadie.
      *
      * Devuelve una fila por sonda y no una media por ventana, por dos motivos. El primero es docs/06
      * §7: una sonda de 24 h respondida a las 40 h «se agrupa aparte», y esa decisión es del retraso
@@ -131,11 +141,63 @@ interface RetentionDao {
         """
         SELECT p.* FROM retention_probe AS p
         JOIN session AS s ON s.id = p.originSessionId
-        WHERE p.completedAt IS NOT NULL AND p.score IS NOT NULL AND s.excludedFromAnalysis = 0
+        WHERE p.completedAt IS NOT NULL AND s.excludedFromAnalysis = 0
         ORDER BY p.completedAt DESC
         """,
     )
     fun observeCurvePoints(): Flow<List<RetentionProbeEntity>>
+
+    /**
+     * Las [limit] sondas **cuya cita ya había llegado a [asOf]**, la más reciente primero, respondidas y
+     * sin responder. Es el cimiento del umbral de tres omisiones seguidas de docs/10 §96d y de la
+     * tarjeta de retención, que dice cuántas quedaron sin responder.
+     *
+     * **El filtro por tiempo es la corrección de la fase 7, y sin él la consulta era una trampa.** Antes
+     * ordenaba por la cita y no miraba el reloj: las tres sondas que una tarde de lectura acababa de
+     * programar —citas de mañana y de la semana que viene, todas con `completedAt` nulo— eran las tres
+     * primeras que devolvía, y quien contara omisiones con eso apagaría las pruebas diferidas el mismo
+     * día por tres citas que aún no habían llegado. Una cita pendiente no es una omisión.
+     *
+     * **No es [due]**, la otra consulta con un instante: [due] da lo que se puede responder ahora
+     * —vencidas y **sin responder**, de la más antigua a la más nueva— y esto da lo que ya se pidió,
+     * respondido o no, de lo más reciente hacia atrás, que es el orden en el que se lee una racha.
+     * `completedAt` no aparece en el `WHERE` justamente por eso: las respondidas son las que la rompen.
+     *
+     * **Ordena por `scheduledFor` y no por `completedAt`**: «seguidas» es el orden en que las sondas se
+     * pidieron, no el orden en que se contestaron, y una respondida tarde no reordena a las de después.
+     *
+     * **[since] acota el recuento** y es lo que hace reversible el apagado de §96d
+     * (`UserPreferences.deferredRetentionSkipsCountedFrom`): sin acotar, la racha derivada de las filas
+     * viejas seguiría valiendo tres al volver a encender las sondas y se apagarían otra vez en la
+     * siguiente. `null` es «desde el principio», el valor de fábrica, y el `:since IS NULL` de aquí es lo
+     * que lo admite sin centinela: una fecha inventada no se podría distinguir de una elegida. Compara
+     * contra la cita, inclusive, y no contra `notifiedAt`, que es nulo en las que nadie avisó.
+     *
+     * **Lo que esta consulta no puede decir** es cuál de las filas sin responder es una omisión del
+     * lector: una sonda con `notifiedAt` nulo no se saltó, no se pidió. Eso lo reparte quien la lee
+     * (`ElapsedProbe`, en `:domain`), que es donde hay un tipo con el que obligar a distinguirlo.
+     *
+     * **No filtra por `excludedFromAnalysis`**, al contrario que [observeCurvePoints]: una sonda de una
+     * sesión excluida del análisis se pidió igual, y si se saltó es una omisión igual. El filtro de G57
+     * es de las series que se analizan, y contar omisiones no es analizar el olvido.
+     *
+     * Va acotada porque ningún uso necesita la tabla entera —el umbral mira tres—; quien sí la necesita
+     * es [allForExport]. Quien llama pone un límite positivo: `LIMIT -1` en SQLite son **todas** las
+     * filas, y el repositorio lo comprueba antes de llegar aquí.
+     */
+    @Query(
+        """
+        SELECT * FROM retention_probe
+        WHERE scheduledFor <= :asOf AND (:since IS NULL OR scheduledFor >= :since)
+        ORDER BY scheduledFor DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun elapsedProbes(
+        asOf: Instant,
+        since: Instant?,
+        limit: Int,
+    ): List<RetentionProbeEntity>
 
     /**
      * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:

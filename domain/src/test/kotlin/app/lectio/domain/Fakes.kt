@@ -4,8 +4,10 @@ import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
+import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
@@ -411,6 +413,157 @@ class FakeSessionRepository(
             blocks.filter { it.sessionId == session.id }.map { it.endedAt } +
             steps.value.values.filter { it.sessionId == session.id }.mapNotNull { it.completedAt }
         ).max()
+}
+
+/**
+ * `retention_probe` en memoria (docs/03 §2.5), con la semántica que el KDoc de [RetentionRepository]
+ * pide a la de verdad y no una más cómoda:
+ *
+ * - [save] **se traga la sonda repetida sin pisar la que hay**, como el índice único de
+ *   `(originSessionId, delayBucket)` y `RoomRetentionRepository`. Pisarla perdería un punto medido.
+ * - [markNotified] y [markCompleted] solo prenden si el campo seguía nulo, y devuelven cuál de las dos
+ *   cosas pasó. Una sonda que no existe da [ProbeWriteOutcome.ALREADY_DONE], igual que una ya cerrada:
+ *   los dos casos cambian cero filas en Room y aquí tampoco se distinguen.
+ * - [elapsedProbes] **filtra por tiempo** y clasifica con [ElapsedProbe.of], y [observeCurvePoints]
+ *   reparte con [RetentionCurvePoint.of]: las dos fábricas son las del puerto, así que este doble no
+ *   puede repartir los casos de otra manera que Room. Es lo que hace útil un test de dominio sobre ellas.
+ *
+ * **Registra todas las llamadas que recibe**, prendan o no ([notified], [completed]), porque lo que hay
+ * que poder comprobar de una sonda es que se cierra una vez y con qué puntuación; si hace falta saber
+ * cuál prendió, el estado lo dice ([get]) y el resultado también.
+ */
+class FakeRetentionRepository(
+    initial: List<RetentionProbeRecord> = emptyList(),
+) : RetentionRepository {
+    private val state = MutableStateFlow(initial.associateBy { it.id })
+
+    /** Las que [save] llegó a escribir: la repetida no está, como en Room. */
+    val saved = mutableListOf<RetentionProbeRecord>()
+
+    /** Cada [markNotified] tal como llegó, en orden, haya prendido o no. */
+    val notified = mutableListOf<Pair<String, Instant>>()
+
+    /** Cada [markCompleted] tal como llegó, en orden, haya prendido o no. */
+    val completed = mutableListOf<ProbeCompletion>()
+
+    override suspend fun save(probe: RetentionProbeRecord) {
+        val repetida = state.value.values.any {
+            it.originSessionId == probe.originSessionId && it.delayBucket == probe.delayBucket
+        }
+        if (repetida) return
+        state.value += probe.id to probe
+        saved += probe
+    }
+
+    override suspend fun get(id: String): RetentionProbeRecord? = state.value[id]
+
+    override suspend fun probesOf(sessionId: String): List<RetentionProbeRecord> =
+        state.value.values.filter { it.originSessionId == sessionId }.sortedBy { it.scheduledFor }
+
+    override suspend fun due(now: Instant): List<RetentionProbeRecord> = pending().filter { it.scheduledFor <= now }
+
+    override suspend fun pending(): List<RetentionProbeRecord> = sinResponder(state.value)
+
+    override fun observePending(): Flow<List<RetentionProbeRecord>> =
+        state.map { sinResponder(it) }.distinctUntilChanged()
+
+    /**
+     * Las respondidas, con puntuación y sin ella: una sonda que se respondió sin nada que puntuar es
+     * [RetentionCurvePoint.Unscored] y no desaparece, que es el fallo de P1 que tenía la consulta.
+     *
+     * Sin el filtro de `excludedFromAnalysis` de la consulta de verdad: esa columna es de `session` y
+     * aquí no hay sesiones. Un test de ese filtro (docs/09 G57) tiene que ir contra Room.
+     */
+    override fun observeCurvePoints(): Flow<List<RetentionCurvePoint>> = state.map { all ->
+        all.values.filter { it.completedAt != null }
+            .sortedByDescending { it.completedAt }
+            .map { RetentionCurvePoint.of(it) }
+    }.distinctUntilChanged()
+
+    /** Solo las citas que ya llegaron a [asOf], acotadas por [since] y clasificadas como en Room. */
+    override suspend fun elapsedProbes(
+        asOf: Instant,
+        since: Instant?,
+        limit: Int,
+    ): List<ElapsedProbe> {
+        require(limit > 0) { "un historial de $limit sondas no está acotado" }
+        return state.value.values
+            .filter { !it.scheduledFor.isAfter(asOf) && (since == null || !it.scheduledFor.isBefore(since)) }
+            .sortedByDescending { it.scheduledFor }
+            .take(limit)
+            .map { ElapsedProbe.of(it, asOf) }
+    }
+
+    override suspend fun markNotified(
+        id: String,
+        at: Instant,
+    ): ProbeWriteOutcome {
+        notified += id to at
+        val probe = state.value[id]
+        if (probe == null || probe.notifiedAt != null) return ProbeWriteOutcome.ALREADY_DONE
+        state.value += id to probe.copy(notifiedAt = at)
+        return ProbeWriteOutcome.APPLIED
+    }
+
+    override suspend fun markCompleted(
+        id: String,
+        at: Instant,
+        score: Double?,
+    ): ProbeWriteOutcome {
+        completed += ProbeCompletion(id, at, score)
+        val probe = state.value[id]
+        if (probe == null || probe.completedAt != null) return ProbeWriteOutcome.ALREADY_DONE
+        state.value += id to probe.copy(completedAt = at, score = score)
+        return ProbeWriteOutcome.APPLIED
+    }
+
+    private fun sinResponder(all: Map<String, RetentionProbeRecord>): List<RetentionProbeRecord> =
+        all.values.filter { it.completedAt == null }.sortedBy { it.scheduledFor }
+}
+
+/**
+ * Un [RetentionRepository.markCompleted] tal como lo recibió [FakeRetentionRepository].
+ *
+ * Lleva la puntuación y no solo el identificador porque el `null` es el dato interesante: una sonda
+ * respondida sin nada que puntuar se cierra **sin** puntuación, y eso es «sin medir» y no un cero
+ * (docs/00 P1).
+ */
+data class ProbeCompletion(
+    val id: String,
+    val at: Instant,
+    val score: Double?,
+)
+
+/**
+ * Una cita tal como llegó a [RecordingScheduler], **con su ventana**.
+ *
+ * La ventana está aquí porque es parte de la identidad del trabajo encolado, y el doble la tiraba: con
+ * un `probeId to at` una sonda encolada bajo la ventana equivocada dejaba los tests en verde, aunque el
+ * aviso saliera diciendo «7 días» de una prueba de 24 h. Es un [DelayBucket] y no su nombre porque lo
+ * que se compara es lo que se pasó, sin traducciones por medio.
+ */
+data class ScheduledProbe(
+    val probeId: String,
+    val bucket: DelayBucket,
+    val at: Instant,
+)
+
+/** La cola del sistema, sin cola: guarda qué citas se pusieron —enteras— y cuáles se quitaron. */
+class RecordingScheduler : RetentionScheduler {
+    val scheduled = mutableListOf<ScheduledProbe>()
+    val cancelled = mutableListOf<String>()
+
+    override suspend fun schedule(
+        probeId: String,
+        bucket: DelayBucket,
+        at: Instant,
+    ) {
+        scheduled += ScheduledProbe(probeId, bucket, at)
+    }
+
+    override suspend fun cancel(probeId: String) {
+        cancelled += probeId
+    }
 }
 
 class FakeSettingsRepository(
