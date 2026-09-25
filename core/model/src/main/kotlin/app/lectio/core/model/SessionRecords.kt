@@ -1,7 +1,11 @@
+@file:UseSerializers(InstantSerializer::class)
+
 package app.lectio.core.model
 
 import java.time.Instant
 import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 /*
  * Una sesión y sus bloques, segmentos, muestras y eventos, en Kotlin puro (docs/03 §2.3 y §2.4).
@@ -9,6 +13,7 @@ import kotlin.math.roundToInt
  * campos significan lo mismo que en las entidades, que es donde está la documentación larga.
  */
 
+@Serializable
 data class SessionRecord(
     val id: String,
     val profileId: String,
@@ -86,6 +91,7 @@ data class SessionRecord(
  * Un fragmento (docs/03 §2.4): lo leído en un paso entre dos puntos de guardado (G17).
  * En el código sigue llamándose bloque, que es como lo llama docs/03 desde la fase 1.
  */
+@Serializable
 data class BlockRecord(
     val id: String,
     val sessionId: String,
@@ -154,6 +160,7 @@ data class BlockRecord(
  * sesión (`SessionLifecycle.start`): recuentos a cero, `timingValid` verdadero, fuera del análisis
  * hasta que se cierre completo y válido, y sin comprensión medida.
  */
+@Serializable
 data class SessionStepRecord(
     val sessionId: String,
     val stepIndex: Int,
@@ -407,6 +414,7 @@ enum class StepSkipReason {
 }
 
 /** Un tramo de un bloque a una velocidad (G1 revisado): cambiar el WPM abre otro. */
+@Serializable
 data class BlockSegmentRecord(
     val blockId: String,
     val segmentIndex: Int,
@@ -422,6 +430,7 @@ data class BlockSegmentRecord(
     val timingJitterP95Nanos: Long,
 )
 
+@Serializable
 data class PresentationSampleRecord(
     val blockId: String,
     val segmentIndex: Int,
@@ -441,6 +450,7 @@ data class PresentationSampleRecord(
     val anchorRelaxed: Boolean,
 )
 
+@Serializable
 data class InteractionRecord(
     val blockId: String,
     val segmentIndex: Int,

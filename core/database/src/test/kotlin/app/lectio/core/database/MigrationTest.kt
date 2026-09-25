@@ -449,6 +449,38 @@ class MigrationTest {
      * primera no lo cubre ningún test de migración y Room falla al abrir en el dispositivo.
      */
     @Test
+    fun laVersion7MigraALa8ConLaTablaDeSondasVaciaYSuIndiceUnico() = runTest {
+        helper.createDatabase(7).use { v7 ->
+            withClue("en la v7 la tabla de sondas todavía no existe") {
+                v7.count(TABLA_SONDAS) shouldBe 0L
+            }
+        }
+
+        helper.runMigrationsAndValidate(8, listOf(LectioDatabase.MIGRATION_7_8)).use { v8 ->
+            // `runMigrationsAndValidate` ya compara el esquema resultante con el `8.json` que exporta
+            // Room: lo de aquí es lo que ese fichero no dice.
+            withClue("la tabla nace: la v8 es lo único que la crea") {
+                v8.count(TABLA_SONDAS) shouldBe 1L
+            }
+            withClue("y nace VACÍA: no hay filas antiguas que rellenar ni centinela que poner") {
+                v8.count("SELECT COUNT(*) FROM retention_probe") shouldBe 0L
+            }
+            // Un solo índice, no dos: el compuesto empieza por `originSessionId`, así que sirve igual
+            // para «las sondas de esta lectura» y el suelto de docs/03 §2.5 solo costaría escrituras.
+            v8.prepare(INDICES_DE_SONDAS).use {
+                it.step().shouldBeTrue()
+                it.getLong(0) shouldBe 1L
+            }
+            // Y es ÚNICO, que es lo que hace idempotente programar una sonda: `insert` aborta en vez
+            // de reemplazar, que borraría el resultado de una que ya se hubiera respondido.
+            v8.prepare(SQL_DEL_INDICE_DE_SONDAS).use {
+                it.step().shouldBeTrue()
+                it.getText(0).contains("UNIQUE").shouldBeTrue()
+            }
+        }
+    }
+
+    @Test
     fun cadaSaltoDeVersionTieneSuMigracion() {
         val expected = (1 until LectioDatabase.VERSION).map { it to it + 1 }
         val registered = LectioDatabase.migrations(Clock.fixed(MIGRATED_AT, ZoneOffset.UTC))
@@ -965,3 +997,14 @@ class MigrationTest {
         }
     }
 }
+
+private const val TABLA_SONDAS =
+    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'retention_probe'"
+
+private const val INDICES_DE_SONDAS =
+    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'retention_probe' " +
+        "AND name NOT LIKE 'sqlite_autoindex%'"
+
+private const val SQL_DEL_INDICE_DE_SONDAS =
+    "SELECT sql FROM sqlite_master WHERE type = 'index' " +
+        "AND name = 'index_retention_probe_originSessionId_delayBucket'"

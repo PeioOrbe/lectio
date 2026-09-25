@@ -21,6 +21,8 @@ import app.lectio.core.model.QuestionType
  * consulta cara y la que no se puede sustituir por «el primero que haya».
  */
 @Dao
+// Un DAO por agregado: el conjunto y sus ítems, más lo que necesita la regla de oro.
+@Suppress("TooManyFunctions")
 interface QuestionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -59,6 +61,16 @@ interface QuestionDao {
      * El primer conjunto de la calidad pedida sobre ese segmento **del que nadie ha respondido
      * nada**. Es la consulta que sostiene la regla de oro: un conjunto con una sola respuesta ya no
      * sirve para una medida comparable, porque el lector recuerda la pregunta y no el texto.
+     *
+     * El orden tiene dos mitades y las dos importan:
+     *
+     *  - **Por variante primero**, ascendente: se agotan las revisiones de la A antes de pasar a la
+     *    B, en vez de ir saltando de una variante a otra.
+     *  - **Dentro de cada variante, el más reciente primero**, igual que [setsForSegment]. Un
+     *    fichero del corpus puede llegar revisado (`revision` en docs/06 §2.2): la revisión entra
+     *    como conjunto nuevo y la anterior se queda —a ella apuntan sus respuestas—, así que de una
+     *    misma variante puede haber dos sin responder. Servir la vieja sería medir una línea base
+     *    con los ítems que la revisión venía a corregir (docs/06 §1).
      */
     @Query(
         """
@@ -69,7 +81,7 @@ interface QuestionDao {
             JOIN question AS q ON q.id = a.questionId
             WHERE q.questionSetId = qs.id
           )
-        ORDER BY qs.variant, qs.createdAt
+        ORDER BY qs.variant, qs.createdAt DESC
         """,
     )
     suspend fun findUnused(
@@ -86,6 +98,42 @@ interface QuestionDao {
         """,
     )
     suspend fun answerCount(setId: String): Int
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM question_set ORDER BY createdAt")
+    suspend fun allSetsForExport(): List<QuestionSetEntity>
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM question ORDER BY questionSetId, orderIndex")
+    suspend fun allQuestionsForExport(): List<QuestionEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreSets(sets: List<QuestionSetEntity>): List<Long>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreQuestions(questions: List<QuestionEntity>): List<Long>
 }
 
 /**
@@ -142,6 +190,40 @@ interface AnswerDao {
         stepIndex: Int,
         bucket: DelayBucket = DelayBucket.IMMEDIATE,
     ): List<ScoringAnswerRow>
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM answer ORDER BY sessionId, stepIndex")
+    suspend fun allForExport(): List<AnswerEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreAnswers(answers: List<AnswerEntity>): List<Long>
+
+    /**
+     * Las respuestas que ya hay, por lo que las identifica: sesión, pregunta, ventana y paso.
+     *
+     * `answer` tiene clave primaria autogenerada, así que un `IGNORE` no la deduplica. Se devuelve
+     * la clave compuesta como texto porque es lo único que hace falta —comparar— y evita una fila
+     * proyectada para una sola consulta. El `-1` es el centinela de un `stepIndex` nulo, que en las
+     * respuestas anteriores a la v7 es lo que hay.
+     */
+    @Query(
+        """
+        SELECT sessionId || '|' || questionId || '|' || delayBucket || '|' || COALESCE(stepIndex, -1)
+        FROM answer
+        """,
+    )
+    suspend fun answerKeys(): List<String>
 }
 
 /** Una respuesta que puntúa con lo que la medida necesita de su pregunta ([AnswerDao.scoringAnswersOf]). */

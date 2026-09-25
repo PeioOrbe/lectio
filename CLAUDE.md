@@ -119,7 +119,180 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **6 — ejercicios, abierta el 23-09-2026 y cerrada el 24-09-2026** en la rama
+Fase actual: **7 — retención y dashboard, arrancada el 24-09-2026**, en la rama `fase-7-retencion`,
+que salió de `fase-5-adaptativo` antes de que la 5 se fusionara, igual que la 4 salió de la 3, y que
+lleva ya `main` con las fases 5 y 6 dentro. Son las pruebas
+diferidas con WorkManager, el dashboard entero con Vico y la exportación (`docs/08` §8). `docs/08` no
+le puso criterio de aceptación, como sí tienen las fases 1, 2 y 3: se le propone uno al abrirla.
+
+La **fase 6 está fusionada en `main`** con el PR #12 (24-09-2026), y con ella la 5 (PR #11). El
+24-09-2026 se le trajo `main` a esta rama: seis conflictos, todos en el cauce de preguntas que las dos
+fases tocaron. Como estaba decidido, la **v7 es de la fase 6** (`drill_result`) y la retención es la
+**v8**, que ya se puede escribir porque la v7 existe.
+
+Decidido al abrir, las cuatro que bloqueaban: **la v8** (arriba); **los 6 ítems de la variante C van
+enteros a la ventana de 24 h**, y la de 10 minutos espera a la fase 6, que es la que trae su bloque
+anfitrión —resuelve de un golpe que `docs/06` §7 se contradiga sola y que 3 ítems violen el suelo de
+4 de G51—; **«Borrar» sale de la fase** hasta que esté especificada, que es la única operación aquí
+capaz de destruir datos (regla 3); y **`predictError` se añade a `:engine:adaptive`**, porque la
+covarianza es privada y sin él no hay banda de confianza que dibujar (§125b). Tuyas también: **§96
+b+d**, **§127 d** y **§173 b**. Aplicadas con su recomendación (`docs/10` §180c): §87b, §94b, §95b,
+§97b, §124d, §125b, §140b, §141b, §142d, §143a y §144b. Los huecos de la fase siguen en **G221**, detrás de los de la 6.
+
+**La variante C del corpus no existe** —los doce textos traen A y B—, así que la retención diferida en
+texto curado dice «sin medir», que es lo que `docs/06` §7 ya escribió que pasaría. En texto propio se
+mide con preguntas generadas. Escribir la C son 72 ítems y va detrás de A5, no dentro de esta fase.
+
+**Hecha la capa 0**, con el CI entero en verde (commit `83bb36e`) y dos revisiones adversariales. Es el
+cimiento, no la fase: la entidad, el record y el DAO de `retention_probe` —escritos y **sin cablear a
+`@Database`**, que es de la v8—; `Purpose.RETENTION` con su camino en el resolutor; la recarga del
+corpus que recalifica, que es lo que cierra A5 sin tocar código; y `predictError` con `fittedCurve`.
+Las decisiones de la capa 0, **G221–G249**, en `docs/09` §14. Las dos que más arrastran:
+
+- **La sonda servía las preguntas de la prueba inmediata.** `stableIdOf` sale de
+  `generatorId:generatorVersion:segmentHash:variant` y **la semilla no entra**, así que salarla no
+  bastaba: mismo identificador, `persist` devolvía el conjunto viejo y la sonda preguntaba lo que el
+  lector acababa de responder (G221, G222).
+- **La recarga del corpus no subía la calidad.** Con «solo lo que falta» ningún conjunto subía nunca a
+  A, y ese es el camino por el que este documento promete cerrar A5 (G240, G241).
+
+Y un hallazgo sobre la fase 5, **corregido** después de haberlo contado mal: el test «la curva recupera
+w50 dentro del 8 %» no corría sin semilla —`lectio.jvm.engine` fija una para todos los motores—, así que
+sus cuarenta curvas son siempre las mismas y con ellas el 8 % se cumple. **Con otra semilla no.** O sea
+que el 8 % no es una propiedad del ajuste sino de esas cuarenta curvas, y debajo está el límite de
+información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos, con una cota puesta a mano
+—no medida— e imprime el recuento (G249).
+
+**Hechas después**, con `main` ya dentro (las decisiones, **G250–G258**):
+
+- **La v8.** `retention_probe` cableada a `@Database`, con su migración, su DAO por Hilt y su test.
+  El `8.json` lo escribe KSP al compilar: el CI lo genera para su pasada pero **no queda en git**.
+  Hay que compilar una vez en una máquina con Gradle y comprometerlo, o la v8 → v9 se quedará sin
+  esquema contra el que validar.
+- **La capa C, su mitad de Kotlin puro.** El puerto `RetentionScheduler`, `ScheduleRetention` y
+  `RescheduleRetention`. Programa **solo las dos ventanas largas**: la de 10 minutos la trajo la
+  fase 6 con su reparto 3 + 3, así que la mitad de la decisión de apertura que la aparcaba «hasta
+  que tenga bloque anfitrión» ya no aplica (G251). Y las exclusiones de `androidx.work.workdb` del
+  respaldo, que van **antes** de meter WorkManager y no después.
+- **La capa G, entera por su mitad de datos** (las decisiones nuevas, **G259–G271**). `:data:export`
+  (módulo **41**), sin dependencias externas nuevas: las **doce tablas** del paquete, el `.zip` con
+  `java.util.zip`, el `schema.json` y el diccionario de variables; y en `:domain`, el puerto
+  `DataExporter` y la exportación diaria de `docs/10` §24c. Cuatro cosas que no son mecánicas:
+  **`probes.csv` no estaba en la lista de `docs/03` §5** y se añade, porque la sonda que **nunca se
+  respondió** no está en ningún otro sitio y sin ella la retención se dibuja solo con los
+  supervivientes; el `schema.json` **sale de las cabeceras de verdad**, con un test que las compara
+  fichero a fichero; las opciones de un ítem van en **cinco columnas fijas** y un ítem con más falla
+  la exportación en vez de perderlas; y **«diaria» es por día del calendario local**, no por 24 h
+  rodantes, con la marca anotada **solo si la escritura termina bien**.
+- **La exportación funciona de punta a punta** (menos el botón). `RoomDataExporter` en `:data:sessions`
+  —donde están los traductores de entidad a registro, que duplicarlos en `:data:export` es como se
+  separan dos copias sin que nadie lo note— lee las **dos** bases con una consulta de exportación por
+  tabla y escribe los tres formatos. Recibe las bases enteras y no sus DAO sueltos: así las versiones
+  de esquema salen de las propias bases. Y `RoomRetentionRepository`, con la única decisión de la capa
+  C que no es traducción: **`save` se traga el choque del índice único**, porque mirar-antes e
+  insertar-después no es atómico y ese fallo significa «ya estaba», no un error.
+- **El DAO de retención no tenía ni un test** —sus consultas nunca se habían ejercitado— y ahora tiene
+  cinco, más los cuatro de la exportación. Y **dos TODO falsos**, en la entidad y en el DAO, los dos
+  diciendo que `retention_probe` «todavía no cuelga de `LectioDatabase`»: la v8 lo hizo.
+- **Doce fallos del CI**, todos míos, el primero tapando a los demás: la inserción de
+  `NO_PARALLEL_VARIANT` se comió el `/**` que abría el KDoc siguiente y tumbó
+  `:feature:comprehension` entero. Con él, un `AnswerEntity` sin las dos columnas de la v7, un
+  `CountingIds` duplicado y seis avisos de estilo. **Ninguno venía de `main`.**
+
+**El CI vuelve a estar verde** en el commit `b436829` (pasada 61), la primera pasada limpia desde
+`c052a5e`. Valida de golpe todo lo que se había apilado: los registros de `:core:model` como
+`@Serializable`, el volcado, `RoomRetentionRepository`, `RoomDataExporter`, las dieciocho consultas de
+exportación, las dos dependencias nuevas entre módulos y las seis tablas que le faltaban al volcado. No
+hay recuento de tests de esa pasada: el paso «Informes» se salta cuando va bien.
+
+**Y sigue verde** en `c6f6bfb` (pasada 72), que es la que valida los quince arreglos de la revisión
+adversarial, la guarda de destinos alcanzables y la capa H. Tampoco trae recuento, por lo mismo.
+
+**La restauración, por su mitad de decisiones** (`FullJsonReader` y `RestorePlan`, decisiones
+**G277–G285**). La escritura en Room llegó después, con `RoomDataImporter` (más abajo). Lo que fija:
+
+- **Un fichero que no se entiende se rechaza diciendo por qué**, con tres negativas distintas
+  —`NotABackup`, `WrongSchema`, `BrokenTable`—, porque cada una se arregla distinto. Un volcado de otra
+  versión del esquema **no se intenta**: dejaría columnas a su valor por defecto sin avisar, y un valor
+  por defecto en una medida es indistinguible de una medida.
+- **Una restauración no es una fusión.** Nunca se reescribe una fila que ya está: una fila que vuelve de
+  una copia no es más reciente que la que hay, es más vieja. Lo garantiza un `IGNORE` por inserción, no
+  el plan, que se ocupa solo de lo que la base no puede decidir: el mismo texto con otro identificador
+  (`contentHash` no es clave primaria) y la integridad de lo que cuelga, en cascada y contada.
+- **El estado del adaptativo, los niveles y el perfil entran enteros**: no cuelgan de ninguna sesión.
+  Filtrarlos haría que restaurar sobre una base con otras sesiones tirara la curva.
+- **El cambio de dispositivo se avisa; la marca de discontinuidad de `docs/10` §25d no se guarda**,
+  porque sería una columna nueva y con el `8.json` sin comprometer no se abre la v9 desde aquí.
+
+**La restauración está entera por dentro.** `RoomDataImporter` escribe en Room lo que `RestorePlan`
+decide, en una transacción sobre `lectio.db` y fuera de ella lo de `timing.db`, que es otro fichero y
+no entra en la misma transacción por más que se quiera. Hay un test del viaje entero de una base a
+otra. Lo que falta de la restauración es de fuera: ningún fichero real se ha restaurado y no hay
+botón, porque Ajustes → Datos es pantalla.
+
+**La revisión adversarial de la fase**, que las fases 4, 5 y 6 tuvieron y esta no: seis lentes sobre
+los 71 ficheros del diff, tres refutadores por hallazgo. 23 encontrados, **15 sobreviven**, y los tres
+graves son los tres pérdida de datos en la copia de seguridad (las decisiones, **G287–G291**):
+
+- **Las muestras de timing se tiraban siempre.** Dar una fila por escrita «porque su padre ya estaba»
+  vale para `answer` y `interaction_event`, que viven en `lectio.db` con su padre, y es **falso** para
+  `presentation_sample`, que vive en `timing.db`: la copia del sistema se lleva `lectio.db` y deja
+  fuera `timing.db`, así que al cambiar de móvil los fragmentos están y las muestras no. La regla
+  tiraba justo lo que la exportación existe para rescatar, y el informe lo anunciaba como «ya
+  estaban». Ahora las tres se comparan **una a una** contra lo que hay.
+- **El perfil y los niveles no se podían restaurar nunca.** `seed` los escribe al crear la base, así
+  que sus claves existen **siempre** y el `IGNORE` descartaba los de la copia en toda restauración: se
+  perdían la línea base, el nivel, los totales y la racha —lo irreemplazable de la regla 3—. Son las
+  **únicas dos** inserciones con `REPLACE`, y solo sobre lo recién sembrado; con progreso propio no se
+  toca nada **y se dice**.
+- **La cascada del texto no protegía a las sesiones con plan**, que desde la fase 6 son las normales:
+  su `textId` es nulo —lo nombran sus pasos—, así que entraban con pasos apuntando a un texto no
+  importado, y `session_step` no tiene clave ajena que lo impidiera.
+
+**Qué queda para cerrar la fase**, agrupado y en orden, en `docs/08` §8, justo antes de la tabla del
+criterio: el desbloqueo que hay que traer de una máquina con Gradle, lo que es Kotlin puro y se puede
+escribir sin compilar, lo que va detrás del desbloqueo y lo que es tuyo.
+
+**Dónde está el criterio de aceptación**, punto por punto, en la tabla de `docs/08` §8. Resumido: de
+los cinco puntos, **uno cumplido, dos a medias y dos no**, y los dos que no comparten causa. Y una
+cosa que conviene no perder de vista:
+
+- **Las sondas no se cablean todavía, y es una decisión.** Con `RetentionScheduler` sin implementar,
+  cablear `ScheduleRetention` al cierre de una sesión escribiría filas que **nunca se disparan**: la
+  cita quedaría pendiente para siempre y `probes.csv` se llenaría de sondas con `notifiedAt` vacío,
+  que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó».
+  Ensuciar la medida es peor que no tener la función.
+- **`:feature:stats` no se puede abrir desde la app**, y no es de esta fase: `Stats` está declarado y
+  registrado, pero **nadie navega a él**. La pantalla de estadísticas es de la fase 3, con lo que le
+  añadieron la 4 y la 6, y lleva inalcanzable desde entonces. Es la forma exacta del defecto que la
+  fase 6 encontró en el emulador. La guarda nueva `ReachableDestinationsTest` lo deja escrito y evita
+  el siguiente; **arreglarlo toca pantalla** y va a la máquina con Gradle (G293).
+
+**Lo que bloquea de verdad**: `dl.google.com`. Sin él no se puede comprobar la versión de WorkManager
+—y la cabecera del catálogo prohíbe inventarla—, así que la mitad Android de la capa C está parada;
+y sin compilar no se regraban capturas, que es lo que deja el dashboard (capa F) fuera de alcance.
+Por eso la fase avanza por donde puede: primero lo que es Kotlin puro o no toca pantalla.
+
+**Comprobado, no supuesto** (25-09-2026): `maven.google.com` responde, pero solo redirige a
+`dl.google.com`, que es el host denegado; y `androidx.work` **no está en Maven Central**, que sí
+responde. No hay por dónde leer la versión de verdad desde aquí.
+
+**Este contenedor no compila.** No trae SDK de Android y la red deniega `dl.google.com`, donde vive
+AGP: no arranca ni un módulo de Kotlin puro, porque el `build.gradle.kts` raíz declara los plugins de
+Android. Dos consecuencias que mandan sobre el orden de la fase: la verificación la hace el CI, y
+**cualquier cambio de pantalla deja `verifyRoborazziDebug` en rojo**, porque `recordRoborazziDebug`
+necesita compilar. Por eso las capas se hacen al revés de como estaban planteadas: primero todo lo que
+no es interfaz —entidad, DAO, motor, casos de uso y exportación—, y las pantallas y el dashboard al
+final, en una máquina con Gradle.
+
+Y **el clon es superficial**, que es otra cosa que muerde: `scripts/changelog.sh` genera el registro de
+la historia, así que ejecutarlo aquí lo reescribía **sin** las entradas de los commits que el clon no
+tiene. Ahora el script sale con error y dice qué ejecutar (`git fetch --unshallow`), pero hay que
+hacerlo en cada contenedor nuevo.
+
+Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
+`fase-5-adaptativo`, que va a su PR. Sale de `main` con la fase 4 ya fusionada (PR #10). Es la última
+del camino corto de la v1 (`docs/08`Fase anterior: **6 — ejercicios, abierta el 23-09-2026 y cerrada el 24-09-2026** en la rama
 `fase-6-ejercicios`, que salió de
 `fase-5-adaptativo` antes de que la fase 5 se fusionara (como la 4 salió de la 3) y que lleva ya `main`
 con ella dentro (PR #11, fusionado el 24-09-2026). **Aprobada con

@@ -47,6 +47,12 @@
     <string name="comprehension_unmeasured_no_curated">Este texto no tiene ninguna variante curada de calidad A sin usar, y una medida comparable solo puede hacerse con ellas.</string>
     <string name="comprehension_unmeasured_curated_unsigned">Las preguntas del corpus de este texto todavía no están revisadas, así que no son de calidad A y una medida comparable no puede usarlas. Siguen sin gastar. La lectura y su tiempo se han guardado.</string>
     <string name="comprehension_unmeasured_incomplete">El bloque no se terminó, así que no hay nada que preguntar sobre lo que no se leyó.</string>
+    <!--
+      docs/06 §7: a las ventanas diferidas les toca una tercera variante de preguntas, y todavía no
+      está escrita. Servir las de la prueba inmediata mediría lo que el lector recuerda del
+      cuestionario, no del texto, así que aquí se dice «sin medir» (docs/10 §97b).
+    -->
+    <string name="comprehension_unmeasured_no_variant">Una prueba diferida sobre un texto del corpus necesita una tercera tanda de preguntas, y todavía no está escrita: cada texto trae dos y el cuestionario del día de la lectura ya usó las suyas. Repetir esas mismas preguntas diría cuánto recuerdas del cuestionario, no del texto.</string>
 
     <string name="comprehension_type_literal">información explícita</string>
     <string name="comprehension_type_main_idea">idea principal</string>
@@ -54,7 +60,11 @@
     <string name="comprehension_type_causal">causa y efecto</string>
     <string name="comprehension_type_detail">detalle</string>
     <string name="comprehension_type_retention">retención</string>
-    <string name="comprehension_unmeasured_reserved">Este texto está reservado para la línea base, así que entrenar con él no gasta sus preguntas: si se gastaran, la medida que las necesita vírgenes se quedaría sin ellas.</string>
+    <!--
+      El motivo vale para todo lo que gastaría las preguntas, no solo para entrenar: desde la
+      fase 7 una sonda de retención diferida cae por aquí igual (docs/06 §2.2 y §7).
+    -->
+    <string name="comprehension_unmeasured_reserved">Este texto está reservado para la línea base, así que ni entrenar ni sondar la retención con él gastan sus preguntas: si se gastaran, la medida que las necesita vírgenes se quedaría sin ellas.</string>
 
     <!--
       El cuestionario de un paso de una sesión con plan (docs/06 §7, docs/06 §7): se

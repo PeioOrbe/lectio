@@ -17,10 +17,50 @@ enum class Purpose {
     TRANSFER_TEST,
     EXPERIMENT,
     TRAINING,
+
+    /**
+     * Una **sonda de retención diferida**: lo que se pregunta a las 24 horas o a los 7 días sobre
+     * un bloque que ya se leyó y ya se midió (docs/06 §7).
+     *
+     * **No es una medida comparable, y por eso no exige corpus curado.** La regla 8 de `CLAUDE.md`
+     * nombra tres cosas —la línea base, la transferencia y los experimentos— y una sonda no es
+     * ninguna de las tres: no compara condiciones de lectura entre sí, sino un bloque consigo
+     * mismo: lo que se lee de una sonda es la caída respecto a la prueba inmediata **de ese mismo
+     * bloque**, y eso no arrastra la exigencia de ítems de dificultad equiparada entre textos que
+     * sí tienen las otras tres.
+     *
+     * **Tampoco es [TRAINING]**, aunque las dos admitan preguntas generadas: mide otra cosa, se
+     * guarda aparte y, sobre todo, reutilizar [TRAINING] no habría hecho más que esconder la
+     * decisión. Una sonda tiene su propia puerta en `:domain`, que es la que impide que gaste las
+     * preguntas de un texto reservado para la línea base (docs/06 §2.2).
+     *
+     * Cada ventana diferida tiene **conjunto propio**: la de las 24 horas y la de los 7 días no
+     * preguntan lo mismo entre sí, ni lo mismo que la prueba inmediata. Repetir las preguntas
+     * mediría memoria de la prueba y no del texto (docs/10 §97b), así que el resolutor necesita
+     * saber **qué ventana** se sonda y no solo que es una sonda.
+     *
+     * Qué preguntas usa hoy:
+     *
+     *  - **Texto propio**: preguntas generadas, calidad C (docs/06 §7, la fila de los 7 días).
+     *  - **Texto curado**: le tocaría la variante **C**, y la variante C **no existe**. Los doce
+     *    textos del MVP traen la A y la B, y la prueba inmediata ya las gasta (docs/06 §2.4), así
+     *    que hoy la retención diferida sobre corpus curado **no se mide** y la pantalla lo dice.
+     *    No se sirve la A ni la B en su lugar: repetir las mismas preguntas a las 24 horas mide
+     *    memoria de la prueba y no del texto (docs/06 §7), y además quemaría una variante que una
+     *    medida comparable necesita virgen.
+     */
+    RETENTION,
     ;
 
     /** Solo el corpus curado y solo una variante no usada (docs/06 §1). */
-    val requiresCurated: Boolean get() = this != TRAINING
+    val requiresCurated: Boolean
+        get() = when (this) {
+            BASELINE, TRANSFER_TEST, EXPERIMENT -> true
+            // Se enumeran las dos que admiten preguntas generadas en vez de negar las otras tres:
+            // así, un propósito nuevo no hereda el permiso por descuido, no compila hasta que
+            // alguien diga a cuál de los dos lados pertenece.
+            TRAINING, RETENTION -> false
+        }
 }
 
 /**
@@ -85,7 +125,15 @@ interface QuestionGenerator {
     /** Lo que se guarda en `QuestionSetEntity.generatorId`: identifica quién escribió los ítems. */
     val id: String
 
-    /** Lo que se guarda en `generatorVersion`: al cambiar, un conjunto viejo se sabe viejo. */
+    /**
+     * Lo que se guarda en `generatorVersion`: al cambiar, un conjunto viejo se sabe viejo.
+     *
+     * Lo guardado puede llevar además un sufijo que **no** pone el generador: una sonda de
+     * retención diferida marca ahí su ventana, porque `generatorVersion` es uno de los cuatro
+     * campos de los que sale el identificador del conjunto (`stableIdOf`, en `:domain`) y sin esa
+     * marca las dos ventanas y la prueba inmediata del mismo segmento serían la misma fila
+     * (docs/06 §7). Quien compare versiones tiene que comparar por el prefijo, no por igualdad.
+     */
     val version: String
 
     val qualityTier: QualityTier

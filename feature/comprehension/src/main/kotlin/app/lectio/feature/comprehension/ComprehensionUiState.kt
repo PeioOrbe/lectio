@@ -141,6 +141,18 @@ enum class UnmeasuredReason {
     NO_UNUSED_CURATED,
 
     /**
+     * Una sonda de retención diferida sobre un texto del corpus: le tocaría la variante **C**, y
+     * la C **no está escrita todavía** (docs/06 §7 y §2.4). Los doce textos del MVP traen la A y
+     * la B, y la prueba inmediata de la sesión ya las usó.
+     *
+     * No es lo mismo que [NO_UNUSED_CURATED], y por eso es un motivo aparte: allí las variantes
+     * existían y se gastaron; aquí nunca se escribieron. Tampoco es [NO_QUESTIONS]: no es que
+     * ningún generador pudiera, es que servir la A o la B mediría memoria de la prueba y no del
+     * texto, y quemaría una variante que una medida comparable necesita virgen (docs/10 §97b).
+     */
+    NO_PARALLEL_VARIANT,
+
+    /**
      * El corpus de este texto todavía no está revisado (A5), así que no es de calidad A y una medida
      * comparable no puede usarlo (docs/06 §2.4). No es [NO_UNUSED_CURATED]: las variantes están ahí sin
      * gastar, y lo que falta es la revisión.
@@ -152,8 +164,8 @@ enum class UnmeasuredReason {
 
     /**
      * El texto está reservado para la línea base o para una prueba de transferencia (docs/06
-     * §2.2). Entrenar con él gastaría las variantes que esa medida necesita vírgenes, y eso no se
-     * puede deshacer.
+     * §2.2). Gastar sus variantes fuera de esa medida no se puede deshacer, y lo gastaría tanto
+     * entrenar como una sonda de retención diferida: las dos caen por aquí (docs/06 §7).
      */
     RESERVED_TEXT,
 

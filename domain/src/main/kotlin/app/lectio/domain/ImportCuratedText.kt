@@ -44,6 +44,7 @@ interface CorpusReader {
 sealed interface CorpusLoad {
     val id: String
 
+    /** El texto no estaba: entra entero, con su segmento y con todos sus conjuntos. */
     data class Loaded(
         override val id: String,
         val sets: Int,
@@ -52,7 +53,46 @@ sealed interface CorpusLoad {
         val demotions: List<String>,
     ) : CorpusLoad
 
-    /** Ya estaba cargado. Es el caso normal a partir del segundo arranque. */
+    /**
+     * El texto ya estaba y el fichero traía algo que la base no tenía: conjuntos nuevos, o los
+     * mismos con **otra calidad**. Se ha escrito eso y nada más (docs/06 §2.2).
+     *
+     * Son los dos casos previstos, y los dos llegan con el cuerpo intacto —no puede cambiar, los
+     * offsets de cada ítem apuntan a él—, así que el texto se reconoce por el hash:
+     *
+     *  - una versión de la app trae la variante C (docs/06 §7) de un texto que se importó con la A
+     *    y la B, y las preguntas nuevas tienen que entrar;
+     *  - se cierra **A5** y los mismos ficheros vuelven revisados, con su `reviewedBy` y su
+     *    `textSha256`: entonces cada conjunto sube de B a A solo, sin tocar código (docs/06 §2.4).
+     */
+    data class Updated(
+        override val id: String,
+        /** Cuántos conjuntos entraron ahora. Puede ser 0: una pasada que solo recalifica es válida. */
+        val added: Int,
+        /**
+         * Cuántos conjuntos que ya estaban han cambiado de calidad, **en los dos sentidos**: sube
+         * el que llega revisado y baja el que deja de estar firmado, porque lo guardado tiene que
+         * decir lo que el fichero es hoy.
+         *
+         * No cuenta los que se intentó recalificar y no se pudo: un conjunto con respuestas no se
+         * reescribe ([QuestionRepository.persist]) y conserva la calidad con la que se midió. Por
+         * eso se cuenta sobre lo que `persist` devuelve y no sobre lo que se le pidió.
+         */
+        val requalified: Int,
+        /** Cuántos de los escritos ahora —añadidos o recalificados— han quedado en calidad A. */
+        val tierA: Int,
+        /** Las del fichero entero, no solo las de los añadidos: es lo que hay que enseñar. */
+        val demotions: List<String>,
+    ) : CorpusLoad {
+        /** Lo que de verdad se escribió. 0 significa que todo lo pendiente estaba ya respondido. */
+        val changed: Int get() = added + requalified
+    }
+
+    /**
+     * Ya estaba cargado y el fichero no trae ningún conjunto que no esté **con esa misma calidad**.
+     * Es el caso normal a partir del segundo arranque, y el único en el que la carga ni siquiera
+     * intenta escribir.
+     */
     data class Skipped(override val id: String) : CorpusLoad
 
     data class Rejected(
@@ -64,7 +104,7 @@ sealed interface CorpusLoad {
 /**
  * Mete el corpus curado en la biblioteca (docs/06 §2, docs/02 §3 `data/corpus`).
  *
- * Tres cosas con criterio:
+ * Cuatro cosas con criterio:
  *
  *  1. **El cuerpo no se normaliza.** Ni un limpiador ni un `trim`. Los offsets de cada ítem
  *     (`sourceCharStart`) apuntan a ese texto exacto, y la huella que se firmó en la revisión
@@ -74,8 +114,22 @@ sealed interface CorpusLoad {
  *     trozos y el hash del segmento dejaría de encontrarlas. Y es lo que hace que los offsets del
  *     fichero sean ya los del **cuerpo del trozo**, la convención de `sourceCharStart`: el segmento
  *     empieza en 0 y acaba en `content.length`, así que su cuerpo **es** el cuerpo del fichero.
- *  3. **Idempotente.** Se reconoce por el hash, como cualquier importación: arrancar la app
- *     cincuenta veces no crea cincuenta copias, y un texto ya cargado no se vuelve a tocar.
+ *  3. **Idempotente, pero no ciego.** El cuerpo se reconoce por el hash, como cualquier
+ *     importación: arrancar la app cincuenta veces no crea cincuenta copias. Los **conjuntos de
+ *     preguntas se vuelven a mirar en cada arranque**, porque un texto ya importado puede recibir
+ *     conjuntos que el fichero no traía antes —la variante C de docs/06 §7— y puede recibir los
+ *     mismos con **otra calidad**, que es como se cierra A5. Salirse por el hash del cuerpo
+ *     dejaría las dos cosas fuera para siempre en un móvil que ya arrancó una vez. Lo respondido
+ *     no se toca ni para subirle la calidad: los ítems que alguien contestó se quedan como
+ *     estaban, que es lo que sostienen las respuestas guardadas (docs/06 §2.2).
+ *  4. **El cuerpo y los metadatos del texto no se refrescan: solo se miran los conjuntos.**
+ *     `reservedFor`, `title`, `author`, `genre` y la atribución se escriben una vez, en [load], y
+ *     una recarga no vuelve a mirarlos; hoy `TextRepository` no tiene actualización y esta clase
+ *     no la inventa. La consecuencia con nombre es [TextRecord.reservedFor]: si un fichero cambia
+ *     su reserva de línea base (docs/06 §2.2), un móvil que ya lo importó se queda con la de
+ *     antes, y una sesión de entrenamiento podría gastar un texto que la línea base necesitaba
+ *     virgen. Se asume a sabiendas y queda escrito aquí: la alternativa era inventarse un
+ *     `update` de texto sin especificar, y la reserva solo cambia al reescribir el corpus.
  */
 class ImportCuratedText(
     private val texts: TextRepository,
@@ -87,12 +141,69 @@ class ImportCuratedText(
 ) {
     suspend operator fun invoke(corpus: CorpusText): CorpusLoad {
         val rejection = reader.rejectionOf(corpus)
+        if (rejection != null) return CorpusLoad.Rejected(corpus.id, rejection)
+
         val hash = ContentHash.sha256(corpus.text)
-        return when {
-            rejection != null -> CorpusLoad.Rejected(corpus.id, rejection)
-            texts.findByHash(hash) != null -> CorpusLoad.Skipped(corpus.id)
-            else -> load(corpus, hash)
-        }
+        val existing = texts.findByHash(hash)
+        return if (existing == null) load(corpus, hash) else addOrRequalifySets(corpus, existing, hash)
+    }
+
+    /**
+     * El camino del texto que ya estaba: se vuelven a resolver los conjuntos del fichero y se
+     * guardan **los que la base no tenga** y **los que tenga con otra calidad**, reconocidos unos y
+     * otros por [stableIdOf].
+     *
+     * Eso es lo que permite repetirlo en cada arranque sin escribir nada cuando nada cambió: el
+     * identificador de un conjunto sale de quién lo escribió, con qué versión, sobre qué contenido
+     * y qué variante, así que el que ya está con su misma calidad se reconoce y no se vuelve a
+     * guardar. Lo que **no** se detecta es un fichero que cambie ítems sin subir su `revision`: el
+     * identificador es el mismo y la calidad también. Es lo que pide el esquema, donde `revision`
+     * es lo que dice que el contenido cambió (docs/06 §2.2).
+     *
+     * **Por qué la calidad sí se reescribe.** Sin esto, el cierre de A5 que promete `CLAUDE.md`
+     * —copiar los ficheros a `docs/corpus/aceptados` con su `reviewedBy` y su `textSha256` y que
+     * cada conjunto suba a A solo, sin tocar código— no ocurriría nunca: el conjunto ya existe, se
+     * saltaba, y los doce textos se quedaban en calidad B para siempre.
+     *
+     * **Por qué eso no pisa ninguna medida.** [QuestionRepository.persist] devuelve el conjunto
+     * guardado sin tocarlo en cuanto tiene respuestas, así que uno **respondido** como B se queda
+     * en B —sus respuestas se tomaron con esa vara— y solo sube el que nadie ha usado. Y no se
+     * pierde nada por ello: la calidad A solo manda para `findUnused`, que además exige que el
+     * conjunto esté sin usar, de modo que a uno respondido no lo elegiría de ninguna manera
+     * (docs/06 §1).
+     *
+     * Una **revisión** del fichero (`revision` en docs/06 §2.2) cambia la versión y con ella el
+     * identificador, así que entra como conjunto nuevo y el viejo se queda. Es lo que quiere el
+     * esquema —las respuestas guardadas apuntan a los ítems que había— y para servirlos no hay
+     * duda: `QuestionDao.setsForSegment` y `QuestionDao.findUnused` devuelven, dentro de cada
+     * variante, **el más reciente primero**, que es la revisión que corrigió a la anterior.
+     */
+    private suspend fun addOrRequalifySets(
+        corpus: CorpusText,
+        existing: TextRecord,
+        hash: String,
+    ): CorpusLoad {
+        val storedTiers = questions.setsFor(hash).associate { it.set.id to it.set.qualityTier }
+        // Lo que falta y lo que está con otra calidad, de una sola pasada: un conjunto que no está
+        // tiene `null` por calidad guardada, y `null` nunca es la calidad que trae el fichero.
+        val pending = reader.setsOf(corpus, hash).filter { storedTiers[stableIdOf(it)] != it.qualityTier }
+        if (pending.isEmpty()) return CorpusLoad.Skipped(corpus.id)
+
+        // El segmento es el texto entero y lleva su mismo hash (ver [wholeTextSegment]). Si faltara
+        // —una fila restaurada a medias—, el conjunto entra sin segmento: se sigue encontrando por
+        // el hash, que es por donde lo busca `setsFor`.
+        val segmentId = texts.segments(existing.id, SegmentKind.CHUNK).firstOrNull { it.contentHash == hash }?.id
+        // Se cuenta lo que `persist` devuelve y no lo que se le pidió: de un conjunto ya respondido
+        // devuelve el guardado, su calidad sigue siendo la de antes, y entonces no hubo cambio.
+        val changed = pending.map { questions.persist(it, segmentId) }
+            .filter { it.set.qualityTier != storedTiers[it.set.id] }
+        return CorpusLoad.Updated(
+            id = corpus.id,
+            added = changed.count { it.set.id !in storedTiers },
+            requalified = changed.count { it.set.id in storedTiers },
+            tierA = changed.count { it.set.qualityTier == QualityTier.A },
+            demotions = reader.demotionsOf(corpus),
+        )
     }
 
     private suspend fun load(

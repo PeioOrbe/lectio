@@ -91,6 +91,13 @@ data class ScoringAnswer(
  * No es un sorteo ni un autoincremento, y eso es lo que hace idempotente a
  * [QuestionRepository.persist]: recargar el corpus o volver a resolver el mismo segmento no
  * duplica conjuntos, y un conjunto del corpus conserva su fila —y sus respuestas— entre arranques.
+ *
+ * **La semilla no entra**, y eso tiene una consecuencia que no se ve desde aquí: dos conjuntos
+ * pedidos al mismo generador para el mismo segmento con semillas distintas tienen **el mismo
+ * identificador**, así que el segundo no se guarda: [QuestionRepository.persist] devuelve el
+ * primero. Quien necesite que dos conjuntos convivan tiene que distinguirlos por uno de estos
+ * cuatro campos; es lo que hace `QuestionResolver.forRetention` con `generatorVersion` para que la
+ * sonda de las 24 h, la de los 7 días y la prueba inmediata no sean la misma fila (docs/06 §7).
  */
 fun stableIdOf(set: GeneratedQuestionSet): String =
     "${set.generatorId}:${set.generatorVersion}:${set.segmentHash}:${set.variant ?: "-"}"

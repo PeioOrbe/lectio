@@ -1,0 +1,132 @@
+package app.lectio.data.export
+
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipInputStream
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * El paquete de investigación (docs/03 §5).
+ *
+ * Lo que se vigila: que el diccionario esté y se vea primero, que el `schema.json` describa los
+ * ficheros **de verdad** y no una lista escrita aparte, y que dos exportaciones de los mismos datos
+ * den el mismo fichero.
+ */
+class ResearchBundleTest : StringSpec({
+
+    val context = ExportContext(
+        exportedAt = "2026-09-24T18:00:00Z",
+        exportedAtMillis = 1_790_000_000_000L,
+        lectioSchemaVersion = 8,
+        timingSchemaVersion = 1,
+        appVersionCode = 42,
+    )
+
+    /** Lee el `.zip` de vuelta: nombre → contenido, en el orden en que están dentro. */
+    fun read(bytes: ByteArray): List<Pair<String, String>> = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+        generateSequence { zip.nextEntry }
+            .map { it.name to zip.readBytes().toString(Charsets.UTF_8) }
+            .toList()
+    }
+
+    fun pack(data: ExportData = ExportData()): ByteArray = ByteArrayOutputStream().also { out ->
+        ResearchBundle.write(out, ResearchBundleWriter.entries(data, context), context.exportedAtMillis)
+    }.toByteArray()
+
+    "el diccionario va el primero, antes que cualquier CSV" {
+        // Un README que aparece entre questions.csv y sessions.csv se lee sin leerlo, y es lo único
+        // que dice qué significa cada columna (docs/03 §5).
+        val names = read(pack()).map { it.first }
+
+        names.first() shouldBe ResearchBundle.README
+        names[1] shouldBe ResearchBundle.SCHEMA
+        withClue("y los datos detrás, en orden alfabético") {
+            names.drop(2) shouldBe names.drop(2).sorted()
+        }
+    }
+
+    "el schema.json describe las columnas que los ficheros traen de verdad" {
+        // Es LA prueba de este fichero: un esquema escrito a mano se desincroniza a la primera
+        // columna nueva, y quien lo lea buscará en el CSV una columna que no está.
+        val files = read(pack()).toMap()
+        val schema = Json.parseToJsonElement(files.getValue(ResearchBundle.SCHEMA))
+            .jsonObject.getValue("tables").jsonObject
+
+        withClue("todas las tablas del paquete están en el esquema, y ninguna de más") {
+            schema.keys.sorted() shouldBe files.keys.filter { it.endsWith(".csv") }.sorted()
+        }
+        schema.forEach { (file, columns) ->
+            val declaradas = columns.jsonArray.map { it.jsonPrimitive.content }
+            val realesEnElFichero = files.getValue(file).lineSequence().first().split(",")
+            withClue("las columnas de $file") {
+                declaradas shouldContainExactly realesEnElFichero
+            }
+        }
+    }
+
+    "una tabla vacía viaja con su cabecera y sin filas, que no es lo mismo que no viajar" {
+        // Un fichero ausente se lee como «esta versión no exportaba eso»; uno con cabecera y cero
+        // filas, como «no hubo ninguno». Con el corpus recién instalado, lo segundo es la verdad.
+        val files = read(pack()).toMap()
+
+        files.getValue("drills.csv") shouldBe DrillCsv.HEADER.joinToString(",") + "\n"
+        withClue("y experiments.csv NO viaja: su tabla llega con la fase 8") {
+            files.keys.contains("experiments.csv") shouldBe false
+            files.getValue(ResearchBundle.README) shouldContain "experiments.csv"
+        }
+    }
+
+    "dos exportaciones de los mismos datos dan el mismo fichero byte a byte" {
+        // Sin esto no se puede comprobar que un paquete no se ha tocado comparando su huella: la
+        // marca de tiempo de cada entrada sería la del reloj al escribir.
+        pack().toList() shouldBe pack().toList()
+    }
+
+    "sin diccionario no se escribe el paquete" {
+        val error = shouldThrow<IllegalArgumentException> {
+            ResearchBundle.write(ByteArrayOutputStream(), listOf(BundleEntry("sessions.csv", "id\n")), 0L)
+        }
+
+        error.message.orEmpty() shouldContain ResearchBundle.README
+    }
+
+    "dos ficheros con el mismo nombre tampoco: uno taparía al otro sin avisar" {
+        shouldThrow<IllegalArgumentException> {
+            ResearchBundle.write(
+                ByteArrayOutputStream(),
+                listOf(
+                    BundleEntry(ResearchBundle.README, "#"),
+                    BundleEntry("sessions.csv", "id\n"),
+                    BundleEntry("sessions.csv", "otro\n"),
+                ),
+                0L,
+            )
+        }
+    }
+
+    "el flujo de quien llama no se cierra: puede que esté escribiendo en otra cosa" {
+        var cerrado = false
+        val out = object : ByteArrayOutputStream() {
+            override fun close() {
+                cerrado = true
+                super.close()
+            }
+        }
+
+        ResearchBundle.write(out, ResearchBundleWriter.entries(ExportData(), context), 0L)
+
+        cerrado shouldBe false
+        withClue("y aun así el .zip está entero: `finish` lo cierra sin cerrar el flujo") {
+            read(out.toByteArray()).map { it.first }.first() shouldBe ResearchBundle.README
+        }
+    }
+})

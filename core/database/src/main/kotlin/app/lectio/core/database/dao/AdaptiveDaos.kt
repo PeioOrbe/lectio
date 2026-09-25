@@ -47,6 +47,24 @@ interface FatigueDao {
     /** Todas, la más reciente primero. */
     @Query("SELECT * FROM fatigue_report ORDER BY recordedAt DESC")
     fun observeAll(): Flow<List<FatigueReportEntity>>
+
+    /**
+     * Todas las filas, para la exportación (docs/03 §5). Es la única consulta que no filtra por nada:
+     * un paquete de investigación que se dejara filas fuera describiría otro entrenamiento.
+     */
+    @Query("SELECT * FROM fatigue_report ORDER BY recordedAt")
+    suspend fun allForExport(): List<FatigueReportEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreReports(reports: List<FatigueReportEntity>): List<Long>
 }
 
 /**
@@ -215,6 +233,42 @@ interface AdaptiveDao {
         modeFamily: ModeFamily,
         genreFamily: GenreFamily,
     ): Flow<List<AdaptiveUpdateEntity>>
+
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5): `lectio-full.json` es de
+     * dónde se restaura, y una tabla que no viaje es una tabla que se pierde al cambiar de móvil.
+     */
+    @Query("SELECT * FROM adaptive_state ORDER BY profileId, modeFamily, genreFamily")
+    suspend fun allStatesForExport(): List<AdaptiveStateEntity>
+
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5): `lectio-full.json` es de
+     * dónde se restaura, y una tabla que no viaje es una tabla que se pierde al cambiar de móvil.
+     */
+    @Query("SELECT * FROM adaptive_update ORDER BY recordedAt")
+    suspend fun allUpdatesForExport(): List<AdaptiveUpdateEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreStates(states: List<AdaptiveStateEntity>): List<Long>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreUpdates(updates: List<AdaptiveUpdateEntity>): List<Long>
 }
 
 /**
@@ -270,6 +324,37 @@ interface LevelDao {
         check(update(progress) == 1) { "el nivel ${progress.levelId} no tiene fila" }
         return opened
     }
+
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5): `lectio-full.json` es de
+     * dónde se restaura, y una tabla que no viaje es una tabla que se pierde al cambiar de móvil.
+     */
+    @Query("SELECT * FROM level_progress ORDER BY levelId")
+    suspend fun allForExport(): List<LevelProgressEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreLevels(levels: List<LevelProgressEntity>): List<Long>
+
+    /**
+     * Restaura pisando lo que haya. **Es la única inserción de la restauración que no es `IGNORE`, y
+     * tiene motivo**: `LectioDatabase.seed` escribe estas filas al crear la base —los nueve niveles y
+     * el perfil `"local"`—, así que sus claves existen **siempre** y un `IGNORE` descartaría las de
+     * la copia en toda restauración. Se perderían la línea base, el nivel alcanzado, los totales y
+     * la racha de fatiga: justo lo irreemplazable de la regla 3.
+     *
+     * Quien llama comprueba antes que lo que hay sea lo recién sembrado y no progreso de verdad
+     * (`RoomDataImporter`): pisar un perfil con sesiones sí sería destruir datos.
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replaceLevels(levels: List<LevelProgressEntity>)
 }
 
 /**
@@ -329,4 +414,35 @@ interface ProfileDao {
         comprehension: Double,
         measuredAt: Instant,
     ): Int
+
+    /**
+     * Todas las filas para el volcado de copia de seguridad (docs/03 §5): `lectio-full.json` es de
+     * dónde se restaura, y una tabla que no viaje es una tabla que se pierde al cambiar de móvil.
+     */
+    @Query("SELECT * FROM user_profile ORDER BY id")
+    suspend fun allForExport(): List<UserProfileEntity>
+
+    /**
+     * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que
+     * vuelve de una copia no es más reciente que la que hay, es más vieja, y los datos del usuario
+     * son meses de entrenamiento irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda.
+     *
+     * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde
+     * sale el recuento de saltadas sin tener que leer la tabla antes.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreProfiles(profiles: List<UserProfileEntity>): List<Long>
+
+    /**
+     * Restaura pisando lo que haya. **Es la única inserción de la restauración que no es `IGNORE`, y
+     * tiene motivo**: `LectioDatabase.seed` escribe estas filas al crear la base —los nueve niveles y
+     * el perfil `"local"`—, así que sus claves existen **siempre** y un `IGNORE` descartaría las de
+     * la copia en toda restauración. Se perderían la línea base, el nivel alcanzado, los totales y
+     * la racha de fatiga: justo lo irreemplazable de la regla 3.
+     *
+     * Quien llama comprueba antes que lo que hay sea lo recién sembrado y no progreso de verdad
+     * (`RoomDataImporter`): pisar un perfil con sesiones sí sería destruir datos.
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replaceProfiles(profiles: List<UserProfileEntity>)
 }

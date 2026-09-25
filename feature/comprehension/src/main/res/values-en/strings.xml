@@ -37,6 +37,7 @@
     <string name="comprehension_unmeasured_no_curated">This text has no unused quality-A curated variant, and a comparable measurement can only use those.</string>
     <string name="comprehension_unmeasured_curated_unsigned">The corpus questions for this text have not been reviewed yet, so they are not quality A and a comparable measurement cannot use them. They are still unspent. The reading and its time have been saved.</string>
     <string name="comprehension_unmeasured_incomplete">The block was not finished, so there is nothing to ask about what was not read.</string>
+    <string name="comprehension_unmeasured_no_variant">A delayed test on a corpus text needs a third batch of questions, and it has not been written yet: each text ships two, and the questionnaire you answered on reading day already used its own. Asking those same questions again would tell you how much of the questionnaire you remember, not how much of the text.</string>
 
     <string name="comprehension_type_literal">explicit information</string>
     <string name="comprehension_type_main_idea">main idea</string>
@@ -44,7 +45,7 @@
     <string name="comprehension_type_causal">cause and effect</string>
     <string name="comprehension_type_detail">detail</string>
     <string name="comprehension_type_retention">retention</string>
-    <string name="comprehension_unmeasured_reserved">This text is reserved for the baseline, so training does not spend its questions: if it did, the measurement that needs them untouched would be left without them.</string>
+    <string name="comprehension_unmeasured_reserved">This text is reserved for the baseline, so neither training nor a delayed test spends its questions: if they did, the measurement that needs them untouched would be left without them.</string>
 
     <string name="comprehension_step_continue">Continue</string>
     <plurals name="comprehension_step_retention_ago">

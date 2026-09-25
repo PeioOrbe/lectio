@@ -15,10 +15,22 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:database"))
     implementation(project(":domain"))
+    // Los escritores del paquete y del volcado. Van al revés de lo que parece: :data:export sabe
+    // CÓMO se da forma a los datos y este módulo, DE DÓNDE salen, que es donde están los traductores
+    // de entidad a registro. Duplicarlos allí sería la forma más segura de que las dos copias se
+    // separaran sin que nadie lo notara.
+    implementation(project(":data:export"))
+    // Solo por los dos traductores de `text` y `text_segment`, que el volcado de copia de
+    // seguridad necesita y que no se duplican aquí (docs/03 §5).
+    implementation(project(":data:library"))
     // Fase 3: la política de docs/06 §1 se monta aquí, que es donde está el grafo de Hilt. El
     // remoto y el del dispositivo no entran: son de otra fase, y no estar en el grafo es lo que
     // mantiene la regla 7 (INTERNET solo en :qgen:remote) sin tener que vigilarla.
     implementation(project(":qgen:local"))
+    // `withTransaction`: la restauración cruza once DAO y tiene que ir en una sola transacción,
+    // y `@Transaction` solo alcanza a los métodos de su propio DAO. room-ktx es `implementation`
+    // en :core:database, así que no llega por transitividad.
+    implementation(libs.androidx.room.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
