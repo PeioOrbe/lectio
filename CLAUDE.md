@@ -209,7 +209,7 @@ hay recuento de tests de esa pasada: el paso «Informes» se salta cuando va bie
 adversarial, la guarda de destinos alcanzables y la capa H. Tampoco trae recuento, por lo mismo.
 
 **La restauración, por su mitad de decisiones** (`FullJsonReader` y `RestorePlan`, decisiones
-**G277–G285**). Falta escribir en Room. Lo que fija:
+**G277–G285**). La escritura en Room llegó después, con `RoomDataImporter` (más abajo). Lo que fija:
 
 - **Un fichero que no se entiende se rechaza diciendo por qué**, con tres negativas distintas
   —`NotABackup`, `WrongSchema`, `BrokenTable`—, porque cada una se arregla distinto. Un volcado de otra
