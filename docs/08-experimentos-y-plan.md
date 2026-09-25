@@ -468,20 +468,28 @@ De los cinco puntos: **uno cumplido, dos a medias y dos no**, y los dos que no l
 cambio de pantalla deja `verifyRoborazziDebug` en rojo hasta que alguien regrabe las capturas, así que
 todo lo que no es interfaz se escribe antes y las pantallas se hacen de una sentada.
 
-**1. El desbloqueo, en una máquina con Gradle y red.** Son minutos, y son el cuello de botella de casi
-todo lo demás:
+**1. El desbloqueo — hecho el 25-09-2026**, en la máquina de siempre (Windows, con SDK y con
+red). Era el cuello de botella de casi todo lo demás:
 
-- **Comprometer el `8.json`** de `LectioDatabase`. No está en git y `.gitignore` no lo excluye: falta
-  porque el contenedor de la fase nunca compiló. Hoy el CI pasa porque lo regenera en su pasada y
-  valida contra el recién generado, no contra un registro histórico. Sin él **no se abre la v9**.
-- **Leer al catálogo cuatro versiones** que no están: `androidx.work:work-runtime-ktx`,
-  `androidx.hilt:hilt-work`, `androidx.work:work-testing` y Vico. Comprobado que desde el contenedor
-  no se pueden leer: `maven.google.com` solo redirige a `dl.google.com`, que la red deniega, y
-  `androidx.work` no está en Maven Central. Vico sí publica en Central. Y Dependabot necesita grupo
-  para Vico, que no cae en ninguno de los suyos.
-- **Decidir dónde vive el trabajador de WorkManager**, que no está escrito en ninguna parte: el árbol
-  de `docs/02` §3 no tiene módulo para él. Las dos salidas son `:data:sessions` —que ya tiene
-  `Context`, Hilt y el proveedor del repositorio— o un `:data:retention` nuevo, que subiría a 42.
+- ✅ **El `8.json` de `LectioDatabase`, comprometido.** No faltaba por `.gitignore`: faltaba
+  porque el contenedor de la fase nunca compiló. Generado con `:core:database:kspDebugKotlin`
+  (v8, 18 tablas, `identityHash` `a1755d46…`). La misma pasada reescribió `6.json` y `7.json`
+  **byte a byte idénticos** —solo cambió su fecha—, que es la comprobación de que el
+  esquema se genera igual aquí que en el CI. **La v9 ya se puede abrir** (G296).
+- ✅ **Al catálogo, cinco versiones y no cuatro.** `androidx.work:work-runtime-ktx` y
+  `work-testing` 2.12.0, `androidx.hilt:hilt-work` **y `hilt-compiler`** 1.4.0, y
+  `com.patrykandpatrick.vico:compose-m3` 3.3.1. La quinta se descubrió al leer la
+  documentación: `@HiltWorker` necesita **dos** procesadores, el de Dagger y el de AndroidX
+  encima suyo, y sin el segundo el fallo no sale al compilar sino al inyectar (G295).
+  Comprobado que las cinco **resuelven** con los repositorios y el Gradle del proyecto, no solo
+  que existan; de Vico, además, que publica variante de Android (`compose-m3-android`). Y Vico
+  estrena grupo en Dependabot, porque su grupo Maven no empieza por `androidx` y no caía en
+  ninguno.
+- ✅ **El trabajador de WorkManager vive en `:data:sessions`**, sin módulo nuevo: sigue en 41.
+  Ya tiene `Context`, Hilt y el proveedor de `RoomRetentionRepository`, y el trabajador no
+  decide nada —eso es `ScheduleRetention`, en `:domain`— sino que despierta y llama, así
+  que un `:data:retention` propio lo habría separado del repositorio al que llama en cada
+  disparo. Escrito en `docs/02` §3 (G294).
 
 **2. Kotlin puro, que no necesita compilar** (lo verifica el CI):
 
