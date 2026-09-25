@@ -221,17 +221,40 @@ hay recuento de tests de esa pasada: el paso «Informes» se salta cuando va bie
 - **El cambio de dispositivo se avisa; la marca de discontinuidad de `docs/10` §25d no se guarda**,
   porque sería una columna nueva y con el `8.json` sin comprometer no se abre la v9 desde aquí.
 
+**La restauración está entera por dentro.** `RoomDataImporter` escribe en Room lo que `RestorePlan`
+decide, en una transacción sobre `lectio.db` y fuera de ella lo de `timing.db`, que es otro fichero y
+no entra en la misma transacción por más que se quiera. Hay un test del viaje entero de una base a
+otra. Lo que falta de la restauración es de fuera: ningún fichero real se ha restaurado y no hay
+botón, porque Ajustes → Datos es pantalla.
+
+**La revisión adversarial de la fase**, que las fases 4, 5 y 6 tuvieron y esta no: seis lentes sobre
+los 71 ficheros del diff, tres refutadores por hallazgo. 23 encontrados, **15 sobreviven**, y los tres
+graves son los tres pérdida de datos en la copia de seguridad (las decisiones, **G287–G291**):
+
+- **Las muestras de timing se tiraban siempre.** Dar una fila por escrita «porque su padre ya estaba»
+  vale para `answer` y `interaction_event`, que viven en `lectio.db` con su padre, y es **falso** para
+  `presentation_sample`, que vive en `timing.db`: la copia del sistema se lleva `lectio.db` y deja
+  fuera `timing.db`, así que al cambiar de móvil los fragmentos están y las muestras no. La regla
+  tiraba justo lo que la exportación existe para rescatar, y el informe lo anunciaba como «ya
+  estaban». Ahora las tres se comparan **una a una** contra lo que hay.
+- **El perfil y los niveles no se podían restaurar nunca.** `seed` los escribe al crear la base, así
+  que sus claves existen **siempre** y el `IGNORE` descartaba los de la copia en toda restauración: se
+  perdían la línea base, el nivel, los totales y la racha —lo irreemplazable de la regla 3—. Son las
+  **únicas dos** inserciones con `REPLACE`, y solo sobre lo recién sembrado; con progreso propio no se
+  toca nada **y se dice**.
+- **La cascada del texto no protegía a las sesiones con plan**, que desde la fase 6 son las normales:
+  su `textId` es nulo —lo nombran sus pasos—, así que entraban con pasos apuntando a un texto no
+  importado, y `session_step` no tiene clave ajena que lo impidiera.
+
 **Dónde está el criterio de aceptación**, punto por punto, en la tabla de `docs/08` §8. Resumido: de
-los cinco puntos, **ninguno cumplido**, uno a medias y uno sin confirmar. Y dos cosas que conviene no
-perder de vista:
+los cinco puntos, **uno cumplido, dos a medias y dos no**, y los dos que no comparten causa. Y una
+cosa que conviene no perder de vista:
 
 - **Las sondas no se cablean todavía, y es una decisión.** Con `RetentionScheduler` sin implementar,
   cablear `ScheduleRetention` al cierre de una sesión escribiría filas que **nunca se disparan**: la
   cita quedaría pendiente para siempre y `probes.csv` se llenaría de sondas con `notifiedAt` vacío,
   que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó».
   Ensuciar la medida es peor que no tener la función.
-- **La restauración está a medias**: el lector del fichero y la política de conflictos sí, la
-  escritura en Room no. Era trabajo que la fase no había separado del volcado.
 
 **Lo que bloquea de verdad**: `dl.google.com`. Sin él no se puede comprobar la versión de WorkManager
 —y la cabecera del catálogo prohíbe inventarla—, así que la mitad Android de la capa C está parada;
@@ -245,6 +268,11 @@ Android. Dos consecuencias que mandan sobre el orden de la fase: la verificació
 necesita compilar. Por eso las capas se hacen al revés de como estaban planteadas: primero todo lo que
 no es interfaz —entidad, DAO, motor, casos de uso y exportación—, y las pantallas y el dashboard al
 final, en una máquina con Gradle.
+
+Y **el clon es superficial**, que es otra cosa que muerde: `scripts/changelog.sh` genera el registro de
+la historia, así que ejecutarlo aquí lo reescribía **sin** las entradas de los commits que el clon no
+tiene. Ahora el script sale con error y dice qué ejecutar (`git fetch --unshallow`), pero hay que
+hacerlo en cada contenedor nuevo.
 
 Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
 `fase-5-adaptativo`, que va a su PR. Sale de `main` con la fase 4 ya fusionada (PR #10). Es la última
