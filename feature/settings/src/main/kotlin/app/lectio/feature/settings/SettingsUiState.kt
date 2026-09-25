@@ -24,8 +24,11 @@ enum class SettingsSection {
 
     /**
      * La sección 6 de docs/07 §9, que llega por partes: el tamaño del trozo de lectura (fase 2, docs/10
-     * §68d), la comprensión (fase 3: la fórmula, las preguntas por bloque y la seguridad) y, en la fase
-     * 6, la sesión que «Entrenar» ofrece primero y la distancia a la pantalla (docs/07 §9).
+     * §68d), la comprensión (fase 3: la fórmula, las preguntas por bloque y la seguridad), en la fase
+     * 6, la sesión que «Entrenar» ofrece primero y la distancia a la pantalla (docs/07 §9), y en la fase
+     * 7, las pruebas de retención diferidas y la hora de su aviso (docs/10 §94b y §141b). Las de
+     * retención van aquí y no en «Datos», que es de exportar e importar: son parte de cómo se mide la
+     * comprensión, como las preguntas por bloque.
      */
     TRAINING,
 }
@@ -33,6 +36,13 @@ enum class SettingsSection {
 sealed interface SettingsIntent {
     /** Un cambio cualquiera, como transformación de los ajustes vigentes. */
     data class Change(val transform: (UserPreferences) -> UserPreferences) : SettingsIntent
+
+    /**
+     * El interruptor de las sondas diferidas (docs/10 §141b), que no es un [Change] cualquiera: además
+     * del ajuste mueve la constancia de **quién** las apagó y el instante desde el que cuentan las
+     * omisiones de §96d, y eso necesita un reloj, que vive en el ViewModel.
+     */
+    data class SetDeferredRetention(val enabled: Boolean) : SettingsIntent
 
     /** «Restaurar valores por defecto» de una sección (docs/07 §9). */
     data class Reset(val section: SettingsSection) : SettingsIntent

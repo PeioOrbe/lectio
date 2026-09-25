@@ -52,11 +52,17 @@ class SettingsScreenshotTest {
     /**
      * La sección de Entrenamiento entera, en una pantalla alta para que se vea todo lo que tiene: el
      * tamaño del trozo (docs/10 §68d), sin el aviso de comparabilidad —no cambia la presentación— y con
-     * la línea de a qué textos se aplica; la comprensión; y, de la fase 6, la sesión que «Entrenar» ofrece
-     * primero y la distancia a la pantalla «sin introducir», sin aviso tampoco (no van al snapshot).
+     * la línea de a qué textos se aplica; la comprensión; de la fase 6, la sesión que «Entrenar» ofrece
+     * primero y la distancia a la pantalla «sin introducir», sin aviso tampoco (no van al snapshot); y de
+     * la fase 7, las pruebas de retención diferidas —encendidas al instalar—, el aviso de que en esta
+     * versión **no se piden** (P1, docs/00; docs/08 §8) y su hora de aviso, que de fábrica es «sin aviso»
+     * (docs/10 §94b). La pantalla es 300 dp más alta que en la fase 6 por esas dos filas: si no cupieran,
+     * la captura las dejaría fuera en vez de fallar. El aviso son unas líneas más, y por eso se mira en
+     * la captura y no solo en el test de la pantalla: lo que se quiere ver es que se lee **al lado del
+     * interruptor encendido**, no al final de la sección.
      */
     @Test
-    @Config(qualifiers = "es-rES-w411dp-h1600dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    @Config(qualifiers = "es-rES-w411dp-h1900dp-normal-long-notround-any-420dpi-keyshidden-nonav")
     fun trozosDeLecturaDesplegados() {
         compose.setContent {
             LectioTheme(dynamicColor = false) {
@@ -76,7 +82,8 @@ class SettingsScreenshotTest {
     /**
      * Entrenamiento con la letra del sistema al 200 % (docs/07 §10), con la corta elegida y una distancia
      * introducida, rodada hasta la distancia: las filas crecen y la pantalla rueda, sin cortar ni el valor
-     * ni los botones.
+     * ni los botones. Con las filas de la fase 7 debajo, lo que se ve al llegar a la distancia cambia; el
+     * ajuste que se rueda hasta ver sigue siendo el mismo.
      */
     @Test
     fun entrenamientoConLetraGrande() {

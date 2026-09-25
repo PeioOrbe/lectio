@@ -32,6 +32,31 @@
     <string name="settings_eye_distance_desc">De los ojos a la pantalla, medida a mano en la postura en que haces los ejercicios. La usan los de campo visual para pasar de grados a milímetros, y cada resultado guarda la suya. Sin ella, el campo visual la pide antes de empezar.</string>
     <string name="settings_eye_distance_value">%1$d cm</string>
     <string name="settings_eye_distance_not_entered">Sin introducir</string>
+    <!--
+      Retención diferida (fase 7, docs/10 §94b, §96d y §141b): tampoco van al snapshot, sin aviso de
+      comparabilidad.
+
+      Las dos descripciones están en **condicional** a propósito, y el condicional es el arreglo: en
+      esta versión no se pide ninguna prueba diferida. Nadie llama a `ScheduleRetention` en
+      producción, y eso es una decisión escrita —docs/08 §8, «Por qué las sondas no se cablean
+      todavía»: sin el trabajador de WorkManager, cablearlo escribiría citas que no se disparan
+      nunca y llenaría `probes.csv` de sondas con `notifiedAt` vacío, que es la señal con la que ese
+      fichero distingue «avisó y no contestó» de «nunca avisó»—. Decir «vuelven a preguntar» o
+      «avisa» afirmaba en presente algo que no ocurre, y eso es justo lo que prohíbe P1 (docs/00): la
+      aplicación no afirma lo que no hace.
+
+      El hecho, en indicativo y sin fecha, lo dice `settings_retention_probes_not_wired`, que la
+      pantalla enseña **siempre** y no detrás de ninguna bandera. No promete cuándo: «todavía no» es
+      un hecho, «en una versión próxima» sería otra promesa sin medir.
+    -->
+    <string name="settings_retention_probes">Pruebas de retención diferidas</string>
+    <string name="settings_retention_probes_desc">Preguntarían otra vez a las 24 horas y a los 7 días por un texto tuyo ya leído, con preguntas distintas; en los textos del corpus no se mediría. Una sin responder se quedaría sin responder y no contaría como fallo, y tras tres seguidas se apagarían solas.</string>
+    <string name="settings_retention_probes_not_wired">Todavía no funcionan. Esta versión no pide ninguna prueba diferida: al cerrar una lectura no se anota ninguna cita, no llega ningún aviso y no queda nada que responder, ni con el interruptor encendido. Lo que elijas aquí se guarda y empezará a valer cuando la aplicación sepa pedirlas; no hay fecha.</string>
+    <string name="settings_retention_auto_disabled">La aplicación las desactivó sola el %1$s, tras tres pruebas seguidas sin responder. Al volver a activarlas, el recuento empieza de cero.</string>
+    <string name="settings_retention_hour">Hora del aviso</string>
+    <string name="settings_retention_hour_desc">A qué hora del día avisaría una prueba diferida. Sin aviso, esperaría a que abras la aplicación. Solo avisaría con las pruebas diferidas activadas.</string>
+    <string name="settings_retention_hour_value">%1$02d:00</string>
+    <string name="settings_retention_hour_none">Sin aviso</string>
     <string name="settings_section_grouping">Agrupación</string>
     <string name="settings_grouping_claim">Agrupar varias palabras en una sola fijación es una propuesta del método de Campayo, no un resultado establecido. Lo que esta aplicación hace es medirlo: cuántas palabras por fijación sostienes sin que baje tu comprensión.</string>
     <string name="settings_words_per_fixation">Palabras por fijación</string>

@@ -1,5 +1,6 @@
 package app.lectio.feature.settings
 
+import app.lectio.core.model.DeferredRetentionLimits
 import app.lectio.core.model.EyeDistanceLimits
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
@@ -58,6 +59,32 @@ class SettingsStepsTest : StringSpec({
         SettingsSteps.eyeDistanceDown(80) shouldBe 79
         SettingsSteps.eyeDistanceDown(20) shouldBe EyeDistanceLimits.NOT_ENTERED
         SettingsSteps.eyeDistanceDown(EyeDistanceLimits.NOT_ENTERED) shouldBe EyeDistanceLimits.NOT_ENTERED
+    }
+
+    // Fase 7 (docs/10 §94b): la hora del aviso, con «sin aviso» debajo de la primera hora del día.
+    "la hora del aviso: «+» sin aviso da la primera hora del día y sube hasta la última" {
+        SettingsSteps.notificationHourUp(null) shouldBe DeferredRetentionLimits.MIN_HOUR
+        SettingsSteps.notificationHourUp(0) shouldBe 1
+        SettingsSteps.notificationHourUp(22) shouldBe DeferredRetentionLimits.MAX_HOUR
+        SettingsSteps.notificationHourUp(23) shouldBe DeferredRetentionLimits.MAX_HOUR
+    }
+
+    "la hora del aviso: «−» baja de hora en hora, y en la primera vuelve a «sin aviso»" {
+        SettingsSteps.notificationHourDown(23) shouldBe 22
+        SettingsSteps.notificationHourDown(1) shouldBe 0
+        SettingsSteps.notificationHourDown(0) shouldBe null
+        SettingsSteps.notificationHourDown(null) shouldBe null
+    }
+
+    "lo que piden «+» y «−» en la hora sobrevive a los ajustes coherentes: «sin aviso» se guarda" {
+        val hours: List<Int?> = listOf(null) + DeferredRetentionLimits.HOURS.toList()
+        hours.forEach { hour ->
+            val asked = listOf(SettingsSteps.notificationHourDown(hour), SettingsSteps.notificationHourUp(hour))
+            asked.forEach { value ->
+                UserPreferences(deferredRetentionNotificationHour = value)
+                    .coherent().deferredRetentionNotificationHour shouldBe value
+            }
+        }
     }
 
     "lo que piden «+» y «−» sobrevive a los ajustes coherentes: «sin introducir» se alcanza y se guarda" {

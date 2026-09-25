@@ -10,7 +10,9 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
+import java.time.Instant
 
 /**
  * Los ajustes coherentes: lo que la pantalla de ajustes guarda y lo que el lector lee cumplen
@@ -200,5 +202,72 @@ class UserPreferencesTest : StringSpec({
         defaults.wordsPerFixation shouldBe FixationLimits.MIN_WORDS_PER_FIXATION
         defaults.fixationsPerLine shouldBe FixationLimits.MAX_FIXATIONS_PER_LINE
         defaults.chunkTimingId shouldBe ChunkingDefaults.TIMING_FIXED_PLUS_LINEAR
+    }
+
+    // Fase 7, la retención diferida (docs/10 §93c, §94b, §96d y §141b).
+    "las sondas diferidas nacen encendidas, sin hora de aviso y sin ninguna marca" {
+        val defaults = UserPreferences()
+        defaults.deferredRetentionEnabled shouldBe true
+        defaults.deferredRetentionNotificationHour shouldBe null
+        defaults.deferredRetentionAutoDisabledAt shouldBe null
+        defaults.deferredRetentionSkipsCountedFrom shouldBe null
+    }
+
+    "una hora de aviso imposible queda sin aviso, y no acotada a una hora que nadie eligió" {
+        checkAll(Arb.int(-100..100).orNull()) { hour ->
+            val c = UserPreferences(deferredRetentionNotificationHour = hour).coherent()
+            withClue(hour) {
+                c.deferredRetentionNotificationHour shouldBe hour?.takeIf { it in DeferredRetentionLimits.HOURS }
+            }
+            c.coherent() shouldBe c
+        }
+        // las cuatro de los bordes, que es donde un `coerceIn` se parecería a lo correcto
+        listOf(-1 to null, 24 to null, 0 to 0, 23 to 23).forEach { (asked, expected) ->
+            withClue(asked) {
+                UserPreferences(deferredRetentionNotificationHour = asked)
+                    .coherent().deferredRetentionNotificationHour shouldBe expected
+            }
+        }
+    }
+
+    // Con la marca puesta y el interruptor encendido, Ajustes contaría que las apagó la aplicación
+    // mientras están funcionando: es justo la clase de frase que vigila P1.
+    "la marca del apagado automático no sobrevive a unas sondas encendidas" {
+        val at = Instant.ofEpochMilli(1_700_000_000_000)
+        UserPreferences(deferredRetentionEnabled = true, deferredRetentionAutoDisabledAt = at)
+            .coherent().deferredRetentionAutoDisabledAt shouldBe null
+        UserPreferences(deferredRetentionEnabled = false, deferredRetentionAutoDisabledAt = at)
+            .coherent().deferredRetentionAutoDisabledAt shouldBe at
+    }
+
+    "el apagado automático de §96d deja su fecha, y coherent() no se la lleva" {
+        val at = Instant.ofEpochMilli(1_700_000_000_000)
+        val after = UserPreferences().withDeferredRetentionProbesDisabledByApp(at)
+        after.deferredRetentionEnabled shouldBe false
+        after.deferredRetentionAutoDisabledAt shouldBe at
+        after.coherent() shouldBe after
+    }
+
+    // Lo que hace reversible el apagado de §96d: sin reiniciar el recuento, la racha que se deriva de
+    // las filas ya escritas seguiría valiendo tres y se apagarían otra vez en la siguiente sonda.
+    "volver a encenderlas borra la marca de la app y reinicia el recuento de omisiones" {
+        val disabledAt = Instant.ofEpochMilli(1_700_000_000_000)
+        val reEnabledAt = Instant.ofEpochMilli(1_700_009_999_000)
+        val after = UserPreferences()
+            .withDeferredRetentionProbesDisabledByApp(disabledAt)
+            .withDeferredRetentionProbes(enabled = true, at = reEnabledAt)
+        after.deferredRetentionEnabled shouldBe true
+        after.deferredRetentionAutoDisabledAt shouldBe null
+        after.deferredRetentionSkipsCountedFrom shouldBe reEnabledAt
+        after.coherent() shouldBe after
+    }
+
+    "apagarlas a mano no deja la marca de la app y no mueve el «cuenta desde»" {
+        val countedFrom = Instant.ofEpochMilli(1_700_000_000_000)
+        val off = UserPreferences(deferredRetentionSkipsCountedFrom = countedFrom)
+            .withDeferredRetentionProbes(enabled = false, at = Instant.ofEpochMilli(1_800_000_000_000))
+        off.deferredRetentionEnabled shouldBe false
+        off.deferredRetentionAutoDisabledAt shouldBe null
+        off.deferredRetentionSkipsCountedFrom shouldBe countedFrom
     }
 })

@@ -22,6 +22,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +45,10 @@ import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.engine.metrics.ScoreFormula
 import app.lectio.engine.orp.OrpStrategyId
 import app.lectio.engine.rsvp.ChunkTiming
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
@@ -100,7 +105,7 @@ fun SettingsScreen(
                 AppearanceSection(p, change)
             }
             Section(SettingsSection.TRAINING, R.string.settings_section_training, state, onIntent) {
-                TrainingSection(p, change)
+                TrainingSection(p, change, onIntent)
             }
             DiagnosticsSection(onIntent)
         }
@@ -235,7 +240,8 @@ private fun AppearanceSection(
 /**
  * Entrenamiento (docs/07 §9, sección 6, que llega por partes): el tamaño del trozo de lectura (fase 2,
  * docs/10 §68d), la comprensión (fase 3) y, en la fase 6, la sesión que «Entrenar» ofrece primero y la
- * distancia a la pantalla (docs/07 §9). El trozo no lleva el aviso de comparabilidad: no
+ * distancia a la pantalla (docs/07 §9), y en la fase 7 la retención diferida. El trozo no lleva el aviso
+ * de comparabilidad: no
  * cambia la presentación y no va al snapshot, porque cada trozo guarda sus palabras y es eso lo que el
  * análisis compara. Los dos límites se acotan entre sí con la separación mínima de [ChunkSizeLimits],
  * que es la condición para que algún final de párrafo caiga dentro del intervalo (docs/10 §69b).
@@ -244,6 +250,7 @@ private fun AppearanceSection(
 private fun TrainingSection(
     p: UserPreferences,
     change: Change,
+    onIntent: (SettingsIntent) -> Unit,
 ) {
     Text(
         stringResource(R.string.settings_chunk_note),
@@ -260,7 +267,96 @@ private fun TrainingSection(
     }
     ComprehensionSettings(p, change)
     SessionSettings(p, change)
+    RetentionSettings(p, change, onIntent)
 }
+
+/**
+ * La retención diferida (fase 7, docs/10 §94b, §96d y §141b): el interruptor de las sondas de 24 h y 7
+ * días, y la hora a la que avisarían. Ninguno lleva el aviso de comparabilidad, y tampoco por descuido:
+ * **no van a `SessionConfigSnapshot`**, como la sesión y la distancia de la fase 6 (docs/07 §8.3). No
+ * cambian cómo se presenta un texto; deciden si después se vuelve a medir, y cada sonda guarda ya su
+ * ventana, su cita y cuándo se respondió.
+ *
+ * El interruptor va por [SettingsIntent.SetDeferredRetention] y no por un cambio cualquiera: al
+ * encenderlas hay que borrar la constancia del apagado automático y reiniciar el recuento de omisiones,
+ * y eso lleva un instante que la pantalla no debe inventarse.
+ *
+ * Si las apagó la app, se dice **cuándo y que fue ella**: §96d pide que la desactivación no desaparezca
+ * en silencio, y con el interruptor apagado y sin más texto no habría forma de saber quién lo apagó.
+ *
+ * **Y se dice que esto todavía no funciona**, que es lo que P1 (docs/00) obliga a decir aquí: en esta
+ * versión nadie llama a `ScheduleRetention`, así que cerrar una lectura no anota ninguna cita en
+ * `retention_probe`, no se encola nada y no llega ningún aviso —ni con el interruptor encendido, que de
+ * fábrica lo está—. No es un olvido que se arregle cableándolo: docs/08 §8 («Por qué las sondas no se
+ * cablean todavía») lo deja por escrito, porque sin el trabajador de WorkManager las filas se
+ * escribirían para no dispararse nunca y `probes.csv` perdería la señal con la que distingue «avisó y no
+ * contestó» de «nunca avisó». Lo que se arregla, entonces, es **lo que la pantalla dice**.
+ *
+ * El aviso no lleva bandera en [SettingsUiState] y no se puede ocultar: no es un estado del lector, es
+ * un hecho de esta versión, y una bandera es algo que puede quedarse en `false` y dejar la promesa en
+ * pantalla. Cuando las sondas se cableen, lo que se borra es esta línea y el condicional de las dos
+ * descripciones. Tampoco es un [ClaimNote]: las categorías de P2 clasifican afirmaciones sobre la
+ * lectura —evidencia, propuesta, hipótesis—, y «esto no está hecho» no es ninguna de las tres.
+ */
+@Composable
+private fun RetentionSettings(
+    p: UserPreferences,
+    change: Change,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    SwitchRow(DEFERRED_RETENTION, p.deferredRetentionEnabled) { v ->
+        onIntent(SettingsIntent.SetDeferredRetention(v))
+    }
+    Text(
+        stringResource(R.string.settings_retention_probes_not_wired),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+    val autoDisabledAt = p.deferredRetentionAutoDisabledAt
+    if (autoDisabledAt != null) {
+        Text(
+            stringResource(R.string.settings_retention_auto_disabled, appDate(autoDisabledAt)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.tertiary,
+        )
+    }
+    NotificationHourRow(p.deferredRetentionNotificationHour) { v ->
+        change { it.copy(deferredRetentionNotificationHour = v) }
+    }
+}
+
+/**
+ * La hora del aviso, o «sin aviso», que es el valor de fábrica (docs/10 §94b). Sin aviso no hay número
+ * que enseñar, como en la distancia a la pantalla: «+» lleva a la primera hora del día y sube de hora en
+ * hora; «−» en la primera vuelve a dejarlo sin aviso ([SettingsSteps.notificationHourDown] y
+ * [SettingsSteps.notificationHourUp]).
+ */
+@Composable
+private fun NotificationHourRow(
+    value: Int?,
+    onChange: (Int?) -> Unit,
+) {
+    StepperRow(
+        RETENTION_HOUR,
+        if (value == null) {
+            stringResource(R.string.settings_retention_hour_none)
+        } else {
+            stringResource(R.string.settings_retention_hour_value, value)
+        },
+        onDown = { onChange(SettingsSteps.notificationHourDown(value)) },
+        onUp = { onChange(SettingsSteps.notificationHourUp(value)) },
+    )
+}
+
+/**
+ * Una fecha con el idioma **de la app** y la zona del dispositivo, como en la biblioteca: el de la JVM
+ * es el mismo en el móvil, pero no lo elige el usuario.
+ */
+@Composable
+private fun appDate(at: Instant): String = DateTimeFormatter
+    .ofLocalizedDate(FormatStyle.MEDIUM)
+    .withLocale(LocalContext.current.resources.configuration.locales[0])
+    .format(at.atZone(ZoneId.systemDefault()))
 
 /**
  * La sesión de entrenamiento y la distancia a la pantalla (fase 6, docs/07 §9). Ninguna
@@ -656,6 +752,12 @@ private val CONFIDENCE = Setting(R.string.settings_confidence, R.string.settings
 // --- la sesión y la distancia (fase 6): no van al snapshot, así que no llevan aviso ---
 private val SESSION_KIND = Setting(R.string.settings_session_kind, R.string.settings_session_kind_desc)
 private val EYE_DISTANCE = Setting(R.string.settings_eye_distance, R.string.settings_eye_distance_desc)
+
+// --- la retención diferida (fase 7): tampoco van al snapshot, así que tampoco llevan aviso ---
+private val DEFERRED_RETENTION =
+    Setting(R.string.settings_retention_probes, R.string.settings_retention_probes_desc)
+private val RETENTION_HOUR =
+    Setting(R.string.settings_retention_hour, R.string.settings_retention_hour_desc)
 
 /** Con menos de cuatro ítems la escala bruta va de 25 en 25 puntos y no distingue nada. */
 private const val QUESTIONS_MIN = 4

@@ -16,10 +16,13 @@ import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.double
 import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 
 /**
  * Las pruebas de propiedad llevan su semilla explícita: en los módulos de Android no la fija el
@@ -130,6 +133,72 @@ class PreferencesMapperTest : StringSpec({
             SessionPlanKind.FULL
         PreferencesMapper.toPreferences(userSettings { defaultSessionKind = SessionKindProto.SESSION_KIND_UNSPECIFIED })
             .defaultSessionKind shouldBe SessionPlanKind.FULL
+    }
+
+    // Fase 7 (docs/06 §7, docs/10 §94b y §96d): el grupo 100, la retención diferida
+    "las sondas diferidas, la hora y las dos marcas van y vuelven tal cual, también las incoherentes" {
+        // Cualquier epoch millis, también uno negativo: la ida y vuelta de un instante es exacta al
+        // milisegundo en todo el rango, y una fecha anterior a 1970 no es un caso imposible de leer.
+        val instants = Arb.long().map(Instant::ofEpochMilli)
+        checkAll(
+            seeded,
+            Arb.boolean(),
+            Arb.int(-5..30).orNull(), // también horas imposibles: recortarlas es de coherent(), no de aquí
+            instants.orNull(),
+            instants.orNull(),
+        ) { enabled, hour, disabledAt, countedFrom ->
+            val prefs = UserPreferences(
+                deferredRetentionEnabled = enabled,
+                deferredRetentionNotificationHour = hour,
+                deferredRetentionAutoDisabledAt = disabledAt,
+                deferredRetentionSkipsCountedFrom = countedFrom,
+            )
+            PreferencesMapper.toPreferences(PreferencesMapper.toProto(prefs)) shouldBe prefs
+        }
+    }
+
+    "un Proto de antes de la fase 7 deja las sondas diferidas activadas, sin aviso y sin marcas" {
+        val stamp = Instant.ofEpochMilli(1_700_000_000_000)
+        val old = PreferencesMapper.toProto(
+            UserPreferences(
+                deferredRetentionEnabled = false,
+                deferredRetentionNotificationHour = 9,
+                deferredRetentionAutoDisabledAt = stamp,
+                deferredRetentionSkipsCountedFrom = stamp,
+            ),
+        )
+            .toBuilder()
+            .clearDeferredRetentionEnabled()
+            .clearDeferredRetentionNotificationHour()
+            .clearDeferredRetentionAutoDisabledAtMillis()
+            .clearDeferredRetentionSkipsCountedFromMillis()
+            .build()
+        old.hasDeferredRetentionEnabled().shouldBeFalse()
+        val prefs = PreferencesMapper.toPreferences(old)
+        prefs.deferredRetentionEnabled shouldBe true
+        prefs.deferredRetentionNotificationHour shouldBe null
+        prefs.deferredRetentionAutoDisabledAt shouldBe null
+        prefs.deferredRetentionSkipsCountedFrom shouldBe null
+    }
+
+    "unas sondas apagadas se leen apagadas, y no con el «activadas» por defecto" {
+        PreferencesMapper.toPreferences(userSettings { deferredRetentionEnabled = false })
+            .deferredRetentionEnabled shouldBe false
+    }
+
+    // Lo que distingue «ausente» de «vale 0» en este grupo: medianoche es una hora que alguien puede
+    // elegir y el 1 de enero de 1970 es una fecha. Leer cualquiera de las dos como «no hay» haría que
+    // Ajustes contara que la app apagó las sondas hace medio siglo.
+    "medianoche es una hora y 1970 es una fecha: ninguna se lee como «no hay»" {
+        val proto = userSettings {
+            deferredRetentionNotificationHour = 0
+            deferredRetentionAutoDisabledAtMillis = 0L
+            deferredRetentionSkipsCountedFromMillis = 0L
+        }
+        val prefs = PreferencesMapper.toPreferences(proto)
+        prefs.deferredRetentionNotificationHour shouldBe 0
+        prefs.deferredRetentionAutoDisabledAt shouldBe Instant.EPOCH
+        prefs.deferredRetentionSkipsCountedFrom shouldBe Instant.EPOCH
     }
 
     "un peso de pregunta que falta toma el valor por defecto" {

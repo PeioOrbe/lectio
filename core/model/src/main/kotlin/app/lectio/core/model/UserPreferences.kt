@@ -1,5 +1,7 @@
 package app.lectio.core.model
 
+import java.time.Instant
+
 /**
  * Los ajustes del usuario (docs/03 §3), en Kotlin puro. `:core:datastore` los guarda en
  * `UserSettings` (Proto) y los traduce a esta clase; los valores por defecto viven aquí, una sola
@@ -10,6 +12,8 @@ package app.lectio.core.model
  * estrategia ORP configurable y el par A/B (hueco G4), el tema del lector (G4), las teclas de
  * volumen (§100b), la vibración (§101b) y el marcapasos, que docs/03 §2.3 ya congelaba.
  * Añadido de la fase 2: el tamaño del trozo de entrenamiento (docs/10 §68d), que no se congela.
+ * Añadidos de la fase 7: los cuatro de la retención diferida, que tampoco se congelan y explican en
+ * su propio KDoc por qué no.
  */
 data class UserPreferences(
     // --- velocidad (docs/10 §33b, §34b, §35b) ---
@@ -120,6 +124,63 @@ data class UserPreferences(
      * cualquier otro. No va a [SessionConfigSnapshot]: la sesión guarda su propio `planKind`.
      */
     val defaultSessionKind: SessionPlanKind = SessionPlanKind.FULL,
+    // --- retención diferida (fase 7, docs/06 §7, docs/10 §93c, §94b, §96d y §141b) ---
+    /**
+     * Si se programan las sondas de retención **diferidas**: la de 24 h y la de 7 días, las dos que
+     * salen de la sesión y llevan notificación (docs/06 §7). La inmediata y la de 10 minutos ocurren
+     * dentro de la sesión y este interruptor no las toca.
+     *
+     * Activado al instalar: las cuatro ventanas son el diseño decidido (docs/10 §93c) y Ajustes tiene
+     * que servir sin entrar nunca (docs/07 §9). Lo que no viene puesto es la **hora del aviso**
+     * ([deferredRetentionNotificationHour]), así que de fábrica la sonda espera a que abras la app y no
+     * interrumpe; el aviso sale solo si esto está activado (docs/10 §141b).
+     *
+     * Apagarlo no convierte en fallo ninguna sonda pendiente: sin responder queda con
+     * `completedAt = null`, que es «sin responder» y no un cero (docs/10 §96b y P1).
+     *
+     * **No va a [SessionConfigSnapshot]**, y está pensado y descartado, no olvidado (CLAUDE.md, regla
+     * 6). El snapshot congela lo que cambia **cómo se presenta un texto**, y el precedente exacto es el
+     * de la fase 6 en docs/07 §8.3: la sesión de entrenamiento y la distancia a la pantalla tampoco van.
+     * Esto no presenta nada; decide si **después** se vuelve a medir. Y lo que hace falta para leer esa
+     * medida dos años después ya está en la medida: cada fila de `retention_probe` guarda su ventana, su
+     * `scheduledFor` y su `completedAt`, el retraso sale de esa diferencia y no del nominal (docs/06 §7),
+     * y el plazo nominal de cada ventana vive en `:engine:metrics`, no en un ajuste.
+     */
+    val deferredRetentionEnabled: Boolean = true,
+    /**
+     * La hora local a la que avisa la sonda diferida (docs/10 §94b), de
+     * [DeferredRetentionLimits.MIN_HOUR] a [DeferredRetentionLimits.MAX_HOUR]. `null` = **sin aviso**, y
+     * es el valor de fábrica: «por defecto no hay ninguna».
+     *
+     * Es una hora de reloj de pared, no un instante: cambiar de zona horaria mueve el aviso y **nunca**
+     * la cita de la sonda, que es un instante absoluto (`retention_probe.scheduledFor`). Tampoco va al
+     * snapshot, por lo mismo que [deferredRetentionEnabled].
+     *
+     * [coherent] deja en `null` cualquier hora fuera del intervalo: quedarse sin aviso es honesto, y una
+     * hora inventada avisaría a una hora que nadie eligió.
+     */
+    val deferredRetentionNotificationHour: Int? = null,
+    /**
+     * Cuándo **la app** apagó sola las sondas diferidas, tras tres omisiones seguidas (docs/10 §96d).
+     * `null` = no lo ha hecho, y entonces, si están apagadas, las apagó el lector.
+     *
+     * La diferencia es el motivo de que este campo exista: §96d pide que la desactivación «deje
+     * constancia en Ajustes, para que no desaparezca en silencio», y una constancia que no distingue
+     * quién apagó no dice nada. No es una medida ni entra en ninguna cifra: es la fecha de un acto de la
+     * app. [coherent] la borra si las sondas están encendidas, porque entonces sería falsa.
+     */
+    val deferredRetentionAutoDisabledAt: Instant? = null,
+    /**
+     * Desde qué instante cuentan las omisiones que pueden volver a apagar las sondas (docs/10 §96d). Lo
+     * estampa [withDeferredRetentionProbes] cuando el lector las vuelve a encender; `null` es «desde el
+     * principio», el valor de fábrica.
+     *
+     * Sin este dato, volver a encenderlas no serviría de nada: la racha de tres se deriva de las filas
+     * de `retention_probe` que ya están escritas, seguiría valiendo tres y se apagarían otra vez en la
+     * siguiente sonda. No hace falta ninguna columna nueva en la base —las omisiones se siguen contando
+     * de esas filas—: esto solo dice desde dónde se miran.
+     */
+    val deferredRetentionSkipsCountedFrom: Instant? = null,
     // --- privacidad y avanzado ---
     val remoteLlmEnabled: Boolean = false,
     val ondeviceLlmEnabled: Boolean = false,
@@ -299,6 +360,60 @@ object EyeDistanceLimits {
 }
 
 /**
+ * Los límites de la hora del aviso de retención (docs/10 §94b), públicos para que Ajustes construya su
+ * control con los mismos números que impone [coherent]. No hay centinela de «sin aviso»: eso es `null`
+ * en [UserPreferences.deferredRetentionNotificationHour], porque 0 es una hora válida —medianoche— y un
+ * centinela dentro del rango de horas no se podría distinguir de una hora elegida.
+ */
+object DeferredRetentionLimits {
+    /** Medianoche: la primera hora del día, y el borde por debajo del cual la fila queda «sin aviso». */
+    const val MIN_HOUR = 0
+
+    /** Las once de la noche: la última hora que existe en un reloj de 24 horas. */
+    const val MAX_HOUR = 23
+
+    /** Las horas que [coherent] admite; cualquier otra deja el aviso en `null`. */
+    val HOURS = MIN_HOUR..MAX_HOUR
+}
+
+/**
+ * Enciende o apaga las sondas diferidas **dejando constancia de quién lo hizo** (docs/10 §96d). Es el
+ * camino por el que pasa el interruptor de Ajustes, porque el ajuste no viaja solo:
+ *
+ * - Encenderlas borra la marca del apagado automático —ya no es cierto que las tenga apagadas la app— y
+ *   estampa [UserPreferences.deferredRetentionSkipsCountedFrom] en [at]: el recuento de omisiones
+ *   empieza de cero, que es lo que hace **reversible** el apagado de §96d. Sin eso, la racha derivada
+ *   seguiría valiendo tres y se apagarían otra vez en la siguiente sonda.
+ * - Apagarlas a mano borra la marca también: desde ese momento están apagadas porque lo dijo el lector, y
+ *   Ajustes no puede contar otra cosa. No mueve el «cuenta desde», que solo lo mueve encenderlas.
+ *
+ * [at] es el instante en que se tocó el interruptor y lo da el reloj de quien llama: `:core:model` es
+ * Kotlin puro y aquí no se consulta ningún reloj.
+ */
+fun UserPreferences.withDeferredRetentionProbes(
+    enabled: Boolean,
+    at: Instant,
+): UserPreferences = copy(
+    deferredRetentionEnabled = enabled,
+    deferredRetentionAutoDisabledAt = null,
+    deferredRetentionSkipsCountedFrom = if (enabled) at else deferredRetentionSkipsCountedFrom,
+)
+
+/**
+ * El apagado automático de docs/10 §96d: tres omisiones seguidas y las sondas diferidas se apagan solas,
+ * dejando la fecha para que Ajustes lo cuente. Lo llama quien cuenta las omisiones, no Ajustes: el
+ * interruptor de la pantalla es siempre [withDeferredRetentionProbes], que es lo que distingue el
+ * apagado del lector del de la app.
+ *
+ * No toca el «cuenta desde»: las omisiones que llevaron a este apagado siguen siendo las que eran, y lo
+ * que las perdona es que el lector vuelva a encender las sondas.
+ */
+fun UserPreferences.withDeferredRetentionProbesDisabledByApp(at: Instant): UserPreferences = copy(
+    deferredRetentionEnabled = false,
+    deferredRetentionAutoDisabledAt = at,
+)
+
+/**
  * Los ajustes con sus invariantes: `minWpm < maxWpm`, el WPM inicial entre los dos, paso y suelo
  * positivos, y el tope de velocidad por debajo de la que haría que el suelo de palabra igualara o
  * superara la duración base, porque ahí la renormalización de docs/04 §2.2 no tiene solución
@@ -323,6 +438,12 @@ object EyeDistanceLimits {
  * [EyeDistanceLimits.MIN_CM] y [EyeDistanceLimits.MAX_CM] —una negativa no se ha introducido, y una
  * fuera del intervalo se acota a él—, y la sesión por defecto es la completa o la corta: cualquier
  * otra clase, que «Entrenar» no sabe ofrecer, vuelve a la completa.
+ *
+ * La fase 7, la retención diferida, con dos invariantes que no son recortes de rango sino de
+ * honestidad. Una hora de aviso fuera de [DeferredRetentionLimits.HOURS] queda **sin aviso**, que es su
+ * valor por defecto: acotarla a 0 o a 23 avisaría a una hora que nadie eligió. Y la marca del apagado
+ * automático se borra si las sondas están encendidas: con las dos cosas a la vez, Ajustes diría que las
+ * apagó la app mientras están funcionando, que es exactamente la clase de frase que vigila P1.
  */
 fun UserPreferences.coherent(): UserPreferences {
     val floor = minWordMillis.coerceAtLeast(1)
@@ -357,6 +478,9 @@ fun UserPreferences.coherent(): UserPreferences {
         },
         defaultSessionKind = defaultSessionKind.takeIf { it == SessionPlanKind.FULL || it == SessionPlanKind.SHORT }
             ?: SessionPlanKind.FULL,
+        deferredRetentionNotificationHour = deferredRetentionNotificationHour
+            ?.takeIf { it in DeferredRetentionLimits.HOURS },
+        deferredRetentionAutoDisabledAt = deferredRetentionAutoDisabledAt.takeIf { !deferredRetentionEnabled },
     )
 }
 

@@ -27,6 +27,19 @@
     <string name="settings_eye_distance_desc">From your eyes to the screen, measured by hand in the posture you use for the drills. The visual field drills use it to turn degrees into millimetres, and each result keeps its own. Without it, the visual field drill asks for it before starting.</string>
     <string name="settings_eye_distance_value">%1$d cm</string>
     <string name="settings_eye_distance_not_entered">Not entered</string>
+    <!--
+      Retención diferida: las dos descripciones van en condicional («would»), y el
+      not_wired en indicativo, por lo que explica values/strings.xml. Mismo contenido,
+      no una traducción más suave: P1 vale igual en los dos idiomas.
+    -->
+    <string name="settings_retention_probes">Deferred retention tests</string>
+    <string name="settings_retention_probes_desc">They would ask again after 24 hours and after 7 days about one of your own texts you already read, with different questions; on corpus texts it would not be measured. One left unanswered would stay unanswered and would not count as a failure, and after three in a row they would switch themselves off.</string>
+    <string name="settings_retention_probes_not_wired">These do not work yet. This version asks for no deferred test at all: finishing a reading records no appointment, no reminder arrives and nothing is left to answer, not even with the switch on. What you choose here is saved and will start to count once the app knows how to ask; there is no date.</string>
+    <string name="settings_retention_auto_disabled">The app switched them off by itself on %1$s, after three tests in a row with no answer. Turning them back on starts the count from zero.</string>
+    <string name="settings_retention_hour">Reminder time</string>
+    <string name="settings_retention_hour_desc">What time of day a deferred test would remind you. With no reminder, it would wait until you open the app. It would only remind you with deferred tests on.</string>
+    <string name="settings_retention_hour_value">%1$02d:00</string>
+    <string name="settings_retention_hour_none">No reminder</string>
     <string name="settings_section_grouping">Grouping</string>
     <string name="settings_grouping_claim">Taking in several words in a single fixation is a proposal from the Campayo method, not an established result. What this app does is measure it: how many words per fixation you can sustain without your comprehension dropping.</string>
     <string name="settings_words_per_fixation">Words per fixation</string>
