@@ -62,3 +62,56 @@ class DecideDailyExport(
         b: Instant,
     ): Boolean = a.atZone(zone).toLocalDate() == b.atZone(zone).toLocalDate()
 }
+
+/**
+ * Qué hizo la copia diaria en esta pasada. Dos casos y no uno, porque «no tocaba» y «tocaba y esto es
+ * lo que salió» son las dos cosas que Ajustes → Datos tiene que poder distinguir.
+ */
+sealed interface DailyExportReport {
+    /** No tocaba, con el motivo de [DecideDailyExport]. Nada se ha escrito y nada se ha anotado. */
+    data class NotNeeded(val decision: DailyExportDecision) : DailyExportReport
+
+    /** Tocaba y se intentó. El resultado dice si hay copia y, si no la hay, por qué. */
+    data class Attempted(val outcome: DailyBackupOutcome) : DailyExportReport
+}
+
+/**
+ * La copia automática diaria de punta a punta (docs/03 §5.1 punto 2, docs/10 §24c): decidir, escribir
+ * y anotar, **en ese orden y solo en ese orden**.
+ *
+ * Por qué existe además de [DecideDailyExport]: la regla que de verdad protege los datos es que la
+ * marca se anote **después** de que la escritura termine bien, y una regla de orden no se puede
+ * garantizar en dos clases que no se conocen. Aquí sí, y de una forma que el compilador sostiene: el
+ * único instante que llega a [DailyExportMark.recordSuccessfulExport] es el
+ * [DailyBackupOutcome.Copied.completedAt] que devuelve quien escribió los bytes. Este caso de uso
+ * recibe [Instant] para decidir el día, pero **ese** instante no se anota nunca, y un intento que
+ * falló no produce ningún `Copied` del que sacar otro.
+ *
+ * **La zona se recibe una vez y se usa dos**: para el día del calendario de la decisión y para el día
+ * del nombre del fichero. Con dos zonas distintas, la copia del día 26 podría llamarse «25».
+ *
+ * **Lo que esto no hace: dispararse.** Quién lo llama cada día es WorkManager, y ese trabajador no es
+ * de esta pieza. Tampoco reintenta: si sale [DailyBackupOutcome.Failed], la marca se queda como
+ * estaba y la siguiente pasada vuelve a ver que hoy toca. Eso es el reintento.
+ */
+class RunDailyExport(
+    private val state: ExportStateStore,
+    private val exporter: DataExporter,
+    private val backups: DailyBackupStore,
+    private val zone: ZoneId,
+) {
+    private val decide = DecideDailyExport(state, zone)
+
+    suspend operator fun invoke(now: Instant): DailyExportReport {
+        val decision = decide(now)
+        if (decision !is DailyExportDecision.Export) return DailyExportReport.NotNeeded(decision)
+        val outcome = backups.write(now.atZone(zone).toLocalDate()) { out ->
+            // El mismo volcado que `lectio-full.json` de la exportación manual: mismo contenido, otro
+            // nombre (docs/03 §5). `writeTo` no cierra el flujo; lo cierra quien lo abrió.
+            exporter.writeTo(out, ExportFormat.FULL_JSON)
+        }
+        // La única rama que anota, y con el instante del propio resultado.
+        if (outcome is DailyBackupOutcome.Copied) state.recordSuccessfulExport(outcome.completedAt)
+        return DailyExportReport.Attempted(outcome)
+    }
+}

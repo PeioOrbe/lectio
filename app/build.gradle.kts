@@ -36,6 +36,12 @@ dependencies {
     implementation(project(":data:library"))
     implementation(project(":data:sessions"))
     implementation(project(":data:corpus"))
+    // La copia diaria (docs/03 §5.2). La app no la nombra: la pide `RunDailyExport`, que se provee en
+    // :data:sessions. Va declarada igual que los extractores de abajo porque el motivo es el mismo:
+    // `DailyBackupModule` solo llega al grafo de Hilt si su módulo está en el classpath de compilación
+    // de :app, y por `implementation` de :data:sessions no llega. Sin esto, el día que alguien inyecte
+    // `RunDailyExport` —el trabajador periódico del grupo 3— :app no compila.
+    implementation(project(":data:export"))
     // Los extractores de la ingesta (docs/05 §2) entran en el grafo por su @IntoSet; la app no los nombra.
     implementation(project(":data:ingest-pdf"))
     implementation(project(":data:ingest-text"))

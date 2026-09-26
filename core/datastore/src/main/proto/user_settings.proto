@@ -15,8 +15,12 @@
 // Cómo se eligen los números, para que el siguiente no tenga que adivinarlo: **una decena por fase**
 // —80 la fase 2, 90 la fase 6, 100 la fase 7—, y los números que sobran de la decena se dejan
 // **libres**, nunca `reserved`. Un número `reserved` no se puede volver a usar jamás: es para uno
-// retirado (el 43 y el 44), no para uno que se guarda. Lo que falte de la fase 7 —la exportación
-// diaria de docs/10 §23b y el recordatorio diario de §140b— entra del 104 al 109 sin abrir decena.
+// retirado (el 43 y el 44), no para uno que se guarda. Lo que falte de la fase 7 —el recordatorio
+// diario de docs/10 §140b— entra del 104 al 109 sin abrir decena.
+//
+// **La exportación diaria de docs/10 §23b no entra aquí**, aunque esta cabecera la contara: su marca
+// no es un ajuste —el lector no la ve ni la cambia— y vive en `export_state.proto`, con su motivo
+// escrito allí. Los números 104 a 109 siguen libres.
 
 syntax = "proto3";
 
