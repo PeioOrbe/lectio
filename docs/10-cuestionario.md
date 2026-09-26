@@ -20,6 +20,8 @@
 >
 > **Cierre de la fase 6 (24-09-2026):** con la fase hecha quedan **§84d y §85b** (la línea base entera, como sesión con plan de seis pasos; sus estados, en sus preguntas) y **§115b**, **§116b**, **§117b**, **§119c**, **§120 b+d** y **§121d**, cada una con su línea de lo que el código hizo de verdad. **§103** se reescribe: la ventana de 30 minutos cuenta desde la **última actividad guardada** —el comienzo, el cierre de un fragmento o el final de un paso—, que es más de lo que decía «desde el último bloque guardado». **§137** gana su efecto concreto: con la racha ≥ 3, «Entrenar» ofrece primero la sesión corta. **§118b** se extiende a la práctica libre de un ejercicio, que cuenta para el nivel del ejercicio y no para los nueve de lectura. **§171** queda anotada como no hecha, con su motivo. Y una decisión de quien integró que no tiene pregunta: en los ejercicios, el acierto que se guarda y se enseña es el de **todos** los ensayos que cuentan, y la regla de parada de niveles lee **la tasa de los que mueven la escalera** (doc. 09 G217). Lo que la fase deja abierto, en doc. 09 §13; el criterio de aceptación con su veredicto, en doc. 08 §8.
 
+> **Decisiones de la fase 8 (26-09-2026):** con la propuesta de la fase se aprobaron las que la bloqueaban —**§129a** (el preregistro bloqueado al empezar, y sin borrador: la fila nace en «Empezar»), **§131b** (sin valor p: la diferencia se compara con la dispersión propia) y **§179c** a partir de esta fase (el WPM del lector se oculta durante los bloques de un experimento)— y cinco que este documento no tiene: que **D compara el modo 4 contra el modo 2** y no contra el 1, resolviendo la contradicción que doc. 09 §11 dejó abierta; que el **WPM de los brazos con marcapasos se congela en el preregistro**; que **superar la prueba del nivel 7** es una prueba de transferencia número 2 medida con comprensión bruta ≥ 0,80; que si ningún texto cumple las **tolerancias de equiparación** de doc. 08 §4.2 se usa el más cercano y la fila lo dice; y que **C se retira de la v1**. Se aplicaron con su recomendación §132b y §134c. Cada una lleva su línea ✅. El criterio de aceptación de la fase, que no lo traía, y sus cuatro capas, en doc. 08 §8; las decisiones que tomó el código, en doc. 09 §15.
+
 ---
 
 ## §1 · Identidad y alcance
@@ -1395,6 +1397,12 @@
 
 → *Recomiendo **a**. Es la única defensa real contra el "ya me lo imaginaba".*
 
+✅ **Decidido: a** (26-09-2026, al abrir la fase 8, preguntada por 🟠). Y más fuerte de lo que dice la
+opción: **no hay borrador**. La fila del experimento nace al pulsar «Empezar» y ninguna consulta del DAO
+puede reescribir la hipótesis ni la predicción, así que no existe el momento en que fueran editables
+(doc. 09 G337). La predicción se guarda **estructurada** y no en prosa, porque el informe tiene que poder
+decir si se cumple (G334), y la pantalla la redacta desde ahí.
+
 **130. Sesiones por condición en un experimento**
 - a) 6
 - b) **12**
@@ -1413,6 +1421,11 @@
 
 → *Recomiendo **b/d**. Con N=1 y 12 sesiones, un contraste formal da una falsa sensación de rigor.*
 
+✅ **Decidido: b** (26-09-2026, al abrir la fase 8, preguntada por compuesta). Solo **b**: ni valor p ni
+intervalo de confianza, y por tanto ninguna columna de ninguno en ninguna tabla. Lo que el informe compara
+es la diferencia con la **dispersión propia entre sesiones** (doc. 08 §3.2), que es un número que este
+lector sí tiene.
+
 **132. ¿La app declara un ganador?**
 - a) Sí
 - b) **No: presenta los números y el usuario escribe la conclusión**
@@ -1420,6 +1433,10 @@
 - d) Sugiere una interpretación sin afirmarla
 
 → *Recomiendo **b**.*
+
+✅ **Decidido: b** (26-09-2026, al abrir la fase 8, por recomendación). `experiment_run.conclusion` es
+texto libre y nulo mientras no se escriba, y es **lo único de esa fila que se puede reescribir**: una
+interpretación se puede cambiar al volver a mirar los números, y no es una medida (doc. 09 G339).
 
 **133. Frecuencia de las pruebas de transferencia**
 - a) Cada 5 sesiones
@@ -1438,6 +1455,11 @@
 - d) Se avisa después
 
 → *Recomiendo **c**.*
+
+✅ **Decidido: c** (26-09-2026, al abrir la fase 8, por recomendación). Se dice que es una prueba y no
+cuál: la 2 es el juez del proyecto (doc. 08 §4.1) y nombrarla provocaría un esfuerzo extra justo en ella.
+El número de cada prueba se guarda (`transfer_test.probe`) y el informe lo dice **después**, que es donde
+ya no puede cambiar cómo se leyó.
 
 ---
 
@@ -1848,7 +1870,7 @@ Con las recomendaciones actuales, la línea base y 60 sesiones de pruebas de tra
 
 → *Recomiendo **d**: línea base, transferencia y dos experimentos piden unos 70 textos, alcanzables sin escribir todo desde cero. La **b** abarata, pero con 6 ítems cada pregunta vale un 16,7 % y la señal ya es escasa (doc. 06 §9). La **c** mete el recuerdo del texto como variable sin controlar. Revisa el presupuesto al cerrar la fase 5, cuando sepas qué experimentos te interesan de verdad.*
 
-✅ **Decidido: d** (17-09-2026, por recomendación). Los dos experimentos son **B** (RSVP frente a convencional) y **D** (grupos frente a palabra a palabra): el primero pone a prueba la afirmación central del método y el segundo es la única condición cuyo resultado el doc. 01 no se atreve a predecir. **C** (ORP) sigue acumulando observaciones pareadas gratis en cada sesión de entrenamiento con texto curado (doc. 07 §7.1), así que se podrá analizar sin gastar corpus, como análisis exploratorio y no como experimento preregistrado. **E** queda preconfigurado para más adelante.
+✅ **Decidido: d** (17-09-2026, por recomendación). Los dos experimentos son **B** (RSVP frente a convencional) y **D** (grupos frente a palabra a palabra): el primero pone a prueba la afirmación central del método y el segundo es la única condición cuyo resultado el doc. 01 no se atreve a predecir. **C** (ORP) iba a acumular observaciones pareadas gratis en cada sesión de entrenamiento con texto curado (doc. 07 §7.1), analizables sin gastar corpus; **eso no puede pasar y C se retira de la v1** (26-09-2026, al abrir la fase 8): el par de la sesión completa lee dos trozos **seguidos del mismo texto** y cada texto curado es de un solo trozo, así que el par es siempre de un texto propio con preguntas generadas y la regla de oro lo deja fuera (doc. 06 §2.5, doc. 09 §13). La salida que quedaba —dos curados de la misma familia de género— cuesta dos conjuntos por sesión y está fuera de este presupuesto. C queda **descrito y sin poderse empezar**, como **E**.
 
 **177. 🟠 Variantes para las pruebas de retención** *(hueco H10; bloquea la fase 7)*
 
@@ -1884,7 +1906,10 @@ Leído al pie de la letra, P1 prohíbe cosas que el propio diseño muestra: el W
 
 → *Recomiendo **a** para la fase 1 y **c** a partir de la fase 8: ver la velocidad durante un experimento es una fuente de expectativa (doc. 08 §1).*
 
-✅ **Decidido: a** (17-09-2026).
+✅ **Decidido: a** (17-09-2026). **Y c a partir de la fase 8** (26-09-2026, al abrirla), que es lo que la
+recomendación decía: el WPM del lector **se oculta durante los bloques de un experimento**, porque ver la
+velocidad mientras se mide es una fuente de expectativa (doc. 08 §1). Fuera de un experimento no cambia
+nada. La pantalla es de la capa D de esa fase: hoy no hay ningún bloque de experimento que ocultar.
 
 **180. 🔴 Qué pasa con las preguntas que no respondas** *(hueco H13)*
 

@@ -119,7 +119,55 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **7 — retención y dashboard, arrancada el 24-09-2026**, en la rama `fase-7-retencion`,
+Fase actual: **8 — experimentos y transferencia, abierta el 26-09-2026** en la rama
+`fase-8-experimentos`, que sale de `main` con la fase 7 ya fusionada (PR #14, merge `f28ab93b`).
+Son el preregistro, `ExperimentRunner` con su contrapeso, los cinco experimentos base, las seis
+pruebas de transferencia y sus informes (`docs/08` §2–§4 y §8). `docs/08` no le pone criterio de
+aceptación: se le puso uno al abrirla, en seis puntos, en su §8.
+
+Decidido al abrir, las doce: **§129a** (el preregistro bloqueado al empezar **y sin borrador**),
+**§131b** (sin valor p), **§179c** a partir de esta fase (el WPM del lector oculto durante un
+experimento), y cinco que `docs/10` no tenía —**D compara el modo 4 contra el modo 2** y no contra el
+1, resolviendo la contradicción que `docs/09` §11 dejó abierta; el **WPM de los brazos con marcapasos
+se congela en el preregistro**; **superar la prueba del nivel 7** es una prueba número 2 medida con
+comprensión bruta ≥ 0,80, que ningún documento definía; si ningún texto cumple las **tolerancias de
+equiparación** de `docs/08` §4.2 se usa el más cercano y la fila lo dice; y **C se retira de la v1**—.
+Aplicadas con su recomendación: §132b y §134c. Cada una con su línea ✅ en `docs/10`.
+
+**Hecha la capa A**, con el CI entero en verde: **315 suites y 2.905 tests**, 0 fallos (la fase empezó
+con 311 y 2.866). Son los datos y nada más: en `:core:model` los tres registros y el **catálogo de los
+cinco experimentos como datos**, sin una sola cadena para el usuario; en `:core:database` la **v10**
+con `experiment_run`, `experiment_slot` y `transfer_test`, su migración, sus dos DAO y sus tests, con
+el `10.json` **ya en git**. Las tres tablas nacen vacías y **nadie las escribe todavía**: la capa A no
+se puede usar desde la app. Las decisiones, **G334–G349** en `docs/09` §15; la única conjetura 🟦 —los
+20,0 WPM efectivos de la predicción sugerida de B y C—, en `docs/01` §2.15.
+
+**Lo que de verdad importa de la capa A, en tres cosas:**
+- **El preregistro no se bloquea: nace bloqueado.** No hay borrador, y lo que lo garantiza no es una
+  bandera sino que **ninguna consulta de ningún DAO** puede escribir la hipótesis ni la predicción. La
+  guarda que lo vigila lee el código de los DAO, y su primera versión tenía cuatro boquetes —`@Upsert`,
+  la segunda columna de un `SET`, otras formas de escribir `REPLACE` y un `UPDATE` escondido en otro
+  DAO—. **Probados por mutación los cuatro**: tres ponen el test en rojo y el cuarto ni compila.
+- **La predicción se guarda estructurada y no en prosa** (G334), porque una prosa no se puede
+  comprobar y guardar las dos es el defecto G309 otra vez. La pantalla la redactará desde ahí.
+- **`coherentWith` aceptaba una predicción que no se puede comprobar nunca**: la de retrocesos contra
+  el modo 1, que no los cuenta —guarda marcas de relectura—. El propio enum lo decía y la función lo
+  dejaba pasar, así que el preregistro habría bloqueado para siempre una predicción cuyo veredicto iba
+  a ser «no se puede decir».
+
+**Lo que queda de la fase**, en `docs/08` §8: la capa **B** (el motor y `:domain`), la **C** (los tres
+ficheros de la exportación y la restauración) y la **D** (`:feature:experiments`, el módulo 42).
+
+**El requisito previo de `docs/08` §8 no se cumple, y hay que decirlo desde el principio**: cada
+experimento pide 24 textos curados **de calidad A**, nunca leídos y del mismo género, y hoy hay doce
+textos de calidad B (A5 sin hacer) repartidos entre cuatro géneros, cuatro de ellos reservados para la
+línea base. La fase puede construir el instrumento entero y probarlo con un corpus de pruebas, pero
+**no puede ejecutar un experimento de verdad** hasta A5 y la ampliación del corpus
+(`docs/corpus/temas-candidatos.md`, que espera a que taches temas). Tampoco una prueba de
+transferencia medida: la regla de oro solo admite calidad A.
+
+Fase anterior: **7 — retención y dashboard, abierta el 24-09-2026 y fusionada en `main` con el PR #14**
+el 26-09-2026, en la rama `fase-7-retencion`,
 que salió de `fase-5-adaptativo` antes de que la 5 se fusionara, igual que la 4 salió de la 3, y que
 lleva ya `main` con las fases 5 y 6 dentro. Son las pruebas
 diferidas con WorkManager, el dashboard entero con Vico y la exportación (`docs/08` §8). `docs/08` no
