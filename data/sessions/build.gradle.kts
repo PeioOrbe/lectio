@@ -42,8 +42,21 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
+    // La cola de las sondas de retención y el trabajo periódico de la copia diaria (docs/09 G294: el
+    // trabajador vive aquí, sin módulo nuevo). `androidx.work` solo llega hasta este módulo y :app: :domain
+    // lo ve como el puerto `RetentionScheduler` (regla 1).
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    // `@HiltWorker` necesita **dos** procesadores: el de Dagger, arriba, y éste, que genera la fábrica
+    // asistida del trabajador y su entrada en el mapa que lee `HiltWorkerFactory`. Con uno solo compila y
+    // el trabajo falla al instanciarse en tiempo de ejecución.
+    ksp(libs.androidx.hilt.compiler)
+
     testImplementation(libs.robolectric)
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // El trabajador se prueba de verdad: `TestListenableWorkerBuilder` le da sus `WorkerParameters`
+    // reales y devuelve su `Result`, y `WorkManagerTestInitHelper` deja mirar la cola de verdad.
+    testImplementation(libs.androidx.work.testing)
 }

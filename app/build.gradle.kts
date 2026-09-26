@@ -73,6 +73,13 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
+    // WorkManager se monta aquí: `LectioApplication` es `Configuration.Provider` y le da la
+    // `HiltWorkerFactory` (de `androidx-hilt-work`), y deja puesto el trabajo periódico de la copia diaria.
+    // Los trabajadores son de :data:sessions (docs/09 G294); aquí no se declara ningún procesador nuevo,
+    // porque las fábricas asistidas se generan en el módulo donde está cada `@HiltWorker`.
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
