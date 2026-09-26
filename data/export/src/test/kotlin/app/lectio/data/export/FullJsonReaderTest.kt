@@ -115,5 +115,11 @@ class FullJsonReaderTest : StringSpec({
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         leido.backup.data.probes.shouldBeEmpty()
         leido.backup.data.texts.shouldBeEmpty()
+        withClue("y las marcas de cambio de dispositivo también: es «no se registró ninguna», no «no hubo»") {
+            // La tabla nació con la v9 y hubo volcados sin ella. Leerla vacía dice lo mismo que dice la
+            // tabla vacía en la base, y ninguna de las dos autoriza a concluir que la serie es continua
+            // (docs/00 P1; KDoc de `DeviceDiscontinuityEntity`).
+            leido.backup.data.discontinuities.shouldBeEmpty()
+        }
     }
 })

@@ -19,6 +19,7 @@ import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.RestoreNotice
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -54,7 +55,7 @@ class RestorePlanTest : StringSpec({
             plan.write.sessions.shouldBeEmpty()
             plan.write.probes.shouldBeEmpty()
         }
-        plan.warnings.filterIsInstance<RestoreWarning.DuplicateTexts>().single().count shouldBe 1
+        plan.notices.filterIsInstance<RestoreNotice.DuplicateTexts>().single().count shouldBe 1
     }
 
     "una sesión cuyo texto ya estaba CON EL MISMO id sí entra: su texto va a existir" {
@@ -87,7 +88,7 @@ class RestorePlanTest : StringSpec({
 
         plan.write.sessions.shouldBeEmpty()
         plan.write.probes.shouldBeEmpty()
-        val huerfanas = plan.warnings.filterIsInstance<RestoreWarning.Orphans>().single()
+        val huerfanas = plan.notices.filterIsInstance<RestoreNotice.Orphans>().single()
         huerfanas.byTable["sessions"] shouldBe 1
         huerfanas.byTable["probes"] shouldBe 2
     }
@@ -119,10 +120,10 @@ class RestorePlanTest : StringSpec({
             plan.write.sessions.map { it.id } shouldContainExactly listOf("s1")
             plan.write.answers.shouldBeEmpty()
         }
-        val deduped = plan.warnings.filterIsInstance<RestoreWarning.AlreadyPresent>().single()
+        val deduped = plan.notices.filterIsInstance<RestoreNotice.AlreadyPresent>().single()
         deduped.byTable["answers"] shouldBe 2
         withClue("y no se cuentan como huérfanas: su sesión existe, no falta") {
-            plan.warnings.filterIsInstance<RestoreWarning.Orphans>().shouldBeEmpty()
+            plan.notices.filterIsInstance<RestoreNotice.Orphans>().shouldBeEmpty()
         }
     }
 
@@ -135,7 +136,7 @@ class RestorePlanTest : StringSpec({
         val plan = RestorePlan.of(backup, ExistingKeys(sessionIds = setOf("s1")), "Pixel 8")
 
         plan.write.answers.size shouldBe 1
-        plan.warnings.filterIsInstance<RestoreWarning.AlreadyPresent>().shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.AlreadyPresent>().shouldBeEmpty()
     }
 
     "las muestras de timing vuelven aunque su fragmento ya esté: viven en OTRA base" {
@@ -148,7 +149,7 @@ class RestorePlanTest : StringSpec({
         val plan = RestorePlan.of(backup, ExistingKeys(blockIds = setOf("b1")), "Pixel 8")
 
         plan.write.timing.size shouldBe 2
-        plan.warnings.filterIsInstance<RestoreWarning.AlreadyPresent>().shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.AlreadyPresent>().shouldBeEmpty()
     }
 
     "y no vuelven si ese fragmento YA tiene muestras: se duplicarían" {
@@ -161,7 +162,7 @@ class RestorePlanTest : StringSpec({
         )
 
         plan.write.timing.shouldBeEmpty()
-        plan.warnings.filterIsInstance<RestoreWarning.AlreadyPresent>().single().byTable["timing"] shouldBe 1
+        plan.notices.filterIsInstance<RestoreNotice.AlreadyPresent>().single().byTable["timing"] shouldBe 1
     }
 
     "un paso cuyo texto no entra tampoco entra, aunque su sesión sí" {
@@ -184,15 +185,15 @@ class RestorePlanTest : StringSpec({
 
         val plan = RestorePlan.of(backup, ExistingKeys(), currentDevice = "Pixel 8")
 
-        val aviso = plan.warnings.filterIsInstance<RestoreWarning.DifferentDevice>().single()
-        aviso.inBackup shouldBe setOf("Pixel 6")
+        val aviso = plan.notices.filterIsInstance<RestoreNotice.DifferentDevice>().single()
+        aviso.inBackup shouldBe listOf("Pixel 6")
         aviso.current shouldBe "Pixel 8"
     }
 
     "y restaurar en el mismo móvil no avisa de nada" {
         val backup = ExportData(sessions = listOf(session(id = "s1", textId = null, device = "Pixel 8")))
 
-        RestorePlan.of(backup, ExistingKeys(), currentDevice = "Pixel 8").warnings.shouldBeEmpty()
+        RestorePlan.of(backup, ExistingKeys(), currentDevice = "Pixel 8").notices.shouldBeEmpty()
     }
 
     "el estado del adaptativo entra entero: no cuelga de ninguna sesión" {
@@ -216,11 +217,36 @@ class RestorePlanTest : StringSpec({
         }
     }
 
+    "las marcas de cambio de dispositivo entran enteras, aunque su sesión se caiga" {
+        // Son hechos del historial y no cuelgan de ninguna sesión (docs/10 §25d). Si se filtraran por
+        // sesiones, restaurar en un tercer móvil perdería el corte de hace un año y el gráfico
+        // dibujaría uno menos de los que hubo: «un salto de 40 WPM parecería progreso».
+        val corteViejo = DeviceDiscontinuityRecord(
+            detectedAt = Instant.parse("2026-03-01T10:00:00Z"),
+            fromDeviceModels = listOf("Pixel 6"),
+            toDeviceModel = "Pixel 7",
+        )
+        val backup = ExportData(
+            discontinuities = listOf(corteViejo),
+            sessions = listOf(session(id = "s1", textId = "t-que-no-esta")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.sessions.shouldBeEmpty()
+        withClue("la sesión se cae por su texto, y eso no arrastra a la marca") {
+            plan.write.discontinuities shouldContainExactly listOf(corteViejo)
+        }
+        withClue("no se deduplican aquí: lo hace el IGNORE sobre su clave, que es el instante") {
+            RestorePlan.of(backup, ExistingKeys(), "Pixel 8").write.discontinuities.size shouldBe 1
+        }
+    }
+
     "el plan de un volcado vacío no escribe nada y no avisa de nada" {
         val plan = RestorePlan.of(ExportData(), ExistingKeys(), "Pixel 8")
 
         plan.write.sessions.shouldBeEmpty()
-        plan.warnings.shouldBeEmpty()
+        plan.notices.shouldBeEmpty()
     }
 })
 

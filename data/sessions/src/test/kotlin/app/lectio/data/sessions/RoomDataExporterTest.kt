@@ -60,9 +60,15 @@ class RoomDataExporterTest {
     }
 
     @Test
-    fun elPaqueteSaleConSusDoceTablasAunqueLaBaseEsteVacia() = runTest {
+    fun elPaqueteSaleConSusTreceTablasAunqueLaBaseEsteVacia() = runTest {
         // Recién instalada no hay nada, y eso NO es lo mismo que no exportar: un fichero ausente se
         // lee como «esta versión no exportaba eso» y uno con cabecera y cero filas, como «no hubo».
+        //
+        // Trece, no doce: la decimotercera es `discontinuities.csv`, que la v9 añadió a la lista de
+        // docs/03 §5 por el motivo que está escrito allí y en el KDoc de `DiscontinuityCsv`. El
+        // conjunto se escribe entero y a mano, y no se deduce de `ResearchBundleWriter.TABLES`: con
+        // la lista del código a los dos lados, añadir un fichero que docs/03 §5 no recoja pasaría sin
+        // que nadie se enterara, que es justo lo que este test tiene que impedir.
         val salida = ByteArrayOutputStream()
 
         exporter.writeTo(salida, ExportFormat.RESEARCH_BUNDLE)
@@ -72,6 +78,7 @@ class RoomDataExporterTest {
             ResearchBundle.README, ResearchBundle.SCHEMA,
             "sessions.csv", "steps.csv", "blocks.csv", "segments.csv", "events.csv", "questions.csv",
             "answers.csv", "timing.csv", "drills.csv", "drill_trials.csv", "fatigue.csv", "probes.csv",
+            "discontinuities.csv",
         )
         withClue("cada CSV vacío trae su cabecera y ninguna fila") {
             ficheros.getValue("sessions.csv") shouldBe SessionCsv.HEADER.joinToString(",") + "\n"

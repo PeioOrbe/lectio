@@ -12,6 +12,7 @@ import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
 import app.lectio.core.database.dao.DashboardDao
+import app.lectio.core.database.dao.DiscontinuityDao
 import app.lectio.core.database.dao.DrillDao
 import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.dao.LevelDao
@@ -24,6 +25,7 @@ import app.lectio.core.database.entity.AdaptiveStateEntity
 import app.lectio.core.database.entity.AdaptiveUpdateEntity
 import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.BlockSegmentEntity
+import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.core.database.entity.DrillResultEntity
 import app.lectio.core.database.entity.DrillTrialEntity
 import app.lectio.core.database.entity.FatigueReportEntity
@@ -70,6 +72,10 @@ import java.time.Clock
  * `session_block.stepIndex`, `answer.stepIndex` y `answer.answeredAt`, y tres tablas nuevas
  * —`session_step`, `drill_result` y `drill_trial`—, con [MIGRATION_6_7], que escribe el paso 0 de
  * cada sesión copiándolo de ella (docs/03 §2.4).
+ *
+ * Versión 8 (fase 7): `retention_probe`, la cita de una prueba de retención diferida, con
+ * [MIGRATION_7_8]. Versión 9 (fase 7): `device_discontinuity`, la marca de cambio de dispositivo de
+ * docs/10 §25d, con [MIGRATION_8_9]. Las dos nacen vacías.
  */
 @Database(
     entities = [
@@ -91,6 +97,7 @@ import java.time.Clock
         DrillResultEntity::class,
         DrillTrialEntity::class,
         RetentionProbeEntity::class,
+        DeviceDiscontinuityEntity::class,
     ],
     version = LectioDatabase.VERSION,
     exportSchema = true,
@@ -123,6 +130,12 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun retentionDao(): RetentionDao
 
     /**
+     * Las marcas de cambio de dispositivo (docs/10 §25d), que estrena la v9. Quien las escribe es la
+     * restauración (`RoomDataImporter`) y quien las lee es el panel: aquí no hay más.
+     */
+    abstract fun discontinuityDao(): DiscontinuityDao
+
+    /**
      * Las lecturas del panel de docs/07 §8 (fase 7). **No añade tablas ni columnas**: son dos consultas
      * de lectura sobre `session_step`, `answer` y `question`, así que el esquema exportado no cambia y
      * `MigrationTest` sigue valiendo igual.
@@ -130,7 +143,7 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun dashboardDao(): DashboardDao
 
     companion object {
-        const val VERSION = 8
+        const val VERSION = 9
         const val NAME = "lectio.db"
 
         /** El perfil que todas las sesiones llevan desde la v1 (hueco G7): `SessionLifecycle.LOCAL_PROFILE`. */
@@ -359,6 +372,31 @@ abstract class LectioDatabase : RoomDatabase() {
         }
 
         /**
+         * La v9 estrena `device_discontinuity`, la marca de cambio de dispositivo (docs/10 §25d,
+         * hueco H5; docs/03 §5.1). **Nace vacía y no toca nada más**, como la v8: no hay filas
+         * antiguas que rellenar ni centinela que poner.
+         *
+         * **Y nace vacía aunque el historial pueda tener ya un cambio de móvil dentro.** Se podría
+         * deducir —mirando dónde cambia `session.deviceModel` entre dos sesiones consecutivas— y no
+         * se hace: eso no distingue «cambié de móvil y traje mi historial» de «leí una sesión en la
+         * tablet», y escribir una fecha deducida como si fuera la de una restauración es justo lo que
+         * docs/03 §4 prohíbe. Una marca es un hecho de la restauración.
+         *
+         * **Y de ahí el límite de esta tabla, que hay que decir en voz alta**: vacía significa «no se
+         * registró ninguna discontinuidad», no «no hubo ningún cambio de móvil». En una base que viene
+         * de la v8 las dos cosas son indistinguibles, porque antes de la v9 no había dónde registrarlo.
+         * Quien pinte las series no puede prometer que no haya cortes antes de la primera marca; lo que
+         * sí tiene para mirarlo a mano es `session.deviceModel`, en cada fila y en el volcado.
+         *
+         * **Ningún índice**: la clave primaria es `detectedAt` y las dos lecturas ordenan por ella.
+         */
+        val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+            override fun migrate(connection: SQLiteConnection) {
+                CREATE_V9.forEach(connection::execSQL)
+            }
+        }
+
+        /**
          * Todas las migraciones, en orden, una por salto de versión, con la v5 → v6 sobre [clock].
          * Es la **única** lista: [build] registra esta y [MIGRATIONS] es esta con el reloj del
          * sistema. Hubo dos copias a mano y la guarda de la regla 3 (`cadaSaltoDeVersionTieneSuMigracion`)
@@ -373,6 +411,7 @@ abstract class LectioDatabase : RoomDatabase() {
             migration5To6(clock),
             MIGRATION_6_7,
             MIGRATION_7_8,
+            MIGRATION_8_9,
         )
 
         /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
@@ -846,6 +885,20 @@ private val CREATE_V8 = listOf(
 private val INDEX_V8 = listOf(
     "CREATE UNIQUE INDEX IF NOT EXISTS `index_retention_probe_originSessionId_delayBucket` " +
         "ON `retention_probe` (`originSessionId`, `delayBucket`)",
+)
+
+/**
+ * `device_discontinuity` tal como la declara `DeviceDiscontinuityEntity`: el `Instant` de la clave
+ * va a `INTEGER` por `Converters`, y la lista de modelos a `TEXT`, que es como el convertidor de
+ * `List<String>` la guarda (JSON). **Sin lista de índices al lado**: la clave primaria es el instante
+ * y las consultas ordenan por él, así que no hay ninguno que crear.
+ */
+private val CREATE_V9 = listOf(
+    "CREATE TABLE IF NOT EXISTS `device_discontinuity` (" +
+        "`detectedAt` INTEGER NOT NULL, " +
+        "`fromDeviceModels` TEXT NOT NULL, " +
+        "`toDeviceModel` TEXT NOT NULL, " +
+        "PRIMARY KEY(`detectedAt`))",
 )
 
 private val INDEX_V7 = listOf(

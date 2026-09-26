@@ -5,8 +5,10 @@ import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.RetentionProbeRecord
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -104,17 +106,45 @@ class FullJsonTest : StringSpec({
         raiz.getValue("tables").jsonObject.keys shouldBe setOf(
             "sessions", "steps", "blocks", "segments", "events", "questionSets", "questions",
             "answers", "timing", "drills", "drillTrials", "fatigue", "probes",
+            // `device_discontinuity`, la tabla de la v9 (docs/10 §25d). Este test es lo que impide que
+            // vuelva a faltar, y faltó: un volcado sin ella restaurado en un tercer móvil escribe la
+            // marca del salto nuevo y **pierde las anteriores**, así que el gráfico dibujaría un corte
+            // menos de los que hubo y un salto de 40 WPM parecería progreso.
+            "discontinuities",
             // Las seis que el paquete de investigación no lleva. Este test es lo que impide que el
             // volcado vuelva a quedarse sin ellas: sin `texts` cada sesión restaurada apuntaría a un
             // texto que no existe, y sin las del adaptativo se perdería la curva entera.
             "texts", "textSegments", "adaptiveStates", "adaptiveUpdates", "levels", "profiles",
         )
+        // «TODAS» son las que [ExportData] tiene, y ya son todas las de las dos bases.
     }
 
-    "y el paquete de investigación NO las lleva, que su lista de ficheros la fija docs/03 §5" {
-        // Son dos ficheros con dos propósitos: el paquete es para analizar y el volcado para
-        // restaurar. Mezclar sus contenidos haría que uno de los dos dejara de cumplir el suyo.
+    "una marca de cambio de dispositivo va y vuelve igual, con sus modelos y su instante" {
+        // Es el viaje que hacía falta para que restaurar en un tercer móvil no perdiera el corte
+        // anterior. Si un modelo se cayera por el camino, la marca diría de dónde no se vino.
+        val marca = DeviceDiscontinuityRecord(
+            detectedAt = Instant.parse("2026-03-01T10:00:00.123456789Z"),
+            fromDeviceModels = listOf("Pixel 6", "Pixel 7"),
+            toDeviceModel = "Pixel 8",
+        )
+
+        val volcado = FullJson.dump(ExportData(discontinuities = listOf(marca)), context)
+        val vuelta = FullJsonReader.parse(volcado, expectedLectioSchema = context.lectioSchemaVersion)
+
+        vuelta.shouldBeInstanceOf<BackupParse.Ok>()
+        vuelta.backup.data.discontinuities shouldContainExactly listOf(marca)
+    }
+
+    "el paquete de investigación no lleva los textos ni el adaptativo, y sí las marcas" {
+        // El volcado y el paquete son dos ficheros con dos propósitos, y mezclar sus contenidos haría
+        // que uno de los dos dejara de cumplir el suyo (docs/03 §5): el paquete es para analizar.
         ResearchBundleWriter.TABLES.keys.none { it.startsWith("texts") || it.startsWith("adaptive") } shouldBe true
+        withClue("y las marcas sí, porque el corte no está en ninguna otra tabla del paquete") {
+            // `sessions.csv` trae un `device_model` por sesión y de ahí no sale: no distingue «cambié
+            // de móvil y traje mi historial» de «leí una sesión en la tablet», y no existe hasta que hay
+            // una sesión nueva. Quien dibuje una serie en R necesita la línea vertical igual que la app.
+            ResearchBundleWriter.TABLES.keys.contains("discontinuities.csv") shouldBe true
+        }
     }
 })
 

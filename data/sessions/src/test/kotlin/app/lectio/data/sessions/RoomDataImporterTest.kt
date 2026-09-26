@@ -19,15 +19,20 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
+import app.lectio.data.export.DeviceDiscontinuityRecord
+import app.lectio.data.export.ExportContext
+import app.lectio.data.export.ExportData
+import app.lectio.data.export.FullJson
 import app.lectio.data.library.toEntity
 import app.lectio.domain.DataImporter
 import app.lectio.domain.ExportFormat
+import app.lectio.domain.RestoreNotice
 import app.lectio.domain.TextBodyStore
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import io.kotest.matchers.string.shouldNotContain
 import java.io.ByteArrayOutputStream
 import java.time.Clock
 import java.time.Instant
@@ -57,6 +62,9 @@ class RoomDataImporterTest {
     private lateinit var otroDestino: LectioDatabase
 
     private val ahora = Instant.parse("2026-09-25T09:00:00Z")
+
+    /** El reloj de la exportación y el de la marca de discontinuidad: fijo, para poder compararla. */
+    private val relojFijo: Clock = Clock.fixed(ahora, ZoneOffset.UTC)
 
     @Before
     fun open() {
@@ -140,16 +148,81 @@ class RoomDataImporterTest {
         val sinCuerpo = RoomDataImporter(otroDestino, destinoTiming, SinCuerpos, "Pixel 8").restore(json)
 
         withClue("con el fichero en el disco no hay nada que avisar") {
-            conCuerpo.warnings.none { it.contains("sin su cuerpo") } shouldBe true
+            conCuerpo.notices.filterIsInstance<RestoreNotice.MissingTextBodies>() shouldBe emptyList()
         }
         withClue("y sin él, se dice; la fila entra igual, porque quitarla dejaría su sesión sin texto") {
-            sinCuerpo.warnings.any { it.contains("sin su cuerpo") } shouldBe true
+            sinCuerpo.notices.filterIsInstance<RestoreNotice.MissingTextBodies>()
+                .single().count shouldBe 1
             sinCuerpo.written["texts"] shouldBe 1
         }
-        withClue("y el aviso no da el cuerpo por salvado en el respaldo, y dice qué hacer (P1, docs/00)") {
-            val aviso = sinCuerpo.warnings.single { it.contains("sin su cuerpo") }
-            aviso shouldNotContain "viaja con el respaldo"
-            aviso shouldContain "importar el documento original"
+    }
+
+    @Test
+    fun lasMarcasDeCambioDeDispositivoViajanEnElVolcado() = runTest {
+        // Sin esto, el lector que cambia de móvil dos veces pierde el primer corte: al restaurar en el
+        // tercero se escribe la marca B→C y la de A→B no viajaba en el fichero, así que el gráfico de
+        // docs/07 §8.2 dibujaría un corte menos de los que hubo y «un salto de 40 WPM parecería
+        // progreso» (docs/10 §25d), que es justo lo que la marca existe para evitar.
+        val corteViejo = DeviceDiscontinuityRecord(
+            detectedAt = Instant.parse("2026-03-01T10:00:00Z"),
+            fromDeviceModels = listOf("Pixel 5"),
+            toDeviceModel = "Pixel 6",
+        )
+        val json = volcadoDe(
+            ExportData(
+                texts = listOf(texto()),
+                sessions = listOf(sesion(device = "Pixel 6")),
+                discontinuities = listOf(corteViejo),
+            ),
+        )
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+
+        informe.written["discontinuities"] shouldBe 1
+        withClue("y en la base quedan LAS DOS: la de hace meses y la de esta restauración") {
+            destino.discontinuityDao().allForExport().map { it.detectedAt } shouldContainExactly
+                listOf(corteViejo.detectedAt, ahora)
+        }
+        withClue("la vieja llega intacta: si perdiera sus modelos diría de dónde no se vino") {
+            val vieja = destino.discontinuityDao().allForExport().first()
+            vieja.fromDeviceModels shouldContainExactly listOf("Pixel 5")
+            vieja.toDeviceModel shouldBe "Pixel 6"
+        }
+        withClue("y la nueva se cuenta aparte del fichero, porque no viene de él (P1, G315)") {
+            informe.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>().single().at shouldBe ahora
+        }
+    }
+
+    @Test
+    fun restaurarDosVecesNoDuplicaNiLasMarcas() = runTest {
+        // Su clave primaria es el instante, así que la segunda pasada no añade una segunda línea al
+        // gráfico; y de la segunda no entra ninguna sesión, así que tampoco se marca un corte nuevo:
+        // eso sería afirmar que el hardware cambió dos veces.
+        val corteViejo = DeviceDiscontinuityRecord(
+            detectedAt = Instant.parse("2026-03-01T10:00:00Z"),
+            fromDeviceModels = listOf("Pixel 5"),
+            toDeviceModel = "Pixel 6",
+        )
+        val json = volcadoDe(
+            ExportData(
+                texts = listOf(texto()),
+                sessions = listOf(sesion(device = "Pixel 6")),
+                discontinuities = listOf(corteViejo),
+            ),
+        )
+        val importador = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo)
+
+        importador.restore(json)
+        val segunda = importador.restore(json)
+
+        segunda.written["discontinuities"] shouldBe null
+        segunda.skipped["discontinuities"] shouldBe 1
+        withClue("siguen siendo dos marcas, no cuatro") {
+            destino.discontinuityDao().allForExport().size shouldBe 2
+        }
+        withClue("y se dice que NO se marca ninguna nueva, en vez de callarlo (P1 en las dos direcciones)") {
+            segunda.notices.filterIsInstance<RestoreNotice.DiscontinuityNotMarked>().size shouldBe 1
+            segunda.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>() shouldBe emptyList()
         }
     }
 
@@ -160,10 +233,25 @@ class RoomDataImporterTest {
 
     private suspend fun volcado(): String {
         val salida = ByteArrayOutputStream()
-        RoomDataExporter(origen, origenTiming, Clock.fixed(ahora, ZoneOffset.UTC), appVersionCode = 42)
+        RoomDataExporter(origen, origenTiming, relojFijo, appVersionCode = 42)
             .writeTo(salida, ExportFormat.FULL_JSON)
         return String(salida.toByteArray(), Charsets.UTF_8)
     }
+
+    /**
+     * Un volcado escrito **sin pasar por la base de origen**, para poner en el fichero exactamente las
+     * filas que interesan. Sale del mismo [FullJson] que el de verdad, así que el formato es el mismo.
+     */
+    private fun volcadoDe(data: ExportData): String = FullJson.dump(
+        data,
+        ExportContext(
+            exportedAt = ahora.toString(),
+            exportedAtMillis = ahora.toEpochMilli(),
+            lectioSchemaVersion = LectioDatabase.VERSION,
+            timingSchemaVersion = TimingDatabase.VERSION,
+            appVersionCode = 42,
+        ),
+    )
 
     private fun importer(cuerpos: TextBodyStore = ConCuerpos): DataImporter =
         RoomDataImporter(destino, destinoTiming, cuerpos, currentDevice = "Pixel 8")
@@ -217,7 +305,7 @@ class RoomDataImporterTest {
         isCurated = false,
     )
 
-    private fun sesion() = SessionRecord(
+    private fun sesion(device: String = "Pixel 8") = SessionRecord(
         id = "s1",
         profileId = "local",
         startedAt = Instant.parse("2026-09-25T08:00:00Z"),
@@ -255,7 +343,7 @@ class RoomDataImporterTest {
         excludedFromAnalysis = false,
         timingJitterP95Nanos = 0,
         displayRefreshHz = 60f,
-        deviceModel = "Pixel 8",
+        deviceModel = device,
         appVersionCode = 42,
         config = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "lex-1", orpAbSeed = null),
     )

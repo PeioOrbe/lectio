@@ -31,6 +31,15 @@ import kotlinx.serialization.json.encodeToJsonElement
  * el tope de 25 MB que dejaría fuera el histórico entero. Solo viajan en la transferencia entre
  * dispositivos de Android 12+, que no tiene ese tope y no los excluye.
  *
+ * **Sí lleva las marcas de cambio de dispositivo** (`device_discontinuity`, la tabla que estrena la
+ * v9; docs/10 §25d), y hace falta decir por qué, porque durante una oleada no las llevó. La
+ * restauración escribe la marca del salto que ella misma ve (`RoomDataImporter`), así que el caso
+ * normal —cambiar de móvil una vez— quedaba cubierto; lo que se perdía era el **histórico**: al
+ * restaurar en un tercer móvil el corte de hace un año no viajaba, el gráfico dibujaba un corte menos
+ * de los que hubo y «un salto de 40 WPM parecería progreso», que es justo lo que §25d existe para
+ * evitar. Ahora viajan, con [DeviceDiscontinuityRecord], y una marca restaurada no duplica una que ya
+ * esté: su clave primaria es el instante y la inserción va con `IGNORE` (docs/03 §5).
+ *
  * Restaurar solo con este JSON deja las filas de `text` con un `contentPath`
  * que apunta a un fichero que no está, y la biblioteca enseñaría textos que no se pueden abrir —que
  * es justo lo que docs/03 §5.1 advierte—. Quien restaure tiene que comprobarlo y decirlo; el volcado
@@ -75,6 +84,9 @@ object FullJson {
                 "drillTrials" to array(data.drillTrials),
                 "fatigue" to array(data.fatigue),
                 "probes" to array(data.probes),
+                // Esta va a los dos ficheros, y sin ella una restauración en un tercer móvil pierde
+                // los cortes anteriores (docs/10 §25d).
+                "discontinuities" to array(data.discontinuities),
                 // Las seis que el paquete de investigación no lleva y el volcado sí, porque es de
                 // aquí de donde se restaura: sin `text` y `text_segment` cada sesión apuntaría a un
                 // texto que no existe, y sin las tres del adaptativo se perdería la curva, la

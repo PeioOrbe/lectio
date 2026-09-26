@@ -220,17 +220,21 @@ interface DailyBackupStore {
  *
  * Lleva las tres cosas por separado porque significan cosas distintas y mezclarlas engañaría:
  * **escritas** es lo que la base no tenía, **saltadas** es lo que ya estaba —y no se ha tocado,
- * que es la promesa de que una restauración no pisa nada— y **avisos** es lo que se dejó fuera a
- * propósito, con su motivo. Una restauración que dice «listo» sin decir qué no entró es peor que
- * una que falla.
+ * que es la promesa de que una restauración no pisa nada— y **avisos** es lo demás que hay que
+ * contar: lo que se dejó fuera con su motivo, y lo que se escribió y no venía del fichero. Una
+ * restauración que dice «listo» sin decir qué no entró es peor que una que falla.
  */
 data class RestoreReport(
     /** Tabla → filas escritas. */
     val written: Map<String, Int>,
     /** Tabla → filas que ya estaban. No es un error: es lo normal al restaurar sobre datos. */
     val skipped: Map<String, Int>,
-    /** Lo que se dejó fuera con su motivo, en las palabras de quien lo decidió. */
-    val warnings: List<String>,
+    /**
+     * Lo que hay que contar de esta restauración, **como casos de un sellado y no como frases**: ver
+     * [RestoreNotice]. Antes eran cadenas escritas en la capa de datos, y salían en español con la
+     * interfaz en inglés.
+     */
+    val notices: List<RestoreNotice>,
 ) {
     val totalWritten: Int get() = written.values.sum()
 

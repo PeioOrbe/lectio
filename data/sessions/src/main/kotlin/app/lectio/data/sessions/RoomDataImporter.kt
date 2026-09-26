@@ -3,17 +3,21 @@ package app.lectio.data.sessions
 import androidx.room.withTransaction
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
+import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.data.export.BackupParse
 import app.lectio.data.export.BackupRefusal
+import app.lectio.data.export.DeviceDiscontinuityRecord
 import app.lectio.data.export.ExistingKeys
 import app.lectio.data.export.ExportData
 import app.lectio.data.export.FullJsonReader
 import app.lectio.data.export.RestorePlan
-import app.lectio.data.export.RestoreWarning
 import app.lectio.data.library.toEntity
 import app.lectio.domain.DataImporter
+import app.lectio.domain.RestoreNotice
 import app.lectio.domain.RestoreReport
 import app.lectio.domain.TextBodyStore
+import java.time.Clock
+import java.time.Instant
 
 /**
  * [DataImporter] sobre las dos bases (docs/03 §5): lee un `lectio-full.json` y escribe lo que la base
@@ -32,12 +36,28 @@ import app.lectio.domain.TextBodyStore
  * trozos, porque de ellos cuelgan las sesiones; luego los conjuntos de preguntas antes que sus ítems
  * y que las respuestas; y al final el estado del adaptativo, los niveles y el perfil, que no cuelgan
  * de nada.
+ *
+ * **Y escribe una fila que no viene del volcado**: la marca de discontinuidad por cambio de
+ * dispositivo (docs/10 §25d), cuando el volcado trae sesiones de otro móvil. Ver [markDiscontinuity].
+ * Las marcas que **sí** vienen del volcado se restauran como cualquier otra tabla, y las dos cosas se
+ * cuentan aparte: sin las del fichero, restaurar en un tercer móvil perdería los cortes anteriores.
+ *
+ * **Nada de lo que informa va en español.** Lo que sale de aquí son casos de [RestoreNotice], que es
+ * de `:domain`, y la pantalla pone las cadenas en los dos idiomas. Antes se componían aquí las frases
+ * y un móvil con el sistema en inglés las leía en español: la guarda del build que exige las mismas
+ * claves en `values/` y `values-en/` no ve una cadena embebida en Kotlin, porque no hay clave que
+ * comparar.
+ *
+ * @param clock de dónde sale la fecha de esa marca. Lleva valor por defecto porque es lo único que
+ *  necesita un reloj aquí y así el módulo de Hilt puede seguir construyendo esta clase sin pasarlo;
+ *  quien quiera un reloj de pruebas lo inyecta.
  */
 class RoomDataImporter(
     private val lectio: LectioDatabase,
     private val timingDb: TimingDatabase,
     private val bodies: TextBodyStore,
     private val currentDevice: String,
+    private val clock: Clock = Clock.systemUTC(),
 ) : DataImporter {
 
     override suspend fun restore(json: String): RestoreReport {
@@ -45,13 +65,17 @@ class RoomDataImporter(
         if (parsed is BackupParse.Failed) throw BackupRefusedException(parsed.refusal)
         val backup = (parsed as BackupParse.Ok).backup.data
         val planned = RestorePlan.of(backup, existingKeys(), currentDevice)
-        val written = write(planned.write)
+        val deviceChange = planned.notices.filterIsInstance<RestoreNotice.DifferentDevice>().firstOrNull()
+        val written = write(planned.write, deviceChange)
         return RestoreReport(
             written = written.counts.filterValues { it > 0 },
             skipped = skipped(planned.write, written.counts).filterValues { it > 0 },
-            warnings = planned.warnings.map { it.spanish() } +
-                missingBodies(planned.write) +
-                profileNotOverwritten(written.profileKept),
+            notices = planned.notices +
+                listOfNotNull(
+                    missingBodies(planned.write),
+                    RestoreNotice.ProfileNotOverwritten.takeIf { written.profileKept },
+                    discontinuity(deviceChange, written.discontinuityAt),
+                ),
         )
     }
 
@@ -79,15 +103,19 @@ class RoomDataImporter(
      * estaba**, así que las escritas se cuentan sin leer la tabla antes ni fiarse de nada.
      */
     @Suppress("LongMethod") // una línea por tabla, y el ORDEN entre ellas es el contrato
-    private suspend fun write(data: ExportData): Written {
+    private suspend fun write(
+        data: ExportData,
+        deviceChange: RestoreNotice.DifferentDevice?,
+    ): Written {
         var estado = StateWrite(emptyMap(), skippedBecauseInUse = false)
+        var marcado: Instant? = null
         val enBase = lectio.withTransaction {
             estado = stateRows(data)
             val texts = lectio.textDao()
             val sessions = lectio.sessionDao()
             val blocks = lectio.blockDao()
             val questions = lectio.questionDao()
-            mapOf(
+            val cuentas = mapOf(
                 "texts" to texts.restoreTexts(data.texts.map { it.toEntity() }).inserted(),
                 "textSegments" to texts.restoreTextSegments(data.textSegments.map { it.toEntity() }).inserted(),
                 "questionSets" to questions.restoreSets(
@@ -104,12 +132,24 @@ class RoomDataImporter(
                 "drillTrials" to lectio.drillDao().restoreTrials(data.drillTrials.map { it.toEntity() }).inserted(),
                 "fatigue" to lectio.fatigueDao().restoreReports(data.fatigue.map { it.toEntity() }).inserted(),
                 "probes" to lectio.retentionDao().restoreProbes(data.probes.map { it.toEntity() }).inserted(),
+                // Las marcas de cambio de dispositivo del **fichero**, que no es lo mismo que la que
+                // escribe esta restauración (ver [markDiscontinuity]). No cuelgan de nada y su clave
+                // primaria es el instante, así que una que ya esté se ignora en vez de duplicar la
+                // línea del gráfico. Sin esto, restaurar en un tercer móvil perdería el corte de hace
+                // un año y el gráfico dibujaría uno menos de los que hubo (docs/10 §25d).
+                "discontinuities" to lectio.discontinuityDao()
+                    .restoreMarks(data.discontinuities.map { it.toEntity() })
+                    .inserted(),
                 // Las últimas y sin padre: son el estado del lector, no cuelgan de ninguna sesión.
                 "adaptiveStates" to lectio.adaptiveDao().restoreStates(data.adaptiveStates.map { it.toEntity() })
                     .inserted(),
                 "adaptiveUpdates" to lectio.adaptiveDao().restoreUpdates(data.adaptiveUpdates.map { it.toEntity() })
                     .inserted(),
             ) + estado.counts
+            // Dentro de la transacción: la marca dice «aquí entró el historial de otro móvil», así que
+            // no puede quedarse si ese historial no entra.
+            marcado = markDiscontinuity(deviceChange, cuentas["sessions"] ?: 0)
+            cuentas
         }
         // Fuera de la transacción a la fuerza: `timing.db` es otro fichero. Ver el KDoc de la clase.
         // La fecha de poda de cada muestra es el `endedAt` de su fragmento: el volcado no la trae
@@ -122,13 +162,72 @@ class RoomDataImporter(
                 },
             )
             .inserted()
-        return Written(enBase + ("timing" to timing), estado.skippedBecauseInUse)
+        return Written(enBase + ("timing" to timing), estado.skippedBecauseInUse, marcado)
     }
 
-    /** Lo escrito por tabla, y si el estado del lector se quedó fuera por haber progreso aquí. */
+    /**
+     * Marca una discontinuidad por cambio de dispositivo (docs/10 §25d, hueco H5) y devuelve su fecha,
+     * o null si no ha habido ninguna que marcar. Va **dentro** de la transacción de la restauración: si
+     * algo falla y el historial del otro móvil no entra, la marca tampoco se queda.
+     *
+     * **Dos condiciones, y la segunda es la que evita afirmar de más** (docs/00 P1):
+     * 1. el volcado trae sesiones de otro móvil, que es lo que detecta `RestorePlan`;
+     * 2. **entró al menos una sesión**. Restaurar dos veces el mismo fichero cumple la primera y no la
+     *    segunda: las series no han cambiado, no hay corte, y una segunda línea vertical en el gráfico
+     *    diría que el hardware cambió dos veces. No basta con que la clave primaria sea el instante,
+     *    porque el segundo intento ocurre en otro instante.
+     *
+     * Lo que **no** hace: no toca ninguna sesión ni excluye nada del análisis. §25d dice que el
+     * histórico no se descarta; la marca solo dice dónde está el corte, y quien pinte las series por
+     * tiempo dibuja ahí su línea (docs/07 §8.2).
+     *
+     * **Y lo que no cubre, que es el camino más frecuente**: un cambio de móvil resuelto con el
+     * respaldo del sistema —Auto Backup o la transferencia entre dispositivos (docs/03 §5.1, punto 1)—
+     * no pasa por aquí, porque `lectio.db` llega entera y nadie importa ningún volcado. Ese caso
+     * necesita mirar al arrancar si `Build.MODEL` es el de la última sesión, que no es una deducción del
+     * histórico sino un hecho observado en vivo, y hoy **nadie lo hace**. La tabla vacía no dice «no hubo
+     * cambio de móvil», dice «no se registró ninguno» (KDoc de `DeviceDiscontinuityEntity`).
+     *
+     * La segunda mitad de §25d —**proponer volver a medir la línea base**— no está aquí y **no está en
+     * ninguna parte todavía**: hace falta comparar esta fecha con `user_profile.baselineMeasuredAt` y
+     * ofrecerlo, que es una regla de `:domain` y una pantalla. Lo que esta fila deja listo es el dato
+     * con el que decidirlo (`DiscontinuityDao.latest`).
+     */
+    private suspend fun markDiscontinuity(
+        deviceChange: RestoreNotice.DifferentDevice?,
+        sessionsWritten: Int,
+    ): Instant? {
+        if (deviceChange == null || sessionsWritten == 0) return null
+        val at = clock.instant()
+        lectio.discontinuityDao().insert(
+            DeviceDiscontinuityEntity(
+                detectedAt = at,
+                // Ya vienen ordenados de `RestorePlan`, que es donde se decide: la fila no puede
+                // depender del orden en que salieron del volcado. Pueden ser varios e incluir este
+                // mismo móvil (ver el KDoc de la entidad).
+                fromDeviceModels = deviceChange.inBackup,
+                toDeviceModel = deviceChange.current,
+            ),
+        )
+        return at
+    }
+
+    /**
+     * Lo escrito por tabla, si el estado del lector se quedó fuera por haber progreso aquí, y cuándo se
+     * marcó la discontinuidad, si se marcó.
+     *
+     * **La marca no está en [counts]**, y no es un descuido: ese mapa es «filas del volcado que la base
+     * no tenía», y la marca no viene del volcado —la produce esta restauración—. Contarla ahí haría que
+     * un `totalWritten` de 1 significara dos cosas distintas.
+     *
+     * Ojo con la coincidencia de nombres: `counts["discontinuities"]` sí existe, y son las marcas que
+     * **traía el fichero**. Son dos hechos distintos y por eso van por caminos distintos: aquellas son
+     * cortes de antes, que viajan con el historial, y [discontinuityAt] es el corte de **ahora**.
+     */
     private data class Written(
         val counts: Map<String, Int>,
         val profileKept: Boolean,
+        val discontinuityAt: Instant?,
     )
 
     /** Lo que [stateRows] escribió, y si no escribió por haber progreso propio en este móvil. */
@@ -179,6 +278,7 @@ class RoomDataImporter(
         "drillTrials" to data.drillTrials.size,
         "fatigue" to data.fatigue.size,
         "probes" to data.probes.size,
+        "discontinuities" to data.discontinuities.size,
         "adaptiveStates" to data.adaptiveStates.size,
         "adaptiveUpdates" to data.adaptiveUpdates.size,
         "levels" to data.levels.size,
@@ -205,34 +305,34 @@ class RoomDataImporter(
      * mismo (`docs/05`). Lo que este código **no** hace: no reimporta nada por su cuenta, no sabe de qué
      * fichero salió cada texto —del original no hay copia (docs/10 §28a)— y no distingue por qué falta el
      * cuerpo; solo mira si el fichero está. En `<device-transfer>` de Android 12+ los textos no están
-     * excluidos, así que por esa vía sí pasan: por eso el aviso habla de la nube y no dice «nunca».
+     * excluidos, así que por esa vía sí pasan: por eso el caso habla de la nube y no dice «nunca».
+     *
+     * **Devuelve el caso y no la frase**: qué hay que contarle a quien restaura lo dice
+     * [RestoreNotice.MissingTextBodies] y lo escribe la pantalla, en los dos idiomas.
      */
-    private suspend fun missingBodies(data: ExportData): List<String> {
-        val sin = data.texts.filterNot { bodies.hasBody(it.contentPath) }
-        return if (sin.isEmpty()) {
-            emptyList()
-        } else {
-            listOf(
-                "${sin.size} texto(s) restaurados sin su cuerpo en el disco: no lo lleva el volcado, y el " +
-                    "respaldo en la nube tampoco, que deja fuera los textos importados. La biblioteca los " +
-                    "enseñará y no se podrán abrir hasta que vuelvas a importar el documento original: es " +
-                    "el mismo contenido, así que no se duplica nada y se repone el cuerpo sin tocar la " +
-                    "fila ni sus trozos.",
-            )
-        }
+    private suspend fun missingBodies(data: ExportData): RestoreNotice? {
+        val sin = data.texts.count { !bodies.hasBody(it.contentPath) }
+        return RestoreNotice.MissingTextBodies(sin).takeIf { sin > 0 }
     }
 
     /**
-     * Lo dice cuando el perfil y los niveles de la copia **no** se han escrito porque este móvil ya
-     * tenía progreso propio. Callarlo dejaría a quien restaura creyendo que recuperó su línea base.
+     * Qué pasó con la discontinuidad de docs/10 §25d, en las dos direcciones que P1 obliga a decir
+     * (docs/00, G315): si se marcó, con su fecha; y si el volcado era de otro móvil pero **no se
+     * marcó**, que no se marcó. Callar el segundo caso dejaría creer que hay una línea en el gráfico
+     * que no está; y marcar sin decirlo dejaría creer que el histórico no se ha tocado —no se ha
+     * tocado, y también eso hay que poder decirlo—.
+     *
+     * Sin cambio de dispositivo devuelve null: no hay nada que contar.
      */
-    private fun profileNotOverwritten(kept: Boolean): List<String> = if (kept) {
-        listOf(
-            "El perfil y los niveles de la copia NO se han restaurado: este móvil ya tiene progreso " +
-                "propio y no se pisa. La línea base, el nivel y los totales siguen siendo los de aquí.",
-        )
-    } else {
-        emptyList()
+    private fun discontinuity(
+        deviceChange: RestoreNotice.DifferentDevice?,
+        at: Instant?,
+    ): RestoreNotice? {
+        if (deviceChange == null) return null
+        // El caso dice lo que la fila **es** y no lo que alguna pantalla hará con ella: el panel que
+        // dibuja la línea vertical (docs/07 §8.2) es de otra oleada, y prometerlo aquí sería afirmar de
+        // más justo en el aviso que existe para no afirmar de más.
+        return at?.let { RestoreNotice.DiscontinuityMarked(it) } ?: RestoreNotice.DiscontinuityNotMarked
     }
 
     private fun List<Long>.inserted(): Int = count { it != SKIPPED_ROW }
@@ -249,14 +349,31 @@ class RoomDataImporter(
 /** Una copia que no se pudo leer, con el motivo que dio [FullJsonReader]. */
 class BackupRefusedException(val refusal: BackupRefusal) : Exception(refusal.toString())
 
-private fun RestoreWarning.spanish(): String = when (this) {
-    is RestoreWarning.DuplicateTexts ->
-        "$count texto(s) no entran: ya estaban con otro identificador (mismo contenido)."
-    is RestoreWarning.Orphans ->
-        "No entran por faltarles aquello de lo que cuelgan: " + byTable.entries.joinToString { "${it.value} ${it.key}" }
-    is RestoreWarning.AlreadyPresent ->
-        "Ya estaban en la base: " + byTable.entries.joinToString { "${it.value} ${it.key}" }
-    is RestoreWarning.DifferentDevice ->
-        "La copia viene de otro dispositivo ($inBackup, ahora $current): el timing y la pantalla no " +
-            "son los mismos. Conviene volver a medir la línea base y tratar el histórico como otra serie."
-}
+/**
+ * La marca de cambio de dispositivo tal como viene del volcado, a su fila.
+ *
+ * Va aquí y no en `:data:library` —donde están los traductores de `text` y `text_segment`— porque
+ * quien la restaura es este fichero y nadie más la traduce en los dos sentidos: el de la exportación
+ * lo pone `RoomDataExporter`.
+ */
+private fun DeviceDiscontinuityRecord.toEntity() = DeviceDiscontinuityEntity(
+    detectedAt = detectedAt,
+    fromDeviceModels = fromDeviceModels,
+    toDeviceModel = toDeviceModel,
+)
+
+/**
+ * El sentido contrario, **para `RoomDataExporter.readAll()`**: sin él la tabla se restaura y no se
+ * exporta, que es medio arreglo —el volcado saldría con `discontinuities` vacío y el tercer móvil
+ * seguiría perdiendo los cortes anteriores—.
+ *
+ * Está en este fichero y no junto a los otros dos `toRecord` del exportador por un motivo de reparto de
+ * trabajo y no de diseño: esta oleada no podía tocar aquel fichero. Lo que falta allí es una línea,
+ * `discontinuities = lectio.discontinuityDao().allForExport().map { it.toRecord() },` dentro de
+ * `readAll()`; cuando se escriba, esta función puede mudarse con las suyas.
+ */
+internal fun DeviceDiscontinuityEntity.toRecord() = DeviceDiscontinuityRecord(
+    detectedAt = detectedAt,
+    fromDeviceModels = fromDeviceModels,
+    toDeviceModel = toDeviceModel,
+)
