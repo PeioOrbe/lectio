@@ -491,56 +491,52 @@ red). Era el cuello de botella de casi todo lo demás:
   que un `:data:retention` propio lo habría separado del repositorio al que llama en cada
   disparo. Escrito en `docs/02` §3 (G294).
 
-**2. Kotlin puro, que no necesita compilar** (lo verifica el CI). **Tres de seis, hechas el
-25-09-2026** en dos oleadas de agentes con revisión adversarial de tres lentes; las decisiones,
-**G297–G310** en `docs/09` §14:
+**2. Kotlin puro, que no necesita compilar — HECHO** (25-09 y 26-09-2026), en cuatro oleadas de
+agentes con revisión adversarial y el CI entero en verde al integrar: **294 suites y 2.688 tests**, 0
+fallos (el grupo empezó con 269 y 2.373). Las decisiones, **G297–G319** en `docs/09` §14.
 
-- ⬜ **El caso de uso que abre y cierra una sonda**: cargar la sonda y su segmento, pedir el conjunto
-  por su `DelayBucket`, guardar con `answer.delayBucket` y cerrar con `markCompleted`. La mitad que
-  sirve las preguntas ya está (`QuestionResolver.forRetention`), y ahora también los puertos que
-  necesita. **Cuidado con una trampa que la revisión destapó**: `retention_probe.questionSetId`
-  guarda el conjunto que gastó la prueba **inmediata**, no el que hay que hacer, aunque su KDoc
-  dijera lo contrario (ya corregido). La sonda **resuelve** el suyo al abrirse, con
-  `PrepareQuestions(…, Purpose.RETENTION, bucket)`; servir el de la columna preguntaría lo mismo que
-  el lector ya respondió, que es medir memoria del cuestionario y lo que `docs/10` §97b prohíbe.
-- ✅ **El umbral de la ventana de gracia y la mitad «d» de §96.** `RetentionWindows`, en
-  `:engine:metrics` (G297): el plazo nominal con **un solo dueño**, el retraso efectivo con la
-  fórmula del contrato, y la gracia al **25 %** del nominal —decisión del usuario, 🟦 en `docs/01`
-  §2.14 (G298)—. Pasado el umbral la respuesta se acepta igual y se agrupa aparte. Para §96d queda
-  `elapsedProbes(asOf, since, limit)`, con el filtro de tiempo **dentro de la consulta** (G302): sin
-  él, tres lecturas en un día habrían apagado las pruebas ese mismo día contando como omitidas tres
-  citas del futuro. El contador en sí es de la oleada siguiente; el puerto está hecho para que no
-  pueda contar mal.
-- ✅ **Los ajustes de las sondas en `UserSettings`**, que son **cuatro y no dos** (G304): el
-  interruptor (§141b), la hora (§94b) y los dos que hacen **reversible** el apagado automático de
-  §96d. Bloque 100, con 104–109 reservados. **Ninguno va a `SessionConfigSnapshot`**, y está
-  razonado en cada KDoc. Con ellos se arregló el defecto más grave de la oleada, que era de P1:
-  Ajustes prometía en presente unas sondas que nadie programa (G305).
-- ⬜ **`ExportStateStore` no tiene implementación**, solo la interfaz, así que la exportación diaria
-  no puede saber si ya exportó hoy. **La carpeta ya está decidida**: `Documents/Lectio/` vía
-  MediaStore, con el nombre por día (G307).
-- ⬜ **Los agregados del dashboard**, que es lo más grande y lo más agradecido: escribirlos ahora deja
-  el punto 7 en capa de pintura sobre datos ya probados. Ojo con uno: `adaptive_update` guarda
-  `sustainableWpm` y su error, **no** `w50`/`slope`, así que la curva de hace N sesiones hay que
-  **reajustarla** desde `observedUpdatesOf`, no leerla. Se escriben ya contra un `docs/07` §8
-  corregido, y con el **selector de bucket** de §8.1 decidido (G308).
-- ✅ **Las contradicciones documentales, que eran seis y no dos.** Además de las dos contadas
-  —`docs/03` §5.1 con los XML de respaldo y la «racha» de `docs/07` §8.2—, aparecieron cuatro que
-  habría copiado quien escriba el grupo 3: el esbozo de `docs/06` §7 llevaba el plazo nominal **por
-  segunda vez** y encolaba una ventana que el puerto no encola (G309); `docs/03` §5.1 llamaba a la
-  copia diaria por un nombre fijo que habría sobrescrito cada copia con la siguiente (G307);
-  `docs/07` §8.2 nombraba una fórmula del retraso **que no existe** para una sonda diferida, con la
-  que todos los puntos se apilarían en el origen; y `docs/03` §3 no documentaba los cuatro campos
-  nuevos del Proto. Con ellas, la afirmación falsa de que los cuerpos de los textos viajan en el
-  respaldo del sistema, que estaba en **cuatro** sitios y es P1 (G299).
+- ✅ **El caso de uso que abre y cierra una sonda** (`OpenRetentionProbe` / `AnswerRetentionProbe`).
+  La sonda **resuelve su propio conjunto**: `retention_probe.questionSetId` es el que gastó la
+  inmediata, y servirlo preguntaría a las 24 h lo que el lector ya respondió (§97b). Cuatro cuidados de
+  medida, con su test cada uno (G311).
+- ✅ **El umbral de la ventana de gracia y la mitad «d» de §96**: `RetentionWindows` en
+  `:engine:metrics`, el 25 % 🟦, y `elapsedProbes` con el filtro de tiempo dentro de la consulta
+  (G297, G298, G302).
+- ✅ **Los ajustes de las sondas en `UserSettings`**, cuatro y no dos, con el arreglo del P1 de Ajustes
+  (G304, G305).
+- ✅ **`ExportStateStore` y la copia diaria**, a `Documents/Lectio/lectio-full-AAAA-MM-DD.json` vía
+  MediaStore; en la API 26–28 **no escribe y lo dice** (G307, G312). El disparo periódico es del grupo 3.
+- ✅ **Los agregados del dashboard**, gráfico y tarjetas, con la curva **reajustada** desde
+  `observedUpdatesOf` y el recuento de lo que cada uno deja fuera (G308, G314, G318).
+- ✅ **Las contradicciones documentales**, que eran **seis** y no las dos contadas (G309).
 
-**Lo que costó, y conviene saberlo antes de la oleada siguiente.** Los agentes escriben sin compilar
-—dos Gradle concurrentes sobre el mismo árbol se pisan los bloqueos—, así que la verificación la hace
-quien integra. La revisión adversarial encontró once defectos, once quedaron arreglados y **cero
-roturas de compilación**; pero los dos fallos que de verdad tumbaron el CI no los vio ninguna lente y
-sí el compilador a la primera: un test que comparaba las claves de un `Map` con una lista (kotest lo
-rechaza: un `Set` no promete orden) y dos avisos de estilo. Revisar no sustituye a compilar, y al revés
-tampoco: el compilador no habría visto ninguno de los once.
+**Lo que costó, y es dato para el grupo 3.** Las lentes adversariales encontraron **treinta** defectos
+de medida —afirmaciones falsas, denominadores que faltan, ceros donde hay un «no se sabe»— que ningún
+compilador habría visto; y en dos vueltas las tres lentes dijeron «probablemente compila» y no
+compilaba. **Ninguna de las dos comprobaciones cubre a la otra** (G319). El defecto más caro fue el
+**simétrico**: al arreglar «no digas que puedes medir lo que no mides» se introdujo «dice que no puede
+medir una ventana que sí puede», que suena prudente y es igual de falso (G315).
+
+**Lo que queda abierto de la tarjeta de retención**, y va al grupo 3 a propósito: hoy esa tarjeta **no
+tiene ni un dato** —nada crea sondas hasta que exista el trabajador— ni pantalla que la consuma, así
+que su semántica fina no se puede contrastar contra nada. Tres iteraciones seguidas sobre ella
+introdujeron cada una algo nuevo, que es lo que pasa al afinar a ciegas. Lo que los refutadores dejaron
+señalado, para comprobarlo **con sondas de verdad delante**:
+
+- Una sonda respondida **antes** de su cita pierde su punto: `elapsedProbes` solo devuelve citas
+  vencidas, y el cruce de los puntos con el censo la descarta sin contarla en ninguna casilla.
+- Sin hora de aviso —el valor de fábrica— **ninguna sonda llega a `Skipped`**: una respondida es
+  `Answered` y una sin responder es `NeverNotified`, así que el censo de omisiones del lector está
+  vacío por construcción mientras nadie avise.
+- En una base que venga de la **v6**, `MIGRATION_6_7` no rellena `answer.answeredAt`, así que toda
+  respuesta anterior cae en «retraso desconocido» y la ventana inmediata puede decir «aún no hay nada
+  medido» teniendo datos.
+- `CensusReach.Capped` se calcula una vez sobre todas las citas y vale igual para las dos ventanas
+  diferidas; y `NeverAsked` no tiene campo de alcance, así que no puede decir desde cuándo cuenta.
+- Las dos filas de una ventana diferida sin sondas llevan el mismo `elapsedWithoutNotice`, y quien las
+  sume contará el doble. Se dejó así a propósito: colapsarlas rompía el invariante —una ventana con
+  cita lleva sus dos filas— que `docs/07` §8.2 respalda con sus cuatro ventanas y que hay probado sobre
+  el enum entero.
 
 **3. Detrás del desbloqueo, en la máquina con Gradle:**
 

@@ -278,34 +278,36 @@ trabajador de WorkManager vive en **`:data:sessions`**, sin módulo nuevo (G294)
 aquí: **282 suites y 2.491 tests**, 0 fallos, `verifyRoborazziDebug` incluido —o sea que **las
 capturas sí se pueden verificar y regrabar**, que es lo que tenía el dashboard fuera de alcance.
 
-**Y el grupo 2, tres piezas de seis** (25-09-2026), en dos oleadas de agentes con revisión adversarial
-de tres lentes y el CI entero en verde al integrar: **283 suites y 2.543 tests**, 0 fallos. Las
-decisiones, **G297–G310** en `docs/09` §14; el detalle por pieza, en `docs/08` §8. Hechas: el plazo de
-las ventanas con **un solo dueño** (`RetentionWindows`, en `:engine:metrics`) y la gracia al 25 % 🟦;
-los **cuatro** ajustes de las sondas en `UserSettings` (bloque 100, ninguno al snapshot); y las
-contradicciones documentales, que eran **seis** y no las dos contadas. Pendientes: el caso de uso de la
-sonda, `ExportStateStore` y los agregados del dashboard, que es la grande.
+**Y el grupo 2, entero** (25 y 26-09-2026), en cuatro oleadas de agentes con revisión adversarial y el
+CI en verde al integrar: **294 suites y 2.688 tests**, 0 fallos (empezó con 269 y 2.373). Las
+decisiones, **G297–G319** en `docs/09` §14; el detalle por pieza, en `docs/08` §8. Las seis: el plazo de
+las ventanas con un solo dueño y la gracia al 25 % 🟦; los cuatro ajustes de las sondas; las
+contradicciones documentales, que eran seis y no dos; el caso de uso que abre y cierra una sonda; la
+copia diaria a `Documents/Lectio/`; y los agregados del dashboard, que dejan el grupo 3 en capa de
+pintura sobre datos ya probados.
 
-**Lo que de verdad importa del grupo 2, en tres cosas:**
-- **Ajustes prometía en presente unas sondas que nadie programa** (G305). Con el interruptor encendido
-  de fábrica, la pantalla decía «vuelven a preguntar a las 24 horas y a los 7 días» mientras **ninguna
-  línea de producción llama a `ScheduleRetention`**. No se arregla cableándolo —`docs/08` §8 lo deja por
-  escrito: sin el trabajador se escribirían filas que nunca se disparan—, así que se arregla lo que la
-  app **dice**: condicional arriba, el hecho en indicativo debajo, y sin prometer fecha. Es el «sin
-  medir» aplicado a una función.
-- **«Los cuerpos de los textos viajan con el respaldo del sistema» era falso, y estaba en cuatro
-  sitios** (G299): el aviso que ve el lector **al restaurar** y los tres KDoc de los que salió.
-  `<cloud-backup>` excluye `texts/`; `<device-transfer>` no. Ni «viajan» ni «nunca viajan».
-- **Mover un dato a un solo sitio no basta: hay que ir a por las copias** (G309). Después de llevar el
-  plazo nominal a `RetentionWindows`, seguía escrito a mano en el esbozo de `RetentionScheduler` de
-  `docs/06` §7 —que es el **único** código de WorkManager del proyecto, o sea justo de donde iba a
-  copiar el grupo 3—.
+**Lo que de verdad importa del grupo 2, en cuatro cosas:**
+- **Ajustes prometía en presente unas sondas que nadie programa** (G305), con el interruptor encendido
+  de fábrica. No se arregla cableándolo —`docs/08` §8 lo deja por escrito—, así que se arregla lo que la
+  app **dice**: condicional arriba, el hecho en indicativo debajo, sin prometer fecha.
+- **El error simétrico también es P1, y lo cometimos** (G315). Al arreglar «no digas que mides lo que no
+  mides» se introdujo «dice que no puede medir una ventana que sí puede»: la ventana inmediata, porque
+  el «no puede» se infería de las filas y los tres ítems de un paso del par son media pareja, no un
+  techo. Suena prudente, y por eso cuela.
+- **Mover un dato a un solo sitio no basta: hay que ir a por las copias** (G309). El plazo nominal
+  seguía escrito a mano en el esbozo de `docs/06` §7, que es el único código de WorkManager del proyecto
+  y de donde iba a copiar el grupo 3.
+- **Un test que solo podía ser rojo en Windows** (G313), y el diagnóstico está en el reparto de fallos:
+  los cinco casos que escriben una vez pasan, el único que escribe dos no. Verde en el CI y rojo en la
+  máquina de desarrollo es el espejo de lo que encontró la fase 6.
 
-**Y una sobre el método**, por si sirve para la oleada siguiente: los agentes escriben sin compilar (dos
-Gradle a la vez sobre el mismo árbol se pisan los bloqueos), así que compila quien integra. La revisión
-adversarial encontró once defectos y **cero roturas de compilación**; los dos fallos que tumbaron el CI
-no los vio ninguna lente y sí el compilador a la primera. Revisar no sustituye a compilar, y al revés
-tampoco: el compilador no habría visto ninguno de los once.
+**Sobre el método**, que es lo que más sirve para el grupo 3: los agentes escriben sin compilar (dos
+Gradle a la vez sobre el mismo árbol se pisan los bloqueos), así que compila quien integra. Las lentes
+adversariales encontraron **treinta** defectos de medida que ningún compilador habría visto; y en dos
+vueltas dijeron «probablemente compila» y no compilaba. **Ninguna de las dos comprobaciones cubre a la
+otra** (G319). Y cuando un cambio mío puso tres tests en rojo, el equivocado era el cambio: la regla de
+`.claude/rules/tests.md` —un test se ajusta a `docs/`, no al código— evitó que cambiara el valor
+esperado para que encajara lo mío.
 
 **Comprobado, no supuesto** (25-09-2026): `maven.google.com` responde, pero solo redirige a
 `dl.google.com`, que es el host denegado; y `androidx.work` **no está en Maven Central**, que sí
