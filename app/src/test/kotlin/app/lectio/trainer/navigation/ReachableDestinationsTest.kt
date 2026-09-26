@@ -48,14 +48,33 @@ class ReachableDestinationsTest {
      * guarda lo llevaba como excepción nombrada. La fase 7 le dio entrada («Ver detalle» del resumen,
      * docs/07 §7.4) y la excepción se fue. Si con la excepción fuera la comprobación de arriba pasara por
      * otro motivo —un `navigate` que se le colara, una expresión regular que dejara de casar—, el arreglo
-     * se podría deshacer sin que nada fallara: esto lo impide borrando del fuente **solo** esa llamada y
-     * exigiendo que el destino vuelva a salir huérfano.
+     * se podría deshacer sin que nada fallara: esto lo impide borrando del fuente **todas** las llamadas
+     * que llevan a él y exigiendo que el destino vuelva a salir huérfano.
      */
     @Test
     fun laGuardaCazaUnDestinoAlQueNadieNavega() {
         val withoutEntry = Regex("""navigate\s*\(\s*Stats""").replace(navigationSource(), "navigate(Removed")
-        withClue("sin su «Ver detalle», Stats tiene que volver a salir huérfano: si no, la guarda no mira") {
+        withClue("sin ninguna de sus entradas, Stats tiene que volver a salir huérfano: si no, no mira") {
             orphansOf(withoutEntry) shouldContain Stats::class.java.simpleName
+        }
+    }
+
+    /**
+     * **Alcanzable no es usable, y esto es lo que la guarda de arriba no puede ver.**
+     *
+     * Con solo el «Ver detalle» del resumen (docs/07 §7.4), `Stats` ya contaba como alcanzable: alguien
+     * navega a él. Pero ese resumen solo existe justo después de cerrar una sesión y guardar la fatiga, así
+     * que para mirar el panel había que **terminar una sesión entera**, y recién instalada la app no había
+     * ninguna forma de abrirlo. La entrada de la barra superior del inicio (docs/07 §8, decidida el
+     * 26-09-2026) es la que está siempre a un toque, y borrarla dejaría la comprobación de arriba en verde.
+     *
+     * Por eso se mira **esa** llamada por su nombre: el `onOpenStats` del inicio es el único sitio donde
+     * `LectioNavHost` la escribe, y sin él el panel vuelve a costar una sesión.
+     */
+    @Test
+    fun elPanelSeAbreDesdeElInicioYNoSoloAlTerminarUnaSesión() {
+        withClue("el inicio se quedó sin su entrada al panel: volvería a costar una sesión entera") {
+            HOME_TO_STATS.containsMatchIn(navigationSource()) shouldBe true
         }
     }
 
@@ -101,6 +120,16 @@ class ReachableDestinationsTest {
 
         /** `composable<Calibration>(deepLinks = …)`: se llega desde fuera de la app (docs/08 §7). */
         val DEEP_LINK = Regex("""composable<(\w+)>\s*\(\s*deepLinks""")
+
+        /**
+         * La entrada al panel desde la barra superior del inicio: `navigate(Stats())`, **sin argumentos**.
+         *
+         * Nombrar `onOpenStats` no basta para atarla a esa entrada: `composable<Adjustment>` escribe ese
+         * mismo parámetro para su «Ver detalle», así que una regex que solo mirara el nombre seguiría
+         * pasando con la entrada del inicio borrada. Lo que las distingue es **lo que piden**: el inicio
+         * abre el panel (`Stats()`) y el resumen las sesiones de esa sesión (`Stats(openSessions = true)`).
+         */
+        val HOME_TO_STATS = Regex("""onOpenStats\s*=\s*\{[^}]*navigate\s*\(\s*Stats\s*\(\s*\)\s*\)""")
 
         /**
          * Los registrados a los que hoy no llega nadie, con su motivo.

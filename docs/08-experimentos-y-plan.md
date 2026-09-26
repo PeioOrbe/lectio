@@ -446,7 +446,7 @@ Las decisiones de la apertura, en la cabecera de doc. 10.
 **Lo que queda abierto** está en doc. 09 §13: A5 —sin ella la línea base no puede medir nada—, el experimento C sin fuente de datos, G133 cerrado solo por fuera, los números 🟦 sin calibrar y que nada recorre la app componiendo pantallas.
 
 ### Fase 7 — Retención y dashboard (2 semanas)
-Pruebas diferidas con WorkManager · variantes paralelas · dashboard completo con Vico · gráfico WPM×comprensión con curva ajustada · exportación CSV/JSON/paquete de investigación.
+Pruebas diferidas con WorkManager · variantes paralelas · dashboard completo, dibujado con un `Canvas` de Compose y **sin Vico** (26-09-2026: de las cinco capas que pide doc. 07 §8.1, Vico 3 trae hecha una; la biblioteca se queda en el catálogo sin usar) · gráfico WPM×comprensión con curva ajustada · exportación CSV/JSON/paquete de investigación.
 **Entregable:** el proyecto deja de medir solo el momento de leer y empieza a medir lo que queda después; y los datos salen de la app en un formato que se puede analizar fuera.
 **Criterio de aceptación** (esta fase no lo traía, a diferencia de las fases 1, 2 y 3; se le pone al abrirla): una sonda de 24 h **programada, disparada y respondida** en el móvil del usuario; el paquete de investigación abierto en R o Python con su diccionario de variables, y un `lectio-full.json` restaurado sin perder nada; el gráfico de doc. 07 §8.1 dibujado sobre sesiones reales, con la curva de la fase 5; y el CI entero en verde.
 **Estado:** abierta el 24-09-2026 en la rama `fase-7-retencion`, que sale de `fase-5-adaptativo` —la fase 5 está cerrada y en revisión con el PR #11— y no de `main`, como la fase 4 salió de la 3.

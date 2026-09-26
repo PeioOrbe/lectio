@@ -44,9 +44,10 @@ import app.lectio.engine.adaptive.LevelTable
  * Arriba «Entrenar», con el nivel vigente y su palanca (fase 5); después la sesión sin terminar —una
  * lectura de un texto o una sesión con plan, con el paso por el que va—, el trozo con el que seguir, las
  * entradas —biblioteca, ejercicios, importar un archivo, pegar un texto— y los textos más recientes, que
- * abren su ficha. En la barra, el perfil y los ajustes. Ningún WPM: un WPM
- * de resultado sin su comprensión no se enseña (CLAUDE.md, regla 2), y el inicio no enseña ninguno
- * en absoluto hasta que llegue el dashboard de §8.1 en la fase 7.
+ * abren su ficha. En la barra, el perfil, las **estadísticas** (el panel de §8.1–8.3, desde la fase 7) y los
+ * ajustes. Ningún WPM **aquí**: un WPM de resultado sin su comprensión no se enseña (CLAUDE.md, regla 2), y
+ * el inicio no enseña ninguno en absoluto; los que hay viven en el panel, con su comprensión al lado, y se
+ * llega a él desde esta barra.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,11 +58,17 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                // con la letra al 200 % las dos acciones dejan poco sitio: el nombre se corta, no se parte
+                // con la letra al 200 % las tres acciones se comen casi la barra entera: el nombre se corta, no
+                // se parte, y puede quedarse en nada. Se prefiere eso a esconder una entrada, porque el nombre
+                // de la app no lleva a ninguna parte y las tres sí. El orden importa: un Row mide a sus hijos
+                // por turno con lo que queda, así que «Ajustes», la más corta, va la última.
                 title = { Text(stringResource(I18nR.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
                     TextButton(onClick = { onIntent(HomeIntent.OpenProfile) }) {
                         Text(stringResource(R.string.home_profile))
+                    }
+                    TextButton(onClick = { onIntent(HomeIntent.OpenStats) }) {
+                        Text(stringResource(I18nR.string.nav_stats))
                     }
                     TextButton(onClick = { onIntent(HomeIntent.OpenSettings) }) {
                         Text(stringResource(I18nR.string.nav_settings))

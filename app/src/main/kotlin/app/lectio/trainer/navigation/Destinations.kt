@@ -175,8 +175,13 @@ data class Warmup(
     val minutes: Int = 2,
 )
 
+/**
+ * El panel y las estadísticas (docs/07 §8). **El destino dice con qué mitad se abre**, porque sus dos
+ * entradas no preguntan lo mismo: la del inicio quiere el panel agregado, y «Ver detalle» del resumen
+ * (§7.4) pregunta por **esa** sesión y tenía que recibir el panel del grupo con más observaciones.
+ */
 @Serializable
-data object Stats
+data class Stats(val openSessions: Boolean = false)
 
 @Serializable
 data object Experiments

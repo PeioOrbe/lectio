@@ -15,6 +15,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * con plan, a su anfitrión ([onResumePlan], docs/02 §4), que sigue por su primer paso
  * pendiente. **Ningún callback lleva valor por defecto**: uno sin conectar no hace nada y no se nota, que
  * es lo que pasó con el puente de pantallas de relleno de la oleada 3 (`NavHostWiringTest`).
+ *
+ * [onOpenStats] es la entrada al panel de docs/07 §8.1–8.3 desde la barra superior (decidido el
+ * 26-09-2026). Sin ella, el único `navigate(Stats)` de la app estaba en el resumen de una sesión cerrada,
+ * así que el panel existía y no había cómo abrirlo hasta terminar una sesión entera: recién instalada la
+ * app, nunca. `ReachableDestinationsTest` no lo veía porque alguien sí navegaba a él; lo que no comprueba
+ * es que se pueda llegar **cuando quieres**.
  */
 @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
 @Composable
@@ -30,6 +36,7 @@ fun HomeRoute(
     onOpenSettings: () -> Unit,
     onResumePlan: (sessionId: String) -> Unit,
     onOpenDrills: () -> Unit,
+    onOpenStats: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -51,6 +58,7 @@ fun HomeRoute(
             HomeIntent.Resume -> state.resume?.let { onResumeSession(it.sessionId, it.textId) }
             HomeIntent.ResumePlan -> state.resumePlan?.let { onResumePlan(it.sessionId) }
             HomeIntent.OpenDrills -> onOpenDrills()
+            HomeIntent.OpenStats -> onOpenStats()
             HomeIntent.OpenSettings -> onOpenSettings()
         }
     }

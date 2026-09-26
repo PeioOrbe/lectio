@@ -594,7 +594,7 @@ En la fase 1 el inicio hacía de biblioteca: tres entradas y, debajo, los textos
 - **Seguir leyendo**: el trozo que toca del texto leído más recientemente que no esté terminado, con su capítulo y su posición —«Capítulo 3 · trozo 2 de 5»— y el criterio de doc. 10 §70d. Empieza una **sesión nueva**, que no es lo mismo que retomar la que quedó abierta: si el texto es el mismo, pueden salir las dos tarjetas, y dicen cosas distintas.
 - **Biblioteca** (doc. 05 §6), **Ejercicios** (fase 6: los de campo visual y de velocidad de procesamiento de §4–§5 y el calentamiento, sueltos), **Importar un archivo** («PDF, TXT o Markdown») y **Pegar un texto**: título, texto y género, que elige el usuario al pegar porque separa las estadísticas (G6).
 - **Textos recientes**: los tres últimos con su autor, si lo tienen, su género, sus palabras y su dificultad. Tocar uno abre su **ficha**, no el lector, porque desde la fase 2 es la ficha la que dice por qué trozo se lee.
-- **Ajustes** (§9) y, desde la fase 5, **Perfil y niveles**, en la barra superior.
+- **Ajustes** (§9), desde la fase 5 **Perfil y niveles**, y desde la fase 7 **Estadísticas** —el dashboard de §8.1–8.3—, las tres en la barra superior. La de Estadísticas se decidió el 26-09-2026 y se añadió porque faltaba: el dashboard tenía una sola entrada, el «Ver detalle» del resumen de §7.4, que solo existe justo después de cerrar una sesión y guardar la fatiga, así que para mirar los propios datos había que **terminar una sesión entera** y recién instalada la app no había forma de abrirlo. Va en la barra y no en una tarjeta porque es donde uno busca «mis datos», está siempre a un toque y no compite con las tarjetas de acción, que son para empezar a leer. Con tres acciones y la letra al 200 % el nombre de la app puede quedarse sin sitio y cortarse hasta desaparecer: se prefiere eso a esconder una entrada, porque el nombre no lleva a ninguna parte y las tres sí.
 
 Recién instalada, la app dice: «Pega un texto o importa un archivo para empezar». El inicio no enseña ningún WPM.
 
@@ -646,7 +646,21 @@ Cómo convive con que «las estadísticas siguen separando por modo» (§92b, su
 
 Un bucket flaco no se disimula: por debajo de las observaciones que la curva necesita (ocho, doc. 04 §6.2) se enseñan los puntos y se dice cuántos hay, sin curva, sin banda y **sin sostenible** —es la regla de §8.3 sobre tendencias, con el umbral que pone la curva en vez de los cinco puntos—. El selector nombra cuántas observaciones tiene cada bucket, para que elegirlo no sea a ciegas, y **abre por defecto el que más tiene**: es el único cuya curva dice algo, y el criterio es determinista, así que dos aperturas seguidas no cambian el gráfico; un empate lo rompe el orden de las familias de §92b.
 
-Implementado con Vico y una capa a medida: dispersión + línea ajustada + banda + línea de objetivo + curvas de isovelocidad efectiva.
+**Implementado con un `Canvas` de Compose, sin Vico** (decidido el 26-09-2026). Las versiones anteriores de esta línea decían «con Vico y una capa a medida», y eso ya no describe lo que hay: conviene saber por qué, para que nadie lo lea como un descuido y lo «arregle».
+
+El gráfico pide cinco capas y Vico 3 trae hecha **una**:
+
+| Capa | Vico 3 |
+|---|---|
+| Nube de puntos con **un símbolo por modo** (● con ORP, ○ sin ORP) dentro del mismo bucket | No: sus capas de puntos no distinguen la serie por forma dentro de una nube |
+| **Curva ajustada** del bucket (la logística de doc. 04 §6.2, evaluada punto a punto) | Sí, como línea; es la única |
+| **Banda de confianza** alrededor de la curva (`predictError`) | No |
+| **Línea de objetivo** en su propia escala —el objetivo va en bruta y el eje en corregida— | No |
+| **Marca bajo el eje** con la velocidad sostenible del bucket | No |
+
+Es decir: cuatro quintas partes del gráfico eran la «capa a medida» que esta misma sección ya admitía, y la quinta es una polilínea sobre un `Canvas`. Traer Vico para eso habría añadido una biblioteca, su modelo de datos y su ciclo de vida de ejes para ahorrar unas líneas de `drawPath`, y habría dejado el dibujo repartido entre dos sistemas de coordenadas —el suyo y el de las cuatro capas propias— justo donde la escala del eje y la de la línea de objetivo **no coinciden a propósito**, que es el error que esta sección más cuida.
+
+**Vico sigue en `gradle/libs.versions.toml`, sin usar y dicho que lo está**, por si el gráfico crece hasta necesitar lo que sí trae hecho (ejes con zoom, desplazamiento, marcadores).
 
 ### 8.2 Las demás tarjetas
 

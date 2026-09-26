@@ -97,6 +97,18 @@ sealed interface HomeIntent {
     /** «Perfil y niveles» (docs/07 §6). */
     data object OpenProfile : HomeIntent
 
+    /**
+     * «Estadísticas»: el panel de docs/07 §8.1–8.3, en la barra superior junto al perfil y a los ajustes
+     * (decidido el 26-09-2026).
+     *
+     * Es la **única** entrada que no exige haber terminado una sesión: hasta la fase 7 al panel solo se
+     * llegaba por el «Ver detalle» del resumen (docs/07 §7.4), que solo existe justo después de cerrar una
+     * sesión y guardar la fatiga, así que recién instalada la app no había forma de abrirlo. Es la misma
+     * forma del defecto que G293 dejó escrita, un paso más allá: declarado ≠ alcanzable, y alcanzable ≠
+     * usable.
+     */
+    data object OpenStats : HomeIntent
+
     data object OpenLibrary : HomeIntent
 
     /** Importar un PDF, un TXT o un Markdown (docs/05 §2). */
