@@ -15,6 +15,13 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:database"))
     implementation(project(":domain"))
+    // La marca de la última copia diaria (docs/03 §5.1 punto 2) vive en un DataStore propio, y este
+    // módulo es el que reúne sus dos mitades: la marca y «hubo actividad», que se lee de lectio.db.
+    implementation(project(":core:datastore"))
+    // Solo para que el compilador pueda leer la clase del almacén de la marca, cuyo constructor nombra
+    // un `DataStore<…>`. Aquí no se usa ninguno: la fábrica devuelve ya el puerto de :domain. Va
+    // declarada igual que en :app, que es la convención del proyecto para esta biblioteca.
+    implementation(libs.androidx.datastore)
     // Los escritores del paquete y del volcado. Van al revés de lo que parece: :data:export sabe
     // CÓMO se da forma a los datos y este módulo, DE DÓNDE salen, que es donde están los traductores
     // de entidad a registro. Duplicarlos allí sería la forma más segura de que las dos copias se

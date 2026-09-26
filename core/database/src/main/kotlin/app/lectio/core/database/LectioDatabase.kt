@@ -11,6 +11,7 @@ import androidx.sqlite.execSQL
 import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.DashboardDao
 import app.lectio.core.database.dao.DrillDao
 import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.dao.LevelDao
@@ -120,6 +121,13 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun drillDao(): DrillDao
 
     abstract fun retentionDao(): RetentionDao
+
+    /**
+     * Las lecturas del panel de docs/07 §8 (fase 7). **No añade tablas ni columnas**: son dos consultas
+     * de lectura sobre `session_step`, `answer` y `question`, así que el esquema exportado no cambia y
+     * `MigrationTest` sigue valiendo igual.
+     */
+    abstract fun dashboardDao(): DashboardDao
 
     companion object {
         const val VERSION = 8

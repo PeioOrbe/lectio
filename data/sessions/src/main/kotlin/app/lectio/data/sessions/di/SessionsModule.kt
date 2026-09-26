@@ -13,24 +13,32 @@ import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.RetentionDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TimingDao
+import app.lectio.core.datastore.DataStoreDailyExportMark
 import app.lectio.data.sessions.FrequencyWordPoolSource
 import app.lectio.data.sessions.RoomAdaptiveRepository
 import app.lectio.data.sessions.RoomDataExporter
 import app.lectio.data.sessions.RoomDataImporter
 import app.lectio.data.sessions.RoomDrillRepository
 import app.lectio.data.sessions.RoomFatigueRepository
+import app.lectio.data.sessions.RoomLastActivity
 import app.lectio.data.sessions.RoomLevelRepository
 import app.lectio.data.sessions.RoomProfileRepository
 import app.lectio.data.sessions.RoomRetentionRepository
 import app.lectio.data.sessions.RoomSessionRepository
 import app.lectio.domain.AdaptiveRepository
+import app.lectio.domain.ComposedExportStateStore
+import app.lectio.domain.DailyBackupStore
+import app.lectio.domain.DailyExportMark
 import app.lectio.domain.DataExporter
 import app.lectio.domain.DataImporter
 import app.lectio.domain.DrillRepository
+import app.lectio.domain.ExportStateStore
 import app.lectio.domain.FatigueRepository
+import app.lectio.domain.LastActivitySource
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.RetentionRepository
+import app.lectio.domain.RunDailyExport
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.TextBodyStore
 import app.lectio.domain.WordPoolSource
@@ -40,6 +48,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Singleton
 
 /**
@@ -86,6 +95,50 @@ object SessionsModule {
         clock: Clock,
         @ApplicationContext context: Context,
     ): DataExporter = RoomDataExporter(lectio, timing, clock, appVersionCode(context))
+
+    /**
+     * La marca de la última copia diaria (docs/03 §5.1 punto 2): su propio DataStore, uno por proceso.
+     *
+     * **Se provee desde aquí y no desde `PersistenceModule`**, que es donde están los demás DataStore,
+     * porque este módulo es el que reúne las dos mitades de [ExportStateStore] y así la decisión de
+     * dónde vive la marca se lee en un solo sitio. La fábrica devuelve ya el puerto, de modo que este
+     * módulo no nombra ningún tipo de `androidx.datastore`.
+     */
+    @Provides
+    @Singleton
+    fun dailyExportMark(@ApplicationContext context: Context): DailyExportMark =
+        DataStoreDailyExportMark.create(context)
+
+    /** «Hubo actividad» (docs/10 §24c): se lee de `lectio.db`, que es la base entera, no un DAO. */
+    @Provides
+    @Singleton
+    fun lastActivitySource(lectio: LectioDatabase): LastActivitySource = RoomLastActivity(lectio)
+
+    /**
+     * Las dos mitades juntas. Sin lógica: si la tuviera, alguna de las dos estaría mal partida.
+     */
+    @Provides
+    @Singleton
+    fun exportStateStore(
+        mark: DailyExportMark,
+        activity: LastActivitySource,
+    ): ExportStateStore = ComposedExportStateStore(mark, activity)
+
+    /**
+     * La copia diaria lista para dispararse (docs/03 §5.1 punto 2). **Nadie la dispara todavía**: quien
+     * la llama una vez al día es un trabajador de WorkManager, que no es de esta capa.
+     *
+     * **Sin `@Singleton` a propósito.** La zona se lee al inyectar, y `ZoneId.systemDefault()` cambia
+     * cuando el lector viaja o cambia la del sistema: un singleton se quedaría con la de cuando arrancó
+     * el proceso y el día local del nombre del fichero sería el de otro sitio. Y **no** sale de `Clock`,
+     * que en este proyecto es `Clock.systemUTC()`: su zona es UTC, no la del lector.
+     */
+    @Provides
+    fun runDailyExport(
+        state: ExportStateStore,
+        exporter: DataExporter,
+        backups: DailyBackupStore,
+    ): RunDailyExport = RunDailyExport(state, exporter, backups, ZoneId.systemDefault())
 
     /**
      * Quien restaura una copia (docs/03 §5). Recibe el modelo de ESTE móvil para poder avisar de que
