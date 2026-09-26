@@ -5,13 +5,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
+import app.lectio.core.model.TextSource
 import app.lectio.domain.StoredQuestionSet
 import app.lectio.feature.comprehension.StepFixtures.IMMEDIATE
 import app.lectio.feature.comprehension.StepFixtures.READING
 import app.lectio.feature.comprehension.StepFixtures.READ_AT
 import app.lectio.feature.comprehension.StepFixtures.RETENTION
 import io.kotest.assertions.withClue
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -38,7 +42,13 @@ import org.robolectric.shadows.ShadowLog
  * El cuestionario sobre un paso `TEST` (docs/06 §7, docs/06 §7), con los casos de uso de
  * verdad —`PrepareStepQuestions` y `ScoreStepQuestions`— sobre los pasos en memoria: las inmediatas de un
  * paso del par, que se enseñan en recuento; la retención, que dice su retraso real y no toca la lectura;
- * «sin medir» con su motivo; un paso ya puntuado al volver; y el fallo, que se dice. Sin `stepIndex`, el
+ * «sin medir» con su motivo; un paso ya puntuado al volver; y el fallo, que se dice.
+ *
+ * Y, desde el grupo 3 de la fase 7, **que puntuar unas inmediatas le da a su lectura las dos citas
+ * diferidas** (docs/06 §7). Hay un test por camino —el de un paso y el libre— porque la llamada está en cada
+ * uno de los dos sitios que escriben una comprensión inmediata y **no hay barrido que recoja la que falte**:
+ * una lectura que se cierre sin ella no gana sus citas nunca. Con los dos «no» al lado, que es lo que se
+ * equivoca solo: una retención no anota nada, y un texto del corpus tampoco. Sin `stepIndex`, el
  * cuestionario libre de siempre, que no toca nada de los pasos.
  *
  * Con Robolectric porque el fallo va al registro (`android.util.Log`).
@@ -93,6 +103,139 @@ class StepQuestionnaireTest {
             sessions.answers.map { it.stepIndex }.toSet() shouldBe setOf(READING)
             sessions.answers.map { it.delayBucket }.toSet() shouldBe setOf(DelayBucket.IMMEDIATE)
         }
+    }
+
+    @Test
+    fun puntuarLasInmediatasDeUnPasoLeDaALaLecturaSusDosCitasDiferidas() = runTest(dispatcher) {
+        // El bloqueante del grupo 3 de la fase 7: `ScheduleRetention` estaba escrito y probado, y **nadie
+        // lo llamaba**, así que `retention_probe` no tenía ni una fila y la cola, el aviso y la pantalla de
+        // responder no se disparaban nunca. Este test es lo único que lo fija: no hay barrido que recoja la
+        // llamada olvidada, y a los dos días la ventana de 24 h ya no se puede poner sobre su origen.
+        val sessions =
+            StepSessions(steps = listOf(StepFixtures.reading(), StepFixtures.immediate(), StepFixtures.retention()))
+        val texts = StepTexts(record = PlanFixtures.text(StepFixtures.TEXT, "El aforo del Duero"))
+        val probes = StepProbes()
+        val vm = viewModel(
+            sessions,
+            MovableClock(READ_AT.plusSeconds(30)),
+            stepIndex = IMMEDIATE,
+            texts = texts,
+            probes = probes,
+        )
+        advanceUntilIdle()
+
+        answer(vm, 0, 1, 0, 0)
+        advanceUntilIdle()
+
+        vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Reviewed>()
+        probes.saved.map { it.delayBucket } shouldBe listOf(DelayBucket.HOURS_24, DelayBucket.DAYS_7)
+        withClue("las dos citas cuelgan del fin de la lectura, no del reloj de quien las programa") {
+            probes.saved.map { it.scheduledFor } shouldBe
+                listOf(READ_AT.plus(Duration.ofHours(24)), READ_AT.plus(Duration.ofDays(7)))
+        }
+        withClue("y las dos van a la cola del sistema: una fila sin cita no avisa de nada") {
+            probes.queued shouldBe probes.saved.map { it.id }
+        }
+        withClue("la procedencia es el conjunto que gastó la prueba inmediata (G311)") {
+            probes.saved.map { it.questionSetId } shouldBe listOf("set-1", "set-1")
+        }
+    }
+
+    @Test
+    fun puntuarLaRetenciónDeUnPasoNoAnotaNingunaCitaDiferida() = runTest(dispatcher) {
+        // Una retención no escribe la comprensión de ninguna lectura, así que no cierra ninguna: anotar las
+        // citas desde ella las pondría sobre el instante equivocado y con la procedencia equivocada.
+        val sessions = StepSessions(steps = listOf(StepFixtures.reading(), StepFixtures.retention()))
+        val texts = StepTexts(record = PlanFixtures.text(StepFixtures.TEXT, "El aforo del Duero"))
+        val probes = StepProbes()
+        val vm = viewModel(
+            sessions,
+            MovableClock(READ_AT.plus(Duration.ofMinutes(13))),
+            stepIndex = RETENTION,
+            texts = texts,
+            probes = probes,
+        )
+        advanceUntilIdle()
+
+        val answering = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Answering>()
+        answer(vm, *IntArray(answering.total))
+        advanceUntilIdle()
+
+        vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Reviewed>()
+        probes.saved.shouldBeEmpty()
+        probes.queued.shouldBeEmpty()
+    }
+
+    @Test
+    fun elCuestionarioLibreTambiénLeDaSusCitasDiferidasALaLecturaQueAcabaDeMedir() = runTest(dispatcher) {
+        // El otro camino que escribe una comprensión inmediata: una sesión de un texto. La regla es la misma
+        // —las anota quien escribe la comprensión— y hace falta un test por camino, porque no hay barrido.
+        val sessions = StepSessions(
+            session = StepFixtures.session().copy(
+                textId = StepFixtures.TEXT,
+                segmentId = "k1",
+                completed = true,
+                achievedWpm = 250.0,
+                endedAt = READ_AT,
+            ),
+            steps = emptyList(),
+        )
+        val texts = StepTexts(record = PlanFixtures.text(StepFixtures.TEXT, "El aforo del Duero"))
+        val probes = StepProbes()
+        val vm = viewModel(
+            sessions,
+            MovableClock(READ_AT.plusSeconds(30)),
+            stepIndex = null,
+            texts = texts,
+            probes = probes,
+        )
+        advanceUntilIdle()
+
+        val answering = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Answering>()
+        answer(vm, *IntArray(answering.total))
+        advanceUntilIdle()
+
+        vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Reviewed>()
+        probes.saved.map { it.delayBucket } shouldBe listOf(DelayBucket.HOURS_24, DelayBucket.DAYS_7)
+        withClue("el origen es `session.endedAt`, que el lector escribe al salir y antes del cuestionario") {
+            probes.saved.map { it.scheduledFor } shouldBe
+                listOf(READ_AT.plus(Duration.ofHours(24)), READ_AT.plus(Duration.ofDays(7)))
+        }
+    }
+
+    @Test
+    fun unaLecturaDeTextoDelCorpusNoGanaNingunaCitaDiferida() = runTest(dispatcher) {
+        // La variante C no está escrita (docs/06 §7): servir la A o la B mediría memoria de la prueba y
+        // quemaría una variante que una medida comparable necesita virgen. Programar la cita igualmente sería
+        // peor que no programarla: el aviso llevaría a una prueba que al abrirse solo puede decir «sin medir».
+        val sessions = StepSessions(
+            session = StepFixtures.session().copy(
+                textId = StepFixtures.TEXT,
+                segmentId = "k1",
+                completed = true,
+                achievedWpm = 250.0,
+                endedAt = READ_AT,
+            ),
+            steps = emptyList(),
+        )
+        val curado = PlanFixtures.text(StepFixtures.TEXT, "Cómo se afora un río", source = TextSource.CURATED)
+        val probes = StepProbes()
+        val vm = viewModel(
+            sessions,
+            MovableClock(READ_AT.plusSeconds(30)),
+            stepIndex = null,
+            texts = StepTexts(record = curado),
+            probes = probes,
+        )
+        advanceUntilIdle()
+
+        val answering = vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Answering>()
+        answer(vm, *IntArray(answering.total))
+        advanceUntilIdle()
+
+        vm.state.value.shouldBeInstanceOf<ComprehensionUiState.Reviewed>()
+        probes.saved.shouldBeEmpty()
+        probes.queued.shouldBeEmpty()
     }
 
     @Test
@@ -296,7 +439,13 @@ class StepQuestionnaireTest {
         reviewed.tally shouldBe Tally(correct = 2, scoring = 3)
         withClue("sin el texto, sin evidencia") { reviewed.items.map { it.evidence }.toSet() shouldBe setOf(null) }
         sessions.steps.getValue(IMMEDIATE).status shouldBe StepStatus.DONE
-        ShadowLog.getLogsForTag("Lectio").single { it.type == Log.WARN }.throwable.shouldNotBeNull()
+        // Lo que se vigila es que **nada se tragara en silencio**, no cuántas cosas fallaron: con el
+        // texto roto fallan dos, la evidencia y anotar las citas diferidas, y las dos van al registro
+        // con su excepción a propósito. Por eso se exige que haya avisos y que **todos** lleven la suya,
+        // en vez de que haya exactamente uno, que ataba el test al número de cosas que pueden fallar.
+        val avisos = ShadowLog.getLogsForTag("Lectio").filter { it.type == Log.WARN }
+        avisos.shouldNotBeEmpty()
+        avisos.forAll { it.throwable.shouldNotBeNull() }
     }
 
     @Test
@@ -377,11 +526,13 @@ class StepQuestionnaireTest {
         }
     }
 
+    @Suppress("LongParameterList") // los dobles que cada caso cambia, cada uno con su nombre
     private fun viewModel(
         sessions: StepSessions,
         clock: MovableClock,
         stepIndex: Int?,
         texts: StepTexts = StepTexts(),
         set: StoredQuestionSet = StepFixtures.SET,
-    ): ComprehensionViewModel = stepViewModel(sessions, clock, stepIndex, texts, set)
+        probes: StepProbes = StepProbes(),
+    ): ComprehensionViewModel = stepViewModel(sessions, clock, stepIndex, texts, set, probes)
 }

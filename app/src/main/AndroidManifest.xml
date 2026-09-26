@@ -1,11 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
       Sin android.permission.INTERNET, a propósito (CLAUDE.md, regla 7). El permiso vive solo
       en :qgen:remote, el generador opcional con la clave del usuario. Si alguna vez aparece
       en este fichero, es un error.
     -->
+
+    <!--
+      PERMISOS DEL MANIFIESTO FUSIONADO, uno por uno y con quién los pide. La regla 7 se comprueba
+      **a mano** sobre el fusionado —no hay guarda automática y ponerla es una decisión del proyecto,
+      no de este fichero—, así que esta lista existe para que la próxima comprobación no tenga que
+      investigar de dónde sale cada línea:
+
+        · POST_NOTIFICATIONS — declarado aquí abajo y también en :feature:settings, que es donde se
+          pide. Lo publica AndroidProbeNotifier (:data:sessions), a quien despierta
+          RetentionProbeWorker cuando vence una sonda. Las dos declaraciones son idénticas y el
+          fusionado las une en una.
+
+      Y lo que NO sale en el fusionado, para que su ausencia se pueda comprobar en vez de suponerse:
+
+        · INTERNET — solo :qgen:remote, y ese módulo no está en el grafo de esta app (su dependencia
+          no la declara :app ni ningún módulo que sí esté, ver la nota de :data:sessions sobre
+          :qgen:local). Mientras no entre, aquí no hay nada que excluir.
+        · WRITE_EXTERNAL_STORAGE — la copia diaria escribe en Documents/Lectio por MediaStore
+          (docs/03 §5.1), que desde la API 29 no lo necesita, y por debajo de la 29 no hay copia y se
+          dice (DailyBackupOutcome.NotSupported).
+        · RECEIVE_BOOT_COMPLETED — las citas de las sondas las repone RetentionQueueGate al arrancar
+          la app, leyendo las filas de retention_probe; no hace falta despertar al reiniciar el móvil.
+        · CAMERA — la distancia a la pantalla se introduce a mano (docs/10 §115); la cámara frontal
+          espera a la fase 10.
+    -->
+
+    <!--
+      El aviso de una sonda de retención diferida (docs/06 §7, docs/10 §94b), que es la única
+      notificación de la app. Es el único permiso que declara este manifiesto.
+
+      **No se pide al arrancar.** Se pide al encender el interruptor de las sondas en Ajustes, que es
+      cuando el permiso significa algo: antes de eso no hay nada de lo que avisar, y un permiso pedido
+      sin motivo se deniega. Si el lector lo deniega, Ajustes lo dice y el interruptor se queda
+      encendido pero sin aviso —la sonda espera a que abra la app—; nunca se finge que avisará.
+
+      Sin el permiso, `notifiedAt` se queda nulo y el censo del dashboard lo lee como «la cita venció y
+      nadie avisó» (docs/09 G316). Eso es a propósito: distingue «avisó y no contestó» de «nunca
+      avisó», y es lo que hace honesta la tasa de respuesta.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".LectioApplication"
@@ -54,6 +95,48 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+
+            <!--
+              El enlace profundo del aviso de una sonda: lectio://retention-probe/<id>. Lo registra
+              también LectioNavHost sobre el destino RetentionProbe, con el mismo patrón que
+              CALIBRATION_DEEP_LINK; el NavHost lo resuelve del Intent de la Activity.
+
+              Hace falta aquí porque las rutas tipadas de Navigation Compose no tienen grafo XML, así
+              que no hay <nav-graph> que genere el filtro: sin esto, el toque de la notificación no
+              llega a ninguna parte.
+
+              **Sin BROWSABLE** y con el PendingIntent restringido a este paquete (AndroidProbeNotifier):
+              el enlace es interno y no tiene por qué poder abrirse desde una página web. Otra app
+              instalada sí podría lanzarlo, y lo único que conseguiría es abrir una pantalla de esta app
+              con un identificador que no conoce.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:host="retention-probe"
+                    android:scheme="lectio" />
+            </intent-filter>
         </activity>
+
+        <!--
+          El paso que más se olvida al montar Hilt con WorkManager: quitar el inicializador por omisión.
+
+          Con él dentro, `androidx.startup` inicializa WorkManager antes de que nadie pida su
+          configuración, y entonces `LectioApplication.workManagerConfiguration` —y con ella la
+          `HiltWorkerFactory`— **no se usa nunca**: los trabajos se construyen con la fábrica de serie,
+          que no sabe inyectar, y fallan al instanciarse. Quitándolo, WorkManager se inicializa a
+          demanda, con la configuración de la Application.
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
     </application>
 </manifest>

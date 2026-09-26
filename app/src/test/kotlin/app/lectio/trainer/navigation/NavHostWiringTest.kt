@@ -85,6 +85,9 @@ private val SCREENS = listOf(
     Screen("Comprehension", "app.lectio.feature.comprehension.ComprehensionRouteKt", "ComprehensionRoute"),
     Screen("Fatigue", "app.lectio.feature.comprehension.FatigueRouteKt", "FatigueRoute"),
     Screen("Adjustment", "app.lectio.feature.comprehension.AdjustmentRouteKt", "AdjustmentRoute"),
+    // la sonda de retención diferida (fase 7): vive en el mismo módulo que el cuestionario, y es una
+    // pantalla aparte porque lo que escribe no es lo que escribe el cuestionario (G311)
+    Screen("RetentionProbe", "app.lectio.feature.comprehension.RetentionProbeRouteKt", "RetentionProbeRoute"),
     Screen("Settings", "app.lectio.feature.settings.SettingsRouteKt", "SettingsRoute"),
     Screen("Stats", "app.lectio.feature.stats.StatsRouteKt", "StatsRoute"),
     Screen("Profile", "app.lectio.feature.profile.ProfileRouteKt", "ProfileRoute"),

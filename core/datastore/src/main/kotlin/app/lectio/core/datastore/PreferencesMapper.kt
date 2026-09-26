@@ -6,10 +6,16 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
+import java.time.Instant
 
 /**
  * Traducción entre el Proto y [UserPreferences]. Un campo ausente del Proto toma el valor por
  * defecto de [UserPreferences]: los valores por defecto se escriben una sola vez, allí.
+ *
+ * Los instantes van y vienen como epoch millis, como los de la base (`Converters`), así que la ida y
+ * vuelta trunca lo que hubiera por debajo del milisegundo. No se pierde nada: los instantes que esta
+ * app guarda son fechas de reloj de pared, y las medidas de duración se toman con `System.nanoTime`
+ * en otro sitio (CLAUDE.md, regla 4).
  */
 internal object PreferencesMapper {
     @Suppress("LongMethod", "CyclomaticComplexMethod") // un campo por línea, sin lógica
@@ -99,6 +105,23 @@ internal object PreferencesMapper {
             chunkMaxWords = if (s.hasChunkMaxWords()) s.chunkMaxWords else d.chunkMaxWords,
             eyeDistanceCm = if (s.hasEyeDistanceCm()) s.eyeDistanceCm else d.eyeDistanceCm,
             defaultSessionKind = defaultSessionKind(s) ?: d.defaultSessionKind,
+            deferredRetentionEnabled = if (s.hasDeferredRetentionEnabled()) {
+                s.deferredRetentionEnabled
+            } else {
+                d.deferredRetentionEnabled
+            },
+            // los tres que siguen valen null cuando faltan, que es además su valor por defecto: sin
+            // aviso, sin apagado automático y contando las omisiones desde el principio
+            deferredRetentionNotificationHour = s.deferredRetentionNotificationHour
+                .takeIf { s.hasDeferredRetentionNotificationHour() },
+            deferredRetentionAutoDisabledAt = instant(
+                s.deferredRetentionAutoDisabledAtMillis,
+                s.hasDeferredRetentionAutoDisabledAtMillis(),
+            ),
+            deferredRetentionSkipsCountedFrom = instant(
+                s.deferredRetentionSkipsCountedFromMillis,
+                s.hasDeferredRetentionSkipsCountedFromMillis(),
+            ),
         )
     }
 
@@ -168,7 +191,23 @@ internal object PreferencesMapper {
         chunkMaxWords = p.chunkMaxWords
         eyeDistanceCm = p.eyeDistanceCm
         defaultSessionKind = SessionKindProto.forNumber(p.defaultSessionKind.ordinal + 1)
+        deferredRetentionEnabled = p.deferredRetentionEnabled
+        // lo que vale null no se escribe: así «no hay hora» y «no lo apagó la app» siguen siendo
+        // ausencias en el fichero, y no un 0 que se leería como medianoche o como 1970
+        p.deferredRetentionNotificationHour?.let { deferredRetentionNotificationHour = it }
+        p.deferredRetentionAutoDisabledAt?.let { deferredRetentionAutoDisabledAtMillis = it.toEpochMilli() }
+        p.deferredRetentionSkipsCountedFrom?.let { deferredRetentionSkipsCountedFromMillis = it.toEpochMilli() }
     }
+
+    /**
+     * Epoch millis a [Instant]. **Ausente es null y no 0**: el 0 es el 1 de enero de 1970, una fecha
+     * perfectamente válida, y confundirla con «no ha pasado» haría que Ajustes contara que la app apagó
+     * las sondas hace medio siglo.
+     */
+    private fun instant(
+        millis: Long,
+        present: Boolean,
+    ): Instant? = if (present) Instant.ofEpochMilli(millis) else null
 
     private fun timingMode(s: UserSettings): TimingModeId? = when (s.timingMode.takeIf { s.hasTimingMode() }) {
         TimingMode.CONSTANT -> TimingModeId.CONSTANT

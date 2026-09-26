@@ -67,6 +67,53 @@
     <string name="comprehension_step_retention_not_enough">The retention questions about this reading, the ones in a few minutes, stay unmeasured: when the questions were split, fewer than two were left for them, and a single one measures nothing.</string>
     <string name="comprehension_step_retention_unmeasured_too">The retention questions about this reading, the ones in a few minutes, will not be asked either: they stay unmeasured for the same reason.</string>
 
+    <string name="retention_probe_window">Delayed test · %1$s</string>
+    <string name="retention_probe_window_immediate">right after reading</string>
+    <string name="retention_probe_window_min_10">10 minutes</string>
+    <string name="retention_probe_window_hours_24">24 hours</string>
+    <string name="retention_probe_window_days_7">7 days</string>
+    <string name="retention_probe_delay_so_far">It has been %1$s since you finished reading it. The count keeps running while you answer.</string>
+    <string name="retention_probe_delay_answered">Answered %1$s after finishing that reading.</string>
+    <string name="retention_probe_delay_unknown">How long it has been since that reading cannot be worked out.</string>
+    <string name="retention_probe_delay_under_a_minute">less than a minute</string>
+    <plurals name="retention_probe_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="retention_probe_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="retention_probe_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="retention_probe_note">It measures what is left of that reading. It does not change its comprehension or its speed, which were measured back then: this is stored separately, as a point on the forgetting curve.</string>
+    <string name="retention_probe_late">This answer arrives past the window’s grace period. It is stored all the same, with its real delay, and grouped apart: it is not discarded.</string>
+    <string name="retention_probe_tally_note">You get the number of correct answers, not a percentage: this test measures what you remember of that reading and does not change its comprehension, which comes from the questions right after it.</string>
+    <string name="retention_probe_unscored">Answered, and no question scored: not measured. It is not a zero.</string>
+    <string name="retention_probe_stays_pending">Nothing has been stored: the test is still pending.</string>
+    <string name="retention_probe_already_title">You already answered this test</string>
+    <string name="retention_probe_already_measured">It was answered and its result was stored.</string>
+    <string name="retention_probe_already_unscored">It was answered and no question scored, so it stayed unmeasured. It is not a zero.</string>
+    <string name="retention_probe_already_note">It is not reopened: answering it again would measure what you remember of the previous test, not what is left of the text.</string>
+    <string name="retention_probe_unusable_title">This test cannot be opened</string>
+    <string name="retention_probe_unusable_no_probe">The test this notice names is no longer in the database.</string>
+    <string name="retention_probe_unusable_no_session">The session this test came from is no longer there.</string>
+    <string name="retention_probe_unusable_no_reading">Which reading this test measures cannot be worked out, and without that its answer would be stored against something else.</string>
+    <string name="retention_probe_unusable_no_segment">The chunk this test asked about is no longer there, so there is nothing to ask about.</string>
+    <string name="retention_probe_unusable_no_text">The text of that reading is no longer there, so there is nothing to ask about.</string>
+    <string name="retention_probe_unusable_not_deferred">This test is stored with a window that is not an appointment, so how long it has been cannot be worked out.</string>
+    <string name="retention_probe_failed_open">The questions for this test could not be prepared. It is still pending: you can try again.</string>
+    <string name="retention_probe_failed_save">Your answers could not be saved, so the test is still pending. You can answer it again.</string>
+
+    <plurals name="adjustment_probes_due">
+        <item quantity="one">You have %1$d delayed retention test pending from an earlier reading.</item>
+        <item quantity="other">You have %1$d delayed retention tests pending from earlier readings.</item>
+    </plurals>
+    <string name="adjustment_probes_open">Answer the oldest one</string>
+    <string name="adjustment_detail">See detail</string>
+
     <string name="fatigue_title">How did it go?</string>
     <string name="fatigue_hint">From 0 to 10. The scales start empty on purpose: tap each one.</string>
     <string name="fatigue_visual">Visual fatigue</string>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  El único permiso que Ajustes necesita, y nada más (CLAUDE.md, regla 7: INTERNET vive solo en
+  :qgen:remote y el manifiesto fusionado sigue sin declararlo).
+
+  POST_NOTIFICATIONS se declara **aquí** porque aquí se pide: al encender el interruptor de las
+  pruebas de retención diferidas, que es cuando el permiso significa algo para el lector (docs/07 §9,
+  docs/10 §141b). Sin declararlo, `RequestPermission` devuelve «denegado» sin preguntar nada, y la
+  pantalla diría que el lector lo rechazó cuando nadie se lo ofreció.
+
+  Desde la API 33. En la 26–32 el permiso no existe y no se pide: el sistema deja avisar sin él, así
+  que la pantalla no inventa un estado que no hay.
+
+  Si el módulo que publica los avisos lo declara también, el fusionado de manifiestos une las dos
+  declaraciones idénticas en una: declararlo dos veces no es un conflicto.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Sin `maxSdkVersion` ni ningún otro atributo, y a propósito: `<uses-permission>` solo admite
+      `name` y `maxSdkVersion`, y declararlo «pelado» es lo que permite que otro módulo que publique
+      avisos lo declare igual y las dos líneas se fusionen en una sin conflicto de atributos.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+</manifest>

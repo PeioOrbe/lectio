@@ -59,6 +59,7 @@ class RoomDataExporter(
     private val adaptive get() = lectio.adaptiveDao()
     private val levels get() = lectio.levelDao()
     private val profiles get() = lectio.profileDao()
+    private val discontinuities get() = lectio.discontinuityDao()
 
     override suspend fun writeTo(
         out: OutputStream,
@@ -107,6 +108,9 @@ class RoomDataExporter(
             drillTrials = drills.allTrialsForExport().map { it.toRecord() },
             fatigue = fatigue.allForExport().map { it.toRecord() },
             probes = probes.allForExport().map { it.toRecord() },
+            // Sin esta línea el campo se queda con su `emptyList()` por defecto: compila, y el volcado
+            // sale sin ni una marca de cambio de dispositivo. Es justo lo que §25d existe para evitar.
+            discontinuities = discontinuities.allForExport().map { it.toRecord() },
             // Las seis que solo van al volcado. Se leen siempre, también para el paquete, y ahí las
             // ignora `ResearchBundleWriter`: son unos cientos de filas contra las decenas de miles
             // de `presentation_sample`, y partir la lectura en dos caminos es una forma de que uno

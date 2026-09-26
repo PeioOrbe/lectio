@@ -20,6 +20,9 @@ import org.robolectric.annotation.Config
  * Lo que el inicio emite y dice de la sesión con plan (docs/02 §4 y docs/10 §103): «Retomar» de su
  * tarjeta es [HomeIntent.ResumePlan] y no el de la lectura de un texto, «Ejercicios» es
  * [HomeIntent.OpenDrills], y cada clase de plan se nombra como es.
+ *
+ * Y la entrada al panel de la barra superior (docs/07 §8, 26-09-2026): [HomeIntent.OpenStats], sin
+ * depender de que haya sesión ninguna.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp")
@@ -37,6 +40,22 @@ class HomeScreenTest {
         compose.onNodeWithText("Ejercicios").performClick()
 
         intents shouldContainExactly listOf(HomeIntent.ResumePlan, HomeIntent.OpenDrills)
+    }
+
+    /**
+     * La entrada al panel está en la barra **y sin ninguna sesión por medio**: el estado es el de una app
+     * recién instalada —sin sesión abierta, sin textos— y «Estadísticas» sigue ahí, que es exactamente lo
+     * que faltaba (docs/07 §8). Con la otra entrada, el «Ver detalle» del resumen, este estado no tenía
+     * ninguna.
+     */
+    @Test
+    fun estadisticasEstaEnLaBarraReciénInstaladaLaApp() {
+        val intents = mutableListOf<HomeIntent>()
+        show(HomeUiState(loading = false, train = TrainCard(LevelTable()[1]))) { intents += it }
+
+        compose.onNodeWithText("Estadísticas").performClick()
+
+        intents shouldContainExactly listOf(HomeIntent.OpenStats)
     }
 
     @Test

@@ -11,6 +11,7 @@ import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionSetRecord
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
@@ -27,6 +28,7 @@ import app.lectio.domain.IdSource
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.QuestionRepository
+import app.lectio.domain.RetentionRepository
 import app.lectio.domain.ScoringAnswer
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
@@ -169,6 +171,8 @@ class PlanSummaryViewModelTest {
             changeLevel = ChangeCurrentLevel(levels, profiles),
             drills = Drills(),
             questions = questions,
+            probes = NoProbes(),
+            clock = CLOCK,
         )
     }
 
@@ -263,6 +267,15 @@ class PlanSummaryViewModelTest {
 
     private class Drills : DrillRepository by untouched<DrillRepository>() {
         override suspend fun ofSession(sessionId: String): List<DrillResultRecord> = listOf(PlanFixtures.visualField())
+    }
+
+    /**
+     * Ninguna sonda de retención pendiente. Es un doble de verdad y no un [untouched] porque el resumen
+     * **consulta** las sondas vencidas para el pie de la pantalla, y un puerto que falla dejaría un aviso
+     * en el registro que no es de este caso.
+     */
+    private class NoProbes : RetentionRepository by untouched<RetentionRepository>() {
+        override suspend fun due(now: Instant): List<RetentionProbeRecord> = emptyList()
     }
 
     private companion object {

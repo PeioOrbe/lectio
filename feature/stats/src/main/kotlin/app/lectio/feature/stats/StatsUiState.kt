@@ -1,18 +1,46 @@
 package app.lectio.feature.stats
 
+import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.domain.ComprehensionChart
+import app.lectio.domain.ComprehensionChartRequest
+import app.lectio.domain.DrillCard
+import app.lectio.domain.GenreHeatCell
+import app.lectio.domain.ReadingCards
+import app.lectio.domain.RetentionCard
 import app.lectio.domain.StepQuestionSplit
+import app.lectio.domain.SustainableSeriesCard
 import java.time.Instant
 import kotlin.math.roundToInt
 
 /**
- * Las estadísticas básicas (docs/08 §8, fase 3; por pasos desde la fase 6). El dashboard con la curva de
- * docs/07 §8.1 llega en la fase 7; aquí solo está lo que hace falta para ver lo que ya se mide.
+ * Lo que enseña `:feature:stats`: el **panel** de docs/07 §8.1–8.3 (fase 7) y las **estadísticas por
+ * sesión** de la fase 3 —por modo desde la 4 y por pasos desde la 6—, en dos pestañas ([tab]).
  *
+ * **Por qué dos pestañas y no un solo desplazamiento.** El panel son un gráfico con selector y nueve
+ * tarjetas; las estadísticas por sesión son una lista que crece con los meses. Una detrás de otra, o el
+ * panel queda debajo de un historial de cien sesiones o el historial queda a diez pantallazos del
+ * principio, y docs/07 §8 pide que las dos se lean, no que una sobreviva a la otra. Con pestañas ninguna
+ * se pierde ni se estira, y el estado de cuál está abierta vive aquí —y no en un `remember`— para que una
+ * rotación no devuelva al lector a la otra.
+ *
+ * **Las dos mitades fallan por separado.** [failed] es de las sesiones y sus pasos; cada sección del
+ * panel lleva su propio [DashboardSection]. Antes un fallo de lectura vaciaba la pantalla entera; ahora
+ * lo que no se pudo leer lo dice su mitad y la otra se sigue viendo, que es lo que docs/07 §8 pide de
+ * cada parte («se dice en vez de quedarse cargando»).
+ *
+ * @property loading las sesiones y sus pasos, todavía sin leer. **No gobierna el panel**: sus secciones
+ *   dicen cada una por dónde van.
  * @property failed las sesiones o sus pasos no se pudieron leer: se dice, en vez de quedarse cargando
  *   (docs/07 §8).
- * @property drills el apartado «Ejercicios»: un ejercicio por fila, solo los que tienen alguna pasada.
+ * @property drills el apartado «Ejercicios» de la pestaña de sesiones: un ejercicio por fila, solo los
+ *   que tienen alguna pasada. No es la tarjeta «Ejercicios» del panel (docs/07 §8.2), que cruza los
+ *   umbrales con la velocidad efectiva de las lecturas del mismo periodo y vive en [dashboard].
+ * @property tab la pestaña abierta. **La de partida la dice el destino que abre la pantalla**
+ *   ([StatsTab] en `StatsRoute`), no este valor por defecto: «Ver detalle» del resumen pide el detalle de
+ *   **esa** sesión y tiene que abrir la de sesiones, mientras que la entrada del inicio abre el panel.
+ *   Abrir las dos en la misma mitad contestaba una de las dos preguntas con la otra.
  */
 data class StatsUiState(
     val loading: Boolean = true,
@@ -20,6 +48,8 @@ data class StatsUiState(
     val sessions: List<SessionRow> = emptyList(),
     val summary: StatsSummary = StatsSummary(),
     val drills: List<DrillStat> = emptyList(),
+    val tab: StatsTab = StatsTab.DASHBOARD,
+    val dashboard: DashboardUiState = DashboardUiState(),
 ) {
     /**
      * La pantalla va a pintar alguna **velocidad efectiva**, así que su etiqueta 🟦 tiene que salir (P2):
@@ -248,3 +278,158 @@ private fun List<ReadingRow>.byCondition(): List<Pair<ReadingCondition, List<Rea
         .entries
         .sortedWith(compareBy({ it.key.mode }, { it.key.inColumns }))
         .map { it.key to it.value }
+
+// --- El panel de docs/07 §8.1–8.3 (fase 7) -----------------------------------------------------------
+
+/** Las dos mitades de la pantalla. El panel es la de partida: es lo que esta pantalla es desde la fase 7. */
+enum class StatsTab {
+    /** El gráfico de docs/07 §8.1 y las tarjetas de §8.2. */
+    DASHBOARD,
+
+    /** Las medias por modo, «Ejercicios» y la lista de sesiones de docs/07 §8. */
+    SESSIONS,
+}
+
+/**
+ * Una sección del panel: **leyéndose, leída, o que no se pudo leer**. Tres casos y no un contenido que
+ * puede venir vacío, porque «vacío» ya significa algo en este panel —«sin medir», «aún no hay datos
+ * suficientes»— y las otras dos cosas no son eso.
+ *
+ * Es el sitio donde P1 se juega algo por los **dos** lados (docs/00; G315): pintar una sección que no se
+ * ha leído como si estuviera vacía afirma que no hay nada medido, y pintar una que falló como vacía afirma
+ * que no hay nada que medir. Las dos son falsas y las dos suenan prudentes. El sellado obliga a escribir
+ * las tres ramas: lo que no se ha leído se dice, y lo que falló se dice distinto.
+ */
+sealed interface DashboardSection<out T> {
+    /**
+     * El contenido, o **null si no se ha leído**. Un null de aquí **no es «vacío»**: no se puede usar
+     * para decir que no hay datos, solo para no pintar.
+     */
+    val readyOrNull: T?
+
+    /** Todavía se está leyendo. */
+    data object Loading : DashboardSection<Nothing> {
+        override val readyOrNull: Nothing? get() = null
+    }
+
+    /** Leída. [value] puede estar vacío, y entonces **el vacío es el dato** y la tarjeta dice por qué. */
+    data class Ready<out T>(val value: T) : DashboardSection<T> {
+        override val readyOrNull: T get() = value
+    }
+
+    /** No se pudo leer. No es «no hay nada»: es que no se sabe (docs/07 §8). */
+    data object Failed : DashboardSection<Nothing> {
+        override val readyOrNull: Nothing? get() = null
+    }
+}
+
+/**
+ * El mismo caso con otro contenido: [DashboardSection.Loading] y [DashboardSection.Failed] pasan tal cual.
+ * Sirve para derivar un dato de una sección **sin perder** que no se ha leído, que es el error de G315.
+ */
+fun <T, R> DashboardSection<T>.map(transform: (T) -> R): DashboardSection<R> = when (this) {
+    is DashboardSection.Ready -> DashboardSection.Ready(transform(value))
+    DashboardSection.Loading -> DashboardSection.Loading
+    DashboardSection.Failed -> DashboardSection.Failed
+}
+
+/**
+ * El panel entero (docs/07 §8.1–8.2). Cada tarjeta recibe el tipo de `:domain` **tal cual**: los sellados
+ * de `DashboardCards`, `DashboardChart` y `DashboardRetention` ya llevan dentro lo que hay que enseñar y lo
+ * que hay que callar, y volver a mapearlos aquí solo daría ocasión de perder un caso.
+ *
+ * @property chart el gráfico de §8.1 con su nube, su curva, su objetivo y sus opciones de bucket.
+ * @property sustainable la serie de la velocidad sostenible **del bucket que dice el selector de §8.1**.
+ *   `Ready(null)` es **«no hay ningún bucket elegido»** —el selector no ofrece ninguno— y no «ese bucket no
+ *   dejó serie», que es `SustainableSeriesCard.NoData` y afirma algo de **un** bucket concreto.
+ * @property heatMap las dieciséis celdas de docs/10 §92b, llenas o vacías, siempre las dieciséis.
+ * @property cards «Comparación de modos», «Fatiga vs. velocidad», «Transferencia», «Retrocesos» y
+ *   «Volumen», que salen de la misma agregación.
+ * @property drills una tarjeta por ejercicio con alguna pasada; vacía si no hay ninguna.
+ * @property retention la curva de olvido. Va aparte porque **no es un flujo**: su censo cuenta citas ya
+ *   vencidas y eso necesita un instante, así que se vuelve a pedir cuando la pantalla pasa a primer plano
+ *   (`LoadRetentionCard`).
+ * @property previousObservations si se pide la curva superpuesta de hace N observaciones del **mismo**
+ *   bucket (§8.1); null, ninguna.
+ */
+data class DashboardUiState(
+    val chart: DashboardSection<ComprehensionChart> = DashboardSection.Loading,
+    val sustainable: DashboardSection<SustainableSeriesCard?> = DashboardSection.Loading,
+    val heatMap: DashboardSection<List<GenreHeatCell>> = DashboardSection.Loading,
+    val cards: DashboardSection<ReadingCards> = DashboardSection.Loading,
+    val drills: DashboardSection<List<DrillCard>> = DashboardSection.Loading,
+    val retention: DashboardSection<RetentionCard> = DashboardSection.Loading,
+    val previousObservations: Int? = null,
+) {
+    /**
+     * Alguna sección sigue sin leerse, así que el panel se está llenando. **Se dice una vez y arriba**, y no
+     * en el hueco de cada tarjeta: una sección que no se ha leído no se dibuja, porque dibujarla vacía
+     * afirmaría que no hay nada medido, y seis avisos de «cargando» en cadena no dicen nada más que uno.
+     */
+    val loading: Boolean get() = sections.any { it is DashboardSection.Loading }
+
+    /**
+     * **Ningún bucket tiene todavía nada que enseñar**: ni una lectura dibujable ni una observación. Es el
+     * caso de una instalación nueva, y entonces el panel dice qué falta para que haya algo (docs/07 §8:
+     * «recién instalada, la app no enseña ningún WPM»), porque dieciséis celdas vacías y nueve tarjetas que
+     * dicen «sin medir» no explican por dónde se empieza.
+     *
+     * **No basta con que la lista de opciones esté vacía.** `optionsOf` ofrece un bucket en cuanto hay una
+     * lectura suya, medida o no, y con estado del adaptativo o sin él: importar un texto, leer un trozo y
+     * salir sin responder el cuestionario deja un bucket con cero puntos y cero observaciones. Con la lista
+     * vacía como condición, esa lectura apagaba la única tarjeta que explica por dónde se empieza y dejaba
+     * el panel vacío y mudo, que es justo lo que esta tarjeta existe para evitar. Por eso mira **los dos
+     * recuentos de cada opción** —sus puntos y sus observaciones, que `BucketOption` trae separados—: sin
+     * opciones ninguna los incumple, así que el caso de la instalación nueva sigue saliendo.
+     *
+     * **Solo cuando el gráfico se ha leído.** Mientras carga o si falló no se sabe, y decir «todavía no
+     * has medido nada» sería el error simétrico de G315: afirmar que no hay nada que medir es tan falso
+     * como esconder que sí lo hay.
+     *
+     * Y lo que afirma es exactamente eso, que no hay nada que dibujar. **No dice nada de las demás
+     * tarjetas**: cada una explica por su cuenta qué le falta, y una lectura sin familia de modo —la
+     * exploración, la sesión compuesta— no tiene bucket y sí puede estar en algunas.
+     */
+    val hasNothingYet: Boolean
+        get() = chart.readyOrNull?.options?.all { it.points == 0 && it.observations == 0 } == true
+
+    /**
+     * Las seis secciones. Existe para que [loading] no se olvide de una al añadir la séptima: una sección
+     * nueva que no entre aquí dejaría el panel diciendo que ya está leído cuando no lo está.
+     */
+    private val sections: List<DashboardSection<Any?>>
+        get() = listOf(chart, sustainable, heatMap, cards, drills, retention)
+}
+
+/** Lo que el lector puede hacer en la pantalla. */
+sealed interface StatsIntent {
+    /** Cambiar de pestaña. Va al estado, no a un `remember`: una rotación no cambia de mitad. */
+    data class SelectTab(val tab: StatsTab) : StatsIntent
+
+    /**
+     * Elegir el bucket del gráfico y de la serie de la sostenible (docs/07 §8.1). Sin ninguno elegido, el
+     * dominio abre **el que más observaciones tiene**, con un criterio determinista (G308): esto solo hace
+     * falta para cambiarlo.
+     */
+    data class SelectBucket(val bucket: AdaptiveBucket) : StatsIntent
+
+    /**
+     * Superponer la curva de hace [observations] observaciones del **mismo** bucket, o quitarla con null
+     * (docs/07 §8.1: «dos buckets no son dos momentos de lo mismo»).
+     */
+    data class ShowPreviousCurve(val observations: Int?) : StatsIntent
+}
+
+/**
+ * La petición del gráfico después de [intent] (`ComprehensionChartRequest`). Pura, para poder probar el
+ * selector sin base y sin ViewModel.
+ *
+ * **Cambiar de bucket no quita la curva superpuesta**: la superposición es del mismo bucket que se esté
+ * mirando, así que sigue teniendo sentido en el nuevo. Lo que **no** se hace es recordar una selección por
+ * bucket: hay una petición y una sola, como hay un selector.
+ */
+fun ComprehensionChartRequest.after(intent: StatsIntent): ComprehensionChartRequest = when (intent) {
+    is StatsIntent.SelectBucket -> copy(bucket = intent.bucket)
+    is StatsIntent.ShowPreviousCurve -> copy(previousObservations = intent.observations)
+    is StatsIntent.SelectTab -> this
+}

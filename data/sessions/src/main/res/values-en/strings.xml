@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English mirror of values/strings.xml: same keys, checked by TranslationsTest (:core:i18n). -->
+<resources>
+    <string name="retention_channel_name">Retention probes</string>
+    <string name="retention_channel_description">Tells you when a retention probe for something you read is due, at the hour you pick in Settings. With no hour picked there is no alert: the probe waits until you open the app.</string>
+    <string name="retention_notification_title">Retention probe</string>
+    <string name="retention_notification_text_hours_24">A few questions about something you read, in the 24 h window.</string>
+    <string name="retention_notification_text_days_7">A few questions about something you read, in the 7-day window.</string>
+</resources>

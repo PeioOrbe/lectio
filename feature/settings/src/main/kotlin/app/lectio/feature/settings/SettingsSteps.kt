@@ -1,5 +1,6 @@
 package app.lectio.feature.settings
 
+import app.lectio.core.model.DeferredRetentionLimits
 import app.lectio.core.model.EyeDistanceLimits
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -49,6 +50,22 @@ internal object SettingsSteps {
         EyeDistanceLimits.MIN_CM
     } else {
         minOf(value + 1, EyeDistanceLimits.MAX_CM)
+    }
+
+    /**
+     * «−» en la hora del aviso de retención: una hora menos, y en la primera del día —o ya sin aviso— la
+     * deja **sin aviso**, que es el valor por defecto de docs/10 §94b. Es la misma forma que la distancia
+     * a la pantalla: el estado «no hay» se alcanza bajando desde el borde, y no se puede pedir por un
+     * número, porque todos los números de 0 a 23 son horas que alguien puede querer.
+     */
+    fun notificationHourDown(value: Int?): Int? =
+        if (value == null || value <= DeferredRetentionLimits.MIN_HOUR) null else value - 1
+
+    /** «+»: sin aviso, la primera hora del día; si no, una hora más, hasta la última. */
+    fun notificationHourUp(value: Int?): Int = if (value == null) {
+        DeferredRetentionLimits.MIN_HOUR
+    } else {
+        minOf(value + 1, DeferredRetentionLimits.MAX_HOUR)
     }
 
     private const val DECIMALS = 100.0

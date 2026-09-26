@@ -93,6 +93,82 @@
     <string name="comprehension_step_retention_unmeasured_too">Las preguntas de retención sobre esta lectura, las de dentro de unos minutos, tampoco se harán: quedan sin medir por lo mismo.</string>
 
     <!--
+      La sonda de retención diferida (docs/06 §7): la pantalla donde se responde la ventana de 24 h o la de
+      7 días, que se abre desde el aviso del sistema o desde el resumen de una sesión.
+
+      Dos cosas que ninguna de estas cadenas hace. No enseña ningún WPM: esta pantalla no mide ninguna
+      lectura, y el de aquella salió con su comprensión inmediata (regla 2). Y no promete que esto valga
+      como la prueba del día de la lectura: son medidas distintas y esta se guarda en su propia fila
+      (G311). «Sin medir» y «falta una fila» se dicen con títulos distintos a propósito: el primero habla
+      del material y el segundo, de un hueco en los datos que escribió la propia aplicación (docs/00 P1).
+    -->
+    <string name="retention_probe_window">Prueba diferida · %1$s</string>
+    <string name="retention_probe_window_immediate">al terminar de leer</string>
+    <string name="retention_probe_window_min_10">10 minutos</string>
+    <string name="retention_probe_window_hours_24">24 horas</string>
+    <string name="retention_probe_window_days_7">7 días</string>
+    <!--
+      El retraso que se enseña es el efectivo: del final de aquella lectura a ahora. Nunca el plazo nominal
+      de la ventana ni lo que se tardó de más sobre la cita, que en una sonda puntual daría cero (docs/07
+      §8.2). Mientras se responde sigue creciendo, y se dice con otra frase que cuando ya está cerrada.
+    -->
+    <string name="retention_probe_delay_so_far">Han pasado %1$s desde que terminaste de leerlo. La cuenta sigue mientras respondes.</string>
+    <string name="retention_probe_delay_answered">Respondida %1$s después de terminar aquella lectura.</string>
+    <string name="retention_probe_delay_unknown">No se puede saber cuánto ha pasado desde aquella lectura.</string>
+    <string name="retention_probe_delay_under_a_minute">menos de un minuto</string>
+    <plurals name="retention_probe_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="retention_probe_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <plurals name="retention_probe_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <string name="retention_probe_note">Mide lo que te queda de aquella lectura. No cambia su comprensión ni su velocidad, que se midieron entonces: esto se guarda aparte, como un punto de la curva de olvido.</string>
+    <string name="retention_probe_late">Esta respuesta llega pasado el plazo de gracia de la ventana. Se guarda igual, con su retraso real, y se agrupa aparte: no se descarta.</string>
+    <string name="retention_probe_tally_note">Se dan los aciertos y no un porcentaje: esta prueba mide lo que recuerdas de aquella lectura y no cambia su comprensión, que es la de las preguntas de justo después.</string>
+    <string name="retention_probe_unscored">Respondida, y ninguna pregunta puntuó: sin medir. No es un cero.</string>
+    <string name="retention_probe_stays_pending">No se ha guardado nada: la prueba sigue pendiente.</string>
+    <!--
+      Ya estaba respondida. No se da su cifra: la fila no guarda cuántas preguntas puntuaron, así que no se
+      puede saber si llegan a las cuatro que hacen falta para un porcentaje (G51).
+    -->
+    <string name="retention_probe_already_title">Ya respondiste esta prueba</string>
+    <string name="retention_probe_already_measured">Se respondió y su resultado quedó guardado.</string>
+    <string name="retention_probe_already_unscored">Se respondió y ninguna pregunta puntuó, así que quedó sin medir. No es un cero.</string>
+    <string name="retention_probe_already_note">No se vuelve a abrir: responderla otra vez mediría lo que recuerdas de la prueba anterior y no lo que te queda del texto.</string>
+    <!--
+      Falta una fila de las que la sonda necesita. No es «sin medir»: es un hueco en datos que escribió la
+      propia aplicación, y decirlo como una propiedad de la medida sería lo que P1 vigila.
+    -->
+    <string name="retention_probe_unusable_title">Esta prueba no se puede abrir</string>
+    <string name="retention_probe_unusable_no_probe">La prueba que este aviso nombra ya no está en la base de datos.</string>
+    <string name="retention_probe_unusable_no_session">La sesión de la que salió esta prueba ya no está.</string>
+    <string name="retention_probe_unusable_no_reading">No se puede saber qué lectura mide esta prueba, y sin eso su respuesta se guardaría colgada de otra cosa.</string>
+    <string name="retention_probe_unusable_no_segment">El trozo por el que preguntaba esta prueba ya no está, así que no hay de qué preguntar.</string>
+    <string name="retention_probe_unusable_no_text">El texto de aquella lectura ya no está, así que no hay de qué preguntar.</string>
+    <string name="retention_probe_unusable_not_deferred">Esta prueba está guardada con una ventana que no es una cita, así que no se puede derivar cuánto ha pasado.</string>
+    <string name="retention_probe_failed_open">No se pudieron preparar las preguntas de esta prueba. Sigue pendiente: puedes intentarlo otra vez.</string>
+    <string name="retention_probe_failed_save">No se pudieron guardar tus respuestas, así que la prueba sigue pendiente. Puedes responderla otra vez.</string>
+
+    <!--
+      Cómo se llega a una sonda desde dentro de la aplicación (docs/06 §7). El aviso del sistema abre la
+      pantalla directamente, pero el permiso de avisos se puede denegar, y entonces la sonda espera a que
+      se abra Lectio: por eso el resumen de la sesión ofrece la más antigua que ya haya vencido.
+    -->
+    <plurals name="adjustment_probes_due">
+        <item quantity="one">Tienes %1$d prueba de retención diferida pendiente de una lectura anterior.</item>
+        <item quantity="other">Tienes %1$d pruebas de retención diferidas pendientes de lecturas anteriores.</item>
+    </plurals>
+    <string name="adjustment_probes_open">Responder la más antigua</string>
+    <!-- «Ver detalle» de docs/07 §7.4, que hasta ahora no estaba: lleva a las estadísticas (docs/07 §8). -->
+    <string name="adjustment_detail">Ver detalle</string>
+
+    <!--
       La fatiga (docs/07 §7.3, docs/03 §2.6). Las escalas empiezan vacías y hay que tocarlas
       (docs/10 §136b); la subvocalización solo se pregunta en los modos de una palabra o un grupo
       cada vez (docs/10 §135d).

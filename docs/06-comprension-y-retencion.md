@@ -432,23 +432,36 @@ Reparto de variantes decidido en doc. 10 §177d, **en una sesión de entrenamien
 
 **Tres ítems y el suelo de cuatro (G51).** El suelo es de la **medida**, no del paso: lo cumple el conjunto que devuelve el generador (seis pedidos, cuatro como mínimo) y lo tiene que cumplir lo que se usa para decidir o se enseña como porcentaje. Partir ese conjunto en 3 + 3 no cambia el generador ni baja el suelo. La comprensión de cada paso del par y la de la retención se guardan —son el dato, y la comparación entre los dos pasos del par sale de ahí—, pero con menos de cuatro ítems un resultado **no es una medida por sí solo** (`StepQuestionSplit.measuresAlone`): se enseña como recuento («2 de 3»), no como porcentaje, y en el adaptativo el par es una observación de seis ítems (doc. 04 §6.6). Un paso del par que quede solo, porque el otro no se midió, tiene tres ítems: se guarda, y no llega al suelo.
 
+**El plazo nominal de cada ventana tiene un solo dueño: `RetentionWindows`, en `:engine:metrics`** (fase 7). Ahí está el mapa `nominals` —24 h y 7 días, en orden de plazo—, y ahí está también la resta que deshace ese plazo para dar el retraso efectivo de una respuesta, que es lo que obliga a que sea uno solo: si la cita se pone con una duración escrita a mano y el retraso se deriva con otra, las dos pueden divergir sin que nada falle y ninguna de las dos estaría midiendo la ventana que dice. Quien programa (`ScheduleRetention`, `:domain`) lee el plazo de ahí y escribe la cita ya sumada al fin de la lectura; quien encola solo traslada esa cita al sistema. **Ningún otro sitio escribe «24 h» ni «7 días» como duración.**
+
+De eso sale también qué ventanas se encolan: `nominalOf` devuelve `null` en las dos que no son una cita, así que la guarda no es una lista de casos sino la misma pregunta —«¿esta ventana tiene plazo?»—. **`MIN_10` no se encola**: la sirve la propia sesión con el reparto 3 + 3 de arriba, y la inmediata la responde el lector al terminar el bloque. El esbozo que esta sección traía antes hacía las dos cosas mal —los tres plazos a mano y una cita de WorkManager para los diez minutos—, y es el único código de WorkManager que hay escrito en el proyecto, así que se corrige aquí:
+
 ```kotlin
-class RetentionScheduler(private val workManager: WorkManager) {
-    fun schedule(sessionId: String, bucket: DelayBucket) {
-        val delay = when (bucket) {
-            MIN_10 -> 10.minutes; HOURS_24 -> 24.hours; DAYS_7 -> 7.days
-            else -> return
-        }
+// :data:sessions — implementa el puerto `RetentionScheduler` de `:domain`, que es quien fija el
+// contrato: idempotente, con el id de la sonda como nombre único del trabajo.
+class WorkManagerRetentionScheduler(private val workManager: WorkManager) : RetentionScheduler {
+    override suspend fun schedule(probeId: String, bucket: DelayBucket, at: Instant) {
+        // El plazo no se escribe aquí. `nominalOf` devuelve null en las ventanas que no son una cita
+        // —IMMEDIATE y MIN_10—, así que esta guarda es también la que impide encolar los diez minutos.
+        RetentionWindows.nominalOf(bucket) ?: return
+        // `at` es la cita absoluta, con el fin de la lectura ya dentro (`retention_probe.scheduledFor`,
+        // doc. 03 §2.5). WorkManager pide un retraso: se obtiene restando el reloj, nunca volviendo a
+        // sumar el nominal. Una cita que ya venció se encola con retraso cero y se dispara en cuanto
+        // pueda, con su retraso real; no se adelanta la hora para que parezca puntual.
+        val delay = Duration.between(Instant.now(), at).coerceAtLeast(Duration.ZERO)
         workManager.enqueueUniqueWork(
-            "retention-$sessionId-$bucket", ExistingWorkPolicy.REPLACE,
+            "retention-$probeId",  // el id de la sonda: reprogramar la misma deja una sola cita
+            ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<RetentionProbeWorker>()
-                .setInitialDelay(delay.toJavaDuration())
-                .setInputData(workDataOf("sessionId" to sessionId, "bucket" to bucket.name))
-                .build()
+                .setInitialDelay(delay)
+                .setInputData(workDataOf("probeId" to probeId))
+                .build(),
         )
     }
 }
 ```
+
+Lo que el esbozo **no** hace, dicho en voz alta: no decide si la sonda existe —eso es de `ScheduleRetention`, que mira el texto, las preguntas y el interruptor de Ajustes—, no notifica —eso es del trabajador— y no vuelve a poner la cola después de restaurar, que es `RescheduleRetention` sobre las filas de `retention_probe` (doc. 03 §5.1).
 
 Detalles que hacen que esto funcione o no:
 

@@ -36,6 +36,12 @@ dependencies {
     implementation(project(":data:library"))
     implementation(project(":data:sessions"))
     implementation(project(":data:corpus"))
+    // La copia diaria (docs/03 §5.2). La app no la nombra: la pide `RunDailyExport`, que se provee en
+    // :data:sessions. Va declarada igual que los extractores de abajo porque el motivo es el mismo:
+    // `DailyBackupModule` solo llega al grafo de Hilt si su módulo está en el classpath de compilación
+    // de :app, y por `implementation` de :data:sessions no llega. Sin esto, el día que alguien inyecte
+    // `RunDailyExport` —el trabajador periódico del grupo 3— :app no compila.
+    implementation(project(":data:export"))
     // Los extractores de la ingesta (docs/05 §2) entran en el grafo por su @IntoSet; la app no los nombra.
     implementation(project(":data:ingest-pdf"))
     implementation(project(":data:ingest-text"))
@@ -66,6 +72,13 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    // WorkManager se monta aquí: `LectioApplication` es `Configuration.Provider` y le da la
+    // `HiltWorkerFactory` (de `androidx-hilt-work`), y deja puesto el trabajo periódico de la copia diaria.
+    // Los trabajadores son de :data:sessions (docs/09 G294); aquí no se declara ningún procesador nuevo,
+    // porque las fábricas asistidas se generan en el módulo donde está cada `@HiltWorker`.
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

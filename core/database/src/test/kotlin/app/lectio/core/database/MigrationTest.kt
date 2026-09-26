@@ -480,6 +480,52 @@ class MigrationTest {
         }
     }
 
+    /**
+     * v8 → v9 (docs/10 §25d): la marca de cambio de dispositivo. La base de la v8 lleva un texto y una
+     * sesión de **otro móvil** —el caso que la marca describe— para comprobar que la migración no las
+     * toca: la tabla nace vacía y **no se deduce ninguna marca del histórico**, aunque de esas filas se
+     * pudiera. Una fecha deducida no es la de una restauración (docs/03 §4).
+     */
+    @Test
+    fun laVersion8MigraALa9ConLaTablaDeDiscontinuidadesVaciaYSinDeducirNingunaDelHistorico() = runTest {
+        helper.createDatabase(8).use { v8 ->
+            v8.insert("text", V8_TEXT)
+            v8.insert("session", V8_SESSION)
+            withClue("en la v8 la tabla de discontinuidades todavía no existe") {
+                v8.count(TABLA_DISCONTINUIDADES) shouldBe 0L
+            }
+        }
+
+        helper.runMigrationsAndValidate(9, listOf(LectioDatabase.MIGRATION_8_9)).use { v9 ->
+            // `runMigrationsAndValidate` ya compara el esquema resultante con el `9.json` que exporta
+            // Room: lo de aquí es lo que ese fichero no dice.
+            withClue("la tabla nace: la v9 es lo único que la crea") {
+                v9.count(TABLA_DISCONTINUIDADES) shouldBe 1L
+            }
+            withClue("y nace VACÍA, aunque el histórico traiga una sesión de otro móvil") {
+                v9.count("SELECT COUNT(*) FROM device_discontinuity") shouldBe 0L
+                v9.count("SELECT COUNT(*) FROM session WHERE deviceModel = 'Pixel 6'") shouldBe 1L
+            }
+            withClue("ningún índice propio: la clave primaria es el instante y las consultas ordenan por él") {
+                v9.count(INDICES_DE_DISCONTINUIDADES) shouldBe 0L
+            }
+            withClue("la clave primaria es `detectedAt` y no admite nulo") {
+                v9.columns("device_discontinuity") shouldContainExactly listOf(
+                    "detectedAt" to true,
+                    "fromDeviceModels" to true,
+                    "toDeviceModel" to true,
+                )
+            }
+        }
+
+        withClue("y Room abre la base migrada sin perder la sesión de aquel móvil") {
+            val db = openLectio()
+            db.sessionDao().get("s8")?.deviceModel shouldBe "Pixel 6"
+            db.discontinuityDao().observeAll().first().shouldBeEmpty()
+            db.close()
+        }
+    }
+
     @Test
     fun cadaSaltoDeVersionTieneSuMigracion() {
         val expected = (1 until LectioDatabase.VERSION).map { it to it + 1 }
@@ -846,6 +892,25 @@ class MigrationTest {
             "excludedFromAnalysis" to true, "wordsPresented" to 120, "activeMillis" to 25_000L,
         )
 
+        /**
+         * [V5_TEXT] en la v8: ni la v6, ni la v7, ni la v8 añadieron columnas a `text`, así que es el
+         * mismo mapa. Se escribe con su nombre para que el día que alguna lo haga, el fixture cambie
+         * aquí y no en el test.
+         */
+        val V8_TEXT: Map<String, Any?> = V5_TEXT
+
+        /**
+         * Una sesión de la v8 leída en **otro móvil**, que es el caso que la v9 describe: [V6_SESSION]
+         * más el `planKind` que añadió la v7 —la v8 no tocó `session`—, sin trozo para no depender de
+         * una fila de `text_segment`, y con el modelo de aquel dispositivo.
+         */
+        val V8_SESSION: Map<String, Any?> = V6_SESSION + mapOf(
+            "id" to "s8",
+            "segmentId" to null,
+            "planKind" to "READING",
+            "deviceModel" to "Pixel 6",
+        )
+
         /** Un fragmento de la v6: las 26 columnas de `session_block`, sin paso. El primero de s1. */
         val V6_BLOCK: Map<String, Any?> = mapOf(
             "id" to "b1", "sessionId" to "s1", "orderIndex" to 0, "kind" to "RSVP_ORP", "mode" to "RSVP_ORP",
@@ -1008,3 +1073,10 @@ private const val INDICES_DE_SONDAS =
 private const val SQL_DEL_INDICE_DE_SONDAS =
     "SELECT sql FROM sqlite_master WHERE type = 'index' " +
         "AND name = 'index_retention_probe_originSessionId_delayBucket'"
+
+private const val TABLA_DISCONTINUIDADES =
+    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'device_discontinuity'"
+
+private const val INDICES_DE_DISCONTINUIDADES =
+    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'device_discontinuity' " +
+        "AND name NOT LIKE 'sqlite_autoindex%'"

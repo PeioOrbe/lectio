@@ -20,6 +20,11 @@ updates:
       androidx:
         patterns:
           - "androidx.*"
+      # Vico no cae en ninguno de los grupos de arriba: su grupo Maven es propio y no
+      # empieza por androidx. Sin esta entrada, Dependabot le abriría una PR suelta.
+      graficos:
+        patterns:
+          - "com.patrykandpatrick.vico*"
       tests:
         patterns:
           - "io.kotest*"

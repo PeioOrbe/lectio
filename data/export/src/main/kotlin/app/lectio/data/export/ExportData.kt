@@ -40,6 +40,20 @@ data class ExportData(
     val drillTrials: List<DrillTrialRecord> = emptyList(),
     val fatigue: List<FatigueReportRecord> = emptyList(),
     val probes: List<RetentionProbeRecord> = emptyList(),
+    /**
+     * Las marcas de cambio de dispositivo (docs/10 §25d), la tabla que estrena la v9.
+     *
+     * Va a los **dos** ficheros, y es la única de las añadidas por la fase 7 de la que eso se puede
+     * decir. Al volcado, porque sin ella restaurar en un tercer móvil pierde el corte de hace un año
+     * y el gráfico dibuja uno menos de los que hubo. Y al paquete de investigación, porque quien
+     * analice una serie temporal en R necesita saber dónde cambió el hardware **igual que** el panel
+     * de la app: sin ese dato, un salto de 40 WPM entre dos meses se lee como progreso. El argumento
+     * es el mismo que metió `probes.csv` en el paquete: **este hecho no está en ningún otro sitio**.
+     * `sessions.csv` trae un `device_model` por sesión, y de ahí no sale —no distingue «cambié de
+     * móvil y traje mi historial» de «leí una sesión en la tablet», no dice de dónde vino el volcado,
+     * y no existe hasta que hay una sesión nueva después de restaurar—.
+     */
+    val discontinuities: List<DeviceDiscontinuityRecord> = emptyList(),
     // --- Solo para `lectio-full.json`: el paquete de investigación NO las lleva ---
     //
     // La lista de ficheros del paquete la fija docs/03 §5 y estas no están en ella. Pero el volcado
@@ -88,6 +102,7 @@ object ResearchBundleWriter {
         "drill_trials.csv" to DrillTrialCsv.HEADER,
         "fatigue.csv" to FatigueCsv.HEADER,
         "probes.csv" to ProbeCsv.HEADER,
+        "discontinuities.csv" to DiscontinuityCsv.HEADER,
     )
 
     fun entries(
@@ -119,5 +134,9 @@ object ResearchBundleWriter {
         BundleEntry("drill_trials.csv", DrillTrialCsv.file(data.drillTrials)),
         BundleEntry("fatigue.csv", FatigueCsv.file(data.fatigue)),
         BundleEntry("probes.csv", ProbeCsv.file(data.probes)),
+        // La única de las tablas «nuevas» que va también al paquete. El motivo, en el campo
+        // `discontinuities` de [ExportData]: sin ella una serie temporal analizada fuera de la app no
+        // sabe dónde cambió el hardware, y ese hecho no está en ninguna otra tabla.
+        BundleEntry("discontinuities.csv", DiscontinuityCsv.file(data.discontinuities)),
     )
 }

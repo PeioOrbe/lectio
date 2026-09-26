@@ -7,6 +7,17 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Funcionalidad
 
+- **feature/home, app:** al panel se llega cuando quieres, no solo al acabar una sesión (ee843db3)
+- **feature/stats:** el dashboard de docs/07 §8.1-8.3 (5410e0c3)
+- **feature/settings:** Ajustes → Datos, y el permiso de los avisos (d03f8e51)
+- **feature/comprehension:** se crea una sonda, y hay dónde responderla (a76a890a)
+- **data/sessions, app:** WorkManager, el primer aviso del proyecto, y la cola obedece (7f449a0e)
+- **core/database, data/export:** lectio.db v9, la marca de cambio de dispositivo (969f11a5)
+- **domain, core/database:** los agregados del dashboard, con su denominador (cf25a63c)
+- **core/datastore, data/export:** la copia diaria sabe si ya se hizo hoy, y dónde escribe (7a63bff2)
+- **domain:** abrir y cerrar una sonda de retención diferida (af0d40eb)
+- **core/datastore, feature/settings:** los ajustes de las sondas, y Ajustes deja de prometerlas (4f1feb43)
+- **engine/metrics, domain:** el plazo de las ventanas de retención, con un solo dueño (ce88ff92)
 - **data/sessions:** escribir una copia de seguridad en la base (196d0fdf)
 - **data/export:** qué se escribe de un volcado y qué no (d181b2a0)
 - **data/export:** leer un lectio-full.json, con sus tres negativas (b4368299)
@@ -171,6 +182,9 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Correcciones
 
+- el barrido de honestidad del cierre de la fase 7 (e917ef3d)
+- «los cuerpos de los textos viajan con el respaldo del sistema» era falso (8fd02424)
+- **feature/import:** dos llamadas a Android sueltas en viewModelScope (535e4dc9)
 - los quince hallazgos de la revisión adversarial de la fase 7 (e6a6712d)
 - los dos avisos de estilo del CI 66 (4b30429d)
 - **data/export:** tres tablas no se pueden deduplicar con IGNORE (58af452a)
@@ -387,6 +401,7 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Tests
 
+- **app:** cada destino registrado tiene por dónde llegar (c6f6bfb1)
 - **data/sessions:** el viaje entero de una copia, de una base a otra (30f50776)
 - **app/navigation:** que ninguna pantalla de relleno vuelva a ocupar la de un módulo (ac67a13b)
 - **feature/profile:** el aviso de la línea base dice lo que la pasada gasta (b846adfd)
@@ -436,6 +451,17 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Documentación
 
+- la fase 7 cerrada por dentro, con G320-G333 (adc1ff35)
+- el grupo 2 de la fase 7, cerrado, con G311-G319 (4dfff77a)
+- el grupo 2 de la fase 7, y las catorce decisiones que tomó (G297-G310) (17a00917)
+- seis contradicciones de la fase 7, no las dos que estaban contadas (ccf644f3)
+- el grupo 1 hecho en el Estado, y un empalme que se había comido media sección (1b45eeea)
+- el grupo 1 de la fase 7, hecho, y las tres decisiones que tomó (1f0dc285)
+- qué queda para cerrar la fase 7, agrupado y en orden (c0d8f52e)
+- una línea del Estado se quedó diciendo que faltaba escribir en Room (3f7a196c)
+- el CI verde de la pasada 72, y el bloqueo comprobado (69ba6c1b)
+- el Estado de la fase 7 con la revisión adversarial dentro (0de52884)
+- la tabla del criterio de la fase 7 al día, y el CHANGELOG regenerado (1488da3e)
 - el CI en verde y el estado de la restauración (56aeb522)
 - dónde está cada punto del criterio de aceptación de la fase 7 (a39f9a21)
 - la capa G por su mitad de datos, y lo que decidió (G259–G265) (c052a5ef)
@@ -553,6 +579,8 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Mantenimiento
 
+- **deps:** WorkManager, hilt-work y Vico al catálogo (fase 7) (e037326f)
+- **core/database:** el 8.json de lectio.db, que faltaba en git (2d1d65f8)
 - **agents:** la memoria del revisor-motor tras la oleada 4 (5fe01e7a)
 - **agents:** la memoria del revisor-motor tras la oleada 2 de la fase 6 (7dc53132)
 - **agents:** la memoria del revisor-motor tras revisar el motor de ejercicios (945afc83)

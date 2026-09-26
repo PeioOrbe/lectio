@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.ClaimKind
@@ -41,7 +42,15 @@ fun AdjustmentScreen(
     state: AdjustmentUiState,
     onIntent: (AdjustmentIntent) -> Unit,
     onDone: () -> Unit,
+    dueProbes: List<String> = emptyList(),
+    onOpenProbe: (String) -> Unit = {},
+    onOpenStats: () -> Unit = {},
 ) {
+    // El pie se arma una vez y viaja como ranura a los tres cuerpos: los tres lo pintan igual, y así no hay
+    // tres sitios donde decidir si el resumen ofrece las estadísticas o una sonda pendiente.
+    val footer: @Composable () -> Unit = {
+        AdjustmentFooter(dueProbes = dueProbes, onOpenProbe = onOpenProbe, onOpenStats = onOpenStats, onDone = onDone)
+    }
     Scaffold { padding ->
         Box(
             Modifier
@@ -51,9 +60,54 @@ fun AdjustmentScreen(
         ) {
             when (state) {
                 AdjustmentUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                is AdjustmentUiState.Failed -> FailedBody(state, onDone)
-                is AdjustmentUiState.Ready -> ReadyBody(state, onIntent, onDone)
-                is AdjustmentUiState.PlanReady -> PlanBody(state, onIntent, onDone)
+                is AdjustmentUiState.Failed -> FailedBody(state, footer)
+                is AdjustmentUiState.Ready -> ReadyBody(state, onIntent, footer)
+                is AdjustmentUiState.PlanReady -> PlanBody(state, onIntent, footer)
+            }
+        }
+    }
+}
+
+/**
+ * El pie del resumen: las **salidas** de la pantalla.
+ *
+ * Tres cosas, y cada una tiene su motivo escrito en otro sitio:
+ * - **Una sonda de retención diferida pendiente**, si alguna cita ya venció y sigue sin responder
+ *   (docs/06 §7). Está aquí porque el aviso del sistema puede no llegar nunca —el permiso de avisos se
+ *   deniega, y entonces la sonda espera a que se abra Lectio—, y sin esta entrada no habría por dónde
+ *   llegar a ella. **No es su sitio definitivo**: la tarjeta «Retención» del dashboard (docs/07 §8.2) es
+ *   quien la enseñará, y el inicio es la entrada natural (docs/07 §8); mientras no existan, el resumen es
+ *   la única pantalla propia de esta capa por la que se pasa siempre al terminar de entrenar.
+ * - **«Ver detalle»**, que docs/07 §7.4 dibuja en esta pantalla y que no existía: lleva a las estadísticas
+ *   (docs/07 §8), que estaban registradas en la navegación y sin nadie que las abriera (G293).
+ * - **«Terminar»**, que vuelve a donde se empezó a leer.
+ */
+@Composable
+private fun AdjustmentFooter(
+    dueProbes: List<String>,
+    onOpenProbe: (String) -> Unit,
+    onOpenStats: () -> Unit,
+    onDone: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        // La más antigua, que es la primera que devuelve `due`: se ofrece una y no una lista, porque la
+        // lista es de la tarjeta del dashboard y aquí solo hace falta poder llegar.
+        val oldest = dueProbes.firstOrNull()
+        if (oldest != null) {
+            Text(
+                pluralStringResource(R.plurals.adjustment_probes_due, dueProbes.size, dueProbes.size),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedButton(onClick = { onOpenProbe(oldest) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.adjustment_probes_open))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onOpenStats, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.adjustment_detail))
+            }
+            Button(onClick = onDone, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.adjustment_done))
             }
         }
     }
@@ -62,16 +116,14 @@ fun AdjustmentScreen(
 @Composable
 private fun FailedBody(
     state: AdjustmentUiState.Failed,
-    onDone: () -> Unit,
+    footer: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
         Text(stringResource(R.string.adjustment_title), style = MaterialTheme.typography.headlineMedium)
         val message = if (state.blockedByEarlier) R.string.adjustment_failed_earlier else R.string.adjustment_failed
         Text(stringResource(message), style = MaterialTheme.typography.bodyLarge)
         Box(Modifier.weight(1f))
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.adjustment_done))
-        }
+        footer()
     }
 }
 
@@ -79,7 +131,7 @@ private fun FailedBody(
 private fun ReadyBody(
     state: AdjustmentUiState.Ready,
     onIntent: (AdjustmentIntent) -> Unit,
-    onDone: () -> Unit,
+    footer: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
         Text(stringResource(R.string.adjustment_title), style = MaterialTheme.typography.headlineMedium)
@@ -104,9 +156,7 @@ private fun ReadyBody(
                 LevelSection(level, onIntent)
             }
         }
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.adjustment_done))
-        }
+        footer()
     }
 }
 

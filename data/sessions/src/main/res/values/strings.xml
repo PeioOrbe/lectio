@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Las cadenas del aviso de una sonda de retención diferida (docs/06 §7, docs/10 §94b). Son las únicas
+  de este módulo: la capa de datos no tiene interfaz, y están aquí porque el canal y la notificación se
+  crean donde vive el trabajador (docs/09 G294).
+
+  Ninguna afirma nada que no se haya medido (docs/00 P1): nombran la **ventana que se planificó**
+  —DelayBucket es una etiqueta de plan, no un retraso medido— y no dicen cuánto tiempo ha pasado de
+  verdad, que solo se sabe al responder (`RetentionWindows.effectiveDelay`).
+-->
+<resources>
+    <string name="retention_channel_name">Pruebas de retención</string>
+    <string name="retention_channel_description">Avisa cuando toca una prueba de retención de algo que leíste, a la hora que elijas en Ajustes. Sin hora elegida no hay aviso: la prueba espera a que abras la app.</string>
+    <string name="retention_notification_title">Prueba de retención</string>
+    <string name="retention_notification_text_hours_24">Unas preguntas sobre una lectura tuya, en la ventana de 24 h.</string>
+    <string name="retention_notification_text_days_7">Unas preguntas sobre una lectura tuya, en la ventana de 7 días.</string>
+</resources>

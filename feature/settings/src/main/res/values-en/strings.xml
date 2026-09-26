@@ -27,6 +27,73 @@
     <string name="settings_eye_distance_desc">From your eyes to the screen, measured by hand in the posture you use for the drills. The visual field drills use it to turn degrees into millimetres, and each result keeps its own. Without it, the visual field drill asks for it before starting.</string>
     <string name="settings_eye_distance_value">%1$d cm</string>
     <string name="settings_eye_distance_not_entered">Not entered</string>
+    <!--
+      Retención diferida: las descripciones van en indicativo solo en lo que de verdad ocurre, por lo
+      que explica values/strings.xml —la cita se anota al cerrar la lectura; el aviso, solo con hora
+      elegida—, y `no_auto_off` dice lo que todavía no pasa. Mismo contenido, no una traducción más
+      suave: P1 vale igual en los dos idiomas.
+    -->
+    <string name="settings_retention_probes">Deferred retention tests</string>
+    <string name="settings_retention_probes_desc">When you finish reading one of your own texts and answer its questions, two more tests on it are booked, after 24 hours and after 7 days, with different questions; on corpus texts it is not measured. With no reminder time, just below, no notification arrives: the test keeps waiting, and it is offered in the summary of a finished session. One left unanswered stays unanswered and does not count as a failure.</string>
+    <string name="settings_retention_no_auto_off">What does not happen yet: nothing counts the tests you leave unanswered, so they do not switch themselves off after three in a row. They stay on until you turn them off here.</string>
+    <string name="settings_retention_no_notice_permission">Without permission to notify you, no reminder will arrive: the test will wait until you open the app. The tests are still on.</string>
+    <string name="settings_retention_notice_blocked">Android will not ask about this permission again; you grant it from the system settings.</string>
+    <string name="settings_retention_grant_notice">Allow reminders</string>
+    <string name="settings_retention_open_system_settings">Open the system settings</string>
+    <!--
+      Hoy **no se escribe nunca**: nada en producción pone `deferredRetentionAutoDisabledAt`,
+      porque el contador de omisiones de docs/10 §96d no existe todavía (lo dice, al lado,
+      settings_retention_no_auto_off). Se conserva para cuando ese contador llegue; si saliéramos
+      de la fase sin él, esta cadena afirmaría que la app hizo algo que no sabe hacer.
+    -->
+    <string name="settings_retention_auto_disabled">The app switched them off by itself on %1$s, after three tests in a row with no answer. Turning them back on starts the count from zero.</string>
+    <string name="settings_retention_hour">Reminder time</string>
+    <string name="settings_retention_hour_desc">What time of day a deferred test reminds you. With no reminder, it waits until you open the app. It only reminds you with deferred tests on.</string>
+    <string name="settings_retention_hour_value">%1$02d:00</string>
+    <string name="settings_retention_hour_none">No reminder</string>
+    <!-- Data (docs/07 §9, section 7; docs/03 §5), phase 7. Same keys as values/strings.xml. -->
+    <string name="settings_section_data">Data</string>
+    <string name="settings_data_note">Exporting deletes nothing and restoring overwrites nothing. There is no delete here: no document describes yet what it would delete, and what is at stake is months of training.</string>
+    <string name="settings_data_export_bundle">Research bundle</string>
+    <string name="settings_data_export_bundle_desc">The CSVs of what was measured, with the dictionary for each column and a schema.json that says which files and which columns this bundle carries, to analyse outside in R or Python. It is not a backup: it cannot be restored. It carries the correct answer to every question, so reading your own export spends the corpus.</string>
+    <string name="settings_data_export_bundle_button">Export the bundle (.zip)</string>
+    <string name="settings_data_export_full">Full dump</string>
+    <string name="settings_data_export_full_desc">The backup, and the only file that can be restored: it is not there to be read but to put your history back in another installation. What actually went in is what the report tells you when you restore. It does not carry the bodies of your texts, which live apart: you will have to import each document again.</string>
+    <string name="settings_data_export_full_button">Export the dump (.json)</string>
+    <string name="settings_data_export_sessions">Sessions as CSV</string>
+    <string name="settings_data_export_sessions_desc">One row per session, flat columns, to open in a spreadsheet. It cannot be used to restore.</string>
+    <string name="settings_data_export_sessions_button">Export the sessions (.csv)</string>
+    <string name="settings_data_restore">Restore a backup</string>
+    <string name="settings_data_restore_desc">Adds to this database whatever it is missing from a dump. It never overwrites what is already here: a row coming back from a backup is not newer than the one you have, it is older. When it finishes you are told what went in, what was already there and what was left out.</string>
+    <string name="settings_data_restore_button">Pick a dump and restore</string>
+    <string name="settings_data_format_bundle">the research bundle</string>
+    <string name="settings_data_format_full">the full dump</string>
+    <string name="settings_data_format_sessions">the sessions CSV</string>
+    <string name="settings_data_exporting">Writing %1$s…</string>
+    <string name="settings_data_restoring">Restoring…</string>
+    <string name="settings_data_exported">Wrote %1$s where you asked.</string>
+    <string name="settings_data_export_failed">Could not write %1$s. Nothing in your data was changed.</string>
+    <string name="settings_data_restore_failed">Could not restore. Nothing was written: what you had is unchanged.</string>
+    <string name="settings_data_failed_detail">The system said: %1$s</string>
+    <string name="settings_data_restored">Restored. Rows written: %1$s. Already there and untouched: %2$s.</string>
+    <string name="settings_data_restored_written">Written, by table: %1$s</string>
+    <string name="settings_data_restored_skipped">Already there, by table: %1$s</string>
+    <string name="settings_data_restored_nothing_left_out">Nothing was left out.</string>
+    <string name="settings_data_notice_duplicate_texts">%1$s text(s) do not go in: they were already here under another identifier with the same content, so your library is not duplicated. Whatever hung from them stays out too.</string>
+    <string name="settings_data_notice_orphans">Left out because what they hang from will not be there: %1$s. A row pointing at a text or a session that is missing can be neither opened nor analysed.</string>
+    <string name="settings_data_notice_already_present">Already in the database and untouched: %1$s. This is not an error: it is the proof that restoring overwrites nothing.</string>
+    <string name="settings_data_notice_different_device">The backup comes from another device (%1$s; now, %2$s): the timing and the screen are not the same, so what came before and what comes after are not one series. Measuring the baseline again is worth it, and this version does not replace it: the reference is written only once, and the reserved texts are spent as you read them.</string>
+    <string name="settings_data_notice_missing_text_bodies">%1$s restored text(s) without their body on disk: the dump does not carry it, and neither does the cloud backup, which leaves imported texts out. The library will show them and they cannot be opened until you import the original document again: it is the same content, so nothing is duplicated and the body comes back without touching the entry or its chunks.</string>
+    <string name="settings_data_notice_profile_not_overwritten">The profile and the levels from the backup were NOT restored: this phone already has progress of its own and it is not overwritten. The baseline, the level and the totals are still the ones from here.</string>
+    <string name="settings_data_notice_discontinuity_marked">A discontinuity is now recorded, dated with this restore (%1$s): what came before and what comes after were not measured on the same device. Nothing in your history was excluded or deleted.</string>
+    <string name="settings_data_notice_discontinuity_not_marked">No discontinuity is recorded: no session from that backup went in, so the series do not change and there is no break to point at.</string>
+    <string name="settings_data_refusal_not_a_backup">Nothing was restored: the file is not a Lectio dump. Check that you picked a lectio-full.json and not another file.</string>
+    <string name="settings_data_refusal_wrong_schema">Nothing was restored: the file uses schema version %1$d and this app uses %2$d. Trying it halfway is refused on purpose: columns change from one version to the next, and filling the missing ones with their default value would make something nobody measured look measured.</string>
+    <string name="settings_data_refusal_broken_table">Nothing was restored: table “%1$s” in the file does not fit this version. The file is damaged or it is not from this app. Detail: %2$s</string>
+    <string name="settings_data_daily_folder">The automatic daily copy is written to %1$s, with the day in its name. The app deletes nothing from that folder: it grows, and you clean it.</string>
+    <string name="settings_data_daily_not_supported">This version of Android writes no daily copy: Android 10 or later is needed. Until then, export the dump by hand from here.</string>
+    <string name="settings_data_daily_never">None has been written yet.</string>
+    <string name="settings_data_daily_last">The last one was written on %1$s.</string>
     <string name="settings_section_grouping">Grouping</string>
     <string name="settings_grouping_claim">Taking in several words in a single fixation is a proposal from the Campayo method, not an established result. What this app does is measure it: how many words per fixation you can sustain without your comprehension dropping.</string>
     <string name="settings_words_per_fixation">Words per fixation</string>

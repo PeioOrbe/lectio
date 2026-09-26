@@ -10,12 +10,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * `SavedStateHandle`; «Terminar» es [onDone], que vuelve a donde se empezó a leer (docs/02 §4).
  * Atrás hace lo mismo sin preguntar: el ajuste ya está guardado o, si se sale mientras carga, se
  * termina de guardar igual, porque el ViewModel cierra la sesión sin cancelación.
+ *
+ * Las otras dos salidas del pie: [onOpenStats], que es el «Ver detalle» que docs/07
+ * §7.4 dibuja aquí y que no existía, y [onOpenProbe], la sonda de retención diferida más antigua que ya se
+ * puede responder (docs/06 §7). Las dos llevan **encima** del resumen y no en su lugar: volver atrás desde
+ * ellas vuelve aquí, donde «Terminar» sigue haciendo lo que hacía.
  */
 @Composable
 fun AdjustmentRoute(
     onDone: () -> Unit,
+    onOpenStats: () -> Unit = {},
+    onOpenProbe: (probeId: String) -> Unit = {},
     viewModel: AdjustmentViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    AdjustmentScreen(state = state, onIntent = viewModel::onIntent, onDone = onDone)
+    val dueProbes by viewModel.dueProbes.collectAsStateWithLifecycle()
+    AdjustmentScreen(
+        state = state,
+        onIntent = viewModel::onIntent,
+        onDone = onDone,
+        dueProbes = dueProbes,
+        onOpenProbe = onOpenProbe,
+        onOpenStats = onOpenStats,
+    )
 }

@@ -6,6 +6,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import java.time.Instant
 import java.util.Locale
 
 /**
@@ -113,5 +114,31 @@ class CsvTest : StringSpec({
         withClue("y que un WPM sin comprensión no es un resultado (regla 2)") {
             readme shouldContain "comprehension_measured"
         }
+    }
+
+    "una marca de cambio de dispositivo es una fila, con sus modelos en una sola celda" {
+        // Una fila por marca y no por modelo: `detected_at` es la clave y lo que se cuenta al contar
+        // cortes. Partirlas daría más líneas verticales de las que hubo (docs/10 §25d).
+        val fila = DiscontinuityCsv.row(
+            DeviceDiscontinuityRecord(
+                detectedAt = Instant.parse("2026-03-01T10:00:00Z"),
+                fromDeviceModels = listOf("Pixel 5", "Pixel 6"),
+                toDeviceModel = "Pixel 8",
+            ),
+        )
+
+        fila shouldBe listOf("2026-03-01T10:00:00Z", "Pixel 5|Pixel 6", "Pixel 8")
+        withClue("y la celda no se entrecomilla, que es la razón de usar | y no la coma") {
+            Csv.row(fila) shouldNotContain "\""
+        }
+    }
+
+    "y el diccionario dice que un fichero de marcas vacío NO significa que la serie sea continua" {
+        // Es la afirmación que P1 prohíbe hacer por omisión (docs/00): la tabla nació con la v9 y un
+        // cambio de móvil hecho con el respaldo del sistema no deja marca.
+        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 9, 1, 42)
+
+        readme shouldContain "discontinuities.csv"
+        readme shouldContain "no se registró"
     }
 })

@@ -1,6 +1,7 @@
 package app.lectio.data.export
 
 import app.lectio.core.model.AnswerRecord
+import app.lectio.domain.RestoreNotice
 
 /**
  * Lo que la base ya tiene, que es contra lo que se detectan los conflictos (docs/03 §5).
@@ -27,51 +28,6 @@ data class ExistingKeys(
     val blockIdsWithEvents: Set<String> = emptySet(),
     val blockIdsWithSamples: Set<String> = emptySet(),
 )
-
-/** Lo que una restauración deja sin escribir, y por qué. Cada caso se dice distinto. */
-sealed interface RestoreWarning {
-    /**
-     * Textos que ya estaban con **otro identificador**: mismo `contentHash`, misma lectura. Se dejan
-     * fuera para no duplicar la biblioteca, y con ellos se cae todo lo que colgaba de ellos.
-     */
-    data class DuplicateTexts(val count: Int) : RestoreWarning
-
-    /**
-     * Filas que se quedan fuera porque **aquello de lo que cuelgan** no va a estar: una sesión de un
-     * texto que no se importa, un fragmento de una sesión que no se importa. No se escriben a
-     * propósito: una sesión que apunta a un `textId` que no existe no se puede abrir ni analizar, y
-     * dejarla dentro llenaría la base de filas que solo estorban.
-     */
-    data class Orphans(val byTable: Map<String, Int>) : RestoreWarning
-
-    /**
-     * Filas de `answer`, `interaction_event` y `presentation_sample` que **ya están en la base**.
-     *
-     * Esas tres tablas tienen clave primaria **autogenerada** y ningún índice único, así que un
-     * `IGNORE` no las distingue: volver a insertarlas duplicaría cada respuesta, cada pulsación y
-     * cada muestra, y una comprensión recalculada sobre respuestas duplicadas saldría mal.
-     *
-     * Se comparan **una a una contra lo que hay**, y no contra si su sesión o su fragmento existen.
-     * Esa era la regla anterior y estaba mal donde más dolía: `presentation_sample` vive en
-     * `timing.db`, que la copia del sistema no se lleva mientras que sí se lleva `lectio.db`, así
-     * que tras cambiar de móvil los fragmentos están y las muestras no. Dar por escritas las
-     * muestras porque su fragmento existía tiraba exactamente lo que la exportación rescata.
-     */
-    data class AlreadyPresent(val byTable: Map<String, Int>) : RestoreWarning
-
-    /**
-     * El volcado viene de **otro dispositivo**. docs/10 §25d pide marcar una discontinuidad en las
-     * series y proponer volver a medir la línea base, porque el timing y la pantalla ya no son los
-     * mismos y un salto de 40 WPM parecería progreso.
-     *
-     * **La marca no se guarda todavía**: sería una columna nueva y por tanto un cambio de esquema.
-     * Aquí se detecta y se avisa; persistirla está pendiente.
-     */
-    data class DifferentDevice(
-        val inBackup: Set<String>,
-        val current: String,
-    ) : RestoreWarning
-}
 
 /**
  * La clave con la que se reconoce una respuesta ya escrita. **Tiene que coincidir exactamente con la
@@ -151,6 +107,12 @@ object RestorePlan {
             fatigue = backup.fatigue.filter { it.sessionId in sessionIds },
             probes = backup.probes.filter { it.originSessionId in sessionIds },
             texts = texts,
+            // Las marcas de cambio de dispositivo entran **enteras y sin filtrar** (docs/10 §25d): no
+            // cuelgan de ninguna sesión ni de ningún texto, son hechos del historial del lector. Lo
+            // que evita el duplicado que teme docs/03 §5 es la clave primaria —el instante— con el
+            // `IGNORE` de la inserción: una marca que ya está no se reescribe y no se cuenta dos
+            // veces. Filtrarlas aquí además sería la misma regla en dos sitios.
+            discontinuities = backup.discontinuities,
             textSegments = backup.textSegments.filter { it.textId in textIds },
             adaptiveUpdates = backup.adaptiveUpdates.filter { it.sessionId in sessionIds },
             // El estado del adaptativo, los niveles y el perfil no cuelgan de nada: son el estado del
@@ -161,33 +123,36 @@ object RestorePlan {
         )
         return Planned(
             kept,
-            warnings(backup, kept, duplicates, existing, currentDevice),
+            notices(backup, kept, duplicates, existing, currentDevice),
         )
     }
 
-    private fun warnings(
+    private fun notices(
         backup: ExportData,
         kept: ExportData,
         duplicates: Int,
         existing: ExistingKeys,
         currentDevice: String,
-    ): List<RestoreWarning> {
+    ): List<RestoreNotice> {
         val deduped = dedupedOf(backup, existing)
         val orphans = orphansOf(backup, kept).mapValues { (tabla, fuera) -> fuera - (deduped[tabla] ?: 0) }
             .filterValues { it > 0 }
         val devices = backup.sessions.map { it.deviceModel }.filter { it.isNotBlank() }.toSet()
         return listOfNotNull(
-            RestoreWarning.DuplicateTexts(duplicates).takeIf { duplicates > 0 },
-            RestoreWarning.Orphans(orphans).takeIf { orphans.isNotEmpty() },
-            RestoreWarning.AlreadyPresent(deduped).takeIf { deduped.isNotEmpty() },
-            RestoreWarning.DifferentDevice(devices, currentDevice)
+            RestoreNotice.DuplicateTexts(duplicates).takeIf { duplicates > 0 },
+            RestoreNotice.Orphans(orphans).takeIf { orphans.isNotEmpty() },
+            RestoreNotice.AlreadyPresent(deduped).takeIf { deduped.isNotEmpty() },
+            // El aviso lleva los modelos **ordenados**, no el conjunto tal como salió del volcado: es
+            // lo que se va a enseñar y lo que se va a guardar en la marca, y las dos cosas tienen que
+            // salir iguales dos veces con los mismos datos.
+            RestoreNotice.DifferentDevice(devices.sorted(), currentDevice)
                 .takeIf { devices.isNotEmpty() && devices != setOf(currentDevice) },
         )
     }
 
     /**
      * Las de las tres tablas de clave autogenerada que **ya están en la base**, que no es lo mismo
-     * que quedarse huérfanas: ver [RestoreWarning.AlreadyPresent].
+     * que quedarse huérfanas: ver [RestoreNotice.AlreadyPresent].
      */
     private fun dedupedOf(
         backup: ExportData,
@@ -217,9 +182,9 @@ object RestorePlan {
         "adaptiveUpdates" to (backup.adaptiveUpdates.size - kept.adaptiveUpdates.size),
     ).filterValues { it > 0 }
 
-    /** Lo que se escribirá, y lo que se queda fuera con su motivo. */
+    /** Lo que se escribirá, y lo que hay que contar de esta restauración con su motivo. */
     data class Planned(
         val write: ExportData,
-        val warnings: List<RestoreWarning>,
+        val notices: List<RestoreNotice>,
     )
 }

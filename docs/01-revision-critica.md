@@ -180,6 +180,16 @@ Los ejercicios de campo visual y de procesamiento tienen forma de la psicofísic
 
 Ninguna de estas cifras se enseña como medida. Lo que la app enseña de un ejercicio es **su umbral con su unidad**, la serie de umbrales del mismo nivel y, cuando el umbral toca un extremo de la rejilla, que es un límite y no una medida; lo que supone para calcularlo está aquí.
 
+### 2.14 Lo que la retención diferida supone (fase 7)
+
+La fase 7 tiene **muy pocos números propios**, y eso no es casualidad: los plazos de las cuatro ventanas los fija doc. 06 §7, y lo demás que parece una cifra —las tres omisiones que apagan las sondas, la hora del aviso, el día de calendario de la copia diaria— son **decisiones** de doc. 10 (§93c, §94b, §96d, §23b) y viven allí, no aquí. Esta tabla es para lo que la fase tuvo que elegir sin que ningún documento lo dijera. Por ahora es **una sola cifra**:
+
+| Cifra | Etiqueta | Qué es y qué la sostiene |
+|---|---|---|
+| **La ventana de gracia: el 25 % del plazo nominal** (`RetentionWindows.GRACE_DIVISOR`, doc. 06 §7) | 🟦 **HIPÓTESIS DE ESTA APP** | Hasta cuánto se puede tardar **de más** sobre la cita sin que la respuesta deje de contar como esa ventana: 6 h en la de 24 h (un retraso efectivo de hasta 30 h) y 1 día y 18 h en la de 7 días (hasta 8,75 días). Doc. 10 §95b decide que una sonda fuera de plazo **se acepta y se agrupa aparte**, nunca se descarta, y deja el umbral abierto con estas palabras: «no lo da ningún documento». Se elige proporcional para que un solo criterio valga para las dos ventanas en vez de dos números sueltos que habría que volver a elegir con cada ventana nueva; el empate cuenta como dentro, porque hay que elegir un lado. **Qué la haría falsa:** que el olvido a las 30 h se parezca al de las 24 h tanto como el de las 40, o que ya a las 29 h no se parezca. Nada de eso está medido en este lector. Lo que la corregiría son los retrasos reales de este lector, y **moverla no pierde ningún dato**: el retraso efectivo sale de la fila y no del nominal (`RetentionWindows.effectiveDelay`), así que cambiar el umbral reagrupa los puntos de la curva y no los reescribe. |
+
+Esta cifra **no se enseña como medida y no afirma nada sobre el olvido**: solo elige dónde una respuesta deja de llamarse «24 h». Lo que la app enseña de una sonda es su ventana pegada al dentro/fuera (`RetentionGroup`) y su retraso efectivo, que es el dato; una sonda sin responder no es un cero y se cuenta aparte (doc. 06 §7). Lo que falte de la fase —la copia diaria y el recordatorio— añadirá aquí sus conjeturas si las tiene.
+
 ---
 
 ## 3. Lo que esta revisión implica para el producto

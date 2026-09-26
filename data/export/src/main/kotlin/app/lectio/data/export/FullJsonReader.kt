@@ -147,6 +147,10 @@ object FullJsonReader {
         drillTrials = tables.rows("drillTrials", DrillTrialRecord.serializer()),
         fatigue = tables.rows("fatigue", FatigueReportRecord.serializer()),
         probes = tables.rows("probes", RetentionProbeRecord.serializer()),
+        // Un volcado de antes de que esta tabla viajara no la trae, y [rows] la lee como vacía: es
+        // «no se registró ningún cambio de dispositivo», que es lo mismo que dice la tabla vacía en la
+        // base (KDoc de `DeviceDiscontinuityEntity`) y no «no hubo ninguno».
+        discontinuities = tables.rows("discontinuities", DeviceDiscontinuityRecord.serializer()),
         texts = tables.rows("texts", TextRecord.serializer()),
         textSegments = tables.rows("textSegments", TextSegmentRecord.serializer()),
         adaptiveStates = tables.rows("adaptiveStates", AdaptiveStateRecord.serializer()),

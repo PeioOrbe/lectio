@@ -72,7 +72,7 @@ class StatsScreenshotTest {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale * base.fontScale)) {
                 LectioTheme(dynamicColor = false) {
-                    StatsScreen(state = state, onBack = {})
+                    StatsScreen(state = state, onIntent = {}, onBack = {})
                 }
             }
         }
@@ -90,7 +90,12 @@ class StatsScreenshotTest {
         rows: List<SessionRow>,
     ) = capture(
         name,
-        StatsUiState(loading = false, sessions = rows, summary = summaryOf(rows.map { it.reading() }, rows.size)),
+        StatsUiState(
+            loading = false,
+            sessions = rows,
+            summary = summaryOf(rows.map { it.reading() }, rows.size),
+            tab = StatsTab.SESSIONS,
+        ),
     )
 
     /**
@@ -114,6 +119,20 @@ class StatsScreenshotTest {
     @Test
     fun sinNingunaMedidaNoHayMediaDeVelocidadQueEnsenar() {
         capture("stats_nothing_measured", listOf(row("a", 760.0, null), row("b", 800.0, null)))
+    }
+
+    /**
+     * El panel con sus seis secciones **sin leer todavía**: las dos pestañas, la línea que dice que se está
+     * leyendo —una sola, no seis— y «Lo que este panel no hace» (docs/07 §8.3), que es la parte de la
+     * pantalla que no depende de ningún dato.
+     *
+     * Ninguna sección está leída a propósito, y no por comodidad: es el estado en el que el panel no puede
+     * dibujar nada **y no puede decir que no haya nada**, que es el error simétrico que G315 vigila. Las
+     * caras con datos las fijan las capturas del gráfico y de las tarjetas, que son de sus módulos.
+     */
+    @Test
+    fun elPanelSinLeerDiceQueSeEstaLeyendoYLoQueNoHace() {
+        capture("stats_dashboard_loading", StatsUiState(loading = false, dashboard = DashboardUiState()))
     }
 
     @Test
@@ -151,6 +170,7 @@ class StatsScreenshotTest {
                 loading = false,
                 sessions = listOf(row),
                 summary = summaryOf(readings = emptyList(), sessions = 1, hasPlans = true),
+                tab = StatsTab.SESSIONS,
             ),
         )
     }
@@ -188,6 +208,7 @@ class StatsScreenshotTest {
                 hasPlans = true,
             ),
             drills = drillStatsOf(mapOf(DrillType.VISUAL_FIELD to field, DrillType.COLUMN_SWITCH to columns)),
+            tab = StatsTab.SESSIONS,
         )
     }
 }

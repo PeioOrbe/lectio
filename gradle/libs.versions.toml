@@ -3,8 +3,12 @@
 # repositorios el 17-09-2026; ninguna está puesta de memoria.
 #
 # Regla: aquí solo entra lo que algún módulo usa ya o va a usar en la fase en curso. Lo
-# que necesiten fases posteriores —Jsoup (fase 9, con el EPUB), Vico (fase 7), MediaPipe
-# (fase 9)— entra en su fase, con la versión que sea estable ese día.
+# que necesiten fases posteriores —Jsoup (fase 9, con el EPUB), MediaPipe (fase 9)— entra
+# en su fase, con la versión que sea estable ese día.
+#
+# Una sola excepción, y va dicha donde está: **Vico** entró en la fase 7 para el dashboard y
+# la fase decidió dibujarlo sin ella (26-09-2026). Se queda sin usar, con el porqué al lado.
+# Que la excepción esté nombrada es lo que evita que un catálogo sin usos parezca la norma.
 #
 # Las versiones del SDK y del toolchain también viven aquí para que los convention
 # plugins de build-logic/ las lean del catálogo y no las repitan módulo a módulo.
@@ -42,7 +46,12 @@ androidxNavigation = "2.10.1"
 androidxComposeBom = "2026.09.00"
 androidxRoom = "2.8.5"
 androidxDatastore = "1.2.1"
-androidxHiltNavigation = "1.4.0"
+# Todo el grupo `androidx.hilt` se publica junto (hilt-navigation-compose, hilt-work y su
+# compilador), así que va con una sola clave: con dos, Dependabot subiría una y dejaría la otra.
+androidxHilt = "1.4.0"
+# WorkManager (fase 7): las sondas de retención de docs/06 §7 son citas a 24 h y 7 días, y eso
+# es trabajo diferido del sistema, no una corrutina que muere con el proceso.
+androidxWork = "2.12.0"
 
 # ── Kotlin y kotlinx ─────────────────────────────────────────────────────────────────
 coroutines = "1.11.0"
@@ -55,6 +64,19 @@ protobuf = "4.36.2"
 pdfboxAndroid = "2.0.27.0"
 # commonmark-java, para el Markdown (docs/05 §2.3). BSD-2-Clause. Jsoup no entra hasta el EPUB (fase 9).
 commonmark = "0.30.0"
+
+# ── Gráficos (fase 7, comprobada en Maven Central el 25-09-2026) ─────────────────────
+# **SIN USAR desde el 26-09-2026, y ningún módulo la declara.** Entró el 25-09-2026 para el
+# dashboard de docs/07 §8.1 y al escribirlo se decidió dibujarlo con un `Canvas` de Compose: de
+# las cinco capas que pide esa sección —nube con un símbolo por modo, curva ajustada, banda,
+# línea de objetivo en su propia escala y marca de la sostenible bajo el eje— Vico 3 trae hecha
+# una, la línea. Se queda aquí, y no se borra, por si el gráfico crece hasta necesitar lo que sí
+# trae (ejes con zoom, desplazamiento, marcadores); el motivo entero está en docs/07 §8.1.
+# Es la **única** entrada del catálogo que nadie usa: un catálogo que lista una biblioteca afirma
+# que el proyecto la usa, así que esto lo desmiente aquí en vez de dejarlo suponer.
+# Vico 3 es multiplataforma: `compose-m3` resuelve la variante de Android por los metadatos de
+# Gradle. Se usaría la de Material 3 porque el dashboard vive en el tema de la app.
+vico = "3.3.1"
 
 # ── Tests ────────────────────────────────────────────────────────────────────────────
 # Kotest trae su propia plataforma de JUnit (1.13.4 en la 6.2.5). No se declara JUnit 5 ni 6
@@ -103,10 +125,16 @@ androidx-datastore = { module = "androidx.datastore:datastore", version.ref = "a
 protobuf-kotlin-lite = { module = "com.google.protobuf:protobuf-kotlin-lite", version.ref = "protobuf" }
 protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
 
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
+
 # ── Inyección de dependencias (docs/10 §16a) ─────────────────────────────────────────
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
-androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "androidxHiltNavigation" }
+androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "androidxHilt" }
+# `@HiltWorker` necesita **dos** procesadores: el de Dagger (`hilt-compiler`, arriba) y éste,
+# que trabaja encima suyo y genera la fábrica del trabajador.
+androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androidxHilt" }
+androidx-hilt-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidxHilt" }
 
 # ── Kotlin y kotlinx ─────────────────────────────────────────────────────────────────
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -121,6 +149,11 @@ commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" 
 commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 commonmark-ext-yaml-front-matter = { module = "org.commonmark:commonmark-ext-yaml-front-matter", version.ref = "commonmark" }
 
+# ── Gráficos ─────────────────────────────────────────────────────────────────────────
+# Sin usar desde el 26-09-2026: ningún `build.gradle.kts` la declara. El motivo, arriba con su
+# versión y entero en docs/07 §8.1. No se borra a propósito.
+vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
+
 # ── Tests ────────────────────────────────────────────────────────────────────────────
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
@@ -133,6 +166,7 @@ roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = 
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
 roborazzi-junit-rule = { module = "io.github.takahirom.roborazzi:roborazzi-junit-rule", version.ref = "roborazzi" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestJunit" }
+androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "androidxWork" }
 
 # ── Artefactos que build-logic necesita como dependencias, no como plugins ───────────
 # Un convention plugin aplica otros plugins por su id, y para eso tiene que tenerlos en

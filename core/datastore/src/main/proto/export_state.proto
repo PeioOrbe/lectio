@@ -1,0 +1,24 @@
+// Lo que la app recuerda de sus propias copias diarias (docs/03 §5.1 punto 2, docs/10 §24c).
+//
+// **Por qué es un fichero aparte y no un campo más de user_settings.proto**, que es lo que la
+// cabecera de ese fichero daba por hecho al reservar del 104 al 109: esto no es un ajuste. No sale en
+// Ajustes, el lector no lo cambia, y `UserPreferences` —que es la única fuente de valores por defecto
+// de los ajustes— no tiene por qué llevar una marca interna. Y hay un motivo mecánico además del de
+// diseño: cada escritura del DataStore de ajustes emite en el `Flow` que Ajustes observa, así que
+// anotar la copia de cada día recompondría la pantalla sin que nada de ella hubiera cambiado.
+//
+// Los números de campo no se reutilizan nunca: uno retirado se reserva.
+
+syntax = "proto3";
+
+package lectio;
+
+option java_package = "app.lectio.core.datastore";
+option java_multiple_files = true;
+
+message ExportState {
+  // Epoch millis, como los `Instant` de la base (`Converters`). **`optional` no es decoración**: sin
+  // el has-bit, «no se ha copiado nunca» valdría 0 y 0 es el 1 de enero de 1970. Una fecha inventada
+  // no se distingue de una medida (docs/00 P1), y aquí la diferencia decide si se copia hoy.
+  optional int64 last_successful_export_at_millis = 1;
+}

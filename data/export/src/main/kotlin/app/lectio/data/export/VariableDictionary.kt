@@ -66,7 +66,7 @@ object VariableDictionary {
     """.trimMargin()
 
     private val WARNINGS = """
-        |## Antes de calcular nada, tres avisos
+        |## Antes de calcular nada, cuatro avisos
         |
         |### 1. `timing_valid`
         |
@@ -88,6 +88,20 @@ object VariableDictionary {
         |lado no dice si se entendió lo que se leyó**: usa `comprehension_measured = 1` para quedarte
         |con las que sí lo midieron. `effective_wpm` ya lleva esa cuenta hecha, y por eso está vacío
         |cuando no hay comprensión.
+        |
+        |### 4. Una serie temporal se corta donde cambió el móvil
+        |
+        |`discontinuities.csv` trae una fila por cada cambio de dispositivo **registrado**: su
+        |`detected_at` es dónde va la línea vertical de un gráfico por tiempo. Lo de antes y lo de
+        |después no se midió con la misma pantalla ni con el mismo reloj de fotogramas, así que **no son
+        |la misma serie**: un salto de 40 WPM ahí no es progreso. `from_device_models` puede traer
+        |varios modelos separados por `${DiscontinuityCsv.MODEL_SEPARATOR}` —una copia de un móvil ya
+        |contiene lo que ese móvil trajo del anterior—.
+        |
+        |**Y un fichero sin filas no dice que no haya habido ningún cambio**, dice que no se registró
+        |ninguno. Las dos cosas son indistinguibles: la tabla nació con la versión 9 de `lectio.db`, y
+        |un cambio de móvil resuelto con el respaldo del sistema —sin importar un volcado a mano— no
+        |deja marca. No se puede concluir «esta serie es continua» de un fichero vacío.
     """.trimMargin()
 
     private val COMPARISONS = """
@@ -169,5 +183,6 @@ object VariableDictionary {
         || `drill_trials.csv` | ensayo de un ejercicio, marcados incluidos | `drill_result_id` |
         || `fatigue.csv` | informe de fatiga | `session_id` |
         || `probes.csv` | sonda de retención diferida, respondida o no | `origin_session_id` |
+        || `discontinuities.csv` | cambio de dispositivo registrado | por fecha, contra cualquier serie |
     """.trimMargin()
 }

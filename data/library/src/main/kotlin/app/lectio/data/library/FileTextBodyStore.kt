@@ -10,7 +10,8 @@ import kotlinx.coroutines.withContext
  * [TextBodyStore] sobre `filesDir` (docs/03 §5.1).
  *
  * Existe para una sola pregunta, la que se hace al restaurar una copia: **¿está el cuerpo de este
- * texto?** `lectio-full.json` no lo lleva —los ficheros viajan con el respaldo del sistema—, así que
+ * texto?** `lectio-full.json` no lo lleva, y **el respaldo en la nube tampoco**: los dos XML excluyen
+ * `texts/`, y solo viajan en la transferencia entre dispositivos (Android 12+). Así que
  * restaurar solo con el JSON deja filas de `text` apuntando a un fichero que no está, y la biblioteca
  * enseñaría textos que no se pueden abrir. Quien restaura lo comprueba y lo dice.
  *

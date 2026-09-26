@@ -15,6 +15,13 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:database"))
     implementation(project(":domain"))
+    // La marca de la última copia diaria (docs/03 §5.1 punto 2) vive en un DataStore propio, y este
+    // módulo es el que reúne sus dos mitades: la marca y «hubo actividad», que se lee de lectio.db.
+    implementation(project(":core:datastore"))
+    // Solo para que el compilador pueda leer la clase del almacén de la marca, cuyo constructor nombra
+    // un `DataStore<…>`. Aquí no se usa ninguno: la fábrica devuelve ya el puerto de :domain. Va
+    // declarada igual que en :app, que es la convención del proyecto para esta biblioteca.
+    implementation(libs.androidx.datastore)
     // Los escritores del paquete y del volcado. Van al revés de lo que parece: :data:export sabe
     // CÓMO se da forma a los datos y este módulo, DE DÓNDE salen, que es donde están los traductores
     // de entidad a registro. Duplicarlos allí sería la forma más segura de que las dos copias se
@@ -35,8 +42,21 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
+    // La cola de las sondas de retención y el trabajo periódico de la copia diaria (docs/09 G294: el
+    // trabajador vive aquí, sin módulo nuevo). `androidx.work` solo llega hasta este módulo y :app: :domain
+    // lo ve como el puerto `RetentionScheduler` (regla 1).
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    // `@HiltWorker` necesita **dos** procesadores: el de Dagger, arriba, y éste, que genera la fábrica
+    // asistida del trabajador y su entrada en el mapa que lee `HiltWorkerFactory`. Con uno solo compila y
+    // el trabajo falla al instanciarse en tiempo de ejecución.
+    ksp(libs.androidx.hilt.compiler)
+
     testImplementation(libs.robolectric)
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // El trabajador se prueba de verdad: `TestListenableWorkerBuilder` le da sus `WorkerParameters`
+    // reales y devuelve su `Result`, y `WorkManagerTestInitHelper` deja mirar la cola de verdad.
+    testImplementation(libs.androidx.work.testing)
 }

@@ -9,7 +9,18 @@
 // ORP configurable y el par A/B (hueco G4), reader_theme (G4), column_count, el marcapasos, las
 // teclas de volumen (§100b) y la vibración (§101b). De la fase 2: el tamaño del trozo de
 // entrenamiento (docs/10 §68d), en un grupo propio desde el 80. De la fase 6: la distancia de los ojos
-// a la pantalla y la sesión que «Entrenar» ofrece primero, en el grupo 90.
+// a la pantalla y la sesión que «Entrenar» ofrece primero, en el grupo 90. De la fase 7: la retención
+// diferida, en el grupo 100.
+//
+// Cómo se eligen los números, para que el siguiente no tenga que adivinarlo: **una decena por fase**
+// —80 la fase 2, 90 la fase 6, 100 la fase 7—, y los números que sobran de la decena se dejan
+// **libres**, nunca `reserved`. Un número `reserved` no se puede volver a usar jamás: es para uno
+// retirado (el 43 y el 44), no para uno que se guarda. Lo que falte de la fase 7 —el recordatorio
+// diario de docs/10 §140b— entra del 104 al 109 sin abrir decena.
+//
+// **La exportación diaria de docs/10 §23b no entra aquí**, aunque esta cabecera la contara: su marca
+// no es un ajuste —el lector no la ve ni la cambia— y vive en `export_state.proto`, con su motivo
+// escrito allí. Los números 104 a 109 siguen libres.
 
 syntax = "proto3";
 
@@ -141,4 +152,15 @@ message UserSettings {
   // ejercicios y sesiones de entrenamiento (fase 6): no se congelan en la sesión
   optional int32 eye_distance_cm = 90;     // 0 = sin introducir; 20–80 (docs/10 §115)
   optional SessionKindProto default_session_kind = 91; // FULL; solo FULL o SHORT
+
+  // retención diferida (fase 7, docs/06 §7): ninguno se congela en la sesión. Del 104 al 109 quedan
+  // libres para lo que falte de la fase 7 (ver la cabecera).
+  //
+  // Las dos marcas de tiempo son epoch millis, como los `Instant` de la base (`Converters`), y
+  // **ausente no es 0**: 0 es el 1 de enero de 1970 y ausente es «no ha pasado». Existen para que el
+  // apagado automático de docs/10 §96d sea reversible y para que Ajustes no mienta sobre quién apagó.
+  optional bool deferred_retention_enabled = 100;            // true: las cuatro ventanas de docs/10 §93c
+  optional int32 deferred_retention_notification_hour = 101; // ausente = sin aviso (docs/10 §94b); 0..23 local
+  optional int64 deferred_retention_auto_disabled_at_millis = 102;   // ausente = no las apagó la app (§96d)
+  optional int64 deferred_retention_skips_counted_from_millis = 103; // ausente = se cuenta desde el principio
 }

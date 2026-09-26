@@ -27,6 +27,7 @@ import app.lectio.core.model.SessionOrigin
 import app.lectio.feature.comprehension.AdjustmentRoute
 import app.lectio.feature.comprehension.ComprehensionRoute
 import app.lectio.feature.comprehension.FatigueRoute
+import app.lectio.feature.comprehension.RetentionProbeRoute
 import app.lectio.feature.drills.DrillsRoute
 import app.lectio.feature.drills.run.DrillRunRoute
 import app.lectio.feature.drills.warmup.WarmupRoute
@@ -43,6 +44,7 @@ import app.lectio.feature.reader.ReaderRoute
 import app.lectio.feature.reader.conventional.ConventionalRoute
 import app.lectio.feature.settings.SettingsRoute
 import app.lectio.feature.stats.StatsRoute
+import app.lectio.feature.stats.StatsTab
 import app.lectio.trainer.SharedContent
 
 /**
@@ -123,6 +125,10 @@ internal fun NavGraphBuilder.lectioGraph(
             // doble toque no deja dos
             onResumePlan = navController::showSessionHost,
             onOpenDrills = { navController.navigate(Drills) },
+            // La entrada al panel que no exige terminar una sesión (docs/07 §8, decidido el 26-09-2026).
+            // La otra, el «Ver detalle» del resumen, solo existe al cerrar una sesión: con ella sola el
+            // panel era inalcanzable recién instalada la app.
+            onOpenStats = { navController.navigate(Stats()) },
         )
     }
     composable<Import> { entry ->
@@ -244,7 +250,24 @@ internal fun NavGraphBuilder.lectioGraph(
         )
     }
     composable<Adjustment> {
-        AdjustmentRoute(onDone = { navController.popBackStack() })
+        AdjustmentRoute(
+            onDone = { navController.popBackStack() },
+            // «Ver detalle» de docs/07 §7.4: la entrada a las estadísticas, que estaban registradas desde
+            // la fase 3 y sin nadie que las abriera (G293). Van encima del resumen: atrás vuelve aquí.
+            onOpenStats = { navController.navigate(Stats(openSessions = true)) },
+            // Una sonda de retención diferida que ya venció (docs/06 §7). Es la forma de llegar a ella
+            // **sin** el aviso del sistema, que puede no llegar nunca si su permiso está denegado.
+            onOpenProbe = { probeId -> navController.navigate(RetentionProbe(probeId)) },
+        )
+    }
+    // El aviso del sistema abre esto, con `lectio://retention-probe/<id>`: el notificador de :data:sessions
+    // construye esa URI y el manifiesto de :app registra su intent-filter, que es la única cosa de la
+    // navegación que se nombra desde fuera de aquí. Salir no escribe nada y la sonda se queda pendiente,
+    // así que «Terminar» y atrás hacen lo mismo.
+    composable<RetentionProbe>(
+        deepLinks = listOf(navDeepLink<RetentionProbe>(basePath = RETENTION_PROBE_DEEP_LINK)),
+    ) {
+        RetentionProbeRoute(onDone = { navController.popBackStack() })
     }
     composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
         CalibrationRoute(onExit = { navController.popBackStack() })
@@ -306,7 +329,13 @@ internal fun NavGraphBuilder.lectioGraph(
             onStepDone = backToHost,
         )
     }
-    composable<Stats> { StatsRoute(onBack = { navController.popBackStack() }) }
+    composable<Stats> { entry ->
+        val route = entry.toRoute<Stats>()
+        StatsRoute(
+            onBack = { navController.popBackStack() },
+            initialTab = if (route.openSessions) StatsTab.SESSIONS else StatsTab.DASHBOARD,
+        )
+    }
     composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
     // «Hacer la línea base» → el anfitrión de su sesión, como «Entrenar»: el perfil se queda debajo,
     // y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice lo que la sesión dejó.
@@ -337,3 +366,19 @@ private fun PendingScreen(@StringRes titleRes: Int) {
 
 /** `adb shell am start -a android.intent.action.VIEW -d lectio://calibration` abre el bloque de calibración. */
 private const val CALIBRATION_DEEP_LINK = "lectio://calibration"
+
+/**
+ * La base del deep link de una sonda de retención diferida (docs/06 §7). Con el `probeId` obligatorio de
+ * [RetentionProbe], la navegación tipada lo añade como segmento, así que la URI completa es
+ * `lectio://retention-probe/<probeId>`.
+ *
+ * **La misma cadena vive en tres sitios, y ninguno puede leer la de otro:** aquí, en el
+ * `<intent-filter>` del manifiesto de `app` —sin él el toque de la notificación no llega a la Activity,
+ * porque una ruta tipada no tiene grafo XML que genere el filtro— y en `AndroidProbeNotifier.PROBE_DEEP_LINK`,
+ * en `:data:sessions`, que construye el `PendingIntent` y está en otro módulo. Si cambia, cambia en los tres
+ * o el aviso deja de abrir nada; lo que lo notaría es el deep link de `LectioNavGraphTest`.
+ *
+ * Es `internal` y no `private`, al contrario que el de la calibración, para que quien cablee algo dentro de
+ * `:app` la use en vez de volver a escribirla.
+ */
+internal const val RETENTION_PROBE_DEEP_LINK = "lectio://retention-probe"

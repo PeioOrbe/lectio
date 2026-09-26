@@ -33,10 +33,12 @@ import java.time.Instant
  * las sondas de una sesión y el de docs/03 §2.5 sobraría: mismo criterio que allí.
  *
  * El **retraso efectivo** de docs/06 §7 —«se guarda siempre, no el nominal»— no lleva columna: se
- * **deriva** de [completedAt], [scheduledFor] y [delayBucket], que es el que pone el nominal. La
+ * **deriva** de [completedAt], [scheduledFor] y [delayBucket], que es el que nombra el nominal. La
  * fórmula, y la condición sin la cual esa derivación deja de ser exacta, están en el KDoc de
  * [scheduledFor], y son un contrato para quien programe la sonda: si no se cumple, lo que salga de
- * la resta no es el retraso que pide docs/06 §7.
+ * la resta no es el retraso que pide docs/06 §7. La derivación está **escrita una sola vez**, en
+ * `RetentionWindows.effectiveDelay` (`:engine:metrics`), que es también quien pone el nominal al
+ * programar la cita: nadie la repite con un `24.hours` propio.
  */
 @Entity(
     tableName = "retention_probe",
@@ -84,8 +86,13 @@ data class RetentionProbeEntity(
      *
      * **Contrato de quien programe la sonda.** La derivación es exacta solo si se cumple, y no hay
      * nada más que la garantice:
-     * 1. `scheduledFor = finDeLaLectura + nominal(delayBucket)`, con el nominal que fija el nombre de
-     *    la ventana; nada más lo fija, porque [DelayBucket] no lleva duración.
+     * 1. `scheduledFor = finDeLaLectura + nominal(delayBucket)`, con el nominal que pone
+     *    `RetentionWindows.nominalOf` (`:engine:metrics`, fase 7) y **nadie más**. [DelayBucket] sigue
+     *    sin llevar duración —es una etiqueta de plan, no un retraso—, así que hasta la fase 7 el plazo
+     *    lo fijaba solo el nombre de la ventana y cada quien lo escribía a mano; desde que
+     *    `RetentionWindows` existe, el nominal tiene un dueño y esa es la duración que hay que usar
+     *    aquí. `nominalOf` devuelve null en las ventanas que no son una cita, así que las dos que llegan
+     *    a esta tabla son exactamente las que tienen plazo.
      * 2. «Fin de la lectura» es el fin del bloque sobre el que pregunta (`session_block.endedAt`) o,
      *    cuando la sonda cuelga de la sesión entera, `session.endedAt`, que el lector escribe al salir
      *    de la pantalla de lectura y **antes** del cuestionario (`ApplyPendingOutcomes`). No vale
@@ -131,7 +138,25 @@ data class RetentionProbeEntity(
      */
     val score: Double?,
     /**
-     * El conjunto que hay que hacer. En la fase 7 la variante C del corpus **no existe** —los doce
+     * **Procedencia y no tarea: el conjunto que gastó la prueba inmediata de esa lectura**, el que la
+     * sonda no debe volver a preguntar. Lo escribe `ScheduleRetention` desde
+     * `ClosedReading.questionSetId`, documentado allí con esas palabras.
+     *
+     * **Qué sirve la sonda, entonces:** el suyo, resuelto **al abrirse** con
+     * `PrepareQuestions(..., Purpose.RETENTION, bucket)`, que pide una variante paralela por ventana
+     * (`QuestionResolver.forRetention`, con su sal y su marca por ventana). Decidido así en la fase 7,
+     * después de que esta columna se documentara como «el conjunto que hay que hacer»: servir lo que
+     * pone aquí preguntaría a las 24 h lo mismo que el lector acababa de responder, y eso mide memoria
+     * del cuestionario, que es exactamente lo que docs/10 §97b prohíbe («variante paralela nunca
+     * usada»). La columna se queda —dice de qué medida viene la sonda y qué ítems **no** repetir, y
+     * reconstruye el par inmediata/diferida sobre la misma lectura—, pero **nadie la sirve**.
+     *
+     * Por qué no se guarda aquí el conjunto de la sonda: no existe cuando se programa la cita. Se
+     * resuelve al abrirla, con lo que haya entonces —el generador puede fallar, y entonces la sonda
+     * dice «sin medir» en vez de preguntar lo de antes—, y lo que preguntó de verdad queda en las
+     * respuestas, atadas a la sonda por `(originSessionId, delayBucket)` (ver el KDoc de la clase).
+     *
+     * **Sobre qué textos hay sonda.** En la fase 7 la variante C del corpus **no existe** —los doce
      * textos traen A y B—, así que sobre texto curado no se programa sonda diferida y la pantalla dice
      * «sin medir»; sobre texto propio se programa con preguntas generadas, que valen para entrenar y
      * no para una medida comparable (CLAUDE.md, regla 8). docs/06 §2.4 dejaba las dos salidas abiertas

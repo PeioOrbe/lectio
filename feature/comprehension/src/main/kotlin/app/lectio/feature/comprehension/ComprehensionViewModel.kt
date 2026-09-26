@@ -9,6 +9,8 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.domain.PrepareQuestions
 import app.lectio.domain.PrepareStepQuestions
+import app.lectio.domain.ScheduleRetention
+import app.lectio.domain.ScheduleRetentionOnClose
 import app.lectio.domain.ScoreAnswers
 import app.lectio.domain.ScoreStepQuestions
 import app.lectio.domain.Selection
@@ -54,6 +56,14 @@ sealed interface ComprehensionIntent {
  * `stepIndex`, el cuestionario de una sesión de un texto, el de siempre. [clock] solo lo usa el de un
  * paso, para decir hace cuántos minutos se leyó lo que pregunta una retención: es un retraso entre dos
  * instantes de reloj de pared guardados (docs/06 §7), no una medida de la presentación.
+ *
+ * **Y es quien programa las pruebas diferidas de la lectura que acaba de medir** (docs/06 §7): la regla es
+ * que las anota quien escribe la comprensión inmediata, en la misma función que la escribe, y esta pantalla
+ * es la que la escribe por los dos caminos —[correct] en una sesión de un texto y [StepQuestionnaire] en un
+ * paso—. El KDoc de [ScheduleRetentionOnClose] razona por qué ahí y no dentro de quien puntúa, y dice qué no
+ * hay: **no hay barrido que recoja una llamada olvidada**, así que cada camino la tiene fijada con un test.
+ * [ScheduleRetention] se recibe inyectado y el caso de uso se compone aquí, como [StepQuestionnaire]: es
+ * Kotlin puro sin anotaciones y así no hace falta tocar ningún módulo de inyección.
  */
 @HiltViewModel
 @Suppress("LongParameterList") // el cuestionario libre y el de un paso, cada caso de uso con su nombre
@@ -66,6 +76,7 @@ class ComprehensionViewModel @Inject constructor(
     private val settings: SettingsRepository,
     prepareStep: PrepareStepQuestions,
     scoreStep: ScoreStepQuestions,
+    scheduleRetention: ScheduleRetention,
     clock: Clock,
 ) : ViewModel() {
 
@@ -80,8 +91,14 @@ class ComprehensionViewModel @Inject constructor(
      */
     val stepIndex: Int? = savedState["stepIndex"]
 
+    /**
+     * Programar las pruebas diferidas de la lectura que se acaba de medir, con el interruptor de Ajustes
+     * leído en un solo sitio (el KDoc de `RetentionSwitch.of` dice por qué importa que sea uno).
+     */
+    private val closeRetention = ScheduleRetentionOnClose(settings, scheduleRetention)
+
     private val step: StepQuestionnaire? = stepIndex?.let {
-        StepQuestionnaire(sessionId, it, sessions, texts, prepareStep, scoreStep, clock)
+        StepQuestionnaire(sessionId, it, sessions, texts, prepareStep, scoreStep, closeRetention, clock)
     }
 
     /**
@@ -93,14 +110,15 @@ class ComprehensionViewModel @Inject constructor(
         ?: Purpose.TRAINING
 
     /**
-     * Qué ventana se pregunta (docs/06 §7). **Hoy siempre la inmediata**, que es la que abre el
+     * Qué ventana se pregunta (docs/06 §7). **Siempre la inmediata**, que es la que abre el
      * lector al terminar un bloque, y es lo único que esta pantalla sabe hacer.
      *
-     * Una sonda diferida **no se abre por aquí todavía**, y no es un olvido de un argumento: al
-     * corregir, [correct] escribe la comprensión y la velocidad efectiva **en la fila de la
-     * sesión**, y una sonda que hiciera eso taparía la comprensión del día de la lectura con la de
-     * una semana después. El resultado de una sonda va a su propia fila (`retention_probe`), así
-     * que quien traiga las sondas tiene que decidir antes dónde escribe, no solo qué pregunta.
+     * Una sonda diferida **no se abre por aquí, y no va a abrirse**: al corregir, [correct] escribe la
+     * comprensión y la velocidad efectiva **en la fila de la sesión**, y una sonda que hiciera eso taparía
+     * la comprensión del día de la lectura con la de una semana después (G311). El resultado de una sonda va
+     * a su propia fila (`retention_probe`), así que lo que las separa no es qué preguntan sino dónde acaba
+     * la respuesta. Desde la fase 7 las sondas tienen su pantalla, [RetentionProbeViewModel], que es la que
+     * decide dónde escribe: por eso son dos y no un argumento más de esta.
      */
     private val delayBucket: DelayBucket = DelayBucket.IMMEDIATE
 
@@ -333,6 +351,23 @@ class ComprehensionViewModel @Inject constructor(
                 comprehensionCorrected = scored.comprehension?.corrected,
                 effectiveWpm = effective,
                 scoreFormulaId = if (scored.comprehension == null) ScoreFormula.NONE else formula.id,
+            ),
+        )
+
+        // Las pruebas diferidas de esta lectura (docs/06 §7), **después** de escribir su comprensión y nunca
+        // antes: la sonda guarda como procedencia el conjunto que gastó la inmediata, y ese dato no existe
+        // hasta aquí. Si se omitiera, la lectura no ganaría sus citas nunca: nada recorre después las
+        // lecturas sin sonda, y a los dos días la ventana de 24 h ya no se puede poner sobre su origen.
+        // El fin de la lectura es `session.endedAt`, que el lector escribe al salir del lector y antes del
+        // cuestionario; no el reloj de ahora (KDoc de `RetentionProbeEntity.scheduledFor`).
+        closeRetention.scheduleDeferredProbes(
+            texts = texts,
+            origin = ProbeOrigin(
+                sessionId = sessionId,
+                blockId = blockId,
+                questionSetId = set.set.id,
+                segmentId = session.segmentId,
+                readEndedAt = session.endedAt,
             ),
         )
 

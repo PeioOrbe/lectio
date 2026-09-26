@@ -166,9 +166,9 @@ información que `docs/04` §6.5 ya había escrito. Ahora el test cuenta fallos,
 **Hechas después**, con `main` ya dentro (las decisiones, **G250–G258**):
 
 - **La v8.** `retention_probe` cableada a `@Database`, con su migración, su DAO por Hilt y su test.
-  El `8.json` lo escribe KSP al compilar: el CI lo genera para su pasada pero **no queda en git**.
-  Hay que compilar una vez en una máquina con Gradle y comprometerlo, o la v8 → v9 se quedará sin
-  esquema contra el que validar.
+  El `8.json` lo escribe KSP al compilar, y el contenedor de la fase no compilaba, así que no
+  quedó en git hasta el **25-09-2026**, ya comprometido (G296). Mientras faltó, el CI validaba la
+  v8 contra el esquema que él mismo acababa de regenerar; ahora **la v9 se puede abrir**.
 - **La capa C, su mitad de Kotlin puro.** El puerto `RetentionScheduler`, `ScheduleRetention` y
   `RescheduleRetention`. Programa **solo las dos ventanas largas**: la de 10 minutos la trajo la
   fase 6 con su reparto 3 + 3, así que la mitad de la decisión de apertura que la aparcaba «hasta
@@ -222,7 +222,8 @@ adversarial, la guarda de destinos alcanzables y la capa H. Tampoco trae recuent
 - **El estado del adaptativo, los niveles y el perfil entran enteros**: no cuelgan de ninguna sesión.
   Filtrarlos haría que restaurar sobre una base con otras sesiones tirara la curva.
 - **El cambio de dispositivo se avisa; la marca de discontinuidad de `docs/10` §25d no se guarda**,
-  porque sería una columna nueva y con el `8.json` sin comprometer no se abre la v9 desde aquí.
+  porque sería una columna nueva y entonces la v9. **Ese bloqueo ya no está**: el `8.json` se
+  comprometió el 25-09-2026, así que la v9 se puede abrir cuando se decida su contenido.
 
 **La restauración está entera por dentro.** `RoomDataImporter` escribe en Room lo que `RestorePlan`
 decide, en una transacción sobre `lectio.db` y fuera de ella lo de `timing.db`, que es otro fichero y
@@ -268,16 +269,90 @@ cosa que conviene no perder de vista:
   fase 6 encontró en el emulador. La guarda nueva `ReachableDestinationsTest` lo deja escrito y evita
   el siguiente; **arreglarlo toca pantalla** y va a la máquina con Gradle (G293).
 
-**Lo que bloquea de verdad**: `dl.google.com`. Sin él no se puede comprobar la versión de WorkManager
-—y la cabecera del catálogo prohíbe inventarla—, así que la mitad Android de la capa C está parada;
-y sin compilar no se regraban capturas, que es lo que deja el dashboard (capa F) fuera de alcance.
-Por eso la fase avanza por donde puede: primero lo que es Kotlin puro o no toca pantalla.
+**Lo que bloqueaba de verdad era `dl.google.com`**, y ya no bloquea: el **grupo 1 de `docs/08` §8 se
+hizo el 25-09-2026 en la máquina de siempre** (Windows, con SDK y con red). Con él caen los dos
+cuellos de botella de la fase: el `8.json` está en git y las cinco versiones que faltaban están en
+el catálogo —WorkManager 2.12.0, `androidx.hilt` 1.4.0 con **su compilador**, que es la quinta que
+`docs/08` no listaba (G295), y Vico 3.3.1—, comprobadas resolviendo y no solo existiendo. El
+trabajador de WorkManager vive en **`:data:sessions`**, sin módulo nuevo (G294). El CI entero pasa
+aquí: **282 suites y 2.491 tests**, 0 fallos, `verifyRoborazziDebug` incluido —o sea que **las
+capturas sí se pueden verificar y regrabar**, que es lo que tenía el dashboard fuera de alcance.
+
+**Y el grupo 2, entero** (25 y 26-09-2026), en cuatro oleadas de agentes con revisión adversarial y el
+CI en verde al integrar: **294 suites y 2.688 tests**, 0 fallos (empezó con 269 y 2.373). Las
+decisiones, **G297–G319** en `docs/09` §14; el detalle por pieza, en `docs/08` §8. Las seis: el plazo de
+las ventanas con un solo dueño y la gracia al 25 % 🟦; los cuatro ajustes de las sondas; las
+contradicciones documentales, que eran seis y no dos; el caso de uso que abre y cierra una sonda; la
+copia diaria a `Documents/Lectio/`; y los agregados del dashboard, que dejan el grupo 3 en capa de
+pintura sobre datos ya probados.
+
+**Lo que de verdad importa del grupo 2, en cuatro cosas:**
+- **Ajustes prometía en presente unas sondas que nadie programa** (G305), con el interruptor encendido
+  de fábrica. No se arregla cableándolo —`docs/08` §8 lo deja por escrito—, así que se arregla lo que la
+  app **dice**: condicional arriba, el hecho en indicativo debajo, sin prometer fecha.
+- **El error simétrico también es P1, y lo cometimos** (G315). Al arreglar «no digas que mides lo que no
+  mides» se introdujo «dice que no puede medir una ventana que sí puede»: la ventana inmediata, porque
+  el «no puede» se infería de las filas y los tres ítems de un paso del par son media pareja, no un
+  techo. Suena prudente, y por eso cuela.
+- **Mover un dato a un solo sitio no basta: hay que ir a por las copias** (G309). El plazo nominal
+  seguía escrito a mano en el esbozo de `docs/06` §7, que es el único código de WorkManager del proyecto
+  y de donde iba a copiar el grupo 3.
+- **Un test que solo podía ser rojo en Windows** (G313), y el diagnóstico está en el reparto de fallos:
+  los cinco casos que escriben una vez pasan, el único que escribe dos no. Verde en el CI y rojo en la
+  máquina de desarrollo es el espejo de lo que encontró la fase 6.
+
+**Sobre el método**, que es lo que más sirve para el grupo 3: los agentes escriben sin compilar (dos
+Gradle a la vez sobre el mismo árbol se pisan los bloqueos), así que compila quien integra. Las lentes
+adversariales encontraron **treinta** defectos de medida que ningún compilador habría visto; y en dos
+vueltas dijeron «probablemente compila» y no compilaba. **Ninguna de las dos comprobaciones cubre a la
+otra** (G319). Y cuando un cambio mío puso tres tests en rojo, el equivocado era el cambio: la regla de
+`.claude/rules/tests.md` —un test se ajusta a `docs/`, no al código— evitó que cambiara el valor
+esperado para que encajara lo mío.
+
+**Y el grupo 3, entero** (26-09-2026), en tres oleadas más: WorkManager y el primer aviso del proyecto,
+la sección «Datos» de Ajustes, la pantalla de responder una sonda, el dashboard de `docs/07` §8.1–8.3 y
+la v9 con la marca de cambio de dispositivo. Las decisiones, **G320–G333**; el detalle, en `docs/08` §8.
+**El CI entero en verde: 311 suites y 2.866 tests**, 0 fallos (la fase empezó con 269 y 2.373).
+
+**Con eso, los cuatro puntos del criterio que faltaban están cumplidos por dentro**, y lo que les falta
+es lo mismo: **que los uses tú**. La fase deja de estar bloqueada por el entorno y pasa a estarlo por lo
+único que no se puede delegar.
+
+**Lo que de verdad importa del grupo 3, en cuatro cosas:**
+- **El cable que justificaba el grupo se quedó sin dueño**, y es un fallo de reparto, no de código:
+  anotar las citas al cerrar una lectura vive en `feature/`, que estaba asignado a otros para sus
+  pantallas. Lo cazaron las tres lentes a la vez. Y al arreglarlo apareció el defecto de debajo: con el
+  bloque a null la sonda se escribe y **no se puede abrir nunca**, y encima ocupa la única plaza que el
+  índice único da a la sesión (G325).
+- **Enlazado no es usable** (G326), que es la tercera forma del defecto que la fase 6 pagó caro: al
+  panel se navegaba, pero solo terminando una sesión entera. La guarda pasa porque **alguien** lo
+  enlaza; que se llegue **cuando quieres** no lo comprueba nadie.
+- **Las medias de velocidad efectiva mezclaban fórmulas distintas** (G331). `docs/10` §122d deja dos
+  elegibles, y una prueba igual de buena valía otro número según cuál tuvieras puesta: la serie se movía
+  por un ajuste y no por ti. Es lo que `SessionConfigSnapshot` evita a nivel de sesión, un piso arriba.
+- **El barrido de honestidad encontró el error simétrico en su forma más difícil de ver** (G332): la
+  sonda decía tener tres o cuatro preguntas —pide seis— y justificaba no dar un porcentaje con que
+  «diría más de lo que miden», que con seis ítems es falso. No exagera: se queda corta, y suena
+  prudente.
+
+**Lo que queda, y es tuyo** (`docs/08` §8, grupo 4): **A5** —la revisión de los 168 ítems, que no
+depende de nada y bloquea la línea base y la fase 8, empezando por los cuatro reservados—; `docs/10`
+§168–170; y, ya con un APK, los cuatro puntos del criterio que ningún test sustituye: una sonda de 24 h
+que llegue de verdad a tu móvil, el paquete abierto en R o en Python, un `lectio-full.json` restaurado
+y el gráfico sobre sesiones reales.
+
+**Y lo que queda anotado para validar con datos delante**, no por falta de tiempo sino porque hoy no
+hay nada que mirar: los cinco detalles de la tarjeta de retención del grupo 2 y tres del panel —el `±`
+de la sostenible significa una cosa en el gráfico y otra en la tarjeta, `summaryOf` de la pestaña de
+sesiones sigue promediando fórmulas distintas, y la barra superior del inicio no tiene sitio para una
+tercera acción con la letra al 200 %—. Con el APK y tres sesiones se ven en una tarde.
 
 **Comprobado, no supuesto** (25-09-2026): `maven.google.com` responde, pero solo redirige a
 `dl.google.com`, que es el host denegado; y `androidx.work` **no está en Maven Central**, que sí
 responde. No hay por dónde leer la versión de verdad desde aquí.
 
-**Este contenedor no compila.** No trae SDK de Android y la red deniega `dl.google.com`, donde vive
+**El contenedor de la fase no compilaba**, y es lo que explica cómo está repartida: no trae SDK de
+Android y su red deniega `dl.google.com`, donde vive
 AGP: no arranca ni un módulo de Kotlin puro, porque el `build.gradle.kts` raíz declara los plugins de
 Android. Dos consecuencias que mandan sobre el orden de la fase: la verificación la hace el CI, y
 **cualquier cambio de pantalla deja `verifyRoborazziDebug` en rojo**, porque `recordRoborazziDebug`
@@ -290,9 +365,7 @@ la historia, así que ejecutarlo aquí lo reescribía **sin** las entradas de lo
 tiene. Ahora el script sale con error y dice qué ejecutar (`git fetch --unshallow`), pero hay que
 hacerlo en cada contenedor nuevo.
 
-Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
-`fase-5-adaptativo`, que va a su PR. Sale de `main` con la fase 4 ya fusionada (PR #10). Es la última
-del camino corto de la v1 (`docs/08`Fase anterior: **6 — ejercicios, abierta el 23-09-2026 y cerrada el 24-09-2026** en la rama
+Fase anterior: **6 — ejercicios, abierta el 23-09-2026 y cerrada el 24-09-2026** en la rama
 `fase-6-ejercicios`, que salió de
 `fase-5-adaptativo` antes de que la fase 5 se fusionara (como la 4 salió de la 3) y que lleva ya `main`
 con ella dentro (PR #11, fusionado el 24-09-2026). **Aprobada con
