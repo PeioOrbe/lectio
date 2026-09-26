@@ -526,6 +526,74 @@ class MigrationTest {
         }
     }
 
+    /**
+     * v9 → v10 (fase 8): los experimentos (docs/08 §3) y la transferencia (§4.1). La base de la v9 lleva
+     * un texto, una sesión y su paso —el histórico que la fase 8 va a medir— para comprobar que la
+     * migración **no toca nada**: las tres tablas nacen vacías, con los índices que declaran sus
+     * entidades y ni uno más, y con la única clave ajena que hay que tener.
+     */
+    @Test
+    fun laVersion9MigraALa10ConLasTresTablasDeLaFase8VaciasYSusIndices() = runTest {
+        helper.createDatabase(9).use { v9 ->
+            v9.insert("text", V9_TEXT)
+            v9.insert("session", V9_SESSION)
+            v9.insertStepZeroOf(V9_SESSION)
+            withClue("en la v9 las tres tablas de la fase 8 todavía no existen") {
+                v9.count(TABLAS_DE_LA_FASE_8) shouldBe 0L
+            }
+        }
+
+        helper.runMigrationsAndValidate(10, listOf(LectioDatabase.MIGRATION_9_10)).use { v10 ->
+            // `runMigrationsAndValidate` ya compara el esquema resultante con el `10.json` que exporta
+            // Room: lo de aquí es lo que ese fichero no dice.
+            withClue("las tres tablas nacen: la v10 es lo único que las crea") {
+                v10.count(TABLAS_DE_LA_FASE_8) shouldBe 3L
+            }
+            withClue("y nacen VACÍAS: no hay filas antiguas que rellenar ni centinela que poner") {
+                listOf("experiment_run", "experiment_slot", "transfer_test").forEach { tabla ->
+                    v10.count("SELECT COUNT(*) FROM `$tabla`") shouldBe 0L
+                }
+            }
+            // Los tres de la plaza compran invariantes y no velocidad, y de ahí que sean ÚNICOS: el
+            // reparto es idempotente (runId, sessionIndex), ningún experimento lee dos veces el mismo
+            // trozo (runId, segmentId) y una sesión no puede cumplir dos plazas (sessionId, donde
+            // SQLite admite varios nulos mientras la plaza está sin cumplir).
+            v10.indicesOf("experiment_slot") shouldContainExactly listOf(
+                "index_experiment_slot_runId_segmentId" to true,
+                "index_experiment_slot_runId_sessionIndex" to true,
+                "index_experiment_slot_sessionId" to true,
+            )
+            withClue("una prueba de transferencia por paso de lectura, y ningún índice más") {
+                v10.indicesOf("transfer_test") shouldContainExactly listOf(
+                    "index_transfer_test_sessionId_stepIndex" to true,
+                )
+            }
+            withClue("ninguno en experiment_run: son un puñado de filas y las consultas las recorren") {
+                v10.indicesOf("experiment_run").shouldBeEmpty()
+            }
+            // La plaza cuelga de su experimento con CASCADE —no significa nada sin él, y las dos se
+            // escriben en la misma transacción—; la prueba de transferencia no cuelga de nada, como el
+            // resto de tablas que apuntan a `session` o a un texto: guarda lo que se midió aunque el
+            // texto se quite después.
+            v10.foreignKeysOf("experiment_slot") shouldContainExactly listOf(
+                ForeignKeyRow(table = "experiment_run", from = "runId", to = "id", onDelete = "CASCADE"),
+            )
+            v10.foreignKeysOf("transfer_test").shouldBeEmpty()
+            withClue("nada del histórico se toca: el texto, la sesión y su paso siguen enteros") {
+                v10.count("SELECT COUNT(*) FROM text") shouldBe 1L
+                v10.count("SELECT COUNT(*) FROM session") shouldBe 1L
+                v10.count("SELECT COUNT(*) FROM session_step") shouldBe 1L
+            }
+        }
+
+        withClue("y Room abre la base migrada y lee la sesión de antes con su paso") {
+            val db = openLectio()
+            db.sessionDao().get("s9")?.deviceModel shouldBe "Pixel 6"
+            db.sessionDao().stepsOf("s9").map { it.stepIndex } shouldContainExactly listOf(0)
+            db.close()
+        }
+    }
+
     @Test
     fun cadaSaltoDeVersionTieneSuMigracion() {
         val expected = (1 until LectioDatabase.VERSION).map { it to it + 1 }
@@ -549,6 +617,71 @@ class MigrationTest {
         buildList {
             while (it.step()) add(it.getText(1) to (it.getLong(3) == 1L))
         }
+    }
+
+    /**
+     * Los índices **declarados** de una tabla con si son únicos: `(nombre, UNIQUE)`, por orden de
+     * nombre. El automático de la clave primaria (`sqlite_autoindex…`) queda fuera: no lo declara
+     * ninguna entidad, así que contarlo taparía un índice de más o de menos.
+     */
+    private fun SQLiteConnection.indicesOf(table: String): List<Pair<String, Boolean>> = prepare(
+        INDICES_DECLARADOS,
+    ).use {
+        it.bindText(1, table)
+        buildList {
+            while (it.step()) add(it.getText(0) to it.getText(1).contains("UNIQUE"))
+        }
+    }
+
+    /** Las claves ajenas de una tabla, por `PRAGMA foreign_key_list`. */
+    private fun SQLiteConnection.foreignKeysOf(table: String): List<ForeignKeyRow> = prepare(
+        "PRAGMA foreign_key_list(`$table`)",
+    ).use {
+        buildList {
+            while (it.step()) {
+                add(
+                    ForeignKeyRow(
+                        table = it.getText(2),
+                        from = it.getText(3),
+                        to = it.getText(4),
+                        onDelete = it.getText(6),
+                    ),
+                )
+            }
+        }
+    }
+
+    /** Una clave ajena leída del `PRAGMA`: a dónde apunta y qué le pasa a la fila cuando se borra el padre. */
+    private data class ForeignKeyRow(
+        val table: String,
+        val from: String,
+        val to: String,
+        val onDelete: String,
+    )
+
+    /**
+     * El paso 0 de una sesión de la v7 en adelante, tal como lo dejó [LectioDatabase.MIGRATION_6_7]: las
+     * 83 columnas que un paso comparte con su sesión, copiadas de ella, más las que son suyas. Las
+     * compartidas salen del **esquema** (`PRAGMA table_info`) y no de una lista a mano de 83 nombres, que
+     * es lo mismo que hace esa migración en SQL y lo que su caso comprueba columna a columna. Las nueve
+     * que un paso de lectura no tiene —el ejercicio, el cuestionario, el motivo de haberlo saltado—
+     * quedan nulas.
+     */
+    private fun SQLiteConnection.insertStepZeroOf(session: Map<String, Any?>) {
+        val stepColumns = columns("session_step").map { it.first }.toSet()
+        insert(
+            "session_step",
+            session.filterKeys { it in stepColumns } + mapOf(
+                "sessionId" to session.getValue("id"),
+                "stepIndex" to 0,
+                "kind" to "RSVP_ORP",
+                "status" to "DONE",
+                "plannedMillis" to 0L,
+                "forLevel" to false,
+                "questionIds" to "[]",
+                "completedAt" to session["endedAt"],
+            ),
+        )
     }
 
     /** La fila `local` que deja la v5 → v6 sobre [V5_MEASURED_SESSION], [V5_EXCLUDED_SESSION] y [V5_OPEN_SESSION]. */
@@ -911,6 +1044,19 @@ class MigrationTest {
             "deviceModel" to "Pixel 6",
         )
 
+        /**
+         * [V8_TEXT] en la v9, que solo estrenó `device_discontinuity` y no tocó `text`: el mismo mapa.
+         * Se escribe con su nombre por lo mismo que [V8_TEXT], para que el día que una versión le añada
+         * una columna el fixture cambie aquí y no en el test.
+         */
+        val V9_TEXT: Map<String, Any?> = V8_TEXT
+
+        /**
+         * Una sesión de la v9, con otro id que la del caso de la v9 para que los dos casos no compartan
+         * fila. La v9 tampoco tocó `session`, así que las columnas son las de [V8_SESSION].
+         */
+        val V9_SESSION: Map<String, Any?> = V8_SESSION + ("id" to "s9")
+
         /** Un fragmento de la v6: las 26 columnas de `session_block`, sin paso. El primero de s1. */
         val V6_BLOCK: Map<String, Any?> = mapOf(
             "id" to "b1", "sessionId" to "s1", "orderIndex" to 0, "kind" to "RSVP_ORP", "mode" to "RSVP_ORP",
@@ -1080,3 +1226,19 @@ private const val TABLA_DISCONTINUIDADES =
 private const val INDICES_DE_DISCONTINUIDADES =
     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'device_discontinuity' " +
         "AND name NOT LIKE 'sqlite_autoindex%'"
+
+/**
+ * Las tres tablas de la v10 se cuentan juntas: la migración las crea de una vez, así que lo que
+ * interesa saber es que están las tres y no cuál de ellas falta.
+ */
+private const val TABLAS_DE_LA_FASE_8 =
+    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' " +
+        "AND name IN ('experiment_run', 'experiment_slot', 'transfer_test')"
+
+/**
+ * Los índices declarados de la tabla que se le ate al parámetro, con su SQL —que es donde pone si son
+ * únicos— y ordenados por nombre, para poder compararlos con una lista exacta.
+ */
+private const val INDICES_DECLARADOS =
+    "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? " +
+        "AND name NOT LIKE 'sqlite_autoindex%' ORDER BY name"

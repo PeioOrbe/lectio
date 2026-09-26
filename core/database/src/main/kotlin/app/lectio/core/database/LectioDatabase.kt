@@ -14,6 +14,7 @@ import app.lectio.core.database.dao.BlockDao
 import app.lectio.core.database.dao.DashboardDao
 import app.lectio.core.database.dao.DiscontinuityDao
 import app.lectio.core.database.dao.DrillDao
+import app.lectio.core.database.dao.ExperimentDao
 import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.dao.LevelDao
 import app.lectio.core.database.dao.ProfileDao
@@ -21,6 +22,7 @@ import app.lectio.core.database.dao.QuestionDao
 import app.lectio.core.database.dao.RetentionDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TextDao
+import app.lectio.core.database.dao.TransferDao
 import app.lectio.core.database.entity.AdaptiveStateEntity
 import app.lectio.core.database.entity.AdaptiveUpdateEntity
 import app.lectio.core.database.entity.AnswerEntity
@@ -28,6 +30,8 @@ import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.core.database.entity.DrillResultEntity
 import app.lectio.core.database.entity.DrillTrialEntity
+import app.lectio.core.database.entity.ExperimentRunEntity
+import app.lectio.core.database.entity.ExperimentSlotEntity
 import app.lectio.core.database.entity.FatigueReportEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.LevelProgressEntity
@@ -39,6 +43,7 @@ import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.SessionStepEntity
 import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
+import app.lectio.core.database.entity.TransferTestEntity
 import app.lectio.core.database.entity.UserProfileEntity
 import java.time.Clock
 
@@ -76,6 +81,12 @@ import java.time.Clock
  * Versión 8 (fase 7): `retention_probe`, la cita de una prueba de retención diferida, con
  * [MIGRATION_7_8]. Versión 9 (fase 7): `device_discontinuity`, la marca de cambio de dispositivo de
  * docs/10 §25d, con [MIGRATION_8_9]. Las dos nacen vacías.
+ *
+ * Versión 10 (fase 8): los experimentos y la transferencia. Tres tablas nuevas —`experiment_run`, el
+ * preregistro congelado de un experimento de docs/08 §3; `experiment_slot`, qué lee cada sesión de
+ * cada brazo y qué trozos reserva; y `transfer_test`, las cuatro pruebas de **lectura** del
+ * calendario de docs/08 §4.1—, con [MIGRATION_9_10]. Las tres nacen vacías y no tocan ninguna tabla
+ * anterior.
  */
 @Database(
     entities = [
@@ -98,6 +109,9 @@ import java.time.Clock
         DrillTrialEntity::class,
         RetentionProbeEntity::class,
         DeviceDiscontinuityEntity::class,
+        ExperimentRunEntity::class,
+        ExperimentSlotEntity::class,
+        TransferTestEntity::class,
     ],
     version = LectioDatabase.VERSION,
     exportSchema = true,
@@ -136,6 +150,22 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun discontinuityDao(): DiscontinuityDao
 
     /**
+     * El preregistro de un experimento (docs/08 §3) y el reparto de textos de sus plazas, que estrena
+     * la v10. **No tiene ni un `@Update` ni un `@Insert` que reemplace** sobre `experiment_run`: la
+     * hipótesis y la predicción se escriben al empezar y no hay por dónde reescribirlas (docs/10
+     * §129a). La única que sí se reescribe es la conclusión, porque es la interpretación del usuario y
+     * no una medida.
+     */
+    abstract fun experimentDao(): ExperimentDao
+
+    /**
+     * Las cuatro pruebas de **lectura** del calendario de transferencia (docs/08 §4.1), que estrena la
+     * v10. Sus dos ventanas diferidas —la comprensión a los 10 minutos y la retención a las 24 h— no
+     * son lecturas y viven en `retention_probe` desde la v8, así que aquí no están.
+     */
+    abstract fun transferDao(): TransferDao
+
+    /**
      * Las lecturas del panel de docs/07 §8 (fase 7). **No añade tablas ni columnas**: son dos consultas
      * de lectura sobre `session_step`, `answer` y `question`, así que el esquema exportado no cambia y
      * `MigrationTest` sigue valiendo igual.
@@ -143,7 +173,7 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun dashboardDao(): DashboardDao
 
     companion object {
-        const val VERSION = 9
+        const val VERSION = 10
         const val NAME = "lectio.db"
 
         /** El perfil que todas las sesiones llevan desde la v1 (hueco G7): `SessionLifecycle.LOCAL_PROFILE`. */
@@ -397,6 +427,38 @@ abstract class LectioDatabase : RoomDatabase() {
         }
 
         /**
+         * La v10 estrena las tres tablas de la fase 8: `experiment_run` (el preregistro de un
+         * experimento de docs/08 §3), `experiment_slot` (qué lee cada sesión de cada brazo) y
+         * `transfer_test` (las cuatro pruebas de lectura del calendario de docs/08 §4.1). **Las tres
+         * nacen vacías y no tocan ninguna tabla anterior**, como la v8 y la v9: no hay filas antiguas
+         * que rellenar ni centinela que poner.
+         *
+         * `experiment_run` **no lleva ningún índice**, y es deliberado: son un puñado de filas —doce
+         * sesiones por brazo, así que un experimento dura semanas— y todas las consultas las recorren
+         * enteras. Los tres de `experiment_slot` compran **invariantes y no velocidad**, y de ahí que
+         * sean únicos: (`runId`, `sessionIndex`) hace idempotente el reparto, (`runId`, `segmentId`)
+         * impide que un experimento lea dos veces el mismo trozo, y (`sessionId`) impide que una sesión
+         * cumpla dos plazas —SQLite admite varios nulos en un índice único, que es justo lo que hace
+         * falta mientras la plaza está sin cumplir—. El de `transfer_test` sobre (`sessionId`,
+         * `stepIndex`) dice «una prueba por paso de lectura».
+         *
+         * `experiment_slot` cuelga de `experiment_run` con CASCADE: una plaza no significa nada sin su
+         * experimento y las dos se escriben en la misma transacción. `textId` y `segmentId` **no** son
+         * claves ajenas, y `transfer_test` no tiene ninguna, como el resto de tablas que apuntan a
+         * `session` o a un texto: guardan lo que se planificó o lo que se midió aunque el texto se
+         * quite después.
+         *
+         * Pensada para el SQLite de la API 26 (3.18), y aquí eso no cuesta nada: son tres `CREATE
+         * TABLE` y cuatro `CREATE INDEX`, sin `ALTER TABLE`, sin `UPDATE … FROM` (3.33) y sin recrear
+         * ninguna tabla.
+         */
+        val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+            override fun migrate(connection: SQLiteConnection) {
+                (CREATE_V10 + INDEX_V10).forEach(connection::execSQL)
+            }
+        }
+
+        /**
          * Todas las migraciones, en orden, una por salto de versión, con la v5 → v6 sobre [clock].
          * Es la **única** lista: [build] registra esta y [MIGRATIONS] es esta con el reloj del
          * sistema. Hubo dos copias a mano y la guarda de la regla 3 (`cadaSaltoDeVersionTieneSuMigracion`)
@@ -412,6 +474,7 @@ abstract class LectioDatabase : RoomDatabase() {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
+            MIGRATION_9_10,
         )
 
         /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
@@ -899,6 +962,85 @@ private val CREATE_V9 = listOf(
         "`fromDeviceModels` TEXT NOT NULL, " +
         "`toDeviceModel` TEXT NOT NULL, " +
         "PRIMARY KEY(`detectedAt`))",
+)
+
+/**
+ * Las tres tablas de la v10 tal como las declaran `ExperimentRunEntity`, `ExperimentSlotEntity` y
+ * `TransferTestEntity` (docs/08 §3 y §4.1). Cómo cae cada tipo: los `Instant` a `INTEGER` por
+ * `Converters`; los enums (`ExperimentId`, `ExperimentDesign`, `TextGenre`, `ExperimentMetric`,
+ * `PredictionDirection`) a `TEXT`, que es como Room guarda un enum por su nombre; `arms`, que es
+ * `List<String>`, a `TEXT` en JSON por el convertidor de listas; el `Int?` de
+ * `chunkWordsPerFixation` y el `Boolean?` de `matched` a `INTEGER` que admite nulo, y los `Double?`
+ * de `transfer_test` a `REAL` que lo admite; y las cuatro columnas de la predicción con el prefijo
+ * `pred_`, que es como Room nombra un `@Embedded`.
+ *
+ * Los nulos de `transfer_test` son medidas que faltan y no ceros: `matched` nulo es «no había con qué
+ * equiparar» —la primera prueba de ese número— y no un veredicto negativo, y `difficultyDelta` y
+ * `lengthRatio` se guardan aunque parezcan derivables de los dos trozos, porque la dificultad de
+ * `text_segment` se puede recalcular después y la diferencia **de aquel momento** ya no se
+ * reconstruiría. Es el mismo motivo por el que la sesión congela la del texto.
+ */
+private val CREATE_V10 = listOf(
+    "CREATE TABLE IF NOT EXISTS `experiment_run` (" +
+        "`id` TEXT NOT NULL, " +
+        "`templateId` TEXT NOT NULL, " +
+        "`name` TEXT NOT NULL, " +
+        "`hypothesis` TEXT NOT NULL, " +
+        "`design` TEXT NOT NULL, " +
+        "`arms` TEXT NOT NULL, " +
+        "`plannedSessionsPerArm` INTEGER NOT NULL, " +
+        "`textAssignmentSeed` INTEGER NOT NULL, " +
+        "`genre` TEXT NOT NULL, " +
+        "`targetWpm` INTEGER NOT NULL, " +
+        "`chunkWordsPerFixation` INTEGER, " +
+        "`deviceModel` TEXT NOT NULL, " +
+        "`appVersionCode` INTEGER NOT NULL, " +
+        "`startedAt` INTEGER NOT NULL, " +
+        "`endedAt` INTEGER, " +
+        "`conclusion` TEXT, " +
+        "`pred_metric` TEXT NOT NULL, " +
+        "`pred_direction` TEXT NOT NULL, " +
+        "`pred_favoredArm` TEXT, " +
+        "`pred_minimumDifference` REAL NOT NULL, " +
+        "PRIMARY KEY(`id`))",
+    "CREATE TABLE IF NOT EXISTS `experiment_slot` (" +
+        "`id` TEXT NOT NULL, " +
+        "`runId` TEXT NOT NULL, " +
+        "`sessionIndex` INTEGER NOT NULL, " +
+        "`arm` TEXT NOT NULL, " +
+        "`textId` TEXT NOT NULL, " +
+        "`segmentId` TEXT NOT NULL, " +
+        "`sessionId` TEXT, " +
+        "PRIMARY KEY(`id`), " +
+        "FOREIGN KEY(`runId`) REFERENCES `experiment_run`(`id`) " +
+        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE TABLE IF NOT EXISTS `transfer_test` (" +
+        "`id` TEXT NOT NULL, " +
+        "`sessionId` TEXT NOT NULL, " +
+        "`stepIndex` INTEGER NOT NULL, " +
+        "`probe` INTEGER NOT NULL, " +
+        "`textId` TEXT NOT NULL, " +
+        "`segmentId` TEXT NOT NULL, " +
+        "`referenceSegmentId` TEXT, " +
+        "`difficultyDelta` REAL, " +
+        "`lengthRatio` REAL, " +
+        "`matched` INTEGER, " +
+        "PRIMARY KEY(`id`))",
+)
+
+/**
+ * Los cuatro índices de la v10, todos **únicos**, y ninguno en `experiment_run`: los tres de la plaza
+ * compran invariantes y no velocidad (el porqué de cada uno, en el KDoc de `MIGRATION_9_10`) y el de
+ * la prueba de transferencia dice «una por paso de lectura».
+ */
+private val INDEX_V10 = listOf(
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_experiment_slot_runId_sessionIndex` " +
+        "ON `experiment_slot` (`runId`, `sessionIndex`)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_experiment_slot_runId_segmentId` " +
+        "ON `experiment_slot` (`runId`, `segmentId`)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_experiment_slot_sessionId` ON `experiment_slot` (`sessionId`)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_transfer_test_sessionId_stepIndex` " +
+        "ON `transfer_test` (`sessionId`, `stepIndex`)",
 )
 
 private val INDEX_V7 = listOf(
