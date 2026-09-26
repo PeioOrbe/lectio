@@ -8,6 +8,7 @@ import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import app.lectio.domain.PrepareStepQuestions
+import app.lectio.domain.ScheduleRetentionOnClose
 import app.lectio.domain.ScoreStepQuestions
 import app.lectio.domain.Selection
 import app.lectio.domain.SessionRepository
@@ -33,6 +34,10 @@ import kotlinx.coroutines.CancellationException
  * - **Puntuar**: [ScoreStepQuestions], que guarda las respuestas, el paso y, si son las inmediatas, la
  *   comprensión de la lectura, en una transacción, y no escribe dos veces. Las respuestas **no** pasan por
  *   `ScoreAnswers`, que las guardaría otra vez y colgadas del paso 0 (docs/06 §7).
+ * - **Y programar las pruebas diferidas de esa lectura** ([ScheduleRetentionOnClose]), justo después de
+ *   puntuar unas inmediatas y solo entonces: es la misma regla que sigue el cuestionario de una sesión de un
+ *   texto —las anota quien escribe la comprensión inmediata— y su KDoc razona por qué ahí. **Una retención
+ *   (`MIN_10`) no anota nada**: no escribe la comprensión de ninguna lectura, así que no cierra ninguna.
  * - **Qué cifra enseña la corrección**: con las inmediatas, los tres números de la lectura (docs/10 §123)
  *   si puntuaron cuatro ítems o más; con menos, su WPM con los aciertos en recuento, «2 de 3» (G51). Con la
  *   retención, solo el recuento y sin WPM: la velocidad de aquella lectura ya salió con su comprensión
@@ -54,6 +59,7 @@ internal class StepQuestionnaire(
     private val texts: TextRepository,
     private val prepare: PrepareStepQuestions,
     private val score: ScoreStepQuestions,
+    private val closeRetention: ScheduleRetentionOnClose,
     private val clock: Clock,
 ) {
     /** Lo primero que se enseña: las preguntas, «sin medir» o, si el paso ya se puntuó, su corrección. */
@@ -94,6 +100,7 @@ internal class StepQuestionnaire(
         selections: List<Selection>,
     ): ComprehensionUiState.Reviewed {
         val scored = score(sessionId, stepIndex, selections)
+        scheduleProbesFor(scored)
         val chosen = if (scored.recorded) {
             selections.associate { it.questionId to it.selectedIndex }
         } else {
@@ -101,6 +108,69 @@ internal class StepQuestionnaire(
         }
         return reviewed(scored, questions, chosen)
     }
+
+    /**
+     * Las citas diferidas de la lectura que [scored] acaba de medir (docs/06 §7), **solo con las
+     * inmediatas**: una retención no escribe la comprensión de ninguna lectura, así que no cierra ninguna, y
+     * anotar desde ella pondría la cita sobre la lectura equivocada.
+     *
+     * Se llama aunque el paso ya estuviera puntuado (`recorded == false`): `ScheduleRetention` es idempotente
+     * **por ventana** y completa la que falte, que es justo el caso de un cierre que murió a medias entre
+     * escribir la sonda de 24 h y la de 7 días.
+     *
+     * **Con el `blockId` del primer fragmento de esa lectura, no a null.** Un paso de lectura puede dejar
+     * varios fragmentos (`session_block`, G17) y ninguno la describe entera, pero el `originBlockId` no
+     * está ahí para describirla: es por donde `OpenRetentionProbe.readingOf` **encuentra el paso**, y su
+     * único respaldo —el espejo del paso 0— solo vale en una sesión de un texto. Sin él, con plan, la sonda
+     * se escribe y no se puede abrir nunca.
+     *
+     * **Lo que eso deja fuera, dicho en voz alta:** `retention_probe` tiene un índice único por
+     * `(originSessionId, delayBucket)`, así que **una sesión con plan gana un solo par de citas** —las de la
+     * primera de sus lecturas que las pueda tener: texto propio y con preguntas—. Las demás lecturas de esa
+     * sesión no dan sonda diferida, y no hay ninguna pantalla que prometa lo contrario (Ajustes lo dice en
+     * singular: «al terminar de leer **un** texto tuyo … quedan anotadas dos pruebas más **sobre él**»).
+     * Cambiarlo sería colgar la sonda del paso y no de la sesión, y eso es un cambio de esquema.
+     */
+    private suspend fun scheduleProbesFor(scored: StepScore) {
+        if (scored.step.delayBucket != DelayBucket.IMMEDIATE) return
+        // El fragmento de **esa** lectura, y no `null`: `OpenRetentionProbe.readingOf` localiza el paso de
+        // lectura por el `originBlockId` de la sonda, y solo cae en el espejo del paso 0 cuando la sesión es
+        // de un texto (`planKind == READING`). Con plan y sin bloque, la sonda se escribe y **no se puede
+        // abrir nunca** —sale `Unusable(NO_READING_STEP)`—, y encima ocupa la única plaza que el índice
+        // único `(originSessionId, delayBucket)` da a la sesión, así que ninguna otra lectura suya podría
+        // tenerla. Sin fragmento no se programa: una cita que no se puede responder ensucia la medida más
+        // que no tenerla, porque el trabajador la avisa y el censo la cuenta como omisión del lector.
+        closeRetention.scheduleDeferredProbes(
+            texts = texts,
+            origin = ProbeOrigin(
+                sessionId = sessionId,
+                // El fragmento de **esa** lectura, y no `null`: es por donde `OpenRetentionProbe.readingOf`
+                // encuentra el paso, y su respaldo —el espejo del paso 0— solo vale en una sesión de un
+                // texto. Se busca aquí dentro, y no antes de llamar, para que un fallo de la base al
+                // pedirlo lo absorba `scheduleDeferredProbes` como todos los demás: cuando esto corre la
+                // comprensión ya está escrita, y perder la cita no puede tirar la corrección.
+                blockId = blockOfReading(scored),
+                questionSetId = scored.step.questionSetId,
+                segmentId = scored.reading.segmentId,
+                readEndedAt = scored.reading.completedAt,
+            ),
+        )
+    }
+
+    /**
+     * El fragmento por el que se localiza la lectura de [scored], o null si no lo hay o si la base no lo
+     * puede decir: en los dos casos no hay cita, que es preferible a una que no se pueda abrir.
+     *
+     * **Absorbe su fallo aquí y no en `scheduleDeferredProbes`**, aunque esa función tenga su propio
+     * `runCatching`: los argumentos de una llamada se evalúan **antes** de entrar en ella, así que una
+     * excepción al buscar el bloque nunca llegaría a esa red y se llevaría por delante la corrección que
+     * ya está escrita. `CancellationException` sí sube: cancelar no es fallar.
+     */
+    private suspend fun blockOfReading(scored: StepScore): String? = runCatching {
+        sessions.blocksOf(sessionId).firstOrNull { it.stepIndex == scored.reading.stepIndex }?.id
+    }
+        .onFailure { if (it is CancellationException) throw it }
+        .getOrNull()
 
     private suspend fun reviewed(
         scored: StepScore,

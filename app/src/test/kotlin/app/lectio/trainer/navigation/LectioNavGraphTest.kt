@@ -58,6 +58,23 @@ class LectioNavGraphTest {
             NavigationClasspath.serialName(Home::class.java)
     }
 
+    /**
+     * El aviso de una sonda de retención diferida abre su pantalla (docs/06 §7). La URI se escribe **entera
+     * y a mano**, con su identificador dentro, porque es la que pone el `PendingIntent` de
+     * `AndroidProbeNotifier` (`:data:sessions`) y la que registra el `<intent-filter>` del manifiesto:
+     * ninguno de los tres puede leer la constante de otro. Si la forma de la ruta cambiara —el `probeId` de
+     * segmento a parámetro—, el aviso dejaría de abrir nada y esto es lo único que lo notaría.
+     */
+    @Test
+    fun elAvisoDeUnaSondaAbreSuPantallaConSuIdentificador() {
+        nav.navigate("lectio://retention-probe/probe-42".toUri())
+        val entry = checkNotNull(nav.currentBackStackEntry)
+        routeName(entry.destination.route) shouldBe NavigationClasspath.serialName(RetentionProbe::class.java)
+        withClue("sin el probeId la pantalla no sabe qué sonda responder") {
+            entry.arguments?.getString("probeId") shouldBe "probe-42"
+        }
+    }
+
     @Test
     fun laCalibraciónSigueAbriéndosePorSuDeepLink() {
         // `adb shell am start -a android.intent.action.VIEW -d lectio://calibration` (docs/08 §7)

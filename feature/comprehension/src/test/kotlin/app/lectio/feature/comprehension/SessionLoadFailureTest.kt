@@ -3,6 +3,7 @@ package app.lectio.feature.comprehension
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SessionRecord
 import app.lectio.domain.AdaptiveRepository
 import app.lectio.domain.ApplyPendingOutcomes
@@ -14,6 +15,7 @@ import app.lectio.domain.IdSource
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.QuestionRepository
+import app.lectio.domain.RetentionRepository
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.TextRepository
@@ -118,6 +120,11 @@ class SessionLoadFailureTest {
             changeLevel = ChangeCurrentLevel(levels, profiles),
             drills = untouched<DrillRepository>(),
             questions = untouched<QuestionRepository>(),
+            // Un doble de verdad y no un `untouched`: el resumen consulta las sondas vencidas para el pie
+            // de la pantalla, y un puerto que falla dejaría **dos** avisos en el registro, así que
+            // `warning()` —que exige uno solo— dejaría de comprobar lo que dice comprobar.
+            probes = NoProbes(),
+            clock = CLOCK,
         )
     }
 
@@ -140,6 +147,11 @@ private class UnreadableSessions(
     private val broken: Boolean,
 ) : SessionRepository by untouched<SessionRepository>() {
     override suspend fun get(id: String): SessionRecord? = if (broken) error("la base no abre") else null
+}
+
+/** Ninguna sonda de retención vencida: lo que falla en estos casos es la sesión, no el pie del resumen. */
+private class NoProbes : RetentionRepository by untouched<RetentionRepository>() {
+    override suspend fun due(now: Instant): List<RetentionProbeRecord> = emptyList()
 }
 
 /** Un puerto que la carga no debería tocar: cualquier llamada falla y dice cuál fue. */

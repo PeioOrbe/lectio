@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import java.io.File
 import org.junit.Test
@@ -33,14 +34,41 @@ class ReachableDestinationsTest {
         withClue("no se leyó ningún fuente de :app: el test estaría pasando en vacío") {
             source.isBlank() shouldBe false
         }
+        val orphans = orphansOf(source)
+        withClue("registrados y sin por dónde llegar: $orphans (los admitidos, en UNREACHABLE)") {
+            orphans shouldBe UNREACHABLE.keys.toSortedSet()
+        }
+    }
+
+    /**
+     * **La guarda sigue cazando lo que cazaba**, comprobado quitando lo que arregla el defecto en vez de
+     * confiando en que la lista de excepciones vacía signifique algo.
+     *
+     * `Stats` llevaba desde la fase 3 registrado, declarado y sin que nadie navegara a él (G293), y esta
+     * guarda lo llevaba como excepción nombrada. La fase 7 le dio entrada («Ver detalle» del resumen,
+     * docs/07 §7.4) y la excepción se fue. Si con la excepción fuera la comprobación de arriba pasara por
+     * otro motivo —un `navigate` que se le colara, una expresión regular que dejara de casar—, el arreglo
+     * se podría deshacer sin que nada fallara: esto lo impide borrando del fuente **solo** esa llamada y
+     * exigiendo que el destino vuelva a salir huérfano.
+     */
+    @Test
+    fun laGuardaCazaUnDestinoAlQueNadieNavega() {
+        val withoutEntry = Regex("""navigate\s*\(\s*Stats""").replace(navigationSource(), "navigate(Removed")
+        withClue("sin su «Ver detalle», Stats tiene que volver a salir huérfano: si no, la guarda no mira") {
+            orphansOf(withoutEntry) shouldContain Stats::class.java.simpleName
+        }
+    }
+
+    /**
+     * Los destinos registrados a los que no llega nadie: ni un `navigate`, ni un deep link, ni ser el de
+     * arranque. Se saca del **fuente** que se le pase, que es lo que permite comprobar la guarda en negativo.
+     */
+    private fun orphansOf(source: String): Set<String> {
         val linked = NAVIGATE.findAll(source).map { it.groupValues[1] }.toSet()
         val byDeepLink = DEEP_LINK.findAll(source).map { it.groupValues[1] }.toSet()
         val reachable = linked + byDeepLink + Home::class.java.simpleName
         val declared = NavigationClasspath.routeClasses.map { it.simpleName }.toSet()
-        val orphans = (declared - reachable).toSortedSet()
-        withClue("registrados y sin por dónde llegar: $orphans (los admitidos, en UNREACHABLE)") {
-            orphans shouldBe UNREACHABLE.keys.toSortedSet()
-        }
+        return (declared - reachable).toSortedSet()
     }
 
     @Test
@@ -78,12 +106,15 @@ class ReachableDestinationsTest {
          * Los registrados a los que hoy no llega nadie, con su motivo.
          *
          * **Estar en esta lista no es estar bien.** `Experiments` sí lo está: hoy registra un
-         * `PendingScreen` y su entrada llega con la fase 8. `Stats` no: es un defecto abierto, y está
-         * aquí para que quede escrito y para que la guarda pueda existir, no porque se admita.
+         * `PendingScreen` y su entrada llega con la fase 8.
+         *
+         * `Stats` estaba aquí y ya no: era un defecto abierto desde la fase 3 (G293) —el módulo existía,
+         * el destino estaba registrado y la app no tenía por dónde abrirlo— y la fase 7 le dio su entrada,
+         * el «Ver detalle» que docs/07 §7.4 dibuja en el resumen de la sesión. Que la guarda seguiría
+         * cazándolo lo comprueba [laGuardaCazaUnDestinoAlQueNadieNavega], no esta lista vacía.
          */
         val UNREACHABLE: Map<String, String> = mapOf(
             "Experiments" to "de la fase 8: hoy es un PendingScreen y su entrada llega con ella",
-            "Stats" to "DEFECTO: :feature:stats existe desde la fase 3 y la app no tiene por dónde abrirlo",
         )
     }
 }

@@ -110,6 +110,23 @@ data class Fatigue(val sessionId: String)
 @Serializable
 data class Adjustment(val sessionId: String)
 
+/**
+ * La pantalla donde se responde una **sonda de retención diferida** (docs/06 §7): las preguntas de la
+ * ventana de 24 h o de 7 días sobre una lectura de hace días.
+ *
+ * [probeId] es la fila de `retention_probe`, y es **obligatorio**: una sonda es siempre una en concreto,
+ * con su ventana, su lectura y su cita. Por eso viaja como segmento de la ruta y no como parámetro con
+ * valor por defecto, y por eso su deep link lleva el identificador dentro:
+ * `lectio://retention-probe/{probeId}`, que es lo que abre el aviso del sistema
+ * (`RETENTION_PROBE_DEEP_LINK`, en LectioNavHost.kt, y el `<intent-filter>` del manifiesto).
+ *
+ * No es el destino `Comprehension` con otra ventana, y son dos a propósito: el cuestionario de comprensión
+ * escribe en la fila de la sesión y una sonda **no puede** (G311), así que lo que los separa no es qué se
+ * pregunta sino dónde acaba la respuesta.
+ */
+@Serializable
+data class RetentionProbe(val probeId: String)
+
 /** El bloque de calibración de docs/08 §7; también por el deep link `lectio://calibration`, que usa `/timing`. */
 @Serializable
 data object Calibration

@@ -17,10 +17,12 @@ import app.lectio.domain.DrillRepository
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.PendingOutcomeException
 import app.lectio.domain.QuestionRepository
+import app.lectio.domain.RetentionRepository
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.TextRepository
 import app.lectio.domain.questionSetIdOf
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -64,6 +66,8 @@ class AdjustmentViewModel @Inject constructor(
     private val changeLevel: ChangeCurrentLevel,
     private val drills: DrillRepository,
     private val questions: QuestionRepository,
+    private val probes: RetentionRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val sessionId: String = checkNotNull(savedState["sessionId"])
@@ -71,8 +75,39 @@ class AdjustmentViewModel @Inject constructor(
     private val _state = MutableStateFlow<AdjustmentUiState>(AdjustmentUiState.Loading)
     val state: StateFlow<AdjustmentUiState> = _state.asStateFlow()
 
+    /**
+     * Las sondas de retención diferidas **cuya cita ya venció y siguen sin responder**, la más antigua
+     * primera, por sus identificadores (docs/06 §7). Vacía mientras no se sepa, que es lo mismo que
+     * ninguna para el pie del resumen: no se enseña un recuento hasta que la consulta responde.
+     *
+     * Está aquí y no en [AdjustmentUiState] a propósito: no es parte del resumen de **esta** sesión —son
+     * sondas de lecturas anteriores— y ponerla dentro obligaría a repetirla en los tres estados. Es una
+     * foto y no un `Flow` en vivo: la pantalla no vive abierta mientras pasa el tiempo, y quien necesita
+     * el `observePending` del repositorio es la tarjeta del dashboard (docs/07 §8.2).
+     *
+     * **No es su sitio definitivo.** Mientras el aviso del sistema no exista o su permiso esté denegado, y
+     * mientras el inicio no tenga su entrada (docs/07 §8), esta es la única pantalla por la que se pasa
+     * siempre al terminar de entrenar, así que es por donde se puede llegar a una sonda sin la
+     * notificación.
+     */
+    private val _dueProbes = MutableStateFlow<List<String>>(emptyList())
+    val dueProbes: StateFlow<List<String>> = _dueProbes.asStateFlow()
+
     init {
         viewModelScope.launch { load() }
+        viewModelScope.launch { loadDueProbes() }
+    }
+
+    /**
+     * Las sondas que ya se pueden responder. Va en su propia corrutina para que una consulta lenta no
+     * retrase el resumen, y **absorbe su fallo**: sin ella el resumen se enseña igual, y una excepción en
+     * un hijo de `viewModelScope` se llevaría el proceso (docs/07 §8).
+     */
+    private suspend fun loadDueProbes() {
+        _dueProbes.value = runCatching { probes.due(clock.instant()).map { it.id } }
+            .onFailure { if (it is CancellationException) throw it }
+            .onFailure { Log.w(TAG, "no se pudieron leer las sondas pendientes", it) }
+            .getOrDefault(emptyList())
     }
 
     /**

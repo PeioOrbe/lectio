@@ -8,6 +8,7 @@ import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionSetRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
@@ -20,10 +21,14 @@ import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.CuratedSource
+import app.lectio.domain.IdSource
 import app.lectio.domain.PrepareQuestions
 import app.lectio.domain.PrepareStepQuestions
 import app.lectio.domain.QuestionRepository
 import app.lectio.domain.QuestionResolver
+import app.lectio.domain.RetentionRepository
+import app.lectio.domain.RetentionScheduler
+import app.lectio.domain.ScheduleRetention
 import app.lectio.domain.ScoreAnswers
 import app.lectio.domain.ScoreStepQuestions
 import app.lectio.domain.SessionRepository
@@ -219,12 +224,14 @@ internal class MovableClock(var now: Instant) : Clock() {
  * [stepIndex], el libre sin él. El libre prepara con el corpus curado, que da [StepFixtures.SET] para
  * cualquier trozo.
  */
+@Suppress("LongParameterList") // los dobles que el cuestionario necesita, cada uno con su nombre
 internal fun stepViewModel(
     sessions: StepSessions,
     clock: MovableClock,
     stepIndex: Int?,
     texts: StepTexts = StepTexts(),
     set: StoredQuestionSet = StepFixtures.SET,
+    probes: StepProbes = StepProbes(),
 ): ComprehensionViewModel {
     val questions = StepQuestionRepository(sessions, set)
     val settings = StepSettings()
@@ -244,6 +251,7 @@ internal fun stepViewModel(
         settings = settings,
         prepareStep = PrepareStepQuestions(sessions, texts, questions, prepare, clock),
         scoreStep = ScoreStepQuestions(sessions, questions, settings, clock),
+        scheduleRetention = ScheduleRetention(probes, probes, probes.ids),
         clock = clock,
     )
 }
@@ -331,6 +339,13 @@ internal class StepTexts(
     var brokenContent: Boolean = false,
     private val document: String = StepFixtures.CONTENT,
     private val segments: List<TextSegmentRecord> = listOf(StepFixtures.SEGMENT),
+    /**
+     * La ficha del texto. **Null por defecto**, que es lo que había: sin ella el texto no está reservado
+     * para nada, y con ella se puede decir además si es del corpus, que es lo que decide si una lectura gana
+     * pruebas diferidas al cerrarse (docs/06 §7). Un texto sin ficha **no** programa sondas: no se sabe si
+     * le tocaría la variante C, y darlo por propio avisaría de una prueba que solo puede decir «sin medir».
+     */
+    var record: TextRecord? = null,
 ) : TextRepository by unexpected<TextRepository>() {
     override suspend fun content(id: String): String {
         check(id == StepFixtures.TEXT) { "no existe el texto $id" }
@@ -340,8 +355,49 @@ internal class StepTexts(
 
     override suspend fun segment(id: String): TextSegmentRecord? = segments.firstOrNull { it.id == id }
 
-    /** Sin ficha: el texto no está reservado para nada. */
-    override suspend fun get(id: String): TextRecord? = null
+    override suspend fun get(id: String): TextRecord? = record
+}
+
+/**
+ * Las sondas de retención que una lectura gana al cerrarse: las filas escritas y las citas puestas.
+ *
+ * Es a la vez el repositorio y la cola, porque los dos se comprueban juntos —una fila sin cita no avisa y
+ * una cita sin fila no se puede abrir— y porque así `ScheduleRetention` se arma con un solo doble.
+ * [save] se traga la repetida sin tocar la que hay, como el índice único de `retention_probe`.
+ */
+internal class StepProbes :
+    RetentionRepository by unexpected<RetentionRepository>(),
+    RetentionScheduler {
+
+    val saved = mutableListOf<RetentionProbeRecord>()
+
+    /** Los identificadores que llegaron a la cola, en orden de plazo. */
+    val queued = mutableListOf<String>()
+
+    private var n = 0
+
+    /** Ids `p1`, `p2`…: deterministas, para poder comparar la fila con su cita. */
+    val ids = IdSource { "p${++n}" }
+
+    override suspend fun probesOf(sessionId: String): List<RetentionProbeRecord> =
+        saved.filter { it.originSessionId == sessionId }.sortedBy { it.scheduledFor }
+
+    override suspend fun save(probe: RetentionProbeRecord) {
+        val repetida = saved.any {
+            it.originSessionId == probe.originSessionId && it.delayBucket == probe.delayBucket
+        }
+        if (!repetida) saved += probe
+    }
+
+    override suspend fun schedule(
+        probeId: String,
+        bucket: DelayBucket,
+        at: Instant,
+    ) {
+        queued += probeId
+    }
+
+    override suspend fun cancel(probeId: String): Unit = error("este doble no cancela ninguna cita")
 }
 
 /** El corpus curado, con un conjunto para cualquier trozo, que [StepQuestionRepository.persist] guarda como el suyo. */
