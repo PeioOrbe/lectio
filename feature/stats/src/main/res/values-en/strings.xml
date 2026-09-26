@@ -46,6 +46,7 @@
     </plurals>
     <string name="stats_counted_mode">%1$s, %2$d of %3$d</string>
     <string name="stats_failed">The statistics could not be read. Open the screen again.</string>
+    <string name="stats_sessions_loading">The sessions are still loading.</string>
     <string name="stats_drills_title">Drills</string>
     <plurals name="stats_drill_heading">
         <item quantity="one">%1$s · %2$d pass</item>
@@ -57,4 +58,220 @@
     <string name="stats_drill_no_trend">Not enough data for a trend yet: %1$d thresholds at this level are needed, and there are %2$d.</string>
     <string name="stats_drills_levels">Thresholds from different levels are not compared: each goes with its own. A bound (≥, ≤) is not a measurement and is left out of the trend.</string>
     <string name="stats_drills_evidence">Improvement in these drills may be specific to the task: people usually get better at what they practise and not at different tasks (Simons et al., 2016).</string>
+
+    <!-- The dashboard of docs/07 §8.1–8.3 (phase 7). No string here carries a WPM: the numbers come from the chart and the cards. -->
+    <string name="stats_tab_dashboard">Dashboard</string>
+    <string name="stats_tab_sessions">Sessions</string>
+    <string name="stats_dashboard_loading">The dashboard is still loading.</string>
+    <string name="stats_dashboard_section_failed">This part of the dashboard could not be read, so what is in it is unknown. Open the screen again.</string>
+    <string name="stats_dashboard_no_bucket">There is no group whose series could be shown yet: a reading with its mode family and its genre family is needed.</string>
+    <string name="stats_dashboard_drills_none">You have not run any drill yet, so there are no thresholds to compare with your reading.</string>
+    <!-- Two counts because they are not the same number: the pair in a full session is two points and a single observation. -->
+    <string name="stats_dashboard_bucket_option">%1$s · %2$s — obs.: %3$d · points: %4$d</string>
+    <string name="stats_dashboard_bucket_note">The curve is fitted per group: modes and genres read differently, and one curve over both mixed together would describe neither. Each point still shows which mode produced it.</string>
+    <string name="stats_dashboard_scope_note">The group picked above changes only the chart and the sustainable-speed series. Everything below — by genre, mode comparison, fatigue, transfer, backtracks, retention, drills and volume — covers all of your readings, with no group filter.</string>
+    <string name="stats_dashboard_previous">Overlay the curve from %1$d observations ago</string>
+    <string name="stats_dashboard_nothing_title">Nothing to plot yet</string>
+    <string name="stats_dashboard_nothing_body">No finished session has read anything belonging to a curve yet. Read a chunk and answer its questions: without comprehension measured, a reading shows up in the counts and not in the charts.</string>
+    <string name="stats_dashboard_nothing_needs">Once there are readings, each card will say what it is missing: a trend needs %1$d points, and a group’s curve needs the observations its own card states.</string>
+    <string name="stats_dashboard_notes_title">What this dashboard does not do</string>
+    <string name="stats_dashboard_note_wpm">It shows no result speed without its comprehension beside it. If comprehension was not measured, it says so — “not measured”, never a zero. The speed you ask for, or the one you are currently reading at, may stand alone, because that is a control and not a result.</string>
+    <string name="stats_dashboard_note_trend">It fits no trend with fewer than %1$d points: it shows the points and says how many there are.</string>
+    <string name="stats_dashboard_note_alone">It compares you with nobody. No averages from other people, no percentiles, no leaderboards: this measures a single reader.</string>
+    <string name="stats_dashboard_note_nothing_hidden">It hides nothing awkward. If one reading condition comes out worse than another, it is shown just as it would be if it came out better, and whatever could not be read is said instead of left blank.</string>
+    <!-- The four mode families and the four genre families of the group (docs/10 §92b). -->
+    <string name="stats_family_word_by_word">Word by word</string>
+    <string name="stats_family_chunked">Word groups</string>
+    <string name="stats_family_paced_page">Paced page</string>
+    <string name="stats_family_free_page">Page at your pace</string>
+    <string name="stats_genre_family_narrative">Narrative</string>
+    <string name="stats_genre_family_informative">Informative</string>
+    <string name="stats_genre_family_argumentative">Argumentative</string>
+    <string name="stats_genre_family_specialized">Specialised</string>
+
+    <!-- The dashboard cards (docs/07 §8.2), phase 7. Nothing unmeasured is ever shown as a 0. -->
+    <string name="stats_card_percent">%1$d %%</string>
+    <string name="stats_card_unmeasured">not measured</string>
+    <string name="stats_card_no_points">There is nothing to plot yet. What is missing, and why, is below.</string>
+    <string name="stats_card_dot_key">Each dot is one reading and the filled sector is its comprehension: a whole circle is everything right. It is in the shape and not in the colour, so it reads the same in greyscale.</string>
+    <string name="stats_card_dot_range">The raw comprehension of the plotted dots runs from %1$s to %2$s, and it is each one’s filled sector.</string>
+    <string name="stats_card_dot_range_same">Every plotted dot has the same raw comprehension, %1$s, which is its filled sector.</string>
+    <string name="stats_card_left_out">Not plotted: %1$d without comprehension measured, %2$d excluded from the analysis, %3$d as counts because they had fewer than four questions and %4$d without effective speed.</string>
+    <string name="stats_card_score_formula_chance_corrected">Chance-corrected</string>
+    <string name="stats_card_score_formula_thresholded">Thresholded</string>
+    <string name="stats_card_score_formula">The effective speed shown here was measured with the %1$s formula. Two formulas give different numbers for the same speed and the same comprehension, so they are not mixed here.</string>
+    <string name="stats_card_score_formula_left_out">Left out by their effective-speed formula: %1$d measured with another one and %2$d whose row does not say which. They are not zeros: they cannot be put next to the rest.</string>
+    <string name="stats_card_no_trend">Not enough data for a trend yet: %1$d points are needed and there are %2$d.</string>
+    <string name="stats_card_trend">Line fitted to %1$d points: from %2$s to %3$s.</string>
+    <string name="stats_card_wpm">%1$d WPM</string>
+    <string name="stats_card_readings">Over %1$d readings</string>
+    <string name="stats_card_probes_drawn">%1$d dots are probes, marked with a square: they read above the ceiling on purpose, and they are plotted because this card averages nothing.</string>
+
+    <!-- Sustainable speed: a WPM figure that carries its comprehension in its definition (docs/04 §6.2). -->
+    <string name="stats_card_sustainable_title">Sustainable speed</string>
+    <string name="stats_card_bucket">%1$s · %2$s</string>
+    <string name="stats_card_sustainable_no_data">No close of this group has left a sustainable speed, so there is no series. It is not that you sustain 0 WPM: it is that the curve never crossed the target, or was not governing yet.</string>
+    <string name="stats_card_sustainable_definition">Sustainable speed is not a result speed: it is the speed at which this group’s curve crosses your comprehension target, so comprehension is inside its definition. That curve and that crossing are a model of this app.</string>
+    <string name="stats_card_sustainable_axis_y">Sustainable speed in WPM, from 0 to %1$d</string>
+    <string name="stats_card_sustainable_axis_x">One dot per close that left a sustainable speed, oldest to newest (%1$d), spaced by order and not by date</string>
+    <string name="stats_card_sustainable_description">Series of %1$d sustainable speed points, from %2$d WPM to %3$d WPM</string>
+    <string name="stats_card_sustainable_last">Last point</string>
+    <string name="stats_card_band">± %1$d WPM</string>
+    <string name="stats_card_band_none">no ±</string>
+    <string name="stats_card_band_unknown">%1$d points carry no ±: their fit left nothing to compute it with, and without it no band is drawn. That is not a ± 0.</string>
+    <string name="stats_card_target">Comprehension target</string>
+    <string name="stats_card_target_value">%1$s raw · %2$s chance-corrected (k = %3$d)</string>
+    <string name="stats_card_target_today">The target shown is today’s: the one in force at each fit is not stored, so if you changed it in Settings the series has a step that is not progress.</string>
+    <string name="stats_card_target_mixed">The readings of this group do not all have the same number of options per question, so the corrected target matches some of them and not others.</string>
+
+    <!-- By genre: the heat map of the sixteen groups. An empty cell stays empty. -->
+    <string name="stats_card_genre_title">Sustainable speed by genre</string>
+    <string name="stats_card_genre_cell_wpm">%1$d WPM sust.</string>
+    <string name="stats_card_genre_key">The figure in each cell is that group’s sustainable speed in WPM (“sust.”): the WPM at which the group’s curve crosses your comprehension target, not a WPM you have read at. Each cell is a group: mode family by genre family, all sixteen. “no curve” means no session has closed there; “few obs.” means there is data and the curve is not governing yet, so the figure would rest on the starting value and not on your readings; “out of reach” means no speed reaches the target. An empty cell is not filled in with another group’s figure or with an average.</string>
+    <string name="stats_card_genre_cell_no_data">no curve</string>
+    <string name="stats_card_genre_cell_few">few obs.</string>
+    <string name="stats_card_genre_cell_unreachable">out of reach</string>
+    <string name="stats_card_genre_cell_missing">no cell</string>
+    <string name="stats_card_genre_cell_description">%1$s, %2$s: %3$s</string>
+    <string name="stats_card_genre_empty">%1$d of %2$d cells are empty: %3$d with no curve, %4$d with few observations and %5$d with the target out of reach.</string>
+    <string name="stats_card_genre_cell_detail">%1$s · %2$s: sustainable speed %3$d WPM %4$s, fitted on at most %5$d observations, out of %6$d in the group.</string>
+
+    <!-- Mode comparison: effective speed bars, only between comparable readings. -->
+    <string name="stats_card_modes_title">Mode comparison</string>
+    <string name="stats_card_modes_no_band">There are no comparable readings yet: comparing modes needs readings of chunks of similar difficulty, measured with the same formula.</string>
+    <string name="stats_card_modes_band">Compared only between readings of chunks whose frozen difficulty runs from %1$.2f to %2$.2f, measured with formula %3$s.</string>
+    <string name="stats_card_formula_unknown">unknown</string>
+    <string name="stats_card_modes_value">effective speed %1$d WPM, comprehension %2$s</string>
+    <string name="stats_card_modes_few_readings">Under each bar is how many readings it was computed from: four decide nothing.</string>
+    <string name="stats_card_modes_left_out">Left out of the bars: %1$d from another difficulty band, %2$d without their chunk’s difficulty frozen, %3$d measured with another formula, %4$d with an unknown formula and %5$d probes, which read above the ceiling on purpose and do not describe the operating point.</string>
+
+    <!-- Fatigue vs. speed: comprehension goes in the dot, or the card’s question cannot be answered. -->
+    <string name="stats_card_fatigue_title">Fatigue vs. speed</string>
+    <string name="stats_card_fatigue_no_points">There is no measured reading yet whose session declared fatigue, so there is nothing to plot.</string>
+    <string name="stats_card_fatigue_axis_visual">Declared visual fatigue, from 0 to %1$d</string>
+    <string name="stats_card_fatigue_axis_mental">Declared mental fatigue, from 0 to %1$d</string>
+    <string name="stats_card_fatigue_axis_wpm">Actual WPM of the reading, from 0 to %1$d</string>
+    <string name="stats_card_fatigue_description">Scatter of %1$d measured readings, %2$d of them probes. %3$s</string>
+    <string name="stats_card_fatigue_without_report">%1$d measured readings are not plotted: their session declared no fatigue, and without fatigue the dot has no height. They are not sent to 0, which would say “no fatigue”.</string>
+    <string name="stats_card_fatigue_shared">%1$d dots share their session’s fatigue: it is declared once per session, and a full session has several readings.</string>
+
+    <!-- Backtracks: the axis is the requested WPM, which is a control (docs/10 §179a). -->
+    <string name="stats_card_backtracks_title">Backtracks</string>
+    <string name="stats_card_backtracks_no_points">There is no reading with backtracks and a requested speed to plot yet.</string>
+    <string name="stats_card_backtracks_axis_y">Backtracks per 100 words, from 0 to %1$.1f</string>
+    <string name="stats_card_backtracks_axis_x">Requested WPM, which is a control and not a result, from 0 to %1$d</string>
+    <string name="stats_card_backtracks_description">Scatter of %1$d measured readings, %2$d of them probes. %3$s</string>
+    <string name="stats_card_backtracks_left_out">Left out of the plot: %1$d readings in modes that do not measure backtracks —the page at the reader’s pace and its pacer, whose reread marks are not backtracks— and %2$d without a requested speed, which have nowhere to sit on the axis.</string>
+
+    <!-- Transfer: effective speed on untrained text, as a series, with the baseline marked. -->
+    <string name="stats_card_transfer_title">Transfer</string>
+    <string name="stats_card_transfer_no_points">There is no measured transfer test yet. This is the card that takes longest to have data.</string>
+    <string name="stats_card_transfer_axis_y">Effective speed, from 0 to %1$d</string>
+    <string name="stats_card_transfer_axis_x">Training sessions closed before each test, from 0 to %1$d</string>
+    <string name="stats_card_transfer_description">Series of %1$d transfer tests, %2$d of them from the baseline. %3$s</string>
+    <string name="stats_card_transfer_baseline">%1$d dots are from the baseline, marked with a square: they are the reference everything else is compared with.</string>
+    <string name="stats_card_transfer_single_user">A single reader, with no control group: this is an observation, not a demonstration. A change may come from the training, from the practice of taking these tests, or from both.</string>
+
+    <!-- Volume: counts, no WPM and no streak (docs/10 §127d). -->
+    <string name="stats_card_volume_title">Volume</string>
+    <string name="stats_card_volume_no_profile">The profile totals could not be read. It is not that you have not trained: the row they are summed in is missing, so no count is shown.</string>
+    <string name="stats_card_volume_sessions">Sessions</string>
+    <string name="stats_card_volume_time">Time trained</string>
+    <string name="stats_card_volume_words">Words processed</string>
+    <string name="stats_card_hours_minutes">%1$d h %2$d min</string>
+    <string name="stats_card_volume_note">These are counts, not results: there is no WPM here. And there is no day streak on purpose, because a streak pushes you into empty sessions just to keep it.</string>
+
+    <!-- Drills: two series over the same time axis and no coefficient. -->
+    <plurals name="stats_card_drill_heading">
+        <item quantity="one">%1$s · level %2$s · %3$d pass</item>
+        <item quantity="other">%1$s · level %2$s · %3$d passes</item>
+    </plurals>
+    <string name="stats_card_drills_no_coefficient">Two series over the same time axis and no coefficient: with fewer than five points a coefficient would be noise with three decimals, and with a single reader a p value would say nothing. The card does not claim that one series explains the other.</string>
+    <string name="stats_card_drills_evidence">Improvement in these drills may be specific to the task: people usually get better at what they practise and not at different tasks (Simons et al., 2016).</string>
+    <string name="stats_card_drill_no_thresholds">No pass left a comparable threshold, so there is no series to plot. The reasons are below.</string>
+    <string name="stats_card_drill_description">Two series over the same time axis: %1$d drill thresholds and %2$d measured readings from the same period</string>
+    <string name="stats_card_drill_axis_threshold">Solid line: the threshold of each pass, from 0 to %1$s. A threshold against an end of the grid is drawn hollow, because it is a bound and not a measurement.</string>
+    <string name="stats_card_drill_axis_unreadable">Solid line: the threshold of each pass, plotted by its shape. Its value cannot be written here, because this summary keeps the threshold in frames and an exposure is shown in milliseconds, which is the only thing comparable across different screens. The exact figure is under “Drills”.</string>
+    <string name="stats_card_drill_axis_reading">Dashed line: effective speed of the readings from the same period, from 0 to %1$d, over %2$d readings. The two series have different scales: you can compare the shape, not the values.</string>
+    <string name="stats_card_drill_axis_time">Time axis, from %1$s to %2$s</string>
+    <string name="stats_card_drill_no_reading">No measured reading falls inside the period of the series: the second series is empty, and that is not a speed of 0.</string>
+    <string name="stats_card_drill_inverted">The threshold axis runs the other way: an exposure is resolved in less time when the threshold falls, so the line goes up as the threshold goes down.</string>
+    <string name="stats_card_drill_trend_unreadable">There is a line fitted to %1$d thresholds, and it is not written here because its unit cannot be written here either.</string>
+    <string name="stats_card_drill_left_out">%1$d of %2$d passes are not in the series: %3$d whose measured frame period differed from the declared one, %4$d stopped by flagged trials, %5$d from another level, %6$d measured with another distance method, %7$d without a threshold and %8$d with a unit from another version.</string>
+    <string name="stats_card_drill_power_save">%1$d passes were measured with battery saver on. They are still plotted, because their row does not take them out of the series; a session step containing them is excluded from the analysis.</string>
+
+    <!-- Retention: the axis is the effective delay, and the three ways of being empty read differently. -->
+    <string name="stats_card_retention_title">Retention</string>
+    <string name="stats_card_retention_no_points">There is no scoring retention test yet, so there is no curve. What each window has, and why, is below.</string>
+    <string name="stats_card_retention_axis_y">Raw comprehension, from 0 to 100 per cent</string>
+    <string name="stats_card_retention_axis_x">Effective delay from the end of the reading, in hours, from 0 to %1$.1f. Never the label of the window.</string>
+    <string name="stats_card_retention_description">Forgetting curve with %1$d measured tests, %2$d of them answered out of time. %3$s</string>
+    <string name="stats_card_retention_late">%1$d dots arrived out of time, marked with a square: they are grouped apart with their real delay and never discarded.</string>
+    <string name="stats_card_retention_immediate">Immediate</string>
+    <string name="stats_card_retention_min_10">10 minutes</string>
+    <string name="stats_card_retention_hours_24">24 hours</string>
+    <string name="stats_card_retention_days_7">7 days</string>
+    <string name="stats_card_retention_in_time">%1$s · in time</string>
+    <string name="stats_card_retention_out_of_time">%1$s · out of time</string>
+    <string name="stats_card_retention_mean">Mean</string>
+    <string name="stats_card_retention_mean_value">%1$s over %2$d points</string>
+    <string name="stats_card_retention_measurable_empty">It has been asked and it can score, and there is no measured point yet. That is not a 0.</string>
+    <string name="stats_card_retention_never_asked">No test of this window has been asked yet.</string>
+    <string name="stats_card_retention_below_floor">With the share it gets, this window will not give any point: it receives at most %1$d scoring questions and %2$d are needed. It is not that there is no data yet; it is that there cannot be any while the share stays this way.</string>
+    <string name="stats_card_retention_census">Asked %1$d · answered %2$d · without a score %3$d · as counts %4$d · out of time %5$d · without a known delay %6$d · excluded from the analysis %7$d</string>
+    <string name="stats_card_retention_notified">Notified %1$d of %2$d.</string>
+    <string name="stats_card_retention_without_notice">%1$d appointments came due without the app notifying: they were asked of nobody, so they do not count as skipped. That says something about the app, not about you.</string>
+    <string name="stats_card_retention_capped">The counts are a minimum: the query filled up at %1$d appointments, and this row counts from %2$s.</string>
+    <string name="stats_card_retention_own_texts">The two deferred windows are measured on your own texts only: a curated text would need a third variant of questions, and that variant is not written.</string>
+    <!-- The dashboard main chart (docs/07 §8.1). Selector, family and overlay strings are the dashboard ones. -->
+    <string name="stats_chart_title">WPM × comprehension</string>
+    <string name="stats_chart_bucket_name">%1$s · %2$s</string>
+    <string name="stats_chart_bucket_field">Group being plotted</string>
+    <string name="stats_chart_bucket_change">Tap the group to plot another one: there are sixteen mode-family and genre-family combinations, and the list shows the ones with something to show.</string>
+    <plurals name="stats_chart_observations">
+        <item quantity="one">%1$d observation</item>
+        <item quantity="other">%1$d observations</item>
+    </plurals>
+    <string name="stats_chart_no_buckets">There is no group to plot yet: a finished reading with its comprehension measured is needed.</string>
+    <string name="stats_chart_no_points">This group has no reading with both a speed and a comprehension to plot yet, so no axes are drawn: empty axes would look like a measurement that came out flat.</string>
+    <string name="stats_chart_axis_y">Vertical axis: chance-corrected comprehension, the scale the curve is fitted on.</string>
+    <string name="stats_chart_axis_x">Horizontal axis: words per minute. The arrow below marks the sustainable speed.</string>
+    <string name="stats_chart_percent">%1$d %%</string>
+    <string name="stats_chart_target_label">Comprehension target</string>
+    <string name="stats_chart_target_value">%1$d %% raw = %2$d %% corrected</string>
+    <string name="stats_chart_target_note">The dashed target line sits at the corrected comprehension, not the raw one: with %1$d options per question, %2$d %% raw is %3$d %% corrected. Drawing it at %2$d %% of the axis would be a stricter target than the one you set.</string>
+    <string name="stats_chart_target_no_line">With no axes there is no target line drawn, but the target is still the one the curve is cut at: with %1$d options per question, %2$d %% raw is %3$d %% corrected, which is the scale the fit lives on.</string>
+    <string name="stats_chart_target_mixed">The readings in this group do not all have the same number of options per question, so the conversion is exact only for those with %1$d options. Option counts are not averaged across readings.</string>
+    <string name="stats_chart_curve_legend">Solid line: the curve fitted to %1$d observations of this group.</string>
+    <string name="stats_chart_band_legend">Band around the curve: its 95 % band, which is ±1.96 standard errors of the comprehension the curve predicts.</string>
+    <string name="stats_chart_band_missing">No band: this fit does not carry what it would take to compute one, so none is drawn. That is not a narrow band, it is unknown.</string>
+    <string name="stats_chart_curve_range">The curve is drawn only between %1$d and %2$d WPM, the range this group has readings in: beyond it the shape comes from the model and not from your readings.</string>
+    <string name="stats_chart_curve_refit">This curve is refitted now, on the observations you are looking at, so it may not give the same number as the sustainable speed on your profile, which each session’s own fit computed.</string>
+    <string name="stats_chart_curve_single_speed">The readings plotted for this group are all at %1$d WPM, so no curve and no band are drawn: at a single speed there is no shape to draw. The fit on those %2$d observations still exists, and the sustainable speed comes from it.</string>
+    <string name="stats_chart_few">%1$d observations of the %2$d a curve needs: the points are drawn, and no curve, no band and no sustainable speed are fitted.</string>
+    <string name="stats_chart_previous_hide">Remove the curve from %1$d observations ago</string>
+    <string name="stats_chart_previous_legend">Dashed line: the curve from %1$d observations ago, same group. No band: two overlapping bands cannot be read.</string>
+    <string name="stats_chart_previous_flat">The curve from %1$d observations ago is not drawn either, for the same reason: at a single speed there is no shape to draw.</string>
+    <string name="stats_chart_previous_few">No curve comes out from %1$d observations ago: %2$d observations older than those are needed and there are %3$d.</string>
+    <string name="stats_chart_sustainable_label">Sustainable speed of this group</string>
+    <string name="stats_chart_sustainable_value">%1$d WPM</string>
+    <string name="stats_chart_sustainable_value_band">%1$d ± %2$d WPM</string>
+    <string name="stats_chart_sustainable_note">It is the WPM where this group’s curve crosses the comprehension target, so its comprehension is part of the definition: it is not a speed on its own. The ± is the 95 % band.</string>
+    <string name="stats_chart_sustainable_no_band">No ±: this fit does not carry what it would take to compute one, and a ± put in by eye would claim more than is known.</string>
+    <string name="stats_chart_sustainable_outside">The crossing falls outside the range you have read at in this group, %1$d to %2$d WPM: it comes from extending the curve to where there is no reading, which is why the curve is not drawn there.</string>
+    <string name="stats_chart_unreachable">The target is above this curve’s asymptote, %1$d %% corrected: with this fit no speed reaches it, not even reading more slowly. There is no sustainable speed to show, and a 0 here would say you sustain 0 WPM.</string>
+    <string name="stats_chart_legend_title">What each shape means</string>
+    <string name="stats_chart_symbol_filled">Filled dot: %1$s</string>
+    <string name="stats_chart_symbol_hollow">Hollow dot: %1$s</string>
+    <string name="stats_chart_symbol_square">Square: %1$s</string>
+    <string name="stats_chart_symbol_cross">Cross: %1$s</string>
+    <string name="stats_chart_symbol_note">What tells modes apart is the shape of the dot, not its colour: in greyscale, or for someone who does not tell colours apart, a colour would say nothing.</string>
+    <string name="stats_chart_probe_legend">With a ring around it, a probe: that reading went deliberately above your sustainable speed, at whatever comprehension it cost, so it does not describe your working point. It still counts in the curve.</string>
+    <string name="stats_chart_left_out">Not drawn from this group: %1$d with no comprehension measured, %2$d outside the analysis, %3$d from the full session’s pair (three questions, which are not a measurement on their own), %4$d with no effective speed stored, and %5$d whose reading speed is unknown. None of them is a zero.</string>
+    <string name="stats_chart_shift">What this chart is after is not pushing the points to the right: it is shifting the whole curve up and to the right. A single point further right can be the text, the day, or the luck of six questions.</string>
+    <!-- What TalkBack hears of the plot: a chart with no description does not exist for someone who cannot see it (docs/07 §10). -->
+    <string name="stats_chart_description">Scatter plot of group %1$s: %2$d readings, between %3$d and %4$d WPM, with corrected comprehension between %5$d %% and %6$d %%. %7$s</string>
+    <string name="stats_chart_description_curve">There is a curve fitted to %1$d observations, and it crosses the %2$d %% corrected target at %3$d WPM.</string>
+    <string name="stats_chart_description_unreachable">There is a curve fitted to %1$d observations and its asymptote, %2$d %% corrected, is below the target: no speed reaches it.</string>
+    <string name="stats_chart_description_few">There is no fitted curve: %1$d observations are needed and there are %2$d.</string>
 </resources>

@@ -41,6 +41,10 @@ import kotlinx.coroutines.flow.map
  *   medias, la pregunta que contestan es cómo se mueve una cosa con la velocidad, y ahí una lectura rápida a
  *   propósito es un punto legítimo; quien pinte puede marcarlos, porque cada punto lleva su lectura y su
  *   lectura su papel.
+ * - **Ninguna media y ninguna serie de velocidad efectiva mezcla dos fórmulas** ([SameScoreFormula]):
+ *   `chance_corrected_v1` y `thresholded_v1` son las dos elegibles en Ajustes (docs/10 §122d) y dan números
+ *   distintos del mismo par de velocidad y comprensión (docs/04 §7.2). Lo que no comparte fórmula se cuenta y
+ *   se dice; no se recalcula con la de hoy, que cambiaría el número de una lectura antigua sin avisar.
  * - **Una celda o una barra sin datos se deja vacía y se dice**: un `null` con su motivo al lado, nunca un
  *   0. Un 0 en «velocidad sostenible por género» se leería como «sostiene 0 WPM en jurídico».
  *
@@ -340,6 +344,49 @@ class ObserveGenreHeatMap(
 // --- Las tarjetas que salen de las lecturas ---------------------------------------------------------
 
 /**
+ * Las lecturas medidas que comparten **una sola fórmula de velocidad efectiva**, y las que quedan fuera por
+ * no compartirla.
+ *
+ * Es la misma equiparación que la banda de dificultad y la familia de modo, sobre el otro eje de la medida:
+ * `session_step.scoreFormulaId` distingue las dos fórmulas elegibles en Ajustes (docs/10 §122d) y **dan
+ * números distintos del mismo par de velocidad y comprensión** (docs/04 §7.2). Promediar o encadenar las dos
+ * hace que una media suba o una serie baje por un cambio de ajustes y no por el lector, y nada lo diría; es
+ * lo que `SessionConfigSnapshot` existe para evitar, y aquí se resuelve dejando fuera lo que no comparte
+ * fórmula en vez de recalcular el histórico con la de hoy (docs/03 §6).
+ *
+ * @property formulaId la fórmula de las lecturas de [readings] —la de más lecturas—, o null si no queda
+ *   ninguna con fórmula conocida. **Nunca el centinela** de las que no la dicen.
+ * @property otherFormula las que se midieron con otra fórmula conocida.
+ * @property unknownFormula las que no dicen con cuál ([ReadingContext.scoreFormulaKnown]): dos de esas
+ *   tampoco se comparan entre sí, porque no se sabe si están en la misma escala.
+ */
+data class SameScoreFormula(
+    val formulaId: String?,
+    val readings: List<DashboardReading.Measured>,
+    val otherFormula: Int,
+    val unknownFormula: Int,
+) {
+    companion object {
+        /** Las de [measured] que comparten la fórmula más frecuente; el empate lo rompe la primera vista. */
+        fun of(measured: List<DashboardReading.Measured>): SameScoreFormula {
+            val (known, unknown) = measured.partition { it.context.scoreFormulaKnown }
+            val chosen = known
+                .groupingBy { it.context.scoreFormulaId }
+                .eachCount()
+                .maxByOrNull { it.value }
+                ?.key
+            val own = known.filter { it.context.scoreFormulaId == chosen }
+            return SameScoreFormula(
+                formulaId = chosen,
+                readings = own,
+                otherFormula = known.size - own.size,
+                unknownFormula = unknown.size,
+            )
+        }
+    }
+}
+
+/**
  * Una fila de «Comparación de modos»: **velocidad efectiva** por modo (docs/07 §8.2).
  *
  * La velocidad efectiva es `wpm × comprensión` (docs/04 §7.2) y **no existe sin comprensión medida**
@@ -383,8 +430,9 @@ data class ModeRow(
  * viñeta: «sin sondeos»). Se cuentan en [probes] y se dice, que es lo que pide docs/07 §8.3: un gráfico
  * dice lo que no dibuja.
  *
- * **El reparto es en este orden y cada lectura cae en una sola casilla**: sondeo, sin dificultad del trozo,
- * fórmula desconocida, otra fórmula, fuera de la banda, dentro. Así los recuentos y las filas suman las
+ * **El reparto es en este orden y cada lectura cae en una sola casilla**: sondeo, otra fórmula de velocidad
+ * efectiva, fórmula de velocidad efectiva desconocida, sin dificultad del trozo, dificultad de fórmula
+ * desconocida, dificultad de otra fórmula, fuera de la banda, dentro. Así los recuentos y las filas suman las
  * lecturas medidas, que es lo que deja a la tarjeta decir cuántas quedan fuera sin que ninguna se pierda ni
  * se cuente dos veces.
  *
@@ -401,6 +449,14 @@ data class ModeRow(
  *   en la misma escala—, y agruparlas juntas las compararía como si lo fueran, que es justo lo que esta
  *   tarjeta dice evitar. Se cuentan aquí, y no se eligen nunca como [difficultyFormulaId].
  * @property probes lecturas medidas que fueron un **sondeo**, fuera de las barras y contadas aparte.
+ * @property scoreFormulaId con qué fórmula se calculó la velocidad efectiva de las barras
+ *   ([SameScoreFormula]); null si no queda ninguna lectura que la diga. Las medias **no mezclan fórmulas**:
+ *   dos fórmulas dan números distintos del mismo par de velocidad y comprensión (docs/04 §7.2).
+ * @property otherScoreFormula lecturas medidas fuera de las barras por estar medidas con **otra** fórmula de
+ *   velocidad efectiva.
+ * @property unknownScoreFormula lecturas medidas que **no dicen con qué fórmula** se calculó su velocidad
+ *   efectiva: el centinela de una fila migrada. No se promedian con nada, por lo mismo que las de dificultad
+ *   de fórmula desconocida.
  */
 data class ModeComparisonCard(
     val rows: List<ModeRow> = emptyList(),
@@ -411,6 +467,9 @@ data class ModeComparisonCard(
     val otherFormula: Int = 0,
     val unknownFormula: Int = 0,
     val probes: Int = 0,
+    val scoreFormulaId: String? = null,
+    val otherScoreFormula: Int = 0,
+    val unknownScoreFormula: Int = 0,
     val leftOut: LeftOutReadings = LeftOutReadings(),
 )
 
@@ -475,9 +534,19 @@ data class TransferPoint(
  * @property requiresSingleUserNote **siempre true**: la nota de docs/08 §4.3 —un solo usuario, sin grupo
  *   de control, es una observación y no una demostración— va junto al gráfico siempre. Es un campo y no
  *   una constante para que la pantalla que lo pinte tenga que leerlo.
+ * @property scoreFormulaId con qué fórmula se calculó la velocidad efectiva de [points] ([SameScoreFormula]);
+ *   null si no queda ninguna prueba que la diga. **La serie no encadena dos fórmulas**: si el lector la cambia
+ *   en Ajustes, dos pruebas igual de buenas valen cosas distintas y el escalón se leería como un cambio del
+ *   lector, que es justo lo que esta tarjeta mide (docs/04 §7.2, docs/10 §122d).
+ * @property otherScoreFormula pruebas medidas fuera de la serie por estar medidas con **otra** fórmula.
+ * @property unknownScoreFormula pruebas medidas que **no dicen con qué fórmula** se midió su velocidad
+ *   efectiva. No van al 0 ni se dibujan: se cuentan.
  */
 data class TransferCard(
     val points: List<TransferPoint> = emptyList(),
+    val scoreFormulaId: String? = null,
+    val otherScoreFormula: Int = 0,
+    val unknownScoreFormula: Int = 0,
     val leftOut: LeftOutReadings = LeftOutReadings(),
     val requiresSingleUserNote: Boolean = true,
 )
@@ -593,7 +662,9 @@ fun modeComparisonOf(readings: List<DashboardReading>): ModeComparisonCard {
     val measured = readings.filterIsInstance<DashboardReading.Measured>()
     // el punto de operación es lo que la tarjeta compara: un sondeo lee por encima del techo (docs/04 §6.5)
     val (probes, atOperatingPoint) = measured.partition { it.context.isProbe }
-    val (withDifficulty, withoutDifficulty) = atOperatingPoint.partition { it.context.segmentDifficulty != null }
+    // y antes de equiparar los textos, la medida: dos fórmulas de velocidad efectiva no se promedian
+    val score = SameScoreFormula.of(atOperatingPoint)
+    val (withDifficulty, withoutDifficulty) = score.readings.partition { it.context.segmentDifficulty != null }
     val (withFormula, unknownFormula) = withDifficulty.partition { it.context.difficultyFormulaKnown }
     val formula = withFormula
         .groupingBy { requireNotNull(it.context.difficultyFormulaId) }
@@ -612,6 +683,9 @@ fun modeComparisonOf(readings: List<DashboardReading>): ModeComparisonCard {
         otherFormula = withFormula.size - comparable.size,
         unknownFormula = unknownFormula.size,
         probes = probes.size,
+        scoreFormulaId = score.formulaId,
+        otherScoreFormula = score.otherFormula,
+        unknownScoreFormula = score.unknownFormula,
         leftOut = LeftOutReadings.of(readings),
     )
 }
@@ -700,14 +774,22 @@ fun transferOf(
         .map { it.startedAt }
         .sorted()
     val own = readings.filter { it.context.plannedBy in TRANSFER_ORIGINS }
-    val points = own.filterIsInstance<DashboardReading.Measured>().map { reading ->
+    // una serie no encadena dos fórmulas de velocidad efectiva: el escalón no sería del lector
+    val score = SameScoreFormula.of(own.filterIsInstance<DashboardReading.Measured>())
+    val points = score.readings.map { reading ->
         TransferPoint(
             reading = reading,
             trainingSessionsBefore = training.count { it.isBefore(reading.context.at) },
             isBaseline = reading.context.plannedBy == SessionOrigin.BASELINE,
         )
     }
-    return TransferCard(points = points, leftOut = LeftOutReadings.of(own))
+    return TransferCard(
+        points = points,
+        scoreFormulaId = score.formulaId,
+        otherScoreFormula = score.otherFormula,
+        unknownScoreFormula = score.unknownFormula,
+        leftOut = LeftOutReadings.of(own),
+    )
 }
 
 // --- Retrocesos --------------------------------------------------------------------------------------
@@ -894,8 +976,13 @@ private enum class PassOmission {
  *   paso del que sacarlo y por eso el dato está en la fila de la pasada.
  * @property thresholds sus umbrales comparables, en orden (`DrillProgress.series`).
  * @property reading la velocidad efectiva de las lecturas medidas **del mismo periodo** —entre la primera y
- *   la última pasada de la serie—, que es la medida de lectura que lleva su comprensión dentro y por eso
- *   puede ir aquí sin saltarse la regla 2.
+ *   la última pasada de la serie— y **de una sola fórmula** ([SameScoreFormula]), que es la medida de lectura
+ *   que lleva su comprensión dentro y por eso puede ir aquí sin saltarse la regla 2.
+ * @property scoreFormulaId con qué fórmula se calculó la velocidad efectiva de [reading]; null cuando no hay
+ *   ninguna lectura dibujada. El `init` no admite una serie dibujada sin nombrar su fórmula: la forma de la
+ *   segunda serie cambiaría por un ajuste y no por el lector.
+ * @property otherScoreFormula lecturas del periodo medidas con **otra** fórmula de velocidad efectiva.
+ * @property unknownScoreFormula lecturas del periodo que **no dicen con qué fórmula** se midió la suya.
  * @property trend la recta sobre los umbrales que **son una medida**: un límite censurado no lo es. Con
  *   menos de cinco, «aún no hay datos suficientes para una tendencia».
  * @property requiresTransferWarning **siempre true**: el aviso de docs/01 §2.6 —lo habitual es mejorar en
@@ -914,6 +1001,9 @@ data class DrillCard(
     val trend: DashboardTrend,
     val leftOut: LeftOutPasses,
     val passesWithPowerSave: Int,
+    val scoreFormulaId: String? = null,
+    val otherScoreFormula: Int = 0,
+    val unknownScoreFormula: Int = 0,
     val requiresTransferWarning: Boolean = true,
 ) {
     init {
@@ -921,6 +1011,9 @@ data class DrillCard(
             "$passes pasadas de ${type.name}: ${thresholds.size} dibujadas y ${leftOut.total} fuera no suman"
         }
         require(passesWithPowerSave in 0..passes) { "$passesWithPowerSave con ahorro de batería de $passes" }
+        require(reading.isEmpty() || scoreFormulaId != null) {
+            "${reading.size} lecturas dibujadas de ${type.name} sin decir con qué fórmula se midieron"
+        }
     }
 }
 
@@ -978,18 +1071,21 @@ fun drillCardOf(
     val to = thresholds.lastOrNull()?.at
     // el periodo de la serie de umbrales; sin umbrales no hay periodo y la otra serie se queda vacía
     val period = if (from != null && to != null) from..to else null
+    // y de ese periodo, una sola fórmula de velocidad efectiva: dos juntas dan una forma que no es del lector
+    val score = SameScoreFormula.of(readings.filter { period != null && it.context.at in period })
     return DrillCard(
         type = type,
         // sin ninguna pasada de este ejercicio, el nivel de partida, que es el que da `DrillProgress.verdict`
         level = last?.level ?: own.maxOfOrNull { it.level } ?: 1,
         passes = own.size,
         thresholds = thresholds,
-        reading = readings
-            .filter { period != null && it.context.at in period }
-            .map { EffectiveSpeedPoint(it.context.at, it.effectiveWpm, it.comprehensionRaw) },
+        reading = score.readings.map { EffectiveSpeedPoint(it.context.at, it.effectiveWpm, it.comprehensionRaw) },
         trend = DashboardTrend.of(thresholds.filterNot { it.isLimit }.map { it.value }),
         leftOut = LeftOutPasses.of(own, last?.level, last?.eyeDistanceMethod),
         passesWithPowerSave = own.count { it.powerSaveActive },
+        scoreFormulaId = score.formulaId,
+        otherScoreFormula = score.otherFormula,
+        unknownScoreFormula = score.unknownFormula,
     )
 }
 

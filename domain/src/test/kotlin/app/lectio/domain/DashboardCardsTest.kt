@@ -14,6 +14,7 @@ import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.UserProfileRecord
 import app.lectio.engine.adaptive.AdaptiveConfig
+import app.lectio.engine.metrics.ScoreFormula
 import app.lectio.engine.metrics.corrected
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -181,16 +182,52 @@ class DashboardCardsTest : StringSpec({
         card.unknownFormula shouldBe 2
     }
 
+    "no promedia dos fórmulas de velocidad efectiva: elige una y cuenta las demás" {
+        // Las dos elegibles en Ajustes (docs/10 §122d) dan números distintos del mismo par de velocidad y
+        // comprensión: promediarlas movería la barra por un cambio de ajustes y no por el lector.
+        val readings = readingsOf(
+            reading("p", 1, ReadingMode.RSVP, difficulty = 0.42),
+            reading("p", 2, ReadingMode.RSVP, difficulty = 0.43),
+            reading("p", 3, ReadingMode.CONVENTIONAL, difficulty = 0.44, scoreFormula = ScoreFormula.THRESHOLDED),
+            reading("p", 4, ReadingMode.CONVENTIONAL, difficulty = 0.45, scoreFormula = ScoreFormula.NONE),
+        )
+
+        val card = modeComparisonOf(readings)
+
+        card.scoreFormulaId shouldBe ScoreFormula.CHANCE_CORRECTED
+        card.rows.single().mode shouldBe ReadingMode.RSVP
+        card.rows.single().readings shouldBe 2
+        card.otherScoreFormula shouldBe 1
+        card.unknownScoreFormula shouldBe 1
+    }
+
+    "con la fórmula de velocidad efectiva desconocida en todas no hay ninguna barra" {
+        // Dos lecturas que no dicen con qué fórmula se midieron tampoco se comparan entre sí: no se sabe si
+        // sus números están en la misma escala, que es lo mismo que pasa con la dificultad.
+        val readings = readingsOf(
+            reading("p", 1, ReadingMode.RSVP, difficulty = 0.42, scoreFormula = ScoreFormula.NONE),
+            reading("p", 2, ReadingMode.CONVENTIONAL, difficulty = 0.43, scoreFormula = ScoreFormula.NONE),
+        )
+
+        val card = modeComparisonOf(readings)
+
+        card.rows.shouldBeEmpty()
+        card.scoreFormulaId.shouldBeNull()
+        card.band.shouldBeNull()
+        card.unknownScoreFormula shouldBe 2
+    }
+
     "invariante: cada lectura medida cae en una sola casilla de la tarjeta, y ninguna se pierde" {
         // Es la propiedad de la que depende que la tarjeta pueda decir «quedan fuera N»: una lectura contada
         // dos veces infla el pie de página, y una que no se cuenta desaparece sin que nadie diga por qué.
-        checkAll(PropTestConfig(seed = 20_260_926L), Arb.list(Arb.int(0..5), 1..8)) { kinds ->
+        checkAll(PropTestConfig(seed = 20_260_926L), Arb.list(Arb.int(0..6), 1..8)) { kinds ->
             val fixtures = kinds.mapIndexed { i, kind -> variantReading(i + 1, kind) }
             val readings = readingsOf(*fixtures.toTypedArray())
             val card = modeComparisonOf(readings)
 
             val inBoxes = card.rows.sumOf { it.readings } + card.outsideBand + card.otherFormula +
-                card.unknownFormula + card.probes + card.withoutSegmentDifficulty
+                card.unknownFormula + card.probes + card.withoutSegmentDifficulty +
+                card.otherScoreFormula + card.unknownScoreFormula
             inBoxes shouldBe readings.count { it is DashboardReading.Measured }
         }
     }
@@ -393,6 +430,28 @@ class DashboardCardsTest : StringSpec({
         card.requiresSingleUserNote shouldBe true
     }
 
+    "la serie de transferencia no encadena dos fórmulas de velocidad efectiva" {
+        // Es el caso que más engaña de los tres: con la fórmula cambiada a mitad del entrenamiento, dos
+        // pruebas igual de buenas valen cosas distintas y el escalón se leería como progreso del lector.
+        val first = reading("a", 0, ReadingMode.CONVENTIONAL, atMillis = 1_000, origin = SessionOrigin.BASELINE)
+        val second = reading(
+            "b",
+            0,
+            ReadingMode.CONVENTIONAL,
+            atMillis = 200_000,
+            origin = SessionOrigin.TRANSFER_TEST,
+            scoreFormula = ScoreFormula.THRESHOLDED,
+        )
+        val readings = readingsOf(first, second)
+
+        val card = transferOf(readings, listOf(first.session, second.session))
+
+        card.points.single().isBaseline shouldBe true
+        card.scoreFormulaId shouldBe ScoreFormula.CHANCE_CORRECTED
+        card.otherScoreFormula shouldBe 1
+        card.unknownScoreFormula shouldBe 0
+    }
+
     "las sesiones libres y del programa no son puntos de la tarjeta de transferencia" {
         val readings = readingsOf(reading("p", 1, ReadingMode.RSVP, origin = SessionOrigin.FREE))
 
@@ -457,6 +516,7 @@ private fun reading(
     origin: SessionOrigin = SessionOrigin.LEVEL_PROGRAM,
     probe: Boolean = false,
     formulaId: String? = ImportProvenance.DIFFICULTY_FORMULA,
+    scoreFormula: String = ScoreFormula.CHANCE_CORRECTED,
 ): Fixture = Fixture(
     session = session(sessionId, atMillis, origin),
     step = DashboardFixtures.readingStep(
@@ -476,10 +536,12 @@ private fun reading(
         // el papel es del paso desde la v7 (docs/04 §6.6) y va por su nombre, como `text.reservedFor`
         role = if (probe) SessionRole.PROBE.name else SessionRole.STANDARD.name,
         difficultyFormulaId = formulaId,
+        // una lectura con velocidad efectiva dice con qué fórmula se calculó (docs/04 §7.2)
+        scoreFormulaId = if (comprehension == null) ScoreFormula.NONE else scoreFormula,
     ),
 )
 
-/** Las seis formas de lectura que «Comparación de modos» reparte en casillas distintas. */
+/** Las siete formas de lectura que «Comparación de modos» reparte en casillas distintas. */
 private fun variantReading(
     stepIndex: Int,
     kind: Int,
@@ -489,6 +551,7 @@ private fun variantReading(
     2 -> reading("p", stepIndex, ReadingMode.RSVP, difficulty = null)
     3 -> reading("p", stepIndex, ReadingMode.RSVP, difficulty = 0.42, formulaId = ImportProvenance.UNKNOWN)
     4 -> reading("p", stepIndex, ReadingMode.RSVP, difficulty = 0.42, probe = true)
+    5 -> reading("p", stepIndex, ReadingMode.RSVP, difficulty = 0.42, scoreFormula = ScoreFormula.THRESHOLDED)
     else -> reading("p", stepIndex, ReadingMode.RSVP, difficulty = 0.42, comprehension = null)
 }
 

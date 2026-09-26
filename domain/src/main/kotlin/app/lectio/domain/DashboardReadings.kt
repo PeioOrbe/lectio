@@ -13,6 +13,7 @@ import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
+import app.lectio.engine.metrics.ScoreFormula
 import java.time.Instant
 import kotlin.math.roundToInt
 
@@ -117,6 +118,19 @@ data class ReadingContext(
      * haría que el objetivo convertido no casara con esta lectura.
      */
     val optionCount: Int,
+    /**
+     * Con qué fórmula se calculó la velocidad efectiva de este paso (`session_step.scoreFormulaId`,
+     * docs/04 §7.2). Las dos que se pueden elegir en Ajustes (docs/10 §122d) dan **números distintos del
+     * mismo par de velocidad y comprensión**: con comprensión corregida 0,50, `chance_corrected_v1` da
+     * `wpm × 0,50` y `thresholded_v1` la penaliza por estar debajo de su suelo. Va en el contexto y no se
+     * toma de los ajustes de hoy por lo mismo que [optionCount]: cambiar la fórmula en Ajustes no cambia el
+     * número que guardó una lectura antigua, así que promediar las dos juntas movería la serie por un
+     * ajuste y no por el lector, que es lo que `SessionConfigSnapshot` existe para evitar.
+     *
+     * [ScoreFormula.NONE] es el centinela de las filas sin comprensión medida, y en una lectura medida
+     * —una fila migrada, o el espejo de una sesión que no lo guardó— significa **no se sabe con cuál**.
+     */
+    val scoreFormulaId: String = ScoreFormula.NONE,
 ) {
     /**
      * Retrocesos por cada 100 palabras (docs/07 §8.2). null sin palabras presentadas: dividir por cero
@@ -147,6 +161,14 @@ data class ReadingContext(
      */
     val difficultyFormulaKnown: Boolean
         get() = difficultyFormulaId != null && difficultyFormulaId != ImportProvenance.UNKNOWN
+
+    /**
+     * Si se sabe **con qué fórmula** se calculó la velocidad efectiva ([scoreFormulaId]). Es la misma
+     * pregunta que [difficultyFormulaKnown] hace de la dificultad, y por el mismo motivo: dos números de
+     * fórmulas distintas no se comparan entre sí, y dos de fórmula desconocida tampoco, porque no se sabe
+     * si están en la misma escala.
+     */
+    val scoreFormulaKnown: Boolean get() = scoreFormulaId != ScoreFormula.NONE
 
     private companion object {
         const val WORDS_PER_UNIT = 100.0
@@ -471,5 +493,6 @@ private fun contextOf(
         wordsPresented = step.wordsPresented,
         activeMillis = step.activeMillis,
         optionCount = step.config.optionCount,
+        scoreFormulaId = step.scoreFormulaId,
     )
 }
