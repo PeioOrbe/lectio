@@ -309,6 +309,44 @@ otra** (G319). Y cuando un cambio mío puso tres tests en rojo, el equivocado er
 `.claude/rules/tests.md` —un test se ajusta a `docs/`, no al código— evitó que cambiara el valor
 esperado para que encajara lo mío.
 
+**Y el grupo 3, entero** (26-09-2026), en tres oleadas más: WorkManager y el primer aviso del proyecto,
+la sección «Datos» de Ajustes, la pantalla de responder una sonda, el dashboard de `docs/07` §8.1–8.3 y
+la v9 con la marca de cambio de dispositivo. Las decisiones, **G320–G333**; el detalle, en `docs/08` §8.
+**El CI entero en verde: 311 suites y 2.866 tests**, 0 fallos (la fase empezó con 269 y 2.373).
+
+**Con eso, los cuatro puntos del criterio que faltaban están cumplidos por dentro**, y lo que les falta
+es lo mismo: **que los uses tú**. La fase deja de estar bloqueada por el entorno y pasa a estarlo por lo
+único que no se puede delegar.
+
+**Lo que de verdad importa del grupo 3, en cuatro cosas:**
+- **El cable que justificaba el grupo se quedó sin dueño**, y es un fallo de reparto, no de código:
+  anotar las citas al cerrar una lectura vive en `feature/`, que estaba asignado a otros para sus
+  pantallas. Lo cazaron las tres lentes a la vez. Y al arreglarlo apareció el defecto de debajo: con el
+  bloque a null la sonda se escribe y **no se puede abrir nunca**, y encima ocupa la única plaza que el
+  índice único da a la sesión (G325).
+- **Enlazado no es usable** (G326), que es la tercera forma del defecto que la fase 6 pagó caro: al
+  panel se navegaba, pero solo terminando una sesión entera. La guarda pasa porque **alguien** lo
+  enlaza; que se llegue **cuando quieres** no lo comprueba nadie.
+- **Las medias de velocidad efectiva mezclaban fórmulas distintas** (G331). `docs/10` §122d deja dos
+  elegibles, y una prueba igual de buena valía otro número según cuál tuvieras puesta: la serie se movía
+  por un ajuste y no por ti. Es lo que `SessionConfigSnapshot` evita a nivel de sesión, un piso arriba.
+- **El barrido de honestidad encontró el error simétrico en su forma más difícil de ver** (G332): la
+  sonda decía tener tres o cuatro preguntas —pide seis— y justificaba no dar un porcentaje con que
+  «diría más de lo que miden», que con seis ítems es falso. No exagera: se queda corta, y suena
+  prudente.
+
+**Lo que queda, y es tuyo** (`docs/08` §8, grupo 4): **A5** —la revisión de los 168 ítems, que no
+depende de nada y bloquea la línea base y la fase 8, empezando por los cuatro reservados—; `docs/10`
+§168–170; y, ya con un APK, los cuatro puntos del criterio que ningún test sustituye: una sonda de 24 h
+que llegue de verdad a tu móvil, el paquete abierto en R o en Python, un `lectio-full.json` restaurado
+y el gráfico sobre sesiones reales.
+
+**Y lo que queda anotado para validar con datos delante**, no por falta de tiempo sino porque hoy no
+hay nada que mirar: los cinco detalles de la tarjeta de retención del grupo 2 y tres del panel —el `±`
+de la sostenible significa una cosa en el gráfico y otra en la tarjeta, `summaryOf` de la pestaña de
+sesiones sigue promediando fórmulas distintas, y la barra superior del inicio no tiene sitio para una
+tercera acción con la letra al 200 %—. Con el APK y tres sesiones se ven en una tarde.
+
 **Comprobado, no supuesto** (25-09-2026): `maven.google.com` responde, pero solo redirige a
 `dl.google.com`, que es el host denegado; y `androidx.work` **no está en Maven Central**, que sí
 responde. No hay por dónde leer la versión de verdad desde aquí.

@@ -451,17 +451,27 @@ Pruebas diferidas con WorkManager · variantes paralelas · dashboard completo, 
 **Criterio de aceptación** (esta fase no lo traía, a diferencia de las fases 1, 2 y 3; se le pone al abrirla): una sonda de 24 h **programada, disparada y respondida** en el móvil del usuario; el paquete de investigación abierto en R o Python con su diccionario de variables, y un `lectio-full.json` restaurado sin perder nada; el gráfico de doc. 07 §8.1 dibujado sobre sesiones reales, con la curva de la fase 5; y el CI entero en verde.
 **Estado:** abierta el 24-09-2026 en la rama `fase-7-retencion`, que sale de `fase-5-adaptativo` —la fase 5 está cerrada y en revisión con el PR #11— y no de `main`, como la fase 4 salió de la 3.
 
-**Dónde está cada punto del criterio** (25-09-2026, con la fase a medias):
+**El criterio de aceptación, punto por punto** (26-09-2026, con los grupos 1, 2 y 3 cerrados):
 
-| Punto | Estado | Qué falta |
-|---|---|---|
-| Una sonda de 24 h **programada, disparada y respondida** en tu móvil | **No** | La mitad de Kotlin puro está entera: `ScheduleRetention` decide, completa **por ventana** —un cierre que muera entre la primera cita y la segunda ya no deja la de 7 días sin crear—, `RescheduleRetention` repone la cola tras un cambio de móvil y `RoomRetentionRepository` escribe la fila, con sus tests. Falta lo que necesita Android: **`RetentionScheduler` no tiene implementación** porque es de WorkManager, y sin cola nadie dispara nada, así que tampoco hay aviso ni pantalla donde responder. Y **no se cablea al cierre de una sesión a propósito**: ver más abajo |
-| El paquete de investigación **abierto en R o Python** con su diccionario | **A medias** | Se escribe entero y se vuelve a leer en los tests —las doce tablas, el `.zip` reproducible, el `schema.json` sacado de las cabeceras de verdad y comparado fichero a fichero, y el diccionario de variables—, y `RoomDataExporter` lo produce de punta a punta desde las **dos** bases. Falta lo de fuera: **nadie lo ha abierto en R ni en Python**, y **no hay botón** que lo produzca, porque Ajustes → Datos es pantalla |
-| Un `lectio-full.json` **restaurado** sin perder nada | **A medias** | Ya está entero por dentro: el volcado con las **dieciocho** tablas —las doce del paquete más las seis que solo van aquí, entre ellas el estado del adaptativo, que es lo más irreemplazable—, `FullJsonReader` con sus tres negativas distintas, `RestorePlan` con la política de conflictos de doc. 03 §5 (el mismo texto con otro `contentHash`, la cascada de lo que cuelga y la comparación exacta de las tres tablas de clave autogenerada) y `RoomDataImporter` escribiendo en Room, con un test del viaje entero de una base a otra. Falta lo de fuera: **ningún fichero real se ha restaurado** y **no hay botón**, la misma pantalla que falta arriba |
-| El gráfico de doc. 07 §8.1 sobre sesiones reales, con la curva de la fase 5 | **No** | `predictError` está y da la banda; el dashboard no existe. Bloqueado por el entorno, no por el diseño: cualquier cambio de pantalla deja `verifyRoborazziDebug` en rojo mientras no se puedan regrabar las capturas |
-| El CI entero en verde | **Cumplido** | Verde en `b436829` (pasada 61, la primera limpia desde `c052a5e`) y otra vez en `4b30429` (pasada 68). No es el criterio cumplido de la fase: es el criterio cumplido **de lo que hay escrito**, que son las capas sin pantalla |
+| Punto | Veredicto |
+|---|---|
+| Una sonda de 24 h **programada, disparada y respondida** en tu móvil | **Cumplido por dentro; falta lo tuyo.** La cadena entera existe y se recorre en los tests: al cerrar una lectura se anotan sus dos citas (G324), `WorkManagerRetentionScheduler` las encola con un trabajo único por sonda, `RetentionProbeWorker` despierta y avisa —el primer aviso del proyecto, con su canal y su permiso—, el toque abre la pantalla de responder por enlace profundo, y responderla cierra la sonda con su comprensión bruta. Apagar el interruptor cancela lo encolado y el arranque respeta el estado. **Lo que ningún test sustituye**: que en tu móvil el aviso llegue a la hora que pusiste y que la sonda esté ahí al día siguiente |
+| El paquete de investigación **abierto en R o Python** con su diccionario | **Cumplido por dentro; falta lo tuyo.** Ya tiene botón: Ajustes → Datos exporta el paquete, el volcado y las sesiones en CSV, y cada uno dice para qué es y en qué se diferencia del de al lado. **Nadie lo ha abierto todavía en R ni en Python**, que es el punto |
+| Un `lectio-full.json` **restaurado** sin perder nada | **Cumplido por dentro; falta lo tuyo.** Botón de restaurar, con las tres negativas de `BackupRefusal` dichas cada una a su manera y el informe de qué entró, qué ya estaba y qué se dejó fuera con su motivo. Y desde esta fase el volcado lleva la **marca de discontinuidad** (G320): restaurar en un tercer móvil ya no pierde el salto anterior. **Ningún fichero real se ha restaurado** |
+| El gráfico de doc. 07 §8.1 sobre sesiones reales, con la curva de la fase 5 | **Cumplido por dentro; falta lo tuyo.** El gráfico existe, con selector de bucket, curva reajustada, banda del 95 %, la línea de objetivo **en la escala corregida** con los dos números (G329) y la sostenible con su ±; y dice dónde deja de ser sus datos (G330). **Sobre sesiones reales, no**: las capturas se dibujan con fixtures |
+| El CI entero en verde | **Cumplido.** `assembleDebug testDebugUnitTest koverVerify checkPresentationTiming detekt ktlintCheck verifyRoborazziDebug`: **311 suites y 2.866 tests**, 0 fallos (la fase empezó con 269 y 2.373). La regla 7 comprobada a mano sobre el manifiesto fusionado: no hay `INTERNET` (G323) |
 
-De los cinco puntos: **uno cumplido, dos a medias y dos no**, y los dos que no lo están comparten causa. Las tres piezas que faltan —el trabajador de WorkManager, las notificaciones y las dos pantallas (el dashboard y Ajustes → Datos)— necesitan las dos cosas que este contenedor no tiene: **compilar contra el SDK de Android** y **regrabar capturas**. Lo que sí podía escribirse sin ninguna de las dos está escrito y verificado por el CI.
+De los cinco puntos, **uno cumplido y cuatro cumplidos por dentro**: lo que falta de los cuatro es lo
+mismo, **que los uses tú**, y es lo que ningún test puede sustituir. La fase deja de estar bloqueada por
+el entorno —la máquina de siempre compila, regraba capturas y llega a `dl.google.com`— y pasa a estarlo
+por lo único que no se puede delegar.
+
+**El barrido de honestidad** (`docs/00` §4) no encuentra ningún incumplimiento en las **1.284 claves por
+idioma** de los once módulos, y `ForbiddenClaimsTest` pasa con su lista de excepciones vacía. Sí encontró
+seis afirmaciones que fallan por P1, todas arregladas (G332, G333): la peor decía que una sonda tiene
+tres o cuatro preguntas cuando pide seis, y justificaba no dar un porcentaje con que «diría más de lo que
+miden» —que con seis ítems es falso—. Es el error simétrico de G315 en su forma más difícil de ver: no
+exagera, se queda corta, y suena prudente.
 
 **Qué queda para cerrarla** (25-09-2026), cruzando lo que esta sección, `docs/03` §5, `docs/06` §7 y
 `docs/07` §8–§9 especifican contra lo que hay escrito. El orden lo manda una sola cosa: cualquier
@@ -538,22 +548,36 @@ señalado, para comprobarlo **con sondas de verdad delante**:
   cita lleva sus dos filas— que `docs/07` §8.2 respalda con sus cuatro ventanas y que hay probado sobre
   el enum entero.
 
-**3. Detrás del desbloqueo, en la máquina con Gradle:**
+**3. Detrás del desbloqueo — HECHO** (26-09-2026), en tres oleadas de agentes con revisión adversarial
+de tres lentes y el CI entero en verde al integrar. Las decisiones, **G320–G333** en `docs/09` §14:
 
-- **WorkManager y los avisos**: `RetentionScheduler` no tiene implementación, no existe el
-  `RetentionProbeWorker`, `LectioApplication` no inicializa WorkManager y no hay **ninguna**
-  notificación en el proyecto (ni canal, ni permiso). Con ello se cablean por fin `ScheduleRetention`
-  al cierre de una sesión —aparcado a propósito, no olvidado— y `RescheduleRetention` al arrancar, que
-  hoy **solo aparecen en su propia definición**. Y el trabajo periódico que consulte `DecideDailyExport`,
-  que está igual. Rehacer después la comprobación de la regla 7 sobre el manifiesto fusionado.
-- **Las pantallas**: la sección 7 «Datos» de Ajustes no existe —`SettingsSection` tiene seis valores y
-  ninguno es `DATA`—, así que la exportación y la restauración **no tienen botón** aunque la maquinaria
-  esté escrita y verificada; la pantalla donde responder una sonda y su destino desde el aviso; el
-  gráfico de §8.1 y las tarjetas de §8.2; los textos de las tres negativas de `BackupRefusal`; y la
-  entrada a `:feature:stats`, que lleva inalcanzable desde la fase 3 (G293). **«Datos» antes que el
-  dashboard**: cierra dos puntos del criterio sobre lo que ya está probado.
-- **La v9**, detrás del `8.json`: la marca de discontinuidad por cambio de dispositivo (§25d, G285) y
-  la covarianza del ajuste, que sigue sin decidirse.
+- ✅ **WorkManager y los avisos.** `WorkManagerRetentionScheduler` (un trabajo único por sonda),
+  `RetentionProbeWorker`, `DailyExportWorker` periódico, y `LectioApplication` como
+  `Configuration.Provider` con `HiltWorkerFactory`. El primer aviso del proyecto: canal, permiso e
+  icono, que no había ninguno. **`markNotified` solo se escribe si el aviso salió** (G321): esa señal
+  distingue «avisó y no contestó» de «nunca avisó», y falsearla corrompería la tasa de respuesta.
+  Quitar el inicializador por defecto de WorkManager del manifiesto es parte del cableado y no una
+  opción: sin él la fábrica de Hilt no se usa nunca y el trabajador falla **al construirse**, y eso
+  compila perfectamente (G322).
+  Con ello se cablean por fin `ScheduleRetention` al cierre —por los **dos** caminos (G324)— y
+  `RescheduleRetention` al arrancar. **La regla 7, rehecha a mano sobre el manifiesto fusionado**: no
+  hay `INTERNET`. Lo que sí hay que saber: la app pasa de cero permisos a seis, y **cuatro llegan por
+  fusión desde WorkManager** sin que nadie los escriba (G323).
+- ✅ **Las pantallas.** La sección 7 «Datos» de Ajustes, con exportar, restaurar, las tres negativas de
+  `BackupRefusal` y el informe de la restauración; la pantalla de responder una sonda, con enlace
+  profundo desde el aviso y entrada desde dentro de la app; el gráfico de §8.1 y las nueve tarjetas de
+  §8.2, en `:feature:stats`, que es donde `docs/02` §3 los pone; y **la entrada a `:feature:stats`**,
+  que llevaba inalcanzable desde la fase 3 (G293) y que además solo se abría terminando una sesión
+  (G326). 28 capturas nuevas o regrabadas.
+- ✅ **La v9**: `device_discontinuity`, su migración, su test y el `9.json` en git. Sin la covarianza,
+  que nada necesita (G320).
+
+**Lo que costó, y es dato para la fase 8.** El defecto más caro de cada oleada no fue de código sino de
+**reparto**: el cable que justificaba el grupo entero —anotar las citas al cerrar una lectura— se quedó
+sin dueño porque el cierre vive en `feature/`, que estaba asignado a otros para sus pantallas. Lo
+encontraron las tres lentes a la vez, y al arreglarlo apareció el defecto de debajo: con el bloque a
+null la sonda se escribe y **no se puede abrir nunca** (G325). Ninguna de las dos cosas la habría visto
+un compilador.
 
 **4. Del usuario**, en paralelo con todo: **A5**, que no depende de nada y bloquea la línea base y la
 fase 8 —empezando por los cuatro reservados, que no admiten segunda oportunidad—; `docs/10` §168–170;
