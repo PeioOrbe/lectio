@@ -10,6 +10,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,17 +28,47 @@ import kotlinx.coroutines.launch
  * ([withDeferredRetentionProbes]). Es el único ajuste que necesita saber qué hora es, y por eso el
  * interruptor tiene su propio intent en vez de ser un [SettingsIntent.Change] más: una pantalla no
  * debería inventarse el instante que se guarda.
+ *
+ * [data] es la sección 7 «Datos» (docs/07 §9, docs/03 §5), que no es un ajuste: son acciones sobre las
+ * dos bases. Vive detrás de una interfaz porque necesita `ContentResolver`, y **no lanza nunca**: cada
+ * operación devuelve su [DataResult], incluido el fallo. Eso no es cortesía, es que una excepción que
+ * sube desde `viewModelScope` se lleva el proceso; por si alguna implementación futura lo olvidara, aquí
+ * hay una segunda red que la convierte en [DataResult.Failed].
  */
 @HiltViewModel
-class SettingsViewModel @Inject constructor(
+class SettingsViewModel internal constructor(
     private val settings: SettingsRepository,
     private val clock: Clock,
+    private val data: SettingsData,
 ) : ViewModel() {
-    private val expanded = MutableStateFlow<Set<SettingsSection>>(emptySet())
+    /**
+     * El que usa Hilt. Pide la implementación concreta porque es la que el grafo sabe construir, y el
+     * primario se queda con la interfaz para que el ViewModel se pueda probar con un doble.
+     *
+     * El ascenso a [SettingsData] no es decorativo: sin él, `this(settings, clock, data)` vuelve a
+     * resolver a **este mismo** constructor —`AndroidSettingsData` es el tipo estático del argumento y
+     * es la sobrecarga más específica—, y el compilador lo rechaza con un ciclo de delegación.
+     */
+    @Inject
+    internal constructor(
+        settings: SettingsRepository,
+        clock: Clock,
+        data: AndroidSettingsData,
+    ) : this(settings, clock, data as SettingsData)
 
-    val uiState: StateFlow<SettingsUiState> = combine(settings.preferences, expanded) { prefs, open ->
-        SettingsUiState(loading = false, preferences = prefs, expanded = open)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
+    private val expanded = MutableStateFlow<Set<SettingsSection>>(emptySet())
+    private val dataState = MutableStateFlow(DataUiState())
+
+    val uiState: StateFlow<SettingsUiState> =
+        combine(settings.preferences, expanded, dataState) { prefs, open, datos ->
+            SettingsUiState(loading = false, preferences = prefs, expanded = open, data = datos)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
+
+    init {
+        // La marca de la copia diaria se lee una vez y al entrar: no cambia mientras Ajustes está
+        // abierto, porque quien la mueve es el trabajador diario y no esta pantalla.
+        viewModelScope.launch { dataState.update { it.copy(dailyBackup = data.dailyBackupStatus()) } }
+    }
 
     fun onIntent(intent: SettingsIntent) {
         when (intent) {
@@ -51,7 +82,50 @@ class SettingsViewModel @Inject constructor(
             is SettingsIntent.ToggleSection -> expanded.update { open ->
                 if (intent.section in open) open - intent.section else open + intent.section
             }
-            SettingsIntent.Back, SettingsIntent.OpenTimingCheck -> Unit // los resuelve la navegación
+            is SettingsIntent.ExportTo -> perform(DataOperation.Exporting(intent.format)) {
+                data.export(intent.format, intent.uri)
+            }
+            is SettingsIntent.RestoreFrom -> perform(DataOperation.Restoring) { data.restore(intent.uri) }
+            SettingsIntent.DismissDataResult -> dataState.update { it.copy(lastResult = null) }
+            // Los resuelve la navegación o la Route: abrir un selector del sistema, pedir un permiso o
+            // llevar a los ajustes de la aplicación no son cosa del ViewModel, que no tiene actividad.
+            SettingsIntent.Back,
+            SettingsIntent.OpenTimingCheck,
+            is SettingsIntent.ExportRequested,
+            SettingsIntent.RestoreRequested,
+            SettingsIntent.RequestNotificationAccess,
+            SettingsIntent.OpenSystemNotificationSettings,
+            -> Unit
+        }
+    }
+
+    /**
+     * Una operación de «Datos» a la vez, con su resultado al acabar.
+     *
+     * **Con una en marcha, la siguiente se descarta**: dos exportaciones leerían las mismas bases dos
+     * veces por nada y dos restauraciones competirían por la misma transacción. No se encola, porque un
+     * segundo toque no es una segunda intención.
+     *
+     * El resultado anterior se borra **al empezar** y no al acabar: dejarlo en pantalla mientras corre la
+     * siguiente haría leer el informe de la anterior como si fuera el de esta.
+     */
+    @Suppress("TooGenericExceptionCaught") // la red de la que habla el KDoc de la clase: nada puede subir
+    private fun perform(
+        operation: DataOperation,
+        body: suspend () -> DataResult,
+    ) {
+        if (dataState.value.running != null) return
+        dataState.update { it.copy(running = operation, lastResult = null) }
+        viewModelScope.launch {
+            val result = try {
+                body()
+            } catch (cancelled: CancellationException) {
+                // Cancelar no es un fallo y no deja resultado: el ámbito se está cerrando.
+                throw cancelled
+            } catch (failure: Exception) {
+                DataResult.Failed(operation, failure.message)
+            }
+            dataState.update { it.copy(running = null, lastResult = result) }
         }
     }
 
@@ -111,6 +185,11 @@ class SettingsViewModel @Inject constructor(
                     appThemeMode = d.appThemeMode,
                 )
                 SettingsSection.TRAINING -> resetTraining(current, d, at)
+                // «Datos» no tiene ningún ajuste: exportar y restaurar son acciones (docs/07 §9,
+                // sección 7). La sección no enseña «Restaurar» —lo dice `SettingsSection.resettable`—,
+                // así que aquí no se llega; la rama existe porque el compilador la pide, y devuelve lo
+                // que había en vez de nada: restaurar la nada no puede borrar un ajuste de otra sección.
+                SettingsSection.DATA -> current
             }
         }
 

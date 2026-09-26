@@ -4,18 +4,27 @@ import app.lectio.core.model.ChunkSizeLimits
 import app.lectio.core.model.EyeDistanceLimits
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.ExportFormat
+import app.lectio.domain.RestoreNotice
+import app.lectio.domain.RestoreReport
 import app.lectio.domain.SettingsRepository
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -26,7 +35,67 @@ import kotlinx.coroutines.test.setMain
  */
 private val NOW: Instant = Instant.parse("2026-09-25T10:15:30Z")
 
-private fun viewModel(settings: SettingsRepository) = SettingsViewModel(settings, Clock.fixed(NOW, ZoneOffset.UTC))
+private fun viewModel(
+    settings: SettingsRepository,
+    data: SettingsData = FakeData(),
+) = SettingsViewModel(settings, Clock.fixed(NOW, ZoneOffset.UTC), data)
+
+/**
+ * Lo que la sección «Datos» tiene en pantalla después de [act], **con un suscriptor puesto**:
+ * `stateIn(WhileSubscribed)` no compone nada sin suscriptor, y sin él `uiState.value` se quedaría en el
+ * estado inicial y el test comprobaría un valor por defecto creyendo que comprueba el resultado.
+ *
+ * Suscriptor sin confinar, como el `Dispatchers.Main` del test: lo que el ViewModel lanza corre al
+ * lanzarse, así que al volver de [act] no queda nada a medias más que lo que esté esperando a propósito.
+ */
+private fun observed(
+    viewModel: SettingsViewModel,
+    act: () -> Unit,
+): DataUiState {
+    val job = viewModel.uiState.launchIn(CoroutineScope(Dispatchers.Unconfined))
+    return try {
+        act()
+        viewModel.uiState.value.data
+    } finally {
+        job.cancel()
+    }
+}
+
+/** Un informe sin nada dentro, para los casos en que lo que se comprueba no es su contenido. */
+private val NOTHING_RESTORED = RestoreReport(written = emptyMap(), skipped = emptyMap(), notices = emptyList())
+
+/**
+ * La mitad de Android de «Datos», doblada: apunta con qué se la llamó y devuelve lo que se le diga.
+ *
+ * [gate] deja una operación **a medias** mientras nadie lo complete, que es lo que hace comprobable que
+ * dos operaciones a la vez no ocurren.
+ */
+private class FakeData(
+    private val status: DailyBackupStatus = DailyBackupStatus.Unknown,
+    private val gate: CompletableDeferred<Unit>? = null,
+    private val onExport: (ExportFormat) -> DataResult = { DataResult.Exported(it) },
+    private val onRestore: () -> DataResult = { DataResult.Restored(NOTHING_RESTORED) },
+) : SettingsData {
+    val exported = mutableListOf<Pair<ExportFormat, String>>()
+    val restored = mutableListOf<String>()
+
+    override suspend fun dailyBackupStatus(): DailyBackupStatus = status
+
+    override suspend fun export(
+        format: ExportFormat,
+        uri: String,
+    ): DataResult {
+        exported += format to uri
+        gate?.await()
+        return onExport(format)
+    }
+
+    override suspend fun restore(uri: String): DataResult {
+        restored += uri
+        gate?.await()
+        return onRestore()
+    }
+}
 
 /**
  * La sección de Entrenamiento (docs/07 §9): el tamaño del trozo (docs/10 §68d), la sesión que
@@ -163,6 +232,112 @@ class SettingsViewModelTest : StringSpec({
         viewModel(settings).onIntent(SettingsIntent.Reset(SettingsSection.SPEED))
         settings.current.chunkMinWords shouldBe 900
         settings.current.chunkMaxWords shouldBe 1_500
+    }
+
+    // --- Fase 7: la sección «Datos» (docs/07 §9 sección 7, docs/03 §5) ---
+
+    "exportar manda el formato y el destino que eligió el lector, y no restaura nada" {
+        val data = FakeData()
+        viewModel(FakeSettings(), data)
+            .onIntent(SettingsIntent.ExportTo(ExportFormat.RESEARCH_BUNDLE, "content://destino"))
+        data.exported shouldBe listOf(ExportFormat.RESEARCH_BUNDLE to "content://destino")
+        data.restored.shouldBeEmpty()
+    }
+
+    /**
+     * docs/03 §5: una restauración que dice «listo» sin decir qué no entró es peor que una que falla. El
+     * informe llega **entero** a la pantalla, avisos incluidos, y no resumido en un recuento.
+     */
+    "el informe de una restauración llega entero a la pantalla, con lo que se dejó fuera" {
+        val report = RestoreReport(
+            written = mapOf("sessions" to 3),
+            skipped = mapOf("texts" to 1),
+            notices = listOf(RestoreNotice.DuplicateTexts(1)),
+        )
+        val viewModel = viewModel(FakeSettings(), FakeData(onRestore = { DataResult.Restored(report) }))
+        val state = observed(viewModel) { viewModel.onIntent(SettingsIntent.RestoreFrom("content://copia")) }
+        state.lastResult shouldBe DataResult.Restored(report)
+        state.running shouldBe null
+    }
+
+    "la marca de la copia diaria se lee al entrar y llega tal cual a la pantalla" {
+        val known = DailyBackupStatus.Known(folder = "Documents/Lectio", writable = true, lastAt = NOW)
+        val viewModel = viewModel(FakeSettings(), FakeData(status = known))
+        observed(viewModel) { }.dailyBackup shouldBe known
+    }
+
+    /**
+     * Sin leerla, la pantalla no dice nada: [DailyBackupStatus.Unknown] no es «nunca se ha copiado»
+     * (docs/00 P1), y lo que impide confundirlos es que son dos casos del tipo y no un `null`.
+     */
+    "una marca que no se pudo leer no se convierte en «nunca se ha copiado»" {
+        val viewModel = viewModel(FakeSettings(), FakeData(status = DailyBackupStatus.Unknown))
+        observed(viewModel) { }.dailyBackup shouldBe DailyBackupStatus.Unknown
+    }
+
+    "con una operación en curso, la siguiente se descarta: no se exporta dos veces a la vez" {
+        val gate = CompletableDeferred<Unit>()
+        val data = FakeData(gate = gate)
+        val viewModel = viewModel(FakeSettings(), data)
+        val state = observed(viewModel) {
+            viewModel.onIntent(SettingsIntent.ExportTo(ExportFormat.FULL_JSON, "content://a"))
+            viewModel.onIntent(SettingsIntent.ExportTo(ExportFormat.FULL_JSON, "content://b"))
+            viewModel.onIntent(SettingsIntent.RestoreFrom("content://c"))
+        }
+        data.exported shouldBe listOf(ExportFormat.FULL_JSON to "content://a")
+        withClue("una restauración en medio de una exportación competiría por la misma transacción") {
+            data.restored.shouldBeEmpty()
+        }
+        state.running shouldBe DataOperation.Exporting(ExportFormat.FULL_JSON)
+        gate.complete(Unit)
+    }
+
+    /**
+     * El contrato dice que la implementación no lanza; esta comprobación es de la **segunda red** del
+     * ViewModel, porque una excepción que sube desde `viewModelScope` se lleva el proceso.
+     */
+    "si la implementación lanza, sale un fallo con su motivo y la pantalla sigue viva" {
+        val viewModel = viewModel(FakeSettings(), FakeData(onExport = { error("el proveedor se cayó") }))
+        val state = observed(viewModel) {
+            viewModel.onIntent(SettingsIntent.ExportTo(ExportFormat.SESSIONS_CSV, "content://x"))
+        }
+        val failed = state.lastResult.shouldBeInstanceOf<DataResult.Failed>()
+        failed.operation shouldBe DataOperation.Exporting(ExportFormat.SESSIONS_CSV)
+        failed.detail shouldBe "el proveedor se cayó"
+        state.running shouldBe null
+    }
+
+    "cerrar el resultado lo quita de la pantalla y no deshace nada" {
+        val data = FakeData()
+        val viewModel = viewModel(FakeSettings(), data)
+        val state = observed(viewModel) {
+            viewModel.onIntent(SettingsIntent.ExportTo(ExportFormat.FULL_JSON, "content://x"))
+            viewModel.onIntent(SettingsIntent.DismissDataResult)
+        }
+        state.lastResult shouldBe null
+        data.exported shouldBe listOf(ExportFormat.FULL_JSON to "content://x")
+    }
+
+    /**
+     * Un invariante sobre el enum entero y no tres ejemplos: si dos formatos compartieran nombre sugerido
+     * o tipo MIME, el selector ofrecería escribir un `.zip` con el nombre del volcado —o al revés— y el
+     * fichero pasaría por lo que no es. Es el fallo que docs/03 §5 evita dándoles tres nombres.
+     */
+    "los tres formatos se ofrecen con nombre y tipo propios, sin repetir ninguno" {
+        val formatos = ExportFormat.entries
+        formatos.map { ExportFiles.suggestedName(it) }.toSet() shouldHaveSize formatos.size
+        formatos.map { ExportFiles.mimeType(it) }.toSet() shouldHaveSize formatos.size
+    }
+
+    "«Datos» es la única sección sin «Restaurar»: no tiene ningún ajuste" {
+        SettingsSection.entries.filterNot { it.resettable } shouldBe listOf(SettingsSection.DATA)
+    }
+
+    "«Restaurar» en Datos no cambia ningún ajuste" {
+        val settings = FakeSettings(UserPreferences(chunkMinWords = 900, defaultWpm = 425))
+        viewModel(settings).onIntent(SettingsIntent.Reset(SettingsSection.DATA))
+        settings.current.chunkMinWords shouldBe 900
+        settings.current.defaultWpm shouldBe 425
     }
 }) {
     private class FakeSettings(initial: UserPreferences = UserPreferences()) : SettingsRepository {

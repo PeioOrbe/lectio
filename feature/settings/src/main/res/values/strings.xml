@@ -36,27 +36,96 @@
       Retención diferida (fase 7, docs/10 §94b, §96d y §141b): tampoco van al snapshot, sin aviso de
       comparabilidad.
 
-      Las dos descripciones están en **condicional** a propósito, y el condicional es el arreglo: en
-      esta versión no se pide ninguna prueba diferida. Nadie llama a `ScheduleRetention` en
-      producción, y eso es una decisión escrita —docs/08 §8, «Por qué las sondas no se cablean
-      todavía»: sin el trabajador de WorkManager, cablearlo escribiría citas que no se disparan
-      nunca y llenaría `probes.csv` de sondas con `notifiedAt` vacío, que es la señal con la que ese
-      fichero distingue «avisó y no contestó» de «nunca avisó»—. Decir «vuelven a preguntar» o
-      «avisa» afirmaba en presente algo que no ocurre, y eso es justo lo que prohíbe P1 (docs/00): la
-      aplicación no afirma lo que no hace.
+      Las dos descripciones estuvieron en **condicional** mientras nadie pedía una prueba diferida.
+      Están en indicativo porque ya se piden: al cerrar una lectura de un texto propio y corregir sus
+      preguntas se anotan las dos citas —lo hace quien escribe la comprensión inmediata—, la cola del
+      sistema las despierta y hay dónde responderlas. Lo que se dice en indicativo es **solo** eso.
 
-      El hecho, en indicativo y sin fecha, lo dice `settings_retention_probes_not_wired`, que la
-      pantalla enseña **siempre** y no detrás de ninguna bandera. No promete cuándo: «todavía no» es
-      un hecho, «en una versión próxima» sería otra promesa sin medir.
+      Y por eso `settings_retention_probes_desc` ya no dice «preguntan otra vez a las 24 horas»: con la
+      hora de aviso de fábrica —ninguna, docs/10 §141b— **no se encola ningún trabajo** y no llega
+      ninguna notificación, así que la app no viene a preguntar. La prueba queda anotada y se ofrece
+      donde hoy se ofrece: en el resumen de una sesión terminada (`AdjustmentViewModel.dueProbes`).
+      «Se ofrece en el resumen de una sesión terminada» y no «al terminar tu siguiente sesión» porque
+      salir de la fatiga sin guardar no pasa por el resumen. Decir «preguntan a las 24 horas» sin nada
+      de esto prometía que la aplicación avisaría, y de fábrica no avisa (P1, docs/00); callar que la
+      prueba queda puesta habría sido el error simétrico, que es el mismo error.
+
+      Lo que sigue sin ocurrir lo dice `settings_retention_no_auto_off`, que la pantalla enseña
+      **siempre** y no detrás de ninguna bandera: nadie cuenta las pruebas que se quedan sin
+      responder, así que las sondas **no se apagan solas tras tres seguidas**. El apagado automático
+      de docs/10 §96d tiene su sitio en el modelo y nadie lo llama; decir que ocurre sería prometer
+      algo que no pasa (P1, docs/00), y callar que no ocurre dejaría al lector esperando que la
+      aplicación deje de preguntar sola. No promete cuándo: «todavía no» es un hecho, «en una versión
+      próxima» sería otra promesa sin medir.
+
+      `settings_retention_probes_desc` tampoco dice ya que se apaguen solas, por lo mismo.
     -->
     <string name="settings_retention_probes">Pruebas de retención diferidas</string>
-    <string name="settings_retention_probes_desc">Preguntarían otra vez a las 24 horas y a los 7 días por un texto tuyo ya leído, con preguntas distintas; en los textos del corpus no se mediría. Una sin responder se quedaría sin responder y no contaría como fallo, y tras tres seguidas se apagarían solas.</string>
-    <string name="settings_retention_probes_not_wired">Todavía no funcionan. Esta versión no pide ninguna prueba diferida: al cerrar una lectura no se anota ninguna cita, no llega ningún aviso y no queda nada que responder, ni con el interruptor encendido. Lo que elijas aquí se guarda y empezará a valer cuando la aplicación sepa pedirlas; no hay fecha.</string>
+    <string name="settings_retention_probes_desc">Al terminar de leer un texto tuyo y responder sus preguntas, quedan anotadas dos pruebas más sobre él, a las 24 horas y a los 7 días, con preguntas distintas; en los textos del corpus no se mide. Sin hora de aviso, aquí abajo, no llega ninguna notificación: la prueba queda esperando y se ofrece en el resumen de una sesión terminada. Una sin responder se queda sin responder y no cuenta como fallo.</string>
+    <string name="settings_retention_no_auto_off">Lo que todavía no ocurre: nada cuenta las pruebas que dejas sin responder, así que no se apagan solas tras tres seguidas. Siguen activadas hasta que las apagues aquí.</string>
+    <string name="settings_retention_no_notice_permission">Sin permiso para avisar no llegará ningún aviso: la prueba esperará a que abras la aplicación. Las pruebas siguen activadas.</string>
+    <string name="settings_retention_notice_blocked">Android ya no volverá a preguntar por este permiso; se concede desde los ajustes del sistema.</string>
+    <string name="settings_retention_grant_notice">Permitir los avisos</string>
+    <string name="settings_retention_open_system_settings">Abrir los ajustes del sistema</string>
     <string name="settings_retention_auto_disabled">La aplicación las desactivó sola el %1$s, tras tres pruebas seguidas sin responder. Al volver a activarlas, el recuento empieza de cero.</string>
     <string name="settings_retention_hour">Hora del aviso</string>
-    <string name="settings_retention_hour_desc">A qué hora del día avisaría una prueba diferida. Sin aviso, esperaría a que abras la aplicación. Solo avisaría con las pruebas diferidas activadas.</string>
+    <string name="settings_retention_hour_desc">A qué hora del día avisa una prueba diferida. Sin aviso, espera a que abras la aplicación. Solo avisa con las pruebas diferidas activadas.</string>
     <string name="settings_retention_hour_value">%1$02d:00</string>
     <string name="settings_retention_hour_none">Sin aviso</string>
+    <!--
+      Datos (docs/07 §9, sección 7; docs/03 §5), fase 7. Tres formatos con tres públicos y una
+      restauración, cada uno con la línea que dice para qué es y qué **no** hace.
+
+      Sin «borrar» y sin tasa de muestreo del timing: el primero es la única operación capaz de
+      destruir los meses de entrenamiento de la regla 3 y ningún documento describe qué borraría
+      (docs/08 §8, decisión 3 al abrir la fase); el segundo no existe como ajuste.
+
+      Las tres negativas de `BackupRefusal` se dicen por separado porque cada una se arregla distinto:
+      elegir otro fichero, esperar a que exista una migración de copias, o el fichero está roto. Una
+      sola frase de «no se pudo restaurar» dejaría al lector sin saber cuál de las tres es.
+    -->
+    <string name="settings_section_data">Datos</string>
+    <string name="settings_data_note">Exportar no borra nada y restaurar no pisa nada. Aquí no hay «borrar»: ningún documento describe todavía qué borraría, y lo que hay son meses de entrenamiento.</string>
+    <string name="settings_data_export_bundle">Paquete de investigación</string>
+    <string name="settings_data_export_bundle_desc">Los CSV de lo medido, con el diccionario de cada columna y un schema.json que dice qué ficheros y qué columnas trae este paquete, para analizarlo fuera en R o en Python. No es una copia de seguridad: no se puede restaurar. Lleva la respuesta correcta de cada pregunta, así que leer tu propia exportación gasta el corpus.</string>
+    <string name="settings_data_export_bundle_button">Exportar el paquete (.zip)</string>
+    <string name="settings_data_export_full">Volcado completo</string>
+    <string name="settings_data_export_full_desc">La copia de seguridad, y el único fichero que se puede restaurar: no está pensado para leerlo, sino para reponer tu historial en otra instalación. Qué entró de verdad lo dice el informe al restaurar. No lleva los cuerpos de los textos, que viven aparte: habrá que volver a importar cada documento.</string>
+    <string name="settings_data_export_full_button">Exportar el volcado (.json)</string>
+    <string name="settings_data_export_sessions">Sesiones en CSV</string>
+    <string name="settings_data_export_sessions_desc">Una fila por sesión, con las columnas planas, para abrirlo en una hoja de cálculo. No sirve para restaurar.</string>
+    <string name="settings_data_export_sessions_button">Exportar las sesiones (.csv)</string>
+    <string name="settings_data_restore">Restaurar una copia</string>
+    <string name="settings_data_restore_desc">Añade a esta base lo que le falte de un volcado. Nunca pisa lo que ya está: una fila que vuelve de una copia no es más reciente que la que hay, es más vieja. Al terminar se dice qué entró, qué ya estaba y qué se dejó fuera.</string>
+    <string name="settings_data_restore_button">Elegir un volcado y restaurar</string>
+    <string name="settings_data_format_bundle">el paquete de investigación</string>
+    <string name="settings_data_format_full">el volcado completo</string>
+    <string name="settings_data_format_sessions">las sesiones en CSV</string>
+    <string name="settings_data_exporting">Escribiendo %1$s…</string>
+    <string name="settings_data_restoring">Restaurando…</string>
+    <string name="settings_data_exported">Escrito %1$s donde lo has pedido.</string>
+    <string name="settings_data_export_failed">No se ha podido escribir %1$s. No se ha cambiado nada de tus datos.</string>
+    <string name="settings_data_restore_failed">No se ha podido restaurar. No se ha escrito nada: lo que había sigue igual.</string>
+    <string name="settings_data_failed_detail">El sistema dijo: %1$s</string>
+    <string name="settings_data_restored">Restaurado. Filas escritas: %1$s. Ya estaban y no se han tocado: %2$s.</string>
+    <string name="settings_data_restored_written">Escritas, por tabla: %1$s</string>
+    <string name="settings_data_restored_skipped">Ya estaban, por tabla: %1$s</string>
+    <string name="settings_data_restored_nothing_left_out">No se ha dejado nada fuera.</string>
+    <string name="settings_data_notice_duplicate_texts">%1$s texto(s) no entran: ya estaban con otro identificador y el mismo contenido, así que la biblioteca no se duplica. Con ellos se queda fuera lo que colgaba de ellos.</string>
+    <string name="settings_data_notice_orphans">No entran por faltarles aquello de lo que cuelgan: %1$s. Una fila que apunta a un texto o a una sesión que no está no se puede abrir ni analizar.</string>
+    <string name="settings_data_notice_already_present">Ya estaban en la base y no se han tocado: %1$s. No es un error: es la prueba de que restaurar no pisa nada.</string>
+    <string name="settings_data_notice_different_device">La copia viene de otro dispositivo (%1$s; ahora, %2$s): el timing y la pantalla no son los mismos, así que lo de antes y lo de después no son la misma serie. Conviene volver a medir la línea base, y esta versión no la sustituye: la referencia se escribe una sola vez y los textos reservados se gastan al leerlos.</string>
+    <string name="settings_data_notice_missing_text_bodies">%1$s texto(s) restaurados sin su cuerpo en el disco: no lo lleva el volcado, y el respaldo en la nube tampoco, que deja fuera los textos importados. La biblioteca los enseñará y no se podrán abrir hasta que vuelvas a importar el documento original: es el mismo contenido, así que no se duplica nada y se repone el cuerpo sin tocar la ficha ni sus trozos.</string>
+    <string name="settings_data_notice_profile_not_overwritten">El perfil y los niveles de la copia NO se han restaurado: este móvil ya tiene progreso propio y no se pisa. La línea base, el nivel y los totales siguen siendo los de aquí.</string>
+    <string name="settings_data_notice_discontinuity_marked">Queda marcada una discontinuidad con la fecha de esta restauración (%1$s): lo de antes y lo de después no se midió en el mismo dispositivo. No se ha excluido ni borrado nada del histórico.</string>
+    <string name="settings_data_notice_discontinuity_not_marked">No se marca ninguna discontinuidad: de esa copia no ha entrado ninguna sesión, así que las series no cambian y no hay corte que señalar.</string>
+    <string name="settings_data_refusal_not_a_backup">No se ha restaurado nada: el fichero no es un volcado de Lectio. Comprueba que has elegido un lectio-full.json y no otro fichero.</string>
+    <string name="settings_data_refusal_wrong_schema">No se ha restaurado nada: el fichero es de la versión %1$d del esquema y esta aplicación usa la %2$d. No se intenta a medias a propósito: las columnas cambian de una versión a otra, y rellenar las que faltan con su valor por defecto haría pasar por medido algo que nadie midió.</string>
+    <string name="settings_data_refusal_broken_table">No se ha restaurado nada: la tabla «%1$s» del fichero no encaja con esta versión. El fichero está dañado o no es de esta aplicación. Detalle: %2$s</string>
+    <string name="settings_data_daily_folder">La copia diaria automática se escribe en %1$s, con el día en el nombre. La aplicación no borra nada de esa carpeta: crece, y la limpias tú.</string>
+    <string name="settings_data_daily_not_supported">En esta versión de Android no se escribe ninguna copia diaria: hace falta Android 10 o posterior. Mientras tanto, exporta el volcado a mano desde aquí.</string>
+    <string name="settings_data_daily_never">Todavía no se ha escrito ninguna.</string>
+    <string name="settings_data_daily_last">La última se escribió el %1$s.</string>
     <string name="settings_section_grouping">Agrupación</string>
     <string name="settings_grouping_claim">Agrupar varias palabras en una sola fijación es una propuesta del método de Campayo, no un resultado establecido. Lo que esta aplicación hace es medirlo: cuántas palabras por fijación sostienes sin que baje tu comprensión.</string>
     <string name="settings_words_per_fixation">Palabras por fijación</string>

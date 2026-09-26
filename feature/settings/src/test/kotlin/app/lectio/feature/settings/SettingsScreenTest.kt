@@ -8,6 +8,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.ExportFormat
+import app.lectio.domain.RestoreNotice
+import app.lectio.domain.RestoreReport
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Instant
@@ -21,9 +24,18 @@ import org.robolectric.annotation.Config
  * otra, y lo que se guarda es esa otra. Lo que se comprueba es el cambio que emite la pantalla, aplicado a
  * los ajustes que se enseñan.
  *
- * Y dos cosas de las sondas diferidas (fase 7): la constancia del apagado automático (docs/10 §96d), que
- * se enseña **solo** cuando fue la app quien las apagó, y el aviso de que en esta versión no se piden,
- * que se enseña **siempre** (P1, docs/00; docs/08 §8).
+ * De las sondas diferidas (fase 7): la constancia del apagado automático (docs/10 §96d), que se enseña
+ * **solo** cuando fue la app quien las apagó; el aviso de lo que en esta versión todavía no ocurre —nada
+ * cuenta las omisiones, así que no se apagan solas—, que se enseña **siempre** (P1, docs/00); y lo que la
+ * falta del permiso de avisar cambia, que se dice solo cuando hay un aviso que perder.
+ *
+ * Y la sección «Datos» (docs/07 §9 sección 7, docs/03 §5): un botón por formato, la restauración, las tres
+ * negativas dichas distinto, el informe entero y la copia diaria donde no se escribe.
+ *
+ * De la fase 7, lo que la revisión encontró aquí: los avisos de una restauración se pintan **en esta
+ * pantalla** desde los casos de `RestoreNotice` —antes eran frases en español compuestas en
+ * `:data:sessions`, y con la interfaz en inglés se leían en español—, y ninguna de las dos exportaciones
+ * promete «todas las tablas», que era falso en las dos y volvía a falsearse con cada tabla nueva.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp")
@@ -64,15 +76,15 @@ class SettingsScreenTest {
     }
 
     /**
-     * P1 (docs/00) aplicado a una función que **no está**: en esta versión nadie llama a
-     * `ScheduleRetention` (docs/08 §8, «Por qué las sondas no se cablean todavía»), así que la pantalla
-     * lo dice. Se comprueba con el interruptor **encendido**, que es como sale de fábrica y el caso en
-     * que la pantalla prometía una pregunta para mañana que no iba a llegar.
+     * P1 (docs/00) aplicado a la mitad de la función que **sigue sin estar**: las sondas ya se piden y se
+     * disparan, pero nadie cuenta las que se quedan sin responder, así que no se apagan solas tras tres
+     * seguidas. Con el interruptor **encendido**, que es como sale de fábrica, es cuando el lector podría
+     * estar esperando que la aplicación deje de preguntar sola.
      */
     @Test
-    fun conElInterruptorEncendidoSeDiceQueTodaviaNoSePiden() {
+    fun conElInterruptorEncendidoSeDiceQueNoSeApaganSolas() {
         show(UserPreferences(deferredRetentionEnabled = true))
-        compose.onNodeWithText(NOT_WIRED, substring = true).assertExists()
+        compose.onNodeWithText(NO_AUTO_OFF, substring = true).assertExists()
     }
 
     /**
@@ -80,31 +92,332 @@ class SettingsScreenTest {
      * hecho de esta versión. Una bandera podría quedarse en `false` y devolver la promesa a la pantalla.
      */
     @Test
-    fun apagadasTambienSeDiceQueTodaviaNoSePiden() {
+    fun apagadasTambienSeDiceQueNoSeApaganSolas() {
         show(UserPreferences(deferredRetentionEnabled = false))
-        compose.onNodeWithText(NOT_WIRED, substring = true).assertExists()
+        compose.onNodeWithText(NO_AUTO_OFF, substring = true).assertExists()
     }
 
     /**
-     * Y la descripción no vuelve al presente. «Vuelven a preguntar a las 24 horas…» afirmaba que ocurre
-     * algo que no ocurre: es la cadena que la revisión marcó, y si alguien deshace el condicional este
-     * test lo dice sin depender de cómo esté redactado el resto.
+     * Y ninguna cadena de la sección afirma que se apaguen solas, que es la mitad que sigue sin existir.
+     * El aviso honesto dice «no se apagan solas tras tres seguidas», con el «no» delante; lo que este test
+     * persigue es el otro orden —«tras tres seguidas se apagan (o apagarían) solas»—, que solo aparece si
+     * alguien vuelve a prometerlo.
      */
     @Test
-    fun laDescripcionNoAfirmaEnPresenteQueSeVuelvaAPreguntar() {
+    fun ningunaCadenaAfirmaQueSeApaguenSolas() {
         show(UserPreferences())
-        compose.onNodeWithText(PRESENT_CLAIM, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(AUTO_OFF_CLAIM, substring = true).assertDoesNotExist()
     }
 
-    /** Ajustes con Entrenamiento desplegado y [preferences] en pantalla. */
-    private fun show(preferences: UserPreferences) {
-        val state = SettingsUiState(
-            loading = false,
-            preferences = preferences,
-            expanded = setOf(SettingsSection.TRAINING),
+    // --- El permiso de avisar (fase 7): se pide al encender, y si se deniega se dice qué se pierde ---
+
+    /**
+     * Denegado y con las sondas encendidas: se dice que no llegará ningún aviso y se ofrece concederlo.
+     * Lo que **no** se dice es que las sondas dejen de funcionar: la cita se anota igual y se pregunta al
+     * abrir la aplicación.
+     */
+    @Test
+    fun sinPermisoSeDiceQueNoLlegaraNingunAvisoYSeOfreceConcederlo() {
+        val intents = show(
+            UserPreferences(deferredRetentionEnabled = true),
+            notifications = NotificationAccess.DENIED,
         )
-        compose.setContent { LectioTheme(dynamicColor = false) { SettingsScreen(state, onIntent = {}) } }
+        compose.onNodeWithText(NO_NOTICE, substring = true).assertExists()
+        compose.onNodeWithText(GRANT).performScrollTo().performClick()
         compose.waitForIdle()
+        intents shouldBe listOf(SettingsIntent.RequestNotificationAccess)
+    }
+
+    /**
+     * Con dos negativas Android ya no pregunta (docs/07 §9, decidido en la fase 7): ofrecer «permitir»
+     * sería un botón que no abre nada, así que lo que se ofrece es ir a los ajustes del sistema.
+     */
+    @Test
+    fun conElPermisoBloqueadoSeOfreceElSistemaYNoVolverAPedirlo() {
+        val intents = show(
+            UserPreferences(deferredRetentionEnabled = true),
+            notifications = NotificationAccess.BLOCKED,
+        )
+        compose.onNodeWithText(GRANT).assertDoesNotExist()
+        compose.onNodeWithText(OPEN_SYSTEM).performScrollTo().performClick()
+        compose.waitForIdle()
+        intents shouldBe listOf(SettingsIntent.OpenSystemNotificationSettings)
+    }
+
+    /** Por debajo de la API 33 el permiso no existe: no se dice nada de él, porque no hay nada que decir. */
+    @Test
+    fun sinPermisoQueConcederNoSeDiceNadaDelPermiso() {
+        show(UserPreferences(deferredRetentionEnabled = true), notifications = NotificationAccess.NOT_NEEDED)
+        compose.onNodeWithText(NO_NOTICE, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(GRANT).assertDoesNotExist()
+    }
+
+    /** Con las sondas apagadas no hay ningún aviso que perder, así que tampoco se habla del permiso. */
+    @Test
+    fun conLasSondasApagadasNoSeHablaDelPermiso() {
+        show(UserPreferences(deferredRetentionEnabled = false), notifications = NotificationAccess.DENIED)
+        compose.onNodeWithText(NO_NOTICE, substring = true).assertDoesNotExist()
+    }
+
+    // --- «Datos» (docs/07 §9 sección 7, docs/03 §5) ---
+
+    /*
+     * Los tres formatos tienen **tres botones**, y cada uno pide el suyo: docs/03 §5 los distingue porque
+     * el volcado es la copia de seguridad y el paquete es el fichero de análisis, y confundirlos es
+     * exactamente lo que un solo botón de «exportar» provocaría. Un test por botón y no un bucle: la regla
+     * de Compose es una composición por test.
+     */
+
+    @Test
+    fun elBotonDelPaquetePideElPaquete() {
+        tapping("Exportar el paquete (.zip)") shouldBe
+            listOf(SettingsIntent.ExportRequested(ExportFormat.RESEARCH_BUNDLE))
+    }
+
+    @Test
+    fun elBotonDelVolcadoPideElVolcado() {
+        tapping("Exportar el volcado (.json)") shouldBe listOf(SettingsIntent.ExportRequested(ExportFormat.FULL_JSON))
+    }
+
+    @Test
+    fun elBotonDeLasSesionesPideElCsvDeSesiones() {
+        tapping("Exportar las sesiones (.csv)") shouldBe
+            listOf(SettingsIntent.ExportRequested(ExportFormat.SESSIONS_CSV))
+    }
+
+    @Test
+    fun restaurarPideElFicheroAntesDeTocarNada() {
+        tapping("Elegir un volcado y restaurar") shouldBe listOf(SettingsIntent.RestoreRequested)
+    }
+
+    /*
+     * Las tres negativas de `BackupRefusal` se dicen **distinto** (docs/08 §8): cada una se arregla de otra
+     * forma, y «no se pudo restaurar» a secas dejaría al lector sin saber cuál de las tres es. Cada test
+     * comprueba que la suya dice que no se restauró nada, que dice lo suyo, y que **no** dice lo de las
+     * otras dos: sin esa última parte, tres cadenas iguales pasarían los tres tests.
+     */
+
+    @Test
+    fun unFicheroQueNoEsUnVolcadoSeDiceComoTal() {
+        refused(RestoreRefusal.NotABackup, own = NOT_A_BACKUP, others = listOf(WRONG_SCHEMA, BROKEN_TABLE))
+    }
+
+    @Test
+    fun unVolcadoDeOtroEsquemaSeDiceConLasDosVersiones() {
+        refused(
+            RestoreRefusal.WrongSchema(fileVersion = 7, appVersion = 9),
+            own = WRONG_SCHEMA,
+            others = listOf(NOT_A_BACKUP, BROKEN_TABLE),
+        )
+    }
+
+    @Test
+    fun unaTablaQueNoEncajaSeDiceConSuNombre() {
+        refused(
+            RestoreRefusal.BrokenTable(table = "sessions", detail = "columna que falta"),
+            own = BROKEN_TABLE,
+            others = listOf(NOT_A_BACKUP, WRONG_SCHEMA),
+        )
+    }
+
+    /**
+     * El informe no se resume en «listo» (regla 3): se ven las filas escritas, las que ya estaban —que no
+     * es un error— y el aviso de lo que se dejó fuera, con su motivo.
+     */
+    @Test
+    fun elInformeDiceQueEntroQueYaEstabaYQueSeDejoFuera() {
+        restored(listOf(RestoreNotice.DuplicateTexts(1)))
+        compose.onNodeWithText("Filas escritas: 3", substring = true).assertExists()
+        compose.onNodeWithText("sessions 3", substring = true).assertExists()
+        compose.onNodeWithText("texts 1", substring = true).assertExists()
+        compose.onNodeWithText("1 texto(s) no entran", substring = true).assertExists()
+    }
+
+    /**
+     * Cada aviso de `RestoreNotice` se pinta con **su** frase y con sus datos dentro (docs/03 §5): el
+     * recuento, los nombres de tabla, los dos modelos de móvil y la fecha de la marca. Si a un caso le
+     * faltara su cadena no compilaría, y si la frase no llevara los datos, aquí se vería.
+     *
+     * Y ninguno sale como el nombre de su clase, que es lo que se leería si alguien pintara el sellado con
+     * un `toString()`.
+     */
+    @Test
+    fun cadaAvisoSePintaConSuFraseYConSusDatos() {
+        restored(
+            listOf(
+                RestoreNotice.DuplicateTexts(2),
+                RestoreNotice.Orphans(mapOf("sessions" to 4)),
+                RestoreNotice.AlreadyPresent(mapOf("answers" to 5)),
+                RestoreNotice.DifferentDevice(inBackup = listOf("Pixel 7"), current = "Pixel 9"),
+                RestoreNotice.MissingTextBodies(3),
+                RestoreNotice.ProfileNotOverwritten,
+                RestoreNotice.DiscontinuityMarked(Instant.parse("2026-09-25T04:10:00Z")),
+            ),
+        )
+        listOf(
+            "2 texto(s) no entran",
+            "sessions 4",
+            "answers 5",
+            "Pixel 7; ahora, Pixel 9",
+            "3 texto(s) restaurados sin su cuerpo",
+            "El perfil y los niveles de la copia NO se han restaurado",
+            "Queda marcada una discontinuidad",
+        ).forEach { compose.onNodeWithText(it, substring = true).assertExists() }
+        compose.onNodeWithText("RestoreNotice", substring = true).assertDoesNotExist()
+    }
+
+    /**
+     * P1 en la dirección que añade G315: que el volcado fuera de otro móvil **y no se marcara** nada
+     * también se dice, porque callarlo dejaría creer que hay un corte registrado que no está.
+     */
+    @Test
+    fun unaDiscontinuidadQueNoSeMarcoTambienSeDice() {
+        restored(listOf(RestoreNotice.DiscontinuityNotMarked))
+        compose.onNodeWithText("No se marca ninguna discontinuidad", substring = true).assertExists()
+    }
+
+    /**
+     * El defecto que esto arregla: los avisos eran frases en español compuestas en `:data:sessions`, así
+     * que un móvil con el sistema en inglés los leía en español. Ahora llegan como casos de un sellado y la
+     * frase sale de `values-en/`.
+     */
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp")
+    fun losAvisosSalenEnElIdiomaDeLaInterfaz() {
+        restored(listOf(RestoreNotice.ProfileNotOverwritten))
+        compose.onNodeWithText("were NOT restored", substring = true).assertExists()
+        compose.onNodeWithText("El perfil y los niveles", substring = true).assertDoesNotExist()
+    }
+
+    /**
+     * El volcado no promete «todas las tablas»: una descripción que enumera «todas» deja de ser cierta cada
+     * vez que el esquema crece, y ya lo fue —`device_discontinuity` no estaba dentro—. Lo que dice es para
+     * qué sirve el fichero y qué no lleva.
+     */
+    @Test
+    fun elVolcadoNoPrometeTodasLasTablas() {
+        show(expanded = setOf(SettingsSection.DATA))
+        compose.onNodeWithText(ALL_TABLES, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(ONLY_RESTORABLE, substring = true).assertExists()
+        compose.onNodeWithText(NO_BODIES, substring = true).assertExists()
+    }
+
+    /** Y el paquete tampoco: lo que enumera sus ficheros es el `schema.json` que va dentro. */
+    @Test
+    fun elPaqueteNoPrometeTodasLasTablasYDiceQueNoSeRestaura() {
+        show(expanded = setOf(SettingsSection.DATA))
+        compose.onNodeWithText(ALL_TABLES_CSV, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(SCHEMA_SAYS, substring = true).assertExists()
+        compose.onNodeWithText(NOT_A_BACKUP_BUNDLE, substring = true).assertExists()
+    }
+
+    /**
+     * En la API 26–28 no hay copia diaria y **se dice** (docs/03 §5.2): una copia que se cree hecha es peor
+     * que ninguna.
+     *
+     * Y no se dice nada más: ni «todavía no se ha escrito ninguna», que haría esperar que alguna llegue, ni
+     * la carpeta, que afirmaría que ahí se escribe. Decir el «no» que no es es igual de falso que decir el
+     * «sí» que no es.
+     */
+    @Test
+    fun dondeNoHayCopiaDiariaSeDiceYNoSePrometeNiCarpetaNiPrimeraCopia() {
+        show(
+            data = DataUiState(
+                dailyBackup = DailyBackupStatus.Known(folder = "Documents/Lectio", writable = false, lastAt = null),
+            ),
+            expanded = setOf(SettingsSection.DATA),
+        )
+        compose.onNodeWithText(NO_DAILY, substring = true).assertExists()
+        compose.onNodeWithText(NEVER_COPIED, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(DAILY_FOLDER, substring = true).assertDoesNotExist()
+    }
+
+    /** Y donde sí se escribe, se dice la carpeta y que la aplicación no borra nada de ella. */
+    @Test
+    fun dondeSiHayCopiaDiariaSeDiceLaCarpetaYLaFechaDeLaUltima() {
+        show(
+            data = DataUiState(
+                dailyBackup = DailyBackupStatus.Known(
+                    folder = "Documents/Lectio",
+                    writable = true,
+                    lastAt = Instant.parse("2026-09-25T04:10:00Z"),
+                ),
+            ),
+            expanded = setOf(SettingsSection.DATA),
+        )
+        compose.onNodeWithText(DAILY_FOLDER, substring = true).assertExists()
+        compose.onNodeWithText(NEVER_COPIED, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(NO_DAILY, substring = true).assertDoesNotExist()
+    }
+
+    /** Y sin haber leído la marca no se dice ni «nunca» ni una fecha: no se sabe (docs/00 P1). */
+    @Test
+    fun sinLeerLaMarcaNoSeDiceNiNuncaNiUnaFecha() {
+        show(data = DataUiState(dailyBackup = DailyBackupStatus.Unknown), expanded = setOf(SettingsSection.DATA))
+        compose.onNodeWithText(NEVER_COPIED, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(NO_DAILY, substring = true).assertDoesNotExist()
+    }
+
+    /**
+     * Ajustes en pantalla con lo que se le pase, y los intents que emitió. Devuelve la lista **viva**: se
+     * consulta después de tocar.
+     */
+    private fun show(
+        preferences: UserPreferences = UserPreferences(),
+        data: DataUiState = DataUiState(),
+        expanded: Set<SettingsSection> = setOf(SettingsSection.TRAINING),
+        notifications: NotificationAccess = NotificationAccess.NOT_NEEDED,
+    ): MutableList<SettingsIntent> {
+        val intents = mutableListOf<SettingsIntent>()
+        val state = SettingsUiState(loading = false, preferences = preferences, expanded = expanded, data = data)
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                SettingsScreen(state, notifications = notifications, onIntent = { intents += it })
+            }
+        }
+        compose.waitForIdle()
+        return intents
+    }
+
+    /** Los intents que salen de tocar [button] con «Datos» desplegado. */
+    private fun tapping(button: String): List<SettingsIntent> {
+        val intents = show(expanded = setOf(SettingsSection.DATA))
+        compose.onNodeWithText(button).performScrollTo().performClick()
+        compose.waitForIdle()
+        return intents
+    }
+
+    /**
+     * Una negativa en pantalla: dice que no se restauró nada, dice **lo suyo** y no dice lo de las otras.
+     */
+    private fun refused(
+        refusal: RestoreRefusal,
+        own: String,
+        others: List<String>,
+    ) {
+        show(data = DataUiState(lastResult = DataResult.Refused(refusal)), expanded = setOf(SettingsSection.DATA))
+        compose.onNodeWithText(NOTHING_RESTORED, substring = true).assertExists()
+        compose.onNodeWithText(own, substring = true).assertExists()
+        others.forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
+    }
+
+    /**
+     * El informe de una restauración en pantalla, con los avisos que se le pasen. Las filas escritas y las
+     * que ya estaban son siempre las mismas: lo que cambia de un test a otro son los avisos.
+     */
+    private fun restored(notices: List<RestoreNotice>) {
+        show(
+            data = DataUiState(
+                lastResult = DataResult.Restored(
+                    RestoreReport(
+                        written = mapOf("sessions" to 3),
+                        skipped = mapOf("texts" to 1),
+                        notices = notices,
+                    ),
+                ),
+            ),
+            expanded = setOf(SettingsSection.DATA),
+        )
     }
 
     /** La sesión que queda guardada tras tocar [tap] con [current] elegida. */
@@ -118,6 +431,7 @@ class SettingsScreenTest {
             LectioTheme(dynamicColor = false) {
                 SettingsScreen(
                     SettingsUiState(loading = false, preferences = shown, expanded = setOf(SettingsSection.TRAINING)),
+                    notifications = NotificationAccess.NOT_NEEDED,
                     onIntent = { intents += it },
                 )
             }
@@ -133,8 +447,59 @@ class SettingsScreenTest {
 /** El principio de la constancia de docs/10 §96d en español, sin la fecha, que depende de la zona. */
 private const val AUTO_DISABLED = "La aplicación las desactivó sola"
 
-/** El hecho de `settings_retention_probes_not_wired`, la frase que no admite otra lectura. */
-private const val NOT_WIRED = "Esta versión no pide ninguna prueba diferida"
+/** El hecho de `settings_retention_no_auto_off`: lo que en esta versión todavía no ocurre. */
+private const val NO_AUTO_OFF = "Lo que todavía no ocurre"
 
-/** Lo que decía `settings_retention_probes_desc` antes, en presente, y no puede volver. */
-private const val PRESENT_CLAIM = "Vuelven a preguntar"
+/**
+ * La promesa que no puede volver: el apagado automático de docs/10 §96d **no está llamado por nadie**.
+ * Es el orden de palabras que solo sale de una afirmación; el aviso honesto lleva el «no» delante («no se
+ * apagan solas tras tres seguidas») y no cae aquí.
+ */
+private const val AUTO_OFF_CLAIM = "tras tres seguidas se apag"
+
+/** El principio de `settings_retention_no_notice_permission`, sin depender del resto de la frase. */
+private const val NO_NOTICE = "Sin permiso para avisar"
+
+private const val GRANT = "Permitir los avisos"
+private const val OPEN_SYSTEM = "Abrir los ajustes del sistema"
+
+/** Lo que las tres negativas comparten: ninguna deja la base a medias. */
+private const val NOTHING_RESTORED = "No se ha restaurado nada"
+
+// Lo propio de cada negativa, que es lo que la distingue de las otras dos.
+private const val NOT_A_BACKUP = "no es un volcado de Lectio"
+private const val WRONG_SCHEMA = "versión 7 del esquema"
+private const val BROKEN_TABLE = "«sessions» del fichero no encaja"
+
+/** Que en esta versión de Android no se escribe ninguna copia diaria (docs/03 §5.2). */
+private const val NO_DAILY = "no se escribe ninguna copia diaria"
+
+/** Que la copia diaria se escribe en una carpeta, que solo es cierto donde se escribe. */
+private const val DAILY_FOLDER = "se escribe en Documents/Lectio"
+
+/** Que todavía no hay ninguna copia diaria, que solo se dice donde sí se escriben. */
+private const val NEVER_COPIED = "Todavía no se ha escrito ninguna"
+
+// --- Lo que las dos descripciones de exportación no pueden volver a prometer ---
+//
+// «Todas las tablas» era falso en los dos: al volcado le faltaba `device_discontinuity` y el paquete lleva
+// doce CSV de las tablas de medida, no las dieciocho del volcado. Y envejece mal: cada tabla nueva vuelve a
+// falsearlo sin que nadie toque la cadena. Lo que dicen ahora es para qué sirve cada fichero.
+
+/** La promesa que no puede volver al volcado. */
+private const val ALL_TABLES = "Todas las tablas de las dos bases"
+
+/** La promesa que no puede volver al paquete. */
+private const val ALL_TABLES_CSV = "Todas las tablas en CSV"
+
+/** Lo que distingue al volcado, y es cierto: es el único que se restaura. */
+private const val ONLY_RESTORABLE = "el único fichero que se puede restaurar"
+
+/** Y lo que no lleva, que es lo que obliga a reimportar cada documento (docs/03 §5.1). */
+private const val NO_BODIES = "No lleva los cuerpos de los textos"
+
+/** Quien enumera los ficheros del paquete es el propio paquete, así que la cadena no envejece. */
+private const val SCHEMA_SAYS = "schema.json que dice qué ficheros"
+
+/** Y el paquete dice lo que no es, que es la confusión que costaría datos. */
+private const val NOT_A_BACKUP_BUNDLE = "No es una copia de seguridad"

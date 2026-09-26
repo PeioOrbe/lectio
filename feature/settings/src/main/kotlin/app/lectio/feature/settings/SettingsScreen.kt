@@ -24,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,9 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.ui.claim.ClaimNote
+import app.lectio.domain.ExportFormat
+import app.lectio.domain.RestoreNotice
+import app.lectio.domain.RestoreReport
 import app.lectio.engine.metrics.ScoreFormula
 import app.lectio.engine.orp.OrpStrategyId
 import app.lectio.engine.rsvp.ChunkTiming
@@ -56,14 +61,19 @@ private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
 /**
  * Ajustes (docs/07 §9): secciones plegadas con valores por defecto sensatos, una línea de
  * explicación por ajuste, el aviso de comparabilidad en cada ajuste que congela el snapshot y
- * «Restaurar» por sección, que restaura lo que la sección tiene en pantalla. Datos y avanzado llegan con
- * su fase. Los límites de velocidad, el suelo de palabra y los dos
+ * «Restaurar» por sección, que restaura lo que la sección tiene en pantalla. Avanzado llega con su fase;
+ * «Datos» llega con la fase 7. Los límites de velocidad, el suelo de palabra y los dos
  * tamaños de trozo se acotan entre sí, y el ViewModel guarda siempre ajustes coherentes.
+ *
+ * [notifications] **no tiene valor por defecto a propósito**: cada quien que pinte esta pantalla tiene
+ * que decir qué sabe del permiso de avisar. Un defecto como «no hace falta» se quedaría puesto el día que
+ * alguien olvidara pasarlo, y la pantalla callaría que ningún aviso va a llegar (docs/00 P1).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
+    notifications: NotificationAccess,
     onIntent: (SettingsIntent) -> Unit,
 ) {
     Scaffold(
@@ -105,7 +115,10 @@ fun SettingsScreen(
                 AppearanceSection(p, change)
             }
             Section(SettingsSection.TRAINING, R.string.settings_section_training, state, onIntent) {
-                TrainingSection(p, change, onIntent)
+                TrainingSection(p, change, notifications, onIntent)
+            }
+            Section(SettingsSection.DATA, R.string.settings_section_data, state, onIntent) {
+                DataSection(state.data, onIntent)
             }
             DiagnosticsSection(onIntent)
         }
@@ -250,6 +263,7 @@ private fun AppearanceSection(
 private fun TrainingSection(
     p: UserPreferences,
     change: Change,
+    notifications: NotificationAccess,
     onIntent: (SettingsIntent) -> Unit,
 ) {
     Text(
@@ -267,7 +281,7 @@ private fun TrainingSection(
     }
     ComprehensionSettings(p, change)
     SessionSettings(p, change)
-    RetentionSettings(p, change, onIntent)
+    RetentionSettings(p, change, notifications, onIntent)
 }
 
 /**
@@ -284,34 +298,44 @@ private fun TrainingSection(
  * Si las apagó la app, se dice **cuándo y que fue ella**: §96d pide que la desactivación no desaparezca
  * en silencio, y con el interruptor apagado y sin más texto no habría forma de saber quién lo apagó.
  *
- * **Y se dice que esto todavía no funciona**, que es lo que P1 (docs/00) obliga a decir aquí: en esta
- * versión nadie llama a `ScheduleRetention`, así que cerrar una lectura no anota ninguna cita en
- * `retention_probe`, no se encola nada y no llega ningún aviso —ni con el interruptor encendido, que de
- * fábrica lo está—. No es un olvido que se arregle cableándolo: docs/08 §8 («Por qué las sondas no se
- * cablean todavía») lo deja por escrito, porque sin el trabajador de WorkManager las filas se
- * escribirían para no dispararse nunca y `probes.csv` perdería la señal con la que distingue «avisó y no
- * contestó» de «nunca avisó». Lo que se arregla, entonces, es **lo que la pantalla dice**.
+ * **Lo que en esta versión sí ocurre y lo que no, dicho por separado** (docs/00 P1). Sí: cerrar una
+ * lectura de un texto propio anota sus dos citas, la cola del sistema las despierta y hay dónde
+ * responderlas, así que las dos descripciones vuelven a indicativo. **No**: nadie cuenta las sondas que
+ * se quedan sin responder, así que **no se apagan solas tras tres seguidas**, y eso lo sigue diciendo
+ * `settings_retention_no_auto_off`. El apagado automático de docs/10 §96d tiene su sitio en el modelo
+ * —`withDeferredRetentionProbesDisabledByApp` y `RetentionSwitch.OFF_AFTER_MISSES`— y **nadie lo llama**:
+ * decir que se apagan solas sería prometer algo que no pasa, y callar que no se apagan dejaría al lector
+ * esperando que la aplicación dejara de preguntar.
  *
- * El aviso no lleva bandera en [SettingsUiState] y no se puede ocultar: no es un estado del lector, es
+ * Ese aviso no lleva bandera en [SettingsUiState] y no se puede ocultar: no es un estado del lector, es
  * un hecho de esta versión, y una bandera es algo que puede quedarse en `false` y dejar la promesa en
- * pantalla. Cuando las sondas se cableen, lo que se borra es esta línea y el condicional de las dos
- * descripciones. Tampoco es un [ClaimNote]: las categorías de P2 clasifican afirmaciones sobre la
- * lectura —evidencia, propuesta, hipótesis—, y «esto no está hecho» no es ninguna de las tres.
+ * pantalla. Tampoco es un [ClaimNote]: las categorías de P2 clasifican afirmaciones sobre la lectura
+ * —evidencia, propuesta, hipótesis—, y «esto no está hecho» no es ninguna de las tres.
+ *
+ * **Y el permiso de avisar** ([notifications]): se pide al **encender** el interruptor, que es cuando
+ * significa algo, y lo pide la Route, que es quien tiene actividad. Si se deniega, el interruptor se queda
+ * encendido —el lector quiere las sondas— y lo que cambia es que no llegará ningún aviso y la sonda
+ * esperará a que abra la aplicación; eso se dice, en vez de fingir que avisará. Con
+ * [NotificationAccess.BLOCKED] ya no se ofrece conceder, porque Android no volvería a preguntar: se ofrece
+ * ir a los ajustes del sistema. Y en la API 26–32 ([NotificationAccess.NOT_NEEDED]) no se dice nada,
+ * porque no hay permiso que conceder y un aviso sobre un permiso que no existe sería un estado inventado.
  */
 @Composable
 private fun RetentionSettings(
     p: UserPreferences,
     change: Change,
+    notifications: NotificationAccess,
     onIntent: (SettingsIntent) -> Unit,
 ) {
     SwitchRow(DEFERRED_RETENTION, p.deferredRetentionEnabled) { v ->
         onIntent(SettingsIntent.SetDeferredRetention(v))
     }
     Text(
-        stringResource(R.string.settings_retention_probes_not_wired),
+        stringResource(R.string.settings_retention_no_auto_off),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
     )
+    if (p.deferredRetentionEnabled) NotificationAccessNote(notifications, onIntent)
     val autoDisabledAt = p.deferredRetentionAutoDisabledAt
     if (autoDisabledAt != null) {
         Text(
@@ -432,6 +456,367 @@ private fun ComprehensionSettings(
     SwitchRow(CONFIDENCE, p.confidenceRatingEnabled) { v -> change { it.copy(confidenceRatingEnabled = v) } }
 }
 
+/**
+ * Lo que la falta del permiso de avisar cambia, y qué se puede hacer con ello.
+ *
+ * Con [NotificationAccess.NOT_NEEDED] —API 26–32, donde el permiso no existe— y con
+ * [NotificationAccess.GRANTED] **no se dice nada**: un aviso sobre un permiso que no hace falta, o que ya
+ * está dado, sería un estado inventado (docs/00 P1).
+ *
+ * Los dos «no» se dicen distinto porque se arreglan distinto: denegado una vez se puede volver a pedir, y
+ * con dos negativas Android ya no pregunta y lo único que queda es ir a los ajustes del sistema. Ofrecer
+ * «conceder» en ese caso sería un botón que no hace nada.
+ *
+ * Lo que **no** dice: que las sondas dejen de funcionar. Sin permiso la cita se anota igual y se pregunta
+ * al abrir la aplicación; lo que se pierde es el aviso.
+ */
+@Composable
+private fun NotificationAccessNote(
+    access: NotificationAccess,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    if (access == NotificationAccess.NOT_NEEDED || access == NotificationAccess.GRANTED) return
+    Text(
+        stringResource(R.string.settings_retention_no_notice_permission),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+    if (access == NotificationAccess.BLOCKED) {
+        Text(
+            stringResource(R.string.settings_retention_notice_blocked),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(
+            onClick = { onIntent(SettingsIntent.OpenSystemNotificationSettings) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.settings_retention_open_system_settings)) }
+    } else {
+        OutlinedButton(
+            onClick = { onIntent(SettingsIntent.RequestNotificationAccess) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.settings_retention_grant_notice)) }
+    }
+}
+
+/**
+ * Datos (docs/07 §9, sección 7; docs/03 §5): los tres formatos de exportación y la restauración de un
+ * volcado. Hasta la fase 7 la maquinaria estaba escrita y probada y **no tenía botón**.
+ *
+ * **Los tres formatos son tres cosas distintas y se dicen por separado** (docs/03 §5): el paquete de
+ * investigación es para analizar fuera, el volcado es la copia de seguridad —y el único que se puede
+ * restaurar— y el CSV de sesiones es para una hoja de cálculo. Un solo botón de «exportar» haría elegir a
+ * ciegas y confundir la copia de seguridad con el fichero de análisis.
+ *
+ * **No hay «Borrar»**, aunque el punto 7 de docs/07 §9 lo enumere: es la única operación capaz de destruir
+ * los meses de entrenamiento de la regla 3 y ningún documento describe qué borraría (docs/08 §8, decisión 3
+ * al abrir la fase). **Ni tasa de muestreo del timing**: ese ajuste no existe en `UserPreferences`, y una
+ * fila que no cambia nada sería peor que no tenerla.
+ *
+ * Mientras una operación corre, los cuatro botones quedan apagados: el ViewModel descartaría el segundo
+ * toque de todas formas, y un botón que se puede pulsar y no hace nada no se distingue de uno roto.
+ */
+@Composable
+private fun DataSection(
+    state: DataUiState,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    Text(
+        stringResource(R.string.settings_data_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val busy = state.running != null
+    ExportRow(EXPORT_BUNDLE, ExportFormat.RESEARCH_BUNDLE, R.string.settings_data_export_bundle_button, busy, onIntent)
+    ExportRow(EXPORT_FULL, ExportFormat.FULL_JSON, R.string.settings_data_export_full_button, busy, onIntent)
+    ExportRow(
+        EXPORT_SESSIONS,
+        ExportFormat.SESSIONS_CSV,
+        R.string.settings_data_export_sessions_button,
+        busy,
+        onIntent,
+    )
+    SettingLabel(RESTORE)
+    OutlinedButton(
+        onClick = { onIntent(SettingsIntent.RestoreRequested) },
+        enabled = !busy,
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(R.string.settings_data_restore_button)) }
+    DailyBackupNote(state.dailyBackup)
+    val running = state.running
+    if (running != null) RunningNote(running)
+    val result = state.lastResult
+    if (result != null) DataResultNote(result, onIntent)
+}
+
+/** Un formato de exportación: su explicación de una línea y su botón, que abre el selector del sistema. */
+@Composable
+private fun ExportRow(
+    setting: Setting,
+    format: ExportFormat,
+    button: Int,
+    busy: Boolean,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    SettingLabel(setting)
+    OutlinedButton(
+        onClick = { onIntent(SettingsIntent.ExportRequested(format)) },
+        enabled = !busy,
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(button)) }
+}
+
+/**
+ * La copia diaria automática (docs/03 §5.1 punto 2 y §5.2): dónde escribe y qué ha escrito.
+ *
+ * Con [DailyBackupStatus.Unknown] **no se dice nada**: todavía no se ha leído la marca, y «no lo sé» no es
+ * «nunca».
+ *
+ * Donde la copia **no** se escribe no sale nada más que eso. En la API 26–28 no se escribe —no existe
+ * `RELATIVE_PATH` de MediaStore y el manifiesto no declara `WRITE_EXTERNAL_STORAGE`— y eso hay que decirlo
+ * (docs/03 §5.2: una copia que se cree hecha es peor que ninguna). Ni la carpeta ni «todavía no se ha
+ * escrito ninguna»: la primera diría que ahí **se escribe**, que es falso, y la segunda haría esperar que
+ * alguna llegue. Decir el «no» que no es hace creer que la aplicación hace algo que no hace (docs/00 P1).
+ */
+@Composable
+private fun DailyBackupNote(status: DailyBackupStatus) {
+    val known = status as? DailyBackupStatus.Known ?: return
+    if (!known.writable) {
+        Text(
+            stringResource(R.string.settings_data_daily_not_supported),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        return
+    }
+    Text(
+        stringResource(R.string.settings_data_daily_folder, known.folder),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val last = known.lastAt
+    Text(
+        if (last == null) {
+            stringResource(R.string.settings_data_daily_never)
+        } else {
+            stringResource(R.string.settings_data_daily_last, appDate(last))
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/**
+ * Lo que está pasando, como región activa cortés (docs/07 §10): una exportación de meses de datos tarda, y
+ * una barra muda no dice nada a quien no la ve.
+ */
+@Composable
+private fun RunningNote(running: DataOperation) {
+    Text(
+        when (running) {
+            is DataOperation.Exporting -> stringResource(
+                R.string.settings_data_exporting,
+                stringResource(formatName(running.format)),
+            )
+            DataOperation.Restoring -> stringResource(R.string.settings_data_restoring)
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.tertiary,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+/**
+ * El resultado de la última operación, hasta que el lector lo cierra.
+ *
+ * Región activa cortés por lo mismo que [RunningNote]: aparece sin que nadie toque nada.
+ */
+@Composable
+private fun DataResultNote(
+    result: DataResult,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        when (result) {
+            is DataResult.Exported -> Text(
+                stringResource(R.string.settings_data_exported, stringResource(formatName(result.format))),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            is DataResult.Restored -> RestoreReportNote(result.report)
+            is DataResult.Refused -> Text(
+                refusalText(result.refusal),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            is DataResult.Failed -> FailedNote(result)
+        }
+        TextButton(onClick = { onIntent(SettingsIntent.DismissDataResult) }) {
+            Text(stringResource(I18nR.string.common_close))
+        }
+    }
+}
+
+/**
+ * Qué pasó con una restauración (docs/03 §5): **qué entró, qué ya estaba y qué se dejó fuera con su
+ * motivo**, los tres por separado. No se resume en «listo»: los datos del lector son meses de
+ * entrenamiento irreemplazables (regla 3) y tiene derecho a saber qué pasó con ellos.
+ *
+ * «Ya estaba» **no es un error**: es lo normal al restaurar sobre datos, y es la prueba de que una
+ * restauración no pisa nada.
+ *
+ * Los nombres de las tablas van **sin traducir** y a propósito: son los mismos identificadores que llevan
+ * los ficheros del paquete y las tablas del volcado, así que traducirlos separaría lo que el lector ve de
+ * lo que encontraría en el fichero. Los recuentos sí llevan el separador de miles del idioma.
+ *
+ * Los avisos van uno por línea y **sin resumirlos en un recuento**: cada uno dice un hecho distinto, y
+ * «3 avisos» no diría ninguno. Llegan como casos de [RestoreNotice] y la frase se escribe **aquí**
+ * ([noticeText]), que es el único sitio del proyecto donde hay dos idiomas con la misma clave; antes eran
+ * cadenas en español compuestas en `:data:sessions` y con la interfaz en inglés se leían en español.
+ *
+ * **No todos son «lo que se dejó fuera»**: [RestoreNotice.DiscontinuityMarked] es una fila que esta
+ * restauración **escribió**. Por eso el «no se ha dejado nada fuera» es del caso vacío y no de este bloque.
+ */
+@Composable
+private fun RestoreReportNote(report: RestoreReport) {
+    val locale = uiLocale()
+    Text(
+        stringResource(
+            R.string.settings_data_restored,
+            formatCount(report.totalWritten, locale),
+            formatCount(report.totalSkipped, locale),
+        ),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (report.written.isNotEmpty()) {
+        Text(
+            stringResource(R.string.settings_data_restored_written, tableCounts(report.written, locale)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (report.skipped.isNotEmpty()) {
+        Text(
+            stringResource(R.string.settings_data_restored_skipped, tableCounts(report.skipped, locale)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (report.notices.isEmpty()) {
+        Text(
+            stringResource(R.string.settings_data_restored_nothing_left_out),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        report.notices.forEach { notice ->
+            Text(
+                noticeText(notice, locale),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+    }
+}
+
+/**
+ * Los ocho casos de [RestoreNotice], cada uno con su cadena en los dos idiomas (docs/03 §5).
+ *
+ * **El `when` es exhaustivo y eso es el mecanismo, no un detalle de estilo**: el día que la capa de datos
+ * tenga algo nuevo que contar de una restauración, esto no compila hasta que ese hecho tenga su frase en
+ * `values/` y en `values-en/`. Una cadena escrita en Kotlin no la ve la guarda del build que exige las
+ * mismas claves en los dos idiomas, porque no hay clave que comparar.
+ *
+ * Lo que cada frase tiene que decir y lo que no puede decir está en el KDoc de cada caso. Dos que se
+ * pierden fácil:
+ *  - **el cuerpo de un texto no está a salvo en ningún respaldo** (docs/03 §5.1), así que la frase manda a
+ *    reimportar el documento original, que es lo único que lo repone;
+ *  - **una discontinuidad marcada no excluye ni borra nada** del histórico, y volver a medir la línea base
+ *    es lo que §25d **propone**. La frase lo dice y añade lo que hoy es cierto y no se puede callar (P1 en
+ *    las dos direcciones, G315): esta versión **no** sustituye la línea base —`RecordBaseline` la escribe
+ *    solo la primera vez y los textos reservados se gastan al leerlos—, así que la propuesta es para el
+ *    lector y no una oferta de la aplicación.
+ *
+ * @param locale el idioma de la interfaz, que entra por parámetro porque quien pinta el informe ya lo
+ *  tiene: leerlo ocho veces en el `when` no lo haría más cierto.
+ */
+@Composable
+private fun noticeText(
+    notice: RestoreNotice,
+    locale: Locale,
+): String = when (notice) {
+    is RestoreNotice.DuplicateTexts -> stringResource(
+        R.string.settings_data_notice_duplicate_texts,
+        formatCount(notice.count, locale),
+    )
+    is RestoreNotice.Orphans -> stringResource(
+        R.string.settings_data_notice_orphans,
+        tableCounts(notice.byTable, locale),
+    )
+    is RestoreNotice.AlreadyPresent -> stringResource(
+        R.string.settings_data_notice_already_present,
+        tableCounts(notice.byTable, locale),
+    )
+    // Los modelos vienen ya ordenados (ver el KDoc del caso) y pueden ser varios: se enumeran tal cual,
+    // que es lo que el lector reconoce, y el suyo de ahora va aparte para que se vea cuál es cuál.
+    is RestoreNotice.DifferentDevice -> stringResource(
+        R.string.settings_data_notice_different_device,
+        notice.inBackup.joinToString(", "),
+        notice.current,
+    )
+    is RestoreNotice.MissingTextBodies -> stringResource(
+        R.string.settings_data_notice_missing_text_bodies,
+        formatCount(notice.count, locale),
+    )
+    RestoreNotice.ProfileNotOverwritten -> stringResource(R.string.settings_data_notice_profile_not_overwritten)
+    // Solo la fecha: la marca se guarda con su instante, pero lo que el lector necesita para encontrarla
+    // en una serie por días es el día, como en el resto de la aplicación.
+    is RestoreNotice.DiscontinuityMarked -> stringResource(
+        R.string.settings_data_notice_discontinuity_marked,
+        appDate(notice.at),
+    )
+    RestoreNotice.DiscontinuityNotMarked -> stringResource(R.string.settings_data_notice_discontinuity_not_marked)
+}
+
+/** No se pudo, con lo que dijera el sistema si dijo algo. Si no dijo nada, no se inventa un motivo. */
+@Composable
+private fun FailedNote(failed: DataResult.Failed) {
+    Text(
+        when (val operation = failed.operation) {
+            is DataOperation.Exporting -> stringResource(
+                R.string.settings_data_export_failed,
+                stringResource(formatName(operation.format)),
+            )
+            DataOperation.Restoring -> stringResource(R.string.settings_data_restore_failed)
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+    val detail = failed.detail
+    if (!detail.isNullOrBlank()) {
+        Text(
+            stringResource(R.string.settings_data_failed_detail, detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Los tres motivos de [RestoreRefusal], cada uno con lo que hay que hacer para arreglarlo. */
+@Composable
+private fun refusalText(refusal: RestoreRefusal): String = when (refusal) {
+    RestoreRefusal.NotABackup -> stringResource(R.string.settings_data_refusal_not_a_backup)
+    is RestoreRefusal.WrongSchema -> stringResource(
+        R.string.settings_data_refusal_wrong_schema,
+        refusal.fileVersion,
+        refusal.appVersion,
+    )
+    is RestoreRefusal.BrokenTable -> stringResource(
+        R.string.settings_data_refusal_broken_table,
+        refusal.table,
+        refusal.detail,
+    )
+}
+
 /** Diagnóstico: el bloque de calibración de docs/08 §7, que no es un ajuste ni deja sesión. */
 @Composable
 private fun DiagnosticsSection(onIntent: (SettingsIntent) -> Unit) {
@@ -473,8 +858,12 @@ private fun Section(
                 .weight(1f)
                 .padding(start = 8.dp),
         )
-        TextButton(onClick = { onIntent(SettingsIntent.Reset(section)) }) {
-            Text(stringResource(I18nR.string.settings_reset_section))
+        // Solo las secciones con ajustes: «Datos» son acciones, y un «Restaurar» que no restaura nada
+        // sería un botón que miente (`SettingsSection.resettable`).
+        if (section.resettable) {
+            TextButton(onClick = { onIntent(SettingsIntent.Reset(section)) }) {
+                Text(stringResource(I18nR.string.settings_reset_section))
+            }
         }
     }
     if (open) content()
@@ -759,6 +1148,17 @@ private val DEFERRED_RETENTION =
 private val RETENTION_HOUR =
     Setting(R.string.settings_retention_hour, R.string.settings_retention_hour_desc)
 
+// --- Datos (fase 7): no son ajustes, son acciones, así que ninguno lleva aviso de comparabilidad ---
+//
+// Tres formatos con tres públicos (docs/03 §5), cada uno con la línea que dice para qué es y qué no
+// lleva. El volcado es el único que se restaura; el paquete es el único que lleva el diccionario de
+// variables y las respuestas correctas, y su línea dice lo que eso implica con N = 1.
+private val EXPORT_BUNDLE = Setting(R.string.settings_data_export_bundle, R.string.settings_data_export_bundle_desc)
+private val EXPORT_FULL = Setting(R.string.settings_data_export_full, R.string.settings_data_export_full_desc)
+private val EXPORT_SESSIONS =
+    Setting(R.string.settings_data_export_sessions, R.string.settings_data_export_sessions_desc)
+private val RESTORE = Setting(R.string.settings_data_restore, R.string.settings_data_restore_desc)
+
 /** Con menos de cuatro ítems la escala bruta va de 25 en 25 puntos y no distingue nada. */
 private const val QUESTIONS_MIN = 4
 
@@ -770,6 +1170,12 @@ private const val QUESTIONS_MAX = 8
 @Composable
 private fun SettingsScreenPreview() {
     LectioTheme(dynamicColor = false) {
-        SettingsScreen(SettingsUiState(loading = false, expanded = setOf(SettingsSection.SPEED)), onIntent = {})
+        SettingsScreen(
+            SettingsUiState(loading = false, expanded = setOf(SettingsSection.SPEED)),
+            // La vista previa corre sin DI y sin actividad: no sabe nada del permiso, y por eso dice lo
+            // único cierto en ella, que es que aquí no hace falta pedir nada.
+            notifications = NotificationAccess.NOT_NEEDED,
+            onIntent = {},
+        )
     }
 }
