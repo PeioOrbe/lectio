@@ -139,7 +139,7 @@
     <string name="stats_card_band_none">sin ±</string>
     <string name="stats_card_band_unknown">%1$d puntos no traen ±: su ajuste no dejó con qué calcularlo, y sin él no se dibuja ninguna banda. No es un ± 0.</string>
     <string name="stats_card_target">Objetivo de comprensión</string>
-    <string name="stats_card_target_value">%1$s bruta · %2$s corregida por azar (k = %3$d)</string>
+    <string name="stats_card_target_value">%1$s bruta · %2$s corregida por azar, con %3$d opciones por pregunta</string>
     <string name="stats_card_target_today">El objetivo que sale es el de hoy: no se guarda el que había en cada ajuste, así que si lo cambiaste en Ajustes, la serie tiene un escalón que no es progreso.</string>
     <string name="stats_card_target_mixed">Las lecturas de este grupo no tienen todas el mismo número de opciones por pregunta, así que el objetivo corregido casa con unas y no con otras.</string>
 
@@ -158,6 +158,7 @@
     <!-- Comparación de modos: barras de velocidad efectiva, solo entre lecturas equiparables. -->
     <string name="stats_card_modes_title">Comparación de modos</string>
     <string name="stats_card_modes_no_band">Todavía no hay lecturas equiparables: para comparar modos hacen falta lecturas de trozos de dificultad parecida, medida con la misma fórmula.</string>
+    <string name="stats_card_difficulty_formula_app">la escala propia de la aplicación</string>
     <string name="stats_card_modes_band">Comparadas solo entre lecturas de trozos con dificultad congelada de %1$.2f a %2$.2f, medida con la fórmula %3$s.</string>
     <string name="stats_card_formula_unknown">desconocida</string>
     <string name="stats_card_modes_value">velocidad efectiva %1$d WPM, comprensión %2$s</string>
@@ -184,7 +185,7 @@
 
     <!-- Transferencia: velocidad efectiva en texto no entrenado, en serie y con la línea base marcada. -->
     <string name="stats_card_transfer_title">Transferencia</string>
-    <string name="stats_card_transfer_no_points">Todavía no hay ninguna prueba de transferencia medida. Es la tarjeta que más tarda en tener datos.</string>
+    <string name="stats_card_transfer_no_points">Esta versión todavía no ofrece ninguna prueba de transferencia; llega en una fase posterior. Los puntos que pueda haber aquí son los de tu línea base, que es su referencia.</string>
     <string name="stats_card_transfer_axis_y">Velocidad efectiva, de 0 a %1$d</string>
     <string name="stats_card_transfer_axis_x">Sesiones de entrenamiento cerradas antes de cada prueba, de 0 a %1$d</string>
     <string name="stats_card_transfer_description">Serie de %1$d pruebas de transferencia, %2$d de ellas de la línea base. %3$s</string>

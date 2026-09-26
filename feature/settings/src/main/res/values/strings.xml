@@ -67,6 +67,12 @@
     <string name="settings_retention_notice_blocked">Android ya no volverá a preguntar por este permiso; se concede desde los ajustes del sistema.</string>
     <string name="settings_retention_grant_notice">Permitir los avisos</string>
     <string name="settings_retention_open_system_settings">Abrir los ajustes del sistema</string>
+    <!--
+      Hoy **no se escribe nunca**: nada en producción pone `deferredRetentionAutoDisabledAt`,
+      porque el contador de omisiones de docs/10 §96d no existe todavía (lo dice, al lado,
+      settings_retention_no_auto_off). Se conserva para cuando ese contador llegue; si saliéramos
+      de la fase sin él, esta cadena afirmaría que la app hizo algo que no sabe hacer.
+    -->
     <string name="settings_retention_auto_disabled">La aplicación las desactivó sola el %1$s, tras tres pruebas seguidas sin responder. Al volver a activarlas, el recuento empieza de cero.</string>
     <string name="settings_retention_hour">Hora del aviso</string>
     <string name="settings_retention_hour_desc">A qué hora del día avisa una prueba diferida. Sin aviso, espera a que abras la aplicación. Solo avisa con las pruebas diferidas activadas.</string>

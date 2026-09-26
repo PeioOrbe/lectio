@@ -40,6 +40,12 @@
     <string name="settings_retention_notice_blocked">Android will not ask about this permission again; you grant it from the system settings.</string>
     <string name="settings_retention_grant_notice">Allow reminders</string>
     <string name="settings_retention_open_system_settings">Open the system settings</string>
+    <!--
+      Hoy **no se escribe nunca**: nada en producción pone `deferredRetentionAutoDisabledAt`,
+      porque el contador de omisiones de docs/10 §96d no existe todavía (lo dice, al lado,
+      settings_retention_no_auto_off). Se conserva para cuando ese contador llegue; si saliéramos
+      de la fase sin él, esta cadena afirmaría que la app hizo algo que no sabe hacer.
+    -->
     <string name="settings_retention_auto_disabled">The app switched them off by itself on %1$s, after three tests in a row with no answer. Turning them back on starts the count from zero.</string>
     <string name="settings_retention_hour">Reminder time</string>
     <string name="settings_retention_hour_desc">What time of day a deferred test reminds you. With no reminder, it waits until you open the app. It only reminds you with deferred tests on.</string>

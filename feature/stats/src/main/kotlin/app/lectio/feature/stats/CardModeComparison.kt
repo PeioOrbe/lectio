@@ -54,7 +54,11 @@ fun CardModeComparison(
                     R.string.stats_card_modes_band,
                     band.start,
                     band.endInclusive,
-                    card.difficultyFormulaId ?: stringResource(R.string.stats_card_formula_unknown),
+                    // El nombre de la escala, no su clave: la fila guarda `DIFFICULTY_1` y eso en
+                    // pantalla no dice nada (el mismo criterio que `scoreFormulaLabel`).
+                    card.difficultyFormulaId
+                        ?.let { stringResource(difficultyFormulaLabel(it)) }
+                        ?: stringResource(R.string.stats_card_formula_unknown),
                 ),
             )
             card.rows.forEach { ModeBar(row = it, top = top) }

@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.lectio.core.model.ImportProvenance
 import app.lectio.domain.LeftOutReadings
 import app.lectio.engine.metrics.ScoreFormula
 import kotlin.math.roundToInt
@@ -195,6 +196,20 @@ internal fun ScoreFormulaNote(
  * es la que el proyecto usa salvo que se diga lo contrario, y **no** se inventa un nombre para algo que no
  * se reconoce.
  */
+/**
+ * El nombre de una fórmula de dificultad, por lo mismo que [scoreFormulaLabel]: `DIFFICULTY_1` es la
+ * clave con la que la fila dice con qué se midió, y en pantalla no dice nada.
+ *
+ * Solo hay una fórmula, así que cualquier otra clave —una fila de una versión futura— se dice
+ * **desconocida** y no se disfraza de la que hay.
+ */
+@StringRes
+internal fun difficultyFormulaLabel(formulaId: String): Int = if (formulaId == ImportProvenance.DIFFICULTY_FORMULA) {
+    R.string.stats_card_difficulty_formula_app
+} else {
+    R.string.stats_card_formula_unknown
+}
+
 @StringRes
 internal fun scoreFormulaLabel(formulaId: String): Int = when (formulaId) {
     ScoreFormula.THRESHOLDED -> R.string.stats_card_score_formula_thresholded

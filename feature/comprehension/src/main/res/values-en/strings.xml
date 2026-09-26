@@ -90,7 +90,7 @@
     </plurals>
     <string name="retention_probe_note">It measures what is left of that reading. It does not change its comprehension or its speed, which were measured back then: this is stored separately, as a point on the forgetting curve.</string>
     <string name="retention_probe_late">This answer arrives past the window’s grace period. It is stored all the same, with its real delay, and grouped apart: it is not discarded.</string>
-    <string name="retention_probe_tally_note">These are three or four questions: you get the number of correct answers and not a percentage, which would say more than they measure.</string>
+    <string name="retention_probe_tally_note">You get the number of correct answers, not a percentage: this test measures what you remember of that reading and does not change its comprehension, which comes from the questions right after it.</string>
     <string name="retention_probe_unscored">Answered, and no question scored: not measured. It is not a zero.</string>
     <string name="retention_probe_stays_pending">Nothing has been stored: the test is still pending.</string>
     <string name="retention_probe_already_title">You already answered this test</string>

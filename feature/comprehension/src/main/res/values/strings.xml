@@ -130,7 +130,7 @@
     </plurals>
     <string name="retention_probe_note">Mide lo que te queda de aquella lectura. No cambia su comprensión ni su velocidad, que se midieron entonces: esto se guarda aparte, como un punto de la curva de olvido.</string>
     <string name="retention_probe_late">Esta respuesta llega pasado el plazo de gracia de la ventana. Se guarda igual, con su retraso real, y se agrupa aparte: no se descarta.</string>
-    <string name="retention_probe_tally_note">Son tres o cuatro preguntas: se dan los aciertos y no un porcentaje, que diría más de lo que miden.</string>
+    <string name="retention_probe_tally_note">Se dan los aciertos y no un porcentaje: esta prueba mide lo que recuerdas de aquella lectura y no cambia su comprensión, que es la de las preguntas de justo después.</string>
     <string name="retention_probe_unscored">Respondida, y ninguna pregunta puntuó: sin medir. No es un cero.</string>
     <string name="retention_probe_stays_pending">No se ha guardado nada: la prueba sigue pendiente.</string>
     <!--
