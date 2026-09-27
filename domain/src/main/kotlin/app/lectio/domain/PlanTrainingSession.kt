@@ -169,6 +169,13 @@ class PlanTrainingSession(
      * se reparte ([split]) en cuanto sus trozos sin leer ([unreadQueue]) alcanzan. Los reservados para una
      * medida que no se repite, los terminados y los que no tienen trozos no son candidatos, como en
      * [PlanProgramSession].
+     *
+     * **Y tampoco los que un experimento en curso tiene reservados** (`PlanProgramSession.reservedForExperiments`),
+     * que es lo que hay que descontar **aquí** y no solo en el plan del nivel: en los niveles 1–5 estos
+     * pasos eligen primero, así que descontarlo después no habría servido de nada y el par de la completa
+     * podía gastar el trozo virgen que una plaza espera. Los curados son candidatos de verdad —se
+     * prefieren los propios, pero con el corpus del MVP y sin un PDF importado no hay otros—, así que el
+     * caso no es hipotético.
      */
     private suspend fun pick(
         split: Split,
@@ -177,10 +184,11 @@ class PlanTrainingSession(
         val candidates = library().first()
             .filter { it.text.trainable && !it.finished && it.chunkCount > 0 }
             .sortedWith(compareBy<LibraryEntry> { it.text.source == TextSource.CURATED }.then(libraryPreference()))
+        val busy = reserved + program.reservedForExperiments()
         val runs = mutableListOf<ChunkRun>()
         for (entry in candidates) {
             val text = overview(entry.text.id).first()
-            val queue = text?.unreadQueue(reserved).orEmpty()
+            val queue = text?.unreadQueue(busy).orEmpty()
             if (text != null && queue.isNotEmpty()) {
                 runs += ChunkRun(entry.text, text, queue)
                 split(runs)?.let { return it }

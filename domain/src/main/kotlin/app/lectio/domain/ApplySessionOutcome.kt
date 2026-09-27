@@ -147,10 +147,19 @@ class ApplySessionOutcome(
     private val settings: SettingsRepository,
     private val clock: Clock,
     private val ids: IdSource,
-    levelTable: LevelTable = LevelTable(),
+    private val levelTable: LevelTable = LevelTable(),
+    /**
+     * Las pruebas de transferencia, para el criterio del nivel 7 ([levelSevenTransferPassed]); null
+     * mientras nadie implemente el puerto, y entonces entra como no superada, igual que en la pantalla
+     * ([ObserveLevelStatus]). Va al final y con valor por defecto para no romper a quien ya construye esto.
+     */
+    transfers: TransferRepository? = null,
 ) {
     private val observations = SessionObservations(questions)
     private val progression = LevelProgression(levelTable)
+
+    /** Quien decide si el nivel 7 tiene su prueba superada; la regla es de `TransferTests`. */
+    private val transferTests = transfers?.let { TransferTestPassed(sessions, it) }
 
     /** La línea base en el perfil, si esta sesión es una y se midió (docs/10 §83b, G102). */
     private val baseline = RecordBaseline(profiles)
@@ -414,10 +423,12 @@ class ApplySessionOutcome(
      * mismo filtro que lee la pantalla de niveles (`ObserveLevelStatus`), para que el resumen y el perfil
      * digan lo mismo del mismo nivel. [sustainableWpm] es la de [levelSustainable].
      *
-     * TODO (fase 8): el nivel 7 pide además una prueba de transferencia superada (docs/07 §6) y
-     * aquí entra siempre como no superada; hará falta un puerto `transferTests()` sobre las
-     * sesiones `TRANSFER_TEST` (docs/08 §4). Hasta entonces el veredicto lo dice (`transferMissing`)
-     * y el nivel 8 no se abre.
+     * **El nivel 7 pide además una prueba de transferencia superada** (docs/07 §6), y se pregunta con la
+     * misma regla que la pantalla ([levelSevenTransferPassed]): una prueba número 2, medida y dentro del
+     * análisis, con comprensión bruta ≥ 0,80. Mientras nadie implemente `TransferRepository` no hay
+     * ninguna fila que mirar, entra como no superada y el veredicto lo dice (`transferMissing`), así que
+     * el nivel 8 no se abre. Se pregunta **solo cuando el nivel la pide**: leer las pruebas y los pasos de
+     * sus sesiones en cada cierre de cualquier nivel serían dos consultas por nada.
      */
     private suspend fun levelStep(
         session: SessionRecord,
@@ -427,10 +438,12 @@ class ApplySessionOutcome(
         val levelId = session.levelId
         if (session.plannedBy != SessionOrigin.LEVEL_PROGRAM || levelId == null) return null
         val counted = sessions.levelStepsOf(levelId).filter { it.counts }
+        // solo el 7 la pide: con `&&` delante, los demás niveles no leen las pruebas ni sus pasos
+        val needsTransfer = levelTable[levelId].criterion?.requiresTransferTest == true
         val verdict = progression.evaluate(
             levelId = levelId,
             sessions = counted.toLevelSessions(),
-            transferTestPassed = TRANSFER_TEST_PASSED,
+            transferTestPassed = needsTransfer && levelSevenTransferPassed(transferTests),
         )
         val stored = levels.get(levelId)
             ?: error("el nivel $levelId no tiene fila: la base no se sembró (docs/03 §2.8)")

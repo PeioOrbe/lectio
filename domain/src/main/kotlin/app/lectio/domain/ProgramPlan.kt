@@ -111,7 +111,10 @@ fun LevelPresentation.applyTo(snapshot: SessionConfigSnapshot): SessionConfigSna
  * **Qué se excluye.** Los textos quitados de la biblioteca y los reservados para la línea base o la
  * prueba de transferencia (`reservedFor`, docs/06 §2.2): entrenar con uno de esos gasta lo que no se
  * puede reponer. Y los terminados: con todos sus trozos leídos, o leídos enteros en la fase 1, antes
- * de tener trozos (`readWholeBeforeChunks`), que como texto completo ya no son nuevos.
+ * de tener trozos (`readWholeBeforeChunks`), que como texto completo ya no son nuevos. Y los **trozos
+ * que un experimento en curso tiene reservados y sin leer**
+ * ([ExperimentRepository.reservedSegmentIds]), por lo mismo: la plaza que los espera necesita el texto
+ * virgen, y entrenar con uno lo gastaría para siempre (docs/08 §3.1).
  *
  * **Preferencia.** El texto leído más recientemente sin terminar, como «Seguir leyendo» (docs/10
  * §70d), y después los no empezados, el importado más recientemente primero. En los niveles que
@@ -133,6 +136,15 @@ class PlanProgramSession(
     private val sessions: SessionRepository,
     private val profiles: ProfileRepository,
     private val table: LevelTable = LevelTable(),
+    /**
+     * Los experimentos, solo para descontar lo que un experimento en curso tiene reservado
+     * ([reservedForExperiments]). **Null es «no hay puerto que preguntar»**, y hoy es la verdad y no un
+     * atajo: nadie implementa `ExperimentRepository` todavía —Room llega en la capa C de la fase 8—, así
+     * que no puede haber ninguna plaza reservada. En cuanto lo haya, quien lo inyecta tiene que pasarlo
+     * aquí: va al final y con valor por defecto para que los módulos de Hilt sigan compilando mientras
+     * no exista, y **ninguna guarda automática comprueba que se pase** (informe de la capa B).
+     */
+    private val experiments: ExperimentRepository? = null,
 ) {
     private val library = ObserveLibrary(texts, sessions)
     private val overview = ObserveTextOverview(texts, sessions)
@@ -140,9 +152,10 @@ class PlanProgramSession(
     /**
      * El plan del nivel [levelId], o del vigente del perfil.
      *
-     * @param reserved trozos que ya leen otros pasos de la misma sesión: no se proponen. Si el que
-     *   tocaría está entre ellos, se propone el siguiente sin leer ni reservar del mismo texto
-     *   ([nextUnread]); un texto completo reservado no vale.
+     * @param reserved trozos que ya leen otros pasos de la misma sesión: no se proponen. Se les suman los
+     *   que un experimento en curso tiene reservados ([reservedForExperiments]), que quien llama no tiene
+     *   por qué conocer. Si el que tocaría está entre ellos, se propone el siguiente sin leer ni reservar
+     *   del mismo texto ([nextUnread]); un texto completo reservado no vale.
      * @param preferTextId el texto que leen esos pasos, que se mira antes que los demás.
      */
     suspend operator fun invoke(
@@ -158,11 +171,30 @@ class PlanProgramSession(
         val candidates = library().first()
             .filter { it.text.trainable && !it.finished }
             .sortedWith(compareBy<LibraryEntry> { it.text.id != preferTextId }.then(libraryPreference(counted)))
+        // Los de los otros pasos de la sesión y los de un experimento en curso, juntos y en un solo
+        // sitio: los dos son «un trozo que otro va a leer», y los dos caminos de abajo —el trozo y el
+        // texto completo— ya saben descontarlos. Separarlos daría dos reglas que pueden discrepar.
+        val busy = reserved + reservedForExperiments()
         return when {
-            requirement.chunk -> chunkPlan(level, requirement, candidates, reserved)
-            else -> wholePlan(level, requirement, candidates, reserved)
+            requirement.chunk -> chunkPlan(level, requirement, candidates, busy)
+            else -> wholePlan(level, requirement, candidates, busy)
         }
     }
+
+    /**
+     * Los trozos que un experimento en curso tiene reservados y sin leer, o ninguno si no hay puerto que
+     * preguntar ([experiments]). No se filtra por experimento cerrado ni por plaza cumplida: eso ya lo
+     * decide el puerto, que devuelve solo la reserva viva (docs/08 §3.1).
+     *
+     * **Es público porque este no es el único plan que elige texto para entrenar.** En los niveles 1–5 la
+     * sesión completa reparte sus pasos de lectura **antes** de llamar aquí
+     * ([PlanTrainingSession], `othersFirst`), así que si la reserva solo se descontara dentro de esta
+     * clase el par de la completa podría gastar justo el trozo que una plaza espera, y la plaza no tiene
+     * forma de enterarse. Lo encontró la revisión de la capa B. El plan de entrenamiento llama aquí en vez
+     * de pedir el puerto por su cuenta: así la regla —qué cuenta como reservado— sigue teniendo un solo
+     * dueño, y quien inyecta el puerto lo inyecta una vez.
+     */
+    suspend fun reservedForExperiments(): Set<String> = experiments?.reservedSegmentIds()?.toSet().orEmpty()
 
     /**
      * Trozo o texto completo, y el rango del nivel. Es texto completo desde la primera palanca
