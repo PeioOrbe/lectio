@@ -155,8 +155,35 @@ se puede usar desde la app. Las decisiones, **G334–G349** en `docs/09` §15; l
   dejaba pasar, así que el preregistro habría bloqueado para siempre una predicción cuyo veredicto iba
   a ser «no se puede decir».
 
-**Lo que queda de la fase**, en `docs/08` §8: la capa **B** (el motor y `:domain`), la **C** (los tres
-ficheros de la exportación y la restauración) y la **D** (`:feature:experiments`, el módulo 42).
+**Hecha la capa B**, con el CI entero en verde: **322 suites y 3.007 tests**, 0 fallos. Es el motor y
+`:domain`, y sigue sin poder usarse desde la app —los puertos no tienen implementación de Room hasta la
+capa C y no hay pantalla hasta la D—: los dos puertos, `ExperimentRunner` con el contrapeso ABBA y el
+emparejamiento por dificultad, el preregistro con sus **nueve negativas**, el informe de `docs/08` §3.2,
+el calendario de las pruebas de transferencia con su equiparación, la sesión de una plaza y el nivel 7,
+que deja de tener su TODO. Las decisiones, **G350–G379** en `docs/09` §15.
+
+**Lo que de verdad importa de la capa B, en cuatro cosas:**
+- **El informe se había quedado sin dueño**, y el fallo es de reparto, no de código: una tarea escribió
+  la aritmética y ninguna armaba las filas desde las sesiones, así que la pieza que el criterio de
+  aceptación nombra se habría quedado sin escribir sin que nada fallara. Es la forma exacta de G324 de
+  la fase 7, y van dos fases seguidas (G374).
+- **Mi derivación del tope de 750 WPM estaba incompleta** y lo encontró una lente: las pausas de frase y
+  de párrafo van al mismo presupuesto fijo, así que el tope **rechaza lo imposible** pero no garantiza
+  que todo texto cuadre. El informe dice que no filtra por `fit.exact`, que es la mitad que `docs/09`
+  G63 dejaba elegir (G376). Un tope que sí fuera suficiente caería a ~200 WPM.
+- **La reserva de textos se descontaba en una de las tres puertas.** En los niveles 1–5 los pasos de
+  lectura de la sesión completa eligen **antes** que el del nivel, así que el par podía gastar el trozo
+  virgen que una plaza espera; y la ronda de transferencia come del mismo fondo. Ahora las tres, con su
+  test cada una, y entre un experimento y una ronda **manda el experimento** (G377, G378).
+- **Un refutador puede refutar el fichero equivocado.** Dos hallazgos reales se tumbaron porque los
+  refutadores leyeron `docs/`, donde la frase estaba bien, y el defecto estaba en un KDoc. Al integrar
+  hay que comprobar cada hallazgo refutado **en el fichero que nombra**.
+
+**Lo que queda de la fase**, en `docs/08` §8: la capa **C** (los tres ficheros de la exportación y la
+restauración de las tres tablas) y la **D** (`:feature:experiments`, el módulo 42, donde vive toda la
+prosa). Y dos cabos que son de fuera de `:domain`: **ningún módulo de Hilt pasa los puertos nuevos**
+—llegan con `null` por defecto y ninguna guarda comprueba que se pasen— y nadie escribe todavía una
+sesión de experimento ni una fila de `transfer_test`.
 
 **El requisito previo de `docs/08` §8 no se cumple, y hay que decirlo desde el principio**: cada
 experimento pide 24 textos curados **de calidad A**, nunca leídos y del mismo género, y hoy hay doce
