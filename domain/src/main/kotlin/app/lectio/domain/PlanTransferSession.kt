@@ -257,9 +257,12 @@ class PlanTransferSession(
      * y cambiarlo a mitad rompe el contrapeso, mientras que una ronda de transferencia que no encuentra
      * texto **se puede decir y esperar** —lo dice su `Missing`— sin invalidar nada de lo anterior.
      *
-     * Null es «no hay puerto que preguntar», que hoy es la verdad: Room llega en la capa C.
+     * Null es «no hay puerto que preguntar», y entonces no se descuenta nada. **Sin valor por defecto
+     * desde la capa C**, por lo mismo que en [PlanProgramSession]: con `= null` un sitio podía olvidarse
+     * de pasarlo y seguir compilando, y lo que se perdía en silencio era el trozo de una plaza
+     * preregistrada. Un test que no mide la reserva pasa `null` y lo dice.
      */
-    private val experiments: ExperimentRepository? = null,
+    private val experiments: ExperimentRepository?,
 ) {
     private val library = ObserveLibrary(texts, sessions)
 

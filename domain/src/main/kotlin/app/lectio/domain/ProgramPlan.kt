@@ -138,13 +138,17 @@ class PlanProgramSession(
     private val table: LevelTable = LevelTable(),
     /**
      * Los experimentos, solo para descontar lo que un experimento en curso tiene reservado
-     * ([reservedForExperiments]). **Null es «no hay puerto que preguntar»**, y hoy es la verdad y no un
-     * atajo: nadie implementa `ExperimentRepository` todavía —Room llega en la capa C de la fase 8—, así
-     * que no puede haber ninguna plaza reservada. En cuanto lo haya, quien lo inyecta tiene que pasarlo
-     * aquí: va al final y con valor por defecto para que los módulos de Hilt sigan compilando mientras
-     * no exista, y **ninguna guarda automática comprueba que se pase** (informe de la capa B).
+     * ([reservedForExperiments]). Null es «no hay puerto que preguntar», y entonces no se descuenta nada.
+     *
+     * **Sigue siendo nulable y ya no tiene valor por defecto**, y las dos mitades tienen motivo. Nulable,
+     * porque un test que no mide la reserva no tiene por qué montar un puerto entero para decir que no hay
+     * ninguna. Sin valor por defecto, porque desde la capa C de la fase 8 hay una implementación de Room
+     * (`RoomExperimentRepository`) y **el compilador es la única guarda de que se pase**: mientras esto
+     * llevaba `= null`, un módulo de Hilt que no lo pasara compilaba igual y el plan de entrenamiento
+     * gastaba en silencio el trozo que una plaza preregistrada esperaba (docs/08 §3.1). Ahora quien
+     * construya este plan tiene que decidir, y decir `null` es decidir.
      */
-    private val experiments: ExperimentRepository? = null,
+    private val experiments: ExperimentRepository?,
 ) {
     private val library = ObserveLibrary(texts, sessions)
     private val overview = ObserveTextOverview(texts, sessions)

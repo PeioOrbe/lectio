@@ -43,7 +43,11 @@ class TrainingHarness(
     )
     val pending = ApplyPendingOutcomes(sessions, apply)
     val suggest = SuggestedStart(adaptive, settings, pending)
-    val program = PlanProgramSession(texts, sessions, profiles)
+
+    // Sin experimentos: el arnés de la sesión con plan no monta ninguno, y la reserva de una plaza tiene
+    // su propio test en `ExperimentSessionTest`. Explícito porque el parámetro ya no tiene valor por
+    // defecto: quien construya el plan tiene que decidir, y aquí la decisión es «no hay ninguno».
+    val program = PlanProgramSession(texts, sessions, profiles, experiments = null)
     val seeds = CountingSeeds()
     val plan = PlanTrainingSession(texts, sessions, settings, program, suggest, SpanishProfile(), seeds)
     val baseline =

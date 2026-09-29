@@ -1,5 +1,6 @@
 package app.lectio.trainer.di
 
+import app.lectio.domain.ExperimentRepository
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.ObserveLevelStatus
 import app.lectio.domain.PlanProgramSession
@@ -27,13 +28,20 @@ object ProgramModule {
     @Singleton
     fun levelTable(): LevelTable = LevelTable()
 
+    /**
+     * **Con los experimentos**, que es el cable de la capa C de la fase 8: sin él el plan del nivel podía
+     * proponer el trozo que una plaza preregistrada tiene reservado y gastarlo para siempre (docs/08
+     * §3.1). El parámetro del plan ya no tiene valor por defecto, así que este proveedor no puede volver
+     * a olvidarse de pasarlo sin dejar de compilar.
+     */
     @Provides
     fun planProgramSession(
         texts: TextRepository,
         sessions: SessionRepository,
         profiles: ProfileRepository,
         table: LevelTable,
-    ): PlanProgramSession = PlanProgramSession(texts, sessions, profiles, table)
+        experiments: ExperimentRepository,
+    ): PlanProgramSession = PlanProgramSession(texts, sessions, profiles, table, experiments)
 
     @Provides
     fun observeLevelStatus(

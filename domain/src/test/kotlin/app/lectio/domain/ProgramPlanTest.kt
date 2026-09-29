@@ -36,7 +36,11 @@ class ProgramPlanTest : StringSpec({
         val sessions = FakeSessionRepository()
         val texts = FakeTextRepository(sessions)
         val profiles = FakeProfileRepository()
-        val plan = PlanProgramSession(texts, sessions, profiles)
+
+        // Sin experimentos a propósito: este test mide el plan del nivel, y la reserva de una plaza la
+        // miden `ExperimentSessionTest` y el test de `PlanTrainingSession`. Va explícito porque el
+        // parámetro ya no tiene valor por defecto (capa C de la fase 8).
+        val plan = PlanProgramSession(texts, sessions, profiles, experiments = null)
 
         suspend fun atLevel(currentLevel: Int): Harness = apply {
             profiles.update(profiles.local().copy(currentLevel = currentLevel))

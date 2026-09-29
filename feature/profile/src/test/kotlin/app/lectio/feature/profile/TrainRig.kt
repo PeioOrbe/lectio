@@ -80,7 +80,9 @@ internal class TrainRig(
         )
         val pending = ApplyPendingOutcomes(sessions, apply)
         val suggested = SuggestedStart(adaptive, settings, pending)
-        val program = PlanProgramSession(texts, sessions, profiles)
+        // Sin experimentos: este arnés prueba la pantalla «Entrenar», y la reserva de una plaza es del
+        // dominio y tiene su test allí. Va explícito porque el parámetro ya no tiene valor por defecto.
+        val program = PlanProgramSession(texts, sessions, profiles, experiments = null)
         val seeds = SeedSource { 7L }
         return TrainViewModel(
             plan = PlanTrainingSession(texts, sessions, settings, program, suggested, SpanishProfile(), seeds),

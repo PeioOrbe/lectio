@@ -157,7 +157,9 @@ class TrainRouteTest {
                 texts,
                 sessions,
                 settings,
-                PlanProgramSession(texts, sessions, profiles),
+                // sin experimentos: la ruta no mide la reserva de una plaza, y el parámetro ya no tiene
+                // valor por defecto, así que decir «ninguno» es una decisión y se escribe
+                PlanProgramSession(texts, sessions, profiles, experiments = null),
                 SuggestedStart(untouched<AdaptiveRepository>(), settings, pending),
                 SpanishProfile(),
                 SeedSource { 1L },

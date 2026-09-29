@@ -588,7 +588,7 @@ class ExperimentSessionTest : StringSpec({
                 program().shouldBeInstanceOf<ProgramPlan.NoText>()
             }
             withClue("sin el puerto no hay reserva que descontar, y el mismo trozo se propone") {
-                PlanProgramSession(h.training.texts, h.training.sessions, h.training.profiles)()
+                PlanProgramSession(h.training.texts, h.training.sessions, h.training.profiles, experiments = null)()
                     .shouldBeInstanceOf<ProgramPlan.Ready>().segmentId shouldBe "ak0"
             }
             h.experiments.finish(runId, Instant.ofEpochMilli(9_000))

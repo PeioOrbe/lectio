@@ -21,12 +21,14 @@ import app.lectio.data.sessions.RoomAdaptiveRepository
 import app.lectio.data.sessions.RoomDataExporter
 import app.lectio.data.sessions.RoomDataImporter
 import app.lectio.data.sessions.RoomDrillRepository
+import app.lectio.data.sessions.RoomExperimentRepository
 import app.lectio.data.sessions.RoomFatigueRepository
 import app.lectio.data.sessions.RoomLastActivity
 import app.lectio.data.sessions.RoomLevelRepository
 import app.lectio.data.sessions.RoomProfileRepository
 import app.lectio.data.sessions.RoomRetentionRepository
 import app.lectio.data.sessions.RoomSessionRepository
+import app.lectio.data.sessions.RoomTransferRepository
 import app.lectio.data.sessions.WorkManagerRetentionScheduler
 import app.lectio.domain.AdaptiveRepository
 import app.lectio.domain.ComposedExportStateStore
@@ -35,6 +37,7 @@ import app.lectio.domain.DailyExportMark
 import app.lectio.domain.DataExporter
 import app.lectio.domain.DataImporter
 import app.lectio.domain.DrillRepository
+import app.lectio.domain.ExperimentRepository
 import app.lectio.domain.ExportStateStore
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.IdSource
@@ -49,6 +52,7 @@ import app.lectio.domain.ScheduleRetention
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.TextBodyStore
+import app.lectio.domain.TransferRepository
 import app.lectio.domain.WordPoolSource
 import dagger.Module
 import dagger.Provides
@@ -63,7 +67,9 @@ import javax.inject.Singleton
  * Las sesiones y, desde la fase 5, lo que el adaptativo guarda con ellas: fatiga, estado, niveles y
  * perfil. Desde la fase 6, los ejercicios y las palabras de sus estímulos. Desde la fase 7, las sondas de
  * retención **con su cola**: las filas, el trabajo de WorkManager que las avisa y los dos casos de uso que
- * las ponen y las reponen (docs/09 G294).
+ * las ponen y las reponen (docs/09 G294). Desde la fase 8, los dos repositorios de la v10 —los
+ * experimentos con sus plazas y las pruebas de transferencia—, **solo las filas**: los casos de uso que
+ * las leen y las escriben son de la capa D, con su pantalla.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -241,6 +247,36 @@ object SessionsModule {
     @Provides
     @Singleton
     fun drillRepository(drills: DrillDao): DrillRepository = RoomDrillRepository(drills)
+
+    /**
+     * Los experimentos preregistrados y sus plazas (v10, docs/08 §2–§3). **Es lo que convierte el
+     * descuento de la reserva en algo que pasa de verdad**: hasta ahora `PlanProgramSession` y
+     * `PlanTransferSession` recibían null y no había ningún trozo reservado que descontar, porque nadie
+     * implementaba el puerto.
+     *
+     * Los dos DAO salen de [LectioDatabase] y no se piden inyectados, como en [DashboardModule]: el grafo
+     * de los DAO vive en `:app` (`PersistenceModule`) y la base ya está en el grafo —la reciben el
+     * exportador y el importador—, así que esto no añade ninguna dependencia nueva.
+     */
+    @Provides
+    @Singleton
+    fun experimentRepository(lectio: LectioDatabase): ExperimentRepository =
+        RoomExperimentRepository(lectio.experimentDao())
+
+    /**
+     * Las pruebas de transferencia hechas (v10, docs/08 §4).
+     *
+     * **Hoy nadie lo inyecta todavía**, y es la única excepción a «un proveedor que nadie inyecta no lo
+     * comprueba nada»: `PlanTransferSession` lo pide como parámetro obligatorio y no tiene proveedor
+     * —eso es de la capa D, que es la que sabe qué necesita cada ViewModel—, y los dos sitios que ya
+     * están en el grafo y podrían usarlo, `ObserveLevelStatus` y `ApplySessionOutcome`, lo reciben como
+     * null. Se provee igual porque sin él la capa D tendría que escribir el proveedor **y** decidir de
+     * qué DAO sale, que es una decisión de esta capa; y porque el criterio del nivel 7 no se puede
+     * cablear a medias (ver el informe de la capa C).
+     */
+    @Provides
+    @Singleton
+    fun transferRepository(lectio: LectioDatabase): TransferRepository = RoomTransferRepository(lectio.transferDao())
 
     /** Uno por proceso: la lista se lee y se filtra una vez. */
     @Provides
