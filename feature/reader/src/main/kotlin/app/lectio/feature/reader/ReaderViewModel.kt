@@ -276,6 +276,8 @@ class ReaderViewModel internal constructor(
                 programLevel = binding?.programLevel,
                 planned = binding is StepSession,
                 speedLocked = (binding as? StepSession)?.speedLocked == true,
+                // docs/10 §179c: en un bloque de un experimento el WPM no se pinta ni se cambia
+                experiment = (binding as? StepSession)?.experiment == true,
             )
             // una vez por lectura; en una sesión con plan, una vez por sesión y en el paso en que el ahorro
             // de batería la marca (StepSession.warnsAtStart)

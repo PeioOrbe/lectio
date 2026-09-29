@@ -2,6 +2,7 @@ package app.lectio.feature.reader
 
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
 import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
@@ -40,7 +41,9 @@ import app.lectio.feature.reader.block.Presented
  *   anfitrión de la sesión. Ni resumen, ni trozo siguiente, ni cuestionario: son otros pasos.
  * - **Nada congelado cambia** ([locks]; decidido al abrir la fase 6): ni el panel ni los atajos ofrecen
  *   lo que congela el snapshot, y volver de Ajustes no reabre nada (no hay G12). En los dos pasos del par
- *   tampoco la velocidad: es la condición de la comparación (docs/07 §7.1).
+ *   tampoco la velocidad: es la condición de la comparación (docs/07 §7.1). Y en un bloque de un
+ *   experimento ([experiment]) tampoco, por lo mismo un piso más arriba: la fijó el preregistro
+ *   (docs/08 §3.1), y ahí además no se ve (docs/10 §179c).
  * - **Salir** ([abandon]) cierra la sesión entera como incompleta (`AbandonTrainingSession`), con lo ya
  *   hecho guardado. Si este paso llegó a leerse, se cierra antes, incompleto: lo leído queda como un paso
  *   hecho a medias y no como uno pendiente de una sesión cerrada.
@@ -65,6 +68,15 @@ internal class StepSession(
         private set
 
     /**
+     * Si la sesión de este paso es la de un experimento (`plannedBy = EXPERIMENT`). Vale después de
+     * [prepare], y es lo único de lo que sale el corte de docs/10 §179c: el WPM no se pinta y no se
+     * cambia mientras el bloque se mide. No hay ninguna otra señal —ni el tipo de plan ni el modo
+     * distinguen una sesión de experimento de una de entrenamiento—, así que sale de la fila.
+     */
+    var experiment = false
+        private set
+
+    /**
      * Si es la primera lectura de la sesión que empieza: los avisos previos salen una vez por sesión, no
      * en cada paso. Se deduce de los pasos guardados —ninguna otra lectura de la sesión ha empezado—, que
      * sobreviven a la muerte del proceso; un paso retomado en su palabra no es el primero.
@@ -86,6 +98,7 @@ internal class StepSession(
         reading = r
         guided = r.step.mode == ReadingMode.GUIDED_FIXATIONS
         speedLocked = r.speedLocked
+        experiment = r.session.plannedBy == SessionOrigin.EXPERIMENT
         val othersRead = tolerantly { use.sessions.stepsOf(sessionId) }.orEmpty()
             .any { it.stepIndex != stepIndex && it.textId != null && it.startedAt != null }
         firstReading = !r.resuming && !othersRead
@@ -122,7 +135,7 @@ internal class StepSession(
     }
 
     override fun locks(intent: ReaderIntent): Boolean =
-        StepLocks.lockedByPlan(intent) || (speedLocked && StepLocks.changesSpeed(intent))
+        StepLocks.lockedByPlan(intent) || ((speedLocked || experiment) && StepLocks.changesSpeed(intent))
 
     /**
      * El texto terminó: el paso se cierra, completo solo si se vio todo —un salto hacia delante deja

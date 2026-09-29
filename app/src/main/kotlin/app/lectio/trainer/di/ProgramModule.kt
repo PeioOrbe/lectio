@@ -7,6 +7,7 @@ import app.lectio.domain.PlanProgramSession
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.TextRepository
+import app.lectio.domain.TransferRepository
 import app.lectio.engine.adaptive.LevelTable
 import dagger.Module
 import dagger.Provides
@@ -43,11 +44,18 @@ object ProgramModule {
         experiments: ExperimentRepository,
     ): PlanProgramSession = PlanProgramSession(texts, sessions, profiles, table, experiments)
 
+    /**
+     * **Con las pruebas de transferencia**, que es el otro cabo que la capa C dejó suelto: el criterio
+     * del nivel 7 es una prueba número 2 con comprensión bruta ≥ 0,80 (decidido al abrir la fase 8), y
+     * con el puerto a null entraba siempre como **no superada**. Hoy no cambia nada —la tabla nace
+     * vacía—, pero deja de ser un null que nadie ve el día que se escriba la primera fila.
+     */
     @Provides
     fun observeLevelStatus(
         sessions: SessionRepository,
         levels: LevelRepository,
         profiles: ProfileRepository,
         table: LevelTable,
-    ): ObserveLevelStatus = ObserveLevelStatus(sessions, levels, profiles, table)
+        transfers: TransferRepository,
+    ): ObserveLevelStatus = ObserveLevelStatus(sessions, levels, profiles, table, transfers)
 }

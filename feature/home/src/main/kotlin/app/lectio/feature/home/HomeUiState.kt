@@ -131,5 +131,16 @@ sealed interface HomeIntent {
     /** «Ejercicios»: los de campo visual y procesamiento y el calentamiento, sueltos (docs/07 §4–§5). */
     data object OpenDrills : HomeIntent
 
+    /**
+     * «Experimentos»: la lista de los cinco del catálogo, con lo que se puede hacer hoy con cada uno
+     * (docs/08 §2–§3, fase 8).
+     *
+     * Es la **única** entrada, y está aquí por lo mismo que [OpenStats]: es un destino de primer nivel
+     * (docs/02 §4) y tiene que alcanzarse cuando quieras. Colgarlo de otra pantalla lo dejaría
+     * «alcanzable» —alguien navegaría a él— y no usable, que es el tercer paso del defecto de G293 y
+     * G326. Este destino llevaba registrado desde la fase 0 sobre una pantalla vacía.
+     */
+    data object OpenExperiments : HomeIntent
+
     data object OpenSettings : HomeIntent
 }

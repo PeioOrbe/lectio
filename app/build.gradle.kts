@@ -49,6 +49,9 @@ dependencies {
     implementation(project(":feature:home"))
     implementation(project(":feature:comprehension"))
     implementation(project(":feature:drills"))
+    // El módulo 42 (fase 8, capa D): sin él `LectioNavHost` no ve `ExperimentsRoute`, `SetupRoute` ni
+    // `RunRoute`, y los tres destinos de docs/08 §2–§3.2 no se pueden registrar.
+    implementation(project(":feature:experiments"))
     implementation(project(":feature:import"))
     implementation(project(":feature:library"))
     implementation(project(":feature:profile"))

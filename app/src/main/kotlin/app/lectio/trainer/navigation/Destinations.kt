@@ -2,8 +2,9 @@ package app.lectio.trainer.navigation
 
 import kotlinx.serialization.Serializable
 
-// Destinos de docs/02 §4, con rutas tipadas (docs/10 §22a). Los que ya tienen módulo :feature:*
-// son pantallas de verdad; el resto son pantallas vacías hasta la fase que los estrena.
+// Destinos de docs/02 §4, con rutas tipadas (docs/10 §22a). Desde la fase 8 **todos** tienen su módulo
+// :feature:*: la pantalla vacía que enseñaban los declarados antes que su pantalla se fue con el último
+// que la usaba, `Experiments` (NavHostWiringTest, donde `WITHOUT_MODULE` está vacía).
 
 @Serializable
 data object Home
@@ -183,8 +184,46 @@ data class Warmup(
 @Serializable
 data class Stats(val openSessions: Boolean = false)
 
+/**
+ * La lista de los cinco experimentos del catálogo (docs/08 §2–§3): qué compara cada uno, qué se puede
+ * hacer hoy con él, los que ya están preregistrados y la tarjeta de la ronda de transferencia.
+ *
+ * Es un destino de **primer nivel** (docs/02 §4) y se llega a él desde el inicio, **cuando quieras**, no
+ * como consecuencia de haber terminado otra cosa. La lección es de G293 y G326, y va en tres pasos:
+ * declarado no es registrado, registrado no es enlazado y enlazado no es usable. Este destino los recorrió
+ * los tres: estuvo declarado desde la fase 0, registrado sobre una pantalla vacía hasta la fase 8, y
+ * `ReachableDestinationsTest` lo llevaba nombrado como excepción hasta que el inicio le dio su entrada.
+ */
 @Serializable
 data object Experiments
+
+/**
+ * El preregistro de un experimento (docs/08 §2), sobre la plantilla [templateId].
+ *
+ * [templateId] es un `ExperimentId` **por su nombre** y no el enum: `ExperimentId` no es `@Serializable` y
+ * una ruta tipada lleva primitivos. `SetupViewModel` lo lee del `SavedStateHandle` **con esta misma
+ * clave**, que se indexa por texto: renombrar la propiedad compila y deja la pantalla sin saber qué
+ * plantilla abrir. Lo que lo nota es `LectioNavGraphTest`.
+ *
+ * Lo que se escribe aquí **nace bloqueado** (docs/10 §129a): no hay borrador, y ni la hipótesis ni la
+ * predicción tienen camino de escritura en ninguna consulta de ningún DAO. Por eso el formulario no
+ * vuelve a abrirse nunca sobre un experimento ya escrito: al preregistrar, [ExperimentRun] lo **sustituye**
+ * en la pila, y atrás vuelve a la lista.
+ */
+@Serializable
+data class ExperimentSetup(val templateId: String)
+
+/**
+ * Un experimento preregistrado con su informe (docs/08 §3.2), el de la fila [runId], que es el
+ * `ExperimentRunRecord.id` y ya es texto. `RunViewModel` lo lee del `SavedStateHandle` con esta clave.
+ *
+ * **Son el experimento y su informe en una sola pantalla**, y no los dos destinos que dibuja docs/02 §4
+ * (`ExperimentRun → ExperimentReport`). La desviación es consciente: el informe de un experimento a
+ * medias **es** su progreso, y los mismos números con dos nombres serían dos pantallas que se
+ * contradicen el día que una se quede atrás (docs/09 §15).
+ */
+@Serializable
+data class ExperimentRun(val runId: String)
 
 @Serializable
 data object Profile

@@ -79,6 +79,40 @@ class ReachableDestinationsTest {
     }
 
     /**
+     * **Lo mismo para la lista de experimentos** (docs/02 §4, fase 8), que recorrió los tres pasos del
+     * defecto: declarado desde la fase 0, registrado sobre una pantalla vacía hasta la fase 8, y hasta
+     * ahora nombrado en [UNREACHABLE] como excepción admitida.
+     *
+     * La entrada del inicio es la **única**, así que aquí no hay que distinguirla de otra por lo que pide
+     * —como sí hace [HOME_TO_STATS]—: basta con que `onOpenExperiments` lleve a `navigate(Experiments)`.
+     * Si algún día hay una segunda entrada, esta comprobación sigue valiendo para la del inicio, que es la
+     * que garantiza el «cuando quieras».
+     */
+    @Test
+    fun laListaDeExperimentosSeAbreDesdeElInicioYNoColgandoDeOtraPantalla() {
+        withClue("el inicio se quedó sin su entrada a Experimentos: volvería a ser un destino sin puerta") {
+            HOME_TO_EXPERIMENTS.containsMatchIn(navigationSource()) shouldBe true
+        }
+    }
+
+    /**
+     * Y que la comprobación de arriba no pasa por casualidad: **sin ninguna llamada a `navigate(Experiments)`
+     * el destino vuelve a salir huérfano.**
+     *
+     * Se prueba por separado de [laGuardaCazaUnDestinoAlQueNadieNavega] porque `Experiments` estrena algo
+     * que `Stats` no tiene: dos destinos hermanos cuyo nombre **empieza igual**, `ExperimentSetup` y
+     * `ExperimentRun`. Una expresión regular sin frontera de palabra los borraría también, y entonces los
+     * tres saldrían huérfanos y el test pasaría por el motivo equivocado. Aquí se exige exactamente uno.
+     */
+    @Test
+    fun laGuardaCazaLaListaDeExperimentosSinSuEntrada() {
+        val withoutEntry = Regex("""navigate\s*\(\s*Experiments\b""").replace(navigationSource(), "navigate(Removed")
+        withClue("sin su entrada, Experiments tiene que volver a salir huérfano: si no, esto no mira") {
+            orphansOf(withoutEntry) shouldBe sortedSetOf(Experiments::class.java.simpleName)
+        }
+    }
+
+    /**
      * Los destinos registrados a los que no llega nadie: ni un `navigate`, ni un deep link, ni ser el de
      * arranque. Se saca del **fuente** que se le pase, que es lo que permite comprobar la guarda en negativo.
      */
@@ -132,18 +166,24 @@ class ReachableDestinationsTest {
         val HOME_TO_STATS = Regex("""onOpenStats\s*=\s*\{[^}]*navigate\s*\(\s*Stats\s*\(\s*\)\s*\)""")
 
         /**
-         * Los registrados a los que hoy no llega nadie, con su motivo.
-         *
-         * **Estar en esta lista no es estar bien.** `Experiments` sí lo está: hoy registra un
-         * `PendingScreen` y su entrada llega con la fase 8.
-         *
-         * `Stats` estaba aquí y ya no: era un defecto abierto desde la fase 3 (G293) —el módulo existía,
-         * el destino estaba registrado y la app no tenía por dónde abrirlo— y la fase 7 le dio su entrada,
-         * el «Ver detalle» que docs/07 §7.4 dibuja en el resumen de la sesión. Que la guarda seguiría
-         * cazándolo lo comprueba [laGuardaCazaUnDestinoAlQueNadieNavega], no esta lista vacía.
+         * La entrada a Experimentos desde el inicio: `navigate(Experiments)`, el destino de primer nivel
+         * de docs/02 §4. Es la única entrada, y es la que hace que se pueda abrir **cuando quieras** en
+         * vez de colgando de otra pantalla.
          */
-        val UNREACHABLE: Map<String, String> = mapOf(
-            "Experiments" to "de la fase 8: hoy es un PendingScreen y su entrada llega con ella",
-        )
+        val HOME_TO_EXPERIMENTS = Regex("""onOpenExperiments\s*=\s*\{[^}]*navigate\s*\(\s*Experiments\s*\)""")
+
+        /**
+         * Los registrados a los que hoy no llega nadie, con su motivo. **Hoy está vacía**, y no por
+         * casualidad: que la guarda seguiría cazando un huérfano lo comprueban
+         * [laGuardaCazaUnDestinoAlQueNadieNavega] y [laGuardaCazaLaListaDeExperimentosSinSuEntrada], no
+         * esta lista.
+         *
+         * **Estar en esta lista no es estar bien.** Los dos que estuvieron lo dicen: `Stats` era un
+         * defecto abierto desde la fase 3 (G293) —el módulo existía, el destino estaba registrado y la app
+         * no tenía por dónde abrirlo— y la fase 7 le dio el «Ver detalle» de docs/07 §7.4; `Experiments`
+         * llevaba declarado desde la fase 0 y registrado sobre una pantalla vacía, y la fase 8 le dio su
+         * módulo y su entrada en el inicio.
+         */
+        val UNREACHABLE: Map<String, String> = emptyMap()
     }
 }

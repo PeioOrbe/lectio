@@ -97,12 +97,20 @@ private val SCREENS = listOf(
     Screen("Drills", "app.lectio.feature.drills.DrillsRouteKt", "DrillsRoute"),
     Screen("DrillRun", "app.lectio.feature.drills.run.DrillRunRouteKt", "DrillRunRoute"),
     Screen("Warmup", "app.lectio.feature.drills.warmup.WarmupRouteKt", "WarmupRoute"),
+    // los tres de la fase 8 (docs/08 §2–§3.2), en :feature:experiments, el módulo 42. Son tres y no los
+    // cuatro de docs/02 §4: el informe de un experimento a medias es su progreso, así que `ExperimentRun`
+    // y `ExperimentReport` son la misma pantalla (docs/09 §15).
+    Screen("Experiments", "app.lectio.feature.experiments.ExperimentsRouteKt", "ExperimentsRoute"),
+    Screen("ExperimentSetup", "app.lectio.feature.experiments.SetupRouteKt", "SetupRoute"),
+    Screen("ExperimentRun", "app.lectio.feature.experiments.RunRouteKt", "RunRoute"),
 )
 
 /**
- * Los destinos que todavía no tienen módulo y enseñan la pantalla vacía de `LectioNavHost`: los
- * experimentos son de la fase 8 (docs/08 §3). Ninguno de la fase 6 puede estar aquí.
+ * Los destinos que todavía no tienen módulo y enseñarían la pantalla vacía de `LectioNavHost`.
+ *
+ * **Está vacía desde la fase 8**, y con ella se fue la propia pantalla vacía: `Experiments` era el último
+ * que la usaba. Un destino nuevo que se declare antes que su pantalla vuelve a necesitar las dos cosas.
  */
-private val WITHOUT_MODULE = listOf("Experiments")
+private val WITHOUT_MODULE = emptyList<String>()
 
 private const val ROUTE_SUFFIX = "Route"

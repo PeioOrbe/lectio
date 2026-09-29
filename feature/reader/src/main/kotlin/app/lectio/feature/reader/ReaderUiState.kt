@@ -62,9 +62,30 @@ sealed interface ReaderUiState {
         val planned: Boolean = false,
         /** Uno de los dos pasos del par: la velocidad tampoco se cambia (docs/07 §7.1). */
         val speedLocked: Boolean = false,
+        /**
+         * Es la lectura de un bloque de un experimento (docs/10 §179c, decidido al abrir la fase 8).
+         * Sale de que la sesión sea `plannedBy = EXPERIMENT` y de nada más.
+         *
+         * Con él, el WPM del lector **no se pinta** ([wpmVisible]): ver la velocidad mientras se mide es
+         * una fuente de expectativa (docs/08 §1). Y la velocidad tampoco se cambia, que no es un extra
+         * sino lo que hace que ocultarla tenga sentido: la fijó el preregistro y **es** la condición que
+         * se compara (docs/08 §3.1), así que unos botones que mueven un número invisible no serían un
+         * control sino una trampa.
+         *
+         * Fuera de un experimento no cambia nada: el WPM objetivo o en curso, los controles y los
+         * ajustes se siguen viendo (docs/10 §179a).
+         */
+        val experiment: Boolean = false,
     ) : ReaderUiState {
         val orpEnabled: Boolean get() = snapshot.orpEnabled
         val theme: ReaderTheme get() = snapshot.readerTheme
+
+        /**
+         * Si el WPM del lector se puede pintar. Es **el** corte de docs/10 §179c, y está aquí para que
+         * la pantalla no tenga que preguntar en cada sitio si esto es un experimento: pregunta si puede
+         * enseñar la cifra.
+         */
+        val wpmVisible: Boolean get() = !experiment
 
         /** Hay un diálogo encima: ni la presentación ni la cuenta atrás corren debajo de él. */
         val modal: Boolean get() = confirmExit || showShortcuts
@@ -74,12 +95,13 @@ sealed interface ReaderUiState {
 
         /**
          * Lo que esta lectura no atiende: las palancas del nivel en una sesión del programa, lo congelado en
-         * un paso y la velocidad en el par. Los gestos y los atajos no lo piden —ni vibran por ello—; quien
-         * decide de verdad es la sesión con que se lee (`SessionBinding.locks`).
+         * un paso, y la velocidad en el par y en un bloque de un experimento. Los gestos y los atajos no lo
+         * piden —ni vibran por ello—; quien decide de verdad es la sesión con que se lee
+         * (`SessionBinding.locks`), que vuelve a aplicar estas mismas reglas.
          */
         fun refuses(intent: ReaderIntent): Boolean = (programLevel != null && ReaderProgram.lockedByLevel(intent)) ||
             (planned && StepLocks.lockedByPlan(intent)) ||
-            (speedLocked && StepLocks.changesSpeed(intent))
+            ((speedLocked || experiment) && StepLocks.changesSpeed(intent))
     }
 
     /** Fin del texto: resumen del bloque, con el WPM real y la comprensión sin medir (CLAUDE.md, regla 2). */

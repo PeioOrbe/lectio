@@ -75,6 +75,34 @@ class LectioNavGraphTest {
         }
     }
 
+    /**
+     * **Los dos destinos de un experimento llevan su identificador, y con la clave que lee su ViewModel.**
+     *
+     * `SetupViewModel` pide `savedState["templateId"]` y `RunViewModel`, `savedState["runId"]`: el
+     * `SavedStateHandle` se indexa por texto, así que renombrar la propiedad de la ruta **compila** y deja
+     * la pantalla sin saber qué plantilla abrir o qué experimento leer —un `checkNotNull` en el momento de
+     * crearla—. No lo ve el compilador, no lo ve el test del módulo, que le pasa el `SavedStateHandle` que
+     * él mismo escribe, y aquí sí, porque la clave la pone la navegación de verdad.
+     *
+     * El `templateId` viaja por el **nombre** de su `ExperimentId`, que no es `@Serializable`.
+     */
+    @Test
+    fun elPreregistroYElInformeLlevanSuIdentificadorConLaClaveQueLeenSusModelos() {
+        nav.navigate(ExperimentSetup(templateId = "B_RSVP_VS_CONVENTIONAL"))
+        val setup = checkNotNull(nav.currentBackStackEntry)
+        routeName(setup.destination.route) shouldBe NavigationClasspath.serialName(ExperimentSetup::class.java)
+        withClue("SetupViewModel lee savedState[\"templateId\"]") {
+            setup.arguments?.getString("templateId") shouldBe "B_RSVP_VS_CONVENTIONAL"
+        }
+
+        nav.navigate(ExperimentRun(runId = "run-7"))
+        val run = checkNotNull(nav.currentBackStackEntry)
+        routeName(run.destination.route) shouldBe NavigationClasspath.serialName(ExperimentRun::class.java)
+        withClue("RunViewModel lee savedState[\"runId\"]") {
+            run.arguments?.getString("runId") shouldBe "run-7"
+        }
+    }
+
     @Test
     fun laCalibraciónSigueAbriéndosePorSuDeepLink() {
         // `adb shell am start -a android.intent.action.VIEW -d lectio://calibration` (docs/08 §7)

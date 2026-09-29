@@ -138,6 +138,10 @@ private fun ReadingContent(
 /**
  * El panel de un paso: la velocidad —o, en el par, que no se cambia y por qué—, qué fija el plan y los
  * dos botones de siempre. Ajustes sigue a mano: lo que se cambie ahí vale para la próxima sesión.
+ *
+ * En un bloque de un experimento no hay fila de velocidad en absoluto (docs/10 §179c): la cifra no se
+ * enseña, así que una fila con su rótulo y un hueco al lado no diría nada, y los botones moverían un
+ * número invisible. Queda la frase, que dice quién la fijó y por qué no está.
  */
 @Composable
 private fun PlannedStepContent(
@@ -145,14 +149,19 @@ private fun PlannedStepContent(
     onIntent: (ReaderIntent) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    if (state.speedLocked) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(I18nR.string.reader_panel_speed), modifier = Modifier.weight(1f))
-            Text(wpmLabel(state), style = MaterialTheme.typography.titleMedium)
+    when {
+        state.experiment -> Text(
+            stringResource(R.string.reader_panel_speed_experiment),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        state.speedLocked -> {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(I18nR.string.reader_panel_speed), modifier = Modifier.weight(1f))
+                wpmLabel(state)?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            }
+            Text(stringResource(R.string.reader_panel_speed_locked), style = MaterialTheme.typography.bodyMedium)
         }
-        Text(stringResource(R.string.reader_panel_speed_locked), style = MaterialTheme.typography.bodyMedium)
-    } else {
-        SpeedRow(state, onIntent)
+        else -> SpeedRow(state, onIntent)
     }
     Text(stringResource(R.string.reader_panel_plan_note), style = MaterialTheme.typography.bodySmall)
     PanelButtons(onIntent, onOpenSettings)
@@ -185,7 +194,9 @@ private fun SpeedRow(
             TextButton(onClick = {
                 onIntent(ReaderIntent.SpeedDown)
             }) { Text(stringResource(I18nR.string.reader_panel_slower, state.wpmStep)) }
-            Text(wpmLabel(state), style = MaterialTheme.typography.titleMedium)
+            // aquí siempre hay cifra —un bloque de experimento no llega a esta fila—, pero el corte de
+            // docs/10 §179c se lee en un solo sitio y no se copia con un `!!`
+            wpmLabel(state)?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             TextButton(onClick = {
                 onIntent(ReaderIntent.SpeedUp)
             }) { Text(stringResource(I18nR.string.reader_panel_faster, state.wpmStep)) }

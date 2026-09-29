@@ -1,19 +1,8 @@
 package app.lectio.trainer.navigation
 
-import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -21,7 +10,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
-import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.SessionOrigin
 import app.lectio.feature.comprehension.AdjustmentRoute
@@ -31,6 +19,9 @@ import app.lectio.feature.comprehension.RetentionProbeRoute
 import app.lectio.feature.drills.DrillsRoute
 import app.lectio.feature.drills.run.DrillRunRoute
 import app.lectio.feature.drills.warmup.WarmupRoute
+import app.lectio.feature.experiments.ExperimentsRoute
+import app.lectio.feature.experiments.RunRoute
+import app.lectio.feature.experiments.SetupRoute
 import app.lectio.feature.home.HomeRoute
 import app.lectio.feature.importer.ImportFileRoute
 import app.lectio.feature.importer.PasteTextRoute
@@ -129,6 +120,11 @@ internal fun NavGraphBuilder.lectioGraph(
             // La otra, el «Ver detalle» del resumen, solo existe al cerrar una sesión: con ella sola el
             // panel era inalcanzable recién instalada la app.
             onOpenStats = { navController.navigate(Stats()) },
+            // La **única** entrada a Experimentos (docs/02 §4, fase 8), y por eso está en el inicio y no
+            // colgando de otra pantalla: es un destino de primer nivel, y el defecto que G293 y G326
+            // documentan es exactamente este —el destino llevaba registrado desde la fase 0 sobre una
+            // pantalla vacía—. Lo que vigila que siga estando aquí es `ReachableDestinationsTest`.
+            onOpenExperiments = { navController.navigate(Experiments) },
         )
     }
     composable<Import> { entry ->
@@ -336,7 +332,31 @@ internal fun NavGraphBuilder.lectioGraph(
             initialTab = if (route.openSessions) StatsTab.SESSIONS else StatsTab.DASHBOARD,
         )
     }
-    composable<Experiments> { PendingScreen(I18nR.string.nav_experiments) }
+    // Los tres destinos de la fase 8 (docs/08 §2–§3.2). La lista es de primer nivel y se abre desde el
+    // inicio; el formulario y el informe cuelgan de ella.
+    composable<Experiments> {
+        ExperimentsRoute(
+            onPreregister = { templateId -> navController.navigate(ExperimentSetup(templateId)) },
+            onOpenRun = { runId -> navController.navigate(ExperimentRun(runId)) },
+            onBack = { navController.popBackStack() },
+        )
+    }
+    // El experimento recién escrito **sustituye** al formulario: la fila nace bloqueada (docs/10 §129a),
+    // así que atrás no puede volver a un formulario que ya escribió el suyo —volvería a ofrecer
+    // «Empezar» sobre un experimento que existe, y la única respuesta posible sería la negativa de que
+    // hay otro en curso—. Atrás desde el informe vuelve a la lista, que ya lo trae dentro.
+    composable<ExperimentSetup> {
+        SetupRoute(
+            onPreregistered = { runId ->
+                navController.navigate(ExperimentRun(runId)) { popUpTo<ExperimentSetup> { inclusive = true } }
+            },
+            onBack = { navController.popBackStack() },
+        )
+    }
+    // El experimento y su informe, en una sola pantalla (docs/09 §15). No sale hacia ninguna sesión:
+    // nadie escribe todavía la sesión de un experimento, y un cable que nunca se llama es un cable que
+    // mañana nadie sabe si está usado (KDoc de `RunRoute`).
+    composable<ExperimentRun> { RunRoute(onBack = { navController.popBackStack() }) }
     // «Hacer la línea base» → el anfitrión de su sesión, como «Entrenar»: el perfil se queda debajo,
     // y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice lo que la sesión dejó.
     composable<Profile> {
@@ -347,22 +367,10 @@ internal fun NavGraphBuilder.lectioGraph(
     }
 }
 
-/** Pantalla vacía de un destino que todavía no tiene su módulo :feature:*. */
-@Composable
-private fun PendingScreen(@StringRes titleRes: Int) {
-    Scaffold { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(text = stringResource(titleRes), style = MaterialTheme.typography.headlineMedium)
-            Text(text = stringResource(I18nR.string.common_screen_pending), style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-}
+// La pantalla vacía de un destino sin módulo (`PendingScreen`) se fue con la fase 8: `Experiments` era el
+// último que la usaba, y ya no queda ningún destino registrado sin su `:feature:*` (`NavHostWiringTest`,
+// donde `WITHOUT_MODULE` está vacía). La cadena `common_screen_pending` sigue en :core:i18n, sin usar,
+// para el próximo destino que se declare antes que su pantalla.
 
 /** `adb shell am start -a android.intent.action.VIEW -d lectio://calibration` abre el bloque de calibración. */
 private const val CALIBRATION_DEEP_LINK = "lectio://calibration"
