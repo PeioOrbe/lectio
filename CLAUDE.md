@@ -179,11 +179,33 @@ que deja de tener su TODO. Las decisiones, **G350–G379** en `docs/09` §15.
   refutadores leyeron `docs/`, donde la frase estaba bien, y el defecto estaba en un KDoc. Al integrar
   hay que comprobar cada hallazgo refutado **en el fichero que nombra**.
 
-**Lo que queda de la fase**, en `docs/08` §8: la capa **C** (los tres ficheros de la exportación y la
-restauración de las tres tablas) y la **D** (`:feature:experiments`, el módulo 42, donde vive toda la
-prosa). Y dos cabos que son de fuera de `:domain`: **ningún módulo de Hilt pasa los puertos nuevos**
-—llegan con `null` por defecto y ninguna guarda comprueba que se pasen— y nadie escribe todavía una
-sesión de experimento ni una fila de `transfer_test`.
+**Hecha la capa C**, con el CI entero en verde: **325 suites y 3.059 tests**, 0 fallos. Es lo primero de
+la fase que llega a la app: `RoomExperimentRepository` y `RoomTransferRepository` detrás de los puertos,
+provistos por Hilt y pasados a las tres puertas que eligen texto —así la reserva de un experimento se
+descuenta **de verdad** y no solo en los tests—; los tres ficheros del paquete de investigación
+(`experiments.csv`, `slots.csv` y `transfers.csv`) con sus cabeceras en el `schema.json` y su sección
+del diccionario; y las tres tablas en el volcado y en la restauración, con dos avisos nuevos. Las
+decisiones, **G380–G405** en `docs/09` §15.
+
+**Lo que de verdad importa de la capa C, en cuatro cosas:**
+- **El compilador es ahora la guarda que faltaba.** Los dos puertos pierden su valor por defecto, así
+  que un sitio que construya un plan sin decidir qué puerto le pasa **no compila**. Era el cabo que la
+  capa B dejó abierto y no había forma automática de detectarlo.
+- **La restauración no atraviesa `preregister`**, así que puede dejar un experimento en curso que
+  impide preregistrar otro: ahora lo **dice**. Y una plaza que entra cumplida sin su sesión **conserva
+  su `sessionId`**: ponerlo a null diría que está libre cuando su texto ya se gastó (G395, G396).
+- **Una prueba de transferencia se filtra también por su texto** (G402). Sin eso entraba una fila cuyo
+  trozo no está, y la prueba siguiente de ese número se anotaba con «no había con qué equiparar», que
+  es falso: la había, y es su texto el que no entró. Mismo razonamiento que G289.
+- **El documento de estado se escribió en paralelo con la capa que describía** y negaba en indicativo
+  lo que esa capa acababa de hacer (G405): el error simétrico de P1, en el sitio del que sale el plan
+  de la capa siguiente. **Quien documenta una capa no puede correr en paralelo con quien la escribe.**
+
+**Lo que queda de la fase**, en `docs/08` §8: la capa **D** (`:feature:experiments`, el módulo 42),
+que es donde vive toda la prosa y sin la cual **no se puede preregistrar un experimento ni ver un
+informe**, así que las tres tablas siguen vacías en cualquier base real y el paquete exporta hoy cero
+experimentos. Con ella llegan también las dos piezas que dependen de una pantalla: empezar la sesión de
+una plaza y la de una ronda de transferencia, sin las cuales el nivel 7 no se puede superar.
 
 **El requisito previo de `docs/08` §8 no se cumple, y hay que decirlo desde el principio**: cada
 experimento pide 24 textos curados **de calidad A**, nunca leídos y del mismo género, y hoy hay doce
