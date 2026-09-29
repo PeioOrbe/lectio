@@ -7,10 +7,23 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.ExperimentDesign
+import app.lectio.core.model.ExperimentId
+import app.lectio.core.model.ExperimentMetric
+import app.lectio.core.model.ExperimentRunRecord
+import app.lectio.core.model.ExperimentSlotRecord
+import app.lectio.core.model.PredictedOutcome
+import app.lectio.core.model.PredictionDirection
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TransferTestRecord
+import app.lectio.data.export.ExperimentCsv
 import app.lectio.data.export.ProbeCsv
 import app.lectio.data.export.ResearchBundle
 import app.lectio.data.export.SessionCsv
+import app.lectio.data.export.SlotCsv
+import app.lectio.data.export.TransferCsv
 import app.lectio.domain.ExportFormat
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -31,10 +44,14 @@ import org.robolectric.annotation.Config
 /**
  * La exportación leyendo de verdad las dos bases (docs/03 §5).
  *
- * Lo que prueba es el cableado completo, que es donde falla una exportación: **las doce consultas
- * corren contra el esquema real** y lo que sale es un fichero que se puede volver a abrir. Que el
- * formato sea correcto lo prueban los tests de `:data:export`; aquí lo que se mira es que las tablas
- * lleguen, y que una tabla vacía salga con su cabecera en vez de no salir.
+ * Lo que prueba es el cableado completo, que es donde falla una exportación: **las consultas de
+ * exportación corren contra el esquema real** y lo que sale es un fichero que se puede volver a abrir.
+ * Que el formato sea correcto lo prueban los tests de `:data:export`; aquí lo que se mira es que las
+ * tablas lleguen, y que una tabla vacía salga con su cabecera en vez de no salir.
+ *
+ * El recuento de ficheros va escrito a mano y no sale de `ResearchBundleWriter.TABLES`: con la lista
+ * del código a los dos lados, una tabla nueva que docs/03 §5 no recoja entraría sin que nadie se
+ * enterara.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -60,13 +77,17 @@ class RoomDataExporterTest {
     }
 
     @Test
-    fun elPaqueteSaleConSusTreceTablasAunqueLaBaseEsteVacia() = runTest {
+    fun elPaqueteSaleConSusDieciseisTablasAunqueLaBaseEsteVacia() = runTest {
         // Recién instalada no hay nada, y eso NO es lo mismo que no exportar: un fichero ausente se
         // lee como «esta versión no exportaba eso» y uno con cabecera y cero filas, como «no hubo».
         //
-        // Trece, no doce: la decimotercera es `discontinuities.csv`, que la v9 añadió a la lista de
-        // docs/03 §5 por el motivo que está escrito allí y en el KDoc de `DiscontinuityCsv`. El
-        // conjunto se escribe entero y a mano, y no se deduce de `ResearchBundleWriter.TABLES`: con
+        // Dieciséis, no trece: la decimotercera es `discontinuities.csv`, que la v9 añadió a la lista
+        // de docs/03 §5 por el motivo que está escrito allí y en el KDoc de `DiscontinuityCsv`, y las
+        // tres últimas son las de la v10 —`experiments.csv`, `slots.csv` y `transfers.csv`—, que hasta
+        // la fase 8 estaban prometidas con el aviso de que no viajaban. Hoy viajan con cero filas, que
+        // es la verdad: ninguna pantalla preregistra todavía un experimento.
+        //
+        // El conjunto se escribe entero y a mano, y no se deduce de `ResearchBundleWriter.TABLES`: con
         // la lista del código a los dos lados, añadir un fichero que docs/03 §5 no recoja pasaría sin
         // que nadie se enterara, que es justo lo que este test tiene que impedir.
         val salida = ByteArrayOutputStream()
@@ -78,10 +99,45 @@ class RoomDataExporterTest {
             ResearchBundle.README, ResearchBundle.SCHEMA,
             "sessions.csv", "steps.csv", "blocks.csv", "segments.csv", "events.csv", "questions.csv",
             "answers.csv", "timing.csv", "drills.csv", "drill_trials.csv", "fatigue.csv", "probes.csv",
-            "discontinuities.csv",
+            "discontinuities.csv", "experiments.csv", "slots.csv", "transfers.csv",
         )
         withClue("cada CSV vacío trae su cabecera y ninguna fila") {
             ficheros.getValue("sessions.csv") shouldBe SessionCsv.HEADER.joinToString(",") + "\n"
+        }
+    }
+
+    @Test
+    fun lasTresTablasDeLaV10LleganAlPaquete() = runTest {
+        // Las tres consultas de exportación nuevas, contra el esquema real. Es el mismo cableado que
+        // olvidar deja mudo: los tres campos de `ExportData` traen `emptyList()` por defecto, así que
+        // una línea que falte en `readAll()` sale como «no hubo ningún experimento» en vez de fallar.
+        // Y las plazas van con su experimento **porque la clave ajena lo exige**: sin la fila de
+        // `experiment_run` la inserción de la plaza no entra, así que este test también prueba que el
+        // preregistro escribe las dos en una transacción.
+        RoomExperimentRepository(db.experimentDao()).preregister(experimento(), listOf(plaza()))
+        RoomTransferRepository(db.transferDao()).save(prueba())
+        val salida = ByteArrayOutputStream()
+
+        exporter.writeTo(salida, ExportFormat.RESEARCH_BUNDLE)
+
+        val ficheros = leer(salida.toByteArray())
+        withClue("el experimento, con su predicción en cuatro columnas y no en prosa") {
+            val filas = ficheros.getValue("experiments.csv").trim().split("\n")
+            filas.size shouldBe 2
+            filas[0] shouldBe ExperimentCsv.HEADER.joinToString(",")
+            filas[1] shouldContain "EFFECTIVE_WPM,FAVORS_ARM,CHUNKED,20.000"
+        }
+        withClue("la plaza sin cumplir deja su sesión vacía, que es lo que la hace reserva") {
+            val filas = ficheros.getValue("slots.csv").trim().split("\n")
+            filas.size shouldBe 2
+            filas[0] shouldBe SlotCsv.HEADER.joinToString(",")
+            filas[1] shouldBe "p0,e1,0,CHUNKED,t-g-a,g-a,"
+        }
+        withClue("y la prueba de transferencia, con sus cuatro columnas de equiparación") {
+            val filas = ficheros.getValue("transfers.csv").trim().split("\n")
+            filas.size shouldBe 2
+            filas[0] shouldBe TransferCsv.HEADER.joinToString(",")
+            filas[1] shouldBe "tt1,ses-1,0,2,t-g-b,g-b,g-a,-0.030,1.070,1"
         }
     }
 
@@ -138,6 +194,64 @@ class RoomDataExporterTest {
             volcado shouldContain "\"exportedAt\": \"$ahora\""
         }
     }
+
+    /**
+     * Un experimento D preregistrado y en curso: es el que rellena `chunk_words_per_fixation`, así que
+     * con él la fila del CSV pasa por todas sus columnas y no solo por las de un experimento B.
+     */
+    private fun experimento() = ExperimentRunRecord(
+        id = "e1",
+        templateId = ExperimentId.D_CHUNKED_VS_WORD_BY_WORD,
+        name = "¿Me sirven los grupos?",
+        hypothesis = "con grupos de dos leo más rápido y entiendo lo mismo",
+        prediction = PredictedOutcome(
+            metric = ExperimentMetric.EFFECTIVE_WPM,
+            direction = PredictionDirection.FAVORS_ARM,
+            favoredArm = ReadingMode.CHUNKED.name,
+            minimumDifference = 20.0,
+        ),
+        design = ExperimentDesign.WITHIN_SUBJECT_COUNTERBALANCED,
+        arms = listOf(ReadingMode.CHUNKED.name, ReadingMode.RSVP.name),
+        plannedSessionsPerArm = 12,
+        textAssignmentSeed = -6_148_914_691_236_517_205L,
+        genre = TextGenre.DIVULGACION,
+        targetWpm = 400,
+        chunkWordsPerFixation = 2,
+        deviceModel = "Pixel 8a",
+        appVersionCode = 42,
+        startedAt = ahora,
+        endedAt = null,
+        conclusion = null,
+    )
+
+    /** Una plaza sin cumplir: su trozo está reservado mientras el experimento siga en curso. */
+    private fun plaza() = ExperimentSlotRecord(
+        id = "p0",
+        runId = "e1",
+        sessionIndex = 0,
+        arm = ReadingMode.CHUNKED.name,
+        textId = "t-g-a",
+        segmentId = "g-a",
+        sessionId = null,
+    )
+
+    /**
+     * Una prueba equiparada contra la anterior de su número. **No hace falta su fila de `session`**:
+     * `transfer_test` no tiene clave ajena sobre `session`, solo el índice único de `(sessionId,
+     * stepIndex)`, y la consulta de exportación no cruza con nada.
+     */
+    private fun prueba() = TransferTestRecord(
+        id = "tt1",
+        sessionId = "ses-1",
+        stepIndex = 0,
+        probe = 2,
+        textId = "t-g-b",
+        segmentId = "g-b",
+        referenceSegmentId = "g-a",
+        difficultyDelta = -0.03,
+        lengthRatio = 1.07,
+        matched = true,
+    )
 
     private fun leer(bytes: ByteArray): Map<String, String> = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         generateSequence { zip.nextEntry }

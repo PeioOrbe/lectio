@@ -79,8 +79,10 @@ class ResearchBundleTest : StringSpec({
         val files = read(pack()).toMap()
 
         files.getValue("drills.csv") shouldBe DrillCsv.HEADER.joinToString(",") + "\n"
-        withClue("y experiments.csv NO viaja: su tabla llega con la fase 8") {
-            files.keys.contains("experiments.csv") shouldBe false
+        withClue("y los tres de la fase 8 ya viajan: la v10 los trajo y la capa C los escribe") {
+            files.getValue("experiments.csv") shouldBe ExperimentCsv.HEADER.joinToString(",") + "\n"
+            files.getValue("slots.csv") shouldBe SlotCsv.HEADER.joinToString(",") + "\n"
+            files.getValue("transfers.csv") shouldBe TransferCsv.HEADER.joinToString(",") + "\n"
             files.getValue(ResearchBundle.README) shouldContain "experiments.csv"
         }
     }

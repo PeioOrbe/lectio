@@ -17,6 +17,13 @@ data class ExistingKeys(
     val blockIds: Set<String> = emptySet(),
     val drillIds: Set<String> = emptySet(),
     val questionSetIds: Set<String> = emptySet(),
+    /**
+     * Los experimentos que ya hay. Hacen falta para **dos** cosas que no se pueden decidir sin ellos:
+     * una plaza entra si su experimento **va a estar**, y «ya presente» solo se sabe mirando aquí; y un
+     * experimento en curso que ya estaba con ese mismo identificador no lo escribe esta restauración,
+     * así que no se cuenta como que entra ([RestoreNotice.ExperimentsInProgress]).
+     */
+    val experimentRunIds: Set<String> = emptySet(),
     // --- Las tres tablas de clave autogenerada, que no se pueden deduplicar con `IGNORE` ---
     //
     // Antes se daban por escritas si su padre ya estaba, y era falso en el caso que más importa:
@@ -53,8 +60,16 @@ internal fun AnswerRecord.key(): String = "$sessionId|$questionId|${delayBucket.
  *     leyeron tampoco pueden entrar: apuntarían a algo que no existe.
  *
  * El corte es **en cascada** y por eso va en un solo sitio: un texto que se cae arrastra sus
- * segmentos, sus sesiones, los pasos y fragmentos de esas sesiones, y las respuestas, sondas y
- * partes de fatiga que colgaban de ellas.
+ * segmentos, sus sesiones, los pasos y fragmentos de esas sesiones, y las respuestas, sondas, partes
+ * de fatiga y pruebas de transferencia que colgaban de ellas.
+ *
+ * **Las tres tablas de la v10 entran por esta misma regla, con una excepción que no es mecánica**
+ * (docs/03 §5): `experiment_run` no cuelga de nada y entra entero, como el estado del adaptativo;
+ * `experiment_slot` cuelga de **su experimento** —`runId` es clave ajena con CASCADE— y no de su
+ * sesión; y `transfer_test` cuelga de su sesión, como la fatiga y las sondas. La excepción es que una
+ * plaza cumplida **conserva su `sessionId` aunque esa lectura no entre**: ponerlo a null diría que la
+ * plaza está libre y soltaría un texto ya gastado. No se arregla, se cuenta
+ * ([RestoreNotice.SlotsWithMissingSession]).
  */
 object RestorePlan {
     /**
@@ -85,6 +100,10 @@ object RestorePlan {
         val drillIds = drills.map { it.id }.toSet() + existing.drillIds
         val sets = backup.questions.map { it.second }.distinctBy { it.id }
         val setIds = sets.map { it.id }.toSet() + existing.questionSetIds
+        // Los experimentos entran enteros (más abajo), así que «va a estar» son todos los del fichero
+        // más los que ya hubiera. La plaza los necesita: su `runId` es clave ajena.
+        val runIds = backup.experiments.map { it.id }.toSet() + existing.experimentRunIds
+        val slots = backup.experimentSlots.filter { it.runId in runIds }
 
         val kept = ExportData(
             sessions = sessions,
@@ -113,6 +132,26 @@ object RestorePlan {
             // `IGNORE` de la inserción: una marca que ya está no se reescribe y no se cuenta dos
             // veces. Filtrarlas aquí además sería la misma regla en dos sitios.
             discontinuities = backup.discontinuities,
+            // Un experimento no cuelga de ninguna sesión ni de ningún texto: es un hecho del historial
+            // del lector, como las marcas de arriba y el estado del adaptativo. Entra entero y la base
+            // ignora los identificadores que ya tenga. Filtrarlo por sus sesiones sería peor que
+            // perderlo: dejaría el preregistro fuera y con él lo único que distingue una predicción de
+            // un comentario escrito después (docs/08 §2).
+            experiments = backup.experiments,
+            // La plaza sí cuelga, de su experimento y solo de él: `runId` es clave ajena con CASCADE y
+            // una plaza sin su experimento no significa nada. De su sesión **no** cuelga, y su
+            // `sessionId` se conserva aunque esa lectura no entre; ver el KDoc de la clase.
+            experimentSlots = slots,
+            // Como la fatiga y las sondas: el resultado de la prueba es el de un paso de su sesión
+            // (docs/08 §4), así que sin ella la fila no puede decir cómo salió la prueba.
+            //
+            // Y **también por su propio texto**, como los pasos y por un motivo propio: la fila guarda
+            // el trozo que leyó, y la siguiente prueba de ese número se equipara contra él
+            // (`PlanTransferSession`, que lo busca con `texts.segment`). Si el trozo no está, esa
+            // búsqueda devuelve null y la prueba siguiente se anota con `matched` nulo, que significa
+            // «no había con qué equiparar» y sería **falso**: la había, y es su texto el que no entró.
+            // Una equiparación que no se hizo no puede quedar registrada como una que no hacía falta.
+            transfers = backup.transfers.filter { it.sessionId in sessionIds && it.textId in textIds },
             textSegments = backup.textSegments.filter { it.textId in textIds },
             adaptiveUpdates = backup.adaptiveUpdates.filter { it.sessionId in sessionIds },
             // El estado del adaptativo, los niveles y el perfil no cuelgan de nada: son el estado del
@@ -121,16 +160,31 @@ object RestorePlan {
             levels = backup.levels,
             profiles = backup.profiles,
         )
+        val counted = Counted(
+            duplicateTexts = duplicates,
+            // Los que **entran** en curso, no los que trae el fichero: uno que ya estaba con ese mismo
+            // identificador no lo escribe esta restauración y ya bloqueaba antes. Mismo criterio que
+            // [duplicates].
+            experimentsInProgress = backup.experiments.count {
+                it.endedAt == null && it.id !in existing.experimentRunIds
+            },
+            // Sobre las que entran y no sobre las del fichero: una plaza que no entra ya se cuenta como
+            // huérfana, y contarla también aquí diría dos veces la misma fila. Aquí **no** se descuenta
+            // la que ya estuviera en la base, al contrario que arriba, y la diferencia tiene motivo: lo
+            // que este número describe es un hecho que sigue siendo verdad de esta base —esa lectura no
+            // está—, mientras que el de arriba describe lo que esta restauración añade.
+            slotsWithMissingSession = slots.count { it.sessionId != null && it.sessionId !in sessionIds },
+        )
         return Planned(
             kept,
-            notices(backup, kept, duplicates, existing, currentDevice),
+            notices(backup, kept, counted, existing, currentDevice),
         )
     }
 
     private fun notices(
         backup: ExportData,
         kept: ExportData,
-        duplicates: Int,
+        counted: Counted,
         existing: ExistingKeys,
         currentDevice: String,
     ): List<RestoreNotice> {
@@ -139,7 +193,7 @@ object RestorePlan {
             .filterValues { it > 0 }
         val devices = backup.sessions.map { it.deviceModel }.filter { it.isNotBlank() }.toSet()
         return listOfNotNull(
-            RestoreNotice.DuplicateTexts(duplicates).takeIf { duplicates > 0 },
+            RestoreNotice.DuplicateTexts(counted.duplicateTexts).takeIf { counted.duplicateTexts > 0 },
             RestoreNotice.Orphans(orphans).takeIf { orphans.isNotEmpty() },
             RestoreNotice.AlreadyPresent(deduped).takeIf { deduped.isNotEmpty() },
             // El aviso lleva los modelos **ordenados**, no el conjunto tal como salió del volcado: es
@@ -147,6 +201,14 @@ object RestorePlan {
             // salir iguales dos veces con los mismos datos.
             RestoreNotice.DifferentDevice(devices.sorted(), currentDevice)
                 .takeIf { devices.isNotEmpty() && devices != setOf(currentDevice) },
+            // Los dos hechos de la v10 que no son «se dejó algo fuera» y que hay que contar igual: uno
+            // porque bloquea el preregistro siguiente y el otro porque una plaza cumplida cuya lectura
+            // no está aquí no se puede volver a leer. Los KDoc de los casos dicen lo que cada frase no
+            // puede prometer.
+            RestoreNotice.ExperimentsInProgress(counted.experimentsInProgress)
+                .takeIf { counted.experimentsInProgress > 0 },
+            RestoreNotice.SlotsWithMissingSession(counted.slotsWithMissingSession)
+                .takeIf { counted.slotsWithMissingSession > 0 },
         )
     }
 
@@ -180,7 +242,24 @@ object RestorePlan {
         "probes" to (backup.probes.size - kept.probes.size),
         "textSegments" to (backup.textSegments.size - kept.textSegments.size),
         "adaptiveUpdates" to (backup.adaptiveUpdates.size - kept.adaptiveUpdates.size),
+        // `experiments` no está, y no es un olvido: entra entero, así que la diferencia es siempre 0 y
+        // una clave con un 0 aquí solo podría confundir. Es el mismo motivo por el que no están las
+        // marcas de dispositivo ni las tres tablas del estado del lector.
+        "experimentSlots" to (backup.experimentSlots.size - kept.experimentSlots.size),
+        "transfers" to (backup.transfers.size - kept.transfers.size),
     ).filterValues { it > 0 }
+
+    /**
+     * Los recuentos que **no** salen de comparar el tamaño de dos listas y que el informe tiene que
+     * decir igual. Van juntos para que se cuenten donde están los conjuntos de «va a estar», que es una
+     * sola vez y en [of]: recalcularlos en [notices] sería la misma regla escrita en dos sitios, y en
+     * dos sitios se separan.
+     */
+    private data class Counted(
+        val duplicateTexts: Int,
+        val experimentsInProgress: Int,
+        val slotsWithMissingSession: Int,
+    )
 
     /** Lo que se escribirá, y lo que hay que contar de esta restauración con su motivo. */
     data class Planned(

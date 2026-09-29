@@ -31,8 +31,9 @@ object VariableDictionary {
         WARNINGS,
         COMPARISONS,
         DEFERRED_DELAY,
+        EXPERIMENTS,
         ANSWER_KEY,
-        NOT_YET,
+        NOT_INCLUDED,
         FILES,
     ).joinToString("\n\n")
 
@@ -149,6 +150,79 @@ object VariableDictionary {
         |contestó de la que nunca llegó a avisar: la primera dice algo del lector, la segunda de la app.
     """.trimMargin()
 
+    private val EXPERIMENTS = """
+        |## Los experimentos y las pruebas de transferencia
+        |
+        |### La predicción está en cuatro columnas, y por eso el veredicto se puede comprobar aquí
+        |
+        |`experiments.csv` no trae la predicción redactada: trae `pred_metric`, `pred_direction`,
+        |`pred_favored_arm` y `pred_minimum_difference`. Con esas cuatro columnas y las sesiones del
+        |experimento —`sessions.csv`, unidas por `experiment_run_id`— se puede decidir si la predicción
+        |se cumplió **sin creer a la app**, que es de lo que va un preregistro. La prosa que enseña la
+        |pantalla se redacta desde ahí; una predicción escrita en palabras no se podría comparar con
+        |ningún número, y guardar las dos serían dos versiones del mismo hecho que pueden discrepar.
+        |
+        |`pred_minimum_difference` va **sin signo** —la dirección la pone `pred_direction`— y en las
+        |unidades de `pred_metric`: con `COMPREHENSION_RAW` es 0..1 y no puntos porcentuales. Con
+        |`pred_direction = NO_DIFFERENCE` el brazo favorecido va vacío y la diferencia mínima es lo que
+        |hace comprobable la predicción negativa: «no habrá una diferencia de al menos esto **en
+        |ninguna dirección**». Sin ella, «sin diferencia» solo se cumpliría con dos números idénticos.
+        |
+        |`hypothesis` y `conclusion` sí son prosa. Una `conclusion` vacía significa que el lector no la
+        |ha escrito, no que el experimento no diera resultado: **la app no declara ganador** y no
+        |escribe nunca en esa columna.
+        |
+        |### `experiments.csv` no trae ningún resultado, y es a propósito
+        |
+        |Ahí no hay ningún WPM medido ni ninguna comprensión: `target_wpm` es el WPM **pedido** que
+        |congeló el preregistro, y `pred_minimum_difference` es una diferencia predicha. Los resultados
+        |están en `sessions.csv`, donde cada WPM lleva su comprensión al lado. Lo mismo en
+        |`transfers.csv`: el resultado de una prueba es el de **su paso**, en `steps.csv` por
+        |`(session_id, step_index)`.
+        |
+        |`ended_at` vacío es «en curso», no un dato que falte. La app no deja preregistrar uno mientras
+        |haya otro en curso, así que lo normal es una fila abierta como mucho; una copia restaurada
+        |puede traer otra, y entonces hay dos. Cuéntalas, no las supongas.
+        |
+        |### `slots.csv`: qué se comprueba con él solo y qué hay que cruzar
+        |
+        |El reparto de un experimento se comprueba fuera de la app con este fichero, pero sus dos
+        |mitades no cuestan lo mismo:
+        |
+        |- **El contrapeso, con `slots.csv` solo**: `arm` ordenado por `session_index` es la secuencia
+        |  ABBA entera, y con `text_assignment_seed` se puede volver a sortear y comparar.
+        |- **El emparejamiento por dificultad, cruzando**: aquí no hay ninguna dificultad, y el paquete
+        |  no trae la tabla de trozos de texto —`segments.csv` es otra cosa: los tramos de un fragmento
+        |  de lectura—. La dificultad de lo que se leyó sale de unir el `session_id` de la plaza con
+        |  `sessions.csv` y mirar su `text_difficulty`, que es la que aquella sesión congeló. **Las
+        |  plazas todavía sin leer no tienen ninguna dificultad a la que mirar en este paquete.**
+        |
+        |Un `session_id` vacío es una plaza sin cumplir, y su `segment_id` sigue reservado —ninguna
+        |sesión de entrenamiento lo puede gastar— **mientras su experimento siga en curso**, es decir
+        |mientras su `ended_at` esté vacío en `experiments.csv`. En un experimento **cerrado**, una
+        |plaza sin cumplir no reserva nada: sus textos se sueltan, y el trozo puede haberlo leído
+        |después una sesión de entrenamiento. Un `session_id` que **no aparezca** en `sessions.csv`
+        |es una plaza cumplida cuya lectura no está en esta base —pasa al restaurar una copia que traía
+        |el experimento y no aquella sesión—, no una plaza libre.
+        |
+        |### `transfers.csv`: un `matched` vacío no es un `0`
+        |
+        |- **vacío** = no había con qué equiparar: es la primera prueba de ese número y no tiene
+        |  anterior. `reference_segment_id`, `difficulty_delta` y `length_ratio` van vacíos también.
+        |- **`0`** = los dos trozos no cumplieron las tolerancias de aquel día (±0,05 de dificultad y
+        |  ±10 % de longitud). No invalida la prueba: dice que la comparación con la anterior es más
+        |  débil, porque cuando ningún texto cumple se usa el más cercano y la fila lo dice.
+        |- **`1`** = las cumplieron.
+        |
+        |`difficulty_delta` y `length_ratio` son los de aquel momento y no se pueden recalcular hoy: la
+        |dificultad de un trozo se puede volver a calcular con otra versión de la fórmula.
+        |
+        |`probe` es **1..4**: 1 RSVP con texto nuevo, 2 texto convencional, 3 género no entrenado, 4
+        |texto difícil. Contar filas aquí **no** cuenta las seis pruebas del plan: la 5 y la 6 son
+        |ventanas de retención de estas mismas —10 minutos como un paso con `delay_bucket = MIN_10` en
+        |`steps.csv`, 24 horas como una sonda en `probes.csv`—.
+    """.trimMargin()
+
     private val ANSWER_KEY = """
         |## Este paquete lleva las respuestas correctas
         |
@@ -159,11 +233,22 @@ object VariableDictionary {
         |este fichero, mira antes cuáles son los textos reservados para la línea base.
     """.trimMargin()
 
-    private val NOT_YET = """
-        |## Lo que este paquete todavía no trae
+    private val NOT_INCLUDED = """
+        |## Lo que este paquete no trae
         |
-        |- `experiments.csv` **no está**: los experimentos llegan con la fase 8 y su tabla no existe
-        |  todavía. No es un fichero vacío a propósito, es que no hay nada que exportar.
+        |Ya no falta ninguna tabla por existir: `experiments.csv`, `slots.csv` y `transfers.csv` eran
+        |las tres que no viajaban y viajan desde la fase 8, vacías mientras no haya experimentos. Lo
+        |que sigue faltando falta a propósito, y conviene saberlo antes de buscarlo:
+        |
+        |- **Los textos.** No hay ningún fichero de textos ni de trozos, así que `text_id` y
+        |  `segment_id` son identificadores opacos: de aquí no salen ni el título, ni el idioma, ni la
+        |  dificultad de un trozo. La dificultad que sí está es la que **cada sesión congeló**
+        |  (`text_difficulty`). Los cuerpos no viajan en ninguno de los dos ficheros de la exportación:
+        |  viven en el almacenamiento de la app, y un libro de 300 páginas no cabe en una copia diaria.
+        |- **El estado del adaptativo, los niveles y el perfil.** La curva, la velocidad sostenible y
+        |  la meseta están en `lectio-full.json`, que es el otro fichero de la exportación y el que se
+        |  restaura; aquí no, porque la lista de ficheros de este paquete la fija el documento de
+        |  diseño. Las observaciones de las que salieron sí están: son las sesiones.
     """.trimMargin()
 
     private val FILES = """
@@ -184,5 +269,8 @@ object VariableDictionary {
         || `fatigue.csv` | informe de fatiga | `session_id` |
         || `probes.csv` | sonda de retención diferida, respondida o no | `origin_session_id` |
         || `discontinuities.csv` | cambio de dispositivo registrado | por fecha, contra cualquier serie |
+        || `experiments.csv` | experimento preregistrado | `experiment_run_id`, contra `sessions.csv` |
+        || `slots.csv` | plaza del reparto de un experimento | `experiment_run_id`, `session_id` |
+        || `transfers.csv` | prueba de transferencia | `session_id`, `step_index` |
     """.trimMargin()
 }

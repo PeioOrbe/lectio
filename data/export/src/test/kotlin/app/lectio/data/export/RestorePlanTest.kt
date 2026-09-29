@@ -4,7 +4,14 @@ import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.ExperimentDesign
+import app.lectio.core.model.ExperimentId
+import app.lectio.core.model.ExperimentMetric
+import app.lectio.core.model.ExperimentRunRecord
+import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.LevelProgressRecord
+import app.lectio.core.model.PredictedOutcome
+import app.lectio.core.model.PredictionDirection
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
@@ -18,6 +25,7 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
+import app.lectio.core.model.TransferTestRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.RestoreNotice
 import io.kotest.assertions.withClue
@@ -242,6 +250,153 @@ class RestorePlanTest : StringSpec({
         }
     }
 
+    "un experimento entra entero aunque ninguna de sus sesiones entre" {
+        // No cuelga de nada: es un hecho del historial del lector, como el estado del adaptativo.
+        // Filtrarlo por sus sesiones dejaría fuera el preregistro, que es lo único que distingue una
+        // predicción de un comentario escrito después de ver los números (docs/08 §2).
+        val cerrado = experimento()
+        val backup = ExportData(
+            experiments = listOf(cerrado),
+            sessions = listOf(session(id = "s1", textId = "t-que-no-esta")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.sessions.shouldBeEmpty()
+        withClue("la sesión se cae por su texto, y eso no arrastra al experimento") {
+            plan.write.experiments shouldContainExactly listOf(cerrado)
+        }
+    }
+
+    "y si entra uno EN CURSO se dice: mientras haya uno abierto no se puede preregistrar otro" {
+        // Que haya como mucho uno en curso lo garantiza `preregister` dentro de su transacción, y una
+        // restauración no la atraviesa: escribe las filas como están. Sin este aviso, el siguiente
+        // preregistro fallaría con una negativa que quien restaura no espera.
+        val backup = ExportData(experiments = listOf(experimento(endedAt = null)))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.notices.filterIsInstance<RestoreNotice.ExperimentsInProgress>().single().count shouldBe 1
+    }
+
+    "uno cerrado no avisa: no bloquea ningún preregistro" {
+        val backup = ExportData(experiments = listOf(experimento()))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.notices.filterIsInstance<RestoreNotice.ExperimentsInProgress>().shouldBeEmpty()
+    }
+
+    "y uno en curso que YA estaba aquí tampoco: no lo escribe esta restauración" {
+        // Mismo criterio que el texto duplicado: se cuenta lo que de verdad entra. Ese experimento ya
+        // bloqueaba antes de restaurar, y contarlo diría algo falso sobre lo que trae la copia.
+        val backup = ExportData(experiments = listOf(experimento(endedAt = null)))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(experimentRunIds = setOf("e1")), "Pixel 8")
+
+        plan.notices.filterIsInstance<RestoreNotice.ExperimentsInProgress>().shouldBeEmpty()
+        withClue("sigue en el plan: no reescribirlo es cosa del IGNORE, no de este plan") {
+            plan.write.experiments.map { it.id } shouldContainExactly listOf("e1")
+        }
+    }
+
+    "una plaza sin su experimento no entra, y se cuenta como huérfana" {
+        // `experiment_slot.runId` es clave ajena con CASCADE: la inserción la rechazaría. Y una plaza
+        // sin su experimento no significa nada: no se sabe qué comparaba ni con qué predicción.
+        val backup = ExportData(experimentSlots = listOf(plaza(runId = "e-que-no-esta")))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.experimentSlots.shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable["experimentSlots"] shouldBe 1
+    }
+
+    "y con su experimento ya en la base sí entra: su referencia se resuelve" {
+        val backup = ExportData(experimentSlots = listOf(plaza()))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(experimentRunIds = setOf("e1")), "Pixel 8")
+
+        plan.write.experimentSlots.map { it.id } shouldContainExactly listOf("sl1")
+    }
+
+    "la plaza CONSERVA su sessionId aunque esa sesión no se haya importado, y se cuenta" {
+        // La decisión que no es mecánica (docs/03 §5). Ponerlo a null «para que se pueda volver a
+        // leer» inventaría historia: diría que la plaza está libre cuando su trozo ya se leyó, y
+        // soltaría un texto gastado para que una sesión de entrenamiento lo usara como material nuevo,
+        // que es lo que la reserva existe para impedir (docs/06 §1). Se queda cumplida y se cuenta.
+        val backup = ExportData(
+            experiments = listOf(experimento()),
+            experimentSlots = listOf(plaza(sessionId = "s-que-no-esta")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.experimentSlots.single().sessionId shouldBe "s-que-no-esta"
+        plan.notices.filterIsInstance<RestoreNotice.SlotsWithMissingSession>().single().count shouldBe 1
+    }
+
+    "una plaza cuya sesión sí entra no se cuenta, y una sin cumplir tampoco" {
+        // La segunda mitad importa tanto como la primera: `sessionId` nulo es «sin cumplir», que es lo
+        // normal al preregistrar, y contarla diría que su lectura se ha perdido.
+        val backup = ExportData(
+            experiments = listOf(experimento()),
+            experimentSlots = listOf(plaza(sessionId = "s1"), plaza(id = "sl2", indice = 1)),
+            sessions = listOf(session(id = "s1", textId = null)),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.experimentSlots.size shouldBe 2
+        plan.notices.filterIsInstance<RestoreNotice.SlotsWithMissingSession>().shouldBeEmpty()
+    }
+
+    "una prueba de transferencia sin su sesión no entra: su resultado es el de un paso de esa sesión" {
+        // Como la fatiga y las sondas (docs/08 §4): la fila dice qué se leyó y contra qué se equipara,
+        // y cómo salió lo dice su paso. Sin la sesión no hay forma de saber cómo salió la prueba.
+        val backup = ExportData(
+            sessions = listOf(session(id = "s1", textId = "t-que-no-esta")),
+            transfers = listOf(transferencia("s1")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.transfers.shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable["transfers"] shouldBe 1
+    }
+
+    "y con su sesión y su texto entra tal cual, con su equiparación sin resolver" {
+        // `matched` nulo es «no había con qué equiparar» —la primera prueba de ese número— y no un
+        // false, que sería «no cumplió las tolerancias». El plan no toca ninguna de las dos cosas.
+        val backup = ExportData(
+            texts = listOf(text(id = "t1", hash = "h-t1")),
+            sessions = listOf(session(id = "s1", textId = null)),
+            transfers = listOf(transferencia("s1")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.transfers.single().matched shouldBe null
+    }
+
+    "una prueba cuyo texto no entra tampoco entra, aunque su sesión sí" {
+        // Lo encontró la revisión de la capa C. La fila guarda el trozo que leyó, y la siguiente prueba
+        // de ese número se equipara contra él: si el trozo no está, esa búsqueda devuelve null y la
+        // prueba siguiente se anota con `matched` nulo, que significa «no había con qué equiparar» y
+        // sería falso. Una equiparación que no se hizo no puede quedar como una que no hacía falta.
+        val backup = ExportData(
+            sessions = listOf(session(id = "s1", textId = null)),
+            transfers = listOf(transferencia("s1")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        withClue("la sesión sí entra: es el texto de la prueba el que falta") {
+            plan.write.sessions.single().id shouldBe "s1"
+        }
+        plan.write.transfers.shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable["transfers"] shouldBe 1
+    }
+
     "el plan de un volcado vacío no escribe nada y no avisa de nada" {
         val plan = RestorePlan.of(ExportData(), ExistingKeys(), "Pixel 8")
 
@@ -392,6 +547,64 @@ private fun paso(
     mode = ReadingMode.RSVP,
     textId = textId,
     config = SNAPSHOT,
+)
+
+/** Un experimento **cerrado** por defecto: el que está en curso es el caso especial y se pide. */
+private fun experimento(endedAt: Instant? = Instant.parse("2026-09-20T18:00:00Z")) = ExperimentRunRecord(
+    id = "e1",
+    templateId = ExperimentId.B_RSVP_VS_CONVENTIONAL,
+    name = "¿Me sirve el RSVP?",
+    hypothesis = "Leeré más rápido con la misma comprensión.",
+    prediction = PredictedOutcome(
+        metric = ExperimentMetric.EFFECTIVE_WPM,
+        direction = PredictionDirection.NO_DIFFERENCE,
+        favoredArm = null,
+        minimumDifference = 20.0,
+    ),
+    design = ExperimentDesign.WITHIN_SUBJECT_COUNTERBALANCED,
+    arms = listOf(ReadingMode.RSVP.name, ReadingMode.CONVENTIONAL.name),
+    plannedSessionsPerArm = 12,
+    textAssignmentSeed = 7L,
+    genre = TextGenre.DIVULGACION,
+    targetWpm = 400,
+    chunkWordsPerFixation = null,
+    deviceModel = "Pixel 8",
+    appVersionCode = 42,
+    startedAt = Instant.parse("2026-09-01T10:00:00Z"),
+    endedAt = endedAt,
+    conclusion = null,
+)
+
+/** Una plaza **sin cumplir** por defecto, que es como nacen las 24 al preregistrar. */
+private fun plaza(
+    id: String = "sl1",
+    runId: String = "e1",
+    sessionId: String? = null,
+    indice: Int = 0,
+) = ExperimentSlotRecord(
+    id = id,
+    runId = runId,
+    sessionIndex = indice,
+    arm = ReadingMode.RSVP.name,
+    textId = "t1",
+    segmentId = "t1-seg$indice",
+    sessionId = sessionId,
+)
+
+private fun transferencia(
+    sessionId: String,
+    id: String = "tt1",
+) = TransferTestRecord(
+    id = id,
+    sessionId = sessionId,
+    stepIndex = 3,
+    probe = 2,
+    textId = "t1",
+    segmentId = "t1-seg0",
+    referenceSegmentId = null,
+    difficultyDelta = null,
+    lengthRatio = null,
+    matched = null,
 )
 
 private fun probe(

@@ -9,6 +9,13 @@ import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.ExperimentDesign
+import app.lectio.core.model.ExperimentId
+import app.lectio.core.model.ExperimentMetric
+import app.lectio.core.model.ExperimentRunRecord
+import app.lectio.core.model.ExperimentSlotRecord
+import app.lectio.core.model.PredictedOutcome
+import app.lectio.core.model.PredictionDirection
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SessionConfigSnapshot
@@ -18,6 +25,7 @@ import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
+import app.lectio.core.model.TransferTestRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.data.export.DeviceDiscontinuityRecord
 import app.lectio.data.export.ExportContext
@@ -226,6 +234,61 @@ class RoomDataImporterTest {
         }
     }
 
+    @Test
+    fun lasTresTablasDeLaV10ViajanEnElVolcado() = runTest {
+        // El orden de las inserciones **es** el contrato: `experiment_slot.runId` es clave ajena con
+        // CASCADE, así que escribir la plaza antes que su experimento haría fallar la inserción y con
+        // ella la transacción entera. Si alguien las reordenara, este test se cae en rojo y no en
+        // silencio.
+        val json = volcadoDe(
+            ExportData(
+                texts = listOf(texto()),
+                sessions = listOf(sesion()),
+                experiments = listOf(experimento()),
+                // Cumplida por la sesión que sí viaja: así la plaza no cuenta como
+                // `SlotsWithMissingSession`, que es otro caso y tiene su test en `RestorePlanTest`.
+                experimentSlots = listOf(plaza(sessionId = "s1")),
+                transfers = listOf(prueba()),
+            ),
+        )
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+
+        informe.written["experiments"] shouldBe 1
+        informe.written["experimentSlots"] shouldBe 1
+        informe.written["transfers"] shouldBe 1
+        withClue("y las filas están de verdad, con lo que las hace útiles: la predicción y la reserva") {
+            val repo = RoomExperimentRepository(destino.experimentDao())
+            repo.run("e1")?.prediction?.minimumDifference shouldBe 20.0
+            repo.slotsOf("e1").single().sessionId shouldBe "s1"
+            RoomTransferRepository(destino.transferDao()).all().single().matched shouldBe true
+        }
+        withClue("y se dice que entra uno en curso: con él no se puede preregistrar otro (docs/08 §2)") {
+            informe.notices.filterIsInstance<RestoreNotice.ExperimentsInProgress>().single().count shouldBe 1
+        }
+    }
+
+    @Test
+    fun unaPlazaCuyoExperimentoYaEstabaEnLaBaseEntraIgual() = runTest {
+        // Lo que prueba esto es **una línea sin guarda**: `existingKeys` tiene que rellenar
+        // `experimentRunIds`, porque «el experimento va a estar» incluye «ya estaba» y el campo trae
+        // valor por defecto vacío, así que olvidarlo compila. Sin él, la plaza de un experimento que
+        // esta base ya tiene se descartaría como huérfana y el reparto llegaría incompleto.
+        RoomExperimentRepository(destino.experimentDao()).preregister(experimento(), emptyList())
+        val json = volcadoDe(ExportData(experimentSlots = listOf(plaza())))
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+
+        informe.written["experimentSlots"] shouldBe 1
+        withClue("y no se cuenta como huérfana, que es lo que diría si su experimento no contara") {
+            informe.notices.filterIsInstance<RestoreNotice.Orphans>() shouldBe emptyList()
+        }
+        withClue("el que ya estaba no se cuenta como que entra: ya bloqueaba antes de restaurar") {
+            informe.written["experiments"] shouldBe null
+            informe.notices.filterIsInstance<RestoreNotice.ExperimentsInProgress>() shouldBe emptyList()
+        }
+    }
+
     private fun <T : RoomDatabase> enMemoria(
         context: Context,
         clase: Class<T>,
@@ -273,6 +336,66 @@ class RoomDataImporterTest {
         score = null,
         questionSetId = "qs1",
         notifiedAt = null,
+    )
+
+    /**
+     * Un experimento **en curso**, que es lo que hace que la restauración tenga algo que avisar: con el
+     * `endedAt` nulo, el lector no podrá preregistrar otro hasta cerrarlo (docs/08 §2).
+     */
+    private fun experimento() = ExperimentRunRecord(
+        id = "e1",
+        templateId = ExperimentId.D_CHUNKED_VS_WORD_BY_WORD,
+        name = "¿Me sirven los grupos?",
+        hypothesis = "con grupos de dos leo más rápido y entiendo lo mismo",
+        prediction = PredictedOutcome(
+            metric = ExperimentMetric.EFFECTIVE_WPM,
+            direction = PredictionDirection.FAVORS_ARM,
+            favoredArm = ReadingMode.CHUNKED.name,
+            minimumDifference = 20.0,
+        ),
+        design = ExperimentDesign.WITHIN_SUBJECT_COUNTERBALANCED,
+        arms = listOf(ReadingMode.CHUNKED.name, ReadingMode.RSVP.name),
+        plannedSessionsPerArm = 12,
+        textAssignmentSeed = -6_148_914_691_236_517_205L,
+        genre = TextGenre.DIVULGACION,
+        targetWpm = 400,
+        chunkWordsPerFixation = 2,
+        deviceModel = "Pixel 8",
+        appVersionCode = 42,
+        startedAt = Instant.parse("2026-09-22T09:00:00Z"),
+        endedAt = null,
+        conclusion = null,
+    )
+
+    /** Una plaza de [experimento]; sin sesión es «sin cumplir», y entonces su trozo está reservado. */
+    private fun plaza(sessionId: String? = null) = ExperimentSlotRecord(
+        id = "p0",
+        runId = "e1",
+        sessionIndex = 0,
+        arm = ReadingMode.CHUNKED.name,
+        textId = "t-g-a",
+        segmentId = "g-a",
+        sessionId = sessionId,
+    )
+
+    /** Una prueba de transferencia de la sesión que viaja: sin su sesión, `RestorePlan` la deja fuera. */
+    /**
+     * Una prueba de transferencia **sobre el texto que viaja en el mismo volcado** (`t1`), y no sobre uno
+     * inventado: desde la revisión de la capa C, una prueba cuyo texto no entra se queda fuera, porque su
+     * trozo es contra lo que se equipara la prueba siguiente de su número y sin él esa equiparación se
+     * anotaría como «no había con qué equiparar», que sería falso (`RestorePlan`).
+     */
+    private fun prueba() = TransferTestRecord(
+        id = "tt1",
+        sessionId = "s1",
+        stepIndex = 0,
+        probe = 2,
+        textId = "t1",
+        segmentId = "t1-k0",
+        referenceSegmentId = "g-a",
+        difficultyDelta = -0.03,
+        lengthRatio = 1.07,
+        matched = true,
     )
 
     private fun texto() = TextRecord(

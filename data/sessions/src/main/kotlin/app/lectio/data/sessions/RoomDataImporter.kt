@@ -34,7 +34,8 @@ import java.time.Instant
  *
  * **El orden importa** y no es el de las tablas: lo fijan las claves ajenas. Primero los textos y sus
  * trozos, porque de ellos cuelgan las sesiones; luego los conjuntos de preguntas antes que sus ítems
- * y que las respuestas; y al final el estado del adaptativo, los niveles y el perfil, que no cuelgan
+ * y que las respuestas; **los experimentos antes que sus plazas**, porque `experiment_slot.runId` es
+ * clave ajena con CASCADE; y al final el estado del adaptativo, los niveles y el perfil, que no cuelgan
  * de nada.
  *
  * **Y escribe una fila que no viene del volcado**: la marca de discontinuidad por cambio de
@@ -95,6 +96,14 @@ class RoomDataImporter(
             answerKeys = lectio.answerDao().answerKeys().toSet(),
             blockIdsWithEvents = lectio.blockDao().blockIdsWithEvents().toSet(),
             blockIdsWithSamples = timingDb.timingDao().blockIdsWithSamples().toSet(),
+            // Los experimentos que ya hay, que el plan necesita para **dos** cosas y no una: una plaza
+            // entra si su experimento va a estar, y «ya presente» solo se sabe mirando esto; y un
+            // experimento en curso que ya estaba con este mismo identificador no lo escribe esta
+            // restauración, así que no se cuenta como que entra. `ExistingKeys` le da valor por defecto
+            // vacío para no romper a quien ya la construye, así que **no hay guarda que obligue a pasar
+            // esta línea**: sin ella una plaza cuyo experimento solo está en la base se descartaría como
+            // huérfana (informe de la capa C).
+            experimentRunIds = lectio.experimentDao().allRunsForExport().map { it.id }.toSet(),
         )
     }
 
@@ -132,6 +141,12 @@ class RoomDataImporter(
                 "drillTrials" to lectio.drillDao().restoreTrials(data.drillTrials.map { it.toEntity() }).inserted(),
                 "fatigue" to lectio.fatigueDao().restoreReports(data.fatigue.map { it.toEntity() }).inserted(),
                 "probes" to lectio.retentionDao().restoreProbes(data.probes.map { it.toEntity() }).inserted(),
+                // Con las sondas y la fatiga, y detrás de las sesiones por lo mismo: el resultado de una
+                // prueba de transferencia es el de un paso de su sesión (docs/08 §4), así que `RestorePlan`
+                // ya dejó fuera las que se quedan sin ella. No hay clave ajena que lo obligue —la tabla
+                // solo tiene el índice único de `(sessionId, stepIndex)`—, y por eso el filtro del plan es
+                // lo único que impide una prueba que no se puede leer.
+                "transfers" to lectio.transferDao().restoreTests(data.transfers.map { it.toEntity() }).inserted(),
                 // Las marcas de cambio de dispositivo del **fichero**, que no es lo mismo que la que
                 // escribe esta restauración (ver [markDiscontinuity]). No cuelgan de nada y su clave
                 // primaria es el instante, así que una que ya esté se ignora en vez de duplicar la
@@ -139,6 +154,20 @@ class RoomDataImporter(
                 // un año y el gráfico dibujaría uno menos de los que hubo (docs/10 §25d).
                 "discontinuities" to lectio.discontinuityDao()
                     .restoreMarks(data.discontinuities.map { it.toEntity() })
+                    .inserted(),
+                // **Los experimentos antes que sus plazas, y este orden es el contrato**: `runId` es clave
+                // ajena con CASCADE, así que una plaza escrita antes que su experimento hace fallar la
+                // inserción y con ella la transacción entera. Al revés no pasa nada.
+                //
+                // El experimento no cuelga de nada —es un hecho del historial del lector, como las marcas
+                // de arriba—, así que entra entero y el `IGNORE` protege el que ya hubiera con su hipótesis
+                // y su predicción: restaurar no es una vía por la que reescribir un preregistro (docs/10
+                // §129a). Lo que sí hay que contar es cuántos entran **en curso**, y eso lo dice
+                // `RestorePlan` con [RestoreNotice.ExperimentsInProgress].
+                "experiments" to lectio.experimentDao().restoreRuns(data.experiments.map { it.toEntity() })
+                    .inserted(),
+                "experimentSlots" to lectio.experimentDao()
+                    .restoreSlots(data.experimentSlots.map { it.toEntity() })
                     .inserted(),
                 // Las últimas y sin padre: son el estado del lector, no cuelgan de ninguna sesión.
                 "adaptiveStates" to lectio.adaptiveDao().restoreStates(data.adaptiveStates.map { it.toEntity() })
@@ -279,6 +308,13 @@ class RoomDataImporter(
         "fatigue" to data.fatigue.size,
         "probes" to data.probes.size,
         "discontinuities" to data.discontinuities.size,
+        // Las tres claves de la v10, **en camelCase como el resto** y como los campos de `ExportData`
+        // y las de `Orphans.byTable`. Tienen que ser las mismas en los tres sitios porque la pantalla
+        // **no traduce** el nombre de tabla: `tableCounts` imprime la clave tal cual, así que una clave
+        // distinta aquí saldría escrita distinta en la misma frase.
+        "experiments" to data.experiments.size,
+        "experimentSlots" to data.experimentSlots.size,
+        "transfers" to data.transfers.size,
         "adaptiveStates" to data.adaptiveStates.size,
         "adaptiveUpdates" to data.adaptiveUpdates.size,
         "levels" to data.levels.size,
@@ -357,22 +393,6 @@ class BackupRefusedException(val refusal: BackupRefusal) : Exception(refusal.toS
  * lo pone `RoomDataExporter`.
  */
 private fun DeviceDiscontinuityRecord.toEntity() = DeviceDiscontinuityEntity(
-    detectedAt = detectedAt,
-    fromDeviceModels = fromDeviceModels,
-    toDeviceModel = toDeviceModel,
-)
-
-/**
- * El sentido contrario, **para `RoomDataExporter.readAll()`**: sin él la tabla se restaura y no se
- * exporta, que es medio arreglo —el volcado saldría con `discontinuities` vacío y el tercer móvil
- * seguiría perdiendo los cortes anteriores—.
- *
- * Está en este fichero y no junto a los otros dos `toRecord` del exportador por un motivo de reparto de
- * trabajo y no de diseño: esta oleada no podía tocar aquel fichero. Lo que falta allí es una línea,
- * `discontinuities = lectio.discontinuityDao().allForExport().map { it.toRecord() },` dentro de
- * `readAll()`; cuando se escriba, esta función puede mudarse con las suyas.
- */
-internal fun DeviceDiscontinuityEntity.toRecord() = DeviceDiscontinuityRecord(
     detectedAt = detectedAt,
     fromDeviceModels = fromDeviceModels,
     toDeviceModel = toDeviceModel,
