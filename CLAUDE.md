@@ -158,7 +158,7 @@ se puede usar desde la app. Las decisiones, **G334–G349** en `docs/09` §15; l
 **Hecha la capa B**, con el CI entero en verde: **322 suites y 3.007 tests**, 0 fallos. Es el motor y
 `:domain`, y sigue sin poder usarse desde la app —los puertos no tienen implementación de Room hasta la
 capa C y no hay pantalla hasta la D—: los dos puertos, `ExperimentRunner` con el contrapeso ABBA y el
-emparejamiento por dificultad, el preregistro con sus **nueve negativas**, el informe de `docs/08` §3.2,
+emparejamiento por dificultad, el preregistro con sus **ocho negativas**, el informe de `docs/08` §3.2,
 el calendario de las pruebas de transferencia con su equiparación, la sesión de una plaza y el nivel 7,
 que deja de tener su TODO. Las decisiones, **G350–G379** en `docs/09` §15.
 
@@ -201,11 +201,30 @@ decisiones, **G380–G405** en `docs/09` §15.
   lo que esa capa acababa de hacer (G405): el error simétrico de P1, en el sitio del que sale el plan
   de la capa siguiente. **Quien documenta una capa no puede correr en paralelo con quien la escribe.**
 
-**Lo que queda de la fase**, en `docs/08` §8: la capa **D** (`:feature:experiments`, el módulo 42),
-que es donde vive toda la prosa y sin la cual **no se puede preregistrar un experimento ni ver un
-informe**, así que las tres tablas siguen vacías en cualquier base real y el paquete exporta hoy cero
-experimentos. Con ella llegan también las dos piezas que dependen de una pantalla: empezar la sesión de
-una plaza y la de una ronda de transferencia, sin las cuales el nivel 7 no se puede superar.
+**Hecha la capa D**, con el CI entero en verde: **332 suites y 3.129 tests**, 0 fallos, y **probada en el
+emulador** (Pixel 7, API 36, cero excepciones). Es `:feature:experiments`, el módulo **42**: la lista de
+los cinco con su estado, el preregistro entero y el experimento con su informe; la entrada desde el
+inicio; el WPM del lector oculto durante un bloque de experimento (§179c); y las 23 capturas del módulo.
+Las decisiones, **G406–G431** en `docs/09` §15.
+
+**Lo que de verdad importa de la capa D, en cuatro cosas:**
+- **El formulario escribía una predicción que el lector no había elegido.** `docs/08` §3 deja la de **D**
+  y la de **E** abiertas —abierta significa que la escribe quien preregistra— y el formulario caía en «a
+  favor de la primera condición»: el informe la habría enseñado después como «tu predicción». Es justo lo
+  que el preregistro existe para impedir. Ahora la dirección nace sin elegir (G428).
+- **El nombre no se prellenaba nunca**, por una carrera, y la fila nace bloqueada: un experimento sin
+  nombre dejaba **para siempre** inservible el aviso que dice cuál bloquea el siguiente (G429).
+- **La app muere al arrancar con una base de la v7 de una compilación intermedia de la fase 6** —tiene
+  `stepIndex` y no `framePeriodNanos`, y las dos las añade la misma migración—. **Es la conducta
+  correcta**: la regla 3 prohíbe borrar datos para cuadrar un esquema. Pero si tu móvil tiene una base de
+  aquella compilación, esta versión no abre y lo único que lo arregla es borrar los datos (G431).
+- **Nada de esto lo habrían visto los tests.** Lo del formulario y lo del nombre los cazaron las lentes;
+  lo de la base, el emulador. El CI estaba en verde con los tres dentro.
+
+**Lo que queda de la fase**, y es lo único: **nadie escribe todavía la sesión de una plaza ni la de una
+ronda de transferencia**. Las dos pantallas lo **dicen** —«falta la parte que la escribe»— en vez de
+ofrecer un botón muerto, así que el instrumento se puede construir, enseñar y exportar, pero no **usar
+para medir**. Debajo hay otra causa que tampoco es código: A5 y el tamaño del corpus.
 
 **El requisito previo de `docs/08` §8 no se cumple, y hay que decirlo desde el principio**: cada
 experimento pide 24 textos curados **de calidad A**, nunca leídos y del mismo género, y hoy hay doce

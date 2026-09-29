@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-014",
+  "title": "Una mano que ya no está",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato y las cifras descartadas por discrepancia están en fuentes/div-014.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2).",
+  "text": "Quien pierde un brazo suele seguir sintiendo la mano ausente, con sus dedos y hasta su postura. Entre seis y ocho de cada diez amputados sufren además dolor en ese miembro: es el llamado dolor fantasma. Un indicio de lo que cambia en el cerebro llegó con un experimento sencillo, publicado en 1992. Los investigadores rozaron con un bastoncillo de algodón la piel de un paciente amputado del brazo poco antes. Con los ojos cerrados, debía decir qué notaba y dónde. Al rozarle la mejilla, notaba el roce en la cara y también en el pulgar ausente. Con el labio superior, la sensación aparecía en el índice, y con la barbilla, en el meñique. Incluso hay quien siente un miembro que nunca tuvo. En un estudio con ciento veinticinco personas con algún miembro ausente, algunas de las nacidas sin miembro notaban un fantasma. Esos casos pusieron en duda la explicación clásica, que lo atribuía todo al muñón.\n\nSe suponía que los neuromas, marañas de fibras que brotan en el extremo de un nervio cortado, enviaban señales dolorosas. Pero el origen podría estar antes: en 2014, a treinta y un amputados se les aplicó un anestésico local en el canal raquídeo o junto a los ganglios de la raíz dorsal. Esos ganglios, junto a la médula, contienen los cuerpos de las neuronas sensitivas cuyas fibras llegaban al miembro. Con la fibra cortada, algunas de esas neuronas se descargan por su cuenta y, según los autores, el cerebro atribuye sus señales al miembro perdido. Con el anestésico, el dolor y hasta la sensación del miembro se apagaban con rapidez y de forma reversible.\n\nEl otro sospechoso es el cerebro, cuya corteza somatosensorial guarda un mapa del cuerpo. En él, la zona de la mano linda con la de la cara y con la del brazo. Cuando la mano deja de enviar señales, esa zona queda libre y las vecinas pueden invadirla. Según esa hipótesis, las señales de la cara llegan también a la zona de la mano y el cerebro las interpreta como suyas. En 1995, un estudio con imagen magnética midió ese cambio en amputados de brazo. Cuanto más se había desplazado hacia la zona de la mano la representación de los labios, más intenso era el dolor fantasma. Sus autores vieron en ese reajuste una posible causa del dolor. En las mediciones de esos años, la representación de la cara había avanzado un par de centímetros sobre la de la mano.\n\nSin embargo, el mapa de la mano no parece borrarse. En 2013, otro estudio halló que el área de la mano conservaba mejor su organización en los amputados con dolor persistente que en los demás. Que el dolor acompañe a un mapa conservado no encaja del todo con esa explicación. En 2016, escáneres de campo magnético muy intenso mostraron que la corteza de amputados representaba cada dedo ausente más de veinte años después. La discusión sigue abierta: varios investigadores admiten que el reajuste no basta para explicar el dolor. Quien ya sufría un dolor persistente en el miembro antes de perderlo suele tener más probabilidades de sentir después dolor fantasma. Se supone que las neuronas sensibilizadas por ese dolor previo mantienen su exceso de actividad cuando el miembro desaparece.\n\nAlgunos pacientes sienten el fantasma cerrado en un puño, con espasmos dolorosos que no logran abrir. En 1996, diez pacientes probaron un espejo vertical junto a la mano sana. Al ver en el reflejo una mano que se abría donde estaba la ausente, los espasmos cedían en la mayoría de los afectados. Los ensayos posteriores son desiguales: unas revisiones ven alivio y otra no halla pruebas de eficacia. Otra vía es la reinervación muscular dirigida: el nervio cortado se une a un nervio motor cercano para que sus fibras tengan adónde llegar. En un ensayo con veintiocho amputados, esta operación alivió el dolor fantasma más que la habitual solo en un análisis y con una muestra pequeña.\n\nEl dolor de una mano ausente no nace en la mano, sino en el sistema nervioso que la representaba. Puede alimentarse de los nervios cortados, del mapa cerebral y del dolor previo, y ningún tratamiento lo alivia de forma consistente.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-014-A-1",
+          "type": "LITERAL",
+          "stem": "Según un estudio de 2013, ¿en qué amputados estaba mejor conservada la organización del área cerebral de la mano?",
+          "options": [
+            "En los que no sentían dolor.",
+            "En los que llevaban más años sin el brazo.",
+            "En los que sufrían dolor persistente.",
+            "En los que la habían perdido de niños."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2379,
+          "sourceCharEnd": 2519,
+          "answerableWithoutText": false,
+          "notes": "Correcta: los amputados con dolor persistente, que es lo contrario de lo que sugiere el párrafo anterior (la invasión de la zona vacía como causa del dolor). Cebos: los que no sentían dolor (lo que espera quien intuye que el dolor daña el mapa), los que llevan más años (otra variable verosímil, que el texto no relaciona con el estudio) y los que perdieron el miembro de niños (verosímil, tampoco sale). El enunciado no dice quién conserva el mapa, para no dar la respuesta. Hallazgo real de Makin y otros, 2013 (Nature Communications). Segunda vuelta: el primer cebo perdió el «ningún», que era una marca de absoluto. Riesgo de filtro 1: bajo, porque la respuesta es la contraria de la intuición; quien conozca el debate sobre el dolor fantasma la acierta."
+        },
+        {
+          "id": "div-014-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Que el dolor lo produce el sistema nervioso y no la parte que falta.",
+            "Que el dolor lo producen los nervios cortados del muñón y no el cerebro.",
+            "Que el dolor lo produce el mapa del cerebro y no los nervios cortados.",
+            "Que el dolor lo producen las cicatrices del muñón y no el sistema nervioso."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. La correcta es la tesis del último párrafo: el dolor nace en el sistema nervioso y no en la parte ausente. Los tres cebos tienen la misma forma que ella («lo produce X y no Y») y el mismo grado de cautela, sin «sobre todo» ni «basta»: los nervios cortados del muñón sin el cerebro (el texto los pone en duda como causa única), el mapa del cerebro sin los nervios cortados (que el texto discute y admite que no basta) y las cicatrices del muñón sin el sistema nervioso (la vieja explicación local). Segunda vuelta: en la primera, la correcta era la única sin absolutos y uno de los cebos era un factor de riesgo y no una tesis, y las dos cosas delataban la forma. Otro ángulo que B-2 (varias fuentes y debate abierto) y que C-2 (los tratamientos). Riesgo de filtro 1: quien sepa algo del dolor fantasma la acierta por conocimiento; la trampa para el lector es quedarse con una sola causa."
+        },
+        {
+          "id": "div-014-A-3",
+          "type": "INFERENCE",
+          "stem": "Si una lesión dejara sin señales de entrada el área del cerebro dedicada a la cara, ¿qué cabría esperar según el texto?",
+          "options": [
+            "Que el tacto de la cara se notara también en la mano.",
+            "Que la cara dejara de distinguir el frío del calor.",
+            "Que la mano dejara de sentir el tacto de la piel.",
+            "Que el tacto de la mano se notara también en la cara."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1656,
+          "sourceCharEnd": 1725,
+          "answerableWithoutText": false,
+          "notes": "El texto explica el caso contrario (la zona de la mano queda libre y la invade la cara) y dice que las dos zonas son vecinas; no dice que la invasión también funcione al revés. La correcta es la simetría; el primer cebo es el caso del texto, usado al revés, y es el que tienta a quien ha leído sin deducir. Los otros dos cebos no salen en el texto ni se deducen de él; hablan de perder sensibilidad, no de referirla, y son los que un lector que razona descarta. Hallazgo real: tras extirpar parte del ganglio del trigémino, tocar la mano se notaba también en la cara (Clarke y otros, 1996), con una sola paciente. Riesgo de filtro 1 y de lógica, que quien revisa tiene que mirar: la correcta y el primer cebo son espejo una de otra (50 % sin leer), y quien razona sobre el sentido de la invasión la deduce; se ha dejado porque la dirección solo se sabe con el texto. Segunda vuelta: el enunciado de A-5 ya no dice qué mapa avanza sobre cuál, y B-4 pregunta por la hipótesis del texto, para no regalar la dirección; no se sirven A-3 y B-4 en la misma ventana."
+        },
+        {
+          "id": "div-014-A-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué las neuronas sensitivas de un nervio cortado pueden causar dolor en un miembro que ya no existe?",
+          "options": [
+            "Porque, al cortarse, liberan una sustancia que daña poco a poco el tejido del muñón.",
+            "Porque se activan por su cuenta y el cerebro atribuye esas señales al miembro que falta.",
+            "Porque el cerebro reasigna el área de la mano a la cara y confunde las señales del miembro.",
+            "Porque la herida del muñón se inflama y el dolor sube por el nervio hasta el cerebro."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1309,
+          "sourceCharEnd": 1456,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va en dos partes que el texto da en una frase: las neuronas se descargan solas y, según los autores, el cerebro atribuye las señales al miembro. El «según los autores» está en el texto porque es interpretación suya y no una medida; por eso el enunciado dice «según el texto». Cebos, los tres mecanismos verosímiles que el texto no da para estas neuronas: una sustancia dañina, la reorganización del mapa (texto usado donde no toca: el texto la cuenta como hipótesis aparte y no la pone en las neuronas del nervio cortado) y una inflamación de la herida. Segunda vuelta: en la primera, dos cebos eran absurdos (que el anestésico las mantuviera activas y que mandaran el mapa de la mano) y la correcta era la única coherente. El enunciado no nombra los ganglios para no regalar B-5. Riesgo de filtro 1: cualquiera deduce que hay señales espontáneas; lo decide el resto de las opciones."
+        },
+        {
+          "id": "div-014-A-5",
+          "type": "DETAIL",
+          "stem": "En las mediciones de aquellos años, ¿cuánto se había desplazado la frontera entre el mapa de la cara y el de la mano?",
+          "options": [
+            "Menos de medio centímetro.",
+            "Un par de centímetros.",
+            "Unos cinco centímetros.",
+            "Unos diez centímetros."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2207,
+          "sourceCharEnd": 2325,
+          "answerableWithoutText": false,
+          "notes": "Cuatro cantidades en la misma unidad y de escala distinta, para que la unidad no señale la respuesta (en la primera versión dos opciones eran la misma cifra en centímetros y en milímetros). Orden de magnitud respaldado por dos mediciones independientes: 1,5 cm de media con imagen magnética (Elbert y otros, 1994) y unos 2,4 cm con imagen neuroeléctrica (Montoya y otros, 1998); Yang y otros (1994) hablan de «al menos 2 o 3 cm» según la revisión de Ramachandran y Hirstein. Segunda vuelta: el texto decía «entre uno y medio y tres», que mezclaba una media con un mínimo y no era un valor publicado; ahora dice «un par de centímetros», compatible con las tres cifras. El estudio de 1995 no da centímetros. El enunciado habla de «la frontera» y no de qué mapa avanza sobre cuál, para no dar el sentido de la invasión a A-3. Riesgo de filtro 1: quien conozca el orden de magnitud lo acierta; nadie sin el texto sabe si son medio centímetro o un par."
+        },
+        {
+          "id": "div-014-A-6",
+          "type": "RETENTION",
+          "stem": "En el experimento que se cuenta al principio, ¿qué parte de la cara le rozaban al paciente para que notara el roce en el pulgar ausente?",
+          "options": [
+            "La mejilla.",
+            "El labio superior.",
+            "La barbilla.",
+            "La frente."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 465,
+          "sourceCharEnd": 545,
+          "answerableWithoutText": false,
+          "notes": "Dos cebos, el labio superior y la barbilla, salen en la frase siguiente como los puntos que despertaban el índice y el meñique: hay que recordar cuál era del pulgar. La frente no sale. «Mejilla» no reaparece en el último 20 %. Que el roce de la mejilla se notaba en el miembro fantasma lo cuenta también Yale Scientific, que repite la versión del mismo laboratorio (Wikipedia solo dice que acariciar distintas partes de la cara se notaba en distintas partes del miembro ausente, sin decir cuáles); el reparto por dedos lo da únicamente la revisión de Ramachandran y Hirstein (1998), del mismo laboratorio: ni Scholarpedia ni las réplicas de otros grupos lo traen (ver «PENDIENTE» en la ficha). El enunciado no lleva el año del experimento porque B-3 hace una cuenta con él. Riesgo de filtro 1: quien conozca el experimento de Ramachandran sabe que empieza por la mejilla."
+        },
+        {
+          "id": "div-014-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué se decía en el texto sobre la edad de los amputados que más sufren el dolor fantasma?",
+          "options": [
+            "Que los mayores de sesenta son los más afectados.",
+            "Que los jóvenes lo sufren con más intensidad.",
+            "Que el pasaje no la menciona en ningún momento.",
+            "Que la edad de la amputación cambia lo que dura el dolor."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de la edad de los amputados ni compara jóvenes con mayores (comprobado sobre edad, joven, jóvenes, mayores y duración; solo sale «mayoría», que es otra cosa, y «niños» solo sale en un cebo de A-1). Es lo que se espera de un texto sobre quién sufre dolor. Segunda vuelta: los tres cebos son afirmaciones positivas y verosímiles, que el conocimiento general no permite refutar (en la primera versión eran negaciones paralelas y una era falsa en la realidad), con la misma forma («Que …») y longitud parecida, y la correcta solo lleva vocabulario meta y palabras función. Molde propio de A-7 («no la menciona en ningún momento»); los de B-7 y C-7 son otros."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-014-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué relación halló el estudio de 1995 entre el desplazamiento de la representación de los labios y el dolor?",
+          "options": [
+            "Los que más la habían desplazado sentían un dolor más leve.",
+            "Los que más la habían desplazado sentían un dolor más intenso.",
+            "El desplazamiento era parecido en quienes sentían dolor y en quienes no.",
+            "Los que más la habían desplazado sentían dolor, pero no más fuerte."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2019,
+          "sourceCharEnd": 2142,
+          "answerableWithoutText": false,
+          "notes": "Correcta: la relación directa entre desplazamiento y dolor (Flor y otros, 1995, Nature). El primer cebo es la relación inversa, que era la hipótesis contraria en esos años (que el reajuste protegía del dolor); el tercero, la ausencia de relación, y el cuarto, una relación con la presencia del dolor pero no con su intensidad, que es lo que contradice el texto. Segunda vuelta: en la primera, el tercero decía «igual» y el cuarto «solo aparecía en los amputados sin dolor», dos extremos que no eran resultados intermedios plausibles. Riesgo de filtro 1: quien intuya que más reajuste es más dolor acierta sin leer; con las cuatro opciones, el azar puro da el 25 % y la intuición, algo más."
+        },
+        {
+          "id": "div-014-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "Que los neuromas del muñón son la causa más probable del dolor.",
+            "Que el espejo y la cirugía suelen curar el dolor de quien los prueba.",
+            "Que el cerebro de un amputado suele borrar el mapa de la mano con el tiempo.",
+            "Que el dolor puede tener varias fuentes y su origen sigue en debate."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los cebos son lecturas equivocadas de una parte: el muñón como causa más probable (el texto dice que el origen podría estar antes y luego lo pone en la médula y en el cerebro), un tratamiento que suele curar (el texto dice que ninguno alivia de forma consistente) y un mapa que se borra (el texto dice que no parece borrarse). La correcta dice solo lo que el texto dice: que el dolor puede alimentarse de varias fuentes y que la discusión sigue abierta. Segunda vuelta: en la primera, los cebos usaban absolutos («demostrada», «todo», «curan», «borra») y la correcta era la única matizada; ahora los cuatro tienen el mismo grado de cautela. Otra plantilla y otro ángulo que A-2, que pregunta por dónde nace el dolor, y que C-2, que pregunta por lo que se ha logrado con los tratamientos. Riesgo de filtro 1: quien sepa que el dolor fantasma no está resuelto la acierta."
+        },
+        {
+          "id": "div-014-B-3",
+          "type": "INFERENCE",
+          "stem": "Según los años que da el texto, ¿cuántos pasaron entre el experimento del principio y el estudio con escáneres de campo magnético muy intenso?",
+          "options": [
+            "24 años.",
+            "21 años.",
+            "22 años.",
+            "20 años."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2603,
+          "sourceCharEnd": 2749,
+          "answerableWithoutText": false,
+          "notes": "Una cuenta que el texto no hace: el experimento del principio se publicó en 1992 (primer párrafo) y el estudio de los escáneres, en 2016 (el tramo citado, que es la segunda fecha): 24 años. Los cebos tienen la forma de una cantidad de años y salen de las mismas fechas del texto usadas donde no tocan: 21 (de 1995 a 2016), 22 (de 1992 a 2014, el ensayo del anestésico) y 20 (los «más de veinte años» del estudio de 2016). Segunda vuelta: el cebo «3» (de 1992 a 1995) era el único que no se parecía a los otros y se descartaba solo; el enunciado dice «según los años que da el texto» porque son años de publicación, y el experimento pudo hacerse antes. El enunciado no da ninguna de las dos fechas, y ningún otro enunciado da 1992 ni 2016. Riesgo de filtro 1: bajo, porque las dos fechas solo están en el texto. Riesgo de forma: es una resta, mide localizar y combinar dos datos lejanos y no razonar sobre el contenido; decide quien revisa. Las dos fechas son años de publicación, con dos fuentes cada una (ver la ficha)."
+        },
+        {
+          "id": "div-014-B-4",
+          "type": "CAUSAL",
+          "stem": "Según la hipótesis que expone el texto, ¿por qué tocar la cara podía producir sensaciones en un dedo que ya no existe?",
+          "options": [
+            "Porque el roce estimulaba directamente las fibras nerviosas cortadas del muñón.",
+            "Porque lo que llega del brazo estimula la zona de la mano, que lo toma por suyo.",
+            "Porque lo que llega de la cara estimula la zona de la mano, que lo toma por suyo.",
+            "Porque las fibras nerviosas de la cara habían crecido hasta el muñón y llevaban sus señales al dedo."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1818,
+          "sourceCharEnd": 1937,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo son dos pasos que el texto reparte en dos frases: la zona de la mano queda libre, la invaden las vecinas, y lo que llega de la cara se interpreta como de la mano. Es una hipótesis discutida (Elbert y otros, 1994, dicen que el desplazamiento no es causa suficiente de la referencia facial; Makin y Kikkert cuestionan la invasión), y por eso el enunciado dice «según la hipótesis que expone el texto» y no da el mecanismo como un hecho. Cebos: el muñón (la explicación clásica); el mismo mecanismo con el vecino equivocado (el brazo, que el texto nombra como vecino pero que no es lo que se tocaba: exige leer «tocar la cara»); y una conexión periférica de las fibras de la cara con el muñón, verosímil y ausente del texto. Segunda vuelta: los cebos de la primera versión eran una imaginación del paciente (que el texto desmiente con los ojos cerrados) y una corteza que ocupaba todo el brazo, y la correcta era la única con un mecanismo coherente. El enunciado no dice «mejilla» para no regalar A-6. Riesgo de filtro 1: bajo."
+        },
+        {
+          "id": "div-014-B-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde se aplicó el anestésico local en el ensayo de 2014?",
+          "options": [
+            "En el extremo del nervio cortado, en el muñón.",
+            "A medio camino del nervio, entre el muñón y la médula.",
+            "En el canal de la médula o junto a los ganglios.",
+            "En los músculos vecinos al muñón, cerca del nervio cortado."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1026,
+          "sourceCharEnd": 1191,
+          "answerableWithoutText": false,
+          "notes": "Cebos verosímiles: el muñón es donde mira quien cree que el dolor nace en el nervio cortado; un punto intermedio del mismo nervio es el sitio que un lector atento podría imaginar entre el muñón y la médula; los músculos vecinos salen de la reinervación muscular, que el texto cuenta al final. Ninguno es un lugar que el texto diga que se anestesiara. Segunda vuelta: el cebo de la corteza se descartaba solo y el de los músculos decía «nervio motor», palabras de la correcta de C-1; ahora ninguno de los cuatro lo dice. La correcta parafrasea «en el canal raquídeo o junto a los ganglios»: en el ensayo el anestésico se puso por vía intratecal o sobre la superficie del ganglio (Vaso y otros, 2014; OpenAnesthesia describe lo mismo: «intrathecally or into the foramina to target the dorsal root ganglia»). Riesgo de filtro 1: bajo, porque la respuesta es técnica; quien sepa de anestesia raquídea la conoce. Los ganglios no salen en el enunciado de A-4 para que no se regale."
+        },
+        {
+          "id": "div-014-B-6",
+          "type": "RETENTION",
+          "stem": "¿Con qué objeto le rozaban la piel al paciente en las pruebas que se cuentan al comienzo?",
+          "options": [
+            "Con la punta de una pluma de ave.",
+            "Con un bastoncillo de algodón.",
+            "Con un trozo de tela de seda.",
+            "Con el borde de una goma de borrar."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 299,
+          "sourceCharEnd": 409,
+          "answerableWithoutText": false,
+          "notes": "Tres cebos que rozan la piel y que no se usaron: una pluma, una tela de seda y una goma de borrar. Se evitaron el pincel, el dedo, el alfiler, el vibrador y el agua tibia, que la revisión de Ramachandran y Hirstein cuenta en otras pruebas (el vibrador y el agua, con pacientes suyos; el pincel, el dedo y el alfiler, con pacientes de otro grupo). Segunda vuelta: los cebos llevaban «muy suave», «blanda» y «muy fina» y la correcta era la única sin adjetivo; ahora las cuatro son «con + objeto + de + material» de longitud parecida y ninguna lleva adjetivo. «Bastoncillo» y «algodón» no reaparecen en el último 20 %, y B-4 no dice «algodón». El bastoncillo lo dicen la revisión («cotton swab») y Yale Scientific («Q-tips»); las dos cuentan el experimento del mismo laboratorio (ver la ficha). Riesgo de filtro 1: medio; el objeto se puede adivinar, pero no entre estas cuatro."
+        },
+        {
+          "id": "div-014-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué relación establece el texto entre el estado de ánimo y el dolor fantasma?",
+          "options": [
+            "Que las épocas de tensión aumentan los episodios de dolor.",
+            "Que las personas ansiosas sufren un dolor más intenso.",
+            "Que la tristeza prolongada alarga la duración del dolor.",
+            "Que de ese asunto no se dice nada en todo el fragmento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del estado de ánimo, del estrés, de la ansiedad ni de la tristeza (comprobado sobre ánimo, estrés, emociones, tensión, ansiedad y triste); es lo primero que se espera de un dolor crónico. Segunda vuelta: los tres cebos son afirmaciones positivas y verosímiles, del mismo asunto y sin «no», y ya no son falsas en la realidad (en la primera versión decían que el estrés «no» agravaba el dolor, y Wilkins y otros, 1998, recogen que «sentirse nervioso» es un desencadenante que citan los amputados). Los cuatro empiezan por «Que» y miden 54–58 caracteres. Molde distinto del de A-7 y del de C-7: la correcta habla de «ese asunto» y no de la edad o del relato."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-014-C-1",
+          "type": "LITERAL",
+          "stem": "¿En qué consiste la reinervación muscular dirigida?",
+          "options": [
+            "En extirpar el neuroma y enterrar el nervio en un músculo cercano.",
+            "En aplicar corrientes suaves sobre el nervio hasta apagar el dolor.",
+            "En cortar de nuevo el nervio, más arriba y lejos del muñón.",
+            "En empalmar el nervio seccionado con un nervio motor vecino."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3518,
+          "sourceCharEnd": 3657,
+          "answerableWithoutText": false,
+          "notes": "Correcta: parafrasea «se une a un nervio motor cercano». Los cebos son otras intervenciones sobre el nervio: extirpar el neuroma y enterrar el nervio en un músculo (es la cirugía habitual con la que el texto compara, sin describirla, y no une el nervio a ningún nervio), la estimulación eléctrica y cortar de nuevo el nervio (verosímiles, no salen). Segunda vuelta: los tres cebos hablan ya del nervio, para que «nervio» no sea propio de la correcta, y B-5 ya no dice «nervio motor». El enunciado no repite ninguna palabra de la respuesta. Riesgo de filtro 1: quien sepa cirugía de amputados la conoce; el nombre de la técnica no dice qué hace."
+        },
+        {
+          "id": "div-014-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué balance deja el texto sobre los intentos de aliviar el dolor?",
+          "options": [
+            "Que los resultados son claros y casi todos los tratamientos lo alivian.",
+            "Que los resultados son desiguales y ninguno alivia el dolor con seguridad.",
+            "Que los resultados son desiguales, pero el espejo alivia el dolor con seguridad.",
+            "Que los resultados son prometedores y la reinervación alivia a casi todos."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Es la idea del último tramo del texto y no de todo él: el ángulo se cambió a propósito porque la anterior decía lo mismo que A-2 con otras palabras (el dolor nace en el sistema nervioso) y quien había visto una identificaba la otra por descarte. Los cebos son tres lecturas equivocadas de la parte de los tratamientos: que los resultados son claros y casi todo alivia (el texto dice que ninguno alivia de forma consistente), que el espejo alivia con seguridad (el texto dice que unas revisiones ven alivio y otra no halla pruebas de eficacia) y que la reinervación alivia a casi todos (el texto habla de una muestra pequeña y de un solo análisis). Segunda vuelta: en la primera, la correcta era la única matizada y los cebos eran categóricos («curan», «el único», «la mayoría»); ahora un cebo comparte el «desiguales» de la correcta y todos siguen su misma forma («Que los resultados son … y …»). Otro ángulo que A-2, sobre el origen, y que B-2, sobre el estado de la discusión. Riesgo de filtro 1: medio; la correcta sigue siendo la que elige quien duda de las curas milagrosas."
+        },
+        {
+          "id": "div-014-C-3",
+          "type": "INFERENCE",
+          "stem": "Según el texto, en un grupo de cincuenta amputados, ¿cuántos cabe esperar que sufran dolor fantasma?",
+          "options": [
+            "De 10 a 19.",
+            "De 20 a 29.",
+            "De 30 a 40.",
+            "De 41 a 50."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 96,
+          "sourceCharEnd": 202,
+          "answerableWithoutText": false,
+          "notes": "El texto da la proporción y no hace la cuenta: cincuenta por seis y ocho décimas son treinta y cuarenta. Los rangos son disjuntos, para que ninguna cifra sea de dos opciones a la vez, y de anchura casi igual (diez u once): en la primera versión el primero era de cinco. Son treinta-cuarenta, cuarenta-sesenta, sesenta-ochenta y ochenta-cien por ciento de los cincuenta, menos el primero; el de «20 a 29» es el de quien lee «seis y ocho» como «cuatro y seis». El enunciado dice «según el texto» porque Wikipedia da de 50 a 80 %, y con el 50 % también parecerían razonables los rangos de 20 a 29 y de 30 a 40. Riesgo de filtro 1: quien sepa que el dolor fantasma afecta a la mayoría acierta entre dos; el rango exacto solo sale con el dato del texto. Cifra respaldada por un metaanálisis (64 %), una encuesta nacional (79,9 %) y una revisión (hasta el 80 %)."
+        },
+        {
+          "id": "div-014-C-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué se supone que haber sufrido dolor antes de la amputación aumenta el riesgo de dolor fantasma?",
+          "options": [
+            "Porque el dolor previo deja neuronas hiperactivas que siguen así sin el miembro.",
+            "Porque el dolor previo hace que la cara invada antes el área de la mano.",
+            "Porque el dolor previo hincha el neuroma del muñón y lo vuelve más sensible.",
+            "Porque quien ya sufría dolor movía menos el miembro y su mapa cerebral se reducía."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2991,
+          "sourceCharEnd": 3116,
+          "answerableWithoutText": false,
+          "notes": "El enunciado dice que se supone porque el texto lo da así («suele tener más probabilidades») y el mecanismo es una suposición; en los estudios revisados el dolor previo se asocia al dolor fantasma en 5 de 7 (Limakatso y otros, 2020), y Flor (2002) lo pone entre los factores centrales. Los cebos son mecanismos verosímiles del mismo registro neuronal: la invasión del mapa (texto usado donde no toca), un neuroma más sensible (el muñón del que habla el texto, usado donde no toca) y el desuso que encoge el mapa (usa el mapa del texto). Segunda vuelta: los cebos de la primera versión eran una herida que cicatriza peor y un freno del cuerpo que se agota, sin registro neuronal, y la correcta era la única con vocabulario de neuronas. Ninguno dice «muñón» como explicación clásica que anticipe C-6. Riesgo de filtro 1: medio; el sentido común de «el dolor previo deja huella» favorece la correcta."
+        },
+        {
+          "id": "div-014-C-5",
+          "type": "DETAIL",
+          "stem": "¿Con cuántos pacientes se probó en 1996 el espejo junto a la mano sana?",
+          "options": [
+            "Ocho.",
+            "Diez.",
+            "Veinte.",
+            "Veintiocho."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3220,
+          "sourceCharEnd": 3293,
+          "answerableWithoutText": false,
+          "notes": "Los tres cebos salen del texto usados donde no tocan: «ocho» (del «entre seis y ocho de cada diez»), «veinte» (los años de «más de veinte años» del estudio de 2016) y «veintiocho» (los amputados del ensayo de la operación). Segunda vuelta: la correcta era la única más corta y las opciones no seguían un orden; ahora «Ocho.» mide lo mismo que «Diez.» y las cuatro van de menor a mayor. «Diez» sale también en «de cada diez», que es otra cosa. Riesgo de filtro 1: bajo, porque nadie sabe cuántos pacientes había sin leerlo. Dato con una sola fuente independiente: el resumen del estudio original dice «ten patients» y la revisión de los mismos autores, «10 arm amputees»; Yale cuenta un solo paciente (ver la ficha)."
+        },
+        {
+          "id": "div-014-C-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto, unos casos ponen en duda una explicación del dolor fantasma. ¿A qué lo atribuía esa explicación?",
+          "options": [
+            "A cómo se reorganiza el mapa del cuerpo en el cerebro.",
+            "A que el paciente ya sufría dolor antes de perder el miembro.",
+            "A lo que ocurre en el muñón, que es donde queda la herida.",
+            "A una infección de la piel que se prolonga durante años."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 820,
+          "sourceCharEnd": 902,
+          "answerableWithoutText": false,
+          "notes": "Sustituye a una pregunta por «una de cada cinco», cifra de un solo estudio (Melzack y otros, 1997) que contradicen otros (7,4 % de 27 niños en Wilkins y otros, 1998; ninguno en cinco personas en Montoya y otros, 1998). El texto no da ninguna proporción y la pregunta es por lo que esos casos pusieron en duda: que lo atribuía todo al muñón, cosa que dicen la revisión de Ramachandran y Hirstein y Wikipedia. Segunda vuelta: el enunciado ya no dice «la explicación clásica», que un lector podía aplicar también a la reorganización del mapa; ahora la nombra por lo que el texto cuenta de ella. Dos cebos son otras explicaciones del texto usadas como si fueran la que se puso en duda (el mapa cerebral y el dolor previo); el tercero, una infección de la piel, no sale. El de las neuronas «cerca de la médula» se quitó: anticipaba B-5 y A-4. La correcta no repite ninguna palabra del enunciado. Ni «muñón» ni «ocurre» reaparecen en el último 20 %. La sonda que se pide a las diez horas o a las 24 no debería servirse a quien vio A-2, A-4, B-2, B-4 y B-5, que usan el muñón como cebo. Riesgo de filtro 1: medio; quien sepa del dolor fantasma sabe que la explicación clásica era el muñón."
+        },
+        {
+          "id": "div-014-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué diferencias señala el texto entre perder una pierna y perder un brazo?",
+          "options": [
+            "Que el relato no compara ambas situaciones de ningún modo.",
+            "Que el dolor es más intenso cuando se pierde una pierna.",
+            "Que en las piernas el dolor dura menos que en los brazos.",
+            "Que el peso de la pierna hace el dolor más frecuente."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto habla solo de brazos y de «miembro» en general y no compara ninguno con la pierna (comprobado sobre pierna, piernas, frecuente y peso). Segunda vuelta: los tres cebos son comparaciones que la literatura no confirma (en la primera versión, uno decía que no varía según el miembro, que es verdad fuera del texto, y otro hablaba del peso), con la misma forma y longitud parecida; la correcta es un molde propio («el relato no compara …»), distinto de los de A-7 y B-7."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-013",
+  "title": "El color de los dinosaurios",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato, las cifras descartadas por discrepancia y los datos con una sola fuente están en fuentes/div-013.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2). Lleva las variantes A, B y C.",
+  "text": "Un hueso fosilizado revela el tamaño de un animal y la forma de su cuerpo, pero casi nunca el color de su piel. En 1996 se encontró en la provincia china de Liaoning un dinosaurio pequeño cubierto por una especie de plumón, y se le bautizó Sinosauropteryx. Nadie sabía todavía de qué color había sido aquel plumón. En 2008, un equipo de la Universidad de Yale examinó una pluma fósil con bandas oscuras y claras, procedente de Brasil. En las bandas oscuras había unos corpúsculos alargados que hasta entonces se tomaban por restos de bacterias. Eran melanosomas, cápsulas diminutas que guardan la melanina, el pigmento que colorea el pelo, la piel y las plumas. Dos años después, en 2010, se publicó el retrato en color de Anchiornis, un pequeño dinosaurio del Jurásico del que se analizaron veintinueve muestras de un mismo ejemplar.\n\nPara pasar de una cápsula a un color, los investigadores empezaron por las aves actuales, cuyo plumaje sí puede verse. En ellas comprobaron que la forma de los melanosomas cambia con el color de la pluma, de modo que la cápsula sirve de indicio del tono. Después se compararon las cápsulas del fósil con las de esas aves. Los alargados, con forma de salchicha, suelen corresponder a negros y grises; los redondos, a tonos rojizos, y donde no hay ninguno la pluma pudo ser blanca. En la mayoría de los fósiles, la queratina, la proteína que forma el cuerpo de la pluma, ya ha desaparecido. La melanina, en cambio, resiste tanto la degradación que las cápsulas que la contienen pueden durar millones de años. Son estructuras minúsculas. Un melanosoma alargado mide alrededor de un micrómetro, la milésima parte de un milímetro.\n\nCon este método se propuso el color de varias especies. La cola de Sinosauropteryx, por ejemplo, llevaba anillos alternos de color rojizo y blanco. El retrato de Anchiornis fue más completo. Según ese retrato, tenía el cuerpo gris y negro, las alas blancas con la punta negra y una cresta de plumas rojizas en la cabeza. En 2012 llegó Microraptor, otro dinosaurio pequeño, con plumas largas en brazos y piernas. Sus melanosomas eran estrechos, como los de las aves actuales de plumaje iridiscente, y de ahí se dedujo un plumaje negro con brillo azulado.\n\nEl color también sirve para pasar inadvertido. La luz del sol cae desde arriba, de modo que el lomo de un animal recibe mucha luz y su vientre queda en sombra. Un lomo oscuro y un vientre claro, el llamado contrasombreado, compensan esa diferencia, y el cuerpo parece plano, sin bulto. En 2016 se estudió Psittacosaurus, un pequeño herbívoro cuyo fósil, guardado en un museo de Fráncfort, conserva el patrón de pigmento de su piel. Los investigadores pintaron de gris un modelo a tamaño real y lo fotografiaron tanto a cielo abierto como bajo los árboles. El patrón encajaba con las sombras suaves del bosque, no con las duras del campo abierto: el animal probablemente vivía entre árboles.\n\nEn 2011, un operario que trabajaba en una mina de Alberta, en Canadá, topó con los restos de un herbívoro acorazado, Borealopelta. Su cadáver fue a parar al fondo de un mar antiguo y quedó enterrado deprisa, de modo que conservó hasta la piel. Medía unos cinco metros y medio y pesaba más de una tonelada. Su piel guardaba restos químicos de feomelanina, la melanina de los tonos rojizos. Estaban repartidos por el lomo y faltaban en el vientre, así que, según los investigadores, el animal era probablemente rojizo por arriba y más claro por abajo, como en el contrasombreado.\n\nCon todo, el método tiene límites. En las plumas y la piel, solo la melanina se conserva con fiabilidad, así que los tonos vivos de los carotenoides quedan fuera de alcance. Además, el calor y la presión de millones de años pueden deformar las cápsulas y, con ellas, la deducción. Por eso los colores propuestos son hipótesis razonadas, y algunos especialistas dudan de que la forma de la cápsula baste para deducir el color. Aun así, un fósil ya no es solo forma: en sus cápsulas de pigmento queda escrito, en parte, el color que tuvo.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-013-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué patrón de color mostraba la cola de Sinosauropteryx?",
+          "options": [
+            "Franjas negras que alternaban con otras grisáceas.",
+            "Franjas rojizas que alternaban con otras blancas.",
+            "Franjas negras que alternaban con otras blancas.",
+            "Franjas grises que alternaban con otras rojizas."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1719,
+          "sourceCharEnd": 1810,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de la cola de Sinosauropteryx. Los cuatro cebos mezclan en otras parejas los cuatro colores que salen en el texto (negro, gris, rojizo, blanco), así que ninguno inventa un color que el lector no haya visto y cada color está en dos opciones: no hay un color que se repita más y delate. El enunciado nombra al animal pero no la provincia donde apareció, para no regalar A-6. Riesgo de filtro 1: quien conozca el «dinosaurio pelirrojo» de Liaoning acierta por cultura; la pareja negro-blanco atrae a quien adivina por lo que es habitual en una cola rayada."
+        },
+        {
+          "id": "div-013-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Que los fósiles de plumas son tan escasos que apenas aportan datos sobre el color de un dinosaurio.",
+            "Que el color de un dinosaurio dependía de su edad y de su tamaño, y los fósiles lo reflejan.",
+            "Que el color de los dinosaurios cambió a lo largo del tiempo y los fósiles guardan esa evolución.",
+            "Que el color de un animal extinguido puede deducirse del pigmento que aún conservan sus fósiles."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Los tres cebos son resúmenes plausibles del mismo asunto con otro énfasis, y ninguno habla de pigmento, melanosomas ni aves actuales, que son el vocabulario de A-3, A-4 y A-5: los fósiles de plumas serían tan escasos que no dirían nada (el texto analiza varios), el color dependería de la edad y el tamaño (el texto no lo dice) y el color habría cambiado con el tiempo (tampoco lo dice). Ya no hay cebos ajenos al tema, que era lo que delataba a la correcta. Las tres correctas de idea principal dicen lo mismo con palabras distintas para que ninguna dé otra por ECHO. Riesgo de filtro 1: quien conozca el método de los melanosomas la reconoce sin leer."
+        },
+        {
+          "id": "div-013-A-3",
+          "type": "INFERENCE",
+          "stem": "Un fósil de pluma conserva melanosomas alargados en la punta y redondos en la base. ¿Cómo sería esa pluma en vida?",
+          "options": [
+            "Negra o gris en la punta y rojiza en la base.",
+            "Rojiza en la punta y negra o gris en la base.",
+            "Negra o gris en la punta y también en la base.",
+            "Rojiza en la punta y también en la base."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1158,
+          "sourceCharEnd": 1315,
+          "answerableWithoutText": false,
+          "notes": "El texto da las reglas en una sola frase (alargados, negros y grises; redondos, rojizos) pero no las combina en un caso: hay que aplicarlas a una pluma con dos zonas. Las cuatro opciones solo combinan negro o gris y rojizo, sin blanco, que salía por descarte y hacía de la segunda opción la intermedia, y todas siguen el esquema «en la punta… en la base»: la invertida aplica bien las dos reglas a las zonas equivocadas, y las otras dos olvidan una de las dos formas (se evitó «toda la pluma», que delataba a un cebo por su absoluto). Decide únicamente la relación entre forma y color. El caso no repite ninguna pluma del texto. Riesgo de filtro 1: quien sepa que las cápsulas redondas van con el rojo lo resuelve por cultura."
+        },
+        {
+          "id": "div-013-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la forma de las cápsulas de un fósil permite proponer el color de su pluma?",
+          "options": [
+            "Porque en las aves de hoy la cápsula más grande suele ir unida a la pluma más larga.",
+            "Porque en otros dinosaurios de color ya conocido cada forma solía ir unida a un tono.",
+            "Porque en las aves de hoy cada forma suele ir unida a un tono de pluma determinado.",
+            "Porque en las plumas fósiles cada forma suele ir unida a una capa de queratina intacta."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 955,
+          "sourceCharEnd": 1090,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va repartido en tres frases del segundo párrafo: se empezó por aves vivas, se comprobó que la forma de la cápsula sigue al color (como indicio, no como regla exacta: el texto dice «sirve de indicio» y «suelen») y se comparó con el fósil. La evidencia es la frase de la comprobación. Los cuatro cebos son razones del mismo tipo y con la misma cautela («suele», «solía»): en las aves de hoy el tamaño de la cápsula y no su forma (el texto habla de la forma); otros dinosaurios cuyo color ya se conociera (el texto dice que nadie lo sabía todavía); y plumas fósiles con la queratina intacta (el texto dice que ya ha desaparecido en la mayoría). Se quitó de la correcta «puede comprobarse», que solo llevaba ella. Riesgo de filtro 1: la comparación con aves actuales es el razonamiento natural de quien conoce el método."
+        },
+        {
+          "id": "div-013-A-5",
+          "type": "DETAIL",
+          "stem": "En Microraptor, ¿cómo eran los melanosomas?",
+          "options": [
+            "Estrechos, igual que los de las aves de plumaje iridiscente.",
+            "Redondos, igual que los de las aves de plumaje rojizo.",
+            "Anchos, igual que los de las aves de plumaje pardo.",
+            "Alargados y gruesos, igual que los de las aves de plumaje negro."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2075,
+          "sourceCharEnd": 2216,
+          "answerableWithoutText": false,
+          "notes": "Rehecho en la segunda vuelta: la frase anterior daba como observado que los melanosomas de Microraptor estaban apilados en capas, y solo lo decía Wikipedia; lo que sostienen el resumen del artículo de Li et al. (2012) y PopSci es que eran estrechos, como los de las aves de plumaje iridiscente. Las cuatro opciones varían en una sola dimensión (la forma de la cápsula) y llevan la misma cola («igual que los de las aves de plumaje…»). Los cebos: redondos (la forma que el texto asocia al rojizo), anchos (lo contrario de estrechos) y alargados y gruesos (usa «alargados», del segundo párrafo, con «gruesos», que contradice «estrechos»). Riesgo de filtro 1: quien sepa que el brillo metálico de un plumaje va con melanosomas finos la acierta sin leer."
+        },
+        {
+          "id": "div-013-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se cuenta el hallazgo de un dinosaurio pequeño con plumón. ¿En qué provincia china apareció?",
+          "options": [
+            "Sichuan.",
+            "Yunnan.",
+            "Liaoning.",
+            "Guangdong."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 112,
+          "sourceCharEnd": 256,
+          "answerableWithoutText": false,
+          "notes": "Cuatro provincias chinas conocidas por sus dinosaurios, de longitud casi igual (la correcta ni la más larga ni la más corta). «Liaoning» no vuelve a salir después del primer párrafo. El enunciado no nombra a Sinosauropteryx ni la fecha para no regalar A-1. Riesgo de filtro 1: Liaoning es la provincia de los dinosaurios con plumas y un lector aficionado la acierta sin leer; para los demás es un 25 %."
+        },
+        {
+          "id": "div-013-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "Según el texto, ¿qué se dice del color de los huevos de dinosaurio?",
+          "options": [
+            "Que era más vistoso que el de las plumas.",
+            "Que sobre eso el texto no decía nada.",
+            "Que variaba mucho de una especie a otra.",
+            "Que se apagaba con el paso de los siglos."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de huevos en ningún sitio (comprobado: ni «huevo» ni «puesta») y es una pregunta que el lector se hace al leer sobre color fósil. Rehecho tras la lectura a ciegas: el enunciado ya no presupone un contenido («¿Qué se explicaba…?») sino que pregunta qué se dice, los tres cebos son afirmaciones positivas y verosímiles sobre el mismo asunto (en lugar de negaciones «Que no…» con plantilla) y la correcta solo lleva vocabulario meta y sin absoluto. La trampa sigue siendo el último ítem porque el validador lo exige."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-013-B-1",
+          "type": "LITERAL",
+          "stem": "Según la reconstrucción de 2010, ¿qué llevaba Anchiornis en la cabeza?",
+          "options": [
+            "Una cresta de plumas blancas.",
+            "Una cresta de plumas grises.",
+            "Una cresta de plumas negras.",
+            "Una cresta de plumas rojizas."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1854,
+          "sourceCharEnd": 1983,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase del retrato de Anchiornis, que atribuye el retrato («Según ese retrato»): lo que se pregunta es lo que dice esa reconstrucción, no un rasgo de la especie. Las cuatro opciones tienen ahora la misma forma y solo cambian de color; antes la correcta compartía «cresta de plumas» con un solo cebo y los otros tenían otra silueta. Los tres cebos son los otros colores que la misma frase da a otras partes del animal (blanco a las alas, gris y negro al cuerpo) puestos en la cresta. Riesgo de filtro 1: bajo, porque nada de la cultura general dice cómo era la cabeza de este animal; solo quien conozca la reconstrucción la acierta."
+        },
+        {
+          "id": "div-013-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "Que en un fósil todavía quedan pistas del tono que tuvo un dinosaurio, aunque hay que tomarlas con reservas.",
+            "Que los fósiles de plumas son muy escasos, aunque los pocos que hay muestran con exactitud cada color.",
+            "Que las aves actuales conservan mejor el pigmento que los dinosaurios, aunque eso ayuda poco a estudiarlos.",
+            "Que el color de los dinosaurios dependía del lugar donde vivían, aunque el pigmento apenas deja huella en un fósil."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Mismo asunto que A-2 y C-2 con otra formulación: aquí la respuesta pone el resultado en términos generales (quedan pistas del tono, con reservas) y no nombra ni el pigmento ni la comparación con aves vivas, que son el mecanismo que pregunta A-4. Los tres cebos tratan del mismo asunto (el color y los fósiles) con otro énfasis y llevan la misma cláusula con «aunque» que la correcta, así que la cautela ya no señala a la correcta: fósiles muy escasos que mostrarían el color con exactitud (el texto analiza varios y admite límites), aves que conservarían mejor el pigmento (no sale del texto) y color según el lugar donde vivían (tuerce el párrafo del contrasombreado y contradice que el pigmento deja huella). Riesgo de filtro 1: como en A-2, quien conozca el método la reconoce."
+        },
+        {
+          "id": "div-013-B-3",
+          "type": "INFERENCE",
+          "stem": "Según los investigadores, un herbívoro acorazado tenía el lomo rojizo y el vientre claro. Si esa interpretación es correcta, ¿qué sugeriría ese patrón de color?",
+          "options": [
+            "Que se ocultaba de otros herbívoros con los que competía por el alimento.",
+            "Que buscaba pareja exhibiendo un aspecto llamativo delante de otros machos.",
+            "Que tenía enemigos capaces de descubrirlo con la vista, a pesar de su coraza.",
+            "Que su piel cambiaba de tono según la estación del año, como la de otros animales."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3299,
+          "sourceCharEnd": 3487,
+          "answerableWithoutText": false,
+          "notes": "El texto da las piezas —el color sirve para pasar inadvertido, el contrasombreado aplana el cuerpo, y este animal era grande, acorazado y con un reparto de tonos «como en el contrasombreado»— y deja sin decir la consecuencia: que tenía depredadores que cazaban con la vista. La evidencia es la frase del patrón. La atribución a los investigadores cubre ahora también la conclusión: el enunciado dice «Si esa interpretación es correcta», porque la lectura de la depredación es la que discuten otros especialistas (Alison Moyer, Mary Schweitzer, según National Geographic). Cebos: ocultarse de competidores (sustituye al de las presas que cazaba, que se descartaba sin leer por «herbívoro»), exhibición y cambio de tono por estación; el segundo choca con «pasar inadvertido» y el tercero no sale del texto. Riesgo de filtro 1 moderado: el camuflaje frente a depredadores es la lectura habitual del contrasombreado."
+        },
+        {
+          "id": "div-013-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué las cápsulas de pigmento pueden conservarse durante millones de años?",
+          "options": [
+            "Porque quedan protegidas dentro de la queratina de la pluma, que suele conservarse casi entera.",
+            "Porque la melanina que guardan aguanta el deterioro mucho mejor que otros materiales.",
+            "Porque las bacterias las cubren con una capa mineral que las endurece con el tiempo.",
+            "Porque el sedimento que las cubre las mantiene húmedas y así frena su descomposición."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1425,
+          "sourceCharEnd": 1542,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va en dos frases seguidas: en la mayoría de los fósiles la queratina ya no está, y la melanina resiste la degradación. La evidencia es la segunda. Los cebos son falsos también fuera del texto: la queratina que protege (el texto dice que ya ha desaparecido en la mayoría), las bacterias que cubren las cápsulas con una capa mineral (reutiliza las bacterias del primer párrafo, allí un error de interpretación) y un sedimento húmedo que frena la descomposición (la humedad la acelera). Se sustituyeron el cebo de la resina, porque hay plumas con pigmento en ámbar, y el del calor y la presión, porque los experimentos de Roy et al. (2023) hablan de más entrecruzamiento de la melanina al calentarla y un lector informado lo defendería. Riesgo de filtro 1: quien sepa que la melanina es un pigmento muy estable la acierta."
+        },
+        {
+          "id": "div-013-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánto medía, aproximadamente, Borealopelta?",
+          "options": [
+            "Unos seis metros y medio.",
+            "Unos cuatro metros y medio.",
+            "Unos cinco metros y medio.",
+            "Unos siete metros y medio."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3154,
+          "sourceCharEnd": 3215,
+          "answerableWithoutText": false,
+          "notes": "Cuatro longitudes con la misma forma («X metros y medio») y equiespaciadas (4,5, 5,5, 6,5 y 7,5), en orden mezclado: antes las tres primeras avanzaban de metro en metro y la de nueve metros y medio sobresalía como atípica. Tres fuentes dan 5,5 m (Wikipedia, National Geographic y Sci.News). Riesgo de filtro 1: cinco metros y medio es lo que se esperaría de un nodosaurio de tamaño medio, y quien tenga idea de esos animales puede acertar sin leer. El peso («más de una tonelada») queda sin preguntar."
+        },
+        {
+          "id": "div-013-B-6",
+          "type": "RETENTION",
+          "stem": "En la primera parte del texto, un equipo de Yale estudió una pluma fósil con bandas. ¿De qué país procedía?",
+          "options": [
+            "Canadá.",
+            "Brasil.",
+            "Alemania.",
+            "España."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 315,
+          "sourceCharEnd": 434,
+          "answerableWithoutText": false,
+          "notes": "Cuatro países de longitud casi igual: Canadá sale más adelante en el texto («Alberta, en Canadá»), que es un cebo del propio texto usado en el sitio equivocado; Alemania es el de Archaeopteryx; España tiene yacimientos con aves y plumas fósiles. No se usa China: A-6 dice «provincia china» en su enunciado y quien respondiera A antes que B la descartaría. Antes los cebos Argentina y Chile eran genéricos y no tenían nada que los hiciera tentadores. «Brasil» no vuelve a salir después del primer párrafo. El país lo dan Phys.org y el resumen de Vinther et al. (2008, Biology Letters), que lo sitúa en la Formación Crato; la afiliación a Yale, ese mismo resumen. Riesgo de filtro 1: quien conozca el estudio de 2008 acierta; los demás, un 25 %."
+        },
+        {
+          "id": "div-013-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué se contaba en el pasaje acerca de la tonalidad del tiranosaurio?",
+          "options": [
+            "Que era más oscura que la de los saurópodos.",
+            "Que aclaraba con la edad, como en las aves.",
+            "Que combinaba tonos verdosos y amarillentos.",
+            "Que el pasaje no contaba nada al respecto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no nombra al tiranosaurio ni a ningún gran carnívoro. Molde distinto del de A-7: la correcta es «el pasaje no contaba nada al respecto», sin «texto», y solo lleva vocabulario meta. Los tres cebos son afirmaciones positivas y verosímiles sobre la tonalidad del animal que el texto no hace; en la primera versión eran negaciones específicas («no se distinguía de la de un ave actual») que delataban la plantilla. La trampa sigue siendo el último ítem porque el validador lo exige."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-013-C-1",
+          "type": "LITERAL",
+          "stem": "¿Quién encontró el fósil del herbívoro acorazado?",
+          "options": [
+            "Un topógrafo que revisaba unas obras.",
+            "Un equipo de paleontólogos que lo buscaba.",
+            "Un operario de una explotación minera.",
+            "Un guardabosques que recorría la zona."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2910,
+          "sourceCharEnd": 3040,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase del hallazgo. Lo esperable es «un equipo de paleontólogos», que es el cebo con más peso; los otros dos son oficios de campo verosímiles y con el mismo nivel de detalle que la correcta (antes eran un pastor y un pescador, genéricos, frente a un oficio concreto y real). La correcta parafrasea «operario que trabajaba en una mina» como «operario de una explotación minera». El enunciado no da el año ni el país. Riesgo de filtro 1: quien conozca la historia del hallazgo (fue muy difundida) la acierta sin leer."
+        },
+        {
+          "id": "div-013-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué título describiría mejor lo que cuenta el texto?",
+          "options": [
+            "Plumas y escamas: cómo cambió la piel de los dinosaurios hasta llegar a las aves",
+            "Yacimientos de plumas: dónde se han hallado los fósiles más completos de los dinosaurios",
+            "Del hallazgo al museo: cómo se recuperan y se estudian los fósiles de dinosaurio",
+            "Colores perdidos: pistas microscópicas para reconstruir el aspecto de animales extintos"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Tercera formulación de la misma idea, en forma de título. Las cuatro opciones tienen ahora la misma forma («tema: subtítulo») y son títulos plausibles de otro texto sobre plumas, fósiles o dinosaurios, sin reutilizar términos de los enunciados de la hoja (melanosomas, iridiscencia): la evolución de la piel hasta las aves, dónde se hallan los fósiles de plumas y cómo se recuperan y se estudian los fósiles. Ninguno habla de camuflaje ni de depredadores, para no darle pistas a B-3. Antes la correcta era la única con un título amplio y sin dos puntos. Riesgo de filtro 1: el título correcto es el único que habla de reconstruir el color."
+        },
+        {
+          "id": "div-013-C-3",
+          "type": "INFERENCE",
+          "stem": "Si se pusieran en fila, punta con punta, melanosomas alargados hasta cubrir un centímetro, ¿cuántos harían falta, más o menos?",
+          "options": [
+            "Unos cien mil.",
+            "Unos diez mil.",
+            "Unos quinientos mil.",
+            "Unos mil."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1571,
+          "sourceCharEnd": 1661,
+          "answerableWithoutText": false,
+          "notes": "El texto da el tamaño (alrededor de un micrómetro) y su equivalencia (la milésima parte de un milímetro), pero no hace la cuenta: un milímetro son mil, un centímetro son diez milímetros, luego unos diez mil. El enunciado no da el tamaño, así que no se puede calcular sin el texto, y ahora precisa que la fila va punta con punta, según la longitud. Las cuatro opciones llevan la misma plantilla («Unos…»; antes una decía «Más de un millón») y abarcan varios órdenes de magnitud, en orden mezclado. Riesgo de filtro 1: bajo; nadie sabe de memoria cuánto mide un melanosoma."
+        },
+        {
+          "id": "div-013-C-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el contrasombreado le quita relieve a un cuerpo?",
+          "options": [
+            "Porque el vientre claro compensa lo oscuro que la sombra deja bajo el cuerpo.",
+            "Porque el lomo oscuro absorbe la luz del sol y el cuerpo refleja poco.",
+            "Porque los dos tonos hacen que la piel absorba menos calor y el cuerpo parezca menor.",
+            "Porque el vientre claro brilla con la luz del suelo y deslumbra a quien lo mira."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2378,
+          "sourceCharEnd": 2503,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va en dos frases seguidas: la luz cae desde arriba y el vientre queda en sombra; el lomo oscuro y el vientre claro compensan esa diferencia. La evidencia es la segunda. La correcta dice «compensa», como el texto, y no «anula»: el vientre sigue en sombra y lo que se compensa es la diferencia. El enunciado dice «le quita relieve» y no «parezca plano», que junto a «contrasombreado» apuntaba al camuflaje y regalaba B-3. Cebos: el del lomo que absorbe la luz explica la mitad del efecto y mal; el de los dos tonos que reducen el calor y hacen menor al cuerpo es falso en el mundo (sustituye al de los tonos que confunden a un observador lejano, que es parte de la explicación real del contrasombreado y un lector informado lo defendería); el del brillo usa «vientre claro» del texto con un efecto inventado. Riesgo de filtro 1: moderado, quien haya visto un pez o un tiburón conoce la idea del vientre claro."
+        },
+        {
+          "id": "div-013-C-5",
+          "type": "DETAIL",
+          "stem": "Para ver cómo caían las sombras sobre el animal, los investigadores pintaron de gris un modelo a tamaño real. ¿En qué dos entornos lo fotografiaron?",
+          "options": [
+            "Junto a un lago de montaña y en una llanura árida.",
+            "A cielo abierto y bajo la sombra de los árboles.",
+            "En el fondo de un valle y en lo alto de una colina.",
+            "En una isla del norte y en una meseta del sur."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2650,
+          "sourceCharEnd": 2773,
+          "answerableWithoutText": false,
+          "notes": "Rehecho en la tercera vuelta. El artículo de Vinther et al. (2016, Current Biology, abierto en PMC5049543) dice que el modelo se fotografió «en un día soleado y en uno nublado» y «en un hábitat abierto y en uno cerrado». Así que el eje del tiempo (despejado/cubierto, soleado/nublado) es verdadero del experimento real, y una opción sobre él, o un enunciado que hablara de «condiciones de luz», dejaba dos respuestas defendibles. El enunciado pregunta ahora por los entornos, y los tres cebos son pares de lugares sin tiempo atmosférico ni cielo, árboles, bosque o campo abierto (la altitud, el agua y la geografía), de modo que solo la correcta es verdadera del experimento. La correcta parafrasea «tanto a cielo abierto como bajo los árboles»; la nota de Bristol dice «under an open sky and underneath trees» y el artículo «open and closed habitat» (y, en el resumen, «under forest canopy»): dos fuentes que no copian una a la otra. No se usa «jardín»: el jardín botánico solo lo dice la nota de Bristol. Riesgo de filtro 1: la pareja «cielo abierto / bajo los árboles» es la más lógica para quien sabe que se buscaba deducir el hábitat."
+        },
+        {
+          "id": "div-013-C-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se habla del retrato en color de un dinosaurio del Jurásico. ¿Cuántas muestras se analizaron de un mismo ejemplar?",
+          "options": [
+            "Sesenta.",
+            "Doce.",
+            "Cuarenta y una.",
+            "Veintinueve."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 662,
+          "sourceCharEnd": 834,
+          "answerableWithoutText": false,
+          "notes": "Cuatro cantidades verosímiles y no equiespaciadas: antes eran 9, 19, 29 y 39, con la misma terminación, y ningún cebo era más plausible que otro. «Veintinueve» no vuelve a salir. El enunciado no nombra a Anchiornis, que es la respuesta o el enunciado de B-1. Dos fuentes dan las 29 muestras de un mismo ejemplar (National Geographic y Smithsonian). Riesgo de filtro 1: bajo, porque nadie sabe de memoria cuántas muestras se tomaron."
+        },
+        {
+          "id": "div-013-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "En cuanto a machos y hembras, ¿qué diferencias de color se describían?",
+          "options": [
+            "Que nada de eso aparecía en el fragmento.",
+            "Que los machos lucían un plumaje más vivo.",
+            "Que las hembras tenían las plumas más oscuras.",
+            "Que los machos tenían la cresta más rojiza."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de machos ni de hembras ni de diferencias entre individuos (comprobado: ni «macho», «hembra», «sexo» ni «edad»). Es lo que un lector espera al leer sobre un plumaje con cresta y colores llamativos. Molde distinto de A-7 y B-7: la correcta es «nada de eso aparecía en el fragmento» y ya no depende de las otras opciones (antes decía «ninguna de las frases anteriores», que no dejaba claro si eran las opciones o las frases del texto). Los tres cebos son afirmaciones positivas y verosímiles sobre el mismo asunto, y reutilizan palabras del texto (plumaje, cresta, rojiza) en una afirmación que el texto no hace. La trampa sigue siendo el último ítem porque el validador lo exige."
+        }
+      ]
+    }
+  ]
+}

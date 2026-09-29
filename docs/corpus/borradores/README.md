@@ -1,5 +1,12 @@
 # Borradores del corpus curado
 
+> **26-09-2026: empieza la ampliación.** `div-006` a `div-016` son los primeros textos escritos con
+> `../encargo-redaccion.md` a partir de fuentes públicas; `div-007` a `div-016` son la oleada 1 y
+> traen las variantes A, B y C. Cada uno tiene su ficha de fuentes en `fuentes/`, que **se lee la
+> última**: nombra datos que preguntan los ítems. **Ninguno está en los assets de la app**: los
+> textos nuevos entran en ella solo después de comprobar los hechos y de tu decisión. Los temas
+> que vienen, en `../temas-candidatos.md`.
+
 > **Al día 20-09-2026: el corpus del MVP está escrito.** Doce textos, 168 ítems, cero errores del
 > validador. Lo que falta es tu revisión, que es lo que da la calidad A. **Empieza por
 > `validacion-a4.md`**, que dice qué hay, qué está comprobado, qué no se puede comprobar a máquina y

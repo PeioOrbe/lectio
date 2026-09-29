@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-015",
+  "title": "Una regla oculta en las tablas de logaritmos",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato y las cifras descartadas por discrepancia están en fuentes/div-015.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2).",
+  "text": "Si se toman datos de temas muy distintos, como los números que aparecen en un periódico, y se cuenta con qué dígito empieza cada uno, lo lógico sería esperar que los nueve salieran más o menos por igual. Sin embargo, en muchos casos cerca de tres de cada diez números empiezan por el uno, y menos de uno de cada veinte lo hace por el nueve. Hace más de un siglo, los cálculos largos usaban tablas de logaritmos, unos libros con los números ordenados de menor a mayor. En 1881, el astrónomo Simon Newcomb reparó en que las primeras páginas de esos libros estaban mucho más gastadas que las últimas. Dedujo que se buscaban más los números que empiezan por dígitos bajos y lo publicó, aunque su observación pasó casi inadvertida durante décadas. En 1938, el físico Frank Benford llegó a lo mismo por su cuenta y reunió más de veinte mil números de fuentes muy distintas. Eran listas sin relación entre sí. Entre los datos había superficies de ríos, poblaciones y constantes físicas.\n\nLa razón se entiende mejor con una población que crece de forma exponencial: se duplica cada año. Si parte de mil habitantes, tendrá dos mil al cabo del primer año, cuatro mil al del segundo y ocho mil al del tercero. Cada duplicación lleva el mismo tiempo, sea cual sea la cantidad de partida. Una cantidad tarda tanto en dejar atrás el uno, dado que para pasar de mil a dos mil tiene que duplicarse. En cambio, pasar de ocho mil a nueve mil exige crecer solo una octava parte, de modo que cualquier magnitud que crece un mismo porcentaje en cada periodo pasa más tiempo con dígitos iniciales bajos que con altos.\n\nEs como dibujar los números sobre una escala logarítmica, en la que cada duplicación ocupa siempre la misma longitud. En esa escala, que va del uno al diez, el tramo que llega hasta el dos es el más largo, y el que empieza en el nueve, el más corto. El tramo del dos al tres ocupa casi el dieciocho por ciento de la escala entera. Los tramos siguientes van acortándose hasta el del nueve. Cuando los valores de unos datos se distribuyen de forma pareja a lo largo de esa escala, sus dígitos iniciales siguen el patrón que hoy se conoce como ley de Benford. Importa la forma del reparto, no lo que se mida. Los datos que cumplen la ley tampoco dependen de la unidad: si unos importes que la cumplen pasan de euros a dólares, el patrón de sus dígitos iniciales se mantiene. En esa conversión, todos los valores se multiplican por un mismo número. Multiplicar por un número fijo solo desplaza cada punto de la escala la misma distancia, y una distribución pareja sigue siéndolo. Por eso la ley habla de las cosas y no de las unidades.\n\nLos datos que resultan de multiplicar varios factores independientes, como las unidades vendidas por el precio de cada una, suelen cumplir la ley. Además, la ley necesita datos que abarquen varios órdenes de magnitud, por ejemplo, valores que vayan de las decenas a los millones. La estatura de los adultos, en cambio, no la cumple, porque casi todas las personas miden algo parecido y sus cifras iniciales apenas varían. Conviene, pues, no aplicar la ley a cualquier lista de cifras. Tampoco la cumplen muchos números que solo identifican, como los de teléfono, porque se asignan y no resultan de medir ni de contar.\n\nLa ley tiene también un uso práctico: detectar cifras falsas. A comienzos de los años noventa, el especialista en contabilidad Mark Nigrini propuso usarla para revisar declaraciones de impuestos. Quien inventa importes suele desconocer que los datos auténticos favorecen al uno. Un auditor puede contar con qué dígito empieza cada importe de una empresa y comparar el resultado con el reparto esperado. Si ambos se distancian mucho, esas cuentas merecen una revisión más atenta. Aunque una desviación no prueba un fraude, indica dónde conviene mirar. Que tantos números empiecen por el uno no es una casualidad: refleja, en buena parte, cómo crecen, se multiplican y se miden las cosas.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-015-A-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿en qué caso siguen los dígitos iniciales de unos datos el patrón de la ley cuando se colocan sus valores sobre la escala logarítmica?",
+          "options": [
+            "Cuando sus valores se acumulan en el tramo del uno al dos de esa escala.",
+            "Cuando sus valores abarcan varios órdenes de magnitud, sin importar su reparto.",
+            "Cuando sus valores se distribuyen por igual a lo largo de esa escala.",
+            "Cuando sus valores se reparten de modo que cada dígito inicial sale las mismas veces."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1986,
+          "sourceCharEnd": 2153,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase que define cuándo se cumple. Los tres cebos son lecturas erróneas de esa frase: acumular los valores en el tramo más largo de la escala (confunde la consecuencia con la condición), exigir solo el rango amplio (la condición del párrafo cuarto, que el texto da como necesaria y no como suficiente: «importa la forma del reparto») y esperar que cada dígito inicial salga igual de a menudo, que es justo lo que la primera frase del texto descarta. En la segunda ronda se sustituyó el cebo de los valores «agolpados cerca de un promedio», que era la respuesta de C-4, y se reescribió el de los extremos. El enunciado nombra la escala logarítmica para que «esa escala» de las opciones tenga antecedente, y no dice qué reparto hace falta. Riesgo de filtro 1: quien conozca la ley sabe que es un reparto uniforme en escala logarítmica."
+        },
+        {
+          "id": "div-015-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "Los números de la vida real empiezan más a menudo por dígitos bajos, y hay una razón matemática que lo explica y unos límites que la acotan.",
+            "Las cifras iniciales de las listas reales siguen una regla que sirve, sobre todo, para detectar fraudes, y que dice poco de los datos honestos.",
+            "Los números altos son más difíciles de medir, y por eso los datos de la vida real se redondean hacia cifras bajas, aunque con algunas excepciones.",
+            "Los dígitos iniciales de los datos reales cambian según el país que los recoge, y por eso cada oficina de estadística fija su propia regla."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los tres cebos son resúmenes erróneos de partes del texto, con la misma estructura que la correcta (una afirmación y su porqué): dar todo el peso al último párrafo (el uso contra el fraude) y negar la explicación de los datos honestos, que es justo lo que ocupan los párrafos dos a cuatro; una causa humana (medir y redondear) que el texto no da; y una dependencia del país que el texto no menciona. En la segunda ronda se retiraron el cebo de la unidad de medida, que el enunciado de A-4 refutaba, y el de «los números pequeños son más abundantes», que es defendible fuera del texto (en los datos que cumplen la ley la densidad decae con el valor). «De la vida real» y no «reales», que se lee como el conjunto matemático. Ningún cebo repite una idea que otro enunciado de la hoja niegue. Riesgo de filtro 1: quien conozca la ley la elige sin leer."
+        },
+        {
+          "id": "div-015-A-3",
+          "type": "INFERENCE",
+          "stem": "Una población como la del ejemplo del texto llega a ocho mil habitantes. ¿Qué fracción del tiempo transcurrido tuvo un número que empezaba por el dígito uno?",
+          "options": [
+            "Una novena parte.",
+            "Un tercio.",
+            "La mitad.",
+            "Tres cuartas partes."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1079,
+          "sourceCharEnd": 1198,
+          "answerableWithoutText": false,
+          "notes": "El enunciado no da la serie de duplicaciones: hay que recordarla del ejemplo. El texto da la serie (mil, dos mil, cuatro mil, ocho mil, un año por escalón) y dice que cada duplicación lleva el mismo tiempo, pero no hace la cuenta: de mil a ocho mil son tres años, y solo el primero, de mil a dos mil, tiene el uno delante. La novena parte es lo que saldría si los nueve dígitos se repartieran por igual, es decir, la respuesta de quien no ha leído. Fuga conocida y aceptada: B-4 dice que salir del uno exige duplicar, y quien vea las dos variantes juntas puede reconstruir la cuenta; en la segunda ronda se quitó de B-4 la frase «se duplica cada año», que daba el mecanismo entero."
+        },
+        {
+          "id": "div-015-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el reparto de los dígitos iniciales de unos datos que cumplen la ley se mantiene al cambiar la unidad en que se miden?",
+          "options": [
+            "Porque al convertir los puntos altos de la escala se corren más que los bajos, y eso lo compensa.",
+            "Porque al convertir la escala se comprime y los puntos quedan más juntos, pero en el mismo orden.",
+            "Porque al convertir solo se desplazan los puntos del extremo de la escala, y el resto no se toca.",
+            "Porque al convertir todos los puntos de la escala se corren lo mismo y el reparto sigue igual."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2442,
+          "sourceCharEnd": 2572,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va repartido en dos frases (cambiar de unidad es multiplicar todo por un número; multiplicar desplaza cada punto de la escala lo mismo). En la segunda ronda los tres cebos se reescribieron con el mismo vocabulario de escala que la correcta (puntos, escala, corrimiento), porque los de antes (factores cercanos a uno, redondeo, dígitos fijados antes de convertir) usaban un vocabulario técnico distinto y se distinguían sin leer. El enunciado dice ahora «de unos datos que cumplen la ley», que es lo que el texto afirma. No nombra las monedas para no regalar C-5. Riesgo de filtro 1: bajo, la respuesta correcta exige haber seguido el argumento de la regla."
+        },
+        {
+          "id": "div-015-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué ejemplo de números que solo identifican, y que no cumplen la ley, pone el texto?",
+          "options": [
+            "Los números de teléfono.",
+            "Los códigos postales.",
+            "Las matrículas de coche.",
+            "Los números del DNI."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3115,
+          "sourceCharEnd": 3191,
+          "answerableWithoutText": false,
+          "notes": "Cuatro ejemplos de números asignados, todos del mismo registro administrativo y de longitud parecida: los dorsales de un maratón, que eran un cebo raro, se cambiaron por el DNI. El texto cita un solo ejemplo, el de teléfono. Los tres cebos son también números asignados (Built In cita los códigos postales y los números de identificación junto a los teléfonos), así que es un detalle que solo se responde con el texto delante. Los números de teléfono son el ejemplo más habitual, y el riesgo es que se acierte por tópico y no por lectura."
+        },
+        {
+          "id": "div-015-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto, en 1881, alguien reparó en que las primeras páginas de unos libros de tablas estaban más gastadas que las últimas. ¿Cómo se llamaba?",
+          "options": [
+            "Frank Benford.",
+            "Simon Newcomb.",
+            "John Napier.",
+            "Charles Babbage."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 468,
+          "sourceCharEnd": 597,
+          "answerableWithoutText": false,
+          "notes": "El enunciado no dice «un astrónomo», que junto a «un físico» de B-6 y C-6 eliminaba a Benford por el oficio, y lleva el año 1881 porque el desgaste de las tablas NO es de Newcomb en exclusiva: Hill («made exactly the same observation about logarithm books»), arXiv 1702.00554 («similar observation on the dirty pages»), Scientific American (Benford «made the same observation in 1938») y Wikipedia (es) («observó el mismo fenómeno en las tablas de logaritmos») se lo atribuyen también a Benford, y Journal of Accountancy y Law Times lo cuentan como observación de Benford solo, sin nombrar a Newcomb. Con «alguien reparó» a secas, «Frank Benford» era una respuesta defendible fuera del texto y solo el texto la descartaba por implicación. El año es lo que las separa: en el texto 1881 acompaña solo a Newcomb, mientras que Benford aparece en 1938 y «llegó a lo mismo por su cuenta», sin que el texto le atribuya el desgaste. Wikipedia (en), MathWorld, Scientific American, Hill y arXiv dan a Newcomb el desgaste de 1881. Frank Benford sale en el mismo párrafo, unas frases más abajo. John Napier, el inventor de los logaritmos, y Charles Babbage, que calculó tablas de logaritmos y no fue astrónomo, son cebos del mismo mundo y sin relación con el texto. «Newcomb» no reaparece en el último 20 %. Riesgo de filtro 1: quien sepa la historia de la ley lo acierta por el año o por el oficio."
+        },
+        {
+          "id": "div-015-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la segunda cifra de los números?",
+          "options": [
+            "Que el cero era el dígito menos común en esa posición.",
+            "Que seguía el mismo patrón desigual que la primera cifra.",
+            "Que el nueve salía en ella más a menudo que el uno.",
+            "Que sobre eso no se decía ni se explicaba nada más."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto solo trata de la primera cifra de cada número y nunca de la segunda. Es lo primero que el lector espera de una ley con nombre propio (la ley también describe la segunda cifra, pero el texto no lo cuenta). En la segunda ronda los tres cebos pasaron a ser falsos también fuera del texto (con la fórmula de Newcomb, la segunda cifra es el cero en el 11,97 % de los números y el nueve en el 8,50 %, así que el cero no es el menos común, el nueve no supera al uno y el reparto es mucho más parejo que el de la primera), porque el cebo «no se repartía tan desigual como la primera» era cierto en la realidad y un lector informado dudaba. La correcta perdió el «en ningún momento» y las cuatro opciones empiezan por «Que» y no llevan absolutos."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-015-B-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿qué origen tienen muchos de los datos que cumplen la ley?",
+          "options": [
+            "Se obtienen al sumar muchas partes pequeñas que crecen a un ritmo fijo.",
+            "Nacen del producto de varios factores que no dependen unos de otros.",
+            "Surgen de dividir una cantidad fija entre partes que se reparten al azar.",
+            "Proceden de repetir una misma medición con instrumentos cada vez más precisos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2630,
+          "sourceCharEnd": 2776,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de los productos de factores. Los tres cebos son orígenes verosímiles de un conjunto de datos que el texto no da: sumar partes (la operación que un lector sin la ley daría por defecto), repartir una cantidad fija y repetir una medición. En la segunda ronda se retiraron el de «contar sucesos poco habituales por zonas», que un lector podía defender (el texto cita poblaciones y los recuentos por zonas suelen cumplir la ley), y el de restar lo perdido cada año, absurdo; y se reescribió el de la suma para que no formara pareja explícita suma/producto con la correcta. Riesgo de filtro 1: quien conozca la explicación multiplicativa de la ley la acierta sin leer."
+        },
+        {
+          "id": "div-015-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Que las tablas de logaritmos tenían errores que pasaron de un libro a otro, y esos fallos explican por qué ciertas cifras se repiten más.",
+            "Que las personas tienden a anotar cifras bajas al registrar sus datos, y esa inclinación deforma muchas estadísticas.",
+            "Que el patrón aparece sobre todo en importes de dinero, y por eso interesa más a quien revisa cuentas que a quien mide cosas.",
+            "Que las cifras con que empiezan las cantidades reales no salen al azar, sino que siguen un patrón que tiene explicación."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los tres cebos son explicaciones verosímiles de un patrón raro que el texto no da: errores en las tablas (usa el episodio de Newcomb como pretexto), sesgo humano al anotar y un patrón exclusivo del dinero (contradice los ríos y las constantes del primer párrafo). En la segunda ronda se sustituyeron los dos cebos que llevaban un absoluto («solo», «casi todas») y el de la unidad de medida, que A-4 y C-5 refutan, y ahora los cuatro llevan matices parecidos: ninguna es la única sin absolutos. La correcta evita las palabras de A-2 (números, dígitos, matemática) para que un ítem no regale el otro."
+        },
+        {
+          "id": "div-015-B-3",
+          "type": "INFERENCE",
+          "stem": "Si los importes de una lista cumplen la ley, ¿cuántas veces mayor cabe esperar la frecuencia del uno que la del nueve?",
+          "options": [
+            "Menos de dos veces.",
+            "Entre tres y cinco veces.",
+            "Más de seis veces.",
+            "Entre dos y tres veces."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 233,
+          "sourceCharEnd": 340,
+          "answerableWithoutText": false,
+          "notes": "El texto da las dos proporciones (cerca de tres de cada diez y menos de uno de cada veinte) pero no las compara: tres décimas entre menos de una vigésima es más de seis. Las cuatro opciones son tramos que no se contienen unos a otros («Menos de dos», «Entre dos y tres», «Entre tres y cinco» y la correcta), porque las de antes eran «Más de seis», «Más de diez» y «Más de veinte», anidadas: un lector sin texto descartaba las dos de arriba por pura lógica, ya que si la correcta es la de «más de veinte» las otras dos también serían ciertas. Los tres cebos están por debajo de seis y el texto los contradice todos: como el uno es «cerca de tres de cada diez» y el nueve «menos de uno de cada veinte», el cociente es mayor que seis (5,8 aun leyendo «cerca de tres» como 0,29), y el mayor de los cebos acaba en cinco. Se descartó cambiar los cebos por tramos por encima de seis (de diez a quince, de veinte a treinta), que en principio parecía lo más limpio: el texto solo pone una cota superior a la frecuencia del nueve («menos de uno de cada veinte»), no una inferior, así que un cociente de doce sería compatible con lo que dice y el ítem tendría dos respuestas defendibles. La única afirmación que se sigue del texto es la cota inferior. Es un ítem de inferencia y se resuelve con las dos cifras del texto, pero también con cálculo si se conoce la ley (30,1 % entre 4,6 % son 6,5, y con la fórmula, 6,58): el texto es la vía natural, no la única. Sin las cifras del texto se adivina al 25 %. La correcta es la más corta de las cuatro por un solo carácter (18 frente a 19, 23 y 25), por debajo del margen de cuatro con que el validador avisa; la fórmula «Más de» no se alarga sin cambiar de forma."
+        },
+        {
+          "id": "div-015-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué una cantidad que crece de forma exponencial tarda tanto en dejar atrás las cifras que empiezan por uno?",
+          "options": [
+            "Porque necesita duplicar su valor para llegar a las que empiezan por dos.",
+            "Porque cada duplicación le lleva más tiempo que la anterior, y la primera es la más lenta.",
+            "Porque crece más despacio mientras su valor todavía empieza por uno.",
+            "Porque necesita triplicar su valor para llegar a las que empiezan por dos."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1276,
+          "sourceCharEnd": 1382,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo (cada duplicación cuesta el mismo tiempo; salir del uno exige duplicar; salir del nueve, una octava parte) está repartido en tres frases separadas del texto (la duplicación, salir del uno y la octava parte). En la segunda ronda el enunciado dejó de decir «que se duplica cada año», que regalaba el mecanismo de A-3, y los cebos pasaron a hablar de la duplicación: que cada una tarda más (el texto dice lo contrario), un ritmo de crecimiento menor mientras el valor empieza por uno (falso también en términos relativos: cada duplicación cuesta lo mismo, así que el porcentaje no cambia) y triplicar en vez de duplicar. Riesgo de filtro 1: quien conozca la ley sabe que la explicación es el crecimiento proporcional, y cualquiera puede deducir que para pasar de mil a dos mil hay que duplicar; lo que exige el texto es ligarlo a que cada duplicación cuesta lo mismo."
+        },
+        {
+          "id": "div-015-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué propuso revisar con la ley, a comienzos de los años noventa, un especialista en contabilidad?",
+          "options": [
+            "Los balances de los bancos.",
+            "Las cuentas de los ayuntamientos.",
+            "Las declaraciones de impuestos.",
+            "Las nóminas de los funcionarios."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3311,
+          "sourceCharEnd": 3444,
+          "answerableWithoutText": false,
+          "notes": "Cuatro documentos del mismo dominio contable y administrativo, de longitud parecida. En la segunda ronda se sustituyeron los censos, las aduanas y los contratos de aseguradoras por documentos de ese dominio, porque con el contexto de auditoría de A-2 y C-3 las declaraciones de impuestos salían por tema. Ningún cebo sale como tal en el texto (el texto dice «cuentas» al hablar del auditor, no de los ayuntamientos). Riesgo de filtro 1: quien sepa que la ley se usa contra la evasión fiscal lo acierta sin leer. El enunciado no nombra a Nigrini ni pide su nombre, para que no regale ningún otro ítem."
+        },
+        {
+          "id": "div-015-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto, un físico reunió números de fuentes muy distintas para estudiar un patrón. ¿Cuántos, aproximadamente?",
+          "options": [
+            "Unos dos mil.",
+            "Unos veinte mil.",
+            "Unos doscientos mil.",
+            "Unos dos millones."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 743,
+          "sourceCharEnd": 867,
+          "answerableWithoutText": false,
+          "notes": "Cuatro órdenes de magnitud con la misma forma, que empiezan por «dos». «Veinte» reaparece en el texto solo en «uno de cada veinte», en el primer párrafo, y no en el último 20 %. La cifra «veinte mil» solo sale en la frase citada. El enunciado no nombra a Benford para no regalar A-6. Es un ítem de recuerdo de cifra: se contesta por saber la cifra (20.229 observaciones) o adivinando, y se deja así porque el texto es la única fuente de la cifra para quien no conoce la historia."
+        },
+        {
+          "id": "div-015-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la revisión de artículos científicos con la ley?",
+          "options": [
+            "Que las revistas la exigían antes de aceptar un trabajo.",
+            "Que permitía distinguir un buen artículo de uno malo.",
+            "Que los laboratorios la aplicaban a diario a sus propios datos.",
+            "Que en el pasaje no se mencionaba nada al respecto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto habla de detectar cifras falsas en cuentas y declaraciones, y nunca de trabajos científicos, que es una aplicación conocida de la ley y por eso el lector puede esperarla. En la segunda ronda el enunciado pasó de «el uso de la ley para descubrir datos falsos» a «la revisión de artículos científicos», porque el texto sí dice algo sobre descubrir datos falsos y «ni una palabra» podía leerse como falso; la correcta perdió «del texto» y «en ningún pasaje»; y los cebos se cambiaron por afirmaciones que son falsas también en la realidad (el cebo de «revistas de medicina» era cierto fuera del texto). Los tres cebos son afirmaciones positivas atribuidas al texto y no metaafirmaciones negativas: una del tipo «el texto no lo recomendaba» sería verdadera con solo que el texto no tratara el asunto. Molde distinto de A-7 y C-7."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-015-C-1",
+          "type": "LITERAL",
+          "stem": "En la escala que describe el texto, ¿qué parte de la longitud ocupa el tramo que va del dos al tres?",
+          "options": [
+            "Casi el dieciocho por ciento.",
+            "Casi el once por ciento.",
+            "Casi el treinta por ciento.",
+            "Casi el cinco por ciento."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1847,
+          "sourceCharEnd": 1927,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase del tramo del dos al tres. Las cuatro opciones llevan ahora la misma fórmula («Casi el … por ciento»), porque antes la correcta era la única con «Casi». Los cebos son cifras que el lector ha visto o puede deducir: el treinta y el cinco corresponden a los tramos del uno y del nueve (el texto los da como «tres de cada diez» y «uno de cada veinte»), y el once es lo que ocuparía cada tramo si la escala fuera lineal. Riesgo de filtro 1: quien recuerde la tabla de la ley sabe el 17,6, y es un valor que también sale calculando el logaritmo de tres medios."
+        },
+        {
+          "id": "div-015-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué defiende el texto en su conjunto?",
+          "options": [
+            "Que las cifras iniciales siguen una regla si los datos se ordenan de menor a mayor, con excepciones.",
+            "Que la regla vale sobre todo para cifras redondas, y nace del hábito de redondear al anotar.",
+            "Que las primeras cifras de muchos datos siguen una regla, con condiciones y con usos prácticos.",
+            "Que la regla se descubrió en unas tablas antiguas, y apenas se ha comprobado con datos nuevos."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los cebos deforman tres partes del texto: la ordenación (las tablas venían ordenadas de menor a mayor, pero no es la condición de la regla), las cifras redondas y el redondeo (no se mencionan) y la historia (el físico reunió más de veinte mil números y el auditor la usa hoy). En la segunda ronda se retiraron el cebo de «vale para todas las listas», que A-5 y C-4 refutan, y el de «poco útil para auditar», que refuta C-3, y el de «un astrónomo y un físico que demostraron la regla», que anticipaba el asunto de C-7. La correcta usa otras palabras que A-2 y B-2."
+        },
+        {
+          "id": "div-015-C-3",
+          "type": "INFERENCE",
+          "stem": "Al revisar mil doscientas facturas de una empresa, un auditor comprueba que solo una de cada veinte empieza por el dígito uno. ¿Qué debería concluir, según el texto?",
+          "options": [
+            "Que es normal, porque la ley describe datos de la naturaleza y no los importes de una empresa.",
+            "Que no cabe concluir nada, porque mil doscientas facturas son pocas para aplicar la ley.",
+            "Que es lo esperable, porque una de cada veinte es la frecuencia que la ley da al uno.",
+            "Que conviene revisarlas a fondo, porque el uno tendría que aparecer bastante más veces."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3652,
+          "sourceCharEnd": 3727,
+          "answerableWithoutText": false,
+          "notes": "El texto dice que se compara con el reparto esperado y que una distancia grande merece examen, y da el reparto esperado del uno (tres de cada diez) unas frases antes; hay que juntar las dos cosas para ver que una de cada veinte se aleja mucho. En la segunda ronda se retiró el cebo del reparto uniforme («cada dígito una vez de cada nueve»), que ya salía en A-1 y A-3, y los dos absurdos (el uno poco frecuente y las facturas que faltan): ahora los cebos son lecturas verosímiles de una condición del texto. El de «una de cada veinte» es la cifra del nueve, así que lo elige quien la recuerde mal. El de la muestra pequeña se descarta porque el texto no pone un mínimo de datos."
+        },
+        {
+          "id": "div-015-C-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la estatura de los adultos no cumple la ley?",
+          "options": [
+            "Porque hay pocos adultos y la muestra resulta demasiado pequeña para mostrar el patrón.",
+            "Porque casi ningún valor se aleja del resto y las cifras iniciales cambian muy poco.",
+            "Porque la estatura se mide y no se cuenta, y la ley pide datos que salgan de contar.",
+            "Porque las estaturas llevan decimales y la ley exige que los datos sean números enteros."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2910,
+          "sourceCharEnd": 3051,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va en dos frases: la ley necesita varios órdenes de magnitud (frase anterior) y las estaturas apenas se mueven. En la segunda ronda se retiraron el cebo de las unidades, que A-4 y C-5 refutan, y el de la duplicación, absurdo; se sustituyeron por causas verosímiles y falsas en el texto (medir frente a contar, que el ejemplo de los ríos desmiente, y los decimales). El cebo del tamaño de la muestra se mantiene: el texto no lo da. Ninguna opción repite la idea del cebo de A-1 que se retiró (valores agolpados cerca de un promedio), que era la respuesta de este ítem. Riesgo de filtro 1: cualquiera deduce que las estaturas son poco variables."
+        },
+        {
+          "id": "div-015-C-5",
+          "type": "DETAIL",
+          "stem": "Al explicar que el patrón no cambia con la unidad, ¿qué cambio de moneda pone el texto como ejemplo?",
+          "options": [
+            "De euros a dólares.",
+            "De dólares a yenes.",
+            "De libras a euros.",
+            "De pesos a libras."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2263,
+          "sourceCharEnd": 2368,
+          "answerableWithoutText": false,
+          "notes": "Cuatro conversiones de moneda de la misma forma: en la primera versión la correcta era la única de divisas entre tres pares de unidades físicas y se acertaba por descarte. El ejemplo del texto es el de euros a dólares, un ejemplo elegido aquí (Hill usa dólares a pesos o yenes); los cebos no repiten el par en sentido inverso. Solo sirve haber leído cuál se cita. Riesgo de filtro 1: el cambio de moneda es el ejemplo más habitual en las explicaciones de la ley."
+        },
+        {
+          "id": "div-015-C-6",
+          "type": "RETENTION",
+          "stem": "En la primera parte del texto se enumeran los datos que reunió un físico. ¿Cuál de estos figuraba entre ellos?",
+          "options": [
+            "Alturas de montañas.",
+            "Temperaturas de ciudades.",
+            "Volúmenes de lagos.",
+            "Superficies de ríos."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 903,
+          "sourceCharEnd": 979,
+          "answerableWithoutText": false,
+          "notes": "Cuatro conjuntos de datos igual de concretos y de un mundo parecido (geografía y clima), que no figuran entre las veinte tablas de Benford salvo la correcta. En la segunda ronda se cambiaron los cebos abstractos (precios de acciones, presupuestos de museos), que se descartaban por forma, y se evitaron los pesos atómicos y las poblaciones, que sí estaban entre los datos de Benford y podían defenderse. «Superficies» no reaparece en el último 20 %. Riesgo de filtro 1: los ríos son el ejemplo clásico de esta ley."
+        },
+        {
+          "id": "div-015-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre quién demostró la ley con rigor matemático?",
+          "options": [
+            "Que la demostró su descubridor al poco de publicarla.",
+            "Que de eso el fragmento no contaba ni afirmaba nada.",
+            "Que se demostró con las cuentas de miles de empresas.",
+            "Que la demostraron dos astrónomos con unas tablas."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto explica por qué se cumple con un razonamiento sobre el crecimiento y una escala, pero no dice ni quién lo formalizó ni si hay una demostración. En la segunda ronda se retiró el cebo «no la demostró su descubridor, sino otro matemático», que es cierto en la realidad (Hill, 1995), y el de que no se había logrado demostrar en general, que es discutible; los tres cebos son ahora atribuciones positivas y falsas fuera del texto (ni Newcomb ni Benford la demostraron; la de Hill llegó décadas después y no con cuentas de empresas). La correcta ya no lleva «en ningún pasaje» ni ningún absoluto. Molde distinto de A-7 y B-7."
+        }
+      ]
+    }
+  ]
+}

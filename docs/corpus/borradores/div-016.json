@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-016",
+  "title": "Hablar silbando",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato y las cifras descartadas por discrepancia están en fuentes/div-016.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2). Incluye la variante C, para las ventanas diferidas de docs/06 §7.",
+  "text": "En La Gomera, una de las islas Canarias, dos pastores pueden conversar silbando desde laderas opuestas, sin cruzar el barranco que las separa, y lo que silban no es un código de señales, sino español traducido a silbidos, el silbo gomero. Se cree que hablar silbando es anterior a la conquista de la isla. Una crónica francesa de la expedición de 1402 anotaba que los gomeros se expresaban con los labios, como si no tuvieran lengua, algo que suele leerse como una de las primeras referencias al habla silbada. Tras la conquista, aquel modo de hablar se adaptó al castellano. En 1999 pasó a ser materia obligatoria en las escuelas de la isla. Había perdido hablantes, y la escuela era su remedio. En 2009 la UNESCO incluyó el silbo gomero en su lista del patrimonio cultural inmaterial de la humanidad.\n\nTodo empieza en el sonido. El silbido no nace de la vibración de las cuerdas vocales, sino de la turbulencia que forma el aire al pasar por un orificio diminuto de la boca. El resultado es una nota casi pura que sube y baja para dibujar las palabras. Con la lengua, los labios y a menudo los dedos, el silbador ajusta ese orificio y modula la nota. Un grito reparte su energía por muchas frecuencias; el silbido, en cambio, la concentra en una banda estrecha. Esa banda queda por encima de casi todo el ruido ambiental, y por eso se distingue a mucha distancia.\n\nPara convertir una frase en notas hay que saber qué la distingue: en español, el tono de la voz apenas decide qué palabra se dice. Lo que distingue unas palabras de otras es el timbre de sus sonidos, que cambia con la posición de la lengua y de los labios. Como el silbido solo tiene una nota, esa nota imita el timbre de cada vocal: sube para la i y baja para la o. Una sucesión de vocales se vuelve así una melodía de subidas y bajadas. La u, sin embargo, a la distancia a la que se usa el silbo suena igual que la o.\n\nLas consonantes exigen otro recurso: cada una se identifica por cómo dobla la nota al entrar y salir de la vocal vecina. Las que se pronuncian con la punta de la lengua, como la t o la d, la doblan hacia arriba. Las que se pronuncian con los labios o con el fondo de la boca, como la p, la b o la k, la doblan hacia abajo. Por eso la p y la k, tan distintas al hablar, se silban de la misma manera. Además de la altura, cuentan la continuidad y la intensidad de la nota. Las consonantes que en el habla cortan el aire, como la p, la t o la k, provocan también una interrupción del silbido durante un instante. Aunque otras, como la b o la g entre vocales, mantienen la nota continua, varias consonantes siguen compartiendo el mismo silbido.\n\nUna misma secuencia de notas puede corresponder entonces a varias palabras distintas. El oyente resuelve la ambigüedad con el contexto. En un pueblo de Turquía también se silba, y sus habitantes lo llaman «idioma de los pájaros». El principio se repite en muchos lugares, pero cada idioma obliga a elegir qué rasgo de la voz se conserva. En la mayoría de los idiomas donde la altura de la voz cambia el significado, el silbido conserva esa altura y renuncia al timbre.\n\nQueda saber si el cerebro trata esos silbidos como palabras. Un equipo de las universidades de La Laguna y de Washington examinó mediante resonancia magnética el cerebro de silbadores y de personas que sabían español pero no silbaban. Al oír silbos, los silbadores activaron sobre todo zonas del hemisferio izquierdo, las mismas que se usan al oír español. En los demás, esas zonas no se activaron ante los mismos silbidos.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-016-A-1",
+          "type": "LITERAL",
+          "stem": "En el pueblo de Turquía donde también se silba, ¿cómo lo llaman sus habitantes?",
+          "options": [
+            "El «idioma de los pastores».",
+            "El «idioma de los pájaros».",
+            "El «idioma de las montañas».",
+            "El «idioma del viento»."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2766,
+          "sourceCharEnd": 2859,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase del pueblo turco. Sustituye al ítem de la cifra de los oyentes de Turquía («unas siete de cada diez palabras aisladas»), que solo tenía una fuente primaria (Busnel, 1970: Scientific American y Smithsonian cuentan el mismo estudio). Que en Kuşköy llaman «lengua de los pájaros» (kuş dili) al habla silbada lo dicen Scientific American y la Wikipedia (en, «Turkish bird language»); el texto lo traduce como «idioma» y no como «lengua» para que la palabra «lengua» de la crónica de 1402 (C-6) no vuelva a salir al final del texto. Las cuatro opciones tienen la misma forma y una longitud parecida. Los cebos: los pastores (salen en la primera frase del texto, en otro sitio), las montañas y el viento, verosímiles para un habla que se oye de lejos. Riesgo de filtro 1: moderado; quien conozca el «kuş dili» la acierta sin leer, y la lógica empuja hacia «pájaros» porque silbar recuerda a las aves. Lo decide quien revise."
+        },
+        {
+          "id": "div-016-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Que un idioma puede silbarse si se conserva de la voz lo que separa unas palabras de otras.",
+            "Que un idioma puede silbarse si se conserva de la voz la entonación y el ritmo de cada frase.",
+            "Que un idioma puede silbarse si se reduce a un vocabulario corto de palabras fijas y conocidas.",
+            "Que un idioma puede silbarse si se asigna de antemano una nota distinta a cada sílaba."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. La correcta resume los párrafos 2 a 5: del sonido a las vocales y las consonantes, con lo que cada rasgo de la voz aporta a la nota. Los tres cebos están al mismo nivel de abstracción que ella, y ya no hay uno sobre las escuelas ni otro sobre hablar más fuerte, que eran más concretos y se descartaban por absurdos: la entonación y el ritmo (el texto dice que el tono apenas decide qué palabra se dice y que lo que distingue es el timbre), un vocabulario corto de palabras fijas y una nota por sílaba (la primera frase del texto niega que sea un código de señales). Riesgo de filtro 1: quien sepa que el silbo es español silbado se queda con la primera, pero las otras tres ya no son absurdas."
+        },
+        {
+          "id": "div-016-A-3",
+          "type": "INFERENCE",
+          "stem": "En el silbo, ¿cuál de estas parejas de palabras sonaría igual?",
+          "options": [
+            "«cupo» y «cubo»",
+            "«paca» y «paga»",
+            "«paso» y «caso»",
+            "«pico» y «poco»"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2211,
+          "sourceCharEnd": 2286,
+          "answerableWithoutText": false,
+          "notes": "El texto dice que la p y la k se silban de la misma manera y no da ningún par de palabras: hay que aplicarlo a una palabra entera y comprobar que no cambia nada más. Con «paso» y «caso» solo cambia la p por la k. Los tres cebos cambian una sola cosa que el texto sí distingue: la continuidad de la consonante entre vocales, que es la p frente a la b en «cupo» y «cubo» y la k frente a la g en «paca» y «paga» (el texto dice que la p y la k cortan el aire y que la b y la g entre vocales mantienen la nota), y la vocal en «pico» y «poco» (i frente a o: sube frente a baja). Hay dos parejas que solo difieren por la sonoridad, y no una: con una sola, quien sepa fonética la señalaba por lógica. Las palabras son de uso corriente: «caba», que había antes, no se pudo confirmar en ningún diccionario. Riesgo de filtro 1: bajo; quien sepa fonética puede sospechar de p y k, pero no está claro que descarte los otros tres."
+        },
+        {
+          "id": "div-016-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué un silbido se oye más lejos que un grito?",
+          "options": [
+            "Porque el soplo del silbador empuja la nota hasta el oído del oyente.",
+            "Porque el silbido se propaga también por dentro de la roca de la ladera.",
+            "Porque el sonido silbado viaja por el aire más deprisa que un grito.",
+            "Porque su energía va concentrada en una franja donde casi no hay ruido."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1264,
+          "sourceCharEnd": 1365,
+          "answerableWithoutText": false,
+          "notes": "Mecanismo repartido en tres frases: un grito reparte su energía, el silbido la concentra en una banda estrecha y esa banda queda por encima del ruido. La correcta es la tercera con otras palabras. Los tres cebos son explicaciones físicas verosímiles que el texto no da y que ninguna de las fuentes abiertas de la ficha respalda: que el soplo empuja la nota hasta el oído, que el silbido se propaga también por dentro de la roca y la velocidad del sonido. Se cambiaron los tres que había: uno era el espejo de la correcta («reparte su energía en muchas frecuencias», que es lo que el texto dice del grito) y marcaba el par; otro usaba «aire» y «labios» del texto para otra causa; y el tercero decía «más graves», que contradice lo poco que se sabe de un silbido. Un cebo sobre la duración de las notas se descartó porque Meyer dice que las vocales silbadas se alargan a distancia, y un lector informado podría defenderlo. En la vuelta final se quitaron otros dos cebos que un lector informado sí podía defender. «Con más volumen total que quien grita»: el Smithsonian (fuente de la ficha) dice que los silbadores hábiles llegan a 120 decibelios, más que la bocina de un coche, y la Wikipedia en («Whistled language») que el habla silbada puede alcanzar los 130 dB; ninguna fuente abierta dice que un silbido suene menos que un grito, así que no cabe ningún cebo sobre el volumen. «Como un megáfono»: se defiende con las manos en bocina, y el silbador usa los dedos y las manos. Por lo mismo no hay cebos sobre el eco, el relieve o el terreno (la Wikipedia en dice que el terreno montañoso refuerza el alcance del silbo) ni sobre el oído: Meyer (2007) da dos razones para la banda de 1 a 4 kHz, que queda por encima de casi todo el ruido del entorno y que coincide con lo mejor de la audición (selectividad y audibilidad), y esta segunda no es de la correcta ni de ningún cebo. Longitudes 69/72/68/71: la correcta no es ni la más larga ni la más corta. Riesgo de filtro 1: es el ítem más expuesto a la lógica general, porque cualquiera deduce que concentrar la energía ayuda; lo decide quien revise."
+        },
+        {
+          "id": "div-016-A-5",
+          "type": "DETAIL",
+          "stem": "¿Con qué ajusta el silbador el sonido que produce?",
+          "options": [
+            "Con la lengua, las mejillas y, si hace falta, el paladar.",
+            "Con la lengua, los labios y, si hace falta, los dedos.",
+            "Con los labios, el diafragma y, si hace falta, las mejillas.",
+            "Con el paladar, la mandíbula y, si hace falta, los dedos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1055,
+          "sourceCharEnd": 1152,
+          "answerableWithoutText": false,
+          "notes": "Cuatro combinaciones de tres partes del cuerpo, todas anatómicamente verosímiles y de longitud parecida; cada cebo mezcla una parte que sí aparece en el texto (lengua, labios, dedos) con otras que el texto no nombra. Antes los cebos llevaban una hoja, un silbato o la nariz, y la correcta era la única sin un elemento absurdo. No se usaron los dientes ni la garganta como cebos: el Cabildo de La Gomera los cita entre lo que interviene, y un lector informado podría defenderlos. Que se usan los dedos a menudo lo dicen el Cabildo (el nudillo doblado entre los labios es la posición más extendida) y la Wikipedia (en, «Whistled language»: hands or fingers); las Wikipedias en «Silbo Gomero» y en español hablan de «manos», sin más. La opción sobre las manos que había antes se cambió por los dedos por eso. Riesgo de filtro 1: quien conozca la técnica sabe que se silba con los dedos, pero dos de las cuatro opciones los llevan."
+        },
+        {
+          "id": "div-016-A-6",
+          "type": "RETENTION",
+          "stem": "¿En qué año pasó el silbo a ser materia obligatoria en las escuelas de la isla?",
+          "options": [
+            "En 1989.",
+            "En 1996.",
+            "En 2004.",
+            "En 1999."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 576,
+          "sourceCharEnd": 642,
+          "answerableWithoutText": false,
+          "notes": "El año está en el 17 % del texto y no vuelve a salir; la UNESCO, con su 2009, queda fuera de las opciones a propósito para que este ítem y B-5 no se den pistas, y también el 1997, año en que el Parlamento de Canarias aprobó la inclusión del silbo en el currículo (Wikipedia, es), que un lector informado podría defender. Los cebos son años cercanos y verosímiles. «Obligatoria» lo dicen Rialland (2003) y la Wikipedia (en); el Ministerio de Cultura y la UNESCO solo dicen que se enseña desde 1999. El enunciado ya no dice en qué parte del texto está el dato. Riesgo de filtro 1: bajo, pero un lector español podría recordar que el silbo entró en las aulas a finales de los años noventa."
+        },
+        {
+          "id": "div-016-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuánto se tarda en aprender a silbar el silbo?",
+          "options": [
+            "Que bastaban unas pocas semanas de práctica.",
+            "Que hacía falta más de un año de clases.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que dependía sobre todo de la edad al empezar."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto habla de la escuela (es materia obligatoria desde 1999) pero no dice cuánto cuesta aprender: no aparecen «aprender», «tardar» ni «meses». Las cuatro empiezan por «Que» y, salvo la correcta, afirman algo concreto sobre el mismo asunto (el tiempo de aprendizaje), y ninguno lo desmiente el texto; antes las cuatro llevaban «no» y la correcta era la única que hablaba del propio texto. La duración que dan Smithsonian (ocho meses, una sola fuente) y otras fuentes no se usa. Sin absolutos."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-016-B-1",
+          "type": "LITERAL",
+          "stem": "En el silbo, ¿qué le ocurre a la nota con una consonante como la t?",
+          "options": [
+            "Se interrumpe durante un instante.",
+            "Se debilita, pero sigue sonando.",
+            "Se hace más grave durante un instante.",
+            "Se vuelve más intensa al salir de la vocal."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2359,
+          "sourceCharEnd": 2497,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de las consonantes que cortan el aire. El cebo «se debilita, pero sigue sonando» es el caso contrario que cuenta el texto (la b y la g entre vocales mantienen la nota continua). «Se hace más grave» usa en el sitio equivocado lo que el texto dice de los labios (la p, la b y la k doblan la nota hacia abajo; la t, hacia arriba). La última es un efecto verosímil que el texto no menciona (habla de la intensidad, pero no de la t). No se usó «sube de tono un instante»: el texto dice que la t dobla la nota hacia arriba, y un lector podría darlo por bueno. Antes había dos cebos claramente absurdos (duplicar la duración, apagarse hasta el final de la palabra). Riesgo de filtro 1: quien sepa que las oclusivas cortan el aire puede acertarla por lógica, y solo la lectura lo evita a medias."
+        },
+        {
+          "id": "div-016-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "El silbo lleva el español a una sola nota, y siguiendo el ritmo de la frase le basta para hablar y entenderse.",
+            "El silbo lleva el español a una sola nota, y subiéndola de volumen le basta para hablar y entenderse.",
+            "El silbo lleva el español a una sola nota, y modulándola con la boca le basta para hablar y entenderse.",
+            "El silbo lleva el español a una sola nota, y fijando una nota por palabra le basta para hablar y entenderse."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten el arranque y la cola («le basta para hablar y entenderse»), y solo cambia el mecanismo: antes la correcta era la única cuya cola abarcaba el habla entera, y las otras eran más estrechas o más raras. La correcta une el sonido (la nota que se modula), las vocales (que suben y bajan) y las consonantes (que la doblan). No menciona las interrupciones, el oyente ni el contexto, para no regalar B-1 ni C-4, ni la lengua, los labios o los dedos, que es lo que pregunta A-5. Los cebos: seguir el ritmo de la frase (el texto dice que lo que distingue es el timbre), el volumen (el texto explica el alcance por la banda estrecha) y una nota fija por palabra (la primera frase del texto niega que sea un código)."
+        },
+        {
+          "id": "div-016-B-3",
+          "type": "INFERENCE",
+          "stem": "Un gomero silba a lo lejos la palabra «mudo». ¿Con cuál de estas otras palabras coincidiría?",
+          "options": [
+            "«mido»",
+            "«nudo»",
+            "«dudo»",
+            "«modo»"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1806,
+          "sourceCharEnd": 1886,
+          "answerableWithoutText": false,
+          "notes": "El texto dice que a la distancia a la que se usa el silbo la u suena igual que la o, y no da ninguna palabra: hay que aplicarlo. «Modo» solo cambia esa vocal. Ahora los tres cebos cambian también una sola cosa: la vocal i frente a la u (sube frente a baja) en «mido», y la consonante en «nudo» y en «dudo» (la m se pronuncia con los labios y la n y la d con la punta de la lengua, y el texto dice que doblan la nota en sentidos opuestos; la d sale nombrada en el texto). Antes uno de los cebos era «todo», que cambiaba dos letras y casi nadie elegía, y «modo» era la única palabra que cambiaba solo una vocal. El enunciado dice «a lo lejos» porque el texto lo dice: cerca, según la Wikipedia (en), los expertos sí distinguen la u y la o. No habla de contexto ni de confusión, para no regalar C-4. Riesgo de filtro 1: bajo; quien sepa que la u y la o se confunden en el silbo la acierta sin leer. Ver PENDIENTE en las observaciones."
+        },
+        {
+          "id": "div-016-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la nota silbada cambia de altura de una vocal a otra?",
+          "options": [
+            "Porque el silbador copia la entonación de la frase y no el sonido de cada vocal.",
+            "Porque la nota reproduce cómo suena cada vocal cuando se la pronuncia hablando.",
+            "Porque el silbador sube la nota en las sílabas tónicas y la baja en las átonas.",
+            "Porque el silbador la sube cuando la vocal dura más y la baja cuando dura menos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1624,
+          "sourceCharEnd": 1733,
+          "answerableWithoutText": false,
+          "notes": "Mecanismo en frases separadas: en español el tono apenas decide la palabra, la decide el timbre, y el silbido solo tiene una nota, así que la nota hace de timbre. La correcta es el último eslabón, dicho sin la palabra «timbre», que antes estaba en ella y daba la respuesta de C-1. Los cebos son causas verosímiles de que una nota suba o baje y el texto no da: copiar la entonación (el texto dice que el tono de la voz apenas decide la palabra), acentuar las sílabas tónicas y alargar las vocales largas. Antes dos cebos eran refutables por saber que el español no es una lengua tonal o por pura lógica (el tono decide la palabra, la cantidad de aire). Riesgo de filtro 1: moderado; quien sepa que las vocales se distinguen por el timbre lo deduce."
+        },
+        {
+          "id": "div-016-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué año incluyó la UNESCO el silbo gomero en su lista del patrimonio cultural inmaterial?",
+          "options": [
+            "En 2001.",
+            "En 2006.",
+            "En 2009.",
+            "En 2013."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 697,
+          "sourceCharEnd": 802,
+          "answerableWithoutText": false,
+          "notes": "Cuatro años de la misma forma; la correcta no es ni el mayor ni el menor. Se dejó fuera de las opciones el 1999 del párrafo 1 para que este ítem no regale A-6 ni al revés, y el 2017, año en que la UNESCO inscribió el habla silbada de Turquía. Riesgo de filtro 1: alto para quien sea de Canarias o siga el patrimonio inmaterial, porque es una cifra muy repetida en la prensa. Lo decide quien revise."
+        },
+        {
+          "id": "div-016-B-6",
+          "type": "RETENTION",
+          "stem": "¿De dónde surge el sonido del silbido?",
+          "options": [
+            "De la vibración de las cuerdas vocales al espirar con energía.",
+            "De la turbulencia del aire al pasar por un hueco pequeño de la boca.",
+            "De la resonancia del paladar cuando lo golpea una corriente de aire estrecha.",
+            "De la vibración de las paredes de la garganta al comprimir el aire."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 831,
+          "sourceCharEnd": 976,
+          "answerableWithoutText": false,
+          "notes": "El dato está al 26 % del texto y no vuelve a salir en el último 20 %. El cebo de las cuerdas vocales es justo lo que el texto niega en esa frase: hay que recordar cuál era la afirmación y cuál la negada. Los otros dos están escritos en el mismo registro técnico que la correcta (resonancia, vibración de las paredes), sin nombrar la voz; antes eran mecanismos claramente erróneos (el roce de la lengua, el zumbido de los labios como una trompeta) y la correcta era la más técnica. Que el silbido nace de la turbulencia del aire lo dicen Meyer (2007: la turbulencia del aire forzado por el hueco más pequeño del tracto vocal) y Scientific American (remolinos de aire en el borde de los labios, no cuerdas vocales). El enunciado ya no dice en qué parte del texto está el dato. Riesgo de filtro 1: moderado; quien sepa silbar sabe que es el aire, pero no tiene por qué elegir esa frase entre cuatro."
+        },
+        {
+          "id": "div-016-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuántas personas silban hoy en la isla?",
+          "options": [
+            "Que el pasaje no daba ninguna cifra sobre eso.",
+            "Que quedaban unas veinte mil en toda la isla.",
+            "Que eran unos pocos cientos, casi todos mayores.",
+            "Que se contaban por miles, sobre todo entre jóvenes."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto dice que el silbo había perdido hablantes y que la escuela era su remedio, pero no da ningún número. Es lo primero que espera un lector de un idioma en peligro. La cifra es justo la que las fuentes no aciertan a fijar (más de 22.000 según el Ministerio de Cultura, menos de 50 hablantes fluidos hacia 1998 según una lingüista del CNRS), por eso el texto no la da. Los tres cebos son afirmaciones sobre cuántas personas quedan, con tres órdenes de magnitud y con formas distintas (una cifra, un orden de magnitud con un detalle, y «por miles»), para que la correcta no sea la única que rompe una plantilla común; y son afirmaciones, no negaciones («no llegan a», «no son ya más que»), que era la plantilla de las tres trampas. Molde distinto de A-7 y de C-7: aquí la correcta habla del «pasaje» y de «ninguna cifra»."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-016-C-1",
+          "type": "LITERAL",
+          "stem": "En la mayoría de los idiomas donde la altura de la voz cambia el significado, ¿a qué renuncia el silbido para conservar esa altura?",
+          "options": [
+            "A la duración de cada sílaba.",
+            "Al volumen de la nota.",
+            "Al timbre de las vocales.",
+            "A la continuidad de la nota."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2968,
+          "sourceCharEnd": 3098,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la última frase del párrafo 5. Los tres cebos son rasgos de la voz que el silbido sí puede llevar o que el texto nombra en otro sitio (la continuidad y la intensidad, en el párrafo de las consonantes). El enunciado no dice «tonal» para no darlo. Lleva «la mayoría» porque Meyer (2007) describe una categoría intermedia (surui, yupik siberiano, chepang) que mezcla altura y timbre. Ya no la regala B-4, cuya correcta decía «timbre». Riesgo de filtro 1: quien sepa que un silbido es casi una nota pura puede deducir que renuncia al timbre; lo decide quien revise."
+        },
+        {
+          "id": "div-016-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué muestra, en conjunto, el silbo gomero?",
+          "options": [
+            "Que el idioma no está atado a la voz: cambia el sonido y se limita a mensajes breves y de uso diario.",
+            "Que el idioma no está atado a la voz: cambia el sonido y queda la melodía de las frases, sin sus palabras.",
+            "Que el idioma no está atado a la voz: cambia el sonido y hace falta haber nacido en la isla para entenderlo.",
+            "Que el idioma no está atado a la voz: cambia el sonido y sigue siendo el mismo idioma, con sus palabras."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten la primera mitad —que antes solo cuadraba con la correcta: las otras tres la contradecían— y difieren en la consecuencia, y ahora las tres coinciden con la premisa y son falsas por otra razón. La correcta recoge la primera frase (es español, no un código) y el mecanismo de los párrafos 2 a 4. Los cebos: los mensajes breves (el texto dice que el silbo traduce el español), la melodía sola (lo que se conserva son el timbre y las consonantes, no solo la melodía; los cebos ya no llevan «solo», que los delataba) y haber nacido allí (el texto habla de la escuela). Riesgo de filtro 1: bajo, aunque la correcta es la más natural de leer."
+        },
+        {
+          "id": "div-016-C-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce del contraste entre el cerebro de los silbadores y el de quienes no silbaban?",
+          "options": [
+            "Que esas zonas responden a entender el mensaje, no solo a oír el sonido.",
+            "Que esas zonas reaccionan a la altura de la nota, la entiendan o no.",
+            "Que los silbadores procesan los silbidos como música, con el hemisferio derecho.",
+            "Que quienes no silbaban oyeron los silbidos peor, por falta de práctica."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3457,
+          "sourceCharEnd": 3523,
+          "answerableWithoutText": false,
+          "notes": "El texto da los dos resultados —los silbadores activan zonas del hemisferio izquierdo, los otros no— y no saca la conclusión: se quitó la frase final del texto («un silbido es un idioma si se sabe entender»), que la repetía y hacía acertar por eco. El enunciado ya no cuenta que oyeron los mismos silbidos ni que reaccionaron distinto. Los cebos: reaccionar a la altura de la nota (el texto dice que los otros no se activaron ante los mismos silbidos), procesarlos como música con el hemisferio derecho (el texto dice izquierdo y las mismas zonas que el español) y oír peor (verosímil, pero el texto no lo apoya). Antes uno de los cebos hablaba de las cuerdas vocales y no se seguía del enunciado. Riesgo de filtro 1: quien sepa que el estudio de Carreiras y Corina comparó silbadores con controles la acierta sin leer."
+        },
+        {
+          "id": "div-016-C-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué los oyentes dependen tanto del contexto?",
+          "options": [
+            "Porque el ruido del barranco tapa parte de las notas más agudas.",
+            "Porque cada silbador tiene un vocabulario propio y hay que conocerlo.",
+            "Porque la misma cadena de notas sirve para palabras diferentes.",
+            "Porque la nota silbada puede subir pero no llega a bajar."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2630,
+          "sourceCharEnd": 2715,
+          "answerableWithoutText": false,
+          "notes": "Mecanismo repartido en frases separadas: varias consonantes comparten silbido, luego una misma secuencia de notas encaja con varias palabras, y por eso el oyente resuelve la duda con el contexto. La correcta es el segundo eslabón. Los cebos: el ruido (sale en el párrafo 2 como razón del alcance, no como problema), un vocabulario propio de cada silbador (la primera frase del texto dice que es español, no un código; es el cebo que se puso para que no todos fueran físicos) y la nota que sube pero no baja (el texto dice que sube y baja). Antes había un cebo sobre las vocales que llegan más lejos que las consonantes. Que el contexto ayuda a resolver ambigüedades lo dicen Smithsonian y el comunicado de la Universidad de Washington. Riesgo de filtro 1: moderado; la deducción es natural."
+        },
+        {
+          "id": "div-016-C-5",
+          "type": "DETAIL",
+          "stem": "Un equipo de dos universidades examinó mediante resonancia magnética el cerebro de los silbadores; una era la de Washington. ¿Cuál era la otra?",
+          "options": [
+            "La de Las Palmas.",
+            "La de La Laguna.",
+            "La de Salamanca.",
+            "La de Barcelona."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3161,
+          "sourceCharEnd": 3334,
+          "answerableWithoutText": false,
+          "notes": "Cuatro universidades con la misma forma y longitud casi igual. «La de Las Palmas» es el cebo canario: el enunciado no dice «canaria» para que no baste el sentido común. El equipo lo dirigían Manuel Carreiras (Universidad de La Laguna) y David Corina (Universidad de Washington): lo dicen el comunicado de la Universidad de Washington y la página de la Consejería de Educación de Canarias. Se quitó del texto que eran cinco silbadores y otras cinco personas: las dos fuentes abiertas pueden no ser independientes y Nature no se pudo abrir. Riesgo de filtro 1: quien conozca el estudio, o quien sepa que La Laguna es la universidad de Tenerife, tiene ventaja."
+        },
+        {
+          "id": "div-016-C-6",
+          "type": "RETENTION",
+          "stem": "¿Qué anotaba una crónica francesa de 1402 sobre la forma de hablar de los gomeros?",
+          "options": [
+            "Que hablaban con la lengua entre los dientes y sin mover los labios.",
+            "Que hablaban muy deprisa y sin pausas entre las palabras.",
+            "Que hablaban con las manos y parecían no tener voz.",
+            "Que hablaban con los labios y parecían no tener lengua."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 306,
+          "sourceCharEnd": 432,
+          "answerableWithoutText": false,
+          "notes": "La frase está al 11 % del texto. Las palabras «labios» y «lengua» reaparecen más adelante (párrafos 2 a 4), pero fuera del último 20 %, y en otro sentido: como partes que ajustan el silbido y forman el timbre y las consonantes. La correcta ya no dice «solo con los labios, sin usar la lengua», que convertía la cita en una afirmación literal y chocaba con el párrafo 2, donde el silbador usa la lengua: dice lo mismo que la crónica, con otras palabras. Los tres cebos son maneras verosímiles de hablar sin voz, del mismo molde («que hablaban…»); antes dos eran absurdos y las cuatro llevaban «sin usar». El enunciado ya no dice en qué parte del texto está el dato. Riesgo de filtro 1: bajo; la cita es poco conocida."
+        },
+        {
+          "id": "div-016-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre si el silbo se practicó también en otras islas del archipiélago?",
+          "options": [
+            "Que se practicaba también en El Hierro.",
+            "Que en el fragmento no aparecía nada al respecto.",
+            "Que en La Gomera fue donde mejor se conservó.",
+            "Que era más habitual en Tenerife que en La Gomera."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto solo habla de La Gomera («una de las islas Canarias») y no dice nada del silbo en otras islas, que es lo que espera un lector curioso. Las cuatro empiezan por «Que»; los tres cebos afirman algo concreto sobre el mismo asunto y el texto no lo desmiente ni lo confirma (antes las cuatro llevaban «no»). «En La Gomera fue donde mejor se conservó» coincide con lo que dice la UNESCO, y por eso es un cebo arriesgado para quien conozca el dato: el texto no lo dice, y la pregunta es qué decía el texto. Molde distinto de A-7 y de B-7: aquí la correcta habla del «fragmento» y de que «no aparecía nada». Sin absolutos."
+        }
+      ]
+    }
+  ]
+}
