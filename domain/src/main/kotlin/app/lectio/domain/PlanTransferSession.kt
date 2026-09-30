@@ -7,6 +7,8 @@ import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextSegmentRecord
@@ -16,11 +18,14 @@ import app.lectio.core.model.coherent
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.engine.drills.SeededDraws
 import app.lectio.engine.tokenizer.LanguageProfile
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /*
  * La ronda de pruebas de transferencia (docs/08 §4): qué lee cada prueba, en qué modo, con qué
@@ -227,9 +232,10 @@ sealed interface TransferPlan {
  * el mismo motivo (docs/07 §6.2), y espera a que exista la variante C. La de 24 h es una sonda de
  * `retention_probe` y tampoco se planifica aquí.
  *
- * **Nadie escribe todavía esta sesión.** `StartTrainingSession` sabe escribir una línea base o una del
- * programa y fija el origen entre esos dos, así que la sesión con `plannedBy = TRANSFER_TEST` y sus filas
- * de `transfer_test` las tiene que escribir la capa que falta (ver el informe de la capa B).
+ * **El plan no escribe nada**: la sesión con `plannedBy = TRANSFER_TEST` y **una fila de `transfer_test`
+ * por prueba** las escribe [StartTransferRound], al final de este mismo fichero. Las filas van al empezar
+ * y no al terminar, para que una ronda abandonada a mitad quede como lo que es —una prueba que se intentó
+ * y no se midió— y no como una que nunca existió.
  */
 // LongParameterList: los cuatro puertos que consulta, el corpus, el adaptativo, el léxico y las semillas.
 // TooManyFunctions: una por decisión —qué textos valen, cuál se elige, qué modo lee cada prueba—, que es
@@ -525,3 +531,81 @@ private val TRANSFER_READING_MILLIS: Long = Duration.ofMinutes(5).toMillis()
 
 /** Ver [TRANSFER_READING_MILLIS]: los tres minutos de preguntas de una lectura de la línea base. */
 private val TRANSFER_QUESTIONS_MILLIS: Long = Duration.ofMinutes(3).toMillis()
+
+/**
+ * Empieza la ronda que toca: escribe su sesión con todos sus pasos y **una fila de `transfer_test` por
+ * prueba**, con lo que cada una se equiparó.
+ *
+ * **Las filas se escriben al empezar y no al terminar**, y es la misma razón que en una plaza de
+ * experimento: la fila dice **qué prueba fue y contra qué se equiparó**, no cómo salió —eso es de su
+ * paso—, así que esperar al final solo conseguiría perderla si la ronda se abandona a mitad. Una ronda
+ * abandonada con su fila escrita es una prueba que se intentó y no se midió, que es la verdad; sin fila
+ * sería una prueba que nunca existió, y la siguiente de ese número se equipararía contra la anterior sin
+ * saber que hubo un intento en medio.
+ *
+ * **La sesión es `TRANSFER_TEST` y sin nivel**: no cuenta para ningún nivel (docs/10 §118b) y no alimenta
+ * la curva del adaptativo (docs/04 §6.6, G98). Lo que sí hace es dar los puntos de la serie de docs/08
+ * §4.3, que el panel dibuja cruzando estas filas con las lecturas.
+ *
+ * **Lo que esto no hace, y conviene saberlo**: no comprueba la hora del día de §4.2. El plan la
+ * **sugiere** —dice a qué hora se hizo la anterior— y no la impone, porque es una condición del momento
+ * de leer y la app no puede obligar a nadie a leer a una hora.
+ */
+class StartTransferRound(
+    private val sessions: SessionRepository,
+    private val transfers: TransferRepository,
+    private val clock: Clock,
+    private val ids: IdSource,
+) {
+    private val starting = Mutex()
+
+    /**
+     * Devuelve el identificador de la sesión escrita. Las filas de las pruebas van **después** de la
+     * sesión y sus pasos: cada una nombra el paso que la mide, y un `transfer_test` sin su paso no podría
+     * decir cómo salió. Si una de ellas falla, la sesión ya está escrita y la ronda se puede recorrer: lo
+     * que se pierde es el registro de esa prueba, y por eso la excepción sube en vez de tragarse.
+     */
+    suspend operator fun invoke(
+        plan: TransferPlan.Ready,
+        device: DeviceContext,
+    ): String = starting.withLock {
+        val first = plan.tests.first()
+        val reading = plan.steps[first.readingStepIndex]
+        val session = SessionOpening(
+            mode = ReadingMode.ADAPTIVE,
+            text = first.text.text,
+            segmentId = null,
+            config = reading.config,
+            // las pruebas 2, 3 y 4 leen la página sin ritmo impuesto; la 1 lleva el objetivo de su bucket
+            initialWpm = reading.targetWpm ?: NO_REQUESTED_SPEED,
+            origin = SessionOrigin.TRANSFER_TEST,
+            role = reading.role,
+            levelId = null,
+            planKind = SessionPlanKind.TRANSFER,
+        ).record(ids.newId(), clock.instant(), device)
+        sessions.createWithSteps(session, plan.steps.map { it.toRecord(session.id) })
+        plan.tests.forEach { test -> transfers.save(test.record(session.id, ids.newId())) }
+        session.id
+    }
+
+    private companion object {
+        const val NO_REQUESTED_SPEED = 0
+    }
+}
+
+/** La fila de `transfer_test` de una prueba planificada: qué se leyó y contra qué se equiparó. */
+private fun PlannedTransferTest.record(
+    sessionId: String,
+    id: String,
+): TransferTestRecord = TransferTestRecord(
+    id = id,
+    sessionId = sessionId,
+    stepIndex = readingStepIndex,
+    probe = probe.number,
+    textId = text.text.id,
+    segmentId = text.segment.id,
+    referenceSegmentId = match.referenceSegmentId,
+    difficultyDelta = match.difficultyDelta,
+    lengthRatio = match.lengthRatio,
+    matched = match.matched,
+)

@@ -201,6 +201,10 @@ private fun Message(
 private fun titleOf(kind: SessionPlanKind?): Int = when (kind) {
     SessionPlanKind.SHORT -> R.string.training_session_title_short
     SessionPlanKind.BASELINE -> R.string.training_session_title_baseline
+    // Las dos de la fase 8 llevan su nombre: el anfitrión es el mismo, y quien está midiendo un
+    // experimento tiene que ver que lo está midiendo y no entrenando.
+    SessionPlanKind.EXPERIMENT -> R.string.training_session_title_experiment
+    SessionPlanKind.TRANSFER -> R.string.training_session_title_transfer
     SessionPlanKind.FULL, SessionPlanKind.READING, null -> R.string.training_session_title_full
 }
 

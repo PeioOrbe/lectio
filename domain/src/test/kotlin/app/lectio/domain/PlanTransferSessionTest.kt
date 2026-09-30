@@ -9,6 +9,7 @@ import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextSource
@@ -333,6 +334,61 @@ class PlanTransferSessionTest : StringSpec({
             }
         }
     }
+
+    "empezar la ronda escribe su sesión y una fila por prueba, con lo que cada una se equiparó" {
+        runTest {
+            val h = TransferHarness(signed = listOf("div-001", "div-002"))
+            val primero = h.corpus("div-001", words = 700, difficulty = 0.50)
+            h.corpus("div-002", words = 700, difficulty = 0.50)
+            h.previous(primero, TransferProbe.CONVENTIONAL_TEXT)
+            h.trained(TRANSFER_EVERY_MAIN)
+            val plan = h.ready()
+
+            val id = h.start(plan)
+
+            val session = h.training.sessions.get(id).shouldNotBeNull()
+            withClue("la sesión es de transferencia y sin nivel: no cuenta para ninguno (docs/10 §118b)") {
+                session.plannedBy shouldBe SessionOrigin.TRANSFER_TEST
+                session.planKind shouldBe SessionPlanKind.TRANSFER
+                session.levelId.shouldBeNull()
+            }
+            // las de esta ronda: la prueba anterior del arnés dejó la suya, y sigue ahí
+            val filas = h.transfers.all().filter { it.sessionId == id }
+            withClue("una fila por prueba de la ronda, ni una más") {
+                filas.size shouldBe plan.tests.size
+            }
+            filas.forEach { fila ->
+                val prueba = plan.tests.first { it.probe.number == fila.probe }
+                withClue("la fila nombra el paso que la mide: sin él no podría decir cómo salió") {
+                    fila.stepIndex shouldBe prueba.readingStepIndex
+                    fila.sessionId shouldBe id
+                }
+                withClue("y lo que se equiparó, que es lo que no está en ninguna otra tabla") {
+                    fila.segmentId shouldBe prueba.text.segment.id
+                    fila.referenceSegmentId shouldBe prueba.match.referenceSegmentId
+                    fila.matched shouldBe prueba.match.matched
+                }
+            }
+        }
+    }
+
+    // Se escriben al empezar y no al terminar: una ronda abandonada a mitad es una prueba que se intentó
+    // y no se midió, y eso es la verdad. Sin fila sería una prueba que nunca existió, y la siguiente de
+    // ese número se equipararía contra la anterior sin saber que hubo un intento en medio.
+    "las filas están antes de leer nada, y sin comprensión ni WPM: eso es de su paso" {
+        runTest {
+            val h = TransferHarness(signed = listOf("div-001"))
+            h.corpus("div-001")
+            h.trained(TRANSFER_EVERY_MAIN)
+
+            h.start(h.ready())
+
+            val fila = h.transfers.all().first()
+            withClue("la tabla dice qué prueba fue y contra qué se comparó, no cómo salió") {
+                h.training.sessions.get(fila.sessionId).shouldNotBeNull().comprehension.shouldBeNull()
+            }
+        }
+    }
 })
 
 /** Cuántas semillas se prueban para ver que el sorteo no da siempre el mismo orden. */
@@ -426,6 +482,10 @@ private class TransferHarness(
     suspend fun ready(): TransferPlan.Ready = plan().shouldBeInstanceOf<TransferPlan.Ready>()
 
     suspend fun plan(): TransferPlan? = planner()
+
+    /** Empieza la ronda con el caso de uso de verdad: es lo que hace «Empezar» en la pantalla. */
+    suspend fun start(plan: TransferPlan.Ready): String =
+        StartTransferRound(training.sessions, transfers, training.clock, CountingIds("tr"))(plan, training.device)
 
     private companion object {
         /** El trozo único de un texto del corpus, como lo nombra `TrainingHarness.single`. */

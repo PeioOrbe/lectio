@@ -236,6 +236,11 @@ internal fun planKindLabel(kind: SessionPlanKind): Int = when (kind) {
     SessionPlanKind.FULL -> R.string.home_plan_full
     SessionPlanKind.SHORT -> R.string.home_plan_short
     SessionPlanKind.BASELINE -> R.string.home_plan_baseline
+    // Las dos de la fase 8 se retoman como cualquier sesión con plan: quedan abiertas igual, y no
+    // ofrecerlas dejaría una lectura de un experimento a medias sin forma de volver a ella dentro de su
+    // ventana, que es justo lo que la tarjeta existe para evitar.
+    SessionPlanKind.EXPERIMENT -> R.string.home_plan_experiment
+    SessionPlanKind.TRANSFER -> R.string.home_plan_transfer
     SessionPlanKind.READING -> error("una lectura de un texto no tiene tarjeta con plan")
 }
 

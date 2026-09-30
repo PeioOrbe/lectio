@@ -7,6 +7,7 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.shouldBe
@@ -18,6 +19,7 @@ import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.map
+import io.kotest.property.arbitrary.of
 import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
 import java.io.ByteArrayInputStream
@@ -98,9 +100,20 @@ class PreferencesMapperTest : StringSpec({
 
     // Fase 6 (docs/07 §9): el grupo 90
     "la distancia ojo-pantalla y la sesión por defecto van y vuelven tal cual, también las incoherentes" {
-        checkAll(seeded, Arb.int(), Arb.enum<SessionPlanKind>()) { cm, kind ->
+        // La sesión por defecto solo puede ser la completa o la corta: es lo que «Entrenar» ofrece
+        // (docs/07 §7 y §9) y lo único que el proto sabe guardar. Las demás clases de sesión —las de la
+        // fase 8 y la lectura de un texto— no son una preferencia posible, y se guardan como la completa:
+        // la misma coerción que hace `UserPreferences.coherent()`, y no una pérdida silenciosa.
+        checkAll(seeded, Arb.int(), Arb.of(SessionPlanKind.FULL, SessionPlanKind.SHORT)) { cm, kind ->
             val prefs = UserPreferences(eyeDistanceCm = cm, defaultSessionKind = kind)
             PreferencesMapper.toPreferences(PreferencesMapper.toProto(prefs)) shouldBe prefs
+        }
+        checkAll(seeded, Arb.enum<SessionPlanKind>()) { kind ->
+            val vuelta = PreferencesMapper.toPreferences(
+                PreferencesMapper.toProto(UserPreferences(defaultSessionKind = kind)),
+            ).defaultSessionKind
+            val esperado = if (kind == SessionPlanKind.SHORT) SessionPlanKind.SHORT else SessionPlanKind.FULL
+            withClue("$kind vuelve como $esperado") { vuelta shouldBe esperado }
         }
     }
 
@@ -125,9 +138,16 @@ class PreferencesMapperTest : StringSpec({
     }
 
     "la sesión por defecto se guarda por ordinal + 1, y un número que no conoce da la completa" {
-        SessionPlanKind.entries.forEach { kind ->
+        // Solo las dos que pueden serlo; las demás dan la completa, que es el número 1.
+        listOf(SessionPlanKind.FULL, SessionPlanKind.SHORT).forEach { kind ->
             PreferencesMapper.toProto(UserPreferences(defaultSessionKind = kind)).defaultSessionKindValue shouldBe
                 kind.ordinal + 1
+        }
+        withClue("una clase de sesión que no se puede elegir en Ajustes se guarda como la completa") {
+            listOf(SessionPlanKind.READING, SessionPlanKind.EXPERIMENT, SessionPlanKind.TRANSFER).forEach { kind ->
+                PreferencesMapper.toProto(UserPreferences(defaultSessionKind = kind))
+                    .defaultSessionKindValue shouldBe SessionPlanKind.FULL.ordinal + 1
+            }
         }
         PreferencesMapper.toPreferences(userSettings { defaultSessionKindValue = 99 }).defaultSessionKind shouldBe
             SessionPlanKind.FULL

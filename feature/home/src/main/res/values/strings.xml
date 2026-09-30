@@ -32,6 +32,8 @@
     <string name="home_plan_full">Sesión completa</string>
     <string name="home_plan_short">Sesión corta</string>
     <string name="home_plan_baseline">Línea base</string>
+    <string name="home_plan_experiment">Sesión de un experimento</string>
+    <string name="home_plan_transfer">Ronda de pruebas de transferencia</string>
     <string name="home_resume_window">Se puede retomar mientras no pasen 30 minutos sin actividad.</string>
 
     <!-- ejercicios (docs/07 §4–§5, fase 6); el título es nav_drills de core/i18n -->

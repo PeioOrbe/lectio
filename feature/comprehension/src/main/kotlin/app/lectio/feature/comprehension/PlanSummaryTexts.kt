@@ -26,13 +26,15 @@ private fun line(
     vararg args: Any,
 ) = UiLine(res, args.toList())
 
-/** El nombre de la clase de sesión: «Sesión completa», «Sesión corta», «Línea base». */
+/** El nombre de la clase de sesión: «Sesión completa», «Sesión corta», «Línea base», «Experimento». */
 fun planKindLine(kind: SessionPlanKind): UiLine = line(
     when (kind) {
         SessionPlanKind.FULL -> R.string.plan_kind_full
         SessionPlanKind.SHORT -> R.string.plan_kind_short
         SessionPlanKind.BASELINE -> R.string.plan_kind_baseline
         SessionPlanKind.READING -> R.string.plan_kind_reading
+        SessionPlanKind.EXPERIMENT -> R.string.plan_kind_experiment
+        SessionPlanKind.TRANSFER -> R.string.plan_kind_transfer
     },
 )
 

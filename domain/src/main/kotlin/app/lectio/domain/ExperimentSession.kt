@@ -9,15 +9,19 @@ import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.asPaged
 import app.lectio.core.model.coherent
 import app.lectio.engine.orp.OrpStrategyId
 import app.lectio.engine.tokenizer.LanguageProfile
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /*
  * La sesión de un experimento (docs/08 §3.1): qué plaza toca, con qué brazo, qué texto lee y a qué WPM
@@ -29,11 +33,12 @@ import kotlinx.coroutines.flow.first
  * que toca y la vuelve a contar como plan. Lo único que escribe es atar la plaza a su sesión
  * ([ClaimExperimentSlot]), y se hace **al empezar a leerla**.
  *
- * Como la línea base y la ronda de transferencia, el plan es datos y no escribe la sesión. Quién la
- * escribe está sin resolver, y no por falta de tiempo: una sesión con dos pasos —la lectura y sus
- * preguntas— tiene que nacer por `SessionRepository.createWithSteps`, que exige un `planKind` distinto de
- * `READING` (`SessionWriteRules.requirePlan`), y los tres que quedan —`FULL`, `SHORT`, `BASELINE`— dirían
- * de esta sesión algo que no es. Queda dicho en el informe de la capa B.
+ * Como la línea base y la ronda de transferencia, **el plan es datos y no escribe la sesión**: la escribe
+ * [StartExperimentSession], al final de este mismo fichero, que además ata la plaza en el acto. Lo que
+ * esto pedía y no existía era un `planKind` propio —una sesión de dos pasos no puede nacer como `READING`,
+ * que el repositorio mantiene con su paso 0 de espejo, y los otros tres dirían de ella algo que no es—:
+ * `SessionPlanKind.EXPERIMENT` se añadió para eso, y no necesita migración porque el valor se guarda por
+ * su nombre.
  */
 
 /**
@@ -520,3 +525,93 @@ private val EXPERIMENT_READING_MILLIS: Long = Duration.ofMinutes(5).toMillis()
 
 /** Ver [EXPERIMENT_READING_MILLIS]: los tres minutos de preguntas de una lectura de la línea base. */
 private val EXPERIMENT_QUESTIONS_MILLIS: Long = Duration.ofMinutes(3).toMillis()
+
+/**
+ * Empieza la sesión de la plaza que toca: la escribe con sus dos pasos y **ata la plaza en el acto**
+ * ([ClaimExperimentSlot]).
+ *
+ * **Por qué las dos cosas van juntas y aquí.** Escribir la sesión sin atar la plaza dejaría una lectura
+ * de experimento que el informe no vería —las lecturas las encuentra por las plazas— y, peor, la plaza
+ * seguiría libre: la siguiente sesión volvería a repartir el mismo trozo y una de las dos lecturas
+ * mediría sobre un texto ya leído. Atar sin escribir no se puede: la plaza nombra una sesión.
+ *
+ * **Se ata al empezar y no al terminar**, por lo mismo que la línea base gasta su texto al abrirlo: una
+ * plaza que se atara al cerrar dejaría fuera del experimento justo las sesiones que se abandonan a
+ * mitad, que son las que más falta hace contar (KDoc de [ClaimExperimentSlot]).
+ *
+ * **Lo que devuelve no es solo el identificador**, y eso es lo que impide una medida fantasma: si la
+ * plaza ya tenía sesión, esta lectura **no cuenta** en el experimento y quien llama tiene que decirlo en
+ * vez de llevar a leer. Por eso [Started.SlotTaken] llega **sin** haber escrito nada.
+ */
+class StartExperimentSession(
+    private val sessions: SessionRepository,
+    private val experiments: ExperimentRepository,
+    private val claim: ClaimExperimentSlot,
+    private val clock: Clock,
+    private val ids: IdSource,
+) {
+    private val starting = Mutex()
+
+    /** Qué pasó al intentar empezar. */
+    sealed interface Started {
+        /** La sesión escrita y la plaza atada: se puede ir a leer. */
+        data class Ready(val sessionId: String) : Started
+
+        /**
+         * La plaza ya la cumplió otra sesión, así que **no se ha escrito nada**: escribir una lectura que
+         * el experimento no va a contar gastaría su texto para nada.
+         */
+        data object SlotTaken : Started
+    }
+
+    suspend operator fun invoke(
+        plan: ExperimentPlan.Ready,
+        device: DeviceContext,
+    ): Started = starting.withLock {
+        // Se vuelve a leer la plaza **dentro** del cerrojo: entre planificar y empezar puede haberla
+        // cumplido otra sesión, y entonces no hay nada que escribir. El `linkSession` de abajo sigue
+        // siendo la garantía de verdad —es atómico en la base—; esto solo evita la sesión vacía.
+        val fresh = experiments.slotsOf(plan.run.id).firstOrNull { it.id == plan.slot.id }
+        if (fresh == null || fresh.sessionId != null) return@withLock Started.SlotTaken
+        val sessionId = write(plan, device)
+        when (claim(plan.slot, sessionId)) {
+            ExperimentWriteOutcome.APPLIED -> Started.Ready(sessionId)
+            // Carrera perdida contra otra escritura: la sesión queda abierta, sin leer y sin gastar su
+            // texto —la lectura lo marca al abrirse, y a esta no se va a ir—, y caduca como cualquier
+            // otra sesión abierta. Lo que no puede pasar es llevar a leerla como si contara.
+            ExperimentWriteOutcome.ALREADY_DONE -> Started.SlotTaken
+        }
+    }
+
+    /** La fila de la sesión y sus dos pasos, con lo que congeló el preregistro. */
+    private suspend fun write(
+        plan: ExperimentPlan.Ready,
+        device: DeviceContext,
+    ): String {
+        val reading = plan.reading
+        val session = SessionOpening(
+            mode = ReadingMode.ADAPTIVE,
+            text = plan.text.text,
+            segmentId = null,
+            config = reading.config,
+            // El WPM de la fila del experimento en los brazos con marcapasos; en el modo 1 nadie pide
+            // velocidad, como en la línea base, y por eso el plan deja `targetWpm` nulo (`imposesPace`).
+            initialWpm = reading.targetWpm ?: NO_REQUESTED_SPEED,
+            origin = SessionOrigin.EXPERIMENT,
+            role = reading.role,
+            // Un experimento no cuenta para ningún nivel (docs/10 §118b) y no alimenta la curva
+            // (docs/04 §6.6): sin nivel, como la línea base.
+            levelId = null,
+            planKind = SessionPlanKind.EXPERIMENT,
+            experimentRunId = plan.run.id,
+            experimentArm = plan.arm.name,
+        ).record(ids.newId(), clock.instant(), device)
+        sessions.createWithSteps(session, plan.steps.map { it.toRecord(session.id) })
+        return session.id
+    }
+
+    private companion object {
+        /** Sin ritmo impuesto no hay velocidad pedida: 0, como en la lectura libre del modo 1. */
+        const val NO_REQUESTED_SPEED = 0
+    }
+}

@@ -212,6 +212,14 @@ internal data class SessionOpening(
     val role: SessionRole,
     val levelId: Int?,
     val planKind: SessionPlanKind = SessionPlanKind.READING,
+    /**
+     * El experimento y el brazo que la sesión mide, **solo** en una sesión de una plaza (fase 8). Las
+     * columnas están desde la v1 y hasta ahora nadie las escribía. Van juntas o no van: una sesión con
+     * experimento y sin brazo no dice qué condición midió, y `ClaimExperimentSlot` comprueba las dos
+     * antes de atar la plaza.
+     */
+    val experimentRunId: String? = null,
+    val experimentArm: String? = null,
 ) {
     init {
         require(origin != SessionOrigin.LEVEL_PROGRAM || levelId != null) {
@@ -238,8 +246,8 @@ internal data class SessionOpening(
         levelId = levelId,
         plannedBy = origin,
         role = role.name,
-        experimentRunId = null,
-        experimentArm = null,
+        experimentRunId = experimentRunId,
+        experimentArm = experimentArm,
         // el texto puede cambiar de género o de dificultad después: la sesión recuerda los de ahora
         textGenre = text.genre,
         textDifficultyScore = text.difficultyScore,

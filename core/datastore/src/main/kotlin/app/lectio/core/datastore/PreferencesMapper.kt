@@ -190,7 +190,13 @@ internal object PreferencesMapper {
         chunkMinWords = p.chunkMinWords
         chunkMaxWords = p.chunkMaxWords
         eyeDistanceCm = p.eyeDistanceCm
-        defaultSessionKind = SessionKindProto.forNumber(p.defaultSessionKind.ordinal + 1)
+        // Por su ordinal + 1, y **solo las dos que pueden ser la sesión por defecto**: «Entrenar» ofrece
+        // la completa y la corta (docs/07 §7), y `UserPreferences.coherent()` no admite otra cosa. Sin ese
+        // filtro, un valor nuevo del enum —los de la fase 8, `EXPERIMENT` y `TRANSFER`— daba un número que
+        // el proto no conoce y esta línea lanzaba al guardar. Nada lo guardaba hoy, porque `coherent()` lo
+        // devolvía a la completa antes de llegar aquí: era un defecto **latente**, y lo encontró el test de
+        // propiedad que recorre el enum entero, que es para lo que lo recorre.
+        defaultSessionKind = defaultSessionOf(p.defaultSessionKind)
         deferredRetentionEnabled = p.deferredRetentionEnabled
         // lo que vale null no se escribe: así «no hay hora» y «no lo apagó la app» siguen siendo
         // ausencias en el fichero, y no un 0 que se leería como medianoche o como 1970
@@ -232,4 +238,17 @@ internal object PreferencesMapper {
     ): Map<QuestionType, Double> = QuestionType.entries.associateWith { type ->
         s.questionTypeWeightsMap[type.name] ?: d.questionTypeWeights.getValue(type)
     }
+}
+
+/**
+ * La sesión por defecto tal como la guarda el proto: por su ordinal + 1, y **solo la completa y la
+ * corta**. Que sea el ordinal es lo que obliga a añadir cualquier clase nueva **al final** de
+ * `SessionPlanKind`: intercalarla correría los números de las que ya están guardadas y un ajuste escrito
+ * antes se leería como otro. Cualquier otra clase —una sesión de un experimento, una ronda de transferencia o una lectura
+ * de un texto— no es algo que «Entrenar» pueda ofrecer, así que se guarda la completa, que es el valor
+ * por defecto de `UserPreferences` y lo que esa misma preferencia lee de vuelta con `coherent()`.
+ */
+private fun defaultSessionOf(kind: SessionPlanKind): SessionKindProto = when (kind) {
+    SessionPlanKind.FULL, SessionPlanKind.SHORT -> checkNotNull(SessionKindProto.forNumber(kind.ordinal + 1))
+    else -> checkNotNull(SessionKindProto.forNumber(SessionPlanKind.FULL.ordinal + 1))
 }

@@ -92,6 +92,13 @@ sealed interface FatigueIntent {
  *   en el informe, «no se preguntó» (`FatigueReportRecord`).
  * - **Línea base** (`BASELINE`): las cuatro, sin subvocalización: lee sobre la página, en el modo 1.
  * - **Lectura de un texto** (`READING`): como en la fase 5, por su modo ([scalesFor] con el modo).
+ * - **Experimento** (`EXPERIMENT`) y **ronda de transferencia** (`TRANSFER`): **como una lectura de un
+ *   texto, por el modo de lo que se leyó**. Las dos leen en una condición concreta —el brazo, o el modo
+ *   que pide cada prueba—, así que la pregunta pertinente es la de esa condición, igual que en una
+ *   lectura libre. Y no es una elección de estilo: el informe de docs/08 §3.2 tiene **fila de fatiga
+ *   visual**, y la visual entra en las cuatro de cualquier modo, así que preguntarla es lo que impide
+ *   que esa fila quede vacía para siempre. La subvocalización entra o no según la familia del brazo,
+ *   que es justo lo que distingue las condiciones de B y de D.
  */
 fun scalesFor(
     planKind: SessionPlanKind,
@@ -100,7 +107,7 @@ fun scalesFor(
     SessionPlanKind.FULL -> FOUR_SCALES + FatigueScale.SUBVOCALIZATION
     SessionPlanKind.SHORT -> listOf(FatigueScale.VISUAL, FatigueScale.MENTAL)
     SessionPlanKind.BASELINE -> FOUR_SCALES
-    SessionPlanKind.READING -> scalesFor(mode)
+    SessionPlanKind.READING, SessionPlanKind.EXPERIMENT, SessionPlanKind.TRANSFER -> scalesFor(mode)
 }
 
 /**

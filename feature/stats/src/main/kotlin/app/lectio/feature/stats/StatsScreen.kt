@@ -561,6 +561,8 @@ private fun SessionPlanKind.label(): Int? = when (this) {
     SessionPlanKind.FULL -> R.string.stats_plan_full
     SessionPlanKind.SHORT -> R.string.stats_plan_short
     SessionPlanKind.BASELINE -> R.string.stats_plan_baseline
+    SessionPlanKind.EXPERIMENT -> R.string.stats_plan_experiment
+    SessionPlanKind.TRANSFER -> R.string.stats_plan_transfer
 }
 
 /**

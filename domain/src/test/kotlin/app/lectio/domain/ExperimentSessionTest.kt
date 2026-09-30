@@ -239,39 +239,45 @@ class ExperimentSessionTest : StringSpec({
         suspend fun ready(): ExperimentPlan.Ready = plan().shouldBeInstanceOf<ExperimentPlan.Ready>()
 
         /**
-         * Lo que hará la capa que falta al empezar la plaza: una sesión con el experimento y el brazo en
-         * su fila, congelando **la configuración que el plan le dio**, y la plaza atada al empezar.
+         * Empieza la plaza **con el caso de uso de verdad** ([StartExperimentSession]) y la deja cerrada
+         * con su resultado, que es lo que el informe lee.
          *
-         * Aquí es una lectura de un texto (`planKind = READING`), que es la única forma que la base sabe
-         * escribir hoy; el plan lee la configuración de aquella lectura por su **paso de lectura**
-         * ([stepsFor]), así que no depende de cuál de las dos formas acabe siendo.
+         * Antes esto escribía la fila a mano, porque la pieza que la escribe no existía; ahora existe, y
+         * un arnés que siguiera simulándola probaría su propia imitación. Lo que se hace a mano es solo
+         * **cerrarla con su comprensión**, que es lo que haría el lector leyendo.
          */
         suspend fun read(
             ready: ExperimentPlan.Ready,
             comprehension: Double? = null,
         ): String {
-            val id = "x${++sessionsRead}"
-            val text = ready.text
-            training.sessions.create(
-                TestRecords.session(id, text.text.id, text.segment.id, training.clock.millis(), completed = true)
-                    .copy(
-                        plannedBy = SessionOrigin.EXPERIMENT,
-                        experimentRunId = ready.run.id,
-                        experimentArm = ready.arm.name,
-                        mode = ready.arm,
-                        // la sesión congela el género de su texto, que es lo que decide su bucket
-                        textGenre = text.text.genre,
-                        config = ready.reading.config,
-                        nominalWpm = ready.reading.targetWpm ?: 0,
-                        achievedWpm = (ready.reading.targetWpm ?: 0).toDouble(),
-                        comprehension = comprehension,
-                        comprehensionCorrected = comprehension,
-                        excludedFromAnalysis = comprehension == null,
-                    ),
+            sessionsRead++
+            val id = start(ready).shouldBeInstanceOf<StartExperimentSession.Started.Ready>().sessionId
+            val session = requireNotNull(training.sessions.get(id))
+            training.sessions.update(
+                session.copy(
+                    endedAt = training.clock.instant(),
+                    mode = ready.arm,
+                    textId = ready.text.text.id,
+                    segmentId = ready.text.segment.id,
+                    textGenre = ready.text.text.genre,
+                    achievedWpm = (ready.reading.targetWpm ?: 0).toDouble(),
+                    comprehension = comprehension,
+                    comprehensionCorrected = comprehension,
+                    completed = comprehension != null,
+                    excludedFromAnalysis = comprehension == null,
+                ),
             )
-            claim(ready.slot, id) shouldBe ExperimentWriteOutcome.APPLIED
             return id
         }
+
+        /** Solo empezarla, sin cerrarla: es lo que hace «Empezar la siguiente sesión» en la pantalla. */
+        suspend fun start(ready: ExperimentPlan.Ready): StartExperimentSession.Started = StartExperimentSession(
+            training.sessions,
+            experiments,
+            claim,
+            training.clock,
+            CountingIds("xs$sessionsRead-"),
+        )(ready, training.device)
     }
 
     "sin experimento en curso no hay nada que planificar" {
@@ -568,6 +574,51 @@ class ExperimentSessionTest : StringSpec({
                 adjustment.reason shouldBe AdjustmentReason.NOT_MEASURED
                 adjustment.targetAfter shouldBe adjustment.targetBefore
                 adjustment.targetAfter shouldBe 700
+            }
+        }
+    }
+
+    "empezar una plaza escribe su sesión con el experimento y el brazo, y la ata en el acto" {
+        runTest {
+            val h = Harness()
+            h.corpus()
+            h.preregister()
+            val ready = h.ready()
+
+            val id = h.start(ready).shouldBeInstanceOf<StartExperimentSession.Started.Ready>().sessionId
+
+            val session = h.training.sessions.get(id).shouldNotBeNull()
+            withClue("la fila dice qué condición mide: sin las dos, la plaza no se puede atar") {
+                session.plannedBy shouldBe SessionOrigin.EXPERIMENT
+                session.experimentRunId shouldBe ready.run.id
+                session.experimentArm shouldBe ready.arm.name
+            }
+            withClue("y no es una lectura de un texto ni una línea base: tiene dos pasos") {
+                session.planKind shouldBe SessionPlanKind.EXPERIMENT
+                h.training.sessions.stepsOf(id).size shouldBe 2
+                session.levelId.shouldBeNull()
+            }
+            withClue("la plaza queda atada al empezar, no al cerrar") {
+                h.experiments.slotsOf(runId).first { it.id == ready.slot.id }.sessionId shouldBe id
+            }
+        }
+    }
+
+    // El caso que impide una medida fantasma: si la plaza ya la cumplió otra sesión, esta lectura no
+    // contaría en el experimento, y escribirla gastaría su texto curado para nada.
+    "una plaza ya cumplida no se puede volver a empezar, y no se escribe ninguna sesión" {
+        runTest {
+            val h = Harness()
+            h.corpus()
+            h.preregister()
+            val ready = h.ready()
+            h.start(ready).shouldBeInstanceOf<StartExperimentSession.Started.Ready>()
+            val antes = h.training.sessions.observeAll().first().size
+
+            h.start(ready) shouldBe StartExperimentSession.Started.SlotTaken
+
+            withClue("ni una fila más: la segunda llamada no escribe nada") {
+                h.training.sessions.observeAll().first().size shouldBe antes
             }
         }
     }

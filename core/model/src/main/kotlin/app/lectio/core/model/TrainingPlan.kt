@@ -26,6 +26,22 @@ enum class SessionPlanKind {
 
     /** La línea base de docs/10 §84d: dos textos en el modo 1 con sus preguntas y dos ejercicios. */
     BASELINE,
+
+    /**
+     * Una sesión de una plaza de experimento (docs/08 §3): **una** lectura en la condición de su brazo y
+     * sus preguntas, con el WPM y la configuración que congeló el preregistro.
+     *
+     * No es [READING] aunque lea un solo texto: una sesión `READING` tiene **un** paso, el 0, que el
+     * repositorio mantiene como espejo de la fila, y esta tiene dos. Y no es [BASELINE], que arrastra sus
+     * propias reglas —dos textos, sin nivel, y la referencia que se escribe una sola vez—.
+     */
+    EXPERIMENT,
+
+    /**
+     * Una ronda de pruebas de transferencia (docs/08 §4.1): las pruebas que tocan, en orden sorteado, con
+     * dos pasos cada una. Como [EXPERIMENT], ni es una lectura de un texto ni es la línea base.
+     */
+    TRANSFER,
 }
 
 /** En qué punto está un paso del plan (`session_step.status`, v7). */
