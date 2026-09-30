@@ -26,7 +26,7 @@ androidJunit5 = "2.0.1"
 detekt = "1.23.8"
 ktlint = "14.2.0"
 kover = "0.9.9"
-roborazzi = "1.74.0"
+roborazzi = "1.75.0"
 
 # ── Plataforma (docs/10 §7a: minSdk 26) ──────────────────────────────────────────────
 minSdk = "26"
@@ -39,10 +39,10 @@ targetSdk = "36"
 jvmToolchain = "21"
 
 # ── AndroidX ─────────────────────────────────────────────────────────────────────────
-androidxCore = "1.19.0"
+androidxCore = "1.19.1"
 androidxActivity = "1.13.0"
 androidxLifecycle = "2.11.0"
-androidxNavigation = "2.10.1"
+androidxNavigation = "2.10.2"
 androidxComposeBom = "2026.09.00"
 androidxRoom = "2.8.5"
 androidxDatastore = "1.2.1"
