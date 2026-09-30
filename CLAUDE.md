@@ -20,7 +20,7 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 | `docs/06` | Generadores de preguntas, `QuestionResolver`, corpus curado, retención |
 | `docs/07` | Pantalla de lectura, controles, modos, niveles, sesión, dashboard, ajustes, i18n |
 | `docs/08` | Experimentos, transferencia, tests (§6), verificación de timing (§7), **plan por fases (§8)** |
-| `docs/09` | Dos revisiones (H1–H13, la segunda en §7) y lo que resolvió cada fase: §8 la 1, §9 la 2 |
+| `docs/09` | Dos revisiones (H1–H14, la segunda en §7) y lo que resolvió cada fase: §8 la 1, §9 la 2… §16 la 9 |
 | `docs/10` | Cuestionario de 180 decisiones; las 🔴 bloquean la fase 1 |
 | `docs/11` | Configuración de Claude Code y flujo de trabajo por fases |
 
@@ -45,7 +45,11 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 6. **Cada sesión guarda su configuración congelada.** Si añades un ajuste que
    afecta a la presentación, va también a `SessionConfigSnapshot` con su
    migración y su centinela para las filas antiguas.
-7. **Permiso `INTERNET` solo en `qgen/remote`.** El manifiesto de `app` no lo declara.
+7. **Permiso `INTERNET` solo en `qgen/remote`.** El manifiesto de `app` no lo declara. Lo vigila
+   `NetworkPermissionOriginTest` (`:app`) sobre el informe del fusionado de manifiestos: `INTERNET` y
+   `usesCleartextTraffic` solo pueden llegar de `:qgen:remote`, y ningún `src/main` fuera de él abre
+   conexiones. El texto en claro vale para toda la app, así que lo que impide un `http` fuera de la red
+   local no es el manifiesto sino `RemoteEndpoint`, antes de cada pasada y de cada conexión.
 8. **Línea base, transferencia y experimentos solo usan preguntas del corpus
    curado** (`docs/06` §1), nunca preguntas generadas automáticamente.
 
@@ -127,6 +131,63 @@ exacta— y, al terminarlo, responder preguntas A–D que genera un **modelo loc
 por niveles —trozo, capítulo, libro— porque su contexto es pequeño, nunca mientras el lector presenta
 (regla 4), y sus preguntas **no son una medida**: no mueven el adaptativo (regla 8). Las decisiones, en
 `docs/10` (cabecera y §145–§149); el criterio de aceptación, en `docs/08` §8.
+
+**Hecha entera el 30-09-2026**, con el CI entero en verde: **386 suites y 3.896 tests**, 0 fallos (la fase
+empezó con 335 y 3.154), y **probada en el emulador contra un Ollama de verdad**: importar
+`libro-encabezado-repetido.pdf`, leerlo de corrido a 900 WPM, «Probar conexión» contra Ollama 0.34.4 en
+`10.0.2.2`, **13 preguntas generadas en menos de un minuto** y el cuestionario respondido con su
+evidencia. Tres contratos de área, una crítica que los cruzó antes de escribir código, cinco oleadas de
+agentes y una revisión adversarial con siete arreglos (R1–R7). De los ocho puntos del criterio, **siete
+cumplidos y uno tuyo**. Las decisiones que tomó el código, **G439–G502** en `docs/09` §16; las doce de
+la integración, en `docs/08` §8; las conjeturas 🟦, en `docs/01` §2.16.
+
+Lo que hay, en cuatro piezas:
+- **Leer de corrido.** Una sesión por trozo, encadenada sin resumen ni preguntas; la **tanda** (lo leído
+  sin parar) comparte `session.sittingId` y cuenta como **una** sesión de entrenamiento en el calendario
+  de transferencia. Al parar, el resumen de la tanda con su WPM real y «Comprensión: sin medir». Volver
+  otro día abre una **continuación** en la palabra exacta, que nunca es completa (`continuedToEnd`). El
+  lugar —capítulo, página del original en los PDF importados desde la v11 y porcentaje como posición— en
+  el lector, la ficha y el inicio. Importar y pegar abren de corrido.
+- **La cola del modelo del PC**, `text_summary`, que procesa `:qgen:remote` (**módulo 43**, el único con
+  `INTERNET`) desde WorkManager y nunca con algo presentando (`PresentationGate`). Solo se envían trozos
+  leídos enteros de textos propios, de los libros que lees desde que confirmaste el aviso de §147b.
+- **El cuestionario del libro**, A–D, en sus tablas `book_quiz` y `book_quiz_item`, **fuera de `answer`**:
+  ninguna media lo puede contar. Aciertos por capítulo, nunca un porcentaje, sin la seguridad de §79b.
+- **Ajustes → «Avanzado / experimental»**, con la dirección vacía de fábrica, «Probar conexión» y el aviso
+  que nombra `host:puerto`. Y la **v11** de `lectio.db`, con su migración, su test y el `11.json` en git.
+
+**Lo que de verdad importa de la fase, en cuatro cosas:**
+- **La crítica antes del código salvó la fase.** Los tres contratos traían piezas con dos dueños —dos
+  puertas de la presentación con el mismo nombre en el mismo paquete, que no habrían compilado— y tres
+  **sin ninguno**: el primer trozo de un libro nuevo no lo encolaba nadie, nadie implementaba lo que
+  el cuestionario leía de la cola, e importar un PDF no abría de corrido, que es justo el punto 6 del
+  criterio. Es la forma de G324 y G374: **tercera fase seguida**, y esta vez cazada antes de escribir.
+- **La cola distingue por qué no avanza, y las pantallas lo dicen** (R1). Un Ollama anterior a la 0.5
+  quemaba tres intentos por fila, y la pantalla decía «tu PC procesó lo leído» cuando el móvil no había
+  enviado nada. Ahora el PC apagado, el que contesta con un error, el que no es un Ollama que entienda la
+  petición, el modelo que falta y el texto que falta en el móvil son cinco cosas distintas, y solo gasta
+  intentos lo que es culpa del trozo.
+- **Encender la función no envía lo leído antes** (R3). Volver a encenderla rellenaba libros no tocados, que
+  es lo que el aviso promete no hacer. Y de paso, **un defecto de la fase 7**: en la caché del resolutor,
+  una sonda de retención escondía el conjunto de la lectura del mismo trozo, que se volvía a generar.
+- **Si solo lees de corrido, el adaptativo no aprende nada**, y es a propósito: cada trozo se cierra sin
+  medir, el sondeo anunciado espera y **la racha de fatiga vuelve a cero** con cada trozo, así que tras
+  una tanda «Entrenar» deja de ofrecer primero la corta (`docs/04` §6.7). Medir sigue a un toque, abriendo
+  un trozo desde la ficha.
+
+**Lo que queda, y es tuyo:**
+- **Leer un libro en tu móvil contra tu PC** (punto 8). En el PC, Ollama tiene que escuchar en la red y no
+  solo en el propio PC —`OLLAMA_HOST=0.0.0.0`, que no es lo que trae por defecto— y el **puerto 11434
+  abierto en el cortafuegos** de Windows. En Ajustes → Avanzado / experimental, la IP del PC en tu red
+  (`http://192.168.x.y:11434`), «Probar conexión» y encender confirmando el aviso. El emulador no prueba
+  nada de esto: llega al PC por `10.0.2.2`, que es el propio PC visto desde dentro.
+- **H14**, más abajo, antes de empezar A5 por los reservados. Y siguen A5 y `docs/10` §168–170.
+
+**Anotado para cuando haya datos**: todas las cifras de la cola y del cuestionario son conjeturas contra un
+modelo y un puñado de trozos; un trozo de más de unas mil palabras no cabe en el contexto y no se envía; un
+trozo sin leer entero bloquea su capítulo y el libro, y la tarjeta no lo dice; una fila fallida es final.
+Y uno que no es de la fase: la puerta de las sondas de la fase 7 (`RetentionQueueGate`) muere con una
+excepción igual que moría la de la cola antes de R5, y no se tocó.
 
 **Un hueco que no es de la fase y corre prisa (H14, sin decidir):** revisar un ítem es conocer su
 respuesta, así que A5 sobre los textos de la línea base la contamina. No empieces A5 por los
@@ -865,7 +926,9 @@ motor depende de persistencia ni de interfaz, ninguna pantalla de otra; `checkPr
 (regla 4) en cada `:engine:*`; Kover al 85 % en `:engine:*` (§154b); `ForbiddenClaimsTest` con las
 ocho frases de `docs/00` §4 en español e inglés; mismas claves en los dos idiomas. El hook
 `check-claims.sh` solo lleva patrones en español: el juez es el test. La regla 7 (sin `INTERNET`)
-se comprueba a mano sobre el manifiesto fusionado; no hay guarda automática.
+se comprueba a mano sobre el manifiesto fusionado; no hay guarda automática. *(Desde la fase 9 sí la
+hay, `NetworkPermissionOriginTest`, porque con `:qgen:remote` el permiso está de verdad y lo que hay que
+vigilar es de dónde viene: ver la regla 7.)*
 
 Decidido el 18-09-2026, tras el cierre: **un ancla ORP por tema**, ajustada a su fondo (todas
 ≥ 4,5:1; un color único no pasa de ~3,8:1), y `SessionConfigSnapshot` congela también

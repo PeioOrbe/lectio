@@ -1,5 +1,14 @@
-"""Prueba de viabilidad: preguntas de comprensión por trozo con Ollama (API propia, esquema JSON)."""
+"""Prueba un modelo de Ollama con el prompt de trozo de la fase 9 sobre tres textos del corpus.
+
+Uso: scripts/timing/.venv/Scripts/python scripts/ollama/probar_modelos.py "qwen3.5:9b,gemma4:latest"
+(o cualquier Python 3). Necesita Ollama escuchando en 127.0.0.1:11434 con esos modelos descargados.
+Imprime, por texto y modelo, el tiempo, los tokens, el resumen, las preguntas con la correcta marcada
+y si la cita es literal. Es la prueba con la que se eligió qwen3.5:9b el 30-09-2026 (los resultados de
+aquel día, en los .txt de esta carpeta). El prompt de la app vive en qgen/remote Prompts.kt: si se
+cambia allí, esta prueba ya no lo reproduce exactamente.
+"""
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -7,7 +16,7 @@ import unicodedata
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-REPO = r"C:\DBcatalogo\lecturaT\lectio-trainer"
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MODELS = sys.argv[1].split(",") if len(sys.argv) > 1 else ["qwen3.5:9b"]
 TEXTS = ["div-001", "nar-001", "ens-001"]
 
@@ -77,7 +86,7 @@ def norm(s):
 for model in MODELS:
     print("=" * 30, model)
     for tid in TEXTS:
-        d = json.load(open(rf"{REPO}\docs\corpus\borradores\{tid}.json", encoding="utf-8"))
+        d = json.load(open(os.path.join(REPO, "docs", "corpus", "borradores", f"{tid}.json"), encoding="utf-8"))
         text = d["text"]
         user = f"RESUMEN DE LO ANTERIOR:\n(ninguno: es el principio)\n\nFRAGMENTO:\n{text}"
         try:

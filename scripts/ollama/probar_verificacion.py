@@ -1,4 +1,9 @@
-"""Prueba 2: verificación de la clave y nivel de capítulo, con qwen3.5:9b."""
+"""Prueba la verificación de la clave y el prompt de capítulo de la fase 9 con un modelo de Ollama.
+
+Uso: python scripts/ollama/probar_verificacion.py qwen3.5:9b. Al importar probar_modelos.py repite
+primero su prueba; después verifica la clave de cada pregunta (una segunda llamada que responde a
+ciegas con las opciones barajadas) y genera un capítulo a partir de los tres resúmenes.
+"""
 import json
 import os
 import random
@@ -8,7 +13,7 @@ import urllib.request
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import spike_ollama as s  # noqa: E402  (al importarse, repite la prueba 1)
+import probar_modelos as s  # noqa: E402  (al importarse, repite la prueba de probar_modelos.py)
 
 MODEL = sys.argv[1] if len(sys.argv) > 1 else "qwen3.5:9b"
 
@@ -54,7 +59,7 @@ summaries = []
 rng = random.Random(7)
 ok = bad = 0
 for tid in s.TEXTS:
-    d = json.load(open(rf"{s.REPO}\docs\corpus\borradores\{tid}.json", encoding="utf-8"))
+    d = json.load(open(os.path.join(s.REPO, "docs", "corpus", "borradores", f"{tid}.json"), encoding="utf-8"))
     gen, secs, *_ = call(s.SYSTEM, s.SCHEMA, f"RESUMEN DE LO ANTERIOR:\n(ninguno)\n\nFRAGMENTO:\n{d['text']}")
     summaries.append(gen["resumen"])
     for q in gen["preguntas"]:
