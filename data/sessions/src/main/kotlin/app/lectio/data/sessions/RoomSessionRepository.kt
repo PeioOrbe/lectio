@@ -41,6 +41,10 @@ import kotlinx.coroutines.flow.map
  * Lo que la base no impone —qué clase de sesión se crea por dónde, de qué paso es un fragmento, de qué
  * lectura cuelgan unas respuestas— lo comprueba [SessionWriteRules] antes de escribir, igual que en los
  * dobles de las pruebas.
+ *
+ * **La lectura de corrido** (v11, fase 9): `continuedToEnd` y `sittingId` van y vuelven en los cuatro
+ * traductores de abajo, de la sesión y del paso, y en el paso 0 los copia [SessionStepRecord.mirrorOf]
+ * como todo lo demás. El marcador de «Seguir leyendo» no es una columna: es [lastWordReadIn].
  */
 @Suppress("TooManyFunctions") // implementa SessionRepository entero: un repositorio por agregado
 class RoomSessionRepository(
@@ -134,12 +138,25 @@ class RoomSessionRepository(
     override fun observeOfText(textId: String): Flow<List<SessionRecord>> =
         sessions.observeOfText(textId).map { list -> list.map { it.toRecord() } }
 
-    /** Room vuelve a emitir con cualquier cambio en `session_step`; solo pasa un conjunto que cambió. */
+    /**
+     * Los trozos que dejó leídos algún paso: completados o continuaciones terminadas (`continuedToEnd`,
+     * v11), que es la regla de `SessionStepRecord.finishedChunk` y la escribe la consulta
+     * ([SessionDao.observeCompletedSegmentIds]). Room vuelve a emitir con cualquier cambio en
+     * `session_step`; solo pasa un conjunto que cambió.
+     */
     override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> =
         sessions.observeCompletedSegmentIds(textId).map { it.toSet() }.distinctUntilChanged()
 
     override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> =
         sessions.observeStartedStepsOfText(textId).map { list -> list.map { it.toRecord() } }.distinctUntilChanged()
+
+    /**
+     * El marcador de «Seguir leyendo» (v11, fase 9): la última palabra del fragmento más reciente, por su
+     * cierre, que leyó [segmentId], sea del paso que sea —también el de una sesión con plan, cuya fila no
+     * nombra ningún trozo— ([BlockDao.lastEndWordOfSegment]). Los fragmentos sin palabra no cuentan. Sale
+     * de lo que ya se guarda, solo de `lectio.db`, así que viaja en el respaldo con las sesiones.
+     */
+    override suspend fun lastWordReadIn(segmentId: String): Int? = blocks.lastEndWordOfSegment(segmentId)
 
     override suspend fun hasSessions(textId: String): Boolean = sessions.hasSessions(textId)
 
@@ -265,7 +282,7 @@ internal fun SessionRecord.toEntity() = SessionEntity(
     completed = completed, timingValid = timingValid, extractionQualityLow = extractionQualityLow,
     powerSaveActive = powerSaveActive, excludedFromAnalysis = excludedFromAnalysis,
     timingJitterP95Nanos = timingJitterP95Nanos, displayRefreshHz = displayRefreshHz, deviceModel = deviceModel,
-    appVersionCode = appVersionCode, config = config,
+    appVersionCode = appVersionCode, config = config, continuedToEnd = continuedToEnd, sittingId = sittingId,
 )
 
 internal fun SessionEntity.toRecord() = SessionRecord(
@@ -282,7 +299,7 @@ internal fun SessionEntity.toRecord() = SessionRecord(
     completed = completed, timingValid = timingValid, extractionQualityLow = extractionQualityLow,
     powerSaveActive = powerSaveActive, excludedFromAnalysis = excludedFromAnalysis,
     timingJitterP95Nanos = timingJitterP95Nanos, displayRefreshHz = displayRefreshHz, deviceModel = deviceModel,
-    appVersionCode = appVersionCode, config = config,
+    appVersionCode = appVersionCode, config = config, continuedToEnd = continuedToEnd, sittingId = sittingId,
 )
 
 internal fun BlockRecord.toEntity() = SessionBlockEntity(
@@ -323,7 +340,8 @@ internal fun SessionStepRecord.toEntity() = SessionStepEntity(
     extractionQualityLow = extractionQualityLow, excludedFromAnalysis = excludedFromAnalysis,
     displayRefreshHz = displayRefreshHz, powerSaveActive = powerSaveActive,
     comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, effectiveWpm = effectiveWpm,
-    scoreFormulaId = scoreFormulaId, accuracy = accuracy, config = config,
+    scoreFormulaId = scoreFormulaId, accuracy = accuracy, config = config, continuedToEnd = continuedToEnd,
+    sittingId = sittingId,
 )
 
 internal fun SessionStepEntity.toRecord() = SessionStepRecord(
@@ -340,7 +358,8 @@ internal fun SessionStepEntity.toRecord() = SessionStepRecord(
     extractionQualityLow = extractionQualityLow, excludedFromAnalysis = excludedFromAnalysis,
     displayRefreshHz = displayRefreshHz, powerSaveActive = powerSaveActive,
     comprehension = comprehension, comprehensionCorrected = comprehensionCorrected, effectiveWpm = effectiveWpm,
-    scoreFormulaId = scoreFormulaId, accuracy = accuracy, config = config,
+    scoreFormulaId = scoreFormulaId, accuracy = accuracy, config = config, continuedToEnd = continuedToEnd,
+    sittingId = sittingId,
 )
 
 internal fun BlockSegmentRecord.toEntity() = BlockSegmentEntity(

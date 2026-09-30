@@ -21,11 +21,19 @@ import app.lectio.core.model.SessionStepRecord
  *
  * Es la de una sesión de un texto, cuyos bloques son todos de su paso 0. La de un paso de una sesión
  * con plan es [restoreStep].
+ *
+ * Una sesión cuyo primer fragmento con palabras empieza en N > 0 es una **continuación** (fase 9): la
+ * de «Seguir leyendo» otro día, la de G12 o la de un cambio de refresco (G18). Al abrirse heredó como
+ * vistas las palabras 0..N−1 sin contarlas (`markSeen`), y aquí se heredan igual: sin ellas, la
+ * continuación retomada dentro de los 30 minutos no podría llegar nunca a ver el trozo entero, y no
+ * quedaría terminada ([SessionLifecycle.finish] con `continuedToEnd`). Una sesión que empezó en 0 no
+ * cambia. Los fragmentos sin palabra (`RecordBlock.NO_WORD`) no dicen dónde empezó y no cuentan.
  */
 fun SessionProgress.restore(
     session: SessionRecord,
     blocks: List<BlockRecord>,
 ): Int {
+    continuationStartOf(blocks)?.let { markSeen(0, it - 1) }
     blocks.forEach { markSeen(it.startWordIndex, it.endWordIndex) }
     restoreAggregates(
         ProgressAggregates(
@@ -81,6 +89,20 @@ fun SessionProgress.restoreStep(
     )
     return nextWordAfter(own, wordCount)
 }
+
+/**
+ * Dónde empezó una **continuación** (fase 9): la primera palabra del primer fragmento de [blocks] (por
+ * `orderIndex`) que llegó a ver alguna, si es mayor que 0; null si la lectura empezó en 0 o si ningún
+ * fragmento vio nada. Un fragmento guarda la menor palabra que vio (`RecordBlock`), así que un
+ * retroceso dentro del primero lo acerca a 0 y la herencia es menor, nunca de palabras que no se
+ * saltaron. Es lo que [restore] hereda como visto, y lo que el lector toma como palabra de partida
+ * de una sesión que retoma (`?: 0`).
+ */
+fun continuationStartOf(blocks: List<BlockRecord>): Int? = blocks
+    .filter { it.startWordIndex >= 0 }
+    .minByOrNull { it.orderIndex }
+    ?.startWordIndex
+    ?.takeIf { it > 0 }
 
 /**
  * La palabra por la que sigue una lectura que se retoma: la siguiente a la mayor que llegó a verse

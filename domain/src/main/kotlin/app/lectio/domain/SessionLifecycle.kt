@@ -89,14 +89,31 @@ class SessionLifecycle(
      * leyó: este cierre corre fuera del cerrojo del barrido del adaptativo, que escribe la misma
      * fila. Sin fila del perfil —una base sin sembrar— falla en vez de callar: los totales son lo
      * que el inicio enseña, y un silencio aquí los dejaría a cero para siempre.
+     *
+     * [continuedToEnd] es el cierre de una **continuación** que llegó al final (fase 9): una sesión que
+     * empezó en la palabra N > 0 de su trozo, siguiendo otra lectura —la de «Seguir leyendo» otro día,
+     * la de G12 o la de un cambio de refresco (G18)—, y que vio todas las palabras desde ahí. Hereda
+     * como vistas las de antes sin contarlas, así que no puede ser [completed], que sigue significando
+     * «vio el trozo entero en esta sesión»: las dos a la vez se rechazan. Deja leído el trozo para el
+     * progreso del libro (`SessionRecord.finishedChunk`) y nada más: queda fuera del análisis, porque
+     * no se completó ([withExclusion]), y no puede medir comprensión inmediata, que preguntaría por
+     * palabras leídas otro día. Solo lo tiene una sesión de un texto: un paso de una sesión con plan
+     * nunca continúa otra lectura, y en ella se rechaza en vez de perderse.
      */
     suspend fun finish(
         session: SessionRecord,
         completed: Boolean,
+        continuedToEnd: Boolean = false,
     ): SessionRecord {
+        require(!(completed && continuedToEnd)) {
+            "una continuación no es completa: completed y continuedToEnd se excluyen"
+        }
+        require(!continuedToEnd || session.planKind == SessionPlanKind.READING) {
+            "una sesión ${session.planKind} no continúa otra lectura: continuedToEnd es de una sesión de un texto"
+        }
         val now = clock.instant()
         val closed = if (session.planKind == SessionPlanKind.READING) {
-            session.copy(endedAt = now, completed = completed).withExclusion()
+            session.copy(endedAt = now, completed = completed, continuedToEnd = continuedToEnd).withExclusion()
         } else {
             val steps = sessions.stepsOf(session.id)
             session.closedWithSteps(steps, now, completed || abandonedIn(steps).isEmpty())

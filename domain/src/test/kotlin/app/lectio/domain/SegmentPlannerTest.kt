@@ -215,6 +215,27 @@ class SegmentPlannerTest : StringSpec({
         }
     }
 
+    // El índice de palabra global del mapa de páginas (fase 9, `BookContext`) es la suma de las palabras
+    // de los trozos anteriores más la palabra dentro del trozo, y esa la cuenta el lector tokenizando el
+    // trozo aparte (`PrepareReading`). Si las dos cuentas se separaran, las páginas de todos los PDF se
+    // correrían sin que nada fallara: por eso se comprueba que son las mismas palabras, no solo cuántas.
+    "cada trozo leído aparte da sus palabras, y son las del cuerpo tras las de los trozos anteriores (propiedad)" {
+        checkAll(SpanishText.config, withHeadings) { c ->
+            val tokens = tokenizer.tokenize(c.body)
+            val words = tokens.filter { it.isWord }.map { c.body.substring(it.start, it.end) }
+            val p = SegmentPlanner.plan(c, tokens, NoLexicon, small)
+            p.chunks.sumOf { it.wordCount } shouldBe words.size
+            var before = 0
+            p.chunks.sortedBy { it.orderIndex }.forEach { chunk ->
+                val alone = c.body.substring(chunk.charStart, chunk.charEnd).trim()
+                val own = tokenizer.tokenize(alone).filter { it.isWord }.map { alone.substring(it.start, it.end) }
+                own.size shouldBe chunk.wordCount
+                own shouldBe words.subList(before, before + chunk.wordCount)
+                before += chunk.wordCount
+            }
+        }
+    }
+
     "los capítulos están en orden, no se solapan, tienen palabras y ningún trozo cruza uno (propiedad)" {
         checkAll(SpanishText.config, withHeadings) { c ->
             val p = SegmentPlanner.plan(c, tokenizer.tokenize(c.body), NoLexicon, small)

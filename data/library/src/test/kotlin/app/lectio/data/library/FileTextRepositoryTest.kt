@@ -28,7 +28,9 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
 import java.io.File
@@ -320,6 +322,89 @@ class FileTextRepositoryTest {
         record.toEntity().toRecord() shouldBe record
         chunks("t1", 2).forEach { it.toEntity().toRecord() shouldBe it }
     }
+
+    // --- v11: el mapa de páginas (fase 9) ---
+
+    /**
+     * El mapa de páginas sale igual que entró por todas las lecturas del repositorio y por los dos
+     * traductores, en sus tres estados (`TextRecord.pageMap`): null en un texto sin páginas, `"UNKNOWN"` en
+     * un PDF anterior a la v11 y `"pm1:…"` en uno de la v11, también vacío (ninguna ancla encontrada). El
+     * repositorio no lo interpreta; lo que vale lo dice `PageMap.decode`.
+     */
+    @Test
+    fun elMapaDePaginasVaYVuelveIgualEnSusTresEstados() = runTest {
+        val step = Arb.bind(Arb.int(1..30), Arb.int(1..900)) { pages, words -> pages to words }
+        val pageMapArb = Arb.bind(
+            Arb.element(PageMapState.entries),
+            Arb.int(0..4),
+            Arb.list(step, 1..12),
+        ) { state, firstPage, steps ->
+            when (state) {
+                PageMapState.NO_PAGES -> null
+                PageMapState.BEFORE_V11 -> ImportProvenance.UNKNOWN
+                PageMapState.NO_ANCHOR -> "pm1:"
+                PageMapState.MAPPED -> encodedPageMap(firstPage, steps)
+            }
+        }
+        var run = 0
+        checkAll(PropTestConfig(seed = 20_260_930, iterations = 30), pageMapArb) { pageMap ->
+            run++
+            val id = "p$run"
+            val text = record(id).copy(
+                source = if (pageMap == null) TextSource.PASTED else TextSource.PDF,
+                pageMap = pageMap,
+            )
+            text.toEntity().pageMap shouldBe pageMap
+            text.toEntity().toRecord() shouldBe text
+
+            repository.save(text, CONTENT, chunks(id, 2))
+            db.textDao().get(id)!!.pageMap shouldBe pageMap
+            repository.get(id) shouldBe text
+            repository.findByHash(text.contentHash) shouldBe text
+            repository.observe(id).first() shouldBe text
+            repository.observeAll().first().single { it.id == id } shouldBe text
+        }
+    }
+
+    /**
+     * Las escrituras de una sola columna —abrirlo, cambiarle el género, quitarlo y devolverlo— no tocan
+     * el mapa de páginas; y un texto pegado sigue sin él: null es «no tiene páginas», no un mapa perdido.
+     */
+    @Test
+    fun elMapaDePaginasNoSePierdeAlTocarOtrasColumnasYUnPegadoSigueSinEl() = runTest {
+        // falta la página de índice 2: su ancla no apareció, y sus palabras se atribuyen a la anterior
+        val mapped = record.copy(source = TextSource.PDF, pageMap = "pm1:0,0;1,212;3,540")
+        repository.save(mapped, CONTENT, chunks("t1", 2))
+        repository.markOpened("t1", Instant.ofEpochMilli(9_000))
+        repository.setGenre("t1", TextGenre.ENSAYO)
+        repository.markRemoved("t1", Instant.ofEpochMilli(9_500))
+        repository.restore("t1")
+        repository.get("t1")!!.pageMap shouldBe "pm1:0,0;1,212;3,540"
+
+        repository.save(record("t2"), "otro")
+        db.textDao().get("t2")!!.pageMap.shouldBeNull()
+        repository.get("t2")!!.pageMap.shouldBeNull()
+        repository.observeAll().first().single { it.id == "t2" }.pageMap.shouldBeNull()
+    }
+
+    /** Un mapa como el de `PageMap.encode`, «pm1:página,palabra;…», con las dos columnas estrictamente crecientes. */
+    private fun encodedPageMap(
+        firstPage: Int,
+        steps: List<Pair<Int, Int>>,
+    ): String {
+        var page = firstPage
+        var word = 0
+        val entries = steps.map { (pageStep, wordStep) ->
+            val entry = "$page,$word"
+            page += pageStep
+            word += wordStep
+            entry
+        }
+        return "pm1:" + entries.joinToString(";")
+    }
+
+    /** Los estados de `TextRecord.pageMap` que genera [elMapaDePaginasVaYVuelveIgualEnSusTresEstados]. */
+    private enum class PageMapState { NO_PAGES, BEFORE_V11, NO_ANCHOR, MAPPED }
 
     private val record = TextRecord(
         id = "t1", title = "Prueba", author = null, source = TextSource.PASTED, originalUri = null,

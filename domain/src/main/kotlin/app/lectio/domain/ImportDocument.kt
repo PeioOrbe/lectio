@@ -8,11 +8,14 @@ import app.lectio.core.model.TextSource
 import app.lectio.engine.ingest.CleanerIds
 import app.lectio.engine.ingest.DocumentModel
 import app.lectio.engine.ingest.LineRole
+import app.lectio.engine.ingest.PageAligner
+import app.lectio.engine.ingest.PageMap
 import app.lectio.engine.ingest.PageRanges
 import app.lectio.engine.ingest.ScanConfig
 import app.lectio.engine.ingest.ScanVerdict
 import app.lectio.engine.ingest.ScannedDetector
 import app.lectio.engine.tokenizer.LanguageProfile
+import app.lectio.engine.tokenizer.Tokenizer
 import java.time.Clock
 import kotlinx.coroutines.flow.first
 
@@ -107,8 +110,9 @@ data class ImportDetails(
  *   `extractionQuality` = la puntuación de la instantánea, `ocrUsed` = false, las métricas del
  *   cuerpo, el léxico en uso y la procedencia de la revisión (los limpiadores apagados, las uniones
  *   aplicadas y las que el usuario decidió, el editor, las páginas elegidas y los identificadores de
- *   fórmula); con sus segmentos ([SegmentPlan.toRecords]), sus notas y su bibliografía, todo o nada.
- *   Devuelve también el primer trozo, que es por donde se empieza a leer.
+ *   fórmula) y, en un PDF, su mapa de páginas ([pageMapOf]); con sus segmentos
+ *   ([SegmentPlan.toRecords]), sus notas y su bibliografía, todo o nada. Devuelve también el primer
+ *   trozo, que es por donde se empieza a leer.
  *
  * Tres precisiones sobre cuándo y con qué se juzga que un documento está escaneado:
  *
@@ -276,10 +280,35 @@ class ImportDocument(
             // null = el documento entero, o un formato sin páginas (docs/05 §5)
             sourcePages = review.pages?.let { PageRanges.format(it) },
             sourcePageCount = review.info?.pageCount,
+            pageMap = pageMapOf(review, snapshot),
             qualityFormulaId = ImportProvenance.QUALITY_FORMULA,
             difficultyFormulaId = ImportProvenance.DIFFICULTY_FORMULA,
             genreSuggested = snapshot.suggestedGenre,
         )
+    }
+
+    /**
+     * El mapa de páginas del texto (fase 9, `TextRecord.pageMap`): dónde empieza cada página del
+     * original, por índice de palabra global del cuerpo que se guarda. Solo de un PDF con geometría, y
+     * solo ahora: el original no se guarda (docs/10 §28a), y lo único que queda de él es el documento
+     * limpio de la revisión, cuyas páginas conservan su índice ([PageAligner]). null en todo lo demás
+     * —TXT, Markdown, texto que llega como texto—, que no tiene páginas.
+     *
+     * Las palabras son las del tokenizador de la app sobre el cuerpo entero (`Token.isWord`), las
+     * mismas que cuentan los trozos del plan, así que el lector sitúa una palabra con su trozo y los que
+     * lo preceden, sin cargar el cuerpo. Se alinea contra el cuerpo final, editado o no: una página
+     * cuyo comienzo se borró en el editor no entra y sus palabras quedan en la anterior (±1 página, y
+     * solo ahí). Un texto que ya existía y se vuelve a importar ([TextImports.reimported]) no se toca:
+     * reimportar no rellena el mapa de un PDF anterior a la v11.
+     */
+    private fun pageMapOf(
+        review: DocumentReview,
+        snapshot: ReviewSnapshot,
+    ): String? {
+        if (review.info?.source != TextSource.PDF || !review.extracted.meta.hasGeometry) return null
+        val body = snapshot.composed.body
+        val wordStarts = Tokenizer(profile).tokenize(body).filter { it.isWord }.map { it.start }.toIntArray()
+        return PageMap.of(PageAligner.align(snapshot.pipeline.cleaned, body), wordStarts).encode()
     }
 
     private fun extractorFor(ref: DocumentRef): DocumentExtractor? = extractors.firstOrNull { it.canRead(ref) }

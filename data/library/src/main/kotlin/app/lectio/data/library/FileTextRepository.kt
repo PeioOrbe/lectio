@@ -241,13 +241,17 @@ fun TextRecord.toEntity() = TextEntity(
     hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
     pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
     qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
-    genreSuggested = genreSuggested,
+    genreSuggested = genreSuggested, pageMap = pageMap,
 )
 
 /**
  * Público y no `internal` porque lo usa también el volcado de copia de seguridad, que vive en
  * `:data:sessions` (docs/03 §5): es el único traductor de `text` que hay, y tener dos copias es
  * como se separan sin que nadie lo note.
+ *
+ * El mapa de páginas (`pageMap`, v11) viaja tal cual en las dos direcciones, en sus tres estados —null,
+ * `"UNKNOWN"` y `"pm1:…"`—: quien lo entiende es `PageMap.decode`, no el repositorio. Como la
+ * restauración usa estos mismos traductores, una copia lo devuelve igual que salió.
  */
 fun TextEntity.toRecord() = TextRecord(
     id = id, title = title, author = author, source = source, originalUri = originalUri,
@@ -264,7 +268,7 @@ fun TextEntity.toRecord() = TextRecord(
     hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
     pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
     qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
-    genreSuggested = genreSuggested,
+    genreSuggested = genreSuggested, pageMap = pageMap,
 )
 
 /** Público por lo mismo que [TextRecord.toEntity]. */

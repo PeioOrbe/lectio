@@ -14,15 +14,18 @@ import app.lectio.domain.IngestFixtures.bookPage
 import app.lectio.domain.IngestFixtures.para
 import app.lectio.domain.IngestFixtures.plainDoc
 import app.lectio.domain.IngestFixtures.plainLine
+import app.lectio.engine.ingest.ChunkConfig
 import app.lectio.engine.ingest.CleanerIds
 import app.lectio.engine.ingest.DocumentModel
 import app.lectio.engine.ingest.LineRole
 import app.lectio.engine.ingest.Page
+import app.lectio.engine.ingest.PageMap
 import app.lectio.engine.ingest.PageRangeResult
 import app.lectio.engine.ingest.PageRanges
 import app.lectio.engine.ingest.ScannedDetector
 import app.lectio.engine.ingest.testing.Docs
 import app.lectio.engine.tokenizer.SpanishProfile
+import app.lectio.engine.tokenizer.Tokenizer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
@@ -443,5 +446,126 @@ class ImportDocumentTest : StringSpec({
             sourcePages.shouldBeNull() // no se eligieron páginas: el documento entero
             sourcePageCount shouldBe 1
         }
+    }
+
+    // --- el mapa de páginas (fase 9, D14 y D15 del área 1): solo se calcula al importar un PDF ---
+
+    /** La primera frase de cada página del libro de tres: cada una distinta, para encontrarla en el cuerpo. */
+    val openings = listOf(
+        "Empieza aquí el primer capítulo del manual con una idea sencilla.",
+        "Sigue la segunda página con otra idea distinta de la primera.",
+        "Termina la tercera página con una conclusión breve y clara.",
+    )
+
+    /** Las tres páginas, con índices del original desde [first]; la primera abre el capítulo. */
+    fun threePages(first: Int = 0): List<Page> = openings.mapIndexed { i, opening ->
+        val title = if (i == 0) listOf(Title("CAPÍTULO 1")) else emptyList()
+        bookPage(first + i, title + para("$opening $PROSE"))
+    }
+
+    /** El índice de palabra global (el de `Token.isWord` sobre el cuerpo entero) donde empieza [phrase]. */
+    fun wordAt(
+        body: String,
+        phrase: String,
+    ): Int {
+        val offset = body.indexOf(phrase)
+        check(offset >= 0) { "«$phrase» no está en el cuerpo" }
+        val word = Tokenizer(SpanishProfile()).tokenize(body).filter { it.isWord }.indexOfFirst { it.start == offset }
+        check(word >= 0) { "«$phrase» no empieza una palabra" }
+        return word
+    }
+
+    "un PDF guarda su mapa de páginas: la primera palabra de cada página cae en su página" {
+        val texts = FakeTextRepository()
+        val import = importer(FakeExtractor(DocumentModel(threePages())), texts = texts)
+        val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val snapshot = review.evaluate()
+        val saved = import.save(review, snapshot, details).text
+
+        val map = PageMap.decode(saved.pageMap).shouldNotBeNull()
+        saved.sourcePageCount shouldBe 3 // el «de M» de la página
+        map.pages.toList() shouldContainExactly listOf(0, 1, 2)
+        map.pageAt(0) shouldBe 0 // la primera página con cuerpo: el título no es del cuerpo
+        val body = snapshot.composed.body
+        openings.forEachIndexed { page, opening ->
+            val first = wordAt(body, opening)
+            map.pageAt(first) shouldBe page
+            // y la palabra de antes sigue en la página anterior
+            if (page > 0) map.pageAt(first - 1) shouldBe page - 1
+        }
+        // es lo que se guarda con el texto
+        texts.get(saved.id).shouldNotBeNull().pageMap shouldBe saved.pageMap
+    }
+
+    "la página es la del PDF original: con una portada sin cuerpo, el texto empieza en la segunda" {
+        val cover = bookPage(0, listOf(Title("PRIMERA PARTE")))
+        val import = importer(FakeExtractor(DocumentModel(listOf(cover) + threePages(first = 1))))
+        val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val snapshot = review.evaluate()
+        val saved = import.save(review, snapshot, details).text
+
+        val map = PageMap.decode(saved.pageMap).shouldNotBeNull()
+        saved.sourcePageCount shouldBe 4
+        map.pageAt(0) shouldBe 1 // la primera con cuerpo, que es la segunda del PDF
+        openings.forEachIndexed { i, opening -> map.pageAt(wordAt(snapshot.composed.body, opening)) shouldBe i + 1 }
+    }
+
+    "con un rango de páginas, siguen siendo las del original y no se renumeran" {
+        val import = importer(FakeExtractor(DocumentModel(threePages())))
+        val review = import.extract(pdf, pages = setOf(1, 2)).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        val snapshot = review.evaluate()
+        val saved = import.save(review, snapshot, details).text
+
+        val map = PageMap.decode(saved.pageMap).shouldNotBeNull()
+        saved.sourcePageCount shouldBe 3
+        map.pages.toList() shouldContainExactly listOf(1, 2)
+        map.pageAt(0) shouldBe 1
+        map.pageAt(wordAt(snapshot.composed.body, openings[2])) shouldBe 2
+    }
+
+    "lo que no es un PDF con geometría no tiene páginas: TXT, Markdown y texto que llega como texto" {
+        val plain = plainDoc(plainLine("Una primera línea con palabras suficientes para medirla."), plainLine(PROSE))
+
+        suspend fun savedFrom(info: DocumentInfo): String? {
+            val import = importer(FakeExtractor(plain, info, accepts = { true }))
+            val review = import.extract(txt).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+            return import.save(review, review.evaluate(), details).text.pageMap
+        }
+        savedFrom(DocumentInfo(TextSource.TXT, 1, null, null)).shouldBeNull()
+        savedFrom(DocumentInfo(TextSource.MARKDOWN, 1, null, null)).shouldBeNull()
+        // un PDF sin geometría tampoco: sin ella no hay páginas que alinear
+        savedFrom(DocumentInfo(TextSource.PDF, 1, null, null)).shouldBeNull()
+
+        // sin DocumentInfo no hay fichero, aunque el documento traiga geometría
+        val asText = DocumentReview(
+            DocumentModel(threePages()),
+            info = null,
+            ref = null,
+            pages = null,
+            profile = SpanishProfile(),
+            chunkConfig = ChunkConfig(),
+        )
+        with(importer().save(asText, asText.evaluate(), details).text) {
+            source shouldBe TextSource.PASTED
+            pageMap.shouldBeNull()
+        }
+    }
+
+    "si el editor borra el comienzo de una página, esa no entra y las demás siguen en su sitio" {
+        val import = importer(FakeExtractor(DocumentModel(threePages())))
+        val review = import.extract(pdf).shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        // se borra en el editor el párrafo entero de la página 2
+        val edited = review.evaluate().editable.lines().filterNot { it.startsWith(openings[1]) }.joinToString("\n")
+        val snapshot = review.evaluate(ReviewChoices(editedText = edited))
+        snapshot.composed.body.contains(openings[1]).shouldBeFalse()
+
+        val map = PageMap.decode(import.save(review, snapshot, details).text.pageMap).shouldNotBeNull()
+        // el mapa solo existe creciente (PageMap lo exige al decodificar), y la 2 no está
+        map.pages.toList() shouldContainExactly listOf(0, 2)
+        map.pageAt(0) shouldBe 0
+        val third = wordAt(snapshot.composed.body, openings[2])
+        map.pageAt(third) shouldBe 2
+        // lo que quedaba antes de la tercera es de la primera: el error es de una página, y solo ahí
+        map.pageAt(third - 1) shouldBe 0
     }
 })

@@ -263,17 +263,6 @@ class QuestionResolver(
 
     private companion object {
         /**
-         * Lo que se añade a `generatorVersion` para que el conjunto de una sonda no comparta
-         * identificador con el de la lectura ni con el de la otra ventana (ver [forRetention]).
-         *
-         * Sirve además para reconocerlo: es la única forma que tiene [forTraining] de no servir
-         * desde la caché el conjunto de una sonda. Va con `+` delante porque una versión de
-         * generador no lleva ese carácter, así que la marca se ve a simple vista en la fila
-         * guardada y no se confunde con un número de revisión.
-         */
-        const val RETENTION_MARK = "+retention-"
-
-        /**
          * Lo que separa la semilla de cada ventana diferida de la de la prueba inmediata del mismo
          * bloque, y de la de las otras ventanas. Los valores son arbitrarios y de ellos solo
          * importan tres cosas: que ninguno sea cero, porque entonces esa sonda preguntaría lo

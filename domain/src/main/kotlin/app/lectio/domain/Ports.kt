@@ -231,7 +231,11 @@ interface SessionRepository {
     /** Las sesiones de un texto (`session.textId`), la más reciente primero. */
     fun observeOfText(textId: String): Flow<List<SessionRecord>>
 
-    /** Los trozos leídos enteros de un texto (`segmentId` de sus pasos completados), al día. */
+    /**
+     * Los trozos leídos de un texto, al día: el `segmentId` de sus pasos completados o de las
+     * continuaciones terminadas (`continuedToEnd`, v11), que es como queda leído un trozo que se terminó
+     * otro día (`SessionStepRecord.finishedChunk`). Es el progreso del libro, no lo que se puede medir.
+     */
     fun observeCompletedSegmentIds(textId: String): Flow<Set<String>>
 
     /**
@@ -242,6 +246,18 @@ interface SessionRepository {
      * y su fila no dice cuáles (fase 6, revisión de la tarea D1a).
      */
     fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>>
+
+    /**
+     * La última palabra a la que llegó la lectura de un trozo (v11, fase 9): el `endWordIndex` del
+     * fragmento más reciente —por su `endedAt` y, con el mismo instante, por su orden— de cualquier paso
+     * de cualquier sesión que leyó [segmentId], el de un paso de una sesión con plan incluido. null sin
+     * fragmentos con palabra: los que no llegaron a ninguna (`RecordBlock.NO_WORD`) no dicen dónde se
+     * quedó nadie.
+     *
+     * Es el marcador de «Seguir leyendo» (`ObserveBookProgress`), que no es una columna sino lo que ya se
+     * guarda: una sola fuente de verdad, que viaja en el respaldo con las sesiones.
+     */
+    suspend fun lastWordReadIn(segmentId: String): Int?
 
     /**
      * Si el texto tiene alguna sesión, o algún paso que lo nombre y que empezó o cuya sesión sigue
@@ -368,7 +384,10 @@ interface SessionRepository {
 data class TextReadingSummary(
     /** Cuándo empezó su última sesión, acabada o no. */
     val lastReadAt: Instant,
-    /** Trozos distintos leídos enteros (sesiones completadas con `segmentId`). */
+    /**
+     * Trozos distintos leídos: pasos con `segmentId` completados o continuaciones terminadas
+     * (`SessionStepRecord.finishedChunk`, v11).
+     */
     val completedChunks: Int,
     /**
      * Si alguna sesión completada leyó el texto entero, sin trozo: así se leía en la fase 1. No suma

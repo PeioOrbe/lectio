@@ -13,6 +13,7 @@ import app.lectio.domain.TestRecords.segment
 import app.lectio.domain.TestRecords.session
 import app.lectio.domain.TestRecords.text
 import app.lectio.engine.tokenizer.SpanishProfile
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -133,6 +134,98 @@ class LibraryTest : StringSpec({
         o.chunksRead shouldBe 6
         o.suggestion.continueWith.shouldBeNull()
         o.suggestion.repeat?.segment?.id shouldBe "bk5"
+    }
+
+    // --- leído = completado o continuación terminada (v11, fase 9) ---
+
+    "una continuación que llegó al final deja su trozo leído: cuenta, se repite y seguir pasa al siguiente" {
+        val (texts, sessions, overview) = repos()
+        book(texts)
+        // empezó a mitad de bk0, continuando la lectura de otro día, y lo vio hasta el final: no es completa
+        sessions.create(session("c", "b", "bk0", 1_000, completed = false).copy(continuedToEnd = true))
+        val o = overview("b").first().shouldNotBeNull()
+        o.chunksRead shouldBe 1
+        o.chapters.flatMap { it.chunks }.map { it.read } shouldContainExactly
+            listOf(true, false, false, false, false, false)
+        o.suggestion.repeat?.segment?.id shouldBe "bk0"
+        o.suggestion.continueWith?.segment?.id shouldBe "bk1"
+    }
+
+    "el libro terminado a base de continuaciones está terminado, también en la biblioteca" {
+        val sessions = FakeSessionRepository()
+        val texts = FakeTextRepository(sessions)
+        val observe = ObserveLibrary(texts, sessions)
+        book(texts, "a")
+        (0..5).forEach {
+            val read = session("s$it", "a", "ak$it", 1_000L * (it + 1), completed = it % 2 == 0)
+            sessions.create(read.copy(continuedToEnd = it % 2 == 1))
+        }
+        with(observe().first().single { it.text.id == "a" }) {
+            chunksRead shouldBe 6
+            finished.shouldBeTrue()
+        }
+        val o = ObserveTextOverview(texts, sessions)("a").first().shouldNotBeNull()
+        o.chunksRead shouldBe 6
+        o.suggestion.continueWith.shouldBeNull()
+        o.suggestion.repeat?.segment?.id shouldBe "ak5"
+    }
+
+    // --- la relectura a medias no mueve el marcador (fase 9, docs/05 §5.3) ---
+
+    "releer a medias un trozo ya leído, como última lectura, no es seguir: se sigue tras el último leído" {
+        val (texts, sessions, overview) = repos()
+        book(texts)
+        sessions.create(session("s1", "b", "bk0", 1_000, completed = true))
+        sessions.create(session("s2", "b", "bk3", 2_000, completed = true)) // un salto desde la ficha
+        sessions.create(session("r", "b", "bk0", 3_000, completed = false)) // releer bk0, a medias
+        val s = overview("b").first().shouldNotBeNull().suggestion
+        withClue("antes de la fase 9 salía bk0, que ya estaba leído") {
+            s.continueWith?.segment?.id shouldBe "bk4"
+        }
+        s.repeat?.segment?.id shouldBe "bk3"
+    }
+
+    "releer a medias un trozo que una continuación dejó leído tampoco mueve el marcador" {
+        val (texts, sessions, overview) = repos()
+        book(texts)
+        sessions.create(session("c", "b", "bk1", 1_000, completed = false).copy(continuedToEnd = true))
+        sessions.create(session("r", "b", "bk1", 2_000, completed = false))
+        overview("b").first().shouldNotBeNull().suggestion.continueWith?.segment?.id shouldBe "bk2"
+    }
+
+    "una lectura a medias de un trozo que sigue sin leer sí es seguir, aunque haya leídos detrás" {
+        val (texts, sessions, overview) = repos()
+        book(texts)
+        sessions.create(session("s1", "b", "bk4", 1_000, completed = true))
+        sessions.create(session("m", "b", "bk1", 2_000, completed = false))
+        overview("b").first().shouldNotBeNull().suggestion.continueWith?.segment?.id shouldBe "bk1"
+    }
+
+    // --- el siguiente al leer de corrido (fase 9) ---
+
+    "nextToReadAfter se salta los leídos, no vuelve al principio y no conoce lo que no es un trozo" {
+        val (texts, sessions, overview) = repos()
+        book(texts)
+        sessions.create(session("s0", "b", "bk0", 1_000, completed = true))
+        sessions.create(session("s2", "b", "bk2", 2_000, completed = true))
+        sessions.create(session("s3", "b", "bk3", 3_000, completed = false).copy(continuedToEnd = true))
+        val o = overview("b").first().shouldNotBeNull()
+        o.nextToReadAfter("bk0")?.segment?.id shouldBe "bk1"
+        withClue("bk2 y bk3 están leídos, uno de ellos por una continuación") {
+            o.nextToReadAfter("bk1")?.segment?.id shouldBe "bk4"
+        }
+        o.nextToReadAfter("bk4")?.segment?.id shouldBe "bk5"
+        withClue("tras el último no hay siguiente, aunque bk1 siga sin leer antes: es el final del libro") {
+            o.nextToReadAfter("bk5").shouldBeNull()
+        }
+        o.nextToReadAfter("bc1").shouldBeNull() // un capítulo no es un trozo
+        o.nextToReadAfter("nada").shouldBeNull()
+
+        sessions.create(session("s5", "b", "bk5", 4_000, completed = true))
+        sessions.create(session("s4", "b", "bk4", 5_000, completed = true))
+        withClue("con todo lo de detrás leído, fin del libro aunque quede bk1") {
+            overview("b").first().shouldNotBeNull().nextToReadAfter("bk3").shouldBeNull()
+        }
     }
 
     "una sesión de la fase 1, sin trozo, no dice dónde seguir" {
