@@ -34,8 +34,32 @@ internal fun NavController.openStep(destination: StepDestination) {
  * el mismo paso; si el paso la cerró al salir, va al inicio (`TrainingSessionViewModel`). La pantalla del paso
  * no sabe si la cerró, y la navegación tampoco: lo sabe la base.
  */
-internal fun NavController.leaveStep() {
-    popBackStack()
+internal inline fun <reified T : Any> NavController.leaveStep() {
+    goBackFrom<T>()
+}
+
+/**
+ * Atrás desde [T], que es **la pantalla cuyo botón se ha tocado**, no «la de arriba».
+ *
+ * `popBackStack()` a secas desapila lo que haya encima cuando se ejecuta, y eso convierte un toque
+ * repetido en dos pantallas perdidas. Con el inicio debajo se queda sin destino que pintar: la app sigue
+ * viva y en primer plano enseñando una pantalla **en blanco** de la que solo se sale con el atrás del
+ * sistema. No hace falta nada rebuscado —dos toques seguidos en el «Atrás» de la barra, que es un toque y
+ * su repetición—: el primero desapila la pantalla y el segundo, que llega antes de que esa pantalla deje
+ * de estar compuesta, desapila lo que ahora está arriba. Comprobado en el emulador el 30-09-2026: en
+ * Estadísticas, Ajustes y Perfil deja la app en blanco, y desde la ficha de un texto salta la biblioteca
+ * y cae en el inicio.
+ *
+ * Nombrar [T] lo arregla **por construcción** y no por temporización: el segundo toque pide desapilar una
+ * pantalla que ya no está en la pila, y no hace nada. Es el mismo defecto que `showSessionHost` arregló en
+ * la navegación **hacia delante** («un doble toque en “Retomar” dejaba dos anfitriones»), en la dirección
+ * contraria y con peor final: hacia delante sobra una pantalla, hacia atrás no queda ninguna.
+ *
+ * La condición de que haya algo debajo es la última red: salir de la app es cosa del atrás del sistema,
+ * que cierra la actividad, y ningún botón de la barra lo hace.
+ */
+internal inline fun <reified T : Any> NavController.goBackFrom() {
+    if (previousBackStackEntry != null) popBackStack<T>(inclusive = true)
 }
 
 /**

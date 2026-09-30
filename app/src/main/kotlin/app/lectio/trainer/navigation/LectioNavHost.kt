@@ -138,7 +138,7 @@ internal fun NavGraphBuilder.lectioGraph(
         PasteTextRoute(
             prefill = prefill,
             onSaved = { saved -> navController.readPastedText(saved.textId) },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Import>() },
         )
     }
     composable<ImportFile> { entry ->
@@ -147,7 +147,7 @@ internal fun NavGraphBuilder.lectioGraph(
             uri = route.uri,
             // el trozo no hace falta: de corrido, el lector elige por el marcador del libro
             onOpenReader = { textId, _ -> navController.readImportedText(textId) },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<ImportFile>() },
         )
     }
     composable<Library> {
@@ -155,7 +155,7 @@ internal fun NavGraphBuilder.lectioGraph(
             onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
             onImportFile = { navController.navigate(ImportFile()) },
             onPasteText = { navController.navigate(Import()) },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Library>() },
         )
     }
     composable<TextDetail> { entry ->
@@ -179,7 +179,7 @@ internal fun NavGraphBuilder.lectioGraph(
             onReadPaced = { textId, segmentId ->
                 navController.navigate(Conventional(textId, segmentId, paced = true))
             },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<TextDetail>() },
         )
     }
     composable<Reader> { entry ->
@@ -193,7 +193,7 @@ internal fun NavGraphBuilder.lectioGraph(
             stepIndex = route.stepIndex,
             continuous = route.continuous,
             // en un paso, al anfitrión de debajo: si al salir se cerró la sesión, él lleva al inicio
-            onExit = { navController.leaveStep() },
+            onExit = { navController.leaveStep<Reader>() },
             onOpenSettings = { navController.navigate(Settings) },
             // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
             // empezó a leer
@@ -233,7 +233,7 @@ internal fun NavGraphBuilder.lectioGraph(
             sessionId = route.sessionId,
             stepIndex = route.stepIndex,
             columns = route.columns,
-            onExit = { navController.leaveStep() },
+            onExit = { navController.leaveStep<Conventional>() },
             // Igual que en el lector, y con el `purpose` del origen (SessionNavigation.kt).
             onMeasure = { sessionId -> navController.conventionalToQuestions(sessionId, origin) },
             onStepDone = backToHost,
@@ -260,12 +260,12 @@ internal fun NavGraphBuilder.lectioGraph(
             },
             // salir sin guardar: la sesión sigue cerrada, y su ajuste lo hará más tarde el barrido de
             // pendientes, sin la fatiga (ApplyPendingOutcomes dice cuándo corre)
-            onExit = { navController.popBackStack() },
+            onExit = { navController.goBackFrom<Fatigue>() },
         )
     }
     composable<Adjustment> {
         AdjustmentRoute(
-            onDone = { navController.popBackStack() },
+            onDone = { navController.goBackFrom<Adjustment>() },
             // «Ver detalle» de docs/07 §7.4: la entrada a las estadísticas, que estaban registradas desde
             // la fase 3 y sin nadie que las abriera (G293). Van encima del resumen: atrás vuelve aquí.
             onOpenStats = { navController.navigate(Stats(openSessions = true)) },
@@ -281,7 +281,7 @@ internal fun NavGraphBuilder.lectioGraph(
     composable<RetentionProbe>(
         deepLinks = listOf(navDeepLink<RetentionProbe>(basePath = RETENTION_PROBE_DEEP_LINK)),
     ) {
-        RetentionProbeRoute(onDone = { navController.popBackStack() })
+        RetentionProbeRoute(onDone = { navController.goBackFrom<RetentionProbe>() })
     }
     // El cuestionario del libro (fase 9): no es un paso de nada ni cierra ninguna sesión, así que terminar,
     // salir sin entregar y atrás hacen lo mismo. Lo que le falta y se arregla en Ajustes —la función apagada,
@@ -289,16 +289,16 @@ internal fun NavGraphBuilder.lectioGraph(
     // PC no tiene— abre Ajustes encima: atrás vuelve al cuestionario, que se pone al día solo.
     composable<BookQuiz> {
         BookQuizRoute(
-            onDone = { navController.popBackStack() },
+            onDone = { navController.goBackFrom<BookQuiz>() },
             onOpenSettings = { navController.navigate(Settings) },
         )
     }
     composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
-        CalibrationRoute(onExit = { navController.popBackStack() })
+        CalibrationRoute(onExit = { navController.goBackFrom<Calibration>() })
     }
     composable<Settings> {
         SettingsRoute(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Settings>() },
             onOpenTimingCheck = { navController.navigate(Calibration) },
         )
     }
@@ -309,7 +309,7 @@ internal fun NavGraphBuilder.lectioGraph(
             onStartSession = navController::showSessionHost,
             onOpenLibrary = { navController.navigate(Library) },
             onImportFile = { navController.navigate(ImportFile()) },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Train>() },
         )
     }
     composable<TrainingSession> {
@@ -327,7 +327,7 @@ internal fun NavGraphBuilder.lectioGraph(
             // el texto continuo en dos columnas (docs/10 §119c): el modo 1 libre, que va a sus
             // preguntas, a la fatiga y al resumen, y al terminar vuelve aquí
             onOpenColumnsText = navController::openColumnsText,
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Drills>() },
         )
     }
     // Una pasada o el calentamiento: libres, vuelven a la lista; como paso de una sesión, hechos vuelven a
@@ -339,7 +339,7 @@ internal fun NavGraphBuilder.lectioGraph(
             drillType = DrillType.valueOf(route.drillType),
             sessionId = route.sessionId,
             stepIndex = route.stepIndex,
-            onExit = { navController.popBackStack() },
+            onExit = { navController.goBackFrom<DrillRun>() },
             onStepDone = backToHost,
         )
     }
@@ -349,14 +349,14 @@ internal fun NavGraphBuilder.lectioGraph(
             sessionId = route.sessionId,
             stepIndex = route.stepIndex,
             minutes = route.minutes,
-            onExit = { navController.popBackStack() },
+            onExit = { navController.goBackFrom<Warmup>() },
             onStepDone = backToHost,
         )
     }
     composable<Stats> { entry ->
         val route = entry.toRoute<Stats>()
         StatsRoute(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Stats>() },
             initialTab = if (route.openSessions) StatsTab.SESSIONS else StatsTab.DASHBOARD,
         )
     }
@@ -370,7 +370,7 @@ internal fun NavGraphBuilder.lectioGraph(
             // debajo, y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice que la ronda
             // se hizo y cuándo vuelve la siguiente.
             onStartSession = navController::showSessionHost,
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Experiments>() },
         )
     }
     // El experimento recién escrito **sustituye** al formulario: la fila nace bloqueada (docs/10 §129a),
@@ -382,7 +382,7 @@ internal fun NavGraphBuilder.lectioGraph(
             onPreregistered = { runId ->
                 navController.navigate(ExperimentRun(runId)) { popUpTo<ExperimentSetup> { inclusive = true } }
             },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<ExperimentSetup>() },
         )
     }
     // El experimento y su informe, en una sola pantalla (docs/09 §15). «Empezar la sesión N» → el
@@ -391,14 +391,14 @@ internal fun NavGraphBuilder.lectioGraph(
     composable<ExperimentRun> {
         RunRoute(
             onStartSession = navController::showSessionHost,
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<ExperimentRun>() },
         )
     }
     // «Hacer la línea base» → el anfitrión de su sesión, como «Entrenar»: el perfil se queda debajo,
     // y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice lo que la sesión dejó.
     composable<Profile> {
         ProfileRoute(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Profile>() },
             onStartSession = navController::showSessionHost,
         )
     }
