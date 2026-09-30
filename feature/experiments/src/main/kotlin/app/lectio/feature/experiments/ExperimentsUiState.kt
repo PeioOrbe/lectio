@@ -79,6 +79,9 @@ data class TransferMissing(
  * **Ninguno de sus estados dice qué prueba es cada lectura** (docs/10 §134c): cuenta cuántas trae la
  * ronda y cuántas se quedan fuera, y nada más. Saber cuál se está haciendo cambiaría cómo se lee, que
  * es justo lo que la prueba mide.
+ *
+ * **Solo [Due] se puede empezar**, porque es el único estado en el que hay lecturas que hacer: los
+ * otros dos dicen qué falta y no llevan botón.
  */
 sealed interface TransferCard {
     /** No toca ronda: faltan [sessionsLeft] sesiones de entrenamiento cerradas para la siguiente. */
@@ -117,7 +120,17 @@ sealed interface ExperimentsContent {
     data object Failed : ExperimentsContent
 }
 
-data class ExperimentsUiState(val content: ExperimentsContent = ExperimentsContent.Loading)
+/**
+ * @property startingRound la sesión de la ronda se está escribiendo: no se puede volver a tocar.
+ * @property roundFailed no se pudo escribir; se dice y se puede volver a intentar. Una ronda no tiene la
+ *   negativa que tiene una plaza de experimento: lo que se escribe es una sesión nueva con sus filas de
+ *   `transfer_test`, y no hay nada que otra lectura pueda haber ocupado (`StartTransferRound`).
+ */
+data class ExperimentsUiState(
+    val content: ExperimentsContent = ExperimentsContent.Loading,
+    val startingRound: Boolean = false,
+    val roundFailed: Boolean = false,
+)
 
 sealed interface ExperimentsIntent {
     /** Abre el preregistro de esa plantilla (`ExperimentSetup`, docs/08 §2). */
@@ -125,6 +138,13 @@ sealed interface ExperimentsIntent {
 
     /** Abre un experimento preregistrado con su informe (`ExperimentRun`, docs/08 §3.2). */
     data class OpenRun(val runId: String) : ExperimentsIntent
+
+    /**
+     * «Empezar la ronda»: escribe su sesión con todos sus pasos y una fila de `transfer_test` por prueba
+     * (`StartTransferRound`), y la navegación va a su anfitrión. **La resuelve la ruta**, que es quien
+     * puede leer el dispositivo del momento (`deviceContext`).
+     */
+    data object StartRound : ExperimentsIntent
 
     data object Retry : ExperimentsIntent
 

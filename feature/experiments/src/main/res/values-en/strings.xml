@@ -67,7 +67,8 @@
         <item quantity="one">For one reading there is no curated text that meets what it asks for.</item>
         <item quantity="other">For %1$d readings there is no curated text that meets what they ask for.</item>
     </plurals>
-    <string name="experiments_transfer_cannot_start">A round cannot be started from here yet: the part that writes its session is missing.</string>
+    <string name="experiments_transfer_start">Start the round</string>
+    <string name="experiments_transfer_start_error">The round could not be started. Nothing has been written: the round is still pending.</string>
 
     <string name="experiments_error">The state of your experiments could not be read.</string>
     <string name="experiments_retry">Try again</string>
@@ -271,7 +272,9 @@
     <string name="run_next_title">The next session</string>
     <string name="run_next_ready">Session %1$d of %2$d is next, in the %3$s condition.</string>
     <string name="run_next_all_read">All %1$d sessions have been read: what is left is to close the experiment.</string>
-    <string name="run_next_cannot_start">An experiment session cannot be started from here yet: the part that writes it is missing.</string>
+    <string name="run_next_start">Start session %1$d</string>
+    <string name="run_next_start_error">The session could not be started. Nothing has been written: the slot is still free.</string>
+    <string name="run_next_slot_taken">Another reading already filled that slot, so nothing has been written: this session would not count in the experiment. Open this screen again and it will tell you which slot is next.</string>
     <string name="run_next_drift">A setting that the row does not freeze has changed since the previous session of this experiment, the one of %1$s in the %2$s condition: today it would be presented differently. It blocks nothing, and the report counts at the end how many readings diverge.</string>
     <string name="run_next_failed">The next session could not be prepared.</string>
     <string name="run_next_problem_title">The slot that is next cannot be read, and it is not skipped: skipping it would spend its text.</string>

@@ -99,10 +99,9 @@ data class ArmSessions(
 /**
  * Lo que toca del experimento en curso (`PlanExperimentSession`).
  *
- * **Ninguno de los cuatro estados ofrece empezar**, y es un hecho y no un olvido: nadie escribe
- * todavía la sesión de un experimento —`SessionPlanKind` no tiene ningún valor que la describa, y los
- * tres que hay dirían de ella algo que no es (KDoc de `ExperimentSession`)—. La pantalla lo dice en
- * lugar de ofrecer un botón que no haría nada, como hace la tarjeta de la ronda de transferencia.
+ * **Solo [Ready] ofrece empezar**, porque es el único estado en el que hay una plaza que leer: los
+ * otros tres dicen qué pasa —están todas leídas, esta no se puede leer, no se pudo preparar— y no
+ * llevan botón. Un botón que no hiciera nada sería peor que la frase (docs/09 G293, G325, G326).
  */
 sealed interface NextSession {
     /**
@@ -187,6 +186,13 @@ sealed interface RunContent {
  * @property conclusion lo que hay escrito en el campo. Es **lo único** del experimento que se puede
  *   reescribir (docs/10 §132b): la hipótesis y la predicción, que la condicionan, no.
  * @property confirmingClose el diálogo de confirmación está abierto: cerrar es decir que terminó.
+ * @property starting la sesión de la plaza se está escribiendo: no se puede volver a tocar «Empezar».
+ * @property startFailed no se pudo escribir. Se dice y se puede volver a intentar: no se escribió nada,
+ *   así que la plaza sigue libre y el intento siguiente vuelve a por la misma.
+ * @property slotTaken la plaza la había cumplido ya otra sesión, y entonces **no se ha escrito nada**
+ *   (`StartExperimentSession.Started.SlotTaken`): esta lectura no contaría en el experimento, así que se
+ *   dice y **no se ofrece reintentar**. Lo que hay que hacer es volver a abrir la pantalla, que
+ *   planificará la plaza siguiente.
  */
 data class RunUiState(
     val content: RunContent = RunContent.Loading,
@@ -197,9 +203,19 @@ data class RunUiState(
     val confirmingClose: Boolean = false,
     val closing: Boolean = false,
     val closeFailed: Boolean = false,
+    val starting: Boolean = false,
+    val startFailed: Boolean = false,
+    val slotTaken: Boolean = false,
 )
 
 sealed interface RunIntent {
+    /**
+     * «Empezar la sesión N»: escribe la sesión de la plaza que toca con sus dos pasos y ata la plaza
+     * (`StartExperimentSession`), y la navegación va a su anfitrión. **La resuelve la ruta**, que es
+     * quien puede leer el dispositivo del momento (`deviceContext`).
+     */
+    data object StartSession : RunIntent
+
     data class ChangeConclusion(val value: String) : RunIntent
 
     /** Guarda la conclusión del lector. La app no escribe aquí nunca por su cuenta. */

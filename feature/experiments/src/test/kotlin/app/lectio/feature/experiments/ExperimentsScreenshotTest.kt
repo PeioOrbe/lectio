@@ -19,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * La lista de experimentos (docs/10 §156b): los cinco del catálogo con lo que se puede hacer con cada
  * uno, la lista con uno en curso —que es cuando no se puede preregistrar otro—, la ronda de
- * transferencia que toca a medias, y la lista con la letra al 200 % (docs/07 §10).
+ * transferencia entera y a medias, y la lista con la letra al 200 % (docs/07 §10).
  *
  * **Ninguna captura enseña una medida.** De un experimento se ve cuántas sesiones lleva, no cómo van:
  * un WPM de resultado no viaja sin su comprensión (CLAUDE.md, regla 2). Y ninguna dice qué prueba es
@@ -50,6 +50,13 @@ class ExperimentsScreenshotTest {
     @Config(qualifiers = TALL)
     fun conUnExperimentoCerradoSeVuelveAOfrecer() {
         capture("experiments_closed", ready(runs = listOf(row(done = 24, closed = true))))
+    }
+
+    /** La ronda toca entera: es el único estado de la tarjeta que ofrece empezarla. */
+    @Test
+    @Config(qualifiers = TALL)
+    fun laRondaDeTransferenciaQueToca() {
+        capture("experiments_transfer_due", ready(transfer = TransferCard.Due(readings = 4, missing = null)))
     }
 
     /** La ronda toca y dos de sus lecturas se quedan fuera, cada una por su causa. */

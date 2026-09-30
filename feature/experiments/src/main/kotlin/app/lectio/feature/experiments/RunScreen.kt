@@ -136,7 +136,7 @@ private fun Report(
     if (content.anySession) Comparison(content)
     Prediction(content)
     Limits(content)
-    content.next?.let { NextSessionCard(it) }
+    content.next?.let { NextSessionCard(it, state, onIntent) }
     Conclusion(state, onIntent)
     CloseSection(content, state, onIntent)
 }
@@ -450,11 +450,20 @@ private fun ChunkFit(
 }
 
 /**
- * La plaza que toca, y que **todavía no se puede empezar desde aquí**: nadie escribe la sesión de un
- * experimento, y un botón que no hiciera nada sería peor que decirlo.
+ * La plaza que toca, y **empezarla**, que es lo único que se escribe de aquí además de la conclusión y
+ * del cierre.
+ *
+ * **Solo la plaza lista lleva botón**: con todas leídas, con una plaza que no se puede leer o sin plan
+ * que preparar no hay nada que empezar, y un botón que no hiciera nada sería peor que la frase
+ * (docs/09 G293, G325, G326). Y si la plaza ya la cumplió otra lectura, el botón **desaparece** en lugar
+ * de ofrecer un reintento que volvería a la misma plaza.
  */
 @Composable
-private fun NextSessionCard(next: NextSession) {
+private fun NextSessionCard(
+    next: NextSession,
+    state: RunUiState,
+    onIntent: (RunIntent) -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionTitle(stringResource(R.string.run_next_title))
@@ -475,10 +484,7 @@ private fun NextSessionCard(next: NextSession) {
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    Text(
-                        stringResource(R.string.run_next_cannot_start),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    StartSession(next, state, onIntent)
                 }
                 is NextSession.AllRead -> Text(
                     stringResource(R.string.run_next_all_read, next.totalSessions),
@@ -496,6 +502,44 @@ private fun NextSessionCard(next: NextSession) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
+        }
+    }
+}
+
+/**
+ * «Empezar la sesión N», o el aviso de que esa plaza ya está cumplida.
+ *
+ * Con [RunUiState.slotTaken] **no hay botón**: no se escribió nada, la plaza la tiene otra lectura y
+ * esta no contaría, así que reintentar sobre ella no arregla nada. Lo que arregla es volver a abrir la
+ * pantalla, que planifica la plaza siguiente, y eso es lo que dice la frase.
+ */
+@Composable
+private fun StartSession(
+    next: NextSession.Ready,
+    state: RunUiState,
+    onIntent: (RunIntent) -> Unit,
+) {
+    if (state.slotTaken) {
+        Text(
+            stringResource(R.string.run_next_slot_taken),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    } else {
+        if (state.startFailed) {
+            Text(
+                stringResource(R.string.run_next_start_error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Button(
+            onClick = { onIntent(RunIntent.StartSession) },
+            enabled = !state.starting,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = TOUCH_TARGET_DP.dp),
+        ) {
+            Text(stringResource(R.string.run_next_start, next.sessionNumber))
         }
     }
 }

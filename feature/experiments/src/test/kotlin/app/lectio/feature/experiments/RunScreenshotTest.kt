@@ -23,8 +23,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * El experimento con su informe (docs/10 §156b): recién preregistrado y sin nada medido, con las cinco
- * filas llenas, con una fila que no compara nada, con sesiones en una sola condición, cerrado con su
- * conclusión, y con la letra al 200 % (docs/07 §10).
+ * filas llenas, con una fila que no compara nada, con sesiones en una sola condición, con la plaza que
+ * toca ya cumplida por otra lectura, cerrado con su conclusión, y con la letra al 200 % (docs/07 §10).
  *
  * **Lo que estas capturas vigilan** es justo lo que la pantalla no puede hacer mal sin faltar a la
  * verdad: que el WPM real no salga nunca sin la comprensión al lado (regla 2), que ninguna cadena diga
@@ -84,6 +84,16 @@ class RunScreenshotTest {
                 conclusion = CONCLUSION,
             ),
         )
+    }
+
+    /**
+     * La plaza que toca ya la cumplió otra lectura: el aviso **sustituye al botón**, porque reintentar
+     * volvería a la misma plaza y esa sesión no contaría (`Started.SlotTaken`).
+     */
+    @Test
+    @Config(qualifiers = TALL)
+    fun laPlazaQueTocaYaEstaCumplida() {
+        capture("run_report_slot_taken", state(full(), slotTaken = true))
     }
 
     @Test
@@ -152,9 +162,11 @@ class RunScreenshotTest {
             drift = null,
         ),
         conclusion: String = "",
+        slotTaken: Boolean = false,
     ) = RunUiState(
         content = RunMapping.content(report, ExperimentSamples.slots(done = report.done), next),
         conclusion = conclusion,
+        slotTaken = slotTaken,
     )
 
     private fun capture(

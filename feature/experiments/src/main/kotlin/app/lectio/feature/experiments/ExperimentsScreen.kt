@@ -76,7 +76,7 @@ fun ExperimentsScreen(
         ) {
             when (val content = state.content) {
                 ExperimentsContent.Loading -> Unit
-                is ExperimentsContent.Ready -> ReadyList(content, onIntent)
+                is ExperimentsContent.Ready -> ReadyList(content, state, onIntent)
                 ExperimentsContent.Failed -> FailedList(onIntent)
             }
         }
@@ -86,6 +86,7 @@ fun ExperimentsScreen(
 @Composable
 private fun ReadyList(
     content: ExperimentsContent.Ready,
+    state: ExperimentsUiState,
     onIntent: (ExperimentsIntent) -> Unit,
 ) {
     Text(stringResource(R.string.experiments_intro), style = MaterialTheme.typography.bodyMedium)
@@ -100,7 +101,7 @@ private fun ReadyList(
         )
     }
     content.runs.forEach { row -> RunCard(row, onIntent) }
-    TransferSection(content.transfer)
+    TransferSection(content.transfer, state, onIntent)
 }
 
 @Composable
@@ -209,11 +210,19 @@ private fun RunCard(
 
 /**
  * La prueba de transferencia (docs/08 §4). Dice cuántas lecturas trae la ronda y **no cuáles**
- * (docs/10 §134c), y dice también que todavía no se puede empezar desde aquí: nadie escribe la sesión
- * de una ronda, y un botón que no hiciera nada sería peor que decirlo.
+ * (docs/10 §134c).
+ *
+ * **Solo la ronda que toca lleva botón**: si no toca, o si no hay texto para ninguna de sus lecturas, no
+ * hay nada que empezar, y un botón que no hiciera nada sería peor que la frase (docs/09 G293, G326). Una
+ * ronda a medias sí se empieza: se hace con las lecturas que tienen texto, y las demás vuelven en su
+ * turno siguiente.
  */
 @Composable
-private fun TransferSection(card: TransferCard) {
+private fun TransferSection(
+    card: TransferCard,
+    state: ExperimentsUiState,
+    onIntent: (ExperimentsIntent) -> Unit,
+) {
     Text(stringResource(R.string.experiments_transfer_title), style = MaterialTheme.typography.titleMedium)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -252,13 +261,32 @@ private fun TransferSection(card: TransferCard) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // en los tres estados, y no solo cuando toca: decir «faltan tres sesiones» sin decir que
-            // todavía no se puede empezar promete en presente algo que la app no hace (docs/09 G305)
-            Text(
-                stringResource(R.string.experiments_transfer_cannot_start),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            if (card is TransferCard.Due) StartRound(state, onIntent)
         }
+    }
+}
+
+/** «Empezar la ronda», que escribe su sesión con todas sus pruebas y lleva a su anfitrión. */
+@Composable
+private fun StartRound(
+    state: ExperimentsUiState,
+    onIntent: (ExperimentsIntent) -> Unit,
+) {
+    if (state.roundFailed) {
+        Text(
+            stringResource(R.string.experiments_transfer_start_error),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    Button(
+        onClick = { onIntent(ExperimentsIntent.StartRound) },
+        enabled = !state.startingRound,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = TOUCH_TARGET_DP.dp),
+    ) {
+        Text(stringResource(R.string.experiments_transfer_start))
     }
 }
 

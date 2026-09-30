@@ -91,7 +91,8 @@
         <item quantity="one">Para una lectura no hay ningún texto curado que cumpla lo que pide.</item>
         <item quantity="other">Para %1$d lecturas no hay ningún texto curado que cumpla lo que piden.</item>
     </plurals>
-    <string name="experiments_transfer_cannot_start">Todavía no se puede empezar una ronda desde aquí: falta la parte que escribe su sesión.</string>
+    <string name="experiments_transfer_start">Empezar la ronda</string>
+    <string name="experiments_transfer_start_error">No se pudo empezar la ronda. No se ha escrito nada: la ronda sigue pendiente.</string>
 
     <string name="experiments_error">No se pudo leer el estado de los experimentos.</string>
     <string name="experiments_retry">Reintentar</string>
@@ -328,13 +329,15 @@
     </plurals>
 
     <!--
-      La plaza que toca. Ninguno de sus estados ofrece empezar: nadie escribe todavía la sesión de
-      un experimento, y un botón que no hiciera nada sería peor que decirlo (P1).
+      La plaza que toca. Solo la plaza lista ofrece empezar: los otros tres estados no tienen nada que
+      empezar, y un botón que no hiciera nada sería peor que decirlo (P1, docs/09 G293 y G326).
     -->
     <string name="run_next_title">La siguiente sesión</string>
     <string name="run_next_ready">Toca la sesión %1$d de %2$d, en la condición %3$s.</string>
     <string name="run_next_all_read">Están leídas las %1$d sesiones: lo que queda es cerrar el experimento.</string>
-    <string name="run_next_cannot_start">Todavía no se puede empezar una sesión de experimento desde aquí: falta la parte que la escribe.</string>
+    <string name="run_next_start">Empezar la sesión %1$d</string>
+    <string name="run_next_start_error">No se pudo empezar la sesión. No se ha escrito nada: la plaza sigue libre.</string>
+    <string name="run_next_slot_taken">Esa plaza ya la cumplió otra lectura, así que no se ha escrito nada: esta sesión no contaría en el experimento. Vuelve a abrir esta pantalla y te dirá cuál es la plaza siguiente.</string>
     <string name="run_next_drift">Algún ajuste que la fila no congela ha cambiado desde la sesión anterior de este experimento, la del %1$s en la condición %2$s: hoy se presentaría de otra manera. No bloquea nada, y el informe cuenta al final cuántas lecturas divergen.</string>
     <string name="run_next_failed">No se pudo preparar la siguiente sesión.</string>
     <string name="run_next_problem_title">La plaza que toca no se puede leer, y no se salta: saltarla gastaría su texto.</string>

@@ -11,6 +11,8 @@ import app.lectio.domain.PreregisterExperiment
 import app.lectio.domain.SeedSource
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
+import app.lectio.domain.StartExperimentSession
+import app.lectio.domain.StartTransferRound
 import app.lectio.domain.SuggestedStart
 import app.lectio.domain.TextRepository
 import app.lectio.domain.TransferRepository
@@ -87,6 +89,34 @@ object ExperimentsModule {
         sessions: SessionRepository,
         experiments: ExperimentRepository,
     ): ClaimExperimentSlot = ClaimExperimentSlot(sessions, experiments)
+
+    /**
+     * Empezar la sesión de una plaza: la escribe con sus dos pasos y **ata la plaza en la misma
+     * llamada** ([claimExperimentSlot]), que es lo que impide que dos lecturas se repartan el mismo
+     * trozo. Es el único proveedor del grafo que escribe una sesión de experimento, y lo pide la
+     * pantalla del informe (`RunViewModel`), que es donde se ve qué plaza toca.
+     */
+    @Provides
+    fun startExperimentSession(
+        sessions: SessionRepository,
+        experiments: ExperimentRepository,
+        claim: ClaimExperimentSlot,
+        clock: Clock,
+        ids: IdSource,
+    ): StartExperimentSession = StartExperimentSession(sessions, experiments, claim, clock, ids)
+
+    /**
+     * Empezar la ronda de transferencia que toca: su sesión con todos sus pasos y **una fila de
+     * `transfer_test` por prueba**, con lo que cada una se equiparó. Lo pide la lista
+     * (`ExperimentsViewModel`), que es donde se ve si la ronda vence.
+     */
+    @Provides
+    fun startTransferRound(
+        sessions: SessionRepository,
+        transfers: TransferRepository,
+        clock: Clock,
+        ids: IdSource,
+    ): StartTransferRound = StartTransferRound(sessions, transfers, clock, ids)
 
     /**
      * La ronda de transferencia que toca (docs/08 §4), **con los experimentos**: sin ese último puerto

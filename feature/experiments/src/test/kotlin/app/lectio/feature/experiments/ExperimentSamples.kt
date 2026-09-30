@@ -140,7 +140,11 @@ internal object ExperimentSamples {
         config = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "NONE", orpAbSeed = null),
     )
 
-    private fun segment(index: Int): TextSegmentRecord = TextSegmentRecord(
+    /**
+     * El trozo que la plaza [index] reserva, con el identificador que [slots] le pone. Lo necesita
+     * también el arnés de [RunStartRig]: el plan de una plaza se cae a `TEXT_GONE` si su trozo no está.
+     */
+    fun segment(index: Int): TextSegmentRecord = TextSegmentRecord(
         id = "trozo-$index",
         textId = "texto-$index",
         kind = SegmentKind.CHUNK,
@@ -157,7 +161,8 @@ internal object ExperimentSamples {
         charCount = 2_500,
     )
 
-    private fun text(index: Int): TextRecord = TextRecord(
+    /** El texto de la plaza [index], como [segment]: los dos los pide el arnés de [RunStartRig]. */
+    fun text(index: Int): TextRecord = TextRecord(
         id = "texto-$index",
         title = "Texto curado $index",
         author = null,

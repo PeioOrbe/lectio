@@ -338,6 +338,10 @@ internal fun NavGraphBuilder.lectioGraph(
         ExperimentsRoute(
             onPreregister = { templateId -> navController.navigate(ExperimentSetup(templateId)) },
             onOpenRun = { runId -> navController.navigate(ExperimentRun(runId)) },
+            // «Empezar la ronda» → el anfitrión de su sesión, como «Entrenar»: la lista se queda
+            // debajo, y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice que la ronda
+            // se hizo y cuándo vuelve la siguiente.
+            onStartSession = navController::showSessionHost,
             onBack = { navController.popBackStack() },
         )
     }
@@ -353,10 +357,15 @@ internal fun NavGraphBuilder.lectioGraph(
             onBack = { navController.popBackStack() },
         )
     }
-    // El experimento y su informe, en una sola pantalla (docs/09 §15). No sale hacia ninguna sesión:
-    // nadie escribe todavía la sesión de un experimento, y un cable que nunca se llama es un cable que
-    // mañana nadie sabe si está usado (KDoc de `RunRoute`).
-    composable<ExperimentRun> { RunRoute(onBack = { navController.popBackStack() }) }
+    // El experimento y su informe, en una sola pantalla (docs/09 §15). «Empezar la sesión N» → el
+    // anfitrión de la sesión de la plaza, como «Entrenar»: el informe se queda debajo, y al terminar la
+    // sesión se vuelve aquí, donde la plaza ya cuenta como hecha y la tabla la incluye.
+    composable<ExperimentRun> {
+        RunRoute(
+            onStartSession = navController::showSessionHost,
+            onBack = { navController.popBackStack() },
+        )
+    }
     // «Hacer la línea base» → el anfitrión de su sesión, como «Entrenar»: el perfil se queda debajo,
     // y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice lo que la sesión dejó.
     composable<Profile> {
