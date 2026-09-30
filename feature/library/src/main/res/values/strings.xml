@@ -83,6 +83,14 @@
     <string name="library_continue">Seguir: trozo %1$d de %2$d</string>
     <string name="library_repeat">Repetir el trozo %1$d</string>
     <string name="library_repeat_hint">Repetir un trozo no cuenta como trozo nuevo: el progreso no cambia.</string>
+    <!--
+      Leer de corrido (fase 9), solo en un texto propio: «Seguir leyendo» no nombra ningún trozo porque el
+      lector lo elige por el marcador, y debajo va el lugar del libro (book_place_*, en :core:i18n). Es un
+      lugar, no un resultado: ningún WPM.
+    -->
+    <string name="library_continue_reading">Seguir leyendo</string>
+    <string name="library_start_reading">Empezar a leer</string>
+    <string name="library_continue_reading_hint">De corrido: al acabar un trozo empieza el siguiente, sin resumen ni preguntas entre uno y otro. Para medir la comprensión, abre un trozo de la lista.</string>
     <string name="library_read">Leer</string>
     <string name="library_chapters">Capítulos</string>
     <string name="library_chunks">Trozos</string>
@@ -145,4 +153,41 @@
     <string name="library_mode_chunked">Grupos de palabras</string>
     <string name="library_mode_guided">Fijaciones guiadas</string>
     <string name="library_mode_other">Otro modo</string>
+
+    <!--
+      La tarjeta «Preguntas del libro» (fase 9, docs/08 §8). No son una medida y la tarjeta lo dice
+      siempre; el resultado va en recuento, nunca en porcentaje ni junto a un WPM (CLAUDE.md, regla 2).
+      Lo pendiente solo se dice «en tu PC» cuando los ajustes dejan enviar: si no, lo que falta está en
+      Ajustes y es lo que se dice (P1).
+    -->
+    <string name="library_book_quiz_title">Preguntas del libro</string>
+    <string name="library_book_quiz_label">Las escribe un modelo en tu PC. No son una medida de comprensión: no cuentan en tus estadísticas ni cambian tu entrenamiento.</string>
+    <plurals name="library_book_quiz_ready">
+        <item quantity="one">%1$d pregunta lista</item>
+        <item quantity="other">%1$d preguntas listas</item>
+    </plurals>
+    <string name="library_book_quiz_none_ready">Todavía no hay ninguna pregunta lista.</string>
+    <!-- Los topes de la selección book_quiz_v1 (docs/01 🟦): por qué un cuestionario tendría menos de las listas. -->
+    <string name="library_book_quiz_pick_note">Un cuestionario empezado ahora tendría %1$d: cada uno elige como mucho %2$d, y entre ellas no más de %3$d sobre un mismo capítulo entero ni más de %4$d sobre el libro entero.</string>
+    <plurals name="library_book_quiz_pending_chunks">
+        <item quantity="one">Falta %1$d trozo por procesar en tu PC.</item>
+        <item quantity="other">Faltan %1$d trozos por procesar en tu PC.</item>
+    </plurals>
+    <plurals name="library_book_quiz_pending_chapters">
+        <item quantity="one">Falta %1$d capítulo por resumir en tu PC.</item>
+        <item quantity="other">Faltan %1$d capítulos por resumir en tu PC.</item>
+    </plurals>
+    <string name="library_book_quiz_pending_book">Faltan las preguntas del libro entero.</string>
+    <string name="library_book_quiz_unreachable">La última vez no se pudo conectar con tu PC.</string>
+    <string name="library_book_quiz_no_server">Falta la dirección de tu PC, o no se entiende, así que no se le envía nada. Se escribe en Ajustes, en la sección Avanzado / experimental.</string>
+    <string name="library_book_quiz_cleartext">La dirección de tu PC está fuera de tu red local y no va cifrada (http), así que no se le envía nada. Se cambia en Ajustes, en la sección Avanzado / experimental.</string>
+    <string name="library_book_quiz_not_confirmed">Falta confirmar el aviso de envío para la dirección de tu PC, en Ajustes, en la sección Avanzado / experimental. Hasta entonces no se le envía nada.</string>
+    <string name="library_book_quiz_disabled">Apagado en Ajustes: mientras siga así, no se envía a tu PC nada de lo que leas.</string>
+    <string name="library_book_quiz_nothing_read">Todavía no has leído entero ningún trozo de este libro.</string>
+    <string name="library_book_quiz_not_sent">Todavía no se ha enviado nada de este libro a tu PC: se envía lo que leas con la función encendida.</string>
+    <string name="library_book_quiz_no_questions">Tu PC procesó lo leído y no quedó ninguna pregunta utilizable.</string>
+    <string name="library_book_quiz_last">Último cuestionario: %1$d de %2$d</string>
+    <string name="library_book_quiz_answer_book">Responder las preguntas del libro</string>
+    <string name="library_book_quiz_answer_read">Responder las preguntas de lo leído</string>
+    <string name="library_book_quiz_resume">Seguir con el cuestionario empezado</string>
 </resources>

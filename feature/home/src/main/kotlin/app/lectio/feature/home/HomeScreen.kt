@@ -33,6 +33,8 @@ import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.text.BookPlaceLabel
+import app.lectio.core.ui.text.bookPlaceText
 import app.lectio.core.ui.text.difficultyLabel
 import app.lectio.core.ui.text.genreLabel
 import app.lectio.core.ui.text.levelLabel
@@ -42,7 +44,8 @@ import app.lectio.engine.adaptive.LevelTable
  * El inicio (docs/07 §8), sin estado: recibe el estado y devuelve intents (docs/02 §3.1).
  *
  * Arriba «Entrenar», con el nivel vigente y su palanca (fase 5); después la sesión sin terminar —una
- * lectura de un texto o una sesión con plan, con el paso por el que va—, el trozo con el que seguir, las
+ * lectura de un texto o una sesión con plan, con el paso por el que va—, el trozo con el que seguir —o,
+ * en un texto propio, el lugar del libro por el que sigue de corrido (fase 9)—, las
  * entradas —biblioteca, ejercicios, **experimentos** (desde la fase 8), importar un archivo, pegar un
  * texto— y los textos más recientes, que
  * abren su ficha. En la barra, el perfil, las **estadísticas** (el panel de §8.1–8.3, desde la fase 7) y los
@@ -270,18 +273,24 @@ private fun ResumeFrame(
     }
 }
 
-/** El trozo que toca del último texto leído (docs/10 §70d): su título y dónde se quedó. */
+/**
+ * El trozo que toca del último texto leído (docs/10 §70d): su título y dónde se quedó. De corrido (un
+ * texto propio, fase 9) dónde se quedó es un lugar en el libro, «La memoria · página 132 de 300 · 44 %»,
+ * porque «Seguir» no abre ese trozo desde el principio sino desde la palabra del marcador; trozo a trozo,
+ * el trozo que se va a leer, «Capítulo 3 · trozo 2 de 5». Un lugar, no un resultado: ningún WPM.
+ */
 @Composable
 private fun ContinueCardView(
     next: ContinueCard,
     onContinue: () -> Unit,
 ) {
+    val place = next.place?.takeIf { next.continuous }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.home_continue_title), style = MaterialTheme.typography.titleMedium)
             Text(next.title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                chunkLabel(next),
+                if (place != null) bookPlaceText(place) else chunkLabel(next),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -373,6 +382,8 @@ private fun HomeScreenPreview() {
                     chapter = "Capítulo 3",
                     chunkNumber = 2,
                     chunkCount = 5,
+                    continuous = true,
+                    place = BookPlaceLabel("Capítulo 3", page = 41, pageCount = 180, percent = 22, finished = false),
                 ),
                 recent = listOf(
                     sampleText("1", "El aprendizaje rápido", 1_240, 0.35),

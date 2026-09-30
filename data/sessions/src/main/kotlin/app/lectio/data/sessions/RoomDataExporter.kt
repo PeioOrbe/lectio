@@ -64,6 +64,8 @@ class RoomDataExporter(
     private val discontinuities get() = lectio.discontinuityDao()
     private val experimentRuns get() = lectio.experimentDao()
     private val transferTests get() = lectio.transferDao()
+    private val bookQuizzes get() = lectio.bookQuizDao()
+    private val summaries get() = lectio.summaryDao()
 
     override suspend fun writeTo(
         out: OutputStream,
@@ -123,6 +125,12 @@ class RoomDataExporter(
             experiments = experimentRuns.allRunsForExport().map { it.toRecord() },
             experimentSlots = experimentRuns.allSlotsForExport().map { it.toRecord() },
             transfers = transferTests.allForExport().map { it.toRecord() },
+            // Las dos del cuestionario del libro (v11), con el mismo aviso: sin estas líneas el paquete
+            // saldría con dos cabeceras y cero filas, que se lee como «no se hizo ningún cuestionario», y
+            // el volcado perdería lo respondido. Los traductores son los de `RoomBookQuizRepository`, que
+            // son la única copia.
+            bookQuizzes = bookQuizzes.allQuizzesForExport().map { it.toRecord() },
+            bookQuizItems = bookQuizzes.allItemsForExport().map { it.toRecord() },
             // Las seis que solo van al volcado. Se leen siempre, también para el paquete, y ahí las
             // ignora `ResearchBundleWriter`: son unos cientos de filas contra las decenas de miles
             // de `presentation_sample`, y partir la lectura en dos caminos es una forma de que uno
@@ -133,6 +141,10 @@ class RoomDataExporter(
             adaptiveUpdates = adaptive.allUpdatesForExport().map { it.toRecord() },
             levels = levels.allForExport().map { it.toRecord() },
             profiles = profiles.allForExport().map { it.toRecord() },
+            // La séptima, de la v11: la cola del modelo del PC. Solo la usa el volcado, y con sus
+            // traductores de `RoomSummaryRepository`. Sin ella, restaurar reenviaría al PC los trozos ya
+            // resumidos (docs/10 §145).
+            summaries = summaries.allForExport().map { it.toRecord() },
         )
     }
 

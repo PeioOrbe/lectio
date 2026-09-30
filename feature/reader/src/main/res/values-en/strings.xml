@@ -33,4 +33,24 @@
     <string name="reader_readout_words_per_fixation">%d words/fixation</string>
     <string name="reader_readout_fixations_per_line">%d fixations/line</string>
     <string name="reader_panel_speed_experiment">The experiment\'s preregistration set this block\'s speed: it can\'t be changed, and WPM isn\'t shown while the experiment is measuring.</string>
+
+    <string name="reader_continuous_stop_title">Stop here?</string>
+    <string name="reader_continuous_stop_body">The word you\'re on is saved: “Continue reading” brings you back to it, even on another day. Continuous reading doesn\'t measure comprehension, so stopping doesn\'t change any measurement.</string>
+    <string name="reader_continuous_stop_confirm">Stop</string>
+
+    <string name="reader_sitting_title_stopped">You stopped here</string>
+    <string name="reader_sitting_title_book_end">You\'ve reached the end of the book</string>
+    <plurals name="reader_sitting_chunks">
+        <item quantity="one">%d chunk finished</item>
+        <item quantity="other">%d chunks finished</item>
+    </plurals>
+    <plurals name="reader_sitting_chunks_left">
+        <item quantity="one">%d chunk left to read: the book isn\'t finished.</item>
+        <item quantity="other">%d chunks left to read: the book isn\'t finished.</item>
+    </plurals>
+    <string name="reader_sitting_unmeasured_note">Continuous reading asks no questions, so this speed comes without measured comprehension. To measure it, open a chunk from the text\'s page.</string>
+    <string name="reader_sitting_continue">Continue reading</string>
+    <string name="reader_sitting_book_questions">Answer the book\'s questions</string>
+    <string name="reader_sitting_book_questions_note">A language model on your PC writes them from what you\'ve read. They aren\'t a measurement: they don\'t change your training or your statistics.</string>
+    <string name="reader_sitting_book_questions_off">The book\'s questions, written by a language model on your PC, are turned off. You can turn them on in Settings, in the Advanced / experimental section.</string>
 </resources>

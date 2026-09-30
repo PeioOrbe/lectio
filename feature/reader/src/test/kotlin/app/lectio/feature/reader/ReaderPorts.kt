@@ -2,11 +2,13 @@ package app.lectio.feature.reader
 
 import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.AdaptiveStateRecord
+import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
@@ -14,16 +16,21 @@ import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.UserProfileRecord
+import app.lectio.core.model.finishedChunk
 import app.lectio.domain.AdaptiveRepository
+import app.lectio.domain.BookQuizRepository
+import app.lectio.domain.BookQuizSummary
 import app.lectio.domain.IdSource
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SessionWriteRules
 import app.lectio.domain.SettingsRepository
+import app.lectio.domain.StoredBookQuestion
 import app.lectio.domain.TextRepository
 import java.lang.reflect.Proxy
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -31,6 +38,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /*
@@ -92,6 +100,12 @@ internal class MemoryTexts : TextRepository by untouched<TextRepository>() {
 
     override fun observeSegments(textId: String): Flow<List<TextSegmentRecord>> =
         segmentsByText.map { it[textId].orEmpty() }.distinctUntilChanged()
+
+    /** Cambia la fila de un texto ya guardado —curado, quitado—, con su contenido y sus trozos intactos. */
+    fun replace(record: TextRecord) {
+        check(record.id in records.value) { "el texto ${record.id} no está guardado" }
+        records.value += record.id to record
+    }
 }
 
 /**
@@ -220,9 +234,41 @@ internal class MemorySessions(
         all.values.filter { it.textId == textId }.sortedByDescending { it.startedAt }
     }.distinctUntilChanged()
 
+    /** Los trozos leídos: completos o terminados por una continuación (`finishedChunk`, v11). */
     override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = sessions.map { all ->
-        all.values.filter { it.textId == textId && it.completed }.mapNotNull { it.segmentId }.toSet()
+        all.values.filter { it.textId == textId && it.finishedChunk }.mapNotNull { it.segmentId }.toSet()
     }.distinctUntilChanged()
+
+    /**
+     * Como `BlockDao.lastEndWordOfSegment`: el `endWordIndex` del fragmento más reciente, por `endedAt`,
+     * de cualquier paso que leyó [segmentId]; los que no llegaron a ninguna palabra no cuentan.
+     */
+    override suspend fun lastWordReadIn(segmentId: String): Int? = blocks
+        .filter { it.endWordIndex >= 0 && segmentOf(it) == segmentId }
+        .maxWithOrNull(compareBy<BlockRecord>({ it.endedAt }, { it.orderIndex }))
+        ?.endWordIndex
+
+    /** El trozo del paso de un fragmento: el del paso guardado o, en una sesión de un texto, el de su espejo. */
+    private fun segmentOf(block: BlockRecord): String? = stepRows.value[block.sessionId to block.stepIndex]
+        ?.segmentId
+        ?: sessions.value[block.sessionId]
+            ?.takeIf { block.stepIndex == 0 && it.planKind == SessionPlanKind.READING }
+            ?.segmentId
+
+    /** Como Room: la sesión abierta con la actividad más reciente, si es de [since] o posterior. */
+    override suspend fun latestOpenSince(since: Instant): SessionRecord? = sessions.value.values
+        .filter { it.isOpen && !activityOf(it).isBefore(since) }
+        .maxByOrNull { activityOf(it) }
+
+    override suspend fun openBefore(before: Instant): List<SessionRecord> = sessions.value.values
+        .filter { it.isOpen && activityOf(it).isBefore(before) }
+
+    /** La última actividad guardada (docs/10 §103): el comienzo, el cierre de un fragmento o el final de un paso. */
+    private fun activityOf(session: SessionRecord): Instant {
+        val fragments = blocks.filter { it.sessionId == session.id }.map { it.endedAt }
+        val steps = stepRows.value.values.filter { it.sessionId == session.id }.mapNotNull { it.completedAt }
+        return (fragments + steps + session.startedAt).max()
+    }
 
     /** Las del lector son de un texto: sus lecturas son sus pasos 0, espejos de ellas, la más reciente primero. */
     override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> = sessions.map { all ->
@@ -301,4 +347,106 @@ internal class TickingClock(private var now: Instant = Instant.parse("2026-09-23
     override fun getZone(): ZoneId = ZoneOffset.UTC
 
     override fun withZone(zone: ZoneId?): Clock = this
+
+    /** Salta [by] hacia delante: «otro día», o pasada la ventana de retomar (docs/10 §103). */
+    fun advance(by: Duration) {
+        now = now.plus(by)
+    }
+}
+
+/**
+ * Las preguntas del libro de ningún texto y ningún cuestionario: lo que la oferta del lector lee de este
+ * puerto. Si se ofrece o no lo deciden el texto y el acceso (`BookGeneration.access`), como en la ficha.
+ */
+internal class NoBookQuizzes : BookQuizRepository by untouched<BookQuizRepository>() {
+    override fun observeRemoteQuestionsOf(
+        textId: String,
+        textHash: String,
+    ): Flow<List<StoredBookQuestion>> = flowOf(emptyList())
+
+    override fun observeSummariesOf(textId: String): Flow<List<BookQuizSummary>> = flowOf(emptyList())
+}
+
+/**
+ * Un adaptativo con estado en cada bucket cuyo último ajuste **anuncia un sondeo** (docs/04 §6.5): el
+ * objetivo del bucket es [targetWpm] y el sondeo, [probeWpm]. Cuenta cuántas veces se le pregunta, que es
+ * cuántas veces se pidió la sugerencia de partida (`SuggestedStart`), y si se leyó el anuncio.
+ */
+internal class AnnouncedProbe(
+    private val targetWpm: Int,
+    private val probeWpm: Int,
+) : AdaptiveRepository by untouched<AdaptiveRepository>() {
+    /** Estados pedidos: uno por sugerencia. */
+    var stateReads = 0
+        private set
+
+    /** Anuncios leídos: solo los lee una sugerencia que admite sondeo. */
+    var announcementReads = 0
+        private set
+
+    override suspend fun get(bucket: AdaptiveBucket): AdaptiveStateRecord {
+        stateReads++
+        return AdaptiveStateRecord(
+            bucket = bucket,
+            priorAsymptote = PRIOR_ASYMPTOTE,
+            priorW50 = W50,
+            priorSlope = SLOPE,
+            w50 = W50,
+            slope = SLOPE,
+            asymptote = PRIOR_ASYMPTOTE,
+            fitConfidence = CONFIDENCE,
+            observationCount = OBSERVATIONS,
+            currentTargetWpm = targetWpm,
+            sustainableWpm = targetWpm,
+            sustainableWpmError = ERROR_WPM,
+            plateauDetected = false,
+            plateauWpm = null,
+            lastComprehension = null,
+            consecutiveHighComprehension = 0,
+            consecutiveLowComprehension = 0,
+            sessionsSinceProbe = OBSERVATIONS,
+            fatigueCap = null,
+            updatedAt = Instant.EPOCH,
+        )
+    }
+
+    override suspend fun updatesOf(
+        bucket: AdaptiveBucket,
+        limit: Int,
+    ): List<AdaptiveUpdateRecord> {
+        announcementReads++
+        val announcement = AdaptiveUpdateRecord(
+            id = "anuncio",
+            sessionId = "anterior",
+            bucket = bucket,
+            observedWpm = null,
+            observedComprehensionRaw = null,
+            observedComprehensionCorrected = null,
+            observationWeight = 0.0,
+            reason = "NOT_MEASURED",
+            targetBefore = targetWpm,
+            targetAfter = targetWpm,
+            sustainableWpm = null,
+            sustainableWpmError = null,
+            fitConfidence = CONFIDENCE,
+            observationCount = OBSERVATIONS,
+            curveActive = false,
+            plateauDetected = false,
+            probeNext = true,
+            probeWpm = probeWpm,
+            fatigueAdvice = emptyList(),
+            plateauAdvice = emptyList(),
+            recordedAt = Instant.EPOCH,
+        )
+        return listOf(announcement).take(limit)
+    }
+
+    private companion object {
+        const val PRIOR_ASYMPTOTE = 0.9
+        const val W50 = 500.0
+        const val SLOPE = 0.01
+        const val CONFIDENCE = 0.5
+        const val OBSERVATIONS = 5
+        const val ERROR_WPM = 20
+    }
 }

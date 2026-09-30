@@ -1,0 +1,504 @@
+package app.lectio.feature.reader
+
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.SessionRole
+import app.lectio.core.model.UserPreferences
+import app.lectio.core.ui.text.toLabel
+import app.lectio.domain.RecordBlock
+import app.lectio.domain.RemoteModelAccess
+import app.lectio.domain.SessionLifecycle
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * La lectura de corrido (fase 9) de punta a punta, con el arnés de [ReaderRig]: un texto propio de tres
+ * trozos que se lee sin decidir cuánto —una sesión por trozo, sin resumen ni preguntas entre ellos—, el
+ * resumen de la tanda al parar o al llegar al final, «Seguir leyendo» por la palabra guardada, y las
+ * continuaciones, que terminan el trozo sin ser nunca completas (docs/03 §2.3).
+ */
+class ReaderContinuousTest : StringSpec({
+    "al acabar un trozo sigue el siguiente sin resumen, a la velocidad que se llevaba y sin sondeo" {
+        readerTest(BOOK_PREFS) { rig ->
+            val adaptive = AnnouncedProbe(targetWpm = TARGET_WPM, probeWpm = PROBE_WPM)
+            rig.adaptive = adaptive
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            chunks shouldHaveSize 3
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+
+            // el primer trozo pide la sugerencia sin sondeo: sin preguntas no hay con qué medirlo (D5)
+            vm.reading().continuous shouldBe true
+            vm.reading().wpm shouldBe TARGET_WPM
+            rig.sessions.all.single().role shouldBe SessionRole.STANDARD.name
+            rig.go(vm)
+            rig.send(vm, ReaderIntent.SpeedUp)
+            val wpm = vm.reading().wpm
+            wpm shouldBe TARGET_WPM + STEP
+            rig.toEnd(vm)
+
+            // ni resumen ni cuestionario: el trozo siguiente, preparándose en el mismo lector
+            vm.uiState.value shouldBe ReaderUiState.Loading
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[1].id
+            val first = rig.sessions.all.single()
+            first.isOpen shouldBe false
+            first.completed shouldBe true
+            first.continuedToEnd shouldBe false
+            first.segmentId shouldBe chunks[0].id
+
+            rig.compile(vm)
+            val second = rig.sessions.all.last()
+            second.isOpen shouldBe true
+            second.segmentId shouldBe chunks[1].id
+            second.nominalWpm shouldBe wpm
+            second.role shouldBe SessionRole.STANDARD.name
+            val reading = vm.reading()
+            reading.wpm shouldBe wpm
+            reading.runner.currentWord shouldBe 0
+            reading.resumed shouldBe false
+            // la cuenta atrás del trozo nuevo es de principio: dice dónde va la lectura en el libro
+            reading.started shouldBe false
+            reading.continuous shouldBe true
+            reading.book.shouldNotBeNull().wordsBefore shouldBe chunks[0].wordCount
+            // una sola sugerencia en toda la tanda, y sin leer el anuncio del sondeo
+            adaptive.stateReads shouldBe 1
+            adaptive.announcementReads shouldBe 0
+            // las dos sesiones son de la misma tanda: la de la primera
+            first.sittingId shouldBe first.id
+            second.sittingId shouldBe first.id
+            rig.events.shouldBeEmpty()
+        }
+    }
+
+    "parar a mitad de un trozo enseña el resumen de la tanda, con las sumas de sus sesiones, sin salir ni preguntar" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            rig.readChunk(vm)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+
+            // parar es el diálogo de salida: con el reloj parado, y confirmado, al resumen de la tanda
+            rig.send(vm, ReaderIntent.RequestExit)
+            vm.reading().confirmExit shouldBe true
+            rig.send(vm, ReaderIntent.ConfirmExit)
+
+            val (first, second) = rig.sessions.all
+            second.isOpen shouldBe false
+            second.completed shouldBe false
+            second.continuedToEnd shouldBe false
+            second.sittingId shouldBe first.sittingId
+            val summary = vm.uiState.value.shouldBeInstanceOf<ReaderUiState.SittingEnded>().summary
+            summary.textId shouldBe text.id
+            summary.wordsPresented shouldBe first.wordsPresented + second.wordsPresented
+            summary.activeMillis shouldBe first.activeMillis + second.activeMillis
+            summary.achievedWpm shouldBe
+                RecordBlock.wpm(summary.wordsPresented, summary.activeMillis * RecordBlock.NANOS_PER_MILLI)
+            summary.chunksFinished shouldBe 1
+            summary.bookFinished shouldBe false
+            summary.reachedBookEnd shouldBe false
+            summary.chunksLeft shouldBe 0
+            summary.offerBookQuiz shouldBe false
+            // el lector y la ficha dicen lo mismo: donde se paró es donde «Seguir leyendo» vuelve
+            summary.place shouldBe rig.progressOf(text.id).shouldNotBeNull().place.shouldNotBeNull().toLabel()
+            summary.place.shouldNotBeNull().finished shouldBe false
+            // ni salida ni cuestionario: la tanda se queda en el lector hasta que se sale
+            rig.events.shouldBeEmpty()
+            rig.send(vm, ReaderIntent.Leave)
+            rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+        }
+    }
+
+    "«Seguir leyendo» abre otra tanda por la palabra guardada, que termina el trozo sin ser completa" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            rig.readChunk(vm)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.RequestExit, ReaderIntent.ConfirmExit)
+            val (first, stopped) = rig.sessions.all
+            val lastSeen = rig.sessions.blocks.filter { it.sessionId == stopped.id }.maxOf { it.endWordIndex }
+
+            rig.send(vm, ReaderIntent.ContinueReading)
+            vm.uiState.value shouldBe ReaderUiState.Loading
+            rig.compile(vm)
+
+            rig.sessions.all shouldHaveSize 3
+            val third = rig.sessions.all.last()
+            third.isOpen shouldBe true
+            third.segmentId shouldBe chunks[1].id
+            // otra tanda: su propio id, no el de la parada
+            third.sittingId shouldBe third.id
+            third.sittingId shouldNotBe first.sittingId
+            val reading = vm.reading()
+            reading.runner.currentWord shouldBe lastSeen + 1
+            reading.resumed shouldBe true
+            reading.continuous shouldBe true
+
+            rig.go(vm)
+            rig.toEnd(vm)
+            val closed = rig.sessions.get(third.id).shouldNotBeNull()
+            closed.completed shouldBe false
+            closed.continuedToEnd shouldBe true
+            closed.excludedFromAnalysis shouldBe true
+            // el trozo queda leído para el libro, y la tanda sigue por el siguiente
+            val progress = rig.progressOf(text.id).shouldNotBeNull()
+            progress.overview.chunksRead shouldBe 2
+            progress.overview.chapters.flatMap { it.chunks }.single { it.segment.id == chunks[1].id }.read shouldBe true
+            vm.uiState.value shouldBe ReaderUiState.Loading
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[2].id
+        }
+    }
+
+    "otro día, «Seguir leyendo» cierra la sesión que quedó abierta y abre otra en la palabra exacta" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val saved = rig.interruptedContinuously(text.id)
+            val old = rig.sessions.all.single()
+
+            rig.clock.advance(SessionLifecycle.RESUME_WINDOW.plus(Duration.ofMinutes(1)))
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+
+            val closed = rig.sessions.get(old.id).shouldNotBeNull()
+            closed.isOpen shouldBe false
+            closed.completed shouldBe false
+            rig.sessions.all shouldHaveSize 2
+            val fresh = rig.sessions.all.last()
+            fresh.isOpen shouldBe true
+            fresh.segmentId shouldBe chunks[0].id
+            fresh.sittingId shouldBe fresh.id
+            vm.reading().runner.currentWord shouldBe saved.endWordIndex + 1
+            vm.reading().resumed shouldBe true
+
+            // la continuación hereda lo de antes sin contarlo, y al llegar al final deja el trozo leído
+            rig.go(vm)
+            rig.toEnd(vm)
+            val ended = rig.sessions.get(fresh.id).shouldNotBeNull()
+            ended.completed shouldBe false
+            ended.continuedToEnd shouldBe true
+            ended.wordsPresented shouldBe rig.sessions.blocks.filter { it.sessionId == fresh.id }
+                .flatMap { it.startWordIndex..it.endWordIndex }
+                .toSet()
+                .size
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[1].id
+        }
+    }
+
+    "dentro de la ventana de 30 minutos se retoma la misma sesión, que al terminar el trozo queda completa" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val saved = rig.interruptedContinuously(text.id)
+            val old = rig.sessions.all.single()
+
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            rig.sessions.all.single().id shouldBe old.id
+            rig.sessions.all.single().isOpen shouldBe true
+            vm.reading().continuous shouldBe true
+            vm.reading().runner.currentWord shouldBe saved.endWordIndex + 1
+
+            rig.go(vm)
+            rig.toEnd(vm)
+            val closed = rig.sessions.get(old.id).shouldNotBeNull()
+            closed.completed shouldBe true
+            closed.continuedToEnd shouldBe false
+            // y sigue encadenando, en una tanda nueva: la retomada se queda en la suya
+            rig.compile(vm)
+            val next = rig.sessions.all.last()
+            next.segmentId shouldBe chunks[1].id
+            next.sittingId shouldBe next.id
+            next.sittingId shouldNotBe closed.sittingId
+        }
+    }
+
+    "«Retomar» de corrido sigue la sesión pedida y, al terminar su trozo, encadena el siguiente" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            // una lectura trozo a trozo, desde la ficha, que se queda abierta
+            val before = rig.viewModel()
+            rig.open(before, text.id, segmentId = chunks[0].id)
+            rig.go(before)
+            rig.frames(before, FRAMES)
+            rig.send(before, ReaderIntent.WentToBackground)
+            val open = rig.sessions.all.single()
+            open.sittingId.shouldBeNull()
+
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = open.id, continuous = true)
+            rig.sessions.all.single().id shouldBe open.id
+            vm.reading().continuous shouldBe true
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            val closed = rig.sessions.get(open.id).shouldNotBeNull()
+            closed.completed shouldBe true
+            closed.sittingId.shouldBeNull()
+            vm.uiState.value shouldBe ReaderUiState.Loading
+            rig.compile(vm)
+            val next = rig.sessions.all.last()
+            next.segmentId shouldBe chunks[1].id
+            next.sittingId shouldBe next.id
+        }
+    }
+
+    "al acabar el último trozo sale el resumen del libro terminado, y el cuestionario del libro por la navegación" {
+        readerTest(BOOK_PREFS) { rig ->
+            rig.remoteAccess = RemoteModelAccess.READY
+            val text = rig.import(BOOK)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            rig.readChunk(vm)
+            rig.readChunk(vm)
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            val summary = vm.uiState.value.shouldBeInstanceOf<ReaderUiState.SittingEnded>().summary
+            summary.bookFinished shouldBe true
+            summary.reachedBookEnd shouldBe true
+            summary.chunksLeft shouldBe 0
+            summary.chunksFinished shouldBe 3
+            val place = summary.place.shouldNotBeNull()
+            place.finished shouldBe true
+            place.percent shouldBe 100
+            summary.wordsPresented shouldBe rig.sessions.all.sumOf { it.wordsPresented }
+            // con la función encendida, la tarjeta de la ficha se vería: el lector ofrece lo mismo
+            summary.offerBookQuiz shouldBe true
+            summary.bookQuizTurnedOff shouldBe false
+            rig.sessions.all shouldHaveSize 3
+            rig.sessions.all.forEach { s ->
+                s.completed shouldBe true
+                s.sittingId shouldBe rig.sessions.all.first().id
+            }
+            rig.events.shouldBeEmpty()
+
+            rig.send(vm, ReaderIntent.OpenBookQuiz)
+            rig.events shouldContainExactly listOf(ReaderEvent.OpenBookQuiz(text.id))
+        }
+    }
+
+    "con la función apagada, el final del libro dice que las preguntas están apagadas en vez de ofrecerlas" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            val summary = vm.uiState.value.shouldBeInstanceOf<ReaderUiState.SittingEnded>().summary
+            summary.bookFinished shouldBe true
+            summary.offerBookQuiz shouldBe false
+            summary.bookQuizTurnedOff shouldBe true
+            rig.events.shouldBeEmpty()
+        }
+    }
+
+    "en un texto que no va al PC el final del libro no ofrece el cuestionario ni dice que esté apagado" {
+        readerTest { rig ->
+            rig.remoteAccess = RemoteModelAccess.READY
+            val text = rig.import(SHORT)
+            // quitado de la biblioteca mientras se leía: ya no va al modelo del PC (SummaryPlanner.isEligible)
+            rig.texts.replace(text.copy(removedAt = Instant.parse("2026-09-23T10:00:00Z")))
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            val summary = vm.uiState.value.shouldBeInstanceOf<ReaderUiState.SittingEnded>().summary
+            summary.bookFinished shouldBe true
+            summary.offerBookQuiz shouldBe false
+            summary.bookQuizTurnedOff shouldBe false
+        }
+    }
+
+    "llegar al último trozo con uno anterior sin leer no es terminar el libro: dice dónde y cuántos faltan (H13)" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            // el trozo 2 leído desde la ficha: el marcador sigue por el 3, y el 1 queda detrás sin leer
+            val before = rig.viewModel()
+            rig.open(before, text.id, segmentId = chunks[1].id)
+            rig.go(before)
+            rig.toEnd(before)
+
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[2].id
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            val summary = vm.uiState.value.shouldBeInstanceOf<ReaderUiState.SittingEnded>().summary
+            summary.reachedBookEnd shouldBe true
+            summary.bookFinished shouldBe false
+            summary.chunksLeft shouldBe 1
+            // el final del último trozo, que `placeAt` da por terminado al 100 %: aquí ni lo uno ni lo otro
+            val place = summary.place.shouldNotBeNull()
+            place.finished shouldBe false
+            place.percent shouldBe 99
+
+            // «Seguir leyendo» lleva al trozo que falta
+            rig.send(vm, ReaderIntent.ContinueReading)
+            rig.compile(vm)
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[0].id
+            vm.reading().runner.currentWord shouldBe 0
+        }
+    }
+
+    "la cuenta atrás de un trozo que abre un capítulo con título lleva el título; la de uno a mitad, no" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.importBook(listOf("La memoria" to 6, "El olvido" to 3))
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            chunks shouldHaveSize 3
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+
+            vm.reading().chapterCard shouldBe "La memoria"
+            vm.reading().book.shouldNotBeNull().chapterLabel shouldBe "La memoria"
+            rig.readChunk(vm)
+            vm.reading().chapterCard.shouldBeNull()
+            vm.reading().book.shouldNotBeNull().chapterLabel shouldBe "La memoria"
+            rig.readChunk(vm)
+            vm.reading().chapterCard shouldBe "El olvido"
+
+            // trozo a trozo no hay tarjeta: la cuenta atrás dice qué trozo es, como siempre
+            val other = rig.viewModel()
+            rig.open(other, text.id, segmentId = chunks[0].id)
+            other.reading().continuous shouldBe false
+            other.reading().chapterCard.shouldBeNull()
+            other.reading().chunk.shouldNotBeNull().chapter shouldBe "La memoria"
+        }
+    }
+
+    "un texto curado no va de corrido: se lee trozo a trozo, con su resumen y sus preguntas" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            rig.texts.replace(text.copy(isCurated = true))
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            vm.reading().continuous shouldBe false
+            vm.reading().chapterCard.shouldBeNull()
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            val summary = vm.uiState.value.shouldBeInstanceOf<ReaderUiState.Finished>().summary
+            summary.completed shouldBe true
+            summary.canMeasure shouldBe true
+            rig.sessions.all.single().sittingId.shouldBeNull()
+        }
+    }
+
+    "de corrido, un ajuste congelado reabre en la misma palabra; esa sesión termina el trozo y la tanda sigue (G12)" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            val word = vm.reading().runner.currentWord
+            word shouldBeGreaterThan 0
+
+            rig.send(vm, ReaderIntent.OpenPanel, ReaderIntent.ToggleOrp)
+            rig.compile(vm)
+            rig.sessions.all shouldHaveSize 2
+            val (first, second) = rig.sessions.all
+            first.isOpen shouldBe false
+            first.completed shouldBe false
+            second.segmentId shouldBe chunks[0].id
+            second.sittingId shouldBe first.sittingId
+            vm.reading().runner.currentWord shouldBe word
+            vm.reading().continuous shouldBe true
+            // a mitad del trozo no se abre ningún capítulo
+            vm.reading().chapterCard.shouldBeNull()
+
+            rig.go(vm)
+            rig.toEnd(vm)
+            val ended = rig.sessions.get(second.id).shouldNotBeNull()
+            ended.continuedToEnd shouldBe true
+            ended.completed shouldBe false
+            // sin resumen: el trozo queda leído y la tanda sigue por el siguiente
+            vm.uiState.value shouldBe ReaderUiState.Loading
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[1].id
+            rig.progressOf(text.id).shouldNotBeNull().overview.chunksRead shouldBe 1
+        }
+    }
+
+    "trozo a trozo, una continuación de G12 retomada que llega al final no es completa ni se puede medir" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.OpenPanel, ReaderIntent.ToggleOrp)
+            rig.compile(vm)
+            val continuation = rig.sessions.all.last()
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.WentToBackground)
+            rig.sessions.blocks.first { it.sessionId == continuation.id }.startWordIndex shouldBeGreaterThan 0
+
+            // retomada dentro de la ventana: hereda lo de antes y ve el resto, pero no lo vio entero de una vez
+            val next = rig.viewModel()
+            rig.open(next, text.id, sessionId = continuation.id)
+            rig.go(next)
+            rig.toEnd(next)
+
+            val closed = rig.sessions.get(continuation.id).shouldNotBeNull()
+            closed.completed shouldBe false
+            closed.continuedToEnd shouldBe true
+            closed.excludedFromAnalysis shouldBe true
+            val summary = next.uiState.value.shouldBeInstanceOf<ReaderUiState.Finished>().summary
+            summary.completed shouldBe false
+            summary.canMeasure shouldBe false
+            rig.sessions.all.forEach { it.sittingId.shouldBeNull() }
+        }
+    }
+})
+
+/** Lee el trozo que está en la cuenta atrás hasta el final, y mide el siguiente, que la tanda ya preparó. */
+private fun ReaderRig.readChunk(vm: ReaderViewModel) {
+    go(vm)
+    toEnd(vm)
+    compile(vm)
+}
+
+/**
+ * Una tanda de corrido interrumpida a mitad del primer trozo: presenta un rato y pasa a segundo plano, que
+ * guarda el fragmento con la sesión abierta. Devuelve ese fragmento.
+ */
+private fun ReaderRig.interruptedContinuously(textId: String) = viewModel().let { vm ->
+    open(vm, textId, continuous = true)
+    go(vm)
+    frames(vm, FRAMES)
+    send(vm, ReaderIntent.WentToBackground)
+    sessions.blocks.single()
+}
+
+private const val FRAMES = 30
+private const val STEP = 25
+private const val TARGET_WPM = 300
+private const val PROBE_WPM = 345
+
+/** Trozos de 100 a 200 palabras: el libro de nueve párrafos de 50 sale en tres de 150. */
+private val BOOK_PREFS = UserPreferences(chunkMinWords = 100, chunkMaxWords = 200)
+
+/** Un libro propio sin capítulos: nueve párrafos de [ReaderRig.PARAGRAPH_WORDS] palabras. */
+private val BOOK = (0 until 9).joinToString("\n") { ReaderRig.bookParagraph(it) }

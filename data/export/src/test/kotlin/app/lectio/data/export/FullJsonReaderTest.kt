@@ -1,13 +1,21 @@
 package app.lectio.data.export
 
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.TextSource
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Instant
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Leer un `lectio-full.json` (docs/03 §5): el otro sentido del volcado.
@@ -131,6 +139,134 @@ class FullJsonReaderTest : StringSpec({
             leido.backup.data.experimentSlots.shouldBeEmpty()
             leido.backup.data.transfers.shouldBeEmpty()
         }
+        withClue("y las tres de la v11 también, con su lista vacía y no con un error") {
+            // Un volcado de la v10 no las trae y no pasa por aquí: lo sube la subida explícita, que las
+            // vacía a propósito (ver el test de la v10). Este es el fichero recortado a mano.
+            leido.backup.data.summaries.shouldBeEmpty()
+            leido.backup.data.bookQuizzes.shouldBeEmpty()
+            leido.backup.data.bookQuizItems.shouldBeEmpty()
+        }
+    }
+
+    "la cola del modelo va y vuelve igual, y sus nulos siguen siendo nulos" {
+        // Una fila PENDING no tiene resumen, ni modelo, ni fecha de fin: «todavía no ha terminado». Un
+        // `""` o un instante por defecto por el camino diría «hubo uno vacío», y la cola, al restaurarse,
+        // daría por hecha una fila que no lo está.
+        val pendiente = FullExport.pendingSummary()
+        val hecha = FullExport.doneSummary()
+        val fichero = FullJson.dump(ExportData(summaries = listOf(pendiente, hecha)), context)
+
+        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 8)
+
+        leido.shouldBeInstanceOf<BackupParse.Ok>()
+        leido.backup.data.summaries shouldBe listOf(pendiente, hecha)
+        withClue("los cuatro nulos de la pendiente, uno a uno") {
+            val vuelta = leido.backup.data.summaries.first()
+            vuelta.summary shouldBe null
+            vuelta.model shouldBe null
+            vuelta.promptVersion shouldBe null
+            vuelta.completedAt shouldBe null
+        }
+    }
+
+    "un volcado de la v11 con el cuestionario del libro se lee entero" {
+        // Las dos tablas, con los tres estados de una respuesta que no son un cero: respondida, en blanco
+        // y —en otro cuestionario— sin corregir.
+        val sinEntregar = FullExport.bookQuiz().copy(id = "bq2", completedAt = null)
+        val sinCorregir = FullExport.answeredItem().copy(
+            quizId = "bq2",
+            selectedIndex = null,
+            isCorrect = null,
+            responseMillis = null,
+            answeredAt = null,
+        )
+        val datos = ExportData(
+            bookQuizzes = listOf(FullExport.bookQuiz(), sinEntregar),
+            bookQuizItems = listOf(FullExport.answeredItem(), FullExport.blankItem(), sinCorregir),
+        )
+
+        val leido = FullJsonReader.parse(FullJson.dump(datos, context.copy(lectioSchemaVersion = 11)), 11)
+
+        leido.shouldBeInstanceOf<BackupParse.Ok>()
+        leido.backup.data.bookQuizzes shouldBe datos.bookQuizzes
+        leido.backup.data.bookQuizItems shouldBe datos.bookQuizItems
+        withClue("en blanco es false y sin corregir es null: no son lo mismo") {
+            leido.backup.data.bookQuizItems[1].isCorrect shouldBe false
+            leido.backup.data.bookQuizItems[2].isCorrect shouldBe null
+        }
+    }
+
+    "un volcado de la v10 se acepta y se sube con lo mismo que escribe la migración" {
+        // Decidido al integrar la oleada 1 (H14): sin esto, cada copia escrita antes de actualizar —la
+        // diaria incluida— habría dejado de restaurarse el día de la actualización. La subida es la de
+        // MIGRATION_10_11, columna a columna, y no se deduce nada que no escriba ella.
+        val v11 = FullExport.data()
+        val pegado = v11.texts.single().copy(id = "t2", contentHash = "h-t2", source = TextSource.PASTED)
+        val fichero = comoV10(FullJson.dump(v11.copy(texts = v11.texts + pegado), context))
+
+        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 11)
+
+        leido.shouldBeInstanceOf<BackupParse.Ok>()
+        val datos = leido.backup.data
+        withClue("el PDF de la v10 tenía páginas y su mapa no se calculó: «UNKNOWN»") {
+            datos.texts.single { it.source == TextSource.PDF }.pageMap shouldBe ImportProvenance.UNKNOWN
+        }
+        withClue("y el texto pegado no tiene páginas: nulo, que es un hecho y no un «no se sabe»") {
+            datos.texts.single { it.source == TextSource.PASTED }.pageMap shouldBe null
+        }
+        withClue("ninguna continuación terminada ni ninguna tanda: la v10 no las tenía") {
+            datos.sessions.map { it.continuedToEnd to it.sittingId } shouldBe listOf(false to null)
+            datos.steps.map { it.continuedToEnd to it.sittingId } shouldBe listOf(false to null)
+        }
+        withClue("las tres tablas nuevas, vacías") {
+            datos.summaries.shouldBeEmpty()
+            datos.bookQuizzes.shouldBeEmpty()
+            datos.bookQuizItems.shouldBeEmpty()
+        }
+        withClue("lo demás llega tal cual") {
+            datos.probes shouldBe v11.probes
+            datos.experiments shouldBe v11.experiments
+            datos.questions shouldBe v11.questions
+        }
+        withClue("y la cabecera dice lo que el fichero es, no en qué se ha convertido") {
+            leido.backup.lectioSchemaVersion shouldBe 10
+        }
+    }
+
+    "un volcado que dice ser de la v10 y trae algo de la v11 no es de la v10: se rechaza" {
+        // Es lo que habría hecho el lector estricto de la v10, que no conocía esas claves. Aceptarlo y
+        // pisar lo que trae con los valores de la subida sería adivinar cuál de las dos cosas miente.
+        val conColumnas = comoV10(FullJson.dump(FullExport.data(), context), quitarColumnas = false)
+
+        val leido = FullJsonReader.parse(conColumnas, expectedLectioSchema = 11)
+
+        leido.shouldBeInstanceOf<BackupParse.Failed>()
+        leido.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
+        leido.refusal.table shouldBe "texts"
+        withClue("y una tabla de la v11 dentro de un volcado de la v10, lo mismo, por esa tabla") {
+            val conTabla = comoV10(FullJson.dump(ExportData(), context), quitarTablas = false)
+            val otro = FullJsonReader.parse(conTabla, expectedLectioSchema = 11)
+            otro.shouldBeInstanceOf<BackupParse.Failed>()
+            otro.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
+            otro.refusal.table shouldBe "summaries"
+        }
+    }
+
+    "cualquier otra versión sigue sin subida: se rechaza" {
+        // La subida existe para la v10 y solo para ella. Una v9, una versión posterior a la de la app o
+        // una v10 leída por una app que no es la v11 salen por WrongSchema, como antes.
+        val v9 = FullJson.dump(ExportData(), context.copy(lectioSchemaVersion = 9))
+        val v12 = FullJson.dump(ExportData(), context.copy(lectioSchemaVersion = 12))
+        val v10 = comoV10(FullJson.dump(ExportData(), context))
+
+        FullJsonReader.parse(v9, expectedLectioSchema = 11) shouldBe
+            BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 9, appVersion = 11))
+        FullJsonReader.parse(v12, expectedLectioSchema = 11) shouldBe
+            BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 12, appVersion = 11))
+        withClue("sin la subida de la v11 a la v12, una v10 no llega a la v12") {
+            FullJsonReader.parse(v10, expectedLectioSchema = 12) shouldBe
+                BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 10, appVersion = 12))
+        }
     }
 
     "un experimento al que le falta la predicción rompe su tabla, y se dice qué tabla" {
@@ -155,3 +291,43 @@ class FullJsonReaderTest : StringSpec({
         leido.refusal.table shouldBe "experiments"
     }
 })
+
+/** Las columnas que la v11 añadió a tablas que ya había, por tabla del volcado. */
+private val COLUMNAS_V11 = mapOf(
+    "texts" to setOf("pageMap"),
+    "sessions" to setOf("continuedToEnd", "sittingId"),
+    "steps" to setOf("continuedToEnd", "sittingId"),
+)
+
+/** Las tablas que nacieron con la v11. */
+private val TABLAS_V11 = setOf("summaries", "bookQuizzes", "bookQuizItems")
+
+/**
+ * Un volcado de la v11 convertido en el que habría escrito la v10: sin las columnas ni las tablas que
+ * la v10 no tenía y con su versión. Es la forma fiel de fabricarlo, porque los registros de la v10 son
+ * los de la v11 menos eso, y el escritor escribe siempre todos los campos (`encodeDefaults`).
+ *
+ * Con [quitarColumnas] o [quitarTablas] a false deja dentro lo de la v11: un fichero que miente sobre su
+ * versión.
+ */
+private fun comoV10(
+    json: String,
+    quitarColumnas: Boolean = true,
+    quitarTablas: Boolean = true,
+): String {
+    val raiz = Json.parseToJsonElement(json).jsonObject
+    val tablas = raiz.getValue("tables").jsonObject
+        .filterKeys { !quitarTablas || it !in TABLAS_V11 }
+        .mapValues { (tabla, filas) ->
+            val fuera = COLUMNAS_V11[tabla]
+            if (!quitarColumnas || fuera == null) {
+                filas
+            } else {
+                JsonArray(filas.jsonArray.map { fila -> JsonObject(fila.jsonObject.filterKeys { it !in fuera }) })
+            }
+        }
+    return Json.encodeToString(
+        JsonObject.serializer(),
+        JsonObject(raiz + ("tables" to JsonObject(tablas)) + ("lectioSchemaVersion" to JsonPrimitive(10))),
+    )
+}

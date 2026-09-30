@@ -34,9 +34,15 @@ import java.time.Instant
  *
  * **El orden importa** y no es el de las tablas: lo fijan las claves ajenas. Primero los textos y sus
  * trozos, porque de ellos cuelgan las sesiones; luego los conjuntos de preguntas antes que sus ítems
- * y que las respuestas; **los experimentos antes que sus plazas**, porque `experiment_slot.runId` es
- * clave ajena con CASCADE; y al final el estado del adaptativo, los niveles y el perfil, que no cuelgan
- * de nada.
+ * y que las respuestas; detrás de ellos la cola del modelo del PC y **los cuestionarios del libro antes
+ * que sus preguntas**, porque `book_quiz_item.quizId` es clave ajena con CASCADE; **los experimentos
+ * antes que sus plazas**, por lo mismo con `experiment_slot.runId`; y al final el estado del
+ * adaptativo, los niveles y el perfil, que no cuelgan de nada.
+ *
+ * **Un volcado de la v10 también entra** (fase 9): `FullJsonReader` lo sube a la v11 con los mismos
+ * valores que la migración de la base —`pageMap` a `"UNKNOWN"` en los PDF, ninguna continuación
+ * terminada, ninguna tanda y las tablas nuevas vacías— y aquí llega como uno de la v11. Cualquier otra
+ * versión se sigue rechazando.
  *
  * **Y escribe una fila que no viene del volcado**: la marca de discontinuidad por cambio de
  * dispositivo (docs/10 §25d), cuando el volcado trae sesiones de otro móvil. Ver [markDiscontinuity].
@@ -104,6 +110,9 @@ class RoomDataImporter(
             // esta línea**: sin ella una plaza cuyo experimento solo está en la base se descartaría como
             // huérfana (informe de la capa C).
             experimentRunIds = lectio.experimentDao().allRunsForExport().map { it.id }.toSet(),
+            // Lo mismo con el cuestionario del libro (v11): una pregunta entra si su cuestionario va a
+            // estar, y «ya estaba» cuenta. Tampoco hay guarda que obligue a pasar esta línea.
+            bookQuizIds = lectio.bookQuizDao().allQuizzesForExport().map { it.id }.toSet(),
         )
     }
 
@@ -131,6 +140,22 @@ class RoomDataImporter(
                     data.questions.map { it.second }.distinctBy { it.id }.map { it.toEntity() },
                 ).inserted(),
                 "questions" to questions.restoreQuestions(data.questions.map { it.first.toEntity() }).inserted(),
+                // Detrás de los textos y de los conjuntos: su `questionSetId` apunta a un conjunto ya
+                // escrito. `IGNORE`: una fila DONE que ya está no se pisa, y releer un trozo no lo reenvía
+                // al PC (docs/10 §145); la clave única (texto, nivel, orden) hace lo mismo con otro id.
+                "summaries" to lectio.summaryDao()
+                    .restoreSummaries(data.summaries.map { it.toEntity() })
+                    .inserted(),
+                // **El cuestionario antes que sus preguntas, y este orden es el contrato**: `quizId` es clave
+                // ajena con CASCADE, así que una pregunta escrita antes que su cuestionario haría fallar la
+                // transacción entera. Y `IGNORE` en los dos: un cuestionario ya entregado aquí no vuelve a
+                // estar sin entregar porque la copia sea de antes, y sus respuestas se quedan.
+                "bookQuizzes" to lectio.bookQuizDao()
+                    .restoreQuizzes(data.bookQuizzes.map { it.toEntity() })
+                    .inserted(),
+                "bookQuizItems" to lectio.bookQuizDao()
+                    .restoreItems(data.bookQuizItems.map { it.toEntity() })
+                    .inserted(),
                 "sessions" to sessions.restoreSessions(data.sessions.map { it.toEntity() }).inserted(),
                 "steps" to sessions.restoreSteps(data.steps.map { it.toEntity() }).inserted(),
                 "blocks" to blocks.restoreBlocks(data.blocks.map { it.toEntity() }).inserted(),
@@ -315,6 +340,10 @@ class RoomDataImporter(
         "experiments" to data.experiments.size,
         "experimentSlots" to data.experimentSlots.size,
         "transfers" to data.transfers.size,
+        // Las tres de la v11, con las mismas claves que `write` y que `Orphans.byTable`.
+        "summaries" to data.summaries.size,
+        "bookQuizzes" to data.bookQuizzes.size,
+        "bookQuizItems" to data.bookQuizItems.size,
         "adaptiveStates" to data.adaptiveStates.size,
         "adaptiveUpdates" to data.adaptiveUpdates.size,
         "levels" to data.levels.size,

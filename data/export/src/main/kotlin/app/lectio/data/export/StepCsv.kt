@@ -21,6 +21,11 @@ import app.lectio.core.model.SessionStepRecord
  *
  * `skip_reason` viaja aunque casi siempre esté vacío: un paso saltado por falta de ítems y uno que
  * el lector saltó a mano son cosas distintas, y sin la columna los dos se leerían como «no hay dato».
+ *
+ * `continued_to_end` y `sitting_id` son de la v11 y van **al final**, como toda columna nueva: un
+ * script que lee por posición no se entera. Significan lo mismo que en `sessions.csv` —la continuación
+ * que terminó su trozo y la tanda de lectura de corrido—, y en el paso 0 de una sesión de un texto son
+ * espejo de la sesión. Un trozo está leído si `completed` o `continued_to_end`.
  */
 object StepCsv {
     val HEADER = listOf(
@@ -67,6 +72,8 @@ object StepCsv {
         "effective_wpm",
         "score_formula_id",
         "accuracy",
+        "continued_to_end",
+        "sitting_id",
     )
 
     @Suppress("LongMethod")
@@ -115,6 +122,8 @@ object StepCsv {
         .number(step.effectiveWpm, decimals = 1)
         .text(step.scoreFormulaId)
         .number(step.accuracy)
+        .flag(step.continuedToEnd)
+        .text(step.sittingId)
         .build()
 
     fun file(steps: List<SessionStepRecord>): String = Csv.file(HEADER, steps.map { row(it) })

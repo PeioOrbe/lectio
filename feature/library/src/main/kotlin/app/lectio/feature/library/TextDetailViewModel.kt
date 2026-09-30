@@ -2,12 +2,13 @@ package app.lectio.feature.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lectio.domain.BookProgress
 import app.lectio.domain.ChangeGenre
 import app.lectio.domain.EnsureSegments
-import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.ObserveBookProgress
+import app.lectio.domain.ObserveBookQuizOffer
 import app.lectio.domain.ObserveTextReadings
 import app.lectio.domain.RemoveText
-import app.lectio.domain.TextOverview
 import app.lectio.domain.TextReading
 import app.lectio.domain.TextRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,9 +30,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * La ficha de un texto (docs/05 §6): qué toca leer (docs/10 §70d), el género que se confirma o se
- * cambia (§71b), las notas al pie que se consultan y no se leen (§63b), sus lecturas con su comprensión
- * —las libres y los pasos de las sesiones con plan que lo leyeron ([ObserveTextReadings])— y quitarlo
+ * La ficha de un texto (docs/05 §6): qué toca leer (docs/10 §70d) y, en un texto propio, por dónde
+ * sigue la lectura de corrido con su capítulo, su página y su porcentaje ([ObserveBookProgress], fase 9);
+ * el género que se confirma o se cambia (§71b), las notas al pie que se consultan y no se leen (§63b),
+ * sus lecturas con su comprensión —las libres y los pasos de las sesiones con plan que lo leyeron
+ * ([ObserveTextReadings])—, la tarjeta de las preguntas del libro ([ObserveBookQuizOffer]) y quitarlo
  * de la biblioteca, que según tenga sesiones o no lo saca o lo borra (docs/03 §2.1).
  *
  * Todo lo que sale de aquí puede fallar —la base de datos, el fichero del texto, el troceo— y
@@ -39,11 +42,15 @@ import kotlinx.coroutines.launch
  * absorbe el `SupervisorJob`, sube al manejador por defecto y se lleva el proceso por delante. Un
  * fallo se cuenta en el estado ([TextDetailUiState.error]) y deja la pantalla utilizable.
  */
-@Suppress("TooManyFunctions") // una función por acción de la ficha; juntarlas no las haría más claras
+// una función por acción de la ficha, y un caso de uso por cosa que enseña: juntarlos no los haría más claros
+@Suppress("TooManyFunctions", "LongParameterList")
 @HiltViewModel
 class TextDetailViewModel @Inject constructor(
-    private val observeOverview: ObserveTextOverview,
+    /** La ficha con el marcador de «Seguir leyendo» y su lugar en el libro. */
+    private val observeProgress: ObserveBookProgress,
     private val observeReadings: ObserveTextReadings,
+    /** Solo lee: la ficha nunca despierta la cola del modelo del PC ni crea un cuestionario. */
+    private val observeBookQuizOffer: ObserveBookQuizOffer,
     private val ensureSegments: EnsureSegments,
     private val changeGenre: ChangeGenre,
     private val removeText: RemoveText,
@@ -53,13 +60,19 @@ class TextDetailViewModel @Inject constructor(
     private val textId = MutableStateFlow<String?>(null)
     private val panel = MutableStateFlow(Panel())
 
-    val uiState: StateFlow<TextDetailUiState> = combine(loads(), readings(), panel) { load, readings, open ->
+    val uiState: StateFlow<TextDetailUiState> = combine(
+        loads(),
+        readings(),
+        bookQuiz(),
+        panel,
+    ) { load, readings, bookQuiz, open ->
+        val loaded = load as? Load.Loaded
         TextDetailUiState(
             loading = load is Load.Loading,
             missing = load is Load.Missing,
             failed = load is Load.Failed,
             // la zona es la del dispositivo: el día de una lectura es el del usuario
-            content = (load as? Load.Loaded)?.overview
+            content = loaded?.progress
                 ?.toContent(open.expanded, readings = readings, zone = ZoneId.systemDefault()),
             removedMessage = open.removedMessage,
             removeAsked = open.removeAsked,
@@ -69,6 +82,8 @@ class TextDetailViewModel @Inject constructor(
             preparing = open.preparing,
             openSegmentId = open.openSegmentId,
             error = open.error,
+            // sin ficha no hay tarjeta: la de un texto que falta o que no se pudo leer no diría nada
+            bookQuiz = bookQuiz.takeIf { loaded != null },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TextDetailUiState())
 
@@ -90,6 +105,8 @@ class TextDetailViewModel @Inject constructor(
             is TextDetailIntent.ReadConventional,
             is TextDetailIntent.ReadGuided,
             is TextDetailIntent.ReadPaced,
+            TextDetailIntent.ReadContinuously,
+            TextDetailIntent.OpenBookQuiz,
             TextDetailIntent.Back,
             -> Unit
             // Lo demás solo abre o cierra algo, y va junto en [showOrHide]: son ocho ramas que no
@@ -126,15 +143,31 @@ class TextDetailViewModel @Inject constructor(
     /**
      * La ficha, o por qué no hay ficha. El `catch` es la diferencia entre decirlo y quedarse
      * cargando para siempre: si la consulta falla, el flujo muere y con él todo el estado.
+     *
+     * Sale de [ObserveBookProgress], que es la de [app.lectio.domain.ObserveTextOverview] con el
+     * marcador: vuelve a emitir con cada fragmento guardado, así que el lugar no se queda atrás.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun loads(): Flow<Load> = textId.flatMapLatest { id ->
         if (id == null) {
             flowOf(Load.Loading)
         } else {
-            observeOverview(id).map { overview -> overview?.let(Load::Loaded) ?: Load.Missing }
+            observeProgress(id).map { progress -> progress?.let(Load::Loaded) ?: Load.Missing }
         }
     }.catch { emit(Load.Failed) }
+
+    /**
+     * La tarjeta de las preguntas del libro, al día. Que la oferta no se pueda leer no tumba la ficha,
+     * como las lecturas: la tarjeta no sale, y leer sigue a un toque.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun bookQuiz(): Flow<BookQuizCardUi?> = textId.flatMapLatest { id ->
+        if (id == null) {
+            flowOf(null)
+        } else {
+            observeBookQuizOffer(id).map { offer -> offer?.toCard() }.catch { emit(null) }
+        }
+    }
 
     /**
      * Las lecturas del texto. Que no se puedan leer no tumba la ficha —lo demás sigue sirviendo—: la
@@ -249,7 +282,7 @@ class TextDetailViewModel @Inject constructor(
         /** La consulta falló: ni está ni deja de estar, no se pudo mirar. */
         data object Failed : Load
 
-        data class Loaded(val overview: TextOverview) : Load
+        data class Loaded(val progress: BookProgress) : Load
     }
 
     private companion object {

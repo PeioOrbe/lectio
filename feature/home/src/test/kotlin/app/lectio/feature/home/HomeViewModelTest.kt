@@ -6,11 +6,15 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserProfileRecord
+import app.lectio.core.model.finishedChunk
+import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.domain.AdaptiveRepository
 import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.ApplySessionOutcome
@@ -18,6 +22,7 @@ import app.lectio.domain.FatigueRepository
 import app.lectio.domain.IdSource
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.NextStep
+import app.lectio.domain.ObserveBookProgress
 import app.lectio.domain.ObserveLibrary
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.PendingOutcomeException
@@ -32,6 +37,7 @@ import app.lectio.engine.adaptive.LevelTable
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.lang.reflect.Proxy
@@ -43,7 +49,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -61,7 +69,8 @@ import org.robolectric.shadows.ShadowLog
 /**
  * El barrido de pendientes que el inicio lanza al crearse (KDoc de [HomeViewModel] y de
  * `ApplyPendingOutcomes`): corre una vez, un fallo no se lleva el proceso y el registro dice qué
- * sesión lo detuvo, y salir del inicio a mitad no lo corta.
+ * sesión lo detuvo, y salir del inicio a mitad no lo corta. Y, desde la fase 9, que «Seguir leyendo» sale
+ * del marcador del libro y se mueve con él.
  *
  * Con Robolectric porque lo que se comprueba incluye el registro (`android.util.Log`). Los puertos
  * que el inicio no toca fallan si alguien los llama ([untouched]); `ApplySessionOutcome` es el de
@@ -173,6 +182,37 @@ class HomeViewModelTest {
             PlanResumeCard(sessionId = "plan", kind = SessionPlanKind.FULL, nextStep = null, stepCount = null)
     }
 
+    /**
+     * «Seguir leyendo» sale del marcador (`ObserveBookProgress`, fase 9) y se mueve con él: al guardar un
+     * fragmento, la ficha vuelve a emitir y la tarjeta vuelve a preguntar por la última palabra leída.
+     * Leídas las 100 primeras palabras del trozo 2, la lectura va por la palabra 600 de 2.500 —la
+     * tercera página, el 24 %—; leídas 300, por la 800 —la cuarta, el 32 %—.
+     */
+    @Test
+    fun laTarjetaDeSeguirSaleDelMarcadorYSeMueveConEl() = runTest(dispatcher) {
+        val sessions = HalfReadBook.sessions(lastWord = 99)
+        val home = homeViewModel(sessions, dispatcher, HalfReadBook.texts())
+        backgroundScope.launch { home.uiState.collect {} }
+        advanceUntilIdle()
+
+        val card = home.uiState.value.continueReading.shouldNotBeNull()
+        card.segmentId shouldBe "k1"
+        card.continuous shouldBe true
+        card.place shouldBe
+            BookPlaceLabel(HalfReadBook.CHAPTER, page = 3, pageCount = 10, percent = 24, finished = false)
+
+        // se guarda otro fragmento: el paso del trozo 2 cambia y la última palabra leída pasa a la 299
+        sessions.lastWords["k1"] = 299
+        sessions.readings.value = HalfReadBook.readings(wordsInSecond = 300)
+        advanceUntilIdle()
+
+        home.uiState.value.continueReading?.place shouldBe
+            BookPlaceLabel(HalfReadBook.CHAPTER, page = 4, pageCount = 10, percent = 32, finished = false)
+        withClue("el marcador se pregunta solo por el trozo que toca") {
+            sessions.markerLookups.distinct() shouldContainExactly listOf("k1")
+        }
+    }
+
     @Test
     fun elRegistroNombraLaSesionQueDetuvoElBarridoOLaConsultaQueFallo() {
         sweepFailureMessage(PendingOutcomeException("s7", IllegalStateException())) shouldContain "s7"
@@ -191,12 +231,15 @@ class HomeViewModelTest {
     }
 }
 
-/** El inicio con los casos de uso de verdad sobre los puertos de mentira; el barrido corre en [sweepDispatcher]. */
+/**
+ * El inicio con los casos de uso de verdad sobre los puertos de mentira; el barrido corre en [sweepDispatcher].
+ * Sin [texts], la biblioteca está vacía y no hay nada que seguir.
+ */
 internal fun homeViewModel(
     sessions: HomeSessions,
     sweepDispatcher: CoroutineDispatcher,
+    texts: HomeTexts = HomeTexts(),
 ): HomeViewModel {
-    val texts = HomeTexts()
     val profiles = HomeProfiles()
     val clock = Clock.fixed(Instant.parse("2026-09-21T09:00:00Z"), ZoneOffset.UTC)
     val ids = IdSource { "id" }
@@ -206,7 +249,7 @@ internal fun homeViewModel(
     )
     return HomeViewModel(
         observeLibrary = ObserveLibrary(texts, sessions),
-        observeTextOverview = ObserveTextOverview(texts, sessions),
+        observeBookProgress = ObserveBookProgress(ObserveTextOverview(texts, sessions), sessions),
         profiles = profiles,
         levelTable = LevelTable(),
         lifecycle = SessionLifecycle(sessions, clock, ids),
@@ -220,12 +263,21 @@ internal fun homeViewModel(
  * Las sesiones que el inicio ve: [open] como la que se puede retomar, con sus pasos [steps] si tiene plan, y
  * [pending] como cerradas sin ajuste. Cuenta los barridos y apunta cada sesión que se busca y no es la
  * abierta: buscarla es lo primero que hace aplicarla, y como aquí no existe, aplicarla falla justo después.
+ *
+ * Lo que la ficha del texto con el que se sigue necesita (fase 9): [readings], los pasos que empezaron a
+ * leer cada texto —cambiarlos es guardar un fragmento—, [summaries] para la biblioteca y [lastWords], la
+ * última palabra leída de cada trozo (`lastWordReadIn`, que el inicio pregunta desde que la tarjeta sale de
+ * `ObserveBookProgress`).
  */
+@Suppress("LongParameterList") // cada puerto de mentira con su nombre
 internal class HomeSessions(
     private val pending: List<SessionRecord> = emptyList(),
     private val gate: CompletableDeferred<Unit>? = null,
     private val open: SessionRecord? = null,
     private val steps: List<SessionStepRecord> = emptyList(),
+    val readings: MutableStateFlow<List<SessionStepRecord>> = MutableStateFlow(emptyList()),
+    private val summaries: Map<String, TextReadingSummary> = emptyMap(),
+    val lastWords: MutableMap<String, Int> = mutableMapOf(),
 ) : SessionRepository by untouched<SessionRepository>() {
     var sweeps = 0
         private set
@@ -233,6 +285,9 @@ internal class HomeSessions(
 
     /** Las consultas de sesiones en el orden en que llegan: el inicio mira y después barre. */
     val calls = mutableListOf<String>()
+
+    /** Los trozos por cuya última palabra se ha preguntado, en orden. */
+    val markerLookups = mutableListOf<String>()
 
     override suspend fun closedWithoutOutcome(): List<SessionRecord> {
         sweeps++
@@ -260,13 +315,83 @@ internal class HomeSessions(
         return open
     }
 
-    override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = flowOf(emptyMap())
+    override fun observeReadingSummaries(): Flow<Map<String, TextReadingSummary>> = flowOf(summaries)
+
+    override fun observeOfText(textId: String): Flow<List<SessionRecord>> = flowOf(emptyList())
+
+    override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> =
+        readings.map { all -> all.filter { it.textId == textId } }
+
+    /** Leído es `finishedChunk`: completado o terminado por una continuación, como en Room (v11). */
+    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = readings.map { all ->
+        all.filter { it.textId == textId && it.finishedChunk }.mapNotNull { it.segmentId }.toSet()
+    }
+
+    override suspend fun lastWordReadIn(segmentId: String): Int? {
+        markerLookups += segmentId
+        return lastWords[segmentId]
+    }
 }
 
-internal class HomeTexts : TextRepository by untouched<TextRepository>() {
-    override fun observeAll(): Flow<List<TextRecord>> = flowOf(emptyList())
+/** Los textos de la biblioteca y sus segmentos; sin ninguno, la biblioteca está vacía. */
+internal class HomeTexts(
+    private val texts: List<TextRecord> = emptyList(),
+    private val segments: List<TextSegmentRecord> = emptyList(),
+) : TextRepository by untouched<TextRepository>() {
+    override fun observeAll(): Flow<List<TextRecord>> = flowOf(texts)
 
-    override fun observeChunkCounts(): Flow<Map<String, Int>> = flowOf(emptyMap())
+    override fun observe(id: String): Flow<TextRecord?> = flowOf(texts.firstOrNull { it.id == id })
+
+    override fun observeSegments(textId: String): Flow<List<TextSegmentRecord>> =
+        flowOf(segments.filter { it.textId == textId })
+
+    override fun observeChunkCounts(): Flow<Map<String, Int>> =
+        flowOf(segments.filter { it.kind == SegmentKind.CHUNK }.groupingBy { it.textId }.eachCount())
+
+    override suspend fun notes(id: String): List<String> = emptyList()
+
+    override suspend fun bibliography(id: String): List<String> = emptyList()
+}
+
+/**
+ * El libro de las pruebas de «Seguir leyendo» (fase 9): un PDF de diez páginas —una cada 250 palabras—
+ * con cinco trozos de 500 palabras en un solo capítulo con título; el trozo 1 leído entero y el 2
+ * empezado. `texts(curated = true)` lo hace del corpus.
+ */
+internal object HalfReadBook {
+    const val TEXT_ID = "t"
+    const val CHAPTER = "Capítulo 1"
+    private const val CHUNKS = 5
+    private const val PAGES = 10
+    private const val WORDS_PER_PAGE = 250
+    private val FIRST_READ = Instant.parse("2026-09-20T18:00:00Z")
+    private val SECOND_READ = Instant.parse("2026-09-21T08:30:00Z")
+
+    fun texts(curated: Boolean = false) = HomeTexts(
+        texts = listOf(Samples.paged(Samples.text(id = TEXT_ID, curated = curated), PAGES, WORDS_PER_PAGE)),
+        segments = Samples.chunkSegments(TEXT_ID, CHUNKS, CHAPTER) +
+            Samples.chapterSegment(TEXT_ID, CHAPTER, CHUNKS),
+    )
+
+    /** El paso del trozo 1, completado, y el del 2, a medias con [wordsInSecond] palabras vistas. */
+    fun readings(wordsInSecond: Int = 100): List<SessionStepRecord> = listOf(
+        Samples.reading("k0", FIRST_READ, completed = true),
+        Samples.reading("k1", SECOND_READ, wordsPresented = wordsInSecond),
+    )
+
+    /**
+     * Las sesiones con este libro a medias: [lastWord] es la última palabra leída del trozo 2, y [open],
+     * la sesión que se puede retomar.
+     */
+    fun sessions(
+        lastWord: Int,
+        open: SessionRecord? = null,
+    ) = HomeSessions(
+        open = open,
+        readings = MutableStateFlow(readings()),
+        summaries = mapOf(TEXT_ID to TextReadingSummary(lastReadAt = SECOND_READ, completedChunks = 1)),
+        lastWords = mutableMapOf("k1" to lastWord),
+    )
 }
 
 internal class HomeProfiles : ProfileRepository by untouched<ProfileRepository>() {

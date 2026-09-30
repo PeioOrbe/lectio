@@ -7,30 +7,65 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
+import app.lectio.core.model.AdaptiveBucket
+import app.lectio.core.model.AdaptiveStateRecord
+import app.lectio.core.model.AdaptiveUpdateRecord
+import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.BlockRecord
+import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.BookQuizItemRecord
+import app.lectio.core.model.BookQuizRecord
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.DrillResultRecord
+import app.lectio.core.model.DrillTrialRecord
+import app.lectio.core.model.DrillType
 import app.lectio.core.model.ExperimentDesign
 import app.lectio.core.model.ExperimentId
 import app.lectio.core.model.ExperimentMetric
 import app.lectio.core.model.ExperimentRunRecord
 import app.lectio.core.model.ExperimentSlotRecord
+import app.lectio.core.model.EyeDistanceMethod
+import app.lectio.core.model.FatigueReportRecord
+import app.lectio.core.model.GenreFamily
+import app.lectio.core.model.ImportProvenance
+import app.lectio.core.model.InteractionRecord
+import app.lectio.core.model.InteractionType
+import app.lectio.core.model.LevelProgressRecord
+import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.PredictedOutcome
 import app.lectio.core.model.PredictionDirection
+import app.lectio.core.model.PresentationSampleRecord
+import app.lectio.core.model.QualityTier
+import app.lectio.core.model.QuestionRecord
+import app.lectio.core.model.QuestionSetRecord
+import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
+import app.lectio.core.model.SummaryLevel
+import app.lectio.core.model.SummaryStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
+import app.lectio.core.model.TextSummaryRecord
 import app.lectio.core.model.TransferTestRecord
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.UserProfileRecord
+import app.lectio.data.export.BackupParse
 import app.lectio.data.export.DeviceDiscontinuityRecord
 import app.lectio.data.export.ExportContext
 import app.lectio.data.export.ExportData
 import app.lectio.data.export.FullJson
+import app.lectio.data.export.FullJsonReader
 import app.lectio.data.library.toEntity
 import app.lectio.domain.DataImporter
 import app.lectio.domain.ExportFormat
@@ -39,13 +74,22 @@ import app.lectio.domain.TextBodyStore
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.ByteArrayOutputStream
+import java.lang.reflect.Modifier
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -132,14 +176,129 @@ class RoomDataImporterTest {
     fun unVolcadoDeOtraVersionDelEsquemaSeRechaza() = runTest {
         // Las columnas cambian entre versiones: leerlo dejaría campos a su valor por defecto sin
         // avisar, y un valor por defecto en una medida es indistinguible de una medida.
+        //
+        // Dos versiones atrás y no una: la anterior, la v10, se acepta desde la fase 9 con su subida
+        // explícita (`unVolcadoDeLaV10SeRestauraConLaMismaSubidaQueLaMigracion`). Las demás, no.
         val deOtraVersion = volcado().replace(
             "\"lectioSchemaVersion\": ${LectioDatabase.VERSION}",
-            "\"lectioSchemaVersion\": ${LectioDatabase.VERSION - 1}",
+            "\"lectioSchemaVersion\": ${LectioDatabase.VERSION - 2}",
         )
 
         val error = shouldThrow<BackupRefusedException> { importer().restore(deOtraVersion) }
 
         error.refusal.toString() shouldContain "WrongSchema"
+    }
+
+    @Test
+    fun unVolcadoDeLaV10SeRestauraConLaMismaSubidaQueLaMigracion() = runTest {
+        // Decidido al integrar la oleada 1 (H14): sin esto, cada copia escrita antes de actualizar —la
+        // diaria incluida— dejaba de restaurarse el día de la actualización. Lo que entra en la base es lo
+        // mismo que habría dejado MIGRATION_10_11 sobre esas filas: el PDF con «UNKNOWN», el pegado con
+        // nulo, ninguna continuación terminada y ninguna tanda.
+        val pdf = texto().copy(source = TextSource.PDF, sourcePageCount = 12)
+        val pegado = texto().copy(id = "t2", contentHash = "h2", contentPath = "texts/t2.txt")
+        val json = comoV10(volcadoDe(ExportData(texts = listOf(pdf, pegado), sessions = listOf(sesion()))))
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+
+        informe.written["texts"] shouldBe 2
+        informe.written["sessions"] shouldBe 1
+        withClue("el PDF tenía páginas y su mapa no se calculó; el pegado no tiene páginas") {
+            destino.textDao().allForExport().associate { it.id to it.pageMap } shouldBe
+                mapOf("t1" to ImportProvenance.UNKNOWN, "t2" to null)
+        }
+        withClue("y la sesión llega como la v10 la dejó: ni continuación terminada ni tanda") {
+            val fila = destino.sessionDao().allForExport().single()
+            fila.continuedToEnd shouldBe false
+            fila.sittingId shouldBe null
+        }
+    }
+
+    @Test
+    fun elViajeEnteroConservaTodasLasListas() = runTest {
+        // El test de ida y vuelta de la v11, y el que cierra el agujero de los «consumidores olvidados»:
+        // un campo nuevo de `ExportData` tiene que pasar por seis sitios —el exportador, el volcado, el
+        // lector, el plan, la escritura y el recuento de saltadas— y olvidar uno compila y tira sus filas
+        // sin avisar. Aquí van todas las listas a la vez, de una base a otra, y lo que sale de la segunda
+        // se compara con lo que entró en la primera.
+        val completo = FullBackup.data()
+        withClue("el volcado de prueba no deja ninguna lista vacía: una lista nueva sin fila aquí sale en rojo") {
+            FullBackup.listsOf(completo).filterValues { it.isEmpty() }.keys shouldBe emptySet()
+        }
+        val importador = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo)
+
+        val primera = importador.restore(volcadoDe(completo))
+
+        withClue("se escribe cada tabla —las preguntas, en dos: conjuntos e ítems— y no se avisa de nada") {
+            primera.written.keys shouldBe FullBackup.listsOf(completo).keys + "questionSets"
+            primera.notices shouldBe emptyList()
+        }
+        val salida = ByteArrayOutputStream()
+        RoomDataExporter(destino, destinoTiming, relojFijo, appVersionCode = 42).writeTo(salida, ExportFormat.FULL_JSON)
+        val vuelta = FullJsonReader.parse(String(salida.toByteArray(), Charsets.UTF_8), LectioDatabase.VERSION)
+        vuelta.shouldBeInstanceOf<BackupParse.Ok>()
+        FullBackup.listsOf(vuelta.backup.data).forEach { (lista, filas) ->
+            withClue("lo que vuelve a salir de $lista") {
+                filas.toList() shouldContainExactlyInAnyOrder FullBackup.listsOf(completo).getValue(lista).toList()
+            }
+        }
+
+        val segunda = importador.restore(volcadoDe(completo))
+
+        segunda.totalWritten shouldBe 0
+        withClue("la segunda vez cada tabla se cuenta como saltada o como ya presente, y ninguna se pierde") {
+            // Menos `texts`: un texto que ya está con el mismo id y el mismo contenido lo quita el plan por
+            // su `contentHash` antes de escribir, así que no llega a contarse como saltado.
+            val yaEstaban = segunda.notices.filterIsInstance<RestoreNotice.AlreadyPresent>().single().byTable
+            segunda.skipped.keys + yaEstaban.keys shouldBe primera.written.keys - "texts"
+        }
+    }
+
+    @Test
+    fun unCuestionarioYaEntregadoNoVuelveASinEntregarPorRestaurarUnaCopiaVieja() = runTest {
+        // IGNORE en las dos tablas: una fila que vuelve de una copia no es más reciente que la que hay, es
+        // más vieja (regla 3). El cuestionario se entregó aquí después de escribir la copia; restaurarla no
+        // puede dejarlo sin entregar ni borrar sus respuestas. Y lo mismo con la cola del modelo: una fila
+        // DONE no vuelve a PENDING, que la reenviaría al PC (docs/10 §145).
+        destino.textDao().insert(FullBackup.text().toEntity())
+        destino.bookQuizDao().restoreQuizzes(listOf(FullBackup.bookQuiz().toEntity()))
+        destino.bookQuizDao().restoreItems(listOf(FullBackup.answeredItem().toEntity()))
+        destino.summaryDao().restoreSummaries(listOf(FullBackup.doneSummary().toEntity()))
+        val copiaVieja = ExportData(
+            bookQuizzes = listOf(FullBackup.bookQuiz().copy(completedAt = null)),
+            bookQuizItems = listOf(
+                FullBackup.answeredItem().copy(
+                    selectedIndex = null,
+                    isCorrect = null,
+                    responseMillis = null,
+                    answeredAt = null,
+                ),
+            ),
+            summaries = listOf(
+                FullBackup.doneSummary().copy(
+                    status = SummaryStatus.PENDING,
+                    summary = null,
+                    model = null,
+                    promptVersion = null,
+                    completedAt = null,
+                    questionSetId = null,
+                ),
+            ),
+        )
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(volcadoDe(copiaVieja))
+
+        informe.totalWritten shouldBe 0
+        informe.skipped shouldBe mapOf("bookQuizzes" to 1, "bookQuizItems" to 1, "summaries" to 1)
+        withClue("el cuestionario sigue entregado y su respuesta sigue ahí") {
+            val repo = RoomBookQuizRepository(destino.bookQuizDao())
+            repo.quiz("bq1") shouldBe FullBackup.bookQuiz()
+            repo.itemsOf("bq1") shouldBe listOf(FullBackup.answeredItem())
+        }
+        withClue("y el resumen sigue hecho") {
+            RoomSummaryRepository(destino.summaryDao()).ofText("t1") shouldBe listOf(FullBackup.doneSummary())
+        }
     }
 
     @Test
@@ -316,6 +475,30 @@ class RoomDataImporterTest {
         ),
     )
 
+    /**
+     * Un volcado de la v11 convertido en el que habría escrito la v10: sin las columnas ni las tablas que
+     * la v10 no tenía y con su versión. Es la forma fiel de fabricarlo, porque los registros de la v10 son
+     * los de la v11 menos eso, y el escritor escribe siempre todos los campos (`encodeDefaults`).
+     */
+    private fun comoV10(json: String): String {
+        val columnasNuevas = mapOf(
+            "texts" to setOf("pageMap"),
+            "sessions" to setOf("continuedToEnd", "sittingId"),
+            "steps" to setOf("continuedToEnd", "sittingId"),
+        )
+        val raiz = Json.parseToJsonElement(json).jsonObject
+        val tablas = raiz.getValue("tables").jsonObject
+            .filterKeys { it !in setOf("summaries", "bookQuizzes", "bookQuizItems") }
+            .mapValues { (tabla, filas) ->
+                val fuera = columnasNuevas[tabla] ?: return@mapValues filas
+                JsonArray(filas.jsonArray.map { fila -> JsonObject(fila.jsonObject.filterKeys { it !in fuera }) })
+            }
+        return Json.encodeToString(
+            JsonObject.serializer(),
+            JsonObject(raiz + ("tables" to JsonObject(tablas)) + ("lectioSchemaVersion" to JsonPrimitive(10))),
+        )
+    }
+
     private fun importer(cuerpos: TextBodyStore = ConCuerpos): DataImporter =
         RoomDataImporter(destino, destinoTiming, cuerpos, currentDevice = "Pixel 8")
 
@@ -478,4 +661,466 @@ class RoomDataImporterTest {
     private object SinCuerpos : TextBodyStore {
         override suspend fun hasBody(contentPath: String) = false
     }
+}
+
+/**
+ * Una copia con **al menos una fila en cada lista** de [ExportData], todas colgando de lo que deben —un
+ * texto PDF `t1` con su mapa de páginas, la sesión `s1` que lo leyó de corrido, su fragmento `b1`, el
+ * conjunto `qs1`, el ejercicio `d1`, el experimento `e1` y el cuestionario del libro `bq1`— y válida
+ * contra las claves ajenas y los índices únicos de la base, así que se restaura entera.
+ *
+ * Es la misma que `FullExport` de `:data:export`, que no se ve desde aquí: los tests de un módulo no
+ * comparten fuentes con los de otro. Los instantes van en segundos enteros porque la base los guarda
+ * en milisegundos, y el viaje de ida y vuelta compara con `==`. La usa también `RoomDataExporterTest`.
+ */
+internal object FullBackup {
+    private val SNAPSHOT = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "lex-1", orpAbSeed = null)
+    private val T0 = Instant.parse("2026-09-28T10:00:00Z")
+    private val BUCKET = AdaptiveBucket("local", ModeFamily.WORD_BY_WORD, GenreFamily.INFORMATIVE)
+
+    /** Cada lista de [data] por el nombre de su campo, que es el de su tabla en el volcado y en el informe. */
+    fun listsOf(data: ExportData): Map<String, List<*>> = ExportData::class.java.declaredFields
+        .filterNot { Modifier.isStatic(it.modifiers) || it.isSynthetic }
+        .associate { field ->
+            field.isAccessible = true
+            field.name to (field.get(data) as List<*>)
+        }
+
+    @Suppress("LongMethod") // una fila por tabla: el sentido de la copia es que no falte ninguna
+    fun data(): ExportData = ExportData(
+        texts = listOf(text()),
+        textSegments = listOf(
+            segment(id = "t1-c0", kind = SegmentKind.CHAPTER, label = "Capítulo 1 · Las mareas", hash = "h-c0"),
+            segment(id = "t1-k0", kind = SegmentKind.CHUNK, label = "Trozo 1", hash = "h-k0"),
+        ),
+        sessions = listOf(session()),
+        steps = listOf(
+            SessionStepRecord(
+                sessionId = "s1",
+                stepIndex = 0,
+                kind = BlockKind.RSVP,
+                mode = ReadingMode.RSVP,
+                status = StepStatus.DONE,
+                textId = "t1",
+                segmentId = "t1-k0",
+                textGenre = TextGenre.DIVULGACION,
+                textDifficultyScore = 0.5,
+                difficultyFormulaId = "DIFFICULTY_1",
+                config = SNAPSHOT,
+                startedAt = T0.plusSeconds(3_600),
+                completedAt = T0.plusSeconds(3_660),
+                wordsPresented = 231,
+                activeMillis = 46_800,
+                nominalMillis = 46_200,
+                nominalWpm = 300,
+                achievedWpm = 296.5,
+                continuedToEnd = true,
+                sittingId = "tanda-1",
+            ),
+        ),
+        blocks = listOf(
+            BlockRecord(
+                id = "b1", sessionId = "s1", orderIndex = 0, kind = BlockKind.RSVP, mode = ReadingMode.RSVP,
+                startedAt = T0.plusSeconds(3_600), endedAt = T0.plusSeconds(3_660), nominalWpm = 300,
+                achievedWpm = 296.5, wordsPresented = 231, charsPresented = 1_100, syllablesPresented = 480,
+                itemsPresented = 231, activeMillis = 46_800, nominalMillis = 46_200, backtrackCount = 0,
+                timingErrorMeanNanos = 400_000, timingJitterP95Nanos = 900_000, timingValid = true,
+                timingErrorSignedNanos = 100_000, timingEventCount = 230, framePeriodNanos = 16_666_667,
+                comprehension = null, comprehensionCorrected = null, accuracy = null,
+                startWordIndex = 200, endWordIndex = 430, stepIndex = 0,
+            ),
+        ),
+        segments = listOf(
+            BlockSegmentRecord(
+                blockId = "b1", segmentIndex = 0, nominalWpm = 300, startItem = 0, wordsPresented = 231,
+                activeMillis = 46_800, nominalMillis = 46_200, timingErrorMeanNanos = 400_000,
+                timingJitterP95Nanos = 900_000,
+            ),
+        ),
+        events = listOf(
+            InteractionRecord(
+                blockId = "b1",
+                segmentIndex = 0,
+                atOffsetNanos = 5_000_000_000,
+                type = InteractionType.PAUSE,
+                wordIndex = 210,
+                valueAfter = null,
+            ),
+        ),
+        questions = listOf(question() to questionSet()),
+        answers = listOf(
+            AnswerRecord(
+                sessionId = "s1", blockId = "b1", questionId = "q1", selectedIndex = 0, isCorrect = true,
+                responseMillis = 4_200, confidence = 3, delayBucket = DelayBucket.IMMEDIATE, stepIndex = 0,
+                answeredAt = T0.plusSeconds(3_700),
+            ),
+        ),
+        timing = listOf(
+            PresentationSampleRecord(
+                blockId = "b1", segmentIndex = 0, itemIndex = 0, wordIndex = 200, itemChars = 6, itemWords = 1,
+                nominalDurationNanos = 200_000_000, actualDurationNanos = 200_100_000, nominalOnsetNanos = 0,
+                onsetOffsetNanos = 100_000, orpIndex = 2, orpStrategyId = "orp-prop-0.35", anchorRelaxed = false,
+            ),
+        ),
+        drills = listOf(
+            DrillResultRecord(
+                id = "d1", sessionId = "s1", stepIndex = 0, drillType = DrillType.VISUAL_FIELD, level = 1,
+                seed = 7L, wordPoolId = "FREQUENCYWORDS_ES_2018@50000", configJson = """{"staircaseTarget":0.8}""",
+                frameNanos = 8_333_333L, displayRefreshHz = 120f, deviceModel = "Pixel 8", appVersionCode = 42,
+                fixationFrames = 60, maskFrames = 12, trialCount = 1, correctCount = 1, staircaseTrialCount = 1,
+                staircaseCorrectCount = 1, flaggedCount = 0, meanResponseMillis = 640.0, thresholdEstimate = 9.5,
+                thresholdUnit = "DEGREES", thresholdMillis = null, thresholdCensoring = "NONE",
+                censoredAtHardEnd = false, countedReversals = 1, stopReason = "STOPPED_EARLY", accuracy = 1.0,
+                timingValid = true, powerSaveActive = false, eccentricityDeg = 9.5,
+                eyeDistanceMethod = EyeDistanceMethod.USER_ENTERED, eyeDistanceCm = 35.0,
+                startedAt = T0.plusSeconds(3_000), completedAt = T0.plusSeconds(3_120),
+            ),
+        ),
+        drillTrials = listOf(
+            DrillTrialRecord(
+                drillResultId = "d1", trialIndex = 0, parameterValue = 9.5, stimulus = "«año» a 9°",
+                expected = "año", given = "año", isCorrect = true, responseMillis = 600L,
+                plannedStimulusFrames = 6, shownStimulusFrames = 6, stimulusNanos = 50_000_000L,
+                maskNanos = 100_000_000L, flagged = false, flagReason = null, eccentricityDeg = 9.5,
+                side = "RIGHT", drivesStaircase = true,
+            ),
+        ),
+        fatigue = listOf(
+            FatigueReportRecord(
+                sessionId = "s1", visualFatigue = 2, mentalFatigue = 1, perceivedDifficulty = 3,
+                concentration = 4, subvocalization = 2, note = "Algo cansado, ¿será la luz?",
+                recordedAt = T0.plusSeconds(3_720), secondsSinceSessionEnd = 60,
+            ),
+        ),
+        probes = listOf(
+            RetentionProbeRecord(
+                id = "p1", originSessionId = "s1", originBlockId = "b1", scheduledFor = T0.plusSeconds(90_000),
+                completedAt = null, delayBucket = DelayBucket.HOURS_24, score = null, questionSetId = "qs1",
+                notifiedAt = null,
+            ),
+        ),
+        discontinuities = listOf(
+            DeviceDiscontinuityRecord(
+                detectedAt = T0.minusSeconds(86_400),
+                fromDeviceModels = listOf("Pixel 6"),
+                toDeviceModel = "Pixel 8",
+            ),
+        ),
+        experiments = listOf(experiment()),
+        experimentSlots = listOf(
+            ExperimentSlotRecord(
+                id = "sl1",
+                runId = "e1",
+                sessionIndex = 0,
+                arm = ReadingMode.RSVP.name,
+                textId = "t1",
+                segmentId = "t1-k0",
+                sessionId = "s1",
+            ),
+        ),
+        transfers = listOf(
+            TransferTestRecord(
+                id = "tt1", sessionId = "s1", stepIndex = 0, probe = 2, textId = "t1", segmentId = "t1-k0",
+                referenceSegmentId = null, difficultyDelta = null, lengthRatio = null, matched = null,
+            ),
+        ),
+        bookQuizzes = listOf(bookQuiz()),
+        bookQuizItems = listOf(answeredItem(), blankItem()),
+        adaptiveStates = listOf(
+            AdaptiveStateRecord(
+                bucket = BUCKET, priorAsymptote = 0.9, priorW50 = 520.0, priorSlope = 0.012, w50 = 505.5,
+                slope = 0.011, asymptote = 0.88, fitConfidence = 0.4, observationCount = 7,
+                currentTargetWpm = 325, sustainableWpm = 310, sustainableWpmError = 40, plateauDetected = false,
+                plateauWpm = null, lastComprehension = 0.8333333333333334, consecutiveHighComprehension = 1,
+                consecutiveLowComprehension = 0, sessionsSinceProbe = 2, fatigueCap = null,
+                updatedAt = T0.plusSeconds(3_700),
+            ),
+        ),
+        adaptiveUpdates = listOf(
+            AdaptiveUpdateRecord(
+                id = "au1", sessionId = "s1", bucket = BUCKET, observedWpm = null, observedComprehensionRaw = null,
+                observedComprehensionCorrected = null, observationWeight = 0.0, reason = "NOT_MEASURED",
+                targetBefore = 325, targetAfter = 325, sustainableWpm = 310, sustainableWpmError = 40,
+                fitConfidence = 0.4, observationCount = 7, curveActive = true, plateauDetected = false,
+                probeNext = false, probeWpm = null, fatigueAdvice = emptyList(), plateauAdvice = emptyList(),
+                recordedAt = T0.plusSeconds(3_700),
+            ),
+        ),
+        levels = listOf(
+            LevelProgressRecord(
+                levelId = 1,
+                unlockedAt = T0,
+                completedAt = null,
+                sessionsCompleted = 7,
+                bestComprehension = 0.8,
+                bestSustainableWpm = 380,
+            ),
+        ),
+        // Con sesiones y línea base: así, la segunda vez, el perfil de esta base ya no es el recién
+        // sembrado y no se pisa (`RoomDataImporter.stateRows`).
+        profiles = listOf(
+            UserProfileRecord(
+                id = "local", createdAt = T0, displayName = null, baselineWpm = 250, baselineComprehension = 0.7,
+                baselineMeasuredAt = T0, currentLevel = 2, maxWpmEverRecorded = 410, bestComprehension = 0.9,
+                totalSessions = 12, totalActiveMillis = 3_600_000, totalWordsProcessed = 48_000,
+                preferredWordsPerFixation = UserProfileRecord.WORDS_PER_FIXATION_NOT_ASKED, fatigueStreak = 0,
+            ),
+        ),
+        summaries = listOf(pendingSummary(), doneSummary()),
+    )
+
+    /** Un PDF importado desde la v11: tiene su mapa de páginas, que es lo que la columna nueva guarda. */
+    fun text() = TextRecord(
+        id = "t1",
+        title = "El libro de las mareas",
+        author = "Ana Pérez",
+        source = TextSource.PDF,
+        originalUri = "content://documentos/mareas.pdf",
+        contentPath = "texts/t1.txt",
+        contentHash = "h-t1",
+        language = "es",
+        genre = TextGenre.DIVULGACION,
+        genreAssignedBy = AssignedBy.USER,
+        wordCount = 900,
+        charCount = 4_500,
+        syllableCount = 1_900,
+        sentenceCount = 45,
+        paragraphCount = 9,
+        inflesz = 62.5,
+        fernandezHuerta = 70.1,
+        meanWordLength = 5.0,
+        meanSentenceLength = 20.0,
+        rareWordRatio = 0.04,
+        lexiconId = "lex-1",
+        difficultyScore = 0.5,
+        ocrUsed = false,
+        extractionQuality = 0.97,
+        importedAt = T0,
+        lastOpenedAt = T0.plusSeconds(3_600),
+        isCurated = false,
+        reservedFor = "NONE",
+        sourcePageCount = 2,
+        pageMap = "pm1:0,0;1,431",
+    )
+
+    private fun segment(
+        id: String,
+        kind: SegmentKind,
+        label: String,
+        hash: String,
+    ) = TextSegmentRecord(
+        id = id,
+        textId = "t1",
+        kind = kind,
+        label = label,
+        orderIndex = 0,
+        charStart = 0,
+        charEnd = 2_000,
+        contentHash = hash,
+        wordCount = 431,
+        syllableCount = 900,
+        difficultyScore = 0.5,
+        genreOverride = null,
+        hasQuestionSet = true,
+        charCount = 1_800,
+    )
+
+    /** Un trozo leído de corrido: una continuación que terminó su trozo dentro de una tanda, sin medir. */
+    private fun session() = SessionRecord(
+        id = "s1",
+        profileId = "local",
+        startedAt = T0.plusSeconds(3_600),
+        endedAt = T0.plusSeconds(3_660),
+        mode = ReadingMode.RSVP,
+        textId = "t1",
+        segmentId = "t1-k0",
+        levelId = null,
+        plannedBy = SessionOrigin.FREE,
+        role = SessionRole.STANDARD.name,
+        experimentRunId = null,
+        experimentArm = null,
+        textGenre = TextGenre.DIVULGACION,
+        textDifficultyScore = 0.5,
+        difficultyFormulaId = "DIFFICULTY_1",
+        wordsPresented = 231,
+        charsPresented = 1_100,
+        syllablesPresented = 480,
+        activeMillis = 46_800,
+        nominalWpm = 300,
+        nominalMillis = 46_200,
+        achievedWpm = 296.5,
+        comprehension = null,
+        comprehensionCorrected = null,
+        effectiveWpm = null,
+        scoreFormulaId = "NONE",
+        retentionImmediate = null,
+        backtrackCount = 0,
+        pauseCount = 1,
+        speedAdjustCount = 0,
+        completed = false,
+        timingValid = true,
+        extractionQualityLow = false,
+        powerSaveActive = false,
+        excludedFromAnalysis = true,
+        timingJitterP95Nanos = 900_000,
+        displayRefreshHz = 60f,
+        deviceModel = "Pixel 8",
+        appVersionCode = 42,
+        config = SNAPSHOT,
+        continuedToEnd = true,
+        sittingId = "tanda-1",
+    )
+
+    private fun questionSet() = QuestionSetRecord(
+        id = "qs1",
+        segmentId = "t1-k0",
+        segmentHash = "h-k0",
+        generatorId = "REMOTE_LLM",
+        generatorVersion = "ollama-p1/qwen3.5:9b+book-chunk",
+        qualityTier = QualityTier.B,
+        variant = null,
+        createdAt = T0.plusSeconds(4_000),
+        language = "es",
+    )
+
+    private fun question() = QuestionRecord(
+        id = "q1",
+        questionSetId = "qs1",
+        orderIndex = 0,
+        type = QuestionType.INFERENCE,
+        stem = "¿Por qué suben dos veces al día las mareas?",
+        options = listOf("Por la Luna", "Por el viento", "Por la sal", "Por los ríos"),
+        correctIndex = 0,
+        optionCount = 4,
+        sourceCharStart = 120,
+        sourceCharEnd = 240,
+        isTrap = false,
+    )
+
+    private fun experiment() = ExperimentRunRecord(
+        id = "e1",
+        templateId = ExperimentId.B_RSVP_VS_CONVENTIONAL,
+        name = "¿Me sirve el RSVP?",
+        hypothesis = "Leeré más rápido con la misma comprensión.",
+        prediction = PredictedOutcome(
+            metric = ExperimentMetric.EFFECTIVE_WPM,
+            direction = PredictionDirection.NO_DIFFERENCE,
+            favoredArm = null,
+            minimumDifference = 20.0,
+        ),
+        design = ExperimentDesign.WITHIN_SUBJECT_COUNTERBALANCED,
+        arms = listOf(ReadingMode.RSVP.name, ReadingMode.CONVENTIONAL.name),
+        plannedSessionsPerArm = 12,
+        textAssignmentSeed = 7L,
+        genre = TextGenre.DIVULGACION,
+        targetWpm = 400,
+        chunkWordsPerFixation = null,
+        deviceModel = "Pixel 8",
+        appVersionCode = 42,
+        startedAt = T0.minusSeconds(3_600),
+        endedAt = T0.plusSeconds(7_200),
+        conclusion = null,
+    )
+
+    /** Entregado: sus dos preguntas llevan la respuesta, una respondida y otra en blanco. */
+    fun bookQuiz() = BookQuizRecord(
+        id = "bq1",
+        textId = "t1",
+        seed = 1_234_567_890_123L,
+        selectionId = "book_quiz_v1",
+        createdAt = T0.plusSeconds(5_000),
+        completedAt = T0.plusSeconds(5_300),
+        bookFinished = false,
+        chunksRead = 1,
+        chunkCount = 2,
+        chunksPending = 0,
+    )
+
+    /** De trozo, con su evidencia, respondida y acertada; las opciones en el orden en que se enseñaron. */
+    fun answeredItem() = BookQuizItemRecord(
+        quizId = "bq1",
+        orderIndex = 0,
+        questionId = "q1",
+        questionSetId = "qs1",
+        level = SummaryLevel.CHUNK,
+        chapterSegmentId = "t1-c0",
+        chapterOrder = 0,
+        chapterLabel = "Capítulo 1 · Las mareas",
+        evidenceSegmentId = "t1-k0",
+        type = QuestionType.INFERENCE,
+        stem = "¿Por qué suben dos veces al día las mareas?",
+        options = listOf("Por los ríos", "Por la Luna", "Por el viento", "Por la sal"),
+        optionOrder = listOf(3, 0, 1, 2),
+        correctIndex = 1,
+        sourceCharStart = 120,
+        sourceCharEnd = 240,
+        selectedIndex = 1,
+        isCorrect = true,
+        responseMillis = 5_300,
+        answeredAt = T0.plusSeconds(5_300),
+    )
+
+    /** De capítulo, sin evidencia ni título, y **en blanco**: `selectedIndex` nulo e `isCorrect` false. */
+    fun blankItem() = BookQuizItemRecord(
+        quizId = "bq1",
+        orderIndex = 1,
+        questionId = "q2",
+        questionSetId = "qs2",
+        level = SummaryLevel.CHAPTER,
+        chapterSegmentId = "t1-c0",
+        chapterOrder = 0,
+        chapterLabel = "",
+        evidenceSegmentId = null,
+        type = QuestionType.MAIN_IDEA,
+        stem = "¿De qué trata el capítulo?",
+        options = listOf("De la Luna", "De las mareas", "Del viento", "De los barcos"),
+        optionOrder = listOf(0, 1, 2, 3),
+        correctIndex = 1,
+        sourceCharStart = null,
+        sourceCharEnd = null,
+        selectedIndex = null,
+        isCorrect = false,
+        responseMillis = 0,
+        answeredAt = T0.plusSeconds(5_300),
+    )
+
+    /** Pendiente tras un intento que no llegó al PC: sin resumen, sin modelo y sin terminar. */
+    fun pendingSummary() = TextSummaryRecord(
+        id = "t1/CHUNK/0",
+        textId = "t1",
+        level = SummaryLevel.CHUNK,
+        segmentId = "t1-k0",
+        orderIndex = 0,
+        segmentHash = "h-k0",
+        status = SummaryStatus.PENDING,
+        attempts = 1,
+        lastError = "UNREACHABLE: timeout",
+        summary = null,
+        model = null,
+        promptVersion = null,
+        enqueuedAt = T0.plusSeconds(3_700),
+        lastAttemptAt = T0.plusSeconds(3_800),
+        completedAt = null,
+        questionSetId = null,
+    )
+
+    /** Terminada, con su resumen, su procedencia y el conjunto que dejó. */
+    fun doneSummary() = TextSummaryRecord(
+        id = "t1/CHAPTER/0",
+        textId = "t1",
+        level = SummaryLevel.CHAPTER,
+        segmentId = "t1-c0",
+        orderIndex = 0,
+        segmentHash = "h-c0",
+        status = SummaryStatus.DONE,
+        attempts = 0,
+        lastError = null,
+        summary = "Las mareas suben y bajan por la atracción de la Luna.",
+        model = "qwen3.5:9b",
+        promptVersion = "ollama-p1",
+        enqueuedAt = T0.plusSeconds(3_700),
+        lastAttemptAt = T0.plusSeconds(3_900),
+        completedAt = T0.plusSeconds(3_900),
+        questionSetId = "qs2",
+    )
 }

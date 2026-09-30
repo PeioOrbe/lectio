@@ -32,6 +32,8 @@ import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.ui.claim.ClaimNote
+import app.lectio.core.ui.text.bookPlaceText
+import app.lectio.core.ui.text.toLabel
 import app.lectio.feature.reader.R
 import app.lectio.feature.reader.ReaderIntent
 import app.lectio.feature.reader.ReaderUiState
@@ -55,6 +57,10 @@ import app.lectio.feature.reader.wpmLabel
  * En un paso de una sesión con plan (docs/02 §4) no se ofrece **nada** de lo que congela
  * el snapshot —nada congelado cambia a mitad de una sesión de varios pasos—, y se dice por qué; en los
  * dos pasos del par tampoco la velocidad, que es la condición de la comparación (§3.1).
+ *
+ * Leyendo de corrido (fase 9), arriba del todo, dónde va la lectura en el libro: capítulo, página y
+ * porcentaje en la palabra en que se pausó. Es lo que la línea del trozo dice antes de empezar cada uno, y
+ * aquí se lee una vez, al abrir el panel: con él abierto la presentación no corre.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,12 +93,26 @@ internal fun ControlSheetContent(
             .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        BookPlaceRow(state)
         if (state.planned) {
             PlannedStepContent(state, onIntent, onOpenSettings)
         } else {
             ReadingContent(state, onIntent, onOpenSettings)
         }
     }
+}
+
+/**
+ * El lugar en el libro de una lectura de corrido, con la palabra del runner leída al componerse; nada si no
+ * es de corrido. Un lugar y no un resultado: sin WPM (regla 2).
+ */
+@Composable
+private fun BookPlaceRow(state: ReaderUiState.Reading) {
+    val book = state.book?.takeIf { state.continuous } ?: return
+    Text(
+        bookPlaceText(book.placeAt(state.runner.currentWord).toLabel()),
+        style = MaterialTheme.typography.titleSmall,
+    )
 }
 
 /** El panel de una lectura de un texto, libre o del programa: todo lo que congela el snapshot, con G12. */

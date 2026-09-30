@@ -403,7 +403,149 @@ class RestorePlanTest : StringSpec({
         plan.write.sessions.shouldBeEmpty()
         plan.notices.shouldBeEmpty()
     }
+
+    "un volcado coherente entra ENTERO: el plan no pierde ninguna lista" {
+        // Es la guarda de `kept`, que construye [ExportData] con argumentos con nombre: un campo nuevo
+        // que no se pase ahí entra vacío y la restauración TIRA esas filas sin avisar. `FullExport` tiene
+        // una fila en cada lista, todas colgando de lo que deben, así que lo que sale tiene que ser igual.
+        val completo = FullExport.data()
+
+        val plan = RestorePlan.of(completo, ExistingKeys(), "Pixel 8")
+
+        FullExport.listsOf(plan.write).forEach { (lista, filas) ->
+            withClue(lista) { filas shouldBe FullExport.listsOf(completo).getValue(lista) }
+        }
+        plan.write shouldBe completo
+        withClue("y no hay nada que avisar: ni huérfanas, ni otro móvil, ni un experimento en curso") {
+            plan.notices.shouldBeEmpty()
+        }
+    }
+
+    "un texto que se cae arrastra TODO lo que cuelga de él, y cada tabla se cuenta" {
+        // La guarda de `orphansOf`: cada lista de [ExportData] o se cuenta como huérfana cuando su padre
+        // no entra, o está en la lista de las que entran enteras, escrita aquí a mano y con su motivo.
+        // Una lista nueva que no esté en ningún lado pone esto en rojo.
+        val completo = FullExport.data()
+        // La plaza cuelga de su experimento y no del texto; para que también se caiga, sin experimento.
+        val backup = completo.copy(experimentSlots = completo.experimentSlots.map { it.copy(runId = "e-no-esta") })
+
+        val plan = RestorePlan.of(backup, ExistingKeys(textContentHashes = setOf("h-t1")), "Pixel 8")
+
+        val huerfanas = plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable
+        huerfanas.keys shouldBe FullExport.listsOf(completo).keys - ENTRAN_ENTERAS
+        withClue("y el texto no es una huérfana: es el mismo contenido con otro id, y se dice así") {
+            plan.notices.filterIsInstance<RestoreNotice.DuplicateTexts>().single().count shouldBe 1
+        }
+        withClue("las de la v11, con su cuenta") {
+            huerfanas["summaries"] shouldBe 2
+            huerfanas["bookQuizzes"] shouldBe 1
+            huerfanas["bookQuizItems"] shouldBe 2
+        }
+    }
+
+    "la cola del modelo cuelga de su texto: sin él no entra, y se cuenta" {
+        // Como los trozos: sin su texto no hay qué resumir. Y un texto duplicado por contenido no entra,
+        // así que sus filas tampoco (docs/03 §5).
+        val backup = ExportData(
+            texts = listOf(text(id = "t1", hash = "h1")),
+            summaries = listOf(FullExport.pendingSummary(), FullExport.doneSummary()),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(textContentHashes = setOf("h1")), "Pixel 8")
+
+        plan.write.summaries.shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable["summaries"] shouldBe 2
+    }
+
+    "y con su texto ya en la base, o entrando ahora, sus filas entran" {
+        val filas = listOf(FullExport.pendingSummary(), FullExport.doneSummary())
+
+        val yaEstaba = RestorePlan.of(ExportData(summaries = filas), ExistingKeys(textIds = setOf("t1")), "Pixel 8")
+        val entra = RestorePlan.of(
+            ExportData(texts = listOf(text(id = "t1", hash = "h1")), summaries = filas),
+            ExistingKeys(),
+            "Pixel 8",
+        )
+
+        yaEstaba.write.summaries shouldContainExactly filas
+        entra.write.summaries shouldContainExactly filas
+        withClue("una fila DONE que ya estuviera no se pisa, pero eso es del IGNORE y no de este plan") {
+            yaEstaba.notices.shouldBeEmpty()
+        }
+    }
+
+    "un cuestionario del libro cuyo texto no va a estar se queda fuera con sus preguntas, y se cuenta" {
+        // Pregunta por lo leído de ese texto: sin él no significa nada. Sus preguntas cuelgan de él por la
+        // clave ajena, así que tampoco pueden entrar.
+        val backup = ExportData(
+            bookQuizzes = listOf(FullExport.bookQuiz()),
+            bookQuizItems = listOf(FullExport.answeredItem(), FullExport.blankItem()),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.bookQuizzes.shouldBeEmpty()
+        plan.write.bookQuizItems.shouldBeEmpty()
+        val huerfanas = plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable
+        huerfanas["bookQuizzes"] shouldBe 1
+        huerfanas["bookQuizItems"] shouldBe 2
+    }
+
+    "las preguntas de un cuestionario que entra, entran; y las de uno que ya estaba, también" {
+        val entra = RestorePlan.of(
+            ExportData(
+                texts = listOf(text(id = "t1", hash = "h1")),
+                bookQuizzes = listOf(FullExport.bookQuiz()),
+                bookQuizItems = listOf(FullExport.answeredItem(), FullExport.blankItem()),
+            ),
+            ExistingKeys(),
+            "Pixel 8",
+        )
+        // «Va a estar» incluye «ya estaba», como con las plazas y sus experimentos.
+        val yaEstaba = RestorePlan.of(
+            ExportData(bookQuizItems = listOf(FullExport.answeredItem())),
+            ExistingKeys(bookQuizIds = setOf("bq1")),
+            "Pixel 8",
+        )
+
+        entra.write.bookQuizzes.map { it.id } shouldContainExactly listOf("bq1")
+        entra.write.bookQuizItems.map { it.orderIndex } shouldContainExactly listOf(0, 1)
+        yaEstaba.write.bookQuizItems.map { it.orderIndex } shouldContainExactly listOf(0)
+        withClue("y nada de eso cuenta como huérfano: en las dos, el aviso no trae esas claves") {
+            entra.notices.shouldBeEmpty()
+            yaEstaba.notices.shouldBeEmpty()
+        }
+    }
+
+    "una pregunta sin su cuestionario en ningún sitio no entra: la clave ajena la rechazaría" {
+        val backup = ExportData(bookQuizItems = listOf(FullExport.answeredItem()))
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.bookQuizItems.shouldBeEmpty()
+        val huerfanas = plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable
+        huerfanas["bookQuizItems"] shouldBe 1
+        withClue("y el cuestionario, que no venía, no se cuenta: la clave solo aparece con algo que contar") {
+            huerfanas.containsKey("bookQuizzes") shouldBe false
+        }
+    }
 })
+
+/**
+ * Las listas de [ExportData] que **entran enteras** y nunca se cuentan como huérfanas, cada una por su
+ * motivo (KDoc de [RestorePlan]): los textos, que cuando no entran es por duplicados y se dicen como
+ * tales; las preguntas, porque sus conjuntos entran todos; y las que no cuelgan de nada —las marcas de
+ * cambio de dispositivo, los experimentos, el estado del adaptativo, los niveles y el perfil—.
+ */
+private val ENTRAN_ENTERAS = setOf(
+    "texts",
+    "questions",
+    "discontinuities",
+    "experiments",
+    "adaptiveStates",
+    "levels",
+    "profiles",
+)
 
 private val SNAPSHOT = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "lex-1", orpAbSeed = null)
 

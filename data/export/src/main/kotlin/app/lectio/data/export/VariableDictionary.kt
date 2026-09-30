@@ -31,7 +31,9 @@ object VariableDictionary {
         WARNINGS,
         COMPARISONS,
         DEFERRED_DELAY,
+        CONTINUOUS_READING,
         EXPERIMENTS,
+        BOOK_QUIZ,
         ANSWER_KEY,
         NOT_INCLUDED,
         FILES,
@@ -150,6 +152,35 @@ object VariableDictionary {
         |contestó de la que nunca llegó a avisar: la primera dice algo del lector, la segunda de la app.
     """.trimMargin()
 
+    private val CONTINUOUS_READING = """
+        |## La lectura de corrido: `continued_to_end` y `sitting_id`
+        |
+        |Las dos columnas están al final de `sessions.csv` y de `steps.csv` desde la versión 11 de
+        |`lectio.db`. Leer un libro de corrido deja **una sesión por trozo**, sin preguntas por trozo, y
+        |estas dos columnas son las que permiten leer esas filas sin equivocarse.
+        |
+        |- **`continued_to_end`**: la lectura empezó a mitad de su trozo, continuando otra lectura de
+        |  ese mismo trozo, y llegó al final con todas las palabras vistas. **Un trozo está leído si
+        |  `completed = 1` o `continued_to_end = 1`**; las dos a la vez no se dan nunca. `completed`
+        |  sigue significando «vio el trozo entero en esta sesión», y por eso una continuación no mide
+        |  comprensión: preguntaría por palabras leídas otro día. Las filas anteriores a la versión 11
+        |  dan `0`, y ese `0` no es un valor por defecto: es la regla de entonces, que no dejaba a
+        |  ninguna continuación terminar su trozo.
+        |- **`sitting_id`**: la **tanda**, el mismo valor en cada sesión de trozo que se leyó encadenada
+        |  con las demás, sin parar entre un trozo y el siguiente. Vacío es «no se leyó encadenada», y
+        |  en las filas anteriores a la versión 11 también es un hecho y no un dato que falte: entonces
+        |  no se podía leer de corrido.
+        |
+        |**Contar filas de `sessions.csv` no cuenta sesiones de entrenamiento.** Una tanda de cuarenta
+        |trozos son cuarenta filas y una sola sesión, que es como la cuenta la app para el calendario de
+        |las pruebas de transferencia. Para contar como ella, cuenta los `sitting_id` distintos y, en
+        |las filas sin tanda, cada `session_id`.
+        |
+        |Las sesiones de una tanda **no miden comprensión** (`comprehension_measured = 0`): de corrido
+        |no hay preguntas por trozo. Su `achieved_wpm` es una velocidad sin comprensión, con lo que dice
+        |el aviso 3 de arriba.
+    """.trimMargin()
+
     private val EXPERIMENTS = """
         |## Los experimentos y las pruebas de transferencia
         |
@@ -223,6 +254,41 @@ object VariableDictionary {
         |`steps.csv`, 24 horas como una sonda en `probes.csv`—.
     """.trimMargin()
 
+    private val BOOK_QUIZ = """
+        |## El cuestionario del libro (no es una medida)
+        |
+        |`book_quizzes.csv` trae un cuestionario por fila y `book_quiz_items.csv` sus preguntas, **tal
+        |como se enseñaron**, con su respuesta. Las preguntas las escribió un **modelo de lenguaje en tu
+        |PC** a partir de lo que leíste de un texto propio —de cada trozo, de cada capítulo y del libro
+        |entero, estas dos últimas sobre resúmenes y no sobre el texto—, con calidad B y sin la revisión
+        |humana que pide una medida.
+        |
+        |- **No entran en ninguna comprensión.** Sus respuestas no están en `answers.csv` y no cambian
+        |  ninguna columna de `sessions.csv` ni de `steps.csv`: ninguna media, serie ni velocidad
+        |  efectiva las cuenta. No las sumes a las respuestas del cuestionario de siempre.
+        |- **En blanco no es lo mismo que sin corregir.** `is_correct` vacío es una pregunta de un
+        |  cuestionario que no se entregó (`completed_at` vacío en `book_quizzes.csv`); `selected_index`
+        |  vacío con `is_correct = 0` es una pregunta que se dejó en blanco al entregar. Contar las
+        |  vacías como falladas sumaría como errores lo que nadie corrigió.
+        |- **`correct_index` y `selected_index` están en el orden enseñado**, el de `option_0` a
+        |  `option_4` de este fichero, que sale de un sorteo. No los compares con el `correct_index` de
+        |  `questions.csv`: `option_order` es la permutación —su posición `i` es el índice, en las opciones
+        |  de la pregunta original (`question_id`), de la que se enseñó en la posición `i`—, separada por
+        |  `${BookQuizItemCsv.OPTION_ORDER_SEPARATOR}`.
+        |- **Lo enseñado manda.** El enunciado y las opciones se copiaron al crear el cuestionario; si
+        |  `questions.csv` trae otro texto para ese `question_id`, lo que se preguntó es lo de aquí.
+        |- `level` es `CHUNK`, `CHAPTER` o `BOOK`. `chapter_segment_id` vacío es una pregunta del libro
+        |  entero o de un texto sin capítulos; con él puesto, un `chapter_label` vacío es un capítulo
+        |  sin título, no un dato que falte. Los offsets de la evidencia son sobre el trozo
+        |  `evidence_segment_id` y van vacíos en las de capítulo y de libro, y siempre en `MAIN_IDEA`.
+        |- La app da el resultado **en recuento** («11 de 15»), nunca en porcentaje: con una a tres
+        |  preguntas por capítulo, un porcentaje fingiría una resolución que no hay.
+        |
+        |Las preguntas originales están también en `questions.csv`, con `generator_id = REMOTE_LLM` y
+        |una `generator_version` que contiene `+book-`. Los resúmenes de los que salieron **no** están en
+        |este paquete: ver «Lo que este paquete no trae».
+    """.trimMargin()
+
     private val ANSWER_KEY = """
         |## Este paquete lleva las respuestas correctas
         |
@@ -249,6 +315,10 @@ object VariableDictionary {
         |  la meseta están en `lectio-full.json`, que es el otro fichero de la exportación y el que se
         |  restaura; aquí no, porque la lista de ficheros de este paquete la fija el documento de
         |  diseño. Las observaciones de las que salieron sí están: son las sesiones.
+        |- **Los resúmenes del modelo del PC y su cola.** Tampoco son una medida ni un hecho del
+        |  entrenamiento: son la salida de un modelo y el estado de una cola de trabajo. Van solo en
+        |  `lectio-full.json`, para que restaurar no vuelva a enviar al PC lo que ya resumió. Las
+        |  preguntas que dejaron sí están, en `questions.csv`.
     """.trimMargin()
 
     private val FILES = """
@@ -272,5 +342,7 @@ object VariableDictionary {
         || `experiments.csv` | experimento preregistrado | `experiment_run_id`, contra `sessions.csv` |
         || `slots.csv` | plaza del reparto de un experimento | `experiment_run_id`, `session_id` |
         || `transfers.csv` | prueba de transferencia | `session_id`, `step_index` |
+        || `book_quizzes.csv` | cuestionario del libro (no es una medida) | `text_id` |
+        || `book_quiz_items.csv` | pregunta de un cuestionario del libro | `book_quiz_id`, `question_id` |
     """.trimMargin()
 }

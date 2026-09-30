@@ -48,6 +48,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.ui.claim.ClaimNote
+import app.lectio.core.ui.text.bookPlaceText
 import app.lectio.core.ui.text.genreLabel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -55,11 +56,13 @@ import java.time.format.FormatStyle
 
 /**
  * La ficha de un texto (docs/05 §6): la cabecera con lo que se sabe de él, seguir o repetir
- * (docs/10 §70d), sus capítulos con sus trozos, las notas al pie que se consultan aparte (§63b), sus
+ * (docs/10 §70d) —de corrido y con el lugar en el libro si es propio (fase 9)—, la tarjeta de las
+ * preguntas del libro, sus capítulos con sus trozos, las notas al pie que se consultan aparte (§63b), sus
  * lecturas con su comprensión o «sin medir» y quitarlo de la biblioteca.
  *
  * Sin estado (docs/02 §3.1). Ningún WPM: la ficha no enseña ninguno (docs/05 §6), así que ninguno puede
- * quedarse sin su comprensión al lado (CLAUDE.md, regla 2).
+ * quedarse sin su comprensión al lado (CLAUDE.md, regla 2). El lugar en el libro es un lugar, no un
+ * resultado, y el cuestionario del libro se cuenta en aciertos, nunca en porcentaje.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,6 +125,9 @@ private fun Detail(
         }
         item(key = "header") { Header(content.header, onIntent) }
         item(key = "actions") { ReadingActions(content, state.preparing, onIntent) }
+        state.bookQuiz?.let { card ->
+            item(key = "book-quiz") { BookQuizCard(card, onIntent) }
+        }
         if (content.noteCount > 0) {
             item(key = "notes") {
                 OutlinedButton(
@@ -284,7 +290,13 @@ private fun chunkCountLabel(header: TextHeader): String = when {
         pluralStringResource(R.plurals.library_progress, header.chunkCount, header.chunksRead, header.chunkCount)
 }
 
-/** Seguir o repetir (docs/10 §70d). Un texto sin trozos se trocea antes, y entonces solo hay «Leer». */
+/**
+ * Seguir o repetir (docs/10 §70d). Un texto sin trozos se trocea antes, y entonces solo hay «Leer».
+ *
+ * En un texto propio, seguir va de corrido (fase 9): «Seguir leyendo» —o «Empezar a leer», sin ninguna
+ * lectura— con el lugar del libro debajo y lo que eso significa. Repetir, el modo 1, el marcapasos y el
+ * modo 5 siguen sobre un trozo, con sus preguntas: medir sigue a un toque.
+ */
 @Composable
 private fun ReadingActions(
     content: TextDetailContent,
@@ -304,10 +316,14 @@ private fun ReadingActions(
             Text(stringResource(R.string.library_finished), style = MaterialTheme.typography.titleMedium)
         }
         content.continueWith?.let { target ->
-            Button(
-                onClick = { onIntent(TextDetailIntent.OpenChunk(target.segmentId)) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(continueLabel(target)) }
+            if (content.continuous) {
+                ContinuousAction(content, onIntent)
+            } else {
+                Button(
+                    onClick = { onIntent(TextDetailIntent.OpenChunk(target.segmentId)) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(continueLabel(target)) }
+            }
         }
         content.repeat?.let { target ->
             OutlinedButton(
@@ -342,6 +358,32 @@ private fun ReadingActions(
             ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(R.string.library_read_guided_hint))
         }
     }
+}
+
+/**
+ * «Seguir leyendo» de corrido: el botón, el lugar del libro en la palabra por la que se sigue —capítulo,
+ * página y porcentaje, con lo que se sepa— y qué quiere decir leer así. No nombra ningún trozo: el lector
+ * lo elige por el marcador.
+ */
+@Composable
+private fun ContinuousAction(
+    content: TextDetailContent,
+    onIntent: (TextDetailIntent) -> Unit,
+) {
+    Button(
+        onClick = { onIntent(TextDetailIntent.ReadContinuously) },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            stringResource(
+                if (content.anyReading) R.string.library_continue_reading else R.string.library_start_reading,
+            ),
+        )
+    }
+    content.place?.let { place ->
+        Text(bookPlaceText(place), style = MaterialTheme.typography.bodyMedium)
+    }
+    Text(stringResource(R.string.library_continue_reading_hint), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

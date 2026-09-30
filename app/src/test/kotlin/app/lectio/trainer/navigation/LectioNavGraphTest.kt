@@ -6,6 +6,7 @@ import androidx.navigation.NavGraph
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.createGraph
+import androidx.navigation.toRoute
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.kotest.assertions.withClue
@@ -18,7 +19,8 @@ import org.robolectric.annotation.Config
 /**
  * El grafo de la navegación tal como lo arma [lectioGraph], sin pintar ninguna pantalla: **están todos los
  * destinos de Destinations.kt**, el de arranque es el inicio y la calibración sigue abriéndose por su deep
- * link. Qué pantalla pinta cada uno lo comprueba `NavHostWiringTest`; cómo se mueve la pila, `SessionNavigationTest`.
+ * link. Qué pantalla pinta cada uno lo comprueba `NavHostWiringTest`; cómo se mueve la pila en una sesión con
+ * plan, `SessionNavigationTest`, y aquí, cómo se llega a leer de corrido (fase 9).
  *
  * Un destino declarado y sin registrar no se nota hasta que alguien navega a él, y entonces la app se cae:
  * la lista de destinos y la de registros se comparan aquí, las dos sacadas de lo que hay y no de una copia.
@@ -103,6 +105,86 @@ class LectioNavGraphTest {
         }
     }
 
+    /**
+     * **Leer de corrido viaja en la ruta del lector** (fase 9), y sin pedirlo no se lee así.
+     *
+     * `continuous` es una petición que el lector decide si vale, pero tiene que llegarle: un parámetro de la
+     * ruta que se cae por el camino no rompe nada visible —el lector abre el primer trozo suelto y se comporta
+     * como antes— y deja el «Seguir leyendo» de un texto propio leyendo trozo a trozo.
+     */
+    @Test
+    fun leerDeCorridoViajaEnLaRutaDelLectorYSinPedirloVaTrozoATrozo() {
+        nav.navigate(Reader(TEXT, continuous = true))
+        val continuous = checkNotNull(nav.currentBackStackEntry)
+        routeName(continuous.destination.route) shouldBe NavigationClasspath.serialName(Reader::class.java)
+        withClue("de corrido no se pide trozo: lo elige el lector por el marcador del libro") {
+            continuous.toRoute<Reader>() shouldBe Reader(TEXT, segmentId = null, continuous = true)
+        }
+
+        nav.navigate(Reader(TEXT, CHUNK))
+        withClue("un trozo abierto de la lista va trozo a trozo, con su resumen y sus preguntas") {
+            checkNotNull(nav.currentBackStackEntry).toRoute<Reader>().continuous shouldBe false
+        }
+
+        // «Retomar» una lectura libre de un texto propio: la sesión y la petición viajan juntas
+        nav.navigate(Reader(TEXT, sessionId = SESSION, continuous = true))
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe
+            Reader(TEXT, sessionId = SESSION, continuous = true)
+    }
+
+    /**
+     * El cuestionario del libro lleva su texto **con la clave que lee su modelo**: `BookQuizViewModel` pide
+     * `savedState["textId"]`, y el `SavedStateHandle` se indexa por texto, así que renombrar la propiedad de la
+     * ruta compila y deja la pantalla sin saber de qué libro preguntar. Mismo motivo que el del preregistro.
+     */
+    @Test
+    fun elCuestionarioDelLibroLlevaSuTextoConLaClaveQueLeeSuModelo() {
+        nav.navigate(BookQuiz(textId = "text-9"))
+        val entry = checkNotNull(nav.currentBackStackEntry)
+        routeName(entry.destination.route) shouldBe NavigationClasspath.serialName(BookQuiz::class.java)
+        withClue("BookQuizViewModel lee savedState[\"textId\"]") {
+            entry.arguments?.getString("textId") shouldBe "text-9"
+        }
+    }
+
+    /**
+     * **Un fichero importado se lee de corrido** (fase 9): es el recorrido del criterio 6 de docs/08 §8,
+     * importar un PDF y leerlo sin decidir a mano cuánto. Antes el lector abría el primer trozo suelto, con su
+     * resumen y sus preguntas, y nada fallaba: el lector de corrido existía y la llamada de importar no lo pedía.
+     *
+     * La ficha queda debajo y las pantallas de importar salen de la pila: atrás desde el lector vuelve a ella.
+     */
+    @Test
+    fun unFicheroImportadoSeLeeDeCorridoConSuFichaDebajo() {
+        nav.navigate(ImportFile())
+        nav.readImportedText(TEXT)
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+        withClue("tras importar se lee de corrido, y el trozo lo elige el lector") {
+            checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, continuous = true)
+        }
+    }
+
+    /** **Un texto pegado, también de corrido**: el lector sustituye a la pantalla de pegar, y atrás va al inicio. */
+    @Test
+    fun unTextoPegadoSeLeeDeCorridoYAtrásVuelveAlInicio() {
+        nav.navigate(Import())
+        nav.readPastedText(TEXT)
+
+        stack() shouldBe listOf("Home", "Reader")
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, continuous = true)
+    }
+
+    /** «Seguir leyendo» de corrido desde la ficha: el lector encima, y atrás vuelve a ella. */
+    @Test
+    fun seguirLeyendoDeCorridoDejaDebajoLaPantallaDesdeLaQueSeTocó() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readContinuously(TEXT)
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, continuous = true)
+    }
+
     @Test
     fun laCalibraciónSigueAbriéndosePorSuDeepLink() {
         // `adb shell am start -a android.intent.action.VIEW -d lectio://calibration` (docs/08 §7)
@@ -113,4 +195,15 @@ class LectioNavGraphTest {
 
     /** El nombre del destino sin sus argumentos: `…navigation.Reader`, no su patrón con `{textId}`. */
     private fun routeName(route: String?): String = checkNotNull(route).substringBefore('/').substringBefore('?')
+
+    /** La pila de destinos por su nombre corto, sin el grafo: `Reader`, no su patrón con argumentos. */
+    private fun stack(): List<String> = nav.currentBackStack.value
+        .filter { it.destination !is NavGraph }
+        .map { routeName(it.destination.route).substringAfterLast('.') }
+
+    private companion object {
+        const val TEXT = "t1"
+        const val CHUNK = "k2"
+        const val SESSION = "s1"
+    }
 }

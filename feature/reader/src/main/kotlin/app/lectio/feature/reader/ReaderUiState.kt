@@ -3,6 +3,8 @@ package app.lectio.feature.reader
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TimingModeId
+import app.lectio.core.ui.text.BookPlaceLabel
+import app.lectio.domain.BookContext
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.Presented
 
@@ -76,6 +78,28 @@ sealed interface ReaderUiState {
          * ajustes se siguen viendo (docs/10 §179a).
          */
         val experiment: Boolean = false,
+        /**
+         * Se lee **de corrido** (fase 9): al acabar el trozo empieza el siguiente en este mismo lector,
+         * sin resumen ni preguntas, cada uno en su sesión. Lo decide la lectura y no la ruta
+         * (`ContinuousReading.applies`): un texto curado o una sesión del programa no van nunca de corrido.
+         *
+         * Con él, la cuenta atrás del principio de cada trozo dice dónde va la lectura en el libro ([book])
+         * en vez de qué trozo es ([chunk]), y salir es parar: el resumen de la tanda sin salir del lector.
+         */
+        val continuous: Boolean = false,
+        /**
+         * Dónde cae el trozo en el libro, para situar cualquier palabra suya con `BookContext.placeAt` sin
+         * volver a la base; null en el texto entero y en la calibración. Se lee en la cuenta atrás y en el
+         * panel, nunca por fotograma (docs/02 §5).
+         */
+        val book: BookContext? = null,
+        /**
+         * El título del capítulo que abre este trozo, para enseñarlo en grande en la cuenta atrás de una
+         * lectura de corrido, donde no hay resumen entre trozos que diga que empieza otro capítulo. null si
+         * no es de corrido, si el trozo no es el primero de su capítulo, si no se empieza por su primera
+         * palabra o si el capítulo no tiene título (`ContinuousReading.chapterCard`).
+         */
+        val chapterCard: String? = null,
     ) : ReaderUiState {
         val orpEnabled: Boolean get() = snapshot.orpEnabled
         val theme: ReaderTheme get() = snapshot.readerTheme
@@ -112,6 +136,13 @@ sealed interface ReaderUiState {
      * anfitrión de la sesión. No hay resumen: lo que sigue es otro paso (docs/02 §4).
      */
     data object StepDone : ReaderUiState
+
+    /**
+     * Fin de una tanda de lectura de corrido (fase 9): se paró, o se llegó al final del libro. Es el único
+     * resumen de corrido —entre dos trozos no hay ninguno— y sale sin salir del lector: desde aquí se sigue
+     * leyendo por la palabra guardada, se va al cuestionario del libro o se sale.
+     */
+    data class SittingEnded(val summary: SittingSummary) : ReaderUiState
 
     data class Error(val reason: ErrorReason) : ReaderUiState
 }
@@ -179,6 +210,66 @@ data class BlockSummary(
      * útil que un botón que desaparece sin explicación (docs/06 §3.3).
      */
     val canMeasure: Boolean = false,
+)
+
+/**
+ * El resumen de una **tanda** de lectura de corrido (fase 9): la suma de las sesiones de trozo que la tanda
+ * cerró —las terminadas, la parada y las que cerró un ajuste congelado (G12)—, que se enseña al parar o al
+ * llegar al final del libro. **No se guarda**: la unidad de medida sigue siendo la sesión (docs/03 §2.3), y
+ * lo que une las de una tanda en los datos es su `sittingId`.
+ *
+ * Ningún WPM de resultado sin su comprensión (CLAUDE.md, regla 2): de corrido no hay preguntas, así que
+ * [achievedWpm] se enseña siempre con «Comprensión: sin medir» al lado.
+ */
+data class SittingSummary(
+    /** El texto de la tanda: el cuestionario del libro es suyo. */
+    val textId: String,
+    /** Las palabras de todas las sesiones de la tanda. */
+    val wordsPresented: Int,
+    /** El tiempo activo de todas ellas, en milisegundos. */
+    val activeMillis: Long,
+    /**
+     * El WPM real de la tanda, de las sumas —Σ palabras / Σ tiempo activo—, y no la media de los WPM de
+     * cada trozo, que pesaría igual un trozo leído a medias que uno entero.
+     */
+    val achievedWpm: Double,
+    /** Los trozos que la tanda dejó leídos (`finishedChunk`): de una vez o terminados por una continuación. */
+    val chunksFinished: Int,
+    /**
+     * Dónde quedó la lectura en el libro: la palabra siguiente a la última vista al parar, o el final del
+     * último trozo al llegar al final del libro. Lleva `finished` igual a [bookFinished] y, sin terminar,
+     * nunca el 100 %: quien llega al final del último trozo con alguno anterior sin leer no ha terminado el
+     * libro (H13), y la etiqueta no puede decir «Terminado». null sin lugar en el libro (texto entero).
+     */
+    val place: BookPlaceLabel?,
+    /**
+     * El libro está leído entero: **todos** sus trozos (`chunksRead == chunkCount`), no solo el último.
+     * Solo puede serlo al llegar al final ([reachedBookEnd]).
+     */
+    val bookFinished: Boolean,
+    /**
+     * La tanda llegó al final del libro: detrás del último trozo leído no queda ninguno sin leer. Puede
+     * quedar alguno **antes** ([chunksLeft]): de corrido no se vuelve al principio. false si se paró.
+     */
+    val reachedBookEnd: Boolean = false,
+    /**
+     * Los trozos sin leer que quedan en el libro al llegar al final con huecos (H13); 0 si se terminó y
+     * también si se paró, que no los cuenta.
+     */
+    val chunksLeft: Int = 0,
+    /**
+     * Se ofrece «Responder las preguntas del libro», con la misma regla que la tarjeta de la ficha
+     * (`BookQuizOffer.visible`): en un texto que puede ir al modelo del PC, con la función encendida o con
+     * algo que enseñar. Solo al llegar al final del libro; llega un momento después de enseñarse el resumen,
+     * que no lo espera.
+     */
+    val offerBookQuiz: Boolean = false,
+    /**
+     * En lugar del botón, la línea que dice que las preguntas del libro están apagadas en Ajustes: el texto
+     * podría ir al modelo del PC y la función está apagada, sin preguntas de antes. En un texto que no va al
+     * PC —curado, reservado o quitado— no se dice nada, porque encenderla no cambiaría nada (P1).
+     */
+    val bookQuizTurnedOff: Boolean = false,
 )
 
 /** Lo que el panel puede cambiar. Lo que congela el snapshot abre sesión nueva en el mismo punto (hueco G12). */
@@ -263,6 +354,15 @@ sealed interface ReaderIntent {
 
     /** «Repetir este trozo»: el mismo trozo otra vez, en una sesión nueva y sin salir del lector. */
     data object RepeatChunk : ReaderIntent
+
+    /**
+     * «Seguir leyendo» del resumen de la tanda (fase 9): otra tanda de corrido, por la palabra guardada del
+     * libro, en una sesión nueva y sin salir del lector.
+     */
+    data object ContinueReading : ReaderIntent
+
+    /** «Responder las preguntas del libro» del resumen de la tanda (fase 9): abre el cuestionario del libro. */
+    data object OpenBookQuiz : ReaderIntent
 
     data object Leave : ReaderIntent
 }

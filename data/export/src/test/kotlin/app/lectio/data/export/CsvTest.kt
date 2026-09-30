@@ -1,5 +1,13 @@
 package app.lectio.data.export
 
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.UserPreferences
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -84,6 +92,81 @@ class CsvTest : StringSpec({
         // puede comprobar aquí es que no haya dos iguales y que nadie meta un espacio o una mayúscula.
         SessionCsv.HEADER.distinct().size shouldBe SessionCsv.HEADER.size
         SessionCsv.HEADER.forEach { it shouldBe it.lowercase().replace(" ", "_") }
+        withClue("y lo mismo en cada fichero del paquete, también los de la v11") {
+            ResearchBundleWriter.TABLES.forEach { (fichero, cabecera) ->
+                withClue(fichero) {
+                    cabecera.distinct().size shouldBe cabecera.size
+                    cabecera.forEach { it shouldBe it.lowercase().replace(" ", "_") }
+                }
+            }
+        }
+    }
+
+    "sessions.csv y steps.csv acaban en continued_to_end y sitting_id, sin mover nada de lo que había" {
+        // Las dos de la v11 van AL FINAL: un script que lee por posición no se entera. Y las que había
+        // siguen donde estaban: la primera y la penúltima de antes no se mueven.
+        SessionCsv.HEADER.takeLast(2) shouldBe listOf("continued_to_end", "sitting_id")
+        StepCsv.HEADER.takeLast(2) shouldBe listOf("continued_to_end", "sitting_id")
+        SessionCsv.HEADER.first() shouldBe "session_id"
+        SessionCsv.HEADER[SessionCsv.HEADER.size - 3] shouldBe "experiment_arm"
+        StepCsv.HEADER[StepCsv.HEADER.size - 3] shouldBe "accuracy"
+    }
+
+    "un trozo leído de corrido sale con su 1 y su tanda; una fila anterior a la v11, con 0 y vacío" {
+        // El 0 de una fila de la v10 no es un valor por defecto: es la regla de entonces, que no dejaba
+        // a ninguna continuación terminar su trozo. Y la tanda vacía es «no se leyó encadenada».
+        val deCorrido = sesion().copy(completed = false, continuedToEnd = true, sittingId = "tanda-1")
+        val deAntes = sesion()
+
+        SessionCsv.row(deCorrido).takeLast(2) shouldBe listOf("1", "tanda-1")
+        SessionCsv.row(deAntes).takeLast(2) shouldBe listOf("0", "")
+        withClue("y el paso, que es su espejo, igual") {
+            val paso = SessionStepRecord.mirrorOf(deCorrido)
+            StepCsv.row(paso).takeLast(2) shouldBe listOf("1", "tanda-1")
+            StepCsv.row(SessionStepRecord.mirrorOf(deAntes)).takeLast(2) shouldBe listOf("0", "")
+        }
+        withClue("las filas caben en su cabecera: si no, Csv.file lo rechazaría") {
+            SessionCsv.file(listOf(deCorrido, deAntes)).lines().first() shouldBe SessionCsv.HEADER.joinToString(",")
+            StepCsv.file(listOf(SessionStepRecord.mirrorOf(deCorrido))).lines().size shouldBe 3
+        }
+    }
+
+    "el diccionario explica las dos columnas de la lectura de corrido y qué es un trozo leído" {
+        // Sin él, `continued_to_end = 0` en una fila vieja se leería como «no llegó al final», y contar
+        // filas de sessions.csv daría una sesión de entrenamiento por trozo.
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+
+        readme shouldContain "continued_to_end"
+        readme shouldContain "sitting_id"
+        readme shouldContain "`completed = 1` o `continued_to_end = 1`"
+        withClue("y que una tanda cuenta como una sola sesión de entrenamiento") {
+            readme shouldContain "no cuenta sesiones de entrenamiento"
+        }
+    }
+
+    "el diccionario dice que el cuestionario del libro no es una medida, y lo que no hay que confundir" {
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+
+        readme shouldContain "book_quizzes.csv"
+        readme shouldContain "book_quiz_items.csv"
+        readme shouldContain "(no es una medida)"
+        withClue("en blanco no es sin corregir, y las respuestas están en el orden enseñado") {
+            readme shouldContain "En blanco no es lo mismo que sin corregir"
+            readme shouldContain "en el orden enseñado"
+        }
+        withClue("y que los resúmenes del modelo no viajan en el paquete") {
+            readme shouldContain "Los resúmenes del modelo del PC"
+        }
+    }
+
+    "el diccionario nombra cada fichero del paquete en su tabla de ficheros" {
+        // La tabla del final es lo que se lee para saber cómo se une cada fichero con los demás. Un
+        // fichero nuevo que no esté ahí viaja sin decir qué es.
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+
+        ResearchBundleWriter.TABLES.keys.forEach { fichero ->
+            withClue(fichero) { readme shouldContain "| `$fichero` |" }
+        }
     }
 
     "el diccionario no afirma ninguna de las ocho frases prohibidas" {
@@ -142,3 +225,47 @@ class CsvTest : StringSpec({
         readme shouldContain "no se registró"
     }
 })
+
+/** Una sesión libre de un texto, cerrada completa y sin comprensión: una fila de las de siempre. */
+private fun sesion() = SessionRecord(
+    id = "s1",
+    profileId = "local",
+    startedAt = Instant.parse("2026-09-24T17:00:00Z"),
+    endedAt = Instant.parse("2026-09-24T17:10:00Z"),
+    mode = ReadingMode.RSVP,
+    textId = "t1",
+    segmentId = "t1-k0",
+    levelId = null,
+    plannedBy = SessionOrigin.FREE,
+    role = SessionRole.STANDARD.name,
+    experimentRunId = null,
+    experimentArm = null,
+    textGenre = TextGenre.DIVULGACION,
+    textDifficultyScore = 0.5,
+    difficultyFormulaId = "d1",
+    wordsPresented = 400,
+    charsPresented = 2_000,
+    syllablesPresented = 900,
+    activeMillis = 60_000,
+    nominalWpm = 400,
+    nominalMillis = 60_000,
+    achievedWpm = 400.0,
+    comprehension = null,
+    comprehensionCorrected = null,
+    effectiveWpm = null,
+    scoreFormulaId = "NONE",
+    retentionImmediate = null,
+    backtrackCount = 0,
+    pauseCount = 0,
+    speedAdjustCount = 0,
+    completed = true,
+    timingValid = true,
+    extractionQualityLow = false,
+    powerSaveActive = false,
+    excludedFromAnalysis = false,
+    timingJitterP95Nanos = 0,
+    displayRefreshHz = 60f,
+    deviceModel = "Pixel 8",
+    appVersionCode = 42,
+    config = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "lex-1", orpAbSeed = null),
+)

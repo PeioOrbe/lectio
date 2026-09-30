@@ -2,6 +2,7 @@ package app.lectio.feature.home
 
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.engine.adaptive.LevelDefinition
 
 /*
@@ -27,6 +28,13 @@ data class ResumeCard(
     /** null si el texto ya no está: la pantalla dice «Sin título». */
     val title: String?,
     val wordsRead: Int,
+    /**
+     * Retomarla sigue encadenando trozos (fase 9): es una sesión libre, sin nivel, de un texto propio.
+     * Una del programa o de un texto curado se retoma trozo a trozo, y una de un texto que ya no está en
+     * la biblioteca también, porque no se sabe si era curado. No cambia lo que la tarjeta dice: solo
+     * adónde lleva «Retomar».
+     */
+    val continuous: Boolean = false,
 )
 
 /**
@@ -52,6 +60,11 @@ data class PlanResumeCard(
 /**
  * «Seguir leyendo»: el trozo que toca del texto leído más recientemente sin terminar (docs/10 §70d).
  * No es lo mismo que retomar: aquella sesión se quedó abierta, esta empieza una nueva.
+ *
+ * En un texto propio es **de corrido** (fase 9): el lector sigue por la palabra exacta donde se quedó y
+ * encadena los trozos sin resumen ni preguntas, y la tarjeta dice dónde está eso en el libro —capítulo,
+ * página y porcentaje— en lugar de qué trozo toca. En uno curado sigue siendo trozo a trozo, porque su
+ * primera lectura gasta preguntas que solo sirven como medida (docs/06 §2.5).
  */
 data class ContinueCard(
     val textId: String,
@@ -62,6 +75,14 @@ data class ContinueCard(
     /** Desde 1. */
     val chunkNumber: Int,
     val chunkCount: Int,
+    /** «Seguir» lee de corrido: el texto es propio. */
+    val continuous: Boolean = false,
+    /**
+     * Dónde sigue la lectura en el libro, con la palabra del marcador. Nunca «terminado»: si hay tarjeta
+     * es que queda algún trozo sin leer. La pantalla lo enseña solo de corrido; trozo a trozo enseña el
+     * trozo, que es lo que se va a leer.
+     */
+    val place: BookPlaceLabel? = null,
 )
 
 /** Un texto reciente de la biblioteca: tocarlo abre su ficha, no el lector. */
@@ -119,10 +140,13 @@ sealed interface HomeIntent {
     /** Abre la ficha del texto en la biblioteca. */
     data class OpenText(val textId: String) : HomeIntent
 
-    /** Lee el trozo que propone «Seguir leyendo». */
+    /**
+     * «Seguir leyendo»: de corrido en un texto propio, desde la palabra del marcador; el trozo que propone
+     * en uno curado (ver [ContinueCard]).
+     */
     data object ContinueReading : HomeIntent
 
-    /** Retoma la sesión sin terminar (docs/10 §103d). */
+    /** Retoma la sesión sin terminar (docs/10 §103d); de corrido si lo dice [ResumeCard.continuous]. */
     data object Resume : HomeIntent
 
     /** Retoma la sesión con plan sin terminar, por su anfitrión (docs/02 §4). */

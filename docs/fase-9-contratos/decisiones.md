@@ -171,6 +171,22 @@ resume; los topes 15/2/2 y el turno sorteado de `book_quiz_v1` 🟦; y los tres 
   dirección y devuelve `qwen3.5:9b`; en los tres estados que no envían, la línea de estado dice que no
   se envía nada) y los estados de la pantalla del cuestionario con sus cadenas reescritas por P1.
 
+## Lo que la oleada 5 deja para DOCS (integrada el 30-09-2026)
+
+- El `sittingId` de una tanda es el id de la **primera sesión que abre**; una sesión retomada al
+  empezar la tanda (ventana de 30 minutos o «Retomar») conserva el suyo, o null. Una sesión trozo a
+  trozo retomada de corrido se queda con null y cuenta aparte en el calendario.
+- El lugar del resumen, **sin terminar el libro, no pasa de 99 %**. La oferta del cuestionario en el
+  lector solo se calcula al llegar al final del libro, con la regla de la ficha, y llega después de
+  enseñarse el resumen; con huecos, el lector no la ofrece (la ficha sí).
+- La exportación: el paquete gana `book_quizzes.csv` y `book_quiz_items.csv` (18 ficheros);
+  `text_summary` va solo en `lectio-full.json`; `sessions.csv` y `steps.csv` acaban en
+  `continued_to_end` y `sitting_id`; el volcado gana `bookQuizzes`, `bookQuizItems` y `summaries`. Un
+  volcado de la v10 se acepta con la subida de `MIGRATION_10_11`; uno que dice ser v10 y trae algo de la
+  v11 se rechaza con `BrokenTable`; cualquier otra versión sigue dando `WrongSchema`. El informe de
+  restauración no dice que el fichero se subió de la v10.
+- La ficha navega al cuestionario con `launchSingleTop`, por el doble toque.
+
 ## Reglas para quien implementa
 
 - **No ejecutes Gradle** (`./gradlew`, `gradlew.bat`) ni `--stop`: compila quien integra, y dos

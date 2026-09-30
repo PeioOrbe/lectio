@@ -44,4 +44,28 @@
     <string name="reader_readout_words_per_fixation">%d palabras/fijación</string>
     <string name="reader_readout_fixations_per_line">%d fijaciones/renglón</string>
     <string name="reader_panel_speed_experiment">La velocidad de este bloque la fijó el preregistro del experimento: no se cambia, y el WPM no se muestra mientras el experimento mide.</string>
+
+    <!-- leer de corrido (fase 9): parar es el diálogo de salida con su propio texto -->
+    <string name="reader_continuous_stop_title">¿Parar aquí?</string>
+    <string name="reader_continuous_stop_body">Se guarda la palabra por la que vas: «Seguir leyendo» te devuelve a ella, también otro día. Leyendo de corrido no se mide la comprensión, así que parar no cambia ninguna medida.</string>
+    <string name="reader_continuous_stop_confirm">Parar</string>
+
+    <!-- el resumen de la tanda: el WPM real va siempre con «Comprensión: sin medir» al lado (regla 2) -->
+    <string name="reader_sitting_title_stopped">Has parado aquí</string>
+    <string name="reader_sitting_title_book_end">Has llegado al final del libro</string>
+    <plurals name="reader_sitting_chunks">
+        <item quantity="one">%d trozo terminado</item>
+        <item quantity="other">%d trozos terminados</item>
+    </plurals>
+    <!-- al llegar al último trozo con otros sin terminar: el libro no está terminado y no se dice «Terminado» -->
+    <plurals name="reader_sitting_chunks_left">
+        <item quantity="one">Te falta %d trozo por leer: el libro no está terminado.</item>
+        <item quantity="other">Te faltan %d trozos por leer: el libro no está terminado.</item>
+    </plurals>
+    <string name="reader_sitting_unmeasured_note">Leyendo de corrido no hay preguntas, así que esta velocidad va sin comprensión medida. Para medirla, abre un trozo desde la ficha del texto.</string>
+    <string name="reader_sitting_continue">Seguir leyendo</string>
+    <string name="reader_sitting_book_questions">Responder las preguntas del libro</string>
+    <string name="reader_sitting_book_questions_note">Las escribe un modelo de lenguaje en tu PC a partir de lo que has leído. No son una medida: no cambian tu entrenamiento ni tus estadísticas.</string>
+    <!-- la oferta no se ve porque la función está apagada: se dice dónde se enciende, sin prometer preguntas -->
+    <string name="reader_sitting_book_questions_off">Las preguntas del libro, que escribe un modelo de lenguaje en tu PC, están apagadas. Se encienden en Ajustes, en la sección Avanzado / experimental.</string>
 </resources>

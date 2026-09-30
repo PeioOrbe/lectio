@@ -16,6 +16,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * pendiente. **Ningún callback lleva valor por defecto**: uno sin conectar no hace nada y no se nota, que
  * es lo que pasó con el puente de pantallas de relleno de la oleada 3 (`NavHostWiringTest`).
  *
+ * «Seguir leyendo» también tiene dos (fase 9): en un texto propio lee **de corrido**
+ * ([onReadContinuously]), y el lector elige el trozo y la palabra por el marcador, así que no se le pasa
+ * ningún trozo; en uno curado lee el trozo que propone la tarjeta ([onReadChunk]), con su resumen y sus
+ * preguntas. Y retomar una lectura libre de un texto propio sigue encadenando: [onResumeSession] lleva
+ * `continuous` para que el lector, después de terminar el trozo retomado, pase al siguiente. Sin valor
+ * por defecto, [onReadContinuously] tampoco: con uno vacío, «Seguir» en un libro propio no haría nada.
+ *
  * [onOpenStats] es la entrada al panel de docs/07 §8.1–8.3 desde la barra superior (decidido el
  * 26-09-2026). Sin ella, el único `navigate(Stats)` de la app estaba en el resumen de una sesión cerrada,
  * así que el panel existía y no había cómo abrirlo hasta terminar una sesión entera: recién instalada la
@@ -36,7 +43,8 @@ fun HomeRoute(
     onPasteText: () -> Unit,
     onOpenText: (textId: String) -> Unit,
     onReadChunk: (textId: String, segmentId: String) -> Unit,
-    onResumeSession: (sessionId: String, textId: String) -> Unit,
+    onReadContinuously: (textId: String) -> Unit,
+    onResumeSession: (sessionId: String, textId: String, continuous: Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onResumePlan: (sessionId: String) -> Unit,
     onOpenDrills: () -> Unit,
@@ -59,8 +67,10 @@ fun HomeRoute(
             HomeIntent.ImportFile -> onImportFile()
             HomeIntent.PasteText -> onPasteText()
             is HomeIntent.OpenText -> onOpenText(intent.textId)
-            HomeIntent.ContinueReading -> state.continueReading?.let { onReadChunk(it.textId, it.segmentId) }
-            HomeIntent.Resume -> state.resume?.let { onResumeSession(it.sessionId, it.textId) }
+            HomeIntent.ContinueReading -> state.continueReading?.let {
+                if (it.continuous) onReadContinuously(it.textId) else onReadChunk(it.textId, it.segmentId)
+            }
+            HomeIntent.Resume -> state.resume?.let { onResumeSession(it.sessionId, it.textId, it.continuous) }
             HomeIntent.ResumePlan -> state.resumePlan?.let { onResumePlan(it.sessionId) }
             HomeIntent.OpenDrills -> onOpenDrills()
             HomeIntent.OpenStats -> onOpenStats()

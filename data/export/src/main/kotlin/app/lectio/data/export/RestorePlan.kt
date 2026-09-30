@@ -24,6 +24,12 @@ data class ExistingKeys(
      * así que no se cuenta como que entra ([RestoreNotice.ExperimentsInProgress]).
      */
     val experimentRunIds: Set<String> = emptySet(),
+    /**
+     * Los cuestionarios del libro que ya hay (v11). Una pregunta entra si su cuestionario **va a estar**
+     * —`book_quiz_item.quizId` es clave ajena con CASCADE—, y «va a estar» incluye «ya estaba», como con
+     * las plazas y sus experimentos.
+     */
+    val bookQuizIds: Set<String> = emptySet(),
     // --- Las tres tablas de clave autogenerada, que no se pueden deduplicar con `IGNORE` ---
     //
     // Antes se daban por escritas si su padre ya estaba, y era falso en el caso que más importa:
@@ -70,6 +76,12 @@ internal fun AnswerRecord.key(): String = "$sessionId|$questionId|${delayBucket.
  * plaza cumplida **conserva su `sessionId` aunque esa lectura no entre**: ponerlo a null diría que la
  * plaza está libre y soltaría un texto ya gastado. No se arregla, se cuenta
  * ([RestoreNotice.SlotsWithMissingSession]).
+ *
+ * **Las tres de la v11 cuelgan de su texto** (fase 9), sin excepciones: `text_summary` porque sin su
+ * texto no hay nada que resumir, como sus trozos; `book_quiz` por lo mismo, que pregunta por lo leído de
+ * ese texto; y `book_quiz_item` de **su cuestionario** —`quizId` es clave ajena con CASCADE—, así que un
+ * texto que se cae arrastra los tres y se cuentan como huérfanos. Un cuestionario ya entregado aquí no se
+ * vuelve a abrir con la copia vieja sin entregar: eso lo garantiza el `IGNORE`, como todo lo demás.
  */
 object RestorePlan {
     /**
@@ -77,6 +89,7 @@ object RestorePlan {
      * @param existing lo que la base ya tiene.
      * @param currentDevice el `deviceModel` de este móvil, para detectar el cambio de dispositivo.
      */
+    @Suppress("LongMethod") // una línea por tabla, y la cascada de «va a estar» se calcula aquí una sola vez
     fun of(
         backup: ExportData,
         existing: ExistingKeys,
@@ -104,6 +117,9 @@ object RestorePlan {
         // más los que ya hubiera. La plaza los necesita: su `runId` es clave ajena.
         val runIds = backup.experiments.map { it.id }.toSet() + existing.experimentRunIds
         val slots = backup.experimentSlots.filter { it.runId in runIds }
+        // El cuestionario del libro (v11) cuelga de su texto, y sus preguntas de él: la misma cascada.
+        val bookQuizzes = backup.bookQuizzes.filter { it.textId in textIds }
+        val bookQuizIds = bookQuizzes.map { it.id }.toSet() + existing.bookQuizIds
 
         val kept = ExportData(
             sessions = sessions,
@@ -152,6 +168,12 @@ object RestorePlan {
             // «no había con qué equiparar» y sería **falso**: la había, y es su texto el que no entró.
             // Una equiparación que no se hizo no puede quedar registrada como una que no hacía falta.
             transfers = backup.transfers.filter { it.sessionId in sessionIds && it.textId in textIds },
+            // Por su texto: pregunta por lo leído de él, y sin él no hay de qué. Un cuestionario que ya
+            // estaba y entregado no se reabre con la copia: lo ignora la base, no este plan.
+            bookQuizzes = bookQuizzes,
+            // Por su cuestionario y solo por él: `quizId` es clave ajena con CASCADE, así que una pregunta
+            // sin su cuestionario haría fallar la inserción y con ella la transacción entera.
+            bookQuizItems = backup.bookQuizItems.filter { it.quizId in bookQuizIds },
             textSegments = backup.textSegments.filter { it.textId in textIds },
             adaptiveUpdates = backup.adaptiveUpdates.filter { it.sessionId in sessionIds },
             // El estado del adaptativo, los niveles y el perfil no cuelgan de nada: son el estado del
@@ -159,6 +181,9 @@ object RestorePlan {
             adaptiveStates = backup.adaptiveStates,
             levels = backup.levels,
             profiles = backup.profiles,
+            // Como los trozos: sin su texto no hay qué resumir. Y una fila DONE que ya está no se pisa
+            // —releer un trozo no lo reenvía al PC (docs/10 §145)—, que es cosa del `IGNORE`.
+            summaries = backup.summaries.filter { it.textId in textIds },
         )
         val counted = Counted(
             duplicateTexts = duplicates,
@@ -247,6 +272,11 @@ object RestorePlan {
         // marcas de dispositivo ni las tres tablas del estado del lector.
         "experimentSlots" to (backup.experimentSlots.size - kept.experimentSlots.size),
         "transfers" to (backup.transfers.size - kept.transfers.size),
+        // Las tres de la v11, en camelCase como las demás y como los campos de [ExportData]: la pantalla
+        // imprime la clave tal cual, así que una clave distinta aquí saldría escrita distinta.
+        "bookQuizzes" to (backup.bookQuizzes.size - kept.bookQuizzes.size),
+        "bookQuizItems" to (backup.bookQuizItems.size - kept.bookQuizItems.size),
+        "summaries" to (backup.summaries.size - kept.summaries.size),
     ).filterValues { it > 0 }
 
     /**

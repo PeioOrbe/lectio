@@ -5,15 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.domain.ApplyPendingOutcomes
+import app.lectio.domain.BookProgress
 import app.lectio.domain.LibraryEntry
 import app.lectio.domain.NextStep
 import app.lectio.domain.NextStepResult
+import app.lectio.domain.ObserveBookProgress
 import app.lectio.domain.ObserveLibrary
-import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.PendingOutcomeException
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.SessionLifecycle
-import app.lectio.domain.TextOverview
 import app.lectio.engine.adaptive.LevelDefinition
 import app.lectio.engine.adaptive.LevelTable
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,6 +42,9 @@ import kotlinx.coroutines.withContext
  * más recientes y, desde la fase 5, el nivel vigente del perfil para la entrada «Entrenar». La
  * lógica está en [HomeMapping], que es lo que se prueba; aquí solo se juntan los flujos. La ficha de
  * cada texto y la biblioteca entera son de `:feature:library`; el plan del programa, de `:feature:profile`.
+ *
+ * El texto con el que se sigue llega con su marcador y su lugar en el libro ([ObserveBookProgress], fase
+ * 9): la ficha, el lector de corrido y esta tarjeta lo sacan del mismo sitio para decir lo mismo.
  *
  * **Cada vez que el inicio pasa a primer plano, barre las sesiones que el adaptativo no ha leído**
  * ([ApplyPendingOutcomes], con [onResumed]). Vive aquí y no en el arranque de la app porque es uno de
@@ -77,7 +80,7 @@ import kotlinx.coroutines.withContext
 @Suppress("LongParameterList") // las dependencias del inicio, el barrido y dónde corre, cada una con su nombre
 class HomeViewModel internal constructor(
     observeLibrary: ObserveLibrary,
-    observeTextOverview: ObserveTextOverview,
+    observeBookProgress: ObserveBookProgress,
     profiles: ProfileRepository,
     levelTable: LevelTable,
     private val lifecycle: SessionLifecycle,
@@ -88,7 +91,7 @@ class HomeViewModel internal constructor(
 ) : ViewModel() {
     @Inject internal constructor(
         observeLibrary: ObserveLibrary,
-        observeTextOverview: ObserveTextOverview,
+        observeBookProgress: ObserveBookProgress,
         profiles: ProfileRepository,
         levelTable: LevelTable,
         lifecycle: SessionLifecycle,
@@ -96,7 +99,7 @@ class HomeViewModel internal constructor(
         applyPending: ApplyPendingOutcomes,
     ) : this(
         observeLibrary = observeLibrary,
-        observeTextOverview = observeTextOverview,
+        observeBookProgress = observeBookProgress,
         profiles = profiles,
         levelTable = levelTable,
         lifecycle = lifecycle,
@@ -117,14 +120,16 @@ class HomeViewModel internal constructor(
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
 
     /**
-     * La ficha del texto con el que se sigue leyendo. Se vuelve a pedir solo cuando cambia de texto:
-     * la biblioteca emite con cada sesión guardada, y volver a observar la misma ficha en cada
-     * emisión costaría una consulta por bloque.
+     * La ficha del texto con el que se sigue leyendo, con su marcador y su lugar en el libro. Se vuelve
+     * a pedir solo cuando cambia de texto: la biblioteca emite con cada sesión guardada, y volver a
+     * observar la misma ficha en cada emisión costaría una consulta por bloque. El marcador no se queda
+     * atrás por eso: la ficha emite sola con cada fragmento guardado, y cada emisión vuelve a mirar la
+     * última palabra leída.
      */
-    private val continueOverview: Flow<TextOverview?> = library
+    private val continueProgress: Flow<BookProgress?> = library
         .map { HomeMapping.continueCandidate(it)?.text?.id }
         .distinctUntilChanged()
-        .flatMapLatest { textId -> if (textId == null) flowOf(null) else observeTextOverview(textId) }
+        .flatMapLatest { textId -> if (textId == null) flowOf(null) else observeBookProgress(textId) }
 
     /** El nivel vigente del perfil (docs/07 §6), para el subtítulo de «Entrenar»; null sin fila. */
     private val currentLevel: Flow<LevelDefinition?> = profiles.observe(SessionLifecycle.LOCAL_PROFILE)
@@ -132,8 +137,8 @@ class HomeViewModel internal constructor(
         .distinctUntilChanged()
 
     val uiState: StateFlow<HomeUiState> =
-        combine(library, continueOverview, resumable, currentLevel) { entries, overview, session, level ->
-            HomeMapping.state(entries, overview, session, level)
+        combine(library, continueProgress, resumable, currentLevel) { entries, progress, session, level ->
+            HomeMapping.state(entries, progress, session, level)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState())
 
     /**

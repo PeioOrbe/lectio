@@ -38,6 +38,12 @@ internal object ReaderProgram {
         /** Derecho al cuestionario: es parte de la sesión del programa (docs/07 §7.1). */
         MEASURE,
 
+        /**
+         * De corrido (fase 9): ni resumen ni preguntas, el trozo siguiente en este mismo lector o, al final
+         * del libro, el resumen de la tanda. No se guarda en ningún sitio: es lo que hace el lector.
+         */
+        CONTINUE,
+
         /** El resumen, y ofrecer el trozo siguiente si la biblioteca propone uno (docs/10 §70d). */
         OFFER_NEXT_CHUNK,
 
@@ -128,13 +134,20 @@ internal object ReaderProgram {
      * Qué sigue al cierre. Una sesión del programa **completa** va derecha al cuestionario, sin
      * quedarse en el resumen; una incompleta no, porque preguntar por lo que no se leyó no mide
      * comprensión. Lo demás es el resumen, con el trozo siguiente si lo leído era un trozo.
+     *
+     * De corrido ([continuous], fase 9) se sigue con el trozo siguiente, termine o no el trozo: sin
+     * preguntas no hay nada que el resumen de un trozo pueda ofrecer que la tanda no ofrezca al parar. La
+     * sesión del programa completa manda sobre ello, aunque nunca coinciden —una lectura con nivel no va de
+     * corrido—: si llegaran a coincidir, lo que no se puede perder es la medida.
      */
     fun afterClose(
         program: Boolean,
         completed: Boolean,
         readChunk: Boolean,
+        continuous: Boolean = false,
     ): AfterClose = when {
         program && completed -> AfterClose.MEASURE
+        continuous -> AfterClose.CONTINUE
         readChunk -> AfterClose.OFFER_NEXT_CHUNK
         else -> AfterClose.SUMMARY
     }

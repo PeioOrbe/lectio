@@ -3,6 +3,8 @@ package app.lectio.feature.reader
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
@@ -10,10 +12,15 @@ import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
 import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
+import app.lectio.domain.BookContext
+import app.lectio.domain.BookPlace
+import app.lectio.domain.BookQuizOffer
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.SessionLifecycle.Companion.canResume
 import app.lectio.domain.SessionProgress
+import app.lectio.domain.continuationStartOf
+import app.lectio.domain.nextToReadAfter
 import app.lectio.domain.readerMode
 import app.lectio.domain.restore
 import app.lectio.feature.reader.block.Presented
@@ -32,26 +39,47 @@ import kotlinx.coroutines.flow.first
  * - **Un ajuste congelado** (hueco G12). El lector la cierra incompleta ([abandon]), guarda el ajuste y
  *   vuelve a preparar el texto: otra sesión en la misma palabra y a la misma velocidad, con el mismo
  *   trozo, el mismo nivel y el mismo papel.
- * - **Cerrar** ([finish]). Completa solo si se vio todo: un salto hacia delante deja palabras sin ver y
- *   la sesión fuera del análisis. Después, el resumen, el trozo siguiente ([offerNextChunk]) o, en el
- *   programa, el cuestionario.
+ * - **Cerrar** ([finish]). Completa solo si se vio todo **en esta sesión**: un salto hacia delante deja
+ *   palabras sin ver y la sesión fuera del análisis. Después, el resumen, el trozo siguiente
+ *   ([offerNextChunk]) o, en el programa, el cuestionario.
  * - **Repetir** ([again]). El mismo trozo en una sesión nueva, que vuelve a pedir su papel.
+ *
+ * **Una continuación** (fase 9) es una sesión que empieza en la palabra N > 0 de su trozo: la de G12, la
+ * de un cambio de refresco (G18) y la de «Seguir leyendo» otro día. Hereda como vistas las palabras
+ * 0..N−1 sin contarlas, así que puede terminar el trozo, pero **nunca es completa** —`completed` sigue
+ * siendo «vio el trozo entero en esta sesión» (docs/03 §2.3)—: si llega al final se cierra con
+ * `continuedToEnd`, que deja el trozo leído para el libro y fuera de toda medida.
+ *
+ * **De corrido** (fase 9, [continuous]) se lee un texto propio de principio a fin: el trozo y la palabra
+ * salen del marcador del libro (`ObserveBookProgress`), al acabar un trozo se sigue con el siguiente sin
+ * leer ([advance]) en una sesión nueva y sin navegar, y parar ([stop]) cierra la **tanda**, la suma de
+ * sesiones que enseña el resumen. Cada tanda escribe en sus sesiones un `sittingId` propio, que es lo que
+ * la cuenta como una sola sesión de entrenamiento (`trainingSessionsIn`).
  *
  * Con nivel es una **sesión del programa** (docs/07 §6): modo 5 con la presentación del nivel
  * congelada, `origin = LEVEL_PROGRAM`, la guía y las palabras por fijación bloqueadas ([locks]), y al
  * terminar completa va derecha al cuestionario. Una retomada, o reabierta por un ajuste, sigue siéndolo.
- * Esas decisiones son funciones puras de [ReaderProgram], y las del trozo, de [ReaderChunks].
+ * Esas decisiones son funciones puras de [ReaderProgram], las del trozo, de [ReaderChunks], y las de
+ * corrido, de [ContinuousReading].
  */
-@Suppress("TooManyFunctions") // una por lo que el lector pregunta a su sesión; las decisiones están en ReaderProgram
+// una función por lo que el lector pregunta a su sesión, cuyas decisiones están en ReaderProgram; y un
+// parámetro por argumento de la ruta del lector
+@Suppress("TooManyFunctions", "LongParameterList")
 internal class FreeSession(
     private val use: ReaderUseCases,
-    private val textId: String,
-    /** El trozo que pidió la navegación; sin él, el primero del texto. */
+    /** El texto que se lee; el resumen de la tanda lo lleva al cuestionario del libro. */
+    val textId: String,
+    /** El trozo que pidió la navegación; sin él, el primero del texto. De corrido no cuenta. */
     private val requestedSegmentId: String?,
     /** La sesión que se pidió retomar; se mira una vez, al preparar por primera vez. */
     private var resumeSessionId: String?,
     private var requestedGuided: Boolean,
     levelId: Int?,
+    /**
+     * Se pidió leer de corrido (fase 9): «Seguir leyendo» o «Retomar» de un texto propio. Es una petición:
+     * lo que vale es [continuous], que lo decide [ContinuousReading.applies] al preparar.
+     */
+    private val requestedContinuous: Boolean = false,
 ) : SessionBinding {
     /** El nivel del programa que planificó esta lectura (docs/07 §6); null en una sesión libre. */
     private var level = ReaderProgram.levelFromRoute(levelId, use.levelTable)
@@ -63,6 +91,14 @@ internal class FreeSession(
 
     /** Una lectura de un texto avisa al empezar; repetirla o reabrirla por un ajuste, no (lo lleva el lector). */
     override val warnsAtStart: Boolean get() = true
+
+    /**
+     * Se lee de corrido: se pidió, el texto es propio, la lectura no es del programa y es un trozo. Vale
+     * después de [prepare], que lo decide con cada material; un texto entero de la fase 1 que no se pudo
+     * trocear no tiene trozo siguiente, y se lee como siempre.
+     */
+    var continuous = false
+        private set
 
     /** El trozo ya elegido: preparar otra vez (G12, «leer otra vez») lee el mismo. */
     private var chosenSegment: ReaderChunks.Chosen? = null
@@ -85,16 +121,43 @@ internal class FreeSession(
     private var role: SessionRole? = null
 
     /**
+     * La palabra en que empezó la sesión abierta. Mayor que 0 es una continuación, que al llegar al final
+     * se cierra con `continuedToEnd` y nunca completa. De una sesión retomada, la del primer fragmento que
+     * vio alguna (`continuationStartOf`).
+     */
+    private var startWord = 0
+
+    /** La palabra del marcador por la que empieza el primer trozo de una tanda de corrido; se usa una vez. */
+    private var bookmarkWord: Int? = null
+
+    /** Dónde cae el trozo en el libro, del material preparado; null en el texto entero. */
+    private var book: BookContext? = null
+
+    /** Las sesiones que esta lectura cerró, sin repetir: de corrido, la tanda que suma el resumen. No se guarda. */
+    private val sitting = ArrayList<SessionRecord>()
+
+    /** La tanda de corrido (`session.sittingId`): el id de su primera sesión abierta; null hasta abrirla. */
+    private var sittingId: String? = null
+
+    /**
      * La sesión que se retoma manda: se lee como se empezó a leer, con su nivel y su papel. Y lo que
      * decide se queda para las cargas siguientes —reconfigurar, repetir el trozo—, que ya no tienen
      * sesión retomada: sin esto, una sesión del modo 5 retomada desde Inicio volvía al RSVP al primer
      * ajuste, y una del programa se cerraba como libre y sin cuestionario.
+     *
+     * De corrido, la primera vez de cada tanda y sin sesión pedida, el trozo y la palabra salen del
+     * marcador del libro ([bookmark]) y el trozo de la ruta no cuenta. Si el trozo del marcador tiene su
+     * sesión abierta dentro de la ventana de 30 minutos (docs/10 §103), se retoma esa en vez de empezar
+     * otra: todavía puede completarse.
      */
     override suspend fun prepare(): ReadingMaterial? {
+        val firstChoice = chosenSegment == null
         // solo una sesión de este lector: una del modo 1 abierta no se retoma aquí (SessionLifecycle.resumable)
-        val resumed =
+        var resumed =
             resumeSessionId?.let { use.sessions.get(it) }?.takeIf { it.isOpen && it.mode.canResume }
         resumeSessionId = null
+        val mark = if (firstChoice && requestedContinuous && resumed == null) bookmark() else null
+        if (mark?.open != null) resumed = mark.open
         resumedSession = resumed
         val origin = ReaderProgram.origin(level, role, requestedGuided, resumed, calibration = false, use.levelTable)
         level = origin.level
@@ -105,20 +168,64 @@ internal class FreeSession(
             previous = chosenSegment,
             resuming = resumed != null,
             resumedSegmentId = resumed?.segmentId,
-            requested = requestedSegmentId,
+            // de corrido manda el marcador; sin trozo que seguir (el libro está terminado), el primero
+            requested = if (mark != null) mark.segmentId else requestedSegmentId,
             // troceándolo si hace falta (los de la fase 1 se guardaron sin trozos); si no se puede —un
             // texto con trozos ya leídos, un fallo al guardar— se lee entero: no poder partirlo no es
             // motivo para no dejar leer
             firstChunk = { tolerantly { use.ensureSegments(textId) }?.let(ReaderChunks::firstChunk) },
         )
         chosenSegment = chosen
+        if (mark != null) bookmarkWord = mark.word.takeIf { resumed == null }
         val m = tolerantly {
             use.prepareReading(textId, chosen.segmentId, frozen = resumed?.config, adjust = programAdjust)
         }
         segmentId = m?.segment?.id
+        book = m?.book
+        continuous = m?.segment != null && ContinuousReading.applies(requestedContinuous, level, m.text)
         if (m == null || !guided) return m
         return m.withSnapshot(ReaderPresentation.presented(m.snapshot, guided = true, level))
     }
+
+    /**
+     * Dónde sigue el libro al empezar una tanda de corrido: el trozo de «Seguir leyendo», la palabra
+     * siguiente a la última leída de él y, si ese trozo tiene su sesión abierta dentro de la ventana de
+     * retomar, esa sesión. null si la tanda no puede ir de corrido —un texto curado, una lectura con
+     * nivel— o si la ficha no se pudo leer: entonces se lee como siempre, trozo a trozo.
+     *
+     * Mirar la sesión abierta pasa por `SessionLifecycle.resumable`, que de paso cierra las que llevan más
+     * de 30 minutos sin actividad: la de ayer se cierra, y la tanda empieza otra en la palabra exacta.
+     */
+    private suspend fun bookmark(): Bookmark? {
+        // un texto de la fase 1 se trocea antes de preguntar por su marcador: sin trozos no hay marcador
+        tolerantly { use.ensureSegments(textId) }
+        val progress = tolerantly { use.bookProgress(textId).first() }
+            ?.takeIf { ContinuousReading.applies(requestedContinuous, level, it.overview.text) }
+            ?: return null
+        val position = progress.position
+        val chunkId = position?.chunk?.segment?.id
+        val open = chunkId?.let { id -> tolerantly { use.lifecycle.resumable() }?.takeIf { it.readsFreely(id) } }
+        return Bookmark(chunkId, position?.word ?: 0, open)
+    }
+
+    /**
+     * Si esta sesión abierta es una lectura libre de ESTE texto y de ESE trozo, sin nivel y en un modo que
+     * este lector sabe retomar: la única que una tanda de corrido retoma en vez de empezar otra.
+     */
+    private fun SessionRecord.readsFreely(chunkId: String): Boolean = isOpen &&
+        planKind == SessionPlanKind.READING &&
+        plannedBy == SessionOrigin.FREE &&
+        levelId == null &&
+        textId == this@FreeSession.textId &&
+        segmentId == chunkId &&
+        mode.canResume
+
+    /** El marcador de una tanda: el trozo (null con el libro terminado), la palabra y su sesión abierta. */
+    private data class Bookmark(
+        val segmentId: String?,
+        val word: Int,
+        val open: SessionRecord?,
+    )
 
     override suspend fun open(
         m: ReadingMaterial,
@@ -130,7 +237,10 @@ internal class FreeSession(
         val resumed = resumedSession?.takeIf { it.textId == m.text.id }
         resumedSession = null
         var p = SessionProgress(m.tokens, compiled.items, m.content)
-        var word = carried?.word ?: 0
+        // la palabra de partida: la que trae la pasada (G12, o el trozo siguiente de corrido, que empieza en
+        // 0), la del marcador al empezar una tanda, o la primera
+        var word = carried?.word ?: bookmarkWord ?: 0
+        bookmarkWord = null
         var carriedWpm = carried?.wpm
         if (resumed != null) {
             val blocks = use.sessions.blocksOf(resumed.id)
@@ -141,17 +251,25 @@ internal class FreeSession(
             if (kept != null) {
                 session = kept
                 progress = p
+                // una continuación retomada sigue siéndolo: `restore` ya heredó sus palabras de antes, así
+                // que puede terminar el trozo, pero no completarlo
+                startWord = continuationStartOf(blocks) ?: 0
                 return Opening(wpm, word)
             }
             // la tasa de refresco cambió: aquella sesión se cerró; otra empieza aquí, con agregados a cero
             carriedWpm = wpm
             p = SessionProgress(m.tokens, compiled.items, m.content)
         }
+        // empezar a mitad del trozo es continuar otra lectura: se heredan como vistas las palabras de antes,
+        // sin contarlas, para que la sesión pueda terminar el trozo (y entonces no es completa)
+        startWord = word
+        if (word > 0) p.markSeen(0, word - 1)
         val mode = modeFor(m.snapshot, guided)
         // docs/07 §2.4, «hasta que el adaptativo fije uno»: el bucket del modo y el género cuando lo
-        // tiene; si la consulta falla, se lee igual, con los ajustes
+        // tiene; si la consulta falla, se lee igual, con los ajustes. De corrido sin sondeo: un sondeo
+        // se mide con preguntas y de corrido no las hay; el anunciado queda para la próxima que las tenga
         val suggestion = if (ReaderProgram.needsSuggestion(carriedWpm)) {
-            tolerantly { use.suggestedStart(m.text.genre, mode) }
+            tolerantly { use.suggestedStart(m.text.genre, mode, allowProbe = !continuous) }
         } else {
             null
         }
@@ -164,7 +282,7 @@ internal class FreeSession(
             maxWpm = prefs.maxWpm,
         )
         role = start.role
-        session = use.lifecycle.start(
+        val opened = use.lifecycle.start(
             material = m,
             mode = mode,
             device = device,
@@ -173,8 +291,22 @@ internal class FreeSession(
             role = start.role,
             levelId = level?.id,
         )
+        session = if (continuous) inSitting(opened) else opened
         progress = p
         return Opening(start.wpm, word)
+    }
+
+    /**
+     * La sesión recién abierta con su tanda de corrido (`sittingId`): la de la primera sesión que abrió la
+     * tanda, así que cada tanda tiene una propia y nunca la de otra —ni la de otro día, ni la de la sesión
+     * que se retomó al empezarla, que sigue en la suya—. Se guarda en el acto y no al cerrar: una sesión
+     * que muere abierta también es de su tanda.
+     */
+    private suspend fun inSitting(opened: SessionRecord): SessionRecord {
+        val id = sittingId ?: opened.id.also { sittingId = it }
+        val marked = opened.copy(sittingId = id)
+        use.sessions.update(marked)
+        return marked
     }
 
     override fun specOf(snapshot: SessionConfigSnapshot): BlockSpec =
@@ -186,20 +318,26 @@ internal class FreeSession(
         session = use.recordBlock(current, p, outcome)
     }
 
+    /** Cierra incompleta la sesión abierta, si la hay; queda en la tanda. */
     override suspend fun abandon() {
-        session?.let { session = use.lifecycle.finish(it, completed = false) }
+        val open = session?.takeIf { it.isOpen } ?: return
+        session = use.lifecycle.finish(open, completed = false).also(::remember)
     }
 
     /**
-     * En una sesión del programa, la guía y las palabras por fijación son del nivel
-     * ([ReaderProgram.lockedByLevel]): el panel y los atajos no las piden, y si llegan no se atienden.
+     * Parar de corrido: la sesión del trozo se cierra incompleta, como al salir, y la palabra por la que se
+     * iba queda en su último fragmento, que es de donde «Seguir leyendo» la saca. Devuelve la fila cerrada;
+     * null si no había sesión abierta.
      */
-    override fun locks(intent: ReaderIntent): Boolean = level != null && ReaderProgram.lockedByLevel(intent)
+    suspend fun stop(): SessionRecord? {
+        abandon()
+        return session?.takeUnless { it.isOpen }
+    }
 
     /**
-     * Si lo cambiado en Ajustes entre la preparación ([before]) y ahora ([now]) obliga a reabrir la sesión
-     * en la misma palabra (G12). Se compara como se presenta esta lectura
-     * ([ReaderPresentation.reopensAfterSettings]): sobre la página no cuentan la letra ni la guía
+     * Si esta lectura cambia de sesión cuando lo cambiado en Ajustes entre la preparación ([before]) y
+     * ahora ([now]) obliga a reabrir la sesión en la misma palabra (G12). Se compara como se presenta esta
+     * lectura ([ReaderPresentation.reopensAfterSettings]): sobre la página no cuentan la letra ni la guía
      * central, y en una sesión del programa tampoco la guía, que la vuelve a imponer el nivel.
      */
     fun reopensAfter(
@@ -215,15 +353,29 @@ internal class FreeSession(
         level = level,
     )
 
+    /** Lo que esta sesión no deja cambiar: en una del programa, las palancas del nivel. */
+    override fun locks(intent: ReaderIntent): Boolean = level != null && ReaderProgram.lockedByLevel(intent)
+
     /**
-     * El texto terminó: cierra la sesión, completa solo si se vio todo, y dice qué sigue al resumen.
-     * null si no había sesión que cerrar.
+     * El texto terminó: cierra la sesión y dice qué sigue al resumen. null si no había sesión que cerrar.
+     *
+     * Si se vio todo, es **completa** si empezó en la primera palabra y, si empezó a mitad —una
+     * continuación—, `continuedToEnd`: las dos dejan el trozo leído, y solo la primera se puede medir.
      */
     suspend fun finish(): Closed? {
         val allSeen = progress?.let { it.firstUnseenWord < 0 } == true
-        val closed = session?.let { use.lifecycle.finish(it, completed = allSeen) } ?: return null
+        val completed = allSeen && startWord == 0
+        val continuedToEnd = allSeen && startWord > 0
+        val closed = session?.let { use.lifecycle.finish(it, completed, continuedToEnd) } ?: return null
         session = closed
-        return Closed(closed, ReaderProgram.afterClose(level != null, allSeen, readChunk = segmentId != null))
+        remember(closed)
+        val next = ReaderProgram.afterClose(
+            program = level != null,
+            completed = completed,
+            readChunk = segmentId != null,
+            continuous = continuous,
+        )
+        return Closed(closed, next)
     }
 
     /** La sesión cerrada y lo que sigue al resumen. */
@@ -231,6 +383,80 @@ internal class FreeSession(
         val session: SessionRecord,
         val next: ReaderProgram.AfterClose,
     )
+
+    /**
+     * De corrido, con el trozo ya cerrado: el siguiente sin leer detrás de él, que queda elegido para la
+     * sesión nueva a la velocidad que se llevaba y con papel corriente ([ContinuousStep.Next]); el final del
+     * libro si no queda ninguno detrás, con los que queden sin leer antes ([ContinuousStep.BookEnd]); o
+     * [ContinuousStep.Unavailable] si la ficha no se puede leer. Se pregunta con la sesión ya guardada: el
+     * trozo recién leído cuenta como leído y no hay que saltarlo a mano.
+     */
+    suspend fun advance(): ContinuousStep {
+        val current = segmentId
+        // nextToReadAfter da null también con un trozo que ya no es del texto (se volvió a trocear): eso no
+        // es el final del libro, es no saber qué sigue
+        val overview = current?.let { id ->
+            tolerantly { use.observeTextOverview(textId).first() }
+                ?.takeIf { o -> o.chapters.any { chapter -> chapter.chunks.any { it.segment.id == id } } }
+        }
+        val next = current?.let { overview?.nextToReadAfter(it) }
+        return when {
+            overview == null -> ContinuousStep.Unavailable
+            next == null -> ContinuousStep.BookEnd((overview.chunkCount - overview.chunksRead).coerceAtLeast(0))
+            else -> {
+                goTo(next.segment.id)
+                ContinuousStep.Next(next.segment.id)
+            }
+        }
+    }
+
+    /** El trozo siguiente de la tanda, elegido para la sesión nueva: a la velocidad que se llevaba y corriente. */
+    private fun goTo(chunkId: String) {
+        chosenSegment = ReaderChunks.Chosen(chunkId)
+        session = null
+        progress = null
+        resumedSession = null
+        role = SessionRole.STANDARD
+        startWord = 0
+        bookmarkWord = null
+    }
+
+    /**
+     * «Seguir leyendo» desde el resumen de la tanda: otra tanda, que vuelve a preguntar al marcador por el
+     * trozo y la palabra, a pedir la velocidad y a empezar su propio `sittingId`.
+     */
+    fun restartFromBookmark() {
+        chosenSegment = null
+        session = null
+        progress = null
+        resumedSession = null
+        role = null
+        startWord = 0
+        bookmarkWord = null
+        sitting.clear()
+        sittingId = null
+    }
+
+    /** Las sesiones que cerró la tanda, en el orden en que se cerraron. */
+    fun sittingSessions(): List<SessionRecord> = sitting.toList()
+
+    /**
+     * Dónde se quedó la lectura: la palabra siguiente a la última vista del trozo, que es la que el marcador
+     * da a «Seguir leyendo». null sin lugar en el libro.
+     */
+    fun stoppedPlace(): BookPlace? = book?.placeAt((progress?.lastSeenWord ?: -1) + 1)
+
+    /** El final del trozo que se acaba de leer, que al llegar al final del libro es el final del libro. */
+    fun endPlace(): BookPlace? = book?.let { it.placeAt(it.chunkWords) }
+
+    /** La oferta del cuestionario del libro de este texto, ahora; null si no se puede leer. */
+    suspend fun bookQuizOffer(): BookQuizOffer? = tolerantly { use.bookQuizOffer(textId).first() }
+
+    /** Una sesión cerrada, en la tanda: una misma sesión cerrada dos veces cuenta una. */
+    private fun remember(closed: SessionRecord) {
+        sitting.removeAll { it.id == closed.id }
+        sitting += closed
+    }
 
     /**
      * Si hay «Siguiente trozo»: el que propone la biblioteca, si no es el que se acaba de leer (docs/10

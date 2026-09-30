@@ -6,6 +6,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,6 +114,79 @@ class ReachableDestinationsTest {
     }
 
     /**
+     * **El cuestionario del libro se abre desde la ficha, cuando quieras** (fase 9), y no solo al terminar el
+     * libro.
+     *
+     * Tiene dos entradas y solo una sirve para esto: la del resumen de la tanda existe **al llegar al final
+     * del libro leyendo de corrido**, así que con ella sola el cuestionario sería alcanzable —la comprobación
+     * de huérfanos pasaría— y no usable: para ver las preguntas de lo leído habría que acabar el libro. Es
+     * [elPanelSeAbreDesdeElInicioYNoSoloAlTerminarUnaSesión] con otro destino.
+     *
+     * Las dos se escriben con el mismo nombre, `onOpenBookQuiz`, así que buscar solo el nombre no las
+     * distingue; se busca **dentro del bloque de la ficha** ([TEXT_DETAIL_TO_BOOK_QUIZ]), y
+     * [sinLaEntradaDeLaFichaElCuestionarioSigueAlcanzablePeroEstoLoVe] comprueba que la del lector no la tapa.
+     */
+    @Test
+    fun elCuestionarioDelLibroSeAbreDesdeLaFichaYNoSoloAlTerminarElLibro() {
+        withClue("la ficha se quedó sin su entrada al cuestionario del libro: habría que acabar el libro para verlo") {
+            TEXT_DETAIL_TO_BOOK_QUIZ.containsMatchIn(navigationSource()) shouldBe true
+        }
+    }
+
+    /**
+     * La comprobación de arriba **no la satisface la entrada del lector**: se borra del fuente solo la de la
+     * ficha y se exige que el cuestionario siga alcanzable —la del lector sigue ahí, y la guarda de huérfanos
+     * no ve nada— y que la comprobación con nombre deje de casar. Si casara, se podría borrar la entrada de la
+     * ficha sin que nada fallara.
+     */
+    @Test
+    fun sinLaEntradaDeLaFichaElCuestionarioSigueAlcanzablePeroEstoLoVe() {
+        val source = navigationSource()
+        val withoutDetailEntry = DETAIL_BOOK_QUIZ_ENTRY.replace(source, "\$1")
+        withClue("no se encontró la entrada de la ficha que borrar: esto no estaría probando nada") {
+            withoutDetailEntry shouldNotBe source
+        }
+        withClue("la entrada del lector sigue: la guarda de huérfanos no lo nota, y por eso hace falta esta") {
+            orphansOf(withoutDetailEntry) shouldBe UNREACHABLE.keys.toSortedSet()
+        }
+        withClue("la entrada del final del libro no puede pasar por la de la ficha") {
+            TEXT_DETAIL_TO_BOOK_QUIZ.containsMatchIn(withoutDetailEntry) shouldBe false
+        }
+    }
+
+    /**
+     * Y sin **ninguna** de sus dos entradas, el cuestionario del libro vuelve a salir huérfano, y solo él: la
+     * frontera de palabra evita arrastrar a otro destino cuyo nombre empiece igual.
+     */
+    @Test
+    fun laGuardaCazaElCuestionarioDelLibroSinSusEntradas() {
+        val withoutEntries = Regex("""navigate\s*\(\s*BookQuiz\b""").replace(navigationSource(), "navigate(Removed")
+        withClue("sin sus entradas, BookQuiz tiene que volver a salir huérfano: si no, esto no mira") {
+            orphansOf(withoutEntries) shouldBe sortedSetOf(BookQuiz::class.java.simpleName)
+        }
+    }
+
+    /**
+     * **Importar un fichero y pegar un texto llevan a leer de corrido** (fase 9): es el recorrido del criterio 6
+     * de docs/08 §8, importar un PDF y leerlo sin decidir a mano cuánto.
+     *
+     * El lector era alcanzable antes y lo sigue siendo, así que la guarda de huérfanos no distingue un lector que
+     * encadena trozos de uno que abre el primero suelto: la diferencia está en **qué llamada** hacen las dos
+     * pantallas al terminar. Cómo deja la pila cada una lo prueba `LectioNavGraphTest`; esto, que son esas y no
+     * otras las que se llaman.
+     */
+    @Test
+    fun importarYPegarLlevanALeerDeCorrido() {
+        val source = navigationSource()
+        withClue("importar un fichero volvió a abrir el lector trozo a trozo") {
+            IMPORT_TO_CONTINUOUS.containsMatchIn(source) shouldBe true
+        }
+        withClue("pegar un texto volvió a abrir el lector trozo a trozo") {
+            PASTE_TO_CONTINUOUS.containsMatchIn(source) shouldBe true
+        }
+    }
+
+    /**
      * Los destinos registrados a los que no llega nadie: ni un `navigate`, ni un deep link, ni ser el de
      * arranque. Se saca del **fuente** que se le pase, que es lo que permite comprobar la guarda en negativo.
      */
@@ -171,6 +245,34 @@ class ReachableDestinationsTest {
          * vez de colgando de otra pantalla.
          */
         val HOME_TO_EXPERIMENTS = Regex("""onOpenExperiments\s*=\s*\{[^}]*navigate\s*\(\s*Experiments\s*\)""")
+
+        /**
+         * La entrada al cuestionario del libro **desde la ficha**: `onOpenBookQuiz` con `navigate(BookQuiz(…))`
+         * dentro del bloque `composable<TextDetail>`, sin pasar al destino siguiente.
+         *
+         * El nombre solo no basta: `composable<Reader>` escribe ese mismo parámetro para la oferta del final del
+         * libro, que existe solo al acabarlo. Lo que las distingue es **dónde están**, así que el recorrido desde
+         * `composable<TextDetail>` no puede cruzar otro `composable<`.
+         */
+        val TEXT_DETAIL_TO_BOOK_QUIZ =
+            Regex("""$IN_TEXT_DETAIL$BOOK_QUIZ_ARGUMENT\{[^}]*navigate\s*\(\s*BookQuiz\s*\(""")
+
+        /**
+         * La entrada de la ficha, con lo que la precede en su bloque en el grupo 1: borrarla es sustituir todo por
+         * ese grupo. Solo la usa [sinLaEntradaDeLaFichaElCuestionarioSigueAlcanzablePeroEstoLoVe].
+         */
+        val DETAIL_BOOK_QUIZ_ENTRY = Regex("""($IN_TEXT_DETAIL)$BOOK_QUIZ_ARGUMENT\{[^}]*\},?""")
+
+        /** Desde `composable<TextDetail>` hasta lo que siga, sin cruzar el `composable<` del destino siguiente. */
+        const val IN_TEXT_DETAIL = """composable<TextDetail>(?:(?!composable<)[\s\S])*?"""
+
+        const val BOOK_QUIZ_ARGUMENT = """onOpenBookQuiz\s*=\s*"""
+
+        /** Tras revisar un fichero importado, el lector de corrido (`readImportedText`, en LectioNavHost.kt). */
+        val IMPORT_TO_CONTINUOUS = Regex("""onOpenReader\s*=\s*\{[^}]*\breadImportedText\s*\(""")
+
+        /** Tras guardar un texto pegado, el lector de corrido (`readPastedText`, en LectioNavHost.kt). */
+        val PASTE_TO_CONTINUOUS = Regex("""onSaved\s*=\s*\{[^}]*\breadPastedText\s*\(""")
 
         /**
          * Los registrados a los que hoy no llega nadie, con su motivo. **Hoy está vacía**, y no por
