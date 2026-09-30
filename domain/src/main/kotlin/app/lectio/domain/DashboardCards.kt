@@ -512,8 +512,10 @@ data class FatigueVsSpeedCard(
  * transferencia contra las sesiones de entrenamiento que había antes.
  *
  * @property trainingSessionsBefore sesiones de entrenamiento cerradas que empezaron antes de esta lectura:
- *   el eje de docs/08 §4.3. Cuentan las libres y las del programa; las pruebas de transferencia, la línea
- *   base y los experimentos no son entrenamiento y no se cuentan a sí mismos.
+ *   el eje de docs/08 §4.3, que cuenta la función `trainingSessionsBefore`. Cuentan las libres y las del
+ *   programa, con una tanda de lectura de corrido como **una** aunque tenga una sesión por trozo; las
+ *   pruebas de transferencia, la línea base y los experimentos no son entrenamiento y no se cuentan a sí
+ *   mismos.
  * @property isBaseline la lectura es de la línea base: es el punto marcado de docs/08 §4.3, la referencia
  *   con la que se compara todo lo demás.
  */
@@ -758,28 +760,27 @@ fun fatigueVsSpeedOf(
 
 // --- Transferencia -----------------------------------------------------------------------------------
 
-/** Las sesiones que cuentan como entrenamiento en el eje de docs/08 §4.3. */
-private val TRAINING_ORIGINS = setOf(SessionOrigin.FREE, SessionOrigin.LEVEL_PROGRAM)
-
 /** Las sesiones cuyas lecturas son puntos de la tarjeta de transferencia. */
 private val TRANSFER_ORIGINS = setOf(SessionOrigin.TRANSFER_TEST, SessionOrigin.BASELINE)
 
-/** «Transferencia» sobre [readings], con [sessions] para contar el entrenamiento anterior a cada prueba. */
+/**
+ * «Transferencia» sobre [readings], con [sessions] para contar el entrenamiento anterior a cada prueba.
+ *
+ * Ese recuento es [trainingSessionsBefore], el mismo con el que el calendario coloca las pruebas hechas
+ * (`TransferSchedule.doneIn`), y no una copia: el eje de este gráfico y el reloj de las pruebas son la
+ * misma cuenta (docs/08 §4.1 y §4.3), y una tanda de lectura de corrido vale **una** sesión en los dos.
+ */
 fun transferOf(
     readings: List<DashboardReading>,
     sessions: List<SessionRecord>,
 ): TransferCard {
-    val training = sessions
-        .filter { !it.isOpen && it.plannedBy in TRAINING_ORIGINS }
-        .map { it.startedAt }
-        .sorted()
     val own = readings.filter { it.context.plannedBy in TRANSFER_ORIGINS }
     // una serie no encadena dos fórmulas de velocidad efectiva: el escalón no sería del lector
     val score = SameScoreFormula.of(own.filterIsInstance<DashboardReading.Measured>())
     val points = score.readings.map { reading ->
         TransferPoint(
             reading = reading,
-            trainingSessionsBefore = training.count { it.isBefore(reading.context.at) },
+            trainingSessionsBefore = trainingSessionsBefore(sessions, reading.context.at),
             isBaseline = reading.context.plannedBy == SessionOrigin.BASELINE,
         )
     }

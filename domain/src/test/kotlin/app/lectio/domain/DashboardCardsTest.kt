@@ -12,6 +12,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.TransferTestRecord
 import app.lectio.core.model.UserProfileRecord
 import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.metrics.ScoreFormula
@@ -458,6 +459,59 @@ class DashboardCardsTest : StringSpec({
         transferOf(readings, emptyList()).points.shouldBeEmpty()
     }
 
+    "una tanda de lectura de corrido es una sesión de entrenamiento en el eje, no una por trozo" {
+        // De corrido hay una sesión libre por trozo (docs/03 §2.3). Contadas por filas, esta prueba caería en la
+        // sesión 42 del eje cuando antes solo se entrenó tres veces: una tanda de 40 trozos y dos sueltas.
+        val sittingRows = sittingOf("libro", chunks = 40, fromMillis = 100_000)
+        val loose = listOf(
+            session("e1", atMillis = 200_000, origin = SessionOrigin.FREE),
+            session("e2", atMillis = 300_000, origin = SessionOrigin.LEVEL_PROGRAM),
+        )
+        val transfer = reading(
+            "t",
+            0,
+            ReadingMode.CONVENTIONAL,
+            atMillis = 400_000,
+            origin = SessionOrigin.TRANSFER_TEST,
+        )
+
+        val card = transferOf(readingsOf(transfer), sittingRows + loose + transfer.session)
+
+        card.points.single().trainingSessionsBefore shouldBe 3
+    }
+
+    "el eje del panel y el reloj del calendario cuentan lo mismo, con tandas y sin ellas" {
+        // docs/08 §4.1 y §4.3: si contaran distinto, el gráfico pondría la prueba en un punto y la app diría que
+        // tocaba en otro. Cada elemento de `sizes` es una tanda de n trozos, o una sesión suelta si n = 1, y la
+        // prueba cae justo después de las `before` primeras.
+        checkAll(PropTestConfig(seed = 20_260_930L), Arb.list(Arb.int(1..30), 0..12), Arb.int(0..12)) { sizes, cut ->
+            val training = sizes.flatMapIndexed { k, n ->
+                val from = AXIS_START + k * AXIS_GAP
+                val origin = if (k % 2 == 0) SessionOrigin.FREE else SessionOrigin.LEVEL_PROGRAM
+                if (n == 1) listOf(session("e$k", atMillis = from, origin = origin)) else sittingOf("t$k", n, from)
+            }
+            val before = minOf(cut, sizes.size)
+            val transfer = reading(
+                "p",
+                0,
+                ReadingMode.CONVENTIONAL,
+                atMillis = AXIS_START + before * AXIS_GAP - AXIS_GAP / 2,
+                origin = SessionOrigin.TRANSFER_TEST,
+            )
+            val sessions = training + transfer.session
+            val row = TransferTestRecord(
+                id = "x", sessionId = "p", stepIndex = 0, probe = 2, textId = "c", segmentId = "c0",
+                referenceSegmentId = null, difficultyDelta = null, lengthRatio = null, matched = null,
+            )
+
+            val onPanel = transferOf(readingsOf(transfer), sessions).points.single().trainingSessionsBefore
+            val onCalendar = TransferSchedule.doneIn(listOf(row), sessions).single().trainingSessionsBefore
+
+            onPanel shouldBe before
+            onCalendar shouldBe before
+        }
+    }
+
     // --- Retrocesos ---
 
     "el modo 1 queda fuera por su modo, no por no tener retrocesos" {
@@ -560,6 +614,35 @@ private fun session(
     atMillis: Long,
     origin: SessionOrigin = SessionOrigin.LEVEL_PROGRAM,
 ): SessionRecord = DashboardFixtures.planSession(id, atMillis, SessionPlanKind.FULL, origin)
+
+/**
+ * Una tanda de lectura de corrido de [chunks] trozos, como la escribe el lector (fase 9): una sesión libre de
+ * un trozo, cerrada, por cada uno, todas con el mismo `sittingId`, la primera en [fromMillis] y cada una un
+ * segundo después de la anterior.
+ */
+private fun sittingOf(
+    sittingId: String,
+    chunks: Int,
+    fromMillis: Long,
+): List<SessionRecord> = List(chunks) { i ->
+    TestRecords.session(
+        id = "$sittingId-$i",
+        textId = "libro",
+        segmentId = "trozo$i",
+        startedAtMillis = fromMillis + i * 1_000L,
+        completed = true,
+    ).copy(sittingId = sittingId)
+}
+
+/** Dónde empieza la primera tanda en el test que compara el panel con el calendario. */
+private const val AXIS_START = 1_000_000L
+
+/**
+ * Cuánto va de una tanda a la siguiente en ese test: de sobra para sus trozos (30 como mucho, uno por
+ * segundo) y para el minuto de la lectura de la prueba (`DashboardFixtures.STEP_MILLIS`), así que la prueba,
+ * puesta a mitad de un hueco, no se solapa con ninguna.
+ */
+private const val AXIS_GAP = 200_000L
 
 /** Clasifica las lecturas de prueba juntas, como lo hace el panel. */
 private fun readingsOf(vararg fixtures: Fixture): List<DashboardReading> = dashboardReadingsOf(

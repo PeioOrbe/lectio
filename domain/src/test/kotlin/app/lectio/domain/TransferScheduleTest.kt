@@ -14,25 +14,46 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.long
+import io.kotest.property.checkAll
+import java.time.Instant
+import kotlin.random.Random
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 
 /**
  * El calendario de las pruebas de transferencia (docs/08 §4.1, docs/10 §133d) y la regla del nivel 7
- * (docs/07 §6): cuándo toca cada prueba, qué cuenta como sesión de entrenamiento, que una ronda no se
- * repite, y qué es —y qué no es— superar la prueba que el nivel 7 exige.
+ * (docs/07 §6): cuándo toca cada prueba, qué cuenta como sesión de entrenamiento —una tanda de lectura de
+ * corrido cuenta una, tenga los trozos que tenga—, que una ronda no se repite, y qué es —y qué no es—
+ * superar la prueba que el nivel 7 exige.
  */
 class TransferScheduleTest : StringSpec({
 
-    /** Una sesión de [origin] que empezó en [atMillis]; cerrada salvo que se diga. */
+    /** Una sesión de [origin] que empezó en [atMillis]; cerrada salvo que se diga, y sin tanda salvo que se diga. */
     fun session(
         id: String,
         origin: SessionOrigin = SessionOrigin.FREE,
         atMillis: Long = 1_000,
         open: Boolean = false,
+        sitting: String? = null,
     ): SessionRecord = TestRecords.session(id, "entreno", null, atMillis, completed = !open, open = open)
-        .copy(plannedBy = origin)
+        .copy(plannedBy = origin, sittingId = sitting)
+
+    /**
+     * Una tanda de lectura de corrido de [chunks] trozos, como la escribe el lector (fase 9): una sesión
+     * `FREE` cerrada por trozo, todas con el mismo `sittingId` [id], la primera en [fromMillis] y cada una un
+     * segundo después de la anterior.
+     */
+    fun sitting(
+        id: String,
+        chunks: Int,
+        fromMillis: Long = 1_000,
+    ): List<SessionRecord> = List(chunks) { i -> session("$id-$i", atMillis = fromMillis + i * 1_000L, sitting = id) }
 
     /** Una fila de prueba de transferencia, sin equiparación: aquí no se mira. */
     fun probeRow(
@@ -125,6 +146,103 @@ class TransferScheduleTest : StringSpec({
         )
         trainingSessionsIn(all) shouldBe 2
         TRAINING_SESSION_ORIGINS shouldContainExactly setOf(SessionOrigin.FREE, SessionOrigin.LEVEL_PROGRAM)
+    }
+
+    // --- una tanda de lectura de corrido es una sesión de entrenamiento (fase 9) ---
+
+    "una tanda de corrido cuenta como una sesión de entrenamiento, no como tantas como trozos" {
+        // de corrido hay una sesión FREE por trozo: contadas por filas, un libro de 150 trozos leído de una
+        // sentada serían 150 sesiones de entrenamiento
+        val book = sitting("libro", chunks = 150)
+        val loose = listOf(session("suelta1", atMillis = 500_000), session("suelta2", atMillis = 600_000))
+        withClue("150 trozos encadenados son una tanda") { trainingSessionsIn(book) shouldBe 1 }
+        withClue("y cada sesión sin tanda, como las de antes de la v11, sigue contando la suya") {
+            trainingSessionsIn(book + loose) shouldBe 3
+        }
+        withClue("dos tandas son dos") {
+            trainingSessionsIn(sitting("a", chunks = 4) + sitting("b", chunks = 7, fromMillis = 100_000)) shouldBe 2
+        }
+    }
+
+    "una tanda cuenta en cuanto tiene un trozo cerrado, aunque el último se quede abierto" {
+        // salir sin confirmar deja abierta la sesión del trozo (G17): la tanda ya se entrenó
+        val leftOpen = sitting("tanda", chunks = 3) +
+            session("tanda-abierto", atMillis = 10_000, open = true, sitting = "tanda")
+        trainingSessionsIn(leftOpen) shouldBe 1
+        withClue("una tanda sin ningún trozo cerrado todavía no ha entrenado nada") {
+            trainingSessionsIn(listOf(session("solo", open = true, sitting = "otra"))) shouldBe 0
+        }
+    }
+
+    "partir la lectura en trozos de una tanda no cambia el recuento, en ningún orden" {
+        // cada elemento es una tanda de n trozos o, con n = 1 en posición par, una sesión suelta sin tanda
+        checkAll(PropTestConfig(seed = SITTING_SEED), Arb.list(Arb.int(1..40), 0..15), Arb.long()) { sizes, order ->
+            val sessions = sizes.flatMapIndexed { k, n ->
+                if (n == 1 && k % 2 == 0) {
+                    listOf(session("suelta$k", atMillis = k * 100_000L))
+                } else {
+                    sitting("t$k", chunks = n, fromMillis = k * 100_000L)
+                }
+            }
+
+            trainingSessionsIn(sessions.shuffled(Random(order))) shouldBe sizes.size
+        }
+    }
+
+    "una tanda entra en el eje desde que empezó su primer trozo cerrado, y no se parte en dos" {
+        val tanda = sitting("tanda", chunks = 3, fromMillis = 1_000) // trozos en 1 000, 2 000 y 3 000 ms
+        withClue("lo que empezó justo en el instante no es anterior a él") {
+            trainingSessionsBefore(tanda, Instant.ofEpochMilli(1_000)) shouldBe 0
+        }
+        trainingSessionsBefore(tanda, Instant.ofEpochMilli(1_001)) shouldBe 1
+        withClue("a mitad de la tanda cuenta una entera, no los trozos que ya iban") {
+            trainingSessionsBefore(tanda, Instant.ofEpochMilli(2_500)) shouldBe 1
+        }
+        trainingSessionsBefore(tanda, Instant.ofEpochMilli(60_000)) shouldBe 1
+
+        val firstOpen = listOf(session("tanda2-0", atMillis = 1_000, open = true, sitting = "tanda2")) +
+            session("tanda2-1", atMillis = 2_000, sitting = "tanda2")
+        withClue("un trozo abierto no cuenta, así que la tanda entra con el primero cerrado") {
+            trainingSessionsBefore(firstOpen, Instant.ofEpochMilli(1_500)) shouldBe 0
+            trainingSessionsBefore(firstOpen, Instant.ofEpochMilli(2_500)) shouldBe 1
+        }
+    }
+
+    "el recuento hasta un instante no decrece con él y acaba en el total" {
+        val sittingSizes = Arb.list(Arb.int(1..20), 0..10)
+        val instants = Arb.long(0L..1_200_000L)
+        checkAll(PropTestConfig(seed = SITTING_SEED), sittingSizes, instants, instants) { sizes, a, b ->
+            val sessions = sizes.flatMapIndexed { k, n -> sitting("t$k", chunks = n, fromMillis = k * 100_000L) }
+            val earlier = trainingSessionsBefore(sessions, Instant.ofEpochMilli(minOf(a, b)))
+            val later = trainingSessionsBefore(sessions, Instant.ofEpochMilli(maxOf(a, b)))
+
+            (earlier <= later) shouldBe true
+            (later <= trainingSessionsIn(sessions)) shouldBe true
+            trainingSessionsBefore(sessions, Instant.MAX) shouldBe trainingSessionsIn(sessions)
+        }
+    }
+
+    "una tanda larga no llega a la ronda de las 10; diez tandas sí" {
+        withClue("150 trozos de una sentada son una sesión de entrenamiento, lejos de la décima") {
+            TransferSchedule.roundIn(sitting("libro", chunks = 150), emptyList()).shouldBeNull()
+        }
+        val tenSittings = (0 until 10).flatMap { sitting("t$it", chunks = 12, fromMillis = it * 100_000L) }
+        val round = TransferSchedule.roundIn(tenSittings, emptyList())
+
+        round.shouldNotBeNull()
+        round.trainingSessions shouldBe 10
+        round.probes.map { it.number } shouldContainExactly listOf(1, 2)
+    }
+
+    "una prueba hecha después de una tanda la cuenta una vez en el eje" {
+        val sessions = sitting("tanda", chunks = 20, fromMillis = 1_000) +
+            session("e", atMillis = 100_000) +
+            session("p1", SessionOrigin.TRANSFER_TEST, atMillis = 200_000) +
+            sitting("despues", chunks = 5, fromMillis = 300_000)
+
+        TransferSchedule.doneIn(listOf(probeRow("t1", "p1", probe = 2)), sessions) shouldContainExactly listOf(
+            DoneTransferTest(TransferProbe.CONVENTIONAL_TEXT, trainingSessionsBefore = 2),
+        )
     }
 
     "cada prueba hecha se coloca en el eje con las de entrenamiento cerradas anteriores a la suya" {
@@ -249,6 +367,9 @@ class TransferScheduleTest : StringSpec({
         }
     }
 })
+
+/** La semilla de los tests de propiedad de las tandas: fija, para que un fallo se pueda repetir. */
+private const val SITTING_SEED = 20_260_930L
 
 /** Lo mismo para cada elemento, con el elemento en el mensaje si falla. */
 internal fun <T> Iterable<T>.assertEach(check: (T) -> Unit) = forEach { withClue(it.toString()) { check(it) } }

@@ -1,0 +1,106 @@
+package app.lectio.domain
+
+import java.time.Clock
+import java.time.Instant
+import kotlinx.coroutines.flow.first
+
+/**
+ * **Meter en la cola lo que se ha leído** (fase 9, docs/10 §145–§148b): las filas PENDING de
+ * `text_summary` que le faltan a un texto, según `SummaryPlanner.missingRows`. No envía nada y no llama al
+ * PC; lo que se envía y cuándo lo decide la pasada de la cola (`ProcessSummaryQueue`), con
+ * [RemoteModelAccess].
+ *
+ * **Quién la llama.** La puerta de la cola (`SummaryQueueGate`, en `:data:sessions`), al arrancar la app y
+ * cada vez que la presentación se libera: primero [enqueueTouchedSince] con el instante en que se
+ * confirmó el aviso de docs/10 §147b, después [enqueueAllInPipeline] y después el `kick`. El lector no
+ * sabe que existe una cola (no depende del área 2), y por eso el primer trozo de un libro nuevo no lo
+ * encola nadie al cerrarlo: lo encuentra [enqueueTouchedSince] en la liberación siguiente. Así quedan
+ * cubiertos también los pasos de las sesiones con plan y un proceso que murió antes de encolar.
+ *
+ * **Qué se encola de cada texto**, en una sola escritura `IGNORE` (idempotente, ver
+ * [SummaryRepository.enqueue]):
+ *  - sus trozos **leídos enteros** sin fila (`SessionRepository.observeCompletedSegmentIds`: completados o
+ *    terminados por una continuación), también los leídos **antes** de encolarlo por primera vez —el
+ *    relleno sin el cual su primer capítulo no se completaría nunca, y que el aviso de Ajustes dice—;
+ *  - los capítulos y el libro que ya se pueden resumir, con todas sus partes cerradas.
+ *
+ * Solo con la función **encendida** (`remoteLlmEnabled`) y solo textos propios (`SummaryPlanner.isEligible`):
+ * nunca los del corpus, nunca los reservados para una medida y nunca los quitados. Con la función encendida
+ * y el acceso sin confirmar ([RemoteModelAccess.NOT_CONFIRMED]) sí se encola —las filas son locales y
+ * esperan— y no se despierta la cola: nada sale del móvil sin el aviso confirmado para ese servidor.
+ *
+ * Recibe la puerta de la presentación por constructor y nunca lee `PresentationGate.process`
+ * (fase 9, arreglo 2).
+ */
+@Suppress("LongParameterList") // los cuatro puertos que lee y escribe, la puerta, quien despierta la cola y el reloj
+class EnqueueBookSummaries(
+    private val texts: TextRepository,
+    private val sessions: SessionRepository,
+    private val summaries: SummaryRepository,
+    private val settings: SettingsRepository,
+    private val gate: PresentationGate,
+    private val scheduler: SummaryQueueScheduler,
+    private val clock: Clock,
+) : BookSummaryEnqueuer {
+
+    /**
+     * Encola lo que falta de [textId] y, si se puede enviar ([RemoteModelAccess.READY]) y nadie presenta,
+     * despierta la cola. Con la puerta ocupada no la despierta: la despertará su liberación. 0 sin hacer
+     * nada si la función está apagada, el texto no existe o no es elegible.
+     */
+    override suspend fun enqueueRead(textId: String): Int {
+        val preferences = settings.preferences.first()
+        if (!preferences.remoteLlmEnabled) return 0
+        val added = enqueueOf(textId)
+        if (added != null && RemoteModelAccess.of(preferences) == RemoteModelAccess.READY && !gate.isPresenting) {
+            scheduler.kick()
+        }
+        return added ?: 0
+    }
+
+    /**
+     * Lo mismo sobre los textos que ya tienen alguna fila, **sin despertar la cola** (lo hace quien llama):
+     * promueve los capítulos o el libro que se quedaron sin encolar tras una restauración o un cierre
+     * perdido, y rellena los trozos leídos de un libro que ya estaba en la cola.
+     */
+    override suspend fun enqueueAllInPipeline(): Int = enqueueEach(summaries.textIds())
+
+    /**
+     * Lo mismo sobre los textos **leídos desde [since]** (`TextReadingSummary.lastReadAt >= since`: la
+     * última lectura empezó ese instante o después), sin despertar la cola. Es lo que encola el primer
+     * trozo de un libro nuevo, que [enqueueAllInPipeline] no ve porque todavía no tiene filas.
+     *
+     * [since] es `UserPreferences.remoteLlmAcceptedAt`: un libro leído antes de encender la función y no
+     * tocado después no se envía (decisión de la fase 9). Uno que se vuelve a leer después sí, con su
+     * relleno. Quien llama no pasa nunca `Instant.EPOCH` por no tener instante: sin él no se llama.
+     */
+    override suspend fun enqueueTouchedSince(since: Instant): Int {
+        val touched = sessions.observeReadingSummaries().first()
+            .filterValues { !it.lastReadAt.isBefore(since) }
+            .keys
+        return enqueueEach(touched)
+    }
+
+    /** [enqueueOf] sobre [textIds] en un orden fijo, con la función encendida; cuántas filas nuevas. */
+    private suspend fun enqueueEach(textIds: Collection<String>): Int {
+        if (!settings.preferences.first().remoteLlmEnabled) return 0
+        return textIds.sorted().sumOf { enqueueOf(it) ?: 0 }
+    }
+
+    /**
+     * Las filas nuevas de [textId], ya escritas; null si el texto no existe o no es elegible, que es
+     * distinto de «no faltaba nada» (0) para [enqueueRead]: sobre un texto que no puede ir al PC no se
+     * despierta la cola.
+     */
+    private suspend fun enqueueOf(textId: String): Int? {
+        val text = texts.get(textId)?.takeIf { SummaryPlanner.isEligible(it) } ?: return null
+        val rows = SummaryPlanner.missingRows(
+            text = text,
+            outline = texts.outlineOf(textId),
+            completedChunkIds = sessions.observeCompletedSegmentIds(textId).first(),
+            existing = summaries.ofText(textId),
+            now = clock.instant(),
+        )
+        return if (rows.isEmpty()) 0 else summaries.enqueue(rows)
+    }
+}

@@ -97,6 +97,65 @@ Con estas precisiones:
   las cifras 🟦 de `:qgen:remote`: 2,8 caracteres por token, las heurísticas de `TriviaFilter`, 20
   caracteres por trozo de cita, 600 de evidencia y los límites de palabras de los resúmenes.
 
+## Lo que la oleada 3 deja para las siguientes (integrada el 30-09-2026)
+
+**Firmas reales de los constructores** (los módulos de Hilt tienen que seguirlas; ninguno lleva un
+puerto a null):
+
+- `EnqueueBookSummaries(texts: TextRepository, sessions: SessionRepository, summaries:
+  SummaryRepository, settings: SettingsRepository, gate: PresentationGate, scheduler:
+  SummaryQueueScheduler, clock: Clock)`, enlazado como `BookSummaryEnqueuer` (el mismo objeto).
+- `ProcessSummaryQueue(summaries, texts, questions: QuestionRepository, model: BookQuestionModel,
+  settings, gate, clock)`, enlazado como `SummaryQueueRunner` (su `timeSource` tiene valor por defecto).
+- `ProbeRemoteModel(settings, model)`.
+- `ObserveBookGeneration(summaries: SummaryRepository, texts: TextRepository, sessions:
+  SessionRepository, settings: SettingsRepository)`, enlazado como `BookGenerationStatus` con un
+  `@Provides`.
+- `StartBookQuiz(overview: ObserveTextOverview, quizzes: BookQuizRepository, generation:
+  BookGenerationStatus, ids: IdSource, seeds: SeedSource, clock: Clock)`, `CompleteBookQuiz(quizzes:
+  BookQuizRepository, clock: Clock)` y `ObserveBookQuizOffer(overview: ObserveTextOverview, quizzes:
+  BookQuizRepository, generation: BookGenerationStatus)`: **sin `SettingsRepository`**, porque el
+  acceso sale solo de `BookGeneration.access`.
+- `RoomSummaryRepository(dao: SummaryDao)`; sus traductores son `internal` y top-level en
+  `RoomSummaryRepository.kt`, y EXPORT los usa (`summaries.allForExport().map { it.toRecord() }`,
+  `restoreSummaries(data.summaries.map { it.toEntity() })`): no se duplican.
+
+**Para la pantalla del cuestionario (A3-T7) y la ficha (FICHA):**
+
+- `BookQuizOffer` ya no recibe `enabled`: se calcula como `generation.access != OFF`. Gana
+  `textEligible`, `quizSize` (el tamaño con los topes: «Empezar con N» usa `quizSize`, no `eligible`),
+  `waitingForPc` y `unavailable`. `visible` exige `isEligible`.
+- `BookQuizUnavailable` gana tres valores, y todo `when` sobre él los cubre con su cadena:
+  `NOT_ELIGIBLE` («Este texto no se envía a tu PC: es del corpus o está reservado para una medida»),
+  `NEEDS_SETTINGS` (redactado según `generation.access`: sin dirección, dirección fuera de la red local
+  o aviso sin confirmar para esa dirección; con el botón «Abrir Ajustes») y `NOT_SENT` («Todavía no se
+  ha enviado nada de este libro a tu PC: se envía lo que leas con la función encendida»).
+- Solo `WAITING_FOR_PC` lleva al estado de espera; cualquier otro motivo va a «no disponible». Con
+  preguntas elegibles y filas pendientes sin `waitingForPc`, lo pendiente espera a Ajustes, no al PC.
+- Ficha: la tarjeta es null si `!offer.visible`; las líneas «faltan N trozos por procesar en tu PC»
+  solo con `waitingForPc`; con la función encendida y `!access.sends`, una línea que lleva a Ajustes;
+  «no se pudo conectar» con `lastAttemptReachedServer == false`; la nota «unas 15» cuando
+  `eligible > BookQuizSelection.TARGET`.
+
+**Para el lector (A1-T5a/T5b) y el inicio (A1-T7):**
+
+- **`sittingId` es nuevo en cada tanda** (un UUID, o el id de su primer trozo): nunca uno por libro ni
+  el de una tanda de otro día. «Retomar que sigue encadenando» abre una tanda nueva. Si no, un libro
+  entero contaría como una sola sesión de entrenamiento.
+- **`BookContext.placeAt` en el último trozo da `finished = true` y 100 %** aunque falten trozos
+  anteriores. El resumen de la tanda pone `finished = bookFinished` (`chunksRead == chunkCount`) y,
+  con huecos, el lugar real y cuántos trozos quedan (H13, arreglo 13).
+- `PresentationWindowEffects` ya sostiene la puerta; el lector no toma ningún cerrojo propio.
+
+**DOCS**, además: una tanda de corrido cuenta como **una** sesión de entrenamiento en el calendario y
+en el eje de `docs/08` §4.1 y §4.3 (y la tarjeta «faltan N sesiones» de Experimentos, que llama a
+`trainingSessionsIn`); los códigos de `text_summary.lastError` (UNREACHABLE, MODEL_MISSING, UNUSABLE,
+TOO_LONG, NO_QUESTIONS, CONTENT_MISSING, SEGMENT_MISSING, SEGMENT_CHANGED, NOTHING_TO_SUMMARIZE, con la
+forma «CÓDIGO: detalle»); `MAX_ATTEMPTS = 3` y `PASS_BUDGET = 6 min` 🟦; la regla de `bookPending` sin
+fila; que un capítulo con todos sus trozos `FAILED` no tiene fila nunca y entonces el libro no se
+resume; los topes 15/2/2 y el turno sorteado de `book_quiz_v1` 🟦; y los tres motivos nuevos de
+`BookQuizUnavailable`.
+
 ## Reglas para quien implementa
 
 - **No ejecutes Gradle** (`./gradlew`, `gradlew.bat`) ni `--stop`: compila quien integra, y dos

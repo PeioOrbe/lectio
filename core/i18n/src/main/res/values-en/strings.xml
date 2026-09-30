@@ -282,4 +282,17 @@
     <string name="plan_step_name_questions">Questions</string>
     <string name="plan_step_name_retention">Retention</string>
     <string name="plan_step_name_drill">Drill</string>
+
+    <!-- fase 9, área 1: lugar en el libro -->
+    <!--
+      Where the reading of a book is (bookPlaceText, in :core:ui): the continuous reader, the text's page
+      and home all say it. The chapter is the book's own label; the page is the original PDF's, not the
+      printed numbering; the percentage goes by words and rounds down. «Finished» only with every chunk
+      read. It is a place, not a result: no WPM. No space before the %% (see quality_extraction).
+    -->
+    <string name="book_place_chapter_page_percent">%1$s · page %2$d of %3$d · %4$d%%</string>
+    <string name="book_place_page_percent">Page %1$d of %2$d · %3$d%%</string>
+    <string name="book_place_chapter_percent">%1$s · %2$d%%</string>
+    <string name="book_place_percent">%1$d%% read</string>
+    <string name="book_place_finished">Finished</string>
 </resources>

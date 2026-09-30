@@ -4,6 +4,7 @@ import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TransferTestRecord
+import java.time.Instant
 
 /*
  * El calendario de las pruebas de transferencia (docs/08 §4.1, docs/10 §133d) y la regla del nivel 7
@@ -74,26 +75,57 @@ enum class TransferProbe(
  * quien entrena o el programa del nivel. La línea base, los experimentos y las propias pruebas de
  * transferencia no entrenan, así que no mueven el calendario.
  *
- * **Tiene que ser la única casa de este recuento**, porque es a la vez el eje del gráfico de §4.3 y el
- * reloj del calendario: si el panel contara unas sesiones y el calendario otras, el gráfico pondría una
- * prueba en la sesión 23 y la app diría que toca a las 20. Hoy no lo es —`DashboardCards` tiene su
- * propio `TRAINING_ORIGINS` privado con este mismo par, y `BaselineRounds.contaminatedBetween` lo repite
- * suelto—: los dos tienen que pasar a leer de aquí, y ese cambio toca ficheros que esta tarea no podía
- * editar (queda dicho en el informe de la capa B).
+ * **Esta es la única casa del recuento** ([trainingSessionsIn] y [trainingSessionsBefore]), porque es a
+ * la vez el eje del gráfico de §4.3 y el reloj del calendario: si el panel contara unas sesiones y el
+ * calendario otras, el gráfico pondría una prueba en la sesión 23 y la app diría que toca a las 20. La
+ * tarjeta del panel (`transferOf`) lee de aquí desde la fase 9 y ya no tiene su copia privada del par.
+ * `BaselineRounds.contaminatedBetween` también lee el conjunto de aquí; allí la tanda de corrido no pesa,
+ * porque pregunta **si** se entrenó entre dos medidas y no cuánto.
  */
 val TRAINING_SESSION_ORIGINS: Set<SessionOrigin> = setOf(SessionOrigin.FREE, SessionOrigin.LEVEL_PROGRAM)
 
 /**
- * Cuántas sesiones de entrenamiento **cerradas** hay en [sessions] ([TRAINING_SESSION_ORIGINS]). Solo
- * cerradas: una sesión abierta todavía puede abandonarse, y una prueba programada por una sesión a
+ * Cuántas sesiones de entrenamiento **cerradas** hay en [sessions] ([TRAINING_SESSION_ORIGINS]), con
+ * **una tanda de lectura de corrido contada como una sola**.
+ *
+ * Solo cerradas: una sesión abierta todavía puede abandonarse, y una prueba programada por una sesión a
  * medias se adelantaría a su hito.
+ *
+ * **Por tandas y no por filas** (fase 9). De corrido hay una sesión `FREE` por trozo —la sesión es la
+ * unidad de medida y el trozo la del libro (docs/03 §2.3)—, así que contar filas haría de una tanda de
+ * 150 trozos 150 sesiones de entrenamiento: una sola tanda dispararía la ronda que toca «cada 10
+ * sesiones» (docs/08 §4.1) y estiraría el eje de §4.3 por el tamaño de los trozos y no por lo
+ * entrenado. Las filas de una tanda comparten [SessionRecord.sittingId] y cuentan una vez; las que no lo
+ * tienen —todas las anteriores a la v11 y todo lo que no se leyó encadenado— cuentan cada una, como
+ * hasta ahora.
+ *
+ * Una tanda cuenta **en cuanto tiene un trozo cerrado**. Su último trozo puede quedarse abierto —salir
+ * sin confirmar es el punto de guardado de siempre (G17)— y la tanda ya se entrenó: exigirlos todos
+ * cerrados la dejaría fuera del recuento mientras esa fila siga abierta.
  */
-fun trainingSessionsIn(sessions: List<SessionRecord>): Int =
-    sessions.count { !it.isOpen && it.plannedBy in TRAINING_SESSION_ORIGINS }
+fun trainingSessionsIn(sessions: List<SessionRecord>): Int = sessions
+    .filter { !it.isOpen && it.plannedBy in TRAINING_SESSION_ORIGINS }
+    .distinctBy { it.sittingId ?: it.id }
+    .size
+
+/**
+ * [trainingSessionsIn] de las sesiones que **empezaron antes de [at]**: el punto del eje de docs/08 §4.3
+ * en que cae lo que pasó en [at]. Lo usan las dos cosas que colocan una prueba en ese eje —el calendario
+ * ([TransferSchedule.doneIn]) y la tarjeta del panel (`transferOf`)—, y por eso está aquí y no en cada
+ * una.
+ *
+ * Una tanda entra en cuanto uno de sus trozos cerrados empezó antes de [at], o sea, desde que empezó el
+ * primero de ellos: una tanda no se parte en dos puntos del eje.
+ */
+fun trainingSessionsBefore(
+    sessions: List<SessionRecord>,
+    at: Instant,
+): Int = trainingSessionsIn(sessions.filter { it.startedAt.isBefore(at) })
 
 /**
  * Una prueba ya hecha, colocada en el eje: de qué número fue y **cuántas sesiones de entrenamiento
- * había cuando se hizo**, que es lo que dice si cae antes o después de un hito.
+ * había cuando se hizo** (la función `trainingSessionsBefore`), que es lo que dice si cae antes o después
+ * de un hito.
  *
  * Ese recuento no está guardado en ninguna parte (docs/03 §2.9) y se reconstruye de las sesiones cada
  * vez ([TransferSchedule.doneIn]), igual que lo hace la tarjeta del panel.
@@ -109,8 +141,8 @@ data class DoneTransferTest(
  * cada prueba»), y no una sesión por prueba: partirlas repartiría la misma ronda en dos momentos del
  * día, que es justo la variación que la condición de la hora de §4.2 quiere acotar.
  *
- * @property trainingSessions las sesiones de entrenamiento cerradas que hay ahora, que es el punto del
- *   eje de §4.3 en que se leerá esta ronda.
+ * @property trainingSessions las sesiones de entrenamiento cerradas que hay ahora ([trainingSessionsIn]:
+ *   una tanda de corrido cuenta una), que es el punto del eje de §4.3 en que se leerá esta ronda.
  */
 data class TransferRound(
     val trainingSessions: Int,
@@ -161,7 +193,8 @@ object TransferSchedule {
 
     /**
      * Las pruebas de [tests] colocadas en el eje con [sessions]: cada una con las sesiones de
-     * entrenamiento cerradas que empezaron **antes** que la suya, como las cuenta la tarjeta del panel.
+     * entrenamiento cerradas que empezaron **antes** que la suya ([trainingSessionsBefore]), con la
+     * misma cuenta que la tarjeta del panel.
      *
      * Una prueba cuya sesión no esté en [sessions] se deja fuera: sin su sesión no tiene fecha
      * —`transfer_test` no guarda ninguna a propósito— y no se puede colocar en el eje, así que contarla
@@ -171,9 +204,6 @@ object TransferSchedule {
         tests: List<TransferTestRecord>,
         sessions: List<SessionRecord>,
     ): List<DoneTransferTest> {
-        val training = sessions
-            .filter { !it.isOpen && it.plannedBy in TRAINING_SESSION_ORIGINS }
-            .map { it.startedAt }
         val byId = sessions.associateBy { it.id }
         return tests.mapNotNull { test ->
             val at = byId[test.sessionId]?.startedAt
@@ -181,7 +211,7 @@ object TransferSchedule {
             if (at == null || probe == null) {
                 null
             } else {
-                DoneTransferTest(probe, training.count { start -> start.isBefore(at) })
+                DoneTransferTest(probe, trainingSessionsBefore(sessions, at))
             }
         }
     }
