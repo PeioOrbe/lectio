@@ -21,6 +21,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * así que el panel existía y no había cómo abrirlo hasta terminar una sesión entera: recién instalada la
  * app, nunca. `ReachableDestinationsTest` no lo veía porque alguien sí navegaba a él; lo que no comprueba
  * es que se pueda llegar **cuando quieres**.
+ *
+ * [onOpenExperiments] es la **única** entrada a la lista de experimentos (docs/08 §2–§3, fase 8), y está
+ * aquí por lo mismo: es un destino de primer nivel de docs/02 §4, y llevaba registrado desde la fase 0
+ * sobre una pantalla vacía. Colgarlo de otra pantalla lo dejaría alcanzable y no usable.
  */
 @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
 @Composable
@@ -37,6 +41,7 @@ fun HomeRoute(
     onResumePlan: (sessionId: String) -> Unit,
     onOpenDrills: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenExperiments: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -59,6 +64,7 @@ fun HomeRoute(
             HomeIntent.ResumePlan -> state.resumePlan?.let { onResumePlan(it.sessionId) }
             HomeIntent.OpenDrills -> onOpenDrills()
             HomeIntent.OpenStats -> onOpenStats()
+            HomeIntent.OpenExperiments -> onOpenExperiments()
             HomeIntent.OpenSettings -> onOpenSettings()
         }
     }

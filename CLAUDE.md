@@ -119,7 +119,138 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **7 — retención y dashboard, arrancada el 24-09-2026**, en la rama `fase-7-retencion`,
+Fase actual: **8 — experimentos y transferencia, abierta el 26-09-2026** en la rama
+`fase-8-experimentos`, que sale de `main` con la fase 7 ya fusionada (PR #14, merge `f28ab93b`).
+Son el preregistro, `ExperimentRunner` con su contrapeso, los cinco experimentos base, las seis
+pruebas de transferencia y sus informes (`docs/08` §2–§4 y §8). `docs/08` no le pone criterio de
+aceptación: se le puso uno al abrirla, en seis puntos, en su §8.
+
+Decidido al abrir, las doce: **§129a** (el preregistro bloqueado al empezar **y sin borrador**),
+**§131b** (sin valor p), **§179c** a partir de esta fase (el WPM del lector oculto durante un
+experimento), y cinco que `docs/10` no tenía —**D compara el modo 4 contra el modo 2** y no contra el
+1, resolviendo la contradicción que `docs/09` §11 dejó abierta; el **WPM de los brazos con marcapasos
+se congela en el preregistro**; **superar la prueba del nivel 7** es una prueba número 2 medida con
+comprensión bruta ≥ 0,80, que ningún documento definía; si ningún texto cumple las **tolerancias de
+equiparación** de `docs/08` §4.2 se usa el más cercano y la fila lo dice; y **C se retira de la v1**—.
+Aplicadas con su recomendación: §132b y §134c. Cada una con su línea ✅ en `docs/10`.
+
+**Hecha la capa A**, con el CI entero en verde: **315 suites y 2.905 tests**, 0 fallos (la fase empezó
+con 311 y 2.866). Son los datos y nada más: en `:core:model` los tres registros y el **catálogo de los
+cinco experimentos como datos**, sin una sola cadena para el usuario; en `:core:database` la **v10**
+con `experiment_run`, `experiment_slot` y `transfer_test`, su migración, sus dos DAO y sus tests, con
+el `10.json` **ya en git**. Las tres tablas nacen vacías y **nadie las escribe todavía**: la capa A no
+se puede usar desde la app. Las decisiones, **G334–G349** en `docs/09` §15; la única conjetura 🟦 —los
+20,0 WPM efectivos de la predicción sugerida de B y C—, en `docs/01` §2.15.
+
+**Lo que de verdad importa de la capa A, en tres cosas:**
+- **El preregistro no se bloquea: nace bloqueado.** No hay borrador, y lo que lo garantiza no es una
+  bandera sino que **ninguna consulta de ningún DAO** puede escribir la hipótesis ni la predicción. La
+  guarda que lo vigila lee el código de los DAO, y su primera versión tenía cuatro boquetes —`@Upsert`,
+  la segunda columna de un `SET`, otras formas de escribir `REPLACE` y un `UPDATE` escondido en otro
+  DAO—. **Probados por mutación los cuatro**: tres ponen el test en rojo y el cuarto ni compila.
+- **La predicción se guarda estructurada y no en prosa** (G334), porque una prosa no se puede
+  comprobar y guardar las dos es el defecto G309 otra vez. La pantalla la redactará desde ahí.
+- **`coherentWith` aceptaba una predicción que no se puede comprobar nunca**: la de retrocesos contra
+  el modo 1, que no los cuenta —guarda marcas de relectura—. El propio enum lo decía y la función lo
+  dejaba pasar, así que el preregistro habría bloqueado para siempre una predicción cuyo veredicto iba
+  a ser «no se puede decir».
+
+**Hecha la capa B**, con el CI entero en verde: **322 suites y 3.007 tests**, 0 fallos. Es el motor y
+`:domain`, y sigue sin poder usarse desde la app —los puertos no tienen implementación de Room hasta la
+capa C y no hay pantalla hasta la D—: los dos puertos, `ExperimentRunner` con el contrapeso ABBA y el
+emparejamiento por dificultad, el preregistro con sus **ocho negativas**, el informe de `docs/08` §3.2,
+el calendario de las pruebas de transferencia con su equiparación, la sesión de una plaza y el nivel 7,
+que deja de tener su TODO. Las decisiones, **G350–G379** en `docs/09` §15.
+
+**Lo que de verdad importa de la capa B, en cuatro cosas:**
+- **El informe se había quedado sin dueño**, y el fallo es de reparto, no de código: una tarea escribió
+  la aritmética y ninguna armaba las filas desde las sesiones, así que la pieza que el criterio de
+  aceptación nombra se habría quedado sin escribir sin que nada fallara. Es la forma exacta de G324 de
+  la fase 7, y van dos fases seguidas (G374).
+- **Mi derivación del tope de 750 WPM estaba incompleta** y lo encontró una lente: las pausas de frase y
+  de párrafo van al mismo presupuesto fijo, así que el tope **rechaza lo imposible** pero no garantiza
+  que todo texto cuadre. El informe dice que no filtra por `fit.exact`, que es la mitad que `docs/09`
+  G63 dejaba elegir (G376). Un tope que sí fuera suficiente caería a ~200 WPM.
+- **La reserva de textos se descontaba en una de las tres puertas.** En los niveles 1–5 los pasos de
+  lectura de la sesión completa eligen **antes** que el del nivel, así que el par podía gastar el trozo
+  virgen que una plaza espera; y la ronda de transferencia come del mismo fondo. Ahora las tres, con su
+  test cada una, y entre un experimento y una ronda **manda el experimento** (G377, G378).
+- **Un refutador puede refutar el fichero equivocado.** Dos hallazgos reales se tumbaron porque los
+  refutadores leyeron `docs/`, donde la frase estaba bien, y el defecto estaba en un KDoc. Al integrar
+  hay que comprobar cada hallazgo refutado **en el fichero que nombra**.
+
+**Hecha la capa C**, con el CI entero en verde: **325 suites y 3.059 tests**, 0 fallos. Es lo primero de
+la fase que llega a la app: `RoomExperimentRepository` y `RoomTransferRepository` detrás de los puertos,
+provistos por Hilt y pasados a las tres puertas que eligen texto —así la reserva de un experimento se
+descuenta **de verdad** y no solo en los tests—; los tres ficheros del paquete de investigación
+(`experiments.csv`, `slots.csv` y `transfers.csv`) con sus cabeceras en el `schema.json` y su sección
+del diccionario; y las tres tablas en el volcado y en la restauración, con dos avisos nuevos. Las
+decisiones, **G380–G405** en `docs/09` §15.
+
+**Lo que de verdad importa de la capa C, en cuatro cosas:**
+- **El compilador es ahora la guarda que faltaba.** Los dos puertos pierden su valor por defecto, así
+  que un sitio que construya un plan sin decidir qué puerto le pasa **no compila**. Era el cabo que la
+  capa B dejó abierto y no había forma automática de detectarlo.
+- **La restauración no atraviesa `preregister`**, así que puede dejar un experimento en curso que
+  impide preregistrar otro: ahora lo **dice**. Y una plaza que entra cumplida sin su sesión **conserva
+  su `sessionId`**: ponerlo a null diría que está libre cuando su texto ya se gastó (G395, G396).
+- **Una prueba de transferencia se filtra también por su texto** (G402). Sin eso entraba una fila cuyo
+  trozo no está, y la prueba siguiente de ese número se anotaba con «no había con qué equiparar», que
+  es falso: la había, y es su texto el que no entró. Mismo razonamiento que G289.
+- **El documento de estado se escribió en paralelo con la capa que describía** y negaba en indicativo
+  lo que esa capa acababa de hacer (G405): el error simétrico de P1, en el sitio del que sale el plan
+  de la capa siguiente. **Quien documenta una capa no puede correr en paralelo con quien la escribe.**
+
+**Hecha la capa D**, con el CI entero en verde: **332 suites y 3.129 tests**, 0 fallos, y **probada en el
+emulador** (Pixel 7, API 36, cero excepciones). Es `:feature:experiments`, el módulo **42**: la lista de
+los cinco con su estado, el preregistro entero y el experimento con su informe; la entrada desde el
+inicio; el WPM del lector oculto durante un bloque de experimento (§179c); y las 23 capturas del módulo.
+Las decisiones, **G406–G431** en `docs/09` §15.
+
+**Lo que de verdad importa de la capa D, en cuatro cosas:**
+- **El formulario escribía una predicción que el lector no había elegido.** `docs/08` §3 deja la de **D**
+  y la de **E** abiertas —abierta significa que la escribe quien preregistra— y el formulario caía en «a
+  favor de la primera condición»: el informe la habría enseñado después como «tu predicción». Es justo lo
+  que el preregistro existe para impedir. Ahora la dirección nace sin elegir (G428).
+- **El nombre no se prellenaba nunca**, por una carrera, y la fila nace bloqueada: un experimento sin
+  nombre dejaba **para siempre** inservible el aviso que dice cuál bloquea el siguiente (G429).
+- **La app muere al arrancar con una base de la v7 de una compilación intermedia de la fase 6** —tiene
+  `stepIndex` y no `framePeriodNanos`, y las dos las añade la misma migración—. **Es la conducta
+  correcta**: la regla 3 prohíbe borrar datos para cuadrar un esquema. Pero si tu móvil tiene una base de
+  aquella compilación, esta versión no abre y lo único que lo arregla es borrar los datos (G431).
+- **Nada de esto lo habrían visto los tests.** Lo del formulario y lo del nombre los cazaron las lentes;
+  lo de la base, el emulador. El CI estaba en verde con los tres dentro.
+
+**Hecho el cierre**, con el CI entero en verde: **335 suites y 3.154 tests**, 0 fallos, y probado otra vez
+en el emulador. Es la pieza que las cuatro capas dejaron sin dueño y es pequeña de código:
+`StartExperimentSession` y `StartTransferRound` escriben la sesión, las dos pantallas ofrecen «Empezar» y
+`SessionPlanKind` gana `EXPERIMENT` y `TRANSFER` —al final del enum, guardadas por su nombre, sin
+migración—. Las decisiones, **G432–G438** en `docs/09` §15.
+
+**Lo que de verdad importa del cierre, en tres cosas:**
+- **La fase deja de estar bloqueada por código.** El instrumento se puede construir, enseñar, exportar y
+  **usar**; lo que no hay es con qué medir. Los dos puntos del criterio que no cumplen han cambiado de
+  causa: hasta el 29-09-2026 les faltaba la pieza, y desde el 30 les falta solo A5 y el tamaño del corpus.
+- **Los dos «Empezar» nuevos no se pueden probar todavía**, y no es un defecto: uno pide un experimento
+  preregistrado —que pide 24 trozos de calidad A— y el otro diez sesiones de entrenamiento. En el emulador
+  la tarjeta de la ronda dice «faltan 10 sesiones». O sea que lo que se escribió está cableado y **sin
+  ejercitar sobre datos reales**.
+- **Un `ordinal` no es un formato de transporte, y lo estaba siendo** (G433): `PreferencesMapper` guardaba
+  la sesión por defecto por su `ordinal + 1`, así que cualquier valor nuevo del enum daba un número que el
+  proto no conoce. Era **latente** —`coherent()` lo devolvía a la completa antes de llegar ahí— y lo cazó
+  un **test de propiedad**, que recorre el enum entero. Su hermano sí está vivo: una clase nueva tiene que
+  ir al final o los ajustes ya guardados se leerían como otros.
+
+**El requisito previo de `docs/08` §8 no se cumple, y hay que decirlo desde el principio**: cada
+experimento pide 24 textos curados **de calidad A**, nunca leídos y del mismo género, y hoy hay doce
+textos de calidad B (A5 sin hacer) repartidos entre cuatro géneros, cuatro de ellos reservados para la
+línea base. La fase puede construir el instrumento entero y probarlo con un corpus de pruebas, pero
+**no puede ejecutar un experimento de verdad** hasta A5 y la ampliación del corpus
+(`docs/corpus/temas-candidatos.md`, que espera a que taches temas). Tampoco una prueba de
+transferencia medida: la regla de oro solo admite calidad A.
+
+Fase anterior: **7 — retención y dashboard, abierta el 24-09-2026 y fusionada en `main` con el PR #14**
+el 26-09-2026, en la rama `fase-7-retencion`,
 que salió de `fase-5-adaptativo` antes de que la 5 se fusionara, igual que la 4 salió de la 3, y que
 lleva ya `main` con las fases 5 y 6 dentro. Son las pruebas
 diferidas con WorkManager, el dashboard entero con Vico y la exportación (`docs/08` §8). `docs/08` no

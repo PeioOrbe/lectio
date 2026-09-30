@@ -16,6 +16,13 @@ import java.time.Instant
  * Traductores que solo hacía falta tener en el sentido de leer, hasta que hubo que restaurar una
  * copia de seguridad (docs/03 §5). Van aparte de los repositorios porque no los usa ninguno: son del
  * importador, y tenerlos juntos deja claro qué es lo que la app escribe al restaurar y nada más.
+ *
+ * **Y por eso las tres tablas de la v10 no están aquí**, aunque el importador las escriba: los
+ * `toEntity` de `ExperimentRunRecord`, `ExperimentSlotRecord` y `TransferTestRecord` viven junto a su
+ * repositorio —`RoomExperimentRepository.kt` y `RoomTransferRepository.kt`—, porque allí se usan los
+ * **dos** sentidos y el criterio de este fichero es «lo que solo usa el importador». Escribirlos otra
+ * vez aquí no sería una duplicación que se pueda separar con el tiempo: sería una redeclaración en el
+ * mismo paquete, y no compilaría.
  */
 
 internal fun QuestionSetRecord.toEntity() = QuestionSetEntity(

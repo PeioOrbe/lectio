@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-011",
+  "title": "La tierra que sigue subiendo",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Ha pasado una comprobación de hechos por un agente distinto del que lo redactó y dos vueltas de arreglo automático; falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato, las cifras descartadas por discrepancia y los datos con una sola fuente están en fuentes/div-011.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2).",
+  "text": "En el norte del golfo de Botnia, entre Suecia y Finlandia, el suelo sube cerca de un centímetro cada año. Basta una generación para notarlo: la orilla retrocede y los muelles se quedan cada vez más lejos del agua. En 1731, el astrónomo Anders Celsius grabó una marca en una roca cercana a Gävle para medir cuánto bajaba el nivel del agua. Más adelante, esa señal ayudó a demostrar que lo que cambiaba no era el mar, sino la tierra. Hoy el agua queda unos dos metros por debajo de ella, casi tres siglos después. Las consecuencias no se limitaron a las rocas de la costa: la subida obligó incluso a mover ciudades enteras. La de Luleå tuvo que trasladarse a mediados del siglo XVII porque su puerto se había quedado demasiado somero para los barcos. La misma elevación del terreno ha convertido en lagos algunos antiguos brazos de mar. Hace unos mil años, el Mälaren, junto a Estocolmo, era todavía un brazo del mar Báltico; poco a poco quedó aislado y hoy es un lago de agua dulce.\n\n¿Qué fuerza empuja hacia arriba un suelo que ya no soporta ningún hielo, miles de años después de la glaciación? Hace unos veinte mil años empezó a fundirse la capa de hielo, de más de dos kilómetros de espesor, que cubría Escandinavia. La corteza terrestre flota sobre el manto, una capa de roca caliente que, aunque es sólida, se deforma y fluye con extrema lentitud. Se parece a un colchón de espuma viscoelástica: cede bajo un peso y tarda en recuperar la forma cuando se lo quitan. El enorme peso del hielo provocó la deformación y el hundimiento de la corteza, y empujó el manto hacia los lados. La corteza empezó a recuperar su altura al retirarse el hielo, y los últimos restos desaparecieron hace unos diez mil años. Pero el manto es tan viscoso que devolver el material desplazado le lleva miles de años, y por eso el suelo aún no ha terminado de subir. Además, la recuperación se frena con el tiempo, porque cuanto menos material queda por devolver, más lento es el movimiento de la corteza. Los geólogos lo llaman rebote isostático, porque la corteza busca de nuevo su equilibrio de flotación.\n\nLa velocidad de la subida cambia de un lugar a otro. Donde el hielo fue más grueso, la corteza se hundió más y ahora tiene más camino que recuperar. Por eso el máximo se da en el norte del golfo de Botnia y el mínimo de Suecia, en el sur. En Escania, en el extremo sur, el suelo apenas llega a un milímetro al año. Allí el mar sube más deprisa que la tierra, y el agua gana terreno en lugar de perderlo. En la Costa Alta sueca, en cambio, la tierra ha subido casi trescientos metros desde que se fue el hielo. En sus montañas todavía se distinguen, a gran altura, las antiguas orillas del mar. Hoy la zona sigue ascendiendo unos ocho milímetros al año.\n\nSin embargo, no todo el terreno asciende. En Gran Bretaña, alrededor de la capa de hielo que cubría Escocia, el manto empujado hacia fuera levantó el terreno vecino y formó un abultamiento. Aquel abultamiento se extendía bajo lo que hoy es el sur de Inglaterra. Ahora ese abultamiento se hunde, y en parte por eso el sur de Inglaterra desciende mientras Escocia asciende. Es como un balancín: cuando el peso desaparece de un extremo, ese extremo sube y el otro baja.\n\nEl movimiento es lento, aunque la geodesia moderna consigue medirlo con gran detalle. Los geodestas lo siguen con receptores GPS fijos, con mareógrafos y con nivelaciones repetidas del terreno. Con esos datos se corrigen las alturas de referencia oficiales, que de otro modo se irían desfasando. En el estrecho de Kvarken, entre Suecia y Finlandia, el fondo emerge y, si el ritmo se mantuviera, dentro de unos milenios podría quedar tierra firme de una orilla a otra. Un cambio invisible de un día para otro acaba, con los siglos, redibujando costas, puertos y lagos. Así, el peso de un hielo que ya no existe sigue moldeando el paisaje de Escandinavia.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-011-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué podría ocurrir en el estrecho de Kvarken con el paso de los milenios?",
+          "options": [
+            "Que las orillas podrían ir alejándose porque el fondo se hunde.",
+            "Que ambas orillas podrían quedar unidas por tierra firme.",
+            "Que el fondo podría quedar cubierto por un mar más hondo.",
+            "Que el estrecho podría conservar la anchura que tiene ahora."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3607,
+          "sourceCharEnd": 3679,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la consecuencia que el texto da para Kvarken, en el mismo modo condicional que el texto («si el ritmo se mantuviera… podría quedar tierra firme»). Es una posibilidad condicionada y no una certeza: las fuentes dan de 2.000 a 3.600 años y, con un modelo de subida decreciente, Poutanen y Steffen dicen que el puente puede no llegar a formarse; por eso el texto no fija una cifra de años. Los cebos son posibilidades del mismo tipo y del mismo modo verbal: las orillas que se alejan y el fondo cubierto por un mar más hondo invierten el sentido de la subida sin ser disparates, y el ancho que se conserva niega el cambio. Ninguno es una casi-verdad (un golfo que se parte en dos sería verdad si las orillas se unen). Riesgo de filtro 1: quien sepa que el norte del Báltico se eleva acierta por oficio."
+        },
+        {
+          "id": "div-011-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Que varias ciudades suecas se trasladaron porque sus puertos quedaron someros.",
+            "Que la geodesia moderna consigue medir con gran detalle un movimiento muy lento.",
+            "Que la corteza sigue recuperando una altura que le quitó el peso del hielo.",
+            "Que la subida del suelo obliga a corregir las alturas de referencia oficiales."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Los tres cebos son cosas que el texto sí cuenta (las ciudades trasladadas, la medida con geodesia y la corrección de las alturas de referencia), pero como detalles y no como la idea que recorre el texto de principio a fin. Ninguno es la respuesta de otro ítem de A ni de B: se descartó un cebo sobre Kvarken porque regalaba A-1 y otro sobre los brazos de mar hechos lago porque adelantaba C-6. Cambio de la segunda vuelta: los cebos anteriores (el mar que baja en todo el planeta, el hielo que sigue fundiéndose, las ciudades que se hunden por sus edificios) eran lecturas absurdas y la correcta se elegía por descarte a partir de los enunciados de A-3, A-4 y A-5. Riesgo de filtro 1: quien sepa qué es el rebote posglaciar llega a ella sin leer."
+        },
+        {
+          "id": "div-011-A-3",
+          "type": "INFERENCE",
+          "stem": "Una persona vive setenta años en el norte del golfo de Botnia. ¿Cuánto habrá subido el suelo bajo sus pies en ese tiempo?",
+          "options": [
+            "Unos setenta centímetros.",
+            "Unos treinta centímetros.",
+            "Unos dos metros.",
+            "Unos veinte centímetros."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 105,
+          "answerableWithoutText": false,
+          "notes": "El texto da el ritmo (cerca de un centímetro al año) y no hace la cuenta: setenta años por cerca de un centímetro son unos setenta centímetros. Los cebos salen de errores de lectura y no de la misma cifra a otra escala: treinta y veinte centímetros es lo que daría medio ritmo o un tercio, y dos metros es una cifra que sale en el texto (lo que ha bajado el agua desde 1731) y que aquí no toca. Ninguna opción repite el dígito de la correcta. «Cerca de un centímetro» cubre las cifras de las fuentes, de 8,2 a 11 milímetros al año; con ellas la cuenta da entre 57 y 77 centímetros, y «unos setenta» sigue siendo la única opción de esa escala."
+        },
+        {
+          "id": "div-011-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se va frenando con el tiempo la subida del suelo?",
+          "options": [
+            "Porque el manto se va enfriando y se vuelve cada vez más rígido.",
+            "Porque los sedimentos que llegan a la costa cargan más peso cada siglo.",
+            "Porque la corteza se engrosa al ascender y cada vez cede menos.",
+            "Porque, según avanza el proceso, queda menos hundimiento por recuperar."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1847,
+          "sourceCharEnd": 1985,
+          "answerableWithoutText": false,
+          "notes": "La correcta reformula la causa del texto (cuanto menos material queda por devolver, más lento es el movimiento) en lenguaje llano: «queda menos hundimiento por recuperar». Los cebos son causas que suenan físicas y no salen del texto: un manto que se enfría y se endurece (usa el manto del texto con una propiedad inventada), sedimentos que añaden carga y una corteza que se engrosa al subir. Cambio de la segunda vuelta: los cebos del hielo restante que pesa más y del mar que sube eran absurdos o defendibles a medias (la subida del mar sí reduce la subida aparente respecto al mar, según Poutanen y Steffen). El enunciado dice «subida del suelo» y no «corteza que recupera su altura», para no regalar A-2. Riesgo de filtro 1: quien conozca la relajación exponencial de una recuperación acierta por lógica; es el ítem más expuesto de la variante."
+        },
+        {
+          "id": "div-011-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántos metros ha subido la tierra en la Costa Alta sueca desde que se fue el hielo?",
+          "options": [
+            "Casi ciento veinte metros.",
+            "Casi trescientos metros.",
+            "Casi cuatrocientos metros.",
+            "Casi seiscientos metros."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2494,
+          "sourceCharEnd": 2599,
+          "answerableWithoutText": false,
+          "notes": "Cuatro cifras con la misma forma y dentro de lo que un lector se creería para una costa que lleva milenios subiendo (antes eran tres, treinta y tres mil, dos de ellas absurdas). Las fuentes dan 285, 286 y unos 300 metros, y el texto dice «casi trescientos» para caber en las tres. Ningún cebo es la respuesta de otro ítem: la cuenta de B-3 da ochenta metros y no está entre las opciones. Riesgo de filtro 1 moderado: entre ciento veinte y trescientos hay que saber algo del fenómeno."
+        },
+        {
+          "id": "div-011-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto, un astrónomo graba una marca en una roca junto a la costa sueca. ¿En qué año lo hace?",
+          "options": [
+            "1719",
+            "1725",
+            "1731",
+            "1738"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 214,
+          "sourceCharEnd": 338,
+          "answerableWithoutText": false,
+          "notes": "Cuatro años dentro de la vida de Celsius, para que la cifra no se elija por época, con la correcta en tercer lugar de la serie. La cifra no vuelve a salir en el resto del texto y ninguna palabra de la respuesta reaparece en el último 20 %."
+        },
+        {
+          "id": "div-011-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la actividad sísmica en Escandinavia?",
+          "options": [
+            "Que el texto la situaba bajo las costas del norte del golfo.",
+            "Que el texto la medía con sismógrafos fijos en el fondo del mar.",
+            "Que el texto no entraba a tratar ese asunto ni de pasada.",
+            "Que el texto la comparaba con la de las regiones volcánicas."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de terremotos ni de actividad sísmica en ningún sitio (comprobado sobre terremoto, sismo, sísmico, temblor y sacudida) y es lo que un lector espera de una corteza que se mueve. Cambio de la segunda vuelta: la lectura a ciegas acertaba la trampa por su forma (la única opción que habla del propio texto, con un absoluto), y el enunciado anterior daba por hecho «los terremotos que puede provocar». Ahora las cuatro opciones empiezan igual («Que el texto…»), miden casi lo mismo y los tres cebos son cosas que el texto habría podido decir, en positivo. Aun así una trampa se reconoce por su forma en cuanto se ha visto otra: es el diseño."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-011-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué efecto tuvo en Gran Bretaña el desplazamiento del manto sobre el terreno vecino a la capa de hielo?",
+          "options": [
+            "Lo levantó por encima de su nivel anterior.",
+            "Lo hundió por debajo de su nivel anterior.",
+            "Lo dejó a la misma altura porque el manto es rígido.",
+            "Lo inclinó hacia el mar sin cambiar su altura media."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2853,
+          "sourceCharEnd": 2933,
+          "answerableWithoutText": false,
+          "notes": "Los cuatro cebos siguen el mismo molde («Lo … ») y cambian el verbo y el resultado. El contrario natural, hundirlo, usa un verbo del texto (la corteza «se hundió») y es lo que un lector espera de un peso; los otros dos son verosímiles para quien no sepa que el manto fluye (el texto dice que se deforma) y no se descartan solos. Cambio de la segunda vuelta: el enunciado ya no dice «empujado hacia fuera», que deducía «levantó», y los cebos «endureció hasta volverlo impermeable» y «agrietó hasta abrir fallas» eran absurdos. La correcta no usa la palabra «abultamiento», que sí lleva el texto en la frase de B-4. Riesgo de filtro 1: entre levantar y hundir hay un 50 % de acierto a ciegas. El abultamiento es el que se forma en Gran Bretaña, alrededor de la capa de hielo que cubría Escocia, y no el del hielo escandinavo."
+        },
+        {
+          "id": "div-011-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué frase resume mejor lo que cuenta el texto?",
+          "options": [
+            "El nivel del mar baja en todo el planeta desde la glaciación, y por eso los puertos quedan en seco.",
+            "La Tierra responde con gran lentitud a un cambio de peso, y por eso el de hace milenios aún se nota.",
+            "El deshielo de Escandinavia sigue liberando peso cada año, y por eso la corteza sube cada vez más deprisa.",
+            "El sur de Inglaterra se hunde bajo el peso del mar del Norte, y por eso Escocia se levanta."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten la forma «efecto, y por eso otro efecto» y difieren en la causa. Cambio de la segunda vuelta: los cebos eran mecanismos absurdos (un mar del Norte más hondo, una corteza que se dilata) y la correcta, la única abstracta, se acertaba sin leer. Ahora son lecturas equivocadas que un lector distraído podría hacer: el mar que baja (la lectura de Celsius que el texto corrige), un deshielo que continúa y acelera la subida (el hielo se fue hace diez mil años y la subida se frena) y el balancín de Gran Bretaña con la causa cambiada de sitio. La correcta no repite la cláusula de A-2 (recupera altura, peso del hielo): habla de la respuesta lenta de la Tierra."
+        },
+        {
+          "id": "div-011-B-3",
+          "type": "INFERENCE",
+          "stem": "Si el suelo de la Costa Alta hubiera subido siempre al ritmo de hoy desde que se fue el hielo, ¿cuánto habría ascendido en total?",
+          "options": [
+            "Unos treinta metros.",
+            "Unos doscientos metros.",
+            "Unos ochocientos metros.",
+            "Unos ochenta metros."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2684,
+          "sourceCharEnd": 2742,
+          "answerableWithoutText": false,
+          "notes": "Hay que combinar el ritmo de hoy (ocho milímetros al año) con los diez mil años desde que desapareció el hielo, y el texto no hace la cuenta: ocho milímetros por diez mil años son ochenta metros. Los cebos salen de errores de cálculo con datos del propio texto: treinta metros es multiplicar por menos años, doscientos por más años (la fusión empezó hace veinte mil) y ochocientos es leer milímetros como centímetros. Ninguna opción es la subida total real de la Costa Alta (casi trescientos metros, la respuesta de A-5): en la primera vuelta ese valor era un cebo y delataba el ítem por pista. El enunciado no da cifras."
+        },
+        {
+          "id": "div-011-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué desciende el sur de Inglaterra mientras Escocia asciende?",
+          "options": [
+            "Porque el manto fluye desde Escocia hacia Inglaterra y la va vaciando.",
+            "Porque el mar del Norte erosiona su costa cada vez más deprisa.",
+            "Porque su suelo se había elevado antes y ahora se está hundiendo.",
+            "Porque el hielo escocés sigue empujando su suelo hacia abajo."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3006,
+          "sourceCharEnd": 3115,
+          "answerableWithoutText": false,
+          "notes": "La correcta une dos frases del texto: el abultamiento que se formó bajo el sur de Inglaterra y el hecho de que ahora se hunde. El texto lo dice con cautela («en parte por eso»): la capa británica cubrió más que Escocia y hay otras contribuciones. Los cebos son causas verosímiles de un descenso: el flujo del manto al revés (usa el mecanismo del texto; no se ha invertido su dirección, porque el retorno real del manto sí va de debajo de Inglaterra hacia Escocia y el cebo pasaría a ser cierto), la erosión marina y un hielo escocés que ya no existe (el texto dice que cubrió Escocia, no que siga). La correcta ya no lleva la palabra «abultamiento» (la segunda vuelta la quitó para que este ítem no regale B-1). Riesgo de filtro 1: quien conozca el balanceo de las glaciaciones lo sabe."
+        },
+        {
+          "id": "div-011-B-5",
+          "type": "DETAIL",
+          "stem": "¿Hace cuánto tiempo empezó a fundirse la capa de hielo que cubría Escandinavia?",
+          "options": [
+            "Unos seis mil años.",
+            "Unos cuarenta mil años.",
+            "Unos veinte mil años.",
+            "Unos cien mil años."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1096,
+          "sourceCharEnd": 1219,
+          "answerableWithoutText": false,
+          "notes": "Cuatro cifras de la misma forma, dos pares de la misma familia (seis y cuarenta mil, veinte y cien mil). Cambio de la segunda vuelta: el cebo «diez mil» era el momento en que desaparecieron los últimos restos y hacía defendibles dos respuestas para un lector informado (la fusión empezó hace veinte mil años y el hielo se fue de Suecia hace diez mil), y además regalaba la cifra que necesita B-3. Las fuentes dan unos veinte mil años para el inicio del deshielo (SMHI, Lantmäteriet) y dieciocho mil según Poutanen y Steffen, que sigue siendo «unos veinte mil»: ninguna otra opción se le acerca. Riesgo de filtro 1: quien sepa cuándo fue el último máximo glacial acierta a ciegas."
+        },
+        {
+          "id": "div-011-B-6",
+          "type": "RETENTION",
+          "stem": "Según el texto, ¿qué ciudad sueca tuvo que trasladarse porque su puerto se había quedado sin calado suficiente para los barcos?",
+          "options": [
+            "Norrköping.",
+            "Gävle.",
+            "Härnösand.",
+            "Luleå."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 622,
+          "sourceCharEnd": 748,
+          "answerableWithoutText": false,
+          "notes": "Gävle sale en el primer párrafo, como lugar de la marca de Celsius: hay que recordar qué ciudad fue la que se trasladó, y es texto usado donde no toca. En el mundo real el puerto de Gävle sí ha cambiado de sitio (Gävle Hamn), pero la ciudad no se trasladó: creció hacia el mar según fue emergiendo el terreno (Gävledraget). Härnösand es una ciudad real de la misma costa que no aparece en el texto y de la que no consta ningún traslado por la subida del terreno (harnosand.se y Wikipedia en). De Norrköping, que sustituye a Umeå, tampoco consta ninguno (Wikipedia en y sv y norrkopingshistoria.se: la ciudad sigue junto a la desembocadura del río Motala) y tampoco aparece en el texto. Tercera vuelta (27-09-2026), por el verificador final: el cebo anterior, Umeå, es verdadero para un lector informado, porque la ciudad se trasladó río abajo en 1622 cuando la subida del terreno dificultó el paso de los veleros (Wikipedia sv), y encajaba con el enunciado punto por punto. Se sustituye por Norrköping y el enunciado se ata al texto («Según el texto»), que dice Luleå y ninguna otra; con las dos medidas juntas no queda hueco. Tampoco vale Sundsvall, que también se trasladó algo más de un kilómetro en 1648 (sundsvallsminnen.se y Sundsvalls Tidning). «Luleå» no reaparece en el último 20 %. El enunciado dice «sin calado suficiente» y no «sin fondo», que se lee como insondable, ni «somero», que es la palabra del texto. La segunda vuelta quitó el «Al principio del texto» del enunciado, que repetía la fórmula de A-6 y C-6. Riesgo de filtro 1: el traslado de Luleå lo sabe un lector sueco."
+        },
+        {
+          "id": "div-011-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el texto sobre el rebote que se produce en la bahía de Hudson, en Canadá?",
+          "options": [
+            "Que el texto no decía nada de lo ocurrido en esa bahía de Canadá.",
+            "Que el texto decía que allí el suelo ya había dejado de subir.",
+            "Que el texto comparaba esa bahía con el norte del golfo de Botnia.",
+            "Que el texto situaba allí las costas antiguas más altas del mundo."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto solo habla de Escandinavia y del sur de Inglaterra, y la bahía de Hudson es el otro ejemplo que un lector con algo de cultura espera. Cambio de la segunda vuelta: el cebo «allí no es más lento que en Escandinavia» es cierto en el mundo real (el rebote de Hudson ronda el centímetro al año) y hacía defendibles dos respuestas; ahora los tres cebos son cosas que el texto no dice y que no se pueden comprobar fuera de él. Las cuatro opciones empiezan por «Que el texto…», como en A-7 y C-7, para que la única que habla del texto no sea la correcta."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-011-C-1",
+          "type": "LITERAL",
+          "stem": "¿Qué instrumento, además de los mareógrafos y las nivelaciones repetidas, usan los geodestas para seguir el movimiento del suelo?",
+          "options": [
+            "Boyas oceanográficas con sensores de oleaje.",
+            "Cámaras de tiempo diferido junto a la costa.",
+            "Receptores GPS instalados en puntos fijos.",
+            "Balizas de radar situadas en los faros."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3298,
+          "sourceCharEnd": 3405,
+          "answerableWithoutText": false,
+          "notes": "El enunciado da dos de las tres técnicas del texto y pide la tercera. Cambio de la segunda vuelta: los cebos eran instrumentos absurdos para medir un desplazamiento del suelo (sismógrafos enterrados, fotografías aéreas, sonares) y el GPS era el único instrumento geodésico de la lista. Ahora los cebos son instrumentos de costa verosímiles que el texto no nombra y que no sirven para seguir la subida. No se han usado técnicas geodésicas reales (gravimetría absoluta, interferometría de radar) porque se emplean de verdad en Fennoscandia y el ítem tendría dos respuestas defendibles. Riesgo de filtro 1: es el ítem más expuesto de la variante, porque el GPS es lo primero que se piensa para seguir un desplazamiento; lo decide la revisión."
+        },
+        {
+          "id": "div-011-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿De qué trata, en el fondo, este texto?",
+          "options": [
+            "De cómo un cambio lentísimo del terreno aún transforma el paisaje de la región.",
+            "De cómo la subida del nivel del Báltico amenaza los puertos y lagos de la región.",
+            "De cómo los glaciares dejaron lagos y puertos naturales en la costa del Báltico.",
+            "De cómo el deshielo actual amenaza con inundar las ciudades costeras del Báltico."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Es la versión de consecuencias de la idea principal (A-2 va por el mecanismo y B-2 por la lentitud de la respuesta). Cambio de la segunda vuelta: la correcta enumeraba «costas, puertos y lagos», palabras que salen en los enunciados de A-1, B-6 y C-6, y los cebos hablaban de salinidad y de glaciares, ajenos al tema de la hoja. Ahora la correcta no lista nada y los cebos están en el mismo asunto: la subida del mar en lugar de la del suelo, los glaciares como origen de lagos y puertos y el deshielo actual. Las cuatro empiezan por «De cómo» y miden casi lo mismo. Riesgo de filtro 1 moderado: quien haya oído hablar del rebote posglaciar reconoce la correcta."
+        },
+        {
+          "id": "div-011-C-3",
+          "type": "INFERENCE",
+          "stem": "Desde que se grabó la marca en la roca, el agua ha quedado unos dos metros más abajo. ¿A qué ritmo medio, en milímetros al año, ha ido bajando?",
+          "options": [
+            "Unos veinte.",
+            "Unos tres.",
+            "Unos catorce.",
+            "Unos siete."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 432,
+          "sourceCharEnd": 511,
+          "answerableWithoutText": false,
+          "notes": "El texto da los dos metros y el «casi tres siglos» y no hace la división: dos metros entre casi trescientos años son unos siete milímetros al año. Los cebos son divisiones con un intervalo equivocado (un siglo, siglo y medio y seis siglos: veinte, catorce y tres), en vez de la misma cifra con otra potencia de diez; el enunciado fija los milímetros al año para que la unidad no delate a ninguna y ya no nombra a Celsius, que fechaba la marca para cualquiera que supiera en qué siglo vivió. El intervalo solo está en el texto. La cifra coincide con la de una fuente independiente (0,7 centímetros al año de media entre 1731 y 2013)."
+        },
+        {
+          "id": "div-011-C-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la subida es mayor en unas regiones que en otras?",
+          "options": [
+            "Porque donde el hielo pesó más, el suelo cedió más y ahora asciende más.",
+            "Porque en el norte hay más agua sobre el suelo y este soporta más peso.",
+            "Porque las rocas del sur son más gruesas y se resisten más a subir.",
+            "Porque en el norte el mar baja más deprisa y arrastra el suelo consigo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2143,
+          "sourceCharEnd": 2238,
+          "answerableWithoutText": false,
+          "notes": "La correcta reformula la frase del texto (hielo más grueso, corteza más hundida, más camino por recuperar) sin copiarla y sin decir «más por subir», que refuerza A-4. Cambio de la segunda vuelta: la correcta era la más larga y la única que devolvía el comparativo del enunciado, y los cebos eran absurdos (las regiones con más población, un agua que empuja desde abajo); ahora los cuatro llevan comparativos. No se ha usado el cebo «el hielo del norte se fundió más tarde», que parece bueno pero es cierto en el mundo real (el hielo se retiró hacia el norte) y hacía defendible una segunda respuesta. Riesgo de filtro 1: bajo, porque la respuesta no sale de la lógica general sin saber que el hielo fue desigual."
+        },
+        {
+          "id": "div-011-C-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánto sube al año el suelo en Escania, en el extremo sur de Suecia?",
+          "options": [
+            "Cerca de tres milímetros.",
+            "Cerca de nueve milímetros.",
+            "Cerca de un milímetro.",
+            "Cerca de cinco milímetros."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2329,
+          "sourceCharEnd": 2404,
+          "answerableWithoutText": false,
+          "notes": "Cuatro valores en la misma unidad y con el mismo giro. Cambio de la segunda vuelta: eran dos pares que solo diferían en la unidad (tres y un centímetro, tres y un milímetro), con giros distintos («Cerca de», «Apenas»), y se decidía por la palabra «apenas» y por sentido común geográfico. «Cerca de nueve milímetros» es el ritmo del norte del golfo, que el texto da al principio: el cebo es texto usado donde no toca. Las fuentes dan entre 0,5 y 1 milímetro para el mínimo de Suecia, y el texto dice «apenas llega a un milímetro» para caber en todas. Riesgo de filtro 1: quien sepa que el sur de Suecia apenas se mueve acierta a ciegas."
+        },
+        {
+          "id": "div-011-C-6",
+          "type": "RETENTION",
+          "stem": "¿Qué era el lago Mälaren, junto a Estocolmo, hace unos mil años?",
+          "options": [
+            "Una bahía abierta del golfo de Botnia.",
+            "Un brazo navegable del mar Báltico.",
+            "Un lago de agua dulce algo más pequeño.",
+            "Una laguna cerrada de agua salobre."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 886,
+          "sourceCharEnd": 922,
+          "answerableWithoutText": false,
+          "notes": "El texto lo dice sin fijar una fecha exacta («hace unos mil años… era todavía un brazo»), porque las fuentes difieren: hacia el año 1000 (medieval.eu, Wikipedia sueca) o hacia 1200 (Wikipedia en inglés), y con las dos es verdad que hace mil años seguía abierto. El cebo «un lago de agua dulce» sale del propio texto y es lo que es hoy, en versión que cabe con el enunciado; los otros son masas de agua verosímiles para la zona. Ni «brazo» ni «Báltico» vuelven a salir en el último 20 % del texto. La segunda vuelta cambió el enunciado (antes «hasta hace unos mil años», que fijaba la cifra) y dos cebos que contradecían el enunciado o eran geográficamente absurdos (un fiordo abierto al mar del Norte, un lago de agua dulce «como hoy»). Riesgo de filtro 1: un lector sueco lo sabe."
+        },
+        {
+          "id": "div-011-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué explicaba el texto sobre las plantas y los animales que ocupan la tierra recién emergida?",
+          "options": [
+            "Que el texto decía que las aves llegaban antes a esas tierras.",
+            "Que el texto explicaba cómo las plantas cambian el suelo nuevo.",
+            "Que el texto contaba cuánto tarda un bosque en cubrir el fondo.",
+            "Que el texto no lo mencionaba en ninguno de sus cinco párrafos."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto habla de tierra que emerge pero no de quién la puebla, que es lo primero que un lector espera de un fondo marino que pasa a ser tierra. Cambio de la segunda vuelta: la lectura a ciegas acertó la trampa porque la correcta era la única que hablaba del texto (con «el fragmento», distinto de «el texto» del enunciado) y los cebos eran negaciones de contenido. Ahora las cuatro opciones empiezan por «Que el texto…» y los tres cebos son cosas que el texto habría podido decir, en positivo."
+        }
+      ]
+    }
+  ]
+}

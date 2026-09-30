@@ -18,7 +18,8 @@ UserProfile 1─────* Session *─────1 TextSegment *───�
                       ├──1 FatigueReport
                       ├──* Answer *───1 Question *───1 QuestionSet ───1 TextSegment
                       ├──* RetentionProbe
-                      └──0..1 ExperimentRun ──* ExperimentArm
+                      ├──0..1 ExperimentSlot *───1 ExperimentRun (la plaza que cumple la sesión, v10; §2.9)
+                      └──* TransferTest                          (una prueba de transferencia de un paso, v10)
 
 AdaptiveState   (una fila por bucket: perfil × familia de modo × familia de género, G96)
 AdaptiveUpdate  (un ajuste del controlador por sesión y bucket: la serie de la sostenible)
@@ -254,8 +255,10 @@ data class SessionEntity(
     val plannedBy: SessionOrigin,           // FREE, LEVEL_PROGRAM, EXPERIMENT, TRANSFER_TEST, BASELINE
     val role: String,                       // STANDARD | PROBE por su nombre (fase 5, v6): el sondeo de doc. 04
                                             // §6.5; "UNKNOWN" en las filas anteriores, como reservedFor
-    val planKind: SessionPlanKind,          // READING | FULL | SHORT | BASELINE (fase 6, v7); READING en las
-                                            // filas anteriores, que es un hecho: hasta la v7 toda sesión leía un texto
+    val planKind: SessionPlanKind,          // READING | FULL | SHORT | BASELINE (fase 6, v7) y EXPERIMENT |
+                                            // TRANSFER (fase 8), por su nombre: la v10 ya los admite sin migración;
+                                            // READING en las filas anteriores a la v7, que es un hecho: hasta
+                                            // entonces toda sesión leía un texto
     val experimentRunId: String?,
     val experimentArm: String?,
     val textGenre: TextGenre,               // el género del texto al empezar: el de `text` puede corregirse
@@ -303,7 +306,7 @@ enum class SessionOrigin { FREE, LEVEL_PROGRAM, EXPERIMENT, TRANSFER_TEST, BASEL
 
 **Cierre y exclusión.** Una sesión nace abierta, con los recuentos a cero, `nominalWpm` al WPM inicial, `timingValid = true` y `excludedFromAnalysis = true`. Al cerrarse, `completed` es verdadero solo si se vio el texto entero (G18; en una sesión retomada, con la salvedad de §2.4 sobre las palabras saltadas), y `excludedFromAnalysis` se deriva de nuevo: queda excluida si no se completó, si el timing no es válido, si la extracción es de calidad dudosa o si el ahorro de batería estaba activo (G5). Una sesión sin cerrar se puede retomar durante 30 minutos desde su **última actividad guardada**: el mayor de su `startedAt`, el `endedAt` de sus fragmentos y el `completedAt` de sus pasos, en reloj de pared (doc. 10 §103, precisado al abrir la fase 6: contando desde el comienzo, una sesión completa de 27 minutos interrumpida en el minuto 25 dejaba cinco para retomarla). Es una subconsulta en `SessionDao.latestOpenSince` y `openBefore`, sin columna nueva, y la que se ofrece es la de actividad más reciente. Las más antiguas se cierran como incompletas al buscar cuál retomar.
 
-**Clase de sesión (v7).** `planKind` dice qué es la sesión: `READING`, una lectura de un texto —la libre, la del modo 1, la del programa de la fase 5—, con un solo paso, el 0, que es espejo de la sesión (§2.4); `FULL` y `SHORT`, las sesiones completa y corta de doc. 07 §7.1–7.2; `BASELINE`, la línea base de doc. 10 §84d. Las filas anteriores llevan `READING`, y no es un centinela sino un hecho: hasta la v7 toda sesión leía un texto con una configuración (G12). En una sesión con plan, lo que se leyó, con qué configuración y con qué resultado lo dicen sus pasos.
+**Clase de sesión (v7).** `planKind` dice qué es la sesión: `READING`, una lectura de un texto —la libre, la del modo 1, la del programa de la fase 5—, con un solo paso, el 0, que es espejo de la sesión (§2.4); `FULL` y `SHORT`, las sesiones completa y corta de doc. 07 §7.1–7.2; `BASELINE`, la línea base de doc. 10 §84d; y, desde la fase 8, `EXPERIMENT`, una plaza de un experimento (doc. 08 §3), y `TRANSFER`, una ronda de pruebas de transferencia (doc. 08 §4.1). Las dos últimas **no son** `READING` aunque lean un trozo cada prueba —una `READING` tiene un solo paso— ni `BASELINE`, que arrastra sus propias reglas. Se guardan por su nombre, así que no hicieron falta ni columna ni migración. Las filas anteriores a la v7 llevan `READING`, y no es un centinela sino un hecho: hasta la v7 toda sesión leía un texto con una configuración (G12). En una sesión con plan, lo que se leyó, con qué configuración y con qué resultado lo dicen sus pasos.
 
 **Qué lleva la fila de una sesión con plan** (v7, fase 6). El modo es **`ADAPTIVE`**: es la sesión compuesta, y el modo de cada lectura está en su paso. `textId` y `segmentId` van **nulos** a propósito: si nombraran los del paso del nivel, la biblioteca —que mira las filas además de los pasos— no dejaría borrar ni volver a trocear ese texto aunque la sesión se abandonara antes de leerlo (doc. 07 §7.1). Lo «principal» de la fila —género, dificultad, configuración congelada, WPM de partida y papel— sale del paso del nivel o, si el plan no tiene ninguno, de su primera lectura (`TrainingPlan.Ready.principal`): en la **línea base** es así, y su fila va con `nominalWpm = 0` —sin velocidad pedida, como una lectura libre del modo 1— y sin comprensión, porque una línea base son dos lecturas y ninguna es «la» de la sesión. Al cerrarse, la fila **suma** las palabras, los caracteres, las sílabas, el tiempo y los retrocesos de todos sus pasos, y toma la velocidad y la comprensión del paso del nivel; `timingValid` es el AND de sus pasos y `timingJitterP95Nanos`, el mayor. Efecto secundario aceptado: en una fila con plan `nominalWpm` ya no es `wordsPresented × 60 000 / nominalMillis`.
 
@@ -926,24 +929,82 @@ data class UserProfileEntity(
 
 ### 2.9 Experimentos
 
+Tres tablas, las tres de la **v10** (fase 8, capa A), las tres **vacías al nacer**: ninguna columna nueva en ninguna tabla existente y ningún `ALTER TABLE`. Lo que sigue describe el esquema y no una función que se pueda usar: **ninguna pantalla escribe todavía en estas tablas**. El preregistro, el reparto de plazas, el calendario de las pruebas y el informe son las capas B y D de la fase (doc. 08 §8); hasta que lleguen, estas tres tablas existen y no tienen ni una fila.
+
 ```kotlin
-@Entity(tableName = "experiment_run")
+@Entity(tableName = "experiment_run")   // sin índices: son un puñado de filas y las consultas las recorren
 data class ExperimentRunEntity(
     @PrimaryKey val id: String,
+    val templateId: ExperimentId,           // cuál de los cinco de doc. 08 §3
     val name: String,
-    val hypothesis: String,                 // ★ se escribe ANTES de empezar. Ver doc. 08 §2
-    val predictedOutcome: String,
-    val design: ExperimentDesign,           // WITHIN_SUBJECT_COUNTERBALANCED, AB_ALTERNATING, ...
-    val arms: List<String>,
-    val plannedSessionsPerArm: Int,
-    val textAssignmentSeed: Long,           // reproducibilidad del contrapeso
+    val hypothesis: String,                 // ★ se escribe ANTES de empezar, y en prosa libre. Ver doc. 08 §2
+    val design: ExperimentDesign,           // WITHIN_SUBJECT_COUNTERBALANCED
+    val arms: List<String>,                 // nombres de ReadingMode: un brazo es un modo de lectura (§2.2)
+    val plannedSessionsPerArm: Int,         // 12 (doc. 10 §130b), sin parada anticipada
+    val textAssignmentSeed: Long,           // reproducibilidad del contrapeso y del emparejamiento por dificultad
+    val genre: TextGenre,                   // un experimento no mezcla géneros (doc. 08 §2)
+    val targetWpm: Int,                     // el WPM de los brazos con marcapasos, congelado aquí
+    val chunkWordsPerFixation: Int?,        // la palanca del experimento D; nulo en los que no la mueven
+    val deviceModel: String,                // doc. 10 §14a: un experimento vale en un solo móvil
+    val appVersionCode: Int,
     val startedAt: Instant,
     val endedAt: Instant?,
-    val conclusion: String?,                // lo escribe el usuario, no la app
+    val conclusion: String?,                // lo escribe el usuario, no la app, y es lo único reescribible
+    @Embedded(prefix = "pred_") val prediction: PredictedOutcome,   // la predicción, estructurada: pred_*
+)
+
+@Entity(
+    tableName = "experiment_slot",
+    foreignKeys = [ForeignKey(
+        entity = ExperimentRunEntity::class,
+        parentColumns = ["id"], childColumns = ["runId"], onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [
+        Index(value = ["runId", "sessionIndex"], unique = true),
+        Index(value = ["runId", "segmentId"], unique = true),
+        Index(value = ["sessionId"], unique = true),
+    ],
+)
+data class ExperimentSlotEntity(
+    @PrimaryKey val id: String,
+    val runId: String,
+    val sessionIndex: Int,                  // su sitio en el orden del contrapeso ABBA (doc. 08 §3.1)
+    val arm: String,                        // el modo que le toca a esta plaza
+    val textId: String,
+    val segmentId: String,                  // el trozo reservado para ella
+    val sessionId: String?,                 // nulo hasta que una sesión la cumple
+)
+
+@Entity(tableName = "transfer_test", indices = [Index(value = ["sessionId", "stepIndex"], unique = true)])
+data class TransferTestEntity(
+    @PrimaryKey val id: String,
+    val sessionId: String,
+    val stepIndex: Int,                     // el paso de lectura que es la prueba
+    val probe: Int,                         // 1..4 de las seis de doc. 08 §4.1: ver abajo
+    val textId: String,
+    val segmentId: String,
+    val referenceSegmentId: String?,        // el trozo de la prueba anterior de ese número, si había
+    val difficultyDelta: Double?,           // la diferencia de dificultad de aquel momento
+    val lengthRatio: Double?,               // y la razón de longitudes, también de aquel momento
+    val matched: Boolean?,                  // nulo = no había con qué equiparar: ver abajo
 )
 ```
 
-**Detalle que importa.** El campo `hypothesis` y `predictedOutcome` se rellenan obligatoriamente **antes** de la primera sesión del experimento, y quedan bloqueados. Es un preregistro casero. Evita el "ya lo sabía" retrospectivo, que es la forma más fácil de que un experimento N=1 no sirva para nada.
+**El preregistro nace bloqueado, y no hay borrador.** `hypothesis` y la predicción se escriben en «Empezar», con la fila, y no existe ningún momento en que fueran editables en la base: el DAO no tiene ni un `@Update` ni un `@Insert(REPLACE)`, y ninguna consulta escribe `hypothesis`, `pred_*`, `design`, `arms`, `textAssignmentSeed`, `genre`, `targetWpm`, `chunkWordsPerFixation`, `deviceModel`, `plannedSessionsPerArm` ni `startedAt`. Eso es el bloqueo, y no una pantalla que se niegue a editar. Es un preregistro casero y evita el "ya lo sabía" retrospectivo, que es la forma más fácil de que un experimento N=1 no sirva para nada. Lo único que se reescribe es `conclusion`, que es la interpretación del usuario y no una medida (doc. 10 §132b).
+
+**Un experimento en curso como máximo, garantizado en un solo sitio.** Dos experimentos a la vez intercalarían condiciones y arruinarían los dos. El esquema no lo puede impedir —haría falta un índice parcial, que Room no declara—, así que lo garantiza la transacción que preregistra, mirando cuántas filas tienen `endedAt` nulo antes de escribir, y si ya hay uno **no escribe nada**: ni la fila ni una sola plaza.
+
+**Los tres índices de `experiment_slot` compran invariantes y no velocidad.** Con `runId, sessionIndex` el reparto es idempotente; con `runId, segmentId`, **ningún texto se lee dos veces dentro de un experimento**; y con `sessionId` único —donde SQLite admite varios nulos—, **una sesión no puede cumplir dos plazas**. `runId` sí es clave ajena con `CASCADE`, porque una plaza no significa nada sin su experimento y las dos se escriben en la misma transacción; `textId` y `segmentId` **no lo son**, como en el resto de las tablas que apuntan a un texto: la plaza guarda lo que se planificó aunque el texto se quite después.
+
+**Las plazas sin leer de los experimentos en curso reservan su trozo.** Es la única consulta de estas tablas que tendrá que leer otra cosa (el plan de entrenamiento, capa B): los `segmentId` de las plazas con `sessionId` nulo de los experimentos con `endedAt` nulo, y ni uno más. La plaza ya cumplida se excluye sola, porque su trozo está leído; y un experimento cerrado no reserva nada para siempre.
+
+**Qué guarda y qué no `transfer_test`.** `probe` es **1..4** de las seis pruebas de doc. 08 §4.1, una fila por prueba y por paso de lectura. Las pruebas **5 y 6** —comprensión a 10 min y retención a 24 h— no son lecturas: son **ventanas de retención de estas mismas**, y tienen su sitio desde la fase 7. La de 10 minutos la sirve la propia sesión, como un paso con `delayBucket = MIN_10`, y no pasa por `retention_probe` (§2.4); la de 24 h es una sonda de `retention_probe` (§2.5). Ninguna de las dos necesita fila aquí, y dársela sería contar dos veces la misma prueba. `matched` es **nulable a propósito**: nulo es «no había con qué equiparar», que es lo que pasa con la primera prueba de cada número, y `true`/`false` es el veredicto de las tolerancias de doc. 08 §4.2 **con las de aquel día**. Un `false` no invalida nada; dice que la comparación con la anterior es más débil, y quien la pinte lo tiene que decir. `difficultyDelta` y `lengthRatio` se guardan aunque parezcan derivables de los dos trozos: la dificultad de `text_segment` se puede recalcular después, así que la diferencia **de aquel momento** no se podría reconstruir —el mismo motivo por el que la sesión congela la del texto (§2.3)—. Lo que **no** lleva: ni cuántas sesiones de entrenamiento había —lo cuenta el panel desde `session`, y guardarlo sería una segunda casa que puede contradecir a la primera—, ni `createdAt` —la fecha de la prueba es el `startedAt` de su sesión, que es quien la fecha—, ni ninguna comprensión ni ningún WPM: el resultado de la prueba es el de su paso, en `session_step`. Y **no es clave ajena de `session`**, como todas las tablas que apuntan a ella.
+
+**A qué se desvía esta sección de lo que decía, y por qué.** Tres cosas, las tres decididas al escribir la v10 (doc. 09 §15):
+
+1. **La predicción se guarda estructurada (`pred_*`) y no como prosa.** Esta sección tenía un `predictedOutcome: String`, y una predicción en prosa no se puede comprobar: el informe de doc. 08 §3.2 tiene que decir «se cumple» o «no se cumple». Guardar las dos —prosa y estructura— sería el defecto G309 otra vez, dos casas para el mismo hecho que pueden contradecirse; así que la estructura es la que se guarda y la prosa la **redacta** la pantalla desde ella. La **hipótesis** sí sigue siendo prosa libre: es cualitativa y no la comprueba nadie.
+2. **No hay tabla `experiment_arm`**, que el mapa de §1 dibujaba. Un brazo **es un modo de lectura** —los cinco experimentos de doc. 08 §3 comparan modos—, así que `arms` es una lista de nombres de `ReadingMode` en la fila del experimento; y lo que una tabla aparte tendría que guardar, qué lee cada sesión de cada brazo, es justo `experiment_slot`, que además reserva los textos.
+3. **`experiment_run` no congela un `SessionConfigSnapshot`.** Congela solo lo que **define la condición** (`targetWpm`, `chunkWordsPerFixation`); de que ningún otro ajuste se moviera a mitad del experimento se encarga el informe, **comparando los snapshots de las sesiones del experimento y diciendo cuántas divergen**. Prevención donde define la condición, detección para lo demás: son 56 columnas que no se escriben y un hecho que no se puede contradecir.
 
 ### 2.10 Mirada (fase 10)
 
@@ -1147,7 +1208,7 @@ Tres formatos, desde Ajustes → Datos:
 |---|---|---|
 | `lectio-sessions.csv` | Una fila por sesión, columnas planas | Abrir en una hoja de cálculo |
 | `lectio-full.json` | Volcado completo, todas las tablas, con la versión de esquema de cada base (`lectio.db` y `timing.db`) | Copia de seguridad y restauración |
-| `lectio-research-bundle.zip` | `sessions.csv`, `steps.csv` (una fila por paso, desde la v7: el modo, el texto, la configuración y el resultado de cada uno), `blocks.csv` (cada fragmento con su `stepIndex`), `segments.csv` (los instantes de `timing.csv` y `events.csv` son relativos a su segmento), `events.csv`, `answers.csv` (con el `stepIndex` de la lectura por la que preguntan y su `answeredAt`), `questions.csv`, `timing.csv`, `drills.csv`, `drill_trials.csv` (cada ensayo, marcados incluidos), `fatigue.csv`, `probes.csv` (cada sonda de retención diferida, **respondida o no**), `discontinuities.csv` (una fila por cambio de dispositivo registrado, desde la v9: la línea vertical de §5.1, para dibujarla también fuera de la app), `experiments.csv`, `README.md` con el diccionario de variables y `schema.json` | Análisis en R/Python |
+| `lectio-research-bundle.zip` | `sessions.csv`, `steps.csv` (una fila por paso, desde la v7: el modo, el texto, la configuración y el resultado de cada uno), `blocks.csv` (cada fragmento con su `stepIndex`), `segments.csv` (los instantes de `timing.csv` y `events.csv` son relativos a su segmento), `events.csv`, `answers.csv` (con el `stepIndex` de la lectura por la que preguntan y su `answeredAt`), `questions.csv`, `timing.csv`, `drills.csv`, `drill_trials.csv` (cada ensayo, marcados incluidos), `fatigue.csv`, `probes.csv` (cada sonda de retención diferida, **respondida o no**), `discontinuities.csv` (una fila por cambio de dispositivo registrado, desde la v9: la línea vertical de §5.1, para dibujarla también fuera de la app), `experiments.csv` (una fila por experimento preregistrado, con la predicción en sus cuatro columnas `pred_*`), `slots.csv` (el reparto de un experimento: qué brazo y qué trozo toca a cada sesión), `transfers.csv` (una fila por prueba de transferencia, con su número, el trozo que leyó y contra qué se equiparó), `README.md` con el diccionario de variables y `schema.json` | Análisis en R/Python |
 
 **Los tres nombres de la tabla son los de la exportación que se pide a mano**, donde el usuario elige el destino y no hay nada que pisar. La **copia diaria automática** (§5.1 punto 2) escribe el mismo volcado que `lectio-full.json` con el día en el nombre, `lectio-full-AAAA-MM-DD.json`, y el motivo está en §5.2: un nombre fijo en una carpeta que nadie limpia haría que cada copia destruyera la anterior.
 
@@ -1160,10 +1221,10 @@ Lo que fijó la fase 7 al escribir `:data:export` (el módulo 41), por si alguna
 - **La regla 2 en un fichero de datos.** Se exporta **todo**, también las sesiones sin comprensión: quitarlas sesgaría el fichero, porque se irían justo las lecturas libres, que son la mayoría, y quien mirase las que quedan concluiría otra cosa. La regla se cumple donde importa, que es que un WPM no se pueda leer como validado por error: `comprehension_measured` va como columna propia —para que un filtro no dependa de cómo trate los vacíos la herramienta de turno—, `effective_wpm` sale vacío cuando no hay comprensión, y el `README` lo dice con esas palabras.
 - **Una fila que no case con su cabecera no se escribe.** Es el fallo más caro de un CSV: no rompe nada al escribirlo, desplaza todas las columnas de la derecha, y quien lo lea analizará una variable creyendo que es otra. Vale más una exportación que no sale que una que miente.
 - **El orden de las columnas es contrato** y no cambia: un script que lee por posición se rompería en silencio. Las columnas nuevas van al final.
-- **`experiments.csv` no viaja todavía**, y el `README` dice que no es un fichero vacío a propósito sino que su tabla llega con la fase 8. `drills.csv` sí, desde que la fase 6 trajo `drill_result`.
+- **`experiments.csv`, `slots.csv` y `transfers.csv` ya viajan**, escritos en la capa C de la fase 8 sobre las tablas que trajo la **v10** (§2.9): los tres salen en el paquete con su cabecera y su sección del `README`, y las tres tablas salen en el volcado. Lo que fijaron al escribirse está debajo, en su propio bloque. Salen vacíos mientras no haya experimentos, y hay **dos motivos distintos** para que salgan vacíos que conviene no confundir: que no haya ninguno preregistrado —la pantalla es la capa D— y que la consulta que los lee de la base no esté escrita, que es la otra mitad de la capa C. Cuál de los dos está resuelto lo dice doc. 08 §8, que es donde vive el estado; lo que no cambia es la lista de ficheros. `drills.csv` viaja desde que la fase 6 trajo `drill_result`.
 - **`probes.csv` lo añadió la fase 7** y no estaba en esta lista, porque la lista se escribió antes que la tabla. Va porque **la sonda que nunca se respondió no está en ningún otro sitio**: sus respuestas están en `answers.csv`, pero una fila con `completedAt` vacío es una cita a la que el lector no acudió, y es justo la que desaparece si solo se exportan las respuestas. Una curva de retención dibujada sin ellas sale mejor de lo que fue.
 - **`discontinuities.csv` lo añadió también la fase 7**, tampoco estaba en esta lista y entra por la misma razón que `probes.csv`: **el hecho no está en ningún otro fichero del paquete**. `sessions.csv` lleva un `device_model` por sesión, y de ahí no se deduce —no distingue «cambié de móvil y traje mi historial» de «leí una sesión en la tablet», no dice de dónde vino la copia, y no existe hasta que hay una sesión nueva después de restaurar—. Quien dibuje `achieved_wpm` contra el tiempo en R o en Python necesita la línea vertical de §5.1 **igual que** el panel de la app: sin ella, el salto entre dos meses se lee como progreso cuando lo que cambió fue la pantalla y el reloj de fotogramas. Lo que el fichero **no** dice va en el `README`: cero filas es «no se registró ningún cambio de dispositivo», **no** «no hubo ninguno» —una base que viene de la v8 no tenía dónde anotarlo, y un cambio de móvil hecho con el respaldo del sistema no pasa por la restauración de un volcado y no deja marca (doc. 00 P1)—.
-- **Las tablas vacías viajan con su cabecera y sin filas**, que no es lo mismo que no viajar: un fichero ausente se lee como «esta versión no exportaba eso» y uno de cero filas, como «no hubo ninguno». La única que no viaja es `experiments.csv`, y ahí la diferencia sí existe.
+- **Las tablas vacías viajan con su cabecera y sin filas**, que no es lo mismo que no viajar: un fichero ausente se lee como «esta versión no exportaba eso» y uno de cero filas, como «no hubo ninguno». **Desde la fase 8 no queda ninguna fuera**: las tres que eran la excepción —`experiments.csv`, `slots.csv` y `transfers.csv`— viajan con su cabecera mientras no haya experimentos, que es justo lo que hay que poder distinguir de un fichero que falta.
 - **El `schema.json` se genera de las cabeceras de verdad**, no de una lista escrita aparte, y un test compara fichero a fichero lo que declara con la primera línea de cada CSV.
 - **El paquete es reproducible byte a byte** —la marca de tiempo de cada entrada es la de la exportación, no la del reloj al escribir— y el `README.md` va el primero dentro del `.zip`, antes del esquema y de los datos.
 - **Las opciones de un ítem van en cinco columnas fijas** (`option_0..option_4`): son prosa española y cualquier separador puede aparecer dentro de una opción. Cinco es el máximo que el doc. 10 §75 llegó a proponer; un ítem con más falla la exportación en vez de perder opciones en silencio.
@@ -1172,12 +1233,32 @@ Lo que fijó la fase 7 al escribir `:data:export` (el módulo 41), por si alguna
 - **La consulta de exportación de `text` incluye las filas retiradas** (`removedAt` no nulo), al contrario que la de la biblioteca: si no fueran, restaurar resucitaría un texto que se había quitado.
 - **El volcado no lleva los cuerpos de los textos**, que viven en `filesDir/texts/` y **tampoco viajan en el respaldo de la nube** (§5.1): el único camino automático que se los lleva es la transferencia directa entre dispositivos de Android 12 en adelante. Restaurar solo con el JSON —o desde la nube— deja filas de `text` cuyo `contentPath` apunta a un fichero que no está: quien restaure tiene que comprobarlo y decirlo, y lo que lo arregla es reimportar el mismo documento (§5.1).
 
+**Lo que fijó la fase 8 al escribir los tres ficheros de los experimentos** (capa C), por el mismo motivo que la lista de arriba: sin el código delante, estos tres se leen igual de mal.
+
+- **La predicción viaja en cuatro columnas y no en prosa**: `pred_metric`, `pred_direction`, `pred_favored_arm` y `pred_minimum_difference`. Es la razón de ser de `experiments.csv`: el informe de doc. 08 §3.2 tiene que decir «se cumple» o «no se cumple», y para comprobar ese veredicto **fuera de la app** hacen falta las cuatro piezas por separado. La diferencia mínima va **sin signo** —la dirección la pone su columna— y en las unidades de `pred_metric`: con `COMPREHENSION_RAW` es 0..1 y no puntos porcentuales. Con `pred_direction = NO_DIFFERENCE` el brazo favorecido va vacío y la diferencia mínima **no sobra**: es lo que hace comprobable la predicción negativa, porque sin ella «sin diferencia» solo se cumpliría con dos números idénticos. `hypothesis` y `conclusion` sí son prosa, y una `conclusion` vacía significa que el usuario no la ha escrito: la app no escribe nunca ahí (doc. 10 §132b).
+- **Los tres ficheros no llevan ninguna columna de resultado**, y así la regla 2 se cumple por «ninguna de las dos» y no por «las dos», que era la otra mitad elegible. Ni un WPM medido ni una comprensión: el resultado de una sesión está en `sessions.csv` y el de una prueba de transferencia, en el paso de `steps.csv` que la leyó, unido por `(session_id, step_index)`. `target_wpm` sí va, porque es un WPM **pedido** que congeló el preregistro y un WPM pedido se puede mirar solo (doc. 10 §179a). Hay un test que lo vigila sobre las tres cabeceras.
+- **Los brazos van en columnas fijas** `arm_count`, `arm_0` y `arm_1`, como las cinco opciones de un ítem, aunque el motivo aquí es otro: el orden que congeló el preregistro —el que rotula las dos columnas del informe— se lee en el nombre de la columna, y `pred_favored_arm` se comprueba contra ellas sin partir ninguna cadena. Un experimento con más brazos **falla la exportación** en vez de perder el tercero, y `arm_count` distingue «un solo brazo» de «el segundo no se escribió».
+- **Un `matched` vacío no es un `0`** en `transfers.csv`, y es la columna donde la nulabilidad del paquete se gana el sueldo: vacío es «no había con qué equiparar» —la primera prueba de ese número, y entonces `reference_segment_id`, `difficulty_delta` y `length_ratio` van vacíos también—, `0` es que los dos trozos no cumplieron las tolerancias de aquel día y `1` que sí. Un `0` no invalida la prueba: dice que la comparación con la anterior es más débil (doc. 08 §4.2, decisión 12 de la fase).
+- **`experiment_run_id` es la columna por la que se une**, y por eso se llama así y no `experiment_id`: es exactamente la que ya trae `sessions.csv`. Con `slots.csv` solo se comprueba **el contrapeso** —`arm` ordenado por `session_index` es la secuencia ABBA, y con `text_assignment_seed` se puede volver a sortear—, y **el emparejamiento por dificultad hay que cruzarlo**: aquí no hay ninguna dificultad y el paquete no trae la tabla de trozos, así que sale de unir el `session_id` de la plaza con `sessions.csv`. Las plazas sin leer no tienen ninguna dificultad a la que mirar en este paquete, y el `README` lo dice con estas palabras.
+- **`ended_at` vacío es «en curso», y hay que contar las filas abiertas en vez de suponer que hay una.** Que haya como mucho una lo garantiza el preregistro dentro de su transacción (§2.9), y **la restauración no atraviesa esa transacción**: una copia restaurada puede traer otra. Decir «como mucho una» en el `README` habría sido afirmar de un fichero lo que solo vale para la base que lo escribió.
+- **El `README` no dice cuál de las cuatro pruebas de transferencia es el juez del proyecto**, aunque doc. 08 §4.2 lo diga: es la decisión 6 de la fase (doc. 10 §134c) y un diccionario que lo contara se leería antes de la siguiente prueba, que es exactamente el esfuerzo extra que no se quiere provocar. Lo que sí dice es que `probe` es **1..4** y que contar filas ahí no cuenta las seis pruebas del plan.
+
 **Dos cosas que el diccionario tiene que decir bien** (v7, fase 6):
 
 - **`session.retentionImmediate` no es la retención** y no se ofrece como tal: es una columna muerta (§2.3). La retención es un paso con `delayBucket = MIN_10` en `steps.csv`, y sus respuestas están en `answers.csv` con el `stepIndex` de la lectura por la que preguntan.
 - **`delayBucket` es una etiqueta de plan, no un retraso medido.** El retraso real es `answer.answeredAt` menos el `completedAt` del paso de lectura: una prueba «de 10 minutos» respondida a los 13 se registra a los 13 (doc. 06 §7), y una «de 24 horas» a las 40 h se agrupa aparte. Analizar el olvido con la etiqueta en vez de con la diferencia es analizar lo que se pidió y no lo que pasó.
 
 Importación: restaurar desde `lectio-full.json` con detección de conflictos por `contentHash` y `sessionId`.
+
+**La restauración de las tres tablas de la v10** (fase 8, capa C). Vale la regla general —una restauración **no es una fusión**: lo que ya está se queda, lo que falta se añade, y de eso se encarga el `IGNORE` de cada inserción y no el plan—, y encima de ella hay cinco decisiones que no son mecánicas. Las toma el plan de la restauración, que es quien decide qué entra; quién las escribe luego en Room es la otra mitad de la capa C, y su estado lo lleva doc. 08 §8.
+
+1. **`experiment_run` entra entero y sin filtrar**, como el estado del adaptativo, los niveles, el perfil y las marcas de cambio de dispositivo: un experimento no cuelga de ninguna sesión ni de ningún texto, es un hecho del historial del lector. Filtrarlo por sus sesiones sería peor que perderlo, porque dejaría fuera el **preregistro**, que es lo único que distingue una predicción de un comentario escrito después de ver los números (doc. 08 §2). Que no se reescriba el que ya esté lo hace la base.
+2. **Y la restauración dice cuántos entran «en curso»** (`endedAt` nulo), con un aviso propio. No es cosmético: mientras haya uno abierto no se puede preregistrar otro, y ese «como mucho uno» lo garantiza la transacción del preregistro, que la restauración **no atraviesa**. Si entra uno abierto, el usuario tiene que enterarse por el informe y no por una negativa que no espera. El aviso cuenta **los que entran** y no los que trae el fichero —uno que ya estuviera con ese mismo identificador no lo escribe esta restauración y ya bloqueaba antes, igual que un texto solo es duplicado si su identificador es otro—, y por eso **no puede prometer que cerrando esos se pueda preregistrar**: esta base puede tener además el suyo abierto, y el plan no lo puede ver.
+3. **`experiment_slot` entra solo si su experimento va a estar** —importado ahora o ya presente en la base—, porque `runId` es clave ajena con `CASCADE` (§2.9) y una plaza sin su experimento no significa nada. Las que se quedan fuera se cuentan como **huérfanas**, igual que los pasos sin su sesión; `experiment_run` no aparece en ese recuento porque entra entero y la diferencia es siempre cero. Y de la clave ajena sale el orden: **los experimentos se insertan antes que sus plazas**, que es también el orden en que el volcado escribe las tres tablas. Lo de «ya presente» pide los identificadores que la base tiene, y quien arma el plan los tiene que pasar: si no los pasa, una plaza cuyo experimento solo está en la base se descarta como huérfana y un experimento en curso que ya estaba se cuenta como que entra.
+4. **La plaza conserva su `sessionId` aunque esa sesión no se haya importado**, y esta es la decisión que no es mecánica. Ponerlo a null «para que la plaza se pueda volver a leer» **inventaría historia**: diría que la plaza está libre cuando su trozo ya se leyó, y con ello soltaría un texto gastado para que una sesión de entrenamiento lo usara como material nuevo, que es justo lo que la reserva de §2.9 existe para impedir. La plaza se queda **cumplida** y el informe dice **cuántas** quedaron así: su lectura no está en esta base, así que ese experimento no se puede analizar entero aquí. Eso es la verdad, y esconderla sería peor. Lo que su recuento cuenta, porque de ahí depende cómo se pueda redactar: de las plazas que pueden entrar, las que nombran una sesión que no está —incluidas las que la base ya tenía, porque el hecho que describen sigue siendo verdad de esta base—, así que restaurar dos veces el mismo fichero vuelve a decirlo, y es correcto. Una plaza que **no** entra no se cuenta aquí además: ya se contó como huérfana, y contarla dos veces diría dos veces la misma fila. Y quien lo pinte **no puede ofrecer volver a leerlas**: nada en la app libera una plaza cumplida. En `slots.csv` es el mismo hecho visto desde fuera: un `session_id` que no aparece en `sessions.csv` es una plaza cumplida sin su lectura, no una plaza libre.
+5. **`transfer_test` entra solo si su sesión va a estar**, como la fatiga y las sondas: el resultado de la prueba es el de un paso de esa sesión (§2.4), así que sin ella la fila no puede decir cómo salió. Una prueba que se cae por su sesión se cuenta como huérfana con las demás.
+
+Y una que es de lectura y no de escritura: **el lector del volcado no comprueba nada del contenido de las tres tablas**, ni que la predicción sea coherente con los brazos. Una fila incoherente de un volcado de otra versión tiene que poder entrar y contarse en vez de hacer estallar la lectura; quien decide qué se escribe es el plan, y quien juzga una predicción incoherente es el informe, que tiene un veredicto para eso (doc. 08 §3.2).
 
 ### 5.1 Copias de seguridad (doc. 10 §23b+d)
 

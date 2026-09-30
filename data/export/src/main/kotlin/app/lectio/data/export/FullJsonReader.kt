@@ -7,6 +7,8 @@ import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
+import app.lectio.core.model.ExperimentRunRecord
+import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.LevelProgressRecord
@@ -18,6 +20,7 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
+import app.lectio.core.model.TransferTestRecord
 import app.lectio.core.model.UserProfileRecord
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -151,6 +154,14 @@ object FullJsonReader {
         // «no se registró ningún cambio de dispositivo», que es lo mismo que dice la tabla vacía en la
         // base (KDoc de `DeviceDiscontinuityEntity`) y no «no hubo ninguno».
         discontinuities = tables.rows("discontinuities", DeviceDiscontinuityRecord.serializer()),
+        // Las tres de la v10. Aquí **no** se comprueba nada de lo que traen —ni que la predicción sea
+        // coherente con los brazos, ni que las plazas sean las que el reparto habría dado—: esta clase
+        // solo lee, y una fila incoherente tiene que poder entrar y contarse en vez de hacer estallar
+        // la lectura (ver el KDoc de `PredictedOutcome.coherentWith`). Quien decide qué se escribe es
+        // [RestorePlan].
+        experiments = tables.rows("experiments", ExperimentRunRecord.serializer()),
+        experimentSlots = tables.rows("experimentSlots", ExperimentSlotRecord.serializer()),
+        transfers = tables.rows("transfers", TransferTestRecord.serializer()),
         texts = tables.rows("texts", TextRecord.serializer()),
         textSegments = tables.rows("textSegments", TextSegmentRecord.serializer()),
         adaptiveStates = tables.rows("adaptiveStates", AdaptiveStateRecord.serializer()),

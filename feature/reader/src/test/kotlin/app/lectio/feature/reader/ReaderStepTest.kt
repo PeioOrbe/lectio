@@ -7,6 +7,7 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
@@ -187,6 +188,43 @@ class ReaderStepTest : StringSpec({
             rig.go(other)
             rig.send(other, ReaderIntent.SpeedUp)
             other.reading().wpm shouldBe GROUPS_WPM + STEP
+        }
+    }
+
+    "en un bloque de un experimento el WPM no se ve y no se cambia; fuera de uno, igual que siempre" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            withClue("fuera de un experimento no cambia nada (docs/10 §179a)") {
+                val before = rig.viewModel()
+                rig.openStep(before, plan.id, GROUPS)
+                before.reading().experiment shouldBe false
+                before.reading().wpmVisible shouldBe true
+                before.reading().refuses(ReaderIntent.SpeedUp) shouldBe false
+            }
+
+            // la sesión de un experimento es una sesión con plan como las demás: lo único que la
+            // distingue es su origen (docs/08 §3.1), y de ahí sale el corte
+            rig.markAsExperiment(plan.id)
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, GROUPS)
+            vm.reading().experiment shouldBe true
+            vm.reading().wpmVisible shouldBe false
+            vm.reading().refuses(ReaderIntent.SpeedUp) shouldBe true
+            vm.reading().refuses(ReaderIntent.SpeedDown) shouldBe true
+
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.SpeedUp, ReaderIntent.SpeedUp, ReaderIntent.SpeedDown)
+            withClue("la velocidad la fijó el preregistro: ni el estado ni la línea temporal se mueven") {
+                vm.reading().wpm shouldBe GROUPS_WPM
+                vm.reading().runner.wpm shouldBe GROUPS_WPM
+            }
+            rig.send(vm, ReaderIntent.WentToBackground)
+            withClue("ni un tramo a otra velocidad ni un evento de velocidad en lo guardado") {
+                rig.sessions.segments.map { it.nominalWpm } shouldContainExactly listOf(GROUPS_WPM)
+                rig.sessions.events.map { it.type } shouldNotContain InteractionType.SPEED_UP
+                rig.sessions.events.map { it.type } shouldNotContain InteractionType.SPEED_DOWN
+            }
         }
     }
 
@@ -548,6 +586,17 @@ private suspend fun ReaderRig.step(
     sessionId: String,
     index: Int,
 ): SessionStepRecord = sessions.step(sessionId, index).shouldNotBeNull()
+
+/**
+ * Convierte la sesión en la de un experimento (docs/08 §3.1). Se hace sobre la fila y no con un plan
+ * porque **nadie escribe todavía una sesión de experimento**: `StartTrainingSession` fija el origen
+ * entre la línea base y el programa, y quién escribe esta sesión sigue sin resolverse (el informe de la
+ * capa B lo dice). Lo que el lector mira es la fila, así que esto es exactamente lo que verá.
+ */
+private suspend fun ReaderRig.markAsExperiment(sessionId: String) {
+    val session = sessions.get(sessionId).shouldNotBeNull()
+    sessions.update(session.copy(plannedBy = SessionOrigin.EXPERIMENT))
+}
 
 /**
  * Un paso leído a medias y dejado ahí, como cuando el sistema mata la app en segundo plano: presenta

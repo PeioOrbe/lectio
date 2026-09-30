@@ -32,8 +32,19 @@
     <string name="home_plan_full">Sesión completa</string>
     <string name="home_plan_short">Sesión corta</string>
     <string name="home_plan_baseline">Línea base</string>
+    <string name="home_plan_experiment">Sesión de un experimento</string>
+    <string name="home_plan_transfer">Ronda de pruebas de transferencia</string>
     <string name="home_resume_window">Se puede retomar mientras no pasen 30 minutos sin actividad.</string>
 
     <!-- ejercicios (docs/07 §4–§5, fase 6); el título es nav_drills de core/i18n -->
     <string name="home_drills_subtitle">Campo visual, velocidad de procesamiento y calentamiento, sueltos</string>
+
+    <!--
+      experimentos (docs/08 §2–§3, fase 8); el título es nav_experiments de core/i18n. El subtítulo
+      describe la pantalla y no dice si hoy se puede preregistrar alguno: eso depende del corpus, lo
+      calcula la lista con la negativa del caso de uso y lo dice allí con sus cifras. Copiarlo aquí
+      sería una segunda versión del mismo hecho, que es como acaban contradiciéndose dos sitios (G309).
+      Tampoco nombra un resultado ni una condición mejor que otra (docs/10 §132b).
+    -->
+    <string name="home_experiments_subtitle">Preregistro de una comparación entre dos condiciones de lectura, y su informe</string>
 </resources>

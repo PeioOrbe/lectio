@@ -121,5 +121,37 @@ class FullJsonReaderTest : StringSpec({
             // (docs/00 P1; KDoc de `DeviceDiscontinuityEntity`).
             leido.backup.data.discontinuities.shouldBeEmpty()
         }
+        withClue("y las tres de la v10, que aquí NO es el hueco de una versión anterior") {
+            // Un volcado de antes de la v10 **no se llega a leer**: su `lectioSchemaVersion` no es el
+            // de esta app y sale por `WrongSchema`. O sea que para estas tres no hay «versión que aún
+            // no la tenía», y lo que este caso prueba es que un fichero recortado a mano no reviente
+            // la lectura entera. Leerlas vacías es lo mismo que dicen las tablas vacías en la base:
+            // «no se ha preregistrado ningún experimento», no «no se ha experimentado».
+            leido.backup.data.experiments.shouldBeEmpty()
+            leido.backup.data.experimentSlots.shouldBeEmpty()
+            leido.backup.data.transfers.shouldBeEmpty()
+        }
+    }
+
+    "un experimento al que le falta la predicción rompe su tabla, y se dice qué tabla" {
+        // Es el sitio por donde se rompe: la predicción va `@Embedded` en cuatro columnas, y un
+        // fichero editado a mano o de otra versión se queda sin ellas. Leerlo «como se pueda» las
+        // dejaría a su valor por defecto, y una predicción por defecto es indistinguible de una
+        // predicción escrita antes de ver los números, que es lo único que el preregistro compra.
+        val roto = """
+            |{
+            |  "exportedAt": "2026-09-24T18:00:00Z",
+            |  "appVersionCode": 42,
+            |  "lectioSchemaVersion": 8,
+            |  "timingSchemaVersion": 1,
+            |  "tables": { "experiments": [ { "id": "e1", "name": "¿Me sirve el RSVP?" } ] }
+            |}
+        """.trimMargin()
+
+        val leido = FullJsonReader.parse(roto, expectedLectioSchema = 8)
+
+        leido.shouldBeInstanceOf<BackupParse.Failed>()
+        leido.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
+        leido.refusal.table shouldBe "experiments"
     }
 })

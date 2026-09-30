@@ -1,5 +1,6 @@
 package app.lectio.feature.reader
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,10 +11,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.GuideLevel
 import app.lectio.core.model.SessionConfigSnapshot
@@ -47,6 +51,8 @@ import org.robolectric.annotation.GraphicsMode
  *   que marca dónde mirar (guía 2 o más) y abajo «380 WPM · 3 palabras/fijación».
  * - **El panel** con las dos filas de la fase 4 donde las pone el dibujo del documento, la etiqueta
  *   de P2 junto a la primera y la nota de qué abre sesión nueva.
+ * - **La misma pantalla en un bloque de un experimento** (fase 8, docs/10 §179c): la línea de abajo se
+ *   queda en «3 palabras/fijación», sin la cifra. Sin captura: lo que cambia es una cadena.
  *
  * Roborazzi las compara con `src/test/screenshots/chunked_reading.png` y `control_sheet_grouping.png`.
  */
@@ -57,6 +63,8 @@ class ChunkedReaderScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
     @Test
     fun lecturaPorGruposEnPausa() {
         compose.setContent {
@@ -65,10 +73,28 @@ class ChunkedReaderScreenshotTest {
             }
         }
         compose.waitForIdle()
+        compose.onNodeWithText(withWpm()).assertExists()
         compose.onRoot().captureRoboImage(
             "src/test/screenshots/chunked_reading.png",
             roborazziOptions = LectioScreenshots.options,
         )
+    }
+
+    /**
+     * docs/10 §179c: en un bloque de un experimento la línea de abajo se queda **sin la cifra** y con
+     * la palanca sola, que no es un WPM sino un control (§179a). Sin captura propia: lo que cambia es
+     * una cadena, y una captura más solo añadiría un PNG que mantener.
+     */
+    @Test
+    fun enUnBloqueDeUnExperimentoLaLineaDeAbajoSeQuedaSinElWpm() {
+        compose.setContent {
+            LectioTheme(darkTheme = true, dynamicColor = false) {
+                ReaderScreen(readingState(Phase.PAUSED, experiment = true), onIntent = {}, onOpenSettings = {})
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(withWpm()).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.reader_readout_words_per_fixation, WORDS)).assertExists()
     }
 
     @Test
@@ -89,12 +115,22 @@ class ChunkedReaderScreenshotTest {
         )
     }
 
+    /** «380 WPM · 3 palabras/fijación», la línea de abajo completa (docs/07 §2.2). */
+    private fun withWpm(): String = context.getString(
+        I18nR.string.reader_wpm_per_fixation,
+        context.getString(I18nR.string.reader_wpm, WPM),
+        WORDS,
+    )
+
     /** Un bloque del modo 4 compilado con la geometría de esta pantalla, como lo prepara el ViewModel. */
     @Composable
-    private fun readingState(phase: Phase): ReaderUiState.Reading {
+    private fun readingState(
+        phase: Phase,
+        experiment: Boolean = false,
+    ): ReaderUiState.Reading {
         val measurer = rememberTextMeasurer(cacheSize = 0)
         val density = LocalDensity.current
-        return remember(phase) {
+        return remember(phase, experiment) {
             val widthPx = WIDTH_DP * density.density
             val heightPx = HEIGHT_DP * density.density
             val margin = prefs.horizontalMarginDp
@@ -113,6 +149,7 @@ class ChunkedReaderScreenshotTest {
                 maxWpm = material.snapshot.maxWpm,
                 wpmStep = material.snapshot.wpmStep,
                 started = true,
+                experiment = experiment,
             )
         }
     }
@@ -123,8 +160,14 @@ class ChunkedReaderScreenshotTest {
         const val WPM = 380
         const val FRAME_NANOS = 16_666_667L
 
-        val prefs = UserPreferences(orpEnabled = true, wordsPerFixation = 3, guideLevel = GuideLevel.ZONE_AND_DIM.level)
-            .coherent()
+        /** Las palabras por fijación de estos ajustes: lo que la línea de abajo dice tras el WPM. */
+        const val WORDS = 3
+
+        val prefs = UserPreferences(
+            orpEnabled = true,
+            wordsPerFixation = WORDS,
+            guideLevel = GuideLevel.ZONE_AND_DIM.level,
+        ).coherent()
 
         const val CONTENT = "La amplitud perceptiva es real pero limitada. Los lectores rápidos la aprovechan mejor."
         val material = ReadingMaterial(

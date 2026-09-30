@@ -29,4 +29,8 @@
     <string name="reader_panel_plan_note">This step is shown as the plan set it when the session started. Whatever you change in Settings applies to the next session.</string>
     <string name="reader_exit_step_body">The whole training session will be closed as incomplete. What you have already done is kept, and the steps already measured count.</string>
     <string name="reader_error_step_unavailable">This step can no longer be read: the training session was closed or the step is already done.</string>
+
+    <string name="reader_readout_words_per_fixation">%d words/fixation</string>
+    <string name="reader_readout_fixations_per_line">%d fixations/line</string>
+    <string name="reader_panel_speed_experiment">The experiment\'s preregistration set this block\'s speed: it can\'t be changed, and WPM isn\'t shown while the experiment is measuring.</string>
 </resources>

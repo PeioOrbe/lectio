@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  English strings for experiments and transfer tests (docs/08 §2–§4, phase 8, layer D). Same keys as
+  values/strings.xml (TranslationsTest); none of them makes the claims listed in docs/00 §4
+  (ForbiddenClaimsTest). No result WPM travels without its comprehension (CLAUDE.md rule 2), the app
+  never names a winner (docs/10 §132b), and the transfer card never says which reading is which
+  (docs/10 §134c).
+-->
+<resources>
+
+    <string name="experiments_title">Experiments</string>
+    <string name="experiments_intro">An experiment compares two ways of reading on you and nobody else. The hypothesis and the prediction are written before the first session and then locked: that is the only thing that defends you from «I knew it all along».</string>
+    <string name="experiments_catalog_title">The five experiments</string>
+
+    <string name="experiments_name_a">A · Conventional reading</string>
+    <string name="experiments_name_b">B · RSVP versus conventional reading</string>
+    <string name="experiments_name_c">C · ORP on versus off</string>
+    <string name="experiments_name_d">D · Word groups versus word by word</string>
+    <string name="experiments_name_e">E · Guided fixations versus conventional reading</string>
+
+    <string name="experiments_compares">Compares %1$s with %2$s.</string>
+    <string name="experiments_compares_single">Measures %1$s and nothing else: it is the reference the others are compared against.</string>
+
+    <string name="experiments_mode_conventional">conventional reading (mode 1)</string>
+    <string name="experiments_mode_conventional_paced">conventional reading with a pacer (mode 1)</string>
+    <string name="experiments_mode_rsvp">RSVP word by word (mode 2)</string>
+    <string name="experiments_mode_rsvp_orp">RSVP with ORP (mode 3)</string>
+    <string name="experiments_mode_chunked">word groups (mode 4)</string>
+    <string name="experiments_mode_guided">guided fixations (mode 5)</string>
+    <string name="experiments_mode_unknown">a mode this version does not know (%1$s)</string>
+
+    <string name="experiments_needs">It needs %1$d curated chunks of quality A, never read and of the same genre: %2$d sessions per condition, two conditions.</string>
+    <string name="experiments_quality_a">A question set reaches quality A once you review and sign it. Preregistering says how many chunks there are and how many are missing.</string>
+
+    <string name="experiments_availability_baseline">This one is not preregistered: it is the baseline. It is measured from your Profile, before training.</string>
+    <string name="experiments_availability_no_data_source">Described, and out of this version: the pair in each session reads two consecutive chunks of the same text and every curated text has only one, so the paired observation would always come from your own text with generated questions, and those do not go into a comparable measurement.</string>
+    <string name="experiments_availability_preconfigured">Described and ready, and it cannot be started yet: the curated chunks it needs are missing.</string>
+
+    <string name="experiments_preregister">Preregister</string>
+    <string name="experiments_blocked_running">One experiment is under way, «%1$s». Only one runs at a time: two would interleave conditions and ruin both.</string>
+
+    <string name="experiments_runs_title">Your experiments</string>
+    <string name="experiments_runs_empty">You have not preregistered any yet.</string>
+    <string name="experiments_run_progress">%1$d of %2$d sessions done</string>
+    <string name="experiments_run_open">Under way</string>
+    <string name="experiments_run_closed">Closed</string>
+    <string name="experiments_run_report">Open the experiment</string>
+
+    <string name="experiments_transfer_title">Transfer test</string>
+    <string name="experiments_transfer_what">Every so many training sessions a round of readings comes up, on curated text you have never read, with its questions. It is what tells you whether what improves is your reading or your handling of the app.</string>
+    <string name="experiments_transfer_hidden">The app does not say what each reading in the round measures: knowing it would change how you read it.</string>
+    <plurals name="experiments_transfer_not_due">
+        <item quantity="one">One more training session until the next round.</item>
+        <item quantity="other">%1$d more training sessions until the next round.</item>
+    </plurals>
+    <plurals name="experiments_transfer_due">
+        <item quantity="one">A round is due: one reading with its questions.</item>
+        <item quantity="other">A round is due: %1$d readings with their questions.</item>
+    </plurals>
+    <string name="experiments_transfer_partial">The round runs with the readings that have text; the rest stay pending and come back at their next turn.</string>
+    <string name="experiments_transfer_none">A round is due and none of its readings can be done.</string>
+    <plurals name="experiments_transfer_missing_unsigned">
+        <item quantity="one">One reading has no reviewed text: there is unread text, and what it lacks is your signature.</item>
+        <item quantity="other">%1$d readings have no reviewed text: there is unread text, and what it lacks is your signature.</item>
+    </plurals>
+    <plurals name="experiments_transfer_missing_no_text">
+        <item quantity="one">For one reading there is no curated text that meets what it asks for.</item>
+        <item quantity="other">For %1$d readings there is no curated text that meets what they ask for.</item>
+    </plurals>
+    <string name="experiments_transfer_start">Start the round</string>
+    <string name="experiments_transfer_start_error">The round could not be started. Nothing has been written: the round is still pending.</string>
+
+    <string name="experiments_error">The state of your experiments could not be read.</string>
+    <string name="experiments_retry">Try again</string>
+
+    <string name="setup_title">New experiment</string>
+
+    <string name="setup_name_label">Name</string>
+
+    <string name="setup_hypothesis_label">Hypothesis</string>
+    <string name="setup_hypothesis_help">In your own words, and before you see a single number. It is qualitative and nobody checks it: what gets checked is the prediction.</string>
+
+    <string name="setup_prediction_label">Concrete prediction</string>
+    <string name="setup_prediction_help">You build it with these controls and read it written out below. It is stored as its parts and not as prose: prose cannot be checked, and the report has to be able to say whether it held.</string>
+
+    <string name="setup_metric_label">Measure</string>
+    <string name="setup_metric_effective_wpm">Effective speed</string>
+    <string name="setup_metric_achieved_wpm">Achieved WPM</string>
+    <string name="setup_metric_comprehension">Raw comprehension</string>
+    <string name="setup_metric_backtracks">Backtracks per 100 words</string>
+    <string name="setup_metric_fatigue">Visual fatigue</string>
+    <string name="setup_metric_achieved_note">This is a result WPM: the report will always put it next to the comprehension of those same readings.</string>
+
+    <string name="setup_direction_label">Direction</string>
+    <string name="setup_direction_favors">One condition gives the higher value</string>
+    <string name="setup_direction_no_difference">No difference</string>
+
+    <string name="setup_favored_label">Condition with the higher value</string>
+    <string name="setup_favored_help">«Higher» is literal: with backtracks and visual fatigue, higher means more backtracks and more tiredness. The app does not say which of the two is better.</string>
+
+    <string name="setup_difference_label">Minimum difference</string>
+    <string name="setup_difference_effective_wpm">%1$d effective WPM</string>
+    <string name="setup_difference_achieved_wpm">%1$d achieved WPM</string>
+    <plurals name="setup_difference_comprehension">
+        <item quantity="one">%1$d comprehension point</item>
+        <item quantity="other">%1$d comprehension points</item>
+    </plurals>
+    <plurals name="setup_difference_backtracks">
+        <item quantity="one">%1$d backtrack per 100 words</item>
+        <item quantity="other">%1$d backtracks per 100 words</item>
+    </plurals>
+    <plurals name="setup_difference_fatigue">
+        <item quantity="one">%1$d visual fatigue point</item>
+        <item quantity="other">%1$d visual fatigue points</item>
+    </plurals>
+
+    <string name="setup_prediction_reads">This is what gets stored</string>
+    <string name="setup_prediction_favors">I predict that %1$s will give at least %2$s more than %3$s.</string>
+    <string name="setup_prediction_no_difference">I predict that neither condition, %1$s or %2$s, will give %3$s more than the other.</string>
+
+    <string name="setup_design_label">Design</string>
+    <string name="setup_design_abba">Counterbalanced ABBA, in blocks of four sessions.</string>
+    <string name="setup_design_fixed">It cannot be changed: it cancels out learning and tiredness trends, which with a single reader are large compared with what is being looked for.</string>
+
+    <string name="setup_sessions_label">Sessions per condition</string>
+    <plurals name="setup_sessions_value">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <string name="setup_sessions_note">It is decided now and not looked at halfway: there is no early stopping. Looking at the data to decide when to stop is exactly what a preregistration exists to prevent.</string>
+
+    <string name="setup_genre_label">Genre</string>
+    <string name="setup_genre_note">Every text in the experiment is of this genre: reading popular science quickly says nothing about reading a legal text quickly.</string>
+
+    <string name="setup_wpm_label">Target WPM</string>
+    <string name="setup_wpm_value">%1$d WPM</string>
+    <string name="setup_wpm_note">This is the pace asked of the paced condition, and it is frozen here: the same in all of its sessions. It is an instruction, not a result.</string>
+
+    <string name="setup_chunk_label">Words per fixation</string>
+    <plurals name="setup_chunk_value">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <string name="setup_chunk_note">This is what defines the grouped condition: with another number the experiment would compare something else.</string>
+
+    <string name="setup_warning">Once you start you will not be able to change the hypothesis or the prediction.</string>
+    <string name="setup_start">Start</string>
+
+    <string name="setup_step_down">Lower %1$s</string>
+    <string name="setup_step_up">Raise %1$s</string>
+    <string name="setup_step_down_symbol">−</string>
+    <string name="setup_step_up_symbol">+</string>
+
+    <string name="setup_rejected_title">Not preregistered</string>
+    <string name="setup_rejected_not_runnable">That experiment cannot be started right now.</string>
+    <string name="setup_rejected_not_runnable_baseline">The baseline is not preregistered: it is the reference the others are compared against, and it is measured from your Profile before training.</string>
+    <string name="setup_rejected_not_runnable_no_data">That experiment stays described and out of this version: with today\'s corpus it would have no data to analyse.</string>
+    <string name="setup_rejected_not_runnable_preconfigured">That experiment is ready and cannot be started yet: the curated chunks it needs are missing.</string>
+    <string name="setup_rejected_another">One experiment is under way, «%1$s». Only one runs at a time: close it before starting another.</string>
+    <string name="setup_rejected_another_unknown">Another experiment was under way when this one was about to be written, and which one can no longer be said. Try again: it may already be closed.</string>
+    <string name="setup_rejected_texts">Texts are missing: %1$d curated chunks of quality A are needed, never read and of %3$s, and right now there are %2$d.</string>
+    <string name="setup_rejected_texts_a5">A question set reaches quality A once you review and sign it, and a comparable measurement takes nothing else. Until then the text can be read and trained on, but not measured in an experiment.</string>
+    <string name="setup_rejected_prediction">That prediction could not be checked against these two conditions: either the one it names is not competing, or the measure compares nothing between them. Backtracks, for instance, are not counted in conventional reading: what is stored there are reread marks.</string>
+    <string name="setup_rejected_hypothesis">The hypothesis is missing. Written after seeing the numbers it defends you from nothing, so without it there is no preregistration.</string>
+    <string name="setup_rejected_sessions">Sessions per condition have to be an even number greater than zero: the counterbalance deals them four at a time, and with %1$d the blocks would be left half done.</string>
+    <string name="setup_rejected_wpm">%1$d WPM is too much for the grouped condition: with a fixed appearance cost of %3$d ms the ceiling is %2$d WPM. Above it the group does not fit in its budget and the two conditions would stop lasting the same, which is the condition of the experiment.</string>
+    <string name="setup_rejected_chunk_size">It is missing how many words per fixation the grouped condition reads: with a single one there is no group, and the experiment would compare a condition against itself.</string>
+
+    <string name="setup_error">The preregistration could not be written.</string>
+
+    <!--
+      The experiment and its report (docs/08 §3.2, `ExperimentRun` destination). Same rules as the
+      Spanish file: the five rows are painted together or not at all (rule 2), no string says which
+      condition is better (docs/10 §132b), the prediction verdict and «these data do not tell the
+      conditions apart» are two separate sentences, and with no measured reading no table is faked.
+    -->
+
+    <string name="run_title">Experiment</string>
+    <string name="run_not_found">That experiment is no longer stored.</string>
+    <string name="run_error">The experiment could not be read.</string>
+    <string name="run_retry">Try again</string>
+
+    <string name="run_sessions_plan">%1$d + %2$d sessions</string>
+    <string name="run_sessions_done">%1$d of %2$d done</string>
+    <string name="run_closed_on">Closed on %1$s.</string>
+
+    <string name="run_frozen_title">What was written down before starting</string>
+    <string name="run_frozen_hypothesis">Hypothesis</string>
+    <string name="run_frozen_genre">Genre</string>
+    <string name="run_frozen_wpm">Target WPM</string>
+    <string name="run_target_wpm_value">%1$d WPM</string>
+    <string name="run_frozen_chunk">Words per fixation</string>
+    <plurals name="run_frozen_chunk_value">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <string name="run_frozen_device">Phone</string>
+    <string name="run_frozen_device_note">An experiment holds on one phone only: the refresh rate and the screen size are part of what is being measured, and half a run on another phone does not compare with the other half.</string>
+    <string name="run_frozen_locked">Neither the hypothesis nor the prediction can be changed: no query rewrites them.</string>
+
+    <string name="run_table_title">The results, measure by measure</string>
+    <string name="run_no_data">There is no measured reading of this experiment yet, so there is no table to show. It is not a zero: nothing has been measured.</string>
+    <string name="run_one_arm_only">There are measured readings, and not yet in both conditions at once: until then there is nothing to compare. It does not mean that what was read went unmeasured.</string>
+    <string name="run_row_sessions">Measured over %1$d and %2$d sessions.</string>
+    <string name="run_row_not_comparable_backtracks">This row compares nothing between these two conditions: conventional reading does not count backtracks, it stores reread marks. It is shown anyway, so that you can see the row exists and says nothing here.</string>
+    <string name="run_row_not_comparable">This row compares nothing between these two conditions. It is shown anyway, so that you can see it exists and says nothing here.</string>
+    <string name="run_no_winner">This screen does not say which of the two conditions is better. It gives the numbers, the verdict on the prediction you wrote and your own variation; the conclusion is yours to write.</string>
+    <string name="run_effective_note">Combining speed and comprehension into a single number is this app\'s own idea, not an established measure: it compares your own sessions with each other.</string>
+
+    <string name="run_cell_no_sessions">no sessions</string>
+    <string name="run_cell_wpm">%1$d WPM</string>
+    <string name="run_cell_percent">%1$d %%</string>
+    <string name="run_cell_fatigue">%1$s out of 10</string>
+
+    <string name="run_amount_effective_wpm">%1$s effective WPM</string>
+    <string name="run_amount_achieved_wpm">%1$s actual WPM</string>
+    <plurals name="run_amount_points">
+        <item quantity="one">%1$s comprehension point</item>
+        <item quantity="other">%1$s comprehension points</item>
+    </plurals>
+    <plurals name="run_amount_backtracks">
+        <item quantity="one">%1$s backtrack per 100 words</item>
+        <item quantity="other">%1$s backtracks per 100 words</item>
+    </plurals>
+    <plurals name="run_amount_fatigue">
+        <item quantity="one">%1$s visual fatigue point</item>
+        <item quantity="other">%1$s visual fatigue points</item>
+    </plurals>
+    <string name="run_amount_plus_minus">±%1$s</string>
+
+    <string name="run_comparison_title">The difference and your variation</string>
+    <string name="run_comparison_metric">These numbers are for %1$s, the measure you made your prediction about.</string>
+    <string name="run_difference_label">Difference between the two conditions</string>
+    <string name="run_difference_order">The difference is %1$s minus %2$s, in the order the preregistration froze. The sign says which way it goes, not which of the two is better.</string>
+    <string name="run_difference_none">There is no difference to give yet: one of the two conditions has no measured session. This is fixed by reading.</string>
+    <string name="run_difference_not_comparable">This measure compares nothing between these two conditions, so there is no difference to give, and reading more sessions is not the point.</string>
+    <string name="run_dispersion_label">Spread across your sessions</string>
+    <string name="run_dispersion_none">The spread cannot be given: at least two measured sessions are needed in each condition. With a single one the figure would be the variation of the other condition presented as that of both.</string>
+    <string name="run_dispersion_what">It is your normal variation within each condition, which is what a difference between conditions makes sense against. Choosing that one and not another is this app\'s own decision, not a definition from the literature.</string>
+    <string name="run_dispersion_zero">The spread is zero: the sessions of each condition gave the same value, so any difference, even none at all, reaches it. With so few sessions that says very little.</string>
+    <string name="run_not_distinguishing">The observed difference (%1$s) is much smaller than the normal variation across your sessions (±%2$s). These data do not tell the two conditions apart.</string>
+    <string name="run_distinguishing">The observed difference (%1$s) reaches the normal variation across your sessions (±%2$s).</string>
+
+    <string name="run_prediction_title">Your prediction</string>
+    <string name="run_prediction_metric">It is judged on %1$s.</string>
+    <string name="run_verdict_holds">It holds.</string>
+    <string name="run_verdict_fails">It does not hold. That is a result of the experiment and not a failure: if what you wrote is refuted, you have learnt something more interesting still.</string>
+    <string name="run_verdict_no_data">It cannot be said yet: one of the two conditions has no measured session. This is fixed by reading.</string>
+    <string name="run_verdict_not_comparable">It cannot be said, and reading will not fix it: that prediction cannot be checked against these two conditions. A prediction that cannot be checked is not a refuted one.</string>
+    <string name="run_verdict_and_dispersion">The verdict on your prediction and whether these data tell the two conditions apart are two different things, and that is why they are kept apart: a prediction can hold with a difference smaller than your normal variation, and it can fail with one that does exceed it.</string>
+
+    <string name="run_limits_title">What this report cannot promise</string>
+    <string name="run_left_out">Left out of the averages: %1$d with no comprehension measured, %2$d excluded from analysis, %3$d as a count because they had fewer than four questions, and %4$d with no effective speed.</string>
+    <string name="run_left_out_none">No reading of this experiment was left out of the averages.</string>
+    <string name="run_score_formula">The effective speed here was measured with the %1$s formula. Two formulas give different numbers from the same speed and the same comprehension, so they are not mixed here.</string>
+    <string name="run_score_formula_left_out">Left out by their effective speed formula: %1$d measured with another one and %2$d whose row does not say which. They are not zeros: they cannot be put next to the others.</string>
+    <string name="run_score_formula_chance_corrected">chance-corrected</string>
+    <string name="run_score_formula_thresholded">thresholded</string>
+    <string name="run_score_formula_linear">linear</string>
+    <string name="run_score_formula_unknown">this version does not recognise</string>
+    <string name="run_divergence">Presented with a configuration other than the first of their condition: %1$d readings of %2$s and %3$d of %4$s. None is excluded and which setting changed is not said: what you need to know before believing a difference is that the condition was not the same.</string>
+    <string name="run_divergence_none">No reading was presented with a configuration other than the first of its condition, in what the session freezes. That does not say everything was the same: the screen size or the brightness are stored nowhere.</string>
+    <string name="run_frame_period">%1$d of %2$d readings say at what refresh rate they were presented. This report does not filter by the measured frame period and does not invent any threshold: leaving out half a run over a threshold nobody has measured would be worse than giving the figure.</string>
+    <string name="run_frame_period_unknown">For none of the %1$d readings is the refresh rate known. It does not mean they went well: it means it was not measured.</string>
+    <string name="run_frame_period_deviation">The largest observed deviation from the declared refresh rate was %1$s.</string>
+    <string name="run_chunk_fit">The preregistration checked that %1$d WPM does not exceed the ceiling of %2$d WPM for the grouped condition, and this report does not check reading by reading whether each block fitted its text. The ceiling rejects the impossible; below it, a text of very short sentences may still not fit, because the pauses come out of the same budget.</string>
+    <plurals name="run_chunk_fit_words">
+        <item quantity="one">The grouped condition reads in groups of %1$d word.</item>
+        <item quantity="other">The grouped condition reads in groups of %1$d words.</item>
+    </plurals>
+
+    <string name="run_next_title">The next session</string>
+    <string name="run_next_ready">Session %1$d of %2$d is next, in the %3$s condition.</string>
+    <string name="run_next_all_read">All %1$d sessions have been read: what is left is to close the experiment.</string>
+    <string name="run_next_start">Start session %1$d</string>
+    <string name="run_next_start_error">The session could not be started. Nothing has been written: the slot is still free.</string>
+    <string name="run_next_slot_taken">Another reading already filled that slot, so nothing has been written: this session would not count in the experiment. Open this screen again and it will tell you which slot is next.</string>
+    <string name="run_next_drift">A setting that the row does not freeze has changed since the previous session of this experiment, the one of %1$s in the %2$s condition: today it would be presented differently. It blocks nothing, and the report counts at the end how many readings diverge.</string>
+    <string name="run_next_failed">The next session could not be prepared.</string>
+    <string name="run_next_problem_title">The slot that is next cannot be read, and it is not skipped: skipping it would spend its text.</string>
+    <string name="run_next_problem_unknown_arm">The condition that slot stores cannot be presented by this version.</string>
+    <string name="run_next_problem_no_chunk_size">The row does not say how many words per fixation the grouped condition reads, or it says one: with a single one there is no group.</string>
+    <string name="run_next_problem_text_gone">The text or the chunk that slot reserved is no longer there.</string>
+    <string name="run_next_problem_no_variant">The chunk that slot reserved has no unused quality A question variant left, so the reading could not be measured.</string>
+
+    <string name="run_conclusion_title">Your conclusion</string>
+    <string name="run_conclusion_label">Conclusion</string>
+    <string name="run_conclusion_help">The app gives the numbers; interpreting them belongs to whoever is doing the research. It is the only thing about this experiment that can be rewritten: the hypothesis and the prediction, which shape it, cannot.</string>
+    <string name="run_conclusion_save">Save</string>
+    <string name="run_conclusion_saved">Saved.</string>
+    <string name="run_conclusion_error">The conclusion could not be saved.</string>
+
+    <string name="run_close">Close the experiment</string>
+    <string name="run_close_confirm_title">Close the experiment?</string>
+    <string name="run_close_confirm">Closing means saying it is over, and the closing date does not move again.</string>
+    <plurals name="run_close_confirm_pending">
+        <item quantity="one">%1$d session is still unread. An experiment closed early compares fewer sessions than you planned, and that stays written in its row.</item>
+        <item quantity="other">%1$d sessions are still unread. An experiment closed early compares fewer sessions than you planned, and that stays written in its row.</item>
+    </plurals>
+    <string name="run_close_confirm_all">All of its sessions have been read.</string>
+    <string name="run_close_yes">Close</string>
+    <string name="run_close_cancel">Cancel</string>
+    <string name="run_close_error">The experiment could not be closed.</string>
+    <string name="setup_prediction_unchosen">Choose what you predict before starting: whether one condition will give more than the other, or whether neither will reach that difference.</string>
+    <string name="run_dispersion_not_comparable">There is no spread because this measure compares nothing between these two conditions: it is not that sessions are missing.</string>
+</resources>

@@ -7,6 +7,8 @@ import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
+import app.lectio.core.model.ExperimentRunRecord
+import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.LevelProgressRecord
@@ -18,6 +20,7 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
+import app.lectio.core.model.TransferTestRecord
 import app.lectio.core.model.UserProfileRecord
 
 /**
@@ -54,6 +57,28 @@ data class ExportData(
      * y no existe hasta que hay una sesión nueva después de restaurar—.
      */
     val discontinuities: List<DeviceDiscontinuityRecord> = emptyList(),
+    /**
+     * Los experimentos preregistrados (`experiment_run`, la v10) y sus plazas (`experiment_slot`), y
+     * las pruebas de transferencia hechas (`transfer_test`). Las tres van a los **dos** ficheros, como
+     * las marcas de cambio de dispositivo y por el mismo motivo: **el hecho no está en ningún otro
+     * sitio**.
+     *
+     * Al volcado, porque sin ellas restaurar deja un experimento a medias sin su hipótesis —y una
+     * hipótesis que se vuelve a escribir después de ver los números no es un preregistro (docs/08
+     * §2)— y una serie de transferencia sin saber qué prueba era cada punto ni contra qué se equiparó.
+     *
+     * Y al paquete de investigación, porque es lo que hace analizable un experimento fuera de la app:
+     * `sessions.csv` trae `experiment_run_id` y `experiment_arm` por sesión, pero no la hipótesis, ni
+     * la predicción con la que se compara, ni el reparto que decidió qué brazo leía qué texto. Sin
+     * `experiments.csv` y `slots.csv`, quien lo abra en R puede promediar por brazo y **no** puede
+     * decir si la predicción se cumplió ni comprobar que las dos condiciones vieron la misma
+     * dificultad media, que es lo que hace que la comparación signifique algo (docs/08 §3.1).
+     * `transfers.csv` es el mismo argumento para la serie de §4.3: el número de prueba, el trozo que
+     * leyó y su equiparación no están en ninguna otra tabla.
+     */
+    val experiments: List<ExperimentRunRecord> = emptyList(),
+    val experimentSlots: List<ExperimentSlotRecord> = emptyList(),
+    val transfers: List<TransferTestRecord> = emptyList(),
     // --- Solo para `lectio-full.json`: el paquete de investigación NO las lleva ---
     //
     // La lista de ficheros del paquete la fija docs/03 §5 y estas no están en ella. Pero el volcado
@@ -84,8 +109,10 @@ data class ExportContext(
  * **Las tablas vacías viajan igual, con su cabecera y sin filas.** No es indiferente: un fichero
  * ausente se lee como «esta versión no exportaba eso» y uno con cabecera y cero filas se lee como
  * «no hubo ninguno», que es lo que de verdad pasa cuando todavía no se ha hecho ningún ejercicio.
- * La única tabla que **no** viaja es `experiments.csv`, y el diccionario dice por qué: su tabla
- * llega con la fase 8, así que ahí sí hay una diferencia entre «ninguno» y «no existe».
+ * **Desde la fase 8 no queda ninguna fuera**: `experiments.csv`, `slots.csv` y `transfers.csv` eran
+ * la excepción mientras sus tablas no existían, y con la v10 existen, así que viajan como las demás.
+ * Hoy viajan con cero filas, que es la verdad: ninguna pantalla preregistra todavía un experimento
+ * (eso es la capa D), y una fila de cero es lo que hay que poder distinguir de un fichero que falta.
  */
 object ResearchBundleWriter {
     /** Fichero → cabecera, en el orden en que se escriben. Es de donde sale el `schema.json`. */
@@ -103,6 +130,9 @@ object ResearchBundleWriter {
         "fatigue.csv" to FatigueCsv.HEADER,
         "probes.csv" to ProbeCsv.HEADER,
         "discontinuities.csv" to DiscontinuityCsv.HEADER,
+        "experiments.csv" to ExperimentCsv.HEADER,
+        "slots.csv" to SlotCsv.HEADER,
+        "transfers.csv" to TransferCsv.HEADER,
     )
 
     fun entries(
@@ -134,9 +164,16 @@ object ResearchBundleWriter {
         BundleEntry("drill_trials.csv", DrillTrialCsv.file(data.drillTrials)),
         BundleEntry("fatigue.csv", FatigueCsv.file(data.fatigue)),
         BundleEntry("probes.csv", ProbeCsv.file(data.probes)),
-        // La única de las tablas «nuevas» que va también al paquete. El motivo, en el campo
-        // `discontinuities` de [ExportData]: sin ella una serie temporal analizada fuera de la app no
-        // sabe dónde cambió el hardware, y ese hecho no está en ninguna otra tabla.
+        // Va al paquete y no solo al volcado. El motivo, en el campo `discontinuities` de
+        // [ExportData]: sin ella una serie temporal analizada fuera de la app no sabe dónde cambió el
+        // hardware, y ese hecho no está en ninguna otra tabla.
         BundleEntry("discontinuities.csv", DiscontinuityCsv.file(data.discontinuities)),
+        // Las tres de la fase 8, por el mismo argumento y en el campo `experiments` de [ExportData]:
+        // `sessions.csv` trae el experimento y el brazo de cada sesión, pero la predicción con la que
+        // se compara y el reparto que decidió qué brazo leía qué trozo no están en ninguna otra tabla,
+        // así que sin ellas un experimento se puede promediar y no se puede juzgar.
+        BundleEntry("experiments.csv", ExperimentCsv.file(data.experiments)),
+        BundleEntry("slots.csv", SlotCsv.file(data.experimentSlots)),
+        BundleEntry("transfers.csv", TransferCsv.file(data.transfers)),
     )
 }

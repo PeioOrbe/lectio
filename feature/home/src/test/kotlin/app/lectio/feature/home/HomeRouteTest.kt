@@ -18,9 +18,9 @@ import org.robolectric.annotation.Config
 
 /**
  * Las salidas del inicio que no son el lector (KDoc de [HomeRoute]): «Retomar» de una sesión con plan va a
- * su anfitrión con el id de la sesión, y no al lector; «Ejercicios» va a los ejercicios; y «Estadísticas»,
- * de la barra superior, al panel. Con el ViewModel de verdad sobre una sesión completa abierta, cuatro
- * pasos hechos de once.
+ * su anfitrión con el id de la sesión, y no al lector; «Ejercicios» va a los ejercicios; «Experimentos», a
+ * su lista; y «Estadísticas», de la barra superior, al panel. Con el ViewModel de verdad sobre una sesión
+ * completa abierta, cuatro pasos hechos de once.
  *
  * «Estadísticas» se pulsa **después** de rodar la lista hasta «Ejercicios»: está en la barra, que no
  * rueda con ella, así que sigue estando donde estaba. Que esté siempre a un toque es justo lo que la
@@ -40,6 +40,7 @@ class HomeRouteTest {
         val readings = mutableListOf<String>()
         var drills = 0
         var stats = 0
+        var experiments = 0
         compose.setContent {
             HomeRoute(
                 onTrain = {},
@@ -54,6 +55,7 @@ class HomeRouteTest {
                 onResumePlan = { plans += it },
                 onOpenDrills = { drills++ },
                 onOpenStats = { stats++ },
+                onOpenExperiments = { experiments++ },
                 viewModel = viewModel,
             )
         }
@@ -63,6 +65,8 @@ class HomeRouteTest {
         compose.onNodeWithText("Retomar").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Ejercicios"))
         compose.onNodeWithText("Ejercicios").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Experimentos"))
+        compose.onNodeWithText("Experimentos").performClick()
         compose.onNodeWithText("Estadísticas").performClick()
         compose.waitForIdle()
 
@@ -70,5 +74,6 @@ class HomeRouteTest {
         readings.shouldBeEmpty()
         drills shouldBe 1
         stats shouldBe 1
+        experiments shouldBe 1
     }
 }

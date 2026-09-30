@@ -14,6 +14,8 @@
     <string name="training_session_title_full">Sesión completa</string>
     <string name="training_session_title_short">Sesión corta</string>
     <string name="training_session_title_baseline">Línea base</string>
+    <string name="training_session_title_experiment">Sesión de un experimento</string>
+    <string name="training_session_title_transfer">Prueba de transferencia</string>
     <string name="training_session_header">%1$d de %2$d · %3$s · %4$s</string>
     <string name="training_session_header_untimed">%1$d de %2$d · %3$s</string>
     <plurals name="training_session_minutes">

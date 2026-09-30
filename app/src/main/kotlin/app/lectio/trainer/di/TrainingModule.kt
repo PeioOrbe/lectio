@@ -13,6 +13,7 @@ import app.lectio.domain.ReconstructAdaptiveState
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.SuggestedStart
+import app.lectio.domain.TransferRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -28,6 +29,12 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object TrainingModule {
+    /**
+     * **Con las pruebas de transferencia** desde la fase 8, como `ObserveLevelStatus`: el criterio del
+     * nivel 7 pide una prueba número 2 con comprensión bruta ≥ 0,80, y con el puerto a null entraba
+     * siempre como no superada. `transfers` va por nombre porque `levelTable` queda en medio con su
+     * valor por defecto.
+     */
     @Provides
     @Suppress("LongParameterList") // los puertos que el cierre de una sesión toca, cada uno con su nombre
     fun applySessionOutcome(
@@ -40,8 +47,11 @@ object TrainingModule {
         settings: SettingsRepository,
         clock: Clock,
         ids: IdSource,
-    ): ApplySessionOutcome =
-        ApplySessionOutcome(sessions, questions, adaptive, fatigue, levels, profiles, settings, clock, ids)
+        transfers: TransferRepository,
+    ): ApplySessionOutcome = ApplySessionOutcome(
+        sessions, questions, adaptive, fatigue, levels, profiles, settings, clock, ids,
+        transfers = transfers,
+    )
 
     /**
      * Uno solo en el proceso: su cerrojo es lo que impide que los que lo llaman —el inicio al pasar a

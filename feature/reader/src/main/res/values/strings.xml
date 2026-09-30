@@ -38,4 +38,10 @@
     <string name="reader_panel_plan_note">Este paso se presenta como lo fijó el plan al empezar la sesión. Lo que cambies en Ajustes valdrá para la próxima sesión.</string>
     <string name="reader_exit_step_body">Se cerrará la sesión de entrenamiento entera como incompleta. Lo que ya has hecho se guarda, y los pasos ya medidos cuentan.</string>
     <string name="reader_error_step_unavailable">Este paso ya no se puede leer: la sesión de entrenamiento se cerró o el paso ya está hecho.</string>
+
+    <!-- un bloque de un experimento (docs/10 §179c): el WPM no se ve mientras se mide -->
+    <!-- la línea de abajo del lector se queda con la palanca sola: no es un WPM, es un control (§179a) -->
+    <string name="reader_readout_words_per_fixation">%d palabras/fijación</string>
+    <string name="reader_readout_fixations_per_line">%d fijaciones/renglón</string>
+    <string name="reader_panel_speed_experiment">La velocidad de este bloque la fijó el preregistro del experimento: no se cambia, y el WPM no se muestra mientras el experimento mide.</string>
 </resources>

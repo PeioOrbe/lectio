@@ -199,6 +199,8 @@
     <string name="plan_kind_full">Full session</string>
     <string name="plan_kind_short">Short session</string>
     <string name="plan_kind_baseline">Baseline</string>
+    <string name="plan_kind_experiment">Experiment</string>
+    <string name="plan_kind_transfer">Transfer test</string>
     <string name="plan_kind_reading">Reading</string>
     <string name="plan_header_level">%1$s · Level %2$d</string>
     <string name="plan_incomplete">A step was left unfinished, so the session counts as incomplete. What was measured still counts, each step on its own.</string>

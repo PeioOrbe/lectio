@@ -21,8 +21,8 @@ import org.robolectric.annotation.Config
  * tarjeta es [HomeIntent.ResumePlan] y no el de la lectura de un texto, «Ejercicios» es
  * [HomeIntent.OpenDrills], y cada clase de plan se nombra como es.
  *
- * Y la entrada al panel de la barra superior (docs/07 §8, 26-09-2026): [HomeIntent.OpenStats], sin
- * depender de que haya sesión ninguna.
+ * Y las dos entradas que no dependen de que haya sesión ninguna: el panel, en la barra superior
+ * (docs/07 §8, 26-09-2026), y **Experimentos** (docs/02 §4, fase 8), que es un destino de primer nivel.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp")
@@ -56,6 +56,22 @@ class HomeScreenTest {
         compose.onNodeWithText("Estadísticas").performClick()
 
         intents shouldContainExactly listOf(HomeIntent.OpenStats)
+    }
+
+    /**
+     * «Experimentos» también está recién instalada la app, y es su **única** entrada (docs/02 §4, fase 8):
+     * el destino llevaba registrado desde la fase 0 sobre una pantalla vacía, y colgarlo de otra pantalla
+     * lo dejaría alcanzable sin ser usable, que es el tercer paso del defecto de G293 y G326.
+     */
+    @Test
+    fun experimentosEstaEnElInicioReciénInstaladaLaApp() {
+        val intents = mutableListOf<HomeIntent>()
+        show(HomeUiState(loading = false, train = TrainCard(LevelTable()[1]))) { intents += it }
+
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Experimentos"))
+        compose.onNodeWithText("Experimentos").performClick()
+
+        intents shouldContainExactly listOf(HomeIntent.OpenExperiments)
     }
 
     @Test

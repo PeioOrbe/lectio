@@ -40,6 +40,12 @@ import kotlinx.serialization.json.encodeToJsonElement
  * evitar. Ahora viajan, con [DeviceDiscontinuityRecord], y una marca restaurada no duplica una que ya
  * esté: su clave primaria es el instante y la inserción va con `IGNORE` (docs/03 §5).
  *
+ * **Y lleva las tres tablas de la v10** (`experiment_run`, `experiment_slot` y `transfer_test`; fase
+ * 8). Sin ellas una restauración deja un experimento a medias **sin su preregistro**, que es lo único
+ * que distingue una predicción de un comentario escrito después de ver los números (docs/08 §2), y una
+ * serie de transferencia sin saber qué prueba era cada punto ni contra qué se equiparó. Lo que la
+ * restauración hace con ellas —y en qué se desvía de «entra todo»— está en [RestorePlan].
+ *
  * Restaurar solo con este JSON deja las filas de `text` con un `contentPath`
  * que apunta a un fichero que no está, y la biblioteca enseñaría textos que no se pueden abrir —que
  * es justo lo que docs/03 §5.1 advierte—. Quien restaure tiene que comprobarlo y decirlo; el volcado
@@ -87,6 +93,15 @@ object FullJson {
                 // Esta va a los dos ficheros, y sin ella una restauración en un tercer móvil pierde
                 // los cortes anteriores (docs/10 §25d).
                 "discontinuities" to array(data.discontinuities),
+                // Las tres de la v10 (fase 8). Van a los dos ficheros y por el mismo motivo que la
+                // anterior: el hecho no está en ningún otro sitio. Aquí pesa el doble, porque de aquí
+                // se restaura: un experimento que no viajara volvería sin su hipótesis ni su
+                // predicción, y una hipótesis escrita después de ver los números no es un preregistro
+                // (docs/08 §2). Los experimentos van **antes** que sus plazas, que es el orden en que
+                // hay que escribirlas: `experiment_slot.runId` es clave ajena con CASCADE.
+                "experiments" to array(data.experiments),
+                "experimentSlots" to array(data.experimentSlots),
+                "transfers" to array(data.transfers),
                 // Las seis que el paquete de investigación no lleva y el volcado sí, porque es de
                 // aquí de donde se restaura: sin `text` y `text_segment` cada sesión apuntaría a un
                 // texto que no existe, y sin las tres del adaptativo se perdería la curva, la

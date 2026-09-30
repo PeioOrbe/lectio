@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-006",
+  "title": "El elemento que hubo que fabricar",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato y las cifras descartadas por discrepancia están en fuentes/div-006.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2).",
+  "text": "En 1871, Mendeléyev señaló en su tabla periódica una casilla vacía justo debajo del manganeso. Anunció que el elemento que faltaba se parecería mucho a su vecino de arriba y lo bautizó, provisionalmente, eka-manganeso. Antes y después de esa fecha se anunció varias veces su hallazgo, con nombres como polinio o nipponio, y todas las veces acabó desmintiéndose. Otro anuncio llegó en 1925: un equipo alemán bombardeó con electrones un mineral, la columbita, y creyó ver en sus rayos X la huella del elemento perdido. Lo llamó masurio, por una región de la Prusia oriental. Nadie consiguió repetir el resultado, y el nombre se archivó como un error.\n\nEl hueco se llenó en 1937, y no fue obra de ningún minero. Emilio Segrè, un físico italiano que el verano anterior había visitado en California el laboratorio de Ernest Lawrence, recibió por correo una lámina de molibdeno que había formado parte del deflector de su ciclotrón. Estaba radiactiva, y faltaba saber por qué. Con su colega Carlo Perrier, Segrè aisló en la Universidad de Palermo, tras una larga serie de separaciones químicas, la parte radiactiva y demostró por exclusión que pertenecía a un elemento con cuarenta y tres protones. Diez años después recibió nombre: tecnecio, del griego technetos, «artificial», porque era el primer elemento que se fabricaba en lugar de encontrarse.\n\n¿Por qué tardó tanto en aparecer? Porque en la Tierra casi no queda. Es el elemento más ligero de la tabla sin un solo isótopo estable, y el más longevo tarda unos cuatro millones de años en perder la mitad de sus átomos. Es mucho tiempo, pero la Tierra tiene más de cuatro mil millones de años. Desde que se formó han pasado más de mil de esos periodos, y la probabilidad de que sobreviva un solo átomo original es prácticamente nula. Lo poco que hay se renueva desde dentro: en 1962 se aisló tecnecio en una pechblenda africana, y procedía de la fisión espontánea del uranio.\n\nY, sin embargo, hay un lugar donde el tecnecio sí se deja ver. En 1952, el astrónomo Paul Merrill detectó sus líneas en la luz de unas gigantes rojas de tipo S. Son estrellas cercanas al final de su vida. El tecnecio se transforma en otros elementos en unos pocos millones de años, y aquellas estrellas son mucho más viejas: el que Merrill veía tenía que haberse formado allí mismo. Hasta entonces, que los elementos pesados se forjaran dentro de las estrellas era solo una hipótesis; aquel tecnecio la reforzó.\n\nHoy el tecnecio se usa sobre todo en los hospitales. El isótopo que se emplea es el tecnecio-99m, que pierde la mitad de sus átomos cada seis horas y emite rayos gamma que las cámaras detectan con facilidad. Con ellos se obtienen imágenes de huesos, corazón, tiroides o pulmones. La vida corta es su virtud: el paciente recibe poca radiación en total, porque el isótopo se desintegra casi del todo en un día y las imágenes se logran deprisa.\n\nEsas seis horas no dan para un viaje largo, así que el tecnecio-99m se obtiene en el propio hospital. Lo que llega es su progenitor, el molibdeno-99, que tarda casi tres días en perder la mitad de sus átomos y va dejando tecnecio-99m a medida que se desintegra. Así el hospital dispone de tecnecio nuevo cada día. El molibdeno, en forma de molibdato, va fijado en el generador sobre alúmina ácida, dentro de una columna blindada. Para recoger el tecnecio se hace pasar por la columna una solución salina, que lo arrastra y deja el molibdeno atrás.\n\nEs raro en un sentido muy concreto: no escasea porque esté escondido, sino porque sus átomos duran poco y la Tierra los fue perdiendo desde el principio. Esa misma brevedad es la que lo delató en las estrellas y la que lo hace útil a la cabecera del enfermo.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-006-A-1",
+          "type": "LITERAL",
+          "stem": "¿Cómo demostraron los dos científicos de Palermo que aquella radiactividad pertenecía al elemento 43?",
+          "options": [
+            "Fotografiando sus rayos X, igual que el equipo alemán.",
+            "Excluyendo otros elementos con separaciones químicas.",
+            "Midiendo la masa de sus átomos con un espectrógrafo.",
+            "Contando sus emisiones con un detector de partículas."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 971,
+          "sourceCharEnd": 1192,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de Perrier y Segrè (aislar y excluir). El cebo «rayos X» sale del texto —es el método del equipo alemán del primer párrafo—, así que hay que distinguir qué método fue de quién. Los otros dos instrumentos son verosímiles y no aparecen. El enunciado no nombra a Segrè ni a Perrier para no regalar B-1 por descarte. Riesgo de filtro 1: quien sepa radioquímica acierta por oficio."
+        },
+        {
+          "id": "div-006-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué propiedad del tecnecio explica casi todo lo que cuenta el texto?",
+          "options": [
+            "Que su química es casi idéntica a la del manganeso.",
+            "Que fue el primer elemento fabricado por el ser humano.",
+            "Que sus átomos se desintegran en muy poco tiempo.",
+            "Que solo se forma dentro de las estrellas más viejas."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Los tres cebos son propiedades que el texto sí cuenta y que no son la que lo recorre: la química parecida al manganeso (párrafo 1), haber sido el primer elemento fabricado (párrafo 2, y es literalmente cierto) y formarse en las estrellas (párrafo 4; además contradice el párrafo 2). El enunciado no enumera los fenómenos que explica la correcta, para no regalar B-2. Riesgo de filtro 1: quien sepa que el tecnecio es radiactivo llega a ella sin leer."
+        },
+        {
+          "id": "div-006-A-3",
+          "type": "INFERENCE",
+          "stem": "A las ocho de la mañana se administra tecnecio-99m a un paciente. ¿Qué parte de esa cantidad sigue sin desintegrarse a las ocho de la tarde?",
+          "options": [
+            "La mitad.",
+            "Una octava parte.",
+            "Una decimosexta parte.",
+            "Una cuarta parte."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2491,
+          "sourceCharEnd": 2645,
+          "answerableWithoutText": false,
+          "notes": "El texto da la semivida (seis horas) y define qué es perder la mitad, pero no hace esta cuenta: hay que ver que doce horas son dos semividas. Las cuatro opciones son una, dos, tres y cuatro semividas, en orden barajado. Sin el dato de las seis horas no se puede calcular, solo adivinar al 25 %."
+        },
+        {
+          "id": "div-006-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué no sobrevive en la Tierra ni un átomo del tecnecio que había al formarse el planeta?",
+          "options": [
+            "Porque la Tierra es mil veces más vieja que el plazo en que pierde la mitad.",
+            "Porque se hundió hacia el núcleo del planeta junto con el hierro fundido.",
+            "Porque los volcanes lo expulsaron a la atmósfera y esta lo perdió en el espacio.",
+            "Porque el uranio de las rocas lo va destruyendo a medida que se desintegra."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1642,
+          "sourceCharEnd": 1781,
+          "answerableWithoutText": false,
+          "notes": "Los cebos son causas verosímiles de que un elemento falte. Dos son geoquímica que no sale en el texto; el del uranio usa una palabra del texto al revés (allí el uranio lo produce, no lo destruye) y solo lo descarta quien lo recuerde. La correcta compara la edad de la Tierra con el plazo del isótopo con otras palabras que A-2 (átomos, desintegrarse, tiempo) y que B-4, para que un ítem no regale el otro. Es el ítem más expuesto a la lógica general: cualquiera deduce que un elemento inestable ya no está. Lo decide el filtro 1."
+        },
+        {
+          "id": "div-006-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánto tarda el isótopo más longevo del tecnecio en perder la mitad de sus átomos?",
+          "options": [
+            "Unos cuatro mil años.",
+            "Unos cuatro millones de años.",
+            "Unos cuatrocientos mil años.",
+            "Unos cuatro mil millones de años."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1415,
+          "sourceCharEnd": 1567,
+          "answerableWithoutText": false,
+          "notes": "Cuatro órdenes de magnitud, todos con «cuatro». «Cuatro mil millones» es la edad de la Tierra, que aparece dos frases después: el cebo es texto, no ruido. La cifra coincide en todas las fuentes consultadas (Los Álamos, Wikipedia); lo que discrepa entre ellas es cuál de los isótopos 97 y 98 es el más longevo, y por eso el texto no lo nombra."
+        },
+        {
+          "id": "div-006-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se cuenta un anuncio de 1925. ¿Qué nombre dio a su elemento el equipo alemán?",
+          "options": [
+            "Nipponio.",
+            "Polinio.",
+            "Ilmenio.",
+            "Masurio."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 517,
+          "sourceCharEnd": 572,
+          "answerableWithoutText": false,
+          "notes": "Dos de los cebos, nipponio y polinio, salen en el mismo párrafo como anuncios anteriores: hay que recordar cuál fue de quién. Ilmenio fue también un anuncio falso real y no está en el texto. «Masurio» no reaparece en el último 20 %."
+        },
+        {
+          "id": "div-006-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta producir tecnecio-99m para un hospital?",
+          "options": [
+            "Que no sale más caro que otros trazadores.",
+            "Que no se ha abaratado con los generadores.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende de lo lejos que esté el reactor."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de dinero en ningún sitio (comprobado sobre precio, coste, cuesta, caro y barato) y es lo primero que un lector espera de una técnica que llega a casi todos los hospitales. Las cuatro llevan «no», para que la correcta no destaque por ser la única negativa, y los tres cebos hablan de producir, no de pagar. Sin absolutos («nunca», «cualquier»), que delataban al cebo."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-006-B-1",
+          "type": "LITERAL",
+          "stem": "¿Quién detectó las líneas del tecnecio en la luz de unas gigantes rojas?",
+          "options": [
+            "Paul Merrill.",
+            "Emilio Segrè.",
+            "Carlo Perrier.",
+            "Ernest Lawrence."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1988,
+          "sourceCharEnd": 2085,
+          "answerableWithoutText": false,
+          "notes": "Los cuatro nombres salen en el texto, así que solo sirve haber retenido quién hizo qué. No hay nombre famoso que atraiga por sí solo, salvo Lawrence, que es el más conocido y no es la respuesta."
+        },
+        {
+          "id": "div-006-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "El tecnecio casi no existe en la Tierra porque nadie supo buscarlo, y por eso hubo que fabricarlo.",
+            "El tecnecio casi no existe en la Tierra porque las estrellas lo consumen, y por eso llega tan poco.",
+            "El tecnecio casi no existe en la Tierra porque se gasta en los hospitales, y por eso escasea.",
+            "El tecnecio casi no existe en la Tierra porque su vida es corta, y por eso sirve en medicina."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten la mitad que el texto deja clara —casi no hay— y difieren en el porqué. La primera contradice los dos primeros párrafos (se buscó durante décadas); las otras dos son lecturas erróneas de los párrafos 4 y 5. Distinta plantilla que A-2, que pregunta por la causa común y no por el resumen."
+        },
+        {
+          "id": "div-006-B-3",
+          "type": "INFERENCE",
+          "stem": "Un generador de hospital recibe una carga nueva de molibdeno-99. ¿Cuánto tiempo pasa, más o menos, hasta que de esa carga solo queda una octava parte?",
+          "options": [
+            "Unos seis días.",
+            "Unos nueve días.",
+            "Unos tres días.",
+            "Unos doce días."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2983,
+          "sourceCharEnd": 3142,
+          "answerableWithoutText": false,
+          "notes": "Paralelo de A-3 con la cuenta al revés (del tiempo a la fracción). Una octava parte son tres semividas: unos nueve días con «casi tres» por semivida. Usa otra fracción que A-3 para que un ítem no dé pistas del otro."
+        },
+        {
+          "id": "div-006-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el tecnecio hallado en aquellas gigantes rojas tenía que haberse formado allí mismo?",
+          "options": [
+            "Porque las gigantes rojas lo reciben de otras estrellas cuando chocan con ellas.",
+            "Porque solo la fusión del hidrógeno puede producir las líneas que se ven en su luz.",
+            "Porque el que hubiera al nacer esas estrellas ya se habría transformado hace mucho.",
+            "Porque en la Tierra no queda tecnecio con el que comparar su espectro."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2130,
+          "sourceCharEnd": 2307,
+          "answerableWithoutText": false,
+          "notes": "El enunciado no nombra a Merrill para no regalar B-1. La correcta pone el razonamiento de otra manera que A-4 (lo que hubiera al nacer ya se habría transformado), para que las dos correctas de las dos variantes no compartan plantilla. El tercer cebo es texto (en la Tierra casi no queda) usado como causa donde no lo es."
+        },
+        {
+          "id": "div-006-B-5",
+          "type": "DETAIL",
+          "stem": "¿Sobre qué material va fijado el molibdeno dentro del generador?",
+          "options": [
+            "Alúmina ácida.",
+            "Gel de sílice.",
+            "Carbón activo.",
+            "Resina iónica."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3195,
+          "sourceCharEnd": 3310,
+          "answerableWithoutText": false,
+          "notes": "Cuatro soportes cromatográficos reales, de la misma longitud. Riesgo de filtro 1: quien conozca los generadores de radiofarmacia sabe que es alúmina."
+        },
+        {
+          "id": "div-006-B-6",
+          "type": "RETENTION",
+          "stem": "En la primera parte del texto, ¿de qué parte del ciclotrón procedía la lámina de molibdeno que llegó a Palermo?",
+          "options": [
+            "Del electroimán.",
+            "Del deflector.",
+            "De un duante.",
+            "De la cámara de vacío."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 709,
+          "sourceCharEnd": 926,
+          "answerableWithoutText": false,
+          "notes": "Cuatro piezas reales de un ciclotrón. «Deflector» no reaparece en el resto del texto."
+        },
+        {
+          "id": "div-006-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que se hizo con la lámina de molibdeno una vez analizada?",
+          "options": [
+            "Que no se devolvió al laboratorio de origen.",
+            "Que no se conservó tras los análisis.",
+            "Que no se pudo usar en otro experimento.",
+            "Que nada de eso se contaba en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto sigue la lámina hasta que se analiza y no dice qué fue de ella, que es justo lo que el lector espera al final de la historia. Molde distinto del de A-7: aquí la correcta es «nada se contaba», sin la palabra «texto», para que no destaque."
+        }
+      ]
+    }
+  ]
+}

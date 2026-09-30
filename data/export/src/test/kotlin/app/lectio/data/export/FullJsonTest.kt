@@ -1,8 +1,18 @@
 package app.lectio.data.export
 
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.ExperimentDesign
+import app.lectio.core.model.ExperimentId
+import app.lectio.core.model.ExperimentMetric
+import app.lectio.core.model.ExperimentRunRecord
+import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.FatigueReportRecord
+import app.lectio.core.model.PredictedOutcome
+import app.lectio.core.model.PredictionDirection
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TransferTestRecord
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -111,6 +121,10 @@ class FullJsonTest : StringSpec({
             // marca del salto nuevo y **pierde las anteriores**, así que el gráfico dibujaría un corte
             // menos de los que hubo y un salto de 40 WPM parecería progreso.
             "discontinuities",
+            // Las tres de la v10 (fase 8). Sin ellas, restaurar devuelve un experimento **sin su
+            // preregistro** —y una predicción escrita después de ver los números no es un preregistro
+            // (docs/08 §2)— y una serie de transferencia sin saber qué prueba era cada punto.
+            "experiments", "experimentSlots", "transfers",
             // Las seis que el paquete de investigación no lleva. Este test es lo que impide que el
             // volcado vuelva a quedarse sin ellas: sin `texts` cada sesión restaurada apuntaría a un
             // texto que no existe, y sin las del adaptativo se perdería la curva entera.
@@ -135,6 +149,48 @@ class FullJsonTest : StringSpec({
         vuelta.backup.data.discontinuities shouldContainExactly listOf(marca)
     }
 
+    "un experimento va y vuelve con su predicción entera, que es lo que lo hace un preregistro" {
+        // La predicción viaja **estructurada** y no en prosa (docs/03 §2.9, `PredictedOutcome`): es lo
+        // que permite decir «se cumple» o «no se cumple» fuera de la app. Si un campo de los cuatro se
+        // perdiera por el camino, el veredicto dejaría de ser comprobable y nada fallaría al restaurar.
+        val abierto = experimentoAbierto()
+        val plaza = plazaCumplida()
+
+        val volcado = FullJson.dump(
+            ExportData(experiments = listOf(abierto), experimentSlots = listOf(plaza)),
+            context,
+        )
+        val vuelta = FullJsonReader.parse(volcado, expectedLectioSchema = context.lectioSchemaVersion)
+
+        vuelta.shouldBeInstanceOf<BackupParse.Ok>()
+        vuelta.backup.data.experiments shouldContainExactly listOf(abierto)
+        withClue("y la plaza con su reparto: el brazo, el trozo reservado y la sesión que la cumplió") {
+            vuelta.backup.data.experimentSlots shouldContainExactly listOf(plaza)
+        }
+    }
+
+    "una prueba de transferencia vuelve con su «no había con qué equiparar», SIN volverse un false" {
+        // `matched` nulo es la primera prueba de ese número y un false es «no cumplió las tolerancias
+        // de docs/08 §4.2». Son dos cosas distintas, y un volcado que las confundiera convertiría una
+        // comparación que no existe en una comparación débil. Es la misma distinción que P1 hace en la
+        // interfaz, aquí en el fichero del que se restaura.
+        val prueba = pruebaSinReferencia()
+
+        val vuelta = FullJsonReader.parse(
+            FullJson.dump(ExportData(transfers = listOf(prueba)), context),
+            expectedLectioSchema = context.lectioSchemaVersion,
+        )
+
+        vuelta.shouldBeInstanceOf<BackupParse.Ok>()
+        val vuelto = vuelta.backup.data.transfers.single()
+        vuelto shouldBe prueba
+        withClue("los tres nulos de la equiparación, uno a uno") {
+            vuelto.matched shouldBe null
+            vuelto.referenceSegmentId shouldBe null
+            vuelto.difficultyDelta shouldBe null
+        }
+    }
+
     "el paquete de investigación no lleva los textos ni el adaptativo, y sí las marcas" {
         // El volcado y el paquete son dos ficheros con dos propósitos, y mezclar sus contenidos haría
         // que uno de los dos dejara de cumplir el suyo (docs/03 §5): el paquete es para analizar.
@@ -147,6 +203,60 @@ class FullJsonTest : StringSpec({
         }
     }
 })
+
+/**
+ * Un experimento **en curso** y con la predicción negativa de docs/08 §3 para B: sin diferencia, con
+ * su diferencia mínima, que es lo que la vuelve comprobable.
+ */
+private fun experimentoAbierto() = ExperimentRunRecord(
+    id = "e1",
+    templateId = ExperimentId.B_RSVP_VS_CONVENTIONAL,
+    name = "¿Me sirve el RSVP?",
+    hypothesis = "Leeré más rápido con la misma comprensión.",
+    prediction = PredictedOutcome(
+        metric = ExperimentMetric.EFFECTIVE_WPM,
+        direction = PredictionDirection.NO_DIFFERENCE,
+        favoredArm = null,
+        minimumDifference = 20.0,
+    ),
+    design = ExperimentDesign.WITHIN_SUBJECT_COUNTERBALANCED,
+    arms = listOf(ReadingMode.RSVP.name, ReadingMode.CONVENTIONAL.name),
+    plannedSessionsPerArm = 12,
+    textAssignmentSeed = 7L,
+    genre = TextGenre.DIVULGACION,
+    targetWpm = 400,
+    chunkWordsPerFixation = null,
+    deviceModel = "Pixel 8",
+    appVersionCode = 42,
+    startedAt = Instant.parse("2026-09-01T10:00:00.123456789Z"),
+    endedAt = null,
+    conclusion = null,
+)
+
+/** Una plaza ya **cumplida**: su sesión la leyó, y eso es parte de lo que tiene que volver igual. */
+private fun plazaCumplida() = ExperimentSlotRecord(
+    id = "sl1",
+    runId = "e1",
+    sessionIndex = 0,
+    arm = ReadingMode.RSVP.name,
+    textId = "t1",
+    segmentId = "t1-seg0",
+    sessionId = "s1",
+)
+
+/** La primera prueba de su número: sin referencia, así que su equiparación es **nula** y no un false. */
+private fun pruebaSinReferencia() = TransferTestRecord(
+    id = "tt1",
+    sessionId = "s1",
+    stepIndex = 3,
+    probe = 2,
+    textId = "t1",
+    segmentId = "t1-seg0",
+    referenceSegmentId = null,
+    difficultyDelta = null,
+    lengthRatio = null,
+    matched = null,
+)
 
 private fun probe(
     score: Double? = 0.5,

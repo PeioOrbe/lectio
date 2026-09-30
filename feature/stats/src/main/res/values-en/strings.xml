@@ -36,6 +36,8 @@
     <string name="stats_plan_full">Full session</string>
     <string name="stats_plan_short">Short session</string>
     <string name="stats_plan_baseline">Baseline</string>
+    <string name="stats_plan_experiment">Experiment</string>
+    <string name="stats_plan_transfer">Transfer</string>
     <string name="stats_plan_row_note">These figures are the level text’s; its other measured readings count in the averages of their mode.</string>
     <string name="stats_plan_row_not_read">It closed before the level text: there is no reading to summarise here.</string>
     <string name="stats_baseline_row">The baseline reads two texts and neither one sums up the session: each counts in the averages of its mode.</string>

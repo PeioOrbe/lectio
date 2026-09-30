@@ -16,10 +16,25 @@ import kotlinx.coroutines.flow.combine
  */
 
 /**
- * Hasta la fase 8 no hay prueba de transferencia que superar (docs/08 §4): el nivel 7 la pide y
- * entra siempre como no superada, y el veredicto lo dice (`LevelVerdict.transferMissing`). Lo
- * comparten `ApplySessionOutcome` y [ObserveLevelStatus], para que el cierre de una sesión y la
- * pantalla no discrepen sobre si el nivel 8 se abre.
+ * Si el nivel 7 tiene su prueba de transferencia superada (docs/07 §6), que es lo único que le falta
+ * cuando ya lleva sus cinco sesiones. La regla es la de [TransferTests.levelSevenPassed] —una prueba
+ * **número 2**, medida y dentro del análisis, con comprensión bruta ≥ 0,80— y aquí solo se decide **a
+ * quién preguntarla**: la comparten `ApplySessionOutcome` y [ObserveLevelStatus], para que el cierre de
+ * una sesión y la pantalla no discrepen sobre si el nivel 8 se abre.
+ *
+ * [tests] es null mientras nadie implemente `TransferRepository`, y entonces el veredicto es
+ * [TRANSFER_TEST_PASSED]: sin implementación no hay ninguna fila de `transfer_test` guardada, así que el
+ * false es el hecho y no un centinela. Cuando la capa C de la fase 8 lo implemente, los dos módulos de
+ * Hilt que construyen a los dos tienen que pasarlo, y **ninguna guarda automática lo comprueba** —es la
+ * misma forma del defecto que la fase 6 pagó caro (informe de la capa B)—.
+ */
+internal suspend fun levelSevenTransferPassed(tests: TransferTestPassed?): Boolean =
+    tests?.levelSeven() ?: TRANSFER_TEST_PASSED
+
+/**
+ * Lo que vale la prueba del nivel 7 cuando no hay a quién preguntarla: **no superada**. Darla por
+ * superada abriría el nivel 8 sin haber medido nada (CLAUDE.md, regla 2), y el veredicto lo dice con sus
+ * palabras (`LevelVerdict.transferMissing`).
  */
 internal const val TRANSFER_TEST_PASSED = false
 
@@ -70,8 +85,20 @@ class ObserveLevelStatus(
     private val levels: LevelRepository,
     private val profiles: ProfileRepository,
     private val table: LevelTable = LevelTable(),
+    /**
+     * Las pruebas de transferencia, para el criterio del nivel 7 ([levelSevenTransferPassed]); null
+     * mientras nadie implemente el puerto, y entonces entra como no superada. Va al final y con valor por
+     * defecto para no romper a quien ya construye esto.
+     *
+     * **No entra en el `combine`**, así que el veredicto se recalcula cuando cambia alguna de sus cuatro
+     * fuentes y no en cuanto se escribe una fila de `transfer_test`. Hoy eso no se puede notar: una prueba
+     * se anota en el paso de lectura de su sesión, y esa sesión se cierra después (docs/08 §4). Si algún
+     * día se anotara una prueba sin tocar ninguna sesión, aquí haría falta `TransferRepository.observeAll`.
+     */
+    transfers: TransferRepository? = null,
 ) {
     private val progression = LevelProgression(table)
+    private val transferTests = transfers?.let { TransferTestPassed(sessions, it) }
 
     operator fun invoke(): Flow<LevelOverview?> = combine(
         levels.observeAll(),
@@ -85,6 +112,8 @@ class ObserveLevelStatus(
             .mapNotNull { step -> byId[step.sessionId]?.let { LevelStep(it, step) } }
             .filter { it.counts }
             .groupBy { requireNotNull(it.session.levelId) }
+        // una vez y no una por nivel: solo el 7 la pide, y la regla lee las pruebas y sus pasos
+        val transfer = levelSevenTransferPassed(transferTests)
         LevelOverview(
             profile = profile,
             levels = table.levels.map { definition ->
@@ -93,7 +122,7 @@ class ObserveLevelStatus(
                 val verdict = progression.evaluate(
                     levelId = definition.id,
                     sessions = counting[definition.id].orEmpty().toLevelSessions(),
-                    transferTestPassed = TRANSFER_TEST_PASSED,
+                    transferTestPassed = transfer,
                 )
                 LevelStatus(definition, row, verdict, current = profile.currentLevel == definition.id)
             },

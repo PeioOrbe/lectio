@@ -256,7 +256,8 @@ class AdaptiveStepsTest : StringSpec({
             }
             // la narrativa, leída a medias hace poco: sin géneros contados, la propone «Seguir leyendo»
             h.sessions.create(TestRecords.session("leyendo", "nar", "nark0", 1_000, completed = false))
-            val plan = PlanProgramSession(texts, h.sessions, h.profiles)
+            // sin experimentos: lo que se mide aquí es la preferencia por género, no la reserva de plazas
+            val plan = PlanProgramSession(texts, h.sessions, h.profiles, experiments = null)
             (plan(6) as ProgramPlan.Ready).textId shouldBe "nar"
 
             val sixth = h.apply(plans.full(*program(), levelId = 6).id).level.shouldNotBeNull()
@@ -340,7 +341,8 @@ class AdaptiveStepsTest : StringSpec({
             }
             // «Seguir leyendo» propone la narrativa mientras ningún género cuente
             h.sessions.create(TestRecords.session("leyendo", "nar", "nark0", 1_000, completed = false))
-            val plan = PlanProgramSession(texts, h.sessions, h.profiles)
+            // sin experimentos: lo que se mide aquí es la preferencia por género, no la reserva de plazas
+            val plan = PlanProgramSession(texts, h.sessions, h.profiles, experiments = null)
 
             // tras el paso 9 de la completa: el paso del nivel ya tiene su comprensión, falta la retención
             val open = plans.full(

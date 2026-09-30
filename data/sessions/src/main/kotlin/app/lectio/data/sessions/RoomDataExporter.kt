@@ -2,10 +2,12 @@ package app.lectio.data.sessions
 
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
+import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.PresentationSampleEntity
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
+import app.lectio.data.export.DeviceDiscontinuityRecord
 import app.lectio.data.export.ExportContext
 import app.lectio.data.export.ExportData
 import app.lectio.data.export.FullJson
@@ -60,6 +62,8 @@ class RoomDataExporter(
     private val levels get() = lectio.levelDao()
     private val profiles get() = lectio.profileDao()
     private val discontinuities get() = lectio.discontinuityDao()
+    private val experimentRuns get() = lectio.experimentDao()
+    private val transferTests get() = lectio.transferDao()
 
     override suspend fun writeTo(
         out: OutputStream,
@@ -111,6 +115,14 @@ class RoomDataExporter(
             // Sin esta línea el campo se queda con su `emptyList()` por defecto: compila, y el volcado
             // sale sin ni una marca de cambio de dispositivo. Es justo lo que §25d existe para evitar.
             discontinuities = discontinuities.allForExport().map { it.toRecord() },
+            // Las tres de la v10, con el mismo aviso que la línea de arriba: los campos de [ExportData]
+            // traen `emptyList()` por defecto, así que olvidarlas no rompe nada y deja el paquete con
+            // tres cabeceras y cero filas, que se lee como «no hubo ningún experimento». Van las dos
+            // tablas del experimento seguidas porque salen del mismo DAO: el preregistro escribe la fila
+            // y su reparto en una transacción, y leerlos separados no tendría sentido.
+            experiments = experimentRuns.allRunsForExport().map { it.toRecord() },
+            experimentSlots = experimentRuns.allSlotsForExport().map { it.toRecord() },
+            transfers = transferTests.allForExport().map { it.toRecord() },
             // Las seis que solo van al volcado. Se leen siempre, también para el paquete, y ahí las
             // ignora `ResearchBundleWriter`: son unos cientos de filas contra las decenas de miles
             // de `presentation_sample`, y partir la lectura en dos caminos es una forma de que uno
@@ -159,4 +171,19 @@ internal fun PresentationSampleEntity.toRecord() = PresentationSampleRecord(
     orpIndex = orpIndex,
     orpStrategyId = orpStrategyId,
     anchorRelaxed = anchorRelaxed,
+)
+
+/**
+ * La marca de cambio de dispositivo a su registro, para que la tabla **también se exporte** y no solo se
+ * restaure: sin esto el volcado saldría con `discontinuities` vacío y un tercer móvil perdería los cortes
+ * anteriores, que es medio arreglo de docs/10 §25d.
+ *
+ * Vive con las otras dos de este fichero y no junto al `toEntity` que la restaura, que está en
+ * `RoomDataImporter.kt`: el sentido de leer es de aquí. Estuvo allí un tiempo porque la oleada que la
+ * escribió no podía tocar este fichero.
+ */
+internal fun DeviceDiscontinuityEntity.toRecord() = DeviceDiscontinuityRecord(
+    detectedAt = detectedAt,
+    fromDeviceModels = fromDeviceModels,
+    toDeviceModel = toDeviceModel,
 )

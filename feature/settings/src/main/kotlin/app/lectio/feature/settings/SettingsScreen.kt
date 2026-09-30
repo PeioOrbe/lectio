@@ -719,7 +719,7 @@ private fun RestoreReportNote(report: RestoreReport) {
 }
 
 /**
- * Los ocho casos de [RestoreNotice], cada uno con su cadena en los dos idiomas (docs/03 §5).
+ * Los diez casos de [RestoreNotice], cada uno con su cadena en los dos idiomas (docs/03 §5).
  *
  * **El `when` es exhaustivo y eso es el mecanismo, no un detalle de estilo**: el día que la capa de datos
  * tenga algo nuevo que contar de una restauración, esto no compila hasta que ese hecho tenga su frase en
@@ -737,7 +737,7 @@ private fun RestoreReportNote(report: RestoreReport) {
  *    lector y no una oferta de la aplicación.
  *
  * @param locale el idioma de la interfaz, que entra por parámetro porque quien pinta el informe ya lo
- *  tiene: leerlo ocho veces en el `when` no lo haría más cierto.
+ *  tiene: leerlo diez veces en el `when` no lo haría más cierto.
  */
 @Composable
 private fun noticeText(
@@ -775,6 +775,19 @@ private fun noticeText(
         appDate(notice.at),
     )
     RestoreNotice.DiscontinuityNotMarked -> stringResource(R.string.settings_data_notice_discontinuity_not_marked)
+    // No promete que cerrándolos se pueda preregistrar otro: este caso cuenta los que **entran**, y esta
+    // base puede tener además el suyo (el KDoc del caso lo dice). Y no ofrece cerrarlos, porque cerrar un
+    // experimento es afirmar que terminó, y eso no lo sabe una restauración.
+    is RestoreNotice.ExperimentsInProgress -> stringResource(
+        R.string.settings_data_notice_experiments_in_progress,
+        formatCount(notice.count, locale),
+    )
+    // Tampoco ofrece volver a leerlas: nada en la aplicación libera una plaza cumplida, y ofrecerlo
+    // prometería una operación que no existe.
+    is RestoreNotice.SlotsWithMissingSession -> stringResource(
+        R.string.settings_data_notice_slots_without_session,
+        formatCount(notice.count, locale),
+    )
 }
 
 /** No se pudo, con lo que dijera el sistema si dijo algo. Si no dijo nada, no se inventa un motivo. */

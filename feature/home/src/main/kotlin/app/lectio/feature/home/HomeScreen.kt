@@ -43,7 +43,8 @@ import app.lectio.engine.adaptive.LevelTable
  *
  * Arriba «Entrenar», con el nivel vigente y su palanca (fase 5); después la sesión sin terminar —una
  * lectura de un texto o una sesión con plan, con el paso por el que va—, el trozo con el que seguir, las
- * entradas —biblioteca, ejercicios, importar un archivo, pegar un texto— y los textos más recientes, que
+ * entradas —biblioteca, ejercicios, **experimentos** (desde la fase 8), importar un archivo, pegar un
+ * texto— y los textos más recientes, que
  * abren su ficha. En la barra, el perfil, las **estadísticas** (el panel de §8.1–8.3, desde la fase 7) y los
  * ajustes. Ningún WPM **aquí**: un WPM de resultado sin su comprensión no se enseña (CLAUDE.md, regla 2), y
  * el inicio no enseña ninguno en absoluto; los que hay viven en el panel, con su comprensión al lado, y se
@@ -112,6 +113,16 @@ fun HomeScreen(
                         title = stringResource(I18nR.string.nav_drills),
                         subtitle = stringResource(R.string.home_drills_subtitle),
                         onClick = { onIntent(HomeIntent.OpenDrills) },
+                    )
+                    // Experimentos (docs/08 §2–§3): la entrada va aquí y no en la barra superior, que con
+                    // la letra al 200 % ya no tiene sitio para una cuarta acción. El subtítulo **describe la
+                    // pantalla** y no dice si hoy se puede preregistrar: eso depende del corpus y lo calcula
+                    // la lista con la negativa del caso de uso, y copiarlo aquí sería una segunda versión del
+                    // mismo hecho, que es como se contradicen dos sitios (G309).
+                    EntryCard(
+                        title = stringResource(I18nR.string.nav_experiments),
+                        subtitle = stringResource(R.string.home_experiments_subtitle),
+                        onClick = { onIntent(HomeIntent.OpenExperiments) },
                     )
                     EntryCard(
                         title = stringResource(R.string.home_import_file),
@@ -225,6 +236,11 @@ internal fun planKindLabel(kind: SessionPlanKind): Int = when (kind) {
     SessionPlanKind.FULL -> R.string.home_plan_full
     SessionPlanKind.SHORT -> R.string.home_plan_short
     SessionPlanKind.BASELINE -> R.string.home_plan_baseline
+    // Las dos de la fase 8 se retoman como cualquier sesión con plan: quedan abiertas igual, y no
+    // ofrecerlas dejaría una lectura de un experimento a medias sin forma de volver a ella dentro de su
+    // ventana, que es justo lo que la tarjeta existe para evitar.
+    SessionPlanKind.EXPERIMENT -> R.string.home_plan_experiment
+    SessionPlanKind.TRANSFER -> R.string.home_plan_transfer
     SessionPlanKind.READING -> error("una lectura de un texto no tiene tarjeta con plan")
 }
 

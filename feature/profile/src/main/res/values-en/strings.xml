@@ -6,6 +6,8 @@
     <string name="training_session_title_full">Full session</string>
     <string name="training_session_title_short">Short session</string>
     <string name="training_session_title_baseline">Baseline</string>
+    <string name="training_session_title_experiment">Experiment session</string>
+    <string name="training_session_title_transfer">Transfer test</string>
     <string name="training_session_header">%1$d of %2$d · %3$s · %4$s</string>
     <string name="training_session_header_untimed">%1$d of %2$d · %3$s</string>
     <plurals name="training_session_minutes">

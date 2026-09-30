@@ -49,6 +49,9 @@ import org.robolectric.annotation.GraphicsMode
  * Y el de un paso de una sesión con plan (docs/02 §4): nada de lo que congela el snapshot,
  * y en el par tampoco la velocidad, con el porqué. La captura es la del par; no hay otra al 200 % de
  * letra porque el lector no sigue la escala del sistema (`ReaderDensity`, docs/07 §10).
+ *
+ * Desde la fase 8, el de un bloque de un experimento (docs/10 §179c): ahí no hay fila de velocidad, ni
+ * con cifra ni sin ella.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -119,6 +122,34 @@ class ProgramPanelTest {
         )
     }
 
+    /**
+     * docs/10 §179c: en un bloque de un experimento el panel **no tiene fila de velocidad**. Ni la
+     * cifra —no se enseña mientras se mide— ni los botones —la fijó el preregistro, docs/08 §3.1—:
+     * queda la frase que dice las dos cosas. Sin captura: lo que cambia es una cadena.
+     */
+    @Test
+    fun enUnBloqueDeUnExperimentoNoHayFilaDeVelocidadNiCifra() {
+        compose.setContent {
+            LectioReaderTheme(ReaderTheme.DARK) {
+                ControlSheetContent(
+                    readingState(programLevel = null, planned = true, experiment = true),
+                    onIntent = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.reader_panel_speed_experiment)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.reader_panel_plan_note)).assertExists()
+        listOf(
+            context.getString(I18nR.string.reader_panel_speed),
+            context.getString(I18nR.string.reader_wpm, WPM),
+            context.getString(I18nR.string.reader_panel_slower, WPM_STEP),
+            context.getString(I18nR.string.reader_panel_faster, WPM_STEP),
+            context.getString(R.string.reader_panel_speed_locked),
+        ).forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+    }
+
     @Test
     fun enUnPasoFueraDelParLaVelocidadSiSeCambia() {
         compose.setContent {
@@ -143,10 +174,11 @@ class ProgramPanelTest {
         programLevel: Int?,
         planned: Boolean = false,
         speedLocked: Boolean = false,
+        experiment: Boolean = false,
     ): ReaderUiState.Reading {
         val measurer = rememberTextMeasurer(cacheSize = 0)
         val density = LocalDensity.current
-        return remember(programLevel, planned, speedLocked) {
+        return remember(programLevel, planned, speedLocked, experiment) {
             val widthPx = WIDTH_DP * density.density
             val heightPx = HEIGHT_DP * density.density
             val margin = prefs.horizontalMarginDp
@@ -168,6 +200,7 @@ class ProgramPanelTest {
                 programLevel = programLevel,
                 planned = planned,
                 speedLocked = speedLocked,
+                experiment = experiment,
             )
         }
     }

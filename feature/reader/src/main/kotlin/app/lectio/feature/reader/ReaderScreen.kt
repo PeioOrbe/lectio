@@ -275,23 +275,53 @@ private fun Readout(
  * Lo que dice abajo la pantalla de lectura: el WPM y, en el modo 4, las palabras por fijación, como
  * el dibujo de docs/07 §2.2 («380 WPM · 3 palabras/fijación»). Es un tope y no una media: un grupo
  * puede llevar menos si sus palabras son largas, nunca más.
+ *
+ * En un bloque de un experimento el WPM no se ve (docs/10 §179c) y queda la palanca sola —«3
+ * palabras/fijación»—, que no es un WPM sino un control (§179a). Sin palanca no queda nada: la línea
+ * sigue enseñando el tiempo que falta, que tampoco lo es.
  */
 @Composable
 private fun readoutLabel(state: ReaderUiState.Reading): String = when {
     // docs/07 §2.3: «340 WPM · 3 fijaciones/línea»
-    state.compiled is PagedBlock ->
-        stringResource(I18nR.string.reader_wpm_per_line, wpmLabel(state), state.snapshot.fixationsPerLine)
-    state.snapshot.groupsWords ->
-        stringResource(I18nR.string.reader_wpm_per_fixation, wpmLabel(state), state.snapshot.wordsPerFixation)
-    else -> wpmLabel(state)
+    state.compiled is PagedBlock -> withWpm(
+        state,
+        I18nR.string.reader_wpm_per_line,
+        R.string.reader_readout_fixations_per_line,
+        state.snapshot.fixationsPerLine,
+    )
+    state.snapshot.groupsWords -> withWpm(
+        state,
+        I18nR.string.reader_wpm_per_fixation,
+        R.string.reader_readout_words_per_fixation,
+        state.snapshot.wordsPerFixation,
+    )
+    else -> wpmLabel(state).orEmpty()
 }
 
-/** El WPM pedido y, si la renormalización no llega a él (§32c, límite de G2), también el que resulta. */
+/** La palanca [count] con el WPM delante ([both]) o sola ([alone]), según se pueda enseñar la cifra. */
 @Composable
-internal fun wpmLabel(state: ReaderUiState.Reading): String = if (state.resultingWpm != state.wpm) {
-    stringResource(I18nR.string.reader_wpm_resulting, state.wpm, state.resultingWpm)
-} else {
-    stringResource(I18nR.string.reader_wpm, state.wpm)
+private fun withWpm(
+    state: ReaderUiState.Reading,
+    both: Int,
+    alone: Int,
+    count: Int,
+): String {
+    val wpm = wpmLabel(state)
+    return if (wpm == null) stringResource(alone, count) else stringResource(both, wpm, count)
+}
+
+/**
+ * El WPM pedido y, si la renormalización no llega a él (§32c, límite de G2), también el que resulta.
+ *
+ * **Null en un bloque de un experimento** (docs/10 §179c): es el único sitio donde se decide si la
+ * cifra se enseña, y quien la pinta sabe qué poner en su lugar. Fuera de ahí no cambia nada.
+ */
+@Composable
+internal fun wpmLabel(state: ReaderUiState.Reading): String? = when {
+    !state.wpmVisible -> null
+    state.resultingWpm != state.wpm ->
+        stringResource(I18nR.string.reader_wpm_resulting, state.wpm, state.resultingWpm)
+    else -> stringResource(I18nR.string.reader_wpm, state.wpm)
 }
 
 /** Un borde tenue durante 120 ms tras cada gesto (docs/07 §2.5), por fotogramas. */

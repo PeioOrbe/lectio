@@ -40,6 +40,8 @@
     <string name="stats_plan_full">Sesión completa</string>
     <string name="stats_plan_short">Sesión corta</string>
     <string name="stats_plan_baseline">Línea base</string>
+    <string name="stats_plan_experiment">Experimento</string>
+    <string name="stats_plan_transfer">Transferencia</string>
     <string name="stats_plan_row_note">Los números son los del texto del nivel; sus demás lecturas medidas cuentan en las medias de su modo.</string>
     <string name="stats_plan_row_not_read">Se cerró antes del texto del nivel: no hay lectura que resumir aquí.</string>
     <string name="stats_baseline_row">La línea base lee dos textos y ninguno resume la sesión: cada uno cuenta en las medias de su modo.</string>

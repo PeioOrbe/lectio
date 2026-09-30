@@ -100,4 +100,47 @@ sealed interface RestoreNotice {
      * línea en el gráfico que no está.
      */
     data object DiscontinuityNotMarked : RestoreNotice
+
+    /**
+     * Experimentos que entran **en curso**, con su `endedAt` nulo (docs/03 §5, la v10 de la fase 8).
+     *
+     * **No es un recuento cosmético.** Como mucho puede haber un experimento en curso, y eso no lo
+     * garantiza el esquema —SQLite tiene índices parciales y Room no los declara— sino
+     * [ExperimentRepository.preregister], mirando dentro de su transacción. Una restauración **no
+     * atraviesa esa transacción**: escribe las filas del fichero tal como están. Así que después de
+     * restaurar puede haber uno abierto que el lector no ha abierto, y con él no se puede preregistrar
+     * ninguno: enterarse por el informe es enterarse a tiempo, y no por una negativa que no espera.
+     *
+     * Cuenta **los que entran** y no los que trae el fichero: uno que ya estaba en esta base con ese
+     * mismo identificador no lo escribe esta restauración y ya bloqueaba antes. Es el mismo criterio
+     * que [DuplicateTexts], que solo cuenta el duplicado de verdad.
+     *
+     * Por eso quien lo pinte **no puede prometer que cerrando estos se pueda preregistrar otro**: esta
+     * base puede tener además el suyo, y este caso no lo sabe. Lo que dice es cuántos entran abiertos.
+     */
+    data class ExperimentsInProgress(val count: Int) : RestoreNotice
+
+    /**
+     * Plazas de un experimento que entran **cumplidas y sin su sesión**: su `sessionId` nombra una
+     * lectura que no va a estar —ni entra del fichero, porque no venía o porque se quedó fuera con su
+     * texto, ni la tiene ya esta base—.
+     *
+     * **El `sessionId` se conserva, y ahí está la decisión.** Ponerlo a null «para que la plaza se
+     * pueda volver a leer» **inventaría historia**: diría que la plaza está libre cuando su trozo ya
+     * se leyó, y soltaría un texto gastado para que una sesión de entrenamiento lo usara como material
+     * nuevo, que es justo lo que la reserva existe para impedir (docs/06 §1). La plaza se queda
+     * cumplida y lo que se puede decir es **cuántas**: su lectura no está aquí, así que ese
+     * experimento no se puede analizar entero en esta base. Eso es la verdad, y es peor esconderla.
+     *
+     * **Qué cuenta exactamente [count]**, porque de ahí depende cómo se pueda redactar: de las plazas
+     * que trae el fichero y pueden entrar, las que nombran una sesión que no está en esta base. No es
+     * «filas escritas» —una que ya estuviera con ese mismo identificador sigue contando, porque el
+     * hecho que describe sigue siendo verdad de esta base— ni es el total de plazas huérfanas de la
+     * base, que puede tener las suyas de otra copia. Restaurar dos veces el mismo fichero vuelve a
+     * decirlo, y es correcto: la lectura sigue sin estar.
+     *
+     * Quien lo pinte **no puede ofrecer volver a leerlas**: nada en la aplicación libera una plaza
+     * cumplida, y ofrecerlo prometería una operación que no existe.
+     */
+    data class SlotsWithMissingSession(val count: Int) : RestoreNotice
 }

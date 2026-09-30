@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-008",
+  "title": "Los peces de hielo",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato y las cifras descartadas por discrepancia están en fuentes/div-008.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2).",
+  "text": "A finales de la década de 1920, el biólogo noruego Ditlef Rustad abrió un pez recién capturado cerca de la isla Bouvet, un peñasco helado del Atlántico sur. Vio que la sangre no tenía color. El animal era pálido y tenía una mandíbula alargada, y Rustad lo apodó pez cocodrilo. Aquello parecía imposible, porque los manuales daban por seguro que todos los vertebrados tienen glóbulos rojos. Años después, otro biólogo noruego, Johan Ruud, examinó ejemplares de una especie llamada Chaenocephalus aceratus. Su sangre era casi transparente y no había en ella rastro de hemoglobina. Ruud publicó el resultado en 1954, en la revista Nature. Desde entonces se sabe que esa rareza no es de un solo pez, sino de toda una familia de los mares del sur, los peces de hielo.\n\nLa sangre de casi todos los vertebrados es roja porque sus glóbulos contienen hemoglobina, una proteína con hierro que se une al oxígeno. Gracias a ella, un litro de sangre puede llevar muchísimo más oxígeno del que cabría disuelto en el plasma. Sin glóbulos rojos, la sangre de un pez de hielo apenas tiene células: alrededor de una centésima parte de su volumen, y casi todas blancas. Su plasma solo transporta el oxígeno que lleva disuelto. Litro por litro, esa sangre lleva una décima parte del oxígeno que transporta la de sus parientes de sangre roja, aunque el pez tiene unas cuatro veces la cantidad de sangre que ellos. Sobrevive con tan poco por el lugar donde vive. En invierno, el agua de la costa antártica se acerca a los dos grados bajo cero, y solo sigue líquida por la sal que lleva disuelta. El agua fría retiene más gas que la templada, y la de ese mar está casi saturada de oxígeno. Ese oxígeno pasa al plasma sobre todo por las branquias y también, en parte, por la piel, que no tiene escamas.\n\nAun así, el sistema circulatorio se ha rehecho para compensar la falta de hemoglobina. El corazón es más grande y bombea bastante más sangre por minuto y por kilo de peso que el de un pez de sangre roja. Las células cardiacas están repletas de mitocondrias, los orgánulos que aprovechan el oxígeno para producir energía. Como la sangre no lleva glóbulos que la espesen y los capilares y los vasos son más anchos, ese gran volumen circula con facilidad y a poca presión. La mioglobina es otra proteína que fija oxígeno y da su tono rosado al músculo del corazón. Algunas especies de peces de hielo la han perdido también, y por eso su corazón es pálido. Pero esa compensación no sale gratis. Bombear tanta sangre obliga al corazón a gastar bastante más energía que a sus parientes de sangre roja. Por eso algunos investigadores dudan de que perder la hemoglobina fuera una ventaja.\n\nEn su ADN, en casi todas las especies, uno de los dos genes de la globina ha desaparecido por completo y del otro solo queda un fragmento incapaz de fijar oxígeno. Al principio se supuso que esa pérdida había sido una ventaja, y hoy suele verse como un accidente que, en otro mar, habría sido mortal. El mar antártico tiene su propia historia: hace decenas de millones de años, los cambios en las corrientes marinas aislaron la Antártida y enfriaron las aguas que la rodean. Para no congelarse en ellas, la sangre de estos peces lleva proteínas anticongelantes que se pegan a los cristales de hielo e impiden que crezcan. Esas proteínas no son exclusivas de los peces de hielo. Las comparten con parientes de sangre roja, y todos descienden de un antepasado común.\n\nEsa especialización tiene una contrapartida. Los peces de hielo soportan peor que sus parientes de sangre roja que el agua se caliente. Se ha propuesto que influye el oxígeno: el agua templada disuelve menos y el plasma de estos peces no tiene otro modo de llevarlo. Otros experimentos indican que esa no es la única causa. Con todo, estos peces interesan tanto a los biólogos: muestran qué le ocurre a un vertebrado que prescinde de la hemoglobina cuando el mar le regala el oxígeno que le falta.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-008-A-1",
+          "type": "LITERAL",
+          "stem": "En casi todas las especies de peces de hielo, ¿qué queda hoy de los dos genes de la globina?",
+          "options": [
+            "Los dos siguen en su ADN, aunque permanecen apagados y sin usarse.",
+            "Uno se ha perdido y del otro queda un resto que no fija oxígeno.",
+            "Uno se ha perdido y el otro se conserva intacto, aunque apagado.",
+            "Uno se ha perdido y el otro funciona a menor ritmo que en otros peces."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2662,
+          "sourceCharEnd": 2825,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de los dos genes, con «en casi todas las especies», y el enunciado lo repite. Revisión de hechos: en 15 de las 16 especies el gen beta está borrado del todo y el alfa reducido a un fragmento, pero Neopagetopsis ionah conserva un complejo alfa-beta completo, aunque no funcional (Near et al. 2006; Wikipedia en, Channichthyidae): de ahí el «casi todas». La correcta es la única que junta «uno perdido» y «otro reducido a un resto que no fija oxígeno». Los cebos son las otras combinaciones que un lector con nociones de genética consideraría posibles: los dos presentes pero silenciados (lo esperable de un gen inactivo, y lo que solo ocurre en N. ionah, que el «casi todas» deja fuera), uno perdido y el otro intacto pero apagado, y uno perdido y el otro activo a menor ritmo. Segunda vuelta de arreglo: los dos últimos empiezan igual que la correcta a propósito, para que no se distinga por la forma; el cebo anterior, «otro copiado varias veces», era absurdo para un pez sin hemoglobina y la asimetría de la correcta la delataba. Dos fuentes de que uno está borrado del todo y el otro reducido: Near et al. 2006 (PMID 16870682) y Corliss et al. 2019 (PMC 6861181, deleción completa de un gen y ablación parcial del otro); un estudio de 2025 (PMC 12527291) confirma que queda el tercer exón de un gen alfa. Riesgo de filtro 1: bajo; solo lo acierta quien haya leído o conozca la genómica de los peces de hielo."
+        },
+        {
+          "id": "div-008-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Que el anticongelante de su sangre es lo que permite a estos peces vivir sin glóbulos rojos.",
+            "Que perder la hemoglobina fue para estos peces una ventaja clara frente al frío del mar antártico.",
+            "Que estos peces viven sin hemoglobina porque el mar helado les da el oxígeno que su sangre no lleva.",
+            "Que los vertebrados polares acaban perdiendo la hemoglobina cuando el agua donde viven es muy fría."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. Los tres cebos son lecturas que el texto desmiente y que tienen el mismo alcance y la misma cautela que la correcta: el anticongelante como clave de la sangre sin glóbulos (mezcla dos temas del texto: el anticongelante sirve contra el hielo), perder la hemoglobina como ventaja clara (el texto dice que algunos investigadores lo dudan) y una regla general para los vertebrados polares (el texto presenta la rareza como la de una familia). Sin «todos», «siempre» ni «nunca». Segunda vuelta de arreglo: antes la correcta era la única con matiz y la más larga, y los cebos eran hipérboles («un lujo… sin mayores problemas»); ahora las cuatro llevan la misma forma «Que…» y longitudes parecidas. Riesgo de filtro 1: moderado; quien sepa algo de peces antárticos llega a la correcta por lógica. Las tres MAIN_IDEA del texto recogen facetas distintas de la misma idea y no comparten plantilla: A-2 el mar que da el oxígeno, B-2 la circulación rehecha y su límite, C-2 el hallazgo y lo que lo explica."
+        },
+        {
+          "id": "div-008-A-3",
+          "type": "INFERENCE",
+          "stem": "Con las cifras del texto, ¿qué cantidad de oxígeno transporta en total la sangre de un pez de hielo, comparada con la de un pariente de sangre roja del mismo peso?",
+          "options": [
+            "El sesenta por ciento.",
+            "El diez por ciento.",
+            "El noventa por ciento.",
+            "El cuarenta por ciento."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1208,
+          "sourceCharEnd": 1392,
+          "answerableWithoutText": false,
+          "notes": "El texto da la capacidad por litro (una décima parte) y el volumen (unas cuatro veces la cantidad de sangre), pero no los junta: hay que multiplicar, 4 × 0,1 = 0,4. Los cebos son los errores de la cuenta: quedarse con la décima (olvidar el volumen), el noventa por ciento (la cifra «90 % menos» que dan varias fuentes para la capacidad por litro, mal aplicada) y el sesenta por ciento, que no sale de ningún extremo del rango de las fuentes. Segunda vuelta de arreglo: las opciones pasan a porcentajes porque con «cuatro veces más» y «cuatro décimas partes» las dos opciones que repetían la cifra del texto delataban la multiplicación 4 × 0,1, y la correcta era la única con «décimas» y «cuatro» a la vez; y el texto dice ahora «unas cuatro veces la cantidad de sangre», que no admite el segundo sentido de «cuatro veces más» (×5) con el que la cuenta daba 0,5, a igual distancia de 0,4 y 0,6. El cebo «dos décimas» del original habría sido verdadero con el rango «de 2 a 4 veces» de Wikipedia (Blackfin icefish); el enunciado dice «con las cifras del texto». Cifras aproximadas y con matices en las fuentes (ver cifras descartadas): el texto las da como «una décima parte» y «unas cuatro veces», y el ítem trabaja con esas dos."
+        },
+        {
+          "id": "div-008-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el corazón de algunas especies de peces de hielo es pálido?",
+          "options": [
+            "Porque han perdido la proteína que da el color rosado a su músculo.",
+            "Porque sus células cardiacas tienen menos mitocondrias que otros peces.",
+            "Porque el músculo cardiaco es tan fino que deja ver la sangre incolora.",
+            "Porque el agua helada frena la formación de pigmentos en los tejidos."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2342,
+          "sourceCharEnd": 2432,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va en dos frases separadas: la mioglobina da el tono rosado al músculo del corazón (S22) y algunas especies la han perdido (S23, el tramo). Cebos: el primero contradice un dato del texto (las células cardiacas están repletas de mitocondrias), el segundo es una invención verosímil (músculo tan fino que se ve la sangre) y el tercero usa el frío del agua, también del texto, donde no toca. El cebo obvio para quien recuerde la hemoglobina («no tiene hemoglobina») se dejó fuera a propósito: no es falso del todo, y habría hecho ambigua la correcta. Segunda vuelta de arreglo: «blanco» pasa a «pálido», que es lo que dicen las fuentes (JEB: «pale yellow ventricle» en C. aceratus; Carroll: «pale»; ninguna dice «blanco»); y los cebos «desplazan el pigmento» y «recibe tan poca sangre», que el lector a ciegas descartaba por inverosímiles, se sustituyen. Riesgo de filtro 1: bajo; la respuesta pide el nombre de otra proteína que no es la del título."
+        },
+        {
+          "id": "div-008-A-5",
+          "type": "DETAIL",
+          "stem": "¿A qué temperatura se acerca el agua de la costa antártica en invierno, según el texto?",
+          "options": [
+            "Un grado bajo cero.",
+            "Un grado sobre cero.",
+            "Dos grados bajo cero.",
+            "Cuatro grados sobre cero."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1441,
+          "sourceCharEnd": 1573,
+          "answerableWithoutText": false,
+          "notes": "Cuatro cifras de la misma forma, dos bajo cero y dos sobre cero, sin la fórmula «Justo en el cero» que rompía la forma. Segunda vuelta de arreglo: el lector a ciegas acertaba por física (el agua de mar no baja de unos dos grados bajo cero, así que «cuatro bajo cero» y «ocho sobre cero» sobraban); los cebos pasan a valores que un mar helado puede tener. El enunciado dice «según el texto» y «en invierno»: en verano el agua de la costa llega a unos +1,5 ºC (blog de Scientific American) y en invierno va a unos -1,8 ºC, por eso el texto dice «se acerca». Los dos grados bajo cero coinciden en varias fuentes (JEB, Wikipedia, Blood Project). Riesgo de filtro 1: moderado; quien sepa que el agua de mar líquida no baja de unos dos grados bajo cero la acierta sin leer, y «un grado bajo cero» queda a menos de un grado del valor real: es el ítem de A que más depende de que el enunciado diga «según el texto». Lo decide quien firma."
+        },
+        {
+          "id": "div-008-A-6",
+          "type": "RETENTION",
+          "stem": "¿Cerca de qué isla se capturó el pez de sangre incolora que abrió Rustad?",
+          "options": [
+            "Isla Kerguelen.",
+            "Isla Bouvet.",
+            "Isla Decepción.",
+            "Isla Marion."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 156,
+          "answerableWithoutText": false,
+          "notes": "Cuatro islas subantárticas o antárticas reales, del mismo nombre-forma. Ninguna sale en el resto del texto, así que no hay cebo textual: la retención se mide por haber leído el nombre, que es raro. «Bouvet» no reaparece en el último 20 %. Riesgo de filtro 1: bajo; es un lugar poco conocido y sin pista en el enunciado."
+        },
+        {
+          "id": "div-008-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Cuál de estas opciones recoge lo que decía el texto sobre la comida de estos peces?",
+          "options": [
+            "Que cazaban en grupo, sobre todo por la noche.",
+            "Que comían poco y aguantaban semanas sin presas.",
+            "Que no se decía nada sobre esa cuestión concreta.",
+            "Que preferían presas lentas y pegadas al fondo."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice qué comen estos peces (comprobado sobre come, comer, comida, alimento, alimentar, presa, cazar, krill, dieta), y es lo primero que un lector espera de un animal del que se cuenta cómo vive. Segunda vuelta de arreglo: la lectura a ciegas la acertaba por forma (las cuatro opciones empezaban por «Que no…» y la correcta era la única sin contenido) y por conocimiento (krill y gambas son verdad fuera del texto). Ahora los tres cebos son afirmaciones positivas y verosímiles, de la misma forma y longitud, que el conocimiento previo no confirma ni descarta (hábitos de caza, de ayuno y de presa); el enunciado no presupone que el texto dijera algo; y la correcta va en una posición distinta a las de B-7 y C-7. Molde «Que…», distinto del de B-7 y C-7. Ninguna de las cuatro lleva la palabra «texto» (solo el enunciado), como pide el encargo."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-008-B-1",
+          "type": "LITERAL",
+          "stem": "Además de por las branquias, ¿por dónde pasa al plasma parte del oxígeno del agua?",
+          "options": [
+            "Por el intestino.",
+            "Por la piel.",
+            "Por la boca.",
+            "Por los riñones."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1667,
+          "sourceCharEnd": 1778,
+          "answerableWithoutText": false,
+          "notes": "Revisión de hechos: el peso de la piel se discute. Wikipedia (en, Channichthyidae) dice que la piel absorbe mucho menos oxígeno que las branquias, y un estudio antiguo (Holeton, 1970) que la revisión de hechos citó en contra, y que no se abrió (PubMed devolvió un reCAPTCHA), aparece en un resumen de búsqueda como favorable a una respiración cutánea alta, tampoco abierto; Quanta, Science Friday y Science Learning Hub sí la citan como vía. Por eso el texto dice «sobre todo por las branquias y también, en parte, por la piel», y el enunciado pide la vía adicional («además de por las branquias»). El cebo original, «por las branquias, como en el resto de los peces», era verdadero en el mundo aunque incompleto, y se quitó. Segunda vuelta de arreglo: «por las aletas» estaba cubierto de piel y era defendible, y «por los ojos» era absurdo; se sustituyen por la boca y los riñones. Los tres cebos son órganos sin apoyo en ninguna fuente abierta: el intestino (verosímil para quien recuerde que los peces absorben sales por ahí), la boca y los riñones. Ninguna otra opción del conjunto ni de C dice «por la piel» (el cebo de C-2 que lo decía se quitó). Riesgo de filtro 1: bajo–moderado; quien conozca la respiración cutánea de los peces de hielo la acierta por oficio."
+        },
+        {
+          "id": "div-008-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "Los peces de hielo perdieron la hemoglobina por el frío, aunque hoy habitan mares templados.",
+            "Los peces de hielo suplen los glóbulos rojos con anticongelante, aunque este dificulta su circulación.",
+            "Los peces de hielo cambian la hemoglobina por otra proteína, aunque la reservan para el corazón.",
+            "Los peces de hielo viven sin hemoglobina con una circulación rehecha, aunque toleran peor el calor."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los cebos, con la misma forma «X, aunque Y»: el frío «los obligó» contradice el cuarto párrafo (hoy suele verse como un accidente) y «mares templados» contradice el hábitat; el anticongelante como sustituto de los glóbulos mezcla dos temas del texto; y la «otra proteína» es la mioglobina del corazón, que el texto nombra, usada en el sitio equivocado. La correcta reúne la circulación rehecha (tercer párrafo) y la peor tolerancia al calor (quinto). Segunda vuelta de arreglo: la correcta era la única con matiz («a un coste alto»), y esa frase regalaba C-4, que pregunta justo por el coste; ahora las cuatro llevan matiz y la palabra «coste» desaparece. El cebo «apenas se diferencian» era absurdo y se sustituye. Las cuatro empiezan igual para que solo cuente el resto de la frase. Distinta plantilla que A-2 y C-2, que preguntan por la idea o el tema y no por el resumen. Riesgo de filtro 1: moderado."
+        },
+        {
+          "id": "div-008-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se puede deducir sobre el orden en que aparecieron las proteínas anticongelantes y la pérdida de hemoglobina?",
+          "options": [
+            "Las proteínas ya estaban en el linaje antes de que se perdiera la hemoglobina.",
+            "Las dos novedades surgieron en la misma etapa de la evolución del linaje.",
+            "Las proteínas aparecieron por separado en los peces de hielo y en sus parientes.",
+            "La hemoglobina se perdió antes de que hubiera proteínas anticongelantes."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3340,
+          "sourceCharEnd": 3426,
+          "answerableWithoutText": false,
+          "notes": "El texto da tres premisas sueltas —las proteínas las comparten con parientes que siguen teniendo sangre roja, todos descienden de un antepasado común, y solo los peces de hielo carecen de hemoglobina— y no dice el orden. Si un pariente que conserva la hemoglobina las tiene y comparte antepasado, ya estaban cuando el linaje aún tenía hemoglobina. Es la deducción de Carroll (2006) y de Quanta (los antepasados ya traían adaptaciones al frío), y la confirma PMC 10651078: los anticongelantes son el rasgo distintivo de los peces notenioideos del frío y la pérdida de los genes de la hemoglobina ocurrió en el ancestro común de los peces de hielo, después de separarse de los peces dragón antárticos. Cebos: «en la misma etapa» y «por separado» chocan con que los parientes de sangre roja las tengan y con el antepasado común; el orden inverso es el que elige un lector distraído. Segunda vuelta de arreglo: los cebos llevaban absolutos («a la vez», «un único paso», «solo») y dos de ellos decían lo mismo con otras palabras; ahora son tres ideas distintas, sin absolutos y de longitud parecida a la correcta. Se quitó «como el bacalao antártico» del texto: solo Science Friday lo junta con el anticongelante. Riesgo de filtro 1: moderado; un lector atento puede deducir el orden sin saber nada del tema. La respuesta no copia el tramo."
+        },
+        {
+          "id": "div-008-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el corazón de un pez de hielo puede mover tanta sangre sin que suba la presión?",
+          "options": [
+            "Porque las paredes de sus vasos son más gruesas y más elásticas que las de otros peces.",
+            "Porque, sin glóbulos que la espesen, la sangre fluye con poca resistencia por vasos más anchos.",
+            "Porque el corazón tiene válvulas más amplias que dejan pasar la sangre sin frenarla apenas.",
+            "Porque parte de la sangre vuelve al corazón sin pasar por los tejidos y así la presión no sube."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2101,
+          "sourceCharEnd": 2249,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va repartido: el corazón mueve mucho volumen (S19) y la sangre fluye a poca presión porque no la espesan los glóbulos y los vasos son más anchos (S21, el tramo). Cebos, todos con mecanismo y de longitud parecida: paredes más gruesas, válvulas más amplias y un desvío de sangre que vuelve al corazón sin pasar por los tejidos (invenciones sin apoyo en el texto ni en ninguna fuente abierta: JEB, que describe el mecanismo real, no menciona ningún desvío ni derivación de sangre). Tercera vuelta de arreglo: el cebo anterior, «late más despacio y concentra el esfuerzo en pocos latidos muy potentes y muy espaciados», era verdadero a medias y un lector informado podía elegirlo con razón: C. aceratus tiene menos latidos por minuto que N. coriiceps (9 frente a 14 en reposo; Joyce et al. 2018) y JEB dice que alcanza ese caudal sobre todo con un volumen sistólico alto y presiones de salida modestas; solo «muy potentes» era falso, y con eso el cebo no se sostenía. El cebo nuevo no toca ni la frecuencia ni el volumen por latido. La correcta se apoya en la baja resistencia periférica (vasos y capilares muy anchos: JEB y Egginton et al. 2019; sangre poco viscosa: Wikipedia en, Channichthyidae). Segunda vuelta de arreglo: el cebo «las proteínas anticongelantes lubrican» era absurdo y el «late más deprisa» falso, y la correcta era la más larga y la única con mecanismo completo; y «sin células» pasa a «sin glóbulos», porque «sin células» delataba la respuesta de B-5 (que la sangre casi no tiene). Riesgo de filtro 1: bajo–moderado; que la sangre sin glóbulos es menos espesa se intuye, pero unirlo a los vasos más anchos y a la presión exige haber leído. Fuentes: Wikipedia (en, Blackfin icefish y Channichthyidae), JEB y Carroll."
+        },
+        {
+          "id": "div-008-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué parte del volumen de su sangre ocupan las células en un pez de hielo?",
+          "options": [
+            "Alrededor de una décima parte.",
+            "Alrededor de una vigésima parte.",
+            "Alrededor de una quinta parte.",
+            "Alrededor de una centésima parte."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1010,
+          "sourceCharEnd": 1150,
+          "answerableWithoutText": false,
+          "notes": "Cuatro fracciones con la misma fórmula, sin la desigualdad «menos de» que rompía la plantilla. «Una décima parte» es un cebo textual: es la capacidad de oxígeno que se da tres frases después, y quien confunda los dos datos lo elige. Los otros dos (una quinta, una vigésima) son del mismo orden de magnitud que la correcta y ya no se descartan por lo grandes, que es lo que pasaba con «cerca de la mitad» y «una cuarta parte». Cifra: alrededor del 1 % (Carroll: «just 1 percent cells by volume (all white cells)») y menos del 1 % de leucocitos (Cambridge, cap. 7); JEB no da el hematocrito. La versión anterior decía «menos de una centésima parte», una desigualdad estricta que ninguna de las dos fuentes respalda por completo: el texto y el ítem dicen ahora «alrededor de». La sangre lleva además trombocitos y, muy raramente, células parecidas a eritrocitos sin hemoglobina (revisión de hechos), y por eso el texto dice «casi todas blancas». Riesgo de filtro 1: moderado; un lector que sepa que no hay glóbulos rojos adivina que la cifra es pequeña."
+        },
+        {
+          "id": "div-008-B-6",
+          "type": "RETENTION",
+          "stem": "¿En qué año publicó Ruud el resultado de su estudio de la sangre?",
+          "options": [
+            "1920",
+            "1946",
+            "1954",
+            "1963"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 579,
+          "sourceCharEnd": 635,
+          "answerableWithoutText": false,
+          "notes": "Cuatro años verosímiles para un estudio de mediados del siglo XX. El único que sale en el texto es «1920», la década del hallazgo de Rustad: es el cebo textual, para quien confunda los dos hallazgos, y responde a que la lectura a ciegas pedía un cebo que se pudiera confundir con un dato cercano del texto. El año coincide en tres fuentes (The Scientist, Carroll y PMC 6461676). No reaparece en el último 20 %. Riesgo de filtro 1: bajo."
+        },
+        {
+          "id": "div-008-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué información daba el texto sobre la forma de reproducirse de los peces de hielo?",
+          "options": [
+            "No se contaba nada de eso en ningún momento.",
+            "Las hembras ponían los huevos entre rocas del fondo.",
+            "Las crías nacían ya con sus rasgos de adulto.",
+            "Los huevos flotaban a la deriva hasta que se abrían."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice nada de cómo se reproducen (comprobado sobre reproducir, huevo, nido, desovar, cría, puesta), y es lo que se espera al final de un texto que cuenta cómo viven. Segunda vuelta de arreglo: la lectura a ciegas la acertaba por forma («no se contaba nada» era la única opción no específica) y por conocimiento (varios peces de hielo sí vigilan nidos, así que los cebos «no vigilaban nidos» y «no cuidaban de sus crías» eran falsos en el mundo y un lector informado los descartaba). Ahora los tres cebos son afirmaciones positivas, verosímiles y de longitud parecida a la correcta (dónde ponían los huevos, cómo nacían las crías, qué hacían los huevos), sin tocar la vigilancia de nidos, y no chocan con ningún otro ítem. Molde de frase completa, distinto del de A-7 y C-7; la correcta va en una posición distinta y ninguna de las cuatro lleva la palabra «texto». Se evitó «acerca», que sí sale en el texto («se acerca a los dos grados»)."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-008-C-1",
+          "type": "LITERAL",
+          "stem": "¿Qué apodo puso Rustad al animal que había abierto?",
+          "options": [
+            "Pez fantasma.",
+            "Pez cristal.",
+            "Pez cocodrilo.",
+            "Pez de nieve."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 191,
+          "sourceCharEnd": 276,
+          "answerableWithoutText": false,
+          "notes": "Los cebos son apodos que sugiere un animal transparente o helado («fantasma», «cristal», «nieve»), y por eso el enunciado no dice «mandíbula». Segunda vuelta de arreglo: el cebo «pez de hielo» era el nombre de la familia, que sale en el título y en casi todos los demás enunciados, y a ciegas se descartaba por ser el único nombre ya conocido; ahora ningún cebo aparece en otro ítem. Se pierde el cebo textual, que es lo que se prefiere en el resto del conjunto. Riesgo de filtro 1: bajo; sin el texto, lo natural para una sangre incolora es «fantasma» o «cristal», no «cocodrilo», aunque «pez cocodrilo» es el nombre común real de la familia en algunos países. Fuentes: The Scientist («white-blooded crocodile fish») y Carroll («white crocodile fish»): el texto usa solo «pez cocodrilo», lo común a las dos."
+        },
+        {
+          "id": "div-008-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué tema une todos los párrafos del texto?",
+          "options": [
+            "Cómo se descubrió un vertebrado sin glóbulos rojos y qué explica su supervivencia y sus límites.",
+            "Cómo los peces polares han ido perdiendo proteínas útiles a medida que el mar se enfriaba.",
+            "Cómo la investigación ha demostrado que perder la hemoglobina fue una ventaja para vivir en el hielo.",
+            "Cómo la temperatura del mar antártico decide cuántos glóbulos rojos necesita cada especie de pez."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los cebos tienen el mismo alcance que la correcta, no el de un detalle: uno generaliza la pérdida de proteínas como respuesta al frío (el texto la ve como accidente), otro convierte lo que el texto deja discutido en una ventaja demostrada y el tercero inventa una regla entre temperatura y glóbulos. Segunda vuelta de arreglo: la correcta decía casi lo mismo que la de A-2 con otras palabras («un rasgo que parecía imposible… viable en el mar antártico»), y los cebos eran detalles estrechos (el primer párrafo, la respiración por la piel); uno de ellos, «respirar por la piel», regalaba B-1, y otro, «una isla del Atlántico sur», regalaba A-6 y dejaba fuera Marion y Kerguelen, que están en el Índico. Ahora la faceta es otra: el recorrido que va del hallazgo a su explicación y a sus límites. Riesgo de filtro 1: moderado; la correcta suena a «tema general», y quien haya visto el título puede acertarla."
+        },
+        {
+          "id": "div-008-C-3",
+          "type": "INFERENCE",
+          "stem": "Con lo que cuenta el texto, ¿qué se deduce de que la sangre de un pez de hielo lleve mucho menos oxígeno por litro?",
+          "options": [
+            "Que su sangre tiene que circular más despacio para dar tiempo a que el gas se disuelva.",
+            "Que sus glóbulos blancos tienen que encargarse de llevar el oxígeno que falta al plasma.",
+            "Que su plasma tiene que ser más espeso para poder retener el oxígeno que lleva disuelto.",
+            "Que su corazón tiene que mover más sangre para que a los tejidos llegue el mismo oxígeno."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1867,
+          "sourceCharEnd": 1983,
+          "answerableWithoutText": false,
+          "notes": "El texto da la capacidad por litro (una décima parte, segundo párrafo) y que el corazón bombea bastante más sangre por minuto y por kilo (el tramo), pero no junta las dos cosas: si cada litro reparte mucho menos oxígeno, hace falta mover más litros para que a los tejidos llegue el mismo. La cuenta no lleva cifras. Es la lectura habitual de la fisiología del pez de hielo: el corazón grande y el gasto alto compensan una capacidad de oxígeno de la sangre un 90 % menor (Egginton et al. 2019, PMC 6788497; Wikipedia en, Channichthyidae; capacidad: The Blood Project y Cambridge, cap. 7). Cebos: circular más despacio (contradice que el corazón bombea más sangre y que esta circula con facilidad), encargar el oxígeno a los glóbulos blancos (el texto dice que casi todas las células son blancas, no que lleven nada) y un plasma más espeso (el texto dice que sin glóbulos la sangre no espesa). Tercera vuelta de arreglo: sustituye al ítem que multiplicaba 5 × 0,1 con la cifra «unas cinco veces más sangre por minuto y por kilo». Esa cifra es una estimación clásica que parece la misma en JEB, The Blood Project, Wikipedia y Popular Science (no son fuentes independientes) y que las medidas directas contradicen: 26,6 ml/min/kg en reposo en C. aceratus, «mucho menor que lo publicado antes» (Joyce et al. 2018), y un máximo de unos 80 frente a unos 40 en N. coriiceps, de 2 a 3 veces (Egginton et al. 2019). Con esas medidas el cebo «cerca de un quinto» del ítem anterior habría sido casi cierto. El texto ya no da la cifra («bastante más sangre» vale para las estimaciones y para las medidas) y el ítem no depende de ella. Riesgo de filtro 1: moderado; quien sepa que un litro con menos oxígeno obliga a mover más litros acierta por lógica, y lo que exige leer es que el texto dice que el corazón bombea más."
+        },
+        {
+          "id": "div-008-C-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué algunos investigadores dudan de que perder la hemoglobina fuera una ventaja?",
+          "options": [
+            "Porque los peces que la conservan soportan mejor el frío del mar antártico.",
+            "Porque su circulación exige del corazón un gasto de energía bastante mayor.",
+            "Porque las crías de estos peces tardan más en desarrollarse que las de sus parientes.",
+            "Porque su sangre reparte peor los nutrientes por los tejidos del cuerpo."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2471,
+          "sourceCharEnd": 2575,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va en dos frases seguidas: bombear tanta sangre cuesta bastante más energía (S25, el tramo) y por eso se duda de que fuera una ventaja (S26). Cebos verosímiles y sin apoyo en el texto: los peces con hemoglobina aguantan mejor el frío (no lo dice el texto, que habla del calor), las crías tardan más en desarrollarse y la sangre reparte peor los nutrientes (dos invenciones sin apoyo). Segunda vuelta de arreglo: los cebos «la sangre se congela con más facilidad» y «sin defensas frente a las infecciones» contradecían datos del propio texto (el anticongelante, los glóbulos blancos) y se descartaban por eso, sin leer. Riesgo de filtro 1: bajo; quien dé por supuesto que perder algo es un inconveniente acierta por lógica general, pero los cebos también lo son. Fuente: Sidell y O'Brien (JEB, 2006): las pérdidas de hemoglobina han elevado el coste energético de la circulación. Revisión de hechos: JEB dice que el corazón gasta aproximadamente el doble de energía por unidad de tiempo que el de los notothenioideos de sangre roja; el 22 % de la tasa metabólica en reposo frente al 5 % del blog de Scientific American compara con peces de aguas templadas. Por eso «bastante» y no «mucha»."
+        },
+        {
+          "id": "div-008-C-5",
+          "type": "DETAIL",
+          "stem": "¿Cómo actúan las proteínas anticongelantes de la sangre de estos peces?",
+          "options": [
+            "Elevan la concentración de sal de la sangre para que no llegue a helarse.",
+            "Disuelven los cristales de hielo que entran en la sangre desde el agua.",
+            "Se adhieren a los cristales de hielo de la sangre y frenan su crecimiento.",
+            "Forman una capa aislante alrededor de los vasos y del corazón de cada pez."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3137,
+          "sourceCharEnd": 3283,
+          "answerableWithoutText": false,
+          "notes": "El cebo de la sal es la explicación intuitiva del anticongelante, y no es la de estas proteínas: Wikipedia (Antifreeze protein) dice que actúan a una fracción de la concentración de los solutos, sin efecto coligativo. Segunda vuelta de arreglo: el cebo «impiden que la sangre se espese» (el que más se parecía a la correcta por su vaguedad) se sustituye por «disuelven los cristales», que usa el mismo vocabulario técnico que la correcta pero dice otra cosa (estas proteínas frenan el crecimiento, no disuelven); la capa aislante es una invención verosímil que ya no nombra ni las branquias ni la piel, que son de B-1. Las cuatro miden entre 71 y 74 caracteres: antes la correcta era la más corta. Riesgo de filtro 1: moderado; el mecanismo de unión a los cristales de hielo es conocimiento popular, y quien haya estudiado proteínas anticongelantes lo acierta por oficio."
+        },
+        {
+          "id": "div-008-C-6",
+          "type": "RETENTION",
+          "stem": "¿Qué especie de pez de hielo examinó Ruud, según el texto?",
+          "options": [
+            "Cryodraco antarcticus.",
+            "Chaenocephalus aceratus.",
+            "Chionodraco hamatus.",
+            "Pagetopsis macropterus."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 390,
+          "sourceCharEnd": 504,
+          "answerableWithoutText": false,
+          "notes": "Cuatro especies reales de la familia, ninguna en el resto del texto: la retención mide haber leído un nombre, no una pista. Ni «Chaenocephalus» ni «aceratus» reaparecen. Riesgo de filtro 1: bajo; solo la acierta quien conozca la bibliografía. Dos fuentes directas de que Ruud estudió C. aceratus: The Scientist («Ruud confirmó que Chaenocephalus aceratus carecía de glóbulos rojos y de hemoglobina», Nature 1954) y el capítulo de Cambridge (Endothelial Biomedicine, cap. 7: en 1953 capturó varios ejemplares del «pez cocodrilo blanco» Chaenocephalus aceratus); PMC 3513292 describe la sangre incolora de esa especie y cita a Ruud 1954. Revisión de hechos: el cebo «Champsocephalus gunnari» se sustituyó por «Cryodraco antarcticus», porque Ruud describió también incolora la sangre de C. gunnari, C. esox y Pseudochaenichthys georgianus y trabajaba en Georgia del Sur, donde C. gunnari es la más abundante: para quien conozca la bibliografía el cebo era verdadero. Cryodraco antarcticus, Chionodraco hamatus y Pagetopsis macropterus son especies reales de la familia; no se ha comprobado que Ruud no las tocara (el artículo de 1954 no se abrió), y el enunciado dice «según el texto»: es lo que protege el ítem."
+        },
+        {
+          "id": "div-008-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "Sobre la duración de la vida de estos peces, ¿qué se podía leer en el texto?",
+          "options": [
+            "Vivían más años que sus parientes de sangre roja.",
+            "No se mencionaba ningún dato al respecto.",
+            "Rara vez pasaban de los diez años de vida.",
+            "Los ejemplares mayores alcanzaban varias décadas."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice cuánto viven estos peces (comprobado sobre vida, vivir, edad, viejo, longevo y envejecer; el texto solo usa «vive» en «el lugar donde vive», que habla del sitio y no de la duración). Es lo primero que se espera de una ficha de animal. Segunda vuelta de arreglo: la lectura a ciegas la acertaba por forma (las cuatro opciones empezaban por «Que no…», y «no se mencionaba nada» era la única sin contenido) y porque «no envejecían a la misma velocidad» y «no solían superar los diez años» eran cebos sin apoyo posible. Ahora los tres cebos son afirmaciones positivas y verosímiles (más años que sus parientes, rara vez más de diez, varias décadas), de longitud parecida, sin el «Que no…» común; la correcta lleva un molde distinto de los de A-7 y B-7 y va en una posición distinta. Ninguna de las cuatro lleva la palabra «texto» (solo el enunciado), como pide el encargo."
+        }
+      ]
+    }
+  ]
+}
