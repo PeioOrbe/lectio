@@ -73,6 +73,22 @@ class ResearchBundleTest : StringSpec({
         }
     }
 
+    "el schema.json declara el bloque cfg_* al final de sessions.csv y de steps.csv" {
+        // El esquema es lo que lee quien escribe el análisis antes de abrir ningún CSV: si el bloque
+        // de la configuración congelada no sale ahí, las columnas están y nadie las busca. Y va al
+        // final en los dos, porque el orden es contrato y se lee por posición.
+        val files = read(pack()).toMap()
+        val schema = Json.parseToJsonElement(files.getValue(ResearchBundle.SCHEMA))
+            .jsonObject.getValue("tables").jsonObject
+
+        listOf("sessions.csv", "steps.csv").forEach { fichero ->
+            withClue(fichero) {
+                val declaradas = schema.getValue(fichero).jsonArray.map { it.jsonPrimitive.content }
+                declaradas.takeLast(ConfigCsv.HEADER.size) shouldContainExactly ConfigCsv.HEADER
+            }
+        }
+    }
+
     "una tabla vacía viaja con su cabecera y sin filas, que no es lo mismo que no viajar" {
         // Un fichero ausente se lee como «esta versión no exportaba eso»; uno con cabecera y cero
         // filas, como «no hubo ninguno». Con el corpus recién instalado, lo segundo es la verdad.
