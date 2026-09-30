@@ -167,6 +167,65 @@ class ReachableDestinationsTest {
     }
 
     /**
+     * **Un solo cuestionario del libro aunque se toque dos veces, por cualquiera de sus dos entradas** (R6 de
+     * la revisión adversarial). `StartBookQuiz` no tiene cerrojo: dos `BookQuiz` en la pila son dos
+     * cuestionarios del mismo alcance, y quien entrega el de arriba cae en el de abajo. La ficha ya navegaba
+     * con `launchSingleTop`; la del final del libro, no, y su `popUpTo<Reader>` no la protegía: el segundo toque
+     * llega con el lector ya fuera de la pila y no encuentra nada que quitar.
+     *
+     * Se mira **cada** `onOpenBookQuiz` de `:app`, no uno: las dos se llaman igual y una comprobación que se
+     * conformara con encontrar `launchSingleTop` en alguna pasaría con la del lector sin él, que es el defecto.
+     */
+    @Test
+    fun lasDosEntradasAlCuestionarioDelLibroNoApilanDosAunqueSeToqueDosVeces() {
+        val entries = bookQuizEntries(navigationSource())
+        withClue("se esperaban las dos entradas, la de la ficha y la del final del libro: $entries") {
+            entries.size shouldBe 2
+            entries.count { READER_POP_UP in it } shouldBe 1
+        }
+        entries.forEach { entry ->
+            withClue("sin launchSingleTop, un doble toque apila dos cuestionarios del libro:\n$entry") {
+                SINGLE_TOP.containsMatchIn(entry) shouldBe true
+            }
+        }
+    }
+
+    /**
+     * Y que la comprobación de arriba **ve** una entrada sin la protección: se le quita `launchSingleTop` solo a
+     * la del final del libro —la que no lo tenía— y tiene que quedar exactamente una protegida, la de la ficha.
+     */
+    @Test
+    fun laGuardaDelDobleToqueCazaLaEntradaDelLectorSinLaunchSingleTop() {
+        val source = navigationSource()
+        val reader = bookQuizEntries(source).single { READER_POP_UP in it }
+        val unprotected = source.replace(reader, SINGLE_TOP.replace(reader, ""))
+        withClue("no se encontró el launchSingleTop del lector que quitar: esto no estaría probando nada") {
+            unprotected shouldNotBe source
+        }
+        withClue("sin él, la del lector tiene que salir desprotegida y la de la ficha seguir protegida") {
+            bookQuizEntries(unprotected).map { SINGLE_TOP.containsMatchIn(it) } shouldBe listOf(true, false)
+        }
+    }
+
+    /**
+     * El cuerpo de cada `onOpenBookQuiz = { … }` del fuente, en su orden, con las llaves emparejadas: una regex
+     * con `[^}]*` se pararía en la llave del `popUpTo { … }` de dentro y no vería lo que va detrás.
+     */
+    private fun bookQuizEntries(source: String): List<String> = BOOK_QUIZ_LAMBDA.findAll(source).map { match ->
+        val open = match.range.last
+        var depth = 0
+        var end = open
+        do {
+            when (source[end]) {
+                '{' -> depth++
+                '}' -> depth--
+            }
+            end++
+        } while (depth > 0 && end < source.length)
+        source.substring(match.range.first, end)
+    }.toList()
+
+    /**
      * **Importar un fichero y pegar un texto llevan a leer de corrido** (fase 9): es el recorrido del criterio 6
      * de docs/08 §8, importar un PDF y leerlo sin decidir a mano cuánto.
      *
@@ -267,6 +326,15 @@ class ReachableDestinationsTest {
         const val IN_TEXT_DETAIL = """composable<TextDetail>(?:(?!composable<)[\s\S])*?"""
 
         const val BOOK_QUIZ_ARGUMENT = """onOpenBookQuiz\s*=\s*"""
+
+        /** El comienzo de una entrada al cuestionario del libro, hasta su llave de apertura incluida. */
+        val BOOK_QUIZ_LAMBDA = Regex("""$BOOK_QUIZ_ARGUMENT\{""")
+
+        /** La opción que impide apilar un segundo `BookQuiz` encima del primero. */
+        val SINGLE_TOP = Regex("""launchSingleTop\s*=\s*true""")
+
+        /** Lo que distingue la entrada del final del libro: sustituye al lector. */
+        const val READER_POP_UP = "popUpTo<Reader>"
 
         /** Tras revisar un fichero importado, el lector de corrido (`readImportedText`, en LectioNavHost.kt). */
         val IMPORT_TO_CONTINUOUS = Regex("""onOpenReader\s*=\s*\{[^}]*\breadImportedText\s*\(""")

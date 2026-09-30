@@ -99,8 +99,9 @@ data class SessionRecord(
      * siguiente. Lo escribe el lector una vez por tanda. Sirve para contar una tanda como **una** sesión
      * de entrenamiento y no como tantas como trozos (`TransferSchedule`, docs/08 §4.1).
      *
-     * null = no se leyó encadenada. En las filas anteriores a la v11 es también un hecho, «no hubo
-     * tanda»: la v10 no sabía leer de corrido.
+     * null = no la abrió una tanda: una sesión retomada al empezarla conserva el suyo, vacío o de otra
+     * tanda. En las filas anteriores a la v11 es también un hecho, «no hubo tanda»: la v10 no sabía
+     * leer de corrido.
      */
     val sittingId: String? = null,
 ) {

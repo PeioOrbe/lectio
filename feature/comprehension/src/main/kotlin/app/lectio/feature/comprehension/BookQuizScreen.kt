@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import app.lectio.domain.BookGeneration
 import app.lectio.domain.BookQuizSelection
 import app.lectio.domain.BookQuizUnavailable
+import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.feature.comprehension.components.QuestionCard
 import app.lectio.feature.comprehension.components.ReviewList
@@ -40,9 +41,10 @@ import app.lectio.feature.comprehension.components.TallyCard
  * porcentaje y ningún WPM (CLAUDE.md, regla 2). El resultado va en recuento, en total y por capítulo, con el
  * capítulo por su título tal como vino (D12). Tampoco pide la seguridad 1-4: aquí no hay medida que filtrar.
  *
- * Y lo que no promete: que lo pendiente espere a tu PC cuando espera a Ajustes (arreglo 14). La espera solo
- * dice «esperan a que tu PC los procese» si los ajustes dejan enviar; si no, lo que falta espera a Ajustes y
- * se ofrece abrirlos.
+ * Y lo que no promete: que lo pendiente espere a tu PC cuando espera a Ajustes (arreglo 14), a un modelo que
+ * tu PC no tiene, a una dirección que no responde como Ollama o al texto que falta en el móvil (R1). La espera
+ * solo dice «esperan a que tu PC los procese» si lo pendiente puede llegar solo; si no, dice a qué espera y,
+ * cuando se arregla en Ajustes o en el PC, ofrece abrir Ajustes.
  */
 @Composable
 fun BookQuizScreen(
@@ -150,7 +152,7 @@ private fun WaitingBody(
                     )
                 }
             }
-            if (state.blockedBySettings) {
+            if (state.offersSettings) {
                 OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.book_quiz_open_settings))
                 }
@@ -189,19 +191,25 @@ private fun ReadyLines(state: BookQuizUiState.Waiting) {
 }
 
 /**
- * Lo que falta y a qué espera. Con los ajustes dejando enviar, lo pendiente espera a tu PC, al día, con el
- * aviso de que la última vez no se pudo conectar; sin dejar, espera a Ajustes. Y si ya no falta nada, se dice:
- * la espera se quedó sin motivo y lo que queda es empezar.
+ * Lo que falta y a qué espera. Si puede llegar solo, espera a tu PC, al día, con cómo acabó el último intento:
+ * sin conexión o con un error del PC, que se reintentan solos. Si los ajustes no dejan enviar, espera a Ajustes;
+ * si al PC le falta el modelo o lo que contesta no entiende la petición, espera a que se arregle, y se dice qué
+ * (R1). Y si ya no falta nada, se dice: la espera se quedó sin motivo y lo que queda es empezar.
+ *
+ * Los trozos cuyo texto falta en el móvil van aparte en todos los casos: no esperan a nada de lo anterior, sino
+ * a que se vuelva a importar el original.
  */
 @Composable
 private fun GenerationLines(state: BookQuizUiState.Waiting) {
     val generation = state.generation
+    val stalled = state.stalledBy
     when {
         state.waitingForPc -> {
             PendingLines(generation)
-            if (generation.lastAttemptReachedServer == false) {
-                Text(stringResource(R.string.book_quiz_unreachable), style = MaterialTheme.typography.bodyMedium)
+            lastAttemptRes(generation.lastProblem)?.let {
+                Text(stringResource(it), style = MaterialTheme.typography.bodyMedium)
             }
+            ContentMissingLine(state)
             Note(
                 stringResource(
                     if (state.ready > 0) R.string.book_quiz_waiting_note else R.string.book_quiz_waiting_note_empty,
@@ -212,7 +220,29 @@ private fun GenerationLines(state: BookQuizUiState.Waiting) {
         state.blockedBySettings ->
             Text(stringResource(R.string.book_quiz_waiting_settings), style = MaterialTheme.typography.bodyMedium)
 
-        else -> Note(stringResource(R.string.book_quiz_all_processed))
+        stalled != null -> {
+            Text(
+                reasonText(stalled, generation.access, state.model),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            ContentMissingLine(state)
+        }
+
+        else -> {
+            ContentMissingLine(state)
+            Note(stringResource(R.string.book_quiz_all_processed))
+        }
+    }
+}
+
+/** Los trozos leídos cuyo texto falta en el móvil, si los hay: no los va a procesar nadie hasta reimportarlo. */
+@Composable
+private fun ContentMissingLine(state: BookQuizUiState.Waiting) {
+    if (state.bodyMissing) {
+        Text(
+            stringResource(R.string.book_quiz_unavailable_content_missing),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -255,7 +285,7 @@ private fun UnavailableBody(
         content = {
             Text(stringResource(R.string.book_quiz_unavailable_title), style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(unavailableRes(state.reason, state.generation?.access)),
+                reasonText(state.reason, state.generation?.access, state.model),
                 style = MaterialTheme.typography.bodyLarge,
             )
         },
@@ -395,15 +425,61 @@ private fun groupLabelText(label: BookQuizGroupLabel): String = when (label) {
     BookQuizGroupLabel.WholeBook -> stringResource(R.string.book_quiz_group_book)
 }
 
-/** Los dos motivos que se arreglan en Ajustes, y por eso ofrecen abrirlos. */
+/**
+ * La frase de un motivo. Solo la del modelo lleva argumento: el modelo de Ajustes, que se nombra dos veces (el
+ * modelo que falta y el `ollama pull` que lo trae).
+ */
+@Composable
+private fun reasonText(
+    reason: BookQuizUnavailable,
+    access: RemoteModelAccess?,
+    model: String,
+): String {
+    val res = unavailableRes(reason, access)
+    return if (reason == BookQuizUnavailable.MODEL_MISSING) stringResource(res, model) else stringResource(res)
+}
+
+/**
+ * Los motivos que se arreglan en Ajustes —o en el PC, con lo que se escribe en Ajustes—, y por eso ofrecen
+ * abrirlos: la función apagada, los ajustes que no dejan enviar, una dirección que no responde como Ollama y
+ * un modelo que tu PC no tiene (R1).
+ */
 internal val BookQuizUnavailable.fixedInSettings: Boolean
-    get() = this == BookQuizUnavailable.DISABLED || this == BookQuizUnavailable.NEEDS_SETTINGS
+    get() = this in SETTINGS_REASONS
+
+private val SETTINGS_REASONS = setOf(
+    BookQuizUnavailable.DISABLED,
+    BookQuizUnavailable.NEEDS_SETTINGS,
+    BookQuizUnavailable.SERVER_INCOMPATIBLE,
+    BookQuizUnavailable.MODEL_MISSING,
+)
+
+/**
+ * La línea de cómo acabó el último intento, en la espera: sin conexión, o el PC contestó con un error (R1). Los
+ * dos se reintentan solos. Los demás problemas no dejan esperar a tu PC —la espera no llega a esta línea— o no
+ * dicen nada de lo que queda en la cola: el móvil cerró sin enviar una unidad que no se podía mandar.
+ */
+@StringRes
+internal fun lastAttemptRes(problem: QueueProblem?): Int? = when (problem) {
+    QueueProblem.UNREACHABLE -> R.string.book_quiz_unreachable
+    QueueProblem.SERVER_ERROR -> R.string.book_quiz_server_error
+    QueueProblem.SERVER_INCOMPATIBLE,
+    QueueProblem.MODEL_MISSING,
+    QueueProblem.NOT_SENDABLE,
+    null,
+    -> null
+}
 
 /**
  * La frase de cada motivo. Son causas distintas que se arreglan en sitios distintos, y cada una se dice con la
  * suya (P1): «esperan a tu PC» es falso si esperan a que confirmes el aviso, y «tu PC no dejó ninguna» lo es si
  * nunca se le envió nada. Con [BookQuizUnavailable.NEEDS_SETTINGS], la frase la decide [access]: sin dirección,
  * dirección sin cifrar fuera de la red local o aviso sin confirmar.
+ *
+ * «Tu PC procesó lo leído y no quedó ninguna pregunta utilizable» es **solo** [BookQuizUnavailable.NO_QUESTIONS]
+ * (R1): con el móvil cerrando sin enviar lo que no cabía, con el texto sin estar en el móvil, con el modelo que
+ * falta o con una dirección que no responde como Ollama, el PC no procesó nada. La de
+ * [BookQuizUnavailable.MODEL_MISSING] lleva el modelo como argumento.
  */
 @StringRes
 internal fun unavailableRes(
@@ -415,7 +491,11 @@ internal fun unavailableRes(
     BookQuizUnavailable.NOT_ELIGIBLE -> R.string.book_quiz_unavailable_not_eligible
     BookQuizUnavailable.DISABLED -> R.string.book_quiz_unavailable_disabled
     BookQuizUnavailable.NEEDS_SETTINGS -> needsSettingsRes(access)
+    BookQuizUnavailable.SERVER_INCOMPATIBLE -> R.string.book_quiz_unavailable_server_incompatible
+    BookQuizUnavailable.MODEL_MISSING -> R.string.book_quiz_unavailable_model_missing
     BookQuizUnavailable.WAITING_FOR_PC -> R.string.book_quiz_unavailable_waiting
+    BookQuizUnavailable.CONTENT_MISSING -> R.string.book_quiz_unavailable_content_missing
+    BookQuizUnavailable.NOT_SENDABLE -> R.string.book_quiz_unavailable_not_sendable
     BookQuizUnavailable.NOT_SENT -> R.string.book_quiz_unavailable_not_sent
     BookQuizUnavailable.NO_QUESTIONS -> R.string.book_quiz_unavailable_none
 }

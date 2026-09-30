@@ -22,6 +22,7 @@ import app.lectio.domain.CompleteBookQuiz
 import app.lectio.domain.IdSource
 import app.lectio.domain.ObserveBookQuizOffer
 import app.lectio.domain.ObserveTextOverview
+import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.SeedSource
 import app.lectio.domain.SessionRepository
@@ -318,30 +319,58 @@ internal class QuizRepository : BookQuizRepository {
 internal object BookQuizStates {
     val SCOPE = BookQuizScope(bookFinished = false, chunksRead = 5, chunkCount = 12)
 
+    /** El modelo de fábrica, el que nombran los estados si la prueba no pone otro. */
+    const val MODEL = "qwen3.5:9b"
+
     private val CRECIDA = BookQuizGroupLabel.Chapter("La crecida del río")
 
+    /** Tres trozos y un capítulo esperando a tu PC, que la última vez no contestó. */
     fun waiting(
         ready: Int = 6,
         quizSize: Int = 6,
-        generation: BookGeneration = BookGeneration(
-            chunksPending = 3,
-            chaptersPending = 1,
-            bookPending = false,
-            lastAttemptReachedServer = false,
-            access = RemoteModelAccess.READY,
+        generation: BookGeneration = generationOf(
+            chunks = 3,
+            chapters = 1,
+            problem = QueueProblem.UNREACHABLE,
         ),
     ) = BookQuizUiState.Waiting(
         ready = ready,
         quizSize = quizSize,
         resumable = false,
         generation = generation,
+        model = MODEL,
         scope = SCOPE,
     )
 
     fun unavailable(
         reason: BookQuizUnavailable,
         access: RemoteModelAccess,
-    ) = BookQuizUiState.Unavailable(reason, BookGeneration.idle(access))
+        model: String = MODEL,
+    ) = BookQuizUiState.Unavailable(reason, BookGeneration.idle(access), model)
+
+    /**
+     * Lo pendiente de un libro: [problem] es cómo acabó el último intento (null si no hubo ninguno o llegó al PC
+     * y se procesó), [attempted] si hubo alguno —con un problema, lo hubo— y [withoutBody], los trozos pendientes
+     * cuyo texto falta en el móvil.
+     */
+    @Suppress("LongParameterList") // lo pendiente con lo que cada prueba cambia, cada cosa con su nombre
+    fun generationOf(
+        chunks: Int = 0,
+        chapters: Int = 0,
+        book: Boolean = false,
+        problem: QueueProblem? = null,
+        attempted: Boolean = problem != null,
+        withoutBody: Int = 0,
+        access: RemoteModelAccess = RemoteModelAccess.READY,
+    ) = BookGeneration(
+        chunksPending = chunks,
+        chaptersPending = chapters,
+        bookPending = book,
+        chunksWithoutBody = withoutBody,
+        lastProblem = problem,
+        attempted = attempted,
+        access = access,
+    )
 
     fun answering() = BookQuizUiState.Answering(
         questions = listOf(STEPS, FLOOD, WELL),
@@ -490,7 +519,8 @@ internal object BookQuizStates {
 
 /**
  * El cuestionario del libro con los casos de uso de verdad sobre los dobles de este fichero. Lo pendiente del
- * modelo del PC lo pone el test en [generation]; por defecto, nada pendiente y los ajustes dejando enviar.
+ * modelo del PC lo pone el test en [generation]; por defecto, nada pendiente y los ajustes dejando enviar. El
+ * modelo de Ajustes, en [settings]: el de fábrica si el test no pone otro.
  * Las semillas y los ids son fijos, para que dos pasadas elijan lo mismo.
  */
 internal class BookQuizRig(
@@ -500,6 +530,7 @@ internal class BookQuizRig(
     val sessions = QuizSessions()
     val quizzes = QuizRepository()
     val generation = MutableStateFlow(BookGeneration.idle(access))
+    val settings = StepSettings()
     val clock = MovableClock(BookQuizFixtures.AT)
 
     private val status = BookGenerationStatus { _ -> generation }
@@ -512,6 +543,7 @@ internal class BookQuizRig(
         start = StartBookQuiz(overview, quizzes, status, IdSource { "quiz${++ids}" }, SeedSource { 7L }, clock),
         complete = CompleteBookQuiz(quizzes, clock),
         texts = texts,
+        settings = settings,
     )
 
     /** Deja leídos enteros los trozos [chunkIds]. */
@@ -519,20 +551,25 @@ internal class BookQuizRig(
         sessions.completed.value += chunkIds
     }
 
-    /** Lo que el modelo del PC tiene pendiente, y si los ajustes le dejan enviar. */
+    /**
+     * Lo que el modelo del PC tiene pendiente, cómo acabó el último intento y si los ajustes le dejan enviar
+     * (`BookQuizStates.generationOf`, con sus mismos nombres).
+     */
+    @Suppress("LongParameterList") // lo pendiente con lo que cada prueba cambia, cada cosa con su nombre
     fun pending(
         chunks: Int = 0,
         chapters: Int = 0,
         book: Boolean = false,
-        reached: Boolean? = null,
+        problem: QueueProblem? = null,
+        attempted: Boolean = problem != null,
+        withoutBody: Int = 0,
         access: RemoteModelAccess = RemoteModelAccess.READY,
     ) {
-        generation.value = BookGeneration(
-            chunksPending = chunks,
-            chaptersPending = chapters,
-            bookPending = book,
-            lastAttemptReachedServer = reached,
-            access = access,
-        )
+        generation.value = BookQuizStates.generationOf(chunks, chapters, book, problem, attempted, withoutBody, access)
+    }
+
+    /** El modelo escrito en Ajustes. */
+    suspend fun model(name: String) {
+        settings.update { it.copy(remoteLlmModel = name) }
     }
 }

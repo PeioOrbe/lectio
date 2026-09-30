@@ -211,9 +211,84 @@ class OllamaBookQuestionModelTest : StringSpec({
             outcomeOf(HttpReply(404, """{"error":"model \"qwen3.5:9b\" not found, try pulling it first"}""")) shouldBe
                 ModelOutcome.ModelMissing("qwen3.5:9b")
         }
-        outcomeOf(HttpReply(500, """{"error":"runner crashed"}""")) shouldBe ModelOutcome.Unreachable("HTTP 500")
-        outcomeOf(HttpReply(400, """{"error":"bad request"}""")) shouldBe ModelOutcome.Unusable("HTTP 400")
-        outcomeOf(chatReply("esto no es JSON")) shouldBe ModelOutcome.Unusable("MALFORMED_JSON")
+        withClue("un 5xx: el PC contestó, con un error, así que reachedServer (R1, hallazgo 18)") {
+            outcomeOf(HttpReply(500, """{"error":"model requires more system memory"}""")) shouldBe
+                ModelOutcome.Unreachable("HTTP 500", reachedServer = true)
+            outcomeOf(HttpReply(503, "")) shouldBe ModelOutcome.Unreachable("HTTP 503", reachedServer = true)
+        }
+        withClue("un 400 sigue siendo del contenido (R1)") {
+            outcomeOf(HttpReply(400, """{"error":"bad request"}""")) shouldBe ModelOutcome.Unusable("HTTP 400")
+        }
+        withClue("salvo el 400 de un Ollama anterior a la 0.5, que no admite un esquema en format: es del servidor") {
+            val old = """{"error":"json: cannot unmarshal object into Go struct field """ +
+                """ChatRequest.format of type string"}"""
+            outcomeOf(HttpReply(400, old)) shouldBe ModelOutcome.ServerIncompatible("HTTP 400: FORMAT_NOT_SUPPORTED")
+        }
+        withClue("el JSON de dentro de un sobre bueno que no se entiende es del contenido, no del servidor") {
+            outcomeOf(chatReply("esto no es JSON")) shouldBe ModelOutcome.Unusable("MALFORMED_JSON")
+        }
+    }
+
+    "los estados que nunca son de la fila son ServerIncompatible, y no gastan intento (R1, hallazgo 11)" {
+        suspend fun outcomeOf(reply: HttpReply): ModelOutcome =
+            OllamaBookQuestionModel(scripted { reply }).digestChunk(TARGET, CHUNK)
+
+        withClue("un 3xx no se sigue, y tampoco es del contenido") {
+            outcomeOf(HttpReply(301, "")) shouldBe ModelOutcome.ServerIncompatible("HTTP 301")
+            outcomeOf(HttpReply(302, "")) shouldBe ModelOutcome.ServerIncompatible("HTTP 302")
+            outcomeOf(HttpReply(307, "")) shouldBe ModelOutcome.ServerIncompatible("HTTP 307")
+        }
+        withClue("una puerta con credenciales, o algo que no admite POST en /api/chat") {
+            outcomeOf(HttpReply(401, "Unauthorized")) shouldBe ModelOutcome.ServerIncompatible("HTTP 401")
+            outcomeOf(HttpReply(403, "Forbidden")) shouldBe ModelOutcome.ServerIncompatible("HTTP 403")
+            outcomeOf(HttpReply(405, "Method Not Allowed")) shouldBe ModelOutcome.ServerIncompatible("HTTP 405")
+        }
+        withClue("un 404 que no es el de un modelo: una ruta que no existe, dice «not found» y no es ModelMissing") {
+            outcomeOf(HttpReply(404, "404 page not found")) shouldBe ModelOutcome.ServerIncompatible("HTTP 404")
+            outcomeOf(HttpReply(404, "<html><body><h1>404 Not Found</h1></body></html>")) shouldBe
+                ModelOutcome.ServerIncompatible("HTTP 404")
+            outcomeOf(HttpReply(404, """{"error":"not found"}""")) shouldBe
+                ModelOutcome.ServerIncompatible("HTTP 404")
+        }
+        withClue("el 404 de Ollama para un modelo que no tiene, en sus dos redacciones, sí es ModelMissing") {
+            outcomeOf(HttpReply(404, """{"error":"model 'qwen3.5:9b' not found"}""")) shouldBe
+                ModelOutcome.ModelMissing("qwen3.5:9b")
+            outcomeOf(HttpReply(404, OLLAMA_MODEL_MISSING)) shouldBe ModelOutcome.ModelMissing("qwen3.5:9b")
+        }
+        withClue("un 2xx cuyo sobre no es una respuesta de chat de Ollama") {
+            outcomeOf(HttpReply(200, "<html><body>Router</body></html>")) shouldBe
+                ModelOutcome.ServerIncompatible("NOT_A_CHAT_REPLY")
+            outcomeOf(HttpReply(200, "{}")) shouldBe ModelOutcome.ServerIncompatible("NOT_A_CHAT_REPLY")
+            outcomeOf(HttpReply(204, "")) shouldBe ModelOutcome.ServerIncompatible("NOT_A_CHAT_REPLY")
+            outcomeOf(HttpReply(200, OPENAI_REPLY)) shouldBe ModelOutcome.ServerIncompatible("NOT_A_CHAT_REPLY")
+        }
+    }
+
+    "la verificación devuelve la culpa tal cual: un modelo que falta es ModelMissing, no un PC apagado (R1)" {
+        suspend fun outcomeWhenVerifying(reply: HttpReply): ModelOutcome =
+            OllamaBookQuestionModel(scripted(answer(SUMMARY, MAIN)) { reply }).digestChunk(TARGET, CHUNK)
+
+        outcomeWhenVerifying(HttpReply(404, OLLAMA_MODEL_MISSING)) shouldBe ModelOutcome.ModelMissing("qwen3.5:9b")
+        outcomeWhenVerifying(HttpReply(500, """{"error":"runner crashed"}""")) shouldBe
+            ModelOutcome.Unreachable("HTTP 500", reachedServer = true)
+        outcomeWhenVerifying(HttpReply(302, "")) shouldBe ModelOutcome.ServerIncompatible("HTTP 302")
+        outcomeWhenVerifying(HttpReply(200, "<html></html>")) shouldBe
+            ModelOutcome.ServerIncompatible("NOT_A_CHAT_REPLY")
+        withClue("un 400 en la verificación tira solo esa pregunta: la unidad sigue") {
+            val digest = outcomeWhenVerifying(HttpReply(400, """{"error":"bad request"}""")).done()
+            digest.questions.shouldBeEmpty()
+            digest.discarded shouldBe mapOf("VERIFY_UNUSABLE" to 1)
+        }
+    }
+
+    "un fallo de condensar también devuelve la culpa tal cual" {
+        val parts = (1..30).map { DigestPart("Trozo $it", words(150, word = "resumen")) }
+        val request = DigestRequest(SummaryLevel.CHAPTER, "El libro del agua", "Las aguas", parts, "es", "hash-cap", 0)
+        val transport = ScriptedTransport { HttpReply(401, "Unauthorized") }
+
+        OllamaBookQuestionModel(transport).digest(TARGET, request) shouldBe
+            ModelOutcome.ServerIncompatible("HTTP 401")
+        transport.callsOf(Kind.CONDENSE) shouldHaveSize 1
     }
 
     "un resumen vacío, o de más del doble del límite, no sirve" {
@@ -241,6 +316,18 @@ class OllamaBookQuestionModelTest : StringSpec({
 
         OllamaBookQuestionModel(transport).digestChunk(TARGET, CHUNK) shouldBe
             ModelOutcome.Unreachable("CONNECTION_REFUSED")
+    }
+
+    "si el transporte dice que el PC aceptó la conexión, el resultado lo dice también, en las dos llamadas (R1)" {
+        val reached = TransportFailure.Unreachable("TIMEOUT", reachedServer = true)
+
+        OllamaBookQuestionModel(ScriptedTransport { throw reached }).digestChunk(TARGET, CHUNK) shouldBe
+            ModelOutcome.Unreachable("TIMEOUT", reachedServer = true)
+        withClue("en la verificación, la unidad entera espera con el mismo resultado") {
+            val verifying = scripted(answer(SUMMARY, MAIN)) { throw reached }
+            OllamaBookQuestionModel(verifying).digestChunk(TARGET, CHUNK) shouldBe
+                ModelOutcome.Unreachable("TIMEOUT", reachedServer = true)
+        }
     }
 
     "http fuera de la red local, o una dirección que no se entiende, no llegan a llamar" {
@@ -319,6 +406,13 @@ class OllamaBookQuestionModelTest : StringSpec({
 })
 
 private val TARGET = RemoteModelTarget("http://192.168.1.20:11434", "qwen3.5:9b")
+
+/** Lo que contesta Ollama a `/api/chat` con un modelo que no tiene. */
+private const val OLLAMA_MODEL_MISSING = """{"error":"model \"qwen3.5:9b\" not found, try pulling it first"}"""
+
+/** Una respuesta de la API compatible con OpenAI: JSON, 200, y no es el sobre de `/api/chat` de Ollama. */
+private const val OPENAI_REPLY = """{"id":"chatcmpl-1","object":"chat.completion",""" +
+    """"choices":[{"index":0,"message":{"role":"assistant","content":"{}"}}]}"""
 
 private const val BODY = "\n\nCuando se bombea un acuífero más deprisa de lo que la lluvia lo repone, " +
     "la presión del agua " +

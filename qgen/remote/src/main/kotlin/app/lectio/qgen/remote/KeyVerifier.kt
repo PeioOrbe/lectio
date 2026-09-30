@@ -14,11 +14,16 @@ internal sealed interface VerifyResult {
     /** Eligió otra, o dijo que el texto no respalda ninguna o respalda más de una. */
     data object Disagrees : VerifyResult
 
-    /** Contestó algo que no se puede leer, o la respuesta no sirve (salida cortada, HTTP 4xx). */
+    /** Contestó algo que no se puede leer, o la respuesta no sirve (salida cortada, HTTP 400). */
     data object Unusable : VerifyResult
 
-    /** No hubo conversación: la pregunta no se puede dar por buena, y la unidad entera espera. */
-    data class Unreachable(val reason: String) : VerifyResult
+    /**
+     * No se pudo comprobar por algo que no es de la fila —el PC, la red, el modelo o el servidor—: la
+     * pregunta no se puede dar por buena, y la unidad entera espera con [outcome], **tal cual**, que es lo
+     * que la cola necesita para saber si seguir: un modelo que falta es [ModelOutcome.ModelMissing] y no
+     * un PC inalcanzable, y un 5xx lleva su `reachedServer` (R1 de la revisión de la fase 9).
+     */
+    data class Waiting(val outcome: ModelOutcome) : VerifyResult
 }
 
 /**
@@ -60,14 +65,21 @@ internal class KeyVerifier(private val transport: OllamaTransport) {
     }
 
     /**
-     * Sin conversación —o con el modelo desaparecido entre las dos llamadas—, la unidad entera espera:
-     * nunca se guarda una pregunta sin comprobar, y no es culpa de la fila. Lo demás tira solo esta pregunta.
+     * Sin conversación, con el modelo desaparecido entre las dos llamadas o con un servidor que ya no
+     * contesta como un Ollama, la unidad entera espera con ese mismo resultado: nunca se guarda una pregunta
+     * sin comprobar, y no es culpa de la fila. Lo demás —un 400, una respuesta cortada— tira solo esta
+     * pregunta.
      */
     private fun failureOf(outcome: ModelOutcome): VerifyResult = when (outcome) {
-        is ModelOutcome.Unreachable -> VerifyResult.Unreachable(outcome.reason)
-        is ModelOutcome.ModelMissing -> VerifyResult.Unreachable("MODEL_MISSING: ${outcome.model}")
-        is ModelOutcome.NotAllowed -> VerifyResult.Unreachable("NOT_ALLOWED: ${outcome.host}")
-        else -> VerifyResult.Unusable
+        is ModelOutcome.Unreachable,
+        is ModelOutcome.ModelMissing,
+        is ModelOutcome.ServerIncompatible,
+        is ModelOutcome.NotAllowed,
+        -> VerifyResult.Waiting(outcome)
+        is ModelOutcome.Unusable,
+        is ModelOutcome.TooLong,
+        is ModelOutcome.Done,
+        -> VerifyResult.Unusable
     }
 
     /** La opción elegida, de vuelta a su posición original. */

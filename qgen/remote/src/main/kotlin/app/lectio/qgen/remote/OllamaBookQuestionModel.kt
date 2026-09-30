@@ -30,8 +30,10 @@ import kotlinx.serialization.json.JsonObject
  * (g) la puerta de calidad de docs/06 §3.3; y (h) la segunda llamada que comprueba la clave. Lo que cae se
  * cuenta por su motivo en `ModelDigest.discarded`. Las de capítulo y de libro no llevan evidencia.
  *
- * **Nunca se guarda una pregunta sin comprobar**: si la llamada que comprueba una clave no llega al PC, la
- * unidad entera vuelve como [ModelOutcome.Unreachable] y la fila espera sin gastar intento.
+ * **Nunca se guarda una pregunta sin comprobar**: si la llamada que comprueba una clave no se puede hacer
+ * por algo que no es de la fila —el PC, la red, el modelo o el servidor—, la unidad entera vuelve con el
+ * resultado de esa llamada, tal cual ([ModelOutcome.Unreachable] con su `reachedServer`,
+ * [ModelOutcome.ModelMissing] o [ModelOutcome.ServerIncompatible]), y la fila espera sin gastar intento.
  *
  * Un fallo de red no se lanza, sale como resultado; lo único que se propaga es la cancelación, que cierra
  * la conexión en curso (regla 4).
@@ -209,8 +211,8 @@ private sealed interface Screened {
 
     data class Dropped(val reason: String) : Screened
 
-    /** La verificación no llegó al PC: la unidad entera espera. */
-    data class Lost(val reason: String) : Screened
+    /** La verificación no se pudo hacer por algo que no es de la fila: la unidad entera espera con [outcome]. */
+    data class Lost(val outcome: ModelOutcome) : Screened
 }
 
 /** Los pasos (a)–(h) de cada pregunta, en orden. */
@@ -226,17 +228,17 @@ private class QuestionScreen(private val verifier: KeyVerifier) {
         if (digest.unreadable > 0) discarded[RemoteRejection.MALFORMED.name] = digest.unreadable
         val kept = mutableListOf<GeneratedQuestion>()
         val stems = mutableSetOf<String>()
-        var lost: String? = null
+        var lost: ModelOutcome? = null
         for ((index, raw) in digest.questions.withIndex()) {
             if (lost != null) break
             when (val step = screenOne(unit, index, raw, stems)) {
                 is Screened.Kept -> kept += step.question
                 is Screened.Dropped -> discarded[step.reason] = (discarded[step.reason] ?: 0) + 1
-                is Screened.Lost -> lost = step.reason
+                is Screened.Lost -> lost = step.outcome
             }
         }
         val done = ModelOutcome.Done(ModelDigest(summary, kept, answeredBy, Prompts.VERSION, discarded))
-        return lost?.let { ModelOutcome.Unreachable(it) } ?: done
+        return lost ?: done
     }
 
     private suspend fun screenOne(
@@ -290,7 +292,7 @@ private class QuestionScreen(private val verifier: KeyVerifier) {
             VerifyResult.Agrees -> Screened.Kept(question)
             VerifyResult.Disagrees -> Screened.Dropped(RemoteRejection.KEY_MISMATCH.name)
             VerifyResult.Unusable -> Screened.Dropped(RemoteRejection.VERIFY_UNUSABLE.name)
-            is VerifyResult.Unreachable -> Screened.Lost(verdict.reason)
+            is VerifyResult.Waiting -> Screened.Lost(verdict.outcome)
         }
     }
 }

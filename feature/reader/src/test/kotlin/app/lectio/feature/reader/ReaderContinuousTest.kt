@@ -259,6 +259,132 @@ class ReaderContinuousTest : StringSpec({
         }
     }
 
+    "una continuación que se quedó abierta sin fragmentos se retoma en la palabra del marcador, no en la 0 (R7)" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val saved = rig.interruptedContinuously(text.id)
+            rig.clock.advance(SessionLifecycle.RESUME_WINDOW.plus(Duration.ofMinutes(1)))
+            val unsaved = rig.continuationDiedInCountdown(text.id)
+            // el inicio y la ficha dicen la palabra de ayer
+            val marker = rig.progressOf(text.id).shouldNotBeNull().position.shouldNotBeNull()
+            marker.chunk.segment.id shouldBe chunks[0].id
+            marker.word shouldBe saved.endWordIndex + 1
+
+            // dentro de la ventana, «Seguir leyendo» retoma esa misma sesión, y por donde dicen ellos
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            rig.sessions.all shouldHaveSize 2
+            rig.sessions.all.last().id shouldBe unsaved.id
+            vm.reading().runner.currentWord shouldBe marker.word
+            vm.reading().resumed shouldBe true
+
+            // sigue siendo una continuación: hereda lo de antes sin contarlo, termina el trozo sin ser completa
+            // y su primer fragmento empieza en el marcador, que así no vuelve atrás
+            rig.go(vm)
+            rig.toEnd(vm)
+            val ended = rig.sessions.get(unsaved.id).shouldNotBeNull()
+            ended.completed shouldBe false
+            ended.continuedToEnd shouldBe true
+            rig.sessions.blocks.filter { it.sessionId == unsaved.id }.minOf { it.startWordIndex } shouldBe marker.word
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[1].id
+        }
+    }
+
+    "«Retomar» una continuación que se quedó abierta sin fragmentos también sigue por la palabra del marcador (R7)" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val saved = rig.interruptedContinuously(text.id)
+            rig.clock.advance(SessionLifecycle.RESUME_WINDOW.plus(Duration.ofMinutes(1)))
+            val unsaved = rig.continuationDiedInCountdown(text.id)
+
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = unsaved.id, continuous = true)
+            rig.sessions.all shouldHaveSize 2
+            vm.reading().runner.currentWord shouldBe saved.endWordIndex + 1
+
+            rig.go(vm)
+            rig.toEnd(vm)
+            val ended = rig.sessions.get(unsaved.id).shouldNotBeNull()
+            ended.completed shouldBe false
+            ended.continuedToEnd shouldBe true
+        }
+    }
+
+    "la relectura de un trozo ya leído que se quedó abierta sin fragmentos se retoma en la 0: el marcador no está ahí" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val first = rig.viewModel()
+            rig.open(first, text.id, segmentId = chunks[0].id)
+            rig.go(first)
+            rig.toEnd(first)
+            // releído desde la lista de la ficha, y el proceso muere en la cuenta atrás
+            val again = rig.viewModel()
+            rig.open(again, text.id, segmentId = chunks[0].id)
+            val reread = rig.sessions.all.last()
+            reread.isOpen shouldBe true
+            // releer uno ya leído no mueve el marcador (D12): sigue por el siguiente sin leer
+            rig.progressOf(text.id).shouldNotBeNull().position.shouldNotBeNull().chunk.segment.id shouldBe chunks[1].id
+
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = reread.id, continuous = true)
+            rig.sessions.all shouldHaveSize 2
+            vm.reading().runner.currentWord shouldBe 0
+            rig.go(vm)
+            rig.toEnd(vm)
+            rig.sessions.get(reread.id).shouldNotBeNull().completed shouldBe true
+        }
+    }
+
+    "al encadenar, un trozo leído a medias empieza en su marcador y no en la 0; uno que nadie empezó, en la 0 (R7)" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            // el segundo trozo, abierto desde la lista de la ficha y dejado a medias
+            val skipped = rig.viewModel()
+            rig.open(skipped, text.id, segmentId = chunks[1].id)
+            rig.go(skipped)
+            rig.frames(skipped, FRAMES * 4)
+            rig.send(skipped, ReaderIntent.RequestExit, ReaderIntent.ConfirmExit)
+            val halfway = rig.sessions.blocks.single().endWordIndex
+            halfway shouldBeGreaterThan 0
+            // el primero, también desde la lista, se queda abierto, y «Retomar» lo sigue de corrido hasta el final
+            val before = rig.viewModel()
+            rig.open(before, text.id, segmentId = chunks[0].id)
+            rig.go(before)
+            rig.frames(before, FRAMES)
+            rig.send(before, ReaderIntent.WentToBackground)
+            val open = rig.sessions.all.last()
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = open.id, continuous = true)
+            rig.go(vm)
+            rig.toEnd(vm)
+            rig.sessions.get(open.id).shouldNotBeNull().completed shouldBe true
+
+            // el siguiente sin leer es el segundo, que sigue donde se dejó
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[1].id
+            rig.compile(vm)
+            val chained = rig.sessions.all.last()
+            chained.segmentId shouldBe chunks[1].id
+            vm.reading().runner.currentWord shouldBe halfway + 1
+            vm.reading().resumed shouldBe true
+            // una continuación: termina el trozo sin ser completa, y su primer fragmento empieza en el marcador
+            rig.go(vm)
+            rig.toEnd(vm)
+            val ended = rig.sessions.get(chained.id).shouldNotBeNull()
+            ended.completed shouldBe false
+            ended.continuedToEnd shouldBe true
+            rig.sessions.blocks.filter { it.sessionId == chained.id }.minOf { it.startWordIndex } shouldBe halfway + 1
+
+            // y el tercero, que nadie empezó, desde su primera palabra
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[2].id
+            rig.compile(vm)
+            vm.reading().runner.currentWord shouldBe 0
+            vm.reading().resumed shouldBe false
+        }
+    }
+
     "al acabar el último trozo sale el resumen del libro terminado, y el cuestionario del libro por la navegación" {
         readerTest(BOOK_PREFS) { rig ->
             rig.remoteAccess = RemoteModelAccess.READY
@@ -289,6 +415,10 @@ class ReaderContinuousTest : StringSpec({
             }
             rig.events.shouldBeEmpty()
 
+            // un doble toque —o Intro con teclado, o TalkBack— con el resumen aún en pantalla durante el
+            // fundido: la navegación recibe un solo cuestionario, y ninguno más después (R6)
+            rig.send(vm, ReaderIntent.OpenBookQuiz, ReaderIntent.OpenBookQuiz)
+            rig.events shouldContainExactly listOf(ReaderEvent.OpenBookQuiz(text.id))
             rig.send(vm, ReaderIntent.OpenBookQuiz)
             rig.events shouldContainExactly listOf(ReaderEvent.OpenBookQuiz(text.id))
         }
@@ -490,6 +620,20 @@ private fun ReaderRig.interruptedContinuously(textId: String) = viewModel().let 
     frames(vm, FRAMES)
     send(vm, ReaderIntent.WentToBackground)
     sessions.blocks.single()
+}
+
+/**
+ * «Seguir leyendo» abre la continuación en la palabra del marcador y el proceso muere en la cuenta atrás,
+ * antes de enseñar nada: la sesión se queda abierta y sin ningún fragmento, y la palabra en que empezó no
+ * está guardada en ninguna parte (R7). Devuelve esa sesión.
+ */
+private fun ReaderRig.continuationDiedInCountdown(textId: String) = viewModel().let { vm ->
+    open(vm, textId, continuous = true)
+    vm.reading().runner.currentWord shouldBeGreaterThan 0
+    val unsaved = sessions.all.last()
+    unsaved.isOpen shouldBe true
+    sessions.blocks.none { it.sessionId == unsaved.id } shouldBe true
+    unsaved
 }
 
 private const val FRAMES = 30

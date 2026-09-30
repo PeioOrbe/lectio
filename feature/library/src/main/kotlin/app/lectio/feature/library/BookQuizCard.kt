@@ -20,6 +20,7 @@ import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.domain.BookQuizOffer
 import app.lectio.domain.BookQuizSelection
 import app.lectio.domain.BookQuizUnavailable
+import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 
 /*
@@ -32,8 +33,10 @@ import app.lectio.domain.RemoteModelAccess
  *
  * Qué decir sale de una sola casa, [BookQuizOffer], la misma que mira el cuestionario: si la tarjeta sale
  * ([BookQuizOffer.visible]), si lo pendiente espera a tu PC ([BookQuizOffer.waitingForPc]) o a Ajustes
- * ([RemoteModelAccess]), y por qué no hay preguntas ([BookQuizOffer.unavailable]). Así la ficha no dice
- * «esperan a tu PC» con un dato y el cuestionario «falta confirmar el aviso» con otro.
+ * ([RemoteModelAccess]), por qué no avanza la cola (`BookGeneration.lastProblem`) y por qué no hay
+ * preguntas ([BookQuizOffer.unavailable]). Así la ficha no dice «esperan a tu PC» con un dato y el
+ * cuestionario «falta confirmar el aviso» con otro. Lo único que viene de fuera es el nombre del modelo, el
+ * de Ajustes, que es el que envía la cola: la oferta dice que falta, no cuál.
  */
 
 /**
@@ -45,7 +48,14 @@ import app.lectio.domain.RemoteModelAccess
  *   Ajustes (entonces lo dice [settingsProblem]) o la función está apagada.
  * @property chaptersPending capítulos que esperan su resumen, con la misma condición.
  * @property bookPending faltan las preguntas del libro entero, con la misma condición.
- * @property unreachable la última vez no se pudo conectar con tu PC; solo mientras lo pendiente le espera.
+ * @property lastAttempt cómo acabó el último intento cuando lo pendiente espera a tu PC y se reintenta solo:
+ *   no se pudo conectar, o tu PC contestó con un error. null en otro caso.
+ * @property serverIncompatible la dirección de Ajustes no responde como un Ollama que entienda la petición:
+ *   lo pendiente no espera a tu PC sino a que cambies la dirección o actualices Ollama.
+ * @property missingModel el modelo de Ajustes que tu PC no tiene, si ese fue el último problema; null si no.
+ *   Tampoco espera a tu PC: espera a un `ollama pull` o a otro modelo.
+ * @property bodyMissing hay trozos leídos cuyo texto falta en el móvil (una restauración no lo trae): no
+ *   esperan a tu PC, que no los recibirá nunca, sino a que se vuelva a importar el original.
  * @property enabled la función está encendida en Ajustes, deje o no enviar todavía.
  * @property settingsProblem encendida y sin poder enviar, qué falta en Ajustes; null en otro caso.
  * @property emptyReason sin preguntas listas ni cuestionario empezado, por qué, cuando no lo dice ya otra
@@ -60,7 +70,10 @@ data class BookQuizCardUi(
     val chunksPending: Int,
     val chaptersPending: Int,
     val bookPending: Boolean,
-    val unreachable: Boolean,
+    @StringRes val lastAttempt: Int?,
+    val serverIncompatible: Boolean,
+    val missingModel: String?,
+    val bodyMissing: Boolean,
     val enabled: Boolean,
     @StringRes val settingsProblem: Int?,
     @StringRes val emptyReason: Int?,
@@ -78,9 +91,12 @@ data class BookQuizCardUi(
     /**
      * La nota de los topes, cuando un cuestionario tendría menos preguntas de las que hay listas: sin ella,
      * «Empezar con 15» después de «40 listas» parecería un error. La lleva también el cuestionario.
+     *
+     * **No con uno empezado** ([resume], R6): el botón retoma ese, con las preguntas que se congelaron al
+     * crearlo, y «un cuestionario empezado ahora tendría 15» prometería una cifra que ningún toque da.
      */
     val showsPickNote: Boolean
-        get() = quizSize in 1 until ready
+        get() = !resume && quizSize in 1 until ready
 
     /** Lo que dice el botón: seguir el empezado, las del libro entero o las de lo leído hasta ahora. */
     @get:StringRes
@@ -104,18 +120,29 @@ data class BookQuizTallyUi(
  *
  * Lo pendiente solo se cuenta si espera a tu PC ([BookQuizOffer.waitingForPc]): con la dirección sin
  * escribir o el aviso sin confirmar, «faltan 3 trozos por procesar en tu PC» sería falso —no esperan al
- * PC, esperan a Ajustes— y lo que se dice es qué falta en Ajustes.
+ * PC, esperan a Ajustes— y lo que se dice es qué falta en Ajustes. Lo mismo con una dirección que no
+ * responde como Ollama o un modelo que el PC no tiene (R1): la oferta ya no lo cuenta como espera, y la
+ * tarjeta dice qué pasa. Esas dos líneas y la del texto que falta solo salen con los ajustes dejando enviar:
+ * si no, lo primero que hay que arreglar está en Ajustes, y es lo que se dice (el orden de
+ * `BookQuizUnavailable`).
+ *
+ * [model] es el de Ajustes (`UserPreferences.remoteLlmModel`), el que la cola envía.
  */
-internal fun BookQuizOffer.toCard(): BookQuizCardUi? {
+internal fun BookQuizOffer.toCard(model: String): BookQuizCardUi? {
     if (!visible) return null
     val waiting = waitingForPc
+    val sends = generation.access.sends
+    val problem = generation.lastProblem
     return BookQuizCardUi(
         ready = eligible,
         quizSize = quizSize,
         chunksPending = if (waiting) generation.chunksPending else 0,
         chaptersPending = if (waiting) generation.chaptersPending else 0,
         bookPending = waiting && generation.bookPending,
-        unreachable = waiting && generation.lastAttemptReachedServer == false,
+        lastAttempt = if (waiting) lastAttemptOf(problem) else null,
+        serverIncompatible = sends && problem == QueueProblem.SERVER_INCOMPATIBLE,
+        missingModel = model.takeIf { sends && problem == QueueProblem.MODEL_MISSING },
+        bodyMissing = sends && generation.chunksWithoutBody > 0,
         enabled = enabled,
         settingsProblem = settingsProblemOf(generation.access),
         emptyReason = unavailable?.let(::emptyReasonOf),
@@ -123,6 +150,23 @@ internal fun BookQuizOffer.toCard(): BookQuizCardUi? {
         resume = openQuiz != null,
         last = lastCompleted?.let { BookQuizTallyUi(correct = it.correct, asked = it.asked) },
     )
+}
+
+/**
+ * Cómo acabó el último intento, cuando lo pendiente espera a tu PC: sin conexión o con un error del PC, y
+ * los dos se reintentan solos. Con los demás problemas lo pendiente no espera a tu PC
+ * ([BookQuizOffer.waitingForPc]), o el problema no dice nada de lo que queda en la cola: el móvil cerró sin
+ * enviar una unidad que no se podía mandar.
+ */
+@StringRes
+private fun lastAttemptOf(problem: QueueProblem?): Int? = when (problem) {
+    QueueProblem.UNREACHABLE -> R.string.library_book_quiz_unreachable
+    QueueProblem.SERVER_ERROR -> R.string.library_book_quiz_server_error
+    QueueProblem.SERVER_INCOMPATIBLE,
+    QueueProblem.MODEL_MISSING,
+    QueueProblem.NOT_SENDABLE,
+    null,
+    -> null
 }
 
 /**
@@ -142,20 +186,28 @@ private fun settingsProblemOf(access: RemoteModelAccess): Int? = when (access) {
 /**
  * Por qué no hay nada que responder, cuando ninguna otra línea de la tarjeta lo dice. Cada motivo tiene
  * su frase en algún sitio (P1): los que se arreglan en Ajustes los dicen la línea de apagado y
- * [settingsProblemOf]; el que se arregla esperando, las líneas de lo pendiente; y los que no llegan a la
- * ficha no tienen tarjeta.
+ * [settingsProblemOf]; el que se arregla esperando, las líneas de lo pendiente; los que la cola no arregla
+ * sola —la dirección, el modelo y el texto que falta en el móvil—, sus propias líneas; y los que no llegan a
+ * la ficha no tienen tarjeta.
  */
 @StringRes
 private fun emptyReasonOf(reason: BookQuizUnavailable): Int? = when (reason) {
     BookQuizUnavailable.NOTHING_READ -> R.string.library_book_quiz_nothing_read
     BookQuizUnavailable.NOT_SENT -> R.string.library_book_quiz_not_sent
     BookQuizUnavailable.NO_QUESTIONS -> R.string.library_book_quiz_no_questions
+    // el móvil cerró sin enviar: «tu PC procesó lo leído» sería falso (R1)
+    BookQuizUnavailable.NOT_SENDABLE -> R.string.library_book_quiz_not_sendable
     // lo dice la línea de apagado
     BookQuizUnavailable.DISABLED -> null
     // lo dice la línea de Ajustes, redactada según el acceso
     BookQuizUnavailable.NEEDS_SETTINGS -> null
     // lo dicen las líneas de lo pendiente
     BookQuizUnavailable.WAITING_FOR_PC -> null
+    // lo dicen las líneas de la dirección, del modelo y del texto que falta, que salen también con preguntas
+    BookQuizUnavailable.SERVER_INCOMPATIBLE,
+    BookQuizUnavailable.MODEL_MISSING,
+    BookQuizUnavailable.CONTENT_MISSING,
+    -> null
     // sin tarjeta: un texto que no va al PC no la tiene, y uno que no existe no tiene ficha
     BookQuizUnavailable.NOT_ELIGIBLE -> null
     BookQuizUnavailable.TEXT_MISSING -> null
@@ -202,6 +254,7 @@ internal fun BookQuizCard(
                 )
             }
             PendingLines(card)
+            ProblemLines(card)
             card.settingsProblem?.let { Line(stringResource(it)) }
             if (!card.enabled) Line(stringResource(R.string.library_book_quiz_disabled))
             card.emptyReason?.let { Line(stringResource(it)) }
@@ -239,7 +292,18 @@ private fun PendingLines(card: BookQuizCardUi) {
         )
     }
     if (card.bookPending) Line(stringResource(R.string.library_book_quiz_pending_book))
-    if (card.unreachable) Line(stringResource(R.string.library_book_quiz_unreachable))
+    card.lastAttempt?.let { Line(stringResource(it)) }
+}
+
+/**
+ * Lo que la cola no puede arreglar sola: una dirección que no responde como Ollama, un modelo que tu PC no
+ * tiene y el texto que falta en el móvil. Salen aunque haya preguntas listas: lo que falta no va a llegar.
+ */
+@Composable
+private fun ProblemLines(card: BookQuizCardUi) {
+    if (card.serverIncompatible) Line(stringResource(R.string.library_book_quiz_server_incompatible))
+    card.missingModel?.let { Line(stringResource(R.string.library_book_quiz_model_missing, it)) }
+    if (card.bodyMissing) Line(stringResource(R.string.library_book_quiz_content_missing))
 }
 
 @Composable
@@ -264,7 +328,10 @@ private fun BookQuizCardPreview() {
                 chunksPending = 3,
                 chaptersPending = 1,
                 bookPending = false,
-                unreachable = true,
+                lastAttempt = R.string.library_book_quiz_unreachable,
+                serverIncompatible = false,
+                missingModel = null,
+                bodyMissing = false,
                 enabled = true,
                 settingsProblem = null,
                 emptyReason = null,

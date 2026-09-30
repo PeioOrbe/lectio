@@ -195,6 +195,9 @@ class ReaderViewModel internal constructor(
     private var pendingReading: Reading? = null
     private var device: DeviceContext? = null
 
+    /** El cuestionario del libro ya se pidió a la navegación: no se vuelve a pedir ([openBookQuiz]). */
+    private var bookQuizRequested = false
+
     /**
      * [segmentId] es el trozo que se quiere leer; sin él, el primero del texto (docs/05 §5). Con
      * [sessionId], la sesión que se retoma. Con [levelId], una sesión del programa de ese nivel
@@ -244,7 +247,8 @@ class ReaderViewModel internal constructor(
 
     /**
      * Una pasada nueva y el texto preparado para ella. [carried] es lo que lleva a la sesión que se abra:
-     * de corrido, la palabra 0 del trozo siguiente y la velocidad que se llevaba.
+     * de corrido, la palabra del marcador del trozo siguiente (0 si nadie lo empezó) y la velocidad que se
+     * llevaba.
      */
     private fun beginPass(carried: Carried? = null) {
         pass = ReadingPass(viewModelScope, _uiState, clock, binding)
@@ -336,11 +340,24 @@ class ReaderViewModel internal constructor(
             ReaderIntent.ReadAgain, ReaderIntent.RepeatChunk -> readAgain()
             ReaderIntent.NextChunk -> nextChunk()
             ReaderIntent.ContinueReading -> continueReading()
-            ReaderIntent.OpenBookQuiz -> (state as? ReaderUiState.SittingEnded)?.let {
-                emit(ReaderEvent.OpenBookQuiz(it.summary.textId))
-            }
+            ReaderIntent.OpenBookQuiz -> openBookQuiz(state)
             else -> onPassIntent(state, intent)
         }
+    }
+
+    /**
+     * «Responder las preguntas del libro» desde el resumen de la tanda (fase 9): se pide a la navegación
+     * **una sola vez** (R6, hallazgo 23). El resumen sigue en pantalla, y el lector compuesto y
+     * escuchando, mientras dura el fundido hacia el cuestionario: un doble toque, Intro con teclado o una
+     * segunda activación de TalkBack emitían otro evento, y la navegación apilaba un segundo cuestionario
+     * encima del primero —`StartBookQuiz` no tiene cerrojo—. La navegación sustituye el lector por el
+     * cuestionario, así que una vez por lector es una vez por resumen.
+     */
+    private fun openBookQuiz(state: ReaderUiState) {
+        val summary = (state as? ReaderUiState.SittingEnded)?.summary ?: return
+        if (bookQuizRequested) return
+        bookQuizRequested = true
+        emit(ReaderEvent.OpenBookQuiz(summary.textId))
     }
 
     /** Lo que llega con una lectura en marcha: primero la pasada, y si no es suyo, [onReadingIntent]. */
@@ -567,9 +584,10 @@ class ReaderViewModel internal constructor(
 
     /**
      * De corrido, con el trozo ya cerrado (fase 9): el siguiente sin leer se prepara en otra pasada, a la
-     * velocidad que se llevaba al acabar este y desde su primera palabra, con la cuenta atrás de siempre y
-     * sin resumen; los avisos previos no vuelven a salir. Sin trozo detrás, el resumen de la tanda con el
-     * final del libro; si no se sabe qué sigue, el resumen de la tanda como si se hubiera parado.
+     * velocidad que se llevaba al acabar este y desde su marcador —su primera palabra si nadie lo empezó; si
+     * se leyó a medias, la siguiente a la última leída (R7)—, con la cuenta atrás de siempre y sin resumen;
+     * los avisos previos no vuelven a salir. Sin trozo detrás, el resumen de la tanda con el final del libro;
+     * si no se sabe qué sigue, el resumen de la tanda como si se hubiera parado.
      */
     private suspend fun continueSitting(
         b: FreeSession,
@@ -579,7 +597,7 @@ class ReaderViewModel internal constructor(
             is ContinuousStep.Next -> {
                 _uiState.value = ReaderUiState.Loading
                 _material.value = null
-                beginPass(Carried(word = 0, wpm = s.wpm))
+                beginPass(b.carriedToNext(s.wpm))
             }
             is ContinuousStep.BookEnd -> endSitting(b, step)
             ContinuousStep.Unavailable -> _uiState.value = ReaderUiState.SittingEnded(

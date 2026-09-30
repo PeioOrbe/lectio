@@ -65,17 +65,27 @@ internal data class BookReading(
  * (`BookOutline.hasBookLevel`). En ese segundo caso nadie ha encolado aún el libro, y decir que falta solo
  * es verdad si **va a llegar**; si no, la ficha lo diría para siempre. Por eso exige además:
  *  - que el texto pueda ir al PC (`SummaryPlanner.isEligible`);
- *  - que el texto **vaya a entrar en la cola**: ya tiene alguna fila (lo recoge
- *    `EnqueueBookSummaries.enqueueAllInPipeline`), o su última lectura es de después de encender la función
- *    (`enqueueTouchedSince`, con `remoteLlmAcceptedAt`). Un libro leído entero antes de encenderla y no
- *    tocado después no se envía (decisión de la fase 9), y no espera a nada;
+ *  - que sus trozos **vayan a entrar en la cola**: los que ya tienen fila están, y los leídos sin fila solo
+ *    entran si su última lectura es de después de encender la función (`enqueueTouchedSince`, con
+ *    `remoteLlmAcceptedAt`, y su relleno). `enqueueAllInPipeline` promueve capítulos y libro pero ya no
+ *    rellena trozos (R3 de la revisión de la fase 9): un libro leído entero, o acabado de leer, con la
+ *    función apagada y no tocado después no se envía (decisión de la fase 9), y no espera a nada;
  *  - y que sus unidades no lo bloqueen: un capítulo en el que fallaron todos los trozos no tendrá nunca
  *    resumen ni fila, y sin él el libro no se encola (`SummaryPlanner.missingRows`); tampoco si fallaron
- *    todas sus unidades. Lo que no ha terminado —PENDING, o leído y sin fila— cuenta como que puede salir
- *    bien.
+ *    todas sus unidades. Lo que no ha terminado y va a entrar —PENDING, o leído y sin fila de un libro tocado
+ *    después de encender la función— cuenta como que puede salir bien.
  *
- * **[BookGeneration.lastAttemptReachedServer]**, como lo define su KDoc: el `lastError` de la fila con el
- * `lastAttemptAt` más reciente empieza o no por `UNREACHABLE` (`ProcessSummaryQueue.UNREACHABLE`).
+ * **Sin el cuerpo del texto** (R1 de la revisión de la fase 9), sus trozos no esperan al PC: esperan a que
+ * se vuelva a importar el original. El cuerpo es del texto y no de la fila, y la pasada solo lo descubre
+ * con el primer trozo pendiente del texto —el que pide primero ([SummaryQueueOrder]), al que apunta
+ * `CONTENT_MISSING`— antes de saltarse el texto entero. Así que, si ese trozo está en `CONTENT_MISSING`,
+ * **todos** los trozos pendientes del texto van a [BookGeneration.chunksWithoutBody] y ninguno a
+ * [BookGeneration.chunksPending]; y si no lo está —la pasada ya pudo leer el cuerpo—, una marca que quede en
+ * otro trozo es de antes y no cuenta. Tampoco hacen llegar el libro: sin el cuerpo no se cierran.
+ *
+ * **[BookGeneration.lastProblem]**, como lo define su KDoc: el código del `lastError` de la fila con el
+ * `lastAttemptAt` más reciente (`ProcessSummaryQueue.codeOf`). Una fila en `CONTENT_MISSING` no cuenta
+ * como intento: conserva el `lastAttemptAt` de uno anterior, pero su motivo ya no es el de ese intento.
  */
 internal object BookGenerationRules {
     fun of(
@@ -86,29 +96,56 @@ internal object BookGenerationRules {
         preferences: UserPreferences,
     ): BookGeneration {
         val book = rows.firstOrNull { it.level == SummaryLevel.BOOK }
+        val pendingChunks = rows.pendingOf(SummaryLevel.CHUNK)
+        val bodyMissing = pendingChunks.minByOrNull { it.orderIndex }?.isWithoutBody() == true
+        val latest = rows
+            .filter { it.lastAttemptAt != null && !it.isWithoutBody() }
+            .maxWithOrNull(compareBy<TextSummaryRecord> { it.lastAttemptAt }.thenBy { it.id })
         return BookGeneration(
-            chunksPending = rows.pendingOf(SummaryLevel.CHUNK),
-            chaptersPending = rows.pendingOf(SummaryLevel.CHAPTER),
+            chunksPending = if (bodyMissing) 0 else pendingChunks.size,
+            chaptersPending = rows.pendingOf(SummaryLevel.CHAPTER).size,
             bookPending = if (book != null) {
                 book.status == SummaryStatus.PENDING
             } else {
-                bookComing(rows, text, outline, reading, preferences)
+                bookComing(rows, text, outline, reading, preferences, bodyMissing)
             },
-            lastAttemptReachedServer = rows
-                .filter { it.lastAttemptAt != null }
-                .maxWithOrNull(compareBy<TextSummaryRecord> { it.lastAttemptAt }.thenBy { it.id })
-                ?.let { latest -> latest.lastError?.startsWith(ProcessSummaryQueue.UNREACHABLE) != true },
+            chunksWithoutBody = if (bodyMissing) pendingChunks.size else 0,
+            lastProblem = latest?.let { problemOf(it.lastError) },
+            attempted = latest != null,
             access = RemoteModelAccess.of(preferences),
         )
     }
 
+    /**
+     * Qué dice de su intento el `lastError` de una fila, por su código. Null si el PC la procesó —DONE, con
+     * o sin preguntas, o una respuesta inútil o cortada por tiempo, que gastan intento— o si no hay motivo.
+     */
+    fun problemOf(lastError: String?): QueueProblem? = when (ProcessSummaryQueue.codeOf(lastError)) {
+        ProcessSummaryQueue.UNREACHABLE -> QueueProblem.UNREACHABLE
+        ProcessSummaryQueue.SERVER_ERROR -> QueueProblem.SERVER_ERROR
+        ProcessSummaryQueue.SERVER_INCOMPATIBLE -> QueueProblem.SERVER_INCOMPATIBLE
+        ProcessSummaryQueue.MODEL_MISSING -> QueueProblem.MODEL_MISSING
+        in NOT_SENDABLE_CODES -> QueueProblem.NOT_SENDABLE
+        else -> null
+    }
+
+    /** Lo que el móvil cierra sin enviar nada al PC ([QueueProblem.NOT_SENDABLE]). */
+    private val NOT_SENDABLE_CODES = setOf<String?>(
+        ProcessSummaryQueue.TOO_LONG,
+        ProcessSummaryQueue.SEGMENT_MISSING,
+        ProcessSummaryQueue.SEGMENT_CHANGED,
+        ProcessSummaryQueue.NOTHING_TO_SUMMARIZE,
+    )
+
     /** El libro sin fila: terminado, con nivel de libro, camino de la cola y sin nada que lo bloquee. */
+    @Suppress("LongParameterList") // las cinco fuentes de BookGenerationRules.of y lo que ya se sabe del cuerpo
     private fun bookComing(
         rows: List<TextSummaryRecord>,
         text: TextRecord?,
         outline: BookOutline,
         reading: BookReading,
         preferences: UserPreferences,
+        bodyMissing: Boolean,
     ): Boolean {
         val finished = outline.chunks.isNotEmpty() && outline.chunks.all { it.id in reading.completedChunkIds }
         val acceptedAt = preferences.coherent().remoteLlmAcceptedAt
@@ -116,40 +153,61 @@ internal object BookGenerationRules {
         return when {
             text == null || !SummaryPlanner.isEligible(text) -> false
             !finished || !outline.hasBookLevel -> false
-            rows.isEmpty() && !readSinceAccepted -> false
-            else -> canReachBook(outline, rows)
+            else -> canReachBook(outline, rows, unqueuedWillCome = readSinceAccepted, bodyMissing = bodyMissing)
         }
     }
 
     /**
      * Si, con todos los trozos leídos, el libro todavía puede encolarse: todas sus unidades pueden llegar a
-     * tener fila y alguna puede acabar DONE. Sin nivel de capítulo las unidades son los trozos, que tendrán
-     * fila todos, porque están leídos.
+     * cerrarse con fila y alguna puede acabar DONE.
+     *
+     * Un trozo leído **sin fila** solo la tendrá si el texto se leyó después de encender la función
+     * ([unqueuedWillCome]: lo encuentra `enqueueTouchedSince`, con su relleno); `enqueueAllInPipeline` ya no
+     * rellena trozos (R3 de la revisión de la fase 9), así que el de un libro leído con la función apagada y
+     * no tocado después no entrará nunca, y bloquea su capítulo. Y **sin el cuerpo del texto** ([bodyMissing])
+     * ningún trozo sin cerrar se cerrará.
      */
     private fun canReachBook(
         outline: BookOutline,
         rows: List<TextSummaryRecord>,
+        unqueuedWillCome: Boolean,
+        bodyMissing: Boolean,
     ): Boolean {
         val byUnit = rows.associateBy { it.level to it.orderIndex }
 
-        fun mayEndDone(
-            level: SummaryLevel,
-            orderIndex: Int,
-        ): Boolean = byUnit[level to orderIndex]?.status != SummaryStatus.FAILED
-
-        if (!outline.hasChapterLevel) return outline.chunks.any { mayEndDone(SummaryLevel.CHUNK, it.orderIndex) }
-        // por capítulo: null si no tendrá fila nunca; si no, si puede acabar DONE
-        val chapters = outline.chapters.mapIndexed { i, chapter ->
-            val row = byUnit[SummaryLevel.CHAPTER to chapter.orderIndex]
-            when {
-                row != null -> row.status != SummaryStatus.FAILED
-                outline.chunksOfChapter(i).any { mayEndDone(SummaryLevel.CHUNK, it.orderIndex) } -> true
-                else -> null
+        // por trozo: null si no se cerrará nunca; si no, si puede acabar DONE
+        fun chunkEnd(orderIndex: Int): Boolean? {
+            val row = byUnit[SummaryLevel.CHUNK to orderIndex]
+            return when {
+                row?.status == SummaryStatus.DONE -> true
+                row?.status == SummaryStatus.FAILED -> false
+                bodyMissing || (row == null && !unqueuedWillCome) -> null
+                else -> true
             }
         }
-        return chapters.none { it == null } && chapters.any { it == true }
+
+        // por unidad del libro, igual: un capítulo sin fila la tendrá si todos sus trozos se cierran y alguno
+        // acaba DONE (`SummaryPlanner.missingRows`); si no, no la tendrá nunca
+        val units = if (!outline.hasChapterLevel) {
+            outline.chunks.map { chunkEnd(it.orderIndex) }
+        } else {
+            outline.chapters.mapIndexed { i, chapter ->
+                val row = byUnit[SummaryLevel.CHAPTER to chapter.orderIndex]
+                val ends = outline.chunksOfChapter(i).map { chunkEnd(it.orderIndex) }
+                when {
+                    row != null -> row.status != SummaryStatus.FAILED
+                    ends.any { it == null } || ends.none { it == true } -> null
+                    else -> true
+                }
+            }
+        }
+        return units.none { it == null } && units.any { it == true }
     }
 
-    private fun List<TextSummaryRecord>.pendingOf(level: SummaryLevel): Int =
-        count { it.level == level && it.status == SummaryStatus.PENDING }
+    private fun List<TextSummaryRecord>.pendingOf(level: SummaryLevel): List<TextSummaryRecord> =
+        filter { it.level == level && it.status == SummaryStatus.PENDING }
+
+    /** Una fila que la pasada dejó esperando porque falta el cuerpo del texto. */
+    private fun TextSummaryRecord.isWithoutBody(): Boolean =
+        status == SummaryStatus.PENDING && ProcessSummaryQueue.codeOf(lastError) == ProcessSummaryQueue.CONTENT_MISSING
 }

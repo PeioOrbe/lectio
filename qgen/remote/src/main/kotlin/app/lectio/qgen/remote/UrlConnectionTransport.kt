@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.NoRouteToHostException
+import java.net.Proxy
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URISyntaxException
@@ -27,16 +28,24 @@ import kotlinx.coroutines.runInterruptible
  *   abrir ningún socket. Es la misma comprobación que hace `RemoteModelAccess` antes de cada pasada de la
  *   cola, repetida aquí porque el manifiesto permite el texto en claro en toda la app y esta es la última
  *   puerta antes de la red (regla 7).
+ * - **http no pasa por el proxy del sistema** (R5 de la revisión de la fase 9): se abre con
+ *   `Proxy.NO_PROXY`. Con una Wi-Fi con proxy, `HttpURLConnection` abriría el socket contra el proxy y le
+ *   mandaría la petición entera, y la comprobación de `isAllowed` mira el host de la dirección, no adónde
+ *   va el socket: el trozo viajaría en claro hacia un proxy que puede estar en Internet. La red local no
+ *   necesita proxy. Con https se deja el del sistema: lo que viaja va cifrado hasta el servidor.
  * - **No sigue redirecciones**: una respuesta 3xx vuelve tal cual. Seguirla podría llevar la petición, con
  *   el trozo dentro, a un host que nadie ha comprobado.
- * - Conectar tiene 3 s; leer, lo que diga quien llama (`OllamaLimits`).
+ * - Conectar tiene 3 s; leer, lo que diga quien llama (`OllamaLimits`). Un fallo antes de que
+ *   `connect()` vuelva es que no se llegó al PC; uno después, que el PC aceptó la conexión y no terminó
+ *   ([TransportFailure.Unreachable.reachedServer]).
  * - **Cancelable.** La llamada bloqueante corre en `Dispatchers.IO`; al cancelar la corrutina se cierra la
  *   conexión (`disconnect()`), que desbloquea la lectura en curso, y se propaga la cancelación. Sin eso, un
  *   resumen de veinte segundos seguiría ocupando la GPU con el lector ya presentando palabras (regla 4).
  *
  * Nunca registra nada: ni el cuerpo que envía, que es el texto de un trozo, ni el que recibe.
  *
- * [open] existe para las pruebas: deja comprobar que una dirección no admitida no llega a abrir nada.
+ * [open] existe para las pruebas: deja comprobar que una dirección no admitida no llega a abrir nada, y en
+ * qué lado de `connect()` cae cada fallo sin depender de la red de la máquina.
  */
 internal class UrlConnectionTransport(
     private val connectTimeoutMillis: Int = OllamaLimits.CONNECT_TIMEOUT_MS,
@@ -106,12 +115,20 @@ internal class UrlConnectionTransport(
         throw TransportFailure.Unreachable(BAD_ADDRESS, e)
     }
 
-    /** La parte bloqueante: corre en un hilo de E/S, dentro de `runInterruptible`. */
+    /**
+     * La parte bloqueante: corre en un hilo de E/S, dentro de `runInterruptible`.
+     *
+     * `connect()` abre el socket —y en https, el túnel cifrado—, así que un fallo antes de que vuelva es
+     * que no se llegó al PC, y uno después, que el PC aceptó la conexión y no terminó: el plazo de lectura
+     * agotado es el caso de un resumen que tarda más de lo previsto. Un rechazo, una ruta o un host que
+     * falten dicen «no se llegó» aunque salgan después, por ejemplo al reabrir una conexión reutilizada.
+     */
     private fun exchange(
         guard: Guard,
         outgoing: Outgoing,
     ): HttpReply {
         val connection = guard.connection
+        var connected = false
         return try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = connectTimeoutMillis
@@ -126,12 +143,13 @@ internal class UrlConnectionTransport(
             }
             guard.ensureOpen()
             connection.connect()
+            connected = true
             guard.ensureOpen()
             outgoing.body?.let { bytes -> connection.outputStream.use { it.write(bytes) } }
             val status = connection.responseCode
             HttpReply(status, readBody(if (status >= HTTP_ERROR) connection.errorStream else connection.inputStream))
         } catch (e: IOException) {
-            throw TransportFailure.Unreachable(reasonOf(e), e)
+            throw TransportFailure.Unreachable(reasonOf(e), e, reachedServer = connected && !isConnectFailure(e))
         } finally {
             connection.disconnect()
         }
@@ -180,8 +198,27 @@ internal class UrlConnectionTransport(
     }
 }
 
-/** Abre la conexión sin conectar todavía. Un esquema que no sea HTTP no llega aquí. */
-private fun openHttp(url: URL): HttpURLConnection = url.openConnection() as HttpURLConnection
+/**
+ * Abre la conexión sin conectar todavía. Un esquema que no sea HTTP no llega aquí.
+ *
+ * Con http, **sin proxy** ([proxyFor]); con https, el del sistema.
+ */
+private fun openHttp(url: URL): HttpURLConnection {
+    val proxy = proxyFor(url)
+    val connection = if (proxy != null) url.openConnection(proxy) else url.openConnection()
+    return connection as HttpURLConnection
+}
+
+/**
+ * El proxy con que se abre [url]: `Proxy.NO_PROXY` con http, para que el socket vaya al host que
+ * `isAllowed` comprobó y no a un proxy del sistema que puede estar fuera de la red local (regla 7); null
+ * con https, que deja el del sistema.
+ */
+internal fun proxyFor(url: URL): Proxy? = if (url.protocol == RemoteEndpoint.HTTP) Proxy.NO_PROXY else null
+
+/** Los fallos que dicen que la conexión no se abrió, salgan cuando salgan. */
+private fun isConnectFailure(e: IOException): Boolean =
+    e is ConnectException || e is NoRouteToHostException || e is UnknownHostException
 
 /**
  * El motivo como código: es lo que acaba en el `lastError` de la fila de la cola. Nunca el mensaje entero,

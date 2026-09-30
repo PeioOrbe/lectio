@@ -29,7 +29,8 @@ import kotlinx.coroutines.flow.first
  * se contaría como un PC apagado.
  *
  * **El backoff es exponencial desde [BACKOFF_SECONDS] segundos**: es lo que usa `Result.retry()` cuando el PC
- * no contesta (`QueueStop.UNREACHABLE`), y lo que hace que con el PC apagado toda la noche la cola no lo
+ * no contesta (`QueueStop.UNREACHABLE`), contesta con un error (`SERVER_ERROR`) o no tiene el modelo
+ * (`MODEL_MISSING`), y lo que hace que con el PC apagado toda la noche la cola no lo
  * llame cada medio minuto. Lo acota WorkManager, no esta clase.
  *
  * **Esto no es temporización de presentación** y la regla 4 de `CLAUDE.md` no habla de esto, como en

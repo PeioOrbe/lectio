@@ -443,7 +443,7 @@ class RoomBookQuizRepositoryTest {
     ) = GeneratedQuestionSet(
         segmentHash = segmentHash,
         generatorId = GeneratorIds.REMOTE_LLM,
-        generatorVersion = BookQuestionMarks.versionOf(PROMPTS, MODELO, nivel),
+        generatorVersion = BookQuestionMarks.versionOf(PROMPTS, MODELO, nivel, LIBRO),
         qualityTier = QualityTier.B,
         language = "es",
         questions = listOf(

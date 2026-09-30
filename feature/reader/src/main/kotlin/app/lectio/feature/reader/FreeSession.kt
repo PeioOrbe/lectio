@@ -1,6 +1,7 @@
 package app.lectio.feature.reader
 
 import app.lectio.core.model.BlockKind
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
@@ -8,6 +9,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
 import app.lectio.domain.BlockOutcome
@@ -33,7 +35,8 @@ import kotlinx.coroutines.flow.first
  *   que guardó la sesión que se retoma, o el primero del texto, troceándolo si viene de la fase 1 sin
  *   trozos. Una sesión retomada se lee con el snapshot que congeló.
  * - **Abrir** ([open]). Retoma la sesión pedida si sigue abierta y el refresco es el mismo (docs/10
- *   §103d), en la palabra siguiente a la última vista y a la velocidad del último tramo; si no, abre
+ *   §103d), en la palabra siguiente a la última vista —de corrido, la del marcador si no guardó ninguna
+ *   ([unsavedStartOf])— y a la velocidad del último tramo; si no, abre
  *   otra con la velocidad y el papel que sugiere el adaptativo del bucket ([SuggestedStart],
  *   docs/07 §2.4), o con los que trae una pasada interrumpida por un ajuste (G12).
  * - **Un ajuste congelado** (hueco G12). El lector la cierra incompleta ([abandon]), guarda el ajuste y
@@ -45,7 +48,8 @@ import kotlinx.coroutines.flow.first
  * - **Repetir** ([again]). El mismo trozo en una sesión nueva, que vuelve a pedir su papel.
  *
  * **Una continuación** (fase 9) es una sesión que empieza en la palabra N > 0 de su trozo: la de G12, la
- * de un cambio de refresco (G18) y la de «Seguir leyendo» otro día. Hereda como vistas las palabras
+ * de un cambio de refresco (G18), la de «Seguir leyendo» otro día y la de un trozo leído a medias al que
+ * se llega encadenando ([advance], que lo empieza en su marcador). Hereda como vistas las palabras
  * 0..N−1 sin contarlas, así que puede terminar el trozo, pero **nunca es completa** —`completed` sigue
  * siendo «vio el trozo entero en esta sesión» (docs/03 §2.3)—: si llega al final se cierra con
  * `continuedToEnd`, que deja el trozo leído para el libro y fuera de toda medida.
@@ -129,6 +133,9 @@ internal class FreeSession(
 
     /** La palabra del marcador por la que empieza el primer trozo de una tanda de corrido; se usa una vez. */
     private var bookmarkWord: Int? = null
+
+    /** La palabra del marcador del trozo que eligió [advance], por la que empieza al encadenar ([carriedToNext]). */
+    private var nextWord = 0
 
     /** Dónde cae el trozo en el libro, del material preparado; null en el texto entero. */
     private var book: BookContext? = null
@@ -238,13 +245,13 @@ internal class FreeSession(
         resumedSession = null
         var p = SessionProgress(m.tokens, compiled.items, m.content)
         // la palabra de partida: la que trae la pasada (G12, o el trozo siguiente de corrido, que empieza en
-        // 0), la del marcador al empezar una tanda, o la primera
+        // su marcador o en 0), la del marcador al empezar una tanda, o la primera
         var word = carried?.word ?: bookmarkWord ?: 0
         bookmarkWord = null
         var carriedWpm = carried?.wpm
         if (resumed != null) {
             val blocks = use.sessions.blocksOf(resumed.id)
-            word = p.restore(resumed, blocks)
+            word = restoreResumed(p, resumed, blocks, m)
             val lastSegment = blocks.lastOrNull()?.let { use.sessions.segmentsOf(it.id).lastOrNull() }
             val wpm = (lastSegment?.nominalWpm ?: resumed.nominalWpm).coerceIn(prefs.minWpm, prefs.maxWpm)
             val kept = use.lifecycle.resume(resumed, device)
@@ -252,8 +259,9 @@ internal class FreeSession(
                 session = kept
                 progress = p
                 // una continuación retomada sigue siéndolo: `restore` ya heredó sus palabras de antes, así
-                // que puede terminar el trozo, pero no completarlo
-                startWord = continuationStartOf(blocks) ?: 0
+                // que puede terminar el trozo, pero no completarlo; la que no guardó ningún fragmento con
+                // palabra empieza donde se retoma, la 0 o la del marcador
+                startWord = continuationStartOf(blocks) ?: word.takeIf { !blocks.sawAWord } ?: 0
                 return Opening(wpm, word)
             }
             // la tasa de refresco cambió: aquella sesión se cerró; otra empieza aquí, con agregados a cero
@@ -294,6 +302,52 @@ internal class FreeSession(
         session = if (continuous) inSitting(opened) else opened
         progress = p
         return Opening(start.wpm, word)
+    }
+
+    /**
+     * Repone en [p] lo que guardó la sesión que se retoma (`restore`) y dice por qué palabra sigue: la
+     * siguiente a la última vista o, si no guardó ningún fragmento con palabra, la del marcador del libro
+     * ([unsavedStartOf]), con las de antes heredadas como vistas y sin contarlas, como en toda continuación.
+     */
+    private suspend fun restoreResumed(
+        p: SessionProgress,
+        resumed: SessionRecord,
+        blocks: List<BlockRecord>,
+        m: ReadingMaterial,
+    ): Int {
+        val restored = p.restore(resumed, blocks)
+        val fromMarker = unsavedStartOf(m, blocks) ?: return restored
+        p.markSeen(0, fromMarker - 1)
+        return fromMarker
+    }
+
+    /**
+     * Dónde empieza una sesión retomada que no guardó ningún fragmento con palabra (R7, hallazgo 20): en la
+     * palabra del marcador del libro si cae en este trozo y no es la primera; null en otro caso, y entonces
+     * vale la de `restore`.
+     *
+     * La sesión se abre antes de la cuenta atrás y un fragmento solo se guarda si llegó a enseñar algo, así
+     * que una continuación que muere en la cuenta atrás —el sistema mata el proceso, se quita de recientes—
+     * se queda abierta sin fragmentos, y la palabra N en que empezó no está en ninguna parte. Retomada en la
+     * 0, quien lee repetía N palabras que el inicio y la ficha daban por leídas, y su primer fragmento hacía
+     * retroceder el marcador (D8, D11). La palabra sale del mismo sitio que la de esas dos pantallas
+     * (`ObserveBookProgress`) y no de `lastWordReadIn` a secas: releer un trozo ya terminado no mueve el
+     * marcador (D12), así que una relectura que se quedó abierta sin fragmentos sigue en la 0, donde empezó.
+     *
+     * Solo de corrido, que es donde hay marcador: un texto propio, sin nivel y por trozos. Una sesión del
+     * programa o de un texto curado retomada así empieza en la 0 y puede completarse, y es verdad: vería el
+     * trozo entero en esa sesión.
+     */
+    private suspend fun unsavedStartOf(
+        m: ReadingMaterial,
+        blocks: List<BlockRecord>,
+    ): Int? {
+        val chunkId = m.segment?.id?.takeIf { continuous && !blocks.sawAWord } ?: return null
+        return tolerantly { use.bookProgress(textId).first() }
+            ?.position
+            ?.takeIf { it.chunk.segment.id == chunkId }
+            ?.word
+            ?.takeIf { it > 0 }
     }
 
     /**
@@ -386,10 +440,11 @@ internal class FreeSession(
 
     /**
      * De corrido, con el trozo ya cerrado: el siguiente sin leer detrás de él, que queda elegido para la
-     * sesión nueva a la velocidad que se llevaba y con papel corriente ([ContinuousStep.Next]); el final del
-     * libro si no queda ninguno detrás, con los que queden sin leer antes ([ContinuousStep.BookEnd]); o
-     * [ContinuousStep.Unavailable] si la ficha no se puede leer. Se pregunta con la sesión ya guardada: el
-     * trozo recién leído cuenta como leído y no hay que saltarlo a mano.
+     * sesión nueva a la velocidad que se llevaba, con papel corriente y en la palabra de su marcador
+     * ([ContinuousStep.Next], [carriedToNext]); el final del libro si no queda ninguno detrás, con los que
+     * queden sin leer antes ([ContinuousStep.BookEnd]); o [ContinuousStep.Unavailable] si la ficha no se
+     * puede leer. Se pregunta con la sesión ya guardada: el trozo recién leído cuenta como leído y no hay
+     * que saltarlo a mano.
      */
     suspend fun advance(): ContinuousStep {
         val current = segmentId
@@ -404,14 +459,32 @@ internal class FreeSession(
             overview == null -> ContinuousStep.Unavailable
             next == null -> ContinuousStep.BookEnd((overview.chunkCount - overview.chunksRead).coerceAtLeast(0))
             else -> {
-                goTo(next.segment.id)
+                goTo(next.segment.id, markerWordOf(next.segment))
                 ContinuousStep.Next(next.segment.id)
             }
         }
     }
 
-    /** El trozo siguiente de la tanda, elegido para la sesión nueva: a la velocidad que se llevaba y corriente. */
-    private fun goTo(chunkId: String) {
+    /**
+     * La palabra por la que sigue un trozo al encadenar (R7, hallazgo 22): la siguiente a la última leída de
+     * él, acotada a su última palabra, que es la regla del marcador del libro (D11, `BookProgress`); 0 si no
+     * tiene ninguna leída o si la consulta falla. El trozo siguiente sin leer puede estar leído a medias
+     * —se abrió desde la lista de la ficha, o una tanda anterior se paró en él—, y empezarlo en la 0 hacía
+     * releer lo leído y retroceder su marcador.
+     */
+    private suspend fun markerWordOf(chunk: TextSegmentRecord): Int {
+        val last = tolerantly { use.sessions.lastWordReadIn(chunk.id) } ?: return 0
+        return (last + 1).coerceIn(0, (chunk.wordCount - 1).coerceAtLeast(0))
+    }
+
+    /**
+     * El trozo siguiente de la tanda, elegido para la sesión nueva: a la velocidad que se llevaba, corriente
+     * y desde [word], la de su marcador.
+     */
+    private fun goTo(
+        chunkId: String,
+        word: Int,
+    ) {
         chosenSegment = ReaderChunks.Chosen(chunkId)
         session = null
         progress = null
@@ -419,7 +492,15 @@ internal class FreeSession(
         role = SessionRole.STANDARD
         startWord = 0
         bookmarkWord = null
+        nextWord = word
     }
+
+    /**
+     * Lo que la pasada del trozo que eligió [advance] lleva a su sesión: la palabra de su marcador (0 si no
+     * tiene) y la velocidad [wpm] que se llevaba (D5). Si la palabra no es la 0, la sesión es una
+     * continuación, que hereda lo de antes sin contarlo y no es nunca completa.
+     */
+    fun carriedToNext(wpm: Int): Carried = Carried(word = nextWord, wpm = wpm)
 
     /**
      * «Seguir leyendo» desde el resumen de la tanda: otra tanda, que vuelve a preguntar al marcador por el
@@ -433,6 +514,7 @@ internal class FreeSession(
         role = null
         startWord = 0
         bookmarkWord = null
+        nextWord = 0
         sitting.clear()
         sittingId = null
     }
@@ -514,5 +596,12 @@ internal class FreeSession(
             snapshot: SessionConfigSnapshot,
             guided: Boolean,
         ): BlockKind = SessionStepRecord.kindFor(modeFor(snapshot, guided))
+
+        /**
+         * Si alguno de estos fragmentos llegó a ver una palabra: uno sin ninguna (`RecordBlock.NO_WORD`) no
+         * dice dónde empezó la sesión, y una sesión sin ninguno así no guardó por dónde iba.
+         */
+        val List<BlockRecord>.sawAWord: Boolean
+            get() = any { it.startWordIndex >= 0 }
     }
 }

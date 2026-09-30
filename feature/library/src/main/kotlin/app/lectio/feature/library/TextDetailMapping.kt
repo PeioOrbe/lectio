@@ -56,8 +56,9 @@ internal fun TextOverview.toContent(
     val open = expanded ?: openByDefault
     val continuous = !text.isCurated
     // Con trozos leídos detrás del de seguir —se leyó saltando y la regla de seguir volvió al primero sin
-    // leer—, el porcentaje del lugar es la posición de ese trozo y no lo leído: «4 % leído» con nueve de
-    // diez trozos leídos. La línea no se enseña (P1); lo leído lo dicen la cabecera y las marcas de la lista.
+    // leer—, el porcentaje del lugar es la posición de ese trozo y no lo leído: «Vas por el 4 %» con nueve de
+    // diez trozos leídos. La plantilla ya dice que es una posición (R6), pero aquí, bajo la cabecera de lo
+    // leído, se leería como avance: la línea no se enseña (P1); lo leído lo dicen la cabecera y la lista.
     val readPastNext = next != null && chapters.any { c -> c.chunks.any { it.read && it.position > next.position } }
     return TextDetailContent(
         header = header(presentation),

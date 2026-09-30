@@ -9,6 +9,7 @@ import app.lectio.domain.BookGeneration
 import app.lectio.domain.BookQuizGroup
 import app.lectio.domain.BookQuizOffer
 import app.lectio.domain.BookQuizUnavailable
+import app.lectio.domain.QueueProblem
 
 /**
  * El cuestionario del libro (fase 9): unas quince preguntas que el modelo del PC escribió sobre lo ya leído
@@ -48,27 +49,58 @@ sealed interface BookQuizUiState {
         val quizSize: Int,
         /** Hay uno empezado con el alcance de hoy: «Empezar» lo retoma. */
         val resumable: Boolean,
-        /** Lo que el modelo del PC tiene pendiente de este libro y si los ajustes le dejan enviar. */
+        /** Lo que el PC tiene pendiente de este libro, si los ajustes le dejan enviar y por qué no avanza. */
         val generation: BookGeneration,
+        /** El modelo de Ajustes, el que envía la cola: el que se nombra si a tu PC le falta ([stalledBy]). */
+        val model: String,
         val scope: BookQuizScope,
     ) : BookQuizUiState {
         val canStart: Boolean get() = quizSize > 0 || resumable
 
-        /** Lo pendiente puede llegar solo: hay cola y los ajustes dejan enviar. */
-        val waitingForPc: Boolean get() = generation.access.sends && !generation.nothingPending
+        /**
+         * Lo pendiente puede llegar solo ([BookGeneration.waitingForPc], la regla de la oferta): hay cola que
+         * se puede pedir, los ajustes dejan enviar y el último intento no dice que al PC le falte el modelo o
+         * que no entienda la petición.
+         */
+        val waitingForPc: Boolean get() = generation.waitingForPc
 
         /** Hay cola, pero con los ajustes como están no se envía: espera a Ajustes y no a tu PC (P1). */
         val blockedBySettings: Boolean get() = !generation.access.sends && !generation.nothingPending
+
+        /**
+         * Los ajustes dejan enviar y aun así lo pendiente no va a llegar solo (R1): lo que contesta en la
+         * dirección no es un Ollama que entienda la petición, o a tu PC le falta el modelo. Se dice con la
+         * frase de su motivo y se ofrece abrir Ajustes; null si no es ninguno de los dos.
+         */
+        val stalledBy: BookQuizUnavailable?
+            get() = when {
+                !generation.access.sends -> null
+                generation.lastProblem == QueueProblem.SERVER_INCOMPATIBLE -> BookQuizUnavailable.SERVER_INCOMPATIBLE
+                generation.lastProblem == QueueProblem.MODEL_MISSING -> BookQuizUnavailable.MODEL_MISSING
+                else -> null
+            }
+
+        /**
+         * Hay trozos leídos cuyo texto falta en el móvil (una restauración no lo trae): no esperan a tu PC, que
+         * no los recibirá nunca, sino a que se vuelva a importar el original. Con los ajustes sin dejar enviar
+         * no se dice: lo primero que hay que arreglar está en Ajustes.
+         */
+        val bodyMissing: Boolean get() = generation.access.sends && generation.chunksWithoutBody > 0
+
+        /** Lo que falta se arregla en Ajustes o en el PC, no esperando: se ofrece abrir Ajustes. */
+        val offersSettings: Boolean get() = blockedBySettings || stalledBy != null
     }
 
     /**
      * No se puede empezar, y por qué ([BookQuizUnavailable]). Cada motivo se dice con su frase porque se
      * arregla en un sitio distinto. [generation] es null solo sin texto, que no tiene cola; con
-     * [BookQuizUnavailable.NEEDS_SETTINGS], su `access` dice qué falta en Ajustes.
+     * [BookQuizUnavailable.NEEDS_SETTINGS], su `access` dice qué falta en Ajustes. [model] es el de Ajustes,
+     * el que envía la cola: el que [BookQuizUnavailable.MODEL_MISSING] dice que le falta a tu PC.
      */
     data class Unavailable(
         val reason: BookQuizUnavailable,
         val generation: BookGeneration?,
+        val model: String,
     ) : BookQuizUiState
 
     /** Respondiendo, una pregunta cada vez, como el cuestionario de siempre y sin la seguridad 1-4. */
@@ -183,30 +215,34 @@ internal sealed interface OfferReading {
  * **Después**, mientras se espera, no empieza nunca sola: pone al día la espera, o pasa a «no disponible» si
  * lo pendiente se acabó sin dejar ninguna pregunta o los ajustes cambiaron. De los motivos, solo
  * [BookQuizUnavailable.WAITING_FOR_PC] lleva a la espera; con preguntas listas y cola que no se envía, la cola
- * espera a Ajustes y no a tu PC, y entonces se empieza con las listas (P1).
+ * espera a Ajustes y no a tu PC, y entonces se empieza con las listas (P1). Lo mismo con la cola parada por un
+ * modelo que falta o una dirección que no responde como Ollama (R1): la oferta no la cuenta como espera.
  *
- * Sin oferta, el texto no existe.
+ * Sin oferta, el texto no existe. [model] es el de Ajustes, para nombrarlo si a tu PC le falta.
  */
 internal fun offerReadingOf(
     offer: BookQuizOffer?,
     first: Boolean,
+    model: String,
 ): OfferReading {
     val reason = offer?.unavailable
     return when {
-        offer == null -> OfferReading.Show(BookQuizUiState.Unavailable(BookQuizUnavailable.TEXT_MISSING, null))
+        offer == null ->
+            OfferReading.Show(BookQuizUiState.Unavailable(BookQuizUnavailable.TEXT_MISSING, null, model))
         first && offer.openQuiz != null -> OfferReading.Begin
         first && reason == null && !offer.waitingForPc -> OfferReading.Begin
-        reason == null || reason == BookQuizUnavailable.WAITING_FOR_PC -> OfferReading.Show(offer.toWaiting())
-        else -> OfferReading.Show(BookQuizUiState.Unavailable(reason, offer.generation))
+        reason == null || reason == BookQuizUnavailable.WAITING_FOR_PC -> OfferReading.Show(offer.toWaiting(model))
+        else -> OfferReading.Show(BookQuizUiState.Unavailable(reason, offer.generation, model))
     }
 }
 
-/** La espera con la oferta de hoy. */
-internal fun BookQuizOffer.toWaiting(): BookQuizUiState.Waiting = BookQuizUiState.Waiting(
+/** La espera con la oferta de hoy y el modelo de Ajustes. */
+internal fun BookQuizOffer.toWaiting(model: String): BookQuizUiState.Waiting = BookQuizUiState.Waiting(
     ready = eligible,
     quizSize = quizSize,
     resumable = openQuiz != null,
     generation = generation,
+    model = model,
     scope = BookQuizScope(bookFinished = bookFinished, chunksRead = chunksRead, chunkCount = chunkCount),
 )
 

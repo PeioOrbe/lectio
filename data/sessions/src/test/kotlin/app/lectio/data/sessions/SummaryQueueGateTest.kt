@@ -13,6 +13,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,7 @@ import org.junit.Test
  *  - **Con alguien presentando no se despierta la cola**, y al soltar la puerta sí (regla 4).
  *  - **Nada sale sin el aviso confirmado** para ese servidor (docs/10 §147b).
  *  - **Apagar la función quita el trabajo**, y un ajuste que no es de la cola no la mueve.
+ *  - **Un fallo en una pasada no la mata** (R5): se informa con su tipo y la siguiente emisión lo reintenta.
  *
  * Que la puerta encuentre de verdad el libro leído después de confirmar, y no el leído antes, lo prueba
  * `EnqueueBookSummariesTest` en `:domain` con las filas; aquí se prueba que la puerta **lo pide**, con qué
@@ -185,8 +187,9 @@ class SummaryQueueGateTest {
 
     @Test
     fun cambiarDeModeloVuelveADespertarLaCola() = runTest {
-        // Una pasada que paró porque el servidor no tenía el modelo no reintenta sola (QueueStop.MODEL_MISSING):
-        // la cola vuelve a arrancar cuando cambian los ajustes, y cambiar de modelo no cambia el estado.
+        // Una pasada que paró porque lo que contesta no entiende la petición no reintenta sola
+        // (QueueStop.SERVER_INCOMPATIBLE), y la del modelo ausente lo hace con backoff: la cola vuelve a arrancar
+        // cuando cambian los ajustes, y cambiar de modelo no cambia el estado.
         val ajustes = Ajustes(lista())
         arranca(ajustes)
         llamadas.clear()
@@ -210,6 +213,34 @@ class SummaryQueueGateTest {
 
         llamadas.shouldBeEmpty()
         informes shouldHaveSize 1
+    }
+
+    @Test
+    fun unFalloEnUnaPasadaSeInformaConSuTipoYLaPuertaSigueMirando() = runTest {
+        // R5: sin esto la excepción terminaba keepInSync, y el resto del proceso ni se encolaba lo leído ni se
+        // despertaba la cola, y apagar la función no quitaba el trabajo, sin que nada lo dijera.
+        val portero = SummaryQueueGate(Ajustes(lista()), puerta, Encolador(llamadas, fallos = 1), Cola(llamadas))
+        backgroundScope.launch { portero.keepInSync { informes += it } }
+        dejaCorrer()
+
+        withClue("solo el tipo, nunca el mensaje; y lo que no terminó no se cuenta a medias") {
+            informes shouldContainExactly listOf(
+                SummaryQueueOutcome(RemoteModelAccess.READY, false, 0, false, failure = "java.io.IOException"),
+            )
+        }
+        withClue("con el fallo al encolar, la cola no se despierta") {
+            llamadas shouldContainExactly listOf(touched(CONFIRMADO))
+        }
+
+        puerta.enter()
+        dejaCorrer()
+        puerta.exit()
+        dejaCorrer()
+
+        withClue("la liberación siguiente vuelve a encolar y a despertar la cola") {
+            llamadas shouldContainExactly listOf(touched(CONFIRMADO), touched(CONFIRMADO), PIPELINE, KICK)
+            informes.last() shouldBe SummaryQueueOutcome(RemoteModelAccess.READY, false, 0, true)
+        }
     }
 
     /**
@@ -244,6 +275,7 @@ class SummaryQueueGateTest {
         private val registro: MutableList<String>,
         private val leidas: Int = 0,
         private val enCurso: Int = 0,
+        private var fallos: Int = 0,
     ) : BookSummaryEnqueuer {
         override suspend fun enqueueRead(textId: String): Int = error("la puerta no encola un texto suelto")
 
@@ -252,8 +284,13 @@ class SummaryQueueGateTest {
             return enCurso
         }
 
+        /** Las primeras [fallos] llamadas fallan como falla una escritura con el almacenamiento lleno. */
         override suspend fun enqueueTouchedSince(since: Instant): Int {
             registro += touched(since)
+            if (fallos > 0) {
+                fallos--
+                throw IOException("sin espacio")
+            }
             return leidas
         }
     }

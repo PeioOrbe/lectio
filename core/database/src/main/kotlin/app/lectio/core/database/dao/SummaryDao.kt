@@ -25,9 +25,9 @@ private const val BY_UNIT = "ORDER BY textId, " + LEVEL_RANK + ", orderIndex"
  * unidades, apuntar cada intento y cerrar cada una con su resumen, más el volcado y la restauración.
  *
  * Lo que decide el diseño de estas consultas es que **una fila DONE no se toca**: cada trozo se envía
- * al PC una sola vez (docs/10 §145). Por eso las tres escrituras —[markDone], [markAttempt] y
- * [markWaiting]— actúan **solo sobre filas PENDING** y devuelven cuántas cambiaron, que es 0 si la fila
- * ya estaba cerrada; no hay ningún `@Update`, y las dos inserciones son `IGNORE`. Una fila FAILED
+ * al PC una sola vez (docs/10 §145). Por eso las cuatro escrituras —[markDone], [markAttempt],
+ * [markWaiting] y [markBlocked]— actúan **solo sobre filas PENDING** y devuelven cuántas cambiaron, que es
+ * 0 si la fila ya estaba cerrada; no hay ningún `@Update`, y las dos inserciones son `IGNORE`. Una fila FAILED
  * tampoco vuelve a PENDING: en la fase 9 no hay ninguna consulta que lo haga.
  *
  * **Ninguna consulta decide el orden de la cola**: [withStatus] da las pendientes y `SummaryQueueOrder`,
@@ -35,6 +35,7 @@ private const val BY_UNIT = "ORDER BY textId, " + LEVEL_RANK + ", orderIndex"
  * encolar— tampoco se calculan aquí: son reglas de `SummaryPlanner` y `ObserveBookGeneration`.
  */
 @Dao
+@Suppress("TooManyFunctions") // una consulta o escritura por cosa que la cola sabe hacer, cada una con su nombre
 interface SummaryDao {
 
     /**
@@ -122,9 +123,10 @@ interface SummaryDao {
     ): Int
 
     /**
-     * Apunta un fallo de **transporte** —el PC no contestó—, **solo si la fila seguía PENDING**: el
-     * motivo y el instante, y **no** `attempts`, porque con el PC apagado los trozos esperan y no
-     * caducan. Devuelve las filas cambiadas, 0 si ya estaba cerrada.
+     * Apunta un intento que falló por algo que no es de la fila —el PC no contestó o contestó con un error,
+     * no tiene el modelo o no entiende la petición—, **solo si la fila seguía PENDING**: el motivo y el
+     * instante, y **no** `attempts`, porque con el PC apagado los trozos esperan y no caducan. Devuelve las
+     * filas cambiadas, 0 si ya estaba cerrada.
      */
     @Query(
         """
@@ -137,6 +139,25 @@ interface SummaryDao {
         id: String,
         error: String,
         at: Instant,
+        pending: SummaryStatus = SummaryStatus.PENDING,
+    ): Int
+
+    /**
+     * Apunta por qué una fila **no se ha podido pedir**, sin que haya habido intento —el cuerpo del texto
+     * falta tras una restauración—, **solo si seguía PENDING**: el motivo y nada más. Ni `attempts` ni
+     * `lastAttemptAt`: no salió nada hacia el PC, y el instante de un intento que no hubo haría pasar esta
+     * fila por el último intento del libro. Devuelve las filas cambiadas, 0 si ya estaba cerrada.
+     */
+    @Query(
+        """
+        UPDATE text_summary
+        SET lastError = :error
+        WHERE id = :id AND status = :pending
+        """,
+    )
+    suspend fun markBlocked(
+        id: String,
+        error: String,
         pending: SummaryStatus = SummaryStatus.PENDING,
     ): Int
 

@@ -62,11 +62,13 @@ data class BookQuizOffer(
         get() = generation.access != RemoteModelAccess.OFF
 
     /**
-     * Lo pendiente puede llegar solo: hay algo en la cola **y** los ajustes dejan enviar. Con la cola
-     * llena y el acceso en otro estado, lo pendiente no espera a tu PC sino a Ajustes (P1).
+     * Lo pendiente puede llegar solo: hay algo en la cola que se puede pedir, los ajustes dejan enviar y al
+     * PC no le falta el modelo ni deja de entender la petición ([BookGeneration.waitingForPc]). Con la cola
+     * llena y el acceso en otro estado, lo pendiente no espera a tu PC sino a Ajustes (P1); con el modelo
+     * sin descargar, a que alguien lo descargue (R1 de la revisión de la fase 9).
      */
     val waitingForPc: Boolean
-        get() = generation.access.sends && !generation.nothingPending
+        get() = generation.waitingForPc
 
     /**
      * Si la ficha enseña la tarjeta: solo en un texto que puede ir al modelo ([textEligible]), y en él,
@@ -80,13 +82,13 @@ data class BookQuizOffer(
      * Por qué no se puede empezar ahora, o null si se puede: hay uno empezado que retomar o preguntas
      * listas. Es la misma regla que aplica [StartBookQuiz], para que la pantalla no ofrezca lo que al
      * tocarlo no se puede hacer. [BookQuizUnavailable.WAITING_FOR_PC] es el único motivo que se arregla
-     * esperando.
+     * esperando. Sin nada leído no hay ni preguntas ni uno empezado, así que el orden de los motivos es el
+     * de [BookQuizUnavailable.withoutQuestions] entero.
      */
     val unavailable: BookQuizUnavailable?
         get() = when {
-            chunksRead == 0 -> BookQuizUnavailable.NOTHING_READ
             openQuiz != null || eligible > 0 -> null
-            else -> BookQuizUnavailable.withoutQuestions(textEligible, generation)
+            else -> BookQuizUnavailable.withoutQuestions(textEligible, chunksRead, generation)
         }
 }
 
@@ -147,7 +149,8 @@ class ObserveBookQuizOffer(
 /**
  * Por qué no se puede empezar un cuestionario del libro. Son causas distintas que se arreglan en sitios
  * distintos, y la pantalla tiene que poder decir cuál (P1): «esperan a tu PC» es falso si esperan a que
- * confirmes el envío en Ajustes, y «tu PC no dejó ninguna» es falso si nunca se le envió nada.
+ * confirmes el envío en Ajustes o a que descargues el modelo, y «tu PC no dejó ninguna» es falso si nunca
+ * se le envió nada.
  */
 enum class BookQuizUnavailable {
     /** El texto ya no existe. */
@@ -172,8 +175,36 @@ enum class BookQuizUnavailable {
      */
     NEEDS_SETTINGS,
 
+    /**
+     * Lo que contesta en la dirección de Ajustes no es un Ollama que entienda la petición
+     * ([QueueProblem.SERVER_INCOMPATIBLE]): otra dirección, otro servidor o un Ollama anterior a la 0.5. Se
+     * arregla en Ajustes o actualizando Ollama; la cola no lo reintenta sola.
+     */
+    SERVER_INCOMPATIBLE,
+
+    /**
+     * El PC contesta y no tiene el modelo ([QueueProblem.MODEL_MISSING]). Se arregla en el PC
+     * (`ollama pull`) o cambiando el modelo en Ajustes; la cola lo vuelve a intentar sola, pero esperar no
+     * basta.
+     */
+    MODEL_MISSING,
+
     /** Lo leído está en la cola y los ajustes dejan enviar: llegará solo. El único que se arregla esperando. */
     WAITING_FOR_PC,
+
+    /**
+     * Nada que el PC pueda recibir en la cola, y trozos que esperan **al texto**: su cuerpo falta en el
+     * móvil ([BookGeneration.chunksWithoutBody], una restauración que no lo trae). Se arregla volviendo a
+     * importar el original.
+     */
+    CONTENT_MISSING,
+
+    /**
+     * Lo último se cerró **sin enviarse** ([QueueProblem.NOT_SENDABLE]): el trozo no cabe en el contexto del
+     * modelo, ya no existe o no es el que se encoló, o no había nada que resumir. El PC no recibió nada, y
+     * decir que lo procesó sería falso.
+     */
+    NOT_SENDABLE,
 
     /**
      * Nada en la cola y ningún intento: de este libro no se ha enviado nada todavía. Pasa con un libro
@@ -182,31 +213,42 @@ enum class BookQuizUnavailable {
      */
     NOT_SENT,
 
-    /** El PC procesó lo que se le envió y no quedó ninguna pregunta utilizable. */
+    /**
+     * El PC procesó lo que se le envió y no quedó ninguna pregunta utilizable. **Solo** cuando el último
+     * intento llegó al PC y se procesó ([BookGeneration.attempted] sin [BookGeneration.lastProblem]).
+     */
     NO_QUESTIONS,
     ;
 
     companion object {
         /**
-         * El motivo cuando hay algo leído y ninguna pregunta que preguntar, comprobado **en este orden**,
-         * que es el de lo que hay que arreglar primero: el texto no va al modelo, la función está
-         * apagada, los ajustes no dejan enviar, hay algo en la cola, no se envió nada, y lo que se
-         * envió no dejó preguntas.
+         * El motivo cuando no hay ninguna pregunta que preguntar ni uno empezado, comprobado **en este
+         * orden** (R1 de la revisión de la fase 9), que es el de lo que hay que arreglar primero: el texto no
+         * va al modelo, no hay nada leído, la función está apagada, los ajustes no dejan enviar, lo que
+         * contesta no entiende la petición, al PC le falta el modelo, hay algo en la cola que llegará solo,
+         * falta el texto en el móvil, lo último no se pudo enviar, no se envió nada, y lo que se envió no
+         * dejó preguntas. [TEXT_MISSING], que va delante de todos, lo decide quien tiene el texto.
          *
-         * «No se envió nada» se lee de [BookGeneration.lastAttemptReachedServer] nulo: cualquier fila
-         * que el PC cerró o intentó lleva su último intento, así que sin ninguno y sin nada pendiente, no
-         * hay filas.
+         * «No se envió nada» es todo lo que queda cuando el último intento no llegó al PC y se procesó
+         * —ninguno, o uno que no se cerró—: «tu PC procesó lo leído» solo es [NO_QUESTIONS] con un intento
+         * sin problema ([BookGeneration.attempted] y [BookGeneration.lastProblem] nulo).
          */
         fun withoutQuestions(
             textEligible: Boolean,
+            chunksRead: Int,
             generation: BookGeneration,
         ): BookQuizUnavailable = when {
             !textEligible -> NOT_ELIGIBLE
+            chunksRead == 0 -> NOTHING_READ
             generation.access == RemoteModelAccess.OFF -> DISABLED
             !generation.access.sends -> NEEDS_SETTINGS
+            generation.lastProblem == QueueProblem.SERVER_INCOMPATIBLE -> SERVER_INCOMPATIBLE
+            generation.lastProblem == QueueProblem.MODEL_MISSING -> MODEL_MISSING
             !generation.nothingPending -> WAITING_FOR_PC
-            generation.lastAttemptReachedServer == null -> NOT_SENT
-            else -> NO_QUESTIONS
+            generation.chunksWithoutBody > 0 -> CONTENT_MISSING
+            generation.lastProblem == QueueProblem.NOT_SENDABLE -> NOT_SENDABLE
+            generation.attempted && generation.lastProblem == null -> NO_QUESTIONS
+            else -> NOT_SENT
         }
     }
 }
@@ -256,10 +298,20 @@ class StartBookQuiz(
         val status = generation.observe(textId).first()
         return when {
             view == null -> BookQuizStart.Unavailable(BookQuizUnavailable.TEXT_MISSING, status)
-            view.chunksRead == 0 -> BookQuizStart.Unavailable(BookQuizUnavailable.NOTHING_READ, status)
+            // sin nada leído no hay nada que preguntar ni uno empezado: el motivo, en su orden
+            view.chunksRead == 0 -> BookQuizStart.Unavailable(reasonOf(view, status), status)
             else -> resumable(view) ?: create(view, status)
         }
     }
+
+    private fun reasonOf(
+        view: TextOverview,
+        status: BookGeneration,
+    ): BookQuizUnavailable = BookQuizUnavailable.withoutQuestions(
+        textEligible = SummaryPlanner.isEligible(view.text),
+        chunksRead = view.chunksRead,
+        generation = status,
+    )
 
     /** El empezado y sin entregar del texto, con sus preguntas, si su alcance es el de [view]. */
     private suspend fun resumable(view: TextOverview): BookQuizStart.Ready? {
@@ -276,10 +328,7 @@ class StartBookQuiz(
         val textId = view.text.id
         val stored = quizzes.observeRemoteQuestionsOf(textId, view.text.contentHash).first()
         val candidates = BookQuizSelection.eligible(view, stored, quizzes.timesAskedIn(textId))
-        if (candidates.isEmpty()) {
-            val reason = BookQuizUnavailable.withoutQuestions(SummaryPlanner.isEligible(view.text), status)
-            return BookQuizStart.Unavailable(reason, status)
-        }
+        if (candidates.isEmpty()) return BookQuizStart.Unavailable(reasonOf(view, status), status)
         val seed = seeds.nextSeed()
         val quiz = BookQuizRecord(
             id = ids.newId(),

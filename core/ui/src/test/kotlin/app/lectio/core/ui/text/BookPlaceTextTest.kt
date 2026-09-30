@@ -97,6 +97,11 @@ class BookPlaceTemplateTest : StringSpec({
 /**
  * La línea escrita, en los dos idiomas (fase 9): el orden de los argumentos de cada plantilla y el «%»,
  * con espacio duro en español y pegado en inglés, como el resto de la app (`quality_extraction`).
+ *
+ * El porcentaje es una **posición** y la plantilla sin capítulo ni página lo dice («Vas por el 44 %»), no
+ * «44 % leído» (R6 de la revisión adversarial): con trozos leídos fuera de orden, por dónde va la palabra y
+ * cuánto se ha leído no coinciden, y el inicio, el lector y el resumen de la tanda decían «0 % leído» con
+ * seis de diez trozos leídos (docs/00 P1).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -111,7 +116,7 @@ class BookPlaceTextTest {
             "La memoria · página 132 de 300 · 44$NBSP%",
             "Página 132 de 300 · 44$NBSP%",
             "La memoria · 44$NBSP%",
-            "44$NBSP% leído",
+            "Vas por el 44$NBSP%",
             "Terminado",
         )
     }
@@ -123,9 +128,22 @@ class BookPlaceTextTest {
             "La memoria · page 132 of 300 · 44%",
             "Page 132 of 300 · 44%",
             "La memoria · 44%",
-            "44% read",
+            "At 44%",
             "Finished",
         )
+    }
+
+    @Test
+    @Config(qualifiers = "es-rES")
+    fun elPorcentajeSoloNoDiceLeido() {
+        // «leído» afirmaría una cantidad, y lo que hay es una posición (R6)
+        texts()[PERCENT_ONLY].contains("leído") shouldBe false
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun thePercentageAloneDoesNotSayRead() {
+        texts()[PERCENT_ONLY].contains("read") shouldBe false
     }
 
     /** Las cinco plantillas, en el orden de [SAMPLES]. */
@@ -139,6 +157,9 @@ class BookPlaceTextTest {
     private companion object {
         /** El espacio duro del «44 %» español: escrito literal no se vería. */
         val NBSP = Char(0x00A0)
+
+        /** La de solo el porcentaje, en [SAMPLES]. */
+        const val PERCENT_ONLY = 3
 
         val SAMPLES = listOf(
             label(chapter = "La memoria", page = 132, pageCount = 300),

@@ -158,6 +158,10 @@
     </plurals>
     <string name="library_book_quiz_pending_book">The whole-book questions are still missing.</string>
     <string name="library_book_quiz_unreachable">The last attempt could not reach your PC.</string>
+    <string name="library_book_quiz_server_error">The last time, your PC answered with an error; it is tried again on its own.</string>
+    <string name="library_book_quiz_server_incompatible">The address in Settings does not answer like an Ollama that understands the request. Check the address, or update Ollama: version 0.5 or later is needed.</string>
+    <string name="library_book_quiz_model_missing">Your PC does not have the model %1$s. On the PC: ollama pull %1$s, or change the model in Settings.</string>
+    <string name="library_book_quiz_content_missing">The text of this book is missing from the phone (a restore does not bring it back): import the original again.</string>
     <string name="library_book_quiz_no_server">The address of your PC is missing or cannot be read, so nothing is sent to it. You enter it in Settings, in the Advanced / experimental section.</string>
     <string name="library_book_quiz_cleartext">The address of your PC is outside your local network and unencrypted (http), so nothing is sent to it. You change it in Settings, in the Advanced / experimental section.</string>
     <string name="library_book_quiz_not_confirmed">The sending notice for the address of your PC has not been confirmed yet, in Settings, in the Advanced / experimental section. Until then nothing is sent to it.</string>
@@ -165,6 +169,7 @@
     <string name="library_book_quiz_nothing_read">You have not read any chunk of this book in full yet.</string>
     <string name="library_book_quiz_not_sent">Nothing from this book has been sent to your PC yet: what you read with the feature turned on is sent.</string>
     <string name="library_book_quiz_no_questions">Your PC processed what you read and no usable question was left.</string>
+    <string name="library_book_quiz_not_sendable">The latest part of this book was not sent to your PC: it did not fit the model, or the text changed. If your chunks are very long, lower their size in Settings and import the text again.</string>
     <string name="library_book_quiz_last">Last quiz: %1$d of %2$d</string>
     <string name="library_book_quiz_answer_book">Answer the book questions</string>
     <string name="library_book_quiz_answer_read">Answer questions on what you have read</string>

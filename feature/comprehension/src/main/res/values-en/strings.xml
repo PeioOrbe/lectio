@@ -287,6 +287,7 @@
     </plurals>
     <string name="book_quiz_waiting_book">The questions about the whole book are still missing.</string>
     <string name="book_quiz_unreachable">The last attempt could not reach your PC. What is pending is tried again later on its own.</string>
+    <string name="book_quiz_server_error">The last time, your PC answered with an error; it is tried again on its own.</string>
     <string name="book_quiz_waiting_note">This screen updates by itself. You can wait or start now with the ones that are ready; those that arrive later will go into the next quiz.</string>
     <string name="book_quiz_waiting_note_empty">This screen updates by itself: you can start as soon as a question is ready.</string>
     <string name="book_quiz_waiting_settings">What is missing is not waiting for your PC but for Settings: as they are, nothing is sent.</string>
@@ -310,6 +311,10 @@
     <string name="book_quiz_unavailable_waiting">Your PC has not finished processing what you have read yet.</string>
     <string name="book_quiz_unavailable_not_sent">Nothing from this book has been sent to your PC yet: what you read with the feature turned on is sent.</string>
     <string name="book_quiz_unavailable_none">Your PC processed what you read and no usable question was left.</string>
+    <string name="book_quiz_unavailable_server_incompatible">The address in Settings does not answer like an Ollama that understands the request. Check the address, or update Ollama: version 0.5 or later is needed.</string>
+    <string name="book_quiz_unavailable_model_missing">Your PC does not have the model %1$s. On the PC: ollama pull %1$s, or change the model in Settings.</string>
+    <string name="book_quiz_unavailable_content_missing">The text of this book is missing from the phone (a restore does not bring it back): import the original again.</string>
+    <string name="book_quiz_unavailable_not_sendable">The latest part of this book was not sent to your PC: it did not fit the model, or the text changed. If your chunks are very long, lower their size in Settings and import the text again.</string>
     <string name="book_quiz_about">About: %1$s</string>
     <string name="book_quiz_group_book">The whole book</string>
     <string name="book_quiz_group_whole_text">The whole text</string>

@@ -37,9 +37,9 @@ import kotlinx.coroutines.flow.map
  *
  * - [enqueue] es `IGNORE`: una unidad que ya tiene fila —por su id **o** por su trío (texto, nivel,
  *   orden), como el índice único— se queda como está, y solo cuentan las nuevas.
- * - [markDone], [markAttempt] y [markWaiting] **solo prenden sobre filas PENDING**, como el `WHERE status
- *   = 'PENDING'` del DAO, y dicen si prendieron. Un doble que reescribiera una DONE dejaría pasar en verde
- *   el reenvío que la tabla existe para impedir.
+ * - [markDone], [markAttempt], [markWaiting] y [markBlocked] **solo prenden sobre filas PENDING**, como el
+ *   `WHERE status = 'PENDING'` del DAO, y dicen si prendieron. Un doble que reescribiera una DONE dejaría
+ *   pasar en verde el reenvío que la tabla existe para impedir.
  * - [pending] sale en el orden del DAO (texto, nivel, orden), que **no** es el de la cola.
  */
 class FakeSummaryRepository(
@@ -120,6 +120,12 @@ class FakeSummaryRepository(
         error: String,
         at: Instant,
     ): Boolean = updatePending(id) { it.copy(lastError = error, lastAttemptAt = at) }
+
+    /** Como el `markBlocked` del DAO: el motivo y nada más, ni intentos ni `lastAttemptAt`. */
+    override suspend fun markBlocked(
+        id: String,
+        error: String,
+    ): Boolean = updatePending(id) { it.copy(lastError = error) }
 
     private fun updatePending(
         id: String,

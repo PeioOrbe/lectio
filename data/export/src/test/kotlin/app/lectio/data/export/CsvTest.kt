@@ -114,7 +114,7 @@ class CsvTest : StringSpec({
 
     "un trozo leído de corrido sale con su 1 y su tanda; una fila anterior a la v11, con 0 y vacío" {
         // El 0 de una fila de la v10 no es un valor por defecto: es la regla de entonces, que no dejaba
-        // a ninguna continuación terminar su trozo. Y la tanda vacía es «no se leyó encadenada».
+        // a ninguna continuación terminar su trozo. Y la tanda vacía es «no la abrió una tanda».
         val deCorrido = sesion().copy(completed = false, continuedToEnd = true, sittingId = "tanda-1")
         val deAntes = sesion()
 
@@ -141,6 +141,19 @@ class CsvTest : StringSpec({
         readme shouldContain "`completed = 1` o `continued_to_end = 1`"
         withClue("y que una tanda cuenta como una sola sesión de entrenamiento") {
             readme shouldContain "no cuenta sesiones de entrenamiento"
+        }
+    }
+
+    "el diccionario dice que sitting_id vacío es «no la abrió una tanda», y no «no se leyó encadenada»" {
+        // Una sesión retomada al empezar la tanda conserva su sitting_id, vacío o de otra tanda, aunque se lea
+        // encadenada con las siguientes (decisiones de la oleada 5): definir el vacío como «no se leyó
+        // encadenada» haría decir al paquete lo contrario de lo que pasó con esa fila (R6).
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+
+        readme shouldContain "vacío es «no la abrió una tanda»"
+        readme shouldNotContain "Vacío es «no se leyó encadenada»"
+        withClue("y la retomada se nombra: conserva el que tenía") {
+            readme shouldContain "conserva el que tenía, vacío o el de otra tanda"
         }
     }
 

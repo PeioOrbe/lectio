@@ -166,10 +166,13 @@ object VariableDictionary {
         |  comprensión: preguntaría por palabras leídas otro día. Las filas anteriores a la versión 11
         |  dan `0`, y ese `0` no es un valor por defecto: es la regla de entonces, que no dejaba a
         |  ninguna continuación terminar su trozo.
-        |- **`sitting_id`**: la **tanda**, el mismo valor en cada sesión de trozo que se leyó encadenada
-        |  con las demás, sin parar entre un trozo y el siguiente. Vacío es «no se leyó encadenada», y
-        |  en las filas anteriores a la versión 11 también es un hecho y no un dato que falte: entonces
-        |  no se podía leer de corrido.
+        |- **`sitting_id`**: la **tanda**, el mismo valor en cada sesión de trozo que **abrió** una misma
+        |  lectura de corrido, sin parar entre un trozo y el siguiente. Es el id de la primera sesión que
+        |  abrió la tanda. Una sesión que ya estaba abierta al empezarla —la que se retoma con «Retomar» o
+        |  dentro de los 30 minutos— conserva el que tenía, vacío o el de otra tanda, aunque se lea
+        |  encadenada con las siguientes. Así que vacío es «no la abrió una tanda», no «no se leyó
+        |  encadenada». En las filas anteriores a la versión 11 también es un hecho y no un dato que
+        |  falte: entonces no se podía leer de corrido.
         |
         |**Contar filas de `sessions.csv` no cuenta sesiones de entrenamiento.** Una tanda de cuarenta
         |trozos son cuarenta filas y una sola sesión, que es como la cuenta la app para el calendario de

@@ -142,8 +142,9 @@ data class SessionEntity(
     val continuedToEnd: Boolean = false,
     /**
      * La tanda de lectura de corrido de la que forma parte la sesión: el mismo valor en todas las
-     * sesiones de trozo que se leyeron encadenadas. null = no se leyó encadenada, también en las filas
-     * de la v10, donde es el hecho («no hubo tanda») y no un valor por defecto. Sin índice: se cuenta
+     * sesiones de trozo que abrió una tanda. null = no la abrió una tanda (una sesión retomada al
+     * empezarla conserva el suyo), también en las filas de la v10, donde es el hecho («no hubo tanda»)
+     * y no un valor por defecto. Sin índice: se cuenta
      * en memoria (`TransferSchedule`).
      */
     val sittingId: String? = null,

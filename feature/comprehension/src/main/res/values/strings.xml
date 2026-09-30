@@ -368,6 +368,8 @@
     </plurals>
     <string name="book_quiz_waiting_book">Faltan las preguntas sobre el libro entero.</string>
     <string name="book_quiz_unreachable">La última vez no se pudo conectar con tu PC. Lo pendiente se vuelve a intentar más tarde por su cuenta.</string>
+    <!-- R1: el PC aceptó la conexión y contestó un 5xx, o no terminó a tiempo; no es «no se pudo conectar» -->
+    <string name="book_quiz_server_error">La última vez tu PC contestó con un error; se vuelve a intentar solo.</string>
     <string name="book_quiz_waiting_note">Esta pantalla se pone al día sola. Puedes esperar o empezar ya con las que están listas; las que lleguen después entrarán en el cuestionario siguiente.</string>
     <string name="book_quiz_waiting_note_empty">Esta pantalla se pone al día sola: podrás empezar en cuanto haya alguna pregunta lista.</string>
     <string name="book_quiz_waiting_settings">Lo que falta no espera a tu PC sino a Ajustes: tal como están, no se envía nada.</string>
@@ -391,6 +393,16 @@
     <string name="book_quiz_unavailable_waiting">Tu PC todavía no ha terminado de procesar lo leído.</string>
     <string name="book_quiz_unavailable_not_sent">Todavía no se ha enviado nada de este libro a tu PC: se envía lo que leas con la función encendida.</string>
     <string name="book_quiz_unavailable_none">Tu PC procesó lo leído y no quedó ninguna pregunta utilizable.</string>
+    <!--
+      R1: lo que la cola no puede arreglar sola. La dirección que no responde como Ollama y el modelo que el
+      PC no tiene se arreglan en el PC o en Ajustes, y ofrecen abrirlos; nunca «se pone al día sola». El texto
+      que falta en el móvil se arregla volviendo a importarlo, y lo que el móvil no envió porque no cabía, en
+      el tamaño del trozo: en ninguno de los dos «tu PC procesó lo leído» sería verdad.
+    -->
+    <string name="book_quiz_unavailable_server_incompatible">La dirección de Ajustes no responde como un Ollama que entienda la petición. Revisa la dirección, o actualiza Ollama: hace falta la 0.5 o posterior.</string>
+    <string name="book_quiz_unavailable_model_missing">Tu PC no tiene el modelo %1$s. En el PC: ollama pull %1$s, o cambia el modelo en Ajustes.</string>
+    <string name="book_quiz_unavailable_content_missing">Falta el texto de este libro en el móvil (una restauración no lo trae): vuelve a importar el original.</string>
+    <string name="book_quiz_unavailable_not_sendable">Lo último de este libro no se envió a tu PC: no cabía en el modelo o el texto cambió. Si tus trozos son muy largos, baja su tamaño en Ajustes y vuelve a importar el texto.</string>
     <string name="book_quiz_about">Sobre: %1$s</string>
     <string name="book_quiz_group_book">El libro entero</string>
     <string name="book_quiz_group_whole_text">Todo el texto</string>

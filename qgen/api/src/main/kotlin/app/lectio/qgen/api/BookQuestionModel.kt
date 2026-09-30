@@ -107,8 +107,9 @@ data class ModelDigest(
  * Cómo acabó una petición al modelo. Lo que importa de cada caso es **de quién es la culpa**, porque
  * decide si la fila de la cola gasta uno de sus intentos:
  *
- *  - Del PC, de la red o de los ajustes —[Unreachable], [ModelMissing] y [NotAllowed]—: la fila no
- *    ha hecho nada mal y **no gasta ninguno**. Con el PC apagado los trozos esperan; no caducan.
+ *  - Del PC, de la red o de los ajustes —[Unreachable], [ModelMissing], [ServerIncompatible] y
+ *    [NotAllowed]—: la fila no ha hecho nada mal y **no gasta ninguno**. Con el PC apagado los trozos
+ *    esperan; no caducan.
  *  - Del contenido —[Unusable]—: gasta uno.
  *  - [TooLong] no cabrá nunca en el contexto: reintentarlo daría lo mismo, y la fila falla a la
  *    primera.
@@ -118,11 +119,25 @@ sealed interface ModelOutcome {
     data class Done(val digest: ModelDigest) : ModelOutcome
 
     /**
-     * El PC apagado, la conexión rechazada, el tiempo agotado o un HTTP 5xx. También cuando es la
-     * llamada que comprueba una clave la que no llega: entonces cae el trozo entero, porque nunca se
-     * guarda una pregunta sin comprobar.
+     * El PC no dio una respuesta que leer —no se llegó a él, no terminó a tiempo o contestó un 5xx—, y no
+     * por culpa de la fila: no gasta intento. También cuando es la llamada que comprueba una clave la que
+     * no llega: entonces cae la unidad entera, porque nunca se guarda una pregunta sin comprobar.
+     *
+     * [reason] es un código (`CONNECTION_REFUSED`, `TIMEOUT`, `HTTP 500`…), nunca texto leído de la red.
+     * [reachedServer] dice si el PC llegó a atender, porque la cola no trata igual los dos casos (R1 de la
+     * revisión de la fase 9):
+     *
+     *  - **false**: la conexión no se abrió —rechazada, sin ruta, host desconocido, plazo de conexión
+     *    agotado o una dirección que no se puede abrir—. Es el PC apagado o fuera de la red, y con él así
+     *    ninguna otra fila iría mejor.
+     *  - **true**: el PC aceptó la conexión y contestó un 5xx, o no terminó dentro del plazo de lectura.
+     *    Puede ser cosa de **esta** unidad —un trozo que tarda más que el plazo, un runner que cae con esa
+     *    entrada—, y decir «no se pudo conectar» sería falso: el PC contestó.
      */
-    data class Unreachable(val reason: String) : ModelOutcome
+    data class Unreachable(
+        val reason: String,
+        val reachedServer: Boolean = false,
+    ) : ModelOutcome
 
     /**
      * El servidor contesta y no tiene ese modelo. Para la pasada entera: con los ajustes como están,
@@ -130,12 +145,25 @@ sealed interface ModelOutcome {
      */
     data class ModelMissing(val model: String) : ModelOutcome
 
+    /**
+     * Lo que contesta en la dirección de Ajustes no responde como el Ollama que espera este cliente: un
+     * 3xx —que no se sigue: llevaría el trozo a un host sin comprobar—, un 401, un 403 o un 405, un 404
+     * que no es «modelo no encontrado», o un 2xx cuyo **sobre** no es una respuesta de chat de Ollama.
+     * Falla igual con todas las filas, así que ninguna gasta intento, y ninguna iría mejor hasta que
+     * cambie la dirección o el servidor.
+     *
+     * No lo es un 400, que es [Unusable]; ni el JSON **de dentro** de un sobre bueno que no se entiende,
+     * que es el contenido y también es [Unusable]. [detail] es un código (`HTTP 401`,
+     * `NOT_A_CHAT_REPLY`), nunca texto leído de la red.
+     */
+    data class ServerIncompatible(val detail: String) : ModelOutcome
+
     /** http a un host fuera de la red local (`RemoteEndpoint`): no se ha abierto ninguna conexión. */
     data class NotAllowed(val host: String) : ModelOutcome
 
     /**
      * La respuesta no sirve: JSON roto, resumen vacío o demasiado largo, salida cortada, contexto
-     * desbordado o un HTTP 4xx que no es «modelo no encontrado».
+     * desbordado, o un HTTP 400 u otro 4xx que no es de [ModelMissing] ni de [ServerIncompatible].
      */
     data class Unusable(val reason: String) : ModelOutcome
 
@@ -199,10 +227,10 @@ sealed interface ConnectionProbe {
  * [ChunkDigestRequest.body] tal como llegó, **sin `trim`** (docs/06 §2.2): la unidad de todos los
  * generadores, la que lee la pantalla que corrige.
  *
- * **[ModelOutcome.Unreachable] y [ModelOutcome.ModelMissing] no son culpa de la fila** y no deben
- * gastarle intentos: con el PC apagado, o con el modelo sin descargar, los trozos esperan. Tampoco
- * [ModelOutcome.NotAllowed], que es un ajuste. [ModelOutcome.Unusable] gasta uno, y
- * [ModelOutcome.TooLong] deja la fila fallida a la primera.
+ * **[ModelOutcome.Unreachable], [ModelOutcome.ModelMissing] y [ModelOutcome.ServerIncompatible] no son
+ * culpa de la fila** y no deben gastarle intentos: con el PC apagado, con el modelo sin descargar o con
+ * otra cosa escuchando en esa dirección, los trozos esperan. Tampoco [ModelOutcome.NotAllowed], que es un
+ * ajuste. [ModelOutcome.Unusable] gasta uno, y [ModelOutcome.TooLong] deja la fila fallida a la primera.
  *
  * Un fallo de red no se lanza: sale como resultado. Lo único que se propaga es la cancelación, porque
  * la cola cancela la llamada en curso en cuanto empieza una presentación (regla 4), y el adaptador
@@ -227,18 +255,25 @@ interface BookQuestionModel {
 }
 
 /**
- * La marca que distingue un conjunto del libro de cualquier otro, dentro de su `generatorVersion`:
- * `<promptVersion>/<modelo>+book-<nivel>`, por ejemplo `ollama-p1/qwen3.5:9b+book-chunk`.
+ * La versión de un conjunto del libro y la marca que lo distingue de cualquier otro, dentro de su
+ * `generatorVersion`: `<promptVersion>/<modelo>@<textId>+book-<nivel>`, por ejemplo
+ * `ollama-p1/qwen3.5:9b@7c9e6679-7425-40de-944b-e07fc1f90ae7+book-chunk`.
  *
- * Tiene dos trabajos, y los dos por la misma razón que la marca de las sondas del resolutor
- * (`+retention-`):
+ * Tiene tres trabajos. Los dos primeros, porque el identificador de un conjunto (`stableIdOf`) sale de
+ * `generatorId:generatorVersion:segmentHash:variant`, y la versión es lo único de ahí que puede separar
+ * lo que el hash no separa:
  *
- *  1. **Separar los niveles.** El identificador de un conjunto (`stableIdOf`) sale de
- *     `generatorId:generatorVersion:segmentHash:variant`, y en un texto de un solo trozo o de un solo
- *     capítulo el hash del trozo, el del capítulo y el del libro pueden coincidir: sin el nivel en la
- *     versión serían el mismo conjunto, y `persist` devolvería el primero. Va aquí y no en `variant`,
- *     que es de la `A`, la `B` y la `C` del corpus curado.
- *  2. **Reconocerlos.** La caché de conjuntos de `:domain` deja fuera los marcados. Sin eso, un
+ *  1. **Separar los niveles**, por la misma razón que la marca de las sondas del resolutor
+ *     (`+retention-`). En un texto de un solo trozo o de un solo capítulo el hash del trozo, el del
+ *     capítulo y el del libro pueden coincidir: sin el nivel en la versión serían el mismo conjunto, y
+ *     `persist` devolvería el primero. Va aquí y no en `variant`, que es de la `A`, la `B` y la `C` del
+ *     corpus curado.
+ *  2. **Separar los textos** (R4 de la revisión de la fase 9). Dos textos pueden tener un trozo
+ *     idéntico —el mismo PDF importado con otro rango de páginas o con otro limpiador deja iguales los
+ *     capítulos que no toca—, y sin el texto en la versión sus dos conjuntos serían uno: `persist` lo
+ *     reescribiría con el `segmentId` del segundo, y el cuestionario del primero, que encuentra sus
+ *     conjuntos por ese `segmentId`, perdería esas preguntas para siempre.
+ *  3. **Reconocerlos.** La caché de conjuntos de `:domain` deja fuera los marcados. Sin eso, un
  *     conjunto B del modelo le ganaría por calidad al C del heurístico, y el resolutor lo serviría
  *     como pregunta inmediata: movería el adaptativo y se gastaría antes del cuestionario del libro
  *     (docs/10 §145). Se reconoce por la marca y no solo por el generador, para no cerrar la puerta a
@@ -253,22 +288,31 @@ object BookQuestionMarks {
 
     /**
      * Con `+` delante, como `+retention-`, para que se vea a simple vista en la fila guardada. Que el
-     * nombre del modelo traiga otro `+`, o la marca entera, no confunde a [levelOf], que lee la última.
+     * nombre del modelo traiga otro `+`, o la marca entera, no confunde a [levelOf], que lee la última;
+     * el identificador del texto, que va detrás del modelo, no puede traer ninguna ([versionOf]).
      */
     const val MARK = "+book-"
 
     /**
-     * La versión con la que se guarda un conjunto del libro.
+     * La versión con la que se guarda un conjunto del libro, el de la unidad de [textId] en [level].
      *
-     * Un `#` en el nombre del modelo pasa a `_`: `#` separa el conjunto del número de la pregunta
-     * (`stableQuestionIdOf`), `questionSetIdOf` corta por él y un identificador de conjunto no lo
-     * lleva nunca. El nombre lo escribe el servidor, así que no se puede dar por hecho.
+     * Un `#` pasa a `_`, en el nombre del modelo y en [textId]: `#` separa el conjunto del número de la
+     * pregunta (`stableQuestionIdOf`), `questionSetIdOf` corta por él y un identificador de conjunto no
+     * lo lleva nunca. El nombre lo escribe el servidor, así que no se puede dar por hecho.
+     *
+     * De [textId] pasan también a `_` el `+`, para que nunca traiga una marca que [levelOf] leyera como
+     * la última; el `@`, que lo separa del modelo; y la `/`, que separa la versión de los prompts. Hoy
+     * son UUID y no llevan ninguno de los cuatro: se cambian para no depender de eso.
      */
     fun versionOf(
         promptVersion: String,
         model: String,
         level: SummaryLevel,
-    ): String = "$promptVersion/${model.replace('#', '_')}$MARK${tokenOf(level)}"
+        textId: String,
+    ): String {
+        val safeModel = model.replace('#', REPLACEMENT)
+        return "$promptVersion/$safeModel$TEXT_SEPARATOR${safeTextId(textId)}$MARK${tokenOf(level)}"
+    }
 
     /** Un conjunto del libro: el generador remoto **y** la marca. Una sola de las dos no basta. */
     fun isBookSet(
@@ -298,4 +342,13 @@ object BookQuestionMarks {
         SummaryLevel.CHAPTER -> "chapter"
         SummaryLevel.BOOK -> "book"
     }
+
+    private fun safeTextId(textId: String): String =
+        textId.map { if (it in TEXT_ID_RESERVED) REPLACEMENT else it }.joinToString("")
+
+    private const val TEXT_SEPARATOR = '@'
+    private const val REPLACEMENT = '_'
+
+    /** Lo que no puede ir en el identificador del texto dentro de la versión ([versionOf]). */
+    private val TEXT_ID_RESERVED = setOf('#', '+', TEXT_SEPARATOR, '/')
 }

@@ -210,8 +210,14 @@ internal fun NavGraphBuilder.lectioGraph(
             },
             // Al terminar el libro de corrido, el cuestionario del libro sustituye al lector, igual que el de
             // un trozo: atrás vuelve a donde se empezó a leer y no a un lector que ya llegó al final.
+            // Un solo cuestionario aunque se toque dos veces, como desde la ficha (R6): el segundo toque llega
+            // con el lector ya fuera de la pila, su `popUpTo` no encuentra nada que quitar y, sin
+            // `launchSingleTop`, apilaría otro `BookQuiz` que crearía otro cuestionario del mismo alcance.
             onOpenBookQuiz = { textId ->
-                navController.navigate(BookQuiz(textId)) { popUpTo<Reader> { inclusive = true } }
+                navController.navigate(BookQuiz(textId)) {
+                    popUpTo<Reader> { inclusive = true }
+                    launchSingleTop = true
+                }
             },
             onStepDone = backToHost,
         )
@@ -279,8 +285,8 @@ internal fun NavGraphBuilder.lectioGraph(
     }
     // El cuestionario del libro (fase 9): no es un paso de nada ni cierra ninguna sesión, así que terminar,
     // salir sin entregar y atrás hacen lo mismo. Lo que le falta y se arregla en Ajustes —la función apagada,
-    // sin dirección o con el aviso sin confirmar— abre Ajustes encima: atrás vuelve al cuestionario, que se
-    // pone al día solo.
+    // sin dirección, con el aviso sin confirmar, una dirección que no responde como Ollama o un modelo que tu
+    // PC no tiene— abre Ajustes encima: atrás vuelve al cuestionario, que se pone al día solo.
     composable<BookQuiz> {
         BookQuizRoute(
             onDone = { navController.popBackStack() },

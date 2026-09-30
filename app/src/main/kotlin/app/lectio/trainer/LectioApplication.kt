@@ -134,7 +134,14 @@ class LectioApplication :
             // Tampoco termina: mira los ajustes del modelo del PC y la puerta de la presentación. La
             // primera pasada es la del arranque, y las siguientes, cada cambio de ajustes y cada vez que
             // la puerta se libera.
-            summaryQueue.get().keepInSync { Log.i(TAG, describe(it)) }
+            summaryQueue.get().keepInSync { outcome ->
+                val failure = outcome.failure
+                if (failure != null) {
+                    Log.w(TAG, "preguntas del libro: la puerta de la cola falló ($failure) y sigue mirando")
+                } else {
+                    Log.i(TAG, describe(outcome))
+                }
+            }
         }
     }
 

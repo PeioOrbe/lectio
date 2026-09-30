@@ -42,7 +42,7 @@ import org.robolectric.annotation.Config
  * - Que [RoomSummaryRepository.enqueue] cuente **solo las unidades nuevas**, a partir del -1 del
  *   `IGNORE`. Contar las filas pasadas diría a la pasada de la cola que ha encolado un capítulo que ya
  *   estaba, y releer un trozo parecería volver a mandarlo al PC (§145).
- * - Que las tres escrituras digan `false` cuando la fila ya estaba cerrada: es la única señal que tiene
+ * - Que las cuatro escrituras digan `false` cuando la fila ya estaba cerrada: es la única señal que tiene
  *   la pasada de que su resultado **no** se guardó.
  * - Que el `failed` de un intento de contenido acabe en FAILED o en PENDING y en nada más.
  * - Que los traductores lleven **cada columna a su campo**. Son la única copia: los usan también el
@@ -215,6 +215,24 @@ class RoomSummaryRepositoryTest {
     }
 
     @Test
+    fun sinElCuerpoDelTextoLaFilaEsperaSinInstanteDeIntento() = runTest {
+        // R1: el cuerpo del texto que falta tras una restauración no es un intento —no salió nada hacia el
+        // PC—, y un instante de intento haría pasar esta fila por el último intento del libro, que es de donde
+        // la ficha saca qué decir del último envío.
+        repo.enqueue(listOf(unidad(CHUNK, 0)))
+        repo.markWaiting(idOf(CHUNK, 0), error = SIN_PC, at = INTENTO)
+
+        repo.markBlocked(idOf(CHUNK, 0), error = SIN_CUERPO) shouldBe true
+
+        val fila = repo.ofText(LIBRO).single()
+        fila.status shouldBe SummaryStatus.PENDING
+        fila.attempts shouldBe 0
+        fila.lastError shouldBe SIN_CUERPO
+        withClue("el instante sigue siendo el del último intento de verdad") { fila.lastAttemptAt shouldBe INTENTO }
+        fila.completedAt.shouldBeNull()
+    }
+
+    @Test
     fun ningunaEscrituraTocaUnaUnidadCerradaYTodasLoDicen() = runTest {
         repo.enqueue(listOf(unidad(CHUNK, 0), unidad(CHUNK, 1)))
         cerrar(idOf(CHUNK, 0))
@@ -227,6 +245,7 @@ class RoomSummaryRepositoryTest {
                 cerrar(id, at = MAS_TARDE) shouldBe false
                 repo.markAttempt(id, attempts = 2, failed = false, error = "MALFORMED", at = MAS_TARDE) shouldBe false
                 repo.markWaiting(id, error = SIN_PC, at = MAS_TARDE) shouldBe false
+                repo.markBlocked(id, error = SIN_CUERPO) shouldBe false
             }
         }
         withClue("y volver a encolarlas tampoco: una FAILED es final en la fase 9, no vuelve a la cola") {
@@ -244,6 +263,7 @@ class RoomSummaryRepositoryTest {
         cerrar(idOf(CHUNK, 7)) shouldBe false
         repo.markAttempt(idOf(CHUNK, 7), attempts = 1, failed = true, error = "MALFORMED", at = INTENTO) shouldBe false
         repo.markWaiting(idOf(CHUNK, 7), error = SIN_PC, at = INTENTO) shouldBe false
+        repo.markBlocked(idOf(CHUNK, 7), error = SIN_CUERPO) shouldBe false
 
         repo.ofText(LIBRO).shouldBeEmpty()
     }
@@ -477,6 +497,7 @@ class RoomSummaryRepositoryTest {
         const val CONJUNTO = "qs-libro-1-chunk-0"
         const val SIN_PREGUNTAS = "NO_QUESTIONS: KEY_MISMATCH=2, QUOTE_NOT_FOUND=1"
         const val SIN_PC = "UNREACHABLE: connect timed out"
+        const val SIN_CUERPO = "CONTENT_MISSING"
 
         /** Las dieciséis columnas de `text_summary`. */
         const val COLUMNAS = 16

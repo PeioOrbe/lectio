@@ -27,6 +27,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import java.time.Clock
@@ -141,7 +142,7 @@ class ProcessSummaryQueueTest : StringSpec({
                 stored.set.qualityTier shouldBe QualityTier.B
                 stored.set.variant.shouldBeNull()
                 stored.set.generatorVersion shouldBe
-                    BookQuestionMarks.versionOf("ollama-p1", "qwen3.5:9b-q4_K_M", row.level)
+                    BookQuestionMarks.versionOf("ollama-p1", "qwen3.5:9b-q4_K_M", row.level, SummaryBook.ID)
                 BookQuestionMarks.levelOf(stored.set.generatorVersion) shouldBe row.level
                 stored.set.segmentId shouldBe segmentId
                 stored.set.segmentHash shouldBe hash
@@ -171,19 +172,92 @@ class ProcessSummaryQueueTest : StringSpec({
         rig.questions.setsFor("hash-faro-k0").shouldBeEmpty()
     }
 
-    "Unreachable no gasta intento, escribe el motivo y corta la pasada sin más llamadas" {
+    "Unreachable sin conectar no gasta intento, escribe el motivo y corta la pasada sin más llamadas" {
         val rig = SummaryQueueRig()
         rig.pendingChunks(0, 1)
-        rig.model.reply(ModelOutcome.Unreachable("connection refused"))
+        rig.summaries.put(SummaryBook.row(CHUNK, 0, textId = "rio"))
+        SummaryBook.putInto(rig.texts, TestRecords.text("rio"))
+        rig.model.reply(ModelOutcome.Unreachable("CONNECTION_REFUSED", reachedServer = false))
 
         rig.run() shouldBe QueuePass(1, QueueStop.UNREACHABLE)
+        withClue("con el PC apagado ningún otro texto iría mejor: ni una llamada más") {
+            rig.model.requests shouldHaveSize 1
+        }
+        val row = rig.summaries.row("faro/CHUNK/0").shouldNotBeNull()
+        row.status shouldBe PENDING
+        row.attempts shouldBe 0
+        row.lastError shouldBe "UNREACHABLE: CONNECTION_REFUSED"
+        row.lastAttemptAt shouldBe SummaryBook.NOW
+        rig.summaries.row("faro/CHUNK/1") shouldBe SummaryBook.row(CHUNK, 1)
+        rig.summaries.row("rio/CHUNK/0") shouldBe SummaryBook.row(CHUNK, 0, textId = "rio")
+    }
+
+    "R1: el PC contestó con un error: SERVER_ERROR sin gastar intento, salta ese texto y sigue con los demás" {
+        val rig = SummaryQueueRig()
+        rig.pendingChunks(0, 1)
+        SummaryBook.putInto(rig.texts, TestRecords.text("rio"))
+        rig.summaries.put(SummaryBook.row(CHUNK, 0, textId = "rio"))
+        rig.model.reply(
+            ModelOutcome.Unreachable("HTTP 500", reachedServer = true),
+            SummaryBook.done("resumen del río"),
+        )
+
+        withClue("la pasada acaba sin nada más que pedir, pero dejó atrás un texto: se reintenta") {
+            rig.run() shouldBe QueuePass(2, QueueStop.SERVER_ERROR)
+        }
+        rig.model.chunkRequests.map { it.segmentHash } shouldContainExactly listOf("hash-faro-k0", "hash-rio-k0")
+        val row = rig.summaries.row("faro/CHUNK/0").shouldNotBeNull()
+        row.status shouldBe PENDING
+        row.attempts shouldBe 0
+        row.lastError shouldBe "SERVER_ERROR: HTTP 500"
+        row.lastAttemptAt shouldBe SummaryBook.NOW
+        withClue("el resto de ese texto no se pide en esta pasada: el trozo 1 necesita el resumen del 0") {
+            rig.summaries.row("faro/CHUNK/1") shouldBe SummaryBook.row(CHUNK, 1)
+        }
+        rig.summaries.row("rio/CHUNK/0")?.status shouldBe DONE
+    }
+
+    "R1: un plazo de lectura agotado tras conectar es del servidor, no de la red: sigue con los demás" {
+        val rig = SummaryQueueRig()
+        rig.pendingChunks(0)
+        SummaryBook.putInto(rig.texts, TestRecords.text("rio"))
+        rig.summaries.put(SummaryBook.row(CHUNK, 0, textId = "rio"))
+        rig.model.reply(ModelOutcome.Unreachable("TIMEOUT", reachedServer = true), SummaryBook.done("resumen"))
+
+        rig.run().stop shouldBe QueueStop.SERVER_ERROR
+        rig.summaries.row("faro/CHUNK/0")?.lastError shouldBe "SERVER_ERROR: TIMEOUT"
+        rig.summaries.row("rio/CHUNK/0")?.status shouldBe DONE
+    }
+
+    "R1: en la pasada siguiente, el texto que acabó en SERVER_ERROR va detrás aunque espere desde antes" {
+        val rig = SummaryQueueRig()
+        val failedBefore = SummaryBook.NOW.minusSeconds(600)
+        rig.summaries.put(
+            SummaryBook.row(CHUNK, 0, lastError = "SERVER_ERROR: HTTP 500", lastAttemptAt = failedBefore),
+        )
+        SummaryBook.putInto(rig.texts, TestRecords.text("rio"))
+        rig.summaries.put(SummaryBook.row(CHUNK, 0, textId = "rio").copy(enqueuedAt = SummaryBook.NOW))
+        rig.model.reply(SummaryBook.done("resumen del río"), SummaryBook.done("resumen k0"))
+
+        rig.run() shouldBe QueuePass(2, QueueStop.EMPTY)
+        rig.model.chunkRequests.map { it.segmentHash } shouldContainExactly listOf("hash-rio-k0", "hash-faro-k0")
+        withClue("relegar no toca la fila: se pide con sus intentos de siempre") {
+            rig.model.chunkRequests.last().attempt shouldBe 0
+        }
+    }
+
+    "R1: ServerIncompatible no gasta intento, escribe su motivo y para sin más llamadas" {
+        val rig = SummaryQueueRig()
+        rig.pendingChunks(0, 1)
+        rig.model.reply(ModelOutcome.ServerIncompatible("HTTP 401"))
+
+        rig.run() shouldBe QueuePass(1, QueueStop.SERVER_INCOMPATIBLE)
         rig.model.requests shouldHaveSize 1
         val row = rig.summaries.row("faro/CHUNK/0").shouldNotBeNull()
         row.status shouldBe PENDING
         row.attempts shouldBe 0
-        row.lastError shouldBe "UNREACHABLE: connection refused"
+        row.lastError shouldBe "SERVER_INCOMPATIBLE: HTTP 401"
         row.lastAttemptAt shouldBe SummaryBook.NOW
-        rig.summaries.row("faro/CHUNK/1") shouldBe SummaryBook.row(CHUNK, 1)
     }
 
     "tres Unusable dejan la fila FAILED con 3 intentos, cada petición con su intento, y el capítulo sale igual" {
@@ -347,11 +421,26 @@ class ProcessSummaryQueueTest : StringSpec({
         waiting.status shouldBe PENDING
         waiting.attempts shouldBe 0
         waiting.lastError shouldBe "CONTENT_MISSING"
-        waiting.lastAttemptAt shouldBe SummaryBook.NOW
+        withClue("R1: no hubo intento —no salió nada hacia el PC—, así que no hay instante de intento") {
+            waiting.lastAttemptAt.shouldBeNull()
+        }
         withClue("el resto del texto no se intenta en esta pasada") {
             rig.summaries.row("faro/CHUNK/1") shouldBe SummaryBook.row(CHUNK, 1)
         }
         rig.summaries.row("rio/CHUNK/0")?.status shouldBe DONE
+    }
+
+    "R1: CONTENT_MISSING deja el instante del último intento de verdad, no lo pisa" {
+        val rig = SummaryQueueRig()
+        rig.texts.contents.remove(SummaryBook.ID)
+        val tried = SummaryBook.NOW.minusSeconds(3_600)
+        rig.summaries.put(SummaryBook.row(CHUNK, 0, lastError = "UNREACHABLE: TIMEOUT", lastAttemptAt = tried))
+
+        rig.run() shouldBe QueuePass(0, QueueStop.EMPTY)
+        rig.model.requests.shouldBeEmpty()
+        val waiting = rig.summaries.row("faro/CHUNK/0").shouldNotBeNull()
+        waiting.lastError shouldBe "CONTENT_MISSING"
+        waiting.lastAttemptAt shouldBe tried
     }
 
     "un trozo cuyo hash cambió queda FAILED con SEGMENT_CHANGED, sin llamar al PC" {
@@ -388,10 +477,131 @@ class ProcessSummaryQueueTest : StringSpec({
         rig.model.requests.shouldBeEmpty()
     }
 
-    "las cifras de la cola" {
+    "R2: mientras espera al PC la unidad está en curso; cortada la pasada, gasta un intento con TIMED_OUT" {
+        runTest {
+            val rig = SummaryQueueRig()
+            rig.pendingChunks(0, 1)
+            rig.model.hang()
+
+            val pass = async { rig.run() }
+            runCurrent()
+            rig.queue.inProgress shouldBe SummaryBook.row(CHUNK, 0)
+
+            // WorkManager para el trabajo: la llamada se cancela
+            pass.cancel()
+            runCurrent()
+            rig.model.cancelled shouldBe 1
+            withClue("la cancelación sola no toca la fila: el intento lo cobra el trabajador, y solo por tiempo") {
+                rig.summaries.row("faro/CHUNK/0") shouldBe SummaryBook.row(CHUNK, 0)
+                rig.queue.inProgress shouldBe SummaryBook.row(CHUNK, 0)
+            }
+
+            rig.queue.spendInterruptedUnit() shouldBe true
+            val row = rig.summaries.row("faro/CHUNK/0").shouldNotBeNull()
+            row.status shouldBe PENDING
+            row.attempts shouldBe 1
+            row.lastError shouldBe "TIMED_OUT"
+            row.lastAttemptAt shouldBe SummaryBook.NOW
+            withClue("se cobra una sola vez") { rig.queue.spendInterruptedUnit() shouldBe false }
+            rig.queue.inProgress.shouldBeNull()
+            rig.summaries.row("faro/CHUNK/1") shouldBe SummaryBook.row(CHUNK, 1)
+        }
+    }
+
+    "R2: a los MAX_ATTEMPTS la unidad cortada queda FAILED y promueve su capítulo, como una respuesta inútil" {
+        runTest {
+            val rig = SummaryQueueRig()
+            rig.summaries.put(
+                SummaryBook.row(CHUNK, 0, DONE, lastAttemptAt = SummaryBook.READ_AT),
+                SummaryBook.row(CHUNK, 1).copy(attempts = ProcessSummaryQueue.MAX_ATTEMPTS - 1),
+            )
+            rig.model.hang()
+            val pass = async { rig.run() }
+            runCurrent()
+            pass.cancel()
+            runCurrent()
+
+            rig.queue.spendInterruptedUnit() shouldBe true
+            val row = rig.summaries.row("faro/CHUNK/1").shouldNotBeNull()
+            row.status shouldBe FAILED
+            row.attempts shouldBe ProcessSummaryQueue.MAX_ATTEMPTS
+            row.lastError shouldBe "TIMED_OUT"
+            withClue("una unidad que no cabe en la ventana acaba cerrada, y su capítulo sale sin ella") {
+                rig.summaries.row("faro/CHAPTER/0")?.status shouldBe PENDING
+            }
+        }
+    }
+
+    "R2: sin unidad en curso no hay nada que cobrar: antes de empezar, al acabar la pasada o al cortarla la puerta" {
+        runTest {
+            val rig = SummaryQueueRig()
+            rig.pendingChunks(0, 1)
+            rig.queue.spendInterruptedUnit() shouldBe false
+
+            rig.model.reply(SummaryBook.done("resumen k0"))
+            rig.model.hang()
+            val pass = async { rig.run() }
+            runCurrent()
+            rig.gate.enter()
+            runCurrent()
+            pass.await() shouldBe QueuePass(1, QueueStop.PRESENTING)
+
+            rig.queue.inProgress.shouldBeNull()
+            rig.queue.spendInterruptedUnit() shouldBe false
+            rig.summaries.row("faro/CHUNK/0")?.status shouldBe DONE
+            rig.summaries.row("faro/CHUNK/1") shouldBe SummaryBook.row(CHUNK, 1)
+        }
+    }
+
+    "R4: dos textos con un trozo idéntico tienen cada uno su conjunto, y el del primero no pasa al segundo" {
+        // el mismo PDF importado dos veces con otro rango de páginas: los capítulos no afectados salen iguales,
+        // con el mismo hash de trozo, y sin el texto en la versión los dos conjuntos serían el mismo
+        val rig = SummaryQueueRig()
+        val shared = "hash-faro-k0"
+        val chunks = SummaryBook.chunksOf("copia").map { if (it.orderIndex == 0) it.copy(contentHash = shared) else it }
+        rig.texts.put(TestRecords.text("copia"), SummaryBook.content, SummaryBook.chaptersOf("copia") + chunks)
+        rig.pendingChunks(0)
+        rig.summaries.put(SummaryBook.row(CHUNK, 0, textId = "copia").copy(segmentHash = shared))
+        rig.model.reply(SummaryBook.done("resumen de la copia"), SummaryBook.done("resumen del faro"))
+
+        rig.run() shouldBe QueuePass(2, QueueStop.EMPTY)
+        rig.model.chunkRequests.map { it.segmentHash } shouldContainExactly listOf(shared, shared)
+        val ofCopy = rig.summaries.row("copia/CHUNK/0")?.questionSetId.shouldNotBeNull()
+        val ofFaro = rig.summaries.row("faro/CHUNK/0")?.questionSetId.shouldNotBeNull()
+        ofCopy shouldNotBe ofFaro
+        rig.questions.load(ofCopy)?.set?.segmentId shouldBe "copia-k0"
+        withClue("el conjunto del primero sigue siendo suyo: la fila DONE no se reescribe por la puerta de al lado") {
+            rig.questions.load(ofFaro)?.set?.segmentId shouldBe "faro-k0"
+        }
+        rig.questions.setsFor(shared) shouldHaveSize 2
+    }
+
+    "las cifras de la cola y los códigos que se guardan" {
         ProcessSummaryQueue.MAX_ATTEMPTS shouldBe 3
         ProcessSummaryQueue.PASS_BUDGET shouldBe 6.minutes
         ProcessSummaryQueue.noQuestionsNote(emptyMap()) shouldBe "NO_QUESTIONS"
+        withClue("acaban en la fila y en el volcado: no cambian") {
+            listOf(
+                ProcessSummaryQueue.UNREACHABLE,
+                ProcessSummaryQueue.SERVER_ERROR,
+                ProcessSummaryQueue.SERVER_INCOMPATIBLE,
+                ProcessSummaryQueue.MODEL_MISSING,
+                ProcessSummaryQueue.TIMED_OUT,
+                ProcessSummaryQueue.CONTENT_MISSING,
+            ) shouldContainExactly listOf(
+                "UNREACHABLE",
+                "SERVER_ERROR",
+                "SERVER_INCOMPATIBLE",
+                "MODEL_MISSING",
+                "TIMED_OUT",
+                "CONTENT_MISSING",
+            )
+        }
+        withClue("el código es lo que va antes de los primeros dos puntos, aunque el detalle traiga otros") {
+            ProcessSummaryQueue.codeOf("MODEL_MISSING: qwen3.5:9b") shouldBe "MODEL_MISSING"
+            ProcessSummaryQueue.codeOf("CONTENT_MISSING") shouldBe "CONTENT_MISSING"
+            ProcessSummaryQueue.codeOf(null).shouldBeNull()
+        }
     }
 })
 

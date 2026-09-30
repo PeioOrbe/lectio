@@ -10,6 +10,7 @@ import app.lectio.domain.SummaryQueueScheduler
 import app.lectio.qgen.api.RemoteModelTarget
 import java.time.Instant
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -29,10 +30,20 @@ data class SummaryQueueOutcome(
      * [RemoteModelAccess.READY]: en los demás estados la puerta de la presentación no cambia nada.
      */
     val presenting: Boolean,
-    /** Filas nuevas en `text_summary`: lo leído desde que se confirmó el aviso más lo que ya estaba en curso. */
+    /**
+     * Filas nuevas en `text_summary`: lo leído desde que se confirmó el aviso y los capítulos y libros que ya
+     * se podían encolar.
+     */
     val enqueued: Int,
     /** Si se despertó la cola (`SummaryQueueScheduler.kick`). */
     val kicked: Boolean,
+    /**
+     * El tipo de la excepción que interrumpió esta pasada de la puerta (`java.io.IOException`…), o null si
+     * terminó bien. **Solo el tipo**, nunca el mensaje, como en `SummaryQueueWorker`: el mensaje de una
+     * excepción de la base puede llevar datos de una fila. Con él, [enqueued] es 0 y [kicked] `false` aunque
+     * la pasada llegara a encolar algo antes de fallar: la puerta no cuenta a medias lo que no terminó.
+     */
+    val failure: String? = null,
 )
 
 /**
@@ -45,10 +56,17 @@ data class SummaryQueueOutcome(
  * nada al cerrar un trozo; lo encuentra esta puerta **al soltarse la presentación**: con la función lista,
  * primero [BookSummaryEnqueuer.enqueueTouchedSince] con el instante en que se confirmó el aviso de docs/10
  * §147b —es lo único que ve el primer trozo de un libro nuevo, que todavía no tiene filas—, después
- * [BookSummaryEnqueuer.enqueueAllInPipeline] —los capítulos y el libro que se quedaron sin encolar— y después
- * [SummaryQueueScheduler.kick]. Cubre así también los pasos de las sesiones con plan, que no pasan por el
- * lector libre, y un proceso que murió antes de encolar: la siguiente liberación o el siguiente arranque los
- * encuentran.
+ * [BookSummaryEnqueuer.enqueueAllInPipeline] —los capítulos y el libro que se quedaron sin encolar, sin
+ * rellenar trozos (R3 de la revisión de la fase 9)— y después [SummaryQueueScheduler.kick]. Cubre así también
+ * los pasos de las sesiones con plan, que no pasan por el lector libre, y un proceso que murió antes de
+ * encolar: la siguiente liberación o el siguiente arranque los encuentran.
+ *
+ * **Un fallo no la mata** (R5 de la revisión de la fase 9): una excepción que no sea una cancelación en una
+ * pasada —la base llena al encolar, WorkManager al despertar la cola o al quitar el trabajo— se da a
+ * [keepInSync] con su tipo ([SummaryQueueOutcome.failure]) y la puerta sigue mirando; la emisión siguiente lo
+ * vuelve a intentar. Sin eso, el resto del proceso ni se encolaría lo leído ni se despertaría la cola, y
+ * apagar la función no quitaría el trabajo, sin que nada lo dijera hasta el siguiente arranque. Lo que no
+ * cubre es un fallo del propio `Flow` de los ajustes, que no es de ninguna pasada.
  *
  * **Sin instante de confirmación no se envía nada hacia atrás.** Un ajuste listo sin
  * `remoteLlmAcceptedAt` —guardado por una versión que no lo tenía— no llama a `enqueueTouchedSince`, y nunca
@@ -69,8 +87,9 @@ data class SummaryQueueOutcome(
  * confirmación —nada más: subir la letra no despierta ninguna cola—, y la puerta, **solo con la función
  * lista**. Con la función apagada, que es como viene de fábrica, entrar y salir del lector no toca
  * WorkManager: sin eso cada lectura cancelaría dos veces un trabajo que no existe. El servidor y el modelo
- * entran porque una pasada que paró con el modelo ausente (`QueueStop.MODEL_MISSING`) no reintenta sola: la
- * cola vuelve a arrancar cuando cambian los ajustes, y cambiar de modelo o de servidor sin pasar por otro
+ * entran porque una pasada que paró porque lo que contesta no entiende la petición
+ * (`QueueStop.SERVER_INCOMPATIBLE`) no reintenta sola —la del modelo ausente sí, con backoff, pero sin prisa—:
+ * la cola vuelve a arrancar cuando cambian los ajustes, y cambiar de modelo o de servidor sin pasar por otro
  * estado sería invisible con solo el estado.
  *
  * **Lo que no ve**, y por qué es inocuo: la puerta es un `StateFlow` y se lee conflada, así que un
@@ -92,11 +111,12 @@ class SummaryQueueGate @Inject constructor(
      * pasada es la del arranque.
      *
      * **No termina nunca**: se queda mirando los dos flujos. Quien la llama la lanza en el ámbito de la
-     * aplicación y no espera su resultado.
+     * aplicación y no espera su resultado. Tampoco la termina el fallo de una pasada: ver el KDoc de la clase.
      *
-     * [report] recibe qué se hizo en cada pasada, para el registro local de `LectioApplication`. Se pasa como
-     * función en vez de escribir aquí en el registro para que esta pieza no dependa de `android.util.Log` y se
-     * pueda probar sin mirar una traza, como [RetentionQueueGate.keepInSync].
+     * [report] recibe qué se hizo en cada pasada, para el registro local de `LectioApplication`, también la
+     * que falló ([SummaryQueueOutcome.failure]). Se pasa como función en vez de escribir aquí en el registro
+     * para que esta pieza no dependa de `android.util.Log` y se pueda probar sin mirar una traza, como
+     * [RetentionQueueGate.keepInSync].
      */
     suspend fun keepInSync(report: (SummaryQueueOutcome) -> Unit) {
         combine(
@@ -104,8 +124,24 @@ class SummaryQueueGate @Inject constructor(
             gate.presenting,
         ) { queue, presenting -> Wake(queue, presenting = presenting && queue.access.sends) }
             .distinctUntilChanged()
-            .collect { report(reconcile(it)) }
+            .collect { report(guarded(it)) }
     }
+
+    /**
+     * [reconcile], con una excepción que no sea una cancelación convertida en un informe con su tipo: la
+     * siguiente emisión vuelve a intentarlo. La cancelación sigue su camino, que es como se para la puerta.
+     */
+    private suspend fun guarded(wake: Wake): SummaryQueueOutcome = runCatching { reconcile(wake) }
+        .onFailure { if (it !is Exception || it is CancellationException) throw it }
+        .getOrElse { failure ->
+            SummaryQueueOutcome(
+                access = wake.queue.access,
+                presenting = false,
+                enqueued = 0,
+                kicked = false,
+                failure = failure.javaClass.name,
+            )
+        }
 
     /**
      * Un `when` exhaustivo sobre el acceso: un sexto estado rompe la compilación aquí en vez de caer en la

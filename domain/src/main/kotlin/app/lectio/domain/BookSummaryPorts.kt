@@ -24,9 +24,9 @@ import kotlinx.coroutines.flow.Flow
  *
  * La promesa que sostiene todo el puerto es la de docs/10 §145 y docs/06 §4: **un trozo se envía una
  * sola vez**. Por eso encolar es `IGNORE` —una unidad que ya tiene fila se queda como está, en el estado
- * que esté— y las tres escrituras ([markDone], [markAttempt] y [markWaiting]) actúan **solo sobre filas
- * [SummaryStatus.PENDING]** y dicen si prendieron: una fila DONE no se reescribe nunca, y una FAILED es
- * final en la fase 9 (no hay nada que la devuelva a la cola).
+ * que esté— y las cuatro escrituras ([markDone], [markAttempt], [markWaiting] y [markBlocked]) actúan
+ * **solo sobre filas [SummaryStatus.PENDING]** y dicen si prendieron: una fila DONE no se reescribe nunca,
+ * y una FAILED es final en la fase 9 (no hay nada que la devuelva a la cola).
  */
 interface SummaryRepository {
     /**
@@ -83,14 +83,27 @@ interface SummaryRepository {
     ): Boolean
 
     /**
-     * Apunta un fallo que **no es de la fila** —el PC no contestó, el modelo no está descargado, el
-     * contenido del texto no se pudo leer—, **solo si seguía PENDING**: el motivo y el instante, y **no**
-     * los intentos. Con el PC apagado los trozos esperan; no caducan. `false` si ya estaba cerrada.
+     * Apunta un intento que falló por algo que **no es de la fila** —el PC no contestó o contestó con un
+     * error, el modelo no está descargado, el servidor no entiende la petición—, **solo si seguía
+     * PENDING**: el motivo y el instante del intento, y **no** los intentos gastados. Con el PC apagado los
+     * trozos esperan; no caducan. `false` si ya estaba cerrada.
      */
     suspend fun markWaiting(
         id: String,
         error: String,
         at: Instant,
+    ): Boolean
+
+    /**
+     * Apunta por qué una fila **no se ha podido pedir**, sin que haya habido intento, **solo si seguía
+     * PENDING**: el motivo y nada más —ni los intentos ni `lastAttemptAt`—. Es el cuerpo del texto que falta
+     * tras una restauración (R1 de la revisión de la fase 9): no salió nada hacia el PC, y un instante de
+     * intento haría pasar esa fila por el último intento del libro, que es de donde [BookGeneration] saca
+     * qué le pasó al último envío. `false` si ya estaba cerrada.
+     */
+    suspend fun markBlocked(
+        id: String,
+        error: String,
     ): Boolean
 }
 
@@ -143,16 +156,32 @@ enum class QueueStop {
     NOT_ALLOWED,
 
     /**
-     * El PC no contestó: apagado, fuera de la red, un tiempo agotado o un 5xx. No gasta intentos, y es el
-     * único caso en que esperar y reintentar sirve de algo.
+     * La conexión con el PC no se abrió: apagado, fuera de la red, sin ruta o con el plazo de conexión
+     * agotado (`ModelOutcome.Unreachable` con `reachedServer = false`). No gasta intentos, y con el PC así
+     * ninguna otra fila iría mejor: se para y se reintenta con backoff.
      */
     UNREACHABLE,
 
     /**
-     * El servidor contesta y no tiene el modelo. Para sin reintentar: con los ajustes como están ninguna
-     * otra fila iría mejor, y la cola vuelve a arrancar cuando cambian.
+     * La pasada se quedó sin nada que pedir y **dejó atrás algún texto cuyo PC contestó con un error** —un
+     * 5xx o el plazo de lectura agotado después de conectar—. Esos textos se saltaron en esta pasada sin
+     * gastar intento, para que una sola unidad no pare la cola de todos (R1 de la revisión de la fase 9), y
+     * esperar sí sirve: se reintenta con backoff, y entonces van detrás de los demás (`SummaryQueueOrder`).
+     */
+    SERVER_ERROR,
+
+    /**
+     * El servidor contesta y no tiene el modelo. Se reintenta con backoff (R1): así un `ollama pull` hecho
+     * después en el PC se nota solo, sin tocar Ajustes.
      */
     MODEL_MISSING,
+
+    /**
+     * Lo que contesta en la dirección de Ajustes no es un Ollama que entienda la petición
+     * (`ModelOutcome.ServerIncompatible`). Falla igual con todas las filas: se para **sin** reintentar, y la
+     * cola vuelve a arrancar con un cambio de Ajustes, con el arranque o con la salida del lector.
+     */
+    SERVER_INCOMPATIBLE,
 }
 
 /** Lo que hizo una pasada: cuántas unidades cerró o intentó y por qué paró. */
@@ -164,6 +193,17 @@ data class QueuePass(
 /** Una pasada de la cola con un presupuesto de tiempo. Lo implementa `ProcessSummaryQueue`. */
 fun interface SummaryQueueRunner {
     suspend fun run(budget: Duration): QueuePass
+
+    /**
+     * WorkManager paró la pasada **por tiempo** con una unidad en curso (R2 de la revisión de la fase 9):
+     * esa unidad gasta un intento, y a los `ProcessSummaryQueue.MAX_ATTEMPTS` queda FAILED. Sin esto, una
+     * unidad que no cabe en la ventana de WorkManager se pediría otra vez desde cero en cada pasada, para
+     * siempre y sin ningún error visible. `true` si había una unidad en curso y se le apuntó el intento.
+     *
+     * Lo llama el trabajador, ya con la pasada cancelada. Por defecto no hay ninguna unidad en curso: una
+     * pasada que no llama al PC no tiene nada que cobrar.
+     */
+    suspend fun spendInterruptedUnit(): Boolean = false
 }
 
 /**
@@ -183,8 +223,11 @@ interface BookSummaryEnqueuer {
     suspend fun enqueueRead(textId: String): Int
 
     /**
-     * [enqueueRead] sobre los textos que ya tienen alguna fila: promueve los capítulos o el libro que se
-     * quedaron sin encolar, tras una restauración o un cierre que no llegó a hacerlo.
+     * Sobre los textos que ya tienen alguna fila, **solo** los capítulos y el libro que se quedaron sin
+     * encolar, tras una restauración o un cierre que no llegó a hacerlo. **No rellena trozos** (R3 de la
+     * revisión de la fase 9): al volver a encender la función, los trozos leídos con ella apagada de un libro
+     * que no se ha vuelto a tocar no se envían; el relleno es de [enqueueRead] y [enqueueTouchedSince], que
+     * solo ven libros tocados, como dice el aviso de Ajustes.
      */
     suspend fun enqueueAllInPipeline(): Int
 
@@ -219,31 +262,65 @@ fun interface BookGenerationStatus {
  * [SummaryStatus.FAILED] no cuenta como pendiente —es final en la fase 9, y sus preguntas no llegan
  * nunca—, y un trozo leído que todavía no tiene fila tampoco, porque lo que no está en la cola no se
  * puede decir que espere en ella.
+ *
+ * **Y por qué no avanza** (R1 de la revisión de la fase 9): [lastProblem] y [chunksWithoutBody]. «Espera a
+ * tu PC» es falso si al PC le falta el modelo, si lo que contesta no es un Ollama que entienda la
+ * petición o si lo que falta es el texto en el móvil, y cada cosa se arregla en un sitio distinto.
  */
 data class BookGeneration(
-    /** Filas [SummaryLevel.CHUNK] en [SummaryStatus.PENDING]. */
+    /**
+     * Filas [SummaryLevel.CHUNK] en [SummaryStatus.PENDING] que **pueden** pedirse: sin las de
+     * [chunksWithoutBody], que no esperan al PC sino al texto.
+     */
     val chunksPending: Int,
     /** Filas [SummaryLevel.CHAPTER] en [SummaryStatus.PENDING]. */
     val chaptersPending: Int,
     /**
      * La fila [SummaryLevel.BOOK] está PENDING, o el libro está terminado, tiene nivel de libro
-     * (`BookOutline.hasBookLevel`) y todavía no tiene fila: sus preguntas faltan aunque nadie las haya
-     * encolado aún.
+     * (`BookOutline.hasBookLevel`) y todavía no tiene fila **y va a llegar**: sus preguntas faltan aunque
+     * nadie las haya encolado aún. Un trozo de [chunksWithoutBody] no lo hace llegar: sin el texto no se
+     * cierra, y sin él el libro no se encola.
      */
     val bookPending: Boolean,
     /**
-     * Si el último intento llegó al servidor: `null` si no ha habido ninguno; si lo hubo, `false` cuando
-     * el `lastError` de la fila con el `lastAttemptAt` más reciente empieza por `UNREACHABLE`, y `true` en
-     * cualquier otro caso. Es lo que deja decir «no se pudo conectar con tu PC» sin inventarlo.
+     * Filas [SummaryLevel.CHUNK] en [SummaryStatus.PENDING] de un texto **cuyo cuerpo falta en el móvil**
+     * (`ProcessSummaryQueue.CONTENT_MISSING`: una restauración que no lo trae). No cuentan en
+     * [chunksPending] ni hacen [bookPending]: no esperan al PC, que no los recibirá mientras falte el texto,
+     * sino a que se vuelva a importar el original.
      */
-    val lastAttemptReachedServer: Boolean?,
+    val chunksWithoutBody: Int,
+    /**
+     * Qué le pasó al último intento, leído del `lastError` de la fila con el `lastAttemptAt` más reciente
+     * ([QueueProblem]); `null` si esa fila llegó al PC y se procesó, **o si no hubo ningún intento**: lo
+     * segundo lo dice [attempted]. Es lo que deja decir «no se pudo conectar con tu PC», «a tu PC le falta
+     * el modelo» o «no se envió nada» sin inventarlo.
+     */
+    val lastProblem: QueueProblem?,
+    /**
+     * Si alguna fila del libro tiene un intento (`lastAttemptAt`). Sin él, [lastProblem] nulo no distingue
+     * «el PC procesó lo que se le envió» de «no se le ha enviado nada», y la primera frase sería falsa en el
+     * segundo caso. Una fila en `CONTENT_MISSING` no cuenta: su último motivo ya no es el de su intento.
+     */
+    val attempted: Boolean,
     /** Si los ajustes dejan enviar ahora ([RemoteModelAccess.of]); sin él, «espera» no dice a qué. */
     val access: RemoteModelAccess,
 ) {
     val nothingPending: Boolean
         get() = chunksPending == 0 && chaptersPending == 0 && !bookPending
 
+    /**
+     * Lo pendiente llegará solo: hay algo en la cola que se puede pedir, los ajustes dejan enviar y el
+     * último intento no dice que al PC le falte el modelo o que no entienda la petición. En esos dos casos
+     * lo pendiente no espera a tu PC, espera a que alguien haga algo en él o en Ajustes (R1).
+     */
+    val waitingForPc: Boolean
+        get() = access.sends && !nothingPending && lastProblem !in WAITING_FOR_SOMEONE
+
     companion object {
+        /** Los problemas con los que esperar no arregla nada: hace falta hacer algo en el PC o en Ajustes. */
+        private val WAITING_FOR_SOMEONE =
+            setOf<QueueProblem?>(QueueProblem.MODEL_MISSING, QueueProblem.SERVER_INCOMPATIBLE)
+
         /**
          * Nada pendiente, con el acceso que haya. No hay una constante «nada pendiente» sin acceso: una
          * así diría [RemoteModelAccess.OFF] o [RemoteModelAccess.READY] sin saberlo, que es el defecto que
@@ -253,8 +330,42 @@ data class BookGeneration(
             chunksPending = 0,
             chaptersPending = 0,
             bookPending = false,
-            lastAttemptReachedServer = null,
+            chunksWithoutBody = 0,
+            lastProblem = null,
+            attempted = false,
             access = access,
         )
     }
+}
+
+/**
+ * Por qué no avanzó el último intento de un libro (R1 de la revisión de la fase 9), leído del `lastError`
+ * de su fila con el `lastAttemptAt` más reciente (`BookGenerationRules`). Son causas que se arreglan en
+ * sitios distintos, y la pantalla tiene que poder decir cuál (P1).
+ */
+enum class QueueProblem {
+    /** La conexión no se abrió: el PC apagado o fuera de la red. Se reintenta solo. */
+    UNREACHABLE,
+
+    /**
+     * El PC aceptó la conexión y contestó un 5xx, o no terminó dentro del plazo de lectura. No es «no se
+     * pudo conectar»: el PC contestó. Se reintenta solo, detrás de los demás textos.
+     */
+    SERVER_ERROR,
+
+    /**
+     * Lo que contesta en la dirección de Ajustes no es un Ollama que entienda la petición: otra dirección,
+     * otro servidor o un Ollama demasiado viejo. Se arregla en Ajustes o en el PC, no esperando.
+     */
+    SERVER_INCOMPATIBLE,
+
+    /** El servidor no tiene el modelo: se arregla en el PC (`ollama pull`) o cambiando el modelo en Ajustes. */
+    MODEL_MISSING,
+
+    /**
+     * El móvil cerró la unidad **sin enviarla**: no cabe en el contexto del modelo (`TOO_LONG`), su trozo ya
+     * no existe o no es el que se encoló (`SEGMENT_MISSING`, `SEGMENT_CHANGED`), o no tenía nada que resumir
+     * (`NOTHING_TO_SUMMARIZE`). Decir que el PC la procesó sería falso: no le llegó nada.
+     */
+    NOT_SENDABLE,
 }

@@ -92,6 +92,13 @@ internal data class ChatResponse(
     @SerialName("eval_count") val evalCount: Int? = null,
 )
 
+/**
+ * El cuerpo de error de Ollama: `{"error": "…"}`. Solo sirve para reconocer «modelo no encontrado», que
+ * Ollama escribe como `model "x" not found, try pulling it first`; no se guarda ni se enseña.
+ */
+@Serializable
+internal data class ErrorResponse(val error: String? = null)
+
 @Serializable
 internal data class VersionResponse(val version: String = "")
 
@@ -132,12 +139,19 @@ internal sealed interface ChatReply {
 }
 
 /**
- * Envía [request] y clasifica lo que vuelve (docs/10 §146). La culpa decide si la fila de la cola gasta
- * un intento:
+ * Envía [request] y clasifica lo que vuelve (docs/10 §146 y R1 de la revisión de la fase 9). La culpa
+ * decide si la fila de la cola gasta un intento, y lo que no es de la fila decide además si la pasada
+ * sigue:
  *
- *  - 404 con «not found» en el cuerpo: el servidor no tiene ese modelo ([ModelOutcome.ModelMissing]).
- *  - 5xx, o ninguna conversación: [ModelOutcome.Unreachable], que no gasta intento.
- *  - Otro estado que no sea 2xx: [ModelOutcome.Unusable].
+ *  - Ninguna conversación: [ModelOutcome.Unreachable], con `reachedServer` según el transporte.
+ *  - 5xx: [ModelOutcome.Unreachable] con `reachedServer = true`: el PC contestó, con un error.
+ *  - 404 cuyo error es el de Ollama para un modelo que no tiene: [ModelOutcome.ModelMissing].
+ *  - 3xx, 401, 403, 405 o un 404 que no es de modelo: [ModelOutcome.ServerIncompatible]. Fallarían igual
+ *    con cualquier fila.
+ *  - Otro estado que no sea 2xx —un 400, entre ellos—: [ModelOutcome.Unusable].
+ *  - 2xx cuyo **sobre** no es una respuesta de chat de Ollama —no es JSON, o no trae `message` con su
+ *    `content`—: [ModelOutcome.ServerIncompatible]. Lo que no se entienda **dentro** de `content` es del
+ *    contenido y lo decide quien lo lee.
  *  - 2xx con la salida cortada (`done_reason = "length"`) o con la entrada que llenó el contexto
  *    (`prompt_eval_count` ≥ contexto − salida, el recorte silencioso de Ollama): [ModelOutcome.Unusable].
  *
@@ -155,7 +169,7 @@ internal suspend fun OllamaTransport.chat(
 }
 
 internal fun TransportFailure.toOutcome(): ModelOutcome = when (this) {
-    is TransportFailure.Unreachable -> ModelOutcome.Unreachable(reason)
+    is TransportFailure.Unreachable -> ModelOutcome.Unreachable(reason, reachedServer)
     is TransportFailure.NotAllowed -> ModelOutcome.NotAllowed(host)
 }
 
@@ -163,24 +177,67 @@ private fun replyOf(
     reply: HttpReply,
     request: ChatRequest,
 ): ChatReply {
-    val ok = reply.status in HTTP_OK
-    val response = if (ok) decodeOrNull(ChatResponse.serializer(), reply.body) else null
+    val failure = statusFailureOf(reply, request.model)
+    val response = if (failure == null) decodeOrNull(ChatResponse.serializer(), reply.body) else null
     val content = response?.message?.content
-    val overflowAt = request.options.numCtx - request.options.numPredict
-    val modelMissing = reply.status == HTTP_NOT_FOUND && MODEL_NOT_FOUND in reply.body.lowercase()
-    val failure = when {
-        modelMissing -> ModelOutcome.ModelMissing(request.model)
-        reply.status >= HTTP_SERVER_ERROR -> ModelOutcome.Unreachable("HTTP ${reply.status}")
-        !ok -> ModelOutcome.Unusable("HTTP ${reply.status}")
-        response?.doneReason == DONE_LENGTH -> ModelOutcome.Unusable("OUTPUT_TRUNCATED")
-        (response?.promptEvalCount ?: 0) >= overflowAt -> ModelOutcome.Unusable("CONTEXT_OVERFLOW")
-        else -> null
-    }
     return when {
         failure != null -> ChatReply.Failed(failure)
-        response != null && content != null -> ChatReply.Answered(response, content)
-        else -> ChatReply.Failed(ModelOutcome.Unusable("MALFORMED_RESPONSE"))
+        response == null || content == null -> ChatReply.Failed(ModelOutcome.ServerIncompatible(NOT_A_CHAT_REPLY))
+        else -> answered(request, response, content)
     }
+}
+
+/** Un sobre de chat bueno: sirve, salvo que Ollama haya recortado la entrada o la salida sin avisar. */
+private fun answered(
+    request: ChatRequest,
+    response: ChatResponse,
+    content: String,
+): ChatReply {
+    val overflowAt = request.options.numCtx - request.options.numPredict
+    val truncated = when {
+        response.doneReason == DONE_LENGTH -> "OUTPUT_TRUNCATED"
+        (response.promptEvalCount ?: 0) >= overflowAt -> "CONTEXT_OVERFLOW"
+        else -> null
+    }
+    return truncated?.let { ChatReply.Failed(ModelOutcome.Unusable(it)) } ?: ChatReply.Answered(response, content)
+}
+
+/** Lo que dice el estado HTTP por sí solo, o null con un 2xx. */
+private fun statusFailureOf(
+    reply: HttpReply,
+    model: String,
+): ModelOutcome? {
+    val status = reply.status
+    val code = "HTTP $status"
+    return when {
+        status in HTTP_OK -> null
+        status == HTTP_NOT_FOUND && isModelNotFound(reply.body) -> ModelOutcome.ModelMissing(model)
+        status == HTTP_BAD_REQUEST && isSchemaFormatRejected(reply.body) ->
+            ModelOutcome.ServerIncompatible("$code: $FORMAT_NOT_SUPPORTED")
+        status >= HTTP_SERVER_ERROR -> ModelOutcome.Unreachable(code, reachedServer = true)
+        status in HTTP_REDIRECT || status in HTTP_NOT_THIS_SERVER -> ModelOutcome.ServerIncompatible(code)
+        else -> ModelOutcome.Unusable(code)
+    }
+}
+
+/**
+ * Si el cuerpo es el error con que Ollama dice que no tiene un modelo: JSON con `error`, y en él
+ * `model` y `not found`. Un «404 page not found» a secas es una ruta que no existe —otro servidor, o un
+ * Ollama demasiado viejo—, no un modelo que falta: pedir `ollama pull` no lo arreglaría.
+ */
+private fun isModelNotFound(body: String): Boolean {
+    val error = decodeOrNull(ErrorResponse.serializer(), body)?.error?.lowercase().orEmpty()
+    return MODEL_NOT_FOUND in error && MODEL in error
+}
+
+/**
+ * Si el cuerpo es el 400 con que un Ollama anterior a la 0.5 rechaza un esquema JSON en `format`: lo espera
+ * como cadena («json: cannot unmarshal object into … format of type string»). No es del contenido de la
+ * fila —fallaría igual con todas— sino del servidor, y lo que lo arregla es actualizar Ollama.
+ */
+private fun isSchemaFormatRejected(body: String): Boolean {
+    val error = decodeOrNull(ErrorResponse.serializer(), body)?.error?.lowercase().orEmpty()
+    return "unmarshal" in error && "format" in error
 }
 
 /** El JSON de [text] como [T], o null si no lo es. `SerializationException` es una `IllegalArgumentException`. */
@@ -194,7 +251,22 @@ internal fun <T> decodeOrNull(
 }
 
 internal val HTTP_OK = 200..299
+private val HTTP_REDIRECT = 300..399
 private const val HTTP_NOT_FOUND = 404
+private const val HTTP_BAD_REQUEST = 400
+
+/** El detalle de un 400 de un Ollama que no admite esquemas en `format` (anterior a la 0.5). */
+internal const val FORMAT_NOT_SUPPORTED = "FORMAT_NOT_SUPPORTED"
 private const val HTTP_SERVER_ERROR = 500
+
+/**
+ * 401 y 403, una puerta con credenciales que `RemoteEndpoint` no admite; 405, algo que no acepta `POST` en
+ * esa ruta; y el 404 que no es de modelo, que [statusFailureOf] ya ha apartado cuando lo es.
+ */
+private val HTTP_NOT_THIS_SERVER = setOf(401, 403, 405, HTTP_NOT_FOUND)
 private const val MODEL_NOT_FOUND = "not found"
+private const val MODEL = "model"
 private const val DONE_LENGTH = "length"
+
+/** Un 2xx que no es una respuesta de `/api/chat`: ni JSON, ni `message` con `content`. */
+private const val NOT_A_CHAT_REPLY = "NOT_A_CHAT_REPLY"

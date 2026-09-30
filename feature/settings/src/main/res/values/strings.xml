@@ -168,7 +168,7 @@
     <string name="settings_section_advanced">Avanzado / experimental</string>
     <string name="settings_remote_note">Un modelo que corre en tu PC con Ollama escribe preguntas sobre lo que terminas de leer de tus propios textos, para que las respondas al acabar el libro o desde su ficha. Son preguntas generadas por un modelo: no son una medida y no cambian tu velocidad, tu nivel ni tus estadísticas.</string>
     <string name="settings_remote_enabled">Preguntas del libro con el modelo de mi PC</string>
-    <string name="settings_remote_enabled_desc">Se envía cada trozo que terminas de leer, con un resumen de lo anterior de su capítulo; de un libro que ya habías empezado, también los trozos que leíste antes. Nunca el libro entero, nunca mientras lees y nunca los textos del corpus.</string>
+    <string name="settings_remote_enabled_desc">Se envía cada trozo que terminas de leer, si cabe en el modelo, con un resumen de lo anterior de su capítulo; de un libro que ya habías empezado, también los trozos que leíste antes. Nunca el libro entero, nunca mientras lees y nunca los textos del corpus.</string>
     <string name="settings_remote_server">Dirección del servidor</string>
     <string name="settings_remote_server_desc">La de tu PC en tu red, por ejemplo http://192.168.1.20:11434. Desde el emulador, http://10.0.2.2:11434.</string>
     <string name="settings_remote_server_empty">Escribe primero la dirección de tu PC.</string>

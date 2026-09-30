@@ -77,6 +77,64 @@ class QuoteLocatorTest : StringSpec({
         }
     }
 
+    "una cita partida se ancla en la última aparición del primer tramo antes del segundo (R5, hallazgo 17)" {
+        val body = "$JUAN. $ELSEWHERE Años después, $JUAN, pero volvió para el entierro de su madre."
+
+        val evidence = QuoteLocator.locate(body, "$JUAN... volvió para el entierro de su madre").shouldNotBeNull()
+
+        withClue("la primera aparición es otra frase: con ella, la evidencia abarcaría todo lo de en medio") {
+            evidence.start shouldBe body.lastIndexOf(JUAN)
+        }
+        body.substring(evidence.start, evidence.end) shouldBe "$JUAN, pero volvió para el entierro de su madre"
+    }
+
+    "con la primera aparición a más de 600 caracteres, la cita se encuentra igual, corta, en la última" {
+        val far = List(8) { ELSEWHERE }.joinToString(" ")
+        val body = "$JUAN. $far Años después, $JUAN, pero volvió para el entierro de su madre."
+        (body.lastIndexOf(JUAN) - body.indexOf(JUAN)) shouldBeGreaterThan OllamaLimits.MAX_EVIDENCE_CHARS
+
+        val evidence = QuoteLocator.locate(body, "$JUAN... volvió para el entierro de su madre").shouldNotBeNull()
+
+        evidence.start shouldBe body.lastIndexOf(JUAN)
+    }
+
+    "con tres tramos, cada uno se ancla en su última aparición antes del siguiente" {
+        val first = "el agua bajaba turbia por la acequia"
+        val second = "los chopos de la orilla se doblaban"
+        val third = "y el molinero cerró la compuerta"
+        val body = "Aquel otoño $first y $second. $ELSEWHERE Otra tarde, $first, $second $third."
+
+        val evidence = QuoteLocator.locate(body, "$first... $second... $third").shouldNotBeNull()
+
+        body.substring(evidence.start, evidence.end) shouldBe "$first, $second $third"
+    }
+
+    "propiedad: con el primer tramo repetido, la evidencia va de su última aparición al final del segundo" {
+        checkAll(
+            PropTestConfig(seed = 20_260_930L, iterations = 200),
+            Arb.list(Arb.list(Arb.element(WORDS), 0..40), 1..4),
+            Arb.list(Arb.element(WORDS), 0..8),
+            Arb.list(Arb.element(WORDS), 0..20),
+        ) { leading, between, trailing ->
+            val body = StringBuilder()
+            var lastOpening = -1
+            for (filler in leading) {
+                body.append(filler.joinToString(" ")).append(' ')
+                lastOpening = body.length
+                body.append(OPENING).append(". ")
+            }
+            body.append(between.joinToString(" ")).append(' ')
+            val closingAt = body.length
+            body.append(CLOSING).append(' ').append(trailing.joinToString(" "))
+
+            val evidence = QuoteLocator.locate(body.toString(), "$OPENING... $CLOSING")
+
+            withClue("cuerpo «$body»") {
+                evidence shouldBe Evidence(lastOpening, closingAt + CLOSING.length)
+            }
+        }
+    }
+
     "un trozo de menos de 20 caracteres o trozos desordenados no se encuentran" {
         withClue("«Las arcillas, no» son 16 caracteres") {
             QuoteLocator.locate(BODY, "Las arcillas, no... que no se abre otra vez").shouldBeNull()
@@ -147,6 +205,22 @@ private const val BODY = "\n\nCuando se bombea un acuífero más deprisa de lo q
     "pierde altura. En las arenas el descenso se recupera en parte al volver el agua. Las arcillas, no: sus " +
     "láminas quedan encajadas en una ordenación nueva que no se abre otra vez. —Eso lo sabe «cualquier» " +
     "pocero —dijo Andrés."
+
+/** Una frase que el texto repite, años después, con otra continuación. */
+private const val JUAN = "Juan dijo que no volvería nunca a aquel pueblo"
+
+/** Unos 300 caracteres de otra cosa, entre las dos veces que se dice la frase. */
+private const val ELSEWHERE = "Pasaron once inviernos. El molino dejó de moler, la acequia se llenó de " +
+    "juncos y nadie volvió a limpiarla; los chopos de la ribera crecieron torcidos hacia el agua. En la plaza " +
+    "cerraron la fonda, luego la escuela, y el cartero dejó de subir los martes. Quedaron tres casas con humo " +
+    "en la chimenea y un perro que ladraba a los coches."
+
+/**
+ * Los dos tramos de la propiedad: palabras que no están en [WORDS], así que ningún relleno los forma y cada
+ * uno aparece solo donde se pone.
+ */
+private const val OPENING = "la piedra angular del viejo molino"
+private const val CLOSING = "se hundió bajo el agua turbia del río"
 
 /** Español con tildes, eñes, signos de apertura, comillas latinas y raya de diálogo. */
 private val WORDS = listOf(

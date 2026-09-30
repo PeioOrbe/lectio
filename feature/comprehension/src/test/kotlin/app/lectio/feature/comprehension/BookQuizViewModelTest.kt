@@ -3,6 +3,7 @@ package app.lectio.feature.comprehension
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.domain.BookQuizUnavailable
+import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.feature.comprehension.BookQuizFixtures.STORED
 import app.lectio.feature.comprehension.BookQuizFixtures.TEXT
@@ -92,11 +93,11 @@ class BookQuizViewModelTest {
         }
         withClue("esperar no crea nada") { rig.quizzes.openOf(TEXT).shouldBeNull() }
 
-        rig.pending(chunks = 1, chapters = 1, reached = false)
+        rig.pending(chunks = 1, chapters = 1, problem = QueueProblem.UNREACHABLE)
         advanceUntilIdle()
         vm.state.value.shouldBeInstanceOf<BookQuizUiState.Waiting>().generation.let {
             it.chunksPending shouldBe 1
-            it.lastAttemptReachedServer shouldBe false
+            it.lastProblem shouldBe QueueProblem.UNREACHABLE
         }
 
         // el PC termina: llega k1 leído y ya no queda nada pendiente
@@ -158,6 +159,7 @@ class BookQuizViewModelTest {
         vm.state.value shouldBe BookQuizUiState.Unavailable(
             BookQuizUnavailable.NOTHING_READ,
             rig.generation.value,
+            BookQuizStates.MODEL,
         )
 
         rig.read("k0")
@@ -173,7 +175,91 @@ class BookQuizViewModelTest {
 
         val missing = rig.viewModel(textId = "otro")
         advanceUntilIdle()
-        missing.state.value shouldBe BookQuizUiState.Unavailable(BookQuizUnavailable.TEXT_MISSING, null)
+        missing.state.value shouldBe
+            BookQuizUiState.Unavailable(BookQuizUnavailable.TEXT_MISSING, null, BookQuizStates.MODEL)
+    }
+
+    @Test
+    fun conElModeloSinDescargarNoEsperaATuPcDiceCualFaltaYSePoneAlDiaTrasElPull() = runTest(dispatcher) {
+        // R1: antes decía «1 trozo espera a que tu PC lo procese» y «se pone al día sola», y nada lo arreglaba
+        val rig = BookQuizRig()
+        rig.model("llama3.1:8b")
+        rig.read("k0")
+        rig.pending(chunks = 1, problem = QueueProblem.MODEL_MISSING)
+        val vm = rig.viewModel()
+        advanceUntilIdle()
+
+        vm.state.value.shouldBeInstanceOf<BookQuizUiState.Unavailable>().let {
+            it.reason shouldBe BookQuizUnavailable.MODEL_MISSING
+            withClue("el modelo que se nombra es el de Ajustes, el que envía la cola") {
+                it.model shouldBe "llama3.1:8b"
+            }
+            it.reason.fixedInSettings shouldBe true
+        }
+
+        withClue("cambiar el modelo en Ajustes cambia el que se nombra") {
+            rig.model("gemma4:latest")
+            advanceUntilIdle()
+            vm.state.value.shouldBeInstanceOf<BookQuizUiState.Unavailable>().model shouldBe "gemma4:latest"
+        }
+
+        withClue("tras el ollama pull la cola lo reintenta sola, y entonces sí espera a tu PC") {
+            rig.pending(chunks = 1)
+            advanceUntilIdle()
+            vm.state.value.shouldBeInstanceOf<BookQuizUiState.Waiting>().waitingForPc shouldBe true
+        }
+    }
+
+    @Test
+    fun conPreguntasListasYElModeloSinDescargarLaEsperaDiceQueFaltaYOfreceAjustes() = runTest(dispatcher) {
+        val rig = BookQuizRig()
+        rig.quizzes.putQuestions(STORED)
+        rig.read("k0")
+        rig.pending(chunks = 2)
+        val vm = rig.viewModel()
+        advanceUntilIdle()
+        vm.state.value.shouldBeInstanceOf<BookQuizUiState.Waiting>().waitingForPc shouldBe true
+
+        rig.pending(chunks = 2, problem = QueueProblem.MODEL_MISSING)
+        advanceUntilIdle()
+
+        vm.state.value.shouldBeInstanceOf<BookQuizUiState.Waiting>().let {
+            withClue("lo pendiente no va a llegar solo: no se dice que espere a tu PC") {
+                it.waitingForPc shouldBe false
+            }
+            it.stalledBy shouldBe BookQuizUnavailable.MODEL_MISSING
+            it.offersSettings shouldBe true
+            it.model shouldBe BookQuizStates.MODEL
+        }
+        withClue("y no empieza sola (D15)") { rig.quizzes.openOf(TEXT).shouldBeNull() }
+    }
+
+    @Test
+    fun cadaMotivoNuevoDeLaColaSeDiceComoElSuyoYNingunoComoTuPcProceso() = runTest(dispatcher) {
+        // R1: «tu PC procesó lo leído y no quedó ninguna» es solo NO_QUESTIONS, con el último intento procesado
+        fun reasonWith(setUp: BookQuizRig.() -> Unit): BookQuizUnavailable {
+            val rig = BookQuizRig()
+            rig.read("k0")
+            rig.setUp()
+            val vm = rig.viewModel()
+            advanceUntilIdle()
+            return vm.state.value.shouldBeInstanceOf<BookQuizUiState.Unavailable>().reason
+        }
+
+        reasonWith { pending(chunks = 2, problem = QueueProblem.SERVER_INCOMPATIBLE) } shouldBe
+            BookQuizUnavailable.SERVER_INCOMPATIBLE
+        withClue("sin el texto en el móvil, sus trozos esperan a que se reimporte, no a tu PC") {
+            reasonWith { pending(withoutBody = 2) } shouldBe BookQuizUnavailable.CONTENT_MISSING
+        }
+        withClue("lo que no cabía lo cerró el móvil sin enviarlo: tu PC no procesó nada") {
+            reasonWith { pending(problem = QueueProblem.NOT_SENDABLE) } shouldBe BookQuizUnavailable.NOT_SENDABLE
+        }
+        withClue("solo con un intento que llegó al PC y se procesó") {
+            reasonWith { pending(attempted = true) } shouldBe BookQuizUnavailable.NO_QUESTIONS
+        }
+        withClue("sin ningún intento, no se envió nada") {
+            reasonWith { pending() } shouldBe BookQuizUnavailable.NOT_SENT
+        }
     }
 
     @Test

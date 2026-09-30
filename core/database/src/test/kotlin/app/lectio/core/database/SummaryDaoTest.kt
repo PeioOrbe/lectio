@@ -170,9 +170,10 @@ class SummaryDaoTest {
         antes.map { it.status } shouldContainExactly listOf(SummaryStatus.DONE, SummaryStatus.FAILED)
 
         listOf(idOf(CHUNK, 0), idOf(CHUNK, 1)).forEach { id ->
-            withClue("$id: ni un intento de contenido ni uno de transporte") {
+            withClue("$id: ni un intento de contenido, ni uno de transporte, ni una espera sin intento") {
                 fallar(id, attempts = 1, at = MAS_TARDE) shouldBe 0
                 dao.markWaiting(id, error = "UNREACHABLE: connection refused", at = MAS_TARDE) shouldBe 0
+                dao.markBlocked(id, error = "CONTENT_MISSING") shouldBe 0
             }
         }
         withClue("y una FAILED no pasa a DONE: el cierre también exige que siga pendiente") {
@@ -212,6 +213,25 @@ class SummaryDaoTest {
             fila.status shouldBe SummaryStatus.FAILED
             fila.completedAt.shouldBeNull()
             fila.summary.shouldBeNull()
+        }
+    }
+
+    @Test
+    fun sinElCuerpoDelTextoSeApuntaElMotivoSinTocarNiLosIntentosNiElInstanteDelUltimo() = runTest {
+        // R1: el cuerpo que falta tras una restauración no es un intento; con un instante nuevo, esta fila
+        // pasaría por el último intento del libro y taparía lo que de verdad le pasó al último envío.
+        dao.enqueue(listOf(unidad(CHUNK, 0)))
+        fallar(idOf(CHUNK, 0), attempts = 1) shouldBe 1
+
+        dao.markBlocked(idOf(CHUNK, 0), error = "CONTENT_MISSING") shouldBe 1
+
+        val fila = dao.ofText(LIBRO).single()
+        fila.lastError shouldBe "CONTENT_MISSING"
+        fila.lastAttemptAt shouldBe INTENTO
+        fila.attempts shouldBe 1
+        fila.status shouldBe SummaryStatus.PENDING
+        withClue("una fila que no existe no prende") {
+            dao.markBlocked(idOf(CHUNK, 9), error = "CONTENT_MISSING") shouldBe 0
         }
     }
 

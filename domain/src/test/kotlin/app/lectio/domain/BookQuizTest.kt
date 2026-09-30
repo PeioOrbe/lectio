@@ -67,7 +67,7 @@ class BookQuizTest : StringSpec({
             it.reason shouldBe BookQuizUnavailable.WAITING_FOR_PC
             withClue("lleva lo pendiente, para decir qué falta") { it.generation.chunksPending shouldBe 1 }
         }
-        rig.pending(chunks = 0, reached = true)
+        rig.pending(chunks = 0, attempted = true)
         rig.start("b").shouldBeInstanceOf<BookQuizStart.Unavailable>().reason shouldBe
             BookQuizUnavailable.NO_QUESTIONS
         withClue("nada escrito en ningún caso") { rig.quizzes.openOf("b").shouldBeNull() }
@@ -84,23 +84,128 @@ class BookQuizTest : StringSpec({
                         BookQuizUnavailable.NEEDS_SETTINGS
                 }
             }
-        rig.pending(chunks = 0, reached = null)
+        rig.pending(chunks = 0, attempted = false)
         withClue("sin ningún intento no se puede decir que el PC procesó lo leído") {
             rig.start("b").shouldBeInstanceOf<BookQuizStart.Unavailable>().reason shouldBe
                 BookQuizUnavailable.NOT_SENT
         }
-        rig.pending(chunks = 0, reached = false)
-        rig.start("b").shouldBeInstanceOf<BookQuizStart.Unavailable>().reason shouldBe
-            BookQuizUnavailable.NO_QUESTIONS
+        rig.pending(chunks = 0, problem = QueueProblem.UNREACHABLE)
+        withClue("R1: «tu PC procesó» solo si el último intento llegó al PC y se procesó") {
+            rig.start("b").shouldBeInstanceOf<BookQuizStart.Unavailable>().reason shouldBe
+                BookQuizUnavailable.NOT_SENT
+        }
     }
 
     "un texto que no va al modelo del PC lo dice, esté como esté la función" {
         val rig = BookQuizRig()
         val chunk = segment("ck0", "cur", SegmentKind.CHUNK, 0, 0, 100)
         rig.texts.put(text("cur", curated = true), "x".repeat(100), listOf(chunk))
+        withClue("R1: antes que «no hay nada leído», que leer no arreglaría") {
+            rig.start("cur").shouldBeInstanceOf<BookQuizStart.Unavailable>().reason shouldBe
+                BookQuizUnavailable.NOT_ELIGIBLE
+            rig.offers("cur").first().shouldNotBeNull().unavailable shouldBe BookQuizUnavailable.NOT_ELIGIBLE
+        }
         rig.sessions.create(session("sc", "cur", "ck0", 5_000, completed = true))
         rig.start("cur").shouldBeInstanceOf<BookQuizStart.Unavailable>().reason shouldBe
             BookQuizUnavailable.NOT_ELIGIBLE
+    }
+
+    "R1: el orden de los motivos, del que se arregla antes al que se arregla después" {
+        val ready = RemoteModelAccess.READY
+
+        fun generation(
+            chunks: Int = 0,
+            withoutBody: Int = 0,
+            problem: QueueProblem? = null,
+            attempted: Boolean = problem != null,
+            access: RemoteModelAccess = ready,
+        ) = BookGeneration(
+            chunksPending = chunks,
+            chaptersPending = 0,
+            bookPending = false,
+            chunksWithoutBody = withoutBody,
+            lastProblem = problem,
+            attempted = attempted,
+            access = access,
+        )
+
+        val rows = listOf(
+            Triple(
+                "apagada, aunque al PC le falte el modelo",
+                generation(1, problem = QueueProblem.MODEL_MISSING, access = RemoteModelAccess.OFF),
+                BookQuizUnavailable.DISABLED,
+            ),
+            Triple(
+                "sin confirmar",
+                generation(1, problem = QueueProblem.MODEL_MISSING, access = RemoteModelAccess.NOT_CONFIRMED),
+                BookQuizUnavailable.NEEDS_SETTINGS,
+            ),
+            Triple(
+                "un servidor que no entiende la petición, con cola",
+                generation(2, problem = QueueProblem.SERVER_INCOMPATIBLE),
+                BookQuizUnavailable.SERVER_INCOMPATIBLE,
+            ),
+            Triple(
+                "sin el modelo, con cola",
+                generation(2, problem = QueueProblem.MODEL_MISSING),
+                BookQuizUnavailable.MODEL_MISSING,
+            ),
+            Triple(
+                "cola y el PC apagado",
+                generation(2, problem = QueueProblem.UNREACHABLE),
+                BookQuizUnavailable.WAITING_FOR_PC,
+            ),
+            Triple(
+                "cola y el PC contestó con un error",
+                generation(2, problem = QueueProblem.SERVER_ERROR),
+                BookQuizUnavailable.WAITING_FOR_PC,
+            ),
+            Triple(
+                "cola y trozos sin el texto",
+                generation(1, withoutBody = 3),
+                BookQuizUnavailable.WAITING_FOR_PC,
+            ),
+            Triple(
+                "solo trozos sin el texto",
+                generation(withoutBody = 3, attempted = true),
+                BookQuizUnavailable.CONTENT_MISSING,
+            ),
+            Triple(
+                "sin el texto y lo último no se pudo enviar",
+                generation(withoutBody = 1, problem = QueueProblem.NOT_SENDABLE),
+                BookQuizUnavailable.CONTENT_MISSING,
+            ),
+            Triple(
+                "lo último no se pudo enviar",
+                generation(problem = QueueProblem.NOT_SENDABLE),
+                BookQuizUnavailable.NOT_SENDABLE,
+            ),
+            Triple(
+                "ningún intento",
+                generation(),
+                BookQuizUnavailable.NOT_SENT,
+            ),
+            Triple(
+                "el último intento no se procesó",
+                generation(problem = QueueProblem.SERVER_ERROR),
+                BookQuizUnavailable.NOT_SENT,
+            ),
+            Triple(
+                "el PC procesó lo último",
+                generation(attempted = true),
+                BookQuizUnavailable.NO_QUESTIONS,
+            ),
+        )
+        rows.forAll { (why, status, expected) ->
+            withClue(why) {
+                BookQuizUnavailable.withoutQuestions(textEligible = true, chunksRead = 1, generation = status) shouldBe
+                    expected
+            }
+        }
+        withClue("no eligible y nada leído van delante de todo lo demás") {
+            BookQuizUnavailable.withoutQuestions(false, 0, generation(2)) shouldBe BookQuizUnavailable.NOT_ELIGIBLE
+            BookQuizUnavailable.withoutQuestions(true, 0, generation(2)) shouldBe BookQuizUnavailable.NOTHING_READ
+        }
     }
 
     // --- StartBookQuiz: crear y retomar ---
@@ -339,6 +444,26 @@ class BookQuizTest : StringSpec({
         rig.offers("b").first().shouldNotBeNull().unavailable shouldBe BookQuizUnavailable.WAITING_FOR_PC
     }
 
+    "R1: sin el modelo o con un servidor que no entiende la petición, lo pendiente no espera a tu PC y lo dice" {
+        val rig = BookQuizRig()
+        rig.read("k0")
+        listOf(
+            QueueProblem.MODEL_MISSING to BookQuizUnavailable.MODEL_MISSING,
+            QueueProblem.SERVER_INCOMPATIBLE to BookQuizUnavailable.SERVER_INCOMPATIBLE,
+        ).forAll { (problem, reason) ->
+            rig.pending(chunks = 3, problem = problem)
+            rig.offers("b").first().shouldNotBeNull().let {
+                withClue("$problem: esperar no lo arregla") { it.waitingForPc.shouldBeFalse() }
+                it.unavailable shouldBe reason
+            }
+            rig.start("b").shouldBeInstanceOf<BookQuizStart.Unavailable>().reason shouldBe reason
+        }
+        rig.pending(chunks = 3, problem = QueueProblem.SERVER_ERROR)
+        withClue("un error del PC se reintenta solo: eso sí espera a tu PC") {
+            rig.offers("b").first().shouldNotBeNull().waitingForPc.shouldBeTrue()
+        }
+    }
+
     "el empezado solo cuenta con el alcance de hoy, y el último entregado es el más reciente" {
         val rig = BookQuizRig()
         rig.quizzes.putQuestions("b", stored)
@@ -443,13 +568,16 @@ private class BookQuizRig(
     fun pending(
         chunks: Int,
         access: RemoteModelAccess = RemoteModelAccess.READY,
-        reached: Boolean? = null,
+        problem: QueueProblem? = null,
+        attempted: Boolean = problem != null,
     ) {
         generation.state.value = BookGeneration(
             chunksPending = chunks,
             chaptersPending = 0,
             bookPending = false,
-            lastAttemptReachedServer = reached,
+            chunksWithoutBody = 0,
+            lastProblem = problem,
+            attempted = attempted,
             access = access,
         )
     }

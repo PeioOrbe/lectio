@@ -103,7 +103,7 @@ class BookQuestionCacheTest : StringSpec({
     )
 
     fun bookSet(level: SummaryLevel) =
-        set(GeneratorIds.REMOTE_LLM, BookQuestionMarks.versionOf("ollama-p1", "qwen3.5:9b", level), QualityTier.B)
+        set(GeneratorIds.REMOTE_LLM, BookQuestionMarks.versionOf("ollama-p1", "qwen3.5:9b", level, "t1"), QualityTier.B)
 
     val local = set(GeneratorIds.LOCAL_HEURISTIC, "LOCAL_1", QualityTier.C)
     val probe = set(GeneratorIds.LOCAL_HEURISTIC, "LOCAL_1${RETENTION_MARK}24h", QualityTier.C)

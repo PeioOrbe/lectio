@@ -12,6 +12,7 @@ import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.domain.BookGenerationStatus
+import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.ScoringAnswer
 import io.kotest.assertions.withClue
@@ -375,6 +376,35 @@ class TextDetailViewModelTest : StringSpec({
         }
     }
 
+    "con el modelo sin descargar en tu PC, la tarjeta dice cuál: el de Ajustes, y al día si se cambia" {
+        // R1: el aviso nombra el modelo que la cola envía, que es el de Ajustes; la oferta dice que falta, no cuál
+        runTest {
+            val settings = ModelSettings("llama3.1:8b")
+            val viewModel = viewModel(
+                texts = readableText(),
+                sessions = FakeSessionRepository(listOf(readingStep()), listOf(Fixtures.session("s1"))),
+                generation = generationOf(
+                    pending(RemoteModelAccess.READY, chunks = 1, problem = QueueProblem.MODEL_MISSING),
+                ),
+                settings = settings,
+            )
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+
+                val card = awaitUntil { it.bookQuiz != null }.bookQuiz.shouldNotBeNull()
+                card.missingModel shouldBe "llama3.1:8b"
+                withClue("lo pendiente no se cuenta como espera a tu PC") { card.chunksPending shouldBe 0 }
+
+                settings.state.value = settings.state.value.copy(remoteLlmModel = "gemma4:latest")
+                awaitUntil { it.bookQuiz?.missingModel == "gemma4:latest" }
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
     "si la oferta no se puede leer, la ficha carga igual, sin tarjeta" {
         runTest {
             val viewModel = viewModel(
@@ -469,13 +499,15 @@ private fun pdfBook() = FakeTextRepository(
 )
 
 /** La ficha con los puertos de mentira; los casos de uso son los de verdad ([textDetailViewModel]). */
+@Suppress("LongParameterList") // un puerto por parámetro; cada prueba cambia solo los suyos
 private fun viewModel(
     texts: FakeTextRepository = FakeTextRepository(),
     sessions: FakeSessionRepository = FakeSessionRepository(),
     questions: FakeQuestionRepository = FakeQuestionRepository(),
     quizzes: FakeBookQuizRepository = FakeBookQuizRepository(),
     generation: BookGenerationStatus = generationOf(RemoteModelAccess.OFF),
-): TextDetailViewModel = textDetailViewModel(texts, sessions, questions, quizzes, generation)
+    settings: ModelSettings = ModelSettings(),
+): TextDetailViewModel = textDetailViewModel(texts, sessions, questions, quizzes, generation, settings)
 
 /** El primer estado que cumple [predicate]; los de paso no importan, importa dónde se queda. */
 private suspend fun app.cash.turbine.TurbineTestContext<TextDetailUiState>.awaitUntil(

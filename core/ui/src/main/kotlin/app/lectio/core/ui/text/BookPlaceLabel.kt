@@ -43,7 +43,7 @@ fun BookPlace.toLabel(): BookPlaceLabel = BookPlaceLabel(
 /**
  * La plantilla que dice [label]. «Terminado» si lo está: con el libro acabado, el capítulo y la página
  * del final no añaden nada. Si no, el porcentaje con lo que haya delante —el capítulo, la página o los
- * dos—; sin ninguno, «44 % leído». Pura, para probar la elección sin Android.
+ * dos—; sin ninguno, «Vas por el 44 %»: una posición, no lo leído. Pura, para probar la elección sin Android.
  */
 @StringRes
 fun bookPlaceTemplate(label: BookPlaceLabel): Int = formatOf(label).template

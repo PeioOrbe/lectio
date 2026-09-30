@@ -30,10 +30,11 @@ import app.lectio.core.model.SessionRecord
  *    `continued_to_end`; `completed` sigue diciendo solo «vio el trozo entero en esta sesión», que es lo
  *    único que puede medir comprensión. El `0` de las filas anteriores a la v11 es la regla de la v10,
  *    que no dejaba a ninguna continuación terminar su trozo, y no un valor por defecto.
- *  - `sitting_id` es la **tanda**: el mismo en cada sesión de trozo que se leyó encadenada con las
- *    demás. Vacío es «no se leyó encadenada», y en las filas anteriores a la v11 también es el hecho: la
- *    v10 no leía de corrido. Contar filas de este fichero no cuenta sesiones de entrenamiento: una tanda
- *    de cuarenta trozos son cuarenta filas y **una** sesión (docs/08 §4.1).
+ *  - `sitting_id` es la **tanda**: el mismo en cada sesión de trozo que abrió una tanda. Vacío es «no la
+ *    abrió una tanda» (una sesión retomada al empezarla conserva el suyo, vacío o de otra tanda), y en
+ *    las filas anteriores a la v11 también es el hecho: la v10 no leía de corrido. Contar filas de este
+ *    fichero no cuenta sesiones de entrenamiento: una tanda de cuarenta trozos son cuarenta filas y **una**
+ *    sesión (docs/08 §4.1).
  */
 object SessionCsv {
     val HEADER = listOf(

@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.map
  * la tabla antes. Mirar-antes e insertar-después no sería atómico, y la cuenta podría decir «nueva» de
  * una unidad que otra llamada acababa de encolar.
  *
- * **La segunda**: las tres escrituras devuelven `filas == 1`, y `false` significa que la fila **ya estaba
+ * **La segunda**: las cuatro escrituras devuelven `filas == 1`, y `false` significa que la fila **ya estaba
  * cerrada** —DONE o FAILED— o que no existe. No se traga ninguna excepción: que una fila cerrada no se
  * toque lo garantiza el `AND status = :pending` de cada consulta de `SummaryDao`, no un `try` aquí.
  *
@@ -93,6 +93,11 @@ class RoomSummaryRepository(private val summaries: SummaryDao) : SummaryReposito
         error: String,
         at: Instant,
     ): Boolean = summaries.markWaiting(id = id, error = error, at = at) == 1
+
+    override suspend fun markBlocked(
+        id: String,
+        error: String,
+    ): Boolean = summaries.markBlocked(id = id, error = error) == 1
 
     private companion object {
         /** Lo que devuelve un `INSERT … ON CONFLICT IGNORE` por cada fila que no escribió. */

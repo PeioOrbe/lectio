@@ -6,21 +6,28 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.coherent
 import app.lectio.domain.BookQuizAnswer
 import app.lectio.domain.BookQuizOutcome
 import app.lectio.domain.BookQuizStart
 import app.lectio.domain.BookQuizUnavailable
 import app.lectio.domain.CompleteBookQuiz
 import app.lectio.domain.ObserveBookQuizOffer
+import app.lectio.domain.SettingsRepository
 import app.lectio.domain.StartBookQuiz
 import app.lectio.domain.TextRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -45,14 +52,20 @@ import kotlinx.coroutines.launch
  *
  * Un fallo al preparar o al guardar se dice ([StepFailure]) y va al registro; nunca sale de
  * `viewModelScope`, donde se llevaría el proceso.
+ *
+ * De los ajustes solo lee **el nombre del modelo** (R1): la oferta dice que a tu PC le falta, no cuál, y el
+ * que se nombra es el de Ajustes, que es el que envía la cola (confirmar el aviso guarda también el modelo
+ * escrito). Si se cambia, la frase se pone al día con él.
  */
 @HiltViewModel
+@Suppress("TooManyFunctions") // la espera, el cuestionario y la corrección son una sola pantalla con un solo estado
 class BookQuizViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val offers: ObserveBookQuizOffer,
     private val start: StartBookQuiz,
     private val complete: CompleteBookQuiz,
     private val texts: TextRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     /** El texto del libro: la clave es la propiedad de la ruta `BookQuiz`. */
@@ -116,10 +129,10 @@ class BookQuizViewModel @Inject constructor(
         watching = viewModelScope.launch {
             var deciding = first
             val ended = attempt(StepFailure.PREPARE, "no se pudo seguir la oferta del libro $textId") {
-                offers(textId).collect { offer ->
+                combine(offers(textId), models(), ::Pair).collect { (offer, model) ->
                     // empezar cancela este trabajo: una emisión que llegue detrás no pisa lo que ya se enseña
                     if (!isActive) return@collect
-                    when (val reading = offerReadingOf(offer, deciding)) {
+                    when (val reading = offerReadingOf(offer, deciding, model)) {
                         OfferReading.Begin -> begin()
                         is OfferReading.Show -> _state.value = reading.state
                     }
@@ -143,7 +156,7 @@ class BookQuizViewModel @Inject constructor(
         _state.value = BookQuizUiState.Loading
         viewModelScope.launch {
             val next = attempt(StepFailure.PREPARE, "no se pudo empezar el cuestionario del libro $textId") {
-                stateOf(start(textId))
+                stateOf(start(textId), models().first())
             }
             starting = false
             _state.value = next
@@ -157,14 +170,21 @@ class BookQuizViewModel @Inject constructor(
      * quedó esperando a tu PC, se enseña «cargando» hasta que la oferta, que se vuelve a mirar, lo diga con lo
      * pendiente al día.
      */
-    private fun stateOf(started: BookQuizStart): BookQuizUiState = when (started) {
+    private fun stateOf(
+        started: BookQuizStart,
+        model: String,
+    ): BookQuizUiState = when (started) {
         is BookQuizStart.Ready -> answeringOf(started)
         is BookQuizStart.Unavailable -> if (started.reason == BookQuizUnavailable.WAITING_FOR_PC) {
             BookQuizUiState.Loading
         } else {
-            BookQuizUiState.Unavailable(started.reason, started.generation)
+            BookQuizUiState.Unavailable(started.reason, started.generation, model)
         }
     }
+
+    /** El modelo de Ajustes tal como lo usa la cola: uno en blanco es el de fábrica (`coherent`). */
+    private fun models(): Flow<String> =
+        settings.preferences.map { it.coherent().remoteLlmModel }.distinctUntilChanged()
 
     private fun answeringOf(ready: BookQuizStart.Ready): BookQuizUiState.Answering {
         val shown = ready.items.sortedBy { it.orderIndex }

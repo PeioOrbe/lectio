@@ -6,6 +6,7 @@ import app.lectio.core.model.SummaryLevel.CHAPTER
 import app.lectio.core.model.SummaryLevel.CHUNK
 import app.lectio.core.model.SummaryStatus
 import app.lectio.core.model.TextSummaryRecord
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -26,12 +27,15 @@ class SummaryQueueOrderTest : StringSpec({
 
     val t0 = Instant.parse("2026-09-30T10:00:00Z")
 
+    @Suppress("LongParameterList") // cada campo que un test cambia, con su valor neutro
     fun pending(
         textId: String,
         level: SummaryLevel,
         orderIndex: Int,
         enqueuedMinute: Long,
         status: SummaryStatus = SummaryStatus.PENDING,
+        lastError: String? = null,
+        attemptMinute: Long? = null,
     ) = TextSummaryRecord(
         id = SummaryPlanner.idOf(textId, level, orderIndex),
         textId = textId,
@@ -41,12 +45,12 @@ class SummaryQueueOrderTest : StringSpec({
         segmentHash = "hash-$textId-$level-$orderIndex",
         status = status,
         attempts = 0,
-        lastError = null,
+        lastError = lastError,
         summary = null,
         model = null,
         promptVersion = null,
         enqueuedAt = t0.plusSeconds(enqueuedMinute * 60),
-        lastAttemptAt = null,
+        lastAttemptAt = attemptMinute?.let { t0.plusSeconds(it * 60) },
         completedAt = null,
         questionSetId = null,
     )
@@ -113,6 +117,49 @@ class SummaryQueueOrderTest : StringSpec({
         )
 
         SummaryQueueOrder.next(rows, emptySet())?.id shouldBe "b/CHUNK/0"
+    }
+
+    "R1: un texto cuyo último intento acabó en SERVER_ERROR va detrás, aunque espere desde antes" {
+        // sin esto su texto tendría siempre la pendiente más antigua, y como SERVER_ERROR no gasta intentos,
+        // una sola unidad que el PC no sabe atender pararía la cola de todos los libros
+        val rows = listOf(
+            pending("a", CHUNK, 0, enqueuedMinute = 0, lastError = "SERVER_ERROR: HTTP 500", attemptMinute = 30),
+            pending("a", CHUNK, 1, enqueuedMinute = 0),
+            pending("b", CHUNK, 0, enqueuedMinute = 9),
+        )
+
+        drain(rows) shouldContainExactly listOf("b/CHUNK/0", "a/CHUNK/0", "a/CHUNK/1")
+    }
+
+    "R1: entre dos textos relegados va antes el que falló hace más tiempo, y dentro de cada uno, su orden" {
+        val rows = listOf(
+            pending("a", CHUNK, 0, enqueuedMinute = 0, lastError = "SERVER_ERROR: TIMEOUT", attemptMinute = 50),
+            pending("b", CHUNK, 1, enqueuedMinute = 5),
+            pending("b", CHUNK, 0, enqueuedMinute = 5, lastError = "SERVER_ERROR: HTTP 503", attemptMinute = 40),
+        )
+
+        drain(rows) shouldContainExactly listOf("b/CHUNK/0", "b/CHUNK/1", "a/CHUNK/0")
+    }
+
+    "R1: solo relega el ÚLTIMO intento del texto, y solo si acabó en SERVER_ERROR" {
+        val otherwise = listOf(
+            "un SERVER_ERROR viejo seguido de otro motivo" to listOf(
+                pending("a", CHUNK, 0, enqueuedMinute = 0, lastError = "SERVER_ERROR: HTTP 500", attemptMinute = 10),
+                pending("a", CHUNK, 1, enqueuedMinute = 0, lastError = "UNREACHABLE: TIMEOUT", attemptMinute = 20),
+            ),
+            "un error del PC que no es SERVER_ERROR" to listOf(
+                pending("a", CHUNK, 0, enqueuedMinute = 0, lastError = "MODEL_MISSING: qwen3.5:9b", attemptMinute = 10),
+            ),
+            "un detalle que dice SERVER_ERROR sin serlo" to listOf(
+                pending("a", CHUNK, 0, enqueuedMinute = 0, lastError = "UNUSABLE: SERVER_ERROR", attemptMinute = 10),
+            ),
+        )
+        otherwise.forEach { (why, rows) ->
+            withClue(why) {
+                val next = SummaryQueueOrder.next(rows + pending("b", CHUNK, 0, enqueuedMinute = 9), emptySet())
+                next?.textId shouldBe "a"
+            }
+        }
     }
 
     "el orden no depende de cómo lleguen las filas, y cada texto va por su pendiente más antigua" {

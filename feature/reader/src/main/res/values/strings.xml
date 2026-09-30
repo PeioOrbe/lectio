@@ -45,9 +45,13 @@
     <string name="reader_readout_fixations_per_line">%d fijaciones/renglón</string>
     <string name="reader_panel_speed_experiment">La velocidad de este bloque la fijó el preregistro del experimento: no se cambia, y el WPM no se muestra mientras el experimento mide.</string>
 
-    <!-- leer de corrido (fase 9): parar es el diálogo de salida con su propio texto -->
+    <!--
+      leer de corrido (fase 9): parar es el diálogo de salida con su propio texto. La promesa es condicional
+      porque el marcador no es una columna: sale de la última lectura del texto (ReadingSuggestion.continueWith),
+      así que leer otro trozo por otro camino —la lista, «Repetir», un paso de un entrenamiento— lo mueve (R6).
+    -->
     <string name="reader_continuous_stop_title">¿Parar aquí?</string>
-    <string name="reader_continuous_stop_body">Se guarda la palabra por la que vas: «Seguir leyendo» te devuelve a ella, también otro día. Leyendo de corrido no se mide la comprensión, así que parar no cambia ninguna medida.</string>
+    <string name="reader_continuous_stop_body">Se guarda la palabra por la que vas: «Seguir leyendo» te devuelve a ella, también otro día, mientras no leas otro trozo de este libro fuera de la lectura de corrido, como al abrirlo desde la lista. Leyendo de corrido no se mide la comprensión, así que parar no cambia ninguna medida.</string>
     <string name="reader_continuous_stop_confirm">Parar</string>
 
     <!-- el resumen de la tanda: el WPM real va siempre con «Comprensión: sin medir» al lado (regla 2) -->

@@ -31,6 +31,13 @@ internal data class Evidence(
  * anterior; la evidencia va del principio del primero al final del último, y un tramo de más de 600
  * caracteres no cuenta. Una cita sin «...» es un trozo, y el mínimo le vale igual: menos de 20 caracteres se
  * encuentran por casualidad en cualquier sitio.
+ *
+ * **Cada tramo se ancla en su última aparición antes del siguiente** (R5 de la revisión de la fase 9). Un
+ * texto repite frases —«Juan dijo que no volvería nunca», y años después otra vez, «pero volvió»—, y el
+ * modelo cita el pasaje en que las dos mitades van juntas. Anclar el primer tramo en su primera aparición
+ * hacía que la evidencia empezara en la frase de antes y abarcara todo lo de en medio: la pantalla que
+ * corrige señalaba otro pasaje, y si la primera quedaba a más de 600 caracteres, la pregunta se tiraba
+ * aunque la cita estuviera, corta y entera, más adelante.
  */
 internal object QuoteLocator {
 
@@ -50,23 +57,42 @@ internal object QuoteLocator {
         .map { piece -> piece.trim { it in EDGES } }
         .filter { it.isNotEmpty() }
 
-    /** Cada trozo, en orden, a partir de donde acabó el anterior. */
+    /**
+     * Los trozos en orden ([chained]), y luego, del penúltimo al primero, cada uno movido a su **última**
+     * aparición que todavía acaba antes de que empiece el siguiente. El último se queda donde está: es la
+     * primera aparición posible, y con él la evidencia acaba lo antes que puede y empieza lo más tarde que
+     * puede.
+     */
     private fun find(
         body: Folded,
         pieces: List<String>,
     ): Evidence? {
-        var from = 0
-        var first = -1
-        var found = true
-        for (piece in pieces) {
-            val at = if (found) body.text.indexOf(piece, from) else -1
-            found = at >= 0
-            if (found) {
-                if (first < 0) first = at
-                from = at + piece.length
-            }
+        val starts = chained(body.text, pieces) ?: return null
+        for (index in pieces.lastIndex - 1 downTo 0) {
+            starts[index] = body.text.lastIndexOf(pieces[index], starts[index + 1] - pieces[index].length)
         }
-        return if (found) Evidence(body.origin[first], body.origin[from - 1] + 1) else null
+        val end = starts.last() + pieces.last().length
+        return Evidence(body.origin[starts.first()], body.origin[end - 1] + 1)
+    }
+
+    /**
+     * Dónde empieza cada trozo en [text] si se busca cada uno a partir de donde acabó el anterior, o null
+     * si alguno no aparece. Como cada uno cabe entero antes del siguiente, el paso de [find] que los mueve
+     * atrás siempre encuentra uno: como poco, este.
+     */
+    private fun chained(
+        text: String,
+        pieces: List<String>,
+    ): IntArray? {
+        val starts = IntArray(pieces.size)
+        var from = 0
+        for ((index, piece) in pieces.withIndex()) {
+            val at = text.indexOf(piece, from)
+            if (at < 0) return null
+            starts[index] = at
+            from = at + piece.length
+        }
+        return starts
     }
 
     private val ELLIPSIS = Regex("""\.\.\.|…""")

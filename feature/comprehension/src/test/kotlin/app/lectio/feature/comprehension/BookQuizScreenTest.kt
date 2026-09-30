@@ -12,8 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
-import app.lectio.domain.BookGeneration
 import app.lectio.domain.BookQuizUnavailable
+import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -64,7 +64,14 @@ class BookQuizScreenTest {
 
     private val everyState: List<BookQuizUiState> = listOf(
         BookQuizStates.waiting(),
+        BookQuizStates.waiting(
+            generation = BookQuizStates.generationOf(chunks = 2, problem = QueueProblem.MODEL_MISSING),
+        ),
         BookQuizStates.unavailable(BookQuizUnavailable.DISABLED, RemoteModelAccess.OFF),
+        BookQuizStates.unavailable(BookQuizUnavailable.SERVER_INCOMPATIBLE, RemoteModelAccess.READY),
+        BookQuizStates.unavailable(BookQuizUnavailable.MODEL_MISSING, RemoteModelAccess.READY),
+        BookQuizStates.unavailable(BookQuizUnavailable.CONTENT_MISSING, RemoteModelAccess.READY),
+        BookQuizStates.unavailable(BookQuizUnavailable.NOT_SENDABLE, RemoteModelAccess.READY),
         BookQuizStates.answering(),
         BookQuizStates.reviewed(),
         BookQuizUiState.Failed(StepFailure.SAVE),
@@ -133,11 +140,20 @@ class BookQuizScreenTest {
         compose.onNodeWithText(context.getString(R.string.book_quiz_unavailable_not_confirmed)).assertExists()
         compose.onNodeWithText(open).assertExists()
 
+        // R1: una dirección que no responde como Ollama y un modelo que tu PC no tiene se arreglan en Ajustes,
+        // o con lo que se escribe allí
+        listOf(BookQuizUnavailable.SERVER_INCOMPATIBLE, BookQuizUnavailable.MODEL_MISSING).forEach { reason ->
+            switchTo(BookQuizStates.unavailable(reason, RemoteModelAccess.READY))
+            withClue("$reason se arregla en Ajustes o en el PC") { compose.onNodeWithText(open).assertExists() }
+        }
+
         listOf(
             BookQuizUnavailable.NOT_ELIGIBLE,
             BookQuizUnavailable.NOT_SENT,
             BookQuizUnavailable.NO_QUESTIONS,
             BookQuizUnavailable.NOTHING_READ,
+            BookQuizUnavailable.CONTENT_MISSING,
+            BookQuizUnavailable.NOT_SENDABLE,
         ).forEach { reason ->
             switchTo(BookQuizStates.unavailable(reason, RemoteModelAccess.READY))
             withClue("$reason no se arregla en Ajustes") {
@@ -169,19 +185,67 @@ class BookQuizScreenTest {
         // la misma cola con el aviso sin confirmar espera a Ajustes, no a tu PC (arreglo 14)
         switchTo(
             BookQuizStates.waiting(
-                generation = BookGeneration(
-                    chunksPending = 3,
-                    chaptersPending = 0,
-                    bookPending = false,
-                    lastAttemptReachedServer = null,
-                    access = RemoteModelAccess.NOT_CONFIRMED,
-                ),
+                generation = BookQuizStates.generationOf(chunks = 3, access = RemoteModelAccess.NOT_CONFIRMED),
             ),
         )
         compose.onAllNodesWithText(context.resources.getQuantityString(R.plurals.book_quiz_waiting_chunks, 3, 3))
             .fetchSemanticsNodes().shouldBeEmpty()
         compose.onNodeWithText(context.getString(R.string.book_quiz_waiting_settings)).assertExists()
         compose.onNodeWithText(context.getString(R.string.book_quiz_open_settings)).assertExists()
+    }
+
+    @Test
+    fun unErrorDelPcNoSeDiceComoQueNoSePudoConectar() {
+        // R1: un 5xx o un plazo de lectura agotado después de conectar: el PC contestó, y se reintenta solo
+        val generation = BookQuizStates.generationOf(chunks = 3, problem = QueueProblem.SERVER_ERROR)
+        show(BookQuizStates.waiting(generation = generation))
+
+        compose.onNodeWithText(context.getString(R.string.book_quiz_server_error)).assertExists()
+        compose.onAllNodesWithText(context.getString(R.string.book_quiz_unreachable)).fetchSemanticsNodes()
+            .shouldBeEmpty()
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.book_quiz_waiting_chunks, 3, 3))
+            .assertExists()
+    }
+
+    @Test
+    fun conElModeloSinDescargarNoDiceQueEspereATuPcNiQueSePongaAlDiaSola() {
+        // R1: la cola no lo va a traer sin un ollama pull, y la pantalla lo decía como una espera
+        val stalled = BookQuizStates.waiting(
+            ready = 0,
+            quizSize = 0,
+            generation = BookQuizStates.generationOf(chunks = 1, problem = QueueProblem.MODEL_MISSING),
+        )
+        show(stalled)
+
+        compose.onNodeWithText(context.getString(R.string.book_quiz_unavailable_model_missing, BookQuizStates.MODEL))
+            .assertExists()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_open_settings)).assertExists()
+        withClue("ni «espera a que tu PC lo procese» ni «se pone al día sola»") {
+            compose.onAllNodesWithText(context.resources.getQuantityString(R.plurals.book_quiz_waiting_chunks, 1, 1))
+                .fetchSemanticsNodes().shouldBeEmpty()
+            compose.onAllNodesWithText(context.getString(R.string.book_quiz_waiting_note_empty))
+                .fetchSemanticsNodes().shouldBeEmpty()
+        }
+
+        switchTo(BookQuizStates.unavailable(BookQuizUnavailable.MODEL_MISSING, RemoteModelAccess.READY, "llama3.1:8b"))
+        withClue("«no disponible» nombra el modelo de Ajustes, las dos veces que sale") {
+            compose.onNodeWithText(
+                "Tu PC no tiene el modelo llama3.1:8b. En el PC: ollama pull llama3.1:8b, " +
+                    "o cambia el modelo en Ajustes.",
+            ).assertExists()
+        }
+    }
+
+    @Test
+    fun loQueFaltaEnElMovilNoSeDiceComoEsperaATuPc() {
+        // R1 y el hallazgo 14: sin el texto en el móvil, esos trozos esperan a que se reimporte, para siempre
+        show(BookQuizStates.waiting(generation = BookQuizStates.generationOf(chunks = 1, withoutBody = 2)))
+
+        compose.onNodeWithText(context.getString(R.string.book_quiz_unavailable_content_missing)).assertExists()
+        withClue("lo que sí espera a tu PC se sigue contando, y solo eso") {
+            compose.onNodeWithText(context.resources.getQuantityString(R.plurals.book_quiz_waiting_chunks, 1, 1))
+                .assertExists()
+        }
     }
 
     @Test
@@ -205,6 +269,26 @@ class BookQuizScreenTest {
         }
         context.getString(R.string.book_quiz_unavailable_none) shouldBe
             "Tu PC procesó lo leído y no quedó ninguna pregunta utilizable."
+        withClue("«tu PC procesó lo leído» es solo NO_QUESTIONS: en los demás el PC no procesó nada (R1)") {
+            BookQuizUnavailable.entries.filter { it != BookQuizUnavailable.NO_QUESTIONS }.forEach { reason ->
+                RemoteModelAccess.entries.forEach { access ->
+                    unavailableRes(reason, access) shouldNotBe R.string.book_quiz_unavailable_none
+                }
+            }
+        }
+        withClue("los cuatro motivos nuevos de la cola tienen cada uno su frase") {
+            listOf(
+                BookQuizUnavailable.SERVER_INCOMPATIBLE,
+                BookQuizUnavailable.MODEL_MISSING,
+                BookQuizUnavailable.CONTENT_MISSING,
+                BookQuizUnavailable.NOT_SENDABLE,
+            ).map { unavailableRes(it, RemoteModelAccess.READY) } shouldContainExactly listOf(
+                R.string.book_quiz_unavailable_server_incompatible,
+                R.string.book_quiz_unavailable_model_missing,
+                R.string.book_quiz_unavailable_content_missing,
+                R.string.book_quiz_unavailable_not_sendable,
+            )
+        }
     }
 
     private companion object {

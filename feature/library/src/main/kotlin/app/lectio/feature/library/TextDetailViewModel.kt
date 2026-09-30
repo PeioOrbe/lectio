@@ -2,6 +2,7 @@ package app.lectio.feature.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lectio.core.model.coherent
 import app.lectio.domain.BookProgress
 import app.lectio.domain.ChangeGenre
 import app.lectio.domain.EnsureSegments
@@ -9,6 +10,7 @@ import app.lectio.domain.ObserveBookProgress
 import app.lectio.domain.ObserveBookQuizOffer
 import app.lectio.domain.ObserveTextReadings
 import app.lectio.domain.RemoveText
+import app.lectio.domain.SettingsRepository
 import app.lectio.domain.TextReading
 import app.lectio.domain.TextRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -56,6 +59,11 @@ class TextDetailViewModel @Inject constructor(
     private val removeText: RemoveText,
     /** Solo para leer lo que se apartó al importar: notas (docs/10 §63b) y bibliografía (§64b). */
     private val texts: TextRepository,
+    /**
+     * Solo para el nombre del modelo que la tarjeta dice que falta en tu PC (R1): el de Ajustes, que es el que
+     * envía la cola. Todo lo demás de la tarjeta sale de la oferta.
+     */
+    private val settings: SettingsRepository,
 ) : ViewModel() {
     private val textId = MutableStateFlow<String?>(null)
     private val panel = MutableStateFlow(Panel())
@@ -157,17 +165,23 @@ class TextDetailViewModel @Inject constructor(
     }.catch { emit(Load.Failed) }
 
     /**
-     * La tarjeta de las preguntas del libro, al día. Que la oferta no se pueda leer no tumba la ficha,
-     * como las lecturas: la tarjeta no sale, y leer sigue a un toque.
+     * La tarjeta de las preguntas del libro, al día, con el modelo de Ajustes para decir cuál falta en tu PC.
+     * Que la oferta o los ajustes no se puedan leer no tumba la ficha, como las lecturas: la tarjeta no sale, y
+     * leer sigue a un toque.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun bookQuiz(): Flow<BookQuizCardUi?> = textId.flatMapLatest { id ->
         if (id == null) {
             flowOf(null)
         } else {
-            observeBookQuizOffer(id).map { offer -> offer?.toCard() }.catch { emit(null) }
+            combine(observeBookQuizOffer(id), models()) { offer, model -> offer?.toCard(model) }
+                .catch { emit(null) }
         }
     }
+
+    /** El modelo de Ajustes tal como lo usa la cola: uno en blanco es el de fábrica (`coherent`). */
+    private fun models(): Flow<String> =
+        settings.preferences.map { it.coherent().remoteLlmModel }.distinctUntilChanged()
 
     /**
      * Las lecturas del texto. Que no se puedan leer no tumba la ficha —lo demás sigue sirviendo—: la

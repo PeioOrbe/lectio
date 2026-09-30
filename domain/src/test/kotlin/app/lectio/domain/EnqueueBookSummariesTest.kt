@@ -20,7 +20,8 @@ import java.time.ZoneOffset
  * Meter en la cola lo que se ha leído (`EnqueueBookSummaries`, fase 9, docs/10 §145–§148b). Encolar no
  * envía nada: solo escribe filas PENDING, y solo de textos propios con la función encendida. Lo que
  * cuenta como leído es un trozo **leído entero**, y la primera vez que se encola un texto van también
- * los trozos que ya se habían leído (el relleno).
+ * los trozos que ya se habían leído (el relleno), pero solo desde un libro tocado: `enqueueAllInPipeline`
+ * no rellena (R3 de la revisión de la fase 9).
  */
 class EnqueueBookSummariesTest : StringSpec({
 
@@ -143,6 +144,28 @@ class EnqueueBookSummariesTest : StringSpec({
         rig.summaries.row("faro/CHAPTER/0")?.status shouldBe PENDING
         rig.summaries.ofText("otro").shouldBeEmpty()
         rig.scheduler.kicks shouldBe 0
+    }
+
+    "R3: enqueueAllInPipeline no rellena trozos: los leídos con la función apagada de un libro no tocado se quedan" {
+        // la función se encendió, se leyó el trozo 0 y tuvo fila; se apagó, se leyeron el 1, el 2 y el 3; se
+        // volvió a encender (otro instante de confirmación) y el libro no se ha vuelto a abrir
+        val rig = SummaryEnqueueRig()
+        rig.book()
+        rig.read(0, at = SummaryBook.ACCEPTED_AT.minusSeconds(7_200))
+        rig.summaries.put(SummaryBook.row(CHUNK, 0))
+        (1..3).forEach { rig.read(it, at = SummaryBook.ACCEPTED_AT.minusSeconds(3_600)) }
+
+        rig.enqueuer.enqueueAllInPipeline() shouldBe 0
+        withClue("ni el aviso que se acaba de confirmar ni la decisión de la fase dejan enviarlos") {
+            rig.summaries.all.map { it.id } shouldContainExactly listOf("faro/CHUNK/0")
+        }
+        withClue("tampoco los ve enqueueTouchedSince, que es quien rellena: el libro no se tocó después") {
+            rig.enqueuer.enqueueTouchedSince(SummaryBook.ACCEPTED_AT) shouldBe 0
+        }
+        withClue("leerlo otra vez sí lo trae entero, con su relleno") {
+            rig.read(3, at = SummaryBook.ACCEPTED_AT.plusSeconds(60))
+            rig.enqueuer.enqueueTouchedSince(SummaryBook.ACCEPTED_AT) shouldBe 3
+        }
     }
 
     "enqueueTouchedSince encola el primer trozo de un libro nuevo leído después de confirmar, sin enqueueRead" {

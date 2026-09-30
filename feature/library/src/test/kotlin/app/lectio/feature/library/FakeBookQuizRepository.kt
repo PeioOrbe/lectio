@@ -5,6 +5,7 @@ import app.lectio.core.model.BookQuizRecord
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.UserPreferences
 import app.lectio.domain.BookGeneration
 import app.lectio.domain.BookGenerationStatus
 import app.lectio.domain.BookQuizOffer
@@ -18,14 +19,17 @@ import app.lectio.domain.ObserveBookProgress
 import app.lectio.domain.ObserveBookQuizOffer
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.ObserveTextReadings
+import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.RemoveText
+import app.lectio.domain.SettingsRepository
 import app.lectio.domain.StoredBookQuestion
 import app.lectio.engine.tokenizer.SpanishProfile
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -85,20 +89,45 @@ internal fun generationOf(generation: BookGeneration): BookGenerationStatus =
 /** Nada pendiente, con el acceso dado: nunca un «nada pendiente» sin acceso (`BookGeneration.idle`). */
 internal fun generationOf(access: RemoteModelAccess): BookGenerationStatus = generationOf(BookGeneration.idle(access))
 
-/** Lo pendiente que la tarjeta cuenta, con el acceso dado. */
+/**
+ * Lo pendiente que la tarjeta cuenta, con el acceso dado: [problem] es cómo acabó el último intento (null si
+ * no hubo ninguno o llegó al PC y se procesó), [attempted] si hubo alguno —con un problema, lo hubo— y
+ * [withoutBody], los trozos pendientes cuyo texto falta en el móvil.
+ */
+@Suppress("LongParameterList") // lo pendiente con lo que cada prueba cambia, cada cosa con su nombre
 internal fun pending(
     access: RemoteModelAccess,
     chunks: Int = 0,
     chapters: Int = 0,
     book: Boolean = false,
-    reached: Boolean? = null,
+    problem: QueueProblem? = null,
+    attempted: Boolean = problem != null,
+    withoutBody: Int = 0,
 ) = BookGeneration(
     chunksPending = chunks,
     chaptersPending = chapters,
     bookPending = book,
-    lastAttemptReachedServer = reached,
+    chunksWithoutBody = withoutBody,
+    lastProblem = problem,
+    attempted = attempted,
     access = access,
 )
+
+/** El modelo de fábrica, el que dice la tarjeta si el test no pone otro. */
+internal const val MODEL = "qwen3.5:9b"
+
+/**
+ * Los ajustes, en lo único que la ficha lee de ellos: el modelo que la tarjeta dice que falta en tu PC.
+ * Cambiarlos no es de la ficha.
+ */
+internal class ModelSettings(model: String = MODEL) : SettingsRepository {
+    val state = MutableStateFlow(UserPreferences(remoteLlmModel = model))
+
+    override val preferences: Flow<UserPreferences> = state
+
+    override suspend fun update(transform: (UserPreferences) -> UserPreferences) =
+        error("la ficha no cambia los ajustes")
+}
 
 /**
  * Una pregunta del modelo del PC sobre el trozo [segmentId], de las que se preguntan: una inferencia con
@@ -165,12 +194,14 @@ internal fun offer(generation: BookGeneration = BookGeneration.idle(RemoteModelA
  * La ficha con los puertos de mentira; los casos de uso son los de verdad. La usan la prueba del
  * ViewModel y la de la ruta, que la pinta entera.
  */
+@Suppress("LongParameterList") // un puerto por parámetro; cada prueba cambia solo los suyos
 internal fun textDetailViewModel(
     texts: FakeTextRepository = FakeTextRepository(),
     sessions: FakeSessionRepository = FakeSessionRepository(),
     questions: FakeQuestionRepository = FakeQuestionRepository(),
     quizzes: FakeBookQuizRepository = FakeBookQuizRepository(),
     generation: BookGenerationStatus = generationOf(RemoteModelAccess.OFF),
+    settings: ModelSettings = ModelSettings(),
 ): TextDetailViewModel {
     val clock = Clock.fixed(Instant.parse("2026-09-20T09:00:00Z"), ZoneOffset.UTC)
     val overview = ObserveTextOverview(texts, sessions)
@@ -182,6 +213,7 @@ internal fun textDetailViewModel(
         changeGenre = ChangeGenre(texts),
         removeText = RemoveText(texts, sessions, clock),
         texts = texts,
+        settings = settings,
     )
 }
 

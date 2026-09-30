@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.first
  * [SummaryRepository.enqueue]):
  *  - sus trozos **leídos enteros** sin fila (`SessionRepository.observeCompletedSegmentIds`: completados o
  *    terminados por una continuación), también los leídos **antes** de encolarlo por primera vez —el
- *    relleno sin el cual su primer capítulo no se completaría nunca, y que el aviso de Ajustes dice—;
+ *    relleno sin el cual su primer capítulo no se completaría nunca, y que el aviso de Ajustes dice—. Solo
+ *    desde [enqueueRead] y [enqueueTouchedSince], que ven libros tocados; [enqueueAllInPipeline] no
+ *    rellena (R3 de la revisión de la fase 9);
  *  - los capítulos y el libro que ya se pueden resumir, con todas sus partes cerradas.
  *
  * Solo con la función **encendida** (`remoteLlmEnabled`) y solo textos propios (`SummaryPlanner.isEligible`):
@@ -59,11 +61,16 @@ class EnqueueBookSummaries(
     }
 
     /**
-     * Lo mismo sobre los textos que ya tienen alguna fila, **sin despertar la cola** (lo hace quien llama):
-     * promueve los capítulos o el libro que se quedaron sin encolar tras una restauración o un cierre
-     * perdido, y rellena los trozos leídos de un libro que ya estaba en la cola.
+     * Sobre los textos que ya tienen alguna fila, **solo los capítulos y el libro** que se quedaron sin
+     * encolar tras una restauración o un cierre perdido, **sin despertar la cola** (lo hace quien llama).
+     *
+     * **No rellena trozos** (R3 de la revisión de la fase 9). La puerta lo llama en cada paso a READY, y
+     * apagar la función deja las filas donde estaban: con relleno, volver a encenderla mandaría al PC los
+     * trozos leídos **con ella apagada** de un libro que no se ha vuelto a tocar, que ni la decisión de la
+     * fase ni el aviso que se acaba de confirmar permiten. Los trozos de un libro que se sigue leyendo los
+     * encuentran [enqueueRead] y [enqueueTouchedSince], con su relleno.
      */
-    override suspend fun enqueueAllInPipeline(): Int = enqueueEach(summaries.textIds())
+    override suspend fun enqueueAllInPipeline(): Int = enqueueEach(summaries.textIds(), withReadChunks = false)
 
     /**
      * Lo mismo sobre los textos **leídos desde [since]** (`TextReadingSummary.lastReadAt >= since`: la
@@ -82,22 +89,29 @@ class EnqueueBookSummaries(
     }
 
     /** [enqueueOf] sobre [textIds] en un orden fijo, con la función encendida; cuántas filas nuevas. */
-    private suspend fun enqueueEach(textIds: Collection<String>): Int {
+    private suspend fun enqueueEach(
+        textIds: Collection<String>,
+        withReadChunks: Boolean = true,
+    ): Int {
         if (!settings.preferences.first().remoteLlmEnabled) return 0
-        return textIds.sorted().sumOf { enqueueOf(it) ?: 0 }
+        return textIds.sorted().sumOf { enqueueOf(it, withReadChunks) ?: 0 }
     }
 
     /**
      * Las filas nuevas de [textId], ya escritas; null si el texto no existe o no es elegible, que es
      * distinto de «no faltaba nada» (0) para [enqueueRead]: sobre un texto que no puede ir al PC no se
-     * despierta la cola.
+     * despierta la cola. Sin [withReadChunks], solo capítulos y libro: los trozos leídos no se miran, como
+     * en la promoción de la pasada (`ProcessSummaryQueue`).
      */
-    private suspend fun enqueueOf(textId: String): Int? {
+    private suspend fun enqueueOf(
+        textId: String,
+        withReadChunks: Boolean = true,
+    ): Int? {
         val text = texts.get(textId)?.takeIf { SummaryPlanner.isEligible(it) } ?: return null
         val rows = SummaryPlanner.missingRows(
             text = text,
             outline = texts.outlineOf(textId),
-            completedChunkIds = sessions.observeCompletedSegmentIds(textId).first(),
+            completedChunkIds = if (withReadChunks) sessions.observeCompletedSegmentIds(textId).first() else emptySet(),
             existing = summaries.ofText(textId),
             now = clock.instant(),
         )

@@ -386,7 +386,9 @@ class TextDetailMappingTest : StringSpec({
 
         content.continuous shouldBe true
         content.continueWith?.segmentId shouldBe "s1"
-        withClue("«0 % leído» con dos de tres trozos leídos sería falso") { content.place.shouldBeNull() }
+        withClue("«Vas por el 0 %» con dos de tres trozos leídos se leería como avance") {
+            content.place.shouldBeNull()
+        }
     }
 
     "terminado no hay lugar bajo «Seguir leyendo»: no hay por dónde seguir y lo dice «Terminado»" {

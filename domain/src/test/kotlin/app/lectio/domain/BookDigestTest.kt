@@ -4,6 +4,7 @@ import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SummaryLevel.BOOK
 import app.lectio.core.model.SummaryLevel.CHAPTER
 import app.lectio.core.model.SummaryLevel.CHUNK
+import app.lectio.core.model.SummaryStatus
 import app.lectio.core.model.SummaryStatus.DONE
 import app.lectio.core.model.SummaryStatus.FAILED
 import app.lectio.core.model.TextRecord
@@ -161,27 +162,157 @@ class BookDigestTest : StringSpec({
         }
     }
 
-    "lastAttemptReachedServer: null sin intentos; false si el más reciente no llegó al PC; true si llegó" {
+    "lastProblem y attempted: sin intentos, nada y sin intento; si no, lo que dice el último intento" {
         val rig = ObserveGenerationRig()
         rig.readAll()
         rig.summaries.put(SummaryBook.row(CHUNK, 0), SummaryBook.row(CHUNK, 1))
-        rig.now().lastAttemptReachedServer.shouldBeNull()
+        rig.now().let {
+            it.lastProblem.shouldBeNull()
+            it.attempted.shouldBeFalse()
+        }
 
         val early = SummaryBook.NOW.minusSeconds(600)
-        rig.summaries.put(
-            SummaryBook.row(CHUNK, 0, DONE, lastAttemptAt = early),
-            SummaryBook.row(CHUNK, 1, lastError = "UNREACHABLE: connection refused", lastAttemptAt = SummaryBook.NOW),
+        rig.summaries.put(SummaryBook.row(CHUNK, 0, DONE, lastAttemptAt = early))
+        // cada fila, con el último intento del libro en la del trozo 1: la del trozo 0 es de antes
+        val cases = listOf(
+            "UNREACHABLE: CONNECTION_REFUSED" to QueueProblem.UNREACHABLE,
+            "SERVER_ERROR: HTTP 500" to QueueProblem.SERVER_ERROR,
+            "SERVER_ERROR: TIMEOUT" to QueueProblem.SERVER_ERROR,
+            "SERVER_INCOMPATIBLE: HTTP 401" to QueueProblem.SERVER_INCOMPATIBLE,
+            "MODEL_MISSING: qwen3.5:9b" to QueueProblem.MODEL_MISSING,
+            "TOO_LONG: 5000/2944" to QueueProblem.NOT_SENDABLE,
+            "SEGMENT_MISSING" to QueueProblem.NOT_SENDABLE,
+            "SEGMENT_CHANGED" to QueueProblem.NOT_SENDABLE,
+            "NOTHING_TO_SUMMARIZE" to QueueProblem.NOT_SENDABLE,
+            "UNUSABLE: json roto" to null,
+            "TIMED_OUT" to null,
+            "NO_QUESTIONS: KEY_MISMATCH=2" to null,
         )
-        rig.now().lastAttemptReachedServer shouldBe false
-
-        rig.summaries.put(
-            SummaryBook.row(CHUNK, 0, lastError = "UNREACHABLE: timeout", lastAttemptAt = early),
-            SummaryBook.row(CHUNK, 1, lastError = "MODEL_MISSING: qwen3.5:9b", lastAttemptAt = SummaryBook.NOW),
-        )
-        withClue("el servidor contestó, aunque sin el modelo") { rig.now().lastAttemptReachedServer shouldBe true }
+        cases.forEach { (lastError, problem) ->
+            withClue(lastError) {
+                val status = when {
+                    problem == QueueProblem.NOT_SENDABLE -> FAILED
+                    lastError.startsWith("NO_QUESTIONS") -> DONE
+                    else -> SummaryStatus.PENDING
+                }
+                rig.summaries.put(
+                    SummaryBook.row(CHUNK, 1, status, lastError = lastError, lastAttemptAt = SummaryBook.NOW),
+                )
+                rig.now().lastProblem shouldBe problem
+                rig.now().attempted.shouldBeTrue()
+            }
+        }
 
         rig.summaries.put(SummaryBook.row(CHUNK, 1, DONE, lastAttemptAt = SummaryBook.NOW))
-        withClue("una DONE sin nota llegó al PC") { rig.now().lastAttemptReachedServer shouldBe true }
+        withClue("una DONE sin nota llegó al PC y se procesó") {
+            rig.now().lastProblem.shouldBeNull()
+            rig.now().attempted.shouldBeTrue()
+        }
+    }
+
+    "un 5xx o un plazo agotado tras conectar no es «no se pudo conectar»: SERVER_ERROR, no UNREACHABLE" {
+        val rig = ObserveGenerationRig()
+        rig.readAll()
+        rig.summaries.put(
+            SummaryBook.row(CHUNK, 0, lastError = "UNREACHABLE: TIMEOUT", lastAttemptAt = SummaryBook.READ_AT),
+            SummaryBook.row(CHUNK, 1, lastError = "SERVER_ERROR: HTTP 500", lastAttemptAt = SummaryBook.NOW),
+        )
+
+        rig.now().lastProblem shouldBe QueueProblem.SERVER_ERROR
+    }
+
+    "sin el cuerpo del texto, sus trozos pendientes no esperan al PC: van a chunksWithoutBody" {
+        val rig = ObserveGenerationRig()
+        rig.readAll(at = SummaryBook.ACCEPTED_AT.plusSeconds(60))
+        rig.summaries.put(
+            SummaryBook.row(CHUNK, 0, DONE, lastAttemptAt = SummaryBook.READ_AT),
+            // la pasada marca el primer trozo pendiente, que es el que pide primero, y se salta el texto
+            SummaryBook.row(CHUNK, 1, lastError = "CONTENT_MISSING"),
+            SummaryBook.row(CHUNK, 2),
+            SummaryBook.row(CHUNK, 3),
+        )
+
+        val generation = rig.now()
+        generation.chunksWithoutBody shouldBe 3
+        generation.chunksPending shouldBe 0
+        withClue("sin el texto no se cierran, y sin ellos el libro no llega") { generation.bookPending.shouldBeFalse() }
+        generation.nothingPending.shouldBeTrue()
+        generation.waitingForPc.shouldBeFalse()
+    }
+
+    "una marca de CONTENT_MISSING que ya no está en el primer trozo pendiente es de antes: la pasada leyó el cuerpo" {
+        val rig = ObserveGenerationRig()
+        rig.readAll()
+        rig.summaries.put(
+            SummaryBook.row(CHUNK, 0, lastError = "UNREACHABLE: CONNECTION_REFUSED", lastAttemptAt = SummaryBook.NOW),
+            SummaryBook.row(CHUNK, 1, lastError = "CONTENT_MISSING"),
+        )
+
+        rig.now().let {
+            it.chunksWithoutBody shouldBe 0
+            it.chunksPending shouldBe 2
+        }
+    }
+
+    "R1: CONTENT_MISSING no es un intento: no cuenta para lastProblem aunque conserve un lastAttemptAt de antes" {
+        val rig = ObserveGenerationRig()
+        rig.readAll()
+        // el trozo 1 se intentó en NOW (el PC apagado) y después una restauración se llevó el cuerpo
+        rig.summaries.put(SummaryBook.row(CHUNK, 1, lastError = "CONTENT_MISSING", lastAttemptAt = SummaryBook.NOW))
+        withClue("su motivo ya no es el de aquel intento: no hay ningún intento que contar") {
+            rig.now().attempted.shouldBeFalse()
+            rig.now().lastProblem.shouldBeNull()
+        }
+
+        rig.summaries.put(
+            SummaryBook.row(CHUNK, 0, FAILED, lastError = "TOO_LONG: 5000/2944", lastAttemptAt = SummaryBook.READ_AT),
+        )
+        rig.now().let {
+            withClue("el último intento de verdad es el del trozo 0") {
+                it.lastProblem shouldBe QueueProblem.NOT_SENDABLE
+            }
+            it.attempted.shouldBeTrue()
+            it.chunksWithoutBody shouldBe 1
+        }
+    }
+
+    "waitingForPc: con el modelo ausente o un servidor que no entiende la petición, lo pendiente no espera al PC" {
+        val rig = ObserveGenerationRig()
+        rig.read(0, 1)
+        listOf(
+            "MODEL_MISSING: qwen3.5:9b" to false,
+            "SERVER_INCOMPATIBLE: HTTP 405" to false,
+            "SERVER_ERROR: HTTP 500" to true,
+            "UNREACHABLE: CONNECTION_REFUSED" to true,
+        ).forEach { (lastError, waiting) ->
+            withClue(lastError) {
+                rig.summaries.put(SummaryBook.row(CHUNK, 0, lastError = lastError, lastAttemptAt = SummaryBook.NOW))
+                rig.now().waitingForPc shouldBe waiting
+            }
+        }
+    }
+
+    "R3: leído con la función apagada y no tocado después, un trozo sin fila no entrará y el libro no falta" {
+        val before = ObserveGenerationRig()
+        before.readAll(at = SummaryBook.ACCEPTED_AT.minusSeconds(60))
+        // los dos primeros se leyeron con la función encendida la vez anterior y tienen fila
+        before.summaries.put(
+            SummaryBook.row(CHUNK, 0, DONE, lastAttemptAt = SummaryBook.READ_AT),
+            SummaryBook.row(CHUNK, 1, DONE, lastAttemptAt = SummaryBook.READ_AT),
+        )
+        withClue("enqueueAllInPipeline ya no rellena: los trozos 2 y 3 no se enviarán, y el libro tampoco") {
+            before.now().bookPending.shouldBeFalse()
+        }
+
+        val after = ObserveGenerationRig()
+        after.readAll(at = SummaryBook.ACCEPTED_AT.plusSeconds(60))
+        after.summaries.put(
+            SummaryBook.row(CHUNK, 0, DONE, lastAttemptAt = SummaryBook.READ_AT),
+            SummaryBook.row(CHUNK, 1, DONE, lastAttemptAt = SummaryBook.READ_AT),
+        )
+        withClue("tocado después de encender la función, enqueueTouchedSince lo rellena") {
+            after.now().bookPending.shouldBeTrue()
+        }
     }
 
     "el acceso sale de los ajustes: sin confirmar o apagada, la espera no es del PC" {
