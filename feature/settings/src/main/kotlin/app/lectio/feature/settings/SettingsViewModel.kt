@@ -2,19 +2,26 @@ package app.lectio.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lectio.core.model.RemoteEndpoint
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
 import app.lectio.core.model.withDeferredRetentionProbes
+import app.lectio.core.model.withRemoteModelConfirmed
+import app.lectio.domain.ProbeRemoteModel
+import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.SettingsRepository
+import app.lectio.qgen.api.ConnectionProbe
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -27,41 +34,69 @@ import kotlinx.coroutines.launch
  * escrito **cuándo** y, encendiéndolas, desde cuándo cuentan las omisiones de docs/10 §96d
  * ([withDeferredRetentionProbes]). Es el único ajuste que necesita saber qué hora es, y por eso el
  * interruptor tiene su propio intent en vez de ser un [SettingsIntent.Change] más: una pantalla no
- * debería inventarse el instante que se guarda.
+ * debería inventarse el instante que se guarda. Desde la fase 9 lo usa también la confirmación del aviso
+ * de docs/10 §147b, por lo mismo: estampa desde cuándo está encendido el modelo del PC.
  *
  * [data] es la sección 7 «Datos» (docs/07 §9, docs/03 §5), que no es un ajuste: son acciones sobre las
  * dos bases. Vive detrás de una interfaz porque necesita `ContentResolver`, y **no lanza nunca**: cada
  * operación devuelve su [DataResult], incluido el fallo. Eso no es cortesía, es que una excepción que
  * sube desde `viewModelScope` se lleva el proceso; por si alguna implementación futura lo olvidara, aquí
  * hay una segunda red que la convierte en [DataResult.Failed].
+ *
+ * [probeRemote] es «Probar conexión» de la sección 8 (fase 9). Tiene la misma segunda red: una excepción
+ * del adaptador sale como [ConnectionProbe.Unreachable] con su mensaje, nunca sube.
+ *
+ * **La sección 8 no es un [SettingsIntent.Change] más** y tiene sus propios intents ([RemoteModelIntent]):
+ * los campos guardan un borrador hasta «Guardar» —normalizar la dirección a cada tecla la reescribiría
+ * mientras se escribe—, y encender la función no la enciende: abre el aviso, y solo confirmarlo la enciende
+ * ([withRemoteModelConfirmed], que estampa `remoteLlmAcceptedAt`). Sin ese instante la cola no sabe desde
+ * cuándo contar lo leído, y encender enviaría de golpe meses de lectura (decisiones de la fase 9).
  */
 @HiltViewModel
 class SettingsViewModel internal constructor(
     private val settings: SettingsRepository,
     private val clock: Clock,
     private val data: SettingsData,
+    private val probeRemote: ProbeRemoteModel,
 ) : ViewModel() {
     /**
      * El que usa Hilt. Pide la implementación concreta porque es la que el grafo sabe construir, y el
      * primario se queda con la interfaz para que el ViewModel se pueda probar con un doble.
      *
-     * El ascenso a [SettingsData] no es decorativo: sin él, `this(settings, clock, data)` vuelve a
+     * El ascenso a [SettingsData] no es decorativo: sin él, `this(settings, clock, data, probe)` vuelve a
      * resolver a **este mismo** constructor —`AndroidSettingsData` es el tipo estático del argumento y
      * es la sobrecarga más específica—, y el compilador lo rechaza con un ciclo de delegación.
+     *
+     * [ProbeRemoteModel] lo provee el módulo de la cola del modelo del PC (`SummaryModule`, en
+     * `:data:sessions`), con el `BookQuestionModel` que trae `:qgen:remote` al grafo de `:app`.
      */
     @Inject
     internal constructor(
         settings: SettingsRepository,
         clock: Clock,
         data: AndroidSettingsData,
-    ) : this(settings, clock, data as SettingsData)
+        probe: ProbeRemoteModel,
+    ) : this(settings, clock, data as SettingsData, probe)
 
     private val expanded = MutableStateFlow<Set<SettingsSection>>(emptySet())
     private val dataState = MutableStateFlow(DataUiState())
+    private val remote = MutableStateFlow(RemoteForm())
+
+    /**
+     * La prueba de conexión en marcha: editar un campo la cancela, porque su resultado ya no hablaría de lo
+     * que hay escrito.
+     */
+    private var probeJob: Job? = null
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(settings.preferences, expanded, dataState) { prefs, open, datos ->
-            SettingsUiState(loading = false, preferences = prefs, expanded = open, data = datos)
+        combine(settings.preferences, expanded, dataState, remote) { prefs, open, datos, form ->
+            SettingsUiState(
+                loading = false,
+                preferences = prefs,
+                expanded = open,
+                data = datos,
+                advanced = form.shownWith(prefs.coherent()),
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
     init {
@@ -76,9 +111,7 @@ class SettingsViewModel internal constructor(
             is SettingsIntent.SetDeferredRetention -> viewModelScope.launch {
                 settings.update { it.withDeferredRetentionProbes(intent.enabled, clock.instant()).coherent() }
             }
-            is SettingsIntent.Reset -> viewModelScope.launch {
-                settings.update { reset(it, intent.section, clock.instant()).coherent() }
-            }
+            is SettingsIntent.Reset -> restoreDefaults(intent.section)
             is SettingsIntent.ToggleSection -> expanded.update { open ->
                 if (intent.section in open) open - intent.section else open + intent.section
             }
@@ -87,6 +120,7 @@ class SettingsViewModel internal constructor(
             }
             is SettingsIntent.RestoreFrom -> perform(DataOperation.Restoring) { data.restore(intent.uri) }
             SettingsIntent.DismissDataResult -> dataState.update { it.copy(lastResult = null) }
+            is RemoteModelIntent -> onRemoteIntent(intent)
             // Los resuelve la navegación o la Route: abrir un selector del sistema, pedir un permiso o
             // llevar a los ajustes de la aplicación no son cosa del ViewModel, que no tiene actividad.
             SettingsIntent.Back,
@@ -97,6 +131,147 @@ class SettingsViewModel internal constructor(
             SettingsIntent.OpenSystemNotificationSettings,
             -> Unit
         }
+    }
+
+    /**
+     * «Avanzado / experimental» (docs/07 §9, sección 8; docs/10 §145–§147).
+     *
+     * Lo que se escribe en los ajustes pasa siempre por [coherent], y el encendido solo por
+     * [withRemoteModelConfirmed]: no hay otro camino que ponga `remoteLlmEnabled` a `true`.
+     */
+    private fun onRemoteIntent(intent: RemoteModelIntent) {
+        when (intent) {
+            is SettingsIntent.EditRemoteUrl -> edit { it.copy(url = intent.text, problem = null) }
+            is SettingsIntent.EditRemoteModel -> edit { it.copy(model = intent.text) }
+            SettingsIntent.SaveRemote -> viewModelScope.launch { saveRemote() }
+            is SettingsIntent.SetRemoteEnabled -> viewModelScope.launch { setRemoteEnabled(intent.enabled) }
+            SettingsIntent.ReviewRemoteHost -> viewModelScope.launch {
+                val saved = settings.preferences.first().coherent()
+                remote.update {
+                    it.copy(confirmation = RemoteConfirmation.of(saved.remoteLlmServerUrl, saved.remoteLlmModel))
+                }
+            }
+            SettingsIntent.ConfirmRemoteHost -> viewModelScope.launch { confirmRemoteHost() }
+            SettingsIntent.DismissRemoteDialog -> remote.update { it.copy(confirmation = null) }
+            SettingsIntent.ProbeRemote -> startProbe()
+        }
+    }
+
+    /**
+     * Un cambio en un campo. Lo que se probó con lo escrito antes deja de valer, y se quita de la pantalla
+     * —y se cancela si estaba en marcha—: «Conectado» junto a una dirección que no es la que se probó diría
+     * algo que nadie ha comprobado (docs/00 P1).
+     */
+    private fun edit(change: (RemoteForm) -> RemoteForm) {
+        probeJob?.cancel()
+        probeJob = null
+        remote.update { change(it).copy(probe = ProbeUiState.Idle) }
+    }
+
+    /**
+     * «Guardar»: los dos borradores a los ajustes, normalizados por [coherent], y los campos pasan a
+     * enseñar lo guardado —la dirección tal como quedó: `192.168.1.20` se ve como
+     * `http://192.168.1.20:11434`—.
+     *
+     * Una dirección que no sirve **se guarda igual**, y se dice por qué no sirve: es lo que `coherent()`
+     * hace a propósito, guardar lo escrito para que Ajustes lo enseñe. Vacía no es un problema al guardar:
+     * es como sale de fábrica, y con la función encendida lo dice la línea de estado.
+     *
+     * Con la función encendida y otra dirección, lo guardado queda sin confirmar
+     * ([RemoteModelAccess.NOT_CONFIRMED]) —no se envía nada— y se abre el aviso de §147b para ella.
+     */
+    private suspend fun saveRemote() {
+        val form = remote.value
+        settings.update { current ->
+            current.copy(
+                remoteLlmServerUrl = form.url ?: current.remoteLlmServerUrl,
+                remoteLlmModel = form.model ?: current.remoteLlmModel,
+            ).coherent()
+        }
+        val saved = settings.preferences.first().coherent()
+        val address = saved.remoteLlmServerUrl
+        val unconfirmed = RemoteModelAccess.of(saved) == RemoteModelAccess.NOT_CONFIRMED
+        remote.update {
+            it.settledAgainst(saved).copy(
+                problem = AddressProblem.of(address).takeUnless { address.isBlank() },
+                confirmation = RemoteConfirmation.of(address, saved.remoteLlmModel).takeIf { unconfirmed },
+            )
+        }
+    }
+
+    /**
+     * El interruptor. Encender comprueba la dirección **del campo**, que es la que el aviso nombraría y la
+     * que se guardaría al confirmar; si no sirve, dice por qué y no abre nada. Apagar escribe `false` y
+     * [coherent] borra el servidor aceptado y desde cuándo: volver a encender vuelve a pedir el aviso
+     * aunque la dirección sea la misma (docs/10 §147b, «al activar»).
+     */
+    private suspend fun setRemoteEnabled(enabled: Boolean) {
+        if (!enabled) {
+            settings.update { it.copy(remoteLlmEnabled = false).coherent() }
+            remote.update { it.copy(confirmation = null) }
+            return
+        }
+        val saved = settings.preferences.first().coherent()
+        remote.update { form ->
+            val address = form.url ?: saved.remoteLlmServerUrl
+            val problem = AddressProblem.of(address)
+            form.copy(
+                problem = problem,
+                confirmation = RemoteConfirmation.of(address, form.model ?: saved.remoteLlmModel)
+                    .takeIf { problem == null },
+            )
+        }
+    }
+
+    /**
+     * «Enviar a host:puerto». Escribe lo que el aviso fijó al abrirse ([RemoteConfirmation]) por el único
+     * camino que enciende la función, [withRemoteModelConfirmed]: si estaba apagada estampa desde cuándo
+     * (`remoteLlmAcceptedAt`), y si solo cambiaba de dirección lo deja donde estaba.
+     */
+    private suspend fun confirmRemoteHost() {
+        val confirmation = remote.value.confirmation ?: return
+        settings.update {
+            it.copy(remoteLlmModel = confirmation.model)
+                .withRemoteModelConfirmed(confirmation.serverUrl, confirmation.host, clock.instant())
+                .coherent()
+        }
+        val saved = settings.preferences.first().coherent()
+        remote.update { it.settledAgainst(saved).copy(problem = null, confirmation = null) }
+    }
+
+    /**
+     * «Probar conexión» con lo que hay escrito ([ProbeRemoteModel] usa lo guardado para el campo que no se
+     * ha tocado). Una a la vez: un segundo toque mientras corre no es una segunda intención.
+     */
+    @Suppress("TooGenericExceptionCaught") // la segunda red del KDoc de la clase: nada puede subir
+    private fun startProbe() {
+        if (remote.value.probe == ProbeUiState.Running) return
+        val form = remote.value
+        remote.update { it.copy(probe = ProbeUiState.Running) }
+        probeJob = viewModelScope.launch {
+            val result = try {
+                probeRemote(serverUrl = form.url, modelName = form.model)
+            } catch (cancelled: CancellationException) {
+                // Cancelar no es un fallo y no deja resultado: o se editó un campo o el ámbito se cierra.
+                throw cancelled
+            } catch (failure: Exception) {
+                ConnectionProbe.Unreachable(failure.message.orEmpty())
+            }
+            remote.update { it.copy(probe = ProbeUiState.Done(result)) }
+        }
+    }
+
+    /**
+     * «Restaurar» de una sección. En «Avanzado» también se vacían los borradores, se cierra el aviso y se
+     * olvida la prueba: lo que enseñaban era de los ajustes que se acaban de devolver a fábrica.
+     */
+    private fun restoreDefaults(section: SettingsSection) {
+        if (section == SettingsSection.ADVANCED) {
+            probeJob?.cancel()
+            probeJob = null
+            remote.value = RemoteForm()
+        }
+        viewModelScope.launch { settings.update { reset(it, section, clock.instant()).coherent() } }
     }
 
     /**
@@ -190,6 +365,7 @@ class SettingsViewModel internal constructor(
                 // así que aquí no se llega; la rama existe porque el compilador la pide, y devuelve lo
                 // que había en vez de nada: restaurar la nada no puede borrar un ajuste de otra sección.
                 SettingsSection.DATA -> current
+                SettingsSection.ADVANCED -> resetAdvanced(current, d)
             }
         }
 
@@ -225,5 +401,64 @@ class SettingsViewModel internal constructor(
                 restored.withDeferredRetentionProbes(enabled = true, at = at)
             }
         }
+
+        /**
+         * «Avanzado / experimental»: los cinco ajustes del modelo del PC a fábrica —apagado, sin
+         * dirección, el modelo de partida, sin servidor aceptado y sin «desde cuándo»—. Apagado es como
+         * sale de fábrica (docs/10 §145c), y volver a encenderlo pide otra vez el aviso.
+         */
+        fun resetAdvanced(
+            current: UserPreferences,
+            d: UserPreferences,
+        ): UserPreferences = current.copy(
+            remoteLlmEnabled = d.remoteLlmEnabled,
+            remoteLlmServerUrl = d.remoteLlmServerUrl,
+            remoteLlmModel = d.remoteLlmModel,
+            remoteLlmAcceptedHost = d.remoteLlmAcceptedHost,
+            remoteLlmAcceptedAt = d.remoteLlmAcceptedAt,
+        )
     }
+}
+
+/**
+ * Lo que la sección 8 tiene en pantalla y no está en los ajustes.
+ *
+ * Los dos borradores son **null mientras no se toquen**, y null es «lo guardado»: así no hay que copiar los
+ * ajustes al formulario la primera vez —y no hay carrera entre esa copia y lo que el lector escriba antes
+ * de que los ajustes lleguen—, y después de guardar basta con volver a null para que el campo enseñe lo que
+ * quedó escrito, ya normalizado.
+ */
+private data class RemoteForm(
+    val url: String? = null,
+    val model: String? = null,
+    val problem: AddressProblem? = null,
+    val probe: ProbeUiState = ProbeUiState.Idle,
+    val confirmation: RemoteConfirmation? = null,
+) {
+    /** El estado de la sección con los ajustes [saved], ya coherentes. */
+    fun shownWith(saved: UserPreferences): AdvancedUiState = AdvancedUiState(
+        urlDraft = url ?: saved.remoteLlmServerUrl,
+        modelDraft = model ?: saved.remoteLlmModel,
+        access = RemoteModelAccess.of(saved),
+        savedHost = RemoteEndpoint.parse(saved.remoteLlmServerUrl)?.authority,
+        addressProblem = problem,
+        probe = probe,
+        confirmation = confirmation,
+    )
+
+    /**
+     * Los borradores que ya dicen lo mismo que [saved] se sueltan, y el campo pasa a enseñar lo guardado.
+     * Lo mismo quiere decir **después de normalizar**, con el propio [coherent] y no con una copia de su
+     * regla: `192.168.1.20` y `http://192.168.1.20:11434` son la misma dirección. Uno que ya no dice lo
+     * mismo —porque el lector siguió escribiendo mientras se guardaba— se queda: soltarlo borraría lo que
+     * acaba de escribir.
+     */
+    fun settledAgainst(saved: UserPreferences): RemoteForm = copy(
+        url = url?.takeUnless { draft ->
+            saved.copy(remoteLlmServerUrl = draft).coherent().remoteLlmServerUrl == saved.remoteLlmServerUrl
+        },
+        model = model?.takeUnless { draft ->
+            saved.copy(remoteLlmModel = draft).coherent().remoteLlmModel == saved.remoteLlmModel
+        },
+    )
 }

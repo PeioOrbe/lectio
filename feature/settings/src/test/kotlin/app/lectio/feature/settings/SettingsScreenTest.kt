@@ -1,16 +1,23 @@
 package app.lectio.feature.settings
 
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.ExportFormat
+import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.RestoreNotice
 import app.lectio.domain.RestoreReport
+import app.lectio.qgen.api.ConnectionProbe
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Instant
@@ -36,6 +43,11 @@ import org.robolectric.annotation.Config
  * pantalla** desde los casos de `RestoreNotice` —antes eran frases en español compuestas en
  * `:data:sessions`, y con la interfaz en inglés se leían en español—, y ninguna de las dos exportaciones
  * promete «todas las tablas», que era falso en las dos y volvía a falsearse con cada tabla nueva.
+ *
+ * De la fase 9, «Avanzado / experimental» (docs/07 §9 sección 8): el aviso de docs/10 §147b con
+ * `host:puerto` y con el relleno, el estado del envío dicho con lo guardado —y «no se envía nada» cuando no
+ * se envía—, la pista de `OLLAMA_HOST` cuando el servidor no responde, y que los campos dejan borradores
+ * que solo «Guardar» escribe.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp")
@@ -358,6 +370,216 @@ class SettingsScreenTest {
         compose.onNodeWithText(NO_DAILY, substring = true).assertDoesNotExist()
     }
 
+    // --- «Avanzado / experimental» (fase 9): el modelo del PC (docs/07 §9 sección 8, docs/10 §145–§148) ---
+
+    /** docs/07 §9 la llama así, y el «experimental» es parte de lo que la sección dice de sí misma. */
+    @Test
+    fun laSeccionOchoSeTitulaAvanzadoExperimental() {
+        show(expanded = emptySet())
+        compose.onNodeWithText("Avanzado / experimental").assertExists()
+    }
+
+    /** Las preguntas del libro no son una medida, y la sección lo dice antes que nada (docs/10 §145). */
+    @Test
+    fun laSeccionDiceQueLasPreguntasNoSonUnaMedida() {
+        show(expanded = setOf(SettingsSection.ADVANCED))
+        compose.onNodeWithText("no son una medida", substring = true).assertExists()
+    }
+
+    /**
+     * El aviso de docs/10 §147b nombra el servidor como `host:puerto` y dice lo que se envía **con el
+     * relleno**: de un libro que se sigue leyendo salen también los trozos ya leídos. Sin esa frase, el aviso
+     * haría creer que solo se envía lo que se lea a partir de ahora (arreglo 15 de la fase 9).
+     */
+    @Test
+    fun elAvisoNombraHostPuertoYDiceQueTambienSeEnviaLoYaLeido() {
+        show(advanced = AdvancedUiState(confirmation = LAN), expanded = emptySet())
+        compose.onNodeWithText("se enviarán a 192.168.1.20:11434", substring = true).assertExists()
+        compose.onNodeWithText(ALREADY_READ, substring = true).assertExists()
+        compose.onNodeWithText("No lo actives con documentos confidenciales", substring = true).assertExists()
+        compose.onNodeWithText(CLEARTEXT_NOTE, substring = true).assertExists()
+    }
+
+    /** Con `https` el texto va cifrado, y el aviso no puede decir lo contrario. */
+    @Test
+    fun conHttpsElAvisoNoDiceQueViajeSinCifrar() {
+        show(
+            advanced = AdvancedUiState(
+                confirmation = RemoteConfirmation(
+                    serverUrl = "https://ollama.example.org:443",
+                    model = MODEL,
+                    host = "ollama.example.org:443",
+                    cleartext = false,
+                ),
+            ),
+            expanded = emptySet(),
+        )
+        compose.onNodeWithText("se enviarán a ollama.example.org:443", substring = true).assertExists()
+        compose.onNodeWithText(CLEARTEXT_NOTE, substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun enviarDesdeElAvisoLoConfirma() {
+        val intents = show(advanced = AdvancedUiState(confirmation = LAN), expanded = emptySet())
+        compose.onNodeWithText("Enviar a 192.168.1.20:11434").performClick()
+        compose.waitForIdle()
+        intents shouldBe listOf(SettingsIntent.ConfirmRemoteHost)
+    }
+
+    @Test
+    fun noEnviarCierraElAvisoSinConfirmar() {
+        val intents = show(advanced = AdvancedUiState(confirmation = LAN), expanded = emptySet())
+        compose.onNodeWithText("No enviar").performClick()
+        compose.waitForIdle()
+        intents shouldBe listOf(SettingsIntent.DismissRemoteDialog)
+    }
+
+    /** El interruptor no enciende nada por sí mismo: pide encender, y el ViewModel abre el aviso. */
+    @Test
+    fun elInterruptorPideEncender() {
+        val intents = show(expanded = setOf(SettingsSection.ADVANCED))
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        compose.waitForIdle()
+        intents shouldBe listOf(SettingsIntent.SetRemoteEnabled(true))
+    }
+
+    /**
+     * Encendida y sin confirmar para la dirección guardada, **no se envía nada**, y se dice; «Confirmar»
+     * vuelve a abrir el aviso en vez de confirmar a ciegas.
+     */
+    @Test
+    fun sinConfirmarSeDiceQueNoSeEnviaNadaYConfirmarReabreElAviso() {
+        val intents = show(
+            advanced = AdvancedUiState(
+                urlDraft = "http://192.168.1.30:11434",
+                access = RemoteModelAccess.NOT_CONFIRMED,
+                savedHost = "192.168.1.30:11434",
+            ),
+            expanded = setOf(SettingsSection.ADVANCED),
+        )
+        compose.onNodeWithText("El envío a 192.168.1.30:11434 está sin confirmar", substring = true).assertExists()
+        compose.onNodeWithText("Confirmar").performScrollTo().performClick()
+        compose.waitForIdle()
+        intents shouldBe listOf(SettingsIntent.ReviewRemoteHost)
+    }
+
+    /** Encendida con una `http` pública guardada: el interruptor encendido solo no diría que no sale nada. */
+    @Test
+    fun encendidaConHttpPublicoSeDiceQueNoSeEnviaNada() {
+        show(
+            advanced = AdvancedUiState(urlDraft = "http://8.8.8.8:11434", access = RemoteModelAccess.CLEARTEXT_REFUSED),
+            expanded = setOf(SettingsSection.ADVANCED),
+        )
+        compose.onNodeWithText(NOTHING_SENT, substring = true).assertExists()
+    }
+
+    /** Apagada no se habla del envío: el interruptor ya lo dice, y «no se envía nada» sonaría a avería. */
+    @Test
+    fun apagadaNoSeHablaDelEstadoDelEnvio() {
+        show(expanded = setOf(SettingsSection.ADVANCED))
+        compose.onNodeWithText(NOTHING_SENT, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Activado", substring = true).assertDoesNotExist()
+    }
+
+    /** Lista para enviar, nombra el servidor confirmado, que es el de los ajustes y no el del campo. */
+    @Test
+    fun listaNombraElServidorConfirmado() {
+        show(
+            advanced = AdvancedUiState(
+                urlDraft = "http://192.168.1.99:11434",
+                access = RemoteModelAccess.READY,
+                savedHost = "192.168.1.20:11434",
+            ),
+            expanded = setOf(SettingsSection.ADVANCED),
+        )
+        compose.onNodeWithText("Activado y confirmado para 192.168.1.20:11434", substring = true).assertExists()
+        compose.onNodeWithText("192.168.1.99", substring = true).assertExists()
+    }
+
+    @Test
+    fun unaDireccionHttpPublicaDiceQueSoloSeAdmiteEnLaRedLocal() {
+        show(
+            advanced = AdvancedUiState(urlDraft = "http://8.8.8.8", addressProblem = AddressProblem.CLEARTEXT),
+            expanded = setOf(SettingsSection.ADVANCED),
+        )
+        compose.onNodeWithText("solo se admite dentro de tu red local", substring = true).assertExists()
+    }
+
+    /** Escribir deja un borrador, y lo guarda «Guardar»: normalizar a cada tecla reescribiría lo que se escribe. */
+    @Test
+    fun escribirLaDireccionDejaUnBorradorYGuardarLoGuarda() {
+        val intents = show(expanded = setOf(SettingsSection.ADVANCED))
+        compose.onNodeWithTag(REMOTE_URL_FIELD_TAG).performScrollTo().performTextInput("192.168.1.20")
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        compose.waitForIdle()
+        intents.filterIsInstance<SettingsIntent.EditRemoteUrl>().last() shouldBe
+            SettingsIntent.EditRemoteUrl("192.168.1.20")
+        intents.last() shouldBe SettingsIntent.SaveRemote
+    }
+
+    /** La tecla de terminar del teclado guarda igual que el botón. */
+    @Test
+    fun laTeclaDeTerminarGuarda() {
+        val intents = show(expanded = setOf(SettingsSection.ADVANCED))
+        compose.onNodeWithTag(REMOTE_MODEL_FIELD_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(REMOTE_MODEL_FIELD_TAG).performImeAction()
+        compose.waitForIdle()
+        intents shouldContain SettingsIntent.SaveRemote
+    }
+
+    /** «Probar conexión» dice que no envía texto —por eso no pasa por el aviso— y pide la prueba. */
+    @Test
+    fun probarLaConexionDiceQueNoEnviaTextoYLaPide() {
+        val intents = show(expanded = setOf(SettingsSection.ADVANCED))
+        compose.onNodeWithText("no envía ningún texto", substring = true).assertExists()
+        compose.onNodeWithText("Probar conexión").performScrollTo().performClick()
+        compose.waitForIdle()
+        intents shouldBe listOf(SettingsIntent.ProbeRemote)
+    }
+
+    /**
+     * Ollama escucha de fábrica solo en el propio PC: «no responde» sin la pista de `OLLAMA_HOST` deja el
+     * primer intento desde el móvil sin explicación (arreglo 3 de la fase 9). Y el detalle del sistema va
+     * debajo, tal cual.
+     */
+    @Test
+    fun elServidorQueNoRespondeLlevaLaPistaDeOllamaHost() {
+        show(
+            advanced = AdvancedUiState(
+                urlDraft = "http://192.168.1.20:11434",
+                probe = ProbeUiState.Done(ConnectionProbe.Unreachable("connect timed out")),
+            ),
+            expanded = setOf(SettingsSection.ADVANCED),
+        )
+        compose.onNodeWithText("OLLAMA_HOST=0.0.0.0", substring = true).assertExists()
+        compose.onNodeWithText("connect timed out", substring = true).assertExists()
+    }
+
+    /** Sin el modelo se dice cómo traerlo y cuáles tiene: el nombre mal escrito es el error más probable. */
+    @Test
+    fun sinElModeloSeDiceComoTraerloYCualesTiene() {
+        show(
+            advanced = AdvancedUiState(
+                urlDraft = "http://192.168.1.20:11434",
+                probe = ProbeUiState.Done(ConnectionProbe.ModelMissing("0.12.3", MODEL, listOf("llama3.1:8b"))),
+            ),
+            expanded = setOf(SettingsSection.ADVANCED),
+        )
+        compose.onNodeWithText("ollama pull $MODEL", substring = true).assertExists()
+        compose.onNodeWithText("llama3.1:8b", substring = true).assertExists()
+    }
+
+    /** Probar con el campo vacío dice que falta la dirección, no que la escrita no se entiende. */
+    @Test
+    fun probarSinDireccionDiceQueFaltaLaDireccion() {
+        show(
+            advanced = AdvancedUiState(urlDraft = "", probe = ProbeUiState.Done(ConnectionProbe.InvalidAddress)),
+            expanded = setOf(SettingsSection.ADVANCED),
+        )
+        compose.onNodeWithText("Escribe primero la dirección", substring = true).assertExists()
+        compose.onNodeWithText("No se entiende esta dirección", substring = true).assertDoesNotExist()
+    }
+
     /**
      * Ajustes en pantalla con lo que se le pase, y los intents que emitió. Devuelve la lista **viva**: se
      * consulta después de tocar.
@@ -367,9 +589,16 @@ class SettingsScreenTest {
         data: DataUiState = DataUiState(),
         expanded: Set<SettingsSection> = setOf(SettingsSection.TRAINING),
         notifications: NotificationAccess = NotificationAccess.NOT_NEEDED,
+        advanced: AdvancedUiState = AdvancedUiState(),
     ): MutableList<SettingsIntent> {
         val intents = mutableListOf<SettingsIntent>()
-        val state = SettingsUiState(loading = false, preferences = preferences, expanded = expanded, data = data)
+        val state = SettingsUiState(
+            loading = false,
+            preferences = preferences,
+            expanded = expanded,
+            data = data,
+            advanced = advanced,
+        )
         compose.setContent {
             LectioTheme(dynamicColor = false) {
                 SettingsScreen(state, notifications = notifications, onIntent = { intents += it })
@@ -503,3 +732,25 @@ private const val SCHEMA_SAYS = "schema.json que dice qué ficheros"
 
 /** Y el paquete dice lo que no es, que es la confusión que costaría datos. */
 private const val NOT_A_BACKUP_BUNDLE = "No es una copia de seguridad"
+
+// --- «Avanzado / experimental» (fase 9) ---
+
+/** El modelo de partida de docs/10 §146, escrito a mano. */
+private const val MODEL = "qwen3.5:9b"
+
+/** El aviso abierto para el PC de casa, por http. */
+private val LAN = RemoteConfirmation(
+    serverUrl = "http://192.168.1.20:11434",
+    model = MODEL,
+    host = "192.168.1.20:11434",
+    cleartext = true,
+)
+
+/** El relleno de la cola, que el aviso de §147b no puede callar. */
+private const val ALREADY_READ = "también los trozos que ya habías leído"
+
+/** Que por http el texto va sin cifrar, que solo es cierto con http. */
+private const val CLEARTEXT_NOTE = "viaja sin cifrar"
+
+/** Lo que dicen los tres estados encendidos que no envían. */
+private const val NOTHING_SENT = "no se envía nada"

@@ -1,5 +1,6 @@
 package app.lectio.feature.comprehension
 
+import androidx.annotation.StringRes
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.domain.StepQuestionSplit
@@ -186,6 +187,12 @@ data class ReviewedItem(
     val isCorrect: Boolean,
     /** El trozo del texto donde estaba la respuesta; null en la idea principal y en la trampa. */
     val evidence: String?,
+    /**
+     * Sobre qué pregunta, cuando no es un pasaje: en el cuestionario del libro, «sobre el capítulo entero» o
+     * «sobre el libro entero» (fase 9), que se escribieron con resúmenes y no tienen evidencia que enseñar.
+     * null en todo lo demás, que pregunta por el trozo que se leyó.
+     */
+    @StringRes val scopeNote: Int? = null,
 )
 
 /**

@@ -87,10 +87,10 @@ No son convenciones: si se incumplen, el build falla.
 - Cada motor tiene al menos un **85 % de líneas cubiertas** por tests.
 - Ninguna cadena de la app contiene las afirmaciones que `docs/00` §4 prohíbe, y todas existen
   en español y en inglés.
-
-Una regla más todavía se comprueba a mano: el manifiesto de la app no pide acceso a internet
-(`CLAUDE.md`, regla 7). Hay que mirarlo en el manifiesto **fusionado** del APK, no solo en el
-fuente, porque cualquier dependencia puede añadir el permiso.
+- El permiso de acceso a internet solo llega al APK desde `:qgen:remote`, el cliente del modelo del
+  PC (`CLAUDE.md`, regla 7), y ningún código de producción fuera de ese módulo abre conexiones. Lo
+  comprueba `NetworkPermissionOriginTest` sobre el informe del fusionado de manifiestos, que dice de
+  dónde viene cada permiso.
 
 ## Licencia
 

@@ -1,0 +1,214 @@
+package app.lectio.feature.comprehension
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.domain.BookGeneration
+import app.lectio.domain.BookQuizUnavailable
+import app.lectio.domain.RemoteModelAccess
+import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * Lo que el cuestionario del libro dice y no dice (docs/00 P1, CLAUDE.md regla 2): que no son una medida, en
+ * la espera, respondiendo y en la corrección; ningún porcentaje ni ningún WPM en ningún estado; el recuento por
+ * capítulo en «4 de 5»; y que lo que se arregla en Ajustes ofrece abrirlos y lo que no, no.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+class BookQuizScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    private var state by mutableStateOf<BookQuizUiState>(BookQuizUiState.Loading)
+    private val intents = mutableListOf<BookQuizIntent>()
+    private var settingsOpened = 0
+
+    private fun show(first: BookQuizUiState) {
+        state = first
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                BookQuizScreen(
+                    state = state,
+                    onIntent = { intents += it },
+                    onDone = {},
+                    onOpenSettings = { settingsOpened++ },
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun switchTo(next: BookQuizUiState) {
+        compose.runOnIdle { state = next }
+        compose.waitForIdle()
+    }
+
+    private val everyState: List<BookQuizUiState> = listOf(
+        BookQuizStates.waiting(),
+        BookQuizStates.unavailable(BookQuizUnavailable.DISABLED, RemoteModelAccess.OFF),
+        BookQuizStates.answering(),
+        BookQuizStates.reviewed(),
+        BookQuizUiState.Failed(StepFailure.SAVE),
+    )
+
+    @Test
+    fun queNoSonUnaMedidaSeDiceEnLaEsperaRespondiendoYEnLaCorreccion() {
+        val label = context.getString(R.string.book_quiz_not_a_measure)
+        show(BookQuizStates.waiting())
+        compose.onNodeWithText(label).assertExists()
+        switchTo(BookQuizStates.answering())
+        compose.onNodeWithText(label).assertExists()
+        switchTo(BookQuizStates.reviewed())
+        compose.onNodeWithText(label).assertExists()
+    }
+
+    @Test
+    fun ningunEstadoEnseñaUnPorcentajeNiUnWpm() {
+        show(everyState.first())
+        everyState.forEach { each ->
+            switchTo(each)
+            withClue("${each::class.simpleName}: un porcentaje se leería como la comprensión medida (P1)") {
+                compose.onAllNodesWithText("%", substring = true).fetchSemanticsNodes().shouldBeEmpty()
+            }
+            withClue("${each::class.simpleName}: ningún WPM sin su comprensión (regla 2)") {
+                compose.onAllNodesWithText("WPM", substring = true, ignoreCase = true).fetchSemanticsNodes()
+                    .shouldBeEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun elRecuentoPorCapituloSeLeeCuatroDeCinco() {
+        show(BookQuizStates.reviewed())
+        compose.onNodeWithText("4 de 5").assertExists()
+        compose.onNodeWithText("La crecida del río").assertExists()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_group_untitled_start)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_group_book)).assertExists()
+        withClue("las de capítulo y de libro dicen sobre qué preguntan, y se explica que no señalan un pasaje") {
+            compose.onNodeWithText(context.getString(R.string.book_quiz_no_passage_note)).assertExists()
+            val blank = listOf(
+                context.getString(R.string.comprehension_type_causal),
+                context.getString(R.string.comprehension_review_blank),
+                context.getString(R.string.book_quiz_scope_item_book),
+            ).joinToString(" · ")
+            compose.onNodeWithText(blank).assertExists()
+        }
+    }
+
+    @Test
+    fun respondiendoDiceSobreQueCapituloPregunta() {
+        show(BookQuizStates.answering())
+        compose.onNodeWithText(context.getString(R.string.book_quiz_about, "La crecida del río")).assertExists()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_resumed)).assertExists()
+    }
+
+    @Test
+    fun loQueSeArreglaEnAjustesOfreceAbrirlosYLoDemasNo() {
+        val open = context.getString(R.string.book_quiz_open_settings)
+        show(BookQuizStates.unavailable(BookQuizUnavailable.DISABLED, RemoteModelAccess.OFF))
+        compose.onNodeWithText(open).performClick()
+        compose.waitForIdle()
+        settingsOpened shouldBe 1
+
+        switchTo(BookQuizStates.unavailable(BookQuizUnavailable.NEEDS_SETTINGS, RemoteModelAccess.NOT_CONFIRMED))
+        compose.onNodeWithText(context.getString(R.string.book_quiz_unavailable_not_confirmed)).assertExists()
+        compose.onNodeWithText(open).assertExists()
+
+        listOf(
+            BookQuizUnavailable.NOT_ELIGIBLE,
+            BookQuizUnavailable.NOT_SENT,
+            BookQuizUnavailable.NO_QUESTIONS,
+            BookQuizUnavailable.NOTHING_READ,
+        ).forEach { reason ->
+            switchTo(BookQuizStates.unavailable(reason, RemoteModelAccess.READY))
+            withClue("$reason no se arregla en Ajustes") {
+                compose.onAllNodesWithText(open).fetchSemanticsNodes().shouldBeEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun laEsperaSoloEmpiezaConPreguntasYSoloDiceTuPcSiSeEnvia() {
+        show(BookQuizStates.waiting(ready = 0, quizSize = 0))
+        withClue("sin ninguna lista no se ofrece empezar: la única salida es esperar o volver") {
+            compose.onAllNodesWithText(START, substring = true).fetchSemanticsNodes().shouldBeEmpty()
+        }
+        compose.onNodeWithText(context.getString(R.string.book_quiz_none_ready)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_waiting_note_empty)).assertExists()
+
+        switchTo(BookQuizStates.waiting())
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.book_quiz_start_with, 6, 6))
+            .assertIsEnabled()
+            .performClick()
+        compose.waitForIdle()
+        intents shouldContainExactly listOf(BookQuizIntent.Start)
+        compose.onNodeWithText(
+            context.resources.getQuantityString(R.plurals.book_quiz_waiting_chunks, 3, 3),
+        ).assertExists()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_unreachable)).assertExists()
+
+        // la misma cola con el aviso sin confirmar espera a Ajustes, no a tu PC (arreglo 14)
+        switchTo(
+            BookQuizStates.waiting(
+                generation = BookGeneration(
+                    chunksPending = 3,
+                    chaptersPending = 0,
+                    bookPending = false,
+                    lastAttemptReachedServer = null,
+                    access = RemoteModelAccess.NOT_CONFIRMED,
+                ),
+            ),
+        )
+        compose.onAllNodesWithText(context.resources.getQuantityString(R.plurals.book_quiz_waiting_chunks, 3, 3))
+            .fetchSemanticsNodes().shouldBeEmpty()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_waiting_settings)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_open_settings)).assertExists()
+    }
+
+    @Test
+    fun cadaMotivoTieneSuFraseYLosDeAjustesDicenQueFalta() {
+        BookQuizUnavailable.entries.forEach { reason ->
+            RemoteModelAccess.entries.forEach { access -> unavailableRes(reason, access) shouldNotBe 0 }
+        }
+        val settings = listOf(
+            RemoteModelAccess.NO_SERVER,
+            RemoteModelAccess.CLEARTEXT_REFUSED,
+            RemoteModelAccess.NOT_CONFIRMED,
+        ).map { unavailableRes(BookQuizUnavailable.NEEDS_SETTINGS, it) }
+        withClue("sin dirección, sin cifrar fuera de la red local y sin confirmar se arreglan distinto") {
+            settings.toSet().size shouldBe 3
+        }
+        withClue("«tu PC procesó lo leído» no es lo mismo que «no se envió nada» (arreglo 14)") {
+            unavailableRes(BookQuizUnavailable.NO_QUESTIONS, RemoteModelAccess.READY) shouldBe
+                R.string.book_quiz_unavailable_none
+            unavailableRes(BookQuizUnavailable.NOT_SENT, RemoteModelAccess.READY) shouldBe
+                R.string.book_quiz_unavailable_not_sent
+        }
+        context.getString(R.string.book_quiz_unavailable_none) shouldBe
+            "Tu PC procesó lo leído y no quedó ninguna pregunta utilizable."
+    }
+
+    private companion object {
+        /** El comienzo del botón de empezar, en español: las capturas y esta prueba corren en `es-rES`. */
+        const val START = "Empezar con"
+    }
+}

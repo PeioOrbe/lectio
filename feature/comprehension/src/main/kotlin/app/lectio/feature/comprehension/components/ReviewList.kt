@@ -20,7 +20,9 @@ import app.lectio.feature.comprehension.ReviewedItem
  *
  * La evidencia no es un adorno: sin ella, corregir es enseñar una nota, y con ella es volver al
  * texto. En la idea principal y en la trampa no hay evidencia que enseñar, y entonces no se
- * inventa un trozo de texto que las respalde.
+ * inventa un trozo de texto que las respalde. Tampoco en las preguntas del libro sobre un capítulo
+ * o sobre el libro entero, que se escribieron con resúmenes: esas dicen en la etiqueta sobre qué
+ * preguntan ([ReviewedItem.scopeNote]).
  */
 @Composable
 fun ReviewList(
@@ -41,12 +43,12 @@ private fun ReviewCard(item: ReviewedItem) {
                 item.isCorrect -> R.string.comprehension_review_correct
                 else -> R.string.comprehension_review_wrong
             }
+            val kind = if (item.question.isTrap) R.string.comprehension_review_trap else item.question.type.labelRes()
+            // sobre qué pregunta, cuando no es un pasaje (el cuestionario del libro): va en la etiqueta y no
+            // como evidencia, porque no la hay
+            val scope = item.scopeNote?.let { " · ${stringResource(it)}" }.orEmpty()
             Text(
-                text = if (item.question.isTrap) {
-                    "${stringResource(R.string.comprehension_review_trap)} · ${stringResource(verdict)}"
-                } else {
-                    "${stringResource(item.question.type.labelRes())} · ${stringResource(verdict)}"
-                },
+                text = "${stringResource(kind)} · ${stringResource(verdict)}$scope",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

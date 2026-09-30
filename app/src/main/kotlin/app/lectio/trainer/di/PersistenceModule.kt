@@ -9,6 +9,7 @@ import app.lectio.core.database.TimingDatabase
 import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.BookQuizDao
 import app.lectio.core.database.dao.DrillDao
 import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.dao.LevelDao
@@ -16,6 +17,7 @@ import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.QuestionDao
 import app.lectio.core.database.dao.RetentionDao
 import app.lectio.core.database.dao.SessionDao
+import app.lectio.core.database.dao.SummaryDao
 import app.lectio.core.database.dao.TextDao
 import app.lectio.core.database.dao.TimingDao
 import app.lectio.core.datastore.DataStoreSettingsRepository
@@ -79,6 +81,20 @@ object PersistenceModule {
 
     @Provides
     fun retentionDao(db: LectioDatabase): RetentionDao = db.retentionDao()
+
+    /**
+     * La cola de resúmenes del modelo del PC (`text_summary`, v11). La recibe `RoomSummaryRepository`, que
+     * se monta en `:data:sessions` junto a la cola; aquí solo se abre desde la base.
+     */
+    @Provides
+    fun summaryDao(db: LectioDatabase): SummaryDao = db.summaryDao()
+
+    /**
+     * El cuestionario del libro (`book_quiz` y `book_quiz_item`, v11). Lo recibe `RoomBookQuizRepository`,
+     * también en `:data:sessions`.
+     */
+    @Provides
+    fun bookQuizDao(db: LectioDatabase): BookQuizDao = db.bookQuizDao()
 
     @Provides
     @Singleton

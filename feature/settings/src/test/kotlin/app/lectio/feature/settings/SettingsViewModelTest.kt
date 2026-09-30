@@ -5,6 +5,7 @@ import app.lectio.core.model.EyeDistanceLimits
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.ExportFormat
+import app.lectio.domain.ProbeRemoteModel
 import app.lectio.domain.RestoreNotice
 import app.lectio.domain.RestoreReport
 import app.lectio.domain.SettingsRepository
@@ -35,10 +36,20 @@ import kotlinx.coroutines.test.setMain
  */
 private val NOW: Instant = Instant.parse("2026-09-25T10:15:30Z")
 
+/**
+ * El ViewModel con los ajustes y «Datos» que se le pasen. «Probar conexión» (fase 9) lleva el adaptador del
+ * modelo del PC doblado ([FakeBookQuestionModel]): estos tests no lo tocan, y lo que hace se comprueba en
+ * `AdvancedSettingsTest`.
+ */
 private fun viewModel(
     settings: SettingsRepository,
     data: SettingsData = FakeData(),
-) = SettingsViewModel(settings, Clock.fixed(NOW, ZoneOffset.UTC), data)
+) = SettingsViewModel(
+    settings,
+    Clock.fixed(NOW, ZoneOffset.UTC),
+    data,
+    ProbeRemoteModel(settings, FakeBookQuestionModel()),
+)
 
 /**
  * Lo que la sección «Datos» tiene en pantalla después de [act], **con un suscriptor puesto**:

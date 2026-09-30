@@ -61,9 +61,12 @@ private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
 /**
  * Ajustes (docs/07 §9): secciones plegadas con valores por defecto sensatos, una línea de
  * explicación por ajuste, el aviso de comparabilidad en cada ajuste que congela el snapshot y
- * «Restaurar» por sección, que restaura lo que la sección tiene en pantalla. Avanzado llega con su fase;
- * «Datos» llega con la fase 7. Los límites de velocidad, el suelo de palabra y los dos
- * tamaños de trozo se acotan entre sí, y el ViewModel guarda siempre ajustes coherentes.
+ * «Restaurar» por sección, que restaura lo que la sección tiene en pantalla. «Datos» llega con la fase 7 y
+ * «Avanzado / experimental», con el modelo del PC, con la fase 9. Los límites de velocidad, el suelo de
+ * palabra y los dos tamaños de trozo se acotan entre sí, y el ViewModel guarda siempre ajustes coherentes.
+ *
+ * El aviso de docs/10 §147b se pinta aquí y no dentro de su sección, porque es un diálogo: vive en su
+ * propia ventana y tiene que salir aunque la sección esté plegada.
  *
  * [notifications] **no tiene valor por defecto a propósito**: cada quien que pinte esta pantalla tiene
  * que decir qué sabe del permiso de avisar. Un defecto como «no hace falta» se quedaría puesto el día que
@@ -120,9 +123,13 @@ fun SettingsScreen(
             Section(SettingsSection.DATA, R.string.settings_section_data, state, onIntent) {
                 DataSection(state.data, onIntent)
             }
+            Section(SettingsSection.ADVANCED, R.string.settings_section_advanced, state, onIntent) {
+                AdvancedSection(state.advanced, onIntent)
+            }
             DiagnosticsSection(onIntent)
         }
     }
+    state.advanced.confirmation?.let { RemoteHostDialog(it, onIntent) }
 }
 
 @Composable
@@ -882,8 +889,11 @@ private fun Section(
     if (open) content()
 }
 
-/** Un ajuste: su etiqueta, su línea de explicación y si lo congela el snapshot (docs/07 §9). */
-private class Setting(
+/**
+ * Un ajuste: su etiqueta, su línea de explicación y si lo congela el snapshot (docs/07 §9). Interno, como
+ * [SwitchRow], porque la sección «Avanzado / experimental» vive en su propio fichero y usa los dos.
+ */
+internal class Setting(
     val label: Int,
     val description: Int,
     val frozen: Boolean = false,
@@ -976,7 +986,7 @@ private fun StepperRow(
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     setting: Setting,
     checked: Boolean,
     onChange: (Boolean) -> Unit,

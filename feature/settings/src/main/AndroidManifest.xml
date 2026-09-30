@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   El único permiso que Ajustes necesita, y nada más (CLAUDE.md, regla 7: INTERNET vive solo en
-  :qgen:remote y el manifiesto fusionado sigue sin declararlo).
+  :qgen:remote y de ningún otro sitio llega al fusionado; lo vigila NetworkPermissionOriginTest).
 
   POST_NOTIFICATIONS se declara **aquí** porque aquí se pide: al encender el interruptor de las
   pruebas de retención diferidas, que es cuando el permiso significa algo para el lector (docs/07 §9,

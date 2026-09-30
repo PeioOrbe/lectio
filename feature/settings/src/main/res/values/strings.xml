@@ -150,4 +150,50 @@
     <string name="settings_guide_level_point">Solo el punto</string>
     <string name="settings_guide_level_zone">Zona resaltada</string>
     <string name="settings_guide_level_zone_dim">Zona y resto atenuado</string>
+    <!--
+      Avanzado / experimental (docs/07 §9, sección 8), fase 9: el modelo del PC que escribe las preguntas
+      del libro (docs/10 §145–§148). No van al snapshot, sin aviso de comparabilidad: no cambian cómo se
+      presenta ninguna sesión.
+
+      Lo que cada cadena no puede callar (docs/00 P1, en las dos direcciones):
+      - de un libro que se sigue leyendo se envían también los trozos que ya estaban leídos (el relleno de
+        la cola), y lo dicen la descripción del interruptor y el aviso de §147b, que nombra host:puerto;
+      - encendida y sin confirmar, sin dirección que se entienda o con http fuera de la red local, no se
+        envía nada, y el estado lo dice con esas palabras;
+      - «no responde» lleva la pista de OLLAMA_HOST=0.0.0.0: Ollama escucha de fábrica solo en el propio
+        PC, y es el primer fallo de cualquiera que lo pruebe desde el móvil;
+      - las preguntas no son una medida: no mueven la velocidad, el nivel ni las estadísticas.
+      Ninguna promete un beneficio.
+    -->
+    <string name="settings_section_advanced">Avanzado / experimental</string>
+    <string name="settings_remote_note">Un modelo que corre en tu PC con Ollama escribe preguntas sobre lo que terminas de leer de tus propios textos, para que las respondas al acabar el libro o desde su ficha. Son preguntas generadas por un modelo: no son una medida y no cambian tu velocidad, tu nivel ni tus estadísticas.</string>
+    <string name="settings_remote_enabled">Preguntas del libro con el modelo de mi PC</string>
+    <string name="settings_remote_enabled_desc">Se envía cada trozo que terminas de leer, con un resumen de lo anterior de su capítulo; de un libro que ya habías empezado, también los trozos que leíste antes. Nunca el libro entero, nunca mientras lees y nunca los textos del corpus.</string>
+    <string name="settings_remote_server">Dirección del servidor</string>
+    <string name="settings_remote_server_desc">La de tu PC en tu red, por ejemplo http://192.168.1.20:11434. Desde el emulador, http://10.0.2.2:11434.</string>
+    <string name="settings_remote_server_empty">Escribe primero la dirección de tu PC.</string>
+    <string name="settings_remote_server_invalid">No se entiende esta dirección. Escribe algo como http://192.168.1.20:11434.</string>
+    <string name="settings_remote_server_cleartext">Una dirección http, sin cifrar, solo se admite dentro de tu red local. Fuera de ella, usa https.</string>
+    <string name="settings_remote_model">Modelo</string>
+    <string name="settings_remote_model_desc">El nombre que tiene en Ollama. Por defecto, %1$s.</string>
+    <string name="settings_remote_save">Guardar</string>
+    <string name="settings_remote_ready">Activado y confirmado para %1$s.</string>
+    <string name="settings_remote_not_confirmed">El envío a %1$s está sin confirmar: hasta que lo confirmes no se envía nada.</string>
+    <string name="settings_remote_no_server">Activado, pero sin una dirección que se entienda: no se envía nada.</string>
+    <string name="settings_remote_cleartext_refused">Activado, pero la dirección guardada es http fuera de tu red local: no se envía nada. Usa https o una dirección de tu red.</string>
+    <string name="settings_remote_confirm">Confirmar</string>
+    <string name="settings_remote_probe_note">Probar la conexión no envía ningún texto: solo pregunta al servidor su versión y qué modelos tiene.</string>
+    <string name="settings_remote_probe">Probar conexión</string>
+    <string name="settings_remote_probe_running">Probando la conexión…</string>
+    <string name="settings_remote_probe_ready">Conectado a Ollama %1$s, con el modelo %2$s.</string>
+    <string name="settings_remote_probe_model_missing">El servidor responde, pero no tiene el modelo %1$s. En el PC: ollama pull %1$s</string>
+    <string name="settings_remote_probe_available">Los que tiene: %1$s</string>
+    <string name="settings_remote_probe_unreachable">El servidor no responde. Comprueba que el PC está encendido, en la misma red y con Ollama abierto, y que Ollama escucha en la red y no solo en el propio PC (OLLAMA_HOST=0.0.0.0).</string>
+    <string name="settings_remote_probe_not_ollama">Esa dirección responde, pero no como un servidor de Ollama.</string>
+    <string name="settings_remote_probe_detail">Detalle: %1$s</string>
+    <string name="settings_remote_dialog_title">¿Enviar texto a tu PC?</string>
+    <string name="settings_remote_dialog_body">Los trozos que termines de leer de tus textos se enviarán a %1$s para que un modelo escriba preguntas sobre ellos; de un libro que sigas leyendo, también los trozos que ya habías leído. No lo actives con documentos confidenciales.</string>
+    <string name="settings_remote_dialog_cleartext">Por http el texto viaja sin cifrar, dentro de tu red local.</string>
+    <string name="settings_remote_dialog_confirm">Enviar a %1$s</string>
+    <string name="settings_remote_dialog_cancel">No enviar</string>
 </resources>

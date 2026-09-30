@@ -12,10 +12,15 @@ data class SettingsUiState(
     val expanded: Set<SettingsSection> = emptySet(),
     /** Lo que la sección «Datos» enseña, que no sale de los ajustes sino de las dos bases. */
     val data: DataUiState = DataUiState(),
+    /**
+     * La sección «Avanzado / experimental» (fase 9): los borradores de la dirección y del modelo, el
+     * estado del envío, «Probar conexión» y el aviso de docs/10 §147b.
+     */
+    val advanced: AdvancedUiState = AdvancedUiState(),
 )
 
 /**
- * Las secciones de docs/07 §9 que ya existen; las demás llegan con su fase.
+ * Las ocho secciones de docs/07 §9, en su orden. La 8 existe desde la fase 9 y solo con el modelo del PC.
  *
  * [resettable] dice si la sección tiene «Restaurar», y va en el enum y no en la pantalla porque es una
  * propiedad de la sección: «Datos» no tiene ningún ajuste que restaurar —solo acciones— y un botón que
@@ -56,6 +61,18 @@ enum class SettingsSection(val resettable: Boolean = true) {
      * Por eso `resettable = false`: aquí no hay ajustes, solo acciones.
      */
     DATA(resettable = false),
+
+    /**
+     * La sección 8 de docs/07 §9, «Avanzado / experimental», que llega con la fase 9 y trae una sola cosa:
+     * el modelo del PC que escribe las preguntas del libro (docs/10 §145–§148), con su dirección, su
+     * modelo, «Probar conexión» y el aviso de §147b. El LLM en el dispositivo no existe (§149c) y el
+     * seguimiento de la mirada es de la fase 10: no hay fila para ninguno de los dos, porque una fila que
+     * no cambia nada sería peor que no tenerla.
+     *
+     * Sí tiene «Restaurar», y restaura lo que enseña: apaga la función, vacía la dirección, devuelve el
+     * modelo de fábrica y borra el servidor aceptado y desde cuándo.
+     */
+    ADVANCED,
 }
 
 /**
@@ -211,7 +228,47 @@ sealed interface SettingsIntent {
     data object OpenSystemNotificationSettings : SettingsIntent
 
     data object Back : SettingsIntent
+
+    // --- «Avanzado / experimental» (fase 9): el modelo del PC. Los agrupa [RemoteModelIntent] ---
+
+    /** Lo escrito en el campo de la dirección. Queda en borrador hasta «Guardar» o el aviso. */
+    data class EditRemoteUrl(val text: String) : RemoteModelIntent
+
+    /** Lo escrito en el campo del modelo, también en borrador. */
+    data class EditRemoteModel(val text: String) : RemoteModelIntent
+
+    /**
+     * «Guardar», o la tecla de terminar de cualquiera de los dos campos: escribe los dos borradores. Con la
+     * función encendida y otra dirección, el envío queda sin confirmar y se abre el aviso (docs/10 §147b).
+     */
+    data object SaveRemote : RemoteModelIntent
+
+    /**
+     * El interruptor. Encender **no enciende**: con una dirección que sirve abre el aviso, y solo
+     * confirmarlo enciende; con una que no, dice por qué y lo deja apagado. Apagar apaga y borra el
+     * servidor aceptado, así que volver a encender vuelve a pedir el aviso.
+     */
+    data class SetRemoteEnabled(val enabled: Boolean) : RemoteModelIntent
+
+    /** «Confirmar» del aviso de un envío sin confirmar: vuelve a abrir el aviso para la dirección guardada. */
+    data object ReviewRemoteHost : RemoteModelIntent
+
+    /** «Enviar a host:puerto», el botón del aviso: el único camino que enciende la función. */
+    data object ConfirmRemoteHost : RemoteModelIntent
+
+    /** «No enviar», o cerrar el aviso tocando fuera: no se escribe nada. */
+    data object DismissRemoteDialog : RemoteModelIntent
+
+    /** «Probar conexión», con lo que hay escrito en los dos campos. */
+    data object ProbeRemote : RemoteModelIntent
 }
+
+/**
+ * Los intents de «Avanzado / experimental». Van aparte para que el ViewModel los atienda en su propio
+ * `when`: con ellos dentro, el de [SettingsIntent] pasaría del umbral de complejidad del proyecto, que es
+ * de todo el proyecto y no se sube por una sección.
+ */
+sealed interface RemoteModelIntent : SettingsIntent
 
 /**
  * Si los avisos de las sondas diferidas pueden llegar (`POST_NOTIFICATIONS`, API 33+).

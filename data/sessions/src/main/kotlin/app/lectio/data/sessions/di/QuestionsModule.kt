@@ -24,10 +24,11 @@ import javax.inject.Singleton
 /**
  * Preguntas, respuestas y la política que decide cuáles se usan (docs/06 §1).
  *
- * **El remoto y el del dispositivo no se montan**: son de fases posteriores, y un `null` aquí
- * significa «no disponible», que es lo que el resolutor entiende. Dejarlos fuera es también lo
- * que mantiene la regla 7 de `CLAUDE.md` —el permiso `INTERNET` solo en `:qgen:remote`— sin
- * necesidad de vigilarla: el módulo no está en el grafo.
+ * **El remoto y el del dispositivo no se montan en el resolutor**, y un `null` aquí significa «no
+ * disponible», que es lo que el resolutor entiende. El del dispositivo no se hace (docs/10 §149); el
+ * modelo del PC (`:qgen:remote`, fase 9) sí está en el grafo, pero no entra aquí, porque docs/10 §145
+ * manda que sus preguntas no pasen por el `QuestionResolver`: son del cuestionario del libro, que no
+ * es una medida, y viven en `SummaryModule`.
  */
 @Module
 @InstallIn(SingletonComponent::class)

@@ -156,6 +156,21 @@ fila; que un capítulo con todos sus trozos `FAILED` no tiene fila nunca y enton
 resume; los topes 15/2/2 y el turno sorteado de `book_quiz_v1` 🟦; y los tres motivos nuevos de
 `BookQuizUnavailable`.
 
+## Lo que la oleada 4 deja para las siguientes (integrada el 30-09-2026)
+
+- **Pendiente de la revisión**: si `EnqueueBookSummaries` lanza dentro de `SummaryQueueGate`,
+  `keepInSync` termina y la cola no se despierta hasta el siguiente arranque (lo mismo que
+  `RetentionQueueGate`). Y `StartBookQuiz` no tiene cerrojo: si la pantalla no protege «Empezar» del
+  doble toque, pueden salir dos cuestionarios del mismo alcance.
+- **Confirmar el aviso guarda también el modelo escrito**, además de `withRemoteModelConfirmed`: así
+  la pantalla no enseña un modelo mientras la cola usa otro. Se queda así.
+- **El cuestionario no empieza solo** desde la espera aunque lo pendiente se acabe (D15 literal): dice
+  «Ya no queda nada de este libro esperando a tu PC» y espera a «Empezar».
+- **DOCS**, además: el flujo de «Avanzado / experimental» tal como quedó (borradores hasta «Guardar»;
+  encender abre el aviso; «Confirmar» en NOT_CONFIRMED lo vuelve a abrir; «Restaurar» apaga, vacía la
+  dirección y devuelve `qwen3.5:9b`; en los tres estados que no envían, la línea de estado dice que no
+  se envía nada) y los estados de la pantalla del cuestionario con sus cadenas reescritas por P1.
+
 ## Reglas para quien implementa
 
 - **No ejecutes Gradle** (`./gradlew`, `gradlew.bat`) ni `--stop`: compila quien integra, y dos

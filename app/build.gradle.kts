@@ -42,6 +42,11 @@ dependencies {
     // de :app, y por `implementation` de :data:sessions no llega. Sin esto, el día que alguien inyecte
     // `RunDailyExport` —el trabajador periódico del grupo 3— :app no compila.
     implementation(project(":data:export"))
+    // El único módulo con INTERNET (CLAUDE.md, regla 7): el cliente del modelo que corre en el PC del
+    // usuario con Ollama (docs/10 §145–§148). Entra por su `RemoteModelModule`, que provee
+    // `BookQuestionModel` al grafo, y por su manifiesto, que trae el permiso y el texto en claro al
+    // fusionado; la app no lo nombra. Que los dos vengan solo de aquí lo vigila NetworkPermissionOriginTest.
+    implementation(project(":qgen:remote"))
     // Los extractores de la ingesta (docs/05 §2) entran en el grafo por su @IntoSet; la app no los nombra.
     implementation(project(":data:ingest-pdf"))
     implementation(project(":data:ingest-text"))
@@ -93,4 +98,40 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.robolectric)
     testRuntimeOnly(libs.junit.vintage.engine)
+}
+
+// La guarda automática de la regla 7 (NetworkPermissionOriginTest) lee dos cosas que Gradle no ve como
+// entradas de los tests de :app, y aquí se declaran a mano:
+//
+//  - El **informe del fusionado de manifiestos**, que dice de qué módulo o biblioteca viene cada permiso y
+//    cada atributo; el manifiesto fusionado solo dice qué hay. Lo escribe `process<Variante>MainManifest`
+//    (su `reportFile`, en `outputs/logs/manifest-merger-<variante>-report.txt`), y de ahí la dependencia.
+//    La ruta llega al test por una propiedad del sistema: sin ella el test falla, nunca pasa en vacío. Va
+//    en las dos variantes y no solo en la de depuración, que es la que corre el CI, para que
+//    `./gradlew :app:test` no falle en la de publicación por no encontrar el informe.
+//  - Las **fuentes de producción de todos los módulos**, donde busca quién abre conexiones. Sin
+//    declararlas, un `import java.net.URL` sin usar en otro módulo no cambia ningún `.class` del classpath
+//    de :app y el test saldría de la caché sin volver a mirarlas, también en el CI (el mismo motivo que
+//    las cadenas de :core:i18n).
+//
+// El CI no cambia: ya ejecuta testDebugUnitTest.
+val productionSources = fileTree(rootDir) {
+    include("**/src/main/**/*.kt", "**/src/main/**/*.java")
+    exclude("**/build/**", "**/.*/**")
+}
+tasks.withType<Test>().configureEach {
+    val variant = Regex("""test(\w+)UnitTest""").matchEntire(name)?.groupValues?.get(1) ?: return@configureEach
+    val report = layout.buildDirectory.file(
+        "outputs/logs/manifest-merger-${variant.replaceFirstChar { it.lowercase() }}-report.txt",
+    )
+    dependsOn("process${variant}MainManifest")
+    inputs
+        .file(report)
+        .withPropertyName("manifestMergerReport")
+        .withPathSensitivity(PathSensitivity.NONE)
+    inputs
+        .files(productionSources)
+        .withPropertyName("productionSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("lectio.manifestMergerReport", report.get().asFile.absolutePath)
 }
