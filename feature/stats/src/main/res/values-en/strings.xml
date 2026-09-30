@@ -273,7 +273,10 @@
     <string name="stats_chart_left_out">Not drawn from this group: %1$d with no comprehension measured, %2$d outside the analysis, %3$d from the full session’s pair (three questions, which are not a measurement on their own), %4$d with no effective speed stored, and %5$d whose reading speed is unknown. None of them is a zero.</string>
     <string name="stats_chart_shift">What this chart is after is not pushing the points to the right: it is shifting the whole curve up and to the right. A single point further right can be the text, the day, or the luck of six questions.</string>
     <!-- What TalkBack hears of the plot: a chart with no description does not exist for someone who cannot see it (docs/07 §10). -->
-    <string name="stats_chart_description">Scatter plot of group %1$s: %2$d readings, between %3$d and %4$d WPM, with corrected comprehension between %5$d %% and %6$d %%. %7$s</string>
+    <plurals name="stats_chart_description">
+        <item quantity="one">Scatter plot of group %1$s: %2$d reading, between %3$d and %4$d WPM, with corrected comprehension between %5$d %% and %6$d %%. %7$s</item>
+        <item quantity="other">Scatter plot of group %1$s: %2$d readings, between %3$d and %4$d WPM, with corrected comprehension between %5$d %% and %6$d %%. %7$s</item>
+    </plurals>
     <string name="stats_chart_description_curve">There is a curve fitted to %1$d observations, and it crosses the %2$d %% corrected target at %3$d WPM.</string>
     <string name="stats_chart_description_unreachable">There is a curve fitted to %1$d observations and its asymptote, %2$d %% corrected, is below the target: no speed reaches it.</string>
     <string name="stats_chart_description_few">There is no fitted curve: %1$d observations are needed and there are %2$d.</string>

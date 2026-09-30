@@ -472,8 +472,9 @@ private fun chartDescription(
         }
     }
     val comprehensions = chart.cloud.map { it.comprehensionCorrected }
-    return stringResource(
-        R.string.stats_chart_description,
+    return pluralStringResource(
+        R.plurals.stats_chart_description,
+        chart.cloud.size,
         bucketName,
         chart.cloud.size,
         scale.observedFromWpm.roundToInt(),

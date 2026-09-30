@@ -298,7 +298,10 @@
     <string name="stats_chart_left_out">De este grupo no se dibujan: %1$d sin comprensión medida, %2$d fuera del análisis, %3$d del par de la sesión completa (tres preguntas, que no son una medida por sí solas), %4$d sin velocidad efectiva guardada y %5$d de las que no se sabe a qué velocidad se leyeron. Ninguna es un cero.</string>
     <string name="stats_chart_shift">Lo que este gráfico busca no es empujar los puntos a la derecha: es desplazar la curva entera hacia arriba y a la derecha. Un punto suelto más a la derecha puede ser el texto, el día o el azar de seis preguntas.</string>
     <!-- Lo que oye TalkBack del dibujo: un gráfico sin descripción no existe para quien no lo ve (docs/07 §10). -->
-    <string name="stats_chart_description">Dispersión del grupo %1$s: %2$d lecturas, entre %3$d y %4$d WPM, con la comprensión corregida entre el %5$d %% y el %6$d %%. %7$s</string>
+    <plurals name="stats_chart_description">
+        <item quantity="one">Dispersión del grupo %1$s: %2$d lectura, entre %3$d y %4$d WPM, con la comprensión corregida entre el %5$d %% y el %6$d %%. %7$s</item>
+        <item quantity="other">Dispersión del grupo %1$s: %2$d lecturas, entre %3$d y %4$d WPM, con la comprensión corregida entre el %5$d %% y el %6$d %%. %7$s</item>
+    </plurals>
     <string name="stats_chart_description_curve">Hay curva ajustada a %1$d observaciones, y cruza el objetivo del %2$d %% corregido en %3$d WPM.</string>
     <string name="stats_chart_description_unreachable">Hay curva ajustada a %1$d observaciones y su asíntota, del %2$d %% corregido, queda por debajo del objetivo: ninguna velocidad lo alcanza.</string>
     <string name="stats_chart_description_few">No hay curva ajustada: hacen falta %1$d observaciones y hay %2$d.</string>
