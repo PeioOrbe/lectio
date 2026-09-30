@@ -187,6 +187,83 @@ resume; los topes 15/2/2 y el turno sorteado de `book_quiz_v1` 🟦; y los tres 
   restauración no dice que el fichero se subió de la v10.
 - La ficha navega al cuestionario con `launchSingleTop`, por el doble toque.
 
+## Arreglos de la revisión adversarial (30-09-2026)
+
+Seis lentes y dos refutadores por hallazgo: **24 hallazgos, ninguno tumbado** (cuatro con un voto en
+contra), unos 20 distintos. Lo que se decide, y manda sobre los contratos de área cuando chocan: donde un
+refutador alegó «está decidido así», se mira si lo decidido hace daño, y si lo hace se cambia.
+
+**R1 — La cola distingue por qué no avanza** (hallazgos 3, 4, 11, 12, 14, 18).
+
+- `ModelOutcome.Unreachable` gana `reachedServer: Boolean = false`: **true** con un 5xx o un plazo de
+  lectura agotado después de conectar (el PC contestó o aceptó la conexión); **false** con la conexión
+  rechazada, sin ruta, host desconocido, plazo de conexión o dirección mala.
+- `ModelOutcome.ServerIncompatible(detail: String)`, nuevo: un 3xx, un 401, 403 o 405, un 404 que no es
+  de modelo, y un 2xx cuyo **sobre** no es una respuesta de chat de Ollama (el JSON de dentro que no se
+  entiende sigue siendo `Unusable`, de contenido). Un 400 sigue siendo `Unusable`.
+- `KeyVerifier`: un modelo ausente durante la verificación sale como `ModelOutcome.ModelMissing`, no como
+  «UNREACHABLE: MODEL_MISSING».
+- `ProcessSummaryQueue`: `Unreachable(reachedServer = false)` → `markWaiting("UNREACHABLE: …")` y la pasada
+  para (`QueueStop.UNREACHABLE`, el trabajador reintenta). `Unreachable(reachedServer = true)` →
+  `markWaiting("SERVER_ERROR: …")`, **sin gastar intento**, y la pasada **salta ese texto y sigue con los
+  demás**; `SummaryQueueOrder` pone detrás los textos cuya última unidad acabó en SERVER_ERROR (por
+  `lastAttemptAt`), sin tocar `attempts`. `ServerIncompatible` → `markWaiting("SERVER_INCOMPATIBLE: …")`
+  sin gastar intento y la pasada para con `QueueStop.SERVER_INCOMPATIBLE` (el trabajador **no** reintenta:
+  espera a un cambio de Ajustes, al arranque o a la salida del lector). `ModelMissing` como hasta ahora,
+  pero el trabajador **sí** reintenta con backoff (así un `ollama pull` posterior se nota solo).
+- CONTENT_MISSING deja la fila en espera **sin tocar `lastAttemptAt`** (no hubo intento).
+- `BookGeneration`: `lastAttemptReachedServer: Boolean?` se sustituye por `lastProblem: QueueProblem?`,
+  `enum class QueueProblem { UNREACHABLE, SERVER_ERROR, SERVER_INCOMPATIBLE, MODEL_MISSING, NOT_SENDABLE }`,
+  leído del `lastError` de la fila con el `lastAttemptAt` más reciente (NOT_SENDABLE: TOO_LONG,
+  SEGMENT_MISSING, SEGMENT_CHANGED o NOTHING_TO_SUMMARIZE, que el móvil cierra sin enviar); null si esa
+  fila llegó al PC y se procesó, o si no hubo intentos. Gana `chunksWithoutBody: Int` (filas CHUNK
+  PENDING en CONTENT_MISSING), que **no** cuentan en `chunksPending` ni hacen `bookPending`.
+  `waitingForPc` exige además `lastProblem` fuera de {MODEL_MISSING, SERVER_INCOMPATIBLE}.
+- `BookQuizUnavailable` gana `SERVER_INCOMPATIBLE`, `MODEL_MISSING`, `CONTENT_MISSING` y `NOT_SENDABLE`.
+  Precedencia: TEXT_MISSING, NOT_ELIGIBLE, NOTHING_READ, DISABLED, NEEDS_SETTINGS, SERVER_INCOMPATIBLE,
+  MODEL_MISSING, WAITING_FOR_PC, CONTENT_MISSING, NOT_SENDABLE, NOT_SENT y NO_QUESTIONS. «Tu PC procesó lo
+  leído y no quedó ninguna pregunta utilizable» es **solo** NO_QUESTIONS, cuando el último intento llegó
+  al PC y se procesó. Textos (ES; EN equivalente):
+  - SERVER_INCOMPATIBLE: «La dirección de Ajustes no responde como un Ollama que entienda la petición.
+    Revisa la dirección, o actualiza Ollama: hace falta la 0.5 o posterior.» (+ «Abrir Ajustes»)
+  - MODEL_MISSING: «Tu PC no tiene el modelo %s. En el PC: ollama pull %s, o cambia el modelo en
+    Ajustes.» (+ «Abrir Ajustes»; sin «se pone al día sola»)
+  - CONTENT_MISSING: «Falta el texto de este libro en el móvil (una restauración no lo trae): vuelve a
+    importar el original.»
+  - NOT_SENDABLE: «No se envió nada de este libro: sus trozos son demasiado largos para el modelo. Baja
+    el tamaño del trozo en Ajustes y vuelve a importar el texto.»
+  - En la espera, SERVER_ERROR añade «La última vez tu PC contestó con un error; se vuelve a intentar
+    solo», y UNREACHABLE conserva «La última vez no se pudo conectar con tu PC».
+
+**R2 — La pasada no se repite sin fin** (hallazgos 9 y 15). Si WorkManager para el trabajador por tiempo
+(`STOP_REASON_TIMEOUT`) con una unidad en curso, esa unidad **gasta un intento**: una unidad que no cabe
+en una ventana acaba FAILED tras `MAX_ATTEMPTS` en vez de repetirse siempre. `ProcessSummaryQueue` expone
+la unidad en curso; el KDoc de `PASS_BUDGET` cuenta las llamadas reales de cada unidad.
+
+**R3 — Encender no rellena libros no tocados** (hallazgos 2 y 13). `enqueueAllInPipeline` ya no crea
+filas CHUNK: solo promueve capítulo y libro de los textos que están en la cola. El relleno de trozos
+leídos antes solo lo hacen `enqueueRead` y `enqueueTouchedSince`, como dice el aviso.
+
+**R4 — La identidad de un conjunto del libro incluye su texto** (hallazgo 10):
+`BookQuestionMarks.versionOf(promptVersion, model, level, textId)` = `"$promptVersion/$model@$textId+book-$level"`
+(con `#`, `+`, `@` y `/` del id cambiados por `_`); `levelOf` e `isBookSet` no cambian.
+
+**R5 — Lo demás de la cola:** el transporte abre http con `Proxy.NO_PROXY` (hallazgo 16); la cita
+partida con «...» se ancla en la última aparición del primer tramo antes del segundo (17);
+`SummaryQueueGate` captura por emisión las excepciones que no son cancelación, registra solo el tipo y
+sigue (19).
+
+**R6 — Pantallas y textos:** `book_place_percent` es una **posición** y lo dice («vas por el %1$d %» /
+«at %1$d%%»), en vez de «leído» (1 y 21); «¿Parar aquí?» promete volver a la palabra **mientras no leas
+otro trozo de este libro desde la lista** (5); la tarjeta de la ficha no enseña la nota del tamaño cuando
+el botón retoma uno empezado (6); el diccionario define `sitting_id` vacío como «no la abrió una tanda»
+(7); el lector va al cuestionario con `launchSingleTop` y emite `OpenBookQuiz` **una sola vez** (23, 24).
+
+**R7 — El lector:** `PresentationWindowEffects` cuenta **por ventana** (el primer `enter` guarda el modo y
+esconde las barras; el último `exit` lo repone) (8); una continuación que quedó abierta sin fragmentos se
+retoma en la palabra del marcador, no en la 0 (20); al encadenar, el trozo siguiente empieza en su
+marcador si lo tiene (22).
+
 ## Reglas para quien implementa
 
 - **No ejecutes Gradle** (`./gradlew`, `gradlew.bat`) ni `--stop`: compila quien integra, y dos
