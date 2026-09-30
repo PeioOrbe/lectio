@@ -7,6 +7,25 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Funcionalidad
 
+- **feature/reader, home, library, app, data/export:** leer de corrido y el cuestionario al final del libro (aa0e095e)
+- **app, data/sessions, feature:** la cola con WorkManager, Ajustes «Avanzado» y el cuestionario del libro (14559e6f)
+- **domain, core/ui, data/sessions:** la cola del modelo, las tandas y el dominio del cuestionario (749c2b10)
+- **domain, data, qgen/remote:** el progreso del libro, el plan de la cola y el cliente de Ollama (d9bff4c8)
+- **core, engine/ingest, qgen/api:** la v11 y los cimientos de leer un libro de corrido (bd46967a)
+- **feature/experiments, app:** los dos botones que faltaban, con su navegación (319790cb)
+- **core/model, domain:** escribir la sesión de una plaza y la de una ronda (07e8fdb4)
+- **app, feature/reader, feature/home:** la navegación, el cableado y el WPM oculto en un experimento (7eed0b35)
+- **feature/experiments:** el módulo 42, con la lista, el preregistro y el informe (e30ee606)
+- **feature/settings:** los dos avisos nuevos de la restauración, en los dos idiomas (b67b418d)
+- **data/export, data/sessions:** los tres ficheros del paquete, el volcado y la restauración (4505e0ac)
+- **data/sessions, domain:** Room detrás de los puertos, y el compilador como guarda (c3715745)
+- **domain:** el informe de un experimento, que se había quedado sin dueño (3cc939fc)
+- **domain:** la sesión de una plaza, la reserva de textos y el nivel 7 (cbd26f66)
+- **domain:** el calendario de las pruebas de transferencia y su equiparación (a8107a88)
+- **domain:** el reparto contrapesado y el preregistro, con sus nueve negativas (ef7c8a1b)
+- **engine/metrics, domain:** los puertos del experimento y la comparación entre dos brazos (20236798)
+- **core/database:** lectio.db v10, con el experimento preregistrado y la transferencia (fefddda4)
+- **core/model:** los registros del experimento y el catálogo de los cinco (434a1434)
 - **feature/home, app:** al panel se llega cuando quieres, no solo al acabar una sesión (ee843db3)
 - **feature/stats:** el dashboard de docs/07 §8.1-8.3 (5410e0c3)
 - **feature/settings:** Ajustes → Datos, y el permiso de los avisos (d03f8e51)
@@ -182,6 +201,8 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Correcciones
 
+- **fase-9:** los arreglos de la revisión adversarial (R1-R7) (c7f9468f)
+- normalizar gradlew.bat, que venía con CRLF en el blob (854ebc20)
 - el barrido de honestidad del cierre de la fase 7 (e917ef3d)
 - «los cuerpos de los textos viajan con el respaldo del sistema» era falso (8fd02424)
 - **feature/import:** dos llamadas a Android sueltas en viewModelScope (535e4dc9)
@@ -451,6 +472,18 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Documentación
 
+- la fase 9 repartida en docs/, con G439-G502 y la auditoría de datos (37b5b661)
+- **fase-9:** los arreglos de la revisión adversarial (R1-R7) (1aa84961)
+- **fase-9:** lo que la oleada 2 deja para las siguientes (ef239ee0)
+- **fase-9:** contratos de las tres áreas, la crítica y las decisiones del integrador (37bf690c)
+- abrir la fase 9 reducida a leer un libro y responder sus preguntas (bd243864)
+- dos afirmaciones más que el barrido no cazó (5f26e9b2)
+- el cierre de la fase 8, y las siete afirmaciones que dejó falsas (f50381ed)
+- la capa D escrita, y el criterio con lo comprobado en el emulador (4e987174)
+- la capa C escrita, y el apartado de estado corregido contra su propio diff (050f9113)
+- la capa B escrita, con la dispersión definida y dos afirmaciones corregidas (8d8a4d43)
+- la fase 8 abierta con su criterio, y la capa A escrita en docs/09 §15 (65ba04d7)
+- CHANGELOG regenerado al cerrar la fase 7 (4535e590)
 - la fase 7 cerrada por dentro, con G320-G333 (adc1ff35)
 - el grupo 2 de la fase 7, cerrado, con G311-G319 (4dfff77a)
 - el grupo 2 de la fase 7, y las catorce decisiones que tomó (G297-G310) (17a00917)
@@ -579,6 +612,10 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Mantenimiento
 
+- ignorar los volcados de una JVM que se muere (bc25f92f)
+- **deps:** Bump gradle-wrapper from 9.7.1 to 9.8.0 (414b6a3d)
+- **deps:** Bump the tests group with 5 updates (a21e0f94)
+- **deps:** Bump the androidx group with 2 updates (b8a5d9f0)
 - **deps:** WorkManager, hilt-work y Vico al catálogo (fase 7) (e037326f)
 - **core/database:** el 8.json de lectio.db, que faltaba en git (2d1d65f8)
 - **agents:** la memoria del revisor-motor tras la oleada 4 (5fe01e7a)
