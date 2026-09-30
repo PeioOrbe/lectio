@@ -802,8 +802,24 @@ De los seis: **tres cumplidos, uno cumplido por dentro y dos no cumplidos**. Los
 - **La precondición del experimento D** (doc. 09 G63 y G93): la igualdad de duración entre el modo 4 y el modo 2 al mismo WPM nominal tiene una precondición, `fit.exact`, que a mucha velocidad con grupos cortos es falsa. **Resuelta antes y no después** (G356): el preregistro rechaza un brazo con grupos por encima de `60 000 / coste fijo` —**750 WPM** con los 80 ms de partida—. El tope es **necesario y no suficiente** —las pausas de frase y de párrafo comen el mismo presupuesto, §3.1—, así que rechaza lo imposible y **el informe dice que no filtra** por `fit.exact`, que es la otra mitad que G63 dejaba elegir. La aritmética y los tres límites que esto **no** cubre, en §3.1.
 - **Qué hacer con `session_block.framePeriodNanos`** (doc. 09 §13 punto 6, G172): guarda el periodo de fotograma medido de cada fragmento y **no entra en `timingValid`**, a propósito. **Decidido: el informe no filtra y no inventa umbral**; cuenta cuántas lecturas traen periodo medido y la mayor desviación relativa observada, y lo dice (§3.2).
 
-### Fase 9 — EPUB y LLM opcional (2 semanas)
-EPUB · generador remoto con clave del usuario · promoción de conjuntos a calidad A · evaluación del LLM en dispositivo y decisión de incluirlo o no.
+### Fase 9 — LLM aplicado: leer un libro y responder sus preguntas (abierta el 30-09-2026)
+
+El plan decía «EPUB y LLM opcional»: EPUB, generador remoto con clave del usuario, promoción de conjuntos a calidad A y evaluación del LLM en el dispositivo. **Se reduce, por decisión del usuario al abrirla, a una sola función**: leer un libro **de corrido** —la app lleva la cuenta de por dónde va, en qué capítulo y en qué página, sin que haya que decidir cuánto se lee— y, **al terminarlo, responder preguntas de opción múltiple** que genera un modelo local que corre en el PC del usuario con Ollama. Salen del plan el EPUB, el LLM en el dispositivo, la promoción a calidad A y cualquier API de pago (doc. 10, decisiones de la fase 9). Se hace en la rama `fase-9-llm-aplicado`.
+
+**Cómo trabaja el modelo**, porque su contexto es pequeño: por **trozo** recibe el trozo y el resumen de lo anterior de su capítulo, y devuelve un resumen de unas 80 palabras y una o dos preguntas; por **capítulo**, con los resúmenes de sus trozos y no con el texto; por **libro**, con los de los capítulos. Las preguntas son de idea principal, inferencia y causa, nunca de fechas, cifras o nombres sueltos. Cada pregunta de trozo trae una **cita literal** que la app busca en el texto para enseñar la evidencia al corregir, y una **segunda llamada comprueba la clave**: en la prueba del 30-09-2026 sobre tres textos del corpus, `gemma4` marcó mal la respuesta correcta en tres de seis preguntas, y `qwen3.5:9b` —el elegido, unos 10 s por trozo en una RTX 3070— en ninguna. El modelo **no trabaja mientras el lector presenta palabras** (regla 4): la cola se procesa al cerrar el lector, al abrir la app y con reintentos si el PC no responde.
+
+**Las preguntas del libro no son una medida.** No mueven el adaptativo, no entran en la línea base, la transferencia ni los experimentos (regla 8) y se etiquetan como generadas por un modelo. Las preguntas inmediatas de cada trozo siguen siendo las del heurístico local: el modelo del PC no entra en el `QuestionResolver`.
+
+**Criterio de aceptación** (propuesto al abrirla, porque este documento no lo traía):
+
+1. **Leer de corrido.** Al terminar un trozo se sigue con el siguiente sin resumen intermedio; al parar se guarda la palabra exacta y se retoma ahí otro día; el lector y la ficha dicen el capítulo, el porcentaje y, en los PDF importados desde esta fase, la página del original.
+2. **La v10 → v11** con su migración y su test, y lo nuevo en el volcado y la restauración.
+3. **Con un servidor falso en los tests:** la cola en orden (trozo, capítulo, libro), los reintentos, la cita convertida en posición, la verificación de la clave y la puerta de calidad; y ninguna llamada al modelo con un bloque en curso.
+4. **Solo `:qgen:remote` declara `INTERNET`**, comprobado por una guarda automática, y HTTP sin cifrar solo hacia la red local.
+5. **El cuestionario del libro** se ofrece al terminarlo y desde la ficha, corrige con la evidencia, da el resultado por capítulo y no toca el adaptativo ni las medias.
+6. **En el emulador, contra el Ollama del PC** (`10.0.2.2`): importar un PDF, leerlo de corrido, cerrar, ver las preguntas generadas y responderlas.
+7. **El CI entero en verde**, con las capturas nuevas.
+8. **Del usuario:** leer un libro en su móvil contra su PC.
 
 ### Fase 10 — Eye tracking experimental (abierta)
 Implementación con webcam, calibración, métricas gruesas, todo marcado como experimental.

@@ -119,8 +119,22 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **8 — experimentos y transferencia, abierta el 26-09-2026** en la rama
-`fase-8-experimentos`, que sale de `main` con la fase 7 ya fusionada (PR #14, merge `f28ab93b`).
+Fase actual: **9 — LLM aplicado, abierta el 30-09-2026** en la rama `fase-9-llm-aplicado`, que sale
+de `main` con la fase 8 ya fusionada (PR #18, merge `09a8b745`). **Reducida por decisión tuya** a una
+sola función: leer un libro **de corrido** —la app lleva la cuenta del capítulo, la página y la palabra
+exacta— y, al terminarlo, responder preguntas A–D que genera un **modelo local en tu PC con Ollama**
+(`qwen3.5:9b`). Fuera: EPUB, LLM en el móvil, promoción a calidad A y APIs de pago. El modelo trabaja
+por niveles —trozo, capítulo, libro— porque su contexto es pequeño, nunca mientras el lector presenta
+(regla 4), y sus preguntas **no son una medida**: no mueven el adaptativo (regla 8). Las decisiones, en
+`docs/10` (cabecera y §145–§149); el criterio de aceptación, en `docs/08` §8.
+
+**Un hueco que no es de la fase y corre prisa (H14, sin decidir):** revisar un ítem es conocer su
+respuesta, así que A5 sobre los textos de la línea base la contamina. No empieces A5 por los
+reservados hasta decidirlo.
+
+Fase anterior: **8 — experimentos y transferencia, abierta el 26-09-2026 y fusionada en `main` con el
+PR #18** el 30-09-2026, en la rama `fase-8-experimentos`, que salió de `main` con la fase 7 ya
+fusionada (PR #14, merge `f28ab93b`).
 Son el preregistro, `ExperimentRunner` con su contrapeso, los cinco experimentos base, las seis
 pruebas de transferencia y sus informes (`docs/08` §2–§4 y §8). `docs/08` no le pone criterio de
 aceptación: se le puso uno al abrirla, en seis puntos, en su §8.

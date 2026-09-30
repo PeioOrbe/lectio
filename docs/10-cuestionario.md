@@ -22,6 +22,8 @@
 
 > **Decisiones de la fase 8 (26-09-2026):** con la propuesta de la fase se aprobaron las que la bloqueaban —**§129a** (el preregistro bloqueado al empezar, y sin borrador: la fila nace en «Empezar»), **§131b** (sin valor p: la diferencia se compara con la dispersión propia) y **§179c** a partir de esta fase (el WPM del lector se oculta durante los bloques de un experimento)— y cinco que este documento no tiene: que **D compara el modo 4 contra el modo 2** y no contra el 1, resolviendo la contradicción que doc. 09 §11 dejó abierta; que el **WPM de los brazos con marcapasos se congela en el preregistro**; que **superar la prueba del nivel 7** es una prueba de transferencia número 2 medida con comprensión bruta ≥ 0,80; que si ningún texto cumple las **tolerancias de equiparación** de doc. 08 §4.2 se usa el más cercano y la fila lo dice; y que **C se retira de la v1**. Se aplicaron con su recomendación §132b y §134c. Cada una lleva su línea ✅. El criterio de aceptación de la fase, que no lo traía, y sus cuatro capas, en doc. 08 §8; las decisiones que tomó el código, en doc. 09 §15.
 
+> **Decisiones de la fase 9 (30-09-2026):** la fase se reduce, por decisión tuya al abrirla, a una sola función: **leer un libro de corrido y, al terminarlo, responder preguntas que genera un modelo local que corre en tu PC con Ollama**. Salen del plan el EPUB (§66), el LLM en el dispositivo (§149c), la promoción de conjuntos a calidad A (doc. 06 §4) y cualquier API de pago. §145 queda en un generador que apunta a tu propio PC, apagado por defecto y aislado en `:qgen:remote`; §146 en la API propia de Ollama con dirección y modelo en Ajustes; §147b; y §148b, que envía el trozo y el resumen de lo anterior. Tres que este documento no tiene: el modelo trabaja **por niveles** —trozo, capítulo y libro— porque su contexto es pequeño; **nunca mientras el lector presenta palabras** (regla 4); y las preguntas del libro **no mueven el adaptativo ni son una medida**. Cada una lleva su línea ✅. El criterio de aceptación, en doc. 08 §8.
+
 ---
 
 ## §1 · Identidad y alcance
@@ -718,6 +720,8 @@
 → *Recomiendo **d**. Solo necesitamos texto y capítulos; Readium es un lector completo.*
 
 ✅ **Decidido: d** (19-09-2026, por recomendación). Llega con el EPUB, en la fase 9.
+
+✅ **Revisado al abrir la fase 9** (30-09-2026): el EPUB **sale del plan** por decisión tuya. El analizador propio queda descrito en doc. 05 §2.2 y sin hacer; si algún día hace falta, esta decisión sigue valiendo.
 
 **67. ¿Compartir texto desde otras apps?** (`ACTION_SEND` / `PROCESS_TEXT`)
 - a) No
@@ -1578,6 +1582,8 @@ ya no puede cambiar cómo se leyó.
 
 → *Recomiendo **c**.*
 
+✅ **Decidido: c, con otro destino** (30-09-2026): el generador de `:qgen:remote` existe, apagado por defecto y aislado en su módulo —el único que declara `INTERNET`—, pero no llama a un proveedor de pago: llama a **tu propio PC**, a un modelo local que sirve Ollama en tu red. Solo trabaja para el cuestionario del libro y **no entra en el `QuestionResolver`**: las preguntas inmediatas de cada trozo siguen siendo las del heurístico local, y así ninguna sonda de retención reenvía un trozo.
+
 **146. Proveedor**
 - a) Solo uno, fijo
 - b) **Interfaz genérica compatible con OpenAI, para que valga cualquiera**
@@ -1585,6 +1591,8 @@ ya no puede cambiar cómo se leyó.
 - d) Que el usuario ponga la URL base y el modelo
 
 → *Recomiendo **b + d**.*
+
+✅ **Decidido: d, sin b** (30-09-2026): la dirección del servidor y el modelo los pones tú en Ajustes, pero el cliente habla la **API propia de Ollama** y no la compatible con OpenAI, porque es la que deja fijar el contexto en cada llamada, apagar el razonamiento de los modelos que lo tienen y exigir un esquema JSON. Va detrás de una interfaz: otro servidor sería otro adaptador. Modelo de partida, **`qwen3.5:9b`**, elegido con una prueba real sobre tres textos del corpus: unos 10 s por trozo y las seis claves bien marcadas, mientras que `gemma4` marcó mal la respuesta correcta en tres de sus seis preguntas. De esa prueba sale también que cada pregunta pasa por una **segunda llamada que comprueba su clave**.
 
 **147. Aviso antes de la primera llamada**
 - a) Aviso breve
@@ -1594,6 +1602,8 @@ ya no puede cambiar cómo se leyó.
 
 → *Recomiendo **b**.*
 
+✅ **Decidido: b** (30-09-2026, por recomendación): el aviso nombra el servidor —la dirección de tu PC— y se confirma al activar la función y cada vez que cambia la dirección.
+
 **148. ¿Qué se envía?**
 - a) El documento entero
 - b) **Solo el segmento**
@@ -1602,6 +1612,8 @@ ya no puede cambiar cómo se leyó.
 
 → *Recomiendo **b/d**.*
 
+✅ **Decidido: b** (30-09-2026): al modelo le llega un trozo y el resumen de lo anterior de su capítulo; al nivel del capítulo y del libro, solo resúmenes. **Nunca el libro entero.** La **d** se descarta: revisar un trozo antes de enviarlo es leerlo antes de leerlo.
+
 **149. LLM en el dispositivo**
 - a) Se implementa en la fase 9
 - b) **Se evalúa en 20 textos y se decide con los resultados**
@@ -1609,6 +1621,8 @@ ya no puede cambiar cómo se leyó.
 - d) Se implementa más adelante, si el generador local se queda corto
 
 → *Recomiendo **b**. Son cientos de megabytes y calidad irregular en español: conviene medir la mejora real antes de pagarla.*
+
+✅ **Decidido: c** (30-09-2026): no hay LLM en el dispositivo; el modelo local corre en tu PC (§145). La biblioteca que citaba doc. 02 §1.3, MediaPipe `tasks-genai`, está además en modo de solo mantenimiento, y Google remite a LiteRT-LM.
 
 ---
 
