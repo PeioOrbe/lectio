@@ -11,6 +11,7 @@ import app.lectio.core.model.UserPreferences
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -102,14 +103,102 @@ class CsvTest : StringSpec({
         }
     }
 
-    "sessions.csv y steps.csv acaban en continued_to_end y sitting_id, sin mover nada de lo que había" {
-        // Las dos de la v11 van AL FINAL: un script que lee por posición no se entera. Y las que había
-        // siguen donde estaban: la primera y la penúltima de antes no se mueven.
-        SessionCsv.HEADER.takeLast(2) shouldBe listOf("continued_to_end", "sitting_id")
-        StepCsv.HEADER.takeLast(2) shouldBe listOf("continued_to_end", "sitting_id")
+    "sessions.csv y steps.csv acaban en el bloque cfg_*, y detrás de las dos de la v11" {
+        // Cada tanda de columnas nuevas va AL FINAL, detrás de la anterior: un script que lee por
+        // posición no se entera de ninguna. Así que lo que se fija es la secuencia del final entera,
+        // no solo la última tanda, y que lo de antes no se haya movido.
+        val cola = listOf("continued_to_end", "sitting_id") + ConfigCsv.HEADER
+        SessionCsv.HEADER.takeLast(cola.size) shouldBe cola
+        StepCsv.HEADER.takeLast(cola.size) shouldBe cola
         SessionCsv.HEADER.first() shouldBe "session_id"
-        SessionCsv.HEADER[SessionCsv.HEADER.size - 3] shouldBe "experiment_arm"
-        StepCsv.HEADER[StepCsv.HEADER.size - 3] shouldBe "accuracy"
+        SessionCsv.HEADER[SessionCsv.HEADER.size - cola.size - 1] shouldBe "experiment_arm"
+        StepCsv.HEADER[StepCsv.HEADER.size - cola.size - 1] shouldBe "accuracy"
+        withClue("y el bloque es el mismo y en el mismo orden en los dos: quien lea los dos ficheros") {
+            SessionCsv.HEADER.takeLast(ConfigCsv.HEADER.size) shouldBe
+                StepCsv.HEADER.takeLast(ConfigCsv.HEADER.size)
+        }
+    }
+
+    "la lectura en dos columnas se separa de la condición de control, que es para lo que están las cfg_*" {
+        // El defecto que trajo estas columnas: el texto continuo en dos columnas (docs/10 §119c) se
+        // guarda con el modo de la condición de control y lo único que los distingue es su
+        // configuración congelada. Sin cfg_column_count, una media del modo 1 calculada fuera de la
+        // app mezcla dos condiciones que la app sí separa (readsInColumns, :domain).
+        val prefs = UserPreferences()
+        val control = sesion().copy(
+            mode = ReadingMode.CONVENTIONAL,
+            config = SessionConfigSnapshot.of(prefs, lexiconId = "lex-1", orpAbSeed = null).copy(columnCount = 1),
+        )
+        val enColumnas = control.copy(
+            config = control.config.copy(columnCount = 2),
+        )
+
+        val columna = SessionCsv.HEADER.indexOf("cfg_column_count")
+        columna shouldBeGreaterThan -1
+        SessionCsv.row(control)[columna] shouldBe "1"
+        SessionCsv.row(enColumnas)[columna] shouldBe "2"
+        withClue("y el modo, que es por lo que se agruparía sin esta columna, es el mismo en las dos") {
+            val modo = SessionCsv.HEADER.indexOf("mode")
+            SessionCsv.row(control)[modo] shouldBe SessionCsv.row(enColumnas)[modo]
+        }
+    }
+
+    "las cfg_* de un paso son las suyas y no las de la sesión: para eso está steps.csv" {
+        // Una sesión con plan cambia de condición de un paso al siguiente —el par con y sin ORP, el
+        // paso de grupos, el de las fijaciones—. Si el paso exportara la configuración de la sesión,
+        // steps.csv no serviría para lo que su KDoc dice que sirve.
+        val sesion = sesion()
+        val paso = SessionStepRecord.mirrorOf(sesion).copy(
+            config = sesion.config.copy(wordsPerFixation = 3, guideLevel = 2),
+        )
+
+        val grupos = StepCsv.HEADER.indexOf("cfg_words_per_fixation")
+        val guia = StepCsv.HEADER.indexOf("cfg_guide_level")
+        StepCsv.row(paso)[grupos] shouldBe "3"
+        StepCsv.row(paso)[guia] shouldBe "2"
+        withClue("la sesión sigue diciendo la suya, que es otra") {
+            SessionCsv.row(sesion)[SessionCsv.HEADER.indexOf("cfg_words_per_fixation")] shouldBe
+                sesion.config.wordsPerFixation.toString()
+        }
+    }
+
+    "una proporción de ORP que no se usó deja la celda vacía, nunca un cero" {
+        // La regla de CsvRow.number en el bloque nuevo: sin estrategia proporcional no hay proporción
+        // que mirar, y un 0 diría que el ancla estaba en el primer carácter (docs/00 P1).
+        val base = sesion()
+        val proporcional = base.copy(
+            config = base.config.copy(orpStrategyId = "PROPORTIONAL", orpProportion = 0.35),
+        )
+        val geometrica = base.copy(
+            config = base.config.copy(orpStrategyId = "GEOMETRIC", orpProportion = null),
+        )
+
+        val p = SessionCsv.HEADER.indexOf("cfg_orp_proportion")
+        SessionCsv.row(proporcional)[p] shouldBe "0.350"
+        SessionCsv.row(geometrica)[p] shouldBe ""
+    }
+
+    "el diccionario explica las cfg_* empezando por la que separa la lectura en columnas" {
+        // Sin esa advertencia, las columnas están y nadie sabe que hay que filtrar por ellas: el
+        // README es lo único que lo puede decir, porque el análisis se escribe fuera de la app.
+        val readme = VariableDictionary.readme(
+            exportedAt = "2026-09-30T10:00:00Z",
+            lectioSchemaVersion = 11,
+            timingSchemaVersion = 1,
+            appVersionCode = 42,
+        )
+
+        readme shouldContain "cfg_column_count"
+        readme shouldContain "no es la que enseña la app"
+        withClue("y por qué las dos de la agrupación entran aunque parezcan parámetros (docs/09 G93)") {
+            readme shouldContain "se recalcula desde estas dos"
+        }
+        withClue("y nombra cada columna del bloque, que es lo que hace útil un diccionario") {
+            ConfigCsv.HEADER.forEach { withClue(it) { readme shouldContain it } }
+        }
+        withClue("y dice dónde está lo que NO viaja, en vez de callarlo") {
+            readme shouldContain "La configuración congelada entera"
+        }
     }
 
     "un trozo leído de corrido sale con su 1 y su tanda; una fila anterior a la v11, con 0 y vacío" {
@@ -118,12 +207,21 @@ class CsvTest : StringSpec({
         val deCorrido = sesion().copy(completed = false, continuedToEnd = true, sittingId = "tanda-1")
         val deAntes = sesion()
 
-        SessionCsv.row(deCorrido).takeLast(2) shouldBe listOf("1", "tanda-1")
-        SessionCsv.row(deAntes).takeLast(2) shouldBe listOf("0", "")
+        // Por nombre y no por el final de la fila: detrás va el bloque cfg_*, y la siguiente tanda de
+        // columnas nuevas volvería a desplazarlo. Que estén al final lo fija su propio test.
+        fun SessionRecord.v11() = SessionCsv.row(this).let { fila ->
+            listOf("continued_to_end", "sitting_id").map { fila[SessionCsv.HEADER.indexOf(it)] }
+        }
+
+        fun SessionStepRecord.v11() = StepCsv.row(this).let { fila ->
+            listOf("continued_to_end", "sitting_id").map { fila[StepCsv.HEADER.indexOf(it)] }
+        }
+
+        deCorrido.v11() shouldBe listOf("1", "tanda-1")
+        deAntes.v11() shouldBe listOf("0", "")
         withClue("y el paso, que es su espejo, igual") {
-            val paso = SessionStepRecord.mirrorOf(deCorrido)
-            StepCsv.row(paso).takeLast(2) shouldBe listOf("1", "tanda-1")
-            StepCsv.row(SessionStepRecord.mirrorOf(deAntes)).takeLast(2) shouldBe listOf("0", "")
+            SessionStepRecord.mirrorOf(deCorrido).v11() shouldBe listOf("1", "tanda-1")
+            SessionStepRecord.mirrorOf(deAntes).v11() shouldBe listOf("0", "")
         }
         withClue("las filas caben en su cabecera: si no, Csv.file lo rechazaría") {
             SessionCsv.file(listOf(deCorrido, deAntes)).lines().first() shouldBe SessionCsv.HEADER.joinToString(",")

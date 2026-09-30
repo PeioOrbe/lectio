@@ -30,6 +30,7 @@ object VariableDictionary {
         CONVENTIONS,
         WARNINGS,
         COMPARISONS,
+        FROZEN_CONFIG,
         DEFERRED_DELAY,
         CONTINUOUS_READING,
         EXPERIMENTS,
@@ -113,6 +114,9 @@ object VariableDictionary {
         |- **Los modos no son intercambiables.** Cada fila lleva su `mode`: la lectura por páginas sin
         |  marcapasos no tiene WPM pedido (`nominal_wpm = 0`), porque nadie le impuso una velocidad; lo
         |  que midió es `achieved_wpm`. Promediar los seis modos juntos no describe ninguno.
+        |- **Y el modo no siempre basta**: dentro de un mismo `mode` hay condiciones distintas, y las
+        |  separan las columnas `cfg_*`. La más importante, `cfg_column_count`: ver «La configuración
+        |  congelada» más abajo antes de agrupar por `mode`.
         |- **La comprensión viaja en dos escalas.** `comprehension` es la bruta, la que ve el lector;
         |  `comprehension_corrected` descuenta el acierto por azar. La curva se ajusta sobre la
         |  corregida; los umbrales se comparan en la bruta.
@@ -150,6 +154,61 @@ object VariableDictionary {
         |(`completed_at` vacío). Sin ellas, una curva de retención se dibuja solo con las citas a las
         |que se acudió, y sale mejor de lo que fue. `notified_at` separa la sonda que avisó y no se
         |contestó de la que nunca llegó a avisar: la primera dice algo del lector, la segunda de la app.
+    """.trimMargin()
+
+    private val FROZEN_CONFIG = """
+        |## La configuración congelada: las columnas `cfg_*`
+        |
+        |Cada sesión y cada paso guardan una copia inmutable de todo lo que influyó en cómo se presentó
+        |el texto, y **no cambia aunque se cambien los ajustes después**. De esa copia van al final de
+        |`sessions.csv` y de `steps.csv` once columnas: las que deciden **a qué condición pertenece la
+        |fila** y que no se deducen de ninguna otra. El resto de la copia —la letra, el tema, los
+        |colores, los márgenes y los parámetros de la temporización natural— está en
+        |`lectio-full.json`, el otro fichero de la exportación.
+        |
+        |**Empieza por esta, que es la que más se puede equivocar:**
+        |
+        |- **`cfg_column_count`**: cuántas columnas tenía la página. El **texto continuo en dos
+        |  columnas** es un ejercicio de entrenamiento y se guarda con `mode = CONVENTIONAL`, el mismo
+        |  de la condición de control, porque nunca llegó a tener modo propio. Lo único que los separa
+        |  es esta columna: control es `mode = CONVENTIONAL` **y** `cfg_column_count = 1`. La app los
+        |  trata aparte —no promedia los dos juntos ni alimenta la curva con el segundo—, así que una
+        |  media del modo 1 calculada aquí sin filtrar **no es la que enseña la app**, y mezcla dos
+        |  condiciones. Los demás modos congelan el `column_count` de los ajustes y no maquetan
+        |  columnas: ahí la columna no dice nada.
+        |
+        |El resto, por lo que separan:
+        |
+        |- **`cfg_timing_mode`**: `NATURAL` (cada palabra dura según su longitud y su puntuación) o
+        |  `CONSTANT` (todas lo mismo), que es una condición de control. Dos filas del mismo modo al
+        |  mismo `nominal_wpm` con distinto valor aquí no presentaron lo mismo.
+        |- **`cfg_words_per_fixation`**: el tamaño del grupo. `mode = CHUNKED` dice que hubo grupos, no
+        |  de cuántas palabras, y la diferencia entre 2 y 3 es la dosis del experimento D.
+        |- **`cfg_fixations_per_line`**: las zonas por renglón del modo 5 (3 → 2 → 1). Es su palanca de
+        |  nivel, y el modo tampoco la dice.
+        |- **`cfg_guide_level`**: cuánta ayuda visual, de `0` (nada) a `3` (zona con fondo, punto de
+        |  fijación y resto atenuado). En la sesión completa, el paso del nivel y el de las fijaciones
+        |  son el mismo modo con distinta guía.
+        |- **`cfg_orp_strategy_id`** (`GEOMETRIC`, `LEFT_OF_CENTER`, `PROPORTIONAL`, `CUSTOM` o `AB`) y
+        |  **`cfg_orp_proportion`**, la *p* de la proporcional. `mode = RSVP_ORP` dice que el ancla
+        |  estaba puesta, no dónde. `cfg_orp_proportion` va **vacía** cuando la estrategia no es la
+        |  proporcional: no hay proporción que mirar, no es una proporción de cero.
+        |- **`cfg_chunk_timing_id`** y **`cfg_chunk_fixed_cost_millis`**: cómo se calculó la duración de
+        |  un grupo —`FIXED_PLUS_LINEAR`, un coste fijo de tantos milisegundos más uno por carácter, o
+        |  `PROPORTIONAL`— y cuánto valía ese coste fijo. Son dos modelos distintos de lo mismo y sus
+        |  duraciones no se comparan entre sí. Van aquí, y no en el volcado como el resto de los
+        |  parámetros, porque **el reparto del tiempo de un bloque agrupado no está guardado en ninguna
+        |  tabla: se recalcula desde estas dos, el texto y el WPM**. De ese recálculo sale la
+        |  precondición del experimento D —si el bloque cupo exacto al WPM pedido—, y sin ellas no se
+        |  puede repetir fuera de la app.
+        |- **`cfg_questions_per_block`** y **`cfg_option_count`**: cuántos ítems puntuaban y con cuántas
+        |  opciones cada uno. No son condiciones de presentación sino **de la medida**: `cfg_option_count`
+        |  es la *k* de la corrección por azar, y sin ella `comprehension_corrected` no se puede volver a
+        |  calcular a partir de `comprehension`.
+        |
+        |En el paso 0 de una sesión de un solo texto las diez son espejo de las de la sesión, como el
+        |resto de ese paso. Y en las filas de una sesión con plan **pueden cambiar de un paso al
+        |siguiente**: es justo para lo que está `steps.csv`.
     """.trimMargin()
 
     private val CONTINUOUS_READING = """
@@ -318,6 +377,14 @@ object VariableDictionary {
         |  la meseta están en `lectio-full.json`, que es el otro fichero de la exportación y el que se
         |  restaura; aquí no, porque la lista de ficheros de este paquete la fija el documento de
         |  diseño. Las observaciones de las que salieron sí están: son las sesiones.
+        |- **La configuración congelada entera.** De ella viajan las diez columnas `cfg_*` de
+        |  `sessions.csv` y `steps.csv`, que son las que dicen de qué condición es cada fila. Lo que no
+        |  viaja es la apariencia —letra, tamaño, espaciado, tema, colores, márgenes, guía central— y
+        |  los parámetros de la temporización natural: los milisegundos mínimos de una palabra, los
+        |  pesos de longitud y de sílabas, las pausas de coma, punto y párrafo, el extra de palabra
+        |  rara y el léxico que decidió cuáles lo eran. Están todos en `lectio-full.json`, sesión a
+        |  sesión y paso a paso, si hace falta comprobar que una serie de meses no cambió de letra a
+        |  la mitad.
         |- **Los resúmenes del modelo del PC y su cola.** Tampoco son una medida ni un hecho del
         |  entrenamiento: son la salida de un modelo y el estado de una cola de trabajo. Van solo en
         |  `lectio-full.json`, para que restaurar no vuelva a enviar al PC lo que ya resumió. Las

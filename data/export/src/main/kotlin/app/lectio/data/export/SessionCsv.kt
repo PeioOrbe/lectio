@@ -23,7 +23,13 @@ import app.lectio.core.model.SessionRecord
  * El orden de las columnas es el de aquí y **no cambia**: un script que lee por posición se rompería
  * en silencio. Columnas nuevas, al final.
  *
- * Las dos últimas son de la v11 (fase 9, la lectura de corrido), y las dos se leen mal si se leen solas:
+ * Detrás de todo va el bloque `cfg_*` de [ConfigCsv]: las columnas de la configuración congelada que
+ * deciden a qué condición pertenece la fila, y que el modo por sí solo no distingue —la lectura en dos
+ * columnas se guarda con el modo de la condición de control—. El snapshot entero sigue viajando solo
+ * en `lectio-full.json`.
+ *
+ * Las dos anteriores a ese bloque son de la v11 (fase 9, la lectura de corrido), y las dos se leen mal
+ * si se leen solas:
  *
  *  - `continued_to_end` marca la **continuación** —una lectura que empezó a mitad de su trozo,
  *    siguiendo otra— que llegó al final con todo visto. Un trozo está leído si `completed` **o**
@@ -80,7 +86,7 @@ object SessionCsv {
         "experiment_arm",
         "continued_to_end",
         "sitting_id",
-    )
+    ) + ConfigCsv.HEADER
 
     fun row(session: SessionRecord): List<String> = CsvRow()
         .text(session.id)
@@ -127,7 +133,7 @@ object SessionCsv {
         // Las dos de la v11, al final para no mover ninguna de las que ya leen los scripts. Ver el KDoc.
         .flag(session.continuedToEnd)
         .text(session.sittingId)
-        .build()
+        .build() + ConfigCsv.cells(session.config)
 
     fun file(sessions: List<SessionRecord>): String = Csv.file(HEADER, sessions.map { row(it) })
 }
