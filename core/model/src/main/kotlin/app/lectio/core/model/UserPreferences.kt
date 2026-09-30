@@ -13,7 +13,8 @@ import java.time.Instant
  * volumen (§100b), la vibración (§101b) y el marcapasos, que docs/03 §2.3 ya congelaba.
  * Añadido de la fase 2: el tamaño del trozo de entrenamiento (docs/10 §68d), que no se congela.
  * Añadidos de la fase 7: los cuatro de la retención diferida, que tampoco se congelan y explican en
- * su propio KDoc por qué no.
+ * su propio KDoc por qué no. Añadidos de la fase 9: los cuatro del modelo del PC (docs/10 §145–§148),
+ * que tampoco se congelan, por lo que dice el KDoc de [remoteLlmServerUrl].
  */
 data class UserPreferences(
     // --- velocidad (docs/10 §33b, §34b, §35b) ---
@@ -183,6 +184,42 @@ data class UserPreferences(
     val deferredRetentionSkipsCountedFrom: Instant? = null,
     // --- privacidad y avanzado ---
     val remoteLlmEnabled: Boolean = false,
+    /**
+     * La dirección del servidor de Ollama en el PC (fase 9, docs/10 §146d), tal como la deja [coherent]:
+     * la [RemoteEndpoint.baseUrl] si se entiende, y lo escrito, recortado, si no, para que Ajustes enseñe
+     * lo que se escribió y diga por qué no vale. `""` = sin servidor, que es el valor de fábrica: no hay
+     * una dirección por defecto que no sea inventada, y `10.0.2.2` solo sirve desde el emulador.
+     *
+     * **Ningún ajuste del modelo del PC va a [SessionConfigSnapshot]** —ni el interruptor ni estos
+     * cuatro—, y está pensado (CLAUDE.md, regla 6): no cambian cómo se presenta ninguna sesión, solo
+     * deciden quién escribe las preguntas del libro. La procedencia queda congelada donde se usa: el
+     * modelo y la versión del prompt en cada fila de `text_summary` ([TextSummaryRecord]), y el modelo en
+     * el `generatorVersion` de cada conjunto de preguntas.
+     */
+    val remoteLlmServerUrl: String = "",
+    /** El nombre del modelo en Ollama. En blanco, [coherent] lo devuelve a [RemoteModelDefaults.MODEL]. */
+    val remoteLlmModel: String = RemoteModelDefaults.MODEL,
+    /**
+     * El servidor al que se **confirmó** el envío en el aviso de docs/10 §147b, como
+     * [RemoteEndpoint.authority] (`192.168.1.20:11434`); `""` = ninguno. Si no coincide con el de
+     * [remoteLlmServerUrl] no se envía nada (`RemoteModelAccess.NOT_CONFIRMED`): el aviso se confirma al
+     * activar la función y cada vez que cambia la dirección, así que un consentimiento vale para un
+     * servidor y no para cualquiera.
+     *
+     * [coherent] lo borra al apagar la función: volver a encenderla vuelve a pedir el aviso.
+     */
+    val remoteLlmAcceptedHost: String = "",
+    /**
+     * Desde cuándo está encendida la función: el instante en que se confirmó el aviso **partiendo de
+     * apagada** ([withRemoteModelConfirmed]). Cambiar de dirección con la función encendida vuelve a pedir
+     * el aviso y no lo mueve. `null` = apagada, o encendida sin haber confirmado nunca el aviso.
+     *
+     * Decide qué libros se envían: los que se leen desde aquí, con los trozos que ya tuvieran leídos
+     * (`EnqueueBookSummaries.enqueueTouchedSince`), y no los leídos antes y no tocados después. Sin él,
+     * encender la función mandaría al PC de golpe todo lo leído en meses. [coherent] lo borra al apagar:
+     * volver a encender es empezar a contar otra vez.
+     */
+    val remoteLlmAcceptedAt: Instant? = null,
     val ondeviceLlmEnabled: Boolean = false,
     val gazeTrackingEnabled: Boolean = false,
     /** 1 de cada N ítems se guarda en `presentation_sample` (docs/03 §2.4). */
@@ -200,6 +237,15 @@ object FontFamilyId {
 
     /** La del sistema: la de las sesiones anteriores al 19-09-2026, y una opción más en Ajustes. */
     const val SYSTEM = "SYSTEM"
+}
+
+/** Los valores de partida del modelo del PC (fase 9, docs/10 §146d). */
+object RemoteModelDefaults {
+    /**
+     * El modelo de partida, elegido con una prueba real sobre tres textos del corpus (30-09-2026): unos
+     * 10 s por trozo y las seis claves bien marcadas. Es el nombre que tiene en Ollama.
+     */
+    const val MODEL = "qwen3.5:9b"
 }
 
 /**
@@ -414,6 +460,33 @@ fun UserPreferences.withDeferredRetentionProbesDisabledByApp(at: Instant): UserP
 )
 
 /**
+ * Confirma el aviso de docs/10 §147b —«Enviar a host:puerto»—: enciende el modelo del PC con esa
+ * dirección y ese servidor aceptado y, si la función estaba apagada, estampa
+ * [UserPreferences.remoteLlmAcceptedAt] en [at]. Es el camino por el que pasa la confirmación de Ajustes,
+ * como [withDeferredRetentionProbes] lo es del interruptor de las sondas: el instante no viaja solo, y así
+ * la regla vive en un sitio, con su test, y no en cada pantalla que confirme.
+ *
+ * Con la función ya encendida —cambiar de dirección vuelve a pedir el aviso— el instante no se mueve: lo
+ * leído desde entonces se leyó con la función encendida, y moverlo dejaría fuera de la cola los textos
+ * leídos entre medias que todavía no se hubieran encolado. Encendida y **sin** instante —sin haber
+ * confirmado nunca—, esta es la primera confirmación y se estampa.
+ *
+ * [acceptedHost] es el [RemoteEndpoint.authority] que nombró el aviso, y [at], el instante de la
+ * confirmación según el reloj de quien llama: `:core:model` es Kotlin puro y aquí no se consulta ningún
+ * reloj. El resultado pasa por [coherent], como cualquier ajuste.
+ */
+fun UserPreferences.withRemoteModelConfirmed(
+    serverUrl: String,
+    acceptedHost: String,
+    at: Instant,
+): UserPreferences = copy(
+    remoteLlmEnabled = true,
+    remoteLlmServerUrl = serverUrl,
+    remoteLlmAcceptedHost = acceptedHost,
+    remoteLlmAcceptedAt = remoteLlmAcceptedAt.takeIf { remoteLlmEnabled } ?: at,
+)
+
+/**
  * Los ajustes con sus invariantes: `minWpm < maxWpm`, el WPM inicial entre los dos, paso y suelo
  * positivos, y el tope de velocidad por debajo de la que haría que el suelo de palabra igualara o
  * superara la duración base, porque ahí la renormalización de docs/04 §2.2 no tiene solución
@@ -444,6 +517,13 @@ fun UserPreferences.withDeferredRetentionProbesDisabledByApp(at: Instant): UserP
  * valor por defecto: acotarla a 0 o a 23 avisaría a una hora que nadie eligió. Y la marca del apagado
  * automático se borra si las sondas están encendidas: con las dos cosas a la vez, Ajustes diría que las
  * apagó la app mientras están funcionando, que es exactamente la clase de frase que vigila P1.
+ *
+ * La fase 9, el modelo del PC. La dirección se guarda como [RemoteEndpoint.baseUrl] si se entiende, y
+ * recortada y sin inventar nada si no: completarla a medias guardaría una dirección que nadie escribió.
+ * Un modelo en blanco vuelve a [RemoteModelDefaults.MODEL]. Y con la función apagada no queda ni servidor
+ * aceptado ni instante: docs/10 §147b pide confirmar **al activar**, y un consentimiento que sobreviviera
+ * al apagado se reutilizaría sin aviso al volver a encender. El servidor aceptado se guarda en minúsculas,
+ * que es como lo escribe [RemoteEndpoint.authority], porque se compara con él letra a letra.
  */
 fun UserPreferences.coherent(): UserPreferences {
     val floor = minWordMillis.coerceAtLeast(1)
@@ -481,6 +561,10 @@ fun UserPreferences.coherent(): UserPreferences {
         deferredRetentionNotificationHour = deferredRetentionNotificationHour
             ?.takeIf { it in DeferredRetentionLimits.HOURS },
         deferredRetentionAutoDisabledAt = deferredRetentionAutoDisabledAt.takeIf { !deferredRetentionEnabled },
+        remoteLlmServerUrl = RemoteEndpoint.parse(remoteLlmServerUrl)?.baseUrl ?: remoteLlmServerUrl.trim(),
+        remoteLlmModel = remoteLlmModel.trim().ifBlank { RemoteModelDefaults.MODEL },
+        remoteLlmAcceptedHost = if (remoteLlmEnabled) remoteLlmAcceptedHost.trim().lowercase() else "",
+        remoteLlmAcceptedAt = remoteLlmAcceptedAt.takeIf { remoteLlmEnabled },
     )
 }
 

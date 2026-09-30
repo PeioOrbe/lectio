@@ -1,0 +1,63 @@
+============================== qwen3.5:9b
+--- div-001: 21.9 s, prompt 1208 tok, salida 663 tok, load 9.8 s
+RESUMEN: El bombeo excesivo de acuíferos reduce la presión del agua entre los granos del subsuelo, haciendo que estos se aprieten y el terreno baje (subsidencia). Este hundimiento es reversible en arenas pero irreversible en arcillas, provocando grietas, roturas de infraestructuras y cambios en la costa. La solución consiste en inyectar agua para detener el descenso, aunque no recuperar la altura perdida. (61 palabras)
+  [IDEA_PRINCIPAL] ¿Cuál es la causa principal del fenómeno de subsidencia descrito en el texto?
+     * A) El bombeo excesivo de agua reduce la presión intersticial, haciendo que los granos del acuífero se aprieten y el terreno baje.
+       B) La lluvia insuficiente hace que las capas de arcilla se descompongan y colapsen bajo su propio peso natural.
+       C) Las tuberías de los pozos se oxidan y empujan hacia arriba, elevando artificialmente la superficie del suelo.
+       D) Los ríos secos arrastran sedimentos que rellenan los huecos del acuífero, provocando un hundimiento repentino.
+     cita literal: True (normalizada: True) «Si se saca agua más deprisa de lo que la lluvia y los ríos la reponen, la presión intersticial baja, y la parte de la ca»
+  [INFERENCIA] ¿Por qué la subsidencia es irreversible cuando el acuífero está formado por arcillas?
+     * A) Porque las partículas de arcilla, al apilarse en una nueva ordenación tras perder agua, ya no pueden separarse fácilmente para volver a almacenarla.
+       B) Debido a que las capas de arcilla son demasiado gruesas y rompen las tuberías antes de que el agua pueda ser reinyectada con éxito.
+       C) A causa de que la marea alta penetra en la costa, arrastrando los sedimentos del acuífero hacia el mar y vaciándolo permanentemente.
+       D) Porque los ingenieros no han logrado inventar una bomba capaz de inyectar agua suficiente para contrarrestar la presión intersticial.
+     cita literal: True (normalizada: True) «Las arcillas, no. Sus partículas son láminas microscópicas con agua entre ellas; cuando la presión baja, esa agua sale d»
+--- nar-001: 9.1 s, prompt 1159 tok, salida 502 tok, load 0.0 s
+RESUMEN: Andrés repartía pan a una viuda llamada Sabina durante dos años sin verla, dejando siempre un caramelo. Tras una lluvia que inundó su alféizar, él entró para entregar el pan. Sabina le mostró un mirlo soltado y curado por ella, explicando que así se salva de los gatos. Finalmente, Sabina deja las monedas en la mano de Andrés y espera a su sobrino. (63 palabras)
+  [CAUSA] ¿Por qué el mirlo ya no andaba a saltos cortos cuando Andrés lo cogió por primera vez?
+       A) Porque Sabina había dejado la puerta del corral cerrada para evitar que huyera.
+     * B) Porque, tras ser curado con pasas y estar soltado, recuperó su salud y voló libremente.
+       C) Porque el pájaro estaba demasiado débil como para moverse más rápido por el miedo.
+       D) Porque la lluvia había lavado las heridas de sus alas antes de que él llegara.
+     cita literal: True (normalizada: True) «El mirlo estaba encima del respaldo de una silla, alto, y ya no andaba a saltos.»
+  [INFERENCIA] ¿Qué deduce el lector sobre la relación entre Andrés y Sabina al final del texto?
+       A) Han dejado de hablarse porque ella ha decidido pagarle en efectivo sin dar el caramelo.
+       B) La confianza se ha roto definitivamente tras la visita inesperada del sobrino de ella.
+     * C) Ya no hay necesidad de ocultar su encuentro ni de dejar el pan sin ser visto, pues existe una complicidad mutua.
+       D) Ella sigue siendo fría y distante, por lo que prefiere darle las monedas directamente en lugar de usar la lata.
+     cita literal: False (normalizada: True) «Sabina se quedó mirando la tapia un rato largo. —Mañana tráeme dos barras —dijo—. Viene mi sobrino.»
+--- ens-001: 10.5 s, prompt 1484 tok, salida 571 tok, load 0.0 s
+RESUMEN: El texto defiende que reconstruir ruinas suele ser erróneo porque borra las preguntas históricas que el daño abierto plantea. Se cita la Carta de Venecia, que exige distinguir lo añadido del original, y se analizan casos como Dresde (reconstrucción válida tras un golpe externo) frente a Riomao (donde no hubo documentación previa ni causa súbita). La reconstrucción solo es legítima si respeta el misterio de la ruina. (67 palabras)
+  [IDEA_PRINCIPAL] ¿Cuál es la razón fundamental que el autor aduce para oponerse a reconstruir habitualmente las ruinas?
+       A) Porque reconstruir siempre resulta económicamente más costoso que mantener la estructura en ruina.
+     * B) Porque una reconstrucción completa elimina las preguntas históricas y borra la evidencia del daño sufrido.
+       C) Porque el gusto público por lo derruido hace que cualquier intervención moderna sea estéticamente incorrecta.
+       D) Porque la Carta de Venecia prohíbe explícitamente tocar cualquier edificio declarado patrimonio histórico.
+     cita literal: True (normalizada: True) «una ruina es la única fuente que queda sobre sí misma, y rehacerla la gasta»
+  [INFERENCIA] Según el texto, ¿qué diferencia esencial existe entre la reconstrucción de la Frauenkirche de Dresde y la torre del monasterio de Riomao?
+       A) En Dresde se utilizaron piezas originales numeradas, mientras que en Riomao se emplearon materiales nuevos sin control.
+     * B) La destrucción de Dresde fue causada por un evento súbito externo (bomba), mientras que la de Riomao fue el resultado del paso del tiempo y la falta de recursos.
+       C) En Dresde no existían planos anteriores al incendio, pero en Riomao sí había documentación completa de la torre original.
+       D) La reconstrucción de Dresde fue financiada por el estado alemán, mientras que la de Riomao dependió exclusivamente de donaciones privadas.
+     cita literal: True (normalizada: True) «la caída haya sido de golpe y ajena a la vida del edificio —una bomba, un terremoto—, porque entonces se repara un accid»
+div-001 verificación 0.9 s (entrada 1074, salida 9): coincide (2 vs 2) · ¿Cuál es la causa principal del descenso del terreno descrito en el fr
+div-001 verificación 0.7 s (entrada 1080, salida 9): coincide (3 vs 3) · ¿Qué consecuencia tiene para un acuífero formado por arcillas el hecho
+nar-001 verificación 0.8 s (entrada 965, salida 9): coincide (3 vs 3) · ¿Qué transformación ocurre en la relación entre Andrés y Sabina tras l
+nar-001 verificación 0.6 s (entrada 965, salida 9): coincide (1 vs 1) · ¿Por qué Sabina explica que el pájaro estaba suelto y no en jaula?
+ens-001 verificación 1.0 s (entrada 1307, salida 9): coincide (2 vs 2) · ¿Cuál es la razón fundamental que el autor aduce para oponerse a recon
+ens-001 verificación 0.6 s (entrada 1305, salida 9): coincide (2 vs 2) · ¿Qué consecuencia tiene reconstruir una parte de un edificio cuando no
+clave confirmada 6/6
+
+CAPÍTULO: 10.2 s (entrada 449, salida 583)
+RESUMEN: El capítulo explora cómo acciones humanas tienen consecuencias duraderas: la extracción excesiva de agua causa hundimientos irreversibles en suelos arcillosos que dañan infraestructuras, mientras que una interacción inicial anónima entre Andrés y Sabina evoluciona hacia un encuentro personal tras superar el miedo a lo desconocido. Finalmente, se debate sobre la reconstrucción de ruinas históricas; aunque existen casos excepcionales donde restaurar edificios devolvió identidad a una ciudad, generalmente se recomienda preservar los restos originales para mantener su valor como evidencia histórica y permitir futuras investigaciones.
+  [IDEA_PRINCIPAL] ¿Cuál es la idea principal que une las tres situaciones presentadas en el capítulo?
+     * A) Las decisiones humanas, ya sean económicas o morales, tienen consecuencias profundas e irreversibles que alteran tanto el entorno físico como las relaciones sociales y la interpretación histórica.
+       B) La extracción de agua daña el suelo, los encuentros personales son difíciles y reconstruir edificios antiguos siempre es una mala idea porque borra la historia.
+       C) Es necesario detener el bombeo de acuíferos inmediatamente, evitar hablar con personas desconocidas y nunca reconstruir ninguna ruina para proteger el pasado.
+       D) El suelo arcilloso se hunde por lluvia, las viudas son generosas con los extraños y la Frauenkirche de Dresde es el único ejemplo de reconstrucción exitosa en la historia.
+  [CAUSA] ¿Por qué el hundimiento del terreno provocado por el bombeo excesivo se considera irreversible en suelos arcillosos?
+     * A) Porque la presión reducida entre los granos del suelo provoca que estos se aprieten permanentemente, impidiendo que recuperen su altura original aunque se detenga la extracción.
+       B) Porque la lluvia intensa que inunda las calles debilita la estructura del suelo y hace imposible que vuelva a su estado anterior sin intervención humana directa.
+       C) Porque los suelos arcillosos son demasiado frágiles para soportar el peso de las infraestructuras como canales y carreteras, lo que provoca su colapso inmediato.
+       D) Porque la reconstrucción de ruinas históricas en esas zonas cierra interrogantes importantes y obliga a imponer soluciones definitivas que no permiten futuras investigaciones.

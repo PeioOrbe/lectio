@@ -131,4 +131,20 @@ data class SessionEntity(
 
     // --- configuración congelada ---
     @Embedded(prefix = "cfg_") val config: SessionConfigSnapshot,
+
+    // --- lectura de corrido (v11, fase 9) ---
+    /**
+     * Una continuación —empezó a mitad de su trozo, siguiendo otra lectura— que llegó al final con
+     * todas las palabras vistas: deja el trozo leído sin ser [completed], que sigue diciendo «vio el
+     * trozo entero en esta sesión» (G18). Las dos son excluyentes. 0 en las filas de la v10, y no es un
+     * centinela: la regla de la v10 no dejaba que ninguna continuación terminara un trozo.
+     */
+    val continuedToEnd: Boolean = false,
+    /**
+     * La tanda de lectura de corrido de la que forma parte la sesión: el mismo valor en todas las
+     * sesiones de trozo que se leyeron encadenadas. null = no se leyó encadenada, también en las filas
+     * de la v10, donde es el hecho («no hubo tanda») y no un valor por defecto. Sin índice: se cuenta
+     * en memoria (`TransferSchedule`).
+     */
+    val sittingId: String? = null,
 )

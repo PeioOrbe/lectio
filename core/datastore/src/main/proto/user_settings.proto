@@ -10,12 +10,13 @@
 // teclas de volumen (§100b) y la vibración (§101b). De la fase 2: el tamaño del trozo de
 // entrenamiento (docs/10 §68d), en un grupo propio desde el 80. De la fase 6: la distancia de los ojos
 // a la pantalla y la sesión que «Entrenar» ofrece primero, en el grupo 90. De la fase 7: la retención
-// diferida, en el grupo 100.
+// diferida, en el grupo 100. De la fase 9: el modelo del PC, en el grupo 110 (la fase 8 no añadió
+// ningún ajuste).
 //
 // Cómo se eligen los números, para que el siguiente no tenga que adivinarlo: **una decena por fase**
-// —80 la fase 2, 90 la fase 6, 100 la fase 7—, y los números que sobran de la decena se dejan
-// **libres**, nunca `reserved`. Un número `reserved` no se puede volver a usar jamás: es para uno
-// retirado (el 43 y el 44), no para uno que se guarda. Lo que falte de la fase 7 —el recordatorio
+// —80 la fase 2, 90 la fase 6, 100 la fase 7, 110 la fase 9—, y los números que sobran de la decena
+// se dejan **libres**, nunca `reserved`. Un número `reserved` no se puede volver a usar jamás: es para
+// uno retirado (el 43 y el 44), no para uno que se guarda. Lo que falte de la fase 7 —el recordatorio
 // diario de docs/10 §140b— entra del 104 al 109 sin abrir decena.
 //
 // **La exportación diaria de docs/10 §23b no entra aquí**, aunque esta cabecera la contara: su marca
@@ -163,4 +164,21 @@ message UserSettings {
   optional int32 deferred_retention_notification_hour = 101; // ausente = sin aviso (docs/10 §94b); 0..23 local
   optional int64 deferred_retention_auto_disabled_at_millis = 102;   // ausente = no las apagó la app (§96d)
   optional int64 deferred_retention_skips_counted_from_millis = 103; // ausente = se cuenta desde el principio
+
+  // modelo en el PC (fase 9, docs/10 §145–§148). El interruptor sigue siendo remote_llm_enabled (60);
+  // estos dicen a qué servidor, con qué modelo y qué confirmó el lector en el aviso de §147b. Ninguno
+  // se congela en la sesión (regla 6): no cambian la presentación, solo quién escribe las preguntas
+  // del libro, y la procedencia ya queda en cada fila de `text_summary` y en el `generatorVersion` de
+  // cada conjunto. Del 114 al 119 quedan libres.
+  //
+  // Los tres textos se escriben siempre: "" es «sin servidor» o «ninguno aceptado», y un modelo en
+  // blanco no lo arregla este fichero sino `UserPreferences.coherent()`, que lo devuelve a qwen3.5:9b.
+  // La marca de tiempo va en epoch millis y **ausente no es 0**, como en el grupo 100: es el instante
+  // desde el que se envían los libros leídos (`enqueueTouchedSince`), y un «nunca» leído como 0
+  // enviaría todo lo leído desde 1970, que es justo lo que encender la función no hace: lo leído antes
+  // de confirmar y no vuelto a tocar no sale del móvil.
+  optional string remote_llm_server_url = 110;         // "" = sin servidor
+  optional string remote_llm_model = 111;              // ausente = qwen3.5:9b
+  optional string remote_llm_accepted_host = 112;      // "host:puerto" confirmado; ausente = ninguno
+  optional int64 remote_llm_accepted_at_millis = 113;  // al confirmar partiendo de apagado; ausente = nunca
 }

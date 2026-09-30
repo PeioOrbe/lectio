@@ -1,0 +1,129 @@
+============================== qwen3.5:9b
+--- div-001: 9.8 s, prompt 1208 tok, salida 483 tok, load 0.0 s
+RESUMEN: El bombeo excesivo de agua en acuíferos reduce la presión que sostiene el suelo, provocando que los granos del subsuelo se aprieten y el terreno baje (subsidencia). Este hundimiento es irreversible en arcillas y daña infraestructuras. Aunque se puede detener repoblando el acuífero, el suelo no recupera su altura original. (50 palabras)
+  [IDEA_PRINCIPAL] ¿Qué consecuencia directa tiene la reducción de la presión intersticial en un acuífero?
+     * A) Los granos del suelo se reordenan y se aprietan, provocando el hundimiento del terreno.
+       B) El agua subterránea se contamina con sales minerales disueltas en el suelo.
+       C) Las capas de arcilla se vuelven más permeables y permiten que el agua fluya más rápido.
+       D) La tubería del pozo se rompe por la expansión térmica del agua extraída.
+     cita literal: True (normalizada: True) «los granos se reordenan, se acomodan en posiciones más apretadas y el conjunto pierde altura»
+  [INFERENCIA] ¿Por qué la subsidencia causada por las arcillas es considerada mayormente irreversible?
+     * A) Porque las partículas de arcilla se apilan en una nueva ordenación que no puede abrirse otra vez.
+       B) Porque el agua extraída se evapora antes de poder ser reinyectada en el acuífero.
+       C) Porque los ingenieros no han desarrollado tecnología capaz de levantar las capas de arcilla.
+       D) Porque la presión intersticial en las arcillas siempre es mayor que en las arenas.
+     cita literal: True (normalizada: True) «las láminas se apilan y quedan encajadas en una ordenación nueva que no se abre otra vez»
+--- nar-001: 10.4 s, prompt 1159 tok, salida 498 tok, load 0.0 s
+RESUMEN: Andrés reparte pan a una viuda llamada Sabina durante dos años sin verla, dejándole siempre un caramelo. Tras una lluvia que inunda su alféizar, ella finalmente abre la puerta y le pide ayuda para cuidar de un mirlo con el ala rota que tiene en libertad. Al final del verano, Sabina deja las monedas en la mano de Andrés y le invita a comer. (64 palabras)
+  [IDEA_PRINCIPAL] ¿Qué motivación principal revela el texto para que Andrés deje de esconderse tras la puerta de Sabina?
+       A) Porque Remedios le ordenó explícitamente que dejara el pan en el alféizar y no llamara a la puerta.
+     * B) Porque comprende que la viuda necesita su ayuda física para cuidar del pájaro herido y quiere demostrarle su confianza.
+       C) Porque ha dejado de recibir monedas y caramelo, por lo que debe entregar el pan sin esperar pago.
+       D) Porque teme que los gatos se coman al mirlo si no vigila la puerta desde fuera de casa.
+     cita literal: True (normalizada: True) «—Ven —dijo—. Necesito dos manos y yo tengo una mala.»
+  [INFERENCIA] ¿Qué deducción se puede hacer sobre el estado emocional de Sabina antes del verano?
+       A) Estaba muy feliz porque recibía regalos constantes y no necesitaba ayuda de nadie.
+       B) Sentía miedo a salir a la calle debido a que había muchos gatos en la zona que acechaban a los pájaros.
+     * C) Se sentía aislada y quizás triste, lo que explicaba por qué nunca salía ni aceptaba visitas durante años.
+       D) Estaba enfadada con Remedios porque no le permitía recibir ayuda de Andrés para el reparto del pan.
+     cita literal: True (normalizada: True) «—Con nadie —dijo Remedios—. Es así desde que se quedó viuda.»
+--- ens-001: 9.1 s, prompt 1484 tok, salida 450 tok, load 0.0 s
+RESUMEN: El texto defiende que reconstruir ruinas a menudo borra las preguntas históricas sobre su origen y construcción. Aunque existen excepciones como la Frauenkirche en Dresde, donde la reconstrucción fue necesaria tras un accidente súbito y respaldada por planos antiguos, generalmente se debe respetar el valor de prueba de los restos originales para permitir futuras investigaciones. (55 palabras)
+  [IDEA_PRINCIPAL] ¿Cuál es la razón fundamental que el autor aduce para oponerse a reconstruir habitualmente las ruinas?
+       A) Porque reconstruir es demasiado costoso y consume muchos recursos económicos.
+     * B) Porque al reedificar se eliminan las incógnitas históricas que los restos originales plantean.
+       C) Porque el gusto de la gente por lo derruido hace que prefieran ver edificios en ruinas.
+       D) Porque las leyes internacionales prohíben estrictamente tocar cualquier edificio antiguo.
+     cita literal: True (normalizada: True) «una ruina es la única fuente que queda sobre sí misma, y rehacerla la gasta»
+  [INFERENCIA] ¿Qué consecuencia tiene reconstruir un muro roto según el criterio defendido en el texto?
+     * A) Se pierde la oportunidad de saber quién construyó las partes originales y por qué.
+       B) Se mejora la estética del lugar y se aumenta el valor turístico para los visitantes.
+       C) Se garantiza que futuras generaciones podrán estudiar la estructura con mayor precisión.
+       D) Se evita el deterioro natural de los materiales debido a la exposición al clima.
+     cita literal: False (normalizada: False) «Una reconstrucción contesta esas preguntas de una sola vez... y borra el sitio donde la pregunta estaba a la vista»
+============================== gemma4:latest
+--- div-001: 16.6 s, prompt 1170 tok, salida 590 tok, load 7.6 s
+RESUMEN: El texto explica el fenómeno de la subsidencia, el hundimiento del terreno causado por la sobreexplotación de acuíferos subterráneos. Este descenso ocurre porque el agua, que ayuda a sostener la estructura de los granos, disminuye su presión. Mientras que las arenas pueden recuperar parte del volumen, las arcillas no, haciendo que el hundimiento sea mayormente irreversible. Las consecuencias se manifiestan en grietas, roturas de infraestructuras y cambios en la dinámica costera. (71 palabras)
+  [CAUSA] ¿Cuál es la principal razón por la cual el terreno experimenta un descenso notable en las zonas de acuíferos sobreexplotados?
+       A) El peso acumulado de las capas superiores ejerce una presión constante que fuerza a los granos a compactarse permanentemente.
+       B) La disminución de la presión del agua subterránea provoca que la estructura de soporte de los granos se reajuste, perdiendo altura.
+     * C) La infiltración de agua salada desde la costa altera la cohesión de las arcillas, provocando su colapso gradual.
+       D) El movimiento natural de las placas tectónicas se acelera en estas zonas, haciendo que el suelo pierda su estabilidad original.
+     cita literal: True (normalizada: True) «Si se saca agua más deprisa de lo que la lluvia y los ríos la reponen, la presión intersticial baja, y la parte de la ca»
+  [INFERENCIA] ¿Qué diferencia fundamental existe en la capacidad de recuperación del terreno entre los acuíferos compuestos principalmente por arena y aquellos formados por arcillas?
+       A) Las arenas son más susceptibles a la erosión superficial, mientras que las arcillas tienden a formar grietas más profundas.
+     * B) Los acuíferos de arena tienden a mantener su nivel original, mientras que los de arcilla sufren un hundimiento permanente.
+       C) Las arcillas son más elásticas y recuperan mejor su volumen, mientras que las arenas se comprimen de forma irreversible.
+       D) La recuperación en ambos tipos depende de la presencia de canales de riego, pues estos regulan la presión interna del agua.
+     cita literal: True (normalizada: True) «Las arenas se comprimen poco y de manera casi elástica, así que recuperado el nivel del agua devuelven buena parte de lo»
+--- nar-001: 7.5 s, prompt 1131 tok, salida 524 tok, load 0.0 s
+RESUMEN: Andrés repartía pan desde joven, siguiendo una ruta marcada por Remedios. Su interacción con Sabina era rutinaria y distante, hasta que un día, tras un incidente en la calle del Pozo, su relación cambia. Remedios le revela que el pájaro, un mirlo, ha sido cuidado por Andrés. Finalmente, Sabina lo invita a volver a interactuar, y el mirlo, que antes parecía herido, se va libremente. La rutina se transforma: Sabina ahora lo espera y le paga directamente. (77 palabras)
+  [IDEA_PRINCIPAL] ¿Qué cambio fundamental se evidencia en la relación entre Andrés y Sabina al final del fragmento?
+       A) Que Andrés deja de llevar el pan en bicicleta, prefiriendo otros medios de transporte.
+       B) Que Sabina deja de recibir el pan en el alféizar y comienza a interactuar con él de forma más directa.
+     * C) Que Remedios interviene constantemente para asegurarse de que Andrés y Sabina mantengan la distancia.
+       D) Que el mirlo se niega a abandonar el corral, forzando a Sabina a cambiar sus costumbres.
+     cita literal: True (normalizada: True) «Sabina esperaba en la puerta abierta, le pagaba en la mano y le daba el caramelo ella misma.»
+  [CAUSA] ¿Cuál fue la razón principal por la que Andrés cambió su forma de acercarse a Sabina después del encuentro en la calle del Pozo?
+       A) Porque Remedios le advirtió que Sabina estaba más sensible de lo que parecía en ese momento.
+     * B) Debido a que el mirlo estaba visiblemente enfermo y requería un cuidado constante y discreto.
+       C) Puesto que el pájaro se había vuelto demasiado activo y amenazaba con escapar del corral.
+       D) Ya que Sabina le pidió explícitamente que no hiciera ruido al entregarle el pan.
+     cita literal: True (normalizada: True) «Andrés no dijo nada. Al día siguiente subió la cuesta más despacio y dejó el pan sin hacer ruido. «Que no se asuste», pe»
+--- ens-001: 8.1 s, prompt 1447 tok, salida 540 tok, load 0.0 s
+RESUMEN: El autor reflexiona sobre la tendencia a reconstruir ruinas, argumentando que esta práctica no debe basarse en el sentimentalismo o la mera costumbre, sino en el valor de las preguntas que el deterioro mantiene abiertas. Critica que la reconstrucción tiende a cerrar estas interrogantes de manera definitiva. Señala que, si bien hay criterios técnicos como la anastilosis, la reconstrucción debe estar justificada por un evento súbito y ajeno a la vida del edificio, y no por el paso gradual del tiempo. (81 palabras)
+  [IDEA_PRINCIPAL] ¿Cuál es la principal advertencia del autor respecto a la reconstrucción de estructuras antiguas?
+       A) Que el coste económico de reconstruir siempre supera el valor histórico de lo que se intenta salvar.
+       B) Que el proceso de reconstrucción siempre debe seguir estrictamente los planos originales, sin añadir nada nuevo.
+     * C) Que el acto de reconstruir tiende a resolver de forma definitiva las dudas históricas que el estado de ruina mantiene abiertas.
+       D) Que la única forma aceptable de intervención es aquella que utiliza exclusivamente materiales encontrados en el propio sitio.
+     cita literal: True (normalizada: True) «un muro roto guarda preguntas que aún no tienen respuesta, y quien las contesta de una vez las cierra para todos los que»
+  [CAUSA] ¿Por qué el autor considera que los argumentos de 'gusto' o 'estética' son insuficientes para justificar una reconstrucción?
+       A) Porque el gusto por lo antiguo no puede aplicarse a estructuras modernas como los lavaderos de hormigón.
+       B) Porque la belleza de las ruinas solo es apreciable cuando se ha pasado por un proceso de deterioro natural.
+       C) Porque la valoración estética ignora la necesidad de que la intervención sea documentada y visiblemente distinguible.
+     * D) Porque la apreciación del pasado debe estar siempre sujeta a la viabilidad técnica y el presupuesto disponible.
+     cita literal: True (normalizada: True) «Si fuera eso, el criterio valdría para las ruinas hermosas y no para el lavadero de hormigón de 1957 que hay a la entrad»
+============================== gemma4:26b-a4b-it-qat
+--- div-001: 59.5 s, prompt 1174 tok, salida 508 tok, load 30.6 s
+RESUMEN: El texto explica el fenómeno de la subsidencia en llanuras de regadío causado por la sobreexplotación de acuíferos. Al extraer agua más rápido de lo que se repone, disminuye la presión que sostiene el terreno, provocando que los granos del suelo se reordenen y se compacten. Este proceso es irreversible cuando hay presencia de arcilla, lo que reduce la capacidad de almacenamiento del acuífero y provoca daños estructurales en la superficie. (71 palabras)
+  [IDEA_PRINCIPAL] ¿Cuál es la causa fundamental de que el terreno se hunda de forma irreversible?
+       A) La falta de mantenimiento en las tuberías y canales de riego de las llanuras.
+     * B) La pérdida de presión del agua que permite que las partículas del suelo se compacten.
+       C) El peso excesivo de las capas de arena y grava sobre los acuíferos profundos.
+       D) La entrada de agua de mar en las zonas costeras debido al descenso del nivel.
+     cita literal: True (normalizada: True) «cuando la presión baja, esa agua sale despacio, las láminas se apilan y quedan encajadas en una ordenación nueva que no »
+  [INFERENCIA] A partir de la lectura, se puede deducir que la presencia de arcilla en un acuífero es un factor crítico porque:
+       A) Dificulta que el agua de lluvia y de los ríos se filtre hacia el subsuelo.
+       B) Hace que el terreno sea más resistente a los movimientos de las fallas geológicas.
+     * C) Impide que el acuífero recupere su volumen original aunque se reponga el agua.
+       D) Provoca que las tuberías de los pozos sobresalgan del suelo con mayor rapidez.
+     cita literal: False (normalizada: False) «por eso la subsidencia por bombeo es, en su mayor parte, irreversible: el hueco que ocupaba el agua ha desaparecido, y c»
+--- nar-001: 26.5 s, prompt 1135 tok, salida 466 tok, load 0.0 s
+RESUMEN: Andrés trabaja repartiendo pan para Remedios, siguiendo una rutina establecida que incluye una entrega especial en casa de Sabina, una mujer que vive aislada y que solo recibe el pan de forma indirecta. Tras un encuentro fortuito provocado por la lluvia, Andrés descubre que Sabina cuida de un mirlo herido. Al final, tras ayudar a liberar al ave, la relación entre ambos cambia, rompiendo el aislamiento de la mujer y la dinámica de entrega anónima. (75 palabras)
+  [IDEA_PRINCIPAL] Al inicio del relato, la dinámica de entrega en casa de Sabina se caracteriza principalmente por:
+       A) a) La necesidad de Sabina de evitar el contacto humano debido a su duelo.
+     * B) b) Un sistema de intercambio basado en la confianza y el anonimato.
+       C) c) La dificultad de Andrés para completar su ruta debido a la ubicación de la casa.
+       D) d) La costumbre de Sabina de recompensar el trabajo con dulces y monedas.
+     cita literal: True (normalizada: True) «No llames a la puerta. Deja el pan en el alféizar y coge las monedas de la lata.»
+  [INFERENCIA] ¿Qué se puede deducir sobre la actitud de Andrés tras su primer encuentro con Sabina y el descubrimiento del mirlo?
+       A) a) Siente una profunda curiosidad por la vida privada de la mujer.
+       B) b) Experimenta un temor irracional hacia el animal que habita en la casa.
+     * C) c) Desarrolla una actitud de cautela y respeto hacia la intimidad de Sabina.
+       D) d) Se siente culpable por haber interrumpido la rutina de la mujer.
+     cita literal: False (normalizada: False) «Andrés subió la cuesta más despacio y dejó el pan sin hacer ruido.»
+--- ens-001: 36.3 s, prompt 1451 tok, salida 502 tok, load 0.0 s
+RESUMEN: El autor defiende la conservación de las ruinas frente al impulso de reconstruirlas. Argumenta que restaurar un edificio puede borrar las huellas históricas que permiten plantear preguntas sobre su origen y construcción. Aunque admite excepciones cuando la reconstrucción es necesaria para la identidad de un lugar o responde a un desastre repentino, sostiene que la prioridad debe ser preservar el valor de prueba que ofrecen los restos originales. (68 palabras)
+  [CAUSA] Según el texto, ¿cuál es el principal riesgo de llevar a cabo una reconstrucción de un edificio en ruinas?
+       A) A) El elevado coste económico que supone el mantenimiento de las estructuras apuntaladas.
+     * B) B) La pérdida de la capacidad de investigar la historia original del monumento.
+       C) C) La falta de criterios estéticos para integrar lo nuevo con lo antiguo.
+       D) D) El desprecio por la estética de los materiales modernos como el hormigón.
+     cita literal: True (normalizada: True) «Una reconstrucción contesta esas preguntas de una sola vez, con la respuesta de quien firma el proyecto, y borra el siti»
+  [INFERENCIA] A partir de la comparación entre el caso de Dresde y el de Riomao, se puede deducir que el autor considera que:
+       A) A) La reconstrucción es siempre preferible si ayuda a recuperar la silueta de una ciudad.
+       B) B) La importancia de la documentación histórica es el factor determinante para autorizar una obra.
+     * C) C) La naturaleza del evento que destruyó el edificio condiciona la legitimidad de su reconstrucción.
+       D) D) Los criterios de las comisiones de patrimonio son contradictorios y carecen de lógica técnica.
+     cita literal: True (normalizada: True) «La segunda es que la caída haya sido de golpe y ajena a la vida del edificio —una bomba, un terremoto—, porque entonces »

@@ -123,4 +123,14 @@ data class SessionStepEntity(
 
     // --- configuración congelada: en los pasos que no leen, copia de la de la sesión ---
     @Embedded(prefix = "cfg_") val config: SessionConfigSnapshot,
+
+    // --- lectura de corrido (v11, fase 9): en el paso 0 de una sesión de un texto, espejo de la sesión ---
+    /**
+     * La lectura empezó a mitad de su trozo y llegó al final con todo visto (`SessionEntity.continuedToEnd`).
+     * Las consultas del progreso del libro leen aquí `completed = 1 OR continuedToEnd = 1`. 0 en las filas
+     * de la v10, que es la regla de la v10 y no un centinela.
+     */
+    val continuedToEnd: Boolean = false,
+    /** La tanda de lectura de corrido (`SessionEntity.sittingId`); null si no se leyó encadenado. */
+    val sittingId: String? = null,
 )

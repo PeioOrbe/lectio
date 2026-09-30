@@ -45,6 +45,31 @@ Con estas precisiones:
 - **Sin botón «de corrido» en el modo 5** en esta fase.
 - **Marcar las sesiones encadenadas para el análisis de fatiga**: ya lo hace `sittingId`.
 
+## Lo que la oleada 1 deja para las siguientes (integrada el 30-09-2026)
+
+- **A2-T12** (`SettingsViewModel`, rama de confirmar el aviso): no con `copy(...)` a mano, sino
+  `settings.update { it.withRemoteModelConfirmed(urlDraft, authority, clock.instant()).coherent() }`
+  (`app.lectio.core.model.withRemoteModelConfirmed`, escrito en la oleada 1). Sin eso
+  `remoteLlmAcceptedAt` no se escribe nunca y `enqueueTouchedSince` no tiene desde cuándo contar.
+- **A2-T10** (`SummaryQueueGate`): con acceso READY y `remoteLlmAcceptedAt == null`, **no** se llama a
+  `enqueueTouchedSince` (sin instante no se envía nada hacia atrás; nunca `Instant.EPOCH`); se sigue
+  con `enqueueAllInPipeline()` y `kick()`. Y quien lea `settings.preferences` para montar el destino
+  remoto pasa antes por `coherent()` (o por `RemoteModelAccess.of`): un modelo guardado como `""`
+  solo se corrige ahí.
+- **A2-T5** (`RemoteModelAccess.of`): compara `remoteLlmAcceptedHost == endpoint.authority` sin más;
+  los dos salen en minúsculas y con el puerto siempre explícito.
+- **A3-T5** (`RoomBookQuizRepository`): antes de `dao.complete`, cada pregunta con `quizId` del
+  cuestionario, `isCorrect` y `responseMillis` no nulos y `answeredAt` (si falta, `at`); una en blanco
+  va con `selectedIndex = null` e `isCorrect = false`. El DAO lanza si falta algo. Y en
+  `RoomBookQuizRepositoryTest`, `app.lectio.core.database.dao.BOOK_QUESTION_MARK shouldBe
+  app.lectio.qgen.api.BookQuestionMarks.MARK`: son dos copias de la marca y solo ese test las ata.
+- **Una fila `FAILED` de `text_summary` es final** en la fase 9 (sin `rearmFailed`): sus preguntas no
+  llegan nunca. DOCS lo dice en `docs/03`.
+- **DOCS**, además: los 40/12/4 del alineador de páginas son 🟦 (`docs/01`); la ventana de búsqueda
+  cuenta las letras de las páginas saltadas desde la última localizada; una página cuya ancla sobrevive
+  por casualidad a una edición puede correr ±1 a la siguiente. Los nombres de host con tildes no se
+  entienden (sin IDN): se escribe la IP o un nombre ASCII.
+
 ## Reglas para quien implementa
 
 - **No ejecutes Gradle** (`./gradlew`, `gradlew.bat`) ni `--stop`: compila quien integra, y dos

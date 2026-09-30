@@ -11,6 +11,7 @@ import app.lectio.core.model.BlockKind
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextSource
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -304,6 +305,45 @@ class TextDaoTest {
         comprehension = null, comprehensionCorrected = null, accuracy = null, startWordIndex = 0, endWordIndex = 9,
         stepIndex = stepIndex,
     )
+
+    /**
+     * v11 (fase 9): el mapa de páginas sale igual que entró por todas las lecturas, en sus tres estados
+     * —nulo en lo que no tiene páginas, `"UNKNOWN"` en un PDF anterior a la v11 y `"pm1:…"`, también
+     * vacío—. La base no lo interpreta: es texto, y lo que dice lo decide `PageMap`.
+     */
+    @Test
+    fun elMapaDePaginasSaleIgualQueEntroEnSusTresEstados() = runTest {
+        val maps = mapOf(
+            "pegado" to null,
+            "pdf-viejo" to "UNKNOWN",
+            "pdf" to "pm1:0,0;1,212;3,640",
+            "pdf-sin-anclas" to "pm1:",
+        )
+        maps.forEach { (id, pageMap) ->
+            val pdf = pageMap != null
+            dao.insert(
+                textEntity(id, "h-$id").copy(
+                    source = if (pdf) TextSource.PDF else TextSource.PASTED,
+                    sourcePageCount = if (pdf) 4 else null,
+                    pageMap = pageMap,
+                ),
+            )
+        }
+        maps.forEach { (id, pageMap) ->
+            withClue(id) {
+                dao.get(id)!!.pageMap shouldBe pageMap
+                dao.observe(id).first()!!.pageMap shouldBe pageMap
+                dao.findByHash("h-$id")!!.pageMap shouldBe pageMap
+            }
+        }
+        dao.observeAll().first().associate { it.id to it.pageMap } shouldBe maps
+        dao.allForExport().associate { it.id to it.pageMap } shouldBe maps
+        // y restaurar desde una copia lo trae tal cual, sin sesiones que impidan borrar antes
+        val copy = dao.allForExport()
+        maps.keys.forEach { dao.delete(it) shouldBe 1 }
+        dao.restoreTexts(copy).count { it == -1L } shouldBe 0
+        dao.allForExport().associate { it.id to it.pageMap } shouldBe maps
+    }
 
     @Test
     fun unTextoSeObservaAlDiaAunqueEsteQuitado() = runTest {
