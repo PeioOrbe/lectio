@@ -243,10 +243,11 @@ internal object PreferencesMapper {
 /**
  * La sesión por defecto tal como la guarda el proto: por su ordinal + 1, y **solo la completa y la
  * corta**. Que sea el ordinal es lo que obliga a añadir cualquier clase nueva **al final** de
- * `SessionPlanKind`: intercalarla correría los números de las que ya están guardadas y un ajuste escrito
- * antes se leería como otro. Cualquier otra clase —una sesión de un experimento, una ronda de transferencia o una lectura
- * de un texto— no es algo que «Entrenar» pueda ofrecer, así que se guarda la completa, que es el valor
- * por defecto de `UserPreferences` y lo que esa misma preferencia lee de vuelta con `coherent()`.
+ * `SessionPlanKind`: intercalarla correría los números de las que ya están guardadas, y un ajuste
+ * escrito antes se leería como otro. Cualquier otra clase —una sesión de un experimento, una ronda de
+ * transferencia o una lectura de un texto— no es algo que «Entrenar» pueda ofrecer, así que se guarda
+ * la completa, que es el valor por defecto de `UserPreferences` y lo que esa misma preferencia lee de
+ * vuelta con `coherent()`.
  */
 private fun defaultSessionOf(kind: SessionPlanKind): SessionKindProto = when (kind) {
     SessionPlanKind.FULL, SessionPlanKind.SHORT -> checkNotNull(SessionKindProto.forNumber(kind.ordinal + 1))

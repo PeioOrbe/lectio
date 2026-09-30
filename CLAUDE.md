@@ -221,10 +221,25 @@ Las decisiones, **G406–G431** en `docs/09` §15.
 - **Nada de esto lo habrían visto los tests.** Lo del formulario y lo del nombre los cazaron las lentes;
   lo de la base, el emulador. El CI estaba en verde con los tres dentro.
 
-**Lo que queda de la fase**, y es lo único: **nadie escribe todavía la sesión de una plaza ni la de una
-ronda de transferencia**. Las dos pantallas lo **dicen** —«falta la parte que la escribe»— en vez de
-ofrecer un botón muerto, así que el instrumento se puede construir, enseñar y exportar, pero no **usar
-para medir**. Debajo hay otra causa que tampoco es código: A5 y el tamaño del corpus.
+**Hecho el cierre**, con el CI entero en verde: **335 suites y 3.154 tests**, 0 fallos, y probado otra vez
+en el emulador. Es la pieza que las cuatro capas dejaron sin dueño y es pequeña de código:
+`StartExperimentSession` y `StartTransferRound` escriben la sesión, las dos pantallas ofrecen «Empezar» y
+`SessionPlanKind` gana `EXPERIMENT` y `TRANSFER` —al final del enum, guardadas por su nombre, sin
+migración—. Las decisiones, **G432–G438** en `docs/09` §15.
+
+**Lo que de verdad importa del cierre, en tres cosas:**
+- **La fase deja de estar bloqueada por código.** El instrumento se puede construir, enseñar, exportar y
+  **usar**; lo que no hay es con qué medir. Los dos puntos del criterio que no cumplen han cambiado de
+  causa: hasta el 29-09-2026 les faltaba la pieza, y desde el 30 les falta solo A5 y el tamaño del corpus.
+- **Los dos «Empezar» nuevos no se pueden probar todavía**, y no es un defecto: uno pide un experimento
+  preregistrado —que pide 24 trozos de calidad A— y el otro diez sesiones de entrenamiento. En el emulador
+  la tarjeta de la ronda dice «faltan 10 sesiones». O sea que lo que se escribió está cableado y **sin
+  ejercitar sobre datos reales**.
+- **Un `ordinal` no es un formato de transporte, y lo estaba siendo** (G433): `PreferencesMapper` guardaba
+  la sesión por defecto por su `ordinal + 1`, así que cualquier valor nuevo del enum daba un número que el
+  proto no conoce. Era **latente** —`coherent()` lo devolvía a la completa antes de llegar ahí— y lo cazó
+  un **test de propiedad**, que recorre el enum entero. Su hermano sí está vivo: una clase nueva tiene que
+  ir al final o los ajustes ya guardados se leerían como otros.
 
 **El requisito previo de `docs/08` §8 no se cumple, y hay que decirlo desde el principio**: cada
 experimento pide 24 textos curados **de calidad A**, nunca leídos y del mismo género, y hoy hay doce
