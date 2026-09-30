@@ -70,6 +70,33 @@ Con estas precisiones:
   por casualidad a una edición puede correr ±1 a la siguiente. Los nombres de host con tildes no se
   entienden (sin IDN): se escribe la IP o un nombre ASCII.
 
+## Lo que la oleada 2 deja para las siguientes (integrada el 30-09-2026)
+
+- **`BookGeneration` lleva `access` sin valor por defecto** y no hay `NOTHING_PENDING`: se usa
+  `BookGeneration.idle(access)`. Un «nada pendiente» sin acceso diría OFF o READY sin saberlo (H12).
+  A3-T4 y sus dobles construyen siempre con `access`.
+- **`BookSummaryEnqueuer` declara `enqueueTouchedSince(since: Instant): Int`** en la interfaz, para que
+  `SummaryQueueGate` (A2-T10), que recibe la interfaz, lo pueda llamar. Lo implementa A2-T6.
+- **Cancelar una llamada en curso** propaga `CancellationException` desde el transporte de
+  `:qgen:remote`, nunca un `Unreachable`: `ProcessSummaryQueue` no la convierte en fallo ni gasta intento.
+- **A1-T5a**: la palabra de partida de una sesión retomada sale de
+  `continuationStartOf(use.sessions.blocksOf(id)) ?: 0` (`ResumeProgress`). Y `FreeSession.finish` tiene
+  que cerrar una continuación con `continuedToEnd = true` y nunca `completed` (su punto 4): hasta que
+  llegue, una continuación de G12/G18 retomada dentro de los 30 minutos que llegue al final se cerraría
+  como completa. Ningún test lo recorre hoy; A1-T5a añade el suyo.
+- **A1-T5a y A1-T7**: `MemorySessions` de `ReaderPorts` y el doble de `HomeViewModelTest` tienen que
+  sobrescribir `lastWordReadIn` en cuanto sus pantallas usen `ObserveBookProgress`.
+- **`BookContext` es `class`, no `data class`**: dentro de un `ReaderUiState` de datos compara por
+  referencia. Es inocuo; no se compara con uno rehecho.
+- **`BookOutline.chapterLabel` es `""` sin nivel de capítulo**, también con un único capítulo titulado.
+- **La verificación de la clave admite `-1`** («el texto no respalda ninguna o más de una»), como en la
+  prueba real, y cuenta como `KEY_MISMATCH`.
+- **DOCS**, además: las claves de `ModelDigest.discarded` (DUPLICATE_OPTIONS, CORRECT_STANDS_OUT,
+  STEM_TOO_SHORT, OPTION_TOO_SHORT, STEM_CONTAINS_ANSWER, MALFORMED, UNKNOWN_TYPE, NUMERIC_OPTIONS,
+  NAME_OPTIONS, YES_NO, ALL_OR_NONE, DUPLICATE_STEM, QUOTE_NOT_FOUND, KEY_MISMATCH, VERIFY_UNUSABLE) y
+  las cifras 🟦 de `:qgen:remote`: 2,8 caracteres por token, las heurísticas de `TriviaFilter`, 20
+  caracteres por trozo de cita, 600 de evidencia y los límites de palabras de los resúmenes.
+
 ## Reglas para quien implementa
 
 - **No ejecutes Gradle** (`./gradlew`, `gradlew.bat`) ni `--stop`: compila quien integra, y dos
