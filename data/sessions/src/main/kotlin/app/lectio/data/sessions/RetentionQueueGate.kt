@@ -8,6 +8,7 @@ import app.lectio.domain.RetentionScheduler
 import app.lectio.domain.RetentionSwitch
 import app.lectio.domain.SettingsRepository
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -81,11 +82,20 @@ enum class RetentionAlertState {
  *
  * [pendingProbes] son las sondas sin responder que había, y [state] **qué se hizo con ellas**: encolar sus
  * citas, sacarlas de la cola o no ponerlas. El número solo no dice nada —«3» podría ser tres avisos puestos
- * o tres avisos retirados— y por eso no se devuelve suelto.
+ * o tres avisos retirados— y por eso no se devuelve suelto. Y [failure] dice si la pasada **no terminó**,
+ * que no es lo mismo que no haber tenido nada que hacer.
  */
 data class RetentionQueueOutcome(
     val state: RetentionAlertState,
     val pendingProbes: Int,
+    /**
+     * El tipo de la excepción que interrumpió esta pasada de la puerta (`java.io.IOException`…), o null si
+     * terminó bien. **Solo el tipo**, nunca el mensaje, como en [SummaryQueueOutcome]: el mensaje de una
+     * excepción de la base puede llevar datos de una fila y este informe acaba en el registro. Con él,
+     * [pendingProbes] es 0 aunque la pasada llegara a mover alguna cita antes de fallar: la puerta no cuenta
+     * a medias lo que no terminó.
+     */
+    val failure: String? = null,
 )
 
 /**
@@ -104,6 +114,15 @@ data class RetentionQueueOutcome(
  * restauración de copia (docs/03 §5), el apagado automático de docs/10 §96d, o simplemente un arranque en
  * el que ya estaba apagado—. Observando los ajustes, el estado de la cola es una **consecuencia** del
  * ajuste y no de quién lo tocó, y Ajustes no tiene que acordarse de llamar a nadie.
+ *
+ * **Un fallo no la mata**: una excepción que no sea una cancelación en una pasada —la base al leer las
+ * sondas pendientes, WorkManager al poner o al quitar una cita— se da a [keepInSync] con su tipo
+ * ([RetentionQueueOutcome.failure]) y la puerta sigue mirando; la emisión siguiente lo vuelve a intentar.
+ * Sin eso, la cola de sondas se quedaba **sin vigilar** el resto del proceso: apagar las pruebas diferidas
+ * no cancelaba lo encolado, y encenderlas o cambiar la hora del aviso no lo volvía a poner, sin que nada lo
+ * dijera hasta el siguiente arranque. Es el mismo arreglo que R5 de la fase 9 hizo en [SummaryQueueGate],
+ * que dejó esta puerta sin tocar (docs/09 §16, G471). Lo que no cubre es un fallo del propio `Flow` de los
+ * ajustes, que no es de ninguna pasada.
  *
  * **Qué no hace**: no escribe ajustes, no crea ni borra sondas y no responde ninguna. La tabla
  * `retention_probe` es la fuente de la verdad y la cola una copia de trabajo (KDoc de
@@ -124,16 +143,27 @@ class RetentionQueueGate @Inject constructor(
      * **No termina nunca**: se queda mirando el `Flow` de los ajustes. Quien la llama la lanza en el ámbito
      * de la aplicación y no espera su resultado.
      *
+     * **Tampoco la termina el fallo de una pasada**: ver el KDoc de la clase.
+     *
      * [report] recibe qué se hizo en cada pasada, para el registro **local** de `LectioApplication` (nunca
-     * sale del móvil, docs/10 §30a+b). Se pasa como función en vez de escribir aquí en el registro para que
-     * esta pieza no dependa de `android.util.Log` y se pueda probar sin mirar una traza.
+     * sale del móvil, docs/10 §30a+b), también la que falló ([RetentionQueueOutcome.failure]). Se pasa como
+     * función en vez de escribir aquí en el registro para que esta pieza no dependa de `android.util.Log` y
+     * se pueda probar sin mirar una traza.
      */
     suspend fun keepInSync(report: (RetentionQueueOutcome) -> Unit) {
         settings.preferences
             .map { trigger(it) }
             .distinctUntilChanged()
-            .collect { report(reconcile(it.state)) }
+            .collect { report(guarded(it.state)) }
     }
+
+    /**
+     * [reconcile], con una excepción que no sea una cancelación convertida en un informe con su tipo: la
+     * siguiente emisión vuelve a intentarlo. La cancelación sigue su camino, que es como se para la puerta.
+     */
+    private suspend fun guarded(state: RetentionAlertState): RetentionQueueOutcome = runCatching { reconcile(state) }
+        .onFailure { if (it !is Exception || it is CancellationException) throw it }
+        .getOrElse { RetentionQueueOutcome(state, pendingProbes = 0, failure = it.javaClass.name) }
 
     /**
      * Lo que hace mover la cola. Es una pareja y no solo el estado porque **cambiar la hora del aviso tiene

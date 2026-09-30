@@ -45,7 +45,8 @@ import kotlinx.coroutines.launch
  *    instante recalculado de la fila—, y **sí puede ir aquí**, al contrario que el barrido del adaptativo:
  *    no lee ni escribe nada de una sesión que pueda estar cerrándose, solo copia citas de la base a la
  *    cola. No termina: se queda mirando los ajustes mientras el proceso viva, que es lo que hace que
- *    apagar el interruptor cancele lo ya encolado.
+ *    apagar el interruptor cancele lo ya encolado. Y **el fallo de una pasada tampoco la termina**: se
+ *    registra su tipo y sigue mirando, como la de la cola del modelo (`RetentionQueueGate.keepInSync`).
  *  - **Dejar puesto el trabajo periódico de la copia diaria** (`DailyExportWorker`, docs/03 §5.1 punto 2).
  *    Con `KEEP`, así que arrancar la app muchas veces en un día no reinicia su ventana ni provoca copias.
  *  - **Dejar que la cola del modelo del PC obedezca a los ajustes y a la presentación**
@@ -128,7 +129,14 @@ class LectioApplication :
             // En su propia corrutina: **esta no termina**. Se queda mirando los ajustes, de modo que apagar
             // las pruebas diferidas cancele lo que ya estaba encolado y encenderlas o cambiar la hora del
             // aviso lo vuelva a poner. La primera pasada es la reposición del arranque.
-            retentionQueue.get().keepInSync { Log.i(TAG, describe(it)) }
+            retentionQueue.get().keepInSync { outcome ->
+                val failure = outcome.failure
+                if (failure != null) {
+                    Log.w(TAG, "sondas de retención: la puerta de la cola falló ($failure) y sigue mirando")
+                } else {
+                    Log.i(TAG, describe(outcome))
+                }
+            }
         }
         appScope.launch {
             // Tampoco termina: mira los ajustes del modelo del PC y la puerta de la presentación. La

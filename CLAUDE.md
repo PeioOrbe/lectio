@@ -186,8 +186,12 @@ Lo que hay, en cuatro piezas:
 **Anotado para cuando haya datos**: todas las cifras de la cola y del cuestionario son conjeturas contra un
 modelo y un puñado de trozos; un trozo de más de unas mil palabras no cabe en el contexto y no se envía; un
 trozo sin leer entero bloquea su capítulo y el libro, y la tarjeta no lo dice; una fila fallida es final.
-Y uno que no es de la fase: la puerta de las sondas de la fase 7 (`RetentionQueueGate`) muere con una
-excepción igual que moría la de la cola antes de R5, y no se tocó.
+
+**Arreglado después, fuera de la fase** (30-09-2026): la puerta de las sondas de la fase 7
+(`RetentionQueueGate`) moría con una excepción igual que moría la de la cola antes de R5. Lleva ya el mismo
+patrón —captura por emisión lo que no es una cancelación, informa del tipo en `RetentionQueueOutcome.failure`
+y sigue mirando—, con su test y con el `Log.w` de `LectioApplication`. Con el defecto dentro, un fallo al
+leer las filas pendientes o al mover una cita dejaba la cola de sondas sin vigilar el resto del proceso.
 
 **Un hueco que no es de la fase y corre prisa (H14, sin decidir):** revisar un ítem es conocer su
 respuesta, así que A5 sobre los textos de la línea base la contamina. No empieces A5 por los
