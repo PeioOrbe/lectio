@@ -27,8 +27,10 @@ import app.lectio.feature.reader.block.Presented
  *   la palabra de partida y el WPM —el del plan, o al retomar el del último tramo **de este paso**—, si la
  *   velocidad va bloqueada y el papel. Un paso que ya no está pendiente, o de una sesión cerrada, no se lee
  *   y sigue con la sesión ([gone]): el anfitrión pregunta a la base qué paso toca (docs/02 §4), como hace el
- *   ejercicio. Uno que no existe o que no es de este lector (el modo 1 va por su pantalla) no se lee: el
- *   lector dice que el paso no está. Y uno cuyo texto no tiene cuerpo —restaurado desde la nube sin
+ *   ejercicio. Antes se cierran las sesiones que llevan más de 30 minutos sin actividad (docs/10 §103), así
+ *   que el paso de una sesión caducada —una pantalla restaurada encima del inicio— tampoco se lee. Uno que
+ *   no existe o que no es de este lector (el modo 1 va por su pantalla) no se lee: el lector dice que el
+ *   paso no está. Y uno cuyo texto no tiene cuerpo —restaurado desde la nube sin
  *   reimportar, docs/03 §5.1— lo dice así ([bodyMissing]), con la sesión abierta.
  * - **Abrir** ([open]). Nada que abrir: el progreso es el del paso repuesto con sus fragmentos
  *   ([StepReading.progress]), y la pasada empieza en su palabra. Retomar tras matar el proceso es esto
@@ -41,8 +43,9 @@ import app.lectio.feature.reader.block.Presented
  *   a mitad de la sesión deja fuera del análisis los pasos que quedan.
  * - **Cada fragmento** va a `RecordStepBlock` con su `stepIndex`, también en el punto de guardado (G17).
  * - **Al terminar el texto** ([finish]) se cierra el paso con `CompleteReadingStep` —completo solo si se
- *   vio todo— y la sesión sigue abierta: el lector dice «paso hecho» a la navegación, que vuelve al
- *   anfitrión de la sesión. Ni resumen, ni trozo siguiente, ni cuestionario: son otros pasos.
+ *   vio todo, también tras retomarlo (`SessionProgress.sawEverything`, G18)— y la sesión sigue abierta: el
+ *   lector dice «paso hecho» a la navegación, que vuelve al anfitrión de la sesión. Ni resumen, ni trozo
+ *   siguiente, ni cuestionario: son otros pasos.
  * - **Nada congelado cambia** ([locks]; decidido al abrir la fase 6): ni el panel ni los atajos ofrecen
  *   lo que congela el snapshot, y volver de Ajustes no reabre nada (no hay G12). En los dos pasos del par
  *   tampoco la velocidad: es la condición de la comparación (docs/07 §7.1). Y en un bloque de un
@@ -114,6 +117,11 @@ internal class StepSession(
     override suspend fun prepare(): ReadingMaterial? {
         bodyMissing = false
         gone = false
+        // docs/10 §103: pasados 30 minutos sin actividad la sesión no se retoma por ningún camino. Una pantalla
+        // restaurada encima del inicio no pasa por `resumable`, y una sesión con plan se cierra completa si
+        // ningún paso quedó a medias (regla D1a): se mira antes de dejar hacer el paso, y una sesión que esto
+        // cierra cae en [gone] como cualquier sesión cerrada
+        tolerantly { use.lifecycle.closeExpired() }
         val prepared = tolerantly(onBodyMissing = { bodyMissing = true }) { use.steps.prepare(sessionId, stepIndex) }
         if (prepared == null) {
             gone = !bodyMissing && isGone()
@@ -176,10 +184,12 @@ internal class StepSession(
 
     /**
      * El texto terminó: el paso se cierra, completo solo si se vio todo —un salto hacia delante deja
-     * palabras sin ver y el paso fuera del análisis (G18)—, y la sesión sigue abierta.
+     * palabras sin ver y el paso fuera del análisis (G18), también si el paso se retomó tras matar el
+     * proceso, cuyos fragmentos solo guardan sus extremos (`SessionProgress.sawEverything`)—, y la sesión
+     * sigue abierta.
      */
     suspend fun finish() {
-        val allSeen = progress?.let { it.firstUnseenWord < 0 } == true
+        val allSeen = progress?.sawEverything == true
         use.steps.complete(sessionId, stepIndex, completed = allSeen)
     }
 }

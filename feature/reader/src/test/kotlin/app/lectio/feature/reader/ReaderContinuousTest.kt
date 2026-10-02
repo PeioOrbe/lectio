@@ -1,5 +1,6 @@
 package app.lectio.feature.reader
 
+import androidx.lifecycle.SavedStateHandle
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.UserPreferences
@@ -7,6 +8,7 @@ import app.lectio.core.ui.text.toLabel
 import app.lectio.domain.RecordBlock
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.SessionLifecycle
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -599,6 +601,66 @@ class ReaderContinuousTest : StringSpec({
             summary.completed shouldBe false
             summary.canMeasure shouldBe false
             rig.sessions.all.forEach { it.sittingId.shouldBeNull() }
+        }
+    }
+
+    "si el proceso muere en el resumen del libro terminado, el lector restaurado sale sin volver al primer trozo" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val saved = SavedStateHandle()
+            val vm = rig.viewModel(savedState = saved)
+            rig.open(vm, text.id, continuous = true)
+            rig.readChunk(vm)
+            rig.readChunk(vm)
+            rig.go(vm)
+            rig.toEnd(vm)
+            vm.uiState.value.shouldBeInstanceOf<ReaderUiState.SittingEnded>().summary.bookFinished shouldBe true
+            val before = rig.sessions.all
+
+            // la ruta vuelve con sus mismos argumentos: de corrido, sin sesión; el marcador ya no tiene trozo
+            val restored = rig.viewModel(savedState = rig.afterDeath(saved))
+            restored.start(text.id, segmentId = null, sessionId = null, continuous = true)
+            rig.settle()
+
+            withClue("la última sesión de la tanda está cerrada: se sale, sin abrir el primer trozo otra vez") {
+                rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+                restored.material.value.shouldBeNull()
+                rig.sessions.all shouldBe before
+            }
+        }
+    }
+
+    "si el proceso muere a mitad de un trozo de corrido, el lector restaurado retoma su sesión y sigue encadenando" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val saved = SavedStateHandle()
+            val vm = rig.viewModel(savedState = saved)
+            rig.open(vm, text.id, continuous = true)
+            rig.readChunk(vm)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            // el último punto de guardado antes de que el sistema mate la app en segundo plano
+            rig.send(vm, ReaderIntent.WentToBackground)
+            val open = rig.sessions.all.last()
+            open.segmentId shouldBe chunks[1].id
+            val block = rig.sessions.blocks.last()
+
+            val restored = rig.viewModel(savedState = rig.afterDeath(saved))
+            rig.open(restored, text.id, continuous = true)
+
+            withClue("la misma sesión, en su palabra: ni una continuación nueva ni otra sesión") {
+                rig.sessions.all shouldHaveSize 2
+                rig.sessions.all.last().id shouldBe open.id
+                restored.reading().runner.currentWord shouldBe block.endWordIndex + 1
+                restored.reading().resumed shouldBe true
+                restored.reading().continuous shouldBe true
+            }
+            rig.go(restored)
+            rig.toEnd(restored)
+            rig.sessions.get(open.id).shouldNotBeNull().completed shouldBe true
+            restored.material.value.shouldNotBeNull().segment?.id shouldBe chunks[2].id
+            rig.events.shouldBeEmpty()
         }
     }
 })

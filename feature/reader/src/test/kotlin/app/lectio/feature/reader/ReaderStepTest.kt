@@ -33,6 +33,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -40,6 +41,7 @@ import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
+import java.time.Duration
 
 /**
  * El lector leyendo un **paso** de una sesión con plan (`StepSession`, docs/07 §7.1 y docs/02 §4),
@@ -570,6 +572,77 @@ class ReaderStepTest : StringSpec({
             rig.sessions.blocks.shouldBeEmpty()
             rig.step(plan.id, CONVENTIONAL).status shouldBe StepStatus.PENDING
             rig.sessions.get(plan.id).shouldNotBeNull().isOpen shouldBe true
+        }
+    }
+
+    "un paso de una sesión sin actividad desde hace más de 30 minutos: se cierra y «paso hecho» (docs/10 §103)" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            val step = rig.step(plan.id, GROUPS)
+            // el anfitrión restaurado encima del inicio vuelve a pedir el paso, sin pasar por `resumable`
+            rig.clock.advance(Duration.ofMinutes(31))
+
+            val vm = rig.viewModel()
+            vm.start(textId = null, segmentId = null, sessionId = plan.id, stepIndex = GROUPS)
+            rig.settle()
+
+            withClue("pasados los 30 minutos la sesión no se retoma por ningún camino: se cierra incompleta") {
+                val closed = rig.sessions.get(plan.id).shouldNotBeNull()
+                closed.isOpen shouldBe false
+                closed.completed shouldBe false
+            }
+            withClue("como un paso de una sesión cerrada: «paso hecho», sin material y sin ningún fragmento") {
+                vm.uiState.value shouldBe ReaderUiState.StepDone
+                vm.material.value.shouldBeNull()
+                rig.events shouldContainExactly listOf(ReaderEvent.StepDone(plan.id))
+                rig.sessions.blocks.shouldBeEmpty()
+                rig.step(plan.id, GROUPS) shouldBe step
+            }
+        }
+    }
+
+    "un paso de una sesión con actividad hace menos de 30 minutos se lee como siempre (docs/10 §103)" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            rig.clock.advance(Duration.ofMinutes(29))
+
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, GROUPS)
+
+            rig.sessions.get(plan.id).shouldNotBeNull().isOpen shouldBe true
+            vm.reading().planned shouldBe true
+            rig.readsOnStep(vm)
+        }
+    }
+
+    "un salto en un paso antes de matar el proceso deja el paso retomado incompleto y fuera del análisis (G18)" {
+        readerTest(CHUNKS) { rig ->
+            val plan = rig.trainingSession()
+            rig.viewModel().let { vm ->
+                rig.openStep(vm, plan.id, GROUPS)
+                rig.go(vm)
+                rig.frames(vm, 2)
+                rig.send(vm, ReaderIntent.ForwardSentence)
+                rig.frames(vm, FRAMES)
+                // el sistema mata la app en segundo plano: el fragmento queda guardado con sus extremos
+                rig.send(vm, ReaderIntent.WentToBackground)
+            }
+            val fragment = rig.sessions.blocks.single()
+            fragment.wordsPresented shouldBeLessThan fragment.endWordIndex - fragment.startWordIndex + 1
+
+            val vm = rig.viewModel()
+            rig.openStep(vm, plan.id, GROUPS)
+            vm.reading().resumed shouldBe true
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            withClue("en memoria habría salido incompleto: que el sistema matara el proceso no lo completa") {
+                val step = rig.step(plan.id, GROUPS)
+                (step.status to step.completed) shouldBe (StepStatus.DONE to false)
+                step.excludedFromAnalysis shouldBe true
+            }
+            rig.sessions.get(plan.id).shouldNotBeNull().isOpen shouldBe true
+            rig.events shouldContainExactly listOf(ReaderEvent.StepDone(plan.id))
         }
     }
 })

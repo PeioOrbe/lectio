@@ -1,5 +1,6 @@
 package app.lectio.feature.reader
 
+import androidx.lifecycle.SavedStateHandle
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
@@ -16,11 +17,14 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
+import java.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 
 /**
@@ -828,6 +832,318 @@ class ReaderViewModelTest : StringSpec({
             rig.events shouldContainExactly listOf(ReaderEvent.Measure(session.id))
         }
     }
+
+    "dos «Medir» seguidos en el resumen piden un solo cuestionario (docs/07 §5 y §7.4)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.toEnd(vm)
+            val session = rig.sessions.all.single()
+            session.completed shouldBe true
+
+            // un doble toque, Intro con teclado o TalkBack con el resumen aún en pantalla durante el fundido
+            rig.send(vm, ReaderIntent.Measure, ReaderIntent.Measure)
+            rig.events shouldContainExactly listOf(ReaderEvent.Measure(session.id))
+            rig.send(vm, ReaderIntent.Measure)
+            rig.events shouldContainExactly listOf(ReaderEvent.Measure(session.id))
+        }
+    }
+
+    "una sesión del programa que ya pidió su cuestionario no pide otro por un toque en «Medir» (docs/07 §7.4)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, levelId = LEVEL)
+            rig.go(vm)
+            rig.toEnd(vm)
+            val session = rig.sessions.all.single()
+            rig.events shouldContainExactly listOf(ReaderEvent.Measure(session.id))
+
+            // el toque manual llega durante el fundido hacia el cuestionario que el lector ya pidió solo
+            rig.send(vm, ReaderIntent.Measure)
+            rig.events shouldContainExactly listOf(ReaderEvent.Measure(session.id))
+        }
+    }
+
+    "tras «Leer otra vez», «Medir» pide el cuestionario de la sesión nueva: el cerrojo es por sesión" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.toEnd(vm)
+            val first = rig.sessions.all.single()
+            rig.send(vm, ReaderIntent.Measure)
+
+            rig.send(vm, ReaderIntent.ReadAgain)
+            rig.compile(vm)
+            rig.go(vm)
+            rig.toEnd(vm)
+            val second = rig.sessions.all.last()
+            second.id shouldNotBe first.id
+            second.completed shouldBe true
+
+            rig.send(vm, ReaderIntent.Measure, ReaderIntent.Measure)
+            rig.events shouldContainExactly listOf(ReaderEvent.Measure(first.id), ReaderEvent.Measure(second.id))
+        }
+    }
+
+    "una sesión pedida que lleva más de 30 minutos sin actividad no se retoma: se cierra y su trozo se lee en otra" {
+        readerTest(CHUNKED) { rig ->
+            val text = rig.import(LONG)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            chunks.size shouldBeGreaterThan 1
+            val old = rig.interruptedOn(text.id, chunks[1].id)
+            rig.clock.advance(Duration.ofMinutes(31))
+
+            // una pantalla restaurada encima del inicio, que no pasó por `resumable`: «Retomar» no lleva trozo
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = old.id)
+
+            withClue("pasados los 30 minutos no se retoma por ningún camino (docs/10 §103 b+d)") {
+                val closed = rig.sessions.get(old.id).shouldNotBeNull()
+                closed.isOpen shouldBe false
+                closed.completed shouldBe false
+            }
+            rig.sessions.all shouldHaveSize 2
+            val fresh = rig.sessions.all.last()
+            fresh.isOpen shouldBe true
+            withClue("el mismo trozo, no el primero del texto, y desde la primera palabra") {
+                fresh.segmentId shouldBe chunks[1].id
+                vm.reading().runner.currentWord shouldBe 0
+                vm.reading().resumed shouldBe false
+            }
+            rig.sessions.blocks.filter { it.sessionId == fresh.id }.shouldBeEmpty()
+        }
+    }
+
+    "una sesión pedida con actividad hace menos de 30 minutos sí se retoma, en su palabra (docs/10 §103)" {
+        readerTest(CHUNKED) { rig ->
+            val text = rig.import(LONG)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val old = rig.interruptedOn(text.id, chunks[1].id)
+            val saved = rig.sessions.blocks.single()
+            rig.clock.advance(Duration.ofMinutes(29))
+
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = old.id)
+
+            rig.sessions.all.single().id shouldBe old.id
+            rig.sessions.all.single().isOpen shouldBe true
+            vm.reading().resumed shouldBe true
+            vm.reading().runner.currentWord shouldBe saved.endWordIndex + 1
+        }
+    }
+
+    "una sesión del programa caducada se vuelve a leer con su nivel, aunque «Retomar» no lo lleve" {
+        readerTest(CHUNKED) { rig ->
+            val text = rig.import(LONG)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val old = rig.interruptedOn(text.id, chunks[1].id, levelId = LEVEL)
+            old.levelId shouldBe LEVEL
+            rig.clock.advance(Duration.ofMinutes(31))
+
+            // «Retomar» desde el inicio solo nombra la sesión: ni nivel ni modo 5 en la ruta
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = old.id)
+
+            rig.sessions.get(old.id).shouldNotBeNull().isOpen shouldBe false
+            val fresh = rig.sessions.all.last()
+            fresh.id shouldNotBe old.id
+            withClue("la relectura del trozo caducado sigue siendo del programa, no una lectura libre en RSVP") {
+                fresh.segmentId shouldBe chunks[1].id
+                fresh.plannedBy shouldBe SessionOrigin.LEVEL_PROGRAM
+                fresh.levelId shouldBe LEVEL
+                fresh.mode shouldBe ReadingMode.GUIDED_FIXATIONS
+                vm.reading().programLevel shouldBe LEVEL
+            }
+        }
+    }
+
+    "una sesión del modo 5 caducada se vuelve a leer en el modo 5, aunque «Retomar» no lo lleve" {
+        readerTest(CHUNKED) { rig ->
+            val text = rig.import(LONG)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val old = rig.interruptedOn(text.id, chunks[1].id, guided = true)
+            old.mode shouldBe ReadingMode.GUIDED_FIXATIONS
+            rig.clock.advance(Duration.ofMinutes(31))
+
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = old.id)
+
+            rig.sessions.get(old.id).shouldNotBeNull().isOpen shouldBe false
+            val fresh = rig.sessions.all.last()
+            fresh.id shouldNotBe old.id
+            withClue("el mismo trozo y el mismo modo; sin nivel, porque no lo tenía") {
+                fresh.segmentId shouldBe chunks[1].id
+                fresh.mode shouldBe ReadingMode.GUIDED_FIXATIONS
+                fresh.levelId.shouldBeNull()
+                vm.guided.value shouldBe true
+            }
+        }
+    }
+
+    "tras matar el proceso, el lector restaurado retoma la sesión que abrió, en su palabra y sin abrir otra" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val saved = SavedStateHandle()
+            val first = rig.viewModel(savedState = saved)
+            rig.open(first, text.id)
+            rig.go(first)
+            rig.frames(first, FRAMES)
+            // el último punto de guardado antes de que el sistema mate la app en segundo plano
+            rig.send(first, ReaderIntent.WentToBackground)
+            val block = rig.sessions.blocks.single()
+            val session = rig.sessions.all.single()
+
+            // la ruta vuelve a arrancar con sus mismos argumentos, que no nombran ninguna sesión
+            val restored = rig.viewModel(savedState = rig.afterDeath(saved))
+            rig.open(restored, text.id)
+
+            withClue("la misma sesión, en la palabra siguiente a la última vista (docs/10 §103d)") {
+                rig.sessions.all.single().id shouldBe session.id
+                rig.sessions.all.single().isOpen shouldBe true
+                restored.reading().resumed shouldBe true
+                restored.reading().runner.currentWord shouldBe block.endWordIndex + 1
+            }
+            rig.go(restored)
+            rig.toEnd(restored)
+            rig.sessions.all.single().completed shouldBe true
+            rig.sessions.blocks shouldHaveSize 2
+        }
+    }
+
+    "si el proceso muere en el resumen, el lector restaurado sale sin otra lectura; tras «Leer otra vez», retoma esa" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val saved = SavedStateHandle()
+            val vm = rig.viewModel(savedState = saved)
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.toEnd(vm)
+            vm.uiState.value.shouldBeInstanceOf<ReaderUiState.Finished>()
+            val closed = rig.sessions.all.single()
+
+            withClue("la sesión ya está cerrada: ni otra lectura, ni otra variante gastada") {
+                val restored = rig.viewModel(savedState = rig.afterDeath(saved))
+                restored.start(text.id, segmentId = null, sessionId = null)
+                rig.settle()
+                rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+                restored.material.value.shouldBeNull()
+                rig.sessions.all.single() shouldBe closed
+            }
+
+            // «Leer otra vez» abre otra sesión, y es esa la que queda apuntada
+            rig.send(vm, ReaderIntent.ReadAgain)
+            rig.compile(vm)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.WentToBackground)
+            val again = rig.sessions.all.last()
+            again.isOpen shouldBe true
+
+            val back = rig.viewModel(savedState = rig.afterDeath(saved))
+            rig.open(back, text.id)
+            rig.sessions.all shouldHaveSize 2
+            rig.sessions.all.last().id shouldBe again.id
+            back.reading().resumed shouldBe true
+        }
+    }
+
+    "entrada por «Retomar»: tras matar el proceso manda la sesión que abrió, no la que nombra la ruta" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            rig.interrupted(text.id)
+            val asked = rig.sessions.all.single()
+            val saved = SavedStateHandle()
+            val vm = rig.viewModel(savedState = saved)
+            rig.open(vm, text.id, sessionId = asked.id)
+            vm.reading().resumed shouldBe true
+            rig.go(vm)
+            rig.toEnd(vm)
+            vm.uiState.value.shouldBeInstanceOf<ReaderUiState.Finished>()
+            val closed = rig.sessions.get(asked.id).shouldNotBeNull()
+            closed.isOpen shouldBe false
+
+            withClue("la ruta sigue nombrando la sesión retomada, ya cerrada: se sale sin abrir otra lectura") {
+                val restored = rig.viewModel(savedState = rig.afterDeath(saved))
+                restored.start(text.id, segmentId = null, sessionId = asked.id)
+                rig.settle()
+                rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+                restored.material.value.shouldBeNull()
+                rig.sessions.all.single() shouldBe closed
+            }
+
+            // «Leer otra vez» abre otra sesión en la misma entrada, y la ruta no lo sabe
+            rig.send(vm, ReaderIntent.ReadAgain)
+            rig.compile(vm)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.WentToBackground)
+            val again = rig.sessions.all.last()
+            again.id shouldNotBe asked.id
+            again.isOpen shouldBe true
+            val block = rig.sessions.blocks.last { it.sessionId == again.id }
+
+            withClue("se retoma la de «Leer otra vez», en su palabra; no se abre otra en la primera") {
+                val back = rig.viewModel(savedState = rig.afterDeath(saved))
+                rig.open(back, text.id, sessionId = asked.id)
+                rig.sessions.all shouldHaveSize 2
+                rig.sessions.all.last().id shouldBe again.id
+                back.reading().resumed shouldBe true
+                back.reading().runner.currentWord shouldBe block.endWordIndex + 1
+            }
+        }
+    }
+
+    "la calibración no apunta ninguna sesión que retomar: no abre ninguna" {
+        readerTest { rig ->
+            val saved = SavedStateHandle()
+            val vm = rig.viewModel(savedState = saved)
+            vm.startCalibration()
+            rig.settle()
+            rig.compile(vm)
+
+            vm.reading().calibration shouldBe true
+            rig.sessions.all.shouldBeEmpty()
+            saved.keys().shouldBeEmpty()
+        }
+    }
+
+    "un salto hacia delante antes de matar el proceso deja la sesión retomada incompleta y sin medir (G18)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, 2)
+            rig.send(vm, ReaderIntent.ForwardSentence)
+            rig.frames(vm, FRAMES)
+            rig.send(vm, ReaderIntent.WentToBackground)
+            val block = rig.sessions.blocks.single()
+            withClue("el fragmento guarda sus extremos, y entre ellos hay palabras que no se vieron") {
+                block.wordsPresented shouldBeLessThan block.endWordIndex - block.startWordIndex + 1
+            }
+            val session = rig.sessions.all.single()
+
+            val next = rig.viewModel()
+            rig.open(next, text.id, sessionId = session.id)
+            next.reading().resumed shouldBe true
+            rig.go(next)
+            rig.toEnd(next)
+
+            withClue("en memoria habría salido incompleta: que el sistema matara el proceso no la completa") {
+                val closed = rig.sessions.all.single()
+                closed.completed shouldBe false
+                closed.excludedFromAnalysis shouldBe true
+                val summary = next.uiState.value.shouldBeInstanceOf<ReaderUiState.Finished>().summary
+                summary.completed shouldBe false
+                summary.canMeasure shouldBe false
+            }
+        }
+    }
 })
 
 /** Lo que está en pantalla, que tiene que ser una lectura. */
@@ -845,6 +1161,23 @@ private fun ReaderRig.interrupted(textId: String) = viewModel().let { vm ->
     frames(vm, FRAMES)
     send(vm, ReaderIntent.WentToBackground)
     sessions.blocks.single()
+}
+
+/**
+ * Una lectura del trozo [segmentId] abierta desde la ficha, interrumpida como [interrupted]: presenta un rato y
+ * pasa a segundo plano, que guarda el fragmento con la sesión abierta. Devuelve la sesión.
+ */
+private fun ReaderRig.interruptedOn(
+    textId: String,
+    segmentId: String,
+    guided: Boolean = false,
+    levelId: Int? = null,
+): SessionRecord = viewModel().let { vm ->
+    open(vm, textId, segmentId = segmentId, guided = guided, levelId = levelId)
+    go(vm)
+    frames(vm, FRAMES)
+    send(vm, ReaderIntent.WentToBackground)
+    sessions.all.single().also { it.segmentId shouldBe segmentId }
 }
 
 /** Una lectura interrumpida, como [interrupted], cuya sesión es un sondeo (docs/04 §6.5). */

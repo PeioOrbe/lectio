@@ -34,8 +34,9 @@ import kotlinx.coroutines.flow.first
  * - **Qué se lee** ([prepare]). Un trozo (docs/05 §5, docs/10 §68d): el que pide la navegación, el
  *   que guardó la sesión que se retoma, o el primero del texto, troceándolo si viene de la fase 1 sin
  *   trozos. Una sesión retomada se lee con el snapshot que congeló.
- * - **Abrir** ([open]). Retoma la sesión pedida si sigue abierta y el refresco es el mismo (docs/10
- *   §103d), en la palabra siguiente a la última vista —de corrido, la del marcador si no guardó ninguna
+ * - **Abrir** ([open]). Retoma la sesión pedida si sigue abierta, tuvo actividad en los últimos 30
+ *   minutos ([prepare], docs/10 §103) y el refresco es el mismo (docs/10 §103d), en la palabra siguiente
+ *   a la última vista —de corrido, la del marcador si no guardó ninguna
  *   ([unsavedStartOf])— y a la velocidad del último tramo; si no, abre
  *   otra con la velocidad y el papel que sugiere el adaptativo del bucket ([SuggestedStart],
  *   docs/07 §2.4), o con los que trae una pasada interrumpida por un ajuste (G12).
@@ -43,7 +44,8 @@ import kotlinx.coroutines.flow.first
  *   vuelve a preparar el texto: otra sesión en la misma palabra y a la misma velocidad, con el mismo
  *   trozo, el mismo nivel y el mismo papel.
  * - **Cerrar** ([finish]). Completa solo si se vio todo **en esta sesión**: un salto hacia delante deja
- *   palabras sin ver y la sesión fuera del análisis. Después, el resumen, el trozo siguiente
+ *   palabras sin ver y la sesión fuera del análisis, también si el sistema mató el proceso entre medias y
+ *   la sesión se retomó (`SessionProgress.sawEverything`, G18). Después, el resumen, el trozo siguiente
  *   ([offerNextChunk]) o, en el programa, el cuestionario.
  * - **Repetir** ([again]). El mismo trozo en una sesión nueva, que vuelve a pedir su papel.
  *
@@ -84,6 +86,12 @@ internal class FreeSession(
      * lo que vale es [continuous], que lo decide [ContinuousReading.applies] al preparar.
      */
     private val requestedContinuous: Boolean = false,
+    /**
+     * Cada vez que [open] abre o retoma una sesión, con su id: el lector la apunta para encontrarla si el
+     * sistema mata el proceso (docs/10 §103d). Lo llaman la primera, la de cada trozo de corrido, la de
+     * «Leer otra vez» y la de G12.
+     */
+    private val onOpened: (String) -> Unit = {},
 ) : SessionBinding {
     /** El nivel del programa que planificó esta lectura (docs/07 §6); null en una sesión libre. */
     private var level = ReaderProgram.levelFromRoute(levelId, use.levelTable)
@@ -163,16 +171,18 @@ internal class FreeSession(
      * marcador del libro ([bookmark]) y el trozo de la ruta no cuenta. Si el trozo del marcador tiene su
      * sesión abierta dentro de la ventana de 30 minutos (docs/10 §103), se retoma esa en vez de empezar
      * otra: todavía puede completarse.
+     *
+     * La sesión pedida se retoma solo dentro de esa misma ventana (docs/10 §103 b+d): antes de leerla se
+     * cierran las que llevan más de 30 minutos sin actividad (`SessionLifecycle.closeExpired`), porque una
+     * pantalla restaurada encima del inicio no pasa por `resumable`. Si eso cierra la pedida, su mismo trozo
+     * se lee en una sesión nueva desde la primera palabra, con su modo y su nivel ([expired]); de corrido lo
+     * resuelve el marcador, con una continuación en la palabra exacta.
      */
     override suspend fun prepare(): ReadingMaterial? {
         val firstChoice = chosenSegment == null
         bodyMissing = false
-        // solo una sesión de este lector: una del modo 1 abierta no se retoma aquí (SessionLifecycle.resumable);
-        // si la consulta falla, se lee como si no hubiera sesión que retomar
-        var resumed = resumeSessionId
-            ?.let { id -> tolerantly { use.sessions.get(id) } }
-            ?.takeIf { it.isOpen && it.mode.canResume }
-        resumeSessionId = null
+        val asked = takeAsked()
+        var resumed = asked.resumed
         val mark = if (firstChoice && requestedContinuous && resumed == null) bookmark() else null
         if (mark?.open != null) resumed = mark.open
         resumedSession = resumed
@@ -185,8 +195,9 @@ internal class FreeSession(
             previous = chosenSegment,
             resuming = resumed != null,
             resumedSegmentId = resumed?.segmentId,
-            // de corrido manda el marcador; sin trozo que seguir (el libro está terminado), el primero
-            requested = if (mark != null) mark.segmentId else requestedSegmentId,
+            // de corrido manda el marcador; sin trozo que seguir (el libro está terminado), el primero; y la
+            // sesión pedida que acaba de caducar, el suyo
+            requested = if (mark != null) mark.segmentId else requestedSegmentId ?: asked.lapsedSegmentId,
             // troceándolo si hace falta (los de la fase 1 se guardaron sin trozos); si no se puede —un
             // texto con trozos ya leídos, un fallo al guardar— se lee entero: no poder partirlo no es
             // motivo para no dejar leer
@@ -202,6 +213,48 @@ internal class FreeSession(
         continuous = m?.segment != null && ContinuousReading.applies(requestedContinuous, level, m.text)
         if (m == null || !guided) return m
         return m.withSnapshot(ReaderPresentation.presented(m.snapshot, guided = true, level))
+    }
+
+    /**
+     * La sesión pedida, que se mira una vez, al preparar por primera vez: la que se retoma, si sigue
+     * abierta, es de un modo que este lector sabe retomar —una del modo 1 abierta no se retoma aquí
+     * (`SessionLifecycle.resumable`)— y tuvo actividad en los últimos 30 minutos; y, si es justo ahora
+     * cuando caducó, el trozo que se lee en su lugar ([expired]). Si la consulta falla, se lee como si no
+     * hubiera sesión que retomar.
+     */
+    private suspend fun takeAsked(): Asked {
+        val id = resumeSessionId
+        resumeSessionId = null
+        if (id == null) return Asked(resumed = null, lapsedSegmentId = null)
+        val before = tolerantly { use.sessions.get(id) }
+        // docs/10 §103: pasados los 30 minutos no se retoma por ningún camino, tampoco desde una pantalla
+        // restaurada; antes de leerla, como hace `resumable` para el inicio
+        tolerantly { use.lifecycle.closeExpired() }
+        val after = before?.let { tolerantly { use.sessions.get(id) } }
+        val lapsed = after?.takeIf { before?.isOpen == true && !it.isOpen }
+        return Asked(
+            resumed = after?.takeIf { it.isOpen && it.mode.canResume },
+            lapsedSegmentId = lapsed?.let(::expired),
+        )
+    }
+
+    /** Lo que [takeAsked] sabe de la sesión pedida: la que se retoma y el trozo de la que acaba de caducar. */
+    private data class Asked(
+        val resumed: SessionRecord?,
+        val lapsedSegmentId: String?,
+    )
+
+    /**
+     * La sesión pedida acaba de caducar (docs/10 §103): se cerró incompleta, y lo que se lee es su mismo
+     * trozo en otra sesión, desde la primera palabra. Se lee como ella se leía —en el modo 5 si era del modo
+     * 5, con su nivel si era del programa—, sin su papel, que se vuelve a pedir como en «Leer otra vez». El
+     * trozo, solo si era de este texto; null si no hay ninguno que seguir.
+     */
+    private fun expired(lapsed: SessionRecord): String? {
+        if (lapsed.textId != textId) return null
+        level = level ?: ReaderProgram.levelOf(lapsed, use.levelTable)
+        requestedGuided = requestedGuided || lapsed.mode == ReadingMode.GUIDED_FIXATIONS
+        return lapsed.segmentId
     }
 
     /**
@@ -267,6 +320,7 @@ internal class FreeSession(
             val kept = use.lifecycle.resume(resumed, device)
             if (kept != null) {
                 session = kept
+                onOpened(kept.id)
                 progress = p
                 // una continuación retomada sigue siéndolo: `restore` ya heredó sus palabras de antes, así
                 // que puede terminar el trozo, pero no completarlo; la que no guardó ningún fragmento con
@@ -310,6 +364,7 @@ internal class FreeSession(
             levelId = level?.id,
         )
         session = if (continuous) inSitting(opened) else opened
+        onOpened(opened.id)
         progress = p
         return Opening(start.wpm, word)
     }
@@ -425,9 +480,11 @@ internal class FreeSession(
      *
      * Si se vio todo, es **completa** si empezó en la primera palabra y, si empezó a mitad —una
      * continuación—, `continuedToEnd`: las dos dejan el trozo leído, y solo la primera se puede medir.
+     * «Se vio todo» es `SessionProgress.sawEverything` y no solo que no quede ninguna palabra sin marcar: al
+     * retomar, los extremos de un fragmento marcan también lo que un salto hacia delante dejó sin ver (G18).
      */
     suspend fun finish(): Closed? {
-        val allSeen = progress?.let { it.firstUnseenWord < 0 } == true
+        val allSeen = progress?.sawEverything == true
         val completed = allSeen && startWord == 0
         val continuedToEnd = allSeen && startWord > 0
         val closed = session?.let { use.lifecycle.finish(it, completed, continuedToEnd) } ?: return null

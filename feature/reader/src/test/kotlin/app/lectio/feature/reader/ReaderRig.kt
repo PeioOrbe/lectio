@@ -1,5 +1,6 @@
 package app.lectio.feature.reader
 
+import androidx.lifecycle.SavedStateHandle
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.UserPreferences
@@ -71,6 +72,8 @@ import kotlinx.coroutines.test.setMain
  *   la lectura está presentando, como en la pantalla.
  * - **Las corrutinas**: el hilo principal y el trabajo de fondo son el mismo despachador de prueba, así
  *   que [settle] deja al ViewModel quieto antes de mirar.
+ * - **La muerte del proceso** ([afterDeath]): el sistema mata la app y la entrada del lector vuelve con un
+ *   ViewModel nuevo, la misma ruta y lo que guardó su `SavedStateHandle`, que [viewModel] recibe.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ReaderRig(
@@ -122,7 +125,10 @@ internal class ReaderRig(
      * hace la ruta mientras está en pantalla; sin él, nadie escucha hasta [collect], como tras recrearse
      * la actividad.
      */
-    fun viewModel(collect: Boolean = true): ReaderViewModel {
+    fun viewModel(
+        collect: Boolean = true,
+        savedState: SavedStateHandle = SavedStateHandle(),
+    ): ReaderViewModel {
         val apply = ApplySessionOutcome(
             sessions, untouched<QuestionRepository>(), NoAdaptiveState(), untouched<FatigueRepository>(),
             untouched<LevelRepository>(), profiles, settings, clock, CountingIds("u"),
@@ -151,10 +157,25 @@ internal class ReaderRig(
                 BookGenerationStatus { flowOf(BookGeneration.idle(remoteAccess)) },
             ),
         )
-        val vm = ReaderViewModel(use, settings, clock, work = Dispatchers.Main, warn = { m, e -> warnings += m to e })
+        val vm = ReaderViewModel(
+            use,
+            settings,
+            clock,
+            work = Dispatchers.Main,
+            warn = { m, e -> warnings += m to e },
+            savedState = savedState,
+        )
         if (collect) collect(vm)
         return vm
     }
+
+    /**
+     * Lo que recibe la entrada del lector cuando el sistema mata el proceso y vuelve a ella: otro
+     * `SavedStateHandle` con lo mismo que guardó el de antes, como el que Android repone desde el `Bundle`.
+     * Una copia y no el mismo objeto, para que nada que el ViewModel muerto haga después pueda colarse.
+     */
+    fun afterDeath(saved: SavedStateHandle): SavedStateHandle =
+        SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
 
     /** Como la ruta: los eventos se recogen mientras el lector está en pantalla. */
     fun collect(vm: ReaderViewModel) {

@@ -1,6 +1,7 @@
 package app.lectio.feature.reader
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.FixationLimits
@@ -122,6 +123,15 @@ sealed interface ReaderEvent {
  * mensaje de la excepción. Un paso ya hecho, o de una sesión cerrada, no es un error: sigue con la sesión
  * ([ReaderEvent.StepDone], docs/02 §4). Y un texto sin cuerpo tras restaurar desde la nube lo dice así
  * ([ErrorReason.BODY_MISSING], docs/03 §5.1).
+ *
+ * **Tras matar el proceso** (docs/10 §103d, docs/07 §7) la ruta vuelve a llamar a [start] con sus mismos
+ * argumentos, que no dicen qué sesión abrió esta entrada. Por eso el lector la apunta en su
+ * [SavedStateHandle] ([OPENED_SESSION_KEY]) cada vez que una lectura libre abre o retoma una —la primera,
+ * la de cada trozo de corrido, la de «Leer otra vez» y la de G12—, y al volver manda esa: abierta, se
+ * retoma por sus fragmentos y en su palabra, con la ventana de 30 minutos; cerrada —la muerte llegó en el
+ * resumen—, el lector sale sin empezar otra lectura, que gastaría otra variante o volvería al primer
+ * trozo de un libro ya terminado. Un paso lleva su sesión en la ruta, y la calibración no abre ninguna:
+ * ninguno de los dos la apunta.
  */
 @Suppress("TooManyFunctions") // una función por transición de la pantalla; la lógica está en la pasada y la sesión
 @HiltViewModel
@@ -137,6 +147,11 @@ class ReaderViewModel internal constructor(
      * lector corren en la JVM sin Robolectric, donde `Log` no existe, y para que puedan ver qué se registró.
      */
     private val warn: (String, Throwable) -> Unit = { message, error -> Log.w(TAG, message, error) },
+    /**
+     * Lo que sobrevive a la muerte del proceso en esta entrada de la navegación: la sesión libre que abrió
+     * ([OPENED_SESSION_KEY]). En la app lo da Hilt; en el arnés, uno vacío o el de un lector anterior.
+     */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     @Inject
     @Suppress("LongParameterList") // un caso de uso por dependencia, como los inyecta Hilt
@@ -157,6 +172,7 @@ class ReaderViewModel internal constructor(
         bookProgress: ObserveBookProgress,
         bookQuizOffer: ObserveBookQuizOffer,
         clock: Clock,
+        savedState: SavedStateHandle,
     ) : this(
         ReaderUseCases(
             prepareReading,
@@ -174,6 +190,7 @@ class ReaderViewModel internal constructor(
         settings,
         clock,
         Dispatchers.Default,
+        savedState = savedState,
     )
 
     private val _uiState = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
@@ -229,6 +246,12 @@ class ReaderViewModel internal constructor(
     private var bookQuizRequested = false
 
     /**
+     * La sesión cuyo cuestionario ya se pidió a la navegación ([requestMeasure]): «Medir» no se vuelve a
+     * pedir para ella. Es por sesión y no un booleano para que «Leer otra vez», que abre otra, pueda medir.
+     */
+    private var measureRequestedFor: String? = null
+
+    /**
      * [segmentId] es el trozo que se quiere leer; sin él, el primero del texto (docs/05 §5). Con
      * [sessionId], la sesión que se retoma. Con [levelId], una sesión del programa de ese nivel
      * (docs/07 §6): siempre en el modo 5. Arranca una vez por instancia: otro trozo es otra entrada
@@ -240,8 +263,13 @@ class ReaderViewModel internal constructor(
      * Con [continuous] se pide leer **de corrido** (fase 9): el trozo y la palabra salen del marcador del
      * libro y [segmentId] no cuenta; con [sessionId] se retoma esa sesión y después se sigue encadenando. Es
      * una petición: un texto curado o una lectura con nivel se leen como siempre (`ContinuousReading.applies`).
+     *
+     * Si esta entrada ya abrió una sesión libre antes de que el sistema matara el proceso
+     * ([OPENED_SESSION_KEY]), manda ella sobre [sessionId] ([restoreOpened]).
      */
-    @Suppress("LongParameterList") // los argumentos de la ruta del lector, uno a uno
+    // Los argumentos de la ruta del lector, uno a uno; y tres salidas: ya empezado, restaurado tras matar el
+    // proceso, o empezar de verdad.
+    @Suppress("LongParameterList", "ReturnCount")
     fun start(
         textId: String?,
         segmentId: String?,
@@ -253,10 +281,28 @@ class ReaderViewModel internal constructor(
     ) {
         if (startedOnce) return
         startedOnce = true
+        fun free(
+            text: String,
+            resume: String?,
+        ) = FreeSession(
+            use = use,
+            textId = text,
+            requestedSegmentId = segmentId,
+            resumeSessionId = resume,
+            requestedGuided = guided,
+            levelId = levelId,
+            requestedContinuous = continuous,
+            onOpened = ::rememberOpened,
+        )
+        val opened = savedState.get<String>(OPENED_SESSION_KEY)
+        if (stepIndex == null && textId != null && opened != null) {
+            val restored = free(textId, resume = opened)
+            guarded.launch { restoreOpened(opened, restored) }
+            return
+        }
         binding = when {
             stepIndex != null && sessionId != null -> StepSession(use, sessionId, stepIndex)
-            stepIndex == null && textId != null ->
-                FreeSession(use, textId, segmentId, sessionId, guided, levelId, requestedContinuous = continuous)
+            stepIndex == null && textId != null -> free(textId, resume = sessionId)
             else -> null
         }
         if (binding == null) {
@@ -266,6 +312,33 @@ class ReaderViewModel internal constructor(
             return
         }
         beginPass()
+    }
+
+    /**
+     * La entrada se restaura tras matar el proceso con la sesión libre que había abierto, [sessionId]
+     * (docs/10 §103d). Si sigue abierta, se retoma ([restored] la pide como sesión que retomar): por sus
+     * fragmentos, en su palabra y con la ventana de 30 minutos, que [FreeSession.prepare] aplica. Si ya está
+     * cerrada, la muerte llegó en el resumen —el de un trozo o el de la tanda, que no se guardan—: el lector
+     * sale sin empezar ninguna lectura. El resumen y su «Medir» se pierden, pero la sesión queda como se
+     * cerró, sin gastar otra variante ni releer el primer trozo de un libro terminado. Si no se puede leer,
+     * se pide igual, y la preparación, tolerante, lo trata como no tener sesión que retomar.
+     */
+    private suspend fun restoreOpened(
+        sessionId: String,
+        restored: FreeSession,
+    ) {
+        val saved = tolerantly { use.sessions.get(sessionId) }
+        if (saved != null && !saved.isOpen) {
+            emit(ReaderEvent.Exit)
+            return
+        }
+        binding = restored
+        beginPass()
+    }
+
+    /** Apunta la sesión libre que esta entrada acaba de abrir o retomar, para encontrarla tras matar el proceso. */
+    private fun rememberOpened(sessionId: String) {
+        savedState[OPENED_SESSION_KEY] = sessionId
     }
 
     /** El bloque de calibración de docs/08 §7: texto fijo a 400 WPM, sin sesión; el informe va a logcat. */
@@ -629,7 +702,7 @@ class ReaderViewModel internal constructor(
             ),
         )
         when (next) {
-            ReaderProgram.AfterClose.MEASURE -> emit(ReaderEvent.Measure(closed.id))
+            ReaderProgram.AfterClose.MEASURE -> requestMeasure(closed.id)
             ReaderProgram.AfterClose.OFFER_NEXT_CHUNK -> if (b.offerNextChunk(closed)) {
                 _uiState.update { state ->
                     (state as? ReaderUiState.Finished)
@@ -748,7 +821,20 @@ class ReaderViewModel internal constructor(
      */
     private fun measure() {
         val summary = (_uiState.value as? ReaderUiState.Finished)?.summary ?: return
-        summary.sessionId?.let { emit(ReaderEvent.Measure(it)) }
+        summary.sessionId?.let(::requestMeasure)
+    }
+
+    /**
+     * Pide a la navegación el cuestionario de [sessionId] **una sola vez** (docs/07 §5 y §7.4: sustituye al
+     * lector, una vez). El resumen sigue en pantalla durante el fundido, y un doble toque, Intro con teclado
+     * o una segunda activación de TalkBack emitían otro evento; en una sesión del programa, el toque manual
+     * llegaba además después del que el lector ya había pedido solo. Como en [openBookQuiz], pero por
+     * sesión: «Leer otra vez» abre otra, y esa sí se puede medir.
+     */
+    private fun requestMeasure(sessionId: String) {
+        if (sessionId == measureRequestedFor) return
+        measureRequestedFor = sessionId
+        emit(ReaderEvent.Measure(sessionId))
     }
 
     /** El trozo siguiente del mismo texto: lo abre la navegación, con su sesión nueva (docs/10 §70d). */
@@ -783,9 +869,15 @@ class ReaderViewModel internal constructor(
         viewModelScope.launch { _events.send(event) }
     }
 
-    private companion object {
-        const val MIN_SP = 18f
-        const val MAX_SP = 64f
+    internal companion object {
+        private const val MIN_SP = 18f
+        private const val MAX_SP = 64f
+
+        /**
+         * La clave propia del [SavedStateHandle] con la sesión libre que abrió esta entrada: no pisa los
+         * argumentos de la ruta, que van en el mismo sitio.
+         */
+        const val OPENED_SESSION_KEY = "reader.openedSessionId"
     }
 }
 
