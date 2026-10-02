@@ -3,6 +3,7 @@ package app.lectio.feature.reader
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.StepStatus
 import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
@@ -24,8 +25,11 @@ import app.lectio.feature.reader.block.Presented
  *
  * - **Qué se lee** ([prepare]). Lo que da `PrepareStepReading`: el material con el snapshot **del paso**,
  *   la palabra de partida y el WPM —el del plan, o al retomar el del último tramo **de este paso**—, si la
- *   velocidad va bloqueada y el papel. Un paso que ya no está pendiente, de una sesión cerrada, o que no es
- *   de este lector (el modo 1 va por su pantalla) no se lee: el lector dice que el paso no está.
+ *   velocidad va bloqueada y el papel. Un paso que ya no está pendiente, o de una sesión cerrada, no se lee
+ *   y sigue con la sesión ([gone]): el anfitrión pregunta a la base qué paso toca (docs/02 §4), como hace el
+ *   ejercicio. Uno que no existe o que no es de este lector (el modo 1 va por su pantalla) no se lee: el
+ *   lector dice que el paso no está. Y uno cuyo texto no tiene cuerpo —restaurado desde la nube sin
+ *   reimportar, docs/03 §5.1— lo dice así ([bodyMissing]), con la sesión abierta.
  * - **Abrir** ([open]). Nada que abrir: el progreso es el del paso repuesto con sus fragmentos
  *   ([StepReading.progress]), y la pasada empieza en su palabra. Retomar tras matar el proceso es esto
  *   mismo: los fragmentos de este paso y ningún otro. El dispositivo va a la fila de la sesión
@@ -84,6 +88,18 @@ internal class StepSession(
     var firstReading = true
         private set
 
+    /**
+     * Si el paso ya no es para leer: existe y no está pendiente —lo cerró una pasada anterior, o el proceso
+     * murió entre cerrarlo y volver al anfitrión—, o su sesión ya no está abierta. Vale después de [prepare],
+     * y solo cuando no hay material. No es un error: el lector sigue con la sesión, que es lo que dice la
+     * base (docs/02 §4), y no escribe nada.
+     */
+    var gone = false
+        private set
+
+    override var bodyMissing = false
+        private set
+
     /** Si el ahorro de batería marcó la sesión al abrir este paso. Vale después de [open]. */
     private var markedNow = false
 
@@ -92,9 +108,18 @@ internal class StepSession(
 
     override val warnsAtStart: Boolean get() = firstReading || markedNow
 
+    // Tres salidas que dicen tres cosas distintas: no se pudo preparar (y por qué), el paso no se retoma en
+    // este lector, o el material.
+    @Suppress("ReturnCount")
     override suspend fun prepare(): ReadingMaterial? {
-        val r = tolerantly { use.steps.prepare(sessionId, stepIndex) }?.takeIf { it.step.mode.canResume }
-            ?: return null
+        bodyMissing = false
+        gone = false
+        val prepared = tolerantly(onBodyMissing = { bodyMissing = true }) { use.steps.prepare(sessionId, stepIndex) }
+        if (prepared == null) {
+            gone = !bodyMissing && isGone()
+            return null
+        }
+        val r = prepared.takeIf { it.step.mode.canResume } ?: return null
         reading = r
         guided = r.step.mode == ReadingMode.GUIDED_FIXATIONS
         speedLocked = r.speedLocked
@@ -103,6 +128,18 @@ internal class StepSession(
             .any { it.stepIndex != stepIndex && it.textId != null && it.startedAt != null }
         firstReading = !r.resuming && !othersRead
         return r.material
+    }
+
+    /**
+     * Por qué no se pudo preparar, mirado en la base: la sesión existe y está cerrada, o el paso existe y no
+     * está pendiente. Una sesión o un paso que no existen no cuentan: eso sí es un paso que no está.
+     */
+    @Suppress("ReturnCount") // cada salida temprana es una de las dos preguntas del KDoc, en su orden
+    private suspend fun isGone(): Boolean {
+        val session = tolerantly { use.sessions.get(sessionId) } ?: return false
+        if (!session.isOpen) return true
+        val step = tolerantly { use.sessions.step(sessionId, stepIndex) } ?: return false
+        return step.status != StepStatus.PENDING
     }
 
     override suspend fun open(

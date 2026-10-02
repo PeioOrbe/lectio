@@ -14,6 +14,7 @@ import app.lectio.domain.RecordBlock
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SuggestedStart
+import app.lectio.domain.TextBodyMissingException
 import app.lectio.engine.adaptive.LevelTable
 import app.lectio.feature.reader.block.Presented
 import kotlinx.coroutines.CancellationException
@@ -53,6 +54,13 @@ internal sealed interface SessionBinding : FragmentSink {
      * paso en que el ahorro de batería la marca. Vale después de [open].
      */
     val warnsAtStart: Boolean
+
+    /**
+     * Si [prepare] devolvió null porque el texto tiene fila y no cuerpo ([TextBodyMissingException]): lo que
+     * deja restaurar desde la nube sin reimportar (docs/03 §5.1). Vale después de [prepare]. La pantalla lo
+     * dice así, y no «la sesión se cerró» ni «el texto ya no existe», que serían falsos (docs/00 P1).
+     */
+    val bodyMissing: Boolean get() = false
 
     /** El texto que se lee, con su snapshot ya congelado; null si no existe. Es trabajo de CPU. */
     suspend fun prepare(): ReadingMaterial?
@@ -138,3 +146,25 @@ internal class ReaderUseCases(
 internal suspend fun <T> tolerantly(block: suspend () -> T): T? = runCatching { block() }
     .onFailure { if (it !is Exception || it is CancellationException) throw it }
     .getOrNull()
+
+/**
+ * Como [tolerantly], y además dice si el fallo fue que el texto no tiene cuerpo ([TextBodyMissingException],
+ * directa o como causa de otro fallo): llama a [onBodyMissing] antes de tragárselo. Es lo único que la
+ * pantalla distingue de un fallo cualquiera, porque tiene arreglo y el arreglo es de quien lee (reimportar).
+ */
+internal suspend fun <T> tolerantly(
+    onBodyMissing: () -> Unit,
+    block: suspend () -> T,
+): T? = runCatching { block() }
+    .onFailure {
+        if (it !is Exception || it is CancellationException) throw it
+        if (it.isBodyMissing()) onBodyMissing()
+    }
+    .getOrNull()
+
+/** Si este fallo, o alguna de sus causas, es que el texto no tiene cuerpo. Acotado por si las causas dan la vuelta. */
+internal fun Throwable.isBodyMissing(): Boolean =
+    generateSequence(this) { it.cause }.take(MAX_CAUSES).any { it is TextBodyMissingException }
+
+/** Cuántas causas se miran como mucho: una cadena que vuelve sobre sí misma no se recorre sin fin. */
+private const val MAX_CAUSES = 16

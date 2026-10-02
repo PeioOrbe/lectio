@@ -28,7 +28,9 @@
     <string name="reader_panel_speed_locked">Speed can\'t be changed in this step: the two word-by-word steps, with ORP and without it, are read at the same WPM so they can be compared.</string>
     <string name="reader_panel_plan_note">This step is shown as the plan set it when the session started. Whatever you change in Settings applies to the next session.</string>
     <string name="reader_exit_step_body">The whole training session will be closed as incomplete. What you have already done is kept, and the steps already measured count.</string>
-    <string name="reader_error_step_unavailable">This step can no longer be read: the training session was closed or the step is already done.</string>
+    <string name="reader_error_step_unavailable">This step can\'t be read here: it isn\'t part of the training session, it has no text to read or it\'s read on another screen.</string>
+    <string name="reader_error_body_missing">The text for this reading isn\'t on the phone: the cloud backup doesn\'t carry the texts. Import the original document again and it\'s restored. What you had already read is still saved and, if this is a step of a training session, the session is still open.</string>
+    <string name="reader_error_save_failed">This reading has stopped: its data couldn\'t be read or saved on the phone. Whatever hadn\'t been saved yet is lost. Go back to carry on.</string>
 
     <string name="reader_readout_words_per_fixation">%d words/fixation</string>
     <string name="reader_readout_fixations_per_line">%d fixations/line</string>

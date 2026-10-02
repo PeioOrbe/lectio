@@ -9,6 +9,7 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.SessionLifecycle
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -27,6 +28,9 @@ import kotlinx.coroutines.CompletableDeferred
  * que hoy hace con la sesión, el fragmento y la navegación, fijado antes de partirlo (fase 6). Cada
  * caso nombra la decisión que fija.
  */
+// El lector de punta a punta sobre un mismo arnés —abrir, guardar, retomar, cerrar y lo que falla al
+// escribir—: partirlo separaría casos que se leen uno detrás de otro.
+@Suppress("LargeClass")
 class ReaderViewModelTest : StringSpec({
     "la sesión nace al medir el texto, no al arrancar ni al preparar" {
         readerTest { rig ->
@@ -330,6 +334,30 @@ class ReaderViewModelTest : StringSpec({
             closed.completed shouldBe true
             closed.wordsPresented shouldBe vm.material.value.shouldNotBeNull().tokens.count { it.isWord }
             rig.sessions.blocks shouldHaveSize 2
+        }
+    }
+
+    "si la sesión que se retoma no se puede leer, se empieza otra: ni error ni proceso caído (docs/07 §8)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            rig.interrupted(text.id)
+            val old = rig.sessions.all.single()
+            rig.sessions.unreadable += old.id
+
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = old.id)
+
+            // preparar es tolerante con todas sus consultas (FreeSession.prepare): no poder leer la sesión pedida
+            // se lee como no tener sesión que retomar, igual que un marcador o unos trozos que no se pueden leer
+            val reading = vm.reading()
+            reading.resumed shouldBe false
+            reading.runner.currentWord shouldBe 0
+            rig.sessions.all shouldHaveSize 2
+            withClue("la que no se pudo leer no se toca: conserva su fragmento, sigue abierta y caducará sola") {
+                rig.sessions.all.single { it.id == old.id } shouldBe old
+            }
+            rig.sessions.all.single { it.id != old.id }.isOpen shouldBe true
+            rig.warnings.shouldBeEmpty()
         }
     }
 
@@ -688,6 +716,83 @@ class ReaderViewModelTest : StringSpec({
             rig.compile(vm)
             rig.sessions.all shouldHaveSize 2
             rig.sessions.all.last().role shouldBe SessionRole.PROBE.name
+        }
+    }
+
+    "un texto sin cuerpo tras restaurar desde la nube dice BODY_MISSING, no que el texto no existe" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            // la fila está y el cuerpo no: la copia de la nube no se lleva los textos (docs/03 §5.1)
+            rig.texts.missingBodies += text.id
+            val vm = rig.viewModel()
+            vm.start(text.id, segmentId = null, sessionId = null)
+            rig.settle()
+
+            vm.uiState.value shouldBe ReaderUiState.Error(ErrorReason.BODY_MISSING)
+            vm.material.value.shouldBeNull()
+            rig.sessions.all.shouldBeEmpty()
+
+            // un texto que de verdad no está sigue diciendo eso
+            val missing = rig.viewModel()
+            missing.start("no-existe", segmentId = null, sessionId = null)
+            rig.settle()
+            missing.uiState.value shouldBe ReaderUiState.Error(ErrorReason.TEXT_NOT_FOUND)
+        }
+    }
+
+    "pasar a segundo plano con el guardado roto deja SAVE_FAILED y no se lleva el proceso (docs/07 §8)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            rig.sessions.failing += MemorySessions.Write.SAVE_BLOCK
+
+            rig.send(vm, ReaderIntent.WentToBackground)
+
+            vm.uiState.value shouldBe ReaderUiState.Error(ErrorReason.SAVE_FAILED)
+            rig.sessions.blocks.shouldBeEmpty()
+            val (message, error) = rig.warnings.single()
+            error.shouldBeInstanceOf<WriteFailure>().write shouldBe MemorySessions.Write.SAVE_BLOCK
+            // el registro nombra el tipo; el mensaje de la excepción no sale de ella
+            (FAILURE_SENTINEL in message) shouldBe false
+            rig.events.shouldBeEmpty()
+            rig.send(vm, ReaderIntent.Leave)
+            rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+        }
+    }
+
+    "al terminar el texto, una sesión que no se puede cerrar deja SAVE_FAILED en vez del resumen (docs/07 §8)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.sessions.failing += MemorySessions.Write.CLOSE
+            rig.go(vm)
+            rig.toEnd(vm)
+
+            vm.uiState.value shouldBe ReaderUiState.Error(ErrorReason.SAVE_FAILED)
+            rig.warnings.single().second.shouldBeInstanceOf<WriteFailure>().write shouldBe MemorySessions.Write.CLOSE
+            withClue("el último fragmento sí se guardó; la sesión sigue abierta, sin un resumen que no es verdad") {
+                rig.sessions.blocks shouldHaveSize 1
+                rig.sessions.all.single().isOpen shouldBe true
+            }
+            rig.events.shouldBeEmpty()
+        }
+    }
+
+    "una sesión que no se puede abrir al medir el texto deja SAVE_FAILED, sin cuenta atrás (docs/07 §8)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            rig.sessions.failing += MemorySessions.Write.OPEN
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+
+            vm.uiState.value shouldBe ReaderUiState.Error(ErrorReason.SAVE_FAILED)
+            rig.warnings.single().second.shouldBeInstanceOf<WriteFailure>().write shouldBe MemorySessions.Write.OPEN
+            rig.sessions.all.shouldBeEmpty()
+            rig.events.shouldBeEmpty()
         }
     }
 

@@ -1,5 +1,6 @@
 package app.lectio.feature.reader
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.FixationLimits
@@ -34,6 +35,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -110,6 +113,15 @@ sealed interface ReaderEvent {
  * enseña el resumen de la tanda ([ReaderUiState.SittingEnded]) sin salir del lector, con «Seguir leyendo»
  * y, al final, el cuestionario del libro. Entre dos trozos solo la cuenta atrás de siempre: ningún `delay`
  * nuevo (regla 4), y el trozo siguiente se prepara cuando el anterior ya no presenta (docs/02 §5).
+ *
+ * **Lo que falla al escribir** (docs/07 §8) no se lleva el proceso: todo lo que escribe en la base —abrir la
+ * sesión, cada fragmento, cerrarla, salir— corre en [guarded], cuyo manejador lo registra y deja la pantalla
+ * en [ErrorReason.SAVE_FAILED], que dice que lo no guardado se ha perdido. También corren ahí las pocas
+ * lecturas que no son tolerantes —los ajustes al volver, el texto de calibración—, para que nada del lector
+ * quede sin red; por eso la frase dice «leer o guardar» y no nombra solo un guardado. Nunca se enseña el
+ * mensaje de la excepción. Un paso ya hecho, o de una sesión cerrada, no es un error: sigue con la sesión
+ * ([ReaderEvent.StepDone], docs/02 §4). Y un texto sin cuerpo tras restaurar desde la nube lo dice así
+ * ([ErrorReason.BODY_MISSING], docs/03 §5.1).
  */
 @Suppress("TooManyFunctions") // una función por transición de la pantalla; la lógica está en la pasada y la sesión
 @HiltViewModel
@@ -120,6 +132,11 @@ class ReaderViewModel internal constructor(
     private val clock: Clock,
     /** Donde se trocea y se tokeniza (docs/02 §5): [Dispatchers.Default] en la app; el del test en las pruebas. */
     private val work: CoroutineDispatcher,
+    /**
+     * Dónde va lo que falla en [guarded]: `Log.w` en la app. Es una costura porque los tests del
+     * lector corren en la JVM sin Robolectric, donde `Log` no existe, y para que puedan ver qué se registró.
+     */
+    private val warn: (String, Throwable) -> Unit = { message, error -> Log.w(TAG, message, error) },
 ) : ViewModel() {
     @Inject
     @Suppress("LongParameterList") // un caso de uso por dependencia, como los inyecta Hilt
@@ -161,6 +178,19 @@ class ReaderViewModel internal constructor(
 
     private val _uiState = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
+
+    /**
+     * El ámbito de todo lo que escribe en la base (docs/07 §8): el de [viewModelScope] —su trabajo supervisor
+     * y su hilo— con un manejador que recoge lo que una escritura lance. Como los hijos de un trabajo
+     * supervisor son raíz para el manejador, una escritura que falla no cancela a las demás ni se lleva el
+     * proceso; la cancelación no lo dispara. La pantalla pasa a [ErrorReason.SAVE_FAILED]: lo que no llegó a
+     * guardarse se ha perdido, y el «Volver» de siempre sale de la lectura. Van también aquí `load` y
+     * `syncSettings`, que solo leen: un fallo suyo es raro —la preparación ya es tolerante, y queda leer los
+     * ajustes—, y la frase de [ErrorReason.SAVE_FAILED] lo cubre sin afirmar un guardado fallido.
+     */
+    private val guarded = CoroutineScope(
+        viewModelScope.coroutineContext + CoroutineExceptionHandler { _, error -> saveFailed(error) },
+    )
 
     /**
      * Por un canal y no por un flujo compartido, como en el modo 1 (docs/02 §1.1: `Channel` para los eventos
@@ -251,9 +281,9 @@ class ReaderViewModel internal constructor(
      * llevaba.
      */
     private fun beginPass(carried: Carried? = null) {
-        pass = ReadingPass(viewModelScope, _uiState, clock, binding)
+        pass = ReadingPass(guarded, _uiState, clock, binding)
         pass.carried = carried
-        viewModelScope.launch { load() }
+        guarded.launch { load() }
     }
 
     /**
@@ -265,12 +295,42 @@ class ReaderViewModel internal constructor(
         val m = withContext(work) { if (b == null) use.prepareReading.calibration() else b.prepare() }
         _guided.value = b?.guided ?: false
         when {
-            m == null -> _uiState.value = ReaderUiState.Error(
-                if (b is StepSession) ErrorReason.STEP_UNAVAILABLE else ErrorReason.TEXT_NOT_FOUND,
-            )
+            // un paso ya hecho, o de una sesión cerrada: se sigue con la sesión, sin escribir nada (docs/02 §4)
+            m == null && b is StepSession && b.gone -> stepGone(b)
+            m == null -> _uiState.value = ReaderUiState.Error(unavailable(b))
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
             else -> _material.value = m
         }
+    }
+
+    /**
+     * Por qué no hay nada que leer: el texto sin cuerpo tras restaurar desde la nube (docs/03 §5.1), un paso
+     * que no es para este lector o un texto que no está. Cada uno con su frase, y ninguna dice lo que no pasó.
+     */
+    private fun unavailable(b: SessionBinding?): ErrorReason = when {
+        b?.bodyMissing == true -> ErrorReason.BODY_MISSING
+        b is StepSession -> ErrorReason.STEP_UNAVAILABLE
+        else -> ErrorReason.TEXT_NOT_FOUND
+    }
+
+    /**
+     * El paso pedido ya no es para leer (lo cerró una pasada anterior, o la sesión está cerrada): como al
+     * terminarlo, la navegación vuelve al anfitrión, que pregunta a la base qué paso toca. Como en el
+     * ejercicio (`DrillRunViewModel`), no es un error que enseñar.
+     */
+    private fun stepGone(b: StepSession) {
+        _uiState.value = ReaderUiState.StepDone
+        emit(ReaderEvent.StepDone(b.sessionId))
+    }
+
+    /**
+     * Algo de [guarded] falló (docs/07 §8), casi siempre una escritura: se registra —el tipo y la traza van al
+     * registro, nunca a la pantalla— y la lectura se deja en [ErrorReason.SAVE_FAILED]. Lo que no llegó a
+     * guardarse no se recupera, y la pantalla no lo promete.
+     */
+    private fun saveFailed(error: Throwable) {
+        warn("el lector no pudo leer o guardar sus datos (${error::class.simpleName})", error)
+        _uiState.value = ReaderUiState.Error(ErrorReason.SAVE_FAILED)
     }
 
     /**
@@ -284,7 +344,7 @@ class ReaderViewModel internal constructor(
     ) {
         val m = _material.value ?: return
         this.device = device
-        viewModelScope.launch {
+        guarded.launch {
             val prefs = m.preferences.coherent()
             val carried = pass.carried
             val opening = binding?.open(m, compiled, device, carried)
@@ -382,11 +442,11 @@ class ReaderViewModel internal constructor(
             }
             ReaderIntent.BlockEnded -> {
                 pass.close()
-                viewModelScope.launch { finish(s) }
+                guarded.launch { finish(s) }
             }
             ReaderIntent.ConfirmExit -> {
                 pass.close()
-                viewModelScope.launch {
+                guarded.launch {
                     pass.closeFragment(s)
                     val b = binding
                     if (b is FreeSession && b.continuous) {
@@ -465,7 +525,7 @@ class ReaderViewModel internal constructor(
         pass.interrupt(s)
         _material.value = null
         _uiState.value = ReaderUiState.Loading
-        viewModelScope.launch {
+        guarded.launch {
             pass.closeFragment(s)
             binding?.abandon()
             settings.update(change)
@@ -490,7 +550,7 @@ class ReaderViewModel internal constructor(
      */
     private fun syncSettings() {
         val b = binding ?: return
-        viewModelScope.launch {
+        guarded.launch {
             val prefs = settings.preferences.first().coherent()
             pass.whenSaved { applySettings(b, prefs) }
         }
@@ -728,3 +788,6 @@ class ReaderViewModel internal constructor(
         const val MAX_SP = 64f
     }
 }
+
+/** La etiqueta de lo que el lector registra, la misma que el resto de la app. */
+private const val TAG = "Lectio"

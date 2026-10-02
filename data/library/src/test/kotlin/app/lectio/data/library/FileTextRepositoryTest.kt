@@ -18,6 +18,7 @@ import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.TextBodyMissingException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -82,6 +83,25 @@ class FileTextRepositoryTest {
         repository.notes("t1") shouldBe listOf("1 Una nota.")
         // la bibliografía no se había perdido: no se toca lo que está
         repository.bibliography("t1") shouldBe listOf("García (1998).")
+    }
+
+    /**
+     * Restaurado desde la nube y sin reimportar (docs/03 §5.1): la fila está y el fichero no. El fallo tiene
+     * tipo propio y nombra el texto, para que el lector diga que falta el cuerpo y no que la sesión se
+     * cerró (docs/00 P1). Un texto sin fila sigue siendo otro fallo.
+     */
+    @Test
+    fun unaFilaSinSuFicheroLanzaTextBodyMissingException() = runTest {
+        repository.save(record, "Texto limpio.")
+        File(dir, "texts/t1.txt").delete()
+
+        shouldThrow<TextBodyMissingException> { repository.content("t1") }.textId shouldBe "t1"
+        val missingRow = shouldThrowAny { repository.content("no-existe") }
+        (missingRow is TextBodyMissingException).shouldBeFalse()
+
+        // reimportar el original lo repone, y ya se lee
+        repository.restoreContent("t1", "Texto limpio.") shouldBe true
+        repository.content("t1") shouldBe "Texto limpio."
     }
 
     @Test

@@ -46,7 +46,12 @@ interface TextRepository {
     /** También los quitados: una sesión antigua tiene que poder decir qué leyó. */
     suspend fun get(id: String): TextRecord?
 
-    /** El texto limpio entero. */
+    /**
+     * El texto limpio entero. Si la fila está y el cuerpo no —lo que deja restaurar desde la nube, que no
+     * se lleva `filesDir/texts/` (docs/03 §5.1)—, lanza [TextBodyMissingException]: quien lee puede decir
+     * entonces qué pasa y cómo se arregla (reimportar el original, [restoreContent]), en lugar de un fallo
+     * cualquiera. Un texto que no existe sigue siendo otro fallo.
+     */
     suspend fun content(id: String): String
 
     /** Las notas al pie apartadas al importar (docs/10 §63b), una por elemento; vacío si no hay. */
@@ -131,6 +136,18 @@ interface TextRepository {
         genre: TextGenre,
     )
 }
+
+/**
+ * La fila del texto [textId] está y su cuerpo no ([TextRepository.content]). Es lo que queda tras
+ * restaurar desde la nube: `lectio.db` vuelve entera y `filesDir/texts/` no, porque con treinta libros
+ * pasaría el límite de Auto Backup (docs/03 §5.1). Se arregla reimportando el documento original, que da
+ * el mismo `contentHash` y repone el cuerpo ([TextRepository.restoreContent]).
+ *
+ * Tiene tipo propio para que la pantalla diga eso y no algo falso —«la sesión se cerró», «el texto ya no
+ * existe»— (docs/00 P1): quien lo capture lo reconoce directo o como causa de otro fallo. El mensaje es
+ * técnico y nunca se enseña.
+ */
+class TextBodyMissingException(val textId: String) : IllegalStateException("el texto $textId no tiene cuerpo")
 
 /**
  * Las sesiones y todo lo que cuelga de ellas (docs/03 §2.3 y §2.4).

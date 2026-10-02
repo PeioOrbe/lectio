@@ -108,6 +108,12 @@ internal class ReaderRig(
     /** Lo que el lector pidió a la navegación, en orden. */
     val events = mutableListOf<ReaderEvent>()
 
+    /**
+     * Lo que el lector registró al fallar una escritura (`warn`, que en la app es `Log.w` y aquí no existe:
+     * los tests corren en la JVM sin Robolectric), con su mensaje y la excepción, en orden.
+     */
+    val warnings = mutableListOf<Pair<String, Throwable>>()
+
     /** El reloj de fotogramas: la base de `System.nanoTime`, lejos de cero como en un móvil. */
     private var frameTime = 5_000_000_000L
 
@@ -145,7 +151,7 @@ internal class ReaderRig(
                 BookGenerationStatus { flowOf(BookGeneration.idle(remoteAccess)) },
             ),
         )
-        val vm = ReaderViewModel(use, settings, clock, work = Dispatchers.Main)
+        val vm = ReaderViewModel(use, settings, clock, work = Dispatchers.Main, warn = { m, e -> warnings += m to e })
         if (collect) collect(vm)
         return vm
     }

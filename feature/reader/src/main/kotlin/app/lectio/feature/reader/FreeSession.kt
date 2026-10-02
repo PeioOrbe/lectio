@@ -104,6 +104,13 @@ internal class FreeSession(
     var continuous = false
         private set
 
+    /**
+     * El texto tiene fila y no cuerpo (restaurado desde la nube sin reimportar, docs/03 §5.1): lo dice la
+     * pantalla en vez de «ese texto ya no existe», que sería falso. Vale después de [prepare].
+     */
+    override var bodyMissing = false
+        private set
+
     /** El trozo ya elegido: preparar otra vez (G12, «leer otra vez») lee el mismo. */
     private var chosenSegment: ReaderChunks.Chosen? = null
 
@@ -159,9 +166,12 @@ internal class FreeSession(
      */
     override suspend fun prepare(): ReadingMaterial? {
         val firstChoice = chosenSegment == null
-        // solo una sesión de este lector: una del modo 1 abierta no se retoma aquí (SessionLifecycle.resumable)
-        var resumed =
-            resumeSessionId?.let { use.sessions.get(it) }?.takeIf { it.isOpen && it.mode.canResume }
+        bodyMissing = false
+        // solo una sesión de este lector: una del modo 1 abierta no se retoma aquí (SessionLifecycle.resumable);
+        // si la consulta falla, se lee como si no hubiera sesión que retomar
+        var resumed = resumeSessionId
+            ?.let { id -> tolerantly { use.sessions.get(id) } }
+            ?.takeIf { it.isOpen && it.mode.canResume }
         resumeSessionId = null
         val mark = if (firstChoice && requestedContinuous && resumed == null) bookmark() else null
         if (mark?.open != null) resumed = mark.open
@@ -184,7 +194,7 @@ internal class FreeSession(
         )
         chosenSegment = chosen
         if (mark != null) bookmarkWord = mark.word.takeIf { resumed == null }
-        val m = tolerantly {
+        val m = tolerantly(onBodyMissing = { bodyMissing = true }) {
             use.prepareReading(textId, chosen.segmentId, frozen = resumed?.config, adjust = programAdjust)
         }
         segmentId = m?.segment?.id

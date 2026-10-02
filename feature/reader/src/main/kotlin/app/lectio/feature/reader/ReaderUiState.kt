@@ -170,12 +170,36 @@ enum class Phase {
     PANEL,
 }
 
+/**
+ * Por qué una lectura no se puede hacer. Cada valor tiene su frase (`messageRes`), que dice lo que pasó y
+ * nunca el mensaje de una excepción. La comparte el modo 1.
+ */
 enum class ErrorReason {
     TEXT_NOT_FOUND,
     EMPTY_TEXT,
 
-    /** El paso pedido ya no se puede leer: la sesión se cerró, el paso ya está hecho o no es de este lector. */
+    /**
+     * El paso pedido no es para este lector: no existe, no lee ningún texto o se lee en otra pantalla (el
+     * modo 1). Un paso ya hecho, o de una sesión cerrada, no llega aquí: sigue con la sesión
+     * ([ReaderEvent.StepDone], docs/02 §4).
+     */
     STEP_UNAVAILABLE,
+
+    /**
+     * El texto tiene fila y no cuerpo: la copia de la nube no se lleva los textos (docs/03 §5.1). Se arregla
+     * reimportando el documento original. Si es un paso de un entrenamiento, la sesión sigue abierta; en una
+     * lectura libre no se llegó a abrir ninguna.
+     */
+    BODY_MISSING,
+
+    /**
+     * Algo de lo que la lectura lee o escribe en el móvil falló (docs/07 §8): casi siempre una escritura en la
+     * base —abrir la sesión, un fragmento, cerrarla, un ajuste que reabre—, y también lo poco que se lee fuera
+     * de la preparación tolerante —los ajustes, el texto de calibración—. Lo que no llegó a guardarse se ha
+     * perdido. La pantalla no dice cuál de las dos falló ni promete recuperarlo, y la lectura se deja ahí en
+     * vez de llevarse el proceso.
+     */
+    SAVE_FAILED,
 }
 
 /** Lo que se enseña al acabar. Ningún WPM de resultado sin su comprensión: aquí, «sin medir». */

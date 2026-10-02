@@ -590,19 +590,23 @@ private fun ErrorScreen(
     onIntent: (ReaderIntent) -> Unit,
 ) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(
-            stringResource(
-                when (reason) {
-                    ErrorReason.TEXT_NOT_FOUND -> I18nR.string.reader_error_not_found
-                    ErrorReason.EMPTY_TEXT -> I18nR.string.reader_error_empty
-                    ErrorReason.STEP_UNAVAILABLE -> R.string.reader_error_step_unavailable
-                },
-            ),
-        )
+        Text(stringResource(reason.messageRes()))
         TextButton(onClick = { onIntent(ReaderIntent.Leave) }, modifier = Modifier.align(Alignment.BottomCenter)) {
             Text(stringResource(I18nR.string.common_back))
         }
     }
+}
+
+/**
+ * La frase de cada [ErrorReason], que dice lo que pasó y nunca el mensaje de una excepción. La comparten
+ * el lector y el modo 1, para que el mismo fallo se diga igual en las dos pantallas.
+ */
+internal fun ErrorReason.messageRes(): Int = when (this) {
+    ErrorReason.TEXT_NOT_FOUND -> I18nR.string.reader_error_not_found
+    ErrorReason.EMPTY_TEXT -> I18nR.string.reader_error_empty
+    ErrorReason.STEP_UNAVAILABLE -> R.string.reader_error_step_unavailable
+    ErrorReason.BODY_MISSING -> R.string.reader_error_body_missing
+    ErrorReason.SAVE_FAILED -> R.string.reader_error_save_failed
 }
 
 private const val DIMMED_ALPHA = 0.3f

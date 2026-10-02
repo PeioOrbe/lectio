@@ -27,6 +27,7 @@ import app.lectio.domain.SessionRepository
 import app.lectio.domain.SessionWriteRules
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.StoredBookQuestion
+import app.lectio.domain.TextBodyMissingException
 import app.lectio.domain.TextRepository
 import java.lang.reflect.Proxy
 import java.time.Clock
@@ -63,6 +64,12 @@ internal class MemoryTexts : TextRepository by untouched<TextRepository>() {
     private val segmentsByText = MutableStateFlow<Map<String, List<TextSegmentRecord>>>(emptyMap())
     private val contents = mutableMapOf<String, String>()
 
+    /**
+     * Los textos cuya fila está y cuyo cuerpo no, como tras restaurar desde la nube sin reimportar (docs/03
+     * §5.1): [content] lanza con ellos lo mismo que `FileTextRepository` con el fichero ausente.
+     */
+    val missingBodies = mutableSetOf<String>()
+
     override suspend fun save(
         record: TextRecord,
         content: String,
@@ -80,7 +87,10 @@ internal class MemoryTexts : TextRepository by untouched<TextRepository>() {
 
     override suspend fun get(id: String): TextRecord? = records.value[id]
 
-    override suspend fun content(id: String): String = contents.getValue(id)
+    override suspend fun content(id: String): String {
+        if (id in missingBodies && id in records.value) throw TextBodyMissingException(id)
+        return contents.getValue(id)
+    }
 
     override suspend fun notes(id: String): List<String> = emptyList()
 
@@ -138,10 +148,24 @@ internal class MemorySessions(
      */
     var gate: CompletableDeferred<Unit>? = null
 
+    /**
+     * Las escrituras que fallan, como falla Room con el disco lleno o la base bloqueada (docs/07 §8): cada
+     * una lanza [WriteFailure] antes de tocar nada. Vacío, todo se guarda.
+     */
+    val failing = mutableSetOf<Write>()
+
+    /** Lo que [failing] puede romper: abrir una sesión, guardar un fragmento y cerrar una sesión. */
+    enum class Write { OPEN, SAVE_BLOCK, CLOSE }
+
+    private fun failIf(write: Write) {
+        if (write in failing) throw WriteFailure(write)
+    }
+
     /** Todas, en el orden en que se abrieron. */
     val all: List<SessionRecord> get() = sessions.value.values.toList()
 
     override suspend fun create(session: SessionRecord) {
+        failIf(Write.OPEN)
         sessions.value += session.id to session
         mirror(session)
     }
@@ -163,13 +187,23 @@ internal class MemorySessions(
      * seguía abierta —la fila, no el registro que trae quien llama—, y sin fila del perfil no toca nada.
      */
     override suspend fun close(closed: SessionRecord): Boolean {
+        failIf(Write.CLOSE)
         val wasOpen = sessions.value[closed.id]?.isOpen == true
         if (wasOpen) profiles.addClosedSession(closed)
         update(closed)
         return wasOpen
     }
 
-    override suspend fun get(id: String): SessionRecord? = sessions.value[id]
+    /**
+     * Las sesiones cuya lectura por id ([get]) falla, como falla Room con la base bloqueada: lanza
+     * [IllegalStateException] con el centinela en el mensaje. [all] las sigue viendo, para que el test mire.
+     */
+    val unreadable = mutableSetOf<String>()
+
+    override suspend fun get(id: String): SessionRecord? {
+        check(id !in unreadable) { "$FAILURE_SENTINEL: no se pudo leer $id" }
+        return sessions.value[id]
+    }
 
     override fun observeAll(): Flow<List<SessionRecord>> = sessions.map { it.values.toList() }
 
@@ -181,6 +215,7 @@ internal class MemorySessions(
         events: List<InteractionRecord>,
     ) {
         gate?.await()
+        failIf(Write.SAVE_BLOCK)
         update(session)
         blocks += block
         this.segments += segments
@@ -226,6 +261,7 @@ internal class MemorySessions(
         session: SessionRecord?,
     ) {
         gate?.await()
+        failIf(Write.SAVE_BLOCK)
         SessionWriteRules.requireStepBlock(step, block, session)
         val stored = checkNotNull(stepRows.value[step.sessionId to step.stepIndex]) { "el paso no existe: $step" }
         check(stored.status == StepStatus.PENDING) { "el paso ya está ${stored.status}: $step" }
@@ -291,6 +327,17 @@ internal class MemorySessions(
             .map { SessionStepRecord.mirrorOf(it) }
     }.distinctUntilChanged()
 }
+
+/**
+ * El fallo de una escritura que [MemorySessions.failing] rompe. Su mensaje lleva un centinela para que el test
+ * compruebe que nunca llega a la pantalla: lo que se enseña es una frase, no el mensaje de una excepción.
+ */
+internal class WriteFailure(
+    val write: MemorySessions.Write,
+) : IllegalStateException("$FAILURE_SENTINEL: falló $write")
+
+/** Lo que lleva el mensaje de [WriteFailure] y no puede aparecer en ningún estado de la pantalla. */
+internal const val FAILURE_SENTINEL = "MENSAJE-INTERNO-DE-ROOM"
 
 internal class MemorySettings(initial: UserPreferences) : SettingsRepository by untouched<SettingsRepository>() {
     private val state = MutableStateFlow(initial)
