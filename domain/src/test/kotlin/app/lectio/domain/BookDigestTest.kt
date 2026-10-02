@@ -315,6 +315,74 @@ class BookDigestTest : StringSpec({
         }
     }
 
+    "§147: con solo filas retenidas nada espera al PC, y el libro sin fila no va a llegar" {
+        // encoladas con la función encendida la vez anterior, antes de apagarla y volverla a confirmar (G467)
+        val rig = ObserveGenerationRig()
+        rig.readAll(at = BEFORE_ACCEPTED)
+        rig.summaries.put(
+            SummaryBook.row(CHUNK, 0, DONE, lastAttemptAt = BEFORE_ACCEPTED).copy(enqueuedAt = BEFORE_ACCEPTED),
+            SummaryBook.row(CHUNK, 1, DONE, lastAttemptAt = BEFORE_ACCEPTED).copy(enqueuedAt = BEFORE_ACCEPTED),
+            SummaryBook.row(CHUNK, 2).copy(enqueuedAt = BEFORE_ACCEPTED),
+            SummaryBook.row(CHUNK, 3).copy(enqueuedAt = BEFORE_ACCEPTED),
+        )
+
+        rig.now().let {
+            withClue("la pasada no las pide: no esperan al PC sino a que vuelvas a leer el libro (P1)") {
+                it.chunksPending shouldBe 0
+                it.waitingForPc.shouldBeFalse()
+            }
+            withClue("sus trozos no se cerrarán, y sin ellos el segundo capítulo y el libro tampoco") {
+                it.bookPending.shouldBeFalse()
+            }
+            it.nothingPending.shouldBeTrue()
+            it.held shouldBe 2
+            withClue(
+                "dos trozos llegaron al PC y dos se retuvieron: «tu PC procesó lo leído» sería falso, y «no se ha " +
+                    "enviado nada» también (docs/00 P1)",
+            ) {
+                BookQuizUnavailable.withoutQuestions(textEligible = true, chunksRead = 4, generation = it) shouldBe
+                    BookQuizUnavailable.HELD
+            }
+        }
+
+        rig.read(3, at = SummaryBook.ACCEPTED_AT.plusSeconds(60))
+        withClue("leído otra vez desde la confirmación, vuelven a salir y a contar") {
+            rig.now().let {
+                it.chunksPending shouldBe 2
+                it.bookPending.shouldBeTrue()
+                it.waitingForPc.shouldBeTrue()
+                it.held shouldBe 0
+            }
+        }
+    }
+
+    "§147: un capítulo o el libro retenidos tampoco esperan al PC" {
+        val rig = ObserveGenerationRig()
+        rig.readAll(at = BEFORE_ACCEPTED)
+        val chunks = (0..3).map {
+            SummaryBook.row(CHUNK, it, DONE, lastAttemptAt = BEFORE_ACCEPTED).copy(enqueuedAt = BEFORE_ACCEPTED)
+        }
+        rig.summaries.put(
+            *chunks.toTypedArray(),
+            SummaryBook.row(CHAPTER, 0, DONE, lastAttemptAt = BEFORE_ACCEPTED).copy(enqueuedAt = BEFORE_ACCEPTED),
+            SummaryBook.row(CHAPTER, 1).copy(enqueuedAt = BEFORE_ACCEPTED),
+        )
+        rig.now().let {
+            it.chaptersPending shouldBe 0
+            withClue("el capítulo retenido no se cerrará, y el libro no se encolará") { it.bookPending.shouldBeFalse() }
+        }
+
+        rig.summaries.put(
+            SummaryBook.row(CHAPTER, 1, DONE, lastAttemptAt = BEFORE_ACCEPTED).copy(enqueuedAt = BEFORE_ACCEPTED),
+            SummaryBook.row(BOOK, 0).copy(enqueuedAt = BEFORE_ACCEPTED),
+        )
+        rig.now().bookPending.shouldBeFalse()
+        withClue("el libro promovido al volver a encender la función lleva su instante de ahora y sí espera (R3)") {
+            rig.summaries.put(SummaryBook.row(BOOK, 0).copy(enqueuedAt = SummaryBook.NOW))
+            rig.now().bookPending.shouldBeTrue()
+        }
+    }
+
     "el acceso sale de los ajustes: sin confirmar o apagada, la espera no es del PC" {
         val notConfirmed = ObserveGenerationRig(preferences = SummaryBook.notConfirmed).now()
         notConfirmed.access shouldBe RemoteModelAccess.NOT_CONFIRMED
@@ -347,6 +415,9 @@ class BookDigestTest : StringSpec({
         }
     }
 })
+
+/** Una hora antes de confirmar el aviso de [SummaryBook.ready]: lo encolado o leído con la función apagada. */
+private val BEFORE_ACCEPTED: Instant = SummaryBook.ACCEPTED_AT.minusSeconds(3_600)
 
 /** Los puertos de [ObserveBookGeneration] en memoria, con el libro de [SummaryBook] importado. */
 private class ObserveGenerationRig(

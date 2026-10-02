@@ -304,6 +304,13 @@ data class BookGeneration(
     val attempted: Boolean,
     /** Si los ajustes dejan enviar ahora ([RemoteModelAccess.of]); sin él, «espera» no dice a qué. */
     val access: RemoteModelAccess,
+    /**
+     * Filas en [SummaryStatus.PENDING] **retenidas** (docs/10 §147, R3): de un libro leído antes de la última
+     * vez que se confirmó el aviso y no tocado después. Están en la cola pero no salen hasta que se vuelva a
+     * leer el libro, así que no cuentan como pendientes; y sin contarlas aquí, «tu PC procesó lo leído» o «no
+     * se ha enviado nada» podían ser falsos con ellas dentro.
+     */
+    val held: Int = 0,
 ) {
     val nothingPending: Boolean
         get() = chunksPending == 0 && chaptersPending == 0 && !bookPending

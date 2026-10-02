@@ -88,10 +88,12 @@ object SummaryModule {
 
     /**
      * Una pasada de la cola, que es lo que ejecuta `SummaryQueueWorker`. El reloj monótono del presupuesto se
-     * queda en su valor por defecto: medir la pasada con otro sería medir otra cosa.
+     * queda en su valor por defecto: medir la pasada con otro sería medir otra cosa. Las sesiones le dicen
+     * cuándo se leyó cada libro por última vez, que es lo que retiene las filas encoladas antes de confirmar
+     * el aviso (`SummaryConsent`, docs/10 §147).
      */
     @Provides
-    @Suppress("LongParameterList") // los tres puertos que lee y escribe, el modelo, los ajustes, la puerta y el reloj
+    @Suppress("LongParameterList") // los cuatro puertos que lee y escribe, el modelo, los ajustes, la puerta y el reloj
     fun summaryQueueRunner(
         summaries: SummaryRepository,
         texts: TextRepository,
@@ -100,7 +102,17 @@ object SummaryModule {
         settings: SettingsRepository,
         gate: PresentationGate,
         clock: Clock,
-    ): SummaryQueueRunner = ProcessSummaryQueue(summaries, texts, questions, model, settings, gate, clock)
+        sessions: SessionRepository,
+    ): SummaryQueueRunner = ProcessSummaryQueue(
+        summaries = summaries,
+        texts = texts,
+        questions = questions,
+        model = model,
+        settings = settings,
+        gate = gate,
+        clock = clock,
+        sessions = sessions,
+    )
 
     /**
      * Lo que el modelo tiene por hacer de un libro, al día: lo miran la ficha y el cuestionario del libro

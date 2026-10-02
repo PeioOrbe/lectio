@@ -224,6 +224,18 @@ class OllamaBookQuestionModelTest : StringSpec({
                 """ChatRequest.format of type string"}"""
             outcomeOf(HttpReply(400, old)) shouldBe ModelOutcome.ServerIncompatible("HTTP 400: FORMAT_NOT_SUPPORTED")
         }
+        withClue("y el 400 de un modelo que no conversa (uno de embeddings): es del modelo de Ajustes, no de la fila") {
+            val unsupported = HttpReply(400, """{"error":"\"nomic-embed-text\" does not support chat"}""")
+            outcomeOf(unsupported) shouldBe ModelOutcome.ServerIncompatible("HTTP 400: MODEL_UNSUPPORTED")
+            val parts = listOf(DigestPart("Parte 1", "Un resumen."), DigestPart("Parte 2", "Otro resumen."))
+            val request = DigestRequest(SummaryLevel.CHAPTER, "El libro", "Las aguas", parts, "es", "hash-cap", 0)
+            OllamaBookQuestionModel(scripted { unsupported }).digest(TARGET, request) shouldBe
+                ModelOutcome.ServerIncompatible("HTTP 400: MODEL_UNSUPPORTED")
+        }
+        withClue("la excepción es estrecha: cualquier otro 400 sigue siendo del contenido, también sin JSON") {
+            outcomeOf(HttpReply(400, """{"error":"bad request"}""")) shouldBe ModelOutcome.Unusable("HTTP 400")
+            outcomeOf(HttpReply(400, "does not support")) shouldBe ModelOutcome.Unusable("HTTP 400")
+        }
         withClue("el JSON de dentro de un sobre bueno que no se entiende es del contenido, no del servidor") {
             outcomeOf(chatReply("esto no es JSON")) shouldBe ModelOutcome.Unusable("MALFORMED_JSON")
         }

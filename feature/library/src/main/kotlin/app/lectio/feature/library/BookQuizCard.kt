@@ -194,6 +194,8 @@ private fun settingsProblemOf(access: RemoteModelAccess): Int? = when (access) {
 private fun emptyReasonOf(reason: BookQuizUnavailable): Int? = when (reason) {
     BookQuizUnavailable.NOTHING_READ -> R.string.library_book_quiz_nothing_read
     BookQuizUnavailable.NOT_SENT -> R.string.library_book_quiz_not_sent
+    // lo leído antes de confirmar el aviso: ni «procesó» ni «no se envió nada» serían verdad (docs/10 §147)
+    BookQuizUnavailable.HELD -> R.string.library_book_quiz_held
     BookQuizUnavailable.NO_QUESTIONS -> R.string.library_book_quiz_no_questions
     // el móvil cerró sin enviar: «tu PC procesó lo leído» sería falso (R1)
     BookQuizUnavailable.NOT_SENDABLE -> R.string.library_book_quiz_not_sendable

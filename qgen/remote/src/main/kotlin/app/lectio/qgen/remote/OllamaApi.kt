@@ -148,7 +148,11 @@ internal sealed interface ChatReply {
  *  - 404 cuyo error es el de Ollama para un modelo que no tiene: [ModelOutcome.ModelMissing].
  *  - 3xx, 401, 403, 405 o un 404 que no es de modelo: [ModelOutcome.ServerIncompatible]. Fallarían igual
  *    con cualquier fila.
- *  - Otro estado que no sea 2xx —un 400, entre ellos—: [ModelOutcome.Unusable].
+ *  - 400 con que un Ollama anterior a la 0.5 rechaza el esquema de `format` ([FORMAT_NOT_SUPPORTED]) o con
+ *    que Ollama dice que el modelo no sabe hacer lo que se le pide, como conversar un modelo de embeddings
+ *    ([MODEL_UNSUPPORTED]): [ModelOutcome.ServerIncompatible]. Son del servidor y del modelo de Ajustes, no
+ *    de la fila, y fallarían igual con todas.
+ *  - Otro estado que no sea 2xx —el resto de los 400, entre ellos—: [ModelOutcome.Unusable].
  *  - 2xx cuyo **sobre** no es una respuesta de chat de Ollama —no es JSON, o no trae `message` con su
  *    `content`—: [ModelOutcome.ServerIncompatible]. Lo que no se entienda **dentro** de `content` es del
  *    contenido y lo decide quien lo lee.
@@ -214,6 +218,8 @@ private fun statusFailureOf(
         status == HTTP_NOT_FOUND && isModelNotFound(reply.body) -> ModelOutcome.ModelMissing(model)
         status == HTTP_BAD_REQUEST && isSchemaFormatRejected(reply.body) ->
             ModelOutcome.ServerIncompatible("$code: $FORMAT_NOT_SUPPORTED")
+        status == HTTP_BAD_REQUEST && isModelUnsupported(reply.body) ->
+            ModelOutcome.ServerIncompatible("$code: $MODEL_UNSUPPORTED")
         status >= HTTP_SERVER_ERROR -> ModelOutcome.Unreachable(code, reachedServer = true)
         status in HTTP_REDIRECT || status in HTTP_NOT_THIS_SERVER -> ModelOutcome.ServerIncompatible(code)
         else -> ModelOutcome.Unusable(code)
@@ -240,6 +246,19 @@ private fun isSchemaFormatRejected(body: String): Boolean {
     return "unmarshal" in error && "format" in error
 }
 
+/**
+ * Si el cuerpo es el 400 con que Ollama dice que el modelo no sabe hacer lo que se le pide: comprueba las
+ * capacidades del modelo antes de cargarlo y contesta `"<modelo>" does not support chat` a un modelo que no
+ * conversa (uno de embeddings); también puede decirlo de `thinking` o de `tools`. «Probar conexión» no lo ve,
+ * porque solo mira `/api/tags`. No es del contenido de la fila —fallaría igual con todas— sino del modelo de
+ * Ajustes, y lo que lo arregla es elegir uno de conversación. Si Ollama cambia la frase, vuelve a ser un 400
+ * cualquiera ([ModelOutcome.Unusable]), que es la conducta de antes, sin empeorarla.
+ */
+private fun isModelUnsupported(body: String): Boolean {
+    val error = decodeOrNull(ErrorResponse.serializer(), body)?.error?.lowercase().orEmpty()
+    return DOES_NOT_SUPPORT in error
+}
+
 /** El JSON de [text] como [T], o null si no lo es. `SerializationException` es una `IllegalArgumentException`. */
 internal fun <T> decodeOrNull(
     serializer: KSerializer<T>,
@@ -257,6 +276,10 @@ private const val HTTP_BAD_REQUEST = 400
 
 /** El detalle de un 400 de un Ollama que no admite esquemas en `format` (anterior a la 0.5). */
 internal const val FORMAT_NOT_SUPPORTED = "FORMAT_NOT_SUPPORTED"
+
+/** El detalle de un 400 de un Ollama cuyo modelo no sabe hacer lo que se le pide (no conversa). */
+internal const val MODEL_UNSUPPORTED = "MODEL_UNSUPPORTED"
+private const val DOES_NOT_SUPPORT = "does not support"
 private const val HTTP_SERVER_ERROR = 500
 
 /**

@@ -312,8 +312,9 @@
     <string name="book_quiz_unavailable_settings">With the settings as they are, nothing is sent to your PC. You can check them in Settings, in the Advanced / experimental section.</string>
     <string name="book_quiz_unavailable_waiting">Your PC has not finished processing what you have read yet.</string>
     <string name="book_quiz_unavailable_not_sent">Nothing from this book has been sent to your PC yet: what you read with the feature turned on is sent.</string>
+    <string name="book_quiz_unavailable_held">What you read of this book before confirming the notice in Settings is not sent to your PC until you read the book again: then it goes along with the new reading.</string>
     <string name="book_quiz_unavailable_none">Your PC processed what you read and no usable question was left.</string>
-    <string name="book_quiz_unavailable_server_incompatible">The address in Settings does not answer like an Ollama that understands the request. Check the address, or update Ollama: version 0.5 or later is needed.</string>
+    <string name="book_quiz_unavailable_server_incompatible">The address or the model in Settings does not answer like an Ollama that understands the request. Check both (the model has to be a chat model) or update Ollama: version 0.5 or later is needed.</string>
     <string name="book_quiz_unavailable_model_missing">Your PC does not have the model %1$s. On the PC: ollama pull %1$s, or change the model in Settings.</string>
     <string name="book_quiz_unavailable_content_missing">The text of this book is missing from the phone (a restore does not bring it back): import the original again.</string>
     <string name="book_quiz_unavailable_not_sendable">The latest part of this book was not sent to your PC: it did not fit the model, or the text changed. If your chunks are very long, lower their size in Settings and import the text again.</string>

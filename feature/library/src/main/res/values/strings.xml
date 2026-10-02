@@ -185,7 +185,7 @@
       modelo que el PC no tiene, no: esperan a que cambies algo, y no se dice que esperen a tu PC (P1).
     -->
     <string name="library_book_quiz_server_error">La última vez tu PC contestó con un error; se vuelve a intentar solo.</string>
-    <string name="library_book_quiz_server_incompatible">La dirección de Ajustes no responde como un Ollama que entienda la petición. Revisa la dirección, o actualiza Ollama: hace falta la 0.5 o posterior.</string>
+    <string name="library_book_quiz_server_incompatible">La dirección o el modelo de Ajustes no responden como un Ollama que entienda la petición. Revisa los dos —el modelo tiene que ser de conversación— o actualiza Ollama: hace falta la 0.5 o posterior.</string>
     <string name="library_book_quiz_model_missing">Tu PC no tiene el modelo %1$s. En el PC: ollama pull %1$s, o cambia el modelo en Ajustes.</string>
     <string name="library_book_quiz_content_missing">Falta el texto de este libro en el móvil (una restauración no lo trae): vuelve a importar el original.</string>
     <string name="library_book_quiz_no_server">Falta la dirección de tu PC, o no se entiende, así que no se le envía nada. Se escribe en Ajustes, en la sección Avanzado / experimental.</string>
@@ -194,6 +194,7 @@
     <string name="library_book_quiz_disabled">Apagado en Ajustes: mientras siga así, no se envía a tu PC nada de lo que leas.</string>
     <string name="library_book_quiz_nothing_read">Todavía no has leído entero ningún trozo de este libro.</string>
     <string name="library_book_quiz_not_sent">Todavía no se ha enviado nada de este libro a tu PC: se envía lo que leas con la función encendida.</string>
+    <string name="library_book_quiz_held">Lo que leíste de este libro antes de confirmar el aviso de Ajustes no se envía a tu PC hasta que vuelvas a leerlo: entonces se enviará junto con lo nuevo.</string>
     <string name="library_book_quiz_no_questions">Tu PC procesó lo leído y no quedó ninguna pregunta utilizable.</string>
     <string name="library_book_quiz_not_sendable">Lo último de este libro no se envió a tu PC: no cabía en el modelo o el texto cambió. Si tus trozos son muy largos, baja su tamaño en Ajustes y vuelve a importar el texto.</string>
     <string name="library_book_quiz_last">Último cuestionario: %1$d de %2$d</string>

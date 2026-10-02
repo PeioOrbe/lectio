@@ -207,6 +207,14 @@ enum class BookQuizUnavailable {
     NOT_SENDABLE,
 
     /**
+     * Hay lo leído **retenido** ([BookGeneration.held], docs/10 §147): de antes de la última vez que se
+     * confirmó el aviso, y no se envía hasta que se vuelva a leer el libro. Va antes de [NO_QUESTIONS] y de
+     * [NOT_SENT] porque con ello dentro las dos frases podían ser falsas: lo retenido se leyó y nunca se
+     * envió, así que el PC no lo procesó, y puede que otra parte del libro sí se enviara.
+     */
+    HELD,
+
+    /**
      * Nada en la cola y ningún intento: de este libro no se ha enviado nada todavía. Pasa con un libro
      * leído antes de encender la función y no tocado después, que no se envía (`enqueueTouchedSince`), y
      * en el rato que va de cerrar el lector a que la cola lo recoja.
@@ -226,8 +234,9 @@ enum class BookQuizUnavailable {
          * orden** (R1 de la revisión de la fase 9), que es el de lo que hay que arreglar primero: el texto no
          * va al modelo, no hay nada leído, la función está apagada, los ajustes no dejan enviar, lo que
          * contesta no entiende la petición, al PC le falta el modelo, hay algo en la cola que llegará solo,
-         * falta el texto en el móvil, lo último no se pudo enviar, no se envió nada, y lo que se envió no
-         * dejó preguntas. [TEXT_MISSING], que va delante de todos, lo decide quien tiene el texto.
+         * falta el texto en el móvil, hay lo leído retenido hasta volver a leer el libro, lo último no se pudo
+         * enviar, no se envió nada, y lo que se envió no dejó preguntas. [TEXT_MISSING], que va delante de
+         * todos, lo decide quien tiene el texto.
          *
          * «No se envió nada» es todo lo que queda cuando el último intento no llegó al PC y se procesó
          * —ninguno, o uno que no se cerró—: «tu PC procesó lo leído» solo es [NO_QUESTIONS] con un intento
@@ -246,6 +255,7 @@ enum class BookQuizUnavailable {
             generation.lastProblem == QueueProblem.MODEL_MISSING -> MODEL_MISSING
             !generation.nothingPending -> WAITING_FOR_PC
             generation.chunksWithoutBody > 0 -> CONTENT_MISSING
+            generation.held > 0 -> HELD
             generation.lastProblem == QueueProblem.NOT_SENDABLE -> NOT_SENDABLE
             generation.attempted && generation.lastProblem == null -> NO_QUESTIONS
             else -> NOT_SENT

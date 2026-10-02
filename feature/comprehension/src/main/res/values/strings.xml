@@ -394,6 +394,7 @@
     <string name="book_quiz_unavailable_settings">Con los ajustes como están no se envía nada a tu PC. Se revisan en Ajustes, en la sección Avanzado / experimental.</string>
     <string name="book_quiz_unavailable_waiting">Tu PC todavía no ha terminado de procesar lo leído.</string>
     <string name="book_quiz_unavailable_not_sent">Todavía no se ha enviado nada de este libro a tu PC: se envía lo que leas con la función encendida.</string>
+    <string name="book_quiz_unavailable_held">Lo que leíste de este libro antes de confirmar el aviso de Ajustes no se envía a tu PC hasta que vuelvas a leerlo: entonces se enviará junto con lo nuevo.</string>
     <string name="book_quiz_unavailable_none">Tu PC procesó lo leído y no quedó ninguna pregunta utilizable.</string>
     <!--
       R1: lo que la cola no puede arreglar sola. La dirección que no responde como Ollama y el modelo que el
@@ -401,7 +402,7 @@
       que falta en el móvil se arregla volviendo a importarlo, y lo que el móvil no envió porque no cabía, en
       el tamaño del trozo: en ninguno de los dos «tu PC procesó lo leído» sería verdad.
     -->
-    <string name="book_quiz_unavailable_server_incompatible">La dirección de Ajustes no responde como un Ollama que entienda la petición. Revisa la dirección, o actualiza Ollama: hace falta la 0.5 o posterior.</string>
+    <string name="book_quiz_unavailable_server_incompatible">La dirección o el modelo de Ajustes no responden como un Ollama que entienda la petición. Revisa los dos —el modelo tiene que ser de conversación— o actualiza Ollama: hace falta la 0.5 o posterior.</string>
     <string name="book_quiz_unavailable_model_missing">Tu PC no tiene el modelo %1$s. En el PC: ollama pull %1$s, o cambia el modelo en Ajustes.</string>
     <string name="book_quiz_unavailable_content_missing">Falta el texto de este libro en el móvil (una restauración no lo trae): vuelve a importar el original.</string>
     <string name="book_quiz_unavailable_not_sendable">Lo último de este libro no se envió a tu PC: no cabía en el modelo o el texto cambió. Si tus trozos son muy largos, baja su tamaño en Ajustes y vuelve a importar el texto.</string>

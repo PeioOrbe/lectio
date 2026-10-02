@@ -113,12 +113,14 @@ class BookQuizTest : StringSpec({
     "R1: el orden de los motivos, del que se arregla antes al que se arregla después" {
         val ready = RemoteModelAccess.READY
 
+        @Suppress("LongParameterList") // un parámetro por campo de BookGeneration que decide un motivo
         fun generation(
             chunks: Int = 0,
             withoutBody: Int = 0,
             problem: QueueProblem? = null,
             attempted: Boolean = problem != null,
             access: RemoteModelAccess = ready,
+            held: Int = 0,
         ) = BookGeneration(
             chunksPending = chunks,
             chaptersPending = 0,
@@ -127,6 +129,7 @@ class BookQuizTest : StringSpec({
             lastProblem = problem,
             attempted = attempted,
             access = access,
+            held = held,
         )
 
         val rows = listOf(
@@ -174,6 +177,21 @@ class BookQuizTest : StringSpec({
                 "sin el texto y lo último no se pudo enviar",
                 generation(withoutBody = 1, problem = QueueProblem.NOT_SENDABLE),
                 BookQuizUnavailable.CONTENT_MISSING,
+            ),
+            Triple(
+                "lo leído retenido hasta volver a leer el libro, aunque el PC procesara otra parte",
+                generation(attempted = true, held = 2),
+                BookQuizUnavailable.HELD,
+            ),
+            Triple(
+                "lo leído retenido sin ningún intento: tampoco es «no se ha enviado nada» a secas",
+                generation(held = 1),
+                BookQuizUnavailable.HELD,
+            ),
+            Triple(
+                "retenido y con cola que sí sale: espera a tu PC",
+                generation(2, held = 1),
+                BookQuizUnavailable.WAITING_FOR_PC,
             ),
             Triple(
                 "lo último no se pudo enviar",

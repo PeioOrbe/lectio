@@ -6,6 +6,7 @@ import app.lectio.core.model.SummaryLevel
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSummaryRecord
+import app.lectio.core.model.coherent
 import app.lectio.qgen.api.BookQuestionMarks
 import app.lectio.qgen.api.BookQuestionModel
 import app.lectio.qgen.api.ChunkDigestRequest
@@ -16,6 +17,7 @@ import app.lectio.qgen.api.ModelDigest
 import app.lectio.qgen.api.ModelOutcome
 import app.lectio.qgen.api.RemoteModelTarget
 import java.time.Clock
+import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -39,7 +41,9 @@ import kotlinx.coroutines.selects.select
  *  2. alguien presenta (la puerta, regla 4) → [QueueStop.PRESENTING];
  *  3. se acabó el presupuesto de la pasada → [QueueStop.BUDGET];
  *  4. no queda ninguna pendiente que se pueda pedir → [QueueStop.EMPTY], o [QueueStop.SERVER_ERROR] si en
- *     esta pasada se saltó algún texto porque su PC contestó con un error.
+ *     esta pasada se saltó algún texto porque su PC contestó con un error. Una fila encolada antes de
+ *     confirmar el aviso y de un libro no leído desde entonces no se puede pedir ([SummaryConsent], docs/10
+ *     §147): se queda en la cola sin tocarla.
  *
  * **Regla 4.** Ninguna petición sale con la puerta ocupada, y la que está en curso **se cancela** en
  * cuanto alguien empieza a presentar: la llamada corre en carrera con la puerta, y si gana la puerta el
@@ -85,7 +89,10 @@ import kotlinx.coroutines.selects.select
  * Recibe la puerta de la presentación por constructor y nunca lee `PresentationGate.process` (fase 9,
  * arreglo 2).
  */
-@Suppress("LongParameterList") // los cuatro puertos que lee y escribe, el modelo, la puerta y los dos relojes
+// LongParameterList: los cinco puertos que lee y escribe, el modelo, la puerta y los dos relojes.
+// TooManyFunctions: un paso de la pasada por función —turno, qué se puede enviar, unidad, petición, respuesta,
+// intento y promoción—, cada uno con su nombre.
+@Suppress("LongParameterList", "TooManyFunctions")
 class ProcessSummaryQueue(
     private val summaries: SummaryRepository,
     private val texts: TextRepository,
@@ -94,6 +101,7 @@ class ProcessSummaryQueue(
     private val settings: SettingsRepository,
     private val gate: PresentationGate,
     private val clock: Clock,
+    private val sessions: SessionRepository,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : SummaryQueueRunner {
 
@@ -152,7 +160,8 @@ class ProcessSummaryQueue(
         budget: Duration,
         skipped: MutableSet<String>,
     ): Turn {
-        val target = RemoteModelAccess.targetOf(settings.preferences.first())
+        val preferences = settings.preferences.first()
+        val target = RemoteModelAccess.targetOf(preferences)
         val blocked = when {
             target == null -> QueueStop.NOT_ALLOWED
             gate.isPresenting -> QueueStop.PRESENTING
@@ -160,9 +169,23 @@ class ProcessSummaryQueue(
             else -> null
         }
         if (blocked != null || target == null) return Turn.stop(blocked ?: QueueStop.NOT_ALLOWED)
-        return SummaryQueueOrder.next(summaries.pending(), skipped)
+        return SummaryQueueOrder.next(sendable(preferences.coherent().remoteLlmAcceptedAt), skipped)
             ?.let { unit(it, target, skipped) }
             ?: Turn.stop(QueueStop.EMPTY)
+    }
+
+    /**
+     * Las filas pendientes que pueden salir hacia el PC ([SummaryConsent.sendable], docs/10 §147 y G467): una
+     * encolada antes de confirmar el aviso —apagar la función deja las filas donde estaban, y una restauración
+     * puede traerlas— solo sale si su libro se ha leído desde entonces. Las retenidas **no se tocan**: ni
+     * intento, ni `lastError`, ni cuentan como `SERVER_ERROR`; si solo quedan ellas, la pasada para con
+     * [QueueStop.EMPTY]. Sin [acceptedAt] no se filtra nada: lo que ya estaba en la cola sigue su curso.
+     */
+    private suspend fun sendable(acceptedAt: Instant?): List<TextSummaryRecord> {
+        val pending = summaries.pending()
+        if (acceptedAt == null) return pending
+        val lastRead = sessions.observeReadingSummaries().first()
+        return pending.filter { SummaryConsent.sendable(it, lastRead[it.textId]?.lastReadAt, acceptedAt) }
     }
 
     /**

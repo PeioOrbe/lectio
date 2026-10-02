@@ -31,6 +31,7 @@ import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import java.time.Clock
+import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -576,6 +577,79 @@ class ProcessSummaryQueueTest : StringSpec({
         rig.questions.setsFor(shared) shouldHaveSize 2
     }
 
+    "§147: un trozo encolado antes de confirmar el aviso, de un libro no leído desde entonces, no se pide" {
+        // apagar la función deja las filas donde estaban, y una restauración puede traerlas (G467)
+        val rig = SummaryQueueRig()
+        val held = SummaryBook.row(CHUNK, 0).copy(enqueuedAt = BEFORE_ACCEPTED)
+        rig.summaries.put(held)
+        rig.read(0, at = BEFORE_ACCEPTED)
+
+        rig.run() shouldBe QueuePass(processed = 0, stop = QueueStop.EMPTY)
+        rig.model.requests.shouldBeEmpty()
+        withClue("la retenida no se toca: ni intento, ni lastError, ni lastAttemptAt") {
+            rig.summaries.row(held.id) shouldBe held
+        }
+        withClue("sin ninguna lectura del libro, tampoco") {
+            val unread = SummaryQueueRig()
+            unread.summaries.put(held)
+            unread.run() shouldBe QueuePass(processed = 0, stop = QueueStop.EMPTY)
+            unread.model.requests.shouldBeEmpty()
+            unread.summaries.row(held.id) shouldBe held
+        }
+    }
+
+    "§147: con una lectura del libro desde el instante de la confirmación, la misma fila se pide" {
+        val rig = SummaryQueueRig()
+        rig.summaries.put(SummaryBook.row(CHUNK, 0).copy(enqueuedAt = BEFORE_ACCEPTED))
+        rig.read(0, at = BEFORE_ACCEPTED)
+        rig.read(1, at = SummaryBook.ACCEPTED_AT)
+        rig.model.reply(SummaryBook.done("resumen k0"))
+
+        rig.run().stop shouldBe QueueStop.EMPTY
+        rig.model.chunkRequests.map { it.segmentHash } shouldContainExactly listOf("hash-faro-k0")
+        rig.summaries.row("faro/CHUNK/0")?.status shouldBe DONE
+    }
+
+    "§147: las retenidas de un libro no paran la cola de los demás ni cuentan como un error" {
+        val rig = SummaryQueueRig()
+        rig.summaries.put(SummaryBook.row(CHUNK, 0).copy(enqueuedAt = BEFORE_ACCEPTED))
+        SummaryBook.putInto(rig.texts, TestRecords.text("rio"))
+        rig.summaries.put(SummaryBook.row(CHUNK, 0, textId = "rio").copy(enqueuedAt = SummaryBook.NOW))
+        rig.model.reply(SummaryBook.done("resumen del río"))
+
+        rig.run() shouldBe QueuePass(processed = 1, stop = QueueStop.EMPTY)
+        rig.model.chunkRequests.map { it.segmentHash } shouldContainExactly listOf("hash-rio-k0")
+        rig.summaries.row("faro/CHUNK/0")?.status shouldBe PENDING
+    }
+
+    "R3: un capítulo encolado después del instante se pide aunque el libro no se haya vuelto a leer" {
+        // lo que la puerta promueve al volver a encender la función lleva su instante de ahora y solo resúmenes
+        val rig = SummaryQueueRig()
+        rig.summaries.put(
+            SummaryBook.row(CHUNK, 0, DONE, lastAttemptAt = BEFORE_ACCEPTED).copy(enqueuedAt = BEFORE_ACCEPTED),
+            SummaryBook.row(CHUNK, 1, DONE, lastAttemptAt = BEFORE_ACCEPTED).copy(enqueuedAt = BEFORE_ACCEPTED),
+            SummaryBook.row(CHUNK, 2).copy(enqueuedAt = BEFORE_ACCEPTED),
+            SummaryBook.row(CHAPTER, 0).copy(enqueuedAt = SummaryBook.NOW),
+        )
+        rig.read(0, 1, 2, at = BEFORE_ACCEPTED)
+        rig.model.reply(SummaryBook.done("resumen c0"))
+
+        rig.run() shouldBe QueuePass(processed = 1, stop = QueueStop.EMPTY)
+        rig.model.digestRequests.map { "${it.level} ${it.segmentHash}" } shouldContainExactly
+            listOf("CHAPTER hash-faro-c0")
+        rig.model.chunkRequests.shouldBeEmpty()
+        rig.summaries.row("faro/CHUNK/2")?.lastAttemptAt.shouldBeNull()
+    }
+
+    "READY sin instante de confirmación (ajustes de una versión sin él): lo que estaba en la cola sigue su curso" {
+        val rig = SummaryQueueRig(preferences = SummaryBook.ready.copy(remoteLlmAcceptedAt = null))
+        rig.summaries.put(SummaryBook.row(CHUNK, 0).copy(enqueuedAt = BEFORE_ACCEPTED))
+        rig.model.reply(SummaryBook.done("resumen k0"))
+
+        rig.run().stop shouldBe QueueStop.EMPTY
+        rig.model.chunkRequests.map { it.segmentHash } shouldContainExactly listOf("hash-faro-k0")
+    }
+
     "las cifras de la cola y los códigos que se guardan" {
         ProcessSummaryQueue.MAX_ATTEMPTS shouldBe 3
         ProcessSummaryQueue.PASS_BUDGET shouldBe 6.minutes
@@ -608,12 +682,16 @@ class ProcessSummaryQueueTest : StringSpec({
 /** Palabras que solo están en el cuerpo del libro de [SummaryBook]: si salen en una petición, se envió texto. */
 private val BODY_WORDS = listOf("guardesa", "lámpara", "construido", "amanecer", "apagado")
 
+/** Una hora antes de confirmar el aviso de [SummaryBook.ready]: lo encolado o leído con la función apagada. */
+private val BEFORE_ACCEPTED: Instant = SummaryBook.ACCEPTED_AT.minusSeconds(3_600)
+
 /** Los puertos de [ProcessSummaryQueue] en memoria, con el libro de [SummaryBook] ya importado. */
 private class SummaryQueueRig(
     preferences: UserPreferences = SummaryBook.ready,
     timeSource: TimeSource = TimeSource.Monotonic,
 ) {
-    val texts = FakeTextRepository()
+    val sessions = FakeSessionRepository()
+    val texts = FakeTextRepository(sessions)
     val summaries = FakeSummaryRepository()
     val questions = FakeQuestionRepository()
     val model = ScriptedBookQuestionModel()
@@ -626,8 +704,10 @@ private class SummaryQueueRig(
         settings = FakeSettingsRepository(preferences),
         gate = gate,
         clock = Clock.fixed(SummaryBook.NOW, ZoneOffset.UTC),
+        sessions = sessions,
         timeSource = timeSource,
     )
+    private var sessionCount = 0
 
     init {
         SummaryBook.putInto(texts)
@@ -639,4 +719,16 @@ private class SummaryQueueRig(
     }
 
     suspend fun run(budget: Duration = ProcessSummaryQueue.PASS_BUDGET): QueuePass = queue.run(budget)
+
+    /** Lecturas libres terminadas de los trozos [chunks] del libro, en [at]: la última lectura del libro. */
+    suspend fun read(
+        vararg chunks: Int,
+        at: Instant,
+    ) {
+        chunks.forEach { chunk ->
+            sessionCount++
+            val segmentId = "${SummaryBook.ID}-k$chunk"
+            sessions.create(TestRecords.session("s$sessionCount", SummaryBook.ID, segmentId, at.toEpochMilli(), true))
+        }
+    }
 }

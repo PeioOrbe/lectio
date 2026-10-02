@@ -75,7 +75,11 @@ data class SummaryQueueOutcome(
  *
  * **Qué hace con cada estado** ([RemoteModelAccess]):
  *  - [RemoteModelAccess.OFF] → saca el trabajo de la cola. Apagar la función no puede dejar una pasada
- *    enviando texto; las filas se quedan como están y se retoman al volver a encenderla.
+ *    enviando texto. Las filas se quedan como están, y al volver a encenderla **solo salen si vuelves a leer
+ *    ese libro tras confirmar el aviso** (`SummaryConsent`, docs/10 §147 y G467): la pasada no pide una fila
+ *    encolada antes del instante de la confirmación de un libro no leído desde entonces. Lo que esta puerta
+ *    encola al volver a [RemoteModelAccess.READY] —los capítulos y el libro de `enqueueAllInPipeline`, con
+ *    su instante de ahora y solo con resúmenes (R3)— sí sale.
  *  - [RemoteModelAccess.READY] con alguien presentando → nada: la despertará su liberación (regla 4).
  *  - [RemoteModelAccess.READY] con la puerta libre → encola y despierta la cola, en ese orden.
  *  - [RemoteModelAccess.NO_SERVER], [RemoteModelAccess.CLEARTEXT_REFUSED] y [RemoteModelAccess.NOT_CONFIRMED]

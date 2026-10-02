@@ -495,6 +495,7 @@ internal fun unavailableRes(
     BookQuizUnavailable.MODEL_MISSING -> R.string.book_quiz_unavailable_model_missing
     BookQuizUnavailable.WAITING_FOR_PC -> R.string.book_quiz_unavailable_waiting
     BookQuizUnavailable.CONTENT_MISSING -> R.string.book_quiz_unavailable_content_missing
+    BookQuizUnavailable.HELD -> R.string.book_quiz_unavailable_held
     BookQuizUnavailable.NOT_SENDABLE -> R.string.book_quiz_unavailable_not_sendable
     BookQuizUnavailable.NOT_SENT -> R.string.book_quiz_unavailable_not_sent
     BookQuizUnavailable.NO_QUESTIONS -> R.string.book_quiz_unavailable_none
