@@ -14,7 +14,12 @@ import app.lectio.domain.SummaryQueueRunner
 import app.lectio.domain.SummaryQueueScheduler
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import java.time.Clock
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -42,34 +47,59 @@ import kotlinx.coroutines.withContext
  *    lector lee, que es justo lo que la puerta existe para evitar.
  *
  * **Una excepción que no sea una cancelación es `failure()`**, no `retry()`: es un error de programación y no
- * un estado del mundo, y reintentarlo con backoff sería un bucle que no arregla nada. Se deja escrito en el
- * registro **local** (nunca sale del móvil, docs/10 §30a+b) con su tipo y su sitio, y **sin su mensaje**: el
- * de un analizador de JSON puede llevar un trozo de la respuesta, y la respuesta habla del texto del lector.
- * El `kick` siguiente —al terminar de leer o al abrir la app— lo vuelve a intentar.
+ * un estado del mundo, y reintentarlo con backoff sería un bucle que no arregla nada. Se deja escrito en
+ * logcat y en el fichero de fallos ([FailureLog], docs/10 §30a+b; ninguno sale del móvil) con su tipo y su
+ * sitio, y **sin su mensaje**: el de un analizador de JSON puede llevar un trozo de la respuesta, y la
+ * respuesta habla del texto del lector. El `kick` siguiente —al terminar de leer o al abrir la app— lo vuelve
+ * a intentar.
  *
  * **Una cancelación sube tal cual**: es WorkManager parando el trabajo (la función se apagó, el sistema lo
  * interrumpió), no un fallo. La pasada deja sin tocar la fila de la llamada cortada, **salvo** si WorkManager
- * la paró por tiempo (`STOP_REASON_TIMEOUT`, R2): entonces la unidad en curso gasta un intento
+ * la paró por tiempo (R2, [timedOutBySystem]): entonces la unidad en curso gasta un intento
  * ([SummaryQueueRunner.spendInterruptedUnit]) antes de que la cancelación siga su camino. Sin eso, una unidad
  * que no cabe en la ventana de WorkManager se pediría otra vez desde cero en cada pasada, para siempre.
  *
  * Se encola siempre por el nombre único de `WorkManagerSummaryScheduler`, así que nunca corren dos a la vez.
  */
 @HiltWorker
-class SummaryQueueWorker @AssistedInject constructor(
-    @Assisted appContext: Context,
-    @Assisted params: WorkerParameters,
+class SummaryQueueWorker internal constructor(
+    appContext: Context,
+    params: WorkerParameters,
     private val runner: SummaryQueueRunner,
     private val scheduler: SummaryQueueScheduler,
+    private val failureLog: FailureLog,
+    // El reloj de la pasada: monótono en la app; los tests pasan uno que avanzan a mano para simular los
+    // nueve minutos de PRE_S_TIMEOUT_GUESS sin esperarlos.
+    private val timeSource: TimeSource,
 ) : CoroutineWorker(appContext, params) {
 
+    /**
+     * El constructor que usa Hilt, con el reloj monótono. Va aparte, y no como valor por defecto del
+     * principal, porque Dagger ignora los valores por defecto de Kotlin y pediría un enlace de [TimeSource]
+     * que el grafo no tiene. El valor por defecto de `failureLog` solo lo usan los tests que construyen el
+     * trabajador a mano; Hilt pasa siempre el @Singleton del grafo.
+     */
+    @AssistedInject
+    constructor(
+        @Assisted appContext: Context,
+        @Assisted params: WorkerParameters,
+        runner: SummaryQueueRunner,
+        scheduler: SummaryQueueScheduler,
+        failureLog: FailureLog = FailureLog(appContext, Clock.systemUTC()),
+    ) : this(appContext, params, runner, scheduler, failureLog, TimeSource.Monotonic)
+
     override suspend fun doWork(): Result {
+        // Monótono en la app (System.nanoTime por debajo, regla 4): antes de Android 12 es lo único que dice
+        // si el sistema cortó la pasada por tiempo.
+        val started = timeSource.markNow()
         val pass = runCatching { runner.run(ProcessSummaryQueue.PASS_BUDGET) }
-            .onFailure { if (it is CancellationException) chargeIfTimedOut(it) }
+            .onFailure { if (it is CancellationException) chargeIfTimedOut(it, started) }
             .getOrElse { failure ->
-                // El tipo y el sitio, y no el mensaje ni la traza entera: ver el KDoc de la clase.
+                // El tipo y el sitio, y no el mensaje ni la traza entera: ver el KDoc de la clase. El fichero
+                // de fallos guarda el tipo, el de cada causa y los marcos, y tampoco ningún mensaje.
                 val where = failure.stackTrace.firstOrNull()
                 Log.w(TAG, "pasada de la cola interrumpida: ${failure.javaClass.name} en $where")
+                failureLog.record(FAILURE_TAG, failure)
                 return Result.failure()
             }
         Log.i(TAG, describe(pass))
@@ -95,15 +125,23 @@ class SummaryQueueWorker @AssistedInject constructor(
      * (R2), y la cancelación sigue su camino en cualquier caso. La escritura va en [NonCancellable]: la
      * corrutina ya está cancelada, y sin él no llegaría a la base.
      *
-     * El motivo solo existe desde Android 12 (API 31, `getStopReason`); antes WorkManager no sabe por qué lo
-     * paró el sistema, y la unidad no se cobra. Si apuntar el intento falla, se registra el tipo y la
-     * cancelación sigue igual: lo que sube es siempre la cancelación, no un fallo del apunte.
+     * El motivo solo existe desde Android 12 (API 31, `getStopReason`); antes se deduce del tiempo que lleva
+     * la pasada ([timedOutBySystem]). Si apuntar el intento falla, se registra el tipo y la cancelación sigue
+     * igual: lo que sube es siempre la cancelación, no un fallo del apunte.
      */
-    private suspend fun chargeIfTimedOut(cancelled: CancellationException): Nothing {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && stopReason == WorkInfo.STOP_REASON_TIMEOUT) {
+    private suspend fun chargeIfTimedOut(
+        cancelled: CancellationException,
+        started: TimeMark,
+    ): Nothing {
+        val sdk = Build.VERSION.SDK_INT
+        val reason = if (sdk >= Build.VERSION_CODES.S) stopReason else WorkInfo.STOP_REASON_UNKNOWN
+        if (timedOutBySystem(sdk, reason, started.elapsedNow())) {
             val charged = withContext(NonCancellable) {
                 runCatching { runner.spendInterruptedUnit() }
-                    .onFailure { Log.w(TAG, "sin apuntar el intento de la unidad cortada: ${it.javaClass.name}") }
+                    .onFailure {
+                        Log.w(TAG, "sin apuntar el intento de la unidad cortada: ${it.javaClass.name}")
+                        failureLog.record(FAILURE_TAG, it)
+                    }
                     .getOrDefault(false)
             }
             if (charged) Log.i(TAG, "cola del modelo: la unidad cortada por tiempo gasta un intento")
@@ -112,7 +150,7 @@ class SummaryQueueWorker @AssistedInject constructor(
     }
 
     /**
-     * Qué hizo la pasada, en una línea del registro local: cuántas unidades cerró o intentó y por qué paró.
+     * Qué hizo la pasada, en una línea de logcat: cuántas unidades cerró o intentó y por qué paró.
      * Sin nada del texto ni del modelo. El `when` es exhaustivo a propósito: un motivo nuevo rompe la
      * compilación aquí y en [doWork] en vez de caer en uno de los que ya hay.
      */
@@ -131,7 +169,38 @@ class SummaryQueueWorker @AssistedInject constructor(
         return "cola del modelo: ${pass.processed} unidades, $reason"
     }
 
-    private companion object {
-        const val TAG = "LectioBookQuestions"
+    internal companion object {
+        private const val TAG = "LectioBookQuestions"
+
+        /** La etiqueta de las entradas del fichero de fallos ([FailureLog]). */
+        private const val FAILURE_TAG = "summary-queue"
+
+        /**
+         * Antes de Android 12, a partir de cuánto se da por hecho que la cancelación es el sistema cortando el
+         * trabajo por tiempo. 🟦 Nueve minutos frente a los diez de JobScheduler: con el presupuesto
+         * de la pasada en seis ([ProcessSummaryQueue.PASS_BUDGET]), pasar de nueve supone una unidad en curso de
+         * más de tres, que es justo la que no cabe en la ventana.
+         */
+        internal val PRE_S_TIMEOUT_GUESS: Duration = 9.minutes
+
+        /**
+         * Si la cancelación fue el sistema parando el trabajo por tiempo (R2, docs/06 §4.8). Desde Android 12
+         * (API 31) lo dice el motivo, y manda él: pasados los nueve minutos, otro motivo no se cobra. Antes no
+         * hay motivo, y se deduce del tiempo: sin esto, en las API 26–30 la unidad cortada por tiempo no
+         * gastaba intento, la cola la volvía a poner primera y se quedaba colgada para siempre.
+         *
+         * El coste de la deducción está acotado: antes de la S, una cancelación de otro tipo que llegue pasados
+         * los nueve minutos (apagar la función, perder la red) cobra un intento de tres. Si el fabricante corta
+         * antes de los diez minutos, no prende y la unidad queda como antes de este arreglo.
+         */
+        internal fun timedOutBySystem(
+            sdkInt: Int,
+            stopReason: Int,
+            elapsed: Duration,
+        ): Boolean = if (sdkInt >= Build.VERSION_CODES.S) {
+            stopReason == WorkInfo.STOP_REASON_TIMEOUT
+        } else {
+            elapsed >= PRE_S_TIMEOUT_GUESS
+        }
     }
 }

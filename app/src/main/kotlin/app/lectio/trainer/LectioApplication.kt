@@ -6,11 +6,13 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import app.lectio.data.sessions.DailyExportWorker
+import app.lectio.data.sessions.FailureLog
 import app.lectio.data.sessions.RetentionAlertState
 import app.lectio.data.sessions.RetentionQueueGate
 import app.lectio.data.sessions.RetentionQueueOutcome
 import app.lectio.data.sessions.SummaryQueueGate
 import app.lectio.data.sessions.SummaryQueueOutcome
+import app.lectio.data.sessions.chainedUncaughtHandler
 import app.lectio.domain.LoadCorpus
 import app.lectio.domain.PruneTimingSamples
 import app.lectio.domain.RemoteModelAccess
@@ -27,7 +29,7 @@ import kotlinx.coroutines.launch
  * Raíz del grafo de Hilt (docs/10 §16a), **fábrica de los trabajos de WorkManager** y sitio del
  * mantenimiento que la app hace al arrancar, en segundo plano: onCreate no espera a nada.
  *
- * Cinco cosas:
+ * Cinco cosas, y debajo de todas el registro de fallos:
  *
  *  - La poda de las muestras de timing (docs/10 §29b: se borran a los 6 meses y los agregados de
  *    cada bloque se quedan). Va al arrancar y no en una tarea programada: la app solo graba
@@ -59,6 +61,11 @@ import kotlinx.coroutines.launch
  *    idempotente —una fila por unidad, insertada con `IGNORE`— y no toca ninguna sesión que pueda estar
  *    cerrándose. Y tampoco termina.
  *
+ * **El registro local de fallos** (`FailureLog`, docs/10 §30b) se monta aquí: el manejador global de
+ * excepciones escribe en él antes de dejar que el proceso muera como siempre, y también lo hacen el
+ * mantenimiento que falla y las dos puertas cuando una pasada no termina. Solo tipos, marcos e instantes,
+ * nunca un mensaje. Lo demás —los resúmenes de cada pasada y los `Log.w` de las pantallas— se queda en logcat.
+ *
  * El barrido de las sesiones que el adaptativo no leyó (`ApplyPendingOutcomes`) **no** va aquí,
  * aunque sea mantenimiento idempotente como las cinco: al arrancar tras una muerte del proceso, la
  * navegación restaura el cuestionario o la fatiga de una sesión ya cerrada, y el barrido la aplicaba
@@ -87,6 +94,13 @@ class LectioApplication :
     lateinit var summaryQueue: dagger.Lazy<SummaryQueueGate>
 
     /**
+     * **No es perezoso**: construirlo no toca el disco (el fichero se resuelve al escribir), y el manejador
+     * global tiene que poder escribir sin abrir nada del grafo en mitad de un fallo.
+     */
+    @Inject
+    lateinit var failureLog: FailureLog
+
+    /**
      * La fábrica que sabe construir un `@HiltWorker` con sus dependencias inyectadas.
      *
      * **No es perezosa**: la pide WorkManager al inicializarse, que puede ser antes de que corra cualquier
@@ -103,22 +117,26 @@ class LectioApplication :
 
     /**
      * El trabajo de la app que no es de ninguna pantalla. [SupervisorJob]: un fallo no cancela lo
-     * demás; y un fallo no tumba la app, se registra y ya: la poda vuelve a intentarse en el
-     * siguiente arranque.
+     * demás; y un fallo no tumba la app, se registra y ya —en logcat y en el fichero de fallos, este
+     * sin el mensaje—: la poda vuelve a intentarse en el siguiente arranque.
      */
-    private val appScope = CoroutineScope(
-        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.w(TAG, "maintenance failed", e) },
-    )
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + maintenanceFailed())
+
+    private fun maintenanceFailed() = CoroutineExceptionHandler { _, e ->
+        Log.w(TAG, "maintenance failed", e)
+        runCatching { failureLog.record("maintenance", e) }
+    }
 
     override fun onCreate() {
         super.onCreate()
+        installFailureLog()
         appScope.launch {
             val pruned = pruneTimingSamples.get().invoke()
             if (pruned > 0) Log.i(TAG, "pruned $pruned timing samples")
         }
         appScope.launch {
             // El resumen dice cuántos conjuntos son de calidad A y por qué los demás no lo son.
-            // Va al registro local y a ninguna otra parte (docs/10 §30a+b).
+            // Va a logcat y a ninguna otra parte (docs/10 §30a); no es un fallo, así que no va al fichero.
             Log.i(TAG, loadCorpus.get().invoke().summary())
         }
         appScope.launch {
@@ -133,6 +151,7 @@ class LectioApplication :
                 val failure = outcome.failure
                 if (failure != null) {
                     Log.w(TAG, "sondas de retención: la puerta de la cola falló ($failure) y sigue mirando")
+                    failureLog.record("retention-queue", "la puerta de la cola falló: $failure")
                 } else {
                     Log.i(TAG, describe(outcome))
                 }
@@ -146,6 +165,7 @@ class LectioApplication :
                 val failure = outcome.failure
                 if (failure != null) {
                     Log.w(TAG, "preguntas del libro: la puerta de la cola falló ($failure) y sigue mirando")
+                    failureLog.record("summary-queue", "la puerta de la cola falló: $failure")
                 } else {
                     Log.i(TAG, describe(outcome))
                 }
@@ -154,9 +174,24 @@ class LectioApplication :
     }
 
     /**
-     * Qué hizo la cola de las sondas, en una línea del registro **local** (nunca sale del móvil, docs/10
-     * §30a+b). El `when` es exhaustivo a propósito: un estado nuevo rompe la compilación aquí en vez de
-     * contarse como uno de los que ya hay.
+     * El fallo que nadie captura, al fichero de fallos (docs/10 §30b) **antes** de que el proceso muera.
+     *
+     * Encadenado siempre al manejador que había: es el de Android, el que mata el proceso y enseña el
+     * diálogo, y sin él un fallo en un hilo secundario dejaría la app viva y rota. El encadenado y el
+     * `runCatching` del apunte son de `chainedUncaughtHandler`, que tiene su test en `:data:sessions`.
+     * Se escribe el tipo, el de cada causa y los marcos, y ningún mensaje (`FailureLogFile`).
+     */
+    private fun installFailureLog() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler(
+            chainedUncaughtHandler(log = { failureLog.record("uncaught", it) }, previous = previous),
+        )
+    }
+
+    /**
+     * Qué hizo la cola de las sondas, en una línea de logcat (nunca sale del móvil, docs/10 §30a). El `when`
+     * es exhaustivo a propósito: un estado nuevo rompe la compilación aquí en vez de contarse como uno de los
+     * que ya hay.
      */
     private fun describe(outcome: RetentionQueueOutcome): String {
         val probes = outcome.pendingProbes
@@ -172,8 +207,8 @@ class LectioApplication :
     }
 
     /**
-     * Qué hizo la cola del modelo del PC, en una línea del registro **local** y sin nada del texto de ningún
-     * libro: ni un trozo, ni un resumen, ni una pregunta (docs/10 §30a+b). Exhaustivo sobre
+     * Qué hizo la cola del modelo del PC, en una línea de logcat y sin nada del texto de ningún libro: ni un
+     * trozo, ni un resumen, ni una pregunta (docs/10 §30a). Exhaustivo sobre
      * [RemoteModelAccess] por lo mismo que el de las sondas: un acceso nuevo rompe la compilación aquí en vez
      * de contarse como uno de los que ya hay. Los tres «no se envía nada» se dicen por separado porque se
      * arreglan en sitios distintos de Ajustes.

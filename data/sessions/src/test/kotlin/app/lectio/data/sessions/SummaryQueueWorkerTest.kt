@@ -1,6 +1,7 @@
 package app.lectio.data.sessions
 
 import android.content.Context
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker
@@ -17,8 +18,18 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runCurrent
@@ -45,15 +56,21 @@ import org.robolectric.annotation.Config
  *    seis minutos esperaría al siguiente arranque; con dos, habría dos pasadas encadenadas pidiendo lo mismo.
  *  - **Un error de programación no es un reintento**: con `retry()` sería un bucle con backoff que no arregla
  *    nada. Y **una cancelación no es un error**: es WorkManager parando el trabajo.
+ *  - **La pasada interrumpida queda en el fichero de fallos** (docs/10 §30b) con su tipo y **sin su mensaje**,
+ *    que puede llevar texto del libro.
+ *  - **Antes de Android 12 la parada por tiempo se deduce del tiempo** (R2, docs/06 §4.8): sin eso, en las
+ *    API 26–30 la unidad cortada no gastaba intento y la cola se quedaba colgada para siempre.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class SummaryQueueWorkerTest {
     private lateinit var context: Context
+    private lateinit var registro: FailureLog
 
     @Before
     fun open() {
         context = ApplicationProvider.getApplicationContext()
+        registro = FailureLog(context, Clock.fixed(Instant.parse("2026-10-02T08:30:00Z"), ZoneOffset.UTC))
     }
 
     @Test
@@ -138,6 +155,30 @@ class SummaryQueueWorkerTest {
     }
 
     @Test
+    fun laPasadaInterrumpidaQuedaEnElRegistroDeFallosConSuTipoYSinSuMensaje() = runTest {
+        // docs/10 §30b: los fallos, a un fichero local. Y el mensaje fuera: el de un analizador de JSON puede
+        // llevar un trozo de la respuesta del modelo, que habla del texto del lector.
+        val rota = Pasada { error("TEXTO-DEL-LIBRO: un trozo de la respuesta") }
+
+        trabajador(rota, Cola()).doWork() shouldBe ListenableWorker.Result.failure()
+
+        val escrito = registro.read() ?: ""
+        escrito shouldContain "summary-queue"
+        escrito shouldContain "java.lang.IllegalStateException"
+        escrito shouldNotContain "TEXTO-DEL-LIBRO"
+    }
+
+    @Test
+    fun unaPasadaQueTerminaNoEscribeNadaEnElRegistroDeFallos() = runTest {
+        // Lo que se detiene por un estado del mundo (el PC apagado) no es un fallo de la app.
+        for (stop in QueueStop.entries) {
+            withClue(stop) { trabajador(Pasada(stop), Cola()).doWork() }
+        }
+
+        registro.read() shouldBe null
+    }
+
+    @Test
     fun unaCancelacionSubeTalCualYNoSeConvierteEnFallo() = runTest {
         // WorkManager parando el trabajo —la función se apagó, el sistema lo interrumpió— no es un error de
         // programación, y convertirlo en failure() lo dejaría escrito como tal en el registro.
@@ -186,6 +227,67 @@ class SummaryQueueWorkerTest {
     }
 
     @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun antesDeAndroid12LaPasadaCortadaPasadosLosNueveMinutosGastaUnIntentoYLaCancelacionSigue() = runTest {
+        // R2 en las API 26–30, en el trabajador y no solo en la función pura: sin motivo de parada, la unidad
+        // cortada a los nueve minutos y medio gasta su intento. Sin eso, la cola la volvía a poner primera y
+        // se quedaba colgada para siempre.
+        val reloj = TestTimeSource()
+        val pasada = Pasada.colgada()
+        val trabajador = trabajador(pasada, Cola(), reloj)
+        val trabajo = async { trabajador.doWork() }
+        runCurrent()
+
+        reloj += 9.minutes + 30.seconds
+        trabajador.stop(WorkInfo.STOP_REASON_UNKNOWN)
+        trabajo.cancel()
+        runCurrent()
+
+        pasada.cobros shouldBe 1
+        withClue("lo que sube sigue siendo la cancelación, no un fallo") {
+            shouldThrow<CancellationException> { trabajo.await() }
+        }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun antesDeAndroid12LaPasadaCortadaATiempoNoCobraNada() = runTest {
+        // Cinco minutos caben en el presupuesto de la pasada: es la función apagada o la red perdida.
+        val reloj = TestTimeSource()
+        val pasada = Pasada.colgada()
+        val trabajador = trabajador(pasada, Cola(), reloj)
+        val trabajo = async { trabajador.doWork() }
+        runCurrent()
+
+        reloj += 5.minutes
+        trabajador.stop(WorkInfo.STOP_REASON_UNKNOWN)
+        trabajo.cancel()
+        runCurrent()
+
+        pasada.cobros shouldBe 0
+    }
+
+    @Test
+    fun siApuntarElIntentoFallaQuedaEnElRegistroDeFallosYLaCancelacionSigue() = runTest {
+        // Lo que sube es siempre la cancelación, no el fallo del apunte; y el fallo queda en el fichero
+        // (docs/10 §30b) con su tipo y sin su mensaje.
+        val pasada = Pasada(cobro = { throw IOException("TEXTO-DEL-LIBRO en el apunte") }) { awaitCancellation() }
+        val trabajador = trabajador(pasada, Cola())
+        val trabajo = async { trabajador.doWork() }
+        runCurrent()
+
+        trabajador.stop(WorkInfo.STOP_REASON_TIMEOUT)
+        trabajo.cancel()
+        runCurrent()
+
+        shouldThrow<CancellationException> { trabajo.await() }
+        val escrito = registro.read() ?: ""
+        escrito shouldContain "summary-queue"
+        escrito shouldContain "java.io.IOException"
+        escrito shouldNotContain "TEXTO-DEL-LIBRO"
+    }
+
+    @Test
     fun unaPasadaQueTerminaNoCobraNada() = runTest {
         val pasada = Pasada(QueueStop.EMPTY)
 
@@ -205,6 +307,48 @@ class SummaryQueueWorkerTest {
         pasada.presupuestos shouldContainExactly listOf(ProcessSummaryQueue.PASS_BUDGET)
     }
 
+    @Test
+    fun antesDeAndroid12UnaCancelacionPasadosLosNueveMinutosEsPorTiempo() {
+        // R2 en las API 26–30: no hay motivo de parada, y una pasada de seis minutos que sigue viva a los
+        // nueve y medio es una unidad que no cabe en la ventana de diez de JobScheduler.
+        SummaryQueueWorker.timedOutBySystem(
+            sdkInt = Build.VERSION_CODES.R,
+            stopReason = WorkInfo.STOP_REASON_UNKNOWN,
+            elapsed = 9.minutes + 30.seconds,
+        ) shouldBe true
+    }
+
+    @Test
+    fun antesDeAndroid12UnaCancelacionTempranaNoEsPorTiempo() {
+        // Cinco minutos caben en el presupuesto de la pasada: es la función apagada o la red perdida, y la
+        // fila de la llamada cortada queda como estaba.
+        SummaryQueueWorker.timedOutBySystem(
+            sdkInt = Build.VERSION_CODES.R,
+            stopReason = WorkInfo.STOP_REASON_UNKNOWN,
+            elapsed = 5.minutes,
+        ) shouldBe false
+    }
+
+    @Test
+    fun desdeAndroid12MandaElMotivoYNoElTiempo() {
+        // Con motivo, el tiempo no cuenta: apagar la función a los nueve minutos y medio no es culpa de la
+        // unidad.
+        for (sdk in listOf(Build.VERSION_CODES.S, Build.VERSION_CODES.UPSIDE_DOWN_CAKE)) {
+            withClue(sdk) {
+                SummaryQueueWorker.timedOutBySystem(
+                    sdkInt = sdk,
+                    stopReason = WorkInfo.STOP_REASON_CANCELLED_BY_APP,
+                    elapsed = 9.minutes + 30.seconds,
+                ) shouldBe false
+            }
+        }
+        SummaryQueueWorker.timedOutBySystem(
+            sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            stopReason = WorkInfo.STOP_REASON_TIMEOUT,
+            elapsed = 1.minutes,
+        ) shouldBe true
+    }
+
     /**
      * El trabajador real, construido por una `WorkerFactory` de test porque `@HiltWorker` no entrega el grafo
      * en un test unitario. Lo que se prueba es su código, con sus `WorkerParameters` de verdad.
@@ -212,23 +356,28 @@ class SummaryQueueWorkerTest {
     private fun trabajador(
         pasada: SummaryQueueRunner,
         cola: SummaryQueueScheduler,
+        reloj: TimeSource = TimeSource.Monotonic,
     ): SummaryQueueWorker {
         val fabrica = object : WorkerFactory() {
             override fun createWorker(
                 appContext: Context,
                 workerClassName: String,
                 workerParameters: WorkerParameters,
-            ): ListenableWorker = SummaryQueueWorker(appContext, workerParameters, pasada, cola)
+            ): ListenableWorker = SummaryQueueWorker(appContext, workerParameters, pasada, cola, registro, reloj)
         }
         return TestListenableWorkerBuilder<SummaryQueueWorker>(context).setWorkerFactory(fabrica).build()
     }
 
     /**
      * Una pasada que responde lo que se le diga y apunta con qué presupuesto se la llamó, y cuántas veces se
-     * le pidió cobrar la unidad cortada ([SummaryQueueRunner.spendInterruptedUnit]).
+     * le pidió cobrar la unidad cortada ([SummaryQueueRunner.spendInterruptedUnit]). [cobro] es lo que hace
+     * ese cobro después de contarlo: por omisión, apuntarlo bien.
      */
-    private class Pasada(private val respuesta: suspend () -> QueuePass) : SummaryQueueRunner {
-        constructor(stop: QueueStop) : this({ QueuePass(processed = 2, stop = stop) })
+    private class Pasada(
+        private val cobro: suspend () -> Boolean = { true },
+        private val respuesta: suspend () -> QueuePass,
+    ) : SummaryQueueRunner {
+        constructor(stop: QueueStop) : this(respuesta = { QueuePass(processed = 2, stop = stop) })
 
         val presupuestos = mutableListOf<Duration>()
 
@@ -242,7 +391,7 @@ class SummaryQueueWorkerTest {
 
         override suspend fun spendInterruptedUnit(): Boolean {
             cobros++
-            return true
+            return cobro()
         }
 
         companion object {
