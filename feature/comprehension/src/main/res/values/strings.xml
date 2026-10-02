@@ -89,6 +89,8 @@
     <string name="comprehension_step_failed">No se pudieron preparar las preguntas de este paso. Vuelve a la sesión para intentarlo otra vez.</string>
     <string name="comprehension_step_back">Volver a la sesión</string>
     <string name="comprehension_step_save_failed">No se pudieron guardar tus respuestas, así que el paso sigue pendiente. Vuelve a la sesión para responderlo otra vez.</string>
+    <string name="comprehension_free_failed">No se pudo cargar el cuestionario de esta lectura. Si no se había corregido antes, su comprensión queda sin medir.</string>
+    <string name="comprehension_free_save_failed">No se pudo guardar la corrección de tus respuestas, así que la comprensión de esta lectura queda sin medir.</string>
     <string name="comprehension_step_retention_not_enough">Las preguntas de retención sobre esta lectura, las de dentro de unos minutos, quedan sin medir: al repartirlas no quedaron dos para ellas, y con una sola no se mide nada.</string>
     <string name="comprehension_step_retention_unmeasured_too">Las preguntas de retención sobre esta lectura, las de dentro de unos minutos, tampoco se harán: quedan sin medir por lo mismo.</string>
 

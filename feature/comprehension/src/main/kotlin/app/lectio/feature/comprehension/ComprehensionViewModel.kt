@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.domain.PrepareQuestions
@@ -13,7 +14,9 @@ import app.lectio.domain.ScheduleRetention
 import app.lectio.domain.ScheduleRetentionOnClose
 import app.lectio.domain.ScoreAnswers
 import app.lectio.domain.ScoreStepQuestions
+import app.lectio.domain.ScoredBlock
 import app.lectio.domain.Selection
+import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.StoredQuestionSet
@@ -64,9 +67,16 @@ sealed interface ComprehensionIntent {
  * hay: **no hay barrido que recoja una llamada olvidada**, así que cada camino la tiene fijada con un test.
  * [ScheduleRetention] se recibe inyectado y el caso de uso se compone aquí, como [StepQuestionnaire]: es
  * Kotlin puro sin anotaciones y así no hace falta tocar ningún módulo de inyección.
+ *
+ * **Las dos vías se restauran sin volver a preguntar ni a escribir.** El libre mira primero si la sesión ya
+ * se corrigió ([ScoreAnswers.previous]) y, si es así, enseña esa corrección con la cifra que guarda la sesión;
+ * el de un paso lo hace con `StepQuestions.Answered`. Y el de un paso cierra antes las sesiones caducadas
+ * ([SessionLifecycle.closeExpired], docs/10 §103): pasados los 30 minutos sin actividad, una pantalla
+ * restaurada encima del inicio no retoma la sesión por la puerta de atrás, sino que pasa a
+ * [ComprehensionUiState.Gone] y vuelve al anfitrión, que la ve cerrada.
  */
 @HiltViewModel
-@Suppress("LongParameterList") // el cuestionario libre y el de un paso, cada caso de uso con su nombre
+@Suppress("LongParameterList", "TooManyFunctions") // dos cuestionarios, cada caso de uso con su nombre
 class ComprehensionViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val sessions: SessionRepository,
@@ -77,6 +87,7 @@ class ComprehensionViewModel @Inject constructor(
     prepareStep: PrepareStepQuestions,
     scoreStep: ScoreStepQuestions,
     scheduleRetention: ScheduleRetention,
+    private val lifecycle: SessionLifecycle,
     clock: Clock,
 ) : ViewModel() {
 
@@ -146,33 +157,86 @@ class ComprehensionViewModel @Inject constructor(
     /**
      * Las preguntas del paso, «sin medir» o su corrección si ya estaba puntuado. Un fallo se dice y va al
      * registro con su excepción (docs/07 §8): el paso sigue pendiente, y el anfitrión lo vuelve a ofrecer.
+     *
+     * Antes de nada cierra las sesiones caducadas (docs/10 §103): la ventana de 30 minutos solo se aplicaba
+     * al ofrecer retomar desde el inicio, y una pantalla restaurada no pasa por ahí. Si la sesión ya está
+     * cerrada —por eso o por cualquier otra cosa—, el paso ya no está: [ComprehensionUiState.Gone], sin
+     * preparar preguntas ni escribir nada, y la ruta vuelve al anfitrión.
      */
     private suspend fun loadStep(step: StepQuestionnaire) {
         val askConfidence = settings.preferences.first().confidenceRatingEnabled
         _state.value = attempt(
             StepFailure.PREPARE,
             "no se pudieron preparar las preguntas del paso $stepIndex de $sessionId",
-        ) { step.load(askConfidence) }
+        ) {
+            lifecycle.closeExpired()
+            if (sessions.get(sessionId)?.isOpen == false) ComprehensionUiState.Gone else step.load(askConfidence)
+        }
         questionStartedAt = System.nanoTime()
     }
 
     /**
      * [block], o [ComprehensionUiState.Failed] con [failure] —qué se dice— y el fallo en el registro; la
-     * cancelación sigue su camino.
+     * cancelación sigue su camino. [ofStep] dice de qué cuestionario es, para que la pantalla no hable de un
+     * paso ni de una sesión que sigue cuando es el libre.
      */
     private suspend fun attempt(
         failure: StepFailure,
         what: String,
+        ofStep: Boolean = true,
         block: suspend () -> ComprehensionUiState,
     ): ComprehensionUiState = runCatching { block() }
         .onFailure { if (it is CancellationException) throw it }
         .getOrElse {
             Log.w(TAG, what, it)
-            ComprehensionUiState.Failed(failure)
+            ComprehensionUiState.Failed(failure, ofStep = ofStep)
         }
 
+    /**
+     * El cuestionario libre. Un fallo al leer la sesión o al preparar las preguntas se dice y va al registro
+     * (docs/07 §8), en vez de llevarse el proceso o dejar la pantalla cargando.
+     *
+     * El fallo puede venir de mirar lo guardado ([ScoreAnswers.previous]) sobre una sesión que ya se corrigió y
+     * tiene su comprensión escrita, así que su frase no afirma «sin medir» sin condición: decirlo de una medida
+     * guardada sería el error simétrico de P1 (G315, G332).
+     */
     private suspend fun load() {
-        val session = sessions.get(sessionId) ?: return
+        _state.value = attempt(
+            StepFailure.PREPARE,
+            "no se pudieron preparar las preguntas de $sessionId",
+            ofStep = false,
+        ) { loadFree() }
+        questionStartedAt = System.nanoTime()
+    }
+
+    /**
+     * Si la sesión ya se corrigió —el proceso murió en la corrección, o un segundo cuestionario se abrió sobre
+     * ella—, su corrección, **sin preparar, sin escribir y sin volver a programar sondas**: preguntar otra vez
+     * guardaba una segunda tanda y sobrescribía la comprensión de la sesión con la de unas preguntas que el
+     * lector ya conocía. Si se respondió y su conjunto ya no se puede cargar, una corrección vacía con «sin
+     * medir»: no hay qué enseñar, y volver a preguntar mediría memoria de la prueba. Si no, las preguntas.
+     */
+    private suspend fun loadFree(): ComprehensionUiState {
+        val session = checkNotNull(sessions.get(sessionId)) { "no existe la sesión $sessionId" }
+        val previous = score.previous(sessionId, session.config.questionTypeWeights)
+        return when {
+            previous != null -> {
+                stored = previous.first
+                savedReview(session, previous.first, previous.second)
+            }
+
+            score.hasImmediateAnswers(sessionId) -> ComprehensionUiState.Reviewed(
+                items = emptyList(),
+                result = resultOf(session, comprehension = null),
+                trapFailed = false,
+            )
+
+            else -> ask(session)
+        }
+    }
+
+    /** Las preguntas del trozo que se leyó, o «sin medir» con su motivo. */
+    private suspend fun ask(session: SessionRecord): ComprehensionUiState {
         val result = resultOf(session, comprehension = null)
         // Preguntar por lo que no se leyó no mide comprensión: sin bloque terminado no hay trozo
         // del que preguntar, y el motivo se dice aparte.
@@ -209,8 +273,7 @@ class ComprehensionViewModel @Inject constructor(
         // concreta. Es el mismo reparto que hace `PrepareQuestions.allowedOnReservedText`.
         val blockedByReservation = record?.reservedFor in RESERVED && !purpose.requiresCurated
         stored = set
-        questionStartedAt = System.nanoTime()
-        _state.value = if (set == null) {
+        return if (set == null) {
             // el corpus del trozo sin firmar (A5) se dice aparte de «se agotaron»: ver reasonFor
             val unsigned = segment != null && purpose.requiresCurated && prepare.curatedUnsigned(segment)
             ComprehensionUiState.Unmeasured(
@@ -329,14 +392,33 @@ class ComprehensionViewModel @Inject constructor(
             )
         }
 
+    /**
+     * Corrige el cuestionario libre. Un fallo antes de escribir la comprensión de la sesión se dice
+     * ([StepFailure.SAVE] del libre) y va al registro (docs/07 §8): lo que no se escribió queda sin medir.
+     */
     private suspend fun correct(answering: ComprehensionUiState.Answering) {
-        val set = stored ?: return
-        val session = sessions.get(sessionId) ?: return
+        _state.value = attempt(
+            StepFailure.SAVE,
+            "no se pudieron guardar las respuestas de $sessionId",
+            ofStep = false,
+        ) { scoreAndSave(answering) }
+    }
 
-        val selections = selectionsOf(answering)
+    private suspend fun scoreAndSave(answering: ComprehensionUiState.Answering): ComprehensionUiState.Reviewed {
+        val set = checkNotNull(stored) { "no hay conjunto que corregir en $sessionId" }
+        val session = checkNotNull(sessions.get(sessionId)) { "no existe la sesión $sessionId" }
+
         // los pesos por tipo que congeló la sesión (docs/10 §81d), no los de hoy
         val weights = session.config.questionTypeWeights
-        val scored = score(set, selections, sessionId, blockId, weights, delayBucket)
+        val scored = score(set, selectionsOf(answering), sessionId, blockId, weights, delayBucket)
+        if (!scored.recorded) {
+            // Otro cuestionario sobre esta sesión corrigió antes (docs/06 §6: se guarda todo una vez): no se
+            // escribe la comprensión de la sesión, que es la suya, y se enseña lo guardado. Las sondas sí se
+            // piden, porque `ScheduleRetention` es idempotente por ventana y completa la que falte.
+            scheduleProbes(session, set)
+            return savedReview(session, set, scored)
+        }
+
         // La fórmula en vigor cuando se mide, y se congela en la sesión: cambiarla mañana en
         // Ajustes recalcula el histórico en vez de invalidarlo (docs/04 §7.2, docs/10 §122d).
         val chosen = settings.preferences.first().scoreFormulaId
@@ -358,8 +440,29 @@ class ComprehensionViewModel @Inject constructor(
         // antes: la sonda guarda como procedencia el conjunto que gastó la inmediata, y ese dato no existe
         // hasta aquí. Si se omitiera, la lectura no ganaría sus citas nunca: nada recorre después las
         // lecturas sin sonda, y a los dos días la ventana de 24 h ya no se puede poner sobre su origen.
-        // El fin de la lectura es `session.endedAt`, que el lector escribe al salir del lector y antes del
-        // cuestionario; no el reloj de ahora (KDoc de `RetentionProbeEntity.scheduledFor`).
+        scheduleProbes(session, set)
+
+        return reviewedOf(
+            session = session,
+            questions = answering.questions,
+            chosen = answering.selected,
+            result = resultOf(session, scored.comprehension).copy(
+                effectiveWpm = effective,
+                scoreFormulaId = formula.id,
+            ),
+            trapFailed = scored.comprehension?.trapFailed == true,
+        )
+    }
+
+    /**
+     * Las citas diferidas de la lectura que se acaba de medir. El fin de la lectura es `session.endedAt`, que
+     * el lector escribe al salir del lector y antes del cuestionario; no el reloj de ahora (KDoc de
+     * `RetentionProbeEntity.scheduledFor`). `scheduleDeferredProbes` absorbe y registra su propio fallo.
+     */
+    private suspend fun scheduleProbes(
+        session: SessionRecord,
+        set: StoredQuestionSet,
+    ) {
         closeRetention.scheduleDeferredProbes(
             texts = texts,
             origin = ProbeOrigin(
@@ -370,27 +473,67 @@ class ComprehensionViewModel @Inject constructor(
                 readEndedAt = session.endedAt,
             ),
         )
+    }
 
-        // El cuerpo del **trozo** que se leyó, que es donde apuntan los offsets de sus preguntas
-        // (`GeneratedQuestion.sourceCharStart`): sobre el texto entero, cualquier trozo que no sea el
-        // primero citaría un pasaje que no se leyó.
-        val passage = session.segmentId?.let { texts.passageOf(it) }
-        _state.value = ComprehensionUiState.Reviewed(
-            items = answering.questions.map { question ->
-                ReviewedItem(
-                    question = question,
-                    selectedIndex = answering.selected[question.id],
-                    isCorrect = answering.selected[question.id] == question.correctIndex,
-                    evidence = evidenceOf(question.sourceCharStart, question.sourceCharEnd, passage),
-                )
-            },
-            result = resultOf(session, scored.comprehension).copy(
-                effectiveWpm = effective,
-                scoreFormulaId = formula.id,
-            ),
+    /**
+     * La corrección ya guardada de [session]: lo que se eligió en cada fila de [scored] y, como cifra, **la que
+     * guarda la sesión** (regla 2). Si la sesión no tiene comprensión escrita —se guardaron las respuestas y
+     * falló escribir la sesión—, «sin medir» y sin velocidad efectiva: no se enseña una cifra que la sesión no
+     * tiene. La trampa sí se avisa, porque sale de las respuestas guardadas.
+     */
+    private suspend fun savedReview(
+        session: SessionRecord,
+        set: StoredQuestionSet,
+        scored: ScoredBlock,
+    ): ComprehensionUiState.Reviewed {
+        val measured = session.comprehension != null
+        return reviewedOf(
+            session = session,
+            questions = set.questions.sortedBy { it.orderIndex },
+            chosen = scored.answers.associate { it.questionId to it.selectedIndex },
+            result = resultOf(session, scored.comprehension.takeIf { measured })
+                .copy(effectiveWpm = session.effectiveWpm.takeIf { measured }),
             trapFailed = scored.comprehension?.trapFailed == true,
         )
     }
+
+    /**
+     * La corrección tal como se enseña, la recién hecha y la restaurada: cada pregunta con lo elegido y su
+     * evidencia. La evidencia sale del cuerpo del **trozo** que se leyó, que es donde apuntan los offsets de
+     * sus preguntas (`GeneratedQuestion.sourceCharStart`): sobre el texto entero, cualquier trozo que no sea
+     * el primero citaría un pasaje que no se leyó.
+     */
+    private suspend fun reviewedOf(
+        session: SessionRecord,
+        questions: List<QuestionRecord>,
+        chosen: Map<String, Int?>,
+        result: BlockResult,
+        trapFailed: Boolean,
+    ): ComprehensionUiState.Reviewed {
+        val passage = session.segmentId?.let { passageOf(it) }
+        return ComprehensionUiState.Reviewed(
+            items = questions.map { question ->
+                val selected = chosen[question.id]
+                ReviewedItem(
+                    question = question,
+                    selectedIndex = selected,
+                    isCorrect = selected == question.correctIndex,
+                    evidence = evidenceOf(question.sourceCharStart, question.sourceCharEnd, passage),
+                )
+            },
+            result = result,
+            trapFailed = trapFailed,
+        )
+    }
+
+    /**
+     * El pasaje para la evidencia, o null si no se puede leer. Se lee **después** de guardar, y un fallo aquí
+     * no debe esconder una corrección ya guardada: se enseña sin evidencia, y el fallo va al registro.
+     */
+    private suspend fun passageOf(segmentId: String): String? = runCatching { texts.passageOf(segmentId) }
+        .onFailure { if (it is CancellationException) throw it }
+        .onFailure { Log.w(TAG, "no se pudo leer el trozo $segmentId para la evidencia de $sessionId", it) }
+        .getOrNull()
 
     private fun resultOf(
         session: SessionRecord,

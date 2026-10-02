@@ -64,6 +64,8 @@
     <string name="comprehension_step_failed">The questions for this step could not be prepared. Go back to the session to try again.</string>
     <string name="comprehension_step_back">Back to the session</string>
     <string name="comprehension_step_save_failed">Your answers could not be saved, so the step is still pending. Go back to the session to answer it again.</string>
+    <string name="comprehension_free_failed">The questionnaire for this reading could not be loaded. If it had not been corrected before, its comprehension stays unmeasured.</string>
+    <string name="comprehension_free_save_failed">The correction of your answers could not be saved, so the comprehension of this reading stays unmeasured.</string>
     <string name="comprehension_step_retention_not_enough">The retention questions about this reading, the ones in a few minutes, stay unmeasured: when the questions were split, fewer than two were left for them, and a single one measures nothing.</string>
     <string name="comprehension_step_retention_unmeasured_too">The retention questions about this reading, the ones in a few minutes, will not be asked either: they stay unmeasured for the same reason.</string>
 

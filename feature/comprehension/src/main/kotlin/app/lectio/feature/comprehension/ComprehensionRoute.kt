@@ -1,6 +1,7 @@
 package app.lectio.feature.comprehension
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,16 +23,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * dejara de pasarlo, las preguntas de un paso irían a la fatiga con la sesión abierta. Volver al anfitrión
  * siempre es seguro, porque pregunta a la base. Atrás no necesita nada propio: debajo está el anfitrión, que
  * vuelve a preguntar a la base qué paso toca, y la lectura por la que se pregunta ya no está en la pila.
+ *
+ * Con [ComprehensionUiState.Gone] —la sesión del paso se cerró, por caducar o por otra pantalla— vuelve al
+ * anfitrión sin esperar a nadie: no hay nada que enseñar, y el anfitrión ve la sesión cerrada y va al inicio.
+ *
+ * [onStepDone] no tiene valor por defecto a propósito: con uno, una navegación que lo olvidara compilaría y
+ * dejaría las preguntas de un paso sin salida (docs/09 §13, punto 5). El compilador es la guarda.
  */
 @Composable
 fun ComprehensionRoute(
     onDone: (sessionId: String) -> Unit,
     stepIndex: Int? = null,
-    onStepDone: (sessionId: String) -> Unit = {},
+    onStepDone: (sessionId: String) -> Unit,
     viewModel: ComprehensionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val step = viewModel.stepIndex ?: stepIndex
+    if (state == ComprehensionUiState.Gone) {
+        LaunchedEffect(Unit) { onStepDone(viewModel.sessionId) }
+    }
     ComprehensionScreen(
         state = state,
         onIntent = viewModel::onIntent,

@@ -7,7 +7,8 @@ import app.lectio.domain.StepQuestionSplit
 import app.lectio.engine.metrics.Comprehension
 
 /**
- * La pantalla de comprensión, en tres momentos: cargando, respondiendo y corregido.
+ * La pantalla de comprensión, en tres momentos: cargando, respondiendo y corregido. Además, «sin medir», un
+ * fallo que se dice y, en un paso, que el paso ya no está.
  *
  * El tercero **no es opcional**. Contestar sin ver qué se falló convierte el cuestionario en un
  * examen; verlo lo convierte en parte de la lectura, que es para lo que está (docs/07 §5).
@@ -73,14 +74,32 @@ sealed interface ComprehensionUiState {
     ) : ComprehensionUiState
 
     /**
-     * Las preguntas de un paso no se pudieron preparar, o lo respondido no se pudo guardar (docs/07 §8: un
-     * fallo se dice, no se deja cargando), y cada cosa se dice con su frase ([StepFailure]). En los dos casos
-     * el paso sigue pendiente: al volver al anfitrión de la sesión se puede intentar otra vez.
+     * Las preguntas no se pudieron preparar, o lo respondido no se pudo guardar (docs/07 §8: un fallo se dice,
+     * no se deja cargando), y cada cosa se dice con su frase ([StepFailure]).
+     *
+     * En un paso ([ofStep]) el paso sigue pendiente en los dos casos: al volver al anfitrión de la sesión se
+     * puede intentar otra vez. En el cuestionario libre (`ofStep = false`) no hay paso ni sesión que siga, y
+     * la frase es otra: lo que no se escribió queda sin medir, sin prometer recuperarlo. Al cargar, el libre no
+     * lo afirma sin condición, porque el fallo puede ser el de leer una corrección que ya estaba guardada.
      */
-    data class Failed(val failure: StepFailure) : ComprehensionUiState
+    data class Failed(
+        val failure: StepFailure,
+        val ofStep: Boolean = true,
+    ) : ComprehensionUiState
+
+    /**
+     * El paso ya no está: su sesión se cerró —caducó pasados los 30 minutos sin actividad (docs/10 §103) o la
+     * cerró otra pantalla— antes de responderlo. No se preparan preguntas ni se escribe nada, y la ruta vuelve
+     * enseguida al anfitrión, que la ve cerrada y va al inicio. Solo lo da el cuestionario de un paso.
+     */
+    data object Gone : ComprehensionUiState
 }
 
-/** Qué falló en el cuestionario de un paso. */
+/**
+ * Qué falló en el cuestionario: en el de un paso y, desde la auditoría de la fase 9, también en el libre
+ * ([ComprehensionUiState.Failed.ofStep]). Lo que se dice de cada valor abajo es del paso; en el libre, un fallo
+ * al guardar deja sin medir la comprensión de la lectura. No se amplía sin mirar el `when` de `BookQuizScreen`.
+ */
 enum class StepFailure {
     /** Preparar o leer las preguntas: todavía no se había respondido nada. */
     PREPARE,
