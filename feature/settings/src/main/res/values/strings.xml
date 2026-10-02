@@ -12,7 +12,7 @@
     <string name="settings_chunk_min">Palabras mínimas por trozo</string>
     <string name="settings_chunk_min_desc">Cada sesión lee un trozo. Trozos de tamaño parecido hacen más comparable una sesión con otra.</string>
     <string name="settings_chunk_max">Palabras máximas por trozo</string>
-    <string name="settings_chunk_max_desc">El corte busca un final de párrafo dentro del intervalo; solo lo supera una frase que no se puede partir.</string>
+    <string name="settings_chunk_max_desc">El corte busca un final de párrafo dentro del intervalo; solo lo supera una frase que no se puede partir. Si usas el modelo de tu PC, un trozo de más de unas mil palabras no cabe en él y no se le envía.</string>
     <string name="settings_score_formula_note">Cada sesión guarda con qué fórmula se midió, así que cambiarla recalcula el histórico en vez de invalidarlo.</string>
     <string name="settings_score_formula">Fórmula de la velocidad efectiva</string>
     <string name="settings_score_formula_desc">Cómo se combinan la velocidad y la comprensión. Es una métrica interna de esta aplicación.</string>
@@ -197,4 +197,18 @@
     <string name="settings_remote_dialog_cleartext">Por http el texto viaja sin cifrar, dentro de tu red local.</string>
     <string name="settings_remote_dialog_confirm">Enviar a %1$s</string>
     <string name="settings_remote_dialog_cancel">No enviar</string>
+    <!--
+      Diagnóstico: el registro local de fallos (docs/10 §30b, «los fallos a un fichero local», sin
+      telemetría). Lo que se apunta son instantes, etiquetas, tipos de excepción y marcos de pila: nunca el
+      mensaje de un fallo, que puede llevar texto del libro. Solo sale del móvil si el lector lo comparte.
+      Solo llegan al fichero los fallos que cierran la aplicación y los de las tareas en segundo plano (el
+      manejador global, el de appScope, las dos puertas y la pasada interrumpida del trabajador); los Log.w
+      de las pantallas se quedan en logcat, y la descripción lo dice para no afirmar más de lo que se apunta.
+      La frase del registro vacío cubre también uno que no se pudo leer, que el puerto no distingue: por eso
+      dice las dos cosas y no «no hay ningún fallo», que en ese caso sería falso (P1).
+    -->
+    <string name="settings_failure_log">Registro de fallos</string>
+    <string name="settings_failure_log_desc">Se apuntan en este móvil los fallos que cierran la aplicación y los de las tareas en segundo plano, con su tipo y el punto del código donde ocurrieron, nunca con texto de tus libros. Los errores que se avisan en una pantalla no se apuntan aquí. El registro no sale del móvil salvo que lo compartas.</string>
+    <string name="settings_failure_log_empty">El registro está vacío o no se ha podido leer.</string>
+    <string name="settings_failure_log_share">Compartir</string>
 </resources>

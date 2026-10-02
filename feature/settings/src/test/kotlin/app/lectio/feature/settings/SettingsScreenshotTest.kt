@@ -34,7 +34,8 @@ import org.robolectric.annotation.GraphicsMode
  *
  * Desde la fase 9, la sección 8 «Avanzado / experimental» —encendida y lista, sin confirmar y sin
  * respuesta, con la letra al 200 %— y el aviso de docs/10 §147b, también al 200 %. Su cabecera plegada
- * entra además en las capturas que llegan al final de la lista.
+ * entra además en las capturas que llegan al final de la lista. Y el diálogo del registro de fallos de
+ * Diagnóstico (docs/10 §30b), cuyo botón sale también en las capturas que llegan al final de la lista.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -280,6 +281,32 @@ class SettingsScreenshotTest {
         shootWholeScreen("settings_advanced_dialog_large_font", fontScale = LARGE_FONT_SCALE)
     }
 
+    // --- Diagnóstico: el registro local de fallos (docs/10 §30b) ---
+
+    /**
+     * El diálogo del registro de fallos con dos entradas: lo que se ve son instantes, etiquetas, tipos de
+     * excepción y marcos de pila —nunca un mensaje—, en un área que rueda, con «Compartir» y «Cerrar».
+     * Va en su propia ventana, así que se captura la pantalla entera.
+     */
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun elRegistroDeFallos() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                SettingsScreen(
+                    SettingsUiState(loading = false, failureLog = FailureLogView.Recorded(SAMPLE_FAILURE_LOG)),
+                    notifications = NotificationAccess.NOT_NEEDED,
+                    onIntent = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage(
+            "src/test/screenshots/settings_failure_log.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
     /** Ajustes con «Avanzado» desplegado y [advanced] dentro, a la escala de letra [fontScale]. */
     private fun shoot(
         name: String,
@@ -351,6 +378,20 @@ class SettingsScreenshotTest {
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 private const val LARGE_FONT_SCALE = 2f
+
+/**
+ * Un registro de fallos con la forma que escribe `FailureLogFile`: instante, etiqueta y tipo, y debajo los
+ * marcos; nada de mensajes.
+ */
+private val SAMPLE_FAILURE_LOG =
+    """
+    2026-10-01T09:12:03.412Z · uncaught · java.lang.IllegalStateException
+      at app.lectio.feature.reader.ReaderViewModel.finish:412
+      at kotlinx.coroutines.DispatchedTask.run:108
+
+    2026-10-01T18:40:51.007Z · summary-queue · java.net.SocketTimeoutException
+    causa: java.io.InterruptedIOException
+    """.trimIndent()
 
 /** El modelo de partida de docs/10 §146. */
 private const val MODEL = "qwen3.5:9b"

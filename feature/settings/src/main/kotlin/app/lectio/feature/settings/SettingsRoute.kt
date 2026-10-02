@@ -26,7 +26,8 @@ import app.lectio.domain.ExportFormat
 
 /**
  * Ajustes (docs/07 §9). Aquí vive lo que necesita una actividad y el ViewModel no tiene: los dos
- * selectores del sistema de la sección «Datos» y el permiso de avisar de las sondas diferidas.
+ * selectores del sistema de la sección «Datos», el permiso de avisar de las sondas diferidas y compartir
+ * el registro de fallos de Diagnóstico.
  *
  * **Un lanzador por formato** y no uno con el tipo variable: `CreateDocument` recibe el tipo MIME al
  * construirse, así que con uno solo el selector propondría siempre la misma extensión. Además, con el
@@ -72,6 +73,7 @@ fun SettingsRoute(
             SettingsIntent.RequestNotificationAccess ->
                 launchOrIgnore { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
             SettingsIntent.OpenSystemNotificationSettings -> openNotificationSettings(context)
+            is SettingsIntent.ShareFailureLog -> shareFailureLog(context, intent.text)
             is SettingsIntent.SetDeferredRetention -> {
                 viewModel.onIntent(intent)
                 if (worthAsking(intent.enabled, access)) {
@@ -214,6 +216,28 @@ private fun openNotificationSettings(context: Context) {
     } catch (ignored: ActivityNotFoundException) {
         // un sistema sin esa pantalla: no hay a dónde llevar al lector, y no se le cuenta nada falso
     }
+}
+
+/**
+ * «Compartir» del registro de fallos (docs/10 §30b): el texto por `ACTION_SEND` como `text/plain`, a través
+ * del selector del sistema. Lo inicia siempre el lector, desde el diálogo; el registro no sale del móvil de
+ * ninguna otra forma.
+ *
+ * **Como texto y no como fichero**: así no hace falta un `FileProvider` ni tocar el manifiesto, y el tope de
+ * 128 KiB del registro cabe en un `EXTRA_TEXT`. `FLAG_ACTIVITY_NEW_TASK` porque el `Context` de Compose puede
+ * no ser una actividad, como en [openNotificationSettings]. Sin nadie que lo atienda no pasa nada y no se dice
+ * nada: no se ha compartido nada.
+ */
+private fun shareFailureLog(
+    context: Context,
+    text: String,
+) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text)
+    val chooser = Intent.createChooser(send, context.getString(R.string.settings_failure_log))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    launchOrIgnore { context.startActivity(chooser) }
 }
 
 /** La actividad que hay debajo del `Context` de Compose, o null si no hay ninguna (una vista previa). */

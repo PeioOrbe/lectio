@@ -62,11 +62,17 @@ private fun viewModel(
 private fun observed(
     viewModel: SettingsViewModel,
     act: () -> Unit,
-): DataUiState {
+): DataUiState = shown(viewModel, act).data
+
+/** Como [observed], pero la pantalla entera: el registro de fallos no es de «Datos». */
+private fun shown(
+    viewModel: SettingsViewModel,
+    act: () -> Unit,
+): SettingsUiState {
     val job = viewModel.uiState.launchIn(CoroutineScope(Dispatchers.Unconfined))
     return try {
         act()
-        viewModel.uiState.value.data
+        viewModel.uiState.value
     } finally {
         job.cancel()
     }
@@ -79,16 +85,20 @@ private val NOTHING_RESTORED = RestoreReport(written = emptyMap(), skipped = emp
  * La mitad de Android de «Datos», doblada: apunta con qué se la llamó y devuelve lo que se le diga.
  *
  * [gate] deja una operación **a medias** mientras nadie lo complete, que es lo que hace comprobable que
- * dos operaciones a la vez no ocurren.
+ * dos operaciones a la vez no ocurren. [onFailureLog] es lo que devuelve el registro de fallos cada vez que
+ * se lee, y [failureLogReads] cuántas veces se leyó.
  */
 private class FakeData(
     private val status: DailyBackupStatus = DailyBackupStatus.Unknown,
     private val gate: CompletableDeferred<Unit>? = null,
     private val onExport: (ExportFormat) -> DataResult = { DataResult.Exported(it) },
     private val onRestore: () -> DataResult = { DataResult.Restored(NOTHING_RESTORED) },
+    private val onFailureLog: () -> String? = { null },
 ) : SettingsData {
     val exported = mutableListOf<Pair<ExportFormat, String>>()
     val restored = mutableListOf<String>()
+    var failureLogReads = 0
+        private set
 
     override suspend fun dailyBackupStatus(): DailyBackupStatus = status
 
@@ -105,6 +115,11 @@ private class FakeData(
         restored += uri
         gate?.await()
         return onRestore()
+    }
+
+    override suspend fun failureLog(): String? {
+        failureLogReads++
+        return onFailureLog()
     }
 }
 
@@ -342,6 +357,68 @@ class SettingsViewModelTest : StringSpec({
 
     "«Datos» es la única sección sin «Restaurar»: no tiene ningún ajuste" {
         SettingsSection.entries.filterNot { it.resettable } shouldBe listOf(SettingsSection.DATA)
+    }
+
+    // --- Diagnóstico: el registro local de fallos (docs/10 §30b) ---
+
+    "abrir el registro de fallos enseña en su diálogo el texto que devuelve el registro" {
+        val log = "2026-10-01T09:12:03.412Z · uncaught · java.lang.IllegalStateException\n  at a.B.c:12"
+        val viewModel = viewModel(FakeSettings(), FakeData(onFailureLog = { log }))
+        val state = shown(viewModel) { viewModel.onIntent(SettingsIntent.OpenFailureLog) }
+        state.failureLog shouldBe FailureLogView.Recorded(log)
+    }
+
+    "sin registro, el diálogo dice que no hay nada y no enseña un texto vacío" {
+        listOf<String?>(null, "", "  \n ").forEach { read ->
+            val viewModel = viewModel(FakeSettings(), FakeData(onFailureLog = { read }))
+            val state = shown(viewModel) { viewModel.onIntent(SettingsIntent.OpenFailureLog) }
+            withClue("«$read»") { state.failureLog shouldBe FailureLogView.Empty }
+        }
+    }
+
+    "el registro no se lee hasta que se pide, y se vuelve a leer cada vez que se abre" {
+        var text = "primero"
+        val data = FakeData(onFailureLog = { text })
+        val viewModel = viewModel(FakeSettings(), data)
+        val closed = shown(viewModel) { }
+        closed.failureLog shouldBe null
+        data.failureLogReads shouldBe 0
+        val reopened = shown(viewModel) {
+            viewModel.onIntent(SettingsIntent.OpenFailureLog)
+            viewModel.onIntent(SettingsIntent.DismissFailureLog)
+            text = "segundo"
+            viewModel.onIntent(SettingsIntent.OpenFailureLog)
+        }
+        withClue("el registro crece mientras la aplicación vive: lo que se enseña es lo que había al abrirlo") {
+            reopened.failureLog shouldBe FailureLogView.Recorded("segundo")
+        }
+        data.failureLogReads shouldBe 2
+    }
+
+    "cerrar el registro lo quita de la pantalla" {
+        val viewModel = viewModel(FakeSettings(), FakeData(onFailureLog = { "algo" }))
+        val state = shown(viewModel) {
+            viewModel.onIntent(SettingsIntent.OpenFailureLog)
+            viewModel.onIntent(SettingsIntent.DismissFailureLog)
+        }
+        state.failureLog shouldBe null
+    }
+
+    "si leer el registro lanza, el diálogo se abre vacío y la pantalla sigue viva" {
+        val viewModel = viewModel(FakeSettings(), FakeData(onFailureLog = { error("el disco se cayó") }))
+        val state = shown(viewModel) { viewModel.onIntent(SettingsIntent.OpenFailureLog) }
+        state.failureLog shouldBe FailureLogView.Empty
+    }
+
+    "compartir el registro es cosa de la Route: el ViewModel no cambia nada ni vuelve a leer" {
+        val data = FakeData(onFailureLog = { "algo" })
+        val viewModel = viewModel(FakeSettings(), data)
+        val state = shown(viewModel) {
+            viewModel.onIntent(SettingsIntent.OpenFailureLog)
+            viewModel.onIntent(SettingsIntent.ShareFailureLog("algo"))
+        }
+        state.failureLog shouldBe FailureLogView.Recorded("algo")
+        data.failureLogReads shouldBe 1
     }
 
     "«Restaurar» en Datos no cambia ningún ajuste" {

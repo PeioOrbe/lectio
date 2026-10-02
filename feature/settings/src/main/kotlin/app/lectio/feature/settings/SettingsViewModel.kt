@@ -41,7 +41,8 @@ import kotlinx.coroutines.launch
  * dos bases. Vive detrás de una interfaz porque necesita `ContentResolver`, y **no lanza nunca**: cada
  * operación devuelve su [DataResult], incluido el fallo. Eso no es cortesía, es que una excepción que
  * sube desde `viewModelScope` se lleva el proceso; por si alguna implementación futura lo olvidara, aquí
- * hay una segunda red que la convierte en [DataResult.Failed].
+ * hay una segunda red que la convierte en [DataResult.Failed]. Por [data] se lee también el registro local
+ * de fallos de Diagnóstico (docs/10 §30b), con su propia segunda red.
  *
  * [probeRemote] es «Probar conexión» de la sección 8 (fase 9). Tiene la misma segunda red: una excepción
  * del adaptador sale como [ConnectionProbe.Unreachable] con su mensaje, nunca sube.
@@ -82,6 +83,9 @@ class SettingsViewModel internal constructor(
     private val dataState = MutableStateFlow(DataUiState())
     private val remote = MutableStateFlow(RemoteForm())
 
+    /** El diálogo del registro de fallos de Diagnóstico, o null si está cerrado. */
+    private val failureLog = MutableStateFlow<FailureLogView?>(null)
+
     /**
      * La prueba de conexión en marcha: editar un campo la cancela, porque su resultado ya no hablaría de lo
      * que hay escrito.
@@ -89,13 +93,14 @@ class SettingsViewModel internal constructor(
     private var probeJob: Job? = null
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(settings.preferences, expanded, dataState, remote) { prefs, open, datos, form ->
+        combine(settings.preferences, expanded, dataState, remote, failureLog) { prefs, open, datos, form, log ->
             SettingsUiState(
                 loading = false,
                 preferences = prefs,
                 expanded = open,
                 data = datos,
                 advanced = form.shownWith(prefs.coherent()),
+                failureLog = log,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
@@ -121,6 +126,7 @@ class SettingsViewModel internal constructor(
             is SettingsIntent.RestoreFrom -> perform(DataOperation.Restoring) { data.restore(intent.uri) }
             SettingsIntent.DismissDataResult -> dataState.update { it.copy(lastResult = null) }
             is RemoteModelIntent -> onRemoteIntent(intent)
+            is FailureLogIntent -> onFailureLogIntent(intent)
             // Los resuelve la navegación o la Route: abrir un selector del sistema, pedir un permiso o
             // llevar a los ajustes de la aplicación no son cosa del ViewModel, que no tiene actividad.
             SettingsIntent.Back,
@@ -158,6 +164,32 @@ class SettingsViewModel internal constructor(
     }
 
     /**
+     * El registro de fallos de Diagnóstico (docs/10 §30b). Se lee **cada vez que se abre**: crece mientras la
+     * aplicación vive, y una copia leída al entrar en Ajustes enseñaría lo de entonces.
+     *
+     * La lectura tiene la misma segunda red que «Datos»: el contrato de [SettingsData] dice que no lanza, y si
+     * lanzara, el diálogo se abre vacío en vez de llevarse el proceso desde `viewModelScope`. Compartir lo
+     * resuelve la Route, que es quien tiene una actividad.
+     */
+    @Suppress("TooGenericExceptionCaught") // la segunda red del KDoc de la clase: nada puede subir
+    private fun onFailureLogIntent(intent: FailureLogIntent) {
+        when (intent) {
+            SettingsIntent.OpenFailureLog -> viewModelScope.launch {
+                val text = try {
+                    data.failureLog()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (ignored: Exception) {
+                    null
+                }
+                failureLog.value = FailureLogView.of(text)
+            }
+            SettingsIntent.DismissFailureLog -> failureLog.value = null
+            is SettingsIntent.ShareFailureLog -> Unit
+        }
+    }
+
+    /**
      * Un cambio en un campo. Lo que se probó con lo escrito antes deja de valer, y se quita de la pantalla
      * —y se cancela si estaba en marcha—: «Conectado» junto a una dirección que no es la que se probó diría
      * algo que nadie ha comprobado (docs/00 P1).
@@ -179,14 +211,35 @@ class SettingsViewModel internal constructor(
      *
      * Con la función encendida y otra dirección, lo guardado queda sin confirmar
      * ([RemoteModelAccess.NOT_CONFIRMED]) —no se envía nada— y se abre el aviso de §147b para ella.
+     *
+     * **Bajar de `https` a `http` con el mismo `host:puerto` también lo deja sin confirmar** (G486, G488,
+     * docs/10 §147b). El servidor aceptado es solo la autoridad, sin esquema, así que para [RemoteModelAccess]
+     * los dos son el mismo servidor confirmado; pero el aviso que se confirmó para `https` no dijo que el texto
+     * viajaría sin cifrar, y la cola empezaría a enviarlo en claro sin que el lector hubiera visto esa frase.
+     * Por eso, en la misma escritura, se vacía el servidor aceptado: la función sigue encendida,
+     * `remoteLlmAcceptedAt` no se mueve —lo conserva [coherent] mientras siga encendida—, y el aviso se abre
+     * para la dirección nueva con su línea de `http`. Confirmarlo vuelve a pasar por
+     * [withRemoteModelConfirmed], que tampoco mueve el instante.
+     *
+     * Subir de `http` a `https` no pide nada: el aviso confirmado ya decía más de lo que hace falta.
+     *
+     * Lo que esto deja, a propósito: si el lector baja a `http` y responde «No enviar», volver después a
+     * `https` también le pedirá el aviso, porque el servidor aceptado quedó vacío. Es lo conservador. Un ajuste
+     * que llegue con ese salto por otro camino —Auto Backup restaurando el proto— trae la dirección y el
+     * aceptado juntos y no pasa por aquí, ni se corrige lo guardado antes de este arreglo.
      */
     private suspend fun saveRemote() {
         val form = remote.value
         settings.update { current ->
-            current.copy(
+            val updated = current.copy(
                 remoteLlmServerUrl = form.url ?: current.remoteLlmServerUrl,
                 remoteLlmModel = form.model ?: current.remoteLlmModel,
             ).coherent()
+            if (downgradedToCleartext(current.remoteLlmServerUrl, updated.remoteLlmServerUrl)) {
+                updated.copy(remoteLlmAcceptedHost = "").coherent()
+            } else {
+                updated
+            }
         }
         val saved = settings.preferences.first().coherent()
         val address = saved.remoteLlmServerUrl
@@ -306,6 +359,25 @@ class SettingsViewModel internal constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /**
+         * Si pasar de [before] a [after] es bajar de `https` a `http` **con el mismo** `host:puerto`
+         * ([RemoteEndpoint.authority]). Con otra autoridad no hace falta mirarlo: el servidor aceptado ya no
+         * coincide y [RemoteModelAccess] da sin confirmar por sí solo. Una dirección que no se entiende no es
+         * un cambio de esquema.
+         */
+        fun downgradedToCleartext(
+            before: String,
+            after: String,
+        ): Boolean {
+            val previous = RemoteEndpoint.parse(before)
+            val next = RemoteEndpoint.parse(after)
+            return previous != null &&
+                next != null &&
+                previous.authority == next.authority &&
+                previous.scheme == RemoteEndpoint.HTTPS &&
+                next.scheme == RemoteEndpoint.HTTP
+        }
 
         /**
          * Vuelve a los valores por defecto de una sección y deja el resto como está. [at] es el instante

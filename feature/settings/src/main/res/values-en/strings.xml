@@ -8,7 +8,7 @@
     <string name="settings_chunk_min">Minimum words per chunk</string>
     <string name="settings_chunk_min_desc">Each session reads one chunk. Chunks of similar size make one session more comparable to another.</string>
     <string name="settings_chunk_max">Maximum words per chunk</string>
-    <string name="settings_chunk_max_desc">The cut looks for a paragraph end inside the range; only a sentence that cannot be split goes past it.</string>
+    <string name="settings_chunk_max_desc">The cut looks for a paragraph end inside the range; only a sentence that cannot be split goes past it. If you use the model on your PC, a chunk of more than about a thousand words does not fit in it and is not sent to it.</string>
     <string name="settings_score_formula_note">Every session records which formula measured it, so changing it recomputes your history instead of invalidating it.</string>
     <string name="settings_score_formula">Effective speed formula</string>
     <string name="settings_score_formula_desc">How speed and comprehension combine. It is an internal metric of this app.</string>
@@ -150,4 +150,14 @@
     <string name="settings_remote_dialog_cleartext">Over http the text travels unencrypted, inside your local network.</string>
     <string name="settings_remote_dialog_confirm">Send to %1$s</string>
     <string name="settings_remote_dialog_cancel">Don\'t send</string>
+    <!--
+      Diagnostics: the local failure log (docs/10 §30b). Same keys and the same content as
+      values/strings.xml: it records instants, tags, exception types and stack frames, never the message.
+      Only failures that close the app and those of background tasks reach it; the empty text also covers
+      a log that could not be read, which the port does not tell apart.
+    -->
+    <string name="settings_failure_log">Failure log</string>
+    <string name="settings_failure_log_desc">Failures that close the app and those of background tasks are recorded on this phone with their type and the place in the code where they happened, never with text from your books. Errors shown on a screen are not recorded here. The log does not leave the phone unless you share it.</string>
+    <string name="settings_failure_log_empty">The log is empty or could not be read.</string>
+    <string name="settings_failure_log_share">Share</string>
 </resources>

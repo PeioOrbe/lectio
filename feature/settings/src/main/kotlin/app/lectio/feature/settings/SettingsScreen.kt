@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +67,8 @@ private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
  * palabra y los dos tamaños de trozo se acotan entre sí, y el ViewModel guarda siempre ajustes coherentes.
  *
  * El aviso de docs/10 §147b se pinta aquí y no dentro de su sección, porque es un diálogo: vive en su
- * propia ventana y tiene que salir aunque la sección esté plegada.
+ * propia ventana y tiene que salir aunque la sección esté plegada. El registro de fallos de Diagnóstico,
+ * por lo mismo.
  *
  * [notifications] **no tiene valor por defecto a propósito**: cada quien que pinte esta pantalla tiene
  * que decir qué sabe del permiso de avisar. Un defecto como «no hace falta» se quedaría puesto el día que
@@ -130,6 +132,7 @@ fun SettingsScreen(
         }
     }
     state.advanced.confirmation?.let { RemoteHostDialog(it, onIntent) }
+    state.failureLog?.let { FailureLogDialog(it, onIntent) }
 }
 
 @Composable
@@ -843,7 +846,11 @@ private fun refusalText(refusal: RestoreRefusal): String = when (refusal) {
     )
 }
 
-/** Diagnóstico: el bloque de calibración de docs/08 §7, que no es un ajuste ni deja sesión. */
+/**
+ * Diagnóstico: el bloque de calibración de docs/08 §7, que no es un ajuste ni deja sesión, y el registro
+ * local de fallos (docs/10 §30b: «los fallos a un fichero local», sin telemetría), que se abre en su
+ * diálogo.
+ */
 @Composable
 private fun DiagnosticsSection(onIntent: (SettingsIntent) -> Unit) {
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -852,6 +859,52 @@ private fun DiagnosticsSection(onIntent: (SettingsIntent) -> Unit) {
     OutlinedButton(onClick = { onIntent(SettingsIntent.OpenTimingCheck) }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(I18nR.string.settings_timing_check))
     }
+    Text(stringResource(R.string.settings_failure_log_desc), style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { onIntent(SettingsIntent.OpenFailureLog) }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_failure_log))
+    }
+}
+
+/**
+ * El registro de fallos, en su ventana: el texto en un área que rueda —puede ocupar 128 KiB—, o la frase de
+ * que no hay nada registrado.
+ *
+ * «Compartir» solo sale con algo que compartir: un registro vacío no dice nada a nadie, y el botón
+ * mandaría un mensaje en blanco. Compartir lo inicia siempre el lector, y lo que sale son instantes,
+ * etiquetas, tipos de excepción y marcos de pila, nunca el mensaje de un fallo (lo garantiza quien escribe
+ * el registro).
+ */
+@Composable
+private fun FailureLogDialog(
+    log: FailureLogView,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    val dismiss = { onIntent(SettingsIntent.DismissFailureLog) }
+    val close: @Composable () -> Unit = {
+        TextButton(onClick = dismiss) { Text(stringResource(I18nR.string.common_close)) }
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.settings_failure_log)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                when (log) {
+                    FailureLogView.Empty -> Text(stringResource(R.string.settings_failure_log_empty))
+                    is FailureLogView.Recorded -> Text(log.text, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            when (log) {
+                FailureLogView.Empty -> close()
+                is FailureLogView.Recorded ->
+                    TextButton(onClick = { onIntent(SettingsIntent.ShareFailureLog(log.text)) }) {
+                        Text(stringResource(R.string.settings_failure_log_share))
+                    }
+            }
+        },
+        dismissButton = if (log is FailureLogView.Recorded) close else null,
+    )
 }
 
 /** Una sección plegable con su «Restaurar» (docs/07 §9). */

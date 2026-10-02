@@ -49,6 +49,15 @@ private val READY = UserPreferences(
     remoteLlmAcceptedAt = SINCE,
 )
 
+/** La función encendida y confirmada para un servidor por `https`, en la red local para poder bajar a `http`. */
+private val SECURE_READY = UserPreferences(
+    remoteLlmEnabled = true,
+    remoteLlmServerUrl = "https://pc.local:443",
+    remoteLlmModel = "llama3.1:8b",
+    remoteLlmAcceptedHost = "pc.local:443",
+    remoteLlmAcceptedAt = SINCE,
+)
+
 /**
  * La sección 8 «Avanzado / experimental» de Ajustes (docs/07 §9; fase 9): el modelo del PC que escribe las
  * preguntas del libro (docs/10 §145–§148), a través del ViewModel y con los ajustes de verdad.
@@ -58,7 +67,8 @@ private val READY = UserPreferences(
  *    `remoteLlmEnabled`, el servidor aceptado y **desde cuándo** (`remoteLlmAcceptedAt`), que es lo que dice
  *    a la cola qué libros enviar. «No enviar» no escribe nada;
  *  - cambiar la dirección con la función encendida deja el envío **sin confirmar** —no se envía nada— y
- *    vuelve a pedir el aviso, sin mover el «desde cuándo»;
+ *    vuelve a pedir el aviso, sin mover el «desde cuándo»; también bajar de `https` a `http` con el mismo
+ *    `host:puerto`, porque el aviso confirmado no dijo que el texto viajaría sin cifrar;
  *  - una dirección que no sirve no deja encender, y se dice por qué: vacía, que no se entiende o `http`
  *    fuera de la red local (regla 7);
  *  - «Probar conexión» prueba lo escrito y no lo guardado, enseña lo que dijo el servidor y **nunca**
@@ -274,6 +284,50 @@ class AdvancedSettingsTest : StringSpec({
         state.confirmation.shouldBeNull()
         state.access shouldBe RemoteModelAccess.READY
         rig.saved.remoteLlmModel shouldBe "qwen3:8b"
+    }
+
+    // --- Bajar a http con el mismo host:puerto (docs/10 §147b, G486, G488) ---
+
+    "bajar de https a http con el mismo host:puerto deja el envío sin confirmar y el aviso dice «sin cifrar»" {
+        val rig = Rig(SECURE_READY)
+        val state = rig.after(SettingsIntent.EditRemoteUrl("http://pc.local:443"), SettingsIntent.SaveRemote)
+        rig.saved.remoteLlmServerUrl shouldBe "http://pc.local:443"
+        withClue("la función sigue encendida: lo que cambia es que hay que volver a confirmar") {
+            rig.saved.remoteLlmEnabled shouldBe true
+        }
+        withClue("el aviso confirmado para https no dijo que el texto viajaría en claro: hasta confirmar, nada sale") {
+            state.access shouldBe RemoteModelAccess.NOT_CONFIRMED
+        }
+        val confirmation = state.confirmation.shouldNotBeNull()
+        confirmation.host shouldBe "pc.local:443"
+        confirmation.cleartext shouldBe true
+        withClue("lo leído desde entonces se leyó encendido: el «desde cuándo» no se mueve") {
+            rig.saved.remoteLlmAcceptedAt shouldBe SINCE
+        }
+    }
+
+    "confirmar el aviso tras bajar a http vuelve a READY sin mover desde cuándo" {
+        val rig = Rig(SECURE_READY)
+        val state = rig.after(
+            SettingsIntent.EditRemoteUrl("http://pc.local:443"),
+            SettingsIntent.SaveRemote,
+            SettingsIntent.ConfirmRemoteHost,
+        )
+        state.access shouldBe RemoteModelAccess.READY
+        state.confirmation.shouldBeNull()
+        rig.saved.remoteLlmAcceptedHost shouldBe "pc.local:443"
+        rig.saved.remoteLlmAcceptedAt shouldBe SINCE
+    }
+
+    "subir de http a https con el mismo host:puerto sigue confirmado y no abre el aviso" {
+        val rig = Rig(READY)
+        val state = rig.after(SettingsIntent.EditRemoteUrl("https://192.168.1.20:11434"), SettingsIntent.SaveRemote)
+        rig.saved.remoteLlmServerUrl shouldBe "https://192.168.1.20:11434"
+        withClue("el aviso confirmado para http ya decía más de lo que hace falta") {
+            state.access shouldBe RemoteModelAccess.READY
+            state.confirmation.shouldBeNull()
+        }
+        rig.saved.remoteLlmAcceptedAt shouldBe SINCE
     }
 
     // --- Apagar ---
@@ -506,4 +560,6 @@ private object NoData : SettingsData {
     ): DataResult = error("«Avanzado» no exporta nada")
 
     override suspend fun restore(uri: String): DataResult = error("«Avanzado» no restaura nada")
+
+    override suspend fun failureLog(): String? = null
 }

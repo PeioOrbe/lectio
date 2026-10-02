@@ -11,6 +11,7 @@ import app.lectio.domain.DataExporter
 import app.lectio.domain.DataImporter
 import app.lectio.domain.ExportFormat
 import app.lectio.domain.ExportStateStore
+import app.lectio.domain.FailureLogReader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.OutputStream
 import javax.inject.Inject
@@ -21,11 +22,12 @@ import kotlinx.coroutines.withContext
 /**
  * Lo que la sección «Datos» necesita y el ViewModel no puede hacer solo: escribir una exportación en el
  * `content://` que eligió el lector, leer de ahí un volcado y restaurarlo, y decir qué se sabe de la
- * copia diaria automática (docs/03 §5 y §5.2).
+ * copia diaria automática (docs/03 §5 y §5.2). Y, para Diagnóstico, leer el registro local de fallos
+ * (docs/10 §30b).
  *
  * Es una interfaz para que el ViewModel se pruebe sin `ContentResolver` y sin las dos bases.
  *
- * **Ninguna de las tres lanza.** Un fallo es un [DataResult.Failed] y una copia que no se puede leer es
+ * **Ninguna lanza.** Un fallo es un [DataResult.Failed] y una copia que no se puede leer es
  * un [DataResult.Refused], porque quien llama tiene que poder contarlo: una excepción que sube desde
  * `viewModelScope` se lleva el proceso, y además un «no se pudo» sin motivo es justo lo que docs/08 §8
  * pide no decir. Lo que sí deja subir es la cancelación de la corrutina, que no es un fallo.
@@ -45,12 +47,23 @@ internal interface SettingsData {
 
     /** Restaura el volcado de [uri]. Devuelve el informe, el motivo del rechazo o el fallo. */
     suspend fun restore(uri: String): DataResult
+
+    /**
+     * El registro local de fallos de Diagnóstico (docs/10 §30b), entero, o null si no hay ninguno o no se
+     * pudo leer: el puerto de `:domain` no distingue los dos casos. Solo trae instantes, etiquetas, tipos de
+     * excepción y marcos de pila, nunca el mensaje de un fallo.
+     */
+    suspend fun failureLog(): String?
 }
 
 /**
- * [SettingsData] sobre Android: el `ContentResolver` para los dos `content://`, y los tres puertos de
- * `:domain` que ya existen —quien escribe las exportaciones, quien restaura y la marca de la copia
- * diaria—.
+ * [SettingsData] sobre Android: el `ContentResolver` para los dos `content://`, y los puertos de
+ * `:domain` que ya existen —quien escribe las exportaciones, quien restaura, la marca de la copia
+ * diaria y, para Diagnóstico, quien lee el registro de fallos—.
+ *
+ * El registro de fallos llega por su puerto, [FailureLogReader], y **no** por `FailureLog`, la clase de
+ * `:data:sessions` que lo escribe: así esta pantalla no ensancha su dependencia de la capa de datos, que
+ * el `build.gradle.kts` del módulo trata como deuda acotada a los dos tipos del rechazo de restaurar.
  *
  * **Aquí, y solo aquí, se nombra la capa de datos.** `BackupRefusal` vive en `:data:export` y la
  * excepción que lo transporta en `:data:sessions`, porque hoy `DataImporter.restore` lanza en vez de
@@ -66,6 +79,7 @@ internal class AndroidSettingsData @Inject constructor(
     private val importer: DataImporter,
     private val backups: DailyBackupStore,
     private val marks: ExportStateStore,
+    private val failures: FailureLogReader,
 ) : SettingsData {
     private val resolver: ContentResolver get() = app.contentResolver
 
@@ -129,6 +143,22 @@ internal class AndroidSettingsData @Inject constructor(
             throw cancelled
         } catch (failure: Exception) {
             DataResult.Failed(DataOperation.Restoring, failure.message)
+        }
+    }
+
+    /**
+     * En [Dispatchers.IO] aunque el puerto ya cambie de hilo: el registro puede ocupar 128 KiB, y lo que
+     * este fichero promete es que nada de «Datos» ni de Diagnóstico lee el disco en el hilo principal.
+     * Si el puerto lanzara pese a su contrato, sale null —«no hay nada que enseñar»— y no una excepción.
+     */
+    @Suppress("TooGenericExceptionCaught") // ver el KDoc de SettingsData: nada puede salir como excepción
+    override suspend fun failureLog(): String? = withContext(Dispatchers.IO) {
+        try {
+            failures.read()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (ignored: Exception) {
+            null
         }
     }
 

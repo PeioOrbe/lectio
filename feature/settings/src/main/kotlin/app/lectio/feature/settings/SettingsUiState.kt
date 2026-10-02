@@ -17,7 +17,32 @@ data class SettingsUiState(
      * estado del envío, «Probar conexión» y el aviso de docs/10 §147b.
      */
     val advanced: AdvancedUiState = AdvancedUiState(),
+    /**
+     * El registro de fallos de Diagnóstico (docs/10 §30b), abierto en su diálogo, o null si no está en
+     * pantalla. Se lee al abrirlo y no al entrar: el registro crece mientras la aplicación vive, y lo que
+     * se enseña es lo que había al pedirlo.
+     */
+    val failureLog: FailureLogView? = null,
 )
+
+/**
+ * Lo que el diálogo del registro de fallos enseña (Ajustes → Diagnóstico, docs/10 §30b).
+ *
+ * Dos casos y no un `String?`, para que la pantalla no tenga que decidir qué significa una cadena vacía:
+ * [Empty] es «no hay nada que enseñar» —sin fichero, vacío o sin poder leerlo, que el puerto
+ * `FailureLogReader` no distingue— y [Recorded] lleva el texto tal cual, que son solo instantes, etiquetas,
+ * tipos de excepción y marcos de pila: nunca el mensaje de un fallo, que puede llevar texto del libro.
+ */
+sealed interface FailureLogView {
+    data object Empty : FailureLogView
+
+    data class Recorded(val text: String) : FailureLogView
+
+    companion object {
+        /** Lo que se enseña para lo que devolvió el registro: null o solo blancos es [Empty]. */
+        fun of(text: String?): FailureLogView = if (text.isNullOrBlank()) Empty else Recorded(text)
+    }
+}
 
 /**
  * Las ocho secciones de docs/07 §9, en su orden. La 8 existe desde la fase 9 y solo con el modelo del PC.
@@ -229,6 +254,21 @@ sealed interface SettingsIntent {
 
     data object Back : SettingsIntent
 
+    // --- Diagnóstico: el registro de fallos (docs/10 §30b). Los agrupa [FailureLogIntent] ---
+
+    /** «Registro de fallos»: lee el registro y lo abre en su diálogo. */
+    data object OpenFailureLog : FailureLogIntent
+
+    /** «Cerrar» del diálogo, o tocar fuera: no cambia nada. */
+    data object DismissFailureLog : FailureLogIntent
+
+    /**
+     * «Compartir» del diálogo: [text] sale por el selector del sistema (`ACTION_SEND`). Lo resuelve la Route,
+     * que es quien tiene una actividad, y **solo lo inicia el lector**: el registro no sale del móvil de otra
+     * forma.
+     */
+    data class ShareFailureLog(val text: String) : FailureLogIntent
+
     // --- «Avanzado / experimental» (fase 9): el modelo del PC. Los agrupa [RemoteModelIntent] ---
 
     /** Lo escrito en el campo de la dirección. Queda en borrador hasta «Guardar» o el aviso. */
@@ -269,6 +309,12 @@ sealed interface SettingsIntent {
  * de todo el proyecto y no se sube por una sección.
  */
 sealed interface RemoteModelIntent : SettingsIntent
+
+/**
+ * Los intents del registro de fallos de Diagnóstico, aparte por lo mismo que [RemoteModelIntent]: el `when`
+ * de [SettingsIntent] en el ViewModel no pasa del umbral de complejidad del proyecto.
+ */
+sealed interface FailureLogIntent : SettingsIntent
 
 /**
  * Si los avisos de las sondas diferidas pueden llegar (`POST_NOTIFICATIONS`, API 33+).
