@@ -26,6 +26,10 @@ class LoadCorpus(
  *
  * El denominador es `changed` y no `added`: una pasada que solo recalifica escribe conjuntos sin
  * añadir ninguno, y contarla como «0 de 0» escondería justo el arranque que importa.
+ *
+ * Un texto al que se le repuso el cuerpo (`CorpusLoad.Updated.contentRestored`, tras restaurar desde
+ * la nube, docs/03 §5.1) lo dice con «cuerpo repuesto», en lugar de la coletilla de «lo pendiente ya
+ * estaba respondido», que entonces no sería lo que pasó.
  */
 fun List<CorpusLoad>.summary(): String {
     val loaded = filterIsInstance<CorpusLoad.Loaded>()
@@ -44,7 +48,10 @@ fun List<CorpusLoad>.summary(): String {
             append("\n  actualizado ${it.id}: ${it.added} conjunto(s) nuevos, ${it.requalified} recalificado(s)")
             // Se intentó escribir y no cambió nada: lo pendiente ya estaba respondido y conserva la
             // calidad con la que se midió (docs/06 §2.2). Decirlo evita leerlo como un fallo.
-            if (it.changed == 0) append(" (lo pendiente ya estaba respondido)")
+            when {
+                it.contentRestored -> append(" (cuerpo repuesto)")
+                it.changed == 0 -> append(" (lo pendiente ya estaba respondido)")
+            }
         }
         loaded.flatMap { it.demotions }.forEach { append("\n  $it") }
         updated.flatMap { it.demotions }.forEach { append("\n  $it") }

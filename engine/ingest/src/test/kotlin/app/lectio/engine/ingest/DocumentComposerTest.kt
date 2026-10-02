@@ -33,6 +33,19 @@ class DocumentComposerTest : StringSpec({
         DocumentComposer.compose(doc).body shouldBe "uno dos tres\ncuatro"
     }
 
+    "un guion blando al final de una línea se escribe «-», y uno a mitad de línea se quita (docs/05 §1.4)" {
+        // Con el limpiador de uniones apagado nadie más trata el guion blando que la normalización
+        // deja a final de renglón: sin la composición, llegaba al cuerpo invisible y partía la palabra.
+        val soft = Char(0x00AD)
+        val doc = Docs.plain(
+            "La pala$soft  " to LineBreak.SPACE,
+            "bra es la uni${soft}dad del texto." to LineBreak.PARAGRAPH,
+        )
+        val body = DocumentComposer.compose(doc).body
+        body shouldBe "La pala- bra es la unidad del texto."
+        body.contains(soft) shouldBe false
+    }
+
     "los títulos salen del cuerpo y marcan dónde empieza su sección" {
         val doc = Docs.doc(
             Docs.page(0).copy(

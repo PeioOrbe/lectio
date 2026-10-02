@@ -1,5 +1,7 @@
 package app.lectio.engine.ingest
 
+import app.lectio.engine.ingest.cleaners.CharacterNormalizer
+
 /**
  * El texto final de un documento limpio (docs/05 §1, «Texto final»): lo que se guarda en
  * `filesDir/texts/{id}.txt` y se lee, más lo que se apartó de él.
@@ -43,7 +45,8 @@ data class Heading(
  *   nivel y no guarda un capítulo sin palabras: en la biblioteca serán un capítulo «A · B», no dos;
  * - aparta las notas y la bibliografía, cada una con sus propias uniones;
  * - quita los espacios de los extremos de cada línea y deja uno solo donde había varios, y descarta
- *   las líneas vacías, que cuentan como fin de párrafo.
+ *   las líneas vacías, que cuentan como fin de párrafo;
+ * - escribe como «-» el guion blando que acaba una línea y quita los demás ([tidy]).
  *
  * Las líneas que no son de cuerpo no cortan el flujo: una nota al pie entre el final de una página
  * y el principio de la siguiente no impide unir las dos líneas de cuerpo que la rodean.
@@ -63,8 +66,22 @@ object DocumentComposer {
         return composition.build()
     }
 
-    /** Sin espacios en los extremos y con uno solo donde había varios (tabuladores incluidos). */
-    internal fun tidy(text: String): String = text.trim().replace(SPACES, " ")
+    /**
+     * Sin espacios en los extremos, con uno solo donde había varios (tabuladores incluidos) y sin
+     * guiones blandos (U+00AD, docs/05 §1.4). El que acaba la línea se escribe como un guion «-»: es
+     * el corte de un renglón que la normalización (§3.1) deja ahí para el limpiador de uniones, y si
+     * ese limpiador está apagado nadie más lo trata. Es la convención que ya sigue el limpiador
+     * cuando el usuario decide no unir un guion blando: el corte se ve como un guion normal, igual
+     * que uno duro («pala-»). Cualquier otro guion blando es invisible y se quita: en el cuerpo
+     * partiría una palabra en dos para el tokenizador sin que se viera.
+     */
+    internal fun tidy(text: String): String {
+        val trimmed = text.trim()
+        val visible = if (trimmed.endsWith(SOFT_HYPHEN)) trimmed.dropLast(1) + "-" else trimmed
+        return visible.replace(SOFT_HYPHEN.toString(), "").replace(SPACES, " ")
+    }
+
+    private const val SOFT_HYPHEN = CharacterNormalizer.SOFT_HYPHEN
 
     private val SPACES = Regex("[ \\t]+")
 
