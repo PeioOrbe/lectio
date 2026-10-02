@@ -9,6 +9,8 @@ import app.lectio.core.model.SessionRole
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.UserPreferences
 import app.lectio.engine.rsvp.RsvpItems
+import app.lectio.engine.tokenizer.SpanishProfile
+import app.lectio.engine.tokenizer.Tokenizer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -21,6 +23,9 @@ import io.kotest.matchers.shouldBe
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
+
+/** Las palabras del texto largo del salto: más de las 301 que cubre el fragmento. */
+private const val LONG_STEP_WORDS = 400
 
 /**
  * Leer un paso de una sesión con plan (docs/07 §7.1 y docs/02 §4): el material congelado del paso,
@@ -292,6 +297,80 @@ class StepReadingTest : StringSpec({
             next shouldBe 2
             progress.firstUnseenWord shouldBe 2
             progress.wordsPresented shouldBe 2
+        }
+    }
+
+    "un salto dentro de un fragmento deja el paso sin terminar al retomarlo, aunque luego se vea hasta el final" {
+        // G18 y docs/04 §7.3: un fragmento guarda solo sus extremos, y `restoreStep` marca vistas todas las
+        // palabras de entre ellos. Lo que se vio de verdad lo dice `step.wordsPresented`.
+        val text = (1..LONG_STEP_WORDS).joinToString(" ") { if (it % 10 == 0) "final." else "palabra" }
+        val tokens = Tokenizer(SpanishProfile()).tokenize(text)
+        val config = StepPlans.config()
+        val laid = RsvpItems.layout(tokens, config.timingMode(), config.naturalParams())
+        val step = StepPlans.steps()[StepPlans.RSVP]
+
+        fun fragment(
+            stepIndex: Int,
+            words: Int,
+            from: Int = 0,
+            to: Int = 300,
+            order: Int = stepIndex,
+        ) = BlockRecord(
+            id = "b$order", sessionId = StepPlans.SESSION, orderIndex = order, kind = BlockKind.RSVP,
+            mode = ReadingMode.RSVP, startedAt = Instant.ofEpochMilli(30_000), endedAt = Instant.ofEpochMilli(90_000),
+            nominalWpm = 300, achievedWpm = 290.0, wordsPresented = words, charsPresented = 0, syllablesPresented = 0,
+            itemsPresented = 0, activeMillis = 500, nominalMillis = 500, backtrackCount = 0, timingErrorMeanNanos = 0,
+            timingJitterP95Nanos = 0, timingValid = true, timingErrorSignedNanos = 0, timingEventCount = 0,
+            comprehension = null, comprehensionCorrected = null, accuracy = null, startWordIndex = from,
+            endWordIndex = to, stepIndex = stepIndex,
+        )
+
+        // 0..300 con un salto de la 100 a la 115: los extremos cubren 301 palabras y el paso vio 286
+        val skipped = SessionProgress(tokens, laid, text)
+        skipped.restoreStep(step.copy(wordsPresented = 286), listOf(fragment(StepPlans.RSVP, 286))) shouldBe 301
+        skipped.sawEverything.shouldBeFalse()
+        skipped.markSeen(301, LONG_STEP_WORDS - 1)
+        skipped.firstUnseenWord shouldBe -1
+        withClue("ninguna palabra queda sin ver que se pueda situar, pero el salto no se olvida") {
+            skipped.sawEverything.shouldBeFalse()
+        }
+
+        // sin salto, las 301; y el fragmento con salto de otro paso no es de este
+        val whole = SessionProgress(tokens, laid, text)
+        val fragments = listOf(fragment(StepPlans.RSVP, 301), fragment(StepPlans.LEVEL, 286))
+        whole.restoreStep(step.copy(wordsPresented = 301), fragments) shouldBe 301
+        whole.markSeen(301, LONG_STEP_WORDS - 1)
+        whole.sawEverything.shouldBeTrue()
+
+        // el segundo fragmento retrocede a la 190 y salta 196..200, que ya vio el primero: tiene saltos dentro
+        // (106 de un tramo de 111) pero no deja ninguna palabra sin ver, y el paso las cuenta todas (301)
+        val revisited = listOf(
+            fragment(StepPlans.RSVP, 201, to = 200, order = 0),
+            fragment(StepPlans.RSVP, 106, from = 190, order = 1),
+        )
+        val over = SessionProgress(tokens, laid, text)
+        over.restoreStep(step.copy(wordsPresented = 301), revisited) shouldBe 301
+        over.markSeen(301, LONG_STEP_WORDS - 1)
+        withClue("saltar por encima de palabras ya vistas no es un hueco (G18)") {
+            over.sawEverything.shouldBeTrue()
+        }
+        // con los mismos fragmentos y un paso que contó 296, sí: hubo palabras sin ver
+        val fewer = SessionProgress(tokens, laid, text)
+        fewer.restoreStep(step.copy(wordsPresented = 296), revisited) shouldBe 301
+        fewer.markSeen(301, LONG_STEP_WORDS - 1)
+        fewer.sawEverything.shouldBeFalse()
+    }
+
+    "un paso leído en dos fragmentos sin saltos, repuesto, está visto entero" {
+        runTest {
+            val world = StepWorld()
+            world.plan()
+            world.read(StepPlans.RSVP, untilWord = 2)
+            world.read(StepPlans.RSVP, startedAt = Instant.ofEpochMilli(90_000))
+            val reading = world.prepareStep()(StepPlans.SESSION, StepPlans.RSVP)
+            val progress = reading.progress(items(reading.material))
+            progress.firstUnseenWord shouldBe -1
+            progress.sawEverything.shouldBeTrue()
         }
     }
 

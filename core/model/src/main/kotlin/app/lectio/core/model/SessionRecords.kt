@@ -233,8 +233,9 @@ data class SessionStepRecord(
      * puede ser un diálogo y el 9 una digresión técnica del mismo libro.
      *
      * null = **no se congeló la del trozo**, y lo que hay es la del texto ([textDifficultyScore]): los
-     * pasos migrados a la v7, y el paso 0 espejo de una sesión de un texto, que sale de la fila de la
-     * sesión y esa no la guarda. No es un cero ni «da igual»: es que no se sabe.
+     * pasos migrados a la v7, el paso 0 de una sesión que leyó el texto entero (fase 1) y el de las
+     * sesiones de un texto abiertas antes de que `SessionLifecycle.start` la congelara —la fila de la
+     * sesión no la guarda, y el historial no se rellena—. No es un cero ni «da igual»: es que no se sabe.
      */
     val segmentDifficultyScore: Double? = null,
     /** Con qué fórmula se midieron las dos dificultades: el texto y su trozo se miden con la misma. */
@@ -375,9 +376,11 @@ data class SessionStepRecord(
          * `endedAt`), todos los resultados —[continuedToEnd] incluido, que es lo que las consultas del
          * progreso leen en el paso desde la v11— y la tanda ([sittingId]). Lo único que no puede salir
          * de ella es la dificultad del **trozo** ([segmentDifficultyScore]), que la fila de la sesión no
-         * guarda: queda nula, que es «no se congeló la del trozo». Lo que la sesión no tiene —el tipo,
-         * los minutos, el WPM del plan, el ejercicio, las preguntas y los aciertos— se conserva de
-         * [previous] si ya había un paso 0, y si no toma el valor de un paso sin plan: el tipo por
+         * guarda: la escribe `SessionLifecycle.start` sobre el espejo recién creado, con el trozo que
+         * tiene a mano, y de ahí en adelante se conserva de [previous] como lo demás que la sesión no
+         * tiene. Sin [previous] queda nula, que es «no se congeló la del trozo». Lo que la sesión no
+         * tiene —el tipo, los minutos, el WPM del plan, el ejercicio, las preguntas y los aciertos— se
+         * conserva de [previous] si ya había un paso 0, y si no toma el valor de un paso sin plan: el tipo por
          * [kindFor], los minutos a 0 y lo demás nulo o vacío. Por eso escribir la sesión no borra lo que
          * otro haya guardado en su paso 0 (unas preguntas, por ejemplo).
          */

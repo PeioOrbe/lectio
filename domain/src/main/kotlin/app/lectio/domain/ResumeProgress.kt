@@ -28,13 +28,23 @@ import app.lectio.core.model.SessionStepRecord
  * continuación retomada dentro de los 30 minutos no podría llegar nunca a ver el trozo entero, y no
  * quedaría terminada ([SessionLifecycle.finish] con `continuedToEnd`). Una sesión que empezó en 0 no
  * cambia. Los fragmentos sin palabra (`RecordBlock.NO_WORD`) no dicen dónde empezó y no cuentan.
+ *
+ * Un fragmento guarda solo sus extremos, así que aquí se marcan vistas todas las palabras de entre
+ * ellos, también las que un salto hacia delante (→) dejó sin ver. Por dónde seguir no cambia por eso,
+ * pero la lectura ya no se puede dar por completa: si los extremos marcan más palabras de las que la
+ * fila dice que se vieron —las heredadas más `session.wordsPresented`—, el progreso lo anota y
+ * [SessionProgress.sawEverything] queda en false (G18, `SessionProgress.noteRestoredCoverage`). Sin
+ * esto, la misma lectura con un salto salía incompleta en memoria y completa si el sistema mataba el
+ * proceso entre medias.
  */
 fun SessionProgress.restore(
     session: SessionRecord,
     blocks: List<BlockRecord>,
 ): Int {
-    continuationStartOf(blocks)?.let { markSeen(0, it - 1) }
+    val inherited = continuationStartOf(blocks) ?: 0
+    if (inherited > 0) markSeen(0, inherited - 1)
     blocks.forEach { markSeen(it.startWordIndex, it.endWordIndex) }
+    noteRestoredCoverage(counted = inherited + session.wordsPresented, fragments = blocks)
     restoreAggregates(
         ProgressAggregates(
             activeNanos = session.activeMillis * RecordBlock.NANOS_PER_MILLI,
@@ -63,7 +73,8 @@ fun SessionProgress.restore(
  *
  * Las pausas y los cambios de velocidad empiezan en cero: el paso no los guarda (docs/03 §2.4), y
  * `RecordStepBlock` los suma a la sesión fragmento a fragmento, desde los eventos de cada uno.
- * Devuelve la palabra por la que seguir, como [restore].
+ * Devuelve la palabra por la que seguir, como [restore], y anota igual que él el salto que los extremos
+ * de los fragmentos esconden, contra `step.wordsPresented` (un paso nunca continúa otra lectura).
  */
 fun SessionProgress.restoreStep(
     step: SessionStepRecord,
@@ -71,6 +82,7 @@ fun SessionProgress.restoreStep(
 ): Int {
     val own = fragments.filter { it.sessionId == step.sessionId && it.stepIndex == step.stepIndex }
     own.forEach { markSeen(it.startWordIndex, it.endWordIndex) }
+    noteRestoredCoverage(counted = step.wordsPresented, fragments = own)
     restoreAggregates(
         ProgressAggregates(
             activeNanos = step.activeMillis * RecordBlock.NANOS_PER_MILLI,

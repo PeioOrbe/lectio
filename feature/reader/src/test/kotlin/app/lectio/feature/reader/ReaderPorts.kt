@@ -115,7 +115,12 @@ internal class MemoryTexts : TextRepository by untouched<TextRepository>() {
  *
  * Las sesiones con plan (fase 6) guardan sus pasos aparte ([steps]), con las reglas de escritura que
  * comprueba Room ([SessionWriteRules]): un fragmento de un paso que ya no está pendiente, o de una
- * sesión ya cerrada, no se guarda. Las de un texto no tienen pasos aquí: su paso 0 es su espejo.
+ * sesión ya cerrada, no se guarda. Las de un texto tienen su paso 0 guardado, que es su espejo: lo
+ * escriben [create], [update], [close] y [saveBlock] con `SessionStepRecord.mirrorOf(session, previous)`,
+ * como Room en la misma transacción que la sesión (`insertWithSteps`, `updateMirrored`, `closeMirrored`,
+ * `saveBlockMirrored`) y como el `FakeSessionRepository` del dominio. Así `SessionLifecycle.start` puede
+ * congelar en él la dificultad del trozo ([updateStep]) y las escrituras siguientes la conservan, y lo
+ * que lee los pasos —`stepsFor` en `ApplySessionOutcome`— ve el paso 0 al día y no uno desfasado.
  */
 internal class MemorySessions(
     private val profiles: MemoryProfiles,
@@ -138,10 +143,19 @@ internal class MemorySessions(
 
     override suspend fun create(session: SessionRecord) {
         sessions.value += session.id to session
+        mirror(session)
     }
 
     override suspend fun update(session: SessionRecord) {
         sessions.value += session.id to session
+        mirror(session)
+    }
+
+    /** El paso 0 de una sesión `READING`, al día con ella y con lo que ya tenía (`mirrorOf` con `previous`). */
+    private fun mirror(session: SessionRecord) {
+        if (session.planKind != SessionPlanKind.READING) return
+        val key = session.id to SessionStepRecord.MIRROR_STEP
+        stepRows.value += key to SessionStepRecord.mirrorOf(session, stepRows.value[key])
     }
 
     /**
