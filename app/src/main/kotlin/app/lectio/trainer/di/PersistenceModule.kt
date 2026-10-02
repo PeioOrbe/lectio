@@ -1,6 +1,7 @@
 package app.lectio.trainer.di
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.dataStoreFile
@@ -20,6 +21,7 @@ import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.SummaryDao
 import app.lectio.core.database.dao.TextDao
 import app.lectio.core.database.dao.TimingDao
+import app.lectio.core.datastore.CorruptionSetAside
 import app.lectio.core.datastore.DataStoreSettingsRepository
 import app.lectio.core.datastore.UserSettings
 import app.lectio.core.datastore.UserSettingsSerializer
@@ -103,14 +105,27 @@ object PersistenceModule {
     @Provides
     fun timingDao(db: TimingDatabase): TimingDao = db.timingDao()
 
+    /**
+     * Los ajustes, con su manejador de fichero roto: un `user_settings.pb` ilegible se aparta a
+     * `user_settings.pb.corrupt` y se sigue con los valores de fábrica, en lugar de tumbar la app en cada
+     * arranque (`CorruptionSetAside`). Los valores de fábrica son seguros: el modelo del PC se queda sin
+     * dirección y su aviso sin confirmar, y lo medido no cambia, porque cada sesión guarda su configuración
+     * congelada. El aviso va a logcat y nunca a la pantalla.
+     */
     @Provides
     @Singleton
-    fun userSettingsStore(@ApplicationContext context: Context): DataStore<UserSettings> = DataStoreFactory.create(
-        serializer = UserSettingsSerializer,
-        produceFile = { context.dataStoreFile(DataStoreSettingsRepository.FILE_NAME) },
-    )
+    fun userSettingsStore(@ApplicationContext context: Context): DataStore<UserSettings> {
+        val file = context.dataStoreFile(DataStoreSettingsRepository.FILE_NAME)
+        return DataStoreFactory.create(
+            serializer = UserSettingsSerializer,
+            corruptionHandler = CorruptionSetAside.userSettings(file = file, warn = { Log.w(TAG, it) }),
+            produceFile = { file },
+        )
+    }
 
     @Provides
     @Singleton
     fun settingsRepository(store: DataStore<UserSettings>): SettingsRepository = DataStoreSettingsRepository(store)
+
+    private const val TAG = "LectioSettings"
 }

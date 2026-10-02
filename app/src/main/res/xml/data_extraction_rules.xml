@@ -31,8 +31,18 @@
   copia. Una sonda cuya hora ya pasó se pregunta al abrir la app, que es lo que quiere la ventana de
   gracia de docs/06 §7: se registra el retraso real y se agrupa aparte.
 
+  files/datastore/export_state.pb —la marca de la última copia diaria (docs/03 §5.1 punto 2)— queda
+  fuera por el mismo argumento que la base de WorkManager: es un hecho del almacenamiento de otro móvil,
+  y en este no significa nada. Si viajara con lectio.db, el móvil nuevo vería «ya se copió» y no
+  escribiría su copia, mientras Ajustes enseñaría la fecha del viejo. Sin ella, la primera pasada ve que
+  no se ha copiado nunca y copia, que es la verdad en ese móvil. Los ajustes, user_settings.pb, sí viajan.
+
+  files/logs/ —el registro local de fallos (docs/10 §30b)— queda fuera por lo mismo: el registro de
+  otro móvil no dice nada de este.
+
   La transferencia entre dispositivos no tiene ese límite, así que ahí timing.db y los textos sí
-  viajan.
+  viajan. La base de WorkManager, la marca de la copia diaria y el registro de fallos, no: no son
+  cuestión de tamaño.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -46,6 +56,8 @@
         <exclude domain="database" path="androidx.work.workdb-shm" />
         <exclude domain="database" path="androidx.work.workdb-journal" />
         <exclude domain="file" path="texts/" />
+        <exclude domain="file" path="datastore/export_state.pb" />
+        <exclude domain="file" path="logs/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="cache/" />
@@ -53,5 +65,7 @@
         <exclude domain="database" path="androidx.work.workdb-wal" />
         <exclude domain="database" path="androidx.work.workdb-shm" />
         <exclude domain="database" path="androidx.work.workdb-journal" />
+        <exclude domain="file" path="datastore/export_state.pb" />
+        <exclude domain="file" path="logs/" />
     </device-transfer>
 </data-extraction-rules>
