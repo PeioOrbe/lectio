@@ -83,16 +83,20 @@ internal object SessionFixtures {
         step(10, BlockKind.TEST, ReadingMode.COMPREHENSION_TEST, 1.0).asks(3, DelayBucket.MIN_10, 3),
     )
 
-    /** [FULL] con los [done] primeros pasos ya hechos. */
-    fun fullDoneUpTo(done: Int): List<SessionStepRecord> = FULL.map {
-        if (it.stepIndex < done) it.copy(status = StepStatus.DONE, completed = true, completedAt = NOW) else it
+    /** [FULL] con los [done] primeros pasos ya hechos, terminados en [at]. */
+    fun fullDoneUpTo(
+        done: Int,
+        at: Instant = NOW,
+    ): List<SessionStepRecord> = FULL.map {
+        if (it.stepIndex < done) it.copy(status = StepStatus.DONE, completed = true, completedAt = at) else it
     }
 
     fun session(
         planKind: SessionPlanKind = SessionPlanKind.FULL,
         endedAt: Instant? = null,
+        startedAt: Instant = NOW.minusSeconds(900),
     ) = SessionRecord(
-        id = SESSION, profileId = "local", startedAt = NOW.minusSeconds(900), endedAt = endedAt,
+        id = SESSION, profileId = "local", startedAt = startedAt, endedAt = endedAt,
         mode = ReadingMode.ADAPTIVE, textId = null, segmentId = null, levelId = 1,
         plannedBy = SessionOrigin.LEVEL_PROGRAM, role = "STANDARD", experimentRunId = null, experimentArm = null,
         textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.4, difficultyFormulaId = "inflesz_v1",
@@ -130,6 +134,7 @@ internal object SessionFixtures {
             completeWarmup = CompleteWarmup(sessions, CLOCK),
             finish = FinishTrainingSession(sessions, lifecycle),
             abandon = AbandonTrainingSession(sessions, lifecycle),
+            lifecycle = lifecycle,
             sessions = sessions,
             texts = texts,
             fatigue = fatigue,
@@ -147,6 +152,10 @@ internal object SessionFixtures {
  * Una sesión con plan y sus pasos en memoria, con lo que tocan el anfitrión y sus casos de uso. [closes]
  * cuenta los cierres guardados, que es lo que suma la sesión al perfil. [broken] hace fallar toda lectura.
  * [applied]: la sesión ya dejó su ajuste en `adaptive_update`, y deja de salir entre las cerradas sin él.
+ *
+ * [openBefore] sigue la regla de actividad de docs/10 §103 (b+d, precisada en la fase 6), como Room y los
+ * dobles del dominio y del lector: la última actividad es el mayor de su comienzo y del final de sus pasos
+ * —el cierre de un fragmento no está, porque estos pasos no guardan fragmentos—.
  */
 internal class PlanSessions(
     var session: SessionRecord? = SessionFixtures.session(),
@@ -165,6 +174,17 @@ internal class PlanSessions(
         check(!broken) { "la base no abre" }
         return session?.takeIf { it.id == id }
     }
+
+    override suspend fun openBefore(before: Instant): List<SessionRecord> {
+        check(!broken) { "la base no abre" }
+        return listOfNotNull(session?.takeIf { it.isOpen && lastActivity(it).isBefore(before) })
+    }
+
+    /** El mayor de su comienzo y del final de sus pasos (docs/10 §103). */
+    private fun lastActivity(session: SessionRecord): Instant = (
+        listOf(session.startedAt) +
+            steps.values.filter { it.sessionId == session.id }.mapNotNull { it.completedAt }
+        ).max()
 
     override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
         steps.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }

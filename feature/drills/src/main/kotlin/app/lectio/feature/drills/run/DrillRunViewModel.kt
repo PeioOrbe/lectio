@@ -12,6 +12,7 @@ import app.lectio.domain.DrillRepository
 import app.lectio.domain.FinishedDrillRun
 import app.lectio.domain.RecordDrillRun
 import app.lectio.domain.SeedSource
+import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.WordPoolSource
@@ -68,6 +69,11 @@ import kotlinx.coroutines.launch
  * también del **tope del bloque** y del tiempo activo que guarda el paso: si contara, dejar el diálogo
  * abierto dos minutos cortaría la pasada a los tres de reloj con un minuto de ensayos, con menos
  * reversiones de las que el umbral pide, y el paso apuntaría como ejercicio el rato parado.
+ *
+ * **Un paso de una sesión caducada no se hace** (docs/10 §103 b+d): al abrirlo cierra las sesiones sin
+ * actividad desde hace más de 30 minutos ([SessionLifecycle.closeExpired]), y si la suya ya no está abierta
+ * —la cerró la ventana o se cerró antes— sale como con un paso hecho, sin guardar nada. La ventana solo se
+ * miraba al ofrecer retomar desde el inicio, y una pantalla restaurada tras matar el proceso se la saltaba.
  */
 @HiltViewModel
 // una función por intención de la pasada, cada una corta; y los puertos que la pasada toca, cada uno con su nombre
@@ -75,6 +81,7 @@ import kotlinx.coroutines.launch
 class DrillRunViewModel @Inject constructor(
     private val drills: DrillRepository,
     private val sessions: SessionRepository,
+    private val lifecycle: SessionLifecycle,
     private val settings: SettingsRepository,
     private val wordPools: WordPoolSource,
     private val record: RecordDrillRun,
@@ -188,15 +195,18 @@ class DrillRunViewModel @Inject constructor(
         state.value = DrillRunUiState.Loading
         viewModelScope.launch {
             attempt {
+                // antes de leer la sesión: pasados los 30 minutos no se retoma por ningún camino (§103)
+                if (a.sessionId != null) lifecycle.closeExpired()
                 level = DrillProgress.verdict(a.type, drills.history(a.type)).level
                 eyeDistanceCm = settings.preferences.first().eyeDistanceCm
                 words = wordPools.wordPool()
                 val step = a.sessionId?.let { sessions.step(it, checkNotNull(a.stepIndex)) }
                 // los minutos que el plan puso al paso, con la misma cuenta que los anuncia el anfitrión
                 limitMinutes = step?.plannedMinutes(whenMissing = DEFAULT_LIMIT_MINUTES)
-                a.sessionId != null && step?.status != StepStatus.PENDING
+                a.sessionId != null && (step?.status != StepStatus.PENDING || sessions.get(a.sessionId)?.isOpen != true)
             }.onSuccess { stepGone ->
-                // el paso ya se hizo (la app murió después de guardarlo): se sigue con la sesión
+                // el paso ya se hizo (la app murió después de guardarlo) o su sesión se cerró —caducada o
+                // abandonada—: se sigue con la sesión, y el anfitrión decide adónde
                 if (stepGone) leave(DrillRunEvent.StepDone(checkNotNull(a.sessionId))) else showIntro()
             }.onFailure {
                 state.value = DrillRunUiState.Failed(FailureReason.LOAD)

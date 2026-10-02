@@ -15,6 +15,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import java.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -233,6 +234,71 @@ class TrainingSessionViewModelTest {
             advanceUntilIdle()
             restoredEvents shouldBe listOf(TrainingSessionEvent.Left)
         }
+    }
+
+    @Test
+    fun unAnfitriónRestauradoSobreUnaSesiónCaducadaLaCierraIncompletaYVaAlInicio() = runTest(dispatcher) {
+        // docs/10 §103 b+d: pasados 30 minutos sin actividad, la sesión no se retoma por ningún camino. Un
+        // anfitrión restaurado tras matar el proceso no pasa por el inicio, que es donde se miraba
+        val lastActivity = NOW.minus(Duration.ofMinutes(31))
+        val sessions = PlanSessions(
+            session = SessionFixtures.session(startedAt = lastActivity.minus(Duration.ofMinutes(10))),
+            steps = SessionFixtures.fullDoneUpTo(3, at = lastActivity),
+        )
+        val host = SessionFixtures.host(sessions)
+        val events = collect(host)
+        host.refresh()
+        advanceUntilIdle()
+
+        val closed = sessions.session.shouldNotBeNull()
+        closed.endedAt shouldBe NOW
+        withClue("con pasos pendientes, caducar es quedar incompleta") { closed.completed shouldBe false }
+        sessions.closes shouldBe 1
+        withClue("no sigue por el paso siguiente: va al inicio") {
+            events shouldBe listOf(TrainingSessionEvent.Left)
+            host.uiState.value shouldBe TrainingSessionUiState.Closed
+        }
+        withClue("lo hecho se conserva y lo pendiente no se toca") {
+            sessions.steps.getValue(2).status shouldBe StepStatus.DONE
+            sessions.steps.getValue(3).status shouldBe StepStatus.PENDING
+        }
+    }
+
+    @Test
+    fun conActividadDeHaceMenosDeTreintaMinutosSeRetomaPorElPasoSiguiente() = runTest(dispatcher) {
+        // la ventana cuenta desde la última actividad guardada (el final de un paso), no desde el comienzo
+        val lastActivity = NOW.minus(Duration.ofMinutes(29))
+        val sessions = PlanSessions(
+            session = SessionFixtures.session(startedAt = NOW.minus(Duration.ofMinutes(45))),
+            steps = SessionFixtures.fullDoneUpTo(3, at = lastActivity),
+        )
+        val host = SessionFixtures.host(sessions)
+        val events = collect(host)
+        host.refresh()
+        advanceUntilIdle()
+
+        host.uiState.value.shouldBeInstanceOf<TrainingSessionUiState.Ready>().step.index shouldBe 3
+        sessions.session.shouldNotBeNull().isOpen shouldBe true
+        sessions.closes shouldBe 0
+        events shouldBe emptyList()
+    }
+
+    @Test
+    fun unaSesiónCaducadaConTodoHechoSeCierraCompletaYSigueHaciaLaFatiga() = runTest(dispatcher) {
+        // regla D1a: sin ningún paso abandonado, caducar no la deja incompleta; falta la fatiga
+        val lastActivity = NOW.minus(Duration.ofMinutes(31))
+        val sessions = PlanSessions(
+            session = SessionFixtures.session(startedAt = lastActivity.minus(Duration.ofMinutes(27))),
+            steps = SessionFixtures.fullDoneUpTo(11, at = lastActivity),
+        )
+        val host = SessionFixtures.host(sessions)
+        val events = collect(host)
+        host.refresh()
+        advanceUntilIdle()
+
+        sessions.session.shouldNotBeNull().completed shouldBe true
+        sessions.closes shouldBe 1
+        events shouldBe listOf(TrainingSessionEvent.Finished(SESSION))
     }
 
     @Test
