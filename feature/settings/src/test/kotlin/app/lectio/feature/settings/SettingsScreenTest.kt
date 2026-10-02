@@ -258,6 +258,7 @@ class SettingsScreenTest {
         restored(
             listOf(
                 RestoreNotice.DuplicateTexts(2),
+                RestoreNotice.TextsRelinked(6),
                 RestoreNotice.Orphans(mapOf("sessions" to 4)),
                 RestoreNotice.AlreadyPresent(mapOf("answers" to 5)),
                 RestoreNotice.DifferentDevice(inBackup = listOf("Pixel 7"), current = "Pixel 9"),
@@ -268,6 +269,7 @@ class SettingsScreenTest {
         )
         listOf(
             "2 texto(s) no entran",
+            "6 texto(s) ya estaban aquí con otro identificador, el mismo contenido y los mismos trozos",
             "sessions 4",
             "answers 5",
             "Pixel 7; ahora, Pixel 9",
@@ -285,7 +287,42 @@ class SettingsScreenTest {
     @Test
     fun unaDiscontinuidadQueNoSeMarcoTambienSeDice() {
         restored(listOf(RestoreNotice.DiscontinuityNotMarked))
-        compose.onNodeWithText("No se marca ninguna discontinuidad", substring = true).assertExists()
+        compose.onNodeWithText("No se marca otra discontinuidad", substring = true).assertExists()
+        // Desde que restaurar tras Auto Backup sí marca aunque no entre ninguna sesión, el motivo es que ya
+        // hay una marca hacia este móvil, y la frase no puede decir que no haya ningún corte: lo hay.
+        compose.onNodeWithText("ya hay una registrada hacia este dispositivo", substring = true).assertExists()
+        compose.onNodeWithText("no hay corte que señalar", substring = true).assertDoesNotExist()
+    }
+
+    /**
+     * Un texto enlazado con el de aquí (docs/03 §5) se dice con su recuento, y la frase dice también lo que
+     * no se hizo: la ficha del texto es la de aquí y no se funde con la de la copia (P1 en las dos
+     * direcciones).
+     */
+    @Test
+    fun losTextosEnlazadosSeDicenConSuRecuentoYConLoQueNoSeFunde() {
+        restored(listOf(RestoreNotice.TextsRelinked(2)))
+        compose.onNodeWithText("2 texto(s) ya estaban aquí", substring = true).assertExists()
+        compose.onNodeWithText("la biblioteca no se duplica", substring = true).assertExists()
+        compose.onNodeWithText("La ficha de cada texto es la de aquí", substring = true).assertExists()
+        // Y no es un duplicado que se deje fuera.
+        compose.onNodeWithText("no entran", substring = true).assertDoesNotExist()
+        // Ni afirma que algo entre: restaurar dos veces el mismo fichero vuelve a enlazar los mismos textos
+        // sin escribir ninguna fila, y la frase tiene que seguir siendo verdad entonces (P1).
+        compose.onNodeWithText("no se pierde", substring = true).assertExists()
+        compose.onNodeWithText("lo que colgaba de ellos entra", substring = true).assertDoesNotExist()
+    }
+
+    /**
+     * El texto que no se enlaza da **su** causa, que sus trozos no coinciden: el mismo contenido con otro
+     * identificador lo tienen también los que sí se enlazan, y con los dos avisos juntos el mismo motivo
+     * explicaría dos resultados opuestos (P1).
+     */
+    @Test
+    fun unTextoQueNoSeEnlazaDiceQueEsPorSusTrozos() {
+        restored(listOf(RestoreNotice.DuplicateTexts(1), RestoreNotice.TextsRelinked(11)))
+        compose.onNodeWithText("1 texto(s) no entran", substring = true).assertExists()
+        compose.onNodeWithText("sus trozos no coinciden con los de aquí", substring = true).assertExists()
     }
 
     /**

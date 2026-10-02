@@ -13,6 +13,10 @@ import app.lectio.core.model.LevelProgressRecord
 import app.lectio.core.model.PredictedOutcome
 import app.lectio.core.model.PredictionDirection
 import app.lectio.core.model.PresentationSampleRecord
+import app.lectio.core.model.QualityTier
+import app.lectio.core.model.QuestionRecord
+import app.lectio.core.model.QuestionSetRecord
+import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SegmentKind
@@ -44,18 +48,66 @@ import java.time.Instant
  */
 class RestorePlanTest : StringSpec({
 
-    "un texto que ya está con otro id no entra, y se lleva con él lo que colgaba" {
-        // Es el conflicto por `contentHash` que pide docs/03 §5: la misma lectura importada dos
-        // veces. Si entrara, la biblioteca tendría dos veces el mismo texto; y su sesión no puede
-        // entrar sola, porque apuntaría a un `textId` que no se escribe.
+    "un texto que ya está con otro id y los mismos trozos se enlaza: todo lo que colgaba nombra el de aquí" {
+        // docs/03 §5, conflictos por `contentHash`, y la regla 3. Es el caso de los doce curados, que reciben
+        // un identificador nuevo en cada instalación: antes se tiraba todo lo que colgaba de ellos. Aquí va
+        // el volcado entero, con una fila en cada tabla que nombra un texto o un trozo.
+        val completo = FullExport.data().let { data ->
+            data.copy(transfers = data.transfers.map { it.copy(referenceSegmentId = "t1-c0") })
+        }
+
+        val plan = RestorePlan.of(completo, enlazable(), "Pixel 8")
+
+        withClue("ni el texto ni los trozos de la copia se escriben: ya están aquí") {
+            plan.write.texts.shouldBeEmpty()
+            plan.write.textSegments.shouldBeEmpty()
+        }
+        val w = plan.write
+        w.sessions.single().let { it.textId to it.segmentId } shouldBe ("A" to "A-k0")
+        w.steps.single().let { it.textId to it.segmentId } shouldBe ("A" to "A-k0")
+        w.questions.single().second.segmentId shouldBe "A-k0"
+        w.experimentSlots.single().let { it.textId to it.segmentId } shouldBe ("A" to "A-k0")
+        w.transfers.single().let { listOf(it.textId, it.segmentId, it.referenceSegmentId) } shouldBe
+            listOf("A", "A-k0", "A-c0")
+        withClue("el id de cada fila de la cola se rehace con el texto de aquí, o no chocaría con la suya") {
+            w.summaries.map { it.id } shouldContainExactly listOf("A/CHUNK/0", "A/CHAPTER/0")
+            w.summaries.map { it.textId }.toSet() shouldBe setOf("A")
+            w.summaries.map { it.segmentId } shouldContainExactly listOf("A-k0", "A-c0")
+        }
+        w.bookQuizzes.single().textId shouldBe "A"
+        w.bookQuizItems.map { it.chapterSegmentId } shouldContainExactly listOf("A-c0", "A-c0")
+        w.bookQuizItems.map { it.evidenceSegmentId } shouldContainExactly listOf("A-k0", null)
+        withClue("los conjuntos no cambian de id: los curados salen de su contenido, no del texto") {
+            w.questions.single().second.id shouldBe "qs1"
+        }
+        withClue("lo que no nombra texto ni trozo entra tal cual") {
+            w.answers shouldBe completo.answers
+            w.probes shouldBe completo.probes
+            w.blocks shouldBe completo.blocks
+            w.fatigue shouldBe completo.fatigue
+        }
+        withClue("y se dice que se enlazó, sin huérfanas ni duplicados") {
+            plan.notices shouldBe listOf(RestoreNotice.TextsRelinked(1))
+        }
+    }
+
+    "si sus trozos no coinciden no se enlaza, y cae en cascada como antes" {
+        // El caso de G282/G283, ahora solo para el que no se puede enlazar: la misma lectura importada dos
+        // veces con otro troceo. Si entrara, la biblioteca tendría dos veces el mismo texto; y su sesión no
+        // puede entrar sola, porque apuntaría a un `textId` que no se escribe.
         val backup = ExportData(
             texts = listOf(text(id = "t-nuevo", hash = "h1")),
             textSegments = listOf(segment(textId = "t-nuevo")),
             sessions = listOf(session(id = "s1", textId = "t-nuevo")),
             probes = listOf(probe("s1")),
         )
+        val aqui = ExistingKeys(
+            textIds = setOf("t-aqui"),
+            textIdsByContentHash = mapOf("h1" to "t-aqui"),
+            segmentIdsByKey = mapOf(textSegmentKey("t-aqui", SegmentKind.CHUNK, 0, "otro-troceo") to "t-aqui-seg0"),
+        )
 
-        val plan = RestorePlan.of(backup, ExistingKeys(textContentHashes = setOf("h1")), "Pixel 8")
+        val plan = RestorePlan.of(backup, aqui, "Pixel 8")
 
         plan.write.texts.shouldBeEmpty()
         withClue("y en cascada: el trozo, la sesión y su sonda") {
@@ -64,6 +116,69 @@ class RestorePlanTest : StringSpec({
             plan.write.probes.shouldBeEmpty()
         }
         plan.notices.filterIsInstance<RestoreNotice.DuplicateTexts>().single().count shouldBe 1
+        plan.notices.filterIsInstance<RestoreNotice.TextsRelinked>().shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable shouldBe
+            mapOf("textSegments" to 1, "sessions" to 1, "probes" to 1)
+    }
+
+    "es todo o nada: con un solo trozo que no coincide no se enlaza ninguno" {
+        // Enlazar la mitad dejaría sesiones de un trozo apuntando a uno de aquí y las del otro a uno que no
+        // existe: el texto se enlaza entero o no se enlaza.
+        val backup = ExportData(
+            texts = listOf(text(id = "t-nuevo", hash = "h1")),
+            textSegments = listOf(
+                segment(textId = "t-nuevo"),
+                segment(textId = "t-nuevo").copy(id = "t-nuevo-seg1", orderIndex = 1, contentHash = "hseg1"),
+            ),
+            sessions = listOf(session(id = "s1", textId = "t-nuevo").copy(segmentId = "t-nuevo-seg0")),
+        )
+
+        val plan = RestorePlan.of(backup, curadoAqui(), "Pixel 8")
+
+        plan.write.sessions.shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.DuplicateTexts>().single().count shouldBe 1
+        plan.notices.filterIsInstance<RestoreNotice.TextsRelinked>().shouldBeEmpty()
+    }
+
+    "los trozos de un texto enlazado no se cuentan como huérfanos" {
+        // docs/00 P1: no se escriben porque ya están aquí, no porque se pierdan. Contarlos como huérfanos
+        // diría que faltaba aquello de lo que colgaban, y no falta nada.
+        val backup = ExportData(
+            texts = listOf(text(id = "t-nuevo", hash = "h1")),
+            textSegments = listOf(segment(textId = "t-nuevo")),
+            sessions = listOf(session(id = "s1", textId = "t-nuevo").copy(segmentId = "t-nuevo-seg0")),
+        )
+
+        val plan = RestorePlan.of(backup, curadoAqui(), "Pixel 8")
+
+        plan.write.textSegments.shouldBeEmpty()
+        plan.write.sessions.single().let { it.textId to it.segmentId } shouldBe ("t-aqui" to "t-aqui-seg0")
+        plan.notices.filterIsInstance<RestoreNotice.Orphans>().shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.DuplicateTexts>().shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.TextsRelinked>().single().count shouldBe 1
+    }
+
+    "una respuesta a un conjunto curado se conserva, así que el conjunto no vuelve a parecer sin usar" {
+        // Regla 8 y docs/06 §1: el conjunto curado ya está sembrado aquí con el mismo id —sale de su
+        // contenido—, y lo que dice que está gastado son las respuestas. Si se cayeran con la sesión,
+        // `findUnused` lo serviría como virgen.
+        val backup = ExportData(
+            texts = listOf(text(id = "t-nuevo", hash = "h1")),
+            textSegments = listOf(segment(textId = "t-nuevo")),
+            sessions = listOf(session(id = "s1", textId = "t-nuevo").copy(segmentId = "t-nuevo-seg0")),
+            questions = listOf(preguntaCurada() to conjuntoCurado(segmentId = "t-nuevo-seg0")),
+            answers = listOf(answer("s1", questionId = "q-curada")),
+        )
+
+        val plan = RestorePlan.of(backup, curadoAqui().copy(questionSetIds = setOf("qs-curado")), "Pixel 8")
+
+        plan.write.answers.single().questionId shouldBe "q-curada"
+        plan.write.sessions.single().id shouldBe "s1"
+        withClue("el conjunto sigue en el plan apuntando al trozo de aquí; no reescribirlo es cosa del IGNORE") {
+            plan.write.questions.single().second.let { it.id to it.segmentId } shouldBe
+                ("qs-curado" to "t-aqui-seg0")
+        }
+        plan.notices.filterIsInstance<RestoreNotice.Orphans>().shouldBeEmpty()
     }
 
     "una sesión cuyo texto ya estaba CON EL MISMO id sí entra: su texto va a existir" {
@@ -429,7 +544,12 @@ class RestorePlanTest : StringSpec({
         // La plaza cuelga de su experimento y no del texto; para que también se caiga, sin experimento.
         val backup = completo.copy(experimentSlots = completo.experimentSlots.map { it.copy(runId = "e-no-esta") })
 
-        val plan = RestorePlan.of(backup, ExistingKeys(textContentHashes = setOf("h-t1")), "Pixel 8")
+        // El mismo contenido aquí con otro id y sin ninguno de sus trozos: no se puede enlazar.
+        val plan = RestorePlan.of(
+            backup,
+            ExistingKeys(textIds = setOf("t-otro"), textIdsByContentHash = mapOf("h-t1" to "t-otro")),
+            "Pixel 8",
+        )
 
         val huerfanas = plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable
         huerfanas.keys shouldBe FullExport.listsOf(completo).keys - ENTRAN_ENTERAS
@@ -444,14 +564,18 @@ class RestorePlanTest : StringSpec({
     }
 
     "la cola del modelo cuelga de su texto: sin él no entra, y se cuenta" {
-        // Como los trozos: sin su texto no hay qué resumir. Y un texto duplicado por contenido no entra,
-        // así que sus filas tampoco (docs/03 §5).
+        // Como los trozos: sin su texto no hay qué resumir. Y un texto duplicado por contenido que no se
+        // puede enlazar no entra, así que sus filas tampoco (docs/03 §5).
         val backup = ExportData(
             texts = listOf(text(id = "t1", hash = "h1")),
             summaries = listOf(FullExport.pendingSummary(), FullExport.doneSummary()),
         )
 
-        val plan = RestorePlan.of(backup, ExistingKeys(textContentHashes = setOf("h1")), "Pixel 8")
+        val plan = RestorePlan.of(
+            backup,
+            ExistingKeys(textIds = setOf("t-otro"), textIdsByContentHash = mapOf("h1" to "t-otro")),
+            "Pixel 8",
+        )
 
         plan.write.summaries.shouldBeEmpty()
         plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable["summaries"] shouldBe 2
@@ -548,6 +672,52 @@ private val ENTRAN_ENTERAS = setOf(
 )
 
 private val SNAPSHOT = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "lex-1", orpAbSeed = null)
+
+/**
+ * Lo que tendría una instalación nueva con el texto `t1` de [FullExport] ya cargado con otro id, `A`, y
+ * sus dos trozos con el mismo tipo, orden y contenido: es lo que hace con los curados `ImportCuratedText`.
+ */
+private fun enlazable() = ExistingKeys(
+    textIds = setOf("A"),
+    textIdsByContentHash = mapOf("h-t1" to "A"),
+    segmentIdsByKey = mapOf(
+        textSegmentKey("A", SegmentKind.CHAPTER, 0, "h-c0") to "A-c0",
+        textSegmentKey("A", SegmentKind.CHUNK, 0, "h-k0") to "A-k0",
+    ),
+)
+
+/** El texto de [text] con hash `h1`, ya aquí como `t-aqui` con su único trozo igual que el de [segment]. */
+private fun curadoAqui() = ExistingKeys(
+    textIds = setOf("t-aqui"),
+    textIdsByContentHash = mapOf("h1" to "t-aqui"),
+    segmentIdsByKey = mapOf(textSegmentKey("t-aqui", SegmentKind.CHUNK, 0, "hseg") to "t-aqui-seg0"),
+)
+
+private fun conjuntoCurado(segmentId: String) = QuestionSetRecord(
+    id = "qs-curado",
+    segmentId = segmentId,
+    segmentHash = "hseg",
+    generatorId = "CURATED",
+    generatorVersion = "1",
+    qualityTier = QualityTier.B,
+    variant = "A",
+    createdAt = Instant.parse("2026-09-20T10:00:00Z"),
+    language = "es",
+)
+
+private fun preguntaCurada() = QuestionRecord(
+    id = "q-curada",
+    questionSetId = "qs-curado",
+    orderIndex = 0,
+    type = QuestionType.MAIN_IDEA,
+    stem = "¿De qué trata?",
+    options = listOf("De las mareas", "Del viento", "De la sal", "De los ríos"),
+    correctIndex = 0,
+    optionCount = 4,
+    sourceCharStart = null,
+    sourceCharEnd = null,
+    isTrap = false,
+)
 
 private fun text(
     id: String,

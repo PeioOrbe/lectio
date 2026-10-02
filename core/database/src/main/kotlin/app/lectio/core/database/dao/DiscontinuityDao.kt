@@ -27,9 +27,10 @@ interface DiscontinuityDao {
     suspend fun insert(mark: DeviceDiscontinuityEntity): Long
 
     /**
-     * Todas, de la más antigua a la más reciente: es lo que el panel de docs/07 §8.2 dibuja como líneas
-     * verticales sobre las series por tiempo. Son un puñado de filas —una por cambio de móvil— y no
-     * hace falta acotarlas.
+     * Todas, de la más antigua a la más reciente: es lo que el panel de docs/07 §8.2 **tendría que**
+     * dibujar como líneas verticales sobre las series por tiempo. **Hoy no lo hace**: ninguna pantalla la
+     * lee todavía y las series del panel no se cortan; dibujarlas está pendiente. Son un puñado de filas
+     * —una por cambio de móvil— y no hace falta acotarlas.
      *
      * Ordena por la clave primaria, así que no necesita índice propio.
      */
@@ -38,6 +39,9 @@ interface DiscontinuityDao {
 
     /**
      * La más reciente, o null si nunca se restauró nada de otro móvil.
+     *
+     * La lee `RoomDataImporter` para no marcar dos veces el mismo cambio: si de una restauración no
+     * entra ninguna sesión y esta ya apunta a este móvil, no escribe otra.
      *
      * Existe para la otra mitad de §25d, **proponer volver a medir la línea base**: lo que decide si
      * hay que proponerlo es si la última discontinuidad es **posterior** a `user_profile.baselineMeasuredAt`,

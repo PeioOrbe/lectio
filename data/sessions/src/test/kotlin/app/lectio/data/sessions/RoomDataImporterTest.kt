@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.database.TimingDatabase
+import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.AdaptiveStateRecord
 import app.lectio.core.model.AdaptiveUpdateRecord
@@ -46,6 +47,7 @@ import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
@@ -83,6 +85,7 @@ import java.lang.reflect.Modifier
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -104,6 +107,9 @@ import org.robolectric.annotation.Config
  * dispositivo. Y comprueba lo que nadie piensa probar: que restaurar **dos veces** no duplique nada,
  * porque quien no está seguro de que la primera funcionó lo intenta otra vez.
  */
+// Un viaje de restauración por caso, sobre dos bases de verdad: partir la clase separaría los casos de las
+// bases, los volcados de ejemplo y los traductores que comparten.
+@Suppress("LargeClass")
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class RoomDataImporterTest {
@@ -394,6 +400,187 @@ class RoomDataImporterTest {
     }
 
     @Test
+    @Suppress("LongMethod") // una fila por tabla que nombra el texto o su trozo, y una comprobación por cada una
+    fun unCuradoQueYaEstaConOtroIdSeEnlazaYNoSePierdeNadaDeLoQueColgaba() = runTest {
+        // docs/03 §5 («detección de conflictos por contentHash») y la regla 3. Una instalación nueva carga
+        // los curados al arrancar con un id nuevo (A, con su trozo A0), y el volcado del móvil viejo los
+        // nombra con el suyo (B, B0). Antes, todo lo que colgaba de B se caía como huérfano: la sesión, el
+        // paso de una sesión con plan, la respuesta —y con ella el conjunto volvía a parecer sin usar— y la
+        // prueba de transferencia.
+        val aqui = texto().copy(id = "A", contentHash = "h-cur", contentPath = "texts/A.txt", isCurated = true)
+        destino.textDao().insert(aqui.toEntity())
+        destino.textDao().restoreTextSegments(listOf(trozo(id = "A0", textId = "A").toEntity()))
+        destino.questionDao().restoreSets(listOf(conjuntoCurado(segmentId = "A0").toEntity()))
+        destino.questionDao().restoreQuestions(listOf(preguntaCurada().toEntity()))
+
+        val viejo = aqui.copy(id = "B", contentPath = "texts/B.txt")
+        val lectura = sesion().copy(id = "s-lib", textId = "B", segmentId = "B0")
+        val conPlan = sesion().copy(
+            id = "s-plan",
+            textId = null,
+            segmentId = null,
+            planKind = SessionPlanKind.FULL,
+            startedAt = Instant.parse("2026-09-26T08:00:00Z"),
+            endedAt = Instant.parse("2026-09-26T08:30:00Z"),
+        )
+        val pasoDelPlan = SessionStepRecord(
+            sessionId = "s-plan",
+            stepIndex = 1,
+            kind = BlockKind.RSVP,
+            mode = ReadingMode.RSVP,
+            status = StepStatus.DONE,
+            textId = "B",
+            segmentId = "B0",
+            config = lectura.config,
+            startedAt = Instant.parse("2026-09-26T08:05:00Z"),
+            completedAt = Instant.parse("2026-09-26T08:07:00Z"),
+            completed = true,
+        )
+        val copia = ExportData(
+            texts = listOf(viejo),
+            textSegments = listOf(trozo(id = "B0", textId = "B")),
+            sessions = listOf(lectura, conPlan),
+            steps = listOf(SessionStepRecord.mirrorOf(lectura), pasoDelPlan),
+            questions = listOf(preguntaCurada() to conjuntoCurado(segmentId = "B0")),
+            answers = listOf(
+                AnswerRecord(
+                    sessionId = "s-lib", blockId = null, questionId = "q-cur", selectedIndex = 0, isCorrect = true,
+                    responseMillis = 3_000, confidence = null, delayBucket = DelayBucket.IMMEDIATE, stepIndex = 0,
+                    answeredAt = Instant.parse("2026-09-25T08:11:00Z"),
+                ),
+            ),
+            transfers = listOf(
+                TransferTestRecord(
+                    id = "tt-b", sessionId = "s-plan", stepIndex = 1, probe = 1, textId = "B", segmentId = "B0",
+                    referenceSegmentId = null, difficultyDelta = null, lengthRatio = null, matched = null,
+                ),
+            ),
+        )
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(volcadoDe(copia))
+
+        withClue("se dice que se enlazó, y no que se perdiera nada") {
+            informe.notices.filterIsInstance<RestoreNotice.TextsRelinked>().single().count shouldBe 1
+            informe.notices.filterIsInstance<RestoreNotice.Orphans>() shouldBe emptyList()
+            informe.notices.filterIsInstance<RestoreNotice.DuplicateTexts>() shouldBe emptyList()
+        }
+        withClue("la biblioteca no se duplica: ni el texto ni el trozo de la copia se escriben") {
+            destino.textDao().allForExport().map { it.id } shouldBe listOf("A")
+            destino.textDao().allSegmentsForExport().map { it.id } shouldBe listOf("A0")
+        }
+        withClue("la sesión y los dos pasos nombran el texto y el trozo de aquí") {
+            destino.sessionDao().allForExport().associate { it.id to (it.textId to it.segmentId) } shouldBe
+                mapOf("s-lib" to ("A" to "A0"), "s-plan" to (null to null))
+            destino.sessionDao().allStepsForExport().map { it.textId to it.segmentId } shouldBe
+                listOf("A" to "A0", "A" to "A0")
+        }
+        withClue("la respuesta entra, así que el conjunto curado no vuelve a parecer sin usar (regla 8)") {
+            destino.answerDao().allForExport().map { it.sessionId to it.questionId } shouldBe listOf("s-lib" to "q-cur")
+        }
+        destino.transferDao().allForExport().single().let { it.textId to it.segmentId } shouldBe ("A" to "A0")
+        withClue("y la biblioteca sabe cuándo se leyó A: lastReadAt sale de los pasos") {
+            val leidos = destino.sessionDao().observeReadingSummaries().first()
+            leidos.map { it.textId } shouldBe listOf("A")
+            leidos.single().lastReadAt shouldBe pasoDelPlan.startedAt
+        }
+    }
+
+    @Test
+    fun trasAutoBackupRestaurarElVolcadoDelMovilViejoMarcaElCorteAunqueNoEntreNingunaSesion() = runTest {
+        // docs/03 §5.1 y docs/10 §25d: «al restaurar en un dispositivo distinto se marca una discontinuidad».
+        // Auto Backup ya trajo `lectio.db` entera, con las sesiones del móvil viejo, así que del volcado no
+        // entra ninguna. Antes eso bastaba para no marcar, y era justo el caso del cambio de móvil.
+        destino.textDao().insert(texto().toEntity())
+        destino.sessionDao().insert(sesion(device = "Google Pixel 6").toEntity())
+        val json = volcadoDe(ExportData(texts = listOf(texto()), sessions = listOf(sesion(device = "Google Pixel 6"))))
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 9", relojFijo).restore(json)
+
+        informe.written["sessions"] shouldBe null
+        informe.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>().single().at shouldBe ahora
+        withClue("la marca dice de dónde y a cuál") {
+            val marca = destino.discontinuityDao().allForExport().single()
+            marca.fromDeviceModels shouldContainExactly listOf("Google Pixel 6")
+            marca.toDeviceModel shouldBe "Google Pixel 9"
+        }
+
+        // Y restaurar otra vez el mismo fichero, más tarde, no marca otro corte: ya hay uno hacia este móvil.
+        val masTarde = Clock.fixed(ahora.plusSeconds(3_600), ZoneOffset.UTC)
+        val segunda = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 9", masTarde).restore(json)
+
+        segunda.notices.filterIsInstance<RestoreNotice.DiscontinuityNotMarked>().size shouldBe 1
+        segunda.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>() shouldBe emptyList()
+        destino.discontinuityDao().allForExport().size shouldBe 1
+    }
+
+    @Test
+    fun conUnaMarcaViejaHaciaElMovilViejoTrasAutoBackupSeMarcaIgualElCorteHaciaEste() = runTest {
+        // El caso real de Auto Backup: `lectio.db` llega entera y con ella las marcas de los cambios de antes,
+        // así que la última apunta al móvil viejo y no a este. No basta con que haya alguna marca: lo que
+        // calla la segunda es que la última apunte **a este** móvil (docs/03 §5.1, docs/10 §25d).
+        destino.textDao().insert(texto().toEntity())
+        destino.sessionDao().insert(sesion(device = "Google Pixel 6").toEntity())
+        val corteViejo = Instant.parse("2026-03-01T10:00:00Z")
+        destino.discontinuityDao().insert(
+            DeviceDiscontinuityEntity(
+                detectedAt = corteViejo,
+                fromDeviceModels = listOf("Google Pixel 5"),
+                toDeviceModel = "Google Pixel 6",
+            ),
+        )
+        val json = volcadoDe(ExportData(texts = listOf(texto()), sessions = listOf(sesion(device = "Google Pixel 6"))))
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 9", relojFijo).restore(json)
+
+        informe.written["sessions"] shouldBe null
+        informe.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>().single().at shouldBe ahora
+        informe.notices.filterIsInstance<RestoreNotice.DiscontinuityNotMarked>() shouldBe emptyList()
+        withClue("quedan las dos: la de hace meses y la de ahora, hacia este móvil") {
+            destino.discontinuityDao().allForExport().map { it.detectedAt to it.toDeviceModel } shouldContainExactly
+                listOf(corteViejo to "Google Pixel 6", ahora to "Google Pixel 9")
+        }
+    }
+
+    @Test
+    fun siEntranSesionesDeOtroMovilSeMarcaAunqueYaHayaUnaMarcaHaciaEste() = runTest {
+        // La guarda solo calla la marca si **no entró ninguna sesión**: si entra historial de otro móvil que
+        // aquí no estaba, las series sí cambian y hay un corte que decir, aunque la última marca ya apunte a
+        // este móvil (regla 3 del KDoc de `markDiscontinuity`: en cualquier otro caso, se marca).
+        val marcaAnterior = Instant.parse("2026-09-20T10:00:00Z")
+        destino.discontinuityDao().insert(
+            DeviceDiscontinuityEntity(
+                detectedAt = marcaAnterior,
+                fromDeviceModels = listOf("Google Pixel 6"),
+                toDeviceModel = "Google Pixel 9",
+            ),
+        )
+        val json = volcadoDe(ExportData(texts = listOf(texto()), sessions = listOf(sesion(device = "Google Pixel 6"))))
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 9", relojFijo).restore(json)
+
+        informe.written["sessions"] shouldBe 1
+        informe.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>().single().at shouldBe ahora
+        informe.notices.filterIsInstance<RestoreNotice.DiscontinuityNotMarked>() shouldBe emptyList()
+        destino.discontinuityDao().allForExport().map { it.detectedAt } shouldContainExactly
+            listOf(marcaAnterior, ahora)
+    }
+
+    @Test
+    fun unVolcadoDelMismoModeloNoAvisaNiMarcaNada() = runTest {
+        // El formato del modelo es uno solo —fabricante, espacio y modelo—, así que el mismo móvil se escribe
+        // igual en el volcado y aquí: ni «otro dispositivo» ni ninguna marca.
+        val json = volcadoDe(ExportData(texts = listOf(texto()), sessions = listOf(sesion(device = "Google Pixel 7"))))
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 7", relojFijo).restore(json)
+
+        informe.notices.filterIsInstance<RestoreNotice.DifferentDevice>() shouldBe emptyList()
+        informe.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>() shouldBe emptyList()
+        informe.notices.filterIsInstance<RestoreNotice.DiscontinuityNotMarked>() shouldBe emptyList()
+        destino.discontinuityDao().allForExport() shouldBe emptyList()
+    }
+
+    @Test
     fun lasTresTablasDeLaV10ViajanEnElVolcado() = runTest {
         // El orden de las inserciones **es** el contrato: `experiment_slot.runId` es clave ajena con
         // CASCADE, así que escribir la plaza antes que su experimento haría fallar la inserción y con
@@ -652,6 +839,53 @@ class RoomDataImporterTest {
         deviceModel = device,
         appVersionCode = 42,
         config = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "lex-1", orpAbSeed = null),
+    )
+
+    /** Un trozo único de un texto curado: orden 0 y el mismo contenido en las dos instalaciones. */
+    private fun trozo(
+        id: String,
+        textId: String,
+    ) = TextSegmentRecord(
+        id = id,
+        textId = textId,
+        kind = SegmentKind.CHUNK,
+        label = "Trozo 1",
+        orderIndex = 0,
+        charStart = 0,
+        charEnd = 2_000,
+        contentHash = "h-cur-k0",
+        wordCount = 400,
+        syllableCount = 900,
+        difficultyScore = 0.5,
+        genreOverride = null,
+        hasQuestionSet = true,
+    )
+
+    /** El conjunto de un curado: su id sale de su contenido, así que es el mismo en las dos instalaciones. */
+    private fun conjuntoCurado(segmentId: String) = QuestionSetRecord(
+        id = "qs-cur",
+        segmentId = segmentId,
+        segmentHash = "h-cur-k0",
+        generatorId = "CURATED",
+        generatorVersion = "1",
+        qualityTier = QualityTier.B,
+        variant = "A",
+        createdAt = Instant.parse("2026-09-20T10:00:00Z"),
+        language = "es",
+    )
+
+    private fun preguntaCurada() = QuestionRecord(
+        id = "q-cur",
+        questionSetId = "qs-cur",
+        orderIndex = 0,
+        type = QuestionType.MAIN_IDEA,
+        stem = "¿De qué trata?",
+        options = listOf("De las mareas", "Del viento", "De la sal", "De los ríos"),
+        correctIndex = 0,
+        optionCount = 4,
+        sourceCharStart = null,
+        sourceCharEnd = null,
+        isTrap = false,
     )
 
     private object ConCuerpos : TextBodyStore {

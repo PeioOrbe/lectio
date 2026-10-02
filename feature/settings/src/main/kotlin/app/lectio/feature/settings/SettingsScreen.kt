@@ -726,7 +726,7 @@ private fun RestoreReportNote(report: RestoreReport) {
 }
 
 /**
- * Los diez casos de [RestoreNotice], cada uno con su cadena en los dos idiomas (docs/03 §5).
+ * Los once casos de [RestoreNotice], cada uno con su cadena en los dos idiomas (docs/03 §5).
  *
  * **El `when` es exhaustivo y eso es el mecanismo, no un detalle de estilo**: el día que la capa de datos
  * tenga algo nuevo que contar de una restauración, esto no compila hasta que ese hecho tenga su frase en
@@ -753,6 +753,12 @@ private fun noticeText(
 ): String = when (notice) {
     is RestoreNotice.DuplicateTexts -> stringResource(
         R.string.settings_data_notice_duplicate_texts,
+        formatCount(notice.count, locale),
+    )
+    // Dice también lo que no se ha hecho: la ficha del texto es la de aquí y no se funde con la de la copia
+    // (ver el KDoc del caso). Lo que sale de las lecturas sí queda bien, y eso no hace falta decirlo.
+    is RestoreNotice.TextsRelinked -> stringResource(
+        R.string.settings_data_notice_texts_relinked,
         formatCount(notice.count, locale),
     )
     is RestoreNotice.Orphans -> stringResource(

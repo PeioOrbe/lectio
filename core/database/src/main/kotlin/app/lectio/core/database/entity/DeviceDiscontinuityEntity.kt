@@ -43,9 +43,17 @@ import java.time.Instant
  * prometer que no haya cortes antes de la primera marca (docs/00 P1).
  *
  * **Quién la escribe y cuándo:** `RoomDataImporter`, dentro de la misma transacción que la
- * restauración, y **solo si de ese volcado entraron sesiones de verdad**. Si el volcado es de otro
- * móvil pero no aportó ninguna sesión —restaurar dos veces el mismo fichero—, las series no cambian y
- * no hay discontinuidad que marcar: escribirla sería afirmar un corte que no hubo.
+ * restauración, cuando el volcado trae sesiones de otro móvil (docs/03 §5.1). **Haya entrado o no alguna
+ * sesión**: tras un cambio de móvil con Auto Backup las sesiones del viejo ya están aquí y no entra
+ * ninguna, y ese es justo el cambio que hay que marcar. Lo único que no se marca es **restaurar dos veces
+ * el mismo fichero**: si no entró ninguna sesión y la última marca ya apunta a este móvil, otra diría que
+ * el hardware cambió dos veces.
+ *
+ * Una consecuencia que hay que saber: si este móvil ya tiene sesiones propias y ninguna marca —se cambió
+ * por Auto Backup, se leyó unos días y luego se restauró el volcado—, la marca queda con la fecha de la
+ * restauración, **detrás** de esas sesiones y no en el cambio de verdad. Marcar el cambio al arrancar lo
+ * colocaría bien, y está pendiente y sin decidir (ver arriba por qué no basta con deducirlo de las
+ * sesiones).
  */
 @Entity(tableName = "device_discontinuity")
 data class DeviceDiscontinuityEntity(
@@ -76,6 +84,10 @@ data class DeviceDiscontinuityEntity(
      * Room lo guarda como JSON por el convertidor de `List<String>` de [app.lectio.core.database.Converters].
      */
     val fromDeviceModels: List<String>,
-    /** El modelo de este móvil (`Build.MODEL`) en el momento de restaurar: el otro lado del corte. */
+    /**
+     * El modelo de este móvil en el momento de restaurar, con el mismo formato que `session.deviceModel`
+     * (fabricante, espacio y modelo): el otro lado del corte. Es con lo que se reconoce que ya hay una
+     * marca hacia este dispositivo, así que los dos tienen que salir del mismo formato.
+     */
     val toDeviceModel: String,
 )
