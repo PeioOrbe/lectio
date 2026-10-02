@@ -8,6 +8,10 @@ import java.io.OutputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 /**
  * La copia diaria de punta a punta: decidir, escribir y anotar (docs/03 §5.1 punto 2, docs/10 §24c).
@@ -24,7 +28,13 @@ import java.time.ZoneId
  *   ella creyendo que son de días distintos.
  * - **Que lo que se escribe sea el volcado completo** y no el CSV de sesiones: es el fichero de
  *   restaurar (docs/03 §5).
+ * - **Que no se escriba mientras una pantalla presenta** (docs/02 §2.3, contrato de [PresentationGate]):
+ *   el volcado lee las dos bases enteras y escribe megabytes, y lo que le quite a una línea temporal
+ *   medida se anotaría como un fallo de timing. Y que si no toca copiar, no se espere a nadie.
+ *
+ * Cada caso construye su propia [PresentationGate]: la del proceso no se comparte entre tests.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class RunDailyExportTest : StringSpec({
 
     val madrid = ZoneId.of("Europe/Madrid")
@@ -82,7 +92,8 @@ class RunDailyExportTest : StringSpec({
         val state = FakeState()
         val backups = FakeBackups(::written)
 
-        val report = RunDailyExport(state, FakeExporter(), backups, madrid)(Instant.parse("2026-09-25T20:00:00Z"))
+        val export = RunDailyExport(state, FakeExporter(), backups, madrid, PresentationGate())
+        val report = export(Instant.parse("2026-09-25T20:00:00Z"))
 
         report shouldBe DailyExportReport.NotNeeded(DailyExportDecision.NothingToExport)
         backups.days shouldBe emptyList<LocalDate>()
@@ -94,7 +105,8 @@ class RunDailyExportTest : StringSpec({
         val exporter = FakeExporter()
         val backups = FakeBackups(::written)
 
-        val report = RunDailyExport(state, exporter, backups, madrid)(Instant.parse("2026-09-25T20:00:00Z"))
+        val export = RunDailyExport(state, exporter, backups, madrid, PresentationGate())
+        val report = export(Instant.parse("2026-09-25T20:00:00Z"))
 
         report shouldBe DailyExportReport.Attempted(written(LocalDate.of(2026, 9, 25)))
         exporter.formats shouldBe listOf(ExportFormat.FULL_JSON)
@@ -110,7 +122,8 @@ class RunDailyExportTest : StringSpec({
         val state = FakeState(activity = Instant.parse("2026-09-25T17:00:00Z"))
         val backups = FakeBackups { DailyBackupOutcome.Failed(DailyBackupStore.fileNameFor(it), "sin sitio") }
 
-        val report = RunDailyExport(state, FakeExporter(), backups, madrid)(Instant.parse("2026-09-25T20:00:00Z"))
+        val export = RunDailyExport(state, FakeExporter(), backups, madrid, PresentationGate())
+        val report = export(Instant.parse("2026-09-25T20:00:00Z"))
 
         report shouldBe DailyExportReport.Attempted(
             DailyBackupOutcome.Failed("lectio-full-2026-09-25.json", "sin sitio"),
@@ -124,7 +137,8 @@ class RunDailyExportTest : StringSpec({
         val state = FakeState(activity = Instant.parse("2026-09-25T17:00:00Z"))
         val backups = FakeBackups { DailyBackupOutcome.NotSupported(apiLevel = 27, requiredApiLevel = 29) }
 
-        val report = RunDailyExport(state, FakeExporter(), backups, madrid)(Instant.parse("2026-09-25T20:00:00Z"))
+        val export = RunDailyExport(state, FakeExporter(), backups, madrid, PresentationGate())
+        val report = export(Instant.parse("2026-09-25T20:00:00Z"))
 
         report shouldBe DailyExportReport.Attempted(DailyBackupOutcome.NotSupported(27, 29))
         withClue("y se puede contar en Ajustes: no es un fallo, es que en este móvil no hay copia") {
@@ -137,7 +151,8 @@ class RunDailyExportTest : StringSpec({
         val state = FakeState(activity = Instant.parse("2026-09-25T17:00:00Z"))
         val backups = FakeBackups { DailyBackupOutcome.AlreadyThere(DailyBackupStore.fileNameFor(it), estaManana) }
 
-        RunDailyExport(state, FakeExporter(), backups, madrid)(Instant.parse("2026-09-25T20:00:00Z"))
+        val export = RunDailyExport(state, FakeExporter(), backups, madrid, PresentationGate())
+        export(Instant.parse("2026-09-25T20:00:00Z"))
 
         withClue("la fecha del fichero, no la de ahora: «copiado ahora mismo» sería inventado") {
             state.recorded shouldBe estaManana
@@ -152,8 +167,85 @@ class RunDailyExportTest : StringSpec({
         )
         val backups = FakeBackups(::written)
 
-        RunDailyExport(state, FakeExporter(), backups, madrid)(Instant.parse("2026-09-25T22:30:00Z"))
+        val export = RunDailyExport(state, FakeExporter(), backups, madrid, PresentationGate())
+        export(Instant.parse("2026-09-25T22:30:00Z"))
 
         backups.days shouldBe listOf(LocalDate.of(2026, 9, 26))
+    }
+
+    "con la puerta ocupada no escribe hasta que se libera, y entonces escribe y anota" {
+        runTest {
+            val gate = PresentationGate()
+            val state = FakeState(activity = Instant.parse("2026-09-25T17:00:00Z"))
+            val exporter = FakeExporter()
+            val backups = FakeBackups(::written)
+            gate.enter()
+
+            val runExport = RunDailyExport(state, exporter, backups, madrid, gate)
+            val run = async { runExport(Instant.parse("2026-09-25T20:00:00Z")) }
+            runCurrent()
+
+            withClue("con una pantalla presentando no se vuelca nada ni se anota nada") {
+                run.isActive shouldBe true
+                backups.days shouldBe emptyList<LocalDate>()
+                exporter.formats shouldBe emptyList<ExportFormat>()
+                state.recorded.shouldBeNull()
+            }
+
+            gate.exit()
+            runCurrent()
+
+            run.await() shouldBe DailyExportReport.Attempted(written(LocalDate.of(2026, 9, 25)))
+            backups.days shouldBe listOf(LocalDate.of(2026, 9, 25))
+            exporter.formats shouldBe listOf(ExportFormat.FULL_JSON)
+            state.recorded shouldBe Instant.parse("2026-09-25T20:00:05Z")
+        }
+    }
+
+    "si no toca copiar, no espera a la puerta aunque esté ocupada" {
+        runTest {
+            val gate = PresentationGate()
+            gate.enter()
+            val hoy = Instant.parse("2026-09-25T06:00:00Z")
+            val nothing = FakeState()
+            val alreadyToday = FakeState(activity = Instant.parse("2026-09-25T07:00:00Z"), lastExport = hoy)
+            val backups = FakeBackups(::written)
+
+            val emptyExport = RunDailyExport(nothing, FakeExporter(), backups, madrid, gate)
+            val empty = async { emptyExport(Instant.parse("2026-09-25T20:00:00Z")) }
+            val todayExport = RunDailyExport(alreadyToday, FakeExporter(), backups, madrid, gate)
+            val today = async { todayExport(Instant.parse("2026-09-25T20:00:00Z")) }
+            runCurrent()
+
+            withClue("decidir no toca la puerta: la respuesta llega con la pantalla todavía presentando") {
+                empty.isCompleted shouldBe true
+                today.isCompleted shouldBe true
+            }
+            empty.await() shouldBe DailyExportReport.NotNeeded(DailyExportDecision.NothingToExport)
+            today.await() shouldBe DailyExportReport.NotNeeded(DailyExportDecision.AlreadyToday(hoy))
+            backups.days shouldBe emptyList<LocalDate>()
+        }
+    }
+
+    "si el trabajo se cancela mientras espera a la puerta, no escribe ni anota: mañana vuelve a tocar" {
+        runTest {
+            val gate = PresentationGate()
+            val state = FakeState(activity = Instant.parse("2026-09-25T17:00:00Z"))
+            val backups = FakeBackups(::written)
+            gate.enter()
+
+            val runExport = RunDailyExport(state, FakeExporter(), backups, madrid, gate)
+            val run = async { runExport(Instant.parse("2026-09-25T20:00:00Z")) }
+            runCurrent()
+            run.cancel()
+            gate.exit()
+            runCurrent()
+
+            run.isCancelled shouldBe true
+            backups.days shouldBe emptyList<LocalDate>()
+            withClue("una marca aquí daría el día por copiado sin copia") {
+                state.recorded.shouldBeNull()
+            }
+        }
     }
 })

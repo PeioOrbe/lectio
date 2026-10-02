@@ -15,6 +15,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import app.lectio.core.model.DeviceModel
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.PresentationGate
 import java.util.WeakHashMap
@@ -133,12 +134,15 @@ private fun highestRefreshMode(context: Context): Int {
  * El dispositivo tal como está ahora (docs/03 §2.3). Lo comparten todo lo que abre una sesión o guarda
  * una medida —el lector, el modo 1, los ejercicios—: todas las filas tienen que describir la misma
  * máquina de la misma manera, y el refresco es el que da el periodo de fotograma (`frameNanosOf`).
+ *
+ * El modelo sale de [DeviceModel.of], la misma función con la que el importador nombra este móvil al
+ * restaurar: con dos formatos, restaurar en el mismo móvil avisaba de otro dispositivo (docs/10 §25d).
  */
 fun deviceContext(context: Context): DeviceContext {
     val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     val info = context.packageManager.getPackageInfo(context.packageName, 0)
     return DeviceContext(
-        deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
+        deviceModel = DeviceModel.of(Build.MANUFACTURER, Build.MODEL),
         appVersionCode = PackageInfoCompat.getLongVersionCode(info).toInt(),
         displayRefreshHz = ContextCompat.getDisplayOrDefault(context).mode.refreshRate,
         powerSaveActive = power.isPowerSaveMode,

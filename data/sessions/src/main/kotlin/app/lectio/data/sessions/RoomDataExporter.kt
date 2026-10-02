@@ -36,9 +36,11 @@ import java.time.Clock
  * **No es una instantánea coherente.** Cada consulta ve la base en el momento en que corre, y una
  * sesión que se cierre a la mitad de la exportación puede salir a medias —su fila sí, su último
  * fragmento no—. No se resuelve con una transacción porque la exportación es larga y bloquearía la
- * escritura de quien esté leyendo justo entonces; y el caso real —la copia automática diaria— corre
- * cuando nadie entrena. Queda dicho porque quien analice dos exportaciones seguidas puede ver la
- * diferencia y merece saber de dónde sale.
+ * escritura de quien esté leyendo justo entonces. La copia automática diaria **empieza** cuando
+ * ninguna pantalla presenta, porque `RunDailyExport` espera a la puerta de la presentación
+ * (`PresentationGate`, docs/02 §2.3) antes de llamar aquí; pero una lectura que se abra con la copia ya
+ * en marcha no la para, y la exportación manual no mira la puerta. Queda dicho porque quien analice
+ * dos exportaciones seguidas puede ver la diferencia y merece saber de dónde sale.
  */
 class RoomDataExporter(
     private val lectio: LectioDatabase,

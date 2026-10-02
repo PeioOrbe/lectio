@@ -20,14 +20,22 @@ import kotlinx.coroutines.flow.map
  * cola corre al salir de él, no entre dos trozos—, el modo 1, los ejercicios y el calentamiento. El
  * cuestionario inmediato no presenta y no la toma. Ningún ViewModel la toma a mano.
  *
- * **Quién la mira.** El área 2, siempre por constructor: la cola (`ProcessSummaryQueue`), quien la
- * despierta (`SummaryQueueGate`) y quien encola (`EnqueueBookSummaries`) reciben esta clase y nunca
- * leen [process]; [process] lo leen solo `PresentationWindowEffects` y el enlace de Hilt que la
- * entrega. El contrato, para quien llama al modelo:
+ * **Quién la mira.** Siempre por constructor, y nadie lee [process] salvo `PresentationWindowEffects` y
+ * el enlace de Hilt que la entrega (`SummaryModule`):
+ *
+ * - el área 2: la cola (`ProcessSummaryQueue`), quien la despierta (`SummaryQueueGate`) y quien encola
+ *   (`EnqueueBookSummaries`);
+ * - la copia diaria (`RunDailyExport`), que vuelca las dos bases enteras y escribe megabytes: hace
+ *   [awaitIdle] después de decidir que toca y justo antes de escribir, y si no toca no espera.
+ *
+ * El contrato, para quien llama al modelo:
  *
  * - no empezar ninguna petición con [presenting] a true: [awaitIdle] antes de cada una;
  * - y otra vez antes de **tratar** cada respuesta, que también es CPU mientras alguien mide;
  * - si la puerta se ocupa durante una llamada, cancelarla y no gastar intento.
+ *
+ * La copia diaria solo cumple el primero: una pasada ya empezada no se interrumpe si después se abre
+ * una lectura, porque es breve y cortarla dejaría un fichero a medias sin anotar.
  *
  * Es la regla 4 vista desde fuera del lector: el trabajo del modelo no temporiza nada, pero le quita
  * CPU y memoria a una línea temporal que se mide con `System.nanoTime`, y un fotograma perdido por eso

@@ -100,4 +100,29 @@ class DecideDailyExportTest : StringSpec({
             state.recorded shouldBe null
         }
     }
+
+    "una marca en un día posterior a hoy no frena la copia: toca" {
+        // El reloj iba adelantado al copiar, o se cambió la fecha a mano: la marca dice día 28 y hoy es
+        // el 25. Sin la rama de la marca futura, la actividad de hoy (anterior a la marca) daría «nada
+        // nuevo» cada día hasta el 28, y la marca solo se reescribe al copiar (docs/03 §5.1).
+        val delFuturo = Instant.parse("2026-09-28T10:00:00Z")
+        val state = FakeState(activity = Instant.parse("2026-09-25T17:00:00Z"), lastExport = delFuturo)
+
+        val decision = decide(state)(Instant.parse("2026-09-25T20:00:00Z"))
+
+        withClue("un día con actividad acaba copiado: una marca de un día que no ha llegado no cuenta") {
+            decision shouldBe DailyExportDecision.Export
+        }
+    }
+
+    "una marca futura del mismo día local sigue siendo «hoy ya se copió»" {
+        // 23:00 en Madrid del día 25 cuando son las 22:00: una hora por delante, pero el mismo día. El
+        // orden de las ramas importa: AlreadyToday va antes que la marca futura.
+        val dentroDeUnaHora = Instant.parse("2026-09-25T21:00:00Z")
+        val state = FakeState(activity = Instant.parse("2026-09-25T17:00:00Z"), lastExport = dentroDeUnaHora)
+
+        val decision = decide(state)(Instant.parse("2026-09-25T20:00:00Z"))
+
+        decision shouldBe DailyExportDecision.AlreadyToday(dentroDeUnaHora)
+    }
 })

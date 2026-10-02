@@ -14,6 +14,7 @@ import app.lectio.core.database.dao.RetentionDao
 import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TimingDao
 import app.lectio.core.datastore.DataStoreDailyExportMark
+import app.lectio.core.model.DeviceModel
 import app.lectio.data.sessions.AndroidProbeNotifier
 import app.lectio.data.sessions.FrequencyWordPoolSource
 import app.lectio.data.sessions.ProbeNotifier
@@ -43,6 +44,7 @@ import app.lectio.domain.FatigueRepository
 import app.lectio.domain.IdSource
 import app.lectio.domain.LastActivitySource
 import app.lectio.domain.LevelRepository
+import app.lectio.domain.PresentationGate
 import app.lectio.domain.ProfileRepository
 import app.lectio.domain.RescheduleRetention
 import app.lectio.domain.RetentionRepository
@@ -197,18 +199,28 @@ object SessionsModule {
      * cuando el lector viaja o cambia la del sistema: un singleton se quedaría con la de cuando arrancó
      * el proceso y el día local del nombre del fichero sería el de otro sitio. Y **no** sale de `Clock`,
      * que en este proyecto es `Clock.systemUTC()`: su zona es UTC, no la del lector.
+     *
+     * **La puerta es la del proceso**, la que provee `SummaryModule` ([PresentationGate.process]) y
+     * sostienen las pantallas que miden: con otra instancia, la copia esperaría a una puerta que nadie
+     * ocupa y volcaría las bases en mitad de una lectura (docs/02 §2.3).
      */
     @Provides
     fun runDailyExport(
         state: ExportStateStore,
         exporter: DataExporter,
         backups: DailyBackupStore,
-    ): RunDailyExport = RunDailyExport(state, exporter, backups, ZoneId.systemDefault())
+        gate: PresentationGate,
+    ): RunDailyExport = RunDailyExport(state, exporter, backups, ZoneId.systemDefault(), gate)
 
     /**
      * Quien restaura una copia (docs/03 §5). Recibe el modelo de ESTE móvil para poder avisar de que
      * la copia viene de otro: sin el aviso, un salto de 40 WPM al cambiar de dispositivo parecería
      * progreso (docs/10 §25d).
+     *
+     * **Con [DeviceModel.of]**, el mismo formato con que `deviceContext` lo guarda en cada sesión. Antes
+     * se pasaba `Build.MODEL` a secas, la restauración lo comparaba con «fabricante modelo» y restaurar
+     * en el mismo móvil daba siempre «otro dispositivo», con una marca de discontinuidad falsa que nada
+     * borra.
      */
     @Provides
     @Singleton
@@ -216,7 +228,7 @@ object SessionsModule {
         lectio: LectioDatabase,
         timing: TimingDatabase,
         bodies: TextBodyStore,
-    ): DataImporter = RoomDataImporter(lectio, timing, bodies, Build.MODEL)
+    ): DataImporter = RoomDataImporter(lectio, timing, bodies, DeviceModel.of(Build.MANUFACTURER, Build.MODEL))
 
     /**
      * El `versionCode` del paquete instalado, que cada exportación deja escrito: sin él, dos ficheros

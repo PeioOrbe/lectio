@@ -10,14 +10,18 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
+import app.lectio.data.sessions.di.SessionsModule
+import app.lectio.data.sessions.di.SummaryModule
 import app.lectio.domain.DailyBackupOutcome
 import app.lectio.domain.DailyBackupStore
 import app.lectio.domain.DataExporter
 import app.lectio.domain.ExportFormat
 import app.lectio.domain.ExportStateStore
+import app.lectio.domain.PresentationGate
 import app.lectio.domain.RunDailyExport
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.time.Clock
@@ -25,6 +29,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -45,6 +52,9 @@ import org.robolectric.annotation.Config
  *    política del reintento, que está en el caso de uso: mañana se vuelve a mirar.
  *  - **Que el trabajo periódico quede puesto una sola vez.** Con dos, la copia se intentaría dos veces al
  *    día; sin ninguno, nunca.
+ *  - **Que el cableado de Hilt pase la puerta que recibe y que esa puerta sea la del proceso.** El
+ *    constructor de `RunDailyExport` es público, así que un `PresentationGate()` nuevo en el módulo
+ *    compilaría y la copia esperaría a una puerta que nadie ocupa (docs/02 §2.3).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -98,11 +108,43 @@ class DailyExportWorkerTest {
         vivos shouldBe 1
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun laCopiaQueMontaElModuloEsperaALaPuertaQueRecibe() = runTest {
+        val estado = Estado(actividad = ahora.minusSeconds(3_600), ultimaCopia = null)
+        val carpeta = Carpeta()
+        val puerta = PresentationGate()
+        val export = SessionsModule.runDailyExport(estado, Volcado(), carpeta, puerta)
+
+        puerta.enter()
+        val run = async { export(ahora) }
+        runCurrent()
+        withClue("con la puerta que recibe ocupada, la copia del módulo no escribe ni anota") {
+            run.isActive shouldBe true
+            carpeta.dias shouldBe emptyList()
+            estado.ultimaCopia shouldBe null
+        }
+
+        puerta.exit()
+        runCurrent()
+        run.isCompleted shouldBe true
+        carpeta.dias.size shouldBe 1
+        estado.ultimaCopia shouldBe ahora
+    }
+
+    @Test
+    fun laPuertaQueEntregaHiltEsLaDelProceso() {
+        // La que ocupan las pantallas que presentan (`PresentationWindowEffects`): con otra instancia, la
+        // copia, la cola del modelo y quien la despierta mirarían una puerta que nadie ocupa.
+        SummaryModule.presentationGate() shouldBeSameInstanceAs PresentationGate.process
+    }
+
     private fun trabajador(
         estado: ExportStateStore,
         carpeta: DailyBackupStore,
     ): DailyExportWorker {
-        val export = RunDailyExport(estado, Volcado(), carpeta, ZoneId.of("Europe/Madrid"))
+        // Una puerta propia y libre: nadie presenta en un test del trabajador, y la del proceso no se comparte.
+        val export = RunDailyExport(estado, Volcado(), carpeta, ZoneId.of("Europe/Madrid"), PresentationGate())
         val fabrica = object : WorkerFactory() {
             override fun createWorker(
                 appContext: Context,
