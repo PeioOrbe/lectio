@@ -11,6 +11,7 @@ import app.lectio.domain.ReadingCards
 import app.lectio.domain.RetentionCard
 import app.lectio.domain.StepQuestionSplit
 import app.lectio.domain.SustainableSeriesCard
+import app.lectio.engine.metrics.ScoreFormula
 import java.time.Instant
 import kotlin.math.roundToInt
 
@@ -68,7 +69,7 @@ data class StatsUiState(
  * En una sesión con plan ([planKind] distinto de `READING`) los números, [mode], [title] y [excluded]
  * son los de su texto del nivel, el paso que la fila de la sesión resume (`closedWithSteps`): así el WPM
  * va con la comprensión de la misma lectura (regla 2). Sus demás lecturas medidas cuentan en las medias de
- * su modo.
+ * su modo. Un experimento no tiene texto del nivel y lee un solo texto: la fila lleva el de esa lectura.
  */
 data class SessionRow(
     val id: String,
@@ -76,8 +77,10 @@ data class SessionRow(
     val startedAt: Instant,
     val mode: ReadingMode,
     /**
-     * null: una sesión con plan que se cerró sin llegar a leer su texto del nivel. No hay lectura que
-     * resumir, y un «0 WPM» se leería como una medida.
+     * null: no hay lectura que resumir, y un «0 WPM» se leería como una medida. Pasa con una sesión con plan
+     * que se cerró sin llegar a leer su texto del nivel (o su texto, en un experimento), con una sesión de un
+     * texto que no presentó ninguna palabra, y siempre con la línea base y con una ronda de transferencia,
+     * que ninguna de sus lecturas resume, aunque la ronda tenga una sola prueba.
      */
     val achievedWpm: Double?,
     val comprehension: Double?,
@@ -123,6 +126,12 @@ data class ReadingRow(
      * no lo guarda, y su comprensión solo existe con cuatro o más (el suelo del generador y de Ajustes, G51).
      */
     val items: Int? = null,
+    /**
+     * La fórmula de su velocidad efectiva (`session_step.scoreFormulaId`, docs/10 §122d), o
+     * [ScoreFormula.NONE] si la fila no la dice. Dos fórmulas dan números distintos del mismo par de velocidad
+     * y comprensión, así que la media efectiva solo junta las de una (G331, [summaryOf]).
+     */
+    val scoreFormulaId: String = ScoreFormula.NONE,
 ) {
     /**
      * Su comprensión es una medida por sí sola (G51, [StepQuestionSplit.measuresAlone]). La de un paso del
@@ -148,8 +157,19 @@ data class ReadingRow(
  * preguntas cada una, se cuentan aparte, en recuento y por modo ([counted]), como en el resumen de la
  * sesión: «2 de 3», no «67 %» (docs/06 §7).
  *
+ * **La velocidad efectiva media sale de una sola fórmula** (G331, docs/10 §122d): las dos que se pueden
+ * elegir en Ajustes dan números distintos de la misma lectura, y una media que las mezclara subiría o
+ * bajaría por un ajuste y no por el lector. Se elige como en el panel (`SameScoreFormula`): la conocida con
+ * más lecturas medidas y, a igualdad, la primera vista. Las demás se cuentan aparte y se dicen. El WPM y la
+ * comprensión medios no dependen de la fórmula y van sobre todas las medidas.
+ *
  * @property sessions las sesiones cerradas.
  * @property hasPlans alguna es una sesión con plan: entonces las lecturas no son las sesiones, y se dice.
+ * @property scoreFormulaId la fórmula de las velocidades efectivas medias, o null si ninguna lectura medida
+ *   dice la suya. **Nunca el centinela** [ScoreFormula.NONE].
+ * @property otherScoreFormula las lecturas medidas con otra fórmula conocida: fuera de la media efectiva.
+ * @property unknownScoreFormula las lecturas medidas cuya fila no dice la fórmula: fuera de la media efectiva,
+ *   porque no se sabe en qué escala están.
  */
 data class StatsSummary(
     val sessions: Int = 0,
@@ -170,6 +190,9 @@ data class StatsSummary(
      */
     val counted: List<CountedMode> = emptyList(),
     val hasPlans: Boolean = false,
+    val scoreFormulaId: String? = null,
+    val otherScoreFormula: Int = 0,
+    val unknownScoreFormula: Int = 0,
 ) {
     /** Las de [counted]: dentro del análisis, pero con muy pocos ítems para un porcentaje. */
     val fewItems: Int get() = counted.sumOf { it.readings }
@@ -193,7 +216,10 @@ data class ModeSummary(
     val meanWpm: Double,
     /** Comprensión bruta media. */
     val meanComprehension: Double,
-    /** Velocidad efectiva media; null si ninguna de sus lecturas la tiene. */
+    /**
+     * Velocidad efectiva media, solo de sus lecturas con la fórmula del resumen ([StatsSummary.scoreFormulaId]);
+     * null si ninguna de ellas la tiene.
+     */
     val meanEffectiveWpm: Double?,
     /** El texto continuo en dos columnas, aparte del modo 1 ([ReadingRow.inColumns]). */
     val inColumns: Boolean = false,
@@ -223,6 +249,10 @@ fun summaryOf(
     hasPlans: Boolean = false,
 ): StatsSummary {
     val (measured, few) = readings.filter { it.comprehension != null && !it.excluded }.partition { it.measuresAlone }
+    val (known, unknown) = measured.partition { it.scoreFormulaId != ScoreFormula.NONE }
+    // La fórmula con más lecturas medidas; a igualdad, la primera vista (`eachCount` guarda el orden de
+    // llegada y `maxByOrNull` se queda con el primer máximo), igual que `SameScoreFormula.of` en el panel.
+    val formula = known.groupingBy { it.scoreFormulaId }.eachCount().maxByOrNull { it.value }?.key
     return StatsSummary(
         sessions = sessions,
         total = readings.size,
@@ -238,7 +268,10 @@ fun summaryOf(
                 measured = rows.size,
                 meanWpm = rows.map { it.achievedWpm }.average(),
                 meanComprehension = rows.mapNotNull { it.comprehension }.average(),
-                meanEffectiveWpm = rows.mapNotNull { it.effectiveWpm }.averageOrNull(),
+                // Solo las de la fórmula elegida (G331): dos fórmulas no se promedian.
+                meanEffectiveWpm = rows.filter { it.scoreFormulaId == formula }
+                    .mapNotNull { it.effectiveWpm }
+                    .averageOrNull(),
                 inColumns = condition.inColumns,
             )
         },
@@ -254,6 +287,9 @@ fun summaryOf(
             )
         },
         hasPlans = hasPlans,
+        scoreFormulaId = formula,
+        otherScoreFormula = known.count { it.scoreFormulaId != formula },
+        unknownScoreFormula = unknown.size,
     )
 }
 

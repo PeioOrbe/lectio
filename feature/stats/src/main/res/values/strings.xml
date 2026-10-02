@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stats_title">Estadísticas</string>
-    <string name="stats_sessions">%1$d lecturas en %2$d sesiones; %3$d con la comprensión medida</string>
+    <!-- «12 lecturas en 1 sesión; 9 con la comprensión medida»: los dos recuentos llevan su plural. -->
+    <string name="stats_sessions">%1$s en %2$s; %3$d con la comprensión medida</string>
+    <plurals name="stats_sessions_readings">
+        <item quantity="one">%1$d lectura</item>
+        <item quantity="other">%1$d lecturas</item>
+    </plurals>
+    <plurals name="stats_sessions_sessions">
+        <item quantity="one">%1$d sesión</item>
+        <item quantity="other">%1$d sesiones</item>
+    </plurals>
     <string name="stats_nothing_measured">Todavía no hay ninguna lectura con la comprensión medida, así que no hay medias que enseñar. Responde el cuestionario al terminar un trozo y aparecerán aquí.</string>
     <string name="stats_mean_effective">Velocidad efectiva media</string>
     <string name="stats_mean_wpm">WPM real medio</string>
@@ -45,6 +54,9 @@
     <string name="stats_plan_row_note">Los números son los del texto del nivel; sus demás lecturas medidas cuentan en las medias de su modo.</string>
     <string name="stats_plan_row_not_read">Se cerró antes del texto del nivel: no hay lectura que resumir aquí.</string>
     <string name="stats_baseline_row">La línea base lee dos textos y ninguno resume la sesión: cada uno cuenta en las medias de su modo.</string>
+    <!-- No dice qué prueba es cada una (docs/10 §134c), y vale también para una ronda de una sola prueba. -->
+    <string name="stats_transfer_row">Una ronda de transferencia no se resume en una fila: cada una de sus pruebas cuenta en las medias de su modo.</string>
+    <string name="stats_row_not_read">Se cerró antes de presentar el texto: no hay lectura que resumir aquí.</string>
     <!-- G51: con menos de cuatro preguntas (el par de la completa, tres cada una) una lectura no es una medida por sí sola: fuera de las medias y en recuento. -->
     <plurals name="stats_counted_note">
         <item quantity="one">Fuera de las medias, %1$d lectura con menos de cuatro preguntas, como las del par de la sesión completa: con tan pocas, un porcentaje fingiría una precisión que no hay. En recuento: %2$s.</item>
@@ -125,7 +137,10 @@
     <string name="stats_card_no_trend">Aún no hay datos suficientes para una tendencia: hacen falta %1$d puntos y hay %2$d.</string>
     <string name="stats_card_trend">Recta ajustada a %1$d puntos: de %2$s a %3$s.</string>
     <string name="stats_card_wpm">%1$d WPM</string>
-    <string name="stats_card_readings">Sobre %1$d lecturas</string>
+    <plurals name="stats_card_readings">
+        <item quantity="one">Sobre %1$d lectura</item>
+        <item quantity="other">Sobre %1$d lecturas</item>
+    </plurals>
     <string name="stats_card_probes_drawn">%1$d puntos son sondeos, marcados con un cuadro: leen por encima del techo a propósito, y se dibujan porque esta tarjeta no promedia nada.</string>
 
     <!-- Velocidad sostenible: un WPM que lleva su comprensión en la definición (docs/04 §6.2). -->

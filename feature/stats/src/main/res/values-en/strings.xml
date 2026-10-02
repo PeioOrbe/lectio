@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stats_title">Statistics</string>
-    <string name="stats_sessions">%1$d readings in %2$d sessions; %3$d with comprehension measured</string>
+    <string name="stats_sessions">%1$s in %2$s; %3$d with comprehension measured</string>
+    <plurals name="stats_sessions_readings">
+        <item quantity="one">%1$d reading</item>
+        <item quantity="other">%1$d readings</item>
+    </plurals>
+    <plurals name="stats_sessions_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
     <string name="stats_nothing_measured">No reading has its comprehension measured yet, so there are no averages to show. Answer the questions after a chunk and they will appear here.</string>
     <string name="stats_mean_effective">Mean effective speed</string>
     <string name="stats_mean_wpm">Mean actual WPM</string>
@@ -41,6 +49,8 @@
     <string name="stats_plan_row_note">These figures are the level text’s; its other measured readings count in the averages of their mode.</string>
     <string name="stats_plan_row_not_read">It closed before the level text: there is no reading to summarise here.</string>
     <string name="stats_baseline_row">The baseline reads two texts and neither one sums up the session: each counts in the averages of its mode.</string>
+    <string name="stats_transfer_row">A transfer round is not summed up in one row: each of its tests counts in the averages of its mode.</string>
+    <string name="stats_row_not_read">It closed before the text was presented: there is no reading to summarise here.</string>
     <!-- G51: with fewer than four questions (the full session's pair, three each) a reading is not a measurement on its own. -->
     <plurals name="stats_counted_note">
         <item quantity="one">Left out of the averages: %1$d reading with fewer than four questions, like those in the full session’s pair. With so few, a percentage would suggest a precision that is not there. As counts: %2$s.</item>
@@ -106,7 +116,10 @@
     <string name="stats_card_no_trend">Not enough data for a trend yet: %1$d points are needed and there are %2$d.</string>
     <string name="stats_card_trend">Line fitted to %1$d points: from %2$s to %3$s.</string>
     <string name="stats_card_wpm">%1$d WPM</string>
-    <string name="stats_card_readings">Over %1$d readings</string>
+    <plurals name="stats_card_readings">
+        <item quantity="one">Over %1$d reading</item>
+        <item quantity="other">Over %1$d readings</item>
+    </plurals>
     <string name="stats_card_probes_drawn">%1$d dots are probes, marked with a square: they read above the ceiling on purpose, and they are plotted because this card averages nothing.</string>
 
     <!-- Sustainable speed: a WPM figure that carries its comprehension in its definition (docs/04 §6.2). -->

@@ -1,12 +1,14 @@
 package app.lectio.feature.stats
 
 import app.lectio.core.model.ReadingMode
+import app.lectio.engine.metrics.ScoreFormula
 import io.kotest.assertions.withClue
 import io.kotest.common.ExperimentalKotest
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
@@ -32,20 +34,25 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalKotest::class) // checkAll con PropTestConfig, que es donde va la semilla
 class StatsSummaryTest : StringSpec({
 
-    /** Una lectura: la de una sesión de un texto, o un paso de lectura de una sesión con plan. */
-    @Suppress("UnusedParameter") // el nombre dice en cada caso qué lectura es
+    /**
+     * Una lectura: la de una sesión de un texto, o un paso de lectura de una sesión con plan. Con comprensión,
+     * medida con la fórmula de por defecto, como sale de la app; sin ella, el centinela.
+     */
+    @Suppress("UnusedParameter", "LongParameterList") // el nombre dice en cada caso qué lectura es
     fun row(
         name: String,
         wpm: Double,
         comprehension: Double?,
         effective: Double? = comprehension?.let { wpm * it },
         mode: ReadingMode = ReadingMode.RSVP,
+        formula: String = if (comprehension == null) ScoreFormula.NONE else ScoreFormula.CHANCE_CORRECTED,
     ) = ReadingRow(
         mode = mode,
         achievedWpm = wpm,
         comprehension = comprehension,
         effectiveWpm = effective,
         excluded = false,
+        scoreFormulaId = formula,
     )
 
     "la velocidad efectiva no se pinta nunca sin su etiqueta: se anuncia haya medias o no (P2)" {
@@ -172,6 +179,66 @@ class StatsSummaryTest : StringSpec({
         resumen.byMode[0].meanWpm shouldBe (250.0 plusOrMinus 0.01)
         resumen.byMode[1].meanWpm shouldBe (440.0 plusOrMinus 0.01)
         resumen.byMode[1].meanComprehension shouldBe (0.70 plusOrMinus 0.001)
+    }
+
+    "la velocidad efectiva media sale de una sola fórmula: la de más lecturas, y las otras se cuentan (G331)" {
+        // docs/10 §122d deja elegir dos fórmulas en Ajustes y dan números distintos de la misma lectura
+        // (docs/04 §7.2): promediarlas haría subir o bajar la media por un ajuste y no por el lector.
+        val resumen = summaryOf(
+            listOf(
+                row("a", 300.0, 0.90),
+                row("b", 400.0, 0.70),
+                row("con umbral", 500.0, 0.80, effective = 400.0, formula = ScoreFormula.THRESHOLDED),
+            ),
+        )
+
+        val rsvp = resumen.byMode.single()
+        withClue("270 y 280 con la corregida por azar: 275, sin los 400 de la de umbral (con ella serían 316,7)") {
+            rsvp.meanEffectiveWpm!! shouldBe (275.0 plusOrMinus 0.01)
+        }
+        resumen.scoreFormulaId shouldBe ScoreFormula.CHANCE_CORRECTED
+        resumen.otherScoreFormula shouldBe 1
+        resumen.unknownScoreFormula shouldBe 0
+        withClue("el WPM y la comprensión no dependen de la fórmula: van sobre las tres medidas") {
+            resumen.measured shouldBe 3
+            rsvp.measured shouldBe 3
+            rsvp.meanWpm shouldBe (400.0 plusOrMinus 0.01)
+            rsvp.meanComprehension shouldBe (0.80 plusOrMinus 0.001)
+        }
+    }
+
+    "a igualdad de lecturas manda la primera fórmula vista, y una sin fórmula se cuenta aparte" {
+        val resumen = summaryOf(
+            listOf(
+                row("con umbral", 500.0, 0.80, effective = 400.0, formula = ScoreFormula.THRESHOLDED),
+                row("corregida", 300.0, 0.90),
+                row("sin decir cuál", 600.0, 0.50, formula = ScoreFormula.NONE),
+            ),
+        )
+
+        resumen.scoreFormulaId shouldBe ScoreFormula.THRESHOLDED
+        resumen.otherScoreFormula shouldBe 1
+        resumen.unknownScoreFormula shouldBe 1
+        resumen.byMode.single().meanEffectiveWpm!! shouldBe (400.0 plusOrMinus 0.01)
+    }
+
+    "con una sola fórmula no hay nada fuera, y el resumen sale como antes" {
+        val resumen = summaryOf(listOf(row("a", 300.0, 0.90), row("b", 400.0, 0.70), row("c", 900.0, null)))
+
+        resumen.scoreFormulaId shouldBe ScoreFormula.CHANCE_CORRECTED
+        resumen.otherScoreFormula shouldBe 0
+        resumen.unknownScoreFormula shouldBe 0
+        resumen.byMode.single().meanEffectiveWpm!! shouldBe (275.0 plusOrMinus 0.01)
+        resumen.measured shouldBe 2
+        resumen.unmeasured shouldBe 1
+    }
+
+    "sin ninguna lectura medida no hay fórmula que nombrar: ni el centinela" {
+        val resumen = summaryOf(listOf(row("a", 800.0, null)))
+
+        resumen.scoreFormulaId.shouldBeNull()
+        resumen.otherScoreFormula shouldBe 0
+        resumen.unknownScoreFormula shouldBe 0
     }
 
     "ninguna lectura de menos de cuatro ítems entra en una media en porcentaje: va al recuento, y cada una a un sitio" {

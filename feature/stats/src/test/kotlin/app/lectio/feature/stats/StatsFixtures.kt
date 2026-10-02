@@ -19,6 +19,7 @@ import app.lectio.domain.ConventionalColumns
 import app.lectio.domain.conventionalPage
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
+import app.lectio.engine.metrics.ScoreFormula
 import java.time.Instant
 
 /** Sesiones, pasos y pasadas para las estadísticas, con lo justo cambiado en cada caso. */
@@ -26,7 +27,10 @@ internal object StatsFixtures {
     val START: Instant = Instant.parse("2026-09-24T09:00:00Z")
     private val snapshot = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null)
 
-    /** Una sesión cerrada, de un texto por defecto; con [kind], una con plan en el modo `ADAPTIVE`. */
+    /**
+     * Una sesión cerrada, de un texto por defecto; con [kind], una con plan en el modo `ADAPTIVE`. Con
+     * [words] = 0, una que no llegó a presentar ninguna palabra.
+     */
     @Suppress("LongParameterList") // una sesión con lo que cada caso cambia, cada cosa con su nombre
     fun session(
         id: String,
@@ -36,6 +40,7 @@ internal object StatsFixtures {
         comprehension: Double? = 0.83,
         excluded: Boolean = false,
         open: Boolean = false,
+        words: Int = 420,
     ) = SessionRecord(
         id = id, profileId = "local", startedAt = START, endedAt = if (open) null else START.plusSeconds(600),
         mode = mode, textId = if (kind == SessionPlanKind.READING) "t-$id" else null, segmentId = null,
@@ -43,11 +48,12 @@ internal object StatsFixtures {
         plannedBy = if (kind == SessionPlanKind.READING) SessionOrigin.FREE else SessionOrigin.LEVEL_PROGRAM,
         role = SessionRole.STANDARD.name, experimentRunId = null, experimentArm = null,
         textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.4, difficultyFormulaId = "DIFFICULTY_1",
-        wordsPresented = 420, charsPresented = 2_000, syllablesPresented = 800, activeMillis = 60_000,
+        wordsPresented = words, charsPresented = 2_000, syllablesPresented = 800, activeMillis = 60_000,
         nominalWpm = wpm.toInt(), nominalMillis = 60_000, achievedWpm = wpm, comprehension = comprehension,
         comprehensionCorrected = comprehension?.let { (it - 0.25) / 0.75 },
         effectiveWpm = comprehension?.let { wpm * ((it - 0.25) / 0.75) },
-        scoreFormulaId = if (comprehension == null) "NONE" else "chance_corrected_v1", retentionImmediate = null,
+        scoreFormulaId = if (comprehension == null) ScoreFormula.NONE else ScoreFormula.CHANCE_CORRECTED,
+        retentionImmediate = null,
         backtrackCount = 0, pauseCount = 0, speedAdjustCount = 0, completed = !excluded, timingValid = true,
         extractionQualityLow = false, powerSaveActive = false, excludedFromAnalysis = excluded,
         timingJitterP95Nanos = 0, displayRefreshHz = 60f, deviceModel = "test", appVersionCode = 1,
@@ -56,7 +62,9 @@ internal object StatsFixtures {
 
     /**
      * Un paso de lectura de la sesión [sessionId], empezado y terminado. Con [columns] = 2, el texto
-     * continuo en dos columnas (docs/10 §119c): el modo 1 con lo que congela `conventionalPage`.
+     * continuo en dos columnas (docs/10 §119c): el modo 1 con lo que congela `conventionalPage`. Con
+     * comprensión, su fórmula es la de por defecto ([formula]), como la deja `PrepareStepQuestions`; sin ella,
+     * el centinela.
      */
     @Suppress("LongParameterList") // un paso con lo que cada caso cambia, cada cosa con su nombre
     fun reading(
@@ -70,6 +78,7 @@ internal object StatsFixtures {
         started: Boolean = true,
         columns: Int = ConventionalColumns.ONE,
         textId: String = if (forLevel) "level" else "own",
+        formula: String = if (comprehension == null) ScoreFormula.NONE else ScoreFormula.CHANCE_CORRECTED,
     ) = SessionStepRecord(
         sessionId = sessionId, stepIndex = index, kind = SessionStepRecord.kindFor(mode), mode = mode,
         status = if (started) StepStatus.DONE else StepStatus.PENDING, forLevel = forLevel,
@@ -79,6 +88,7 @@ internal object StatsFixtures {
         wordsPresented = 420, achievedWpm = wpm, nominalWpm = wpm.toInt(), excludedFromAnalysis = excluded,
         comprehension = comprehension, comprehensionCorrected = comprehension?.let { (it - 0.25) / 0.75 },
         effectiveWpm = comprehension?.let { wpm * ((it - 0.25) / 0.75) },
+        scoreFormulaId = formula,
     )
 
     /** Un paso que no lee: un ejercicio o unas preguntas, con su propia comprensión si son preguntas. */
@@ -139,6 +149,43 @@ internal object StatsFixtures {
         questions(sessionId, 3, about = 2, count = 10),
         notReading(sessionId, 4, BlockKind.VISUAL_FIELD),
         notReading(sessionId, 5, BlockKind.DRILL),
+    )
+
+    /**
+     * Un **experimento** (docs/08 §3): una lectura en la condición de su brazo, [mode], y sus preguntas
+     * inmediatas. **Ningún paso es del nivel** —un experimento no cuenta para ninguno (docs/04 §6.6)— y lee un
+     * solo texto (`ExperimentPlan.Ready`). Con [started] = false, uno cerrado antes de empezar su lectura.
+     */
+    fun experimentSteps(
+        sessionId: String,
+        mode: ReadingMode = ReadingMode.RSVP_ORP,
+        started: Boolean = true,
+    ): List<SessionStepRecord> {
+        val read = reading(
+            sessionId,
+            0,
+            mode,
+            wpm = if (started) 410.0 else 0.0,
+            comprehension = 0.75.takeIf { started },
+            started = started,
+            textId = "exp-1",
+        )
+        val asked = questions(sessionId, 1, about = 0, count = 6)
+        return listOf(
+            read,
+            if (started) asked else asked.copy(status = StepStatus.PENDING, startedAt = null, comprehension = null),
+        )
+    }
+
+    /**
+     * Una **ronda de transferencia** medida (docs/08 §4.1): dos pruebas, cada una con sus preguntas, en modos
+     * distintos y sin paso del nivel (`PlanTransferSession`).
+     */
+    fun transferSteps(sessionId: String): List<SessionStepRecord> = listOf(
+        reading(sessionId, 0, ReadingMode.RSVP, 380.0, comprehension = 0.7, textId = "tr-1"),
+        questions(sessionId, 1, about = 0, count = 6),
+        reading(sessionId, 2, ReadingMode.CONVENTIONAL, 250.0, comprehension = 0.85, textId = "tr-2"),
+        questions(sessionId, 3, about = 2, count = 6),
     )
 
     /** Una corta abandonada tras su ejercicio: el texto del nivel no llegó a empezar, y sus preguntas tampoco. */
