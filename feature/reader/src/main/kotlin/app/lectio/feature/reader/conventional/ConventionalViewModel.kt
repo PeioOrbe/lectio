@@ -1,5 +1,6 @@
 package app.lectio.feature.reader.conventional
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.ReaderTheme
@@ -21,12 +22,17 @@ import app.lectio.domain.SessionRepository
 import app.lectio.domain.SuggestedStart
 import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.engine.scheduling.frameNanosOf
+import app.lectio.feature.reader.ErrorReason
 import app.lectio.feature.reader.block.BlockRunner
 import app.lectio.feature.reader.block.PagedBlock
+import app.lectio.feature.reader.isBodyMissing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +59,13 @@ sealed interface ConventionalIntent {
     data object WentToBackground : ConventionalIntent
 
     data object CameToForeground : ConventionalIntent
+
+    /**
+     * La ventana gana o pierde el foco: la cortina de notificaciones bajada, un diálogo del sistema encima o
+     * el propio diálogo de salir (docs/07 §2.7, G16). Sin foco, el cronómetro y el marcapasos se paran, como
+     * en segundo plano. La ruta lo envía desde `LocalWindowInfo.isWindowFocused`, como los ejercicios.
+     */
+    data class FocusChanged(val focused: Boolean) : ConventionalIntent
 
     /** Pasar a la página siguiente (+1) o a la anterior (−1). Sin animación (docs/10 §57b). */
     data class TurnPage(val delta: Int) : ConventionalIntent
@@ -111,7 +124,12 @@ sealed interface ConventionalUiState {
         val pageCount: Int get() = block.paged.pageCount
     }
 
-    data class Failed(val reason: String) : ConventionalUiState
+    /**
+     * No se puede leer, y por qué, con una frase de [ErrorReason] (la misma del lector): nunca el mensaje de
+     * una excepción, que va al registro. Un paso ya hecho, o de una sesión cerrada, no llega aquí: sigue con la
+     * sesión ([ConventionalEvent.StepDone], docs/02 §4).
+     */
+    data class Failed(val reason: ErrorReason) : ConventionalUiState
 }
 
 /**
@@ -131,7 +149,16 @@ sealed interface ConventionalUiState {
  *   este modo es el tiempo de quien lee hasta que dice «he terminado», con marcapasos o sin él.
  *
  * El cronómetro es `System.nanoTime` y no el reloj de pared (`CLAUDE.md`, regla 4), y descuenta el
- * tiempo en segundo plano ([ReadingStopwatch]): el tiempo de lectura es **la medida** de este modo.
+ * tiempo en que quien lee no está ([ReadingStopwatch]): el tiempo de lectura es **la medida** de este modo.
+ * No está por tres causas, que se suman ([Absence]): la app en segundo plano (docs/10 §104b), el diálogo de
+ * salir abierto y la ventana sin foco —la cortina bajada, un diálogo del sistema—, porque los diálogos
+ * paran el reloj y su tiempo no cuenta como activo (docs/07 §2.7, G16). El cronómetro y el marcapasos se
+ * paran al aparecer la primera y siguen al irse la última: volver del segundo plano con el diálogo todavía
+ * abierto no vuelve a contar.
+ *
+ * **Lo que falla al escribir** (docs/07 §8) no se lleva el proceso: abrir la sesión, «he terminado» y salir
+ * corren en [guarded], cuyo manejador lo registra y deja la pantalla en [ErrorReason.SAVE_FAILED], que dice
+ * que lo no guardado se ha perdido. Nunca se enseña el mensaje de la excepción.
  *
  * Aquí viven la página, el cronómetro, las marcas y el marcapasos; la sesión con que se lee —qué texto,
  * con qué se congela, cómo se abre y qué pasa al terminar— la lleva un [ConventionalBinding]:
@@ -148,6 +175,11 @@ class ConventionalViewModel internal constructor(
     private val clock: Clock,
     /** El reloj del cronómetro: `System.nanoTime` en la app (regla 4); uno de mentira en las pruebas. */
     nanoTime: () -> Long,
+    /**
+     * Dónde va lo que falla: `Log.w` en la app. Es una costura para que las pruebas vean qué se registró y
+     * comprueben que el mensaje de la excepción no llega a la pantalla.
+     */
+    private val warn: (String, Throwable) -> Unit = { message, error -> Log.w(TAG, message, error) },
 ) : ViewModel() {
     @Inject
     @Suppress("LongParameterList") // un caso de uso por dependencia, como los inyecta Hilt
@@ -185,6 +217,19 @@ class ConventionalViewModel internal constructor(
     private val _events = Channel<ConventionalEvent>(Channel.BUFFERED)
     val events: Flow<ConventionalEvent> = _events.receiveAsFlow()
 
+    /**
+     * El ámbito de todo lo que escribe en la base (docs/07 §8): el de [viewModelScope] —su trabajo supervisor
+     * y su hilo— con un manejador que recoge lo que una escritura lance. Los hijos de un trabajo supervisor son
+     * raíz para el manejador, así que una escritura que falla no se lleva el proceso; la cancelación no lo
+     * dispara. La pantalla pasa a [ErrorReason.SAVE_FAILED], con su «Atrás».
+     */
+    private val guarded = CoroutineScope(
+        viewModelScope.coroutineContext + CoroutineExceptionHandler { _, error -> saveFailed(error) },
+    )
+
+    /** Por qué quien lee no está ahora mismo; vacío mientras lee (docs/07 §2.7). */
+    private val away = mutableSetOf<Absence>()
+
     private var material: ReadingMaterial? = null
 
     /** Con qué sesión se lee; null hasta que arranca. */
@@ -221,19 +266,59 @@ class ConventionalViewModel internal constructor(
     ) {
         if (_uiState.value !is ConventionalUiState.Loading || material != null || binding != null) return
         val b = if (sessionId != null && stepIndex != null) {
-            StepConventional(use.steps, sessionId, stepIndex, clock)
+            StepConventional(use.steps, use.lifecycle, sessionId, stepIndex, clock)
         } else {
             FreeConventional(use, textId, segmentId, origin, paced, columns)
         }
         binding = b
-        viewModelScope.launch {
+        guarded.launch {
             val m = runCatching { b.prepare() }.getOrElse {
-                _uiState.value = ConventionalUiState.Failed(it.message.orEmpty())
+                if (it is CancellationException) throw it
+                notPrepared(b, it)
+                return@launch
+            }
+            if (m.tokens.none { it.isWord }) {
+                _uiState.value = ConventionalUiState.Failed(ErrorReason.EMPTY_TEXT)
                 return@launch
             }
             material = m
             _uiState.value = ConventionalUiState.Measuring(m)
         }
+    }
+
+    /**
+     * No hay nada que leer. Un paso ya hecho, o de una sesión cerrada —también por caducidad—, no es un error:
+     * se sigue con la sesión sin escribir nada, como al terminarlo (docs/02 §4), y el anfitrión pregunta a la
+     * base qué paso toca. Lo demás se registra y se dice con su frase: el texto sin cuerpo tras restaurar desde
+     * la nube (docs/03 §5.1), un paso que no es de este modo o un texto que no está.
+     */
+    private fun notPrepared(
+        b: ConventionalBinding,
+        error: Throwable,
+    ) {
+        if (b is StepConventional && b.gone) {
+            _events.trySend(ConventionalEvent.StepDone(b.sessionId))
+            return
+        }
+        warn("el modo 1 no pudo preparar la lectura (${error::class.simpleName})", error)
+        _uiState.value = ConventionalUiState.Failed(
+            when {
+                error.isBodyMissing() -> ErrorReason.BODY_MISSING
+                b is StepConventional -> ErrorReason.STEP_UNAVAILABLE
+                else -> ErrorReason.TEXT_NOT_FOUND
+            },
+        )
+    }
+
+    /**
+     * Algo de [guarded] falló (docs/07 §8), casi siempre una escritura: se registra —el tipo y la traza van al
+     * registro, nunca a la pantalla— y la lectura se deja en [ErrorReason.SAVE_FAILED]. Lo que no llegó a
+     * guardarse no se recupera, y la pantalla no lo promete. Sin lectura en marcha, «Atrás» solo sale.
+     */
+    private fun saveFailed(error: Throwable) {
+        warn("el modo 1 no pudo leer o guardar sus datos (${error::class.simpleName})", error)
+        startedAt = null
+        _uiState.value = ConventionalUiState.Failed(ErrorReason.SAVE_FAILED)
     }
 
     /**
@@ -251,13 +336,18 @@ class ConventionalViewModel internal constructor(
         if (m == null || b == null || !idle) return
         opening = true
         firstWordOfPage = IntArray(block.paged.pageCount) { page -> firstWordOn(block, page) }
-        viewModelScope.launch {
+        guarded.launch {
             startedAt = b.open(m, device)
             stopwatch.start()
             val pacer = m.snapshot.pacerWpm?.let {
                 val frameNanos = frameNanosOf(device.displayRefreshHz)
                 BlockRunner(block.items, m.tokens, it, frameNanos, firstItem = 0, clock.instant())
             }
+            // Si quien lee ya no estaba al abrir (la app en segundo plano, la ventana sin foco), el marcapasos
+            // nace parado; el cronómetro, no: el primer fotograma (PageShown) adelanta su comienzo, y un tiempo
+            // fuera anotado desde aquí se descontaría dos veces —el reajuste ya lo deja fuera—. La ausencia se
+            // le anota en PageShown si para entonces sigue.
+            if (away.isNotEmpty()) pacer?.clock?.pause()
             _uiState.value = ConventionalUiState.Reading(
                 block = block,
                 theme = m.snapshot.readerTheme,
@@ -272,16 +362,22 @@ class ConventionalViewModel internal constructor(
         }
     }
 
+    @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
     fun onIntent(intent: ConventionalIntent) {
         when (intent) {
             ConventionalIntent.Finish -> finish()
             ConventionalIntent.RequestExit -> if (_uiState.value is ConventionalUiState.Reading) {
                 reading { it.copy(exitRequested = true) }
+                // el diálogo para el reloj: su tiempo no es lectura (docs/07 §2.7, G16)
+                goAway(Absence.EXIT_DIALOG)
             } else {
                 // sin lectura en marcha no hay nada que perder: ni sesión ni cronómetro
                 leave()
             }
-            ConventionalIntent.CancelExit -> reading { it.copy(exitRequested = false) }
+            ConventionalIntent.CancelExit -> {
+                reading { it.copy(exitRequested = false) }
+                comeBack(Absence.EXIT_DIALOG)
+            }
             ConventionalIntent.ConfirmExit -> leave()
             is ConventionalIntent.TurnPage -> reading { s ->
                 val page = (s.page + intent.delta).coerceIn(0, s.pageCount - 1)
@@ -296,24 +392,43 @@ class ConventionalViewModel internal constructor(
             // la página ya se ve: hasta aquí hubo emisión de estado, maquetado del marcapasos y trazado
             is ConventionalIntent.PageShown -> if (_uiState.value is ConventionalUiState.Reading) {
                 stopwatch.pageShown(intent.atNanos)
+                // quien lee no estaba ya al abrir y sigue sin estar: desde el comienzo reajustado, no cuenta
+                if (away.isNotEmpty()) stopwatch.wentAway()
             }
-            ConventionalIntent.WentToBackground -> wentToBackground()
-            ConventionalIntent.CameToForeground -> cameToForeground()
+            ConventionalIntent.WentToBackground -> goAway(Absence.BACKGROUND)
+            ConventionalIntent.CameToForeground -> comeBack(Absence.BACKGROUND)
+            is ConventionalIntent.FocusChanged ->
+                if (intent.focused) comeBack(Absence.UNFOCUSED) else goAway(Absence.UNFOCUSED)
         }
     }
 
     /**
-     * Segundo plano (docs/10 §104b): el tiempo fuera no es lectura, y el marcapasos se para donde
-     * estaba. Sin esto, una llamada de cinco minutos en mitad de un trozo de dos guardaba 71 WPM como
-     * lectura de control, y al volver el resalte saltaba los renglones que no había marcado (revisión
-     * de E). Aquí no hay 3·2·1: el texto no se mueve y quien lee sigue donde lo dejó.
+     * Quien lee deja de estar por [cause]. Con la primera causa el cronómetro y el marcapasos se paran donde
+     * estaban; las siguientes no cambian nada. Sin esto, una llamada de cinco minutos en mitad de un trozo de
+     * dos guardaba 71 WPM como lectura de control, y al volver el resalte saltaba los renglones que no había
+     * marcado (revisión de E); y el diálogo de salir abierto seguía contando (G16). Aquí no hay 3·2·1: el
+     * texto no se mueve y quien lee sigue donde lo dejó.
+     *
+     * Antes de abrir la lectura solo se anota: el cronómetro no ha empezado (`wentAway` no hace nada) y no hay
+     * marcapasos. Al abrir con alguna causa, el marcapasos nace parado y el cronómetro la recibe en el primer
+     * fotograma ([ConventionalIntent.PageShown]), no antes, porque ese fotograma adelanta su comienzo.
      */
-    private fun wentToBackground() {
-        if (stopwatch.wentAway()) (_uiState.value as? ConventionalUiState.Reading)?.pacer?.clock?.pause()
+    private fun goAway(cause: Absence) {
+        val wasHere = away.isEmpty()
+        if (!away.add(cause) || !wasHere) return
+        stopwatch.wentAway()
+        (_uiState.value as? ConventionalUiState.Reading)?.pacer?.clock?.pause()
     }
 
-    private fun cameToForeground() {
-        if (stopwatch.cameBack()) (_uiState.value as? ConventionalUiState.Reading)?.pacer?.clock?.resume()
+    /**
+     * [cause] ya no está: si era la última, el cronómetro y el marcapasos siguen. El marcapasos sigue aunque el
+     * cronómetro no tuviera nada que reanudar —la ausencia empezó antes de abrir y el primer fotograma aún no
+     * ha llegado—: con alguna causa, el marcapasos está siempre parado.
+     */
+    private fun comeBack(cause: Absence) {
+        if (!away.remove(cause) || away.isNotEmpty()) return
+        stopwatch.cameBack()
+        (_uiState.value as? ConventionalUiState.Reading)?.pacer?.clock?.resume()
     }
 
     /**
@@ -327,7 +442,7 @@ class ConventionalViewModel internal constructor(
         if (!reading) {
             _events.trySend(ConventionalEvent.Exit)
         } else {
-            viewModelScope.launch {
+            guarded.launch {
                 binding?.abandon()
                 _events.send(ConventionalEvent.Exit)
             }
@@ -351,7 +466,7 @@ class ConventionalViewModel internal constructor(
         if (began == null || m == null || s == null) return
         startedAt = null
         val elapsed = stopwatch.activeNanos()
-        viewModelScope.launch {
+        guarded.launch {
             val metrics = TextMetrics.of(m.content, m.tokens)
             val words = m.segment?.wordCount ?: m.text.wordCount
             val reading = ConventionalReading(
@@ -384,7 +499,21 @@ class ConventionalViewModel internal constructor(
         }
     }
 
+    /** Por qué quien lee no está: cada una para el cronómetro, y se suman (docs/07 §2.7). */
+    private enum class Absence {
+        /** La app en segundo plano (docs/10 §104b). */
+        BACKGROUND,
+
+        /** El diálogo de salir, abierto (G16). */
+        EXIT_DIALOG,
+
+        /** La ventana sin foco: la cortina de notificaciones, un diálogo del sistema. */
+        UNFOCUSED,
+    }
+
     private companion object {
+        const val TAG = "Lectio"
+
         /** La primera palabra de la página [page]: la del primer renglón que no es una pausa. */
         fun firstWordOn(
             block: PagedBlock,

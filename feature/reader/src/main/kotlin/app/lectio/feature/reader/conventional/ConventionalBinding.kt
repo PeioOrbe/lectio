@@ -4,6 +4,7 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.StepStatus
 import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.ConventionalColumns
 import app.lectio.domain.ConventionalReading
@@ -188,6 +189,11 @@ internal class FreeConventional(
  * el paso —el plan los congela con `conventionalPage`, y aquí se presentan tal cual: con marcapasos solo
  * si el paso es `CONVENTIONAL_PACED`—.
  *
+ * - **Preparar** cierra antes las sesiones caducadas ([SessionLifecycle.closeExpired]): pasados los 30
+ *   minutos sin actividad una sesión no se retoma por ningún camino (docs/10 §103), tampoco por una pantalla
+ *   restaurada encima del inicio. Un paso que ya no está pendiente, o de una sesión cerrada —también por
+ *   caducidad—, no se lee: [prepare] falla y [gone] lo dice, y la pantalla sigue con la sesión, que es lo que
+ *   dice la base (docs/02 §4), sin escribir nada. Uno que no existe o que no es de este modo sí es un error.
  * - **Abrir** no abre nada: la lectura empieza cuando la página está maquetada. El dispositivo va a la
  *   fila de la sesión como en el lector (`noteStepDevice`): el ahorro de batería activo ahora la marca, y
  *   el paso queda fuera del análisis al cerrarse; en la primera lectura de la sesión, la fila toma además
@@ -195,26 +201,55 @@ internal class FreeConventional(
  *   (`markStepStarted`, después de `noteStepDevice`): el texto ya se vio, y sin esa marca una lectura
  *   abandonada a medias no dejaba ningún rastro —ni en la biblioteca, ni para la línea base, que así
  *   volvía a ofrecer un texto reservado ya leído en parte—.
- * - **«He terminado»** ([complete]) guarda la lectura como el fragmento del paso y cierra el paso
- *   completo, en una transacción (`RecordConventionalStep`); la sesión sigue abierta y el lector dice
- *   «paso hecho».
+ * - **«He terminado»** ([complete]) guarda la lectura como el fragmento del paso y cierra el paso, en una
+ *   transacción (`RecordConventionalStep`); la sesión sigue abierta y el lector dice «paso hecho».
  * - **Salir** cierra la sesión entera como incompleta (`AbandonTrainingSession`). El paso se queda como
  *   estaba: el modo 1 no guarda nada hasta «he terminado», y lo que no se guardó no se puede cerrar.
  *
  * El cronómetro del modo 1 no se retoma: si el proceso muere a media lectura, o entre «he terminado» y
  * la escritura, el paso sigue pendiente y sin nada guardado más que su `startedAt`, y volver a él lo lee
- * otra vez desde el principio, como un ejercicio interrumpido. Un paso pendiente con su lectura guardada
- * no existe.
+ * otra vez desde el principio, como un ejercicio interrumpido. Pero esa **relectura no es una medida**
+ * ([reread]): el texto ya se vio, y media lectura lo contamina (docs/10 §84b). Se guarda igual y el paso se
+ * cierra incompleto y fuera del análisis, y sus preguntas se saltan (decidido en la auditoría, C6a). Un paso
+ * pendiente con su lectura guardada no existe.
  */
 internal class StepConventional(
     private val use: ConventionalStepUseCases,
+    /** Para cerrar las sesiones caducadas antes de leer el paso (docs/10 §103). */
+    private val lifecycle: SessionLifecycle,
     val sessionId: String,
     val stepIndex: Int,
     /** Reloj de pared para el comienzo de la lectura; el tiempo de lectura no lo usa (regla 4). */
     private val clock: Clock,
 ) : ConventionalBinding {
+    /**
+     * Si el paso ya no es para leer: existe y no está pendiente —lo cerró una pasada anterior, o el proceso
+     * murió entre «he terminado» y volver al anfitrión—, o su sesión ya no está abierta, también porque
+     * [prepare] la acaba de cerrar por caducidad. Vale después de un [prepare] que falló. No es un error: la
+     * pantalla sigue con la sesión y no escribe nada.
+     */
+    var gone = false
+        private set
+
+    /**
+     * Si esta pasada es una **relectura**: el paso ya estaba empezado al abrirla (`markStepStarted` no
+     * escribió nada), así que su texto ya se vio en una pasada anterior que no llegó a «he terminado». Vale
+     * después de [open]. Si la marca no se pudo escribir no se sabe, y se prefiere perder la medida a darla
+     * por limpia, que es lo que la línea base no puede permitirse (docs/10 §84b).
+     */
+    var reread = false
+        private set
+
     override suspend fun prepare(): ReadingMaterial {
-        val r = use.prepare(sessionId, stepIndex)
+        gone = false
+        // antes de leer la sesión: una caducada se cierra aquí, y entonces el paso ya no se lee
+        tolerantly { lifecycle.closeExpired() }
+        val r = runCatching { use.prepare(sessionId, stepIndex) }
+            .onFailure {
+                if (it is CancellationException) throw it
+                gone = isGone()
+            }
+            .getOrThrow()
         val mode = r.step.mode
         require(mode == ReadingMode.CONVENTIONAL || mode == ReadingMode.CONVENTIONAL_PACED) {
             "el paso $stepIndex de $sessionId no es del modo 1: $mode"
@@ -226,6 +261,18 @@ internal class StepConventional(
         return r.material
     }
 
+    /**
+     * Por qué no se pudo preparar, mirado en la base: la sesión existe y está cerrada, o el paso existe y no
+     * está pendiente. Una sesión o un paso que no existen no cuentan: eso sí es un paso que no está.
+     */
+    @Suppress("ReturnCount") // cada salida temprana es una de las dos preguntas del KDoc, en su orden
+    private suspend fun isGone(): Boolean {
+        val session = tolerantly { use.sessions.get(sessionId) } ?: return false
+        if (!session.isOpen) return true
+        val step = tolerantly { use.sessions.step(sessionId, stepIndex) } ?: return false
+        return step.status != StepStatus.PENDING
+    }
+
     override suspend fun open(
         m: ReadingMaterial,
         device: DeviceContext,
@@ -233,7 +280,8 @@ internal class StepConventional(
         tolerantly { use.sessions.noteStepDevice(sessionId, stepIndex, device) }
         val startedAt = clock.instant()
         // después de noteStepDevice, que mira el startedAt de los pasos para saber si es la primera lectura
-        tolerantly { use.sessions.markStepStarted(sessionId, stepIndex, startedAt) }
+        val marked = tolerantly { use.sessions.markStepStarted(sessionId, stepIndex, startedAt) }
+        reread = marked != true
         return startedAt
     }
 
@@ -241,8 +289,11 @@ internal class StepConventional(
         use.abandon(sessionId)
     }
 
-    /** «He terminado»: el fragmento del paso y el paso cerrado, completo, a la vez; la sesión sigue abierta. */
+    /**
+     * «He terminado»: el fragmento del paso y el paso cerrado a la vez; la sesión sigue abierta. Completo
+     * si es la primera lectura del texto; una relectura ([reread]) lo cierra incompleto y fuera del análisis.
+     */
     suspend fun complete(reading: ConventionalReading) {
-        use.record(sessionId, stepIndex, reading)
+        use.record(sessionId, stepIndex, reading, completed = !reread)
     }
 }

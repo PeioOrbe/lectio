@@ -10,14 +10,17 @@ import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.UserPreferences
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
 
@@ -125,6 +128,46 @@ class ConventionalStepTest : StringSpec({
             val step = world.step(0)
             (step.status to step.completed) shouldBe (StepStatus.DONE to true)
             step.excludedFromAnalysis shouldBe true
+        }
+    }
+
+    // Un paso del modo 1 interrumpido se vuelve a leer desde el principio (docs/07 §2.4), pero el texto ya
+    // se vio: media lectura lo contamina (docs/10 §84b), y darla por limpia sería afirmar lo que no se midió
+    // (docs/00 P1). Decidido en la auditoría (C6a): la relectura se guarda y queda fuera de la medida.
+    "una relectura cierra el paso DONE incompleto y fuera del análisis, y sus preguntas se saltan" {
+        runTest {
+            val world = StepWorld()
+            world.baseline()
+            val record = RecordConventionalStep(world.sessions, world.texts, CountingIds("b"), world.clock)
+
+            record(StepPlans.SESSION, 0, reading(words = 6), completed = false)
+
+            val step = world.step(0)
+            withClue("cerrado, para no leerlo una tercera vez, y sin hacerse pasar por una lectura completa") {
+                (step.status to step.completed) shouldBe (StepStatus.DONE to false)
+                step.excludedFromAnalysis shouldBe true
+            }
+            withClue("lo que pasó se guarda igual: el fragmento con sus palabras, su tiempo y sus marcas") {
+                world.sessions.blocks shouldHaveSize 1
+                step.wordsPresented shouldBe 6
+                world.sessions.events.map { it.type } shouldContainExactly listOf(InteractionType.REREAD_MARK)
+            }
+            checkNotNull(world.sessions.get(StepPlans.SESSION)).isOpen shouldBe true
+
+            val ask = PrepareStepQuestions(
+                world.sessions,
+                world.texts,
+                world.questions,
+                world.prepareQuestions,
+                world.clock,
+            )
+            ask(StepPlans.SESSION, 1).shouldBeInstanceOf<StepQuestions.Unmeasured>().reason shouldBe
+                StepUnmeasuredReason.SOURCE_INCOMPLETE
+            val testStep = world.step(1)
+            (testStep.status to testStep.skipReason) shouldBe (StepStatus.SKIPPED to StepSkipReason.SOURCE_NOT_DONE)
+            withClue("no se gastan preguntas en una lectura que no es una medida") {
+                world.local.specs.shouldBeEmpty()
+            }
         }
     }
 

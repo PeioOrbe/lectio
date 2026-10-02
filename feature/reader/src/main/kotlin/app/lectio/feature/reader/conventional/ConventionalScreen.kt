@@ -48,11 +48,13 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.designsystem.theme.ReaderColors
 import app.lectio.core.designsystem.theme.colors
+import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.ui.presentation.rememberShownItem
 import app.lectio.feature.reader.R
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.components.drawPage
 import app.lectio.feature.reader.components.readerGeometry
+import app.lectio.feature.reader.messageRes
 
 /**
  * **Modo 1 — lectura convencional** (docs/07 §2.4), con o sin marcapasos: la página de texto real,
@@ -82,14 +84,36 @@ fun ConventionalScreen(
                 CircularProgressIndicator()
             }
 
-        is ConventionalUiState.Failed ->
-            Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center) {
-                Text(state.reason, Modifier.padding(24.dp), color = LocalReaderColors.current.onBackground)
-            }
+        is ConventionalUiState.Failed -> FailedBody(state, background, onIntent)
 
         is ConventionalUiState.Reading -> {
             ReadingPage(state, onIntent)
             if (state.exitRequested) ExitDialog(state.planned, onIntent)
+        }
+    }
+}
+
+/**
+ * No se puede leer: la frase del motivo, la misma que en el lector ([messageRes]), y nunca el mensaje de una
+ * excepción. «Atrás» pide salir, que sin lectura en marcha sale sin preguntar.
+ */
+@Composable
+private fun FailedBody(
+    state: ConventionalUiState.Failed,
+    background: Color,
+    onIntent: (ConventionalIntent) -> Unit,
+) {
+    Box(Modifier.fillMaxSize().background(background).systemBarsPadding().padding(24.dp)) {
+        Text(
+            stringResource(state.reason.messageRes()),
+            color = LocalReaderColors.current.onBackground,
+            modifier = Modifier.align(Alignment.Center),
+        )
+        TextButton(
+            onClick = { onIntent(ConventionalIntent.RequestExit) },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Text(stringResource(I18nR.string.common_back))
         }
     }
 }
@@ -133,7 +157,8 @@ private fun ReadingPage(
             val shown = rememberShownItem(
                 clock = pacer.clock,
                 firstItem = pacer.currentItem,
-                presenting = state.pacerRunning,
+                // el diálogo de salir para el reloj (docs/07 §2.7, G16): el resalte no avanza debajo de él
+                presenting = state.pacerRunning && !state.exitRequested,
                 onFrame = {},
                 onEnded = { onIntent(ConventionalIntent.PacerEnded) },
             )

@@ -54,7 +54,9 @@ import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -82,6 +84,9 @@ import org.robolectric.annotation.GraphicsMode
  * arnés de [ReaderRig]: los casos de uso de verdad sobre los puertos en memoria, el hilo principal en
  * un despachador de prueba, y el cronómetro sobre un reloj de mentira ([ConventionalRig.nanos]).
  */
+// El modo 1 entero sobre un solo arnés con Robolectric: partirlo duplicaría la maquetación de verdad que
+// necesita cada test, y lo que se comprueba es una sola pantalla.
+@Suppress("LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -513,7 +518,9 @@ class ConventionalViewModelTest {
         val vm = rig.viewModel()
         rig.startStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
 
-        vm.uiState.value.shouldBeInstanceOf<ConventionalUiState.Failed>()
+        vm.uiState.value shouldBe ConventionalUiState.Failed(ErrorReason.STEP_UNAVAILABLE)
+        rig.shouldHaveLoggedWithoutItsMessage()
+        rig.events.shouldBeEmpty()
         rig.sessions.blocks.shouldBeEmpty()
         checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP)).status shouldBe StepStatus.PENDING
         checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe true
@@ -527,9 +534,380 @@ class ConventionalViewModelTest {
         val vm = rig.viewModel()
         rig.startStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
 
-        vm.uiState.value.shouldBeInstanceOf<ConventionalUiState.Failed>()
+        vm.uiState.value shouldBe ConventionalUiState.Failed(ErrorReason.STEP_UNAVAILABLE)
+        rig.shouldHaveLoggedWithoutItsMessage()
+        rig.events.shouldBeEmpty()
         rig.sessions.blocks.shouldBeEmpty()
         checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe true
+    }
+
+    // --- un paso que ya no es para leer (C6b y C4) ------------------------------------------------------
+
+    /**
+     * La muerte llegó entre «he terminado» y la navegación: al volver, el paso ya está hecho. No es un error
+     * que enseñar: se sigue con la sesión, que es lo que dice la base (docs/02 §4), sin escribir nada.
+     */
+    @Test
+    fun unPasoDelModo1YaHechoSigueConLaSesionSinEscribirNada() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+        val first = rig.viewModel(collect = false)
+        rig.openStep(first, text.id, sessionId, CONVENTIONAL_STEP)
+        repeat(first.reading().pageCount - 1) { rig.send(first, ConventionalIntent.TurnPage(+1)) }
+        rig.send(first, ConventionalIntent.Finish)
+        val done = checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP))
+        done.status shouldBe StepStatus.DONE
+
+        val vm = rig.viewModel()
+        rig.startStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        rig.events shouldContainExactly listOf(ConventionalEvent.StepDone(sessionId))
+        vm.uiState.value shouldBe ConventionalUiState.Loading
+        rig.warnings.shouldBeEmpty()
+        rig.sessions.blocks shouldHaveSize 1
+        checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP)) shouldBe done
+    }
+
+    /**
+     * Pasados los 30 minutos sin actividad una sesión no se retoma por ningún camino (docs/10 §103), tampoco
+     * por una pantalla restaurada encima del inicio: se cierra al preparar, y el paso sigue con la sesión
+     * —el anfitrión la ve cerrada y va al inicio— sin abrir nada.
+     */
+    @Test
+    fun unPasoDeUnaSesionCaducadaLaCierraYSigueSinAbrirNada() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+        rig.clock.advance(Duration.ofMinutes(31))
+
+        val vm = rig.viewModel()
+        rig.startStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        rig.events shouldContainExactly listOf(ConventionalEvent.StepDone(sessionId))
+        vm.uiState.value shouldBe ConventionalUiState.Loading
+        checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe false
+        withClue("nada se abrió: ni el paso empezado ni un fragmento") {
+            checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP)).startedAt.shouldBeNull()
+            rig.sessions.blocks.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun unPasoDeUnaSesionDentroDeLaVentanaSeLeeComoSiempre() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+        rig.clock.advance(Duration.ofMinutes(29))
+
+        val vm = rig.viewModel()
+        rig.openStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe true
+        vm.reading().planned shouldBe true
+        rig.events.shouldBeEmpty()
+    }
+
+    /**
+     * Un paso pendiente que no se puede preparar no es un paso que ya no está: no sigue con la sesión —el
+     * anfitrión volvería a abrir el mismo paso, en bucle—, sino que dice por qué. Aquí, el texto sin cuerpo tras
+     * restaurar desde la nube (docs/03 §5.1).
+     */
+    @Test
+    fun unPasoPendienteSinCuerpoLoDiceYNoSigueConLaSesion() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+        rig.texts.missingBodies += text.id
+
+        val vm = rig.viewModel()
+        rig.startStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+
+        vm.uiState.value shouldBe ConventionalUiState.Failed(ErrorReason.BODY_MISSING)
+        rig.shouldHaveLoggedWithoutItsMessage()
+        rig.events.shouldBeEmpty()
+        rig.sessions.blocks.shouldBeEmpty()
+        checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP)).status shouldBe StepStatus.PENDING
+        checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe true
+    }
+
+    /** Un paso que no existe, en una sesión abierta, tampoco sigue con la sesión: no está, y se dice. */
+    @Test
+    fun unPasoQueNoExisteLoDiceYNoSigueConLaSesion() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+
+        val vm = rig.viewModel()
+        rig.startStep(vm, text.id, sessionId, stepIndex = 7)
+
+        vm.uiState.value shouldBe ConventionalUiState.Failed(ErrorReason.STEP_UNAVAILABLE)
+        rig.shouldHaveLoggedWithoutItsMessage()
+        rig.events.shouldBeEmpty()
+        rig.sessions.blocks.shouldBeEmpty()
+        checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe true
+    }
+
+    @Test
+    fun unaLecturaLibreDeUnTextoQueNoEstaLoDice() = conventional { rig ->
+        val vm = rig.viewModel()
+        vm.start("no-existe", segmentId = null, origin = SessionOrigin.FREE, paced = false)
+        rig.settle()
+
+        vm.uiState.value shouldBe ConventionalUiState.Failed(ErrorReason.TEXT_NOT_FOUND)
+        rig.shouldHaveLoggedWithoutItsMessage()
+        rig.events.shouldBeEmpty()
+        rig.sessions.all.shouldBeEmpty()
+    }
+
+    // --- la relectura de un paso interrumpido (C6a) -----------------------------------------------------
+
+    /**
+     * Un paso del modo 1 interrumpido se vuelve a leer desde el principio (docs/07 §2.4), pero el texto ya se
+     * vio: media lectura lo contamina (docs/10 §84b) y darla por limpia sería afirmar lo que no se midió
+     * (docs/00 P1). La relectura se guarda y el paso se cierra incompleto, fuera del análisis.
+     */
+    @Test
+    fun releerUnPasoInterrumpidoLoCierraIncompletoYFueraDelAnalisis() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+        // la primera pasada abre el paso y el proceso muere a media lectura: ni salir ni «he terminado»
+        rig.openStep(rig.viewModel(collect = false), text.id, sessionId, CONVENTIONAL_STEP)
+
+        val vm = rig.viewModel()
+        rig.openStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.nanos += 45 * SECOND
+        rig.send(vm, ConventionalIntent.Finish)
+
+        val step = checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP))
+        withClue("cerrado, para no leerlo una tercera vez, y sin hacerse pasar por una lectura completa") {
+            (step.status to step.completed) shouldBe (StepStatus.DONE to false)
+            step.excludedFromAnalysis shouldBe true
+        }
+        withClue("lo que pasó se guarda igual") {
+            rig.sessions.blocks.single().activeMillis shouldBe 45_000L
+        }
+        checkNotNull(rig.sessions.get(sessionId)).isOpen shouldBe true
+        rig.events shouldContainExactly listOf(ConventionalEvent.StepDone(sessionId))
+    }
+
+    // --- quien lee no está: segundo plano, diálogo de salir, sin foco (C9) ------------------------------
+
+    @Test
+    fun elDialogoDeSalirParaElCronometro() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+
+        rig.nanos += 10 * SECOND
+        rig.send(vm, ConventionalIntent.RequestExit)
+        rig.nanos += 20 * SECOND // el diálogo abierto: no es lectura (docs/07 §2.7, G16)
+        rig.send(vm, ConventionalIntent.CancelExit)
+        rig.nanos += 5 * SECOND
+        rig.send(vm, ConventionalIntent.Finish)
+
+        rig.sessions.blocks.single().activeMillis shouldBe 15_000L
+    }
+
+    @Test
+    fun sinFocoElCronometroNoCuenta() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+
+        rig.nanos += 10 * SECOND
+        rig.send(vm, ConventionalIntent.FocusChanged(focused = false))
+        rig.nanos += 6 * SECOND // la cortina de notificaciones bajada
+        rig.send(vm, ConventionalIntent.FocusChanged(focused = true))
+        rig.nanos += 4 * SECOND
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.send(vm, ConventionalIntent.Finish)
+
+        rig.sessions.blocks.single().activeMillis shouldBe 14_000L
+    }
+
+    @Test
+    fun volverDelSegundoPlanoConElDialogoAbiertoNoVuelveAContar() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+
+        rig.nanos += 10 * SECOND
+        rig.send(vm, ConventionalIntent.RequestExit, ConventionalIntent.WentToBackground)
+        rig.nanos += 100 * SECOND
+        rig.send(vm, ConventionalIntent.CameToForeground)
+        rig.nanos += 10 * SECOND // de vuelta, pero con el diálogo todavía abierto
+        rig.send(vm, ConventionalIntent.CancelExit)
+        rig.nanos += 5 * SECOND
+        rig.send(vm, ConventionalIntent.Finish)
+
+        rig.sessions.blocks.single().activeMillis shouldBe 15_000L
+    }
+
+    /**
+     * La app pasa a segundo plano mientras se maqueta —la ruta maqueta y abre la sesión también en segundo
+     * plano— y vuelve a los cinco minutos. El primer fotograma llega después de volver y el cronómetro mide
+     * desde él: esos cinco minutos ya quedan fuera, y descontarlos otra vez daba un tiempo negativo guardado
+     * como medida de control (docs/10 §104b).
+     */
+    @Test
+    fun irseAntesDeAbrirNoSeDescuentaDosVeces() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        vm.start(text.id, segmentId = null, origin = SessionOrigin.FREE, paced = false)
+        rig.settle()
+
+        rig.send(vm, ConventionalIntent.WentToBackground)
+        rig.measure(vm)
+        rig.nanos += 300 * SECOND
+        rig.send(vm, ConventionalIntent.CameToForeground)
+        rig.send(vm, ConventionalIntent.PageShown(rig.nanos))
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.nanos += 20 * SECOND
+        rig.send(vm, ConventionalIntent.Finish)
+
+        rig.sessions.blocks.single().activeMillis shouldBe 20_000L
+    }
+
+    /**
+     * Sin foco al abrir, y el primer fotograma llega sin él (la cortina bajada no para el dibujo): el cronómetro
+     * mide desde ese fotograma y no cuenta hasta que vuelve el foco.
+     */
+    @Test
+    fun sinFocoAlAbrirElCronometroEmpiezaFueraDesdeElPrimerFotograma() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        vm.start(text.id, segmentId = null, origin = SessionOrigin.FREE, paced = true)
+        rig.settle()
+
+        rig.send(vm, ConventionalIntent.FocusChanged(focused = false))
+        rig.measure(vm)
+        val pacer = vm.reading().pacer.shouldNotBeNull()
+        withClue("el marcapasos nace parado") { pacer.clock.pauseCount shouldBe 1 }
+        rig.nanos += 2 * SECOND
+        rig.send(vm, ConventionalIntent.PageShown(rig.nanos))
+        rig.nanos += 6 * SECOND
+        rig.send(vm, ConventionalIntent.FocusChanged(focused = true))
+        rig.pacerFrames(vm, FRAMES)
+        withClue("con el foco de vuelta, el marcapasos sigue") { pacer.clock.elapsedNanos shouldBeGreaterThan 0L }
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+        rig.nanos += 20 * SECOND
+        rig.send(vm, ConventionalIntent.Finish)
+
+        rig.sessions.blocks.single().activeMillis shouldBe 20_000L
+    }
+
+    /** El diálogo se lleva el foco de la ventana: las dos causas llegan juntas, y en cualquier orden. */
+    @Test
+    fun elDialogoYElFocoSeSumanEnCualquierOrden() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+
+        rig.nanos += 10 * SECOND
+        rig.send(vm, ConventionalIntent.RequestExit, ConventionalIntent.FocusChanged(focused = false))
+        rig.nanos += 8 * SECOND
+        rig.send(vm, ConventionalIntent.CancelExit)
+        rig.nanos += 3 * SECOND // el diálogo ya se cerró, pero la ventana aún no ha recuperado el foco
+        rig.send(vm, ConventionalIntent.FocusChanged(focused = true))
+        rig.nanos += 5 * SECOND
+        rig.send(vm, ConventionalIntent.Finish)
+
+        rig.sessions.blocks.single().activeMillis shouldBe 15_000L
+    }
+
+    @Test
+    fun conMarcapasosElResalteNoAvanzaConElDialogoAbierto() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id, paced = true)
+        val pacer = vm.reading().pacer.shouldNotBeNull()
+
+        rig.pacerFrames(vm, FRAMES)
+        val elapsed = pacer.clock.elapsedNanos
+        elapsed shouldBeGreaterThan 0L
+        rig.send(vm, ConventionalIntent.RequestExit)
+        vm.reading().exitRequested shouldBe true
+        pacer.clock.pauseCount shouldBe 1
+        rig.pacerFrames(vm, FRAMES)
+        pacer.clock.elapsedNanos shouldBe elapsed
+
+        rig.send(vm, ConventionalIntent.CancelExit)
+        rig.pacerFrames(vm, FRAMES)
+        pacer.clock.elapsedNanos shouldBeGreaterThan elapsed
+    }
+
+    // --- lo que falla al escribir (C11) ----------------------------------------------------------------
+
+    @Test
+    fun siNoSeGuardaElPasoLaPantallaLoDiceSinLlevarseElProceso() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val sessionId = rig.baselineLike(text.id)
+        val vm = rig.viewModel()
+        rig.openStep(vm, text.id, sessionId, CONVENTIONAL_STEP)
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+
+        rig.sessions.failing += MemorySessions.Write.SAVE_BLOCK
+        rig.send(vm, ConventionalIntent.Finish)
+
+        vm.uiState.value shouldBe ConventionalUiState.Failed(ErrorReason.SAVE_FAILED)
+        rig.shouldHaveLoggedWithoutItsMessage()
+        rig.events.shouldBeEmpty()
+        checkNotNull(rig.sessions.step(sessionId, CONVENTIONAL_STEP)).status shouldBe StepStatus.PENDING
+        rig.sessions.blocks.shouldBeEmpty()
+
+        // «Atrás» sale: ya no hay lectura en marcha que tirar
+        rig.send(vm, ConventionalIntent.RequestExit)
+        rig.events shouldContainExactly listOf(ConventionalEvent.Exit)
+    }
+
+    @Test
+    fun siNoSeGuardaUnaLecturaLibreLaPantallaLoDice() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+        repeat(vm.reading().pageCount - 1) { rig.send(vm, ConventionalIntent.TurnPage(+1)) }
+
+        rig.sessions.failing += MemorySessions.Write.SAVE_BLOCK
+        rig.send(vm, ConventionalIntent.Finish)
+
+        vm.uiState.value shouldBe ConventionalUiState.Failed(ErrorReason.SAVE_FAILED)
+        rig.shouldHaveLoggedWithoutItsMessage()
+        rig.events.shouldBeEmpty()
+        rig.sessions.blocks.shouldBeEmpty()
+    }
+
+    /** Salir también escribe —cierra la sesión incompleta—, y si falla la pantalla lo dice sin llevarse el proceso. */
+    @Test
+    fun siNoSeCierraLaSesionAlSalirLaPantallaLoDice() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        rig.open(vm, text.id)
+
+        rig.sessions.failing += MemorySessions.Write.CLOSE
+        rig.send(vm, ConventionalIntent.RequestExit, ConventionalIntent.ConfirmExit)
+
+        vm.uiState.value shouldBe ConventionalUiState.Failed(ErrorReason.SAVE_FAILED)
+        rig.shouldHaveLoggedWithoutItsMessage()
+        rig.events.shouldBeEmpty()
+
+        // «Atrás» sale: ya no hay lectura en marcha
+        rig.send(vm, ConventionalIntent.RequestExit)
+        rig.events shouldContainExactly listOf(ConventionalEvent.Exit)
+    }
+
+    @Test
+    fun siNoSeAbreLaSesionLaPantallaLoDice() = conventional { rig ->
+        val text = rig.import(PAGES)
+        val vm = rig.viewModel()
+        vm.start(text.id, segmentId = null, origin = SessionOrigin.FREE, paced = false)
+        rig.settle()
+
+        rig.sessions.failing += MemorySessions.Write.OPEN
+        rig.measure(vm)
+
+        vm.uiState.value shouldBe ConventionalUiState.Failed(ErrorReason.SAVE_FAILED)
+        rig.shouldHaveLoggedWithoutItsMessage()
+        rig.sessions.all.shouldBeEmpty()
     }
 
     private fun conventional(body: suspend CoroutineScope.(ConventionalRig) -> Unit) =
@@ -575,6 +953,9 @@ private class ConventionalRig(
     var device = DeviceContext("rig", appVersionCode = 1, displayRefreshHz = 60f, powerSaveActive = false)
     val events = mutableListOf<ConventionalEvent>()
 
+    /** Lo que el ViewModel registró (`Log.w` en la app), con la excepción que lo acompañaba. */
+    val warnings = mutableListOf<Pair<String, Throwable>>()
+
     /** Lo que devuelve `System.nanoTime` para el cronómetro. */
     var nanos = 7_000_000_000L
     private var frameTime = 5_000_000_000L
@@ -597,7 +978,12 @@ private class ConventionalRig(
                 abandon = AbandonTrainingSession(sessions, lifecycle),
             ),
         )
-        val vm = ConventionalViewModel(use, clock, nanoTime = { nanos })
+        val vm = ConventionalViewModel(
+            use,
+            clock,
+            nanoTime = { nanos },
+            warn = { message, error -> warnings += message to error },
+        )
         if (collect) collect(vm)
         return vm
     }
@@ -677,6 +1063,16 @@ private class ConventionalRig(
     }
 
     fun settle() = test.advanceUntilIdle()
+
+    /**
+     * Se registró un fallo, y lo registrado no lleva el mensaje de la excepción: ese mensaje no llega ni al
+     * registro de la pantalla ni a la pantalla, que solo enseña la frase de su motivo (docs/07 §8).
+     */
+    fun shouldHaveLoggedWithoutItsMessage() {
+        val (message, error) = warnings.single()
+        message shouldNotContain error.message.orEmpty().ifEmpty { FAILURE_SENTINEL }
+        message shouldNotContain FAILURE_SENTINEL
+    }
 
     /**
      * Una sesión con plan con la forma de la línea base (docs/07 §6.2), empezada como la
