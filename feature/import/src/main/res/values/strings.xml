@@ -42,16 +42,26 @@
 
     <!-- extracción -->
     <string name="import_extracting">Extrayendo el texto…</string>
-    <string name="import_extracting_progress">%1$d de %2$d páginas</string>
+    <!-- el plural va con el total (%2$d): «1 de 1 página», «12 de 52 páginas» -->
+    <plurals name="import_extracting_progress">
+        <item quantity="one">%1$d de %2$d página</item>
+        <item quantity="other">%1$d de %2$d páginas</item>
+    </plurals>
     <string name="import_cleaning">Limpiando y midiendo el texto…</string>
 
     <!-- lo que impide revisar -->
     <string name="import_problem_scanned">Este PDF parece escaneado: no tiene texto que leer. Lectio todavía no hace OCR; si tienes el libro en texto (.txt o Markdown), impórtalo así.</string>
     <string name="import_problem_unsupported">Lectio no sabe leer este tipo de fichero. Por ahora lee PDF, texto (.txt) y Markdown (.md).</string>
     <string name="import_problem_empty">El documento no tiene texto que leer.</string>
+    <!-- solo se juzgaron las páginas elegidas: el documento puede tener texto en otras -->
+    <string name="import_problem_empty_pages">Las páginas elegidas no tienen texto que leer.</string>
+    <!-- un PDF de varias páginas: lo que se miró fueron unas páginas de muestra, y puede tener otras con texto -->
+    <string name="import_problem_scanned_pages">Este PDF parece escaneado: en las páginas que se miraron no hay texto que leer, y Lectio todavía no hace OCR. Si una parte sí tiene texto, como un libro con un anexo escaneado, elige esas páginas.</string>
     <string name="import_problem_unreadable">No se pudo leer el fichero: %1$s</string>
     <string name="import_problem_unreadable_unknown">No se pudo leer el fichero.</string>
     <string name="import_problem_pick_another">Elegir otro fichero</string>
+    <string name="import_problem_choose_pages">Elegir otras páginas</string>
+    <string name="import_problem_choose_text_pages">Elegir páginas con texto</string>
 
     <!-- revisión (docs/05 §4) -->
     <string name="import_review_title">Revisar texto</string>
@@ -116,6 +126,8 @@
     <string name="import_review_edit">Editar texto</string>
     <string name="import_review_edited">Editado a mano.</string>
     <string name="import_review_revert_edit">Volver al texto limpio</string>
+    <!-- por encima del tope del editor (ImportFileViewModel.EDITOR_MAX_CHARS); %1$s ya formateado según el idioma -->
+    <string name="import_review_edit_too_long">El texto es demasiado largo para editarlo aquí (%1$s caracteres). Edítalo antes de importarlo o, si es un PDF, elige menos páginas.</string>
     <string name="import_review_save_failed">No se pudo guardar el texto.</string>
     <string name="import_review_evaluate_failed">No se pudo recalcular la revisión: sigue la anterior.</string>
 

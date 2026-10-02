@@ -143,7 +143,7 @@ private fun ReviewList(
             item(key = "preview-empty") { Text(stringResource(R.string.import_review_preview_empty)) }
         }
         items(review.preview.size) { PreviewItem(review.preview[it]) }
-        item(key = "edit") { EditRow(review.edited, onIntent) }
+        item(key = "edit") { EditRow(review, onIntent) }
         review.failure?.let { failure ->
             item(key = "failure") {
                 Text(
@@ -484,17 +484,26 @@ private fun PreviewItem(block: PreviewBlock) {
 
 private const val HEADING_INDENT_DP = 12
 
+/**
+ * «Editar texto», y «Volver al texto limpio» si se editó. Con un texto por encima del tope del editor
+ * ([ReviewUi.editorTooLong]) el botón se queda desactivado y debajo se dice por qué, con los
+ * caracteres en el formato del idioma: no se esconde, porque un botón que desaparece no explica nada.
+ */
 @Composable
 private fun EditRow(
-    edited: Boolean,
+    review: ReviewUi,
     onIntent: (ImportFileIntent) -> Unit,
 ) {
+    val edited = review.edited
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (edited) {
             Text(stringResource(R.string.import_review_edited), style = MaterialTheme.typography.bodySmall)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onIntent(ImportFileIntent.OpenEditor) }) {
+            OutlinedButton(
+                onClick = { onIntent(ImportFileIntent.OpenEditor) },
+                enabled = !review.editorTooLong,
+            ) {
                 Text(stringResource(R.string.import_review_edit))
             }
             if (edited) {
@@ -502,6 +511,13 @@ private fun EditRow(
                     Text(stringResource(R.string.import_review_revert_edit))
                 }
             }
+        }
+        if (review.editorTooLong) {
+            Text(
+                stringResource(R.string.import_review_edit_too_long, formatCount(review.editableChars, uiLocale())),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

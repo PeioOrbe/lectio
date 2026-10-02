@@ -192,6 +192,48 @@ class ImportDocumentTest : StringSpec({
         extractor.extractions shouldContainExactly listOf(ScannedDetector.pagesToSample(8).toSet(), setOf(0, 1))
     }
 
+    // --- un rango elegido se juzga también por su contenido (E6a, docs/05 §5.1) ---
+
+    "un PDF mixto se importa eligiendo sus páginas con texto; entero sigue pareciendo escaneado" {
+        // texto digital en las páginas 1-8 y un anexo escaneado en 9-48: las tres muestras (12, 24 y
+        // 36) caen en el anexo, así que el documento entero parece escaneado
+        val mixed = DocumentModel(book.pages + (8 until 48).map { blankPage(it) })
+        val sample = ScannedDetector.pagesToSample(48).toSet()
+
+        val chosen = FakeExtractor(mixed)
+        val review = importer(chosen).extract(pdf, pages = (0..7).toSet())
+            .shouldBeInstanceOf<ExtractOutcome.Ready>().review
+        review.pages shouldBe (0..7).toSet()
+        review.extracted.pages.map { it.index } shouldContainExactly (0..7).toList()
+        chosen.extractions shouldContainExactly listOf(sample, (0..7).toSet())
+
+        // sin rango, el corte temprano sigue: se rechaza con las tres muestras y nada más
+        val whole = FakeExtractor(mixed)
+        importer(whole).extract(pdf).shouldBeInstanceOf<ExtractOutcome.LooksScanned>().verdict.scanned.shouldBeTrue()
+        whole.extractions shouldContainExactly listOf(sample)
+    }
+
+    "un escaneado entero con un rango sigue pareciendo escaneado, no vacío" {
+        val scanned = FakeExtractor(DocumentModel((0 until 300).map { blankPage(it) }))
+        importer(scanned).extract(pdf, pages = setOf(0, 1, 2))
+            .shouldBeInstanceOf<ExtractOutcome.LooksScanned>().verdict.scanned.shouldBeTrue()
+        // se extrae el rango antes de decirlo: es el precio de no cortar con un rango elegido
+        scanned.extractions shouldContainExactly listOf(ScannedDetector.pagesToSample(300).toSet(), setOf(0, 1, 2))
+    }
+
+    "un «1-3» de un libro digital (cubierta, portadilla, blanca) no parece escaneado" {
+        // la guarda del falso positivo de docs/05 §5.1, que el rango juzgado por su contenido no reabre
+        val cover = blankPage(0)
+        val halfTitle = Page(1, Docs.PAGE_WIDTH, Docs.PAGE_HEIGHT, listOf(Docs.line("Manual del buen lector")))
+        val withFront = DocumentModel(listOf(cover, halfTitle, blankPage(2)) + book.pages.drop(3))
+        val outcome = importer(FakeExtractor(withFront)).extract(pdf, pages = setOf(0, 1, 2))
+        (outcome is ExtractOutcome.LooksScanned).shouldBeFalse()
+
+        // y tres páginas en blanco de un libro digital son un rango vacío, no un escaneado
+        val blankFront = DocumentModel(listOf(cover, blankPage(1), blankPage(2)) + book.pages.drop(3))
+        importer(FakeExtractor(blankFront)).extract(pdf, pages = setOf(0, 1, 2)) shouldBe ExtractOutcome.Empty
+    }
+
     "con un documento de menos páginas que muestras, se extrae una sola vez" {
         val small = DocumentModel(book.pages.take(2)) // con geometría, como un PDF
         val extractor = FakeExtractor(small, DocumentInfo(TextSource.PDF, 2, "Folleto", null))

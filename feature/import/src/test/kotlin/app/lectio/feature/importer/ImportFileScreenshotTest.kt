@@ -4,11 +4,16 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.model.TextGenre
 import app.lectio.core.testing.LectioScreenshots
+import app.lectio.engine.ingest.CleanerIds
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -18,8 +23,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Capturas de la importación de un fichero (docs/10 §156b): el selector de páginas con y sin
- * miniaturas (docs/05 §5), la extracción con su progreso y el PDF escaneado (docs/10 §60). Roborazzi
- * las compara con `src/test/screenshots/import_*.png`.
+ * miniaturas (docs/05 §5), la extracción con su progreso, el PDF escaneado (docs/10 §60), los fallos
+ * que dejan volver a elegir páginas del mismo PDF y la revisión con un texto demasiado largo para el
+ * editor (docs/05 §4). Roborazzi las compara con `src/test/screenshots/import_*.png`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -49,19 +55,57 @@ class ImportFileScreenshotTest {
     @Test
     fun extrayendo() = capture("import_extracting", ImportStep.Extracting(done = 12, total = 52))
 
+    /** El plural va con el total: «1 de 1 página», no «1 de 1 páginas». */
+    @Test
+    fun extrayendoUnaPaginaVaEnSingular() {
+        show(ImportStep.Extracting(done = 0, total = 1))
+        compose.onNodeWithText("0 de 1 página").assertIsDisplayed()
+    }
+
     @Test
     fun escaneado() = capture("import_scanned", ImportStep.Failed(ImportProblem.SCANNED))
 
-    private fun capture(
-        name: String,
-        step: ImportStep,
-    ) {
+    /** Un PDF de varias páginas que parece escaneado: se puede volver al selector a por las que tengan texto. */
+    @Test
+    fun escaneadoConPaginasQueElegir() {
+        capture("import_scanned_pages", ImportStep.Failed(ImportProblem.SCANNED, canChoosePages = true))
+        compose.onNodeWithText("Elegir páginas con texto").assertIsDisplayed()
+    }
+
+    /** Un rango sin texto: lo dice de las páginas elegidas, no del documento, y deja elegir otras. */
+    @Test
+    fun paginasElegidasSinTexto() {
+        capture("import_empty_pages", ImportStep.Failed(ImportProblem.EMPTY, canChoosePages = true))
+        compose.onNodeWithText("Las páginas elegidas no tienen texto que leer.").assertIsDisplayed()
+        compose.onNodeWithText("Elegir otras páginas").assertIsDisplayed()
+    }
+
+    /**
+     * Por encima del tope del editor (docs/05 §4) el botón se queda desactivado y se dice por qué, con
+     * los caracteres en el formato del idioma. En una pantalla alta, para que la revisión quepa entera.
+     */
+    @Test
+    @Config(qualifiers = TALL)
+    fun revisionConTextoDemasiadoLargoParaEditar() {
+        capture("import_review_edit_too_long", ImportStep.Review(longReview))
+        compose.onNodeWithText("Editar texto").assertIsNotEnabled()
+        compose.onNodeWithText("184.700 caracteres", substring = true).assertIsDisplayed()
+    }
+
+    private fun show(step: ImportStep) {
         compose.setContent {
             LectioTheme(dynamicColor = false) {
                 ImportFileScreen(ImportFileUiState(step = step, fileName = "Libro.pdf"), onIntent = {})
             }
         }
         compose.waitForIdle()
+    }
+
+    private fun capture(
+        name: String,
+        step: ImportStep,
+    ) {
+        show(step)
         compose.onRoot().captureRoboImage(
             "src/test/screenshots/$name.png",
             roborazziOptions = LectioScreenshots.options,
@@ -86,7 +130,36 @@ class ImportFileScreenshotTest {
         return bitmap
     }
 
+    /** Un libro entero importado sin elegir páginas: más caracteres de los que el editor abre. */
+    private val longReview = ReviewUi(
+        wordCount = 31_204,
+        paragraphCount = 402,
+        chunkCount = 62,
+        chapterCount = 12,
+        suggestedGenre = TextGenre.NARRATIVA_SENCILLA,
+        difficulty = 0.41,
+        inflesz = 63.0,
+        qualityPercent = 92,
+        qualityLow = false,
+        title = "El libro entero",
+        author = "",
+        genre = TextGenre.NARRATIVA_SENCILLA,
+        genreChosen = false,
+        cleaners = CleanerIds.ORDER.map { CleanerRowUi(it, enabled = true, affected = 0, hasDetails = false) },
+        pendingJoins = 0,
+        preview = listOf(
+            PreviewBlock.Heading("Capítulo 1", 1),
+            PreviewBlock.Paragraph("Era la primera vez que salía del pueblo, y todo le parecía demasiado grande."),
+        ),
+        edited = false,
+        showPages = true,
+        editableChars = 184_700,
+        editorTooLong = true,
+    )
+
     private companion object {
+        /** Como la clase, pero alta: la revisión entera, hasta el botón de editar. */
+        const val TALL = "es-rES-w411dp-h1700dp-normal-long-notround-any-420dpi-keyshidden-nonav"
         const val PAGE_WIDTH = 160
         const val PAGE_HEIGHT = 226
         const val MARGIN = 16f

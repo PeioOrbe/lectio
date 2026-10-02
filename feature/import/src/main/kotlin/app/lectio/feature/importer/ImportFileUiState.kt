@@ -43,10 +43,18 @@ sealed interface ImportStep {
         val cleaning: Boolean = false,
     ) : ImportStep
 
-    /** No hay nada que revisar; [reason] solo en [ImportProblem.UNREADABLE]. */
+    /**
+     * No hay nada que revisar; [reason] solo en [ImportProblem.UNREADABLE].
+     *
+     * Con [canChoosePages] se puede volver al selector del mismo PDF sin elegir otro fichero
+     * (`ImportFileIntent.ChoosePagesAgain`): las páginas elegidas no tenían texto
+     * ([ImportProblem.EMPTY]), o un PDF de varias páginas parece escaneado y puede tener páginas con
+     * texto, como el anexo escaneado de un libro digital ([ImportProblem.SCANNED]).
+     */
     data class Failed(
         val problem: ImportProblem,
         val reason: String? = null,
+        val canChoosePages: Boolean = false,
     ) : ImportStep
 
     data class Review(val review: ReviewUi) : ImportStep
@@ -159,6 +167,14 @@ data class ReviewUi(
     val editor: String? = null,
     /** Si las páginas significan algo (un PDF): en un TXT todo está en la «página» 1. */
     val showPages: Boolean = false,
+    /** Los caracteres del texto que abriría el editor (`ReviewSnapshot.editable`). */
+    val editableChars: Int = 0,
+    /**
+     * El texto pasa del tope del editor (`ImportFileViewModel.EDITOR_MAX_CHARS`) y no se abre: un solo
+     * campo con un libro entero cuelga la pantalla (docs/05 §4). El botón se enseña desactivado y dice
+     * por qué.
+     */
+    val editorTooLong: Boolean = false,
 ) {
     val titleMissing: Boolean get() = title.isBlank()
 
@@ -243,6 +259,9 @@ sealed interface ImportFileIntent {
     data class Picked(val uri: String) : ImportFileIntent
 
     data object PickAnother : ImportFileIntent
+
+    /** Vuelve al selector de páginas del mismo PDF, si el fallo lo permite ([ImportStep.Failed.canChoosePages]). */
+    data object ChoosePagesAgain : ImportFileIntent
 
     /** No es una data class: su `toString` no enseña la contraseña, que no se guarda en ningún sitio. */
     class SubmitPassword(val password: String) : ImportFileIntent {

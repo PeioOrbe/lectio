@@ -75,6 +75,12 @@ class ImportFileViewModel internal constructor(
     private var pages: Set<Int>? = null
     private var pagesChosen = false
 
+    /**
+     * La última selección con la que se extrajo, sin sus miniaturas: «Elegir otras páginas» vuelve al
+     * selector con ella (`ImportFileIntent.ChoosePagesAgain`).
+     */
+    private var lastSelection: PageSelectionUi? = null
+
     private var thumbnails: PageThumbnails? = null
     private val thumbnailCache = RecentCache<Int, ImageBitmap>(MAX_THUMBNAILS)
     private val rendering = HashSet<Int>()
@@ -104,6 +110,7 @@ class ImportFileViewModel internal constructor(
             ImportFileIntent.PickerLaunched -> _uiState.update { it.copy(step = ImportStep.Picking(launched = true)) }
             is ImportFileIntent.Picked -> start(intent.uri)
             ImportFileIntent.PickAnother -> pick()
+            ImportFileIntent.ChoosePagesAgain -> choosePagesAgain()
             is ImportFileIntent.SubmitPassword -> submitPassword(intent.password)
             ImportFileIntent.WholeDocument -> updatePages(PageSelection::whole)
             ImportFileIntent.SpecificPages -> updatePages(PageSelection::specific)
@@ -123,7 +130,7 @@ class ImportFileViewModel internal constructor(
             ImportFileIntent.ConfirmAllJoins -> decideJoins(all = true)
             ImportFileIntent.ApplyJoins -> decideJoins(all = false)
             ImportFileIntent.CloseSheet -> updateReview { it.copy(sheet = null) }
-            ImportFileIntent.OpenEditor -> snapshot?.let { s -> updateReview { it.copy(editor = s.editable) } }
+            ImportFileIntent.OpenEditor -> openEditor()
             is ImportFileIntent.SaveEditor -> saveEditor(intent.text)
             ImportFileIntent.CloseEditor -> updateReview { it.copy(editor = null) }
             ImportFileIntent.RevertEdit -> reevaluate(choices.copy(editedText = null))
@@ -189,21 +196,54 @@ class ImportFileViewModel internal constructor(
     }
 
     /** Un PDF de más de una página pasa por el selector (docs/05 §5); lo demás se extrae entero. */
-    private fun opened(info: DocumentInfo) {
+    private suspend fun opened(info: DocumentInfo) {
         this.info = info
         when {
             pagesChosen -> extract(pages)
-            info.source == TextSource.PDF && info.pageCount > 1 -> choosePages(info.pageCount)
+            info.source == TextSource.PDF && info.pageCount > 1 -> choosePagesUnlessScanned(info)
             else -> extract(null)
+        }
+    }
+
+    /**
+     * Antes del selector se pregunta si el documento entero parece escaneado, mirando solo sus páginas
+     * de muestra (docs/05 §5.1): quien abre un escaneado de 300 páginas no tiene que elegir páginas ni
+     * esperar una extracción para que se le diga que no tiene texto. Mientras, la pantalla sigue en
+     * «Abriendo». Un veredicto null o que falla no afirma nada y no bloquea: se pasa al selector.
+     *
+     * El rechazo deja volver al selector ([ImportStep.Failed.canChoosePages]): un PDF mixto, con el
+     * anexo escaneado, tiene páginas con texto que se pueden elegir.
+     */
+    private suspend fun choosePagesUnlessScanned(info: DocumentInfo) {
+        val ref = ref ?: return
+        val verdict = attempt { importer.looksScanned(ref, password) }.getOrNull()
+        if (verdict?.scanned == true) {
+            fail(ImportProblem.SCANNED, canChoosePages = true)
+        } else {
+            choosePages(PageSelectionUi(pageCount = info.pageCount))
         }
     }
 
     // --- las páginas ---
 
-    private fun choosePages(pageCount: Int) {
-        _uiState.update { it.copy(step = ImportStep.Pages(PageSelectionUi(pageCount = pageCount))) }
+    private fun choosePages(selection: PageSelectionUi) {
+        _uiState.update { it.copy(step = ImportStep.Pages(selection)) }
         val uri = ref?.uri ?: return
         openThumbnails(uri)
+    }
+
+    /**
+     * «Elegir otras páginas» tras un fallo que lo permite: vuelve al selector del mismo PDF, con la
+     * selección de antes, sin volver a describir ni a abrir el fichero (un PDF compartido desde otra
+     * app no se puede volver a elegir). La contraseña, si la había, ya se olvidó en [fail]: la
+     * extracción la volverá a pedir y seguirá con las páginas elegidas.
+     */
+    private fun choosePagesAgain() {
+        val failed = _uiState.value.step as? ImportStep.Failed
+        val info = info?.takeIf { failed?.canChoosePages == true } ?: return
+        pagesChosen = false
+        pages = null
+        choosePages(lastSelection ?: PageSelectionUi(pageCount = info.pageCount))
     }
 
     /**
@@ -270,6 +310,7 @@ class ImportFileViewModel internal constructor(
         if (!selection.canContinue) return
         closeThumbnails()
         pagesChosen = true
+        lastSelection = selection.copy(thumbnails = emptyMap(), thumbnailsAvailable = false)
         extract(PageSelection.pagesToExtract(selection))
     }
 
@@ -288,11 +329,12 @@ class ImportFileViewModel internal constructor(
             }
             when (outcome) {
                 is ExtractOutcome.Ready -> firstReview(outcome.review)
-                is ExtractOutcome.LooksScanned -> fail(ImportProblem.SCANNED)
+                is ExtractOutcome.LooksScanned -> fail(ImportProblem.SCANNED, canChoosePages = hasPageSelector())
                 ExtractOutcome.PasswordRequired -> askPassword(wrong = false)
                 ExtractOutcome.WrongPassword -> askPassword(wrong = true)
                 ExtractOutcome.Unsupported -> fail(ImportProblem.UNSUPPORTED)
-                ExtractOutcome.Empty -> fail(ImportProblem.EMPTY)
+                // lo que se juzgó fueron las páginas elegidas, no el documento: se pueden elegir otras
+                ExtractOutcome.Empty -> fail(ImportProblem.EMPTY, canChoosePages = pagesChosen && pages != null)
                 is ExtractOutcome.Unreadable -> fail(ImportProblem.UNREADABLE, outcome.reason)
             }
         }
@@ -309,12 +351,16 @@ class ImportFileViewModel internal constructor(
         }
     }
 
+    /** Un PDF de más de una página, que es el que pasa por el selector (docs/05 §5). */
+    private fun hasPageSelector(): Boolean = info?.let { it.source == TextSource.PDF && it.pageCount > 1 } == true
+
     private fun fail(
         problem: ImportProblem,
         reason: String? = null,
+        canChoosePages: Boolean = false,
     ) {
         password = null
-        _uiState.update { it.copy(step = ImportStep.Failed(problem, reason)) }
+        _uiState.update { it.copy(step = ImportStep.Failed(problem, reason, canChoosePages)) }
     }
 
     // --- la revisión ---
@@ -425,6 +471,16 @@ class ImportFileViewModel internal constructor(
         updateReview { mapped.copy(failure = ReviewFailure.EVALUATE, sheet = it.sheet, editor = it.editor) }
     }
 
+    /**
+     * Por encima de [EDITOR_MAX_CHARS] el editor no se abre (docs/05 §4): un solo campo con un libro
+     * entero cuelga la pantalla. La revisión ya lo dice ([ReviewUi.editorTooLong]).
+     */
+    private fun openEditor() {
+        val s = snapshot ?: return
+        if (ReviewMapping.editorTooLong(s)) return
+        updateReview { it.copy(editor = s.editable) }
+    }
+
     private fun showRemoved(cleanerId: String) {
         val s = snapshot ?: return
         val showPages = (info?.pageCount ?: 1) > 1
@@ -493,6 +549,7 @@ class ImportFileViewModel internal constructor(
         passwordRequests = 0
         pages = null
         pagesChosen = false
+        lastSelection = null
         review = null
         snapshot = null
         choices = ReviewChoices()
@@ -510,6 +567,13 @@ class ImportFileViewModel internal constructor(
         val MIME_TYPES = arrayOf("application/pdf", "text/plain", "text/markdown", "text/x-markdown")
 
         const val MAX_THUMBNAILS = 40
+
+        /**
+         * El tope de caracteres del editor de la revisión (docs/05 §4), unos 60.000: aproximadamente un
+         * capítulo largo, donde docs/05 §4 dice que con 50 KB «ya se nota». 🟦 conjetura de la app, sin
+         * medir con un PDF real; se quita si se decide editar por capítulo o por trozo.
+         */
+        const val EDITOR_MAX_CHARS = 60_000
 
         /**
          * Una evaluación a la vez en toda la app: `DocumentReview.evaluate` copia el documento entero

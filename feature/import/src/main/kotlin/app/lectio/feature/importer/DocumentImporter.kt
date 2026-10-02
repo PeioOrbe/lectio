@@ -9,6 +9,7 @@ import app.lectio.domain.ImportOutcome
 import app.lectio.domain.OpenResult
 import app.lectio.domain.ReviewChoices
 import app.lectio.domain.ReviewSnapshot
+import app.lectio.engine.ingest.ScanVerdict
 
 /**
  * Lo que la importación necesita del dominio, en una interfaz para que los tests del ViewModel
@@ -22,6 +23,16 @@ internal interface DocumentImporter {
         ref: DocumentRef,
         password: String?,
     ): OpenResult
+
+    /**
+     * Si el documento entero parece escaneado, mirando solo sus páginas de muestra (docs/05 §5.1): la
+     * pantalla lo pregunta justo después de abrir un PDF de varias páginas, antes del selector. null
+     * cuando no se afirma nada (`ImportDocument.looksScanned`).
+     */
+    suspend fun looksScanned(
+        ref: DocumentRef,
+        password: String?,
+    ): ScanVerdict?
 
     suspend fun extract(
         ref: DocumentRef,
@@ -50,6 +61,11 @@ internal class DomainDocumentImporter(private val importDocument: ImportDocument
         ref: DocumentRef,
         password: String?,
     ): OpenResult = importDocument.open(ref, password)
+
+    override suspend fun looksScanned(
+        ref: DocumentRef,
+        password: String?,
+    ): ScanVerdict? = importDocument.looksScanned(ref, password)
 
     override suspend fun extract(
         ref: DocumentRef,

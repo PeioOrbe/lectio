@@ -169,6 +169,131 @@ class ImportFileViewModelTest : StringSpec({
         }
     }
 
+    // --- antes del selector, si parece escaneado (E6c, docs/05 §5.1) ---
+
+    "un PDF de 300 páginas escaneado se rechaza antes del selector, sin extraer nada (docs/05 §5.1)" {
+        importTest { importer, files ->
+            importer.opens += OpenResult.Opened(ImportSamples.info(pages = 300))
+            val vm = viewModel(importer, files = files)
+            var stepWhileSampling: ImportStep? = null
+            importer.scanVerdict = {
+                stepWhileSampling = vm.step
+                ScanVerdict(scanned = true, samples = emptyList())
+            }
+            vm.begin(ImportSamples.URI)
+
+            stepWhileSampling shouldBe ImportStep.Opening // mientras se muestrea, sigue «Abriendo»
+            // un PDF de varias páginas puede tener páginas con texto: se puede volver al selector (E6a)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.SCANNED, canChoosePages = true)
+            importer.scanChecks shouldBe 1
+            importer.extractions shouldBe emptyList()
+            files.thumbnailOpens shouldBe 0 // nunca llegó al selector, que es lo que las abre
+        }
+    }
+
+    "si el veredicto no afirma nada, o falla, se pasa al selector como siempre (docs/05 §5.1)" {
+        listOf<() -> ScanVerdict?>(
+            { null },
+            { ScanVerdict(scanned = false, samples = emptyList()) },
+            { throw IllegalStateException("no se pudieron extraer las muestras") },
+        ).forEach { verdict ->
+            importTest { importer, _ ->
+                importer.opens += OpenResult.Opened(ImportSamples.info(pages = 300))
+                importer.scanVerdict = verdict
+                val vm = viewModel(importer)
+                vm.begin(ImportSamples.URI)
+                vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.pageCount shouldBe 300
+                importer.scanChecks shouldBe 1
+                importer.extractions shouldBe emptyList()
+            }
+        }
+    }
+
+    "un texto o un PDF de una página no se muestrean aparte: se extraen enteros" {
+        listOf(ImportSamples.info(TextSource.TXT, pages = 1), ImportSamples.info(pages = 1)).forEach { info ->
+            importTest { importer, _ ->
+                importer.opens += OpenResult.Opened(info)
+                importer.scanVerdict = { error("no se pregunta") }
+                val vm = viewModel(importer)
+                vm.begin(ImportSamples.URI)
+                importer.scanChecks shouldBe 0
+                vm.step.shouldBeInstanceOf<ImportStep.Review>()
+            }
+        }
+    }
+
+    // --- volver a elegir páginas sin perder el fichero (E6b y E6a) ---
+
+    "un rango sin texto lo dice de las páginas elegidas, y se vuelve a ellas sin volver a describir el fichero" {
+        importTest { importer, files ->
+            importer.opens += OpenResult.Opened(ImportSamples.info(pages = 10))
+            importer.extractOutcomes += ExtractOutcome.Empty
+            val vm = viewModel(importer, files = files)
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.RangeChanged("1-3"))
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            importer.extractions.single().pages shouldBe setOf(0, 1, 2)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.EMPTY, canChoosePages = true)
+
+            vm.onIntent(ImportFileIntent.ChoosePagesAgain)
+            val selection = vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection
+            selection.pageCount shouldBe 10
+            selection.wholeDocument shouldBe false
+            selection.rangeText shouldBe "1-3"
+            selection.selected shouldBe setOf(0, 1, 2)
+            // el mismo fichero: ni se describe ni se abre otra vez, y las miniaturas se vuelven a pedir
+            files.describes shouldBe 1
+            importer.openPasswords.size shouldBe 1
+            files.thumbnailOpens shouldBe 2
+            vm.uiState.value.fileName shouldBe "Libro.pdf"
+
+            vm.onIntent(ImportFileIntent.RangeChanged("4-6"))
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            importer.extractions.last().pages shouldBe setOf(3, 4, 5)
+            vm.step.shouldBeInstanceOf<ImportStep.Review>()
+        }
+    }
+
+    "un documento entero sin texto no ofrece elegir otras páginas, y el intent no hace nada" {
+        importTest { importer, _ ->
+            importer.extractOutcomes += ExtractOutcome.Empty
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.ExtractPages) // todo el documento
+            vm.step shouldBe ImportStep.Failed(ImportProblem.EMPTY)
+            vm.onIntent(ImportFileIntent.ChoosePagesAgain)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.EMPTY)
+        }
+    }
+
+    "un PDF que parece escaneado deja elegir sus páginas con texto: el anexo escaneado no bloquea el libro" {
+        importTest { importer, _ ->
+            importer.opens += OpenResult.Opened(ImportSamples.info(pages = 48))
+            importer.scanVerdict = { ScanVerdict(scanned = true, samples = emptyList()) }
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.SCANNED, canChoosePages = true)
+
+            vm.onIntent(ImportFileIntent.ChoosePagesAgain)
+            vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection shouldBe PageSelectionUi(pageCount = 48)
+            vm.onIntent(ImportFileIntent.RangeChanged("1-8"))
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            importer.extractions.single().pages shouldBe (0..7).toSet()
+            vm.step.shouldBeInstanceOf<ImportStep.Review>()
+        }
+        // y si la extracción de un rango dice que está escaneado, también se puede volver
+        importTest { importer, _ ->
+            importer.extractOutcomes += ExtractOutcome.LooksScanned(ScanVerdict(scanned = true, samples = emptyList()))
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.RangeChanged("2"))
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.SCANNED, canChoosePages = true)
+            vm.onIntent(ImportFileIntent.ChoosePagesAgain)
+            vm.step.shouldBeInstanceOf<ImportStep.Pages>().selection.rangeText shouldBe "2"
+        }
+    }
+
     /*
      * Una excepción en un hijo de `viewModelScope` no la absorbe el `SupervisorJob`: sube al manejador
      * por defecto y se lleva el proceso (lo mismo que prueba `TextDetailViewModelTest` en la ficha).
@@ -256,6 +381,27 @@ class ImportFileViewModelTest : StringSpec({
             vm.onIntent(ImportFileIntent.SaveEditor(opened!!))
             importer.evaluated.size shouldBe evaluations
             vm.review.edited shouldBe false
+        }
+    }
+
+    "por encima del tope el editor no se abre, y la revisión lo dice; justo en el tope, sí (docs/05 §4)" {
+        ImportFileViewModel.EDITOR_MAX_CHARS shouldBe 60_000 // la opción mínima decidida para E7
+        val max = ImportFileViewModel.EDITOR_MAX_CHARS
+        importTest { importer, _ ->
+            importer.editable = "a".repeat(max + 1)
+            val vm = reviewing(importer)
+            vm.review.editorTooLong shouldBe true
+            vm.review.editableChars shouldBe max + 1
+            vm.onIntent(ImportFileIntent.OpenEditor)
+            vm.review.editor shouldBe null
+        }
+        importTest { importer, _ ->
+            val text = "a".repeat(max)
+            importer.editable = text
+            val vm = reviewing(importer)
+            vm.review.editorTooLong shouldBe false
+            vm.onIntent(ImportFileIntent.OpenEditor)
+            vm.review.editor shouldBe text
         }
     }
 
@@ -570,7 +716,22 @@ private open class FakeImporter : DocumentImporter {
     val saved = mutableListOf<ImportDetails>()
     var saveOutcome: () -> ImportOutcome = { ImportOutcome(ImportSamples.textRecord(), alreadyExisted = false) }
 
+    /** Lo que contesta `looksScanned`: null por defecto, que no afirma nada. */
+    var scanVerdict: () -> ScanVerdict? = { null }
+    var scanChecks = 0
+
+    /** Si está, el texto del editor de cada instantánea: así se prueba el tope sin fabricar un libro. */
+    var editable: String? = null
+
     override fun canRead(ref: DocumentRef): Boolean = readable
+
+    override suspend fun looksScanned(
+        ref: DocumentRef,
+        password: String?,
+    ): ScanVerdict? {
+        scanChecks++
+        return scanVerdict()
+    }
 
     override suspend fun open(
         ref: DocumentRef,
@@ -599,7 +760,8 @@ private open class FakeImporter : DocumentImporter {
     ): ReviewSnapshot {
         evaluated += choices
         // las decididas ya no están pendientes
-        return ImportSamples.snapshot(choices, pendingJoins.filterNot { it.key in choices.hyphenDecisions })
+        val snapshot = ImportSamples.snapshot(choices, pendingJoins.filterNot { it.key in choices.hyphenDecisions })
+        return editable?.let { snapshot.copy(editable = it) } ?: snapshot
     }
 
     override suspend fun save(
@@ -624,12 +786,18 @@ private class FakeFiles : ImportFiles {
     /** Lo que lanza `describe`: un proveedor que no reconoce la URI. */
     var describeFailure: Throwable? = null
 
+    /** Cuántas veces se ha descrito una URI y cuántas se han pedido las miniaturas. */
+    var describes = 0
+    var thumbnailOpens = 0
+
     override suspend fun describe(uri: String): DocumentRef {
+        describes++
         describeFailure?.let { throw it }
         return ImportSamples.ref()
     }
 
     override suspend fun openThumbnails(uri: String): PageThumbnails? {
+        thumbnailOpens++
         gate?.await()
         failure?.let { throw it }
         return thumbnails
