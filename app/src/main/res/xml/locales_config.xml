@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Los idiomas de la app (docs/07 §10: cadenas en ES y EN desde el primer día), para el selector de idioma
+  por app de Android 13+. El español es el idioma por defecto del proyecto (values/ de :core:i18n).
+
+  Se escribe a mano y no con generateLocaleConfig, que también puede recoger los idiomas que traen las
+  dependencias. Para Android 8 a 12 no hay ajuste propio: manda el idioma del sistema.
+
+  Si se añade un values-xx en :core:i18n sin declararlo aquí, AppResourcesTest falla.
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="es" />
+    <locale android:name="en" />
+</locale-config>

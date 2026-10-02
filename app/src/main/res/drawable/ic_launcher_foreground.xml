@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Primer plano del icono adaptativo, PROVISIONAL. Lienzo de 108 dp con la zona segura de 66 dp en el centro
+  (un círculo de radio 33 alrededor de 54,54): todo el glifo cae dentro.
+
+  Es la guía de fijación del lector (docs/07 §1.1): una barra horizontal, el renglón, en el color del texto
+  del tema oscuro (ReaderTheme.DARK.textArgb), y sobre ella una marca vertical corta en el color del ancla
+  (ReaderTheme.DARK.anchorArgb), centrada al 35 % de la barra, la posición del ORP proporcional (p = 0,35).
+
+  El monocromo (ic_launcher_monochrome) repite estos mismos trazados en blanco: si se cambia uno, se cambia
+  el otro, y AppResourcesTest lo comprueba.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFE8E6E1"
+        android:pathData="M28,62h52v6h-52z" />
+    <path
+        android:fillColor="#FFE06C4A"
+        android:pathData="M43.2,40h6v18h-6z" />
+</vector>

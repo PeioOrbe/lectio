@@ -119,6 +119,12 @@ val productionSources = fileTree(rootDir) {
     include("**/src/main/**/*.kt", "**/src/main/**/*.java")
     exclude("**/build/**", "**/.*/**")
 }
+// AppResourcesTest y BackupRulesTest leen del disco el manifiesto y los recursos de :app y las carpetas de
+// idioma de :core:i18n. Sin declararlos, cambiar solo el icono, `locales_config.xml` o una regla de respaldo
+// dejaba el test en la caché sin volver a mirarlos, por lo mismo que las fuentes de arriba.
+val appResourceSources = fileTree(rootDir) {
+    include("app/src/main/AndroidManifest.xml", "app/src/main/res/**", "core/i18n/src/main/res/**")
+}
 tasks.withType<Test>().configureEach {
     val variant = Regex("""test(\w+)UnitTest""").matchEntire(name)?.groupValues?.get(1) ?: return@configureEach
     val report = layout.buildDirectory.file(
@@ -132,6 +138,10 @@ tasks.withType<Test>().configureEach {
     inputs
         .files(productionSources)
         .withPropertyName("productionSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs
+        .files(appResourceSources)
+        .withPropertyName("appResourceSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("lectio.manifestMergerReport", report.get().asFile.absolutePath)
 }

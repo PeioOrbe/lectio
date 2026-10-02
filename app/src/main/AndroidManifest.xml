@@ -60,12 +60,21 @@
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+      android:localeConfig: los idiomas de la app (docs/07 §10), para que Android 13+ ofrezca el idioma
+      por app en sus ajustes. Se escribe a mano, sin generateLocaleConfig, que también podría recoger los
+      idiomas de las dependencias; AppResourcesTest comprueba que coincide con los values-xx de :core:i18n.
+      android:icon y android:roundIcon: el icono adaptativo en vector, provisional (mipmap-anydpi).
+    -->
     <application
         android:name=".LectioApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Lectio">
 

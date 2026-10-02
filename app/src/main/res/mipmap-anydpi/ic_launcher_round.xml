@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Icono del lanzador PROVISIONAL, adaptativo y en vector, sin PNG: con minSdk 26 todo dispositivo admite
+  adaptive-icon. Fondo del tema oscuro del lector, primer plano con la guía de fijación y monocromo para
+  los iconos temáticos de Android 13+. Sin marcas de terceros; se sustituye al preparar la publicación.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>
