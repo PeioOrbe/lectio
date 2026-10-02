@@ -57,10 +57,18 @@ data class LevelDefinition(
 
 /**
  * Cuándo se propone bajar (docs/07 §6, docs/10 §91b): comprensión bruta por debajo de
- * [thresholdRaw] en [streak] sesiones del nivel actual. Propone; no obliga. 🟦 Que sean
- * **seguidas** es decisión de la fase 5, no del documento, que dice «en tres sesiones del nivel
- * actual» sin más: acumuladas, tres sesiones malas en todo un nivel de cuarenta propondrían
- * bajar a casi cualquiera, y la propuesta perdería su sentido de aviso.
+ * [thresholdRaw] en [streak] sesiones del nivel actual **seguidas en el programa** (docs/10 §91 ✅,
+ * docs/07 §6 «Bajar»). Propone; no obliga. 🟦 Que sean **seguidas** es decisión de la fase 5, no del
+ * documento de origen, que dice «en tres sesiones del nivel actual» sin más; docs/10 §91 lo deja
+ * marcado así.
+ *
+ * Seguidas en el programa, no solo dentro del nivel: **una sesión del programa en otro nivel corta la
+ * racha**. Con la racha mirada solo entre las sesiones del nivel, quien bajó del 3 al 2 tras dos
+ * sesiones malas, entrenó diez en el 2 y volvió al 3 veía la propuesta de bajar con la primera mala del
+ * 3, sumada a las dos de antes de la bajada, que no son «seguidas» de nada. Quien llama pasa esa racha
+ * aparte (`LevelProgression.evaluate`, parámetro `streak`); las acumuladas para subir siguen siendo
+ * las del nivel. Acumuladas en vez de seguidas, tres sesiones malas en todo un nivel de cuarenta
+ * propondrían bajar a casi cualquiera, y la propuesta perdería su sentido de aviso.
  */
 data class DemotionRule(
     val thresholdRaw: Double = 0.70,
@@ -155,7 +163,8 @@ data class LevelSession(
  * @property distinctGenres géneros distintos entre las que cuentan.
  * @property transferMissing el nivel pide una prueba de transferencia y no está superada. En la v1
  *   la prueba no existe: el veredicto lo dice y **no se salta**.
- * @property proposeDemotion tres sesiones seguidas por debajo del 70 %: se propone volver al anterior.
+ * @property proposeDemotion tres sesiones del programa seguidas en este nivel por debajo del 70 %
+ *   ([DemotionRule]): se propone volver al anterior.
  */
 data class LevelVerdict(
     val qualifying: Int,
@@ -169,10 +178,21 @@ data class LevelVerdict(
 
 /** El sistema de niveles de docs/07 §6: acumulado para subir, seguido para proponer bajar. */
 class LevelProgression(private val table: LevelTable = LevelTable()) {
+    /**
+     * El veredicto de [levelId].
+     *
+     * @param sessions las sesiones del programa en este nivel que cuentan, en orden: de ellas sale el
+     *   acumulado para subir.
+     * @param streak la cola de sesiones del programa **seguidas** en este nivel ([DemotionRule]): las
+     *   últimas que cuentan, de todos los niveles, mientras sean de este; la primera de otro nivel la
+     *   corta. De ella sale la propuesta de bajar. Por defecto [sessions], que es lo mismo cuando no se ha
+     *   leído en otro nivel entre medias, y es la conducta del simulador y de los tests del motor.
+     */
     fun evaluate(
         levelId: Int,
         sessions: List<LevelSession>,
         transferTestPassed: Boolean,
+        streak: List<LevelSession> = sessions,
     ): LevelVerdict {
         val level = table[levelId]
         val criterion = level.criterion
@@ -186,8 +206,8 @@ class LevelProgression(private val table: LevelTable = LevelTable()) {
             distinctGenres >= criterion.minDistinctGenres &&
             !transferMissing
         val demotion = table.demotion
-        val proposeDemotion = sessions.size >= demotion.streak &&
-            sessions.takeLast(demotion.streak).all { it.comprehensionRaw < demotion.thresholdRaw }
+        val proposeDemotion = streak.size >= demotion.streak &&
+            streak.takeLast(demotion.streak).all { it.comprehensionRaw < demotion.thresholdRaw }
         return LevelVerdict(
             qualifying = qualifying.size,
             needed = criterion?.sessions ?: 0,

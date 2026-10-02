@@ -39,6 +39,9 @@ import kotlinx.coroutines.test.runTest
  * guarda al cerrar cada sesión, de dónde parte, qué es idempotente, el sondeo, la fatiga, los
  * niveles, los totales del perfil y que un estado guardado se reconstruye desde el historial.
  */
+// El adaptativo de una sesión entera, paso a paso y sobre los mismos dobles: partirlo separaría casos que
+// comparten el plan, los niveles y la secuencia de observaciones.
+@Suppress("LargeClass")
 class AdaptiveTrainingTest : StringSpec({
 
     val bucket = AdaptiveHarness.BUCKET
@@ -436,6 +439,62 @@ class AdaptiveTrainingTest : StringSpec({
             h.levels.get(2)!!.unlockedAt.shouldNotBeNull()
             last.profile.currentLevel shouldBe 3
             h.profiles.local().currentLevel shouldBe 3
+        }
+    }
+
+    "bajar pide tres sesiones del programa seguidas: las del nivel anterior cortan la racha al volver" {
+        // docs/10 §91 ✅ y docs/07 §6 «Bajar»: «tres sesiones del programa seguidas». Dos malas en el 3, el
+        // programa en el 2 y la vuelta al 3: la primera mala tras volver no se suma a las dos de antes.
+        runTest {
+            val h = AdaptiveHarness()
+            listOf(2, 3).forEach { h.levels.update(h.levels.get(it)!!.copy(unlockedAt = Instant.EPOCH)) }
+
+            suspend fun program(
+                level: Int,
+                raw: Double,
+            ) = h.apply(h.closed(raw, origin = SessionOrigin.LEVEL_PROGRAM, levelId = level).id).level.shouldNotBeNull()
+
+            h.changeLevel(3)
+            repeat(2) { program(3, 0.5).verdict.proposeDemotion.shouldBeFalse() }
+            h.changeLevel(2)
+            repeat(2) { program(2, 0.86).verdict.proposeDemotion.shouldBeFalse() }
+            h.changeLevel(3)
+
+            val back = program(3, 0.5)
+            withClue("tres malas en el nivel, pero no seguidas en el programa") {
+                back.verdict.proposeDemotion.shouldBeFalse()
+            }
+            withClue("la segunda tras volver, tampoco") { program(3, 0.5).verdict.proposeDemotion.shouldBeFalse() }
+            withClue("la tercera seguida tras volver, sí") { program(3, 0.5).verdict.proposeDemotion.shouldBeTrue() }
+            withClue("proponer no baja: el vigente sigue siendo el 3") { h.profiles.local().currentLevel shouldBe 3 }
+        }
+    }
+
+    "en el cierre, una sesión del programa que no cuenta en otro nivel no corta la racha para bajar" {
+        // El mismo caso que LevelStatusTest, por el cierre real: `ApplySessionOutcome` carga los pasos de los
+        // demás niveles sin filtrar, y es `demotionStreakOf` quien deja fuera los que no cuentan. Sin ese
+        // filtro, el resumen y la pantalla de niveles dirían cosas distintas del mismo nivel.
+        runTest {
+            val h = AdaptiveHarness()
+
+            suspend fun program(
+                level: Int,
+                raw: Double?,
+                excluded: Boolean = false,
+                role: SessionRole = SessionRole.STANDARD,
+            ): SessionOutcome {
+                val origin = SessionOrigin.LEVEL_PROGRAM
+                val closed = h.closed(raw, origin = origin, levelId = level, excluded = excluded, role = role)
+                return h.apply(closed.id)
+            }
+
+            repeat(2) { program(3, 0.5).level.shouldNotBeNull().verdict.proposeDemotion.shouldBeFalse() }
+            program(2, null)
+            program(2, 0.9, excluded = true)
+            program(2, 0.9, role = SessionRole.PROBE)
+            withClue("sin medir, excluida y sondeo en el 2 no son sesiones que el nivel lea") {
+                program(3, 0.5).level.shouldNotBeNull().verdict.proposeDemotion.shouldBeTrue()
+            }
         }
     }
 

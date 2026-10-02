@@ -529,9 +529,20 @@ data class TransferPoint(
  * «Transferencia» (docs/07 §8.2): velocidad efectiva en texto convencional no entrenado, en **serie** y no
  * en barras pre/post —con seis pruebas, dos barras esconden justo lo de en medio (docs/08 §4.3)—.
  *
- * Qué lecturas entran: las de sesiones `TRANSFER_TEST` y `BASELINE`. Son de modo 1 y corpus curado por
- * construcción, porque así las planifica el programa y porque la regla de oro no les da otra cosa (regla
- * 8, `QuestionResolver`); esta tarjeta no lo vuelve a comprobar, y por eso lo dice aquí.
+ * Qué lecturas entran: las de sesiones `TRANSFER_TEST` y `BASELINE` **leídas en el modo 1 a una columna**
+ * (`ReadingMode.CONVENTIONAL` sin `ReadingContext.inColumns`), que es la condición de control y lo que la
+ * tarjeta dice medir: «texto convencional no entrenado —modo 1, corpus curado—» (docs/07 §8.2). Por eso
+ * se filtra por el modo y no solo por el origen: una ronda de transferencia lee la **prueba 1 en RSVP**
+ * (docs/08 §4.1, `PlanTransferSession`), que mide la mejora dentro del formato entrenado y no la
+ * transferencia a texto convencional; esa lectura no es de esta serie y sigue en las medias por modo de
+ * Estadísticas. Tampoco el modo 1 en dos columnas, que es otra maquetación (docs/10 §119c, G90). Las
+ * pruebas 2, 3 y 4 —el modo 1 a una columna, con texto sin reserva, del género no entrenado y difícil—
+ * entran las tres en la misma serie, como las describe la fila de docs/07 §8.2; la línea base es entera
+ * del modo 1 y entra marcada ([TransferPoint.isBaseline]). Que sean de corpus curado lo garantiza la
+ * regla de oro (regla 8, `QuestionResolver`), y esta tarjeta no lo vuelve a comprobar.
+ *
+ * [leftOut] cuenta solo lo que esta serie deja fuera **de entre sus lecturas** (del modo 1 a una columna):
+ * la prueba en RSVP no es una omisión de esta tarjeta, es de otra medida.
  *
  * @property requiresSingleUserNote **siempre true**: la nota de docs/08 §4.3 —un solo usuario, sin grupo
  *   de control, es una observación y no una demostración— va junto al gráfico siempre. Es un campo y no
@@ -774,7 +785,12 @@ fun transferOf(
     readings: List<DashboardReading>,
     sessions: List<SessionRecord>,
 ): TransferCard {
-    val own = readings.filter { it.context.plannedBy in TRANSFER_ORIGINS }
+    // la condición de control a una columna: la prueba 1 en RSVP y el modo 1 en columnas no son esta serie
+    val own = readings.filter {
+        it.context.plannedBy in TRANSFER_ORIGINS &&
+            it.context.mode == ReadingMode.CONVENTIONAL &&
+            !it.context.inColumns
+    }
     // una serie no encadena dos fórmulas de velocidad efectiva: el escalón no sería del lector
     val score = SameScoreFormula.of(own.filterIsInstance<DashboardReading.Measured>())
     val points = score.readings.map { reading ->

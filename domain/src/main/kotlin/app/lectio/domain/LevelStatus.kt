@@ -108,10 +108,12 @@ class ObserveLevelStatus(
     ) { rows, profile, all, forLevel ->
         if (profile == null) return@combine null
         val byId = all.associateBy { it.id }
-        val counting = forLevel
+        // todos los pasos que cuentan, de todos los niveles: la racha para bajar los necesita juntos,
+        // porque una sesión del programa en otro nivel la corta (docs/10 §91 ✅, `demotionStreakOf`)
+        val everyLevel = forLevel
             .mapNotNull { step -> byId[step.sessionId]?.let { LevelStep(it, step) } }
             .filter { it.counts }
-            .groupBy { requireNotNull(it.session.levelId) }
+        val counting = everyLevel.groupBy { requireNotNull(it.session.levelId) }
         // una vez y no una por nivel: solo el 7 la pide, y la regla lee las pruebas y sus pasos
         val transfer = levelSevenTransferPassed(transferTests)
         LevelOverview(
@@ -123,6 +125,7 @@ class ObserveLevelStatus(
                     levelId = definition.id,
                     sessions = counting[definition.id].orEmpty().toLevelSessions(),
                     transferTestPassed = transfer,
+                    streak = everyLevel.demotionStreakOf(definition.id).toLevelSessions(),
                 )
                 LevelStatus(definition, row, verdict, current = profile.currentLevel == definition.id)
             },

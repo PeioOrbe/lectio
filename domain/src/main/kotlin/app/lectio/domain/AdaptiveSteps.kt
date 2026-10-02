@@ -382,6 +382,21 @@ fun List<LevelStep>.toLevelSessions(): List<LevelSession> = filter { it.counts }
     .map { LevelSession(requireNotNull(it.step.comprehension), requireNotNull(it.step.textGenre)) }
 
 /**
+ * La racha para proponer bajar de [levelId] (docs/10 §91 ✅, docs/07 §6 «Bajar»: «tres sesiones del
+ * programa **seguidas**», `DemotionRule`): de los pasos que cuentan ([LevelStep.counts]) de **todos** los
+ * niveles, en el mismo orden que [toLevelSessions] —por el comienzo de su sesión y, dentro de ella, por
+ * paso—, la cola de los que son de [levelId]. El primero de otro nivel la corta: una sesión del programa
+ * en el 2 entre dos malas del 3 hace que no sean seguidas. La lista tiene que traer los pasos de todos
+ * los niveles; con los de uno solo, la racha sería la de antes, la del nivel.
+ *
+ * Un paso que no cuenta —sin medir, fuera del análisis, un sondeo— no corta la racha, igual que dentro
+ * del nivel: no es una sesión que el nivel lea.
+ */
+fun List<LevelStep>.demotionStreakOf(levelId: Int): List<LevelStep> = filter { it.counts }
+    .sortedWith(compareBy<LevelStep> { it.session.startedAt }.thenBy { it.step.stepIndex })
+    .takeLastWhile { it.session.levelId == levelId }
+
+/**
  * Los pasos `forLevel` de las sesiones que el programa planificó en [levelId] (`ofLevel`), con su
  * sesión, cuenten o no: quien los lee filtra con [LevelStep.counts].
  */

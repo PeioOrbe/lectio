@@ -18,6 +18,7 @@ import app.lectio.core.model.coherent
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.engine.drills.SeededDraws
 import app.lectio.engine.tokenizer.LanguageProfile
+import java.math.BigDecimal
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -68,9 +69,13 @@ val TRANSFER_TIME_OF_DAY_TOLERANCE: Duration = Duration.ofHours(3)
  * @property difficultyDelta la dificultad de este trozo menos la de la referencia, con signo; null sin
  *   referencia.
  * @property lengthRatio las palabras de este trozo entre las de la referencia; null sin referencia.
- * @property matched si cumplió las dos tolerancias. **null es «no había con qué equiparar»**, que no es
- *   lo mismo que un false: un false dice que se usó el más cercano porque ninguno cumplía, y quien lo
- *   pinte tiene que decirlo (decidido al abrir la fase 8).
+ * @property matched si cumplió las dos tolerancias, **con los bordes dentro** (docs/08 §4.2: ±10 % de
+ *   palabras y ±0,05 de dificultad). Se decide en decimal exacto y no con [distance]: en coma flotante
+ *   550 palabras frente a 500 o 0,65 frente a 0,60 quedan a 1,0000000000000009 tolerancias y saldrían
+ *   fuera, mientras 450 entraba; es la misma clase de fallo que `TargetBounds` ya evita. Una referencia sin
+ *   palabras no cumple nunca. **null es «no había con qué equiparar»**, que no es lo mismo que un false:
+ *   un false dice que se usó el más cercano porque ninguno cumplía, y quien lo pinte tiene que decirlo
+ *   (decidido al abrir la fase 8).
  */
 data class TransferMatch(
     val referenceSegmentId: String?,
@@ -80,10 +85,12 @@ data class TransferMatch(
 ) {
     /**
      * A cuántas tolerancias de la referencia queda, **la peor de las dos**: 0 sin referencia y 1
-     * justo en el borde. Con la peor de las dos y no con la suma, «cumple» es exactamente
-     * `distance <= 1`, así que elegir el de distancia mínima **nunca** deja fuera uno que cumplía para
-     * quedarse con uno que no (con la suma, dos desvíos de media tolerancia sumarían más que uno de una
-     * sola y el que cumple perdería).
+     * justo en el borde. Con la peor de las dos y no con la suma, «cumple» sería `distance <= 1` si la
+     * aritmética fuera exacta (con la suma, dos desvíos de media tolerancia sumarían más que uno de una
+     * sola y el que cumple perdería). No lo es: en coma flotante un candidato justo en el borde puede
+     * quedar a 1,0000000000000009, así que esta cifra **solo ordena** y no decide. Lo que decide es
+     * [matched], en decimal exacto, y quien elige ordena primero por [matched] y después por esta
+     * distancia, para que el mínimo nunca deje fuera uno que cumple (docs/08 §4.2).
      *
      * Una referencia sin palabras deja el cociente en infinito: queda fuera de tolerancia y se elige
      * solo si no hay otra opción, que es lo que se quiere de un dato imposible.
@@ -103,14 +110,35 @@ data class TransferMatch(
         ): TransferMatch = if (reference == null) {
             TransferMatch(referenceSegmentId = null, difficultyDelta = null, lengthRatio = null, matched = null)
         } else {
-            val match = TransferMatch(
+            TransferMatch(
                 referenceSegmentId = reference.id,
                 difficultyDelta = segment.difficultyScore - reference.difficultyScore,
                 lengthRatio = segment.wordCount.toDouble() / reference.wordCount,
-                matched = null,
+                matched = withinLength(segment.wordCount, reference.wordCount) &&
+                    withinDifficulty(segment.difficultyScore, reference.difficultyScore),
             )
-            match.copy(matched = match.distance <= 1.0)
         }
+
+        /**
+         * ±10 % de palabras sobre la referencia, borde incluido y en decimal exacto: `|seg − ref| ≤ ref · 0,10`.
+         * Una referencia sin palabras no se cumple nunca: no hay porcentaje de nada.
+         */
+        private fun withinLength(
+            words: Int,
+            referenceWords: Int,
+        ): Boolean {
+            if (referenceWords <= 0) return false
+            val gap = BigDecimal.valueOf(abs(words.toLong() - referenceWords.toLong()))
+            val allowed = BigDecimal.valueOf(referenceWords.toLong()) * BigDecimal.valueOf(TRANSFER_LENGTH_TOLERANCE)
+            return gap <= allowed
+        }
+
+        /** ±0,05 de dificultad, borde incluido y en decimal exacto, como `TargetBounds`. */
+        private fun withinDifficulty(
+            difficulty: Double,
+            referenceDifficulty: Double,
+        ): Boolean = BigDecimal.valueOf(difficulty).subtract(BigDecimal.valueOf(referenceDifficulty)).abs() <=
+            BigDecimal.valueOf(TRANSFER_DIFFICULTY_TOLERANCE)
     }
 }
 
@@ -349,9 +377,12 @@ class PlanTransferSession(
         get() = text.reservedFor == ImportProvenance.NO_RESERVATION
 
     /**
-     * El texto de [probe] entre [options]: el que mejor se equipara con la prueba anterior de su número
+     * El texto de [probe] entre [options]: primero uno que cumpla las tolerancias ([TransferMatch.matched],
+     * en decimal exacto), y entre ellos el que mejor se equipara con la prueba anterior de su número
      * ([TransferMatch.distance]), y a igualdad el de identificador menor, que hace el reparto reproducible
-     * sin depender del orden en que la biblioteca devuelva los textos. Null si no hay ninguno.
+     * sin depender del orden en que la biblioteca devuelva los textos. Ordenar solo por la distancia en
+     * coma flotante podía preferir uno apenas fuera a uno justo en el borde (docs/08 §4.2). Sin
+     * referencia [TransferMatch.matched] es null en todos y no cambia el orden. Null si no hay ninguno.
      */
     private suspend fun best(
         probe: TransferProbe,
@@ -360,7 +391,7 @@ class PlanTransferSession(
         val reference = transfers.latestOf(probe.number)?.segmentId?.let { texts.segment(it) }
         return options
             .map { Chosen(probe, it, TransferMatch.of(it.segment, reference)) }
-            .minWithOrNull(compareBy({ it.match.distance }, { it.text.segment.id }))
+            .minWithOrNull(compareBy({ it.match.matched != true }, { it.match.distance }, { it.text.segment.id }))
     }
 
     /** Los pasos de la ronda: cada prueba, en orden sorteado, con su lectura y sus preguntas. */

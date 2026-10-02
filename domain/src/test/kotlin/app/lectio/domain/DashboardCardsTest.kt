@@ -459,6 +459,61 @@ class DashboardCardsTest : StringSpec({
         transferOf(readings, emptyList()).points.shouldBeEmpty()
     }
 
+    "la prueba 1 en RSVP no es un punto de transferencia: la serie es del modo 1 (docs/07 §8.2)" {
+        // una ronda lee la 1 en RSVP y la 2 en el modo 1 (docs/08 §4.1), las dos medidas: la tarjeta dice
+        // «texto convencional no entrenado —modo 1—», así que solo entra la del modo 1, y la línea base
+        // sigue entrando y marcada (docs/08 §4.3)
+        val baseline = reading("b", 0, ReadingMode.CONVENTIONAL, atMillis = 0, origin = SessionOrigin.BASELINE)
+        val rsvp = reading("t", 0, ReadingMode.RSVP, atMillis = 400_000, origin = SessionOrigin.TRANSFER_TEST)
+        val control = reading(
+            "t",
+            2,
+            ReadingMode.CONVENTIONAL,
+            atMillis = 400_000,
+            origin = SessionOrigin.TRANSFER_TEST,
+        )
+        val readings = readingsOf(baseline, rsvp, control)
+
+        val card = transferOf(readings, listOf(baseline.session, rsvp.session))
+
+        card.points.map { it.isBaseline } shouldBe listOf(true, false)
+        card.points.map { it.reading.context.mode } shouldBe listOf(ReadingMode.CONVENTIONAL, ReadingMode.CONVENTIONAL)
+        card.points.last().reading.context.stepIndex shouldBe 2
+    }
+
+    "una prueba en RSVP sin medir tampoco cuenta como omisión de esta serie: es de otra medida" {
+        val rsvp = reading(
+            "t",
+            0,
+            ReadingMode.RSVP,
+            atMillis = 400_000,
+            comprehension = null,
+            origin = SessionOrigin.TRANSFER_TEST,
+        )
+
+        val card = transferOf(readingsOf(rsvp), listOf(rsvp.session))
+
+        card.points.shouldBeEmpty()
+        card.leftOut.isEmpty shouldBe true
+    }
+
+    "el modo 1 en dos columnas de una sesión de transferencia no entra en la serie (docs/10 §119c, G90)" {
+        val columns = reading(
+            "t",
+            0,
+            ReadingMode.CONVENTIONAL,
+            atMillis = 400_000,
+            columns = 2,
+            origin = SessionOrigin.TRANSFER_TEST,
+        )
+        val single = reading("u", 0, ReadingMode.CONVENTIONAL, atMillis = 500_000, origin = SessionOrigin.TRANSFER_TEST)
+
+        val card = transferOf(readingsOf(columns, single), listOf(columns.session, single.session))
+
+        card.points.map { it.reading.context.sessionId } shouldBe listOf("u")
+        card.leftOut.isEmpty shouldBe true
+    }
+
     "una tanda de lectura de corrido es una sesión de entrenamiento en el eje, no una por trozo" {
         // De corrido hay una sesión libre por trozo (docs/03 §2.3). Contadas por filas, esta prueba caería en la
         // sesión 42 del eje cuando antes solo se entrenó tres veces: una tanda de 40 trozos y dos sueltas.

@@ -16,6 +16,7 @@ import app.lectio.engine.adaptive.Adjustment
 import app.lectio.engine.adaptive.BucketHistory
 import app.lectio.engine.adaptive.FatigueAdvice
 import app.lectio.engine.adaptive.LevelProgression
+import app.lectio.engine.adaptive.LevelSession
 import app.lectio.engine.adaptive.LevelTable
 import app.lectio.engine.adaptive.LevelVerdict
 import app.lectio.engine.adaptive.Observation
@@ -429,6 +430,11 @@ class ApplySessionOutcome(
      * ninguna fila que mirar, entra como no superada y el veredicto lo dice (`transferMissing`), así que
      * el nivel 8 no se abre. Se pregunta **solo cuando el nivel la pide**: leer las pruebas y los pasos de
      * sus sesiones en cada cierre de cualquier nivel serían dos consultas por nada.
+     *
+     * **Proponer bajar mira las sesiones del programa seguidas, no solo las del nivel** (docs/10 §91 ✅,
+     * [demotionStreak]): las del propio nivel dan el acumulado para subir, y la racha la corta una sesión
+     * del programa en otro nivel. Los demás niveles se leen solo cuando las últimas del propio ya
+     * propondrían bajar.
      */
     private suspend fun levelStep(
         session: SessionRecord,
@@ -440,10 +446,12 @@ class ApplySessionOutcome(
         val counted = sessions.levelStepsOf(levelId).filter { it.counts }
         // solo el 7 la pide: con `&&` delante, los demás niveles no leen las pruebas ni sus pasos
         val needsTransfer = levelTable[levelId].criterion?.requiresTransferTest == true
+        val own = counted.toLevelSessions()
         val verdict = progression.evaluate(
             levelId = levelId,
-            sessions = counted.toLevelSessions(),
+            sessions = own,
             transferTestPassed = needsTransfer && levelSevenTransferPassed(transferTests),
+            streak = demotionStreak(levelId, counted, own),
         )
         val stored = levels.get(levelId)
             ?: error("el nivel $levelId no tiene fila: la base no se sembró (docs/03 §2.8)")
@@ -457,6 +465,29 @@ class ApplySessionOutcome(
         val unlock = next?.takeIf { it.unlockedAt == null }?.let { LevelUnlock(nextId, at, session.profileId) }
         if (progress != stored || unlock != null) levels.commitProgress(progress, unlock)
         return LevelOutcome(levelId, verdict, progress, nextId.takeIf { openedAt == at })
+    }
+
+    /**
+     * La racha para proponer bajar de [levelId] (docs/10 §91 ✅: «tres sesiones del programa **seguidas**»,
+     * [demotionStreakOf]): una sesión del programa en otro nivel la corta.
+     *
+     * Para no leer los nueve niveles en cada cierre, solo se miran cuando hace falta: si las últimas
+     * `demotion.streak` del propio nivel ([own]) no están todas por debajo del umbral, la propuesta ya es
+     * falsa con ellas y se devuelven tal cual. Si lo están, se cargan los pasos de todos los niveles y se
+     * corta la cola por la primera sesión que cuente de otro. La cola seguida es siempre un final de [own],
+     * así que con ella el veredicto solo puede pasar de verdadero a falso, nunca al revés.
+     */
+    private suspend fun demotionStreak(
+        levelId: Int,
+        counted: List<LevelStep>,
+        own: List<LevelSession>,
+    ): List<LevelSession> {
+        val rule = levelTable.demotion
+        val tail = own.takeLast(rule.streak)
+        val couldPropose = tail.size >= rule.streak && tail.all { it.comprehensionRaw < rule.thresholdRaw }
+        if (!couldPropose) return own
+        val others = levelTable.levels.filter { it.id != levelId }.flatMap { sessions.levelStepsOf(it.id) }
+        return (counted + others).demotionStreakOf(levelId).toLevelSessions()
     }
 
     /** La fila del nivel con los pasos que cuentan —uno por sesión— y sus mejores marcas, que no bajan. */
