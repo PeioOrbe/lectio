@@ -96,9 +96,6 @@ internal fun NavGraphBuilder.lectioGraph(
     sharedText: () -> String? = { null },
     onSharedTextTaken: () -> Unit = {},
 ) {
-    val readChunk: (String, String) -> Unit = { textId, segmentId ->
-        navController.navigate(Reader(textId, segmentId))
-    }
     // Un paso hecho vuelve a un anfitrión nuevo, que sustituye al de debajo y al paso (SessionNavigation.kt).
     val backToHost: (String) -> Unit = navController::showSessionHost
     composable<Home> {
@@ -110,12 +107,11 @@ internal fun NavGraphBuilder.lectioGraph(
             onPasteText = { navController.navigate(Import()) },
             onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
             // «Seguir leyendo» de un texto propio va de corrido (fase 9); el de un curado, trozo a trozo
-            onReadChunk = readChunk,
+            // (un doble toque no deja dos lectores: las entradas al lector, más abajo, llevan launchSingleTop)
+            onReadChunk = navController::readChunk,
             onReadContinuously = navController::readContinuously,
             // «Retomar» una lectura libre de un texto propio sigue encadenando después de retomarla
-            onResumeSession = { sessionId, textId, continuous ->
-                navController.navigate(Reader(textId, sessionId = sessionId, continuous = continuous))
-            },
+            onResumeSession = navController::resumeReading,
             onOpenSettings = { navController.navigate(Settings) },
             // una sesión con plan se retoma por su anfitrión, que sigue por su primer paso pendiente; un
             // doble toque no deja dos
@@ -163,7 +159,7 @@ internal fun NavGraphBuilder.lectioGraph(
         TextDetailRoute(
             textId = route.textId,
             // un trozo de la lista, «Repetir» y el «Seguir leyendo» de un curado: trozo a trozo, con preguntas
-            onRead = readChunk,
+            onRead = navController::readChunk,
             onReadContinuously = navController::readContinuously,
             // La entrada al cuestionario del libro **cuando quieras** (fase 9): la otra, la del final del
             // libro en el lector, solo existe al acabarlo. Encima de la ficha: atrás vuelve a ella. Lo que
@@ -171,13 +167,11 @@ internal fun NavGraphBuilder.lectioGraph(
             // Un solo cuestionario aunque se toque dos veces: `StartBookQuiz` no tiene cerrojo.
             onOpenBookQuiz = { textId -> navController.navigate(BookQuiz(textId)) { launchSingleTop = true } },
             onReadConventional = { textId, segmentId ->
-                navController.navigate(Conventional(textId, segmentId))
+                navController.readConventional(textId, segmentId, paced = false)
             },
-            onReadGuided = { textId, segmentId ->
-                navController.navigate(Reader(textId, segmentId, guided = true))
-            },
+            onReadGuided = navController::readGuided,
             onReadPaced = { textId, segmentId ->
-                navController.navigate(Conventional(textId, segmentId, paced = true))
+                navController.readConventional(textId, segmentId, paced = true)
             },
             onBack = { navController.goBackFrom<TextDetail>() },
         )
@@ -202,12 +196,9 @@ internal fun NavGraphBuilder.lectioGraph(
                     popUpTo<Reader> { inclusive = true }
                 }
             },
-            // El cuestionario sustituye al lector: al terminarlo, atrás vuelve a donde se
-            // empezó a leer y no a un resumen que ya no dice la verdad, porque la comprensión
-            // acaba de medirse.
-            onMeasure = { sessionId ->
-                navController.navigate(Comprehension(sessionId)) { popUpTo<Reader> { inclusive = true } }
-            },
+            // El cuestionario sustituye al lector, y uno solo aunque «Medir» llegue dos veces
+            // (SessionNavigation.kt).
+            onMeasure = navController::readerToQuestions,
             // Al terminar el libro de corrido, el cuestionario del libro sustituye al lector, igual que el de
             // un trozo: atrás vuelve a donde se empezó a leer y no a un lector que ya llegó al final.
             // Un solo cuestionario aunque se toque dos veces, como desde la ficha (R6): el segundo toque llega
@@ -405,15 +396,73 @@ internal fun NavGraphBuilder.lectioGraph(
 }
 
 /*
- * Leer de corrido (fase 9). Viven aquí, fuera de las lambdas del grafo, por lo mismo que las de
- * SessionNavigation.kt: una lambda de un destino solo corre al pintar su pantalla, que pide Hilt, y estas se
- * prueban sin él sobre el grafo de verdad (`LectioNavGraphTest`). Las tres piden el lector **sin trozo**: de
- * corrido lo elige el lector por el marcador del libro, y quien navega no tiene que saber por dónde va.
+ * Las entradas al lector y al modo 1 desde una pantalla de lista: el inicio, la ficha del texto y, al terminar
+ * de importar o de pegar, la lectura de corrido. Viven aquí, fuera de las lambdas del grafo, por lo mismo que
+ * las de SessionNavigation.kt: una lambda de un destino solo corre al pintar su pantalla, que pide Hilt, y
+ * estas se prueban sin él sobre el grafo de verdad (`LectioNavGraphTest`).
+ *
+ * **Nunca hay dos lectores, ni con un doble toque** (docs/02 §4). Todas llevan `launchSingleTop`: el segundo
+ * toque llega con el lector ya arriba —la pantalla de debajo sigue compuesta durante la transición— y
+ * reutiliza esa entrada en vez de apilar otra, con su propio ViewModel y su propia sesión abierta. Es la
+ * protección por construcción, no por temporización, como `showSessionHost` en el anfitrión y `goBackFrom`
+ * hacia atrás. El ViewModel reutilizado no arranca dos veces: el `start` del lector y el del modo 1 salen si
+ * ya arrancaron.
+ *
+ * **Dos toques distintos casi a la vez** —«Seguir leyendo» y «Retomar», o un trozo y su lectura guiada— caen
+ * en el mismo caso: la entrada reutilizada se queda con los argumentos del **segundo**, pero el ViewModel ya
+ * arrancó con los del primero, y es eso lo que se lee. Si el sistema mata el proceso, al restaurarlo la ruta
+ * dice lo del segundo. Es un caso marginal, y se prefiere a dos lectores con dos sesiones abiertas. Entre el
+ * lector y el modo 1, que son destinos distintos, `launchSingleTop` no protege: dos toques casi a la vez en
+ * la ficha, uno para leer un trozo en el lector y otro para leerlo en el modo 1, dejarían uno encima del otro.
+ *
+ * El trozo siguiente desde el propio lector **no** pasa por aquí: tiene que ser una entrada nueva que sustituya
+ * a la leída, sin `launchSingleTop` (el KDoc de `ReaderRoute` lo explica), y está en el grafo.
  */
 
-/** «Seguir leyendo» de corrido desde el inicio o la ficha: el lector encima, y atrás vuelve a donde se tocó. */
+/**
+ * Un trozo concreto, trozo a trozo, con su resumen y sus preguntas al acabarlo: un trozo de la lista de la
+ * ficha, «Repetir» y el «Seguir leyendo» de un curado. El lector encima, y atrás vuelve a donde se tocó.
+ */
+internal fun NavController.readChunk(
+    textId: String,
+    segmentId: String,
+) {
+    navigate(Reader(textId, segmentId)) { launchSingleTop = true }
+}
+
+/** «Retomar» una lectura libre desde el inicio; la de un texto propio sigue encadenando ([continuous]). */
+internal fun NavController.resumeReading(
+    sessionId: String,
+    textId: String,
+    continuous: Boolean,
+) {
+    navigate(Reader(textId, sessionId = sessionId, continuous = continuous)) { launchSingleTop = true }
+}
+
+/** La lectura guiada de un trozo desde la ficha: el lector con sus guías (docs/07 §2.2). */
+internal fun NavController.readGuided(
+    textId: String,
+    segmentId: String,
+) {
+    navigate(Reader(textId, segmentId, guided = true)) { launchSingleTop = true }
+}
+
+/** El modo 1 libre sobre un trozo desde la ficha, con marcapasos o sin él (docs/07 §2.4, docs/10 §54d). */
+internal fun NavController.readConventional(
+    textId: String,
+    segmentId: String,
+    paced: Boolean,
+) {
+    navigate(Conventional(textId, segmentId, paced = paced)) { launchSingleTop = true }
+}
+
+/**
+ * «Seguir leyendo» de corrido (fase 9) desde el inicio o la ficha: el lector encima, y atrás vuelve a donde se
+ * tocó. Pide el lector **sin trozo**: de corrido lo elige el lector por el marcador del libro, y quien navega no
+ * tiene que saber por dónde va.
+ */
 internal fun NavController.readContinuously(textId: String) {
-    navigate(Reader(textId, continuous = true))
+    navigate(Reader(textId, continuous = true)) { launchSingleTop = true }
 }
 
 /**

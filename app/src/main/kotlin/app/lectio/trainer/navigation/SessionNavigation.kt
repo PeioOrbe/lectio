@@ -86,7 +86,26 @@ internal fun NavController.openColumnsText(
     textId: String,
     segmentId: String,
 ) {
-    navigate(Conventional(textId, segmentId, columns = StepRoutes.TWO_COLUMNS))
+    // un doble toque no deja dos lecturas en columnas, cada una con su sesión (docs/02 §4, LectioNavHost.kt)
+    navigate(Conventional(textId, segmentId, columns = StepRoutes.TWO_COLUMNS)) { launchSingleTop = true }
+}
+
+/**
+ * Del resumen del lector RSVP a su cuestionario: «Medir», o la sesión del programa de niveles, que va derecha
+ * a él al terminar (docs/07 §5 y §7.4). El cuestionario **sustituye** al lector: al terminarlo, atrás vuelve a
+ * donde se empezó a leer y no a un resumen que ya no dice la verdad, porque la comprensión acaba de medirse.
+ *
+ * **Uno solo aunque llegue dos veces** (docs/02 §4). El segundo toque llega con el lector ya fuera de la pila:
+ * su `popUpTo` no encuentra nada que quitar y, sin `launchSingleTop`, apilaría un segundo `Comprehension`
+ * encima del primero, con su propio cuestionario de la misma sesión. Es la mitad de la navegación; la otra, el
+ * cerrojo por sesión de `ReaderViewModel.measure`, impide que el lector lo pida dos veces. Igual que el
+ * cuestionario del libro desde el lector (R6).
+ */
+internal fun NavController.readerToQuestions(sessionId: String) {
+    navigate(Comprehension(sessionId)) {
+        popUpTo<Reader> { inclusive = true }
+        launchSingleTop = true
+    }
 }
 
 /**
@@ -98,6 +117,9 @@ internal fun NavController.openColumnsText(
  * **El `purpose` viaja por la ruta y no se deduce en el cuestionario**: es lo que dice `Comprehension`, y
  * es lo que hace que no se pueda cambiar a mitad de una medida. Se perdía aquí —toda lectura preguntaba
  * para entrenar, también la línea base—, y no fallaba nada: la regla de oro se rompía en silencio.
+ *
+ * Con `launchSingleTop`, como [readerToQuestions], aunque `finish` del modo 1 ya tenga su cerrojo: si el
+ * evento llegara dos veces, el segundo no apila otro cuestionario sobre el primero.
  */
 internal fun NavController.conventionalToQuestions(
     sessionId: String,
@@ -105,5 +127,6 @@ internal fun NavController.conventionalToQuestions(
 ) {
     navigate(Comprehension(sessionId, purpose = purposeOf(origin).name)) {
         popUpTo<Conventional> { inclusive = true }
+        launchSingleTop = true
     }
 }

@@ -120,6 +120,58 @@ class SessionNavigationTest {
         nav.currentBackStackEntry?.toRoute<Comprehension>()?.purpose shouldBe Purpose.TRAINING.name
     }
 
+    /**
+     * **«Medir» dos veces deja un solo cuestionario** (docs/02 §4: nunca hay dos pantallas iguales, ni con un
+     * doble toque; docs/07 §5 y §7.4: el cuestionario sustituye al lector). El segundo llega con el lector ya
+     * fuera de la pila: su `popUpTo<Reader>` no encuentra nada que quitar y, sin `launchSingleTop`, apilaba un
+     * segundo `Comprehension` de la misma sesión encima del primero.
+     */
+    @Test
+    fun medirDosVecesDesdeElLectorDejaUnSoloCuestionarioQueLoSustituye() {
+        nav.navigate(Reader("t1", "k0"))
+        stack() shouldBe listOf("Home", "Reader")
+
+        nav.readerToQuestions(SESSION)
+        val first = nav.currentBackStackEntry?.id
+        nav.readerToQuestions(SESSION)
+
+        withClue("dos cuestionarios de la misma sesión: quien entrega el de arriba cae en el de abajo") {
+            stack() shouldBe listOf("Home", "Comprehension")
+        }
+        nav.currentBackStackEntry?.id shouldBe first
+        withClue("el cuestionario del lector RSVP libre mide para entrenar, como antes") {
+            nav.currentBackStackEntry?.toRoute<Comprehension>() shouldBe Comprehension(SESSION)
+        }
+    }
+
+    /** Lo mismo desde el modo 1, con el `purpose` de su origen: un solo cuestionario, que sustituye a la lectura. */
+    @Test
+    fun medirDosVecesDesdeElModo1DejaUnSoloCuestionarioQueLoSustituye() {
+        nav.navigate(Conventional("t1", "k0", origin = SessionOrigin.BASELINE.name))
+        stack() shouldBe listOf("Home", "Conventional")
+
+        nav.conventionalToQuestions(SESSION, SessionOrigin.BASELINE)
+        val first = nav.currentBackStackEntry?.id
+        nav.conventionalToQuestions(SESSION, SessionOrigin.BASELINE)
+
+        stack() shouldBe listOf("Home", "Comprehension")
+        nav.currentBackStackEntry?.id shouldBe first
+        nav.currentBackStackEntry?.toRoute<Comprehension>() shouldBe
+            Comprehension(SESSION, purpose = Purpose.BASELINE.name)
+    }
+
+    /** Un doble toque en el texto en dos columnas de Ejercicios tampoco deja dos lecturas, cada una con su sesión. */
+    @Test
+    fun elTextoEnDosColumnasTocadoDosVecesDejaUnaSolaLectura() {
+        nav.navigate(Drills)
+        nav.openColumnsText("t1", "k0")
+        val first = nav.currentBackStackEntry?.id
+        nav.openColumnsText("t1", "k0")
+
+        stack() shouldBe listOf("Home", "Drills", "Conventional")
+        nav.currentBackStackEntry?.id shouldBe first
+    }
+
     @Test
     fun ejerciciosAbreElTextoEnDosColumnasYNoElModo1DeSiempre() {
         nav.navigate(Drills)
