@@ -50,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -213,6 +214,93 @@ class HomeViewModelTest {
         }
     }
 
+    /**
+     * El inicio es el destino de arranque (docs/07 §8): si mirar qué se puede retomar falla —una consulta o
+     * el cierre de una caducada—, se registra con su excepción, la tarjeta de retomar se queda vacía aunque
+     * antes hubiera una, y el barrido corre igual. Sin el arreglo, la excepción subía a `viewModelScope` y
+     * se llevaba el proceso (aquí, el test).
+     */
+    @Test
+    fun siMirarQueSePuedeRetomarFallaElInicioSigueSinTarjetaYBarreIgual() = runTest(dispatcher) {
+        val sessions = HomeSessions(open = Samples.planSession(), steps = Samples.planSteps(done = 4, total = 11))
+        val home = viewModel(sessions)
+        backgroundScope.launch { home.uiState.collect {} }
+        home.onResumed()
+        advanceUntilIdle()
+        home.uiState.value.resumePlan.shouldNotBeNull()
+
+        val failure = IllegalStateException("la base no abre")
+        sessions.openBeforeFailure = failure
+        home.onResumed()
+        advanceUntilIdle()
+
+        withClue("lo que no se pudo mirar no se ofrece: la tarjeta de antes desaparece") {
+            home.uiState.value.resumePlan.shouldBeNull()
+            home.uiState.value.resume.shouldBeNull()
+        }
+        withClue("el barrido corre igual, en la misma corrutina") { sessions.sweeps shouldBe 2 }
+        val warning = ShadowLog.getLogsForTag(TAG).single { it.type == Log.WARN }
+        warning.throwable shouldBe failure
+    }
+
+    @Test
+    fun siCerrarUnaSesionCaducadaFallaElInicioNoMuereYBarreIgual() = runTest(dispatcher) {
+        // mirar cierra las caducadas antes de nada: cerrar es la escritura que puede fallar
+        val sessions = HomeSessions().apply { expired = listOf(Samples.session().copy(id = "caducada")) }
+        val home = viewModel(sessions)
+        backgroundScope.launch { home.uiState.collect {} }
+        home.onResumed()
+        advanceUntilIdle()
+
+        sessions.calls shouldContainExactly listOf("openBefore", "close", "closedWithoutOutcome")
+        home.uiState.value.resume.shouldBeNull()
+        home.uiState.value.resumePlan.shouldBeNull()
+        val warning = ShadowLog.getLogsForTag(TAG).single { it.type == Log.WARN }
+        warning.throwable shouldBe sessions.closeFailure
+    }
+
+    /**
+     * Si la biblioteca no se puede leer, el inicio no muere y tampoco dice «todavía no hay textos», que
+     * sería falso: se queda cargando (docs/07 §8 y KDoc de [HomeViewModel]).
+     */
+    @Test
+    fun siLaBibliotecaNoSePuedeLeerElInicioNoMuereNiDiceQueEstaVacia() = runTest(dispatcher) {
+        val failure = IllegalStateException("la base no abre")
+        val home = homeViewModel(HomeSessions(), dispatcher, HomeTexts(libraryFailure = failure))
+        backgroundScope.launch { home.uiState.collect {} }
+        advanceUntilIdle()
+
+        withClue("sin biblioteca no hay nada que decir de ella: cargando, nunca vacía") {
+            home.uiState.value.loading shouldBe true
+            home.uiState.value.empty shouldBe false
+        }
+        val warning = ShadowLog.getLogsForTag(TAG).single { it.type == Log.WARN }
+        warning.throwable shouldBe failure
+    }
+
+    /**
+     * La ficha del texto con el que se sigue y el perfil que no se pueden leer quitan «Seguir leyendo» y el
+     * subtítulo de «Entrenar», y nada más: los textos recientes se siguen viendo.
+     */
+    @Test
+    fun siLaFichaDelLibroOElPerfilNoSePuedenLeerElRestoDelInicioSeVe() = runTest(dispatcher) {
+        val home = homeViewModel(
+            sessions = HalfReadBook.sessions(lastWord = 99),
+            sweepDispatcher = dispatcher,
+            texts = HalfReadBook.texts(segmentsFailure = IllegalStateException("la ficha no se lee")),
+            profiles = HomeProfiles(failure = IllegalStateException("el perfil no se lee")),
+        )
+        backgroundScope.launch { home.uiState.collect {} }
+        advanceUntilIdle()
+
+        val state = home.uiState.value
+        state.loading shouldBe false
+        state.recent.map { it.textId } shouldContainExactly listOf(HalfReadBook.TEXT_ID)
+        state.continueReading.shouldBeNull()
+        state.train.shouldBeNull()
+        ShadowLog.getLogsForTag(TAG).count { it.type == Log.WARN } shouldBe 2
+    }
+
     @Test
     fun elRegistroNombraLaSesionQueDetuvoElBarridoOLaConsultaQueFallo() {
         sweepFailureMessage(PendingOutcomeException("s7", IllegalStateException())) shouldContain "s7"
@@ -239,8 +327,8 @@ internal fun homeViewModel(
     sessions: HomeSessions,
     sweepDispatcher: CoroutineDispatcher,
     texts: HomeTexts = HomeTexts(),
+    profiles: HomeProfiles = HomeProfiles(),
 ): HomeViewModel {
-    val profiles = HomeProfiles()
     val clock = Clock.fixed(Instant.parse("2026-09-21T09:00:00Z"), ZoneOffset.UTC)
     val ids = IdSource { "id" }
     val apply = ApplySessionOutcome(
@@ -268,6 +356,9 @@ internal fun homeViewModel(
  * leer cada texto —cambiarlos es guardar un fragmento—, [summaries] para la biblioteca y [lastWords], la
  * última palabra leída de cada trozo (`lastWordReadIn`, que el inicio pregunta desde que la tarjeta sale de
  * `ObserveBookProgress`).
+ *
+ * Y los fallos de la base que el inicio no debe dejar subir (C10): [openBeforeFailure] hace fallar la
+ * consulta de las caducadas, y cerrar una de [expired] falla siempre con [closeFailure].
  */
 @Suppress("LongParameterList") // cada puerto de mentira con su nombre
 internal class HomeSessions(
@@ -305,9 +396,24 @@ internal class HomeSessions(
     override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
         steps.filter { it.sessionId == sessionId }
 
+    /** Si no es null, mirar las abiertas caducadas lanza esta excepción. */
+    var openBeforeFailure: Throwable? = null
+
+    /** Las abiertas caducadas que mirar encuentra y trata de cerrar. */
+    var expired: List<SessionRecord> = emptyList()
+
+    /** Lo que lanza cerrar una sesión: el inicio solo cierra al mirar, y aquí cerrar falla siempre. */
+    val closeFailure = IllegalStateException("la base no deja cerrar")
+
     override suspend fun openBefore(before: Instant): List<SessionRecord> {
         calls += "openBefore"
-        return emptyList()
+        openBeforeFailure?.let { throw it }
+        return expired
+    }
+
+    override suspend fun close(closed: SessionRecord): Boolean {
+        calls += "close"
+        throw closeFailure
     }
 
     override suspend fun latestOpenSince(since: Instant): SessionRecord? {
@@ -333,17 +439,23 @@ internal class HomeSessions(
     }
 }
 
-/** Los textos de la biblioteca y sus segmentos; sin ninguno, la biblioteca está vacía. */
+/**
+ * Los textos de la biblioteca y sus segmentos; sin ninguno, la biblioteca está vacía. Con [libraryFailure],
+ * la lista de textos falla al leerse; con [segmentsFailure], los segmentos de un texto, que es lo que lee
+ * su ficha y no la biblioteca.
+ */
 internal class HomeTexts(
     private val texts: List<TextRecord> = emptyList(),
     private val segments: List<TextSegmentRecord> = emptyList(),
+    private val libraryFailure: Throwable? = null,
+    private val segmentsFailure: Throwable? = null,
 ) : TextRepository by untouched<TextRepository>() {
-    override fun observeAll(): Flow<List<TextRecord>> = flowOf(texts)
+    override fun observeAll(): Flow<List<TextRecord>> = failing<List<TextRecord>>(libraryFailure) ?: flowOf(texts)
 
     override fun observe(id: String): Flow<TextRecord?> = flowOf(texts.firstOrNull { it.id == id })
 
     override fun observeSegments(textId: String): Flow<List<TextSegmentRecord>> =
-        flowOf(segments.filter { it.textId == textId })
+        failing<List<TextSegmentRecord>>(segmentsFailure) ?: flowOf(segments.filter { it.textId == textId })
 
     override fun observeChunkCounts(): Flow<Map<String, Int>> =
         flowOf(segments.filter { it.kind == SegmentKind.CHUNK }.groupingBy { it.textId }.eachCount())
@@ -367,10 +479,14 @@ internal object HalfReadBook {
     private val FIRST_READ = Instant.parse("2026-09-20T18:00:00Z")
     private val SECOND_READ = Instant.parse("2026-09-21T08:30:00Z")
 
-    fun texts(curated: Boolean = false) = HomeTexts(
+    fun texts(
+        curated: Boolean = false,
+        segmentsFailure: Throwable? = null,
+    ) = HomeTexts(
         texts = listOf(Samples.paged(Samples.text(id = TEXT_ID, curated = curated), PAGES, WORDS_PER_PAGE)),
         segments = Samples.chunkSegments(TEXT_ID, CHUNKS, CHAPTER) +
             Samples.chapterSegment(TEXT_ID, CHAPTER, CHUNKS),
+        segmentsFailure = segmentsFailure,
     )
 
     /** El paso del trozo 1, completado, y el del 2, a medias con [wordsInSecond] palabras vistas. */
@@ -394,9 +510,15 @@ internal object HalfReadBook {
     )
 }
 
-internal class HomeProfiles : ProfileRepository by untouched<ProfileRepository>() {
-    override fun observe(id: String): Flow<UserProfileRecord?> = flowOf(null)
+/** Sin perfil; con [failure], leerlo falla. */
+internal class HomeProfiles(
+    private val failure: Throwable? = null,
+) : ProfileRepository by untouched<ProfileRepository>() {
+    override fun observe(id: String): Flow<UserProfileRecord?> = failing<UserProfileRecord?>(failure) ?: flowOf(null)
 }
+
+/** Un flujo que falla con [failure] al coleccionarse, o null si no hay fallo que simular. */
+private fun <T> failing(failure: Throwable?): Flow<T>? = failure?.let { cause -> flow { throw cause } }
 
 /** Un puerto que el inicio no debería tocar: cualquier llamada falla y dice cuál fue. */
 private inline fun <reified T : Any> untouched(): T = Proxy.newProxyInstance(

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -74,13 +75,22 @@ import kotlinx.coroutines.withContext
  * dejarlo a medias. Si falla, se registra con la sesión que lo detuvo y el inicio sigue: lo vuelve a
  * intentar el barrido siguiente (docs/07 §8: un fallo en un hijo de `viewModelScope` se llevaría el
  * proceso).
+ *
+ * **Ninguna otra lectura del inicio se lleva el proceso**, porque es el destino de arranque: si muere
+ * aquí, la app no abre y no se llega a Ajustes → Datos para sacar una copia. Mirar si hay sesión que
+ * retomar escribe —cierra las caducadas—, y si falla se registra, la tarjeta de retomar se queda vacía
+ * y el barrido corre igual. Cada flujo que el inicio junta lleva su `catch` **antes** de compartirse: la
+ * biblioteca no emite nada —el inicio se queda en lo último bueno o cargando, que es mejor que decir
+ * «todavía no hay textos» cuando sí los hay—, y la ficha del texto con el que se sigue y el perfil emiten
+ * null —sin «Seguir leyendo» y «Entrenar» sin subtítulo—. Solo se registran: el inicio no tiene frase
+ * para un fallo de la base, igual que no la tiene para el barrido.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 @Suppress("LongParameterList") // las dependencias del inicio, el barrido y dónde corre, cada una con su nombre
 class HomeViewModel internal constructor(
     observeLibrary: ObserveLibrary,
-    observeBookProgress: ObserveBookProgress,
+    private val observeBookProgress: ObserveBookProgress,
     profiles: ProfileRepository,
     levelTable: LevelTable,
     private val lifecycle: SessionLifecycle,
@@ -117,6 +127,7 @@ class HomeViewModel internal constructor(
      * inicial: una lista vacía de salida haría parpadear el mensaje de biblioteca vacía.
      */
     private val library: Flow<List<LibraryEntry>> = observeLibrary()
+        .catch { failure -> Log.w(TAG, "no se pudo leer la biblioteca; el inicio se queda como estaba", failure) }
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
 
     /**
@@ -129,10 +140,14 @@ class HomeViewModel internal constructor(
     private val continueProgress: Flow<BookProgress?> = library
         .map { HomeMapping.continueCandidate(it)?.text?.id }
         .distinctUntilChanged()
-        .flatMapLatest { textId -> if (textId == null) flowOf(null) else observeBookProgress(textId) }
+        .flatMapLatest { textId -> if (textId == null) flowOf(null) else bookProgressOf(textId) }
 
     /** El nivel vigente del perfil (docs/07 §6), para el subtítulo de «Entrenar»; null sin fila. */
     private val currentLevel: Flow<LevelDefinition?> = profiles.observe(SessionLifecycle.LOCAL_PROFILE)
+        .catch { failure ->
+            Log.w(TAG, "no se pudo leer el perfil; «Entrenar» va sin nivel", failure)
+            emit(null)
+        }
         .map { profile -> profile?.let { p -> levelTable.levels.firstOrNull { it.id == p.currentLevel } } }
         .distinctUntilChanged()
 
@@ -148,10 +163,32 @@ class HomeViewModel internal constructor(
      */
     fun onResumed() {
         viewModelScope.launch {
-            resumable.value = openSession()
+            resumable.value = openSessionOrNull()
             applyPendingOutcomes()
         }
     }
+
+    /**
+     * La ficha del texto con el que se sigue, o null si no se puede leer: sin «Seguir leyendo», y el
+     * resto del inicio igual. El `catch` va dentro del `flatMapLatest` para que un fallo de una ficha no
+     * corte el flujo de fuera: al cambiar de texto se vuelve a intentar con la siguiente.
+     */
+    private fun bookProgressOf(textId: String): Flow<BookProgress?> = observeBookProgress(textId)
+        .catch { failure ->
+            Log.w(TAG, "no se pudo leer dónde va el texto con el que se sigue", failure)
+            emit(null)
+        }
+
+    /**
+     * [openSession], sin dejar que un fallo de la base suba a `viewModelScope`: se registra con su
+     * excepción y no hay nada que retomar. La cancelación sí se relanza.
+     */
+    private suspend fun openSessionOrNull(): OpenSession? = runCatching { openSession() }
+        .onFailure { failure ->
+            if (failure is CancellationException) throw failure
+            Log.w(TAG, "no se pudo mirar si hay sesión que retomar; el inicio sigue sin ofrecerla", failure)
+        }
+        .getOrNull()
 
     /**
      * La sesión que se puede retomar y, si tiene plan, por dónde va: el primer paso pendiente y cuántos

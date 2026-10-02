@@ -3,7 +3,9 @@ package app.lectio.feature.home
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
@@ -12,7 +14,9 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.testing.LectioScreenshots
 import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.engine.adaptive.LevelTable
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,7 +27,8 @@ import org.robolectric.annotation.GraphicsMode
  * Capturas de la pantalla de inicio (docs/10 §156b): «Entrenar» con su nivel, la sesión que se puede
  * retomar —una lectura de un texto o una sesión con plan—, el trozo con el que seguir, las entradas y los
  * textos recientes; el inicio recién instalado, sin textos y en el nivel 1; un libro propio que sigue de
- * corrido, con su lugar en el libro (fase 9); y con la letra al 200 %. Ningún WPM en ninguna (docs/07 §8).
+ * corrido, con su lugar en el libro (fase 9); y con la letra al 200 %, con el perfil, las estadísticas y los
+ * ajustes recogidos en «⋮» y su menú abierto. Ningún WPM en ninguna (docs/07 §8).
  * Roborazzi las compara con `src/test/screenshots`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -101,7 +106,10 @@ class HomeScreenshotTest {
         )
     }
 
-    /** Lo mismo con la letra del sistema al 200 % (docs/07 §10): las tarjetas crecen y la lista rueda. */
+    /**
+     * Lo mismo con la letra del sistema al 200 % (docs/07 §10): las tarjetas crecen y la lista rueda, y en la
+     * barra el nombre se ve entero, con las tres entradas recogidas en «⋮».
+     */
     @Test
     fun inicioConLetraGrande() {
         compose.setContent {
@@ -116,6 +124,29 @@ class HomeScreenshotTest {
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(
             "src/test/screenshots/home_large_font.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    /**
+     * El menú «⋮» abierto con la letra al 200 %: las tres entradas, cada una en una línea y sin partir. El
+     * menú es una ventana aparte, y se captura con la pantalla entera.
+     */
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun inicioConLetraGrandeYElMenuDeLaBarraAbierto() {
+        compose.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, LARGE_FONT_SCALE * base.fontScale)) {
+                LectioTheme(dynamicColor = false) {
+                    HomeScreen(state = planState(), onIntent = {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Más opciones").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage(
+            "src/test/screenshots/home_large_font_menu.png",
             roborazziOptions = LectioScreenshots.options,
         )
     }

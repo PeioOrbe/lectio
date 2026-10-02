@@ -8,6 +8,12 @@
 <resources>
     <!-- entradas; «Entrenar» usa nav_train de core/i18n y su subtítulo es el nivel (level_with_lever) -->
     <string name="home_profile">Perfil y niveles</string>
+    <!--
+      la barra superior con la letra grande: si el perfil, las estadísticas y los ajustes no caben
+      junto al nombre, se recogen en un menú. El glifo no se lee en voz alta; se lee la descripción.
+    -->
+    <string name="home_more_actions_glyph">⋮</string>
+    <string name="home_more_actions">Más opciones</string>
     <string name="home_library">Biblioteca</string>
     <string name="home_import_file">Importar un archivo</string>
     <string name="home_import_file_formats">PDF, TXT o Markdown</string>
