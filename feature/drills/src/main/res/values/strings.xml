@@ -58,6 +58,7 @@
     <string name="drills_time_limit">El bloque dura como mucho %1$d minutos: si se acaba el tiempo, la pasada se cierra con lo hecho.</string>
     <string name="drills_no_time_limit">Sin límite de tiempo: la pasada termina cuando la escalera tiene bastante, hacia los 50 ensayos.</string>
     <string name="drills_leaving_note">Salir antes, o que la app pase a segundo plano, abandona la pasada: no se guarda nada y el ejercicio se repite entero.</string>
+    <string name="drills_screen_reader">Hay un lector de pantalla activo, como TalkBack. Los estímulos del ejercicio se ven durante una fracción de segundo y el lector de pantalla no puede decirlos, así que el ejercicio no se puede hacer con él.</string>
 
     <!-- Ensayos y respuestas -->
     <string name="drills_trial">Ensayo %1$d</string>

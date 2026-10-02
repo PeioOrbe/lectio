@@ -52,6 +52,7 @@
     <string name="drills_time_limit">The block lasts at most %1$d minutes: if time runs out, the pass closes with what was done.</string>
     <string name="drills_no_time_limit">No time limit: the pass ends when the staircase has enough, around 50 trials.</string>
     <string name="drills_leaving_note">Leaving earlier, or the app going to the background, abandons the pass: nothing is saved and the drill is repeated in full.</string>
+    <string name="drills_screen_reader">A screen reader such as TalkBack is on. The drill\'s stimuli are shown for a fraction of a second and the screen reader can\'t speak them, so the drill can\'t be done with it.</string>
 
     <!-- Trials and answers -->
     <string name="drills_trial">Trial %1$d</string>

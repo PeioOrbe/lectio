@@ -33,11 +33,15 @@ import app.lectio.feature.drills.TOUCH_TARGET_DP
 /**
  * La introducción de una pasada: cómo va, los avisos obligatorios de su familia con su etiqueta de P2, la
  * distancia a la pantalla en el campo visual, el tiempo del bloque y «Empezar».
+ *
+ * Con [screenReaderActive], justo antes de «Empezar», la nota de que el lector de pantalla no puede decir
+ * los estímulos (docs/07 §10). Dice la incompatibilidad y nada más: no impide empezar, como el aviso previo del lector.
  */
 @Composable
 internal fun IntroContent(
     state: DrillRunUiState.Intro,
     onIntent: (DrillRunIntent) -> Unit,
+    screenReaderActive: Boolean = false,
 ) {
     Text(
         stringResource(R.string.drills_level, state.levelName, state.levelCount),
@@ -68,6 +72,9 @@ internal fun IntroContent(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    if (screenReaderActive) {
+        Text(stringResource(R.string.drills_screen_reader), style = MaterialTheme.typography.bodyMedium)
+    }
     Button(
         onClick = { onIntent(DrillRunIntent.Start) },
         enabled = state.canStart,

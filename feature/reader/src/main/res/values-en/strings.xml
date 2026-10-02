@@ -51,6 +51,7 @@
         <item quantity="other">%d chunks left to read: the book isn\'t finished.</item>
     </plurals>
     <string name="reader_sitting_unmeasured_note">Continuous reading asks no questions, so this speed comes without measured comprehension. To measure it, open a chunk from the text\'s page.</string>
+    <string name="reader_sitting_nothing_read">No word was presented: there is no speed to give.</string>
     <string name="reader_sitting_continue">Continue reading</string>
     <string name="reader_sitting_book_questions">Answer the book\'s questions</string>
     <string name="reader_sitting_book_questions_note">A language model on your PC writes them from what you\'ve read. They aren\'t a measurement: they don\'t change your training or your statistics.</string>

@@ -97,6 +97,12 @@ internal class ReaderRig(
     /** El dispositivo que la ruta pasaría al medir: 60 Hz y sin ahorro de batería. */
     var device = DeviceContext("rig", appVersionCode = 1, displayRefreshHz = 60f, powerSaveActive = false)
 
+    /**
+     * Si la ruta vería un lector de pantalla que explora al tacto (`screenReaderActive`, docs/07 §10) al medir
+     * el texto; sin él, como en la mayoría de los móviles.
+     */
+    var screenReaderActive = false
+
     /** El adaptativo que consulta la sugerencia de partida (`SuggestedStart`); sin estado, los ajustes. */
     var adaptive: AdaptiveRepository = NoAdaptiveState()
 
@@ -254,7 +260,7 @@ internal class ReaderRig(
         measure: (ReadingMaterial) -> Presented = ::compiledOf,
     ) {
         val m = checkNotNull(vm.material.value) { "no hay material que medir: ${vm.uiState.value}" }
-        vm.onCompiled(measure(m), device, animationsDisabled = false)
+        vm.onCompiled(measure(m), device, animationsDisabled = false, screenReaderActive = screenReaderActive)
         settle()
     }
 

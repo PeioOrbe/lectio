@@ -409,11 +409,16 @@ class ReaderViewModel internal constructor(
     /**
      * La pantalla ya midió el texto con la geometría real: ahora sí hay sesión, y la pasada empieza. La
      * sesión se abre antes de los avisos y de la cuenta atrás.
+     *
+     * Los avisos previos son tres, y los tres los mira la ruta: el ahorro de batería ([device]), las
+     * animaciones desactivadas y [screenReaderActive], un lector de pantalla que explora al tacto, que durante
+     * la presentación no puede decir las palabras (docs/07 §10).
      */
     fun onCompiled(
         compiled: Presented,
         device: DeviceContext,
         animationsDisabled: Boolean,
+        screenReaderActive: Boolean = false,
     ) {
         val m = _material.value ?: return
         this.device = device
@@ -453,12 +458,15 @@ class ReaderViewModel internal constructor(
             )
             // una vez por lectura; en una sesión con plan, una vez por sesión y en el paso en que el ahorro
             // de batería la marca (StepSession.warnsAtStart)
-            val warn = !warningsShown &&
-                binding?.warnsAtStart != false &&
-                (device.powerSaveActive || animationsDisabled)
+            val anyWarning = device.powerSaveActive || animationsDisabled || screenReaderActive
+            val warn = !warningsShown && binding?.warnsAtStart != false && anyWarning
             warningsShown = true
             pendingReading = reading
-            _uiState.value = if (warn) ReaderUiState.Warnings(device.powerSaveActive, animationsDisabled) else reading
+            _uiState.value = if (warn) {
+                ReaderUiState.Warnings(device.powerSaveActive, animationsDisabled, screenReaderActive)
+            } else {
+                reading
+            }
         }
     }
 

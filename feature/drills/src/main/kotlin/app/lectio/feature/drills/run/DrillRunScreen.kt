@@ -46,11 +46,15 @@ import app.lectio.feature.drills.TOUCH_TARGET_DP
  *
  * [compiled] es el ensayo en curso medido y colocado; la ruta lo prepara fuera del fotograma, y mientras no
  * está no se presenta nada.
+ *
+ * Con [screenReaderActive] —un lector de pantalla que explora al tacto— la introducción lo dice antes de
+ * «Empezar»: los estímulos duran una fracción de segundo y no los puede decir (docs/07 §10).
  */
 @Composable
 fun DrillRunScreen(
     state: DrillRunUiState,
     compiled: CompiledTrial?,
+    screenReaderActive: Boolean = false,
     onIntent: (DrillRunIntent) -> Unit,
 ) {
     when (state) {
@@ -62,7 +66,7 @@ fun DrillRunScreen(
         is DrillRunUiState.Failed -> Failed(state, onIntent)
         is DrillRunUiState.Abandoned -> Abandoned(onIntent)
         is DrillRunUiState.Intro -> Framed(drillTypeLabel(state.type), onIntent) {
-            IntroContent(state, onIntent)
+            IntroContent(state, onIntent, screenReaderActive)
         }
         is DrillRunUiState.Summary -> Framed(drillTypeLabel(state.type), onIntent) {
             SummaryContent(state, onIntent)

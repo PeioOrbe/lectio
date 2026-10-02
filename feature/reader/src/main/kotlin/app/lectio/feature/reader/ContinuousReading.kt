@@ -75,8 +75,9 @@ internal object ContinuousReading {
      * El resumen de la tanda sobre [sessions], las que cerró, la parada incluida y también las que un ajuste
      * congelado cerró a mitad (G12): todas presentaron palabras de esta tanda. El WPM real sale de las sumas
      * de palabras y de tiempo activo, no de promediar los de cada trozo, y va siempre con «sin medir» al
-     * lado en la pantalla (regla 2). Los trozos terminados son las sesiones que dejaron el suyo leído
-     * (`finishedChunk`).
+     * lado en la pantalla (regla 2). Sin palabras o sin tiempo activo —se paró en la cuenta atrás— no hay
+     * WPM: null y no 0, que se leería como una medida (docs/00 P1). Los trozos terminados son las sesiones
+     * que dejaron el suyo leído (`finishedChunk`).
      *
      * [place] es el lugar al que se llegó, y su etiqueta dice «terminado» **solo si [bookFinished]**: el
      * último trozo con alguno anterior sin leer da `finished` y 100 % en `BookContext.placeAt`, y eso es
@@ -99,7 +100,11 @@ internal object ContinuousReading {
             textId = textId,
             wordsPresented = words,
             activeMillis = millis,
-            achievedWpm = RecordBlock.wpm(words, millis * RecordBlock.NANOS_PER_MILLI),
+            achievedWpm = if (words == 0 || millis <= 0L) {
+                null
+            } else {
+                RecordBlock.wpm(words, millis * RecordBlock.NANOS_PER_MILLI)
+            },
             chunksFinished = sessions.count { it.finishedChunk },
             place = place?.let { labelOf(it, bookFinished) },
             bookFinished = bookFinished,

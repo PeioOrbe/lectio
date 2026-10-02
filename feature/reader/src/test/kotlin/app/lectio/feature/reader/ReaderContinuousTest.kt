@@ -122,6 +122,28 @@ class ReaderContinuousTest : StringSpec({
         }
     }
 
+    "parar en la cuenta atrás del primer trozo da un resumen sin WPM, y con la comprensión sin medir (P1)" {
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, continuous = true)
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+
+            rig.send(vm, ReaderIntent.RequestExit, ReaderIntent.ConfirmExit)
+
+            val stopped = rig.sessions.all.single()
+            stopped.isOpen shouldBe false
+            stopped.wordsPresented shouldBe 0
+            val summary = vm.uiState.value.shouldBeInstanceOf<ReaderUiState.SittingEnded>().summary
+            summary.wordsPresented shouldBe 0
+            summary.activeMillis shouldBe 0L
+            // ni «0 WPM» ni ninguna otra cifra: no se presentó nada que medir
+            summary.achievedWpm.shouldBeNull()
+            summary.chunksFinished shouldBe 0
+            rig.events.shouldBeEmpty()
+        }
+    }
+
     "«Seguir leyendo» abre otra tanda por la palabra guardada, que termina el trozo sin ser completa" {
         readerTest(BOOK_PREFS) { rig ->
             val text = rig.import(BOOK)

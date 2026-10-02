@@ -72,6 +72,7 @@
         <item quantity="other">Te faltan %d trozos por leer: el libro no está terminado.</item>
     </plurals>
     <string name="reader_sitting_unmeasured_note">Leyendo de corrido no hay preguntas, así que esta velocidad va sin comprensión medida. Para medirla, abre un trozo desde la ficha del texto.</string>
+    <string name="reader_sitting_nothing_read">No se llegó a presentar ninguna palabra: no hay velocidad que dar.</string>
     <string name="reader_sitting_continue">Seguir leyendo</string>
     <string name="reader_sitting_book_questions">Responder las preguntas del libro</string>
     <string name="reader_sitting_book_questions_note">Las escribe un modelo de lenguaje en tu PC a partir de lo que has leído. No son una medida: no cambian tu entrenamiento ni tus estadísticas.</string>

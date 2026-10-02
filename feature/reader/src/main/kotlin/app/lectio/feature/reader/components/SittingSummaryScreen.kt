@@ -38,7 +38,9 @@ import kotlin.math.roundToInt
  * Arriba, dónde ha quedado la lectura en el libro. Debajo, las filas de [BlockSummaryScreen] sumadas sobre
  * la tanda —el WPM real sale de las sumas de palabras y de tiempo, no es la media de los trozos—, y el WPM
  * va **siempre** con «Comprensión: sin medir» justo debajo (CLAUDE.md, regla 2): leyendo de corrido no hay
- * preguntas, y la nota lo dice y dice cómo medirla.
+ * preguntas, y la nota lo dice y dice cómo medirla. Una tanda que no llegó a presentar ninguna palabra —se
+ * paró en la cuenta atrás— no tiene WPM, y en su sitio se dice eso, en vez de un «WPM real 0» que se leería
+ * como una medida (docs/00 P1).
  *
  * **Terminado solo si lo está** (H13): quien llega al último trozo con alguno anterior sin terminar ha
  * llegado al final del libro pero no lo ha leído entero. Entonces el lugar es el real y se dice cuántos
@@ -82,7 +84,12 @@ fun SittingSummaryScreen(
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-            SittingRow(I18nR.string.reader_summary_wpm_real, summary.achievedWpm.roundToInt().toString())
+            val wpm = summary.achievedWpm
+            if (wpm != null) {
+                SittingRow(I18nR.string.reader_summary_wpm_real, wpm.roundToInt().toString())
+            } else {
+                Text(stringResource(R.string.reader_sitting_nothing_read), style = MaterialTheme.typography.bodyLarge)
+            }
             // justo debajo del WPM y no al final: un WPM sin su comprensión es un número decorativo (regla 2)
             SittingRow(
                 I18nR.string.reader_summary_comprehension,

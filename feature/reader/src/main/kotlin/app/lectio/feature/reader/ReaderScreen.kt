@@ -558,7 +558,11 @@ private fun ShortcutsDialog(onIntent: (ReaderIntent) -> Unit) {
     )
 }
 
-/** Avisos previos: ahorro de batería (docs/10 §106d) y animaciones desactivadas (docs/02 §2.3). */
+/**
+ * Avisos previos: ahorro de batería (docs/10 §106d), animaciones desactivadas (docs/02 §2.3) y un lector de
+ * pantalla que explora al tacto, que durante la presentación no puede decir las palabras (docs/07 §10). Uno
+ * por párrafo, en ese orden; el del lector de pantalla describe la incompatibilidad y nada más.
+ */
 @Composable
 private fun WarningsDialog(
     state: ReaderUiState.Warnings,
@@ -573,6 +577,11 @@ private fun WarningsDialog(
                 listOfNotNull(
                     if (state.powerSaveActive) stringResource(I18nR.string.reader_warning_power_save) else null,
                     if (state.animationsDisabled) stringResource(I18nR.string.reader_warning_animations) else null,
+                    if (state.screenReaderActive) {
+                        stringResource(I18nR.string.reader_warning_screen_reader)
+                    } else {
+                        null
+                    },
                 ).joinToString("\n\n"),
             )
         },

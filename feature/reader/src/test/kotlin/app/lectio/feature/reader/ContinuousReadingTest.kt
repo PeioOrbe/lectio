@@ -23,6 +23,7 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.property.Arb
@@ -86,9 +87,10 @@ class ContinuousReadingTest : StringSpec({
         summary.textId shouldBe "t"
         summary.wordsPresented shouldBe 310
         summary.activeMillis shouldBe 76_000L
-        summary.achievedWpm shouldBe (310 * 60_000.0 / 76_000 plusOrMinus 1e-9)
+        val wpm = summary.achievedWpm.shouldNotBeNull()
+        wpm shouldBe (310 * 60_000.0 / 76_000 plusOrMinus 1e-9)
         val meanOfRates = sessions.map { RecordBlock.wpm(it.wordsPresented, it.activeMillis * 1_000_000) }.average()
-        summary.achievedWpm shouldNotBe (meanOfRates plusOrMinus 1.0)
+        wpm shouldNotBe (meanOfRates plusOrMinus 1.0)
         // la completa y la continuación terminada dejan su trozo leído; la parada, no
         summary.chunksFinished shouldBe 2
         summary.place.shouldBeNull()
@@ -112,9 +114,31 @@ class ContinuousReadingTest : StringSpec({
             val millis = parts.sumOf { it.second }
             summary.wordsPresented shouldBe words
             summary.activeMillis shouldBe millis
-            summary.achievedWpm shouldBe RecordBlock.wpm(words, millis * RecordBlock.NANOS_PER_MILLI)
+            // sin palabras o sin tiempo no hay WPM que dar (docs/00 P1): null, nunca un 0 que parezca medido
+            val expected = if (words == 0 || millis <= 0L) {
+                null
+            } else {
+                RecordBlock.wpm(words, millis * RecordBlock.NANOS_PER_MILLI)
+            }
+            summary.achievedWpm shouldBe expected
             summary.chunksFinished shouldBe parts.count { it.third != 0 }
         }
+    }
+
+    "una tanda que no presentó ninguna palabra no tiene WPM: null y no un 0 que se leería como medido (P1)" {
+        // se paró en la cuenta atrás del primer trozo: la sesión se cerró sin palabras ni tiempo activo
+        val stopped = ContinuousReading.summary("t", listOf(session("s1", words = 0, millis = 0)), null, false)
+        stopped.wordsPresented shouldBe 0
+        stopped.activeMillis shouldBe 0L
+        stopped.achievedWpm.shouldBeNull()
+        // ni sin sesiones
+        ContinuousReading.summary("t", emptyList(), place = null, bookFinished = false).achievedWpm.shouldBeNull()
+        // con palabras pero sin tiempo activo tampoco hay velocidad que dar
+        ContinuousReading.summary("t", listOf(session("s1", words = 12, millis = 0)), null, false)
+            .achievedWpm.shouldBeNull()
+        // y con una sola palabra en un tiempo, sí
+        ContinuousReading.summary("t", listOf(session("s1", words = 1, millis = 240)), null, false)
+            .achievedWpm.shouldNotBeNull() shouldBe (250.0 plusOrMinus 1e-9)
     }
 
     "el lugar dice «terminado» solo con el libro terminado, y sin terminar nunca llega al 100 % (H13)" {

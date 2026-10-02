@@ -136,6 +136,7 @@
     <string name="reader_warning_title">Before you start</string>
     <string name="reader_warning_power_save">Battery saver is on. It limits the screen refresh rate, so this session counts as training but not for analysis.</string>
     <string name="reader_warning_animations">Animations are disabled in Developer options. This may affect the timing measurement of each word.</string>
+    <string name="reader_warning_screen_reader">A screen reader such as TalkBack is on. During the presentation the words change within a fraction of a second and the screen reader can\'t speak them: the two can\'t be used at the same time. Outside the presentation, the app can be used with it.</string>
     <string name="reader_warning_ok">Got it</string>
     <string name="reader_summary_title">Text finished</string>
     <string name="reader_summary_title_partial">Reading interrupted</string>

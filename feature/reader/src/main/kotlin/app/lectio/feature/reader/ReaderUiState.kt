@@ -15,10 +15,15 @@ import app.lectio.feature.reader.block.Presented
 sealed interface ReaderUiState {
     data object Loading : ReaderUiState
 
-    /** Los avisos previos (docs/10 §106d, docs/02 §2.3), antes de la cuenta atrás del primer bloque. */
+    /**
+     * Los avisos previos (docs/10 §106d, docs/02 §2.3), antes de la cuenta atrás del primer bloque. Con
+     * [screenReaderActive], que hay un lector de pantalla que explora al tacto: durante la presentación no
+     * puede decir las palabras, y la app lo dice al detectarlo (docs/07 §10).
+     */
     data class Warnings(
         val powerSaveActive: Boolean,
         val animationsDisabled: Boolean,
+        val screenReaderActive: Boolean = false,
     ) : ReaderUiState
 
     data class Reading(
@@ -243,7 +248,7 @@ data class BlockSummary(
  * lo que une las de una tanda en los datos es su `sittingId`.
  *
  * Ningún WPM de resultado sin su comprensión (CLAUDE.md, regla 2): de corrido no hay preguntas, así que
- * [achievedWpm] se enseña siempre con «Comprensión: sin medir» al lado.
+ * [achievedWpm] se enseña siempre con «Comprensión: sin medir» al lado, también cuando no hay cifra.
  */
 data class SittingSummary(
     /** El texto de la tanda: el cuestionario del libro es suyo. */
@@ -255,8 +260,12 @@ data class SittingSummary(
     /**
      * El WPM real de la tanda, de las sumas —Σ palabras / Σ tiempo activo—, y no la media de los WPM de
      * cada trozo, que pesaría igual un trozo leído a medias que uno entero.
+     *
+     * null si la tanda no llegó a presentar ninguna palabra o no tuvo tiempo activo —se paró en la cuenta
+     * atrás—: un «WPM real 0» se leería como una medida, y no hubo ninguna (docs/00 P1, regla 2). La
+     * pantalla lo dice en lugar de la cifra.
      */
-    val achievedWpm: Double,
+    val achievedWpm: Double?,
     /** Los trozos que la tanda dejó leídos (`finishedChunk`): de una vez o terminados por una continuación. */
     val chunksFinished: Int,
     /**
@@ -362,6 +371,15 @@ sealed interface ReaderIntent {
 
     /** La app volvió: si la pausa fue automática, cuenta atrás y sigue (docs/10 §104b). */
     data object CameToForeground : ReaderIntent
+
+    /**
+     * La ventana ganó ([focused]) o perdió el foco sin pasar por segundo plano (docs/10 §104b, docs/07 §2.7):
+     * la cortina de notificaciones bajada, o una ventana del sistema encima, no dan `ON_PAUSE`, y sin esto
+     * el lector seguiría presentando palabras que nadie ve. Perderlo pausa como el segundo plano, sin punto
+     * de guardado; recuperarlo, si la pausa fue automática, da la cuenta atrás. Lo que el propio lector
+     * abre encima —el panel y sus diálogos— no cuenta: ya para el reloj.
+     */
+    data class FocusChanged(val focused: Boolean) : ReaderIntent
 
     data object CountdownFinished : ReaderIntent
 

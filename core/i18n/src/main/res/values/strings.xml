@@ -147,6 +147,7 @@
     <string name="reader_warning_title">Antes de empezar</string>
     <string name="reader_warning_power_save">El ahorro de batería está activo. Limita la tasa de refresco de la pantalla, así que esta sesión cuenta como entrenamiento pero no vale para análisis.</string>
     <string name="reader_warning_animations">Las animaciones están desactivadas en Opciones de desarrollador. Puede afectar a la medición del tiempo de cada palabra.</string>
+    <string name="reader_warning_screen_reader">Hay un lector de pantalla activo, como TalkBack. Durante la presentación las palabras cambian en una fracción de segundo y el lector de pantalla no puede decirlas: las dos cosas no se pueden usar a la vez. Fuera de la presentación, la app sí se puede usar con él.</string>
     <string name="reader_warning_ok">Entendido</string>
     <string name="reader_summary_title">Texto terminado</string>
     <string name="reader_summary_title_partial">Lectura interrumpida</string>

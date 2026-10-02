@@ -23,6 +23,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import java.time.Duration
 import kotlinx.coroutines.CompletableDeferred
@@ -82,6 +83,119 @@ class ReaderViewModelTest : StringSpec({
             rig.sessions.all.single().powerSaveActive shouldBe true
             rig.send(vm, ReaderIntent.DismissWarnings)
             vm.reading().phase shouldBe Phase.COUNTDOWN
+        }
+    }
+
+    "con un lector de pantalla activo avisa antes de la cuenta atrás, y al aceptar empieza (docs/07 §10)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            rig.screenReaderActive = true
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+
+            vm.uiState.value shouldBe ReaderUiState.Warnings(
+                powerSaveActive = false,
+                animationsDisabled = false,
+                screenReaderActive = true,
+            )
+            rig.send(vm, ReaderIntent.DismissWarnings)
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+        }
+    }
+
+    "sin ahorro de batería, sin animaciones apagadas y sin lector de pantalla no hay avisos: directo a la lectura" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+        }
+    }
+
+    "sin foco —la cortina bajada, sin ON_PAUSE— se pausa sin guardar nada, y al volver el foco hay 3·2·1 (§104b)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+            val runner = vm.reading().runner
+            val item = runner.currentItem
+            item shouldBeGreaterThan 0
+
+            rig.send(vm, ReaderIntent.FocusChanged(false))
+
+            vm.reading().phase shouldBe Phase.PAUSED
+            runner.clock.pauseCount shouldBe 1
+            runner.interactions.count { it.type == InteractionType.PAUSE } shouldBe 1
+            // nadie ve la pantalla: los fotogramas siguientes no presentan ninguna palabra
+            rig.frames(vm, FRAMES)
+            vm.reading().runner.currentItem shouldBe item
+            // sin punto de guardado: la actividad sigue viva, y el fragmento sigue en curso
+            rig.sessions.blocks.shouldBeEmpty()
+            vm.reading().runner shouldBeSameInstanceAs runner
+            rig.sessions.all.single().isOpen shouldBe true
+
+            rig.send(vm, ReaderIntent.FocusChanged(true))
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+            runner.interactions.count { it.type == InteractionType.RESUME } shouldBe 1
+        }
+    }
+
+    "con un diálogo del lector o el panel encima, perder y recuperar el foco no cambia nada (docs/07 §2.7)" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+
+            // el diálogo de salir es una ventana: quita el foco al abrirse y lo devuelve al cerrarse
+            rig.send(vm, ReaderIntent.RequestExit)
+            vm.reading().confirmExit shouldBe true
+            rig.send(vm, ReaderIntent.FocusChanged(false))
+            vm.reading().phase shouldBe Phase.PRESENTING
+            rig.send(vm, ReaderIntent.FocusChanged(true))
+            vm.reading().phase shouldBe Phase.PRESENTING
+            vm.reading().runner.interactions.none { it.type == InteractionType.PAUSE } shouldBe true
+            rig.send(vm, ReaderIntent.CancelExit)
+            vm.reading().confirmExit shouldBe false
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+
+            // la hoja del panel, también: al cerrarlo, la cuenta atrás de siempre
+            rig.go(vm)
+            rig.send(vm, ReaderIntent.OpenPanel)
+            rig.send(vm, ReaderIntent.FocusChanged(false))
+            vm.reading().phase shouldBe Phase.PANEL
+            rig.send(vm, ReaderIntent.ClosePanel, ReaderIntent.FocusChanged(true))
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+            rig.sessions.blocks.shouldBeEmpty()
+        }
+    }
+
+    "perder el foco y después pasar a segundo plano: una sola pausa, un solo punto de guardado y una cuenta atrás" {
+        readerTest { rig ->
+            val text = rig.import(SHORT)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.go(vm)
+            rig.frames(vm, FRAMES)
+
+            // al salir de la app el foco se pierde antes de ON_PAUSE
+            rig.send(vm, ReaderIntent.FocusChanged(false), ReaderIntent.WentToBackground)
+
+            rig.sessions.blocks shouldHaveSize 1
+            rig.sessions.events.count { it.type == InteractionType.PAUSE } shouldBe 1
+            vm.reading().phase shouldBe Phase.PAUSED
+
+            // al volver llegan ON_RESUME y el foco: la segunda ya no encuentra nada que reanudar
+            rig.send(vm, ReaderIntent.CameToForeground)
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+            rig.send(vm, ReaderIntent.FocusChanged(true))
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+            vm.reading().runner.interactions.count { it.type == InteractionType.RESUME } shouldBe 1
+            rig.sessions.blocks shouldHaveSize 1
         }
     }
 

@@ -1,6 +1,7 @@
 package app.lectio.feature.reader
 
 import android.content.Context
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -8,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +32,7 @@ import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
 import app.lectio.core.testing.LectioScreenshots
+import app.lectio.core.ui.presentation.screenReaderActive
 import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.domain.BookContext
 import app.lectio.domain.ReadingMaterial
@@ -51,6 +55,7 @@ import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -71,6 +76,10 @@ import org.robolectric.annotation.GraphicsMode
  * qué acciones salen al parar y al acabar el libro, que **con trozos sin terminar no dice «Terminado»**
  * (H13), la línea de la función apagada, que trozo a trozo la cuenta atrás y el diálogo de salir siguen
  * como estaban —las capturas de `ChunkScreenshotTest` no cambian— y que de corrido el panel dice el lugar.
+ *
+ * Al final, dos cosas del lector que solo sabe la ventana y que un test del ViewModel no alcanza: que con
+ * solo un lector de pantalla el diálogo de avisos lo dice (y no sale vacío) y que la escucha del foco de la
+ * ventana avisa al perderlo y al recuperarlo (docs/10 §104b), con una ventana falsa.
  * Roborazzi compara las capturas con `src/test/screenshots`; las graba quien integra.
  */
 @RunWith(AndroidJUnit4::class)
@@ -92,6 +101,12 @@ class SittingScreenshotTest {
     @Test
     fun resumenAlFinalDelLibroConLasPreguntasDelLibro() {
         captureSummary("sitting_book_end", bookEnd(offer = true))
+    }
+
+    /** Parada en la cuenta atrás del primer trozo: sin palabras, en el sitio del WPM se dice que no lo hay. */
+    @Test
+    fun resumenDeUnaTandaQueNoPresentoNada() {
+        captureSummary("sitting_nothing_read", nothingRead())
     }
 
     @Test
@@ -163,6 +178,18 @@ class SittingScreenshotTest {
                 (unmeasured.bottom <= words.top) shouldBe true
             }
         }
+    }
+
+    /**
+     * Una tanda que no presentó ninguna palabra no tiene WPM (docs/00 P1): ni «WPM real 0» ni otra cifra, sino
+     * la frase que lo dice, y «Comprensión: sin medir» sigue saliendo (regla 2).
+     */
+    @Test
+    fun sinPalabrasNoHayFilaDeWpmSinoLaFraseQueLoDice() {
+        showSummary(nothingRead())
+        compose.onNodeWithText(context.getString(I18nR.string.reader_summary_wpm_real)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_nothing_read)).assertExists()
+        compose.onNodeWithText(context.getString(I18nR.string.reader_summary_comprehension_unmeasured)).assertExists()
     }
 
     @Test
@@ -287,6 +314,71 @@ class SittingScreenshotTest {
         compose.onNodeWithText(context.getString(I18nR.string.reader_exit_title)).assertDoesNotExist()
     }
 
+    // ---- lo que solo sabe la ventana: el lector de pantalla y el foco ----
+
+    /**
+     * Con un lector de pantalla y nada más, el diálogo de avisos dice por qué sale (docs/07 §10): sin su línea
+     * saldría «Antes de empezar» con el cuerpo vacío.
+     */
+    @Test
+    fun conSoloUnLectorDePantallaElDialogoDeAvisosLoDice() {
+        compose.setContent {
+            LectioReaderTheme(ReaderTheme.DARK) {
+                ReaderScreen(
+                    ReaderUiState.Warnings(
+                        powerSaveActive = false,
+                        animationsDisabled = false,
+                        screenReaderActive = true,
+                    ),
+                    onIntent = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(I18nR.string.reader_warning_screen_reader)).assertExists()
+        compose.onNodeWithText(context.getString(I18nR.string.reader_warning_power_save)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(I18nR.string.reader_warning_animations)).assertDoesNotExist()
+    }
+
+    /**
+     * La señal del aviso es la exploración táctil y no «hay accesibilidad activa»: un servicio que no lee la
+     * pantalla enciende `isEnabled` y no debe hacer salir el aviso (docs/07 §10).
+     */
+    @Test
+    fun elLectorDePantallaSeReconocePorLaExploracionTactilYNoPorLaAccesibilidad() {
+        val manager = shadowOf(context.getSystemService(AccessibilityManager::class.java))
+        screenReaderActive(context) shouldBe false
+        manager.setEnabled(true)
+        screenReaderActive(context) shouldBe false
+        manager.setTouchExplorationEnabled(true)
+        screenReaderActive(context) shouldBe true
+    }
+
+    /**
+     * La escucha del foco que usa el lector avisa del foco que tiene al empezar y de cada cambio: sin ella, con
+     * la cortina bajada —que no da `ON_PAUSE`— el lector seguiría presentando (docs/10 §104b).
+     */
+    @Test
+    fun laEscuchaDelFocoAvisaAlPerderloYAlRecuperarlo() {
+        val window = FocusWindow()
+        val seen = mutableListOf<Boolean>()
+        compose.setContent {
+            CompositionLocalProvider(LocalWindowInfo provides window) { WindowFocusEffect(seen::add) }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { window.isWindowFocused = false }
+        compose.waitForIdle()
+        compose.runOnIdle { window.isWindowFocused = true }
+        compose.waitForIdle()
+        seen shouldContainExactly listOf(true, false, true)
+    }
+
+    /** Una ventana cuyo foco se cambia a mano, como lo cambia la cortina de notificaciones. */
+    private class FocusWindow : WindowInfo {
+        override var isWindowFocused: Boolean by mutableStateOf(true)
+    }
+
     // ---- ayudas ----
 
     private fun captureSummary(
@@ -380,6 +472,21 @@ class SittingScreenshotTest {
         bookFinished = false,
         reachedBookEnd = false,
         // al parar no se cuentan (`SittingSummary.chunksLeft`)
+        chunksLeft = 0,
+        offerBookQuiz = false,
+        bookQuizTurnedOff = false,
+    )
+
+    /** Parada en la cuenta atrás del primer trozo, al principio del libro: nada presentado, ningún WPM. */
+    private fun nothingRead() = SittingSummary(
+        textId = TEXT_ID,
+        wordsPresented = 0,
+        activeMillis = 0,
+        achievedWpm = null,
+        chunksFinished = 0,
+        place = BookPlaceLabel("Capítulo 1. El recuerdo", 3, 300, 0, finished = false),
+        bookFinished = false,
+        reachedBookEnd = false,
         chunksLeft = 0,
         offerBookQuiz = false,
         bookQuizTurnedOff = false,
