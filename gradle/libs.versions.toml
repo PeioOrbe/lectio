@@ -25,7 +25,7 @@ protobufPlugin = "0.10.0"
 androidJunit5 = "2.0.1"
 detekt = "1.23.8"
 ktlint = "14.2.0"
-kover = "0.9.9"
+kover = "0.9.11"
 roborazzi = "1.75.0"
 
 # ── Plataforma (docs/10 §7a: minSdk 26) ──────────────────────────────────────────────
