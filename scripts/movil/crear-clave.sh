@@ -39,8 +39,15 @@ HUELLA_FILE="${LECTIO_HUELLA_FILE:-scripts/movil/huella-clave.txt}"
 
 # --- Nunca una segunda clave -----------------------------------------------------------------------------
 if [[ -e "$KEYSTORE" ]]; then
-  die "Ya hay una clave en $KEYSTORE y no se crea otra encima." \
-    "Si es la de Lectio, no hace falta hacer nada más: instalar.sh ya la usa."
+  if [[ -f "$PROPS" ]] && grep -qE '^[[:space:]]*lectio\.signing\.storeFile[[:space:]]*=' "$PROPS"; then
+    die "Ya hay una clave en $KEYSTORE y no se crea otra encima." \
+      "$PROPS ya apunta a una clave: instalar.sh comprueba al instalar que su huella es la de Lectio."
+  fi
+  # El caso de un PC nuevo con la clave recuperada de la copia: lo que falta no es una clave, es decirle a
+  # Gradle dónde está. instalar.sh comprueba la huella al compilar, así que una clave equivocada no pasaría.
+  die "Ya hay una clave en $KEYSTORE y no se crea otra encima. Si es la de Lectio, a este PC solo le falta" \
+    "saber dónde está: añade a $PROPS estas dos líneas y ejecuta instalar.sh, que comprueba su huella." \
+    "lectio.signing.storeFile=$(winpath "$KEYSTORE")" "lectio.signing.keyAlias=$ALIAS"
 fi
 if [[ -f "$HUELLA_FILE" ]] && grep -qE '^[0-9a-f]{64}$' "$HUELLA_FILE"; then
   die "$HUELLA_FILE ya guarda la huella de la clave de Lectio: la app ya tiene clave." \
@@ -67,9 +74,11 @@ if [[ -z "${LECTIO_SIGNING_PASSWORD:-}" ]]; then
   echo "La clave se protege con una contraseña. Elige una que no uses en otro sitio y guárdala en tu"
   echo "gestor de contraseñas: sin ella la clave no sirve, y sin la clave no se puede actualizar la app."
   echo "No se ve al escribirla."
-  read -r -s -p "Contraseña (6 caracteres o más): " first
+  # IFS vacío: sin él, read se come los espacios de los extremos, y la clave quedaría cifrada con otra
+  # contraseña que la del gestor (que es la que usarán Android Studio o Play App Signing).
+  IFS= read -r -s -p "Contraseña (6 caracteres o más): " first
   echo
-  read -r -s -p "Otra vez: " second
+  IFS= read -r -s -p "Otra vez: " second
   echo
   [[ "$first" == "$second" ]] || die "Las dos contraseñas no coinciden. No se ha creado nada."
   LECTIO_SIGNING_PASSWORD="$first"

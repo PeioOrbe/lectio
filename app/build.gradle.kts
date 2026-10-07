@@ -7,17 +7,18 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// La versión que va al móvil (docs/02 §7). Sube en 1 cada vez que se instala código nuevo —lo hace
+// La versión que va al móvil (docs/02 §7.2). Sube cada vez que se instala código nuevo —lo hace
 // `scripts/movil/instalar.sh --nueva-version`, en un commit propio— y la etiqueta `movil-v<N>` dice de qué
-// commit salió. Cada sesión guarda este número en `appVersionCode`, que es lo único que separa después lo
-// medido con un código de lo medido con otro (docs/03 §2.3): por eso no se reutiliza nunca. El 1 lo llevan
-// todas las compilaciones de desarrollo hasta el 07-10-2026, que no se instalaron en el móvil.
+// commit salió. Cada sesión guarda el número con que se abrió en `appVersionCode` (docs/03 §2.3), y es lo que
+// separa después lo medido con un código de lo medido con otro: por eso no se reutiliza nunca. El 1 lo llevan
+// todas las compilaciones hasta el 07-10-2026, también la de depuración de la fase 1 que se instaló en el móvil
+// del usuario, así que un 1 no dice ni con qué código ni con qué compilación se midió.
 val releaseNumber = 2
 
-// La clave de publicación vive fuera del repositorio: `scripts/movil/crear-clave.sh` la crea y anota su ruta
-// en ~/.gradle/gradle.properties. La contraseña llega por LECTIO_SIGNING_PASSWORD, que pide instalar.sh, o
-// por `lectio.signing.storePassword` si se eligió guardarla allí. Android solo actualiza una app con un APK
-// firmado con la misma clave, y la única salida cuando no coincide es desinstalar, que borra los datos.
+// La clave de publicación (docs/02 §7.1) vive fuera del repositorio: `scripts/movil/crear-clave.sh` la crea y
+// anota su ruta en ~/.gradle/gradle.properties. La contraseña llega por LECTIO_SIGNING_PASSWORD, que pide
+// instalar.sh, o por `lectio.signing.storePassword` si se eligió guardarla allí. Android solo actualiza una app
+// con un APK firmado con la misma clave, y la única salida cuando no coincide es desinstalar, que borra los datos.
 val signingStoreFile: String? = providers.gradleProperty("lectio.signing.storeFile").orNull
 val signingPassword: String? = providers
     .environmentVariable("LECTIO_SIGNING_PASSWORD")
@@ -32,6 +33,7 @@ android {
         applicationId = "app.lectio.trainer"
         versionCode = releaseNumber
         versionName = "0.$releaseNumber"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
     signingConfigs {
@@ -48,13 +50,16 @@ android {
     }
 
     buildTypes {
-        // Otro paquete, para que nunca choque con la del móvil. Con el mismo, la de depuración (firmada con la clave
-        // del PC) y la de publicación serían una app con dos firmas, y un «Run» de Android Studio con el móvil
-        // conectado acabaría ofreciendo desinstalar la de publicación, que borra sus datos (docs/02 §7). Así conviven,
-        // y las sesiones medidas con una compilación depurable —más lenta en Compose— no caen en la base de verdad.
+        // Otra app, para que nunca choque con la del móvil. Con el mismo paquete, la de depuración (firmada con la
+        // clave del PC) y la de publicación serían una app con dos firmas, y un «Run» de Android Studio con el móvil
+        // conectado acabaría ofreciendo desinstalar la de publicación, que borra sus datos (docs/02 §7.3). Así
+        // conviven con su propia base, y lo medido con una compilación depurable —más lenta en Compose— no cae en la
+        // de verdad. Para que no se confundan en el mismo móvil, la de depuración se llama «Lectio dev» y deja su
+        // copia diaria en Documents/Lectio-dev (MediaStoreDocumentsFolder.folderFor).
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "Lectio dev"
         }
         release {
             // La minificación se afina al preparar la primera publicación; hoy solo
