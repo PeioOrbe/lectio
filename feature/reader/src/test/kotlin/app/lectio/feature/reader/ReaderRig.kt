@@ -89,7 +89,18 @@ internal class ReaderRig(
     private val sessionIds = CountingIds("s")
     private val blockIds = CountingIds("b")
     private val textIds = CountingIds("t")
-    private val lifecycle = SessionLifecycle(sessions, clock, sessionIds)
+
+    /** El `versionCode` de la app que corre: el de [device] y el que el ciclo de vida da por instalado. */
+    private var installedVersion = 1
+
+    /**
+     * Instala encima la versión [versionCode]: lo que vea un lector creado después, con [viewModel], como
+     * tras matar Android el proceso al actualizar. Las sesiones ya guardadas conservan la suya.
+     */
+    fun updateApp(versionCode: Int) {
+        installedVersion = versionCode
+        device = device.copy(appVersionCode = versionCode)
+    }
 
     /** Empieza sesiones con plan como «Entrenar» (`StartTrainingSession`), con los ids de las demás. */
     val startTraining = StartTrainingSession(sessions, clock, sessionIds)
@@ -141,6 +152,7 @@ internal class ReaderRig(
         )
         val prepareReading = PrepareReading(texts, settings, profile, SeedSource { SEED })
         val overview = ObserveTextOverview(texts, sessions)
+        val lifecycle = SessionLifecycle(sessions, clock, sessionIds, installedVersion)
         val use = ReaderUseCases(
             prepareReading = prepareReading,
             lifecycle = lifecycle,

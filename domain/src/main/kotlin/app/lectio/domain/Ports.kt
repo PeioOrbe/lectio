@@ -226,6 +226,12 @@ interface SessionRepository {
     /** Las sesiones abiertas cuya última actividad guardada (la de [latestOpenSince]) es anterior a [before]. */
     suspend fun openBefore(before: Instant): List<SessionRecord>
 
+    /**
+     * Las sesiones abiertas con un `appVersionCode` distinto de [appVersionCode]: las que se abrieron con
+     * otra versión de la app y, por eso, ya no se retoman (`SessionLifecycle.closeExpired`).
+     */
+    suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord>
+
     fun observeAll(): Flow<List<SessionRecord>>
 
     // --- para el adaptativo y los niveles (fase 5) ---

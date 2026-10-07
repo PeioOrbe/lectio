@@ -33,10 +33,12 @@ import app.lectio.core.model.UserPreferences
 import app.lectio.domain.RecordBlock
 import app.lectio.domain.TextReadingSummary
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
@@ -171,6 +173,20 @@ class RoomSessionRepositoryTest {
         repository.update(session.copy(endedAt = Instant.ofEpochMilli(3_000), completed = false))
         repository.latestOpenSince(Instant.ofEpochMilli(0)).shouldBeNull()
         repository.openBefore(Instant.ofEpochMilli(9_000)).shouldBe(emptyList())
+    }
+
+    @Test
+    fun abiertasConOtraVersionDeLaApp() = runTest {
+        // docs/02 §7.2: una sesión abierta con otra versión ya no se retoma, tenga la actividad que tenga
+        repository.create(session.copy(id = "vieja", appVersionCode = 3))
+        repository.create(session.copy(id = "actual", appVersionCode = 4))
+        repository.create(session.copy(id = "cerrada", appVersionCode = 3))
+        repository.update(session.copy(id = "cerrada", appVersionCode = 3, endedAt = Instant.ofEpochMilli(3_000)))
+        repository.openWithOtherVersion(4).map { it.id } shouldContainExactly listOf("vieja")
+        withClue("una más nueva que la instalada tampoco es la de ahora") {
+            repository.openWithOtherVersion(2).map { it.id } shouldContainExactlyInAnyOrder listOf("vieja", "actual")
+        }
+        repository.openWithOtherVersion(3).map { it.id } shouldContainExactly listOf("actual")
     }
 
     @Test

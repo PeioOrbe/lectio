@@ -378,6 +378,13 @@ interface SessionDao {
     @Query("SELECT * FROM session WHERE endedAt IS NULL AND " + LAST_ACTIVITY + " < :before")
     suspend fun openBefore(before: Instant): List<SessionEntity>
 
+    /**
+     * Sesiones sin cerrar abiertas con otra versión de la app que [appVersionCode], la instalada: ya no se
+     * retoman y se cierran como incompletas, con la actividad que tengan (docs/02 §7.2).
+     */
+    @Query("SELECT * FROM session WHERE endedAt IS NULL AND appVersionCode != :appVersionCode")
+    suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionEntity>
+
     // --- para el adaptativo y los niveles (fase 5) ---
 
     /**

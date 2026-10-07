@@ -164,6 +164,8 @@ internal class FakeSessionRepository(
 
     override suspend fun openBefore(before: Instant): List<SessionRecord> = unused()
 
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> = unused()
+
     override fun observeAll(): Flow<List<SessionRecord>> = unused()
 
     override suspend fun ofLevel(levelId: Int): List<SessionRecord> = unused()
