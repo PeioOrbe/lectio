@@ -493,7 +493,21 @@ internal fun NavController.readPastedText(textId: String) {
 // donde `WITHOUT_MODULE` está vacía). La cadena `common_screen_pending` sigue en :core:i18n, sin usar,
 // para el próximo destino que se declare antes que su pantalla.
 
-/** `adb shell am start -a android.intent.action.VIEW -d lectio://calibration` abre el bloque de calibración. */
+/**
+ * El enlace del bloque de calibración (docs/timing-verification.md). **No tiene `<intent-filter>`** en el
+ * manifiesto —solo lo tiene [RETENTION_PROBE_DEEP_LINK]—, así que el sistema no lo resuelve solo y un
+ * `am start` sin componente no llega a ninguna parte: la orden nombra la Activity, y el NavHost lee el
+ * enlace del Intent con que arranca. Para la compilación de publicación, la que se verifica:
+ *
+ * ```
+ * adb shell am start -a android.intent.action.VIEW -d lectio://calibration \
+ *     --activity-clear-task -n app.lectio.trainer/.MainActivity
+ * ```
+ *
+ * La de depuración es otro paquete con la misma clase, así que `.MainActivity` no la encuentra: lleva
+ * `-n app.lectio.trainer.debug/app.lectio.trainer.MainActivity`. Y `--activity-clear-task` no es opcional:
+ * sin él, Navigation rearranca la Activity y el bloque empieza con un tirón.
+ */
 private const val CALIBRATION_DEEP_LINK = "lectio://calibration"
 
 /**

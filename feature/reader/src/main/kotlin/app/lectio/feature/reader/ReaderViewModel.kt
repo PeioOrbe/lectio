@@ -463,7 +463,12 @@ class ReaderViewModel internal constructor(
             warningsShown = true
             pendingReading = reading
             _uiState.value = if (warn) {
-                ReaderUiState.Warnings(device.powerSaveActive, animationsDisabled, screenReaderActive)
+                ReaderUiState.Warnings(
+                    device.powerSaveActive,
+                    animationsDisabled,
+                    screenReaderActive,
+                    calibration = binding == null,
+                )
             } else {
                 reading
             }

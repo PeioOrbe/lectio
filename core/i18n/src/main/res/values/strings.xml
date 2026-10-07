@@ -165,6 +165,9 @@
     <string name="reader_calibration_title">Bloque de calibración terminado</string>
     <string name="reader_calibration_mean_error">Error medio de aparición: %.2f fotogramas (el criterio pide menos de 1).</string>
     <string name="reader_calibration_logcat">El informe completo, ítem a ítem, está en logcat con la etiqueta LectioTiming. Cómo compararlo con la grabación a 240 fps: docs/timing-verification.md.</string>
+    <!-- el bloque de calibración no deja sesión (docs/timing-verification.md): sus avisos no pueden hablar de una -->
+    <string name="reader_calibration_timing_invalid">Timing no válido: jitter p95 de %.2f fotogramas, por encima de 1,5.</string>
+    <string name="reader_calibration_warning_power_save">El ahorro de batería está activo. Limita la tasa de refresco de la pantalla y estropea la medición: desactívalo antes de verificar el timing.</string>
     <string name="reader_error_not_found">Ese texto ya no existe.</string>
     <string name="reader_error_empty">El texto no tiene palabras.</string>
     <!-- ajustes (docs/07 §9): secciones 1, 2, 3 y 5 -->

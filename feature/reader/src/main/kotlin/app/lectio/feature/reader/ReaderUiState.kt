@@ -18,12 +18,14 @@ sealed interface ReaderUiState {
     /**
      * Los avisos previos (docs/10 §106d, docs/02 §2.3), antes de la cuenta atrás del primer bloque. Con
      * [screenReaderActive], que hay un lector de pantalla que explora al tacto: durante la presentación no
-     * puede decir las palabras, y la app lo dice al detectarlo (docs/07 §10).
+     * puede decir las palabras, y la app lo dice al detectarlo (docs/07 §10). Con [calibration], antes del
+     * bloque de calibración, que no deja sesión: el aviso del ahorro de batería no puede hablar de una.
      */
     data class Warnings(
         val powerSaveActive: Boolean,
         val animationsDisabled: Boolean,
         val screenReaderActive: Boolean = false,
+        val calibration: Boolean = false,
     ) : ReaderUiState
 
     data class Reading(
