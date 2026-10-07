@@ -7,13 +7,44 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// La versión que va al móvil (docs/02 §7). Sube en 1 cada vez que se instala código nuevo —lo hace
+// `scripts/movil/instalar.sh --nueva-version`, en un commit propio— y la etiqueta `movil-v<N>` dice de qué
+// commit salió. Cada sesión guarda este número en `appVersionCode`, que es lo único que separa después lo
+// medido con un código de lo medido con otro (docs/03 §2.3): por eso no se reutiliza nunca. El 1 lo llevan
+// todas las compilaciones de desarrollo hasta el 07-10-2026, que no se instalaron en el móvil.
+val releaseNumber = 2
+
+// La clave de publicación vive fuera del repositorio: `scripts/movil/crear-clave.sh` la crea y anota su ruta
+// en ~/.gradle/gradle.properties. La contraseña llega por LECTIO_SIGNING_PASSWORD, que pide instalar.sh, o
+// por `lectio.signing.storePassword` si se eligió guardarla allí. Android solo actualiza una app con un APK
+// firmado con la misma clave, y la única salida cuando no coincide es desinstalar, que borra los datos.
+val signingStoreFile: String? = providers.gradleProperty("lectio.signing.storeFile").orNull
+val signingPassword: String? = providers
+    .environmentVariable("LECTIO_SIGNING_PASSWORD")
+    .orElse(providers.gradleProperty("lectio.signing.storePassword"))
+    .orNull
+val signingAlias: String = providers.gradleProperty("lectio.signing.keyAlias").getOrElse("lectio")
+
 android {
     namespace = "app.lectio.trainer"
 
     defaultConfig {
         applicationId = "app.lectio.trainer"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = releaseNumber
+        versionName = "0.$releaseNumber"
+    }
+
+    signingConfigs {
+        if (signingStoreFile != null && signingPassword != null) {
+            create("release") {
+                storeFile = file(signingStoreFile)
+                storeType = "PKCS12"
+                storePassword = signingPassword
+                keyAlias = signingAlias
+                // En PKCS12 la clave no tiene contraseña propia: es la del almacén.
+                keyPassword = signingPassword
+            }
+        }
     }
 
     buildTypes {
@@ -21,7 +52,24 @@ android {
             // La minificación se afina al preparar la primera publicación; hoy solo
             // estorbaría a la lectura de trazas.
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
+    }
+}
+
+// Sin clave, `packageRelease` dejaría un `app-release-unsigned.apk` que Android no instala: se para aquí y dice
+// qué falta. Solo el empaquetado: compilar y probar la variante de publicación (`./gradlew :app:test`) sigue
+// funcionando sin la clave, y la de depuración se firma como siempre, con la clave de depuración del PC.
+if (signingStoreFile == null || signingPassword == null) {
+    val missing = if (signingStoreFile == null) {
+        "la ruta de la clave (lectio.signing.storeFile en ~/.gradle/gradle.properties); " +
+            "si Lectio no tiene clave todavía, la crea scripts/movil/crear-clave.sh"
+    } else {
+        "la contraseña de la clave (LECTIO_SIGNING_PASSWORD); scripts/movil/instalar.sh la pide"
+    }
+    val message = "La compilación de publicación se firma con la clave de Lectio y falta $missing."
+    tasks.matching { it.name == "packageRelease" }.configureEach {
+        doFirst { throw GradleException(message) }
     }
 }
 
