@@ -78,6 +78,8 @@
     ],
     "deny": [
       "Read(**/*.keystore)",
+      "Read(**/*.jks)",
+      "Read(~/lectio-clave/**)",
       "Read(**/keystore.properties)",
       "Read(**/local.properties)",
       "Read(**/.env)",
