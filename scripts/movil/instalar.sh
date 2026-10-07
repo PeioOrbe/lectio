@@ -354,7 +354,8 @@ if [[ "$INSTALLED_CODE" -gt 0 && "$BACKUP" == yes ]]; then
     NEWEST="$(adb_shell "stat -c '%Y %n' $DEVICE_EXPORT_DIR/* 2> /dev/null" | sort -n | tail -1 || true)"
     if [[ -n "$NEWEST" ]]; then
       WHEN="$(date -d "@${NEWEST%% *}" '+%Y-%m-%d %H:%M' 2> /dev/null || echo "${NEWEST%% *}")"
-      echo "Lo más reciente que había es ${NEWEST#* } ($WHEN): lo leído después no está en ninguna copia."
+      NEWEST_NAME="${NEWEST#* }"
+      echo "Lo más reciente que había es ${NEWEST_NAME##*/} ($WHEN): lo leído después no está en ninguna copia."
       echo "Para una al minuto: Ajustes → Datos → «Exportar el volcado (.json)», guárdala en Documents/Lectio"
       echo "y vuelve a ejecutar esto, que copia esa carpeta entera."
     fi
