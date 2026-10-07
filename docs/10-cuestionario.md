@@ -27,6 +27,8 @@
 > **Al cerrar la fase 9 (30-09-2026)**, con el código integrado: las doce decisiones que se tomaron al integrar, en doc. 08 §8, y las que tomó el código, **G439–G502** en doc. 09 §16. Aquí, las líneas ✅ de lo que eso precisa o cambia: §28, §70, §79 —el cuestionario del libro **no pide la seguridad**, a propósito—, §103 —las continuaciones—, §133, §137 y §145–§148.
 >
 > **Auditoría posterior a la fase 9 (02-10-2026).** No añade ninguna función: arregla defectos sobre lo que ya había, en seis oleadas, y por eso **no decide nada nuevo** salvo lo que hacía falta para arreglar. Aquí, las líneas ✅ de las preguntas a las que llega: **§25** (hecha una parte de la d: la marca del cambio de móvil tras Auto Backup; lo que falta, dicho), **§30** (hecha la b: el registro local de fallos), **§103** (la ventana de 30 minutos también al retomar y tras matar el proceso), **§104** (la pausa es por perder el foco, no solo por el segundo plano), **§119** (el texto en dos columnas fuera de la serie de transferencia) y **§147** (el consentimiento por esquema y `host:puerto`, y las filas retenidas). Cinco decisiones de producto que la auditoría tomó **en su forma mínima** —la relectura de un paso del modo 1 fuera de la medida, el tope del editor de la revisión, el PDF mixto, el menú de la barra del inicio con la letra grande y la frase del tamaño del trozo— y lo que dejó abierto, en doc. 08 §8; las cifras nuevas, en doc. 01 §2.17.
+>
+> **Instalación en el móvil (07-10-2026).** No sale de ninguna pregunta ni es una fase: pediste poder usar la app en tu móvil y actualizarla, y aprobaste con «hazlo» la propuesta. Cinco decisiones que este documento no tenía: la compilación de publicación se firma con **una clave propia**, que se crea una sola vez con `scripts/movil/crear-clave.sh` y vive fuera del repositorio, con su huella en git; el **`versionCode` sube con cada versión que va al móvil**, desde el 2 —el 1 lo llevan todas las compilaciones hasta ese día—, y cada número sale de un solo commit, con su etiqueta `movil-vN`; al móvil se llega con **`scripts/movil/instalar.sh`**, que compila, comprueba la clave y la versión e instala con `adb install -r`; ese script **nunca desinstala ni baja de versión**, y se para antes de tocar el móvil si algo no cuadra; y la compilación de depuración pasa a **otro paquete, `app.lectio.trainer.debug`**, para que conviva con la del móvil sin poder borrarla; en el lanzador se llama «Lectio dev» y deja su copia diaria en `Documents/Lectio-dev`. Aquí, las líneas ✅ de **§2** (la clave de firma es tan irreversible como el paquete), **§14** (tu móvil es el dispositivo de referencia, con su verificación de timing pendiente) y **§163** (decía «d al publicar» y es la c). El procedimiento, en doc. 02 §7; lo que queda por hacer, que es tuyo, en doc. 08 §8; las decisiones que tomó el código, **G543–G570** en doc. 09 §18, las doce últimas de la revisión adversarial que vino después, que no cambia ninguna de las cinco: las aprieta —un commit que no contenga lo último instalado no se instala, ni uno con ficheros sin seguimiento en lo que se compila— y corrige cuatro decisiones del código. Si en tu móvil sigue la Lectio de depuración de la fase 1, no hay camino escrito que pase sus sesiones a la de publicación: el script copia sus datos al PC y se para, y qué hacer con ella lo decides tú (G564).
 
 ---
 
@@ -51,6 +53,8 @@
 → *Recomiendo **d** si no tienes dominio: es el convenio para proyectos abiertos y no depende de que renueves nada.*
 
 ✅ **Decidido: a** (17-09-2026).
+
+✅ **Lo que arrastra al instalar en el móvil** (07-10-2026): la **clave de firma** es tan irreversible como el paquete, y lo es antes, desde la primera instalación con datos dentro. Android solo instala una versión encima de otra si las dos llevan la misma clave; si no coincide, la única salida es desinstalar, que borra `lectio.db`, y pasar lo que se pueda con un volcado que no lo trae todo (doc. 09 G555). Por eso hay **una sola**: la crea una vez `scripts/movil/crear-clave.sh`, que se niega a crear otra; vive fuera del repositorio, en `~/lectio-clave/`, y su huella va a `scripts/movil/huella-clave.txt`, contra la que `instalar.sh` comprueba cada APK y la app instalada (G543, G544). Cópiala fuera del PC y guarda la contraseña en tu gestor: sin las dos, la app del móvil no se actualiza sin borrar sus datos. **Al publicar en Google Play (§163), a Play App Signing se sube esta clave**, no una que genere Google: con otra, la versión de Play no actualizaría la que instalaste a mano. El paquete sigue siendo `app.lectio.trainer`; la compilación de depuración va aparte, a `app.lectio.trainer.debug` (G550).
 
 **3. 🔴 Licencia**
 - a) **GPL-3.0** — quien lo derive debe abrirlo también
@@ -177,6 +181,8 @@
 → *Recomiendo **a** para la fase experimental y **d** como política general. Mezclar dispositivos sin verificar es la forma silenciosa de arruinar seis meses de datos.*
 
 ✅ **Decidido: a** (17-09-2026).
+
+✅ **Al instalar en el móvil** (07-10-2026): ese dispositivo es **tu móvil**, con la compilación de publicación que pone `scripts/movil/instalar.sh`. **Su verificación de timing está pendiente** (doc. 08 §7). La del 19-09-2026 se hizo en tu móvil con una compilación de depuración —hasta el 07-10-2026 la de publicación no se firmaba y no se podía instalar— y sus valores no se registraron (`docs/timing-verification.md`); y la de depuración es ahora otra app, depurable y más lenta en Compose, que no mide lo mismo que la que va a medir (doc. 09 G550). Se hace la primera vez, antes de medir nada, con un bloque de prueba antes y el ahorro de batería apagado; el script lo recuerda al terminar la primera instalación (G552). La que se hizo en el emulador el 07-10-2026, con el APK de antes de la revisión adversarial (doc. 09 G552), no dice nada de tu móvil.
 
 ---
 
@@ -1793,7 +1799,9 @@ ya no puede cambiar cómo se leyó.
 
 → *Recomiendo **d**. F-Droid encaja con "código abierto, local, sin cuentas"; Play exige política de privacidad, ficha y cuota.*
 
-✅ **Decidido: a ahora, d al publicar** (17-09-2026). Durante el desarrollo, APK en GitHub Releases. Al publicar, Google Play (§4d), que obliga a cuenta de desarrollador, ficha, formulario de datos y política de privacidad —trivial de escribir aquí: la app no recoge nada—. Con la GPL-3.0 de §3, F-Droid queda disponible como añadido, no como alternativa.
+✅ **Decidido: a ahora, c (Google Play) al publicar** (17-09-2026). Durante el desarrollo, APK en GitHub Releases. Al publicar, Google Play (§4d), que obliga a cuenta de desarrollador, ficha, formulario de datos y política de privacidad —trivial de escribir aquí: la app no recoge nada—. Con la GPL-3.0 de §3, F-Droid queda disponible como añadido, no como alternativa.
+
+✅ **Corregido al instalar en el móvil** (07-10-2026): la línea de arriba decía «d al publicar», y la d es «a ahora, b si se publica», con F-Droid; lo que describe es Google Play, la **c** (doc. 09 G557). Y mientras se desarrolla, la compilación de publicación llega a tu móvil con `scripts/movil/instalar.sh`, con el móvil conectado y `adb install -r`: cada versión instalada queda con su etiqueta `movil-vN` en el commit y su APK en `~/lectio-copias/apk/`. El script no sube nada a GitHub Releases. Al publicar en Play, a Play App Signing se sube **la misma clave** (§2).
 
 **164. Documentación del repositorio**
 - a) Solo README
