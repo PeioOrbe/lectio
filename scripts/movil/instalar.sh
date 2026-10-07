@@ -3,7 +3,7 @@
 #
 #   bash scripts/movil/instalar.sh                   # instala la versión que dice app/build.gradle.kts
 #   bash scripts/movil/instalar.sh --nueva-version   # sube la versión, en un commit propio, e instala esa
-#   bash scripts/movil/instalar.sh -s SERIE          # elige el dispositivo (obligatorio para un emulador)
+#   bash scripts/movil/instalar.sh -s SERIE          # elige el dispositivo (un emulador, así o con ANDROID_SERIAL)
 #   bash scripts/movil/instalar.sh --sin-copia       # no copia antes lo que hay en Documents/Lectio del móvil
 #
 # Lo que garantiza, y por qué:
@@ -169,7 +169,7 @@ EXPECTED="$(grep -m1 -E '^[0-9a-f]{64}$' "$HUELLA_FILE" || true)"
 
 git diff --quiet && git diff --cached --quiet \
   || die "Hay cambios sin commitear en ficheros versionados." \
-    "Lo que va al móvil es un commit, para que su número diga después qué código midió."
+    "Lo que va al móvil es un commit, para que su número diga después con qué código se abrió cada sesión."
 # Lo que no está en git también se compila: un .kt, un esquema de Room, un JSON del corpus o un módulo de Hilt
 # nuevos sin `git add` entrarían en el APK, y la etiqueta nombraría un commit que no los tiene.
 UNTRACKED="$(git ls-files --others --exclude-standard \
