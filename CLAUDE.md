@@ -123,79 +123,126 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-Fase actual: **9 — LLM aplicado, abierta el 30-09-2026** en la rama `fase-9-llm-aplicado`, que sale
-de `main` con la fase 8 ya fusionada (PR #18, merge `09a8b745`). **Reducida por decisión tuya** a una
-sola función: leer un libro **de corrido** —la app lleva la cuenta del capítulo, la página y la palabra
-exacta— y, al terminarlo, responder preguntas A–D que genera un **modelo local en tu PC con Ollama**
-(`qwen3.5:9b`). Fuera: EPUB, LLM en el móvil, promoción a calidad A y APIs de pago. El modelo trabaja
-por niveles —trozo, capítulo, libro— porque su contexto es pequeño, nunca mientras el lector presenta
-(regla 4), y sus preguntas **no son una medida**: no mueven el adaptativo (regla 8). Las decisiones, en
-`docs/10` (cabecera y §145–§149); el criterio de aceptación, en `docs/08` §8.
+**Hoy, 02-10-2026:** la fase 9 sigue siendo la última fase y está hecha. Encima de ella hay una
+**auditoría de la app ya cerrada** con 24 arreglos, en la rama `fix-auditoria`. `main` sigue en el PR
+#18 (la fase 8): ni la fase 9 ni la auditoría están fusionadas.
 
-**Hecha entera el 30-09-2026**, con el CI entero en verde: **386 suites y 3.896 tests**, 0 fallos (la fase
-empezó con 335 y 3.154), y **probada en el emulador contra un Ollama de verdad**: importar
-`libro-encabezado-repetido.pdf`, leerlo de corrido a 900 WPM, «Probar conexión» contra Ollama 0.34.4 en
-`10.0.2.2`, **13 preguntas generadas en menos de un minuto** y el cuestionario respondido con su
-evidencia. Tres contratos de área, una crítica que los cruzó antes de escribir código, cinco oleadas de
-agentes y una revisión adversarial con siete arreglos (R1–R7). De los ocho puntos del criterio, **siete
-cumplidos y uno tuyo**. Las decisiones que tomó el código, **G439–G502** en `docs/09` §16; las doce de
-la integración, en `docs/08` §8; las conjeturas 🟦, en `docs/01` §2.16.
+Fase **9 — LLM aplicado**, abierta y hecha entera el 30-09-2026 en la rama `fase-9-llm-aplicado`, que
+sale de `main` con la fase 8 ya fusionada (PR #18, merge `09a8b745`). **Reducida por decisión tuya** a
+una sola función: leer un libro **de corrido** —la app lleva la cuenta del capítulo, la página y la
+palabra exacta— y, al terminarlo, responder preguntas A–D que genera un **modelo local en tu PC con
+Ollama** (`qwen3.5:9b`). Fuera: EPUB, LLM en el móvil, promoción a calidad A y APIs de pago. Sus
+preguntas **no son una medida**: no mueven el adaptativo (regla 8), y el modelo no trabaja nunca
+mientras el lector presenta (regla 4). Cuatro piezas: leer de corrido, con la **tanda** (lo leído sin
+parar, `session.sittingId`) contando como **una** sesión de entrenamiento en el calendario de
+transferencia y con la continuación en la palabra exacta, que nunca es completa; la cola
+`text_summary`, que procesa `:qgen:remote` (**módulo 43**, el único con `INTERNET`) desde WorkManager y
+solo con trozos leídos enteros de textos propios; el cuestionario del libro en `book_quiz` y
+`book_quiz_item`, **fuera de `answer`**, para que ninguna media lo pueda contar; y Ajustes → «Avanzado
+/ experimental», con la dirección vacía de fábrica. Y la **v11** de `lectio.db`, con su migración y su
+`11.json` en git. CI entero en verde con **386 suites y 3.896 tests**, y probada en el emulador contra
+un Ollama de verdad: trece preguntas de un libro leído de corrido a 900 WPM. De los ocho puntos del
+criterio, siete cumplidos y uno tuyo. Las decisiones, **G439–G502** en `docs/09` §16; las conjeturas
+🟦, en `docs/01` §2.16; el criterio, en `docs/08` §8.
 
-Lo que hay, en cuatro piezas:
-- **Leer de corrido.** Una sesión por trozo, encadenada sin resumen ni preguntas; la **tanda** (lo leído
-  sin parar) comparte `session.sittingId` y cuenta como **una** sesión de entrenamiento en el calendario
-  de transferencia. Al parar, el resumen de la tanda con su WPM real y «Comprensión: sin medir». Volver
-  otro día abre una **continuación** en la palabra exacta, que nunca es completa (`continuedToEnd`). El
-  lugar —capítulo, página del original en los PDF importados desde la v11 y porcentaje como posición— en
-  el lector, la ficha y el inicio. Importar y pegar abren de corrido.
-- **La cola del modelo del PC**, `text_summary`, que procesa `:qgen:remote` (**módulo 43**, el único con
-  `INTERNET`) desde WorkManager y nunca con algo presentando (`PresentationGate`). Solo se envían trozos
-  leídos enteros de textos propios, de los libros que lees desde que confirmaste el aviso de §147b.
-- **El cuestionario del libro**, A–D, en sus tablas `book_quiz` y `book_quiz_item`, **fuera de `answer`**:
-  ninguna media lo puede contar. Aciertos por capítulo, nunca un porcentaje, sin la seguridad de §79b.
-- **Ajustes → «Avanzado / experimental»**, con la dirección vacía de fábrica, «Probar conexión» y el aviso
-  que nombra `host:puerto`. Y la **v11** de `lectio.db`, con su migración, su test y el `11.json` en git.
+**La auditoría del 01 y 02-10-2026.** La fase 9 cerró con el CI en verde y probada en el emulador, así
+que lo auditado no fue lo nuevo sino **la app entera ya cerrada**, por dos caminos: las **deudas que
+los documentos y este fichero llevaban anotadas** —«anotado para cuando haya datos», «pendiente»,
+«sin decidir», algunas desde la fase 2— y **ocho lentes** sobre el código, cada hallazgo pasado por
+**tres refutadores** obligados a tumbarlo citando el fichero. En total **174 agentes**. Salieron **24
+defectos confirmados** y **38 deudas revisadas**, en cinco áreas: la copia de seguridad, la medida, el
+lector, la red y la interfaz.
 
-**Lo que de verdad importa de la fase, en cuatro cosas:**
-- **La crítica antes del código salvó la fase.** Los tres contratos traían piezas con dos dueños —dos
-  puertas de la presentación con el mismo nombre en el mismo paquete, que no habrían compilado— y tres
-  **sin ninguno**: el primer trozo de un libro nuevo no lo encolaba nadie, nadie implementaba lo que
-  el cuestionario leía de la cola, e importar un PDF no abría de corrido, que es justo el punto 6 del
-  criterio. Es la forma de G324 y G374: **tercera fase seguida**, y esta vez cazada antes de escribir.
-- **La cola distingue por qué no avanza, y las pantallas lo dicen** (R1). Un Ollama anterior a la 0.5
-  quemaba tres intentos por fila, y la pantalla decía «tu PC procesó lo leído» cuando el móvil no había
-  enviado nada. Ahora el PC apagado, el que contesta con un error, el que no es un Ollama que entienda la
-  petición, el modelo que falta y el texto que falta en el móvil son cinco cosas distintas, y solo gasta
-  intentos lo que es culpa del trozo.
-- **Encender la función no envía lo leído antes** (R3). Volver a encenderla rellenaba libros no tocados, que
-  es lo que el aviso promete no hacer. Y de paso, **un defecto de la fase 7**: en la caché del resolutor,
-  una sonda de retención escondía el conjunto de la lectura del mismo trozo, que se volvía a generar.
-- **Si solo lees de corrido, el adaptativo no aprende nada**, y es a propósito: cada trozo se cierra sin
-  medir, el sondeo anunciado espera y **la racha de fatiga vuelve a cero** con cada trozo, así que tras
-  una tanda «Entrenar» deja de ofrecer primero la corta (`docs/04` §6.7). Medir sigue a un toque, abriendo
-  un trozo desde la ficha.
+Arreglados en **24 commits** de `fix-auditoria`; veintiuno de ellos son una tarea cada uno, repartidos
+en **seis oleadas**, y el CI tenía que estar entero en verde antes de abrir la siguiente: de **386
+suites y 3.896 tests** a **399 y 4.189**, 0 fallos. Los otros tres son anteriores a las oleadas —el
+atrás de la barra, un plural y la configuración congelada en el paquete—. **Probado en el emulador**:
+los tres defectos de la interfaz se vieron mirando la app el 01-10-2026 y sus arreglos se comprobaron
+ahí mismo, igual que la pantalla en blanco del doble atrás. Guardas nuevas en `:app`, que leen el
+código o los recursos del disco: `DeviceModelOriginTest` (nadie lee `Build.MODEL` suelto),
+`BackupRulesTest`, `PersistenceModuleTest`, `AppResourcesTest`, `SystemBarsTest` y una más en
+`LectioNavGraphTest` (ninguna entrada al lector se escribe a mano). Las decisiones que tomó el código, **G503–G542**
+en `docs/09` §17; las tres cifras que hubo que elegir, 🟦 en `docs/01` §2.17; lo que quedó abierto a
+propósito, en `docs/08` §8.
+
+Lo más grave, y casi todo es de la copia de seguridad:
+- **Restaurar en un móvil nuevo tiraba las sesiones de los textos curados.** Cada instalación da a los
+  doce curados un identificador propio, así que el plan los descartaba por `contentHash` sin
+  reasignarlo y la cascada se llevaba **todas** las sesiones sobre texto curado, que son las medidas
+  (regla 8). Ahora un texto cuyo contenido y todos sus trozos coinciden se enlaza con el de aquí y se
+  reescriben sus referencias; `TextsRelinked` lo dice en Ajustes.
+- **El corpus quedaba ilegible tras Auto Backup.** El respaldo deja fuera `files/texts/` a propósito,
+  porque un texto se recupera reimportándolo; un curado **no se puede reimportar**, viaja dentro del
+  APK. Los doce quedaban en «Ese texto ya no existe» para siempre. La recarga del arranque repone el
+  cuerpo.
+- **Un cambio de móvil falso y permanente.** La restauración comparaba `Build.MODEL` con «fabricante
+  modelo», que es lo que guarda cada sesión, así que restaurar en el **mismo** móvil dejaba una marca
+  de discontinuidad que nada borra. `DeviceModel.of` es la única forma de nombrarlo.
+- **El lector restaurado abría otra sesión.** Tras matar el proceso, la ruta volvía a llamar a `start`
+  con sus mismos argumentos, que no dicen qué sesión abrió esa entrada: el lector empezaba una lectura
+  nueva en la palabra 0, gastando otra variante. Ahora la entrada recuerda su sesión en el
+  `SavedStateHandle`.
+- **El cuestionario libre podía sobrescribir una comprensión medida.** Restaurado tras matar el
+  proceso volvía a preparar las mismas preguntas y, al responderlas conociendo ya las respuestas,
+  guardaba una comprensión inflada encima de la que se midió. Ahora enseña la corrección guardada y no
+  vuelve a puntuar.
+- **Dos toques dejaban dos lectores o la app en blanco.** Dos toques en un trozo apilaban dos
+  lectores, y el de abajo abría otra sesión sobre el mismo trozo al salir del de arriba; dos toques en
+  el «Atrás» de la barra desapilaban dos pantallas y dejaban el `NavHost` sin destino, con la app viva
+  en primer plano pintando una pantalla en blanco. Los dos se arreglan **por construcción** y no por
+  temporización —`launchSingleTop` y un atrás que nombra la pantalla de la que sale—, igual que los
+  callbacks de las rutas, que al perder su valor por defecto convierten un botón sin conectar en un
+  error de compilación.
+
+**Lo que de verdad importa de la auditoría, en cuatro cosas:**
+- **El CI estaba verde con los 24 defectos dentro**, y los más graves no los puede ver ningún test de
+  este árbol: viven en un móvil nuevo que restaura una copia o en un proceso que el sistema mató. Lo
+  que los encontró fue leer el código preguntándole a cada dato cómo se guarda y cómo vuelve, y abrir
+  la app en el emulador. **Las dos cosas, y ninguna cubre a la otra** (G319 otra vez).
+- **Una deuda anotada no es una deuda revisada.** Varias de las 38 no eran notas sino defectos vivos:
+  la barra del inicio con la letra grande, que la fase 7 dejó «para ver con el APK delante», partía
+  «Ajustes» en dos líneas y hacía desaparecer el nombre de la app; el editor de la revisión, «decisión
+  pendiente» desde la fase 2, se cuelga con un libro. Apuntar algo no lo pone en ninguna lista que
+  alguien mire después.
+- **La crítica antes del código, cuarta vez seguida** (G324, G374). Los tres diseños por área traían
+  piezas con dos dueños y piezas sin ninguno, y además arreglos que **no habrían compilado o cuyos
+  tests no podían pasar**: un `Log.w` dentro de tests de JVM sin Robolectric, dobles que no
+  implementaban lo que el arreglo iba a llamarles. Se cazaron cruzando los diseños antes de escribir.
+- **Arreglar la medida mete P1 por el otro lado.** Al retener lo leído antes de reconfirmar el aviso,
+  el cuestionario quedó diciendo «tu PC procesó lo leído» y «no se ha enviado nada», las dos falsas
+  con lo retenido dentro, y hubo que añadir el motivo `HELD`. Es la forma de G315: lo que suena
+  prudente también afirma.
 
 **Lo que queda, y es tuyo:**
-- **Leer un libro en tu móvil contra tu PC** (punto 8). En el PC, Ollama tiene que escuchar en la red y no
-  solo en el propio PC —`OLLAMA_HOST=0.0.0.0`, que no es lo que trae por defecto— y el **puerto 11434
-  abierto en el cortafuegos** de Windows. En Ajustes → Avanzado / experimental, la IP del PC en tu red
-  (`http://192.168.x.y:11434`), «Probar conexión» y encender confirmando el aviso. El emulador no prueba
-  nada de esto: llega al PC por `10.0.2.2`, que es el propio PC visto desde dentro.
-- **H14**, más abajo, antes de empezar A5 por los reservados. Y siguen A5 y `docs/10` §168–170.
+- **A5**, la revisión de los 168 ítems: es lo único que sube el corpus a calidad A y lo único que no
+  puede hacer nadie más. Bloquea la línea base y cualquier experimento de la fase 8. Antes de
+  empezarla, decidir **H14** (abajo). Detrás va la **ampliación del corpus**: cada experimento pide 24
+  textos de calidad A nunca leídos y del mismo género, y hoy hay doce de calidad B en cuatro géneros
+  (`docs/corpus/temas-candidatos.md` espera a que taches temas).
+- **Leer un libro en tu móvil contra tu PC** (punto 8 del criterio de la fase 9). En el PC, Ollama
+  tiene que escuchar en la red y no solo en el propio PC —`OLLAMA_HOST=0.0.0.0`, que no es lo que trae
+  por defecto— y el **puerto 11434 abierto en el cortafuegos** de Windows. En Ajustes → Avanzado /
+  experimental, la IP del PC en tu red (`http://192.168.x.y:11434`), «Probar conexión» y encender
+  confirmando el aviso. El emulador no prueba nada de esto: llega al PC por `10.0.2.2`, que es el
+  propio PC visto desde dentro.
+- **`docs/10` §168–170**, sin decidir; §169 y §170 son personales.
+- **Lo que la auditoría dejó abierto a propósito**, en `docs/08` §8. Los puntos que pedían decisión de
+  producto se aplicaron en su **opción mínima** y cuatro quedan sin tocar: la versión completa de
+  `docs/10` §25d —marcar el cambio de móvil al arrancar, cortar las series del panel y proponer
+  remedir la línea base—, las «respuestas sospechosas» de `docs/03` §2.3, el refresco que se aplica de
+  forma asíncrona al retomar (se mide en el móvil con el `framePeriodNanos` que ya se guarda, sin
+  elegir ninguna cifra antes) y una sesión libre cerrada con 0 palabras, que sigue contando en el
+  calendario de transferencia.
 
-**Anotado para cuando haya datos**: todas las cifras de la cola y del cuestionario son conjeturas contra un
-modelo y un puñado de trozos; un trozo de más de unas mil palabras no cabe en el contexto y no se envía; un
-trozo sin leer entero bloquea su capítulo y el libro, y la tarjeta no lo dice; una fila fallida es final.
-
-**Arreglado después, fuera de la fase** (30-09-2026): la puerta de las sondas de la fase 7
-(`RetentionQueueGate`) moría con una excepción igual que moría la de la cola antes de R5. Lleva ya el mismo
-patrón —captura por emisión lo que no es una cancelación, informa del tipo en `RetentionQueueOutcome.failure`
-y sigue mirando—, con su test y con el `Log.w` de `LectioApplication`. Con el defecto dentro, un fallo al
-leer las filas pendientes o al mover una cita dejaba la cola de sondas sin vigilar el resto del proceso.
-
-**Un hueco que no es de la fase y corre prisa (H14, sin decidir):** revisar un ítem es conocer su
-respuesta, así que A5 sobre los textos de la línea base la contamina. No empieces A5 por los
+**Un hueco que no es de ninguna fase y corre prisa (H14, sin decidir):** revisar un ítem es conocer su
+respuesta, así que A5 sobre los textos de la línea base la contamina. No empieces A5 por los cuatro
 reservados hasta decidirlo.
+
+**Anotado para cuando haya datos**, de la fase 9 y sin cambios: las cifras de la cola y del
+cuestionario son conjeturas contra un modelo y un puñado de trozos; un trozo sin leer entero bloquea
+su capítulo y el libro, y la tarjeta no lo dice; una fila fallida es final. Un trozo de más de unas
+mil palabras sigue sin caber en el contexto del modelo, pero ahora la descripción del tamaño de trozo
+lo avisa antes de subirlo.
 
 Fase anterior: **8 — experimentos y transferencia, abierta el 26-09-2026 y fusionada en `main` con el
 PR #18** el 30-09-2026, en la rama `fase-8-experimentos`, que salió de `main` con la fase 7 ya
@@ -473,11 +520,11 @@ cosa que conviene no perder de vista:
   cita quedaría pendiente para siempre y `probes.csv` se llenaría de sondas con `notifiedAt` vacío,
   que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó».
   Ensuciar la medida es peor que no tener la función.
-- **`:feature:stats` no se puede abrir desde la app**, y no es de esta fase: `Stats` está declarado y
-  registrado, pero **nadie navega a él**. La pantalla de estadísticas es de la fase 3, con lo que le
-  añadieron la 4 y la 6, y lleva inalcanzable desde entonces. Es la forma exacta del defecto que la
-  fase 6 encontró en el emulador. La guarda nueva `ReachableDestinationsTest` lo deja escrito y evita
-  el siguiente; **arreglarlo toca pantalla** y va a la máquina con Gradle (G293).
+- **`:feature:stats` no se podía abrir desde la app**, y no era de esta fase: `Stats` estaba declarado
+  y registrado, pero **nadie navegaba a él**. La pantalla de estadísticas es de la fase 3, con lo que
+  le añadieron la 4 y la 6, y llevaba inalcanzable desde entonces. Es la forma exacta del defecto que
+  la fase 6 encontró en el emulador. Lo arregló el **grupo 3 de esta misma fase**: el panel tiene su
+  entrada en el inicio, y la guarda `ReachableDestinationsTest` vigila que siga estando (G293, G326).
 
 **Lo que bloqueaba de verdad era `dl.google.com`**, y ya no bloquea: el **grupo 1 de `docs/08` §8 se
 hizo el 25-09-2026 en la máquina de siempre** (Windows, con SDK y con red). Con él caen los dos
@@ -552,10 +599,11 @@ que llegue de verdad a tu móvil, el paquete abierto en R o en Python, un `lecti
 y el gráfico sobre sesiones reales.
 
 **Y lo que queda anotado para validar con datos delante**, no por falta de tiempo sino porque hoy no
-hay nada que mirar: los cinco detalles de la tarjeta de retención del grupo 2 y tres del panel —el `±`
-de la sostenible significa una cosa en el gráfico y otra en la tarjeta, `summaryOf` de la pestaña de
-sesiones sigue promediando fórmulas distintas, y la barra superior del inicio no tiene sitio para una
-tercera acción con la letra al 200 %—. Con el APK y tres sesiones se ven en una tarde.
+hay nada que mirar: los cinco detalles de la tarjeta de retención del grupo 2 y uno del panel, que el
+`±` de la sostenible significa una cosa en el gráfico y otra en la tarjeta. Con el APK y tres sesiones
+se ven en una tarde. Los otros dos que esta línea anotaba los arregló la auditoría del 02-10-2026:
+`summaryOf` de la pestaña de sesiones ya elige una sola fórmula de velocidad efectiva, y la barra
+superior del inicio recoge las tres acciones en un menú cuando no caben.
 
 **Comprobado, no supuesto** (25-09-2026): `maven.google.com` responde, pero solo redirige a
 `dl.google.com`, que es el host denegado; y `androidx.work` **no está en Maven Central**, que sí
@@ -678,7 +726,8 @@ migración v6 → v7.
 - Los números de la fase son conjeturas 🟦 (`docs/01` §2.13): los cortes de subida de nivel, el 0,69 de
   la regla de parada, las tolerancias del periodo de fotograma, la geometría del campo visual, el hueco
   entre columnas y los 220 caracteres de la evidencia.
-- El aviso de TalkBack de `docs/07` §10, ahora también en los ejercicios.
+- El aviso de TalkBack de `docs/07` §10, ahora también en los ejercicios. **Hecho** en la auditoría
+  del 02-10-2026: el lector y los ejercicios lo avisan al detectar la exploración táctil.
 
 Fase anterior: **5 — adaptativo y niveles, abierta el 21-09-2026 y cerrada el 23-09-2026** en la rama
 `fase-5-adaptativo`, **fusionada en `main` con el PR #11 el 24-09-2026** (merge `a185b03`); la rama se
@@ -776,9 +825,11 @@ mutación. Ningún módulo nuevo: 37 en total. El CI pasa entero: 137 suites y 1
   comprobado las revisiones, no un test. Lo que se pudo sacar a una pieza pura sí lo tiene.
 - Los números de la fase son conjeturas 🟦 (`docs/01`): los 80 ms del coste fijo, la penalización de
   4,0 por cruzar una frase y el ancho medio de palabra como unidad del objetivo.
-- La fase 8 tiene que filtrar por la precondición del experimento D (`fit.exact`) o decir que no lo hace.
-- La incoherencia entre `docs/07` §2.2 y `docs/04` §4.4 sobre el punto con guía 1 (G73), y el aviso de
-  TalkBack de `docs/07` §10.
+- La fase 8 tiene que filtrar por la precondición del experimento D (`fit.exact`) o decir que no lo
+  hace. **Resuelto**: el informe dice que no filtra (G376), y desde la auditoría del 02-10-2026 su
+  nota cuenta qué temporización congeló cada lectura en vez de afirmar un tope.
+- La incoherencia entre `docs/07` §2.2 y `docs/04` §4.4 sobre el punto con guía 1 (G73). El aviso de
+  TalkBack de `docs/07` §10 lo hizo la auditoría del 02-10-2026.
 
 La fase 3 está fusionada en `main` con el PR #6 (20-09-2026), **sin A5**: el corpus viaja como
 calidad B. La rama `fase-3-comprension` se conserva. Lo que dejó:
@@ -881,9 +932,11 @@ Abierto al cerrar, por orden de urgencia:
   y al INFLESZ: falta el barrido por los textos explicativos de la fase 1 (Ajustes y lector).
 - `session.textDifficultyScore` se congela sin identificador de fórmula, mientras `text` sí lo guarda
   (`difficultyFormulaId`): decidir si la sesión lo guarda también, antes de que las sesiones cuenten.
-- La ventana de 30 minutos para retomar sigue contando desde `startedAt`, no desde la última lectura.
-  Con trozos de 400–600 palabras el caso es más raro, pero la decisión sigue pendiente.
-- De `docs/07`, sin implementar: el aviso de TalkBack de §10. §39d y §107d los hizo la fase 4.
+- La ventana de 30 minutos para retomar contaba desde `startedAt` y no desde la última lectura.
+  **Decidido en la fase 6** (`docs/10` §103, desde el último bloque guardado) y con una sola dueña
+  desde la auditoría del 02-10-2026, `SessionLifecycle.closeExpired()`.
+- De `docs/07`, sin implementar: el aviso de TalkBack de §10, que hizo la auditoría del 02-10-2026.
+  §39d y §107d los hizo la fase 4.
 - `displayRefreshHz` se lee después de pedir el modo de más refresco.
 - `MIN_STEM = 3` se queda como está: cambiarlo movería la dificultad ya guardada de los textos.
 - Los umbrales de la calidad de extracción, del troceo y de la heurística de género son conjeturas

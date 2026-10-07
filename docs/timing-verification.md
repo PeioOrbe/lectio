@@ -111,8 +111,13 @@ item=<i> segment=<s> word=<palabra> nominalOnsetNanos=<ns> actualOnsetNanos=<ns>
   en `timingValid` (`docs/03` §2.4)—, pero sí el informe: con el refresco equivocado, `frameNanos` miente
   y todos los fotogramas de las cuentas están mal en la misma proporción. En los ejercicios la misma
   comprobación **sí** decide (`drill_result.timingValid`, `docs/04` §8.1).
-- `timing_check.py` **no lee estos tres campos**: los imprime el informe y los lee una persona. El resto
-  del formato no ha cambiado y el script sigue funcionando igual.
+- `timing_check.py logcat` **lee los tres campos y los enseña**: imprime el periodo medido frente al
+  declarado con su desviación y cuántos intervalos lo midieron, «no se midió» cuando
+  `measuredFrameNanos = -1`, y un AVISO con `framePeriodValid = false` que explica que entonces los
+  milisegundos y los fotogramas del informe están en otra escala. **No cambia el veredicto**, que sigue
+  saliendo del p95 interno. Un registro anterior a la fase 6 no trae los campos y el script no dice nada
+  de ellos: el resto del formato no ha cambiado. `compare` no los imprime; el periodo de fotograma se
+  mira en la pasada de `logcat`.
 
 ## Comparar con la grabación
 

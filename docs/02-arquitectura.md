@@ -38,7 +38,7 @@
 | Extracción de texto de PDF | **PdfBox-Android** (`com.tom-roush:pdfbox-android`) | Apache-2.0 | Port de Apache PDFBox 2.0.x. Mantenimiento lento pero vivo (2.0.27.0). Es la opción realista para extraer texto **con coordenadas** en Android, que es lo que hace falta para detectar encabezados y pies |
 | Miniaturas de páginas PDF | `android.graphics.pdf.PdfRenderer` | AOSP | Ya está en el sistema. No extrae texto, solo rasteriza |
 | Alternativa a PdfBox | **ComposePdf** (pdfium + Compose Multiplatform) | Verificar | Más moderna; evaluar si PdfBox da problemas de tamaño o rendimiento |
-| Gráficos | **Vico** (`com.patrykandpatrick.vico`) | Apache-2.0 | Compose-first, extensible, activa. Necesitaremos un `Marker` y un tipo de capa a medida para el gráfico WPM×comprensión |
+| Gráficos | **Ninguna: el panel se dibuja con un `Canvas` de Compose** | — | **Vico** (`com.patrykandpatrick.vico`, Apache-2.0) entró en el catálogo en la fase 7 y **sigue declarado sin usarse**: ningún módulo lo pide y ningún fichero lo importa. De las cinco capas que pide el gráfico WPM×comprensión de doc. 07 §8.1, Vico 3 trae hecha una, y las otras cuatro eran la «capa a medida» que esta fila ya admitía (decidido el 26-09-2026, doc. 07 §8.1). Se queda en `libs.versions.toml`, y dicho que lo está, por si el gráfico crece hasta necesitar lo que sí trae: ejes con zoom, desplazamiento y marcadores |
 | Markdown → texto | **commonmark-java** (`org.commonmark:commonmark` 0.30.0) con las extensiones `ext-gfm-tables` y `ext-yaml-front-matter` | BSD-2-Clause | Fase 2. Recorre el árbol del documento en lugar de adivinar con expresiones regulares: los títulos salen como títulos y el bloque de código no se confunde con prosa (doc. 05 §2.3). Las dos extensiones están porque las dos cosas aparecen en un `.md` de verdad, la tabla y el *frontmatter* |
 | EPUB | **Parser propio mínimo** (ZIP + `XmlPullParser` + Jsoup) | — | **Fuera del plan desde la fase 9** (doc. 10 §66): el analizador queda descrito en doc. 05 §2.2 y sin hacer. Lo que se decidió sigue valiendo si algún día hace falta: un EPUB es un ZIP con XHTML, solo necesitamos texto plano y capítulos, y la superficie de Readium (toolkit completo de lectura) es desproporcionada. Readium queda como plan B |
 | HTML → texto | **Jsoup** | MIT | Para limpiar el XHTML del EPUB. **No entra**: iba a llegar en la fase 9 con el EPUB, y el EPUB salió del plan. El Markdown lo lee commonmark-java sin pasar por HTML |
@@ -50,7 +50,7 @@
 
 **Material de terceros que no es biblioteca** (fase 1): las fuentes Atkinson Hyperlegible Next y Mono (SIL OFL 1.1) y la lista de frecuencias del español de FrequencyWords 2018, recortada a 5.000 formas. La lista no tiene licencia permisiva sino CC BY-SA 4.0: se distribuye con la misma licencia, que es compatible con la GPL-3.0 de la publicación. Autoría, licencias y origen, en `THIRD_PARTY.md`.
 
-**Lo que NO se añade:** ninguna biblioteca de analítica, *crash reporting* en la nube, publicidad ni red salvo la del generador remoto opcional. Los fallos se escriben en un fichero local que el usuario puede leer y adjuntar si quiere (doc. 10 §30a+b); no se envían a ninguna parte. El `AndroidManifest` de la app base **no declara `INTERNET`**; el permiso vive solo en el módulo opcional `:qgen:remote`.
+**Lo que NO se añade:** ninguna biblioteca de analítica, *crash reporting* en la nube, publicidad ni red salvo la del generador remoto opcional. Los fallos se escriben en un fichero local que el usuario puede leer y adjuntar si quiere (doc. 10 §30a+b) —`FailureLog`, desde la auditoría del 02-10-2026 (§3)—; no se envían a ninguna parte. El `AndroidManifest` de la app base **no declara `INTERNET`**; el permiso vive solo en el módulo opcional `:qgen:remote`.
 
 **Desde la fase 9 el permiso sí está en el APK**, y conviene decirlo sin rodeos: `:app` depende de `:qgen:remote` para tener el modelo del PC en el grafo, y con esa dependencia el manifiesto de `:qgen:remote` lleva al fusionado `INTERNET` y `android:usesCleartextTraffic="true"`. El manifiesto de `:app` sigue sin declarar ninguno de los dos. La única red que la app abre es la del cliente de Ollama, hacia la dirección que el usuario escribe en Ajustes, con la función encendida y el aviso de doc. 10 §147b confirmado para esa dirección; que el permiso y el texto en claro lleguen **solo** de ese módulo lo vigila una guarda automática (§6), y que el http en claro no salga de la red local, `RemoteEndpoint` (§3).
 
@@ -373,7 +373,7 @@ lectio-trainer/
 │
 ├── gradle/libs.versions.toml
 │
-├── app/                              # solo cableado: Application, NavHost, DI raíz
+├── app/                              # solo cableado: Application, NavHost, DI raíz, barras del sistema
 │
 ├── core/
 │   ├── model/                        # tipos de dominio compartidos (Kotlin puro)
@@ -401,7 +401,7 @@ lectio-trainer/
 │
 ├── data/
 │   ├── library/                      # textos guardados, segmentos, importación
-│   ├── sessions/                     # repositorio de sesiones y eventos; los trabajadores de WorkManager
+│   ├── sessions/                     # sesiones y eventos; los trabajadores de WorkManager; el registro de fallos
 │   ├── corpus/                       # carga del corpus curado desde assets
 │   ├── ingest-pdf/                   # PdfBox: texto con coordenadas y fuente
 │   ├── ingest-epub/                  # ZIP + XHTML — fuera del plan desde la fase 9 (doc. 10 §66)
@@ -443,6 +443,11 @@ El árbol tiene **46 módulos**, sin contar `build-logic` (`docs/10` §15a habla
 **El transporte es la última puerta antes de la red**, y por eso repite lo que ya se comprobó antes: si la dirección no está admitida (`RemoteEndpoint.isAllowed`: `https` a cualquier host, `http` solo a la red local) lanza sin abrir ningún socket. La red local se reconoce **por la forma del host y sin resolver ningún nombre** —10/8, 172.16/12, 192.168/16, 127/8, `::1`, `localhost`, `10.0.2.2` y los `*.local` de mDNS—, porque resolver para comprobar y resolver para conectar son dos consultas y quien controle el DNS puede contestar una privada a la primera y una pública a la segunda; y un nombre con tildes no se entiende (sin IDN): se escribe la IP o un nombre ASCII. El http se abre con `Proxy.NO_PROXY`, porque con un proxy del sistema el socket iría al proxy y el trozo viajaría en claro hasta él aunque el host de la dirección fuera local; con https se deja el del sistema. No sigue redirecciones, que llevarían la petición con el trozo dentro a un host que nadie ha comprobado. Conectar tiene 3 s y leer lo que diga quien llama —180 s un resumen, 60 s una comprobación de clave, 5 s «Probar conexión»—, cifras 🟦; un fallo antes de que `connect()` vuelva es que no se llegó al PC y uno después, que el PC aceptó la conexión y no terminó, y la cola los trata distinto (doc. 03 §2.11). Es cancelable, y nunca registra nada: ni el cuerpo que envía, que es el texto de un trozo, ni el que recibe.
 
 **Tampoco la cola del modelo del PC estrena módulo** (fase 9), por lo mismo que las sondas: su trabajador (`SummaryQueueWorker`), quien lo programa (`WorkManagerSummaryScheduler`), quien lo despierta (`SummaryQueueGate`) y el repositorio de sus filas (`RoomSummaryRepository`) viven en `data/sessions`, que ya tenía `Context`, Hilt, WorkManager y los DAO; y el cuestionario del libro, con `RoomBookQuizRepository`, también. `androidx.work` sigue llegando solo hasta `data/sessions` y `app`: `:domain` ve la cola como el puerto `SummaryQueueScheduler` (regla 1).
+
+**Dos piezas de la auditoría posterior a la fase 9** (02-10-2026), ninguna con módulo nuevo: siguen siendo 43.
+
+- **`:app`, `SystemBars.kt`.** `applySystemBars(dark)` pasa a los iconos de las dos barras del sistema el tema **de la app** y no el del sistema, que es lo que decide `enableEdgeToEdge()` sin argumentos (doc. 10 §108c): con «Oscuro» en Ajustes y el sistema en claro, los iconos salían oscuros sobre el fondo oscuro de la app. Lo llama `AppChrome` cada vez que el tema cambia, y volver a llamarlo con lo mismo no cambia nada. Lo que no cubre lo dice su KDoc: en las pantallas que presentan, `PresentationWindowEffects` (`:core:ui`) oculta las barras y al salir solo las vuelve a enseñar, así que mientras se presenta el aspecto es el de la app y no el del tema congelado del lector.
+- **`:data:sessions`, `FailureLog.kt`.** Tres piezas en un fichero: `FailureLog`, el `@Singleton` que inyectan `LectioApplication`, las dos puertas de las colas y el trabajador de la cola; `FailureLogFile`, su núcleo **en JVM puro** para poder probarlo sin Android —`filesDir/logs/failures.log`, escritura síncrona bajo cerrojo porque el manejador global escribe justo antes de que el proceso muera, tope de 128 KiB y nunca lanza—; y `chainedUncaughtHandler`, el manejador global que apunta el fallo y **después** lo pasa siempre al de Android. De una excepción se escriben el nombre de su clase, el de cada causa y los marcos de pila, **nunca el mensaje** (doc. 10 §30b). `:domain` lo ve como el puerto `FailureLogReader`, que es lo que inyecta Ajustes para enseñarlo (regla 1); el enlace es `data/sessions/di/FailureLogModule.kt`.
 
 ### 3.1 Estructura interna de un módulo de feature
 

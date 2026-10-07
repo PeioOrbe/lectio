@@ -197,6 +197,8 @@ data class Heading(val text: String, val level: Int, val bodyOffset: Int)
   las dos líneas de cuerpo que la rodean.
 - De cada línea se quitan los espacios de los extremos y se deja uno solo donde había varios; las
   líneas vacías se descartan y cuentan como fin de párrafo.
+- **El guion blando (U+00AD) no llega al texto final.** El que acaba una línea se escribe como un guion
+  visible «-» y los demás se quitan.
 
 El mismo texto se puede escribir para editarlo a mano y volver a leerlo (`EditableText`): un párrafo por
 línea y los títulos en su propia línea empezando por `#`, uno por nivel (`# Capítulo 3`, `## La
@@ -204,10 +206,14 @@ memoria`), como en Markdown. Es el formato del editor de la revisión (§4) y el
 de los fixtures (§7). `EditableText.parse` reconstruye el cuerpo y los títulos; las notas y la
 bibliografía no pasan por el editor y se conservan tal como las dejó la cadena.
 
-**Límite conocido.** El guion blando (U+00AD) que §3.1 conserva al final de una línea es el corte
-seguro de §3.4; si el usuario **apaga** el limpiador de uniones, nadie lo quita y llega al fichero del
-texto, donde el tokenizador lo mete en la puntuación de la palabra. Pendiente de arreglar en la
-composición.
+**El guion blando, arreglado en la composición** (auditoría del 02-10-2026). El guion blando (U+00AD)
+que §3.1 conserva al final de una línea es el corte seguro de §3.4, y con el limpiador de uniones
+**apagado** nadie lo quitaba: llegaba al fichero del texto, donde el tokenizador lo metía en la
+puntuación de la palabra, invisible. Ahora lo trata la composición, que es quien escribe el texto final
+y corre siempre: el que acaba una línea se escribe como un guion normal «-», que es la convención que ya
+seguía el limpiador cuando el usuario decide **no** unir un guion blando —el corte se ve igual que uno
+duro, «pala-»—, y cualquier otro se quita, porque es invisible y partiría una palabra en dos para el
+tokenizador sin que se viera. Deja de ser un límite conocido.
 
 ---
 
@@ -655,14 +661,19 @@ no lo hacía nadie.
 
 Cinco casos que las cinco reglas no ven:
 
-- **Compuesto cortado por una sílaba** (`franco-ale-` / `mán`): la primera parte se parte por su último
-  guion y las reglas deciden sobre los tramos pegados al corte (`ale-`/`mán`); el resto (`franco-`) se
-  antepone al resultado. La lista de frecuencias no trae formas con guion, así que con el compuesto
-  entero ninguna regla reconocería la unión. **Límite conocido:** solo se recorta el lado izquierdo. Si
-  el compuesto queda en la segunda parte (`teó-` / `rico-práctico`), la unión se juzga con
-  `rico-práctico` entero: la regla 1 no la encuentra en la lista, la 3 tampoco encuentra las dos partes
-  y la 4 descarta cualquier cadena con un guion, así que se conserva con confianza 0,4 y queda
-  «teó-rico-práctico», una palabra rota (comprobado el 20-09-2026; doc. 08 §8).
+- **Compuesto cortado por una sílaba** (`franco-ale-` / `mán`, `teó-` / `rico-práctico`): las reglas
+  deciden solo sobre **los dos tramos pegados al corte**, y los guiones del compuesto se quedan donde
+  estaban, a un lado, al otro o a los dos: la primera palabra se parte por su último guion y la segunda
+  por el primero, así que se juzga `ale-`/`mán` y `teó-`/`rico`, y salen «franco-alemán» y
+  «teórico-práctico». La lista de frecuencias no trae formas con guion, así que con el compuesto entero
+  ninguna regla reconocería la unión. De la propuesta se leen solo el tipo —unir o conservar— y la
+  confianza: las palabras unidas se arman desde el corte entero, quitando o conservando únicamente el
+  guion del corte, así que nadie tiene que volver a pegar los del compuesto. **Recortar por la derecha
+  dejó de ser un límite conocido en la auditoría del 02-10-2026**: hasta entonces solo se recortaba el
+  lado izquierdo, `teó-` / `rico-práctico` se juzgaba con `rico-práctico` entero —la regla 1 no lo
+  encuentra en la lista, la 3 no encuentra las dos partes y la 4 descarta cualquier cadena con un
+  guion—, se conservaba con confianza 0,4 y llegaba a la lectura como «teó-rico-práctico», una palabra
+  rota (comprobado el 20-09-2026).
 - **Guion que cierra un inciso**, en los textos que escriben la raya como guion (`—Ven aquí -dijo él-` /
   `y no tardes`): no corta ninguna palabra, y el salto queda para §3.5. Solo se toma por corte si la
   unión se aplicaría sola. Los incisos se cuentan sobre el **párrafo** y no sobre la línea, porque el
@@ -1007,12 +1018,19 @@ en un libro dejaría cuatro cadenas completas corriendo para quedarse con una, c
 multiplicado por cuatro. Aun así es cancelable en sus fronteras (tras la cadena, tras componer, tras medir
 y segmento a segmento al trocear); la etapa que no se interrumpe es la cadena de limpiadores.
 
-**Decisión pendiente: el editor de un libro entero.** El editor abre el texto completo en un solo campo.
-Con el capítulo de un libro (unos 50 KB) ya se nota la maquetación, y con un libro de 300 páginas (unos
-600 KB) la pantalla se queda colgada al abrirlo, porque el campo de texto maqueta todo el contenido y no
-solo lo visible. Queda por decidir si el editor pasa a trabajar por capítulo o por trozo —la unidad que
-ya se usa para leer— o si se pone un tope de caracteres por encima del cual se ofrezca por segmentos.
-Conviene medirlo con el PDF real del criterio de aceptación antes de dar la pantalla por buena.
+**El editor de un libro entero, resuelto con un tope** (auditoría del 02-10-2026). El editor abría el
+texto completo en un solo campo. Con el capítulo de un libro (unos 50 KB) ya se notaba la maquetación, y
+con un libro de 300 páginas (unos 600 KB) la pantalla se quedaba colgada al abrirlo, porque el campo de
+texto maqueta todo el contenido y no solo lo visible. De las dos salidas que esta sección dejaba
+abiertas se tomó la segunda, en su forma mínima: un tope de **60.000 caracteres** (🟦 conjetura de la
+app, sin medir con un PDF real; son aproximadamente un capítulo largo, el tamaño en el que esta sección
+ya decía que «se nota»). Por encima del tope el editor **no abre nada** —se comprueba antes de abrirlo—,
+el botón sale **desactivado** y debajo se dice por qué, con el número de caracteres formateado según el
+idioma: el texto es demasiado largo para editarlo aquí, y la salida es editarlo fuera antes de
+importarlo o, si es un PDF, elegir menos páginas (un TXT no tiene páginas que elegir). La otra salida
+—editar por capítulo o por trozo, la unidad que ya se usa para leer— sigue sin elegirse, y el tope se
+retira quitando la constante. Conviene medirlo con el PDF real del criterio de aceptación antes de dar
+la pantalla por buena.
 
 ---
 
@@ -1071,6 +1089,20 @@ la portadilla lleva solo el título y detrás suele haber una página en blanco,
 llega a 50 caracteres en ninguna de las tres. Con tantas páginas como muestras o menos se juzga con lo ya
 extraído, y si el rango dejó las muestras fuera se piden aparte. Sin geometría (TXT, Markdown) no se
 afirma nada. Un documento sin ninguna línea de cuerpo con letras se rechaza como vacío.
+
+**Pero el veredicto de las muestras ya no rechaza un rango elegido** (auditoría del 02-10-2026). El
+corte temprano —descartar el documento con solo las tres muestras extraídas— vale únicamente cuando no
+se eligió rango. Con un rango, el rango se extrae y se da por escaneado solo si **además** ninguna de
+sus líneas de cuerpo tiene una letra; si tiene texto, pasa a la revisión como cualquier otro. El caso
+es el **PDF mixto**: texto digital en las páginas 1-8 y un anexo escaneado en 9-48. Las tres muestras
+caen en el anexo, así que el veredicto del documento entero se imponía al rango y ese documento **no se
+podía importar de ninguna forma**, ni eligiendo las páginas con texto, que es justo lo que esta decisión
+no contemplaba. El falso positivo de «1-3» que el juicio sobre el documento entero evita no vuelve,
+porque en un libro digital las muestras no salen escaneadas. Lo que cuesta, dicho en voz alta: un
+escaneado entero con un rango elegido se extrae antes de poder decirlo, y se acepta. Y la salida que el
+caso mixto necesita está en la pantalla: un fallo por escaneado de un PDF de varias páginas ofrece
+volver al selector («Elegir páginas con texto»), con una frase que habla de las páginas que se miraron y
+no del documento entero, porque lo que se miró fueron tres páginas de muestra.
 
 ### 5.2 Capítulos y trozos
 

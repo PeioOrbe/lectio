@@ -184,7 +184,13 @@ SD = sqrt( ( Σ (x_i − media₁)² + Σ (y_j − media₂)² ) / (n₁ + n₂ 
 
 **El periodo de fotograma** (doc. 09 G172, que esta fase tenía que decidir). El informe **no filtra** por `session_block.framePeriodNanos` y **no inventa ningún umbral**: cuenta cuántas lecturas del experimento traen periodo medido y, de esas, la **mayor desviación relativa** respecto del declarado, y lo dice. Excluir la mitad de un experimento por un umbral que nadie ha medido sería peor que dar el dato; inventarse el umbral, también.
 
-**Qué de todo esto existe hoy** (capa B): el informe entero se arma en `:domain` (`experimentReportOf`, G374) desde las sesiones, los pasos, las plazas y los informes de fatiga que el panel ya lee, y la **aritmética** —las dos medias, la diferencia, la dispersión agrupada, el «distinguen» y el veredicto— es una pieza pura de `:engine:metrics`. Las cinco filas están siempre y la que no compara viene sin números y con su motivo (G375). Lo que **no** existe es quien lo enseñe: la pantalla es la capa D, y hasta la capa C no hay ninguna sesión de experimento guardada de la que sacar filas, así que hoy el informe solo se ha visto en sus tests.
+**Qué de todo esto existe hoy.** El informe entero se arma en `:domain` (`experimentReportOf`, G374) desde las sesiones, los pasos, las plazas y los informes de fatiga que el panel ya lee, y la **aritmética** —las dos medias, la diferencia, la dispersión agrupada, el «distinguen» y el veredicto— es una pieza pura de `:engine:metrics`. Las cinco filas están siempre y la que no compara viene sin números y con su motivo (G375). Quien lo enseña es la pantalla de `:feature:experiments` (capa D). Lo que no hay es **un experimento de verdad**: sin corpus de calidad A no se puede medir ninguno (ver el requisito previo de la fase 8), así que el informe solo se ha visto sobre los datos de sus tests y de sus capturas.
+
+**Tres cosas que el informe dice desde la auditoría del 02-10-2026**, y que antes afirmaba este documento sin que el código las hiciera:
+
+- **Las lecturas de otro móvil se apartan.** `experiment_run` congela el modelo del móvil en que se preregistró; las lecturas de las plazas que se hicieron en otro —porque el experimento siguió vivo tras un cambio de dispositivo— se quitan **antes** de calcular series, medias, exclusiones, periodo de fotograma y temporización de grupos, y se cuentan en una nota propia con cuántas son y de qué modelos. **No** van a las que quedaron fuera de las medias: son otra cosa, y la nota lo dice.
+- **El tope de WPM del brazo con grupos se lee de lo congelado por cada lectura**, no de lo que el preregistro supone: `experiment_run` no guarda la temporización de grupos, así que la nota cuenta cuántas lecturas del brazo se presentaron con coste fijo y cuántas con la proporcional, leyendo el `chunkTimingId` del `SessionConfigSnapshot` de cada una, y dice que el tope lo pone el preregistro y la fórmula la guarda cada lectura. Antes el informe afirmaba un tope que el preregistro no podía haber aplicado.
+- **El periodo de fotograma se calcula de verdad.** La cuenta de lecturas con periodo medido y la mayor desviación relativa salen ya de `session_block.framePeriodNanos`, agrupando los fragmentos por lectura, y la desviación se pinta **con un decimal**: un 0,3 % redondeado a «0 %» diría que se midió y cuadró exacto.
 
 ---
 
@@ -205,9 +211,9 @@ La parte más importante del encargo (punto 36) y la que casi ninguna app de lec
 
 **La prueba 2 es el juez del proyecto.** Si después de 40 sesiones la velocidad efectiva en texto convencional no se mueve, el entrenamiento ha mejorado el manejo de la app y nada más. La app debe ser capaz de decirlo y debe decirlo con estas palabras.
 
-**Cómo quedó el calendario en la fase 8** (capa B; las decisiones, en doc. 09 §15). Es **función de lo que ya está guardado** y no se escribe en ninguna columna: ni el calendario ni el veredicto del nivel 7 pueden contradecir a las filas, porque salen de ellas cada vez. Y **nada lo consulta todavía**: no hay pantalla que lo pregunte ni una sola fila de `transfer_test` (§8). Las cuatro primeras pruebas son las que tienen fila en esa tabla y las dos últimas no, porque son **ventanas de retención de esas mismas lecturas** y ya tienen su sitio desde la fase 7 (G341).
+**Cómo quedó el calendario en la fase 8** (capa B; las decisiones, en doc. 09 §15). Es **función de lo que ya está guardado** y no se escribe en ninguna columna: ni el calendario ni el veredicto del nivel 7 pueden contradecir a las filas, porque salen de ellas cada vez. Lo consultan la tarjeta de la ronda y la de «faltan N sesiones» de `:feature:experiments` desde el cierre de la fase 8; lo que no hay todavía es **una sola fila de `transfer_test`**, porque la primera ronda medible pide corpus de calidad A (§8). Las cuatro primeras pruebas son las que tienen fila en esa tabla y las dos últimas no, porque son **ventanas de retención de esas mismas lecturas** y ya tienen su sitio desde la fase 7 (G341).
 
-- **Contra qué se cuenta el «cada 10 sesiones».** Contra las sesiones de entrenamiento **cerradas**: las que planificó quien entrena o el programa del nivel (`FREE` y `LEVEL_PROGRAM`). La línea base, los experimentos y las propias pruebas de transferencia **no entrenan** y no mueven el calendario; una sesión abierta tampoco, porque todavía puede abandonarse y adelantaría el hito. Este recuento es a la vez el eje del gráfico de §4.3 y el reloj del calendario, así que **tiene que tener una sola casa**: si el panel contara unas sesiones y el calendario otras, el gráfico pondría una prueba en la sesión 23 y la app diría que toca a las 20 (G364).
+- **Contra qué se cuenta el «cada 10 sesiones».** Contra las sesiones de entrenamiento **cerradas**: las que planificó quien entrena o el programa del nivel (`FREE` y `LEVEL_PROGRAM`). La línea base, los experimentos y las propias pruebas de transferencia **no entrenan** y no mueven el calendario; una sesión abierta tampoco, porque todavía puede abandonarse y adelantaría el hito. Este recuento es a la vez el eje del gráfico de §4.3 y el reloj del calendario, así que **tiene que tener una sola casa**: si el panel contara unas sesiones y el calendario otras, el gráfico pondría una prueba en la sesión 23 y la app diría que toca a las 20 (G364). **Lo que no mira es si se leyó algo**, y la auditoría del 02-10-2026 lo dejó así a propósito: una sesión libre cerrada sin presentar **ni una palabra** cuenta igual, así que diez entradas y salidas del lector adelantarían una ronda. Arreglarlo cambia el reloj del calendario y no es un arreglo de un defecto, así que queda pendiente de decidir; si se decide, es que `trainingSessionsIn` ignore las sesiones con `wordsPresented == 0`.
 - **Una tanda de lectura de corrido cuenta como una sola sesión** (fase 9, doc. 09 G442). Leyendo un libro de corrido hay una sesión `FREE` **por trozo**, así que contar filas haría de una tanda de 150 trozos 150 sesiones de entrenamiento: una sola tarde dispararía la ronda que toca «cada 10» y estiraría el eje de §4.3 por el tamaño de los trozos y no por lo entrenado. Las sesiones de una tanda comparten `session.sittingId` (v11, doc. 03 §2.3) y el recuento las cuenta una vez (`trainingSessionsIn`, que cuenta `sittingId ?: id` distintos); las que no lo tienen —todas las anteriores a la v11, lo leído trozo a trozo y la sesión que una tanda **retoma** al empezar, que se lee encadenada pero conserva su propio id, nulo o de otra tanda— cuentan cada una, como hasta ahora. Una sentada que empieza retomando puede sumar así dos. Una tanda cuenta **en cuanto tiene un trozo cerrado**: su último trozo puede quedarse abierto, porque salir sin confirmar es el punto de guardado de siempre, y la tanda ya se entrenó. Es el mismo recuento en los tres sitios que lo usan —el calendario, el eje del panel y la tarjeta «faltan N sesiones» de Experimentos—, y con la fase 9 el panel dejó su copia privada del par de orígenes y lee de ahí.
 - **Una ronda no se repite, y no hace falta ninguna bandera.** Lo que decide que una prueba está pendiente es que **no haya ninguna de su número desde su último hito**, siendo el hito el múltiplo de su periodo ya pasado (0 antes del primero). Con 24 sesiones cerradas, la 1 y la 2 se hicieron en la 20 y no vuelven hasta la 30. Así la pregunta se puede hacer tantas veces como quiera la pantalla y siempre da lo mismo, y una prueba que **se saltó por falta de texto** sigue pendiente en su hito siguiente sin que nadie tenga que acordarse de ella.
 - **Toda la ronda es una sola sesión**, con las pruebas que tocan en **orden sorteado** con semilla y cada una con su paso de lectura y su paso de preguntas, como la línea base. Partirla en varias sesiones repartiría la misma ronda en dos momentos del día, que es justo la variación que la condición de la hora de §4.2 quiere acotar; y un orden fijo haría que la última prueba se leyera siempre con más cansancio encima, que con N=1 es grande comparado con lo que se busca.
@@ -254,6 +260,8 @@ Línea base (sesión 0): 341     Última: 418     +23 %
 ```
 
 Junto al gráfico, siempre, la misma nota: *«Un solo usuario, sin grupo de control. La mejora puede deberse al entrenamiento, a la práctica de hacer estos tests, o a las dos cosas. La comparación más informativa es con tu propia línea base, y aun así es una observación, no una demostración.»*
+
+**Qué entra en la serie** (auditoría del 02-10-2026). La tarjeta del panel que dibuja esto filtra por **el modo 1 a una columna**, que es la condición de la prueba 2 (§4.2): antes metía en la misma serie la prueba 1 —que es RSVP al objetivo y mide otra cosa— y las lecturas en dos columnas del ejercicio de columnas, y el escalón entre ellas no era del lector. Lo que **sí** comparten serie son las pruebas 2, 3 y 4, que son las tres el modo 1 a una columna: la 4 lee a propósito un texto de dificultad > 0,7, así que **bajará la curva en las rondas de cada 20** sin que eso signifique un retroceso. No está separado por número de prueba, y conviene saberlo al leer el gráfico.
 
 **El eje cuenta tandas, no trozos** (fase 9). «Sesiones de entrenamiento» es el recuento de §4.1, así que una tanda de lectura de corrido es **un** punto del eje aunque haya dejado una sesión por trozo, y cae donde empezó su primer trozo cerrado: una tanda no se parte en dos puntos del eje. Lo que el eje **no** dice es cuánto se leyó en cada sesión: una tanda de un libro entero y la lectura de un solo trozo valen un punto cada una.
 
@@ -425,7 +433,7 @@ No se puede automatizar en CI, y hay que hacerlo en **cada dispositivo** que se 
 1. Modo desarrollador → **Perfilar renderizado GPU** activado.
 2. Bloque de calibración (Ajustes → Diagnóstico → Verificación de timing, o `lectio://calibration`): 200 palabras a 400 WPM en modo constante, sin ORP y con el tema oscuro, con una marca de alto contraste en la esquina que alterna blanco y negro en cada cambio de ítem. No deja sesión. Por `adb` se lanza con `--activity-clear-task`: sin él, Navigation reabre la actividad y el tirón salta una palabra (G24, fase 1).
 3. Grabar la pantalla con otro móvil a 240 fps (cámara lenta) y contar los fotogramas entre cambios.
-4. Comparar con el registro interno de `TimingRecorder`, que el bloque deja en logcat con la etiqueta `LectioTiming`: por ítem, el instante nominal, el real y su diferencia (`nominalOnsetNanos`, `actualOnsetNanos`, `onsetErrorNanos`), desde el inicio del segmento; en la cabecera, `interactions` y `pauses`, que tienen que ser 0, y desde la fase 6 tres campos más —`measuredFrameNanos`, `intervals` y `framePeriodValid`— con el periodo de fotograma **medido** durante el bloque y su veredicto contra el declarado: sin cámara no se mide la latencia hasta la pantalla, pero sí si el refresco declarado es el real, y si no lo es, `frameNanos` miente y con él todos los milisegundos del informe (doc. 02 §2.3). `timing_check.py` no los lee: los imprime el informe y los lee una persona. Con una pausa, aunque sea la del panel o un diálogo, la grabación cuenta un tiempo que el registro no cuenta y ya no se pueden comparar (G24, G25).
+4. Comparar con el registro interno de `TimingRecorder`, que el bloque deja en logcat con la etiqueta `LectioTiming`: por ítem, el instante nominal, el real y su diferencia (`nominalOnsetNanos`, `actualOnsetNanos`, `onsetErrorNanos`), desde el inicio del segmento; en la cabecera, `interactions` y `pauses`, que tienen que ser 0, y desde la fase 6 tres campos más —`measuredFrameNanos`, `intervals` y `framePeriodValid`— con el periodo de fotograma **medido** durante el bloque y su veredicto contra el declarado: sin cámara no se mide la latencia hasta la pantalla, pero sí si el refresco declarado es el real, y si no lo es, `frameNanos` miente y con él todos los milisegundos del informe (doc. 02 §2.3). `timing_check.py` **los lee desde la auditoría del 02-10-2026**: enseña el periodo medido frente al declarado con su desviación y cuántos intervalos lo midieron, dice «no se midió» cuando llega -1 y saca un AVISO con `framePeriodValid=false`, **sin cambiar el veredicto** de los criterios del punto 5, que son los de los instantes. Los tres campos son opcionales: un registro anterior a la fase 6 se analiza igual. Con una pausa, aunque sea la del panel o un diálogo, la grabación cuenta un tiempo que el registro no cuenta y ya no se pueden comparar (G24, G25).
 5. Criterio: error medio < 1 fotograma, jitter p95 < 1,5 fotogramas, ambos **sobre instantes absolutos** desde el inicio del segmento (doc. 02 §2.3; con la velocidad sin tocar, el bloque tiene un solo segmento, G1), no sobre duraciones sueltas, que esconden la deriva acumulada.
 6. Repetir con la pantalla a 60, 90 y 120 Hz si el dispositivo lo permite, y con el ahorro de batería activado — **el ahorro de batería limita la tasa de refresco y arruina la medición**; si está activo, la app avisa antes de empezar a leer y la sesión lo guarda en `powerSaveActive` (G5).
 
@@ -448,7 +456,7 @@ Proyecto Gradle multimódulo, convention plugins, catálogo de versiones, CI, te
 Pegar texto · tokenizador español con sílabas · `PresentationScheduler` con `withFrameNanos` · RSVP constante y natural · ORP con las 5 estrategias y anclaje medido · controles completos (gestos + teclado) · progreso · guardado local de la sesión · panel de control.
 **Entregable:** se puede entrenar de verdad. Cubre 9 de los 15 puntos del MVP del encargo.
 **Criterio de aceptación:** `TimingProperties` en verde y verificación en dispositivo real superada.
-**Estado:** cerrada el 19-09-2026, en la rama `fase-1-lector`. El criterio se dio por cumplido así: `TimingProperties` en verde en el CI y probada con mutación (§6.2); verificación **interna** en el móvil real del usuario, con el registro de `TimingRecorder` del bloque de calibración y sin grabación a cámara lenta (§7). La hoja de resultados de `docs/timing-verification.md` tiene la fila de ese móvil sin cifras, porque no se registraron, y la pasada del emulador, que no vale para experimentos: la próxima verificación en un dispositivo real debería dejar sus cifras. Además de la lista de arriba, la fase dejó la pantalla de inicio con retomar la sesión (doc. 10 §103d), los ajustes, el bloque de calibración, las fuentes Atkinson Hyperlegible Next y Mono empaquetadas (doc. 10 §109a y §110b), la lista de frecuencias del español para las palabras raras (P7: FrequencyWords 2018, doc. 04 §5.2), las muestras de timing en su propia base, `timing.db`, fuera del respaldo en la nube (doc. 03 §5.1), y la interfaz `GazeSource` que pide §5.1. Sus sesiones se guardan con `plannedBy = FREE` y sin nivel, y no cuentan para niveles ni series (doc. 10 §168). Queda sin hacer la poda de las muestras de timing a los 6 meses (doc. 10 §29b): `TimingDao.pruneRecordedBefore` existe, pero nada la llama todavía. Tampoco se abre el panel al pausar (doc. 10 §107d): solo con la pulsación larga (doc. 07 §2.7). Las decisiones que la fase tomó sobre la marcha (G1–G25) están en doc. 09 §8.
+**Estado:** cerrada el 19-09-2026, en la rama `fase-1-lector`. El criterio se dio por cumplido así: `TimingProperties` en verde en el CI y probada con mutación (§6.2); verificación **interna** en el móvil real del usuario, con el registro de `TimingRecorder` del bloque de calibración y sin grabación a cámara lenta (§7). La hoja de resultados de `docs/timing-verification.md` tiene la fila de ese móvil sin cifras, porque no se registraron, y la pasada del emulador, que no vale para experimentos: la próxima verificación en un dispositivo real debería dejar sus cifras. Además de la lista de arriba, la fase dejó la pantalla de inicio con retomar la sesión (doc. 10 §103d), los ajustes, el bloque de calibración, las fuentes Atkinson Hyperlegible Next y Mono empaquetadas (doc. 10 §109a y §110b), la lista de frecuencias del español para las palabras raras (P7: FrequencyWords 2018, doc. 04 §5.2), las muestras de timing en su propia base, `timing.db`, fuera del respaldo en la nube (doc. 03 §5.1), y la interfaz `GazeSource` que pide §5.1. Sus sesiones se guardan con `plannedBy = FREE` y sin nivel, y no cuentan para niveles ni series (doc. 10 §168). Lo que quedó sin hacer **ya está**: la poda de las muestras de timing a los 6 meses (doc. 10 §29b) la llama `LectioApplication` al arrancar desde la fase 2, y abrir el panel al pausar (doc. 10 §107d) lo hizo la fase 4. Y una cosa que esta fase dejó mal y no se vio hasta la auditoría del 02-10-2026: la ventana de 30 minutos de doc. 10 §103 se miraba **solo al entrar por el inicio**, así que una pantalla restaurada tras matar el proceso retomaba su sesión sin mirar el reloj (ver la auditoría, al final de esta sección). Las decisiones que la fase tomó sobre la marcha (G1–G25) están en doc. 09 §8.
 
 ### Fase 2 — Ingesta (2 semanas)
 PDF con PdfBox + cadena de limpiadores · TXT/Markdown · pantalla de revisión · biblioteca · selección de páginas y capítulos · métrica de calidad de extracción.
@@ -467,12 +475,12 @@ Qué dejó la fase 2:
 
 Qué queda abierto al cerrarla, por orden de urgencia:
 
-1. **El editor de la revisión con un libro entero** (doc. 05 §4): el campo maqueta todo el texto y con 300 páginas la pantalla se queda colgada al abrirlo. Hay que decidir si el editor trabaja por capítulo o por trozo, o si se pone un tope, y medirlo con el PDF real del criterio de aceptación.
+1. **El editor de la revisión con un libro entero** (doc. 05 §4): el campo maqueta todo el texto y con 300 páginas la pantalla se queda colgada al abrirlo. Hay que decidir si el editor trabaja por capítulo o por trozo, o si se pone un tope, y medirlo con el PDF real del criterio de aceptación. *Decidido en la auditoría del 02-10-2026, en su forma mínima: un tope de 60.000 caracteres (🟦, doc. 01 §2.17). Por encima el editor no abre y el botón sale desactivado diciendo por qué; el texto se importa igual o se recorta eligiendo menos páginas. Medirlo con un PDF real sigue pendiente.*
 2. **Con qué fórmula se midió la dificultad congelada de cada sesión** (doc. 03 §2.3): decisión, no arreglo, y hay que tomarla antes de tocar la fórmula.
 3. **Recalibrar la calidad de la extracción y sus umbrales** con los fixtures y con PDF reales antes de usar `extractionQualityLow` para excluir sesiones (doc. 05 §7).
 4. **La heurística de género** no se ha comparado con ningún género corregido a mano todavía; `genreSuggested` guarda desde ahora lo que hace falta para hacerlo (doc. 03 §2.1).
 5. **El salto entre dos páginas que no son seguidas** (doc. 05 §3.4 y §5.1): el flujo del cuerpo encadena las líneas sin mirar el número de página, así que con un rango con huecos («12-18, 25») la última palabra cortada de la 18 se une con la primera de la 25, y el salto de párrafo se decide como si fueran seguidas. La especificación prometía lo contrario desde antes de escribir el código; lo que falta es que el flujo lo sepa, en un solo sitio para §3.4 y §3.5.
-6. **El compuesto cortado por una sílaba solo se recorta por la izquierda** (doc. 05 §3.4): `franco-ale-` / `mán` sale bien y `teó-` / `rico-práctico` deja «teó-rico-práctico», porque la unión se juzga con la segunda parte entera y ninguna regla reconoce una cadena con guion. Es raro y no rompe nada más que esa palabra.
+6. **El compuesto cortado por una sílaba solo se recorta por la izquierda** (doc. 05 §3.4): `franco-ale-` / `mán` sale bien y `teó-` / `rico-práctico` deja «teó-rico-práctico», porque la unión se juzga con la segunda parte entera y ninguna regla reconoce una cadena con guion. Es raro y no rompe nada más que esa palabra. *Arreglado en la auditoría del 02-10-2026: la unión se juzga también partiendo la segunda mitad, así que «teó-» / «rico-práctico» da «teórico-práctico». Con él, el otro límite abierto de la ingesta: el guion blando ya no se cuela en el texto final con el limpiador de uniones apagado, porque `DocumentComposer.tidy` lo escribe como «-» cuando acaba una línea y lo quita en los demás sitios. De los tres que esa deuda juntaba, el tercero —enseñar la bibliografía apartada en su hoja— estaba hecho desde el 20-09-2026 y lo desfasado era el documento (doc. 05 §6).*
 7. De la fase 1 siguen pendientes la poda de las muestras de timing (doc. 10 §29b), la ventana de 30 minutos para retomar, que cuenta desde el comienzo de la sesión y no desde la última lectura (§103d), y abrir el panel al pausar (§107d). *La poda la cerró la fase 2 y §107d la fase 4.*
 8. La búsqueda en el texto completo, que espera a tener más de treinta textos (doc. 05 §6), y `MIN_STEM = 3` en los sufijos de abstracción, que deja fuera «acción» y «nación» (doc. 04 §5.2).
 
@@ -488,13 +496,13 @@ Fusionada en `main` con el PR #6 el 20-09-2026. Falta **A5**, la revisión human
 
 ### Fase 4 — Grupos y fijaciones (2 semanas)
 Agrupación por programación dinámica · modo grupos · modo fijaciones guiadas · 2 y 3 fijaciones por línea · niveles de guía · lectura convencional cronometrada.
-**Estado (21-09-2026):** hecha en la rama `fase-4-grupos` y en revisión con el PR #10. Salió de la rama de la fase 3 antes de que se fusionara, y lleva ya `main` con ella (PR #6) y las subidas de Dependabot. No estaba en el camino corto de la v1 (doc. 10 §166d) y se hizo porque la pidió el usuario. Hecho: `:engine:chunking` con el `Chunker` por programación dinámica en píxeles y el `LineZoner`; el modo 4, con los grupos en la misma línea temporal que el RSVP, así que el modo 4 y el 2 duran lo mismo al mismo WPM cuando el tiempo da para los grupos; el modo 5, con las zonas como grupos sobre la página del modo 1; de 1 a 3 fijaciones por renglón y los cuatro niveles de guía; y el modo 1 entero —páginas, marcas de relectura y el marcapasos como modo aparte—, que mide el tiempo de quien lee sin el segundo plano. Además, las estadísticas por modo y dos pendientes de la fase 1 (doc. 10 §39d y §107d). Tres revisiones adversariales, y el CI entero en verde con 137 suites y 1.201 tests.
+**Estado:** **cerrada el 21-09-2026 y fusionada en `main` con el PR #10**; la rama `fase-4-grupos` se conserva. Salió de la rama de la fase 3 antes de que se fusionara, y llevaba ya `main` con ella (PR #6) y las subidas de Dependabot. No estaba en el camino corto de la v1 (doc. 10 §166d) y se hizo porque la pidió el usuario. Hecho: `:engine:chunking` con el `Chunker` por programación dinámica en píxeles y el `LineZoner`; el modo 4, con los grupos en la misma línea temporal que el RSVP, así que el modo 4 y el 2 duran lo mismo al mismo WPM cuando el tiempo da para los grupos; el modo 5, con las zonas como grupos sobre la página del modo 1; de 1 a 3 fijaciones por renglón y los cuatro niveles de guía; y el modo 1 entero —páginas, marcas de relectura y el marcapasos como modo aparte—, que mide el tiempo de quien lee sin el segundo plano. Además, las estadísticas por modo y dos pendientes de la fase 1 (doc. 10 §39d y §107d). Tres revisiones adversariales, y el CI entero en verde con 137 suites y 1.201 tests.
 Falta **probarlo en el móvil**: nada de la fase se ha visto fuera de los tests y de las capturas de Robolectric. Lo que queda abierto, y las 34 decisiones tomadas sobre la marcha (G62–G95), están en doc. 09 §11. La auditoría de datos del cierre añadió las tres últimas: la letra del lector ya no sigue la escala del sistema (G94), el bloque del modo 1 guarda su segmento y sus muestras, y el reparto del tiempo de los grupos se recalcula en vez de guardarse (G93).
 
 ### Fase 5 — Adaptativo y niveles (2–3 semanas)
 Escalera micro · ajuste psicométrico meso · detección de meseta y sondeos · modulación por fatiga · 9 niveles con desbloqueo · pantalla de fatiga · perfil de usuario · `tools/simulator` con sus criterios de aceptación.
 **Entregable:** entrenador completo. **Fin de la v1 propuesta.**
-**Estado:** cerrada el 23-09-2026 en la rama `fase-5-adaptativo`, que sale de `main` con la fase 4 fusionada (PR #10), y en revisión con su PR. Hecho, en tres oleadas de agentes con revisión adversarial y el CI entero en verde tras cada integración: `:engine:adaptive` —la escalera, la curva psicométrica con su prior y su ±, las reglas, la fatiga, la meseta y el sondeo, los nueve niveles como datos y el controlador que explica cada ajuste—; `lectio.db` v6, con `session.role` y cinco tablas (`fatigue_report`, `adaptive_state`, `adaptive_update`, `level_progress` y `user_profile`); en `:domain`, el cierre idempotente y transaccional de cada sesión, el barrido de pendientes, `SuggestedStart` y `PlanProgramSession`; las pantallas de fatiga y de resumen con «Qué cambia», `:feature:profile` con «Entrenar», y `:tools:simulator` con los criterios de doc. 04 §6.5 como tests del CI.
+**Estado:** cerrada el 23-09-2026 en la rama `fase-5-adaptativo`, que sale de `main` con la fase 4 fusionada (PR #10), y **fusionada en `main` con el PR #11 el 24-09-2026** (merge `a185b03`); la rama se conserva. Hecho, en tres oleadas de agentes con revisión adversarial y el CI entero en verde tras cada integración: `:engine:adaptive` —la escalera, la curva psicométrica con su prior y su ±, las reglas, la fatiga, la meseta y el sondeo, los nueve niveles como datos y el controlador que explica cada ajuste—; `lectio.db` v6, con `session.role` y cinco tablas (`fatigue_report`, `adaptive_state`, `adaptive_update`, `level_progress` y `user_profile`); en `:domain`, el cierre idempotente y transaccional de cada sesión, el barrido de pendientes, `SuggestedStart` y `PlanProgramSession`; las pantallas de fatiga y de resumen con «Qué cambia», `:feature:profile` con «Entrenar», y `:tools:simulator` con los criterios de doc. 04 §6.5 como tests del CI.
 **El criterio no se cumple entero, y es una decisión:** los criterios del adaptativo se cumplen en tres pares de nueve, y el usuario decidió el 23-09-2026 que el algoritmo entre igualmente, con lo que no se cumple escrito en doc. 04 §6.5 y su causa (doc. 10 §159). La sesión del programa **era** un solo bloque en el modo 5 (histórico): la de varios bloques de doc. 07 §7.1 pasó a la fase 6, el mismo día, y allí esa sesión de un bloque desapareció. Falta probarla en el móvil. Las decisiones que tomó el código (G96–G140), en doc. 09 §12.
 
 ### Fase 6 — Ejercicios (2 semanas)
@@ -523,7 +531,7 @@ Las decisiones de la apertura, en la cabecera de doc. 10.
 Pruebas diferidas con WorkManager · variantes paralelas · dashboard completo, dibujado con un `Canvas` de Compose y **sin Vico** (26-09-2026: de las cinco capas que pide doc. 07 §8.1, Vico 3 trae hecha una; la biblioteca se queda en el catálogo sin usar) · gráfico WPM×comprensión con curva ajustada · exportación CSV/JSON/paquete de investigación.
 **Entregable:** el proyecto deja de medir solo el momento de leer y empieza a medir lo que queda después; y los datos salen de la app en un formato que se puede analizar fuera.
 **Criterio de aceptación** (esta fase no lo traía, a diferencia de las fases 1, 2 y 3; se le pone al abrirla): una sonda de 24 h **programada, disparada y respondida** en el móvil del usuario; el paquete de investigación abierto en R o Python con su diccionario de variables, y un `lectio-full.json` restaurado sin perder nada; el gráfico de doc. 07 §8.1 dibujado sobre sesiones reales, con la curva de la fase 5; y el CI entero en verde.
-**Estado:** abierta el 24-09-2026 en la rama `fase-7-retencion`, que sale de `fase-5-adaptativo` —la fase 5 está cerrada y en revisión con el PR #11— y no de `main`, como la fase 4 salió de la 3.
+**Estado:** abierta el 24-09-2026 en la rama `fase-7-retencion`, que salió de `fase-5-adaptativo` —la fase 5 estaba cerrada y en revisión con el PR #11— y no de `main`, como la fase 4 salió de la 3; **cerrada el 26-09-2026 y fusionada en `main` con el PR #14** (merge `f28ab93b`), que es la base de la que salió la fase 8.
 
 **El criterio de aceptación, punto por punto** (26-09-2026, con los grupos 1, 2 y 3 cerrados):
 
@@ -601,8 +609,9 @@ compilaba. **Ninguna de las dos comprobaciones cubre a la otra** (G319). El defe
 **simétrico**: al arreglar «no digas que puedes medir lo que no mides» se introdujo «dice que no puede
 medir una ventana que sí puede», que suena prudente y es igual de falso (G315).
 
-**Lo que queda abierto de la tarjeta de retención**, y va al grupo 3 a propósito: hoy esa tarjeta **no
-tiene ni un dato** —nada crea sondas hasta que exista el trabajador— ni pantalla que la consuma, así
+**Lo que queda abierto de la tarjeta de retención**, y fue al grupo 3 a propósito: cuando se escribió,
+esa tarjeta **no tenía ni un dato** —nada creaba sondas hasta que existiera el trabajador— ni pantalla
+que la consumiera. El grupo 3 trajo las dos, pero lo que sigue sin haber son **sondas de verdad**, así
 que su semántica fina no se puede contrastar contra nada. Tres iteraciones seguidas sobre ella
 introdujeron cada una algo nuevo, que es lo que pasa al afinar a ciegas. Lo que los refutadores dejaron
 señalado, para comprobarlo **con sondas de verdad delante**:
@@ -657,7 +666,7 @@ un compilador.
 fase 8 —empezando por los cuatro reservados, que no admiten segunda oportunidad—; `docs/10` §168–170;
 y, ya con un APK, los tres puntos del criterio que ningún test sustituye.
 
-**Por qué las sondas no se cablean todavía**, que es una decisión y no un olvido: con `RetentionScheduler` sin implementar, cablear `ScheduleRetention` al cierre de una sesión escribiría filas de sondas que **nunca se disparan**. El lector no recibiría el aviso, la cita quedaría pendiente para siempre y `probes.csv` se llenaría de sondas con `notifiedAt` vacío —que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó»—. Ensuciar la medida es peor que no tener la función.
+**Por qué las sondas se cablearon al final y no antes** —era una decisión y no un olvido, y **ya está hecho**—: mientras `RetentionScheduler` no estuvo implementado, cablear `ScheduleRetention` al cierre de una sesión habría escrito filas de sondas que **nunca se disparan**. El lector no habría recibido el aviso, la cita habría quedado pendiente para siempre y `probes.csv` se habría llenado de sondas con `notifiedAt` vacío —que es justo la señal con la que ese fichero distingue «avisó y no contestó» de «nunca avisó»—. Ensuciar la medida es peor que no tener la función. El **grupo 3** trajo el trabajador y el aviso, y con ellos el cable por los **dos** caminos de cierre (G324): hoy una lectura cerrada anota sus dos citas y `WorkManagerRetentionScheduler` las encola con un trabajo único por sonda.
 
 Cuatro decisiones al abrirla, todas preguntadas porque ninguna tenía recomendación simple:
 
@@ -881,6 +890,202 @@ De los ocho: **siete cumplidos y uno tuyo**. Tres se han visto además en el emu
 
 ### Fase 10 — Eye tracking experimental (abierta)
 Implementación con webcam, calibración, métricas gruesas, todo marcado como experimental.
+
+### Auditoría posterior a la fase 9 (01 y 02-10-2026)
+
+No es una fase: **no añade ninguna función**. Es una pasada sobre lo que ya había, cruzando lo que estos
+documentos prometen con lo que el código hace en `main` y con lo que se vio en el emulador, para arreglar
+lo que no coincidía. Se auditó por cinco áreas —**la copia de seguridad y la restauración**, **la
+medida**, **el lector y la navegación**, **la red del modelo del PC** y **la interfaz**—, sobre el árbol
+en `8013394c` (la fase 9 fusionada más tres arreglos posteriores). Son **24 arreglos** repartidos en **21
+tareas y seis oleadas**, con una crítica que cruzó los diseños de las áreas antes de la primera,
+correctores por tarea y el CI entero en verde al integrar cada oleada: **391 suites y 3.955 tests** tras
+la primera y **399 suites y 4.189 tests** tras la última (la fase 9 cerró con 386 y 3.896). Nada del
+esquema cambió: sigue la **v11**. Las decisiones que tomó el código, **G503–G542** en doc. 09 §17.
+
+**Lo que pedía decisión de producto se decidió en su forma mínima**, porque arreglar un defecto y ampliar
+la app son dos cosas: de los nueve casos que se preguntaron, ocho se resolvieron con la opción más
+pequeña que quitaba la falsedad —y cinco de esas ocho llevan código: la relectura del modo 1 fuera de la
+medida, el tope del editor de la revisión, el PDF mixto, el menú de la barra del inicio y la frase del
+tamaño del trozo— y uno se dejó sin tocar. Dicho al revés: **cuatro de los nueve no cambian el código**,
+y van abajo, en lo que la auditoría encontró y no arregló. Las líneas ✅ están en doc. 10 (§25, §30, §103,
+§104, §119 y §147); las cifras nuevas, en doc. 01 §2.17.
+
+**Copia de seguridad y restauración.**
+
+- **Restaurar un volcado en una instalación nueva ya no tira las sesiones de los textos curados.** Los
+  textos se **enlazan** por `contentHash` cuando **todos** sus trozos coinciden —todo o nada; un texto
+  sin trozos no se enlaza, porque no hay con qué comprobarlo—, y las sesiones de la copia pasan a
+  nombrar el texto y los trozos de aquí. Hay un aviso propio (`TextsRelinked`), el recuento de
+  duplicados cuenta solo los que **no** se pudieron enlazar, y enlazar **no funde** la ficha: la fecha
+  de última apertura o el género del móvil viejo no se traen, porque una restauración no es una fusión.
+- **El corpus curado se repone.** Auto Backup deja fuera `files/texts/`, así que tras un cambio de móvil
+  los doce textos curados quedaban ilegibles **para siempre** y no había nada que reimportar: no son
+  documentos del usuario. Ahora la recarga del corpus repone el cuerpo desde el APK y lo dice en su
+  registro.
+- **La marca del cambio de dispositivo**, en lo que se pudo arreglar sin ampliar nada: doc. 10 §25.
+- **La copia diaria.** Su marca ya no viaja en el respaldo —el móvil nuevo no escribía ninguna copia y
+  Ajustes decía que ya había una—, una marca con fecha **futura** se trata como si no hubiera marca en
+  vez de parar las copias hasta que el reloj real la alcance, y la copia **espera a la puerta de la
+  presentación** antes de volcar la base: cientos de MB en memoria mientras el lector mide el timing
+  habrían salido como un fallo de timing. Lo que la puerta no hace, y el KDoc lo dice: una pasada ya
+  empezada no se cancela.
+- **Un `user_settings.pb` ilegible ya no tumba la app en cada arranque**: se aparta a
+  `user_settings.pb.corrupt`, se leen los valores de fábrica y queda apuntado el nombre del fichero y el
+  tipo de la causa, sin el mensaje.
+- **Un paso sobre un texto sin cuerpo** —lo que deja una restauración— **dice qué pasa** en vez de entrar
+  en bucle explicándolo con un motivo falso: `TextBodyMissingException` y una frase que nombra la causa y
+  el remedio (reimportar el documento), con la sesión todavía abierta. Y `datastore/export_state.pb` y
+  `logs/` quedan fuera de Auto Backup y de la transferencia entre dispositivos, con su test.
+
+**Medida.**
+
+- **El panel y las estadísticas dejan de mezclar fórmulas y condiciones.** La tarjeta «Transferencia»
+  filtra por el modo 1 a una columna (§4.3); el resumen de la pestaña de sesiones promedia con **una
+  sola** fórmula de velocidad efectiva y dice cuántas lecturas deja fuera por usar otra (G331, que la
+  fase 7 había aplicado solo al panel); y una lectura que no presentó **ni una palabra** deja de enseñar
+  «WPM real: 0»: no entra en las medias y su fila dice que no se leyó.
+- **Las sesiones de experimento y de transferencia dicen lo que son**, en vez de «se cerró antes del
+  texto del nivel», que es la frase de una sesión de nivel abandonada. Y los recuentos se componen con
+  plurales de verdad: «1 lecturas en 1 sesiones» era un literal escrito a mano.
+- **El informe del experimento**, tres cosas que este documento afirmaba y el código no hacía: §3.2.
+- **Bajar de nivel pide sesiones del programa seguidas** (doc. 10 §91). La propuesta contaba como
+  seguidas sesiones separadas por las de otros niveles, así que reaparecía al volver a subir a mano sin
+  ninguna sesión nueva de por medio. Solo cortan la racha los pasos que cuentan.
+- **La equiparación de transferencia se decide en decimal exacto** (§4.2): en coma flotante un texto
+  justo en el borde del ±10 % o del ±0,05 salía `matched = false`, y ahora el orden de elección mira
+  `matched` antes que la distancia.
+
+**Lector y navegación.**
+
+- **La ventana de 30 minutos se mira en todas las puertas** y la relectura del modo 1 sale de la medida:
+  doc. 10 §103 y §84b.
+- **La pausa es por perder el foco**, no solo por pasar a segundo plano: doc. 10 §104.
+- **Las palabras saltadas con → ya no pasan por vistas al retomar.** Una sesión restaurada daba por
+  vistas las que el salto se había dejado atrás y se cerraba **completa**: ahora la completitud sale de
+  `SessionProgress.sawEverything`, que exige además que no haya ningún hueco sin localizar, y el hueco se
+  anota solo cuando lo confirman dos condiciones a la vez, para no llamar incompleta una continuación que
+  empezó dentro de un grupo.
+- **Un doble toque ya no deja dos lectores ni dos cuestionarios**: `launchSingleTop` en todas las
+  funciones que abren una lectura o el modo 1 y en el paso del lector a las preguntas, más un cerrojo por
+  sesión dentro del lector, para que dos «Medir» seguidos pidan un solo cuestionario. Antes, el segundo
+  toque en «Seguir leyendo» dejaba un segundo lector que abría otra sesión al salir del primero. Lo que
+  `launchSingleTop` no cubre, y queda dicho en su KDoc: un toque en el lector y otro en el modo 1 son
+  destinos distintos y entre ellos no protege.
+- **Nada de lo que escribe el lector se lleva el proceso.** El lector, el modo 1 y el cuestionario
+  escriben por un ámbito con manejador: un fallo de Room se enseña diciendo que no se pudieron leer o
+  guardar los datos, y se apunta en el registro **con el tipo y sin el mensaje**. El inicio tampoco muere
+  por un fallo de Room al cerrar sesiones caducadas.
+- **El cuestionario libre no vuelve a preguntar una lectura ya medida** ni sobrescribe su comprensión:
+  enseña la corrección guardada, con la cifra de aquella sesión.
+- Y lo pequeño que sostiene lo demás: las sesiones caducadas se cierran también desde el anfitrión, los
+  ejercicios y el cuestionario; un paso ya hecho vuelve al anfitrión como hecho en vez de como un error;
+  y los *callbacks* de las rutas pierden su valor por defecto, así que lo que vigila que estén conectados
+  es el compilador.
+
+**Red del modelo del PC.**
+
+- **El consentimiento y las filas retenidas**: doc. 10 §147.
+- **Un HTTP 400 ya no quema la cola entera.** Lo que contesta en esa dirección puede no entender la
+  petición —un modelo que no conversa—, y eso no es culpa del trozo: es `SERVER_INCOMPATIBLE`, no gasta
+  intentos y se sigue al cambiar los ajustes. Antes, cada fila gastaba sus tres intentos seguidos y la
+  cola quedaba FAILED para siempre.
+- **Antes de Android 12, una pasada que el sistema corta por tiempo ya no se repite desde cero.** Sin
+  motivo de parada que leer, se deduce del tiempo (🟦 nueve minutos, doc. 01 §2.17) y la unidad en curso
+  gasta un intento: sin eso, la cola la volvía a poner primera en cada pasada y se quedaba colgada.
+- **Ajustes dice que un trozo grande no se envía** (decisión mínima de D5): la línea del tamaño máximo
+  del trozo añade que, con el modelo del PC, uno de más de unas mil palabras no cabe en él y no se le
+  envía. Sin cifra exacta, porque la que hay es una estimación (doc. 01 §2.16).
+
+**Interfaz.**
+
+- **Los iconos de las barras del sistema siguen el tema de la app** y no el del sistema (doc. 02 §3), la
+  app estrena **icono adaptativo** en vector —con los colores del tema oscuro del lector y su marca en el
+  35 %, la posición del ORP proporcional— y declara sus idiomas (`localeConfig`), para que Android 13+
+  ofrezca el selector de idioma por app.
+- **El aviso de TalkBack durante la presentación** (doc. 07 §10), pendiente desde que existe el lector:
+  con un lector de pantalla activo —se mira la exploración táctil—, el lector y los ejercicios avisan
+  antes de empezar de que las palabras y los estímulos cambian en una fracción de segundo y el lector de
+  pantalla no puede decirlos, así que las dos cosas no se pueden usar a la vez; fuera de la presentación,
+  la app sí.
+- **Un PDF mixto se puede importar** (decisión mínima de E6a): el corte temprano por escaneado se aplica
+  solo cuando **no** se eligió rango, un rango se rechaza solo si además ninguna de sus líneas de cuerpo
+  tiene letras, y el rechazo ofrece **volver a elegir páginas** en vez de obligar a elegir otro fichero.
+  Lo mismo un rango que sale vacío.
+- **El editor de la revisión no se cuelga con un libro** (doc. 05 §4 y la fase 2, punto 1).
+- **El registro local de fallos**, con su lectura y su «Compartir» desde Ajustes → Diagnóstico: doc. 10
+  §30.
+- **La barra del inicio con la letra al 200 %** recoge las tres acciones en un menú «⋮» en vez de cortar
+  el título y partir palabras, y lo decide **midiendo** el título y las etiquetas, no con un umbral de
+  escala; con la letra normal no cambia nada y las tres entradas siguen alcanzables siempre.
+- Y fuera de la app, `timing_check.py` lee ya los tres campos del periodo de fotograma que la fase 6
+  añadió al registro de calibración (§7).
+
+**Lo que la auditoría encontró y no arregló**, con su motivo, que es lo que hay que leer antes de dar nada
+por cerrado:
+
+1. **La marca del cambio de dispositivo, entera** (doc. 10 §25d). Se hizo que la marca se escriba cuando
+   de verdad hay corte; **no** se hizo marcarlo **al arrancar** —un cambio de móvil por Auto Backup, sin
+   restaurar nada a mano, no deja marca—, ni cortar las series del panel, ni proponer remedir la línea
+   base. Motivo: son tres piezas de dominio e interfaz con sus capturas, o sea una ampliación, y esto era
+   una pasada de arreglos. **Queda pendiente de ti** decidir si entra.
+2. **«Respuestas sospechosas» no existe.** Doc. 03 §2.3, el KDoc de `SessionEntity` y doc. 06 §9.4 la
+   daban como causa de `excludedFromAnalysis`, y no hay campo, ni regla, ni umbral de tiempo escrito en
+   ningún documento. Se quitó de los documentos y del KDoc y **el código no cambió**: aplicarla movería
+   observaciones que el adaptativo ya aplicó, y nadie ha escrito qué se hace entonces con el historial.
+   Hoy una sesión adivinada deprisa y con la trampa fallada **entra en la curva**, y la trampa solo se
+   avisa en pantalla.
+3. **El refresco de pantalla puede quedar congelado a 60 Hz.** El modo de más refresco se pide y se
+   aplica de forma asíncrona, así que `deviceContext` puede congelar 60 en una pantalla de 90 o 120 y, al
+   retomar, la sesión se cerraría por un refresco «distinto». No se toca: no se reproduce en el emulador,
+   no hay datos de ningún móvil y el arreglo toca la infraestructura de timing de `:core:ui` sin poder
+   verificarlo. Se mide en el móvil con el `framePeriodNanos` que ya se guarda (§7, G220).
+4. **El reloj del calendario cuenta sesiones vacías** (§4.1): una sesión libre cerrada sin presentar
+   nada cuenta como sesión de entrenamiento. Cambiarlo cambia el calendario de las pruebas de
+   transferencia, así que es una decisión y no un arreglo.
+5. **Nada impide pedir trozos que el modelo no puede resumir.** Se añadió la frase y no el tope: Ajustes
+   sigue dejando trozos de hasta 4.000 palabras, y uno de más de unas mil se cierra sin enviarse. Bajar
+   el tope cambiaría cómo se trocean los libros, que es otra cosa.
+6. **La cola puede quedarse con filas que nadie enseña.** Un libro cuyas filas quedaron **retenidas** y
+   que no se vuelve a leer las deja PENDING para siempre sin que ninguna pantalla lo diga; unas sesiones
+   restauradas de otro móvil cuya última lectura es posterior a la confirmación de aquí **sueltan** sus
+   filas; «Probar conexión» sigue diciendo «Conectado» con un modelo que no conversa; y si el único trozo
+   enviado de un libro no dejó ninguna pregunta utilizable y los demás están retenidos, el cuestionario
+   dice «no quedó ninguna pregunta utilizable» y calla que hay algo esperando a que vuelvas a leerlo. Lo
+   último se dejó a propósito: las dos formas de arreglarlo desde donde se podía tocar introducían otra
+   afirmación falsa.
+7. **Guardar la corrección no es atómico.** `ScoreAnswers` mira si ya hay respuestas y después guarda:
+   protege de lo que pasa en serie —un proceso restaurado, un segundo ViewModel— y no de dos escrituras a
+   la vez. Hacerlo atómico pide una clave natural en `answer` o un método transaccional en el puerto, o
+   sea esquema o contrato.
+8. **Cuatro huecos de las guardas**, cada uno con su forma de cerrarse: quitar el manejador de corrupción
+   de `user_settings.pb` no pone **nada** en rojo (haría falta un test con Robolectric en `:app`); quitar
+   la llamada a `screenReaderActive(context)` de las rutas deja todo compilando y en verde, así que lo
+   que conecta el aviso de TalkBack con la pantalla no lo vigila nadie; `EMPTY_TEXT` del modo 1 se quedó
+   sin test, porque haría falta un texto importado sin palabras; y **el CI no ejecuta lint**, así que
+   `localeConfig` y `<monochrome>` (API 33) con `minSdk` 26 no avisan de nada.
+9. **Dos cosas que ya estaban y siguen.** En el modo 1, una ausencia que empieza entre el comienzo y el
+   primer fotograma —una ventana de un fotograma— se sigue descontando de más. Y tras enlazar un texto al
+   restaurar, los conjuntos del libro conservan el identificador del texto viejo en su
+   `generatorVersion`: si la instalación nueva ya generó los suyos para el mismo trozo, el cuestionario
+   del libro tendría dos conjuntos en la bolsa. No es una medida, pero conviene saberlo.
+10. **Deuda de proceso, no de la app** (E10): quedan veinte worktrees viejos, y de las cuatro ramas con
+    commits que no son ancestros de la rama de trabajo, tres tienen su contenido ya integrado —comprobado con `git
+    cherry`, que compara parches y no hashes—. En `worktree-wf_701737d2-05a-4` queda un parche sin
+    equivalente exacto, `41dae1d2` («cada paso guarda el tiempo que midió»), que hay que revisar a mano
+    contra `feature/drills` antes de borrar nada. Borrar los worktrees falla por rutas largas.
+11. **Lo que la auditoría no toca y sigue siendo tuyo:** **A5** —la revisión de los 168 ítems, que
+    bloquea la línea base, los experimentos y las pruebas de transferencia—, doc. 10 §168–170, y probar
+    en tu móvil lo que ningún test sustituye: una sonda de 24 h, el paquete abierto en R o Python, un
+    `lectio-full.json` restaurado, el panel sobre sesiones reales, un PDF tuyo y un libro contra tu PC.
+
+**Y dos cosas sobre el método**, que es lo que sirve para la próxima pasada. La **crítica previa**
+encontró otra vez piezas con dos dueños y piezas sin ninguno, que es la forma de G324, G374 y G500: va
+la cuarta vez seguida, y cazarla antes de escribir código cuesta una lectura y arreglarla después cuesta
+una oleada. Y **un hallazgo se puede refutar contra el fichero equivocado**: varios de los que se
+tumbaron lo fueron por leer `docs/`, donde la frase estaba bien, cuando el defecto estaba en un KDoc, que
+puede afirmar en presente lo que nadie hace; al integrar hay que comprobar cada hallazgo **en el fichero
+que nombra**, que es la lección de la capa B de la fase 8.
 
 ### 8.1 Camino corto
 
