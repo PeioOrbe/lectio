@@ -105,6 +105,13 @@ done
 adb_() { MSYS_NO_PATHCONV=1 "$ADB" ${SERIAL:+-s "$SERIAL"} "$@"; }
 adb_shell() { adb_ shell "$@" | tr -d '\r'; }
 
+# Lo que dice el móvil se guarda entero en una variable y se filtra después, con un solo proceso. Con pipefail,
+# un `| grep -q` o un `| head -1` que deja de leer antes de tiempo mata de SIGPIPE a quien escribe y la tubería
+# «falla» aunque haya encontrado lo que buscaba: con la salida larga de dumpsys, una comprobación se daría por
+# superada sin mirar, o el script moriría sin decir nada.
+package_dump() { adb_shell dumpsys package "$APP_ID" || die "No consigo leer el estado de Lectio en el móvil."; }
+version_in() { sed -n '/^ *versionCode=[0-9]/{s/^ *versionCode=\([0-9][0-9]*\).*/\1/p;q;}' <<< "$1"; }
+
 # La huella del certificado de un APK, como la escribe crear-clave.sh. Vacía si no está firmado o si lleva más
 # de un firmante, que Lectio no tiene.
 cert_digest() {
@@ -117,7 +124,7 @@ cert_digest() {
 # --- Lo que se va a instalar -----------------------------------------------------------------------------
 [[ -f "$HUELLA_FILE" ]] || die "No está $HUELLA_FILE: Lectio no tiene clave todavía." \
   "Créala una vez con: bash scripts/movil/crear-clave.sh"
-EXPECTED="$(grep -E '^[0-9a-f]{64}$' "$HUELLA_FILE" | head -1 || true)"
+EXPECTED="$(grep -m1 -E '^[0-9a-f]{64}$' "$HUELLA_FILE" || true)"
 [[ -n "$EXPECTED" ]] || die "$HUELLA_FILE no tiene una huella SHA-256."
 
 git diff --quiet && git diff --cached --quiet \
@@ -182,8 +189,10 @@ echo "$SERIAL: $MODEL, Android API $SDK_INT"
 [[ "$SDK_INT" -ge 26 ]] || die "Lectio pide Android 8.0 (API 26) o superior."
 
 INSTALLED_CODE=""
-if adb_shell pm list packages "$APP_ID" | grep -qx "package:$APP_ID"; then
-  INSTALLED_CODE="$(adb_shell dumpsys package "$APP_ID" | sed -n 's/^ *versionCode=\([0-9][0-9]*\).*/\1/p' | head -1)"
+PACKAGES="$(adb_shell pm list packages "$APP_ID")" || die "No consigo leer qué apps hay en el móvil."
+if grep -qx "package:$APP_ID" <<< "$PACKAGES"; then
+  PKG_DUMP="$(package_dump)"
+  INSTALLED_CODE="$(version_in "$PKG_DUMP")"
   [[ -n "$INSTALLED_CODE" ]] || die "Lectio está instalada pero no consigo leer su versión."
   echo "Instalada: versión $INSTALLED_CODE."
   if [[ "$INSTALLED_CODE" -gt "$TARGET" ]]; then
@@ -198,7 +207,8 @@ if adb_shell pm list packages "$APP_ID" | grep -qx "package:$APP_ID"; then
       "Con código nuevo, sube la versión: bash scripts/movil/instalar.sh --nueva-version"
   fi
   # Instalar encima mata el proceso: con una lectura en marcha, el bloque se cortaría a medias.
-  if adb_shell dumpsys activity activities | grep -qE "ResumedActivity.*[ {]$APP_ID/"; then
+  ACTIVITIES="$(adb_shell dumpsys activity activities)" || die "No consigo saber qué app está en primer plano."
+  if grep -qE "ResumedActivity.*[ {]$APP_ID/" <<< "$ACTIVITIES"; then
     die "Lectio está abierta en primer plano en el móvil." \
       "Instalar encima la cierra de golpe, y una lectura en marcha se cortaría. Sal de la app y vuelve a ejecutar esto."
   fi
@@ -212,7 +222,8 @@ trap 'rm -rf "$WORK"' EXIT
 # La firma de la app instalada, antes de compilar nada: si no es la de Lectio, ninguna versión entrará encima
 # y no tiene sentido seguir.
 if [[ -n "$INSTALLED_CODE" ]]; then
-  INSTALLED_PATH="$(adb_shell pm path "$APP_ID" | sed -n 's/^package://p' | grep 'base\.apk$' | head -1)"
+  APK_PATHS="$(adb_shell pm path "$APP_ID")" || die "No encuentro el APK instalado de Lectio en el móvil."
+  INSTALLED_PATH="$(sed -n '/base\.apk$/{s/^package://p;q;}' <<< "$APK_PATHS")"
   [[ -n "$INSTALLED_PATH" ]] || die "No encuentro el APK instalado de Lectio en el móvil."
   adb_ pull "$INSTALLED_PATH" "$(winpath "$WORK/instalada.apk")" > /dev/null \
     || die "No he podido copiar el APK instalado para comprobar su firma."
@@ -221,7 +232,7 @@ if [[ -n "$INSTALLED_CODE" ]]; then
     WHICH="otra clave (${INSTALLED_DIGEST:-sin firma legible})"
     # La de depuración se reconoce sin adivinar: es la única que Android marca como depurable. En el móvil del
     # usuario hubo una en la fase 1 (la verificación de timing del 19-09-2026).
-    if adb_shell dumpsys package "$APP_ID" | grep -q 'flags=\[.*DEBUGGABLE'; then
+    if grep -q 'flags=\[.*DEBUGGABLE' <<< "$PKG_DUMP"; then
       WHICH="la clave de depuración de un PC: es una compilación de depuración (la de la fase 1, o un «Run» de Android Studio)"
     fi
     die "La Lectio del móvil está firmada con $WHICH." \
@@ -262,7 +273,7 @@ if [[ -n "${JAVA_HOME:-}" ]]; then KEYTOOL="$JAVA_HOME/bin/keytool"; else KEYTOO
 STAMP="$(date +%Y-%m-%d_%H%M%S)"
 if [[ -n "$INSTALLED_CODE" && "$BACKUP" == yes ]]; then
   step "Copia de $DEVICE_EXPORT_DIR"
-  if adb_shell "ls -d $DEVICE_EXPORT_DIR 2> /dev/null" | grep -q .; then
+  if [[ -n "$(adb_shell "ls -d $DEVICE_EXPORT_DIR 2> /dev/null" || true)" ]]; then
     DEST="$COPIAS/$STAMP-antes-de-la-$TARGET"
     mkdir -p "$DEST"
     adb_ pull "$DEVICE_EXPORT_DIR" "$(winpath "$DEST")" > /dev/null \
@@ -315,7 +326,7 @@ fi
 
 APK=app/build/outputs/apk/release/app-release.apk
 [[ -f "$APK" ]] || die "Gradle ha terminado pero no está $APK."
-BUILT_CODE="$(sed -n 's/.*"versionCode": *\([0-9][0-9]*\).*/\1/p' app/build/outputs/apk/release/output-metadata.json | head -1)"
+BUILT_CODE="$(sed -n '/"versionCode"/{s/.*"versionCode": *\([0-9][0-9]*\).*/\1/p;q;}' app/build/outputs/apk/release/output-metadata.json)"
 [[ "$BUILT_CODE" == "$TARGET" ]] || die "El APK dice versión ${BUILT_CODE:-?} y debería decir $TARGET."
 BUILT_DIGEST="$(cert_digest "$APK")"
 [[ "$BUILT_DIGEST" == "$EXPECTED" ]] \
@@ -341,7 +352,7 @@ if ! grep -q '^Success' <<< "$OUT"; then
   die "No se ha instalado. $hint" "Lo que había en el móvil sigue igual. NO lo desinstales para arreglarlo."
 fi
 
-NOW_CODE="$(adb_shell dumpsys package "$APP_ID" | sed -n 's/^ *versionCode=\([0-9][0-9]*\).*/\1/p' | head -1)"
+NOW_CODE="$(version_in "$(package_dump)")"
 [[ "$NOW_CODE" == "$TARGET" ]] || die "Android dice Success pero la versión instalada es ${NOW_CODE:-?}, no $TARGET."
 
 # --- Dejar constancia ------------------------------------------------------------------------------------
