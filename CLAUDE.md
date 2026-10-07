@@ -190,6 +190,14 @@ commitear la huella, conectar el móvil e instalar —si conserva la Lectio de d
 copia sus datos en bruto al PC y se para, y qué hacer con ella lo decides tú—; después, la verificación de
 timing y los avisos.
 
+**Y encima, en la rama `fix-retomar-otra-version`** (también del 07-10-2026, sale de `movil-instalacion`):
+**una sesión abierta con otra versión de la app ya no se retoma**, aunque esté dentro de los 30 minutos; se
+cierra como incompleta, igual que una caducada, en `SessionLifecycle.closeExpired`, por donde pasan todos los
+caminos de retomar. Era la tarea aparte de G568: sin ella, lo leído tras actualizar quedaba bajo el número de
+la versión con que se abrió la sesión. Sin cambio de esquema, y el calentamiento, que no miraba ni la ventana,
+ahora la mira. `instalar.sh` deja de avisarlo. CI entero en verde en local: **400 suites y 4.200 tests**, 0
+fallos. Sin probar en un dispositivo. Las decisiones, **G571–G572** al final de `docs/09` §18.
+
 **El 02-10-2026:** la fase 9 sigue siendo la última fase y está hecha. Encima de ella hay una
 **auditoría de la app ya cerrada** con 24 arreglos, en la rama `fix-auditoria`. `main` sigue en el PR
 #18 (la fase 8): ni la fase 9 ni la auditoría están fusionadas.
@@ -295,10 +303,9 @@ Lo más grave, y casi todo es de la copia de seguridad:
   un bloque de prueba antes y el ahorro de batería apagado; y los avisos de retención, que la app no pide sola:
   Ajustes → Entrenamiento → «Hora del aviso» y «Permitir los avisos». Para actualizar con código nuevo, desde un
   commit que contenga la última `movil-vN`, `instalar.sh --nueva-version` y después
-  `git push origin HEAD movil-vN`; una sesión que dejaste a medias y retomas después de actualizar guarda la
-  versión con que se abrió (G568), y que la app la cierre al retomar si la versión cambió está apuntado como
-  tarea aparte. Y al publicar en Google Play, sube **esta** clave a Play App Signing: con una que genere Google,
-  la versión de Play no actualizaría la que instalaste a mano.
+  `git push origin HEAD movil-vN`; una sesión que dejaste a medias antes de actualizar ya no se retoma: la app
+  la cierra como incompleta, igual que una caducada (G571). Y al publicar en Google Play, sube **esta** clave
+  a Play App Signing: con una que genere Google, la versión de Play no actualizaría la que instalaste a mano.
 - **A5**, la revisión de los 168 ítems: es lo único que sube el corpus a calidad A y lo único que no
   puede hacer nadie más. Bloquea la línea base y cualquier experimento de la fase 8. Antes de
   empezarla, decidir **H14** (abajo). Detrás va la **ampliación del corpus**: cada experimento pide 24

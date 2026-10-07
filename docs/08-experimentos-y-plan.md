@@ -1125,7 +1125,7 @@ scripts.
   se instaló en tu móvil, así que un 1 no dice con qué código se midió (G570). Cada sesión, cada pasada de
   ejercicio (`drill_result`) y cada experimento guardan ese número en `appVersionCode`, y el volcado y
   `sessions.csv`, `drills.csv` y `experiments.csv` lo llevan. No dice lo mismo en los tres: en una sesión,
-  con qué código se **abrió** (G568); en una pasada, con cuál se hizo; y en un experimento, con cuál se
+  con qué código se abrió y se leyó, porque desde G571 no se retoma con otro (G568); en una pasada, con cuál se hizo; y en un experimento, con cuál se
   **preregistró**, mientras sus sesiones llevan la suya. Por eso cada versión que va al móvil es **un commit
   con su etiqueta anotada `movil-vN`**, un N instalado no se usa nunca para otro commit y no se instala un
   commit que no contenga lo último instalado (G559). `--nueva-version` sube el número en un commit propio,
@@ -1154,8 +1154,9 @@ scripts.
   del APK y su firma contra la huella; vuelve a mirar que Lectio no esté en primer plano (G568); instala
   con `adb install -r`, ni `-d` ni `-t`; etiqueta el commit en cuanto Android dice `Success` (G560); guarda
   el APK en `~/lectio-copias/apk/` y comprueba la versión instalada. Al final recuerda
-  `git push origin HEAD movil-vN`; tras una actualización, que una sesión dejada a medias guarda la
-  versión con que se abrió (G568); y la primera vez, la verificación de timing y los avisos.
+  `git push origin HEAD movil-vN` y, la primera vez, la verificación de timing y los avisos. Tras una
+  actualización avisaba de que una sesión dejada a medias guardaba la versión con que se abrió (G568), y
+  desde G571 ya no: la app no la retoma.
 
 Y tres piezas pequeñas: la compilación de **depuración** pasa a otro paquete, `app.lectio.trainer.debug`
 (`0.N-dev`), para que conviva con la de publicación y un «Run» de Android Studio con el móvil conectado no
@@ -1226,11 +1227,11 @@ no, en el propio criterio. Lo que cambió:
   `gradle.properties` sin apuntar a la clave —un PC nuevo, una clave recuperada de la copia—, los dos
   scripts dicen qué líneas añadir, y ninguno dice que Lectio «no tiene clave todavía». Y el comentario de
   `releaseNumber` decía que el 1 no se instaló en el móvil, cuando la de la fase 1 sí.
-- **La sesión que se retoma tras actualizar** (G568). Guarda la versión con que se abrió, porque
+- **La sesión que se retoma tras actualizar** (G568, G571). Guardaba la versión con que se abrió, porque
   `appVersionCode` se escribe al crear la sesión y ni `session_step` ni `session_block` lo llevan: lo
-  leído en ella después de actualizar cuenta como de la versión anterior. El script lo dice al terminar
-  una actualización, y arreglarlo en la app —cerrar la sesión al retomar si la versión cambió— está
-  apuntado como tarea aparte.
+  leído en ella después de actualizar contaba como de la versión anterior. El script lo decía al terminar
+  una actualización. Después, el mismo día, la app dejó de retomarla —la cierra como incompleta, igual
+  que una caducada— y el script dejó de decirlo (G571).
 
 Lo que más pesa es lo primero que verías. Con la Lectio de la fase 1 en tu móvil, que es lo más probable,
 el script te mandaba a exportar desde Ajustes → Datos, que esa compilación no tiene —llegó en la fase 7—,
