@@ -191,6 +191,17 @@ if adb_shell pm list packages "$APP_ID" | grep -qx "package:$APP_ID"; then
       "Android no deja bajar de versión sin desinstalar, y desinstalar borra los datos." \
       "Compila desde una rama al día."
   fi
+  # Android sí deja instalar el mismo número encima, y ahí está el hueco: un código distinto con el mismo número
+  # podría traer otro esquema de Room, que no abriría la base. El mismo número solo vale para el mismo commit.
+  if [[ "$INSTALLED_CODE" -eq "$TARGET" && "$(tag_commit "$TARGET")" != "$HEAD_SHA" ]]; then
+    die "En el móvil ya está la versión $TARGET y no sé si salió de este commit." \
+      "Con código nuevo, sube la versión: bash scripts/movil/instalar.sh --nueva-version"
+  fi
+  # Instalar encima mata el proceso: con una lectura en marcha, el bloque se cortaría a medias.
+  if adb_shell dumpsys activity activities | grep -qE "ResumedActivity.*[ {]$APP_ID/"; then
+    die "Lectio está abierta en primer plano en el móvil." \
+      "Instalar encima la cierra de golpe, y una lectura en marcha se cortaría. Sal de la app y vuelve a ejecutar esto."
+  fi
 else
   echo "Lectio no está instalada: será la primera instalación."
 fi
@@ -207,7 +218,13 @@ if [[ -n "$INSTALLED_CODE" ]]; then
     || die "No he podido copiar el APK instalado para comprobar su firma."
   INSTALLED_DIGEST="$(cert_digest "$WORK/instalada.apk")"
   if [[ "$INSTALLED_DIGEST" != "$EXPECTED" ]]; then
-    die "La Lectio del móvil está firmada con otra clave (${INSTALLED_DIGEST:-sin firma legible})." \
+    WHICH="otra clave (${INSTALLED_DIGEST:-sin firma legible})"
+    # La de depuración se reconoce sin adivinar: es la única que Android marca como depurable. En el móvil del
+    # usuario hubo una en la fase 1 (la verificación de timing del 19-09-2026).
+    if adb_shell dumpsys package "$APP_ID" | grep -q 'flags=\[.*DEBUGGABLE'; then
+      WHICH="la clave de depuración de un PC: es una compilación de depuración (la de la fase 1, o un «Run» de Android Studio)"
+    fi
+    die "La Lectio del móvil está firmada con $WHICH." \
       "Ninguna versión firmada con la de Lectio puede entrar encima: Android exige la misma clave." \
       "NO la desinstales para «arreglarlo»: desinstalar borra sus datos. Si tiene datos que quieres," \
       "expórtalos antes desde Ajustes → Datos (docs/02 §7 explica cómo pasarlos a la nueva)." \
@@ -252,6 +269,15 @@ if [[ -n "$INSTALLED_CODE" && "$BACKUP" == yes ]]; then
       || die "No he podido copiar $DEVICE_EXPORT_DIR al PC. No se ha instalado nada." \
         "Si quieres seguir sin copia: --sin-copia."
     echo "Copiado en $DEST"
+    # La copia diaria no es una foto de ahora: la escribe un trabajo diario y solo los días con actividad, así
+    # que lo leído después de la última no está en ella (docs/03 §5.2).
+    LAST="$(find "$DEST" -name 'lectio-full-*.json' -printf '%f\n' 2> /dev/null | sort | tail -1)"
+    if [[ -z "$LAST" ]]; then
+      echo "AVISO: no hay ninguna copia diaria (lectio-full-*.json) entre lo copiado."
+    elif [[ "$LAST" != *"$(date +%Y-%m-%d)"* ]]; then
+      echo "AVISO: la última copia diaria es $LAST: lo leído después no está en ninguna copia."
+      echo "       Si quieres una al minuto: Ajustes → Datos → «Exportar el volcado (.json)», y vuelve a ejecutar esto."
+    fi
   else
     echo "AVISO: el móvil no tiene $DEVICE_EXPORT_DIR, así que no hay nada que copiar."
     echo "       La copia diaria va ahí desde Android 10; antes, exporta a mano desde Ajustes → Datos."
@@ -273,10 +299,19 @@ fi
 # --- Compilar --------------------------------------------------------------------------------------------
 step "Compilar la versión $TARGET"
 GRADLE_ARGS=(":app:assembleRelease" "-Plectio.signing.storeFile=$STORE_FILE" "-Plectio.signing.keyAlias=$KEY_ALIAS")
+BEFORE_BUILD="$(git status --porcelain)"
 ./gradlew "${GRADLE_ARGS[@]}" --console=plain > "$WORK/gradle.log" 2>&1 || {
   tail -40 "$WORK/gradle.log" >&2
   die "La compilación ha fallado (arriba, el final del registro). No se ha instalado nada."
 }
+# Compilar no debe cambiar nada versionado. Si lo hace, casi siempre es Room escribiendo un esquema que no está
+# en git: un esquema a medias en el móvil es la base «rancia» de G431, que no se arregla sin borrar los datos.
+AFTER_BUILD="$(git status --porcelain)"
+if [[ "$AFTER_BUILD" != "$BEFORE_BUILD" ]]; then
+  die "La compilación ha cambiado ficheros del repositorio, y lo instalado no sería ningún commit:" \
+    "$(diff <(echo "$BEFORE_BUILD") <(echo "$AFTER_BUILD") | sed -n 's/^> //p')" \
+    "Si es un esquema de Room (core/database/schemas), commitéalo con su migración y su test. No se ha instalado nada."
+fi
 
 APK=app/build/outputs/apk/release/app-release.apk
 [[ -f "$APK" ]] || die "Gradle ha terminado pero no está $APK."
@@ -327,7 +362,10 @@ if [[ -z "$INSTALLED_CODE" ]]; then
   cat << EOF
 
 Primera vez en este móvil:
-  - Acepta las notificaciones cuando la app las pida: por ahí llegan las pruebas de retención.
-  - Antes de medir nada, Ajustes → Diagnóstico → Verificación de timing (docs/08 §7, en cada dispositivo nuevo).
+  - Antes de medir nada, Ajustes → Diagnóstico → Verificación de timing (docs/08 §7, en cada dispositivo
+    nuevo), con el ahorro de batería apagado. Haz antes un bloque de prueba y pulsa «Entendido» en el aviso
+    de pantalla completa, que sale la primera vez.
+  - Los avisos de las pruebas de retención: la app no pide el permiso sola. En Ajustes → Entrenamiento,
+    elige la «Hora del aviso» y pulsa «Permitir los avisos».
 EOF
 fi

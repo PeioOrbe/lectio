@@ -48,6 +48,14 @@ android {
     }
 
     buildTypes {
+        // Otro paquete, para que nunca choque con la del móvil. Con el mismo, la de depuración (firmada con la clave
+        // del PC) y la de publicación serían una app con dos firmas, y un «Run» de Android Studio con el móvil
+        // conectado acabaría ofreciendo desinstalar la de publicación, que borra sus datos (docs/02 §7). Así conviven,
+        // y las sesiones medidas con una compilación depurable —más lenta en Compose— no caen en la base de verdad.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+        }
         release {
             // La minificación se afina al preparar la primera publicación; hoy solo
             // estorbaría a la lectura de trazas.
@@ -58,8 +66,8 @@ android {
 }
 
 // Sin clave, `packageRelease` dejaría un `app-release-unsigned.apk` que Android no instala: se para aquí y dice
-// qué falta. Solo el empaquetado: compilar y probar la variante de publicación (`./gradlew :app:test`) sigue
-// funcionando sin la clave, y la de depuración se firma como siempre, con la clave de depuración del PC.
+// qué falta. Solo el empaquetado: compilar la variante de publicación, y su `lintVitalRelease`, sigue funcionando
+// sin la clave, y la de depuración se firma como siempre, con la clave de depuración del PC.
 if (signingStoreFile == null || signingPassword == null) {
     val missing = if (signingStoreFile == null) {
         "la ruta de la clave (lectio.signing.storeFile en ~/.gradle/gradle.properties); " +
@@ -154,9 +162,10 @@ dependencies {
 //  - El **informe del fusionado de manifiestos**, que dice de qué módulo o biblioteca viene cada permiso y
 //    cada atributo; el manifiesto fusionado solo dice qué hay. Lo escribe `process<Variante>MainManifest`
 //    (su `reportFile`, en `outputs/logs/manifest-merger-<variante>-report.txt`), y de ahí la dependencia.
-//    La ruta llega al test por una propiedad del sistema: sin ella el test falla, nunca pasa en vacío. Va
-//    en las dos variantes y no solo en la de depuración, que es la que corre el CI, para que
-//    `./gradlew :app:test` no falle en la de publicación por no encontrar el informe.
+//    La ruta llega al test por una propiedad del sistema: sin ella el test falla, nunca pasa en vacío. Se
+//    configura para cualquier variante con tests, aunque con AGP 9 solo la de depuración los tiene
+//    (`android.onlyEnableUnitTestForTheTestedBuildType`): la guarda mira el informe de depuración, y el de
+//    publicación sale de las mismas fuentes, sin `src/release` ni `src/debug` en ningún módulo.
 //  - Las **fuentes de producción de todos los módulos**, donde busca quién abre conexiones. Sin
 //    declararlas, un `import java.net.URL` sin usar en otro módulo no cambia ningún `.class` del classpath
 //    de :app y el test saldría de la caché sin volver a mirarlas, también en el CI (el mismo motivo que
