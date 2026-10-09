@@ -71,7 +71,10 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 
 El daemon de Gradle corre sobre Java 21, fijado en `gradle/gradle-daemon-jvm.properties` (lo
 provisiona Gradle si falta). El wrapper arranca con cualquier Java 17+ del `JAVA_HOME` o del PATH,
-pero un `JAVA_HOME` que apunte a una ruta rota lo impide. El SDK lo localiza `local.properties`.
+pero un `JAVA_HOME` que apunte a una ruta rota lo impide. El SDK lo localiza `local.properties`. Los `.sh`
+de `scripts/movil/` se lanzan con el bash de Git (`'C:\Program Files\Git\bin\bash.exe'`) o desde una ventana
+de Git Bash: en PowerShell, `bash` resuelve al lanzador de WSL, que en esta máquina no tiene distribución, y
+PowerShell tampoco acepta `&&` como separador (**G575**).
 
 ```bash
 ./gradlew :engine:rsvp:test              # tests de un motor (JVM, segundos)
@@ -160,35 +163,59 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-**Hoy, 07-10-2026:** hay con qué instalar Lectio en tu móvil y actualizarla sin desinstalar nunca, en la rama
+**Hoy, 09-10-2026:** **Lectio está instalada en tu móvil.** `scripts/movil/instalar.sh` hizo la primera
+instalación en tu Pixel 7 —físico, Android 17 (**API 37**), 411 dp de ancho— desde el commit `3bfc60bc` de
+`movil-instalacion`: `app.lectio.trainer` **0.2** (`versionCode` 2), sin la marca `DEBUGGABLE`, con la
+etiqueta `movil-v2` en ese commit y el APK guardado en `~/lectio-copias/apk/lectio-0.2-3bfc60bce.apk`.
+Comprobado leyendo el APK del propio móvil, y no por lo que dijo el script: un solo firmante, y la huella
+SHA-256 de su certificado es la commiteada, así que el requisito de la firma que Android exige para actualizar sin
+desinstalar está comprobado; la otra mitad es que el `versionCode` no baje, y ninguna actualización ha pasado
+todavía por ese teléfono. En ese móvil **no había ninguna Lectio** —tampoco la de depuración de la fase 1, que se instaló allí el
+19-09-2026 y ya no estaba; no consta cuándo se quitó—, así que la
+instalación fue limpia y allí no se ejercitaron la copia previa de `Documents/Lectio`, el rescate con
+`run-as` (G564), la parada por firma distinta ni **ninguna actualización**: la única 2 → 3 → … → 6 sigue
+siendo la del emulador, y la próxima vez que `instalar.sh` toque ese móvil, **si antes has usado la
+app**, será la primera que este camino pase por encima de datos que no se pueden rehacer. El script tal como está hoy —con `5752e581` dentro, que es
+posterior al código con que se probó el 07-10— **se ha ejecutado una sola vez**, esa. **Y la app no se ha
+abierto todavía:** nada de la interfaz, ni una sesión, ni una copia diaria escrita por la app, ni un PDF tuyo,
+ni el libro contra tu PC se han visto en un dispositivo de verdad, y `Documents/Lectio` ni existe aún en el
+móvil. Todo lo que las fases anteriores dejaron como «probar en tu móvil» **ya tiene la app allí** y sigue sin
+hacerse: cambió la causa, no el veredicto. Dos cosas que costó el día y quedan escritas: la contraseña de la
+clave tiene que ser **solo ASCII** (**G573**), porque la que se escribe en el prompt de `keytool` no es la
+cadena que llega por `-storepass:env`, y los dos scripts se lanzan con el bash de Git, porque en PowerShell
+`bash` es el lanzador de WSL (**G575**). Lo tuyo, en orden, en la primera viñeta de «Lo que queda»:
+`git push origin HEAD movil-v2`, que sigue solo en local; Lectio **sin restricciones** de batería, que hoy no
+lo está; la verificación de timing (`docs/08` §7); y la hora del aviso en Ajustes → Entrenamiento, porque el
+permiso del sistema ya está concedido.
+
+**El 07-10-2026:** se escribió con qué instalar Lectio en tu móvil y actualizarla sin desinstalar nunca, en la rama
 `movil-instalacion`, que sale de `fix-auditoria` (ninguna de las dos está en `main`). Lo que hay: la
 compilación de publicación con **firma propia** —la clave, fuera del repositorio; sin ella `packageRelease`
-se para—; `versionCode` desde **2** (el 1 lo llevan todas las compilaciones hasta hoy, también la de
+se para—; `versionCode` desde **2** (el 1 lo llevan todas las compilaciones hasta el 07-10-2026, también la de
 depuración de la fase 1 que se instaló en tu móvil), con la etiqueta `movil-vN` en el commit de cada versión;
 la de depuración como otra app, `app.lectio.trainer.debug`, que se llama «Lectio dev» y deja su copia diaria
 en `Documents/Lectio-dev`; `scripts/movil/crear-clave.sh`, que se niega a crear una segunda clave; y
 `scripts/movil/instalar.sh`, que nunca desinstala ni baja de versión, en un emulador solo instala si se le
 nombra —con `-s` o con `ANDROID_SERIAL`— y se para antes de tocar el móvil si la firma, la versión o el commit
-no cuadran (regla 9; el cómo, en `docs/02` §7; las decisiones, **G543–G570** en `docs/09` §18). **Probado en
+no cuadran (regla 9; el cómo, en `docs/02` §7; las decisiones, **G543–G570** y, de la instalación de
+verdad, **G573–G575**, en `docs/09` §18). **Probado en
 un emulador limpio** con dos claves de usar y tirar —la primera instalación, una sesión que sobrevive a la
 actualización 2 → 3 y ocho de las paradas del script—. Después, una revisión adversarial —cinco lentes, tres
 refutadores por hallazgo— dejó 35 hallazgos en pie, y sus arreglos, **G559–G570**, cambiaron los dos scripts
 y la app. CI entero en verde en local con ellos: **400 suites y 4.193 tests**, 0 fallos (399 y 4.189 antes de
-la revisión). **Vuelto a probar con el código de ahora** en el mismo emulador y, al final, en el AVD `Pixel_7`:
+la revisión). **Vuelto a probar el 07-10-2026 con el `instalar.sh` de entonces** —`467107ed` y `2a638539`,
+antes de que `5752e581` lo volviera a tocar— en el mismo emulador y, al final, en el AVD `Pixel_7`:
 la sesión de la 2 sigue ahí tras 2 → 3 → 4 → 5 → 6; `--nueva-version` copia `Documents/Lectio` y dice de
 cuándo es lo más reciente, compila sin la caché de configuración, etiqueta en cuanto Android dice `Success` y
 avisa de la sesión a medias; una versión instalada sin etiqueta da sus dos salidas, sin bucle; se para con un
 emulador sin nombrar, con la instalada más nueva, con un fichero sin seguimiento y con un commit sin la
 última etiqueta; las dos apps se llaman «Lectio» y «Lectio dev»; y con una Lectio de depuración vieja con
 datos, en el `Pixel_7`, copia sus datos con `run-as` y se para sin tocarla. **Sin probar con el código de
-ahora:** la parada si el commit o la rama cambian mientras compila, la segunda comprobación de primer plano,
+aquel día:** la parada si el commit o la rama cambian mientras compila, la segunda comprobación de primer plano,
 un dispositivo sin autorizar junto a otro, `keytool` que falta, los mensajes nuevos de `crear-clave.sh` y la
-verificación de timing por enlace profundo (se probó con el APK de antes). **Y sin probar, como antes:** las
-preguntas de `crear-clave.sh` en una terminal, una copia diaria escrita por la app de verdad y **nada en tu
-móvil**. Lo tuyo, en orden, en la primera viñeta de «Lo que queda»: crear la clave y guardarla fuera del PC,
-commitear la huella, conectar el móvil e instalar —si conserva la Lectio de depuración de la fase 1, el script
-copia sus datos en bruto al PC y se para, y qué hacer con ella lo decides tú—; después, la verificación de
-timing y los avisos.
+verificación de timing por enlace profundo (se probó con el APK de antes). **Y sin probar aquel día:** las
+preguntas de `crear-clave.sh` en una terminal, una copia diaria escrita por la app de verdad y nada en tu
+móvil. Qué pasó de eso el 09-10-2026 y qué sigue sin pasar, en el párrafo de arriba.
 
 **El 02-10-2026:** la fase 9 sigue siendo la última fase y está hecha. Encima de ella hay una
 **auditoría de la app ya cerrada** con 24 arreglos, en la rama `fix-auditoria`. `main` sigue en el PR
@@ -281,21 +308,20 @@ Lo más grave, y casi todo es de la copia de seguridad:
   prudente también afirma.
 
 **Lo que queda, y es tuyo:**
-- **Instalar Lectio en tu móvil** (`docs/02` §7), en este orden: `bash scripts/movil/crear-clave.sh` en una
-  terminal tuya, porque la contraseña es tuya; copiar `~/lectio-clave/lectio-release.jks` fuera del PC y la
-  contraseña a tu gestor —sin las dos, ninguna versión nueva entra encima de la instalada sin borrar sus
-  datos—; commitear `scripts/movil/huella-clave.txt`; y, con el móvil conectado y la depuración USB
-  encendida, `bash scripts/movil/instalar.sh`. Si en el móvil sigue la Lectio de depuración de la fase 1,
-  firmada con la clave de depuración del PC, el script copia sus datos tal cual al PC con `run-as` (un `.tar`
-  en `~/lectio-copias/`; si no puede, lo dice) y se para sin tocarla. **No hay camino escrito para pasar sus
-  sesiones** a la de publicación: no tiene Ajustes → Datos, que llegó en la fase 7, y la restauración de esta
-  versión solo acepta volcados v10 y v11 (`docs/02` §7.6). Lo decides tú: mientras esté, la de publicación no
-  entra en ese móvil, porque es el mismo paquete; si no tiene nada que conservar, la desinstalas tú —el script
-  no desinstala nunca— y vuelves a ejecutarlo. La primera vez, la verificación de timing (`docs/08` §7), con
-  un bloque de prueba antes y el ahorro de batería apagado; y los avisos de retención, que la app no pide sola:
-  Ajustes → Entrenamiento → «Hora del aviso» y «Permitir los avisos». Para actualizar con código nuevo, desde un
-  commit que contenga la última `movil-vN`, `instalar.sh --nueva-version` y después
-  `git push origin HEAD movil-vN`; una sesión que dejaste a medias y retomas después de actualizar guarda la
+- **Lo que queda de instalar en el móvil** (`docs/02` §7). **Hecho el 09-10-2026:** la clave, con
+  `crear-clave.sh` en tu terminal; su huella commiteada (`3bfc60bc`); y la primera instalación de la 2 en tu
+  Pixel 7, con la etiqueta `movil-v2`. **Falta, por orden:** `git push origin HEAD movil-v2`, porque el commit
+  y la etiqueta están solo en local; poner Lectio **sin restricciones** de batería, que hoy no lo está; la
+  verificación de timing (`docs/08` §7), con un bloque de prueba antes y el ahorro de batería general
+  apagado; y la **hora del aviso** en
+  Ajustes → Entrenamiento, porque el permiso del sistema ya está concedido. Guarda fuera del PC
+  `~/lectio-clave/lectio-release.jks` y, en tu gestor, **la contraseña definitiva: la solo ASCII con la que se
+  cambió ese día** (G573), que es la única con la que coinciden el prompt de `keytool`, Gradle e `instalar.sh`
+  —el certificado no cambió, así que la huella commiteada sigue valiendo—; de que el `.jks` esté ya fuera del
+  PC no hay comprobación. Para actualizar con código nuevo, desde un commit que contenga la última `movil-vN`,
+  `instalar.sh --nueva-version` y después `git push origin HEAD movil-vN`: **eso sigue sin ejercitarse en este
+  móvil** —la actualización probada es la del emulador— y será la primera vez que el camino pase por encima de
+  datos que no se pueden rehacer. Una sesión que dejaste a medias y retomas después de actualizar guarda la
   versión con que se abrió (G568), y que la app la cierre al retomar si la versión cambió está apuntado como
   tarea aparte. Y al publicar en Google Play, sube **esta** clave a Play App Signing: con una que genere Google,
   la versión de Play no actualizaría la que instalaste a mano.
@@ -428,7 +454,8 @@ Las decisiones, **G406–G431** en `docs/09` §15.
 - **La app muere al arrancar con una base de la v7 de una compilación intermedia de la fase 6** —tiene
   `stepIndex` y no `framePeriodNanos`, y las dos las añade la misma migración—. **Es la conducta
   correcta**: la regla 3 prohíbe borrar datos para cuadrar un esquema. Pero si tu móvil tiene una base de
-  aquella compilación, esta versión no abre y lo único que lo arregla es borrar los datos (G431).
+  aquella compilación, esta versión no abre y lo único que lo arregla es borrar los datos (G431). **No era
+  el caso:** el 09-10-2026 el móvil no tenía ninguna Lectio, así que la 2 entró como primera instalación.
 - **Nada de esto lo habrían visto los tests.** Lo del formulario y lo del nombre los cazaron las lentes;
   lo de la base, el emulador. El CI estaba en verde con los tres dentro.
 

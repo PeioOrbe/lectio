@@ -922,7 +922,7 @@ Esto es lo que más valor tiene de toda la guía. Claude Code hará todo lo que 
 | `jq` en el `PATH` | Los hooks leen su entrada con él (§7) | `winget install jqlang.jq` |
 | `adb` en el `PATH` | Skill `/timing`, permisos `Bash(adb *)`, monitor de logcat y las órdenes sueltas de `docs/timing-verification.md`. `scripts/movil/instalar.sh` no lo necesita: busca el SDK él solo (`ANDROID_HOME`, `ANDROID_SDK_ROOT` o `%LOCALAPPDATA%\Android\Sdk`) y toma de ahí `adb` y `apksigner` | Añadir `%LOCALAPPDATA%\Android\Sdk\platform-tools` al `PATH` |
 | JDK 17–21 para Gradle | El Android Gradle Plugin no garantiza JDK más nuevos. Los scripts de `scripts/movil/` usan el `java` y el `keytool` de `JAVA_HOME`, o los del `PATH` si no está definido, y si falta `keytool` lo dicen | El JBR de Android Studio: `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr` |
-| Git Bash | Claude Code ejecuta los hooks con `bash`; sin Git Bash, con PowerShell, y los `.sh` no correrían | Viene con Git for Windows |
+| Git Bash | Claude Code ejecuta los hooks con `bash`; sin Git Bash, con PowerShell, y los `.sh` no correrían | Viene con Git for Windows, y **tenerlo no basta**: desde PowerShell, `bash` resuelve a `C:\Windows\System32\bash.exe`, el lanzador de WSL, así que los `.sh` del proyecto —los de `scripts/movil/` entre ellos— se lanzan con `'C:\Program Files\Git\bin\bash.exe'` o desde una ventana de Git Bash. PowerShell tampoco acepta `&&` como separador (doc. 09 G575) |
 
 ```bash
 mkdir lectio-trainer && cd lectio-trainer
