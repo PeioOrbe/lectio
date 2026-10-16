@@ -1,6 +1,5 @@
-package app.lectio.feature.reader
+package app.lectio.core.ui.reading
 
-import app.lectio.feature.reader.conventional.ReadingStopwatch
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue

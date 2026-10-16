@@ -1,4 +1,4 @@
-package app.lectio.feature.reader
+package app.lectio.core.ui.reading
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity

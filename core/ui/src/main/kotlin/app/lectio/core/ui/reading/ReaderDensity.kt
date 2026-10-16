@@ -1,4 +1,4 @@
-package app.lectio.feature.reader
+package app.lectio.core.ui.reading
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,9 +15,12 @@ import androidx.compose.ui.unit.Density
  *
  * Todo lo que maqueta o mide dentro —`rememberTextMeasurer`, la geometría de la página y del RSVP— tiene
  * que quedar debajo de esto, o mediría con otra escala que la que dibuja.
+ *
+ * Vive en `:core:ui` desde la fase 11: el lector cómodo envuelve con esto su página, y no sus barras ni sus
+ * paneles, que siguen la escala del sistema. Se movió sin cambiarlo.
  */
 @Composable
-internal fun ReaderDensity(content: @Composable () -> Unit) {
+fun ReaderDensity(content: @Composable () -> Unit) {
     val system = LocalDensity.current
     val fixed = remember(system.density) { Density(system.density, fontScale = 1f) }
     CompositionLocalProvider(LocalDensity provides fixed, content = content)

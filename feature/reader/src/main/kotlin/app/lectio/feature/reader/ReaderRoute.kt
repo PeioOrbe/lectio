@@ -10,14 +10,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -30,6 +27,8 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.ui.presentation.PresentationWindowEffects
 import app.lectio.core.ui.presentation.deviceContext
 import app.lectio.core.ui.presentation.screenReaderActive
+import app.lectio.core.ui.reading.ReaderDensity
+import app.lectio.core.ui.reading.WindowFocusEffect
 import app.lectio.domain.ReadingMaterial
 import app.lectio.feature.reader.block.BlockCompiler
 import app.lectio.feature.reader.block.Presented
@@ -195,21 +194,6 @@ private fun ReaderHost(
                 ReaderScreen(state, viewModel::onIntent, onOpenSettings)
             }
         }
-    }
-}
-
-/**
- * Avisa con [onChange] de cada cambio del foco de la ventana, empezando por el que tiene al componerse. La
- * cortina de notificaciones o una ventana del sistema encima quitan el foco sin dar `ON_PAUSE` (docs/10
- * §104b); el lector lo convierte en [ReaderIntent.FocusChanged]. Va aparte para poder probar, con una
- * ventana falsa, que la escucha llega: sin ella el lector seguiría presentando con la cortina bajada.
- */
-@Composable
-internal fun WindowFocusEffect(onChange: (focused: Boolean) -> Unit) {
-    val windowInfo = LocalWindowInfo.current
-    val latest by rememberUpdatedState(onChange)
-    LaunchedEffect(windowInfo) {
-        snapshotFlow { windowInfo.isWindowFocused }.collect { latest(it) }
     }
 }
 

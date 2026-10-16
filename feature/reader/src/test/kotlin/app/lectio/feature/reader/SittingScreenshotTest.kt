@@ -33,6 +33,7 @@ import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
 import app.lectio.core.testing.LectioScreenshots
 import app.lectio.core.ui.presentation.screenReaderActive
+import app.lectio.core.ui.reading.WindowFocusEffect
 import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.domain.BookContext
 import app.lectio.domain.ReadingMaterial

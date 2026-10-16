@@ -1,4 +1,4 @@
-package app.lectio.feature.reader.conventional
+package app.lectio.core.ui.reading
 
 /**
  * El cronómetro del modo 1, que es **la medida** de ese modo (docs/07 §2.4): el tiempo desde que la
@@ -9,8 +9,11 @@ package app.lectio.feature.reader.conventional
  * de lectura de control, con el timing válido y dentro del análisis (revisión de la fase 4). Va
  * aparte del ViewModel para poder probarlo con un reloj de mentira; el de verdad es `nanoTime`, nunca
  * el reloj de pared (`CLAUDE.md`, regla 4), que un ajuste de hora movería a mitad de la lectura.
+ *
+ * Vive en `:core:ui` desde la fase 11 porque lo comparte el lector cómodo, que descuenta lo mismo (G585):
+ * se movió sin cambiarlo, y el modo 1 mide igual que antes.
  */
-internal class ReadingStopwatch(private val now: () -> Long = System::nanoTime) {
+class ReadingStopwatch(private val now: () -> Long = System::nanoTime) {
     private var startedAt = NOT_SET
     private var awayTotal = 0L
     private var awaySince = NOT_SET
