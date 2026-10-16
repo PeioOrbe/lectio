@@ -13,6 +13,7 @@
     <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
     <item id="tratado1" href="Text/Tratado%20primero.xhtml" media-type="application/xhtml+xml"/>
     <item id="molinos" href="Text/molinos.xhtml" media-type="application/xhtml+xml"/>
+    <item id="vineta" href="Images/vineta.png" media-type="image/png"/>
     <item id="img-portada" href="Images/cubierta.png" media-type="image/png"/>
   </manifest>
   <spine toc="ncx">

@@ -8,10 +8,11 @@ import org.junit.Test
 /**
  * Escribe los `.epub` de docs/05 §7 en `src/test/resources/fixtures/` a partir de su árbol en `source/`:
  * cada fichero del árbol es una entrada del ZIP con su misma ruta, en orden alfabético, detrás de
- * `mimetype` ([EpubZip]); y se añaden las portadas dibujadas en código ([EpubFixtures.COVERS]) y el capítulo
- * «cifrado» del de DRM ([EpubFixtures.ENCRYPTED]). Los `.expected.txt` y `.expected-styles.txt` **no** los
- * escribe: son la verdad contra la que se mide el extractor, escrita a mano, y sacarlos de él los haría
- * pasar siempre.
+ * `mimetype` ([EpubZip]); y se añaden las imágenes dibujadas en código ([EpubFixtures.COVERS] y
+ * [EpubFixtures.OTHER_IMAGES]) y el capítulo «cifrado» del de DRM ([EpubFixtures.ENCRYPTED]). Los
+ * `.expected.txt` y `.expected-styles.txt` **no** los escribe: son la verdad contra la que se mide el
+ * extractor, escrita a mano, y sacarlos de él los haría pasar siempre. Lo que los ata a su fuente es
+ * `FixturesMatchExpectedTest`.
  *
  * Solo se ejecuta a petición, porque reescribe ficheros del repositorio:
  *
@@ -19,9 +20,10 @@ import org.junit.Test
  * ./gradlew :data:ingest-epub:testDebugUnitTest --tests '*FixtureGenerator*' -Plectio.regenerateFixtures
  * ```
  *
- * o con `LECTIO_REGENERATE_FIXTURES=1` en el entorno y `--rerun`. La salida es determinista: el orden de las
- * entradas, la fecha fija y una portada sin comprimir. `FixturesMatchSourceTest` comprueba que los `.epub`
- * del repositorio son los de su fuente.
+ * o con `LECTIO_REGENERATE_FIXTURES=1` en el entorno y `--rerun`. La salida es determinista y no depende de la
+ * máquina: el orden de las entradas, la fecha fija, las entradas y las imágenes sin comprimir y un ZIP escrito
+ * byte a byte ([EpubZip]). `FixturesMatchSourceTest` comprueba que los `.epub` del repositorio son, byte a
+ * byte, lo que esto escribe.
  */
 class FixtureGenerator {
     @Test
@@ -47,6 +49,7 @@ class FixtureGenerator {
                 files[file.relativeTo(source).invariantSeparatorsPath] = file.readBytes()
             }
             EpubFixtures.COVERS[name]?.let { (path, cover) -> files[path] = cover.png() }
+            EpubFixtures.OTHER_IMAGES[name]?.let { (path, picture) -> files[path] = picture.png() }
             EpubFixtures.ENCRYPTED[name]?.let { path -> files[path] = EpubFixtures.cipherText(path) }
             return files
         }

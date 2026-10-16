@@ -12,7 +12,12 @@ import java.util.zip.CRC32
  * `.expected.txt` (el texto en el formato de `EditableText.from`, sin salto al final) y su
  * `.expected-styles.txt` (los estilos de la composición en el de `TextStylesCodec.encode`). Los `.epub` los
  * escribe [FixtureGenerator] a partir del árbol de `source/NOMBRE/`, más lo que se dibuja en código: las
- * portadas ([COVERS]) y el capítulo cifrado ([ENCRYPTED]).
+ * portadas ([COVERS]), las otras imágenes ([OTHER_IMAGES]) y el capítulo cifrado ([ENCRYPTED]).
+ *
+ * En el XHTML de `source/`, lo que **no** tiene que salir como texto lleva el atributo [EXCLUDED] —notas y
+ * sus llamadas, navegación, figuras, scripts, lo oculto y los adornos que son un cambio de escena—. El
+ * extractor no lo mira: es lo que dice el propio fixture que espera, y con ello `FixturesMatchExpectedTest`
+ * comprueba que cada `.expected.txt` dice lo que trae su fuente, letra a letra, sin pasar por el extractor.
  *
  * **Todo es de dominio público**: fragmentos de *Don Quijote* (Cervantes), del *Lazarillo de Tormes*, de
  * *Marianela* (Galdós), de *Los ojos verdes* y de la Rima LIII (Bécquer), a veces adaptados. Una novela del
@@ -20,21 +25,32 @@ import java.util.zip.CRC32
  */
 internal object EpubFixtures {
     /**
-     * EPUB 3: nav.xhtml, tres capítulos con su título y su subtítulo en cursiva, negrita, un `<hr>`, un
-     * epígrafe, la portada `cover-image` y la serie de calibre.
+     * EPUB 3: nav.xhtml (en el spine, y con un `<nav epub:type="landmarks">` que no es el índice), tres
+     * capítulos con su título y su subtítulo en cursiva, negrita, un `<hr>`, un epígrafe y un `<h2>` que el
+     * índice nombra con un fragmento, un documento `linear="no"` que no se lee, la serie de calibre y la
+     * portada `cover-image`, que no es la primera imagen del manifiesto y que gana a un `<meta name="cover">`
+     * viejo que nombra otra imagen.
      */
     const val CHAPTERS = "epub3-capitulos"
 
     /**
-     * EPUB 2: toc.ncx, dos capítulos sin `<h1>` (los títulos son las etiquetas del índice), un `* * *` y la
-     * portada por `<meta name="cover">`.
+     * EPUB 2: toc.ncx con su `<!DOCTYPE>` de NISO, como lo escriben Sigil y casi todos; dos capítulos sin
+     * `<h1>` (los títulos son las etiquetas del índice), uno con un espacio en el nombre (`%20` en el OPF),
+     * un `* * *`, el editor fuera de los autores y la portada por `<meta name="cover">`, que no es la primera
+     * imagen del manifiesto.
      */
     const val NCX = "epub2-ncx"
 
-    /** EPUB 3: llamadas de nota de tres formas, una nota en `<aside>` y un fichero de notas, que no se leen. */
+    /**
+     * EPUB 3: llamadas de nota de tres formas, una nota en `<aside>`, un fichero de notas en el spine, una
+     * figura, un script y dos párrafos ocultos, que no se leen; y sin portada.
+     */
     const val NOTES = "epub-notas"
 
-    /** EPUB 3 con `encryption.xml` que cifra un capítulo con AES: DRM. */
+    /**
+     * EPUB 3 con `encryption.xml` que cifra un capítulo con AES, y el `rights.xml` de Adobe: DRM. El capítulo
+     * «cifrado» son bytes que no son texto ([cipherText]).
+     */
     const val DRM = "epub-drm"
 
     /** Los que se leen, con su `.expected.txt` y su `.expected-styles.txt`. */
@@ -42,10 +58,22 @@ internal object EpubFixtures {
 
     val ALL = READABLE + DRM
 
+    /** El atributo con que el XHTML de `source/` marca lo que no tiene que salir como texto. */
+    const val EXCLUDED = "data-fuera"
+
     /** Las portadas que dibuja el generador: dónde van en el ZIP y cómo son. */
-    val COVERS: Map<String, Pair<String, Cover>> = mapOf(
-        CHAPTERS to ("OEBPS/imagenes/portada.png" to Cover(30, 45, background = 0xEDE4D3, ink = 0x3A3226)),
-        NCX to ("OEBPS/Images/cubierta.png" to Cover(24, 36, background = 0x3A3226, ink = 0xEDE4D3)),
+    val COVERS: Map<String, Pair<String, Picture>> = mapOf(
+        CHAPTERS to ("OEBPS/imagenes/portada.png" to Picture(30, 45, background = 0xEDE4D3, ink = 0x3A3226)),
+        NCX to ("OEBPS/Images/cubierta.png" to Picture(24, 36, background = 0x3A3226, ink = 0xEDE4D3)),
+    )
+
+    /**
+     * Imágenes que no son la portada y van antes que ella en el manifiesto: con ellas, quedarse con la primera
+     * imagen no da la portada.
+     */
+    val OTHER_IMAGES: Map<String, Pair<String, Picture>> = mapOf(
+        CHAPTERS to ("OEBPS/imagenes/grabado.png" to Picture(20, 20, background = 0xFFFFFF, ink = 0x000000)),
+        NCX to ("OEBPS/Images/vineta.png" to Picture(16, 16, background = 0x777777, ink = 0x111111)),
     )
 
     /** El documento «cifrado» de cada fixture con DRM: bytes que no son texto. */
@@ -78,11 +106,11 @@ internal object EpubFixtures {
     private const val CIPHER_BLOCKS = 16
 
     /**
-     * Una portada pequeña: fondo liso y una franja horizontal del color [ink], en RGB de 8 bits. El IDAT va en
+     * Una imagen pequeña: fondo liso y una franja horizontal del color [ink], en RGB de 8 bits. El IDAT va en
      * un bloque zlib **sin comprimir**, que es el mismo byte a byte en cualquier implementación de zlib: así
-     * la portada de un `.epub` regenerado no cambia según la máquina.
+     * la imagen de un `.epub` regenerado no cambia según la máquina.
      */
-    class Cover(
+    class Picture(
         val width: Int,
         val height: Int,
         val background: Int,
@@ -120,7 +148,7 @@ internal object EpubFixtures {
 
         /** Un flujo zlib de un solo bloque sin comprimir (RFC 1950 y 1951). */
         private fun stored(data: ByteArray): ByteArray {
-            check(data.size <= 0xFFFF) { "una portada de prueba cabe en un bloque" }
+            check(data.size <= 0xFFFF) { "una imagen de prueba cabe en un bloque" }
             val size = data.size
             val inverse = size.inv() and 0xFFFF
             // cabecera zlib (0x78 0x01) y un bloque final sin comprimir: su longitud y su complemento

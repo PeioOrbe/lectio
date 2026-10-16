@@ -10,6 +10,7 @@
     <meta property="dcterms:modified">2026-10-16T00:00:00Z</meta>
     <meta name="calibre:series" content="Clásicos de prueba"/>
     <meta name="calibre:series_index" content="2.0"/>
+    <meta name="cover" content="grabado"/>
   </metadata>
   <manifest>
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
@@ -18,6 +19,7 @@
     <item id="cap1" href="capitulo1.xhtml" media-type="application/xhtml+xml"/>
     <item id="cap2" href="capitulo2.xhtml" media-type="application/xhtml+xml"/>
     <item id="cap3" href="capitulo3.xhtml" media-type="application/xhtml+xml"/>
+    <item id="grabado" href="imagenes/grabado.png" media-type="image/png"/>
     <item id="imagen-portada" href="imagenes/portada.png" media-type="image/png" properties="cover-image"/>
     <item id="estilo" href="estilo.css" media-type="text/css"/>
   </manifest>

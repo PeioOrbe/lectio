@@ -12,10 +12,10 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
 /**
- * Los `.epub` del repositorio son los que escribe [FixtureGenerator] desde su árbol en `source/`: las mismas
- * entradas, en el mismo orden y con los mismos bytes descomprimidos, más lo que el formato pide a la entrada
- * `mimetype`. Si alguien cambia un fichero de `source/` y no regenera, o regenera con otro generador, esto lo
- * dice; el test de los `.expected` no lo vería, porque mira el `.epub` y no su fuente.
+ * Los `.epub` del repositorio son **byte a byte** lo que escribe [FixtureGenerator] desde su árbol en
+ * `source/`. Si alguien cambia un fichero de `source/` y no regenera, o regenera con otro generador, esto lo
+ * dice; el test de los `.expected` no lo vería, porque mira el `.epub` y no su fuente. Antes de comparar los
+ * bytes del ZIP se comparan sus entradas, que dicen mejor qué cambió.
  */
 class FixturesMatchSourceTest : StringSpec({
     val property = FixtureGenerator.DIR_PROPERTY
@@ -32,21 +32,22 @@ class FixturesMatchSourceTest : StringSpec({
         }
     }
 
-    "mimetype va la primera, sin comprimir, sin campo extra y con su tipo; todas, con la fecha fija" {
+    "cada .epub es, byte a byte, el que escribe el generador" {
         EpubFixtures.ALL.forAll { name ->
-            val entries = entriesOf(EpubFixtures.bytes("$name.epub"))
-            val mimetype = entries.first()
-            mimetype.method shouldBe ZipEntry.STORED
-            mimetype.extra.isEmpty() shouldBe true
-            mimetype.bytes.toString(Charsets.US_ASCII) shouldBe EpubZip.MIMETYPE
-            entries.map { it.time }.distinct() shouldContainExactly listOf(EpubZip.TIME)
+            val generated = EpubZip.write(FixtureGenerator.entriesOf(File(dir, "source/$name"), name))
+            withClue("$name.epub no es el que escribe FixtureGenerator: regenéralo") {
+                EpubFixtures.bytes("$name.epub").contentEquals(generated) shouldBe true
+            }
         }
     }
 
-    "el generador escribe el mismo EPUB dos veces seguidas" {
+    "mimetype va la primera y todas sin comprimir, sin campo extra y con la fecha fija" {
         EpubFixtures.ALL.forAll { name ->
-            val entries = FixtureGenerator.entriesOf(File(dir, "source/$name"), name)
-            EpubZip.write(entries) shouldBe EpubZip.write(entries)
+            val entries = entriesOf(EpubFixtures.bytes("$name.epub"))
+            entries.first().bytes.toString(Charsets.US_ASCII) shouldBe EpubZip.MIMETYPE
+            entries.map { it.method }.distinct() shouldContainExactly listOf(ZipEntry.STORED)
+            entries.all { it.extra.isEmpty() } shouldBe true
+            entries.map { it.time }.distinct() shouldContainExactly listOf(EpubZip.TIME)
         }
     }
 })
