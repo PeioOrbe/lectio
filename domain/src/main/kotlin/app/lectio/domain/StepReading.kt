@@ -350,9 +350,10 @@ class CompleteReadingStep(
 }
 
 /**
- * El paso de lectura cerrado en [at] (docs/04 §6.6): `DONE`, [completed] y fuera del análisis
- * si no se completó, si su timing no fue válido, si su texto se extrajo mal —lo marcó el plan o lo dice
- * el texto ahora— o si [session] va con el ahorro de batería. Sus agregados son los que trae.
+ * El paso de lectura cerrado en [at] (docs/04 §6.6): `DONE`, [completed] y fuera del análisis con la
+ * regla de la sesión ([isExcludedFromAnalysis], las cinco causas): si no se completó, si su timing no fue
+ * válido, si su texto se extrajo mal —lo marcó el plan o lo dice el texto ahora—, si [session] va con el
+ * ahorro de batería o si el paso es en páginas (G577). Sus agregados son los que trae.
  */
 internal suspend fun SessionStepRecord.closedIn(
     session: SessionRecord,
@@ -367,7 +368,13 @@ internal suspend fun SessionStepRecord.closedIn(
         completed = completed,
         completedAt = at,
         extractionQualityLow = qualityLow,
-        excludedFromAnalysis = !completed || !timingValid || qualityLow || session.powerSaveActive,
+        excludedFromAnalysis = isExcludedFromAnalysis(
+            completed = completed,
+            timingValid = timingValid,
+            extractionQualityLow = qualityLow,
+            powerSaveActive = session.powerSaveActive,
+            mode = mode,
+        ),
     )
 }
 

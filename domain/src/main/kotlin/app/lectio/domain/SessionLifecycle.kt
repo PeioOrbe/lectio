@@ -340,19 +340,40 @@ internal data class SessionOpening(
 }
 
 /**
+ * La sesión cerrada con su exclusión del análisis, por [isExcludedFromAnalysis]: la misma regla que cada
+ * paso de lectura al cerrarse (`closedIn`). En una de un texto el paso 0 la copia de la sesión (su espejo).
+ */
+internal fun SessionRecord.withExclusion(): SessionRecord = copy(
+    excludedFromAnalysis = isExcludedFromAnalysis(
+        completed = completed,
+        timingValid = timingValid,
+        extractionQualityLow = extractionQualityLow,
+        powerSaveActive = powerSaveActive,
+        mode = mode,
+    ),
+)
+
+/**
  * Fuera del análisis si no se completó, si el timing no fue válido, si el texto se extrajo mal, si el
  * ahorro de batería bajó el refresco (docs/10 §106d) o si es una lectura del lector cómodo
- * ([ReadingMode.COMFORT], la quinta causa, G577): la misma regla para la sesión y para cada paso.
+ * ([ReadingMode.COMFORT], la quinta causa, G577). Es **la** regla, con un solo dueño: la usan la sesión
+ * ([withExclusion]) y cada paso de lectura (`closedIn`), y con dos copias una causa nueva podría llegar a
+ * una y no a la otra. Ningún plan programa hoy un paso en páginas, así que en los pasos la quinta no
+ * aparta nada todavía; está para que el día que alguno lo haga no entre en el análisis.
  *
  * La quinta no depende de cómo fue la lectura sino de qué es: una lectura en páginas completa, con el
  * timing válido y el texto bien extraído **no es una medida** —no tiene WPM objetivo, ni marcapasos, ni
  * preguntas, y la letra y los márgenes los elige quien lee—, así que entrar en el análisis la mezclaría
- * con las lecturas que sí lo son. En una de un texto el paso 0 la copia de la sesión (su espejo).
+ * con las lecturas que sí lo son.
  */
-internal fun SessionRecord.withExclusion(): SessionRecord = copy(
-    excludedFromAnalysis = !completed ||
-        !timingValid ||
-        extractionQualityLow ||
-        powerSaveActive ||
-        mode == ReadingMode.COMFORT,
-)
+internal fun isExcludedFromAnalysis(
+    completed: Boolean,
+    timingValid: Boolean,
+    extractionQualityLow: Boolean,
+    powerSaveActive: Boolean,
+    mode: ReadingMode,
+): Boolean = !completed ||
+    !timingValid ||
+    extractionQualityLow ||
+    powerSaveActive ||
+    mode == ReadingMode.COMFORT

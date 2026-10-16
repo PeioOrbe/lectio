@@ -429,6 +429,16 @@ class StepReadingTest : StringSpec({
                     .shouldBeTrue()
             }
 
+            val inPages = StepWorld()
+            inPages.plan()
+            inPages.read(StepPlans.RSVP)
+            // ningún plan programa hoy un paso en páginas, pero la regla es una sola con la de la sesión
+            inPages.sessions.updateStep(inPages.step(StepPlans.RSVP).copy(mode = ReadingMode.COMFORT))
+            withClue("un paso en páginas queda fuera aunque se leyera entero y válido: no es una medida (G577)") {
+                inPages.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = true).excludedFromAnalysis
+                    .shouldBeTrue()
+            }
+
             val badText = StepWorld()
             badText.texts.put(
                 TestRecords.text("a").copy(extractionQuality = 0.1),
