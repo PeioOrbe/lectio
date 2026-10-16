@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.model.DelayBucket
@@ -187,7 +188,13 @@ private fun CensusNote(census: RetentionCensus) {
     // Solo si las hay (G596): una sonda respondida tras releer su trozo en páginas no está en la curva, y sin
     // esto la diferencia entre pedidas y respondidas se leería como sondas que nadie contestó.
     if (census.rereadInPages > 0) {
-        CardNote(stringResource(R.string.stats_card_retention_reread_in_pages, census.rereadInPages))
+        CardNote(
+            pluralStringResource(
+                R.plurals.stats_card_retention_reread_in_pages,
+                census.rereadInPages,
+                census.rereadInPages,
+            ),
+        )
     }
     when (val reach = census.reach) {
         CensusReach.Complete -> Unit

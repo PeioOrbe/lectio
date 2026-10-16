@@ -239,7 +239,10 @@
     <string name="stats_card_retention_notified">Notified %1$d of %2$d.</string>
     <string name="stats_card_retention_without_notice">%1$d appointments came due without the app notifying: they were asked of nobody, so they do not count as skipped. That says something about the app, not about you.</string>
     <string name="stats_card_retention_capped">The counts are a minimum: the query filled up at %1$d appointments, and this row counts from %2$s.</string>
-    <string name="stats_card_retention_reread_in_pages">%1$d were answered after rereading their chunk in pages: they are left out of the curve, because the answer would also measure the rereading. They are still counted among the asked.</string>
+    <plurals name="stats_card_retention_reread_in_pages">
+        <item quantity="one">%1$d was answered after rereading its chunk in pages: it is left out of the curve, because the answer would also measure the rereading. It is still counted among the asked.</item>
+        <item quantity="other">%1$d were answered after rereading their chunk in pages: they are left out of the curve, because the answer would also measure the rereading. They are still counted among the asked.</item>
+    </plurals>
     <string name="stats_card_retention_own_texts">The two deferred windows are measured on your own texts only: a curated text would need a third variant of questions, and that variant is not written.</string>
     <!-- The dashboard main chart (docs/07 §8.1). Selector, family and overlay strings are the dashboard ones. -->
     <string name="stats_chart_title">WPM × comprehension</string>

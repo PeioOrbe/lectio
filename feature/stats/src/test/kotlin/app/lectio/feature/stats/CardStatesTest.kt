@@ -259,7 +259,30 @@ class CardStatesTest {
             ),
         )
         show { CardRetention(card = card) }
-        nodes(context.getString(R.string.stats_card_retention_reread_in_pages, 2)) shouldBe 1
+        nodes(rereadInPages(2)) shouldBe 1
+    }
+
+    /**
+     * Con una sola, que es lo más probable al principio, la frase concuerda: «1 se respondió… Sigue contada»,
+     * y no «1 se respondieron… Siguen contadas». La forma plural no aparece.
+     */
+    @Test
+    fun unaSolaSondaReleidaSeDiceEnSingular() {
+        val card = RetentionCard(
+            windows = listOf(
+                RetentionWindowSeries.Measurable(
+                    group = RetentionGroup(DelayBucket.HOURS_24, late = false),
+                    points = emptyList(),
+                    census = CardFixtures.census(answered = 1, unscored = 0, excluded = 0).copy(rereadInPages = 1),
+                ),
+            ),
+        )
+        show { CardRetention(card = card) }
+        val singular = rereadInPages(1)
+        singular shouldBe "1 se respondió después de releer su trozo en páginas: no entra en la curva, porque la " +
+            "respuesta mediría también la relectura. Sigue contada entre las pedidas."
+        nodes(singular) shouldBe 1
+        nodes(context.resources.getQuantityString(R.plurals.stats_card_retention_reread_in_pages, 2, 1)) shouldBe 0
     }
 
     /** La otra mitad del caso de arriba: sin ninguna releída, la frase no sale, ni con un 0. */
@@ -275,8 +298,12 @@ class CardStatesTest {
             ),
         )
         show { CardRetention(card = card) }
-        nodes(context.getString(R.string.stats_card_retention_reread_in_pages, 0)) shouldBe 0
+        nodes(rereadInPages(0)) shouldBe 0
     }
+
+    /** La nota de las sondas releídas en páginas con [count] dentro, en la forma que toca a [count]. */
+    private fun rereadInPages(count: Int): String =
+        context.resources.getQuantityString(R.plurals.stats_card_retention_reread_in_pages, count, count)
 
     /** La ventana que es una cita lleva el dentro/fuera de plazo pegado al nombre; la inmediata no. */
     @Test
