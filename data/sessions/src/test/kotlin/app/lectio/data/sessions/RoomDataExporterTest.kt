@@ -16,6 +16,7 @@ import app.lectio.core.model.PredictedOutcome
 import app.lectio.core.model.PredictionDirection
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TransferTestRecord
 import app.lectio.data.export.BackupParse
@@ -246,6 +247,24 @@ class RoomDataExporterTest {
     }
 
     @Test
+    fun unaSondaReleidaEnPaginasSaleMarcadaEnElPaquete() = runTest {
+        // Hallazgo A9 de la revisión de la capa A (G596). `reread_in_pages` se deduce al exportar de los pasos
+        // y los fragmentos, y el único test de la columna llamaba a `ProbeCsv.file` con sus propias listas: si
+        // el paquete le pasara otros pasos —solo los cerrados, sin los COMFORT— o ningún fragmento, el CI
+        // seguiría en verde y `probes.csv` diría 0 en todas, contra la tarjeta de retención. Aquí va el camino
+        // entero: la base, `RoomDataExporter` y el escritor del paquete. La relectura está a medias a
+        // propósito: una que se quedó abierta también se leyó.
+        releidaEnElPaquete(ReadingMode.COMFORT) shouldBe "1"
+    }
+
+    @Test
+    fun unaSondaReleidaEnOtroModoNoSaleMarcada() = runTest {
+        // El control del anterior, con todo igual menos el modo: la decisión del 16-10-2026 habla de releer en
+        // páginas, y una relectura en RSVP del mismo trozo no la marca.
+        releidaEnElPaquete(ReadingMode.RSVP) shouldBe "0"
+    }
+
+    @Test
     fun elCsvDeSesionesNoEsElPaquete() = runTest {
         // Es el fichero de «ábrelo en una hoja de cálculo»: una sola tabla, sin comprimir.
         val salida = ByteArrayOutputStream()
@@ -329,10 +348,53 @@ class RoomDataExporterTest {
         matched = true,
     )
 
+    /**
+     * La celda `reread_in_pages` de `probes.csv` tal como sale del paquete, con una base que tiene la lectura
+     * medida de [FullBackup] —la sesión `s1`, su paso 0 sobre `t1-k0` y su fragmento `b1`—, su sonda de 24 h
+     * respondida, y otra sesión **abierta** en [modo] sobre el mismo trozo que empezó una hora después del
+     * final de aquella lectura y antes de la respuesta.
+     */
+    private suspend fun releidaEnElPaquete(modo: ReadingMode): String {
+        val completo = FullBackup.data()
+        val medida = completo.sessions.single()
+        val sonda = completo.probes.single().let {
+            it.copy(completedAt = it.scheduledFor.plusSeconds(HORA), score = 0.5)
+        }
+        val relectura = medida.copy(
+            id = "s-relectura",
+            mode = modo,
+            startedAt = checkNotNull(medida.endedAt).plusSeconds(HORA),
+            endedAt = null,
+            completed = false,
+            continuedToEnd = false,
+            sittingId = null,
+        )
+        db.textDao().insert(FullBackup.text().toEntity())
+        db.textDao().restoreTextSegments(completo.textSegments.map { it.toEntity() })
+        db.sessionDao().restoreSessions(listOf(medida, relectura).map { it.toEntity() })
+        db.sessionDao().restoreSteps((completo.steps + SessionStepRecord.mirrorOf(relectura)).map { it.toEntity() })
+        db.blockDao().restoreBlocks(completo.blocks.map { it.toEntity() })
+        db.retentionDao().restoreProbes(listOf(sonda.toEntity()))
+        val salida = ByteArrayOutputStream()
+
+        exporter.writeTo(salida, ExportFormat.RESEARCH_BUNDLE)
+
+        val filas = leer(salida.toByteArray()).getValue("probes.csv").trimEnd('\n').lines()
+        filas.size shouldBe 2
+        withClue("es la fila de la sonda respondida, la que tiene algo que una relectura pudiera tocar") {
+            filas[1] shouldContain "p1,s1,b1,HOURS_24,"
+        }
+        return filas[1].split(",").last()
+    }
+
     private fun leer(bytes: ByteArray): Map<String, String> = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         generateSequence { zip.nextEntry }
             .map { it.name to zip.readBytes().toString(Charsets.UTF_8) }
             .toList()
             .toMap()
+    }
+
+    private companion object {
+        const val HORA = 3_600L
     }
 }
