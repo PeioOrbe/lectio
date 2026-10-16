@@ -1,5 +1,7 @@
 package app.lectio.domain
 
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
@@ -568,6 +570,41 @@ class DashboardRetentionTest : StringSpec({
         }
     }
 
+    // G596 en el caso normal en producción: las sondas que escriben el cuestionario libre y los pasos de una
+    // sesión con plan nombran su fragmento, y la tarjeta tiene que ir a buscarlo para saber qué trozo se leyó.
+    "una sonda que nombra su fragmento también sale de la curva si su trozo se releyó en páginas (G596)" {
+        runTest {
+            val world = RetentionWorld()
+            // la lectura medida es la del paso 1, sobre s1; el paso 0 lee s0
+            world.planWithFragment(PLAN_SESSION, fragmentId = "frag", stepIndex = 1)
+            val cita = READ_END + DAY_MILLIS
+            world.probe(
+                id = "sonda-plan",
+                sessionId = PLAN_SESSION,
+                bucket = DelayBucket.HOURS_24,
+                scheduledForMillis = cita,
+                completedAtMillis = cita,
+                score = 0.9,
+                blockId = "frag",
+            )
+            val asOf = cita + DAY_MILLIS
+
+            withClue("control: releer en páginas el trozo del paso 0, que no es el de su fragmento, no la saca") {
+                world.comfortRead("pag-s0", segmentId = "s0", atMillis = READ_END + HOUR_MILLIS)
+                val points = world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24).points
+                points.map { it.probeId } shouldBe listOf("sonda-plan")
+            }
+            world.comfortRead("pag-s1", segmentId = "s1", atMillis = READ_END + HOUR_MILLIS)
+
+            val window = world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24)
+            withClue("releído el trozo de su fragmento, sale de la curva y el censo lo dice") {
+                window.points.shouldBeEmpty()
+                window.census.requested shouldBe 1
+                window.census.rereadInPages shouldBe 1
+            }
+        }
+    }
+
     "un censo pedido sin límite positivo no se sirve" {
         runTest {
             val world = RetentionWorld()
@@ -783,6 +820,21 @@ private class RetentionWorld {
         }
     }
 
+    /**
+     * Una sesión con plan cerrada cuyos pasos 0 y 1 leen `s0` y `s1` (`DashboardFixtures.readingStep` nombra
+     * el trozo por el paso), con un fragmento [fragmentId] del paso [stepIndex] guardado en las sesiones, que
+     * es donde la tarjeta lo busca: lo que nombra una sonda de una sesión con plan (`ProbeOrigin.blockId`).
+     */
+    suspend fun planWithFragment(
+        id: String,
+        fragmentId: String,
+        stepIndex: Int,
+    ) {
+        withSteps(id, listOf(0, 1).map { DashboardFixtures.readingStep(id, stepIndex = it, atMillis = 0) })
+        sessions.blocks += fragmentOf(fragmentId, sessionId = id, stepIndex = stepIndex)
+    }
+
+    /** [blockId] es el fragmento que nombra la sonda; null, una de una sesión de un texto que no lo nombra. */
     @Suppress("LongParameterList") // los campos de la sonda que el censo mira, cada uno con su nombre
     fun probe(
         id: String,
@@ -792,6 +844,7 @@ private class RetentionWorld {
         completedAtMillis: Long? = null,
         score: Double? = null,
         notifiedAtMillis: Long? = null,
+        blockId: String? = null,
     ) {
         probes += DashboardFixtures.probe(
             id = id,
@@ -801,6 +854,21 @@ private class RetentionWorld {
             completedAtMillis = completedAtMillis,
             score = score,
             notifiedAtMillis = notifiedAtMillis,
-        )
+        ).copy(originBlockId = blockId)
     }
 }
+
+/** Un fragmento del paso [stepIndex] de [sessionId], terminado en el fin de la lectura de estas pruebas. */
+private fun fragmentOf(
+    id: String,
+    sessionId: String,
+    stepIndex: Int,
+): BlockRecord = BlockRecord(
+    id = id, sessionId = sessionId, orderIndex = 0, kind = BlockKind.RSVP, mode = ReadingMode.RSVP,
+    startedAt = Instant.ofEpochMilli(0), endedAt = Instant.ofEpochMilli(READ_END),
+    nominalWpm = 400, achievedWpm = 400.0, wordsPresented = 10, charsPresented = 50,
+    syllablesPresented = 20, itemsPresented = 10, activeMillis = READ_END, nominalMillis = READ_END,
+    backtrackCount = 0, timingErrorMeanNanos = 0, timingJitterP95Nanos = 0, timingValid = true,
+    timingErrorSignedNanos = 0, timingEventCount = 9, comprehension = null, comprehensionCorrected = null,
+    accuracy = null, startWordIndex = 0, endWordIndex = 9, stepIndex = stepIndex,
+)

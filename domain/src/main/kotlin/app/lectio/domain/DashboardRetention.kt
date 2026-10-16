@@ -46,7 +46,8 @@ import kotlinx.coroutines.flow.first
  *   con el que se decide ([Answered]), para que la inferencia no se pueda volver a escribir.
  * - **Una sonda respondida tras releer su trozo en páginas no es un punto** (fase 11, G596): la respuesta
  *   mediría también la relectura. Sale de la curva y se queda contada en el censo, que lo dice
- *   ([RetentionCensus.rereadInPages], [rereadInPages]).
+ *   ([RetentionCensus.rereadInPages], [rereadInPages]). **Solo las sondas**, las dos ventanas con cita: la
+ *   inmediata y los diez minutos no miran relecturas, y por qué está en `LoadRetentionCard.unscheduledWindow`.
  *
  * Lo que **no** hace: corregir por azar. Las comprensiones de aquí son **brutas** (docs/04 §7.1), la misma
  * escala que `session.comprehension` y que `retention_probe.score`.
@@ -132,7 +133,8 @@ data class RetentionPoint(
  *   Como [excludedFromAnalysis], es de la **ventana** y no de la fila —una sonda que no está en la curva no
  *   tiene fila— y se cuenta solo entre las que no están ya fuera del análisis, para que una sonda no salga
  *   dos veces. Siguen en [requested]: se pidieron y se respondieron, y sacarlas del denominador las haría
- *   pasar por no pedidas. 0 en las dos ventanas sin cita, que no son sondas.
+ *   pasar por no pedidas. 0 en las dos ventanas sin cita, que no son sondas y no miran relecturas: el
+ *   porqué, en `LoadRetentionCard.unscheduledWindow`.
  */
 @Suppress("LongParameterList") // un recuento por casilla: juntarlos en un tipo escondería cuál falta
 data class RetentionCensus(
@@ -414,6 +416,20 @@ class LoadRetentionCard(
      *   [RetentionWindowSeries.BelowFloor]: es lo que le pasa a la de diez minutos con el reparto 3 + 3, y
      *   **nunca** a la inmediata, que no tiene tope;
      * - lo demás es [RetentionWindowSeries.Measurable].
+     *
+     * **Aquí no se miran las relecturas en páginas** (G596), y no porque no puedan pasar. La de diez minutos
+     * es un paso de la completa, que se puede dejar y retomar durante 30 minutos, y el par prefiere textos
+     * propios, que el lector cómodo deja abrir (`ComfortReading.applies`): el trozo se puede releer en
+     * páginas entre su lectura, el paso 3, y sus preguntas a diez minutos, el 10.
+     * Pero con el único plan que crea ese paso (`PlanSteps.full`, tres ítems) la ventana no llega al suelo
+     * de G51 y **no da ningún punto**: sus respuestas se cuentan como recuento, y la relectura no mueve nada
+     * de la curva. Y G596 es una decisión sobre las **sondas**, que el paquete marca en `probes.csv`; estas
+     * respuestas viven en `answer`, sin esa marca, y apartarlas solo aquí haría que la tarjeta y el paquete
+     * dijeran cosas distintas (P4). El día que un plan le dé a los diez minutos el suelo, sus puntos
+     * existirán y G596 tendrá que llegar aquí y a `answers.csv`: lo vigila un test (`RetentionRereadsTest`),
+     * que se pone en rojo en cuanto el plan llegue al suelo. La inmediata tampoco las mira: su comprensión
+     * es la de la propia lectura, la que usan también el panel y el adaptativo, y si una relectura entre leer
+     * y responder debe apartarla no es algo que decida esta tarjeta.
      */
     private fun unscheduledWindow(
         bucket: DelayBucket,

@@ -142,6 +142,48 @@ class RetentionRereadsTest : StringSpec({
             asked shouldContainExactly listOf(PLAN)
         }
     }
+
+    // El caso normal en producción: una sonda de una sesión con plan, o del cuestionario libre, nombra su
+    // fragmento (`ProbeOrigin.blockId`), y su lectura medida solo se encuentra con los fragmentos que la
+    // tarjeta pide a las sesiones.
+    "la tarjeta encuentra la relectura de una sonda que nombra su fragmento, con los fragmentos de su sesión" {
+        val sessions = FakeSessionRepository()
+        sessions.blocks += fragment("frag", sessionId = PLAN, stepIndex = 2)
+        // el paso 0 es el calentamiento, que no lee nada; la lectura medida es el paso 2, sobre s9
+        val plan = listOf(
+            measured(sessionId = PLAN, stepIndex = 0, segmentId = null).copy(textId = null),
+            measured(sessionId = PLAN, stepIndex = 2, segmentId = "s9"),
+        )
+        val sonda = probe(id = "con-fragmento", sessionId = PLAN, blockId = "frag")
+
+        rereadInPagesAmong(listOf(sonda), plan + comfort("p1", READ_END + HOUR, segmentId = "s9"), sessions) shouldBe
+            setOf("con-fragmento")
+        withClue("control: releer otro trozo del texto no la marca") {
+            rereadInPagesAmong(listOf(sonda), plan + comfort("p1", READ_END + HOUR, segmentId = "s1"), sessions)
+                .shouldBeEmpty()
+        }
+    }
+
+    // G596 se aplica a las sondas y no a la ventana de diez minutos (`LoadRetentionCard.unscheduledWindow`):
+    // esa ventana se puede releer, pero con los planes de hoy no llega al suelo de G51 y no da ningún punto
+    // que la relectura pudiera ensuciar. Si un plan le diera el suelo, este caso se pone en rojo para que la
+    // regla llegue también a ella y a `answers.csv`.
+    "la ventana de diez minutos no da puntos con los planes de hoy, y por eso no mira relecturas en páginas" {
+        val h = TrainingHarness()
+        h.own("x", chunks = 8)
+        val tenMinutes = listOf(SessionPlanKind.FULL, SessionPlanKind.SHORT)
+            .flatMap { kind -> h.ready(kind).steps }
+            .filter { it.delayBucket == DelayBucket.MIN_10 }
+        withClue("la completa la pide: si dejara de hacerlo, este caso no vigilaría nada") {
+            tenMinutes.isEmpty() shouldBe false
+        }
+        tenMinutes.forEach { step ->
+            val mostItems = maxOf(StepQuestionSplit.DEFAULT_KEPT, step.questionCount ?: 0)
+            withClue("el paso ${step.index} pide $mostItems ítems; con el suelo, G596 tiene que mirar esta ventana") {
+                StepQuestionSplit.measuresAlone(mostItems) shouldBe false
+            }
+        }
+    }
 }) {
     private companion object {
         const val HOUR = 3_600_000L
